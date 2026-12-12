@@ -10,7 +10,11 @@ programs that made them are `HOMEWORK.md` and `probes/` beside this file.
 PR #252, is merged (`c4513ae8df`); step B, this folder's own PR, #255, is merged (`c102f31eda`). **The baseline is
 measured** (the user asked for it before any step started: section 3; `HOMEWORK.md` 13), and **its targets are
 the user's** (2026-12-12: "Agree with table", section 3's last entry; section 6's last table; D24, and D19 with it).
-Step 0 is in its PR, #266. Nothing else of this plan is built. Step B's
+The baseline's PR, #261, is merged (`100ee17cca`), and so is #267, which takes the gate off the concurrency row
+(`5bfcc71919`; D19); step 0 is in its PR, #266; its one question is ruled (D25: the user, 2026-12-12, "1 - option a", section 3's last
+entry). **The server choice
+was revalidated at the user's asking before steps 1 and 2** (section 3's last entry; `HOMEWORK.md` 14): Jetty stands
+by that record and by the user's word ("Jetty yes"), and steps 1 and 2 go on, to land after step 0. Nothing else of this plan is built. Step B's
 branch was cut from main at `9db5e751` (PR #165, the Arrow data path's P0, merged 2026-12-11 as `93005e7c81`), and
 section 5's files and lines are that commit's; main has moved since (its rules of 2026-12-12 among it).
 Progress goes in section 11, one line a PR.
@@ -130,6 +134,26 @@ And with the fewest outside jars, each behind a wall that cannot leak into the p
   (D24); the concurrency row is one of its rows, so its gate comes off and it is reported (D19, the way (b)); and
   PR #261, which records the table, lands on that word (AGENTS.md, "Landing a change": the user's go-ahead on a
   change, as described to them, is the word for the plan text that records it).
+- **2026-12-12, the server choice, before steps 1 and 2.** With step 0 in its PR and the Jetty work begun: "Hi!  Can
+  we revalidate our server choice?  Should we compare some of most minimal but battle tested product java servers?  I
+  wonder if there are better choices?", and, told that Helidon looked the weakest on paper and was being run: "Why
+  not helidon". Jetty was the only server this work had run; steps 1 and 2 were stopped, and four servers were put
+  through the same checks (`HOMEWORK.md` 14). The record's answer is that Jetty stands. Told so, with the table:
+  **"Jetty yes"**. Steps 1 and 2 go on. In the same message, on D25 (step 0's audit: whether the transport's call into
+  the server counts on the one-seam scoreboard), a question and not yet a ruling: "Why doesn't that transport class
+  thing count when we're using built in". Answered: before step 0 the JDK's own server made that call, and the
+  scoreboard reads our classes alone, so it was never seen and never judged (its limits say a lambda's later calls
+  "are not seen ... (its caller is the JDK's)"); since step 0 a class of ours makes it. **D25 stays open.**
+- **2026-12-12, the one-seam question (D25), ruled.** With steps 1 and 2 built in their draft PR, the question had
+  become two calls of one kind: the transport handing the server each request (step 0's), and the transport's
+  module starting the server (step 2's, which the scoreboard sees and refused). Put to them as three options: "(a)
+  Recommended: treat both as the door's entry. I write both so the guard sees them and list them in the guard by
+  name as the two entries; every other call still counts. Totals stay 164 (ruled seams) and 318 (raw). Neither call
+  decides anything by who is asking, and if counted they could never reach the goal's zero. (b) Count them: the pins
+  rise by 4, to 168 and 322. (c) Move `main` back into the core, which then finds the transport with
+  `ServiceLoader`." Their answer: **"1 - option a"**. Step 0 carries its half: the server hands its transport a
+  class, the guard reads the transport's call, and `OneSeamScoreboardTest.DOOR_ENTRIES` names it, a pinned, exact
+  list that grows only on their word; steps 1 and 2 add the row for the module's `main`.
 
 The checkpoint's entry is the design's sign-off; none of the others is. Never write a ruling or words the user did not
 give. The entries of
@@ -285,6 +309,37 @@ macOS universal, Windows x86-64). It pins DuckDB JDBC 1.5.5.1; core pins 1.5.6.0
 | The threads Jetty leases from the handlers' pool | 2 at a pool of 8 (2 and 4 cores), 3 at 32 (16 cores), 9 at 128 (64 cores) |
 | A logging provider of our own, named by `slf4j.provider` | Jetty's lines arrive and slf4j's three warnings go; no service file |
 | The client that leaves, over HTTP/2 (three more Jetty jars, 309 KB) | Jetty's failure listener is called within 50 ms of a close, a reset or the JDK client's cancel; over HTTP/1.1, never. A reader that stops is cut by the idle timeout on both |
+
+**The server choice revalidated, 2026-12-12** (the user's question, section 3; `HOMEWORK.md` 14; `probes/Bake.java`
+and one adapter a server; every printed line in `servers/runs.txt`, every jar in `servers/closures.txt`). One
+container, 4 processors, JDK 25, loopback; the same routes on each server; 8 handler threads, 2 data requests at
+once, a 3 s limit on a reader that stops, a 1 MiB body, a 10 s stop, each set with classes the server ships (what an
+adapter wrote itself: Jetty's one-line idle listener, a subclass of Tomcat's valve to choose the paths, a limit held
+around Helidon's data routes):
+
+| Check | Jetty 12.1.16 | Undertow 2.4.4 | Tomcat 11.0.30 | Helidon 4.5.7 |
+|---|---|---|---|---|
+| Jars, bytes, Java | 5, 2.4 MB, 17 | 11 (seven project names), 3.7 MB, 17 | 2, 3.7 MB (servlet API inside), 17 | 34, 2.9 MB, 21 (the current line, 27.0.2: 33 jars, Java 27) |
+| A reader that stops, 3 s limit | cut at 3,011 ms | cut at 3,076 ms by the socket's write timeout; never by its idle timeout alone | cut at 3,010 ms | never cut (8 s watched); it has no such setting |
+| A route computing 8 s under the same limit | whole | whole | whole | whole |
+| 20 asked of a data route that admits 2, 8 threads: `/health` meanwhile | 6 ms; the waiters hold no thread | 7 ms; the same | no answer in 3 s: each waiter holds a thread (2 ms with 200 threads) | 2 ms (a virtual thread a request) |
+| A body of 2 MiB, limit 1 MiB: its length stated, then chunked | 413, 413 | 413, then the connection closed with no answer | read whole, 200, both: its limit covers form posts alone | 413, 413 |
+| Stopped with a request in flight | finished whole, new ones refused | the same | the same | the same |
+| 8 requests each 5 s inside native code, 16 threads: `/health` | 3 ms | 6 ms | 3 ms | no answer in 3 s, and the 8 took 10.0 s, four at a time: a native call holds the virtual thread's carrier (with the carriers raised to 32 by a JVM flag: 3 ms, 5.0 s) |
+| The client leaves while its route computes: is the route told | no | no | no (no API) | no (no API) |
+| 524 MB streamed, three times | 274, 248, 142 ms | 302, 260, 272 ms | 525, 516, 456 ms | 571, 424, 411 ms |
+
+**Jetty's core is the only one of the four that passes every check but the client that leaves, which none passes; its
+limits are classes it ships, with one line of ours (the idle listener), on 5 jars.** Undertow is the nearest (the
+limit that holds no thread is there too) on twice the jars, under seven project names, with a chunked body over the
+limit dropped unanswered and a JDK-internal call the JDK warns will go. Tomcat is the fewest jars, and the two limits
+this plan leans on (a wait that holds no thread, a bound on a body) would be ours to write. Helidon does not fit this
+server: every query is a native call, which is what holds its threads. Looked at and not run, with the reason each:
+Netty and Apache HttpCore (toolkits: every limit above would be ours to write), Grizzly (3 jars, Java 21; left out by
+judgement as the least used of the whole servers, which nothing here measures), Vert.x (23 jars, 10 MB), and the JDK's
+own, which is what P0 runs on. What the record does not say: it is one container on loopback with made-up routes, not
+a load test, and it measures no project's health. **No server tells a route its client has left over HTTP/1.1:** step
+3's watch of the connection is needed on any of them.
 
 Releases on Maven Central on 2026-12-11: Jetty 12.1.16, Arrow Java 20.0.0, ADBC 0.25.0, HikariCP 7.1.0, Tomcat
 11.0.30. Maven Central answers bursts with 429: fetch with a retry and a pause.
@@ -747,6 +802,8 @@ without TLS and Python's `requests` among them); Arrow Flight SQL as a door.
 | D23 | now, with the sign-off | Against the words of 2026-12-09 ("A bounded queue that answers 'busy, retry later', per-database limits and a separate pool for control routes are wanted, together"): control routes are kept answering by a limit on data routes in one pool, not a second pool (step 2); "busy" comes at step 6, not together with it; the per-database limit is one request at a time for a kept in-memory database, and none of its own for a file or server database until its connections are kept | Yes: one pool with a limit reaches the same end by a setting, with no second pool to size; "busy" waits for the keeper that makes it true. **Ruled 2026-12-12:** "8 okay" |
 
 | D24 | now, from the baseline | What each measure should be in the new version: section 6's last table, proposed from the floors measured beside each. Its three choices: a request within 2 times DuckDB's own Arrow export in the same run, and half its rows a second at four at once (both reported as ratios to a floor measured beside them, in place of the speed and concurrency rows, at step 8); a new gated row for memory outside the heap once step 4 pins it; `/health` within 100 ms while the data routes are full, held by a test without a clock | **Ruled 2026-12-12: as the table has them.** The user: "Agree with table" (section 3's last entry). A number here is a target a step reports against, not a pin: a pin is set from that step's own runs and moves only down |
+| D25 | step 0, from its audit | Does the transport's call into the server count on the one-seam scoreboard? Step 0 hands the server's routing to its transport as a method reference (`transport.bind(this::handle)`), which `OneSeamScoreboardTest` does not follow, so no pin moved. Written as a class, the same call is counted as one more call into the `Routes` hook from outside its place: `Routes` 3 to 4, the door's input 5 ways in to 6, the totals 164 to 165 (ruled seams), 318 to 319 (raw) and 315 to 316 (method level). The audit holds the PR on this: the pins move up only on the user's word, and a call the guard cannot see is not theirs to wave through | Not counted, and said so in the scoreboard's own comment: the call is the request arriving at the door, the one the JDK's server made into `LegendHttpServer` before step 0 (uncounted then, being the JDK's); nothing about who is asking is decided by it. The other answer: count it, the handler written as a class and the four pins raised by one on their word; step 2's adapter then inherits either answer **Ruled 2026-12-12**, as steps 1 and 2 widened it and as three options (section 3's last entry): "1 - option a". The call is written as a class (`LegendHttpServer$Entry`), read by the guard, and named in `OneSeamScoreboardTest.DOOR_ENTRIES`, a pinned, exact list (a hook type, the call as written, the method of the door it enters): a call on a row is in none of the counts, a row no call matches fails, a call on no row is counted. No pin moved: 164, 318, 315, and 5 ways into the door's input |
+| D26 | now, before steps 1 and 2 | The server choice, revalidated at their asking (section 3; section 6's table; `HOMEWORK.md` 14): does Jetty's core stand | Yes. What would change it: one jar wanted above everything else (Tomcat, with the wait and the body's bound written by us and the servlet API aboard), or HTTP/2 wanted without three more jars (Undertow, on eleven). **Ruled 2026-12-12:** "Jetty yes" |
 
 Ask once, at the step's natural checkpoint, every open decision of that step together, each with its reason
 (`AGENTS.md`, "Asking the user"). Escalate unmerged: any test whose answer moves, any new difference from upstream, a
@@ -784,16 +841,17 @@ pin of `OneEqualityLedgerTest` or `OneSeamLedgerTest` rising, a known red.
 | Design and plan, first draft | (branch `claude/sweet-mendel-0cnjcc`) | superseded by the second draft | 2026-12-12 |
 | A. The speed row reported, not gated | #252 | **merged** as `c4513ae8df`, on the user's word (CI green; the audit passed, two rounds, no must-fix) | 2026-12-12 |
 | B. Design and plan, second draft | #255 | **merged** as `c102f31eda`, on the user's sign-off (2026-12-12); its audit's first round failed on the text (two must-fix, fixed), its second passed (four should-fix, fixed), and its third, which the user allowed, passed on the signed-off head (three should-fix: one fixed there, two left for the baseline's PR, each in a file whose change no audit carries across) | 2026-12-12 |
-| The baseline: every measure beside its floor, and the targets proposed (the user's question, section 3) | #261 | its audit passed (medium; three should-fix and five nits, fixed); the targets agreed by the user ("Agree with table", 2026-12-12: D24, D19), on which it lands: `HOMEWORK.md` 13, the probe and its five runs, section 6's last table; with it #255's third round's leftovers (the ruling's amendment in the sign-off line's form, the design's sentence on the open decisions, the HTTP/2 probe renamed `Http2Spike`) | 2026-12-12 |
-| The concurrency row reported, not gated (D19) | | next: a PR of its own, as step A's | |
-| 0. The routes on core's contract | #266 | draft (D2: its own PR); CI and its audit running. It moves no row of the baseline: the card's timing rows before and after are in the PR | 2026-12-12 |
-| 1 and 2. The wall, and Jetty | | waits on step 0 | |
+| The baseline: every measure beside its floor, and the targets proposed (the user's question, section 3) | #261 | **merged** as `100ee17cca`, on the user's word ("Agree with table", 2026-12-12: D24, D19; CI green; its audit passed, medium, three should-fix and five nits, fixed): `HOMEWORK.md` 13, the probe and its five runs, section 6's last table; with it #255's third round's leftovers (the ruling's amendment in the sign-off line's form, the design's sentence on the open decisions, the HTTP/2 probe renamed `Http2Spike`) | 2026-12-12 |
+| The concurrency row reported, not gated (D19) | #267 | **merged** as `5bfcc71919` (a PR of its own, as step A's; CI green; its audit passed, two rounds, no must-fix): the pin and its tolerance out with a dated note, the row still measured and printed; `ServerOverlapTest` asks that requests overlap without a clock, on every PR (the server's dispatch; a query path run one at a time shows only in the reported number until step 8's rows). | 2026-12-12 |
+| 0. The routes on core's contract | #266 | draft (D2: its own PR); CI green. Its audit (xhigh) found the refactor sound in every run and failed it on one question that is the user's: whether the transport's call into the server counts on the one-seam scoreboard (the pins are unmoved because the server hands itself over as a method reference, which the scoreboard does not follow; written as a class the call counts as one more into the `Routes` hook from outside its place). Put to them and ruled ("1 - option a", section 3; D25): the server hands its transport a class, the scoreboard reads the transport's call and names it as the door's entry (`DOOR_ENTRIES`), and no pin moved. The audit's other findings are fixed. It moves no row of the baseline: the card's timing rows before and after are in the PR | 2026-12-12 |
+| The server choice revalidated (the user's question, section 3) | #269 | four servers under the same checks, each limit set with classes the server ships (`HOMEWORK.md` 14, `probes/Bake.java`, `servers/`): Jetty passes every check but the client that leaves, which none of the four passes, on 5 jars; Undertow is the nearest, on 11; Tomcat (2 jars) has no wait that holds no thread and no bound on a body; Helidon never cuts a stalled reader and its virtual threads are held by native calls. Reported to the user, who answered "Jetty yes" (D26) | 2026-12-12 |
+| 1 and 2. The wall, and Jetty | | being built (stopped for the revalidation, and gone on at the user's "Jetty yes": section 3); lands after step 0. On its branch: the five jars in the table, their checksums checked | |
 | 3. A deadline and a cancel | | | |
 | 4. Cursors | | | |
 | 5. Every format streamed | | needs step 0 only. PR #259 (the contributor's, draft, 2026-12-12) builds JSON's streaming on both doors from #171's order of work: section 4 | |
 | 6. Kept databases, "busy" | | | |
 | 7. The end of an answer | | | |
-| 8. The batch seam, DuckDB by C | 8a: #265 | **8a recorded:** `docs/records/serving-path-8a-2026-12-12/RECORD.md` (`HOMEWORK.md` 14), D16 PROPOSED GO on six conditions, with a size for 8b to 8f; the spike's branch is never merged. The rest waits on D16 | 2026-12-12 |
+| 8. The batch seam, DuckDB by C | 8a: #265 | **8a recorded:** `docs/records/serving-path-8a-2026-12-12/RECORD.md` (`HOMEWORK.md` 15), D16 PROPOSED GO on six conditions, with a size for 8b to 8f; the spike's branch is never merged. The rest waits on D16 | 2026-12-12 |
 
 ## 12. Traps already found
 
