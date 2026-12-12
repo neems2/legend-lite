@@ -309,7 +309,7 @@ and `//compatibility/test-runner:guardrails` on variant B, with the binding's co
 |---|---|---|---|
 | `arrow.first_byte_x100` | 2 | 5 | pin 10, limit 12 |
 | `arrow.speed_x100` | 130 | **57** | no pin: reported (P2's target of 130 or less is against another reference, below) |
-| `arrow.concurrent_x100` | 33 | 28 | pin 50, limit 57 |
+| `arrow.concurrent_x100` | 33 | 28 | pin 50, limit 57 at the spike's base `c4513ae8df`; since #267 (D19) unpinned on main, reported only |
 | `arrow.run_ahead_x100` | 4 | 3 | pin 25, limit 27 |
 
 - `speed_x100` is the served answer's time over the test's raw read, times 100. The raw read is a getter per cell
