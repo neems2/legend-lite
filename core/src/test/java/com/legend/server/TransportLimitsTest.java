@@ -519,6 +519,7 @@ final class TransportLimitsTest {
         private final String prefix;
         private final CountDownLatch go = new CountDownLatch(1);
         private final AtomicInteger inside = new AtomicInteger();
+        private final AtomicInteger interrupted = new AtomicInteger();
 
         Holding(String prefix) {
             this.prefix = prefix;
@@ -537,6 +538,7 @@ final class TransportLimitsTest {
                 return go.await(60, TimeUnit.SECONDS) ? new LiteV1Api.Answer(200, "let go")
                         : new LiteV1Api.Answer(500, "never let go");
             } catch (InterruptedException e) {
+                interrupted.incrementAndGet();
                 Thread.currentThread().interrupt();
                 return new LiteV1Api.Answer(500, "interrupted");
             } finally {
@@ -555,9 +557,11 @@ final class TransportLimitsTest {
 
     /**
      * The audit of the step's first build (2026-12-12, must-fix 1): Jetty by default parks some of the pool's threads
-     * for itself, more of them the larger the pool and the more processors (four of this pool, on any machine), and a
-     * parked thread serves no job of the pool's queue; with as many parked as the threads no limit can take, health
-     * had no answer once both limits were full. The limits of the test above are too small to meet it.
+     * for itself, more of them the larger the pool and the more processors (the processors or an eighth of the pool,
+     * the smaller of the two, rounded up to a power of two: four of this pool from three processors, two on two, one
+     * on one), and a parked thread serves no job of the pool's queue; with as many parked as the threads no limit can
+     * take (two), health had no answer once both limits were full. The limits of the test above are too small to meet
+     * it, and so is a machine of one processor, where this test passes with or without the fix.
      */
     @Test
     @DisplayName("health answers with both limits full at limits of sixteen and sixteen, eight more of each waiting:"
@@ -626,30 +630,16 @@ final class TransportLimitsTest {
      *  stopped everything; the server's shutdown hook calls this stop, and ended the process with a stack trace. */
     @Test
     @DisplayName("a stop whose wait elapses with a request still inside returns all the same: the request is cut,"
-            + " the port let go, and one line of the log says so")
+            + " the port let go, and one line on standard error says so")
     void aStopWhoseWaitElapsesReturns() throws Exception {
         Holding stuck = new Holding("/test/stuck");
         Served.Carried stopping = Served.on(context -> new LegendHttpServer.Mounted(List.of(stuck), List.of()),
                 LIMIT, new Transport.Limits(2, 2, 1024, Duration.ofSeconds(1)));
         stopping.server().start();
         int port = stopping.server().getPort();
-        List<String> said = java.util.Collections.synchronizedList(new ArrayList<>());
-        java.util.logging.Logger logger = java.util.logging.Logger.getLogger("com.legend.server.transport");
-        java.util.logging.Handler listening = new java.util.logging.Handler() {
-            @Override
-            public void publish(java.util.logging.LogRecord line) {
-                said.add(line.getLevel() + " " + line.getMessage());
-            }
-
-            @Override
-            public void flush() {
-            }
-
-            @Override
-            public void close() {
-            }
-        };
-        logger.addHandler(listening);
+        java.io.PrintStream standardError = System.err;
+        ByteArrayOutputStream said = new ByteArrayOutputStream();
+        System.setErr(new java.io.PrintStream(said, true, StandardCharsets.UTF_8));
         try {
             CompletableFuture<Http.Response> answer = CompletableFuture.supplyAsync(
                     () -> post(port, "/test/stuck", 30_000));
@@ -670,13 +660,66 @@ final class TransportLimitsTest {
             } catch (java.util.concurrent.ExecutionException cut) {
                 assertTrue(cut.getCause() instanceof java.io.UncheckedIOException, String.valueOf(cut.getCause()));
             }
-            assertEquals(List.of("WARNING stopped with requests still inside after the wait of 1 s (--stop-wait):"
-                    + " their connections were closed and their threads interrupted"), said);
+            assertEquals(List.of("WARNING: stopped with requests still inside after the wait of 1 s (--stop-wait):"
+                    + " their connections were closed and their threads interrupted"), stops(said),
+                    "one line, on standard error (the JDK's logging is closed in the shutdown that stops a server)");
+            assertEquals(1, stuck.interrupted.get(), "the thread inside was interrupted");
             org.junit.jupiter.api.Assertions.assertThrows(IOException.class,
                     () -> Http.post(port, "/test/stuck", "", null), "no request is taken after the stop");
         } finally {
+            System.setErr(standardError);
             stuck.go.countDown();
-            logger.removeHandler(listening);
+        }
+    }
+
+    /** The lines of a stop among what was written to standard error. */
+    private static List<String> stops(ByteArrayOutputStream standardError) {
+        return standardError.toString(StandardCharsets.UTF_8).lines()
+                .filter(line -> line.contains("stopped with requests still inside")).toList();
+    }
+
+    /**
+     * The second audit's nit 4 (2026-12-12): a stop told to wait for nothing left the thread inside Jetty's pool's
+     * default before its interrupt, 2.5 s, where a wait that ran out left it half a second. The pool is given the
+     * same second to stop in both. No wait ran out, so nothing is said.
+     */
+    @Test
+    @DisplayName("a stop that waits for nothing closes the connections at once and interrupts the thread inside")
+    void aStopThatWaitsForNothingEndsTheRequestInside() throws Exception {
+        Holding stuck = new Holding("/test/stuck");
+        Served.Carried stopping = Served.on(context -> new LegendHttpServer.Mounted(List.of(stuck), List.of()),
+                LIMIT, new Transport.Limits(2, 2, 1024, Duration.ZERO));
+        stopping.server().start();
+        int port = stopping.server().getPort();
+        java.io.PrintStream standardError = System.err;
+        ByteArrayOutputStream said = new ByteArrayOutputStream();
+        System.setErr(new java.io.PrintStream(said, true, StandardCharsets.UTF_8));
+        try {
+            CompletableFuture<Http.Response> answer = CompletableFuture.supplyAsync(
+                    () -> post(port, "/test/stuck", 30_000));
+            long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            while (stuck.inside.get() < 1 && System.nanoTime() < until) {
+                Thread.sleep(10);
+            }
+            assertEquals(1, stuck.inside.get(), "the request is inside");
+            long t0 = System.nanoTime();
+            stopping.server().stop();   // throws nothing
+            long stopped = System.nanoTime() - t0;
+            assertEquals(1, stuck.interrupted.get(), "the thread inside was interrupted before the stop returned");
+            // half a second to the interrupt; Jetty's pool's default would be 2.5 s (the bound leaves room for a
+            // slow machine and still tells the two apart)
+            assertTrue(stopped < TimeUnit.MILLISECONDS.toNanos(2_300), "the stop did not wait, ms: "
+                    + stopped / 1_000_000);
+            try {
+                Http.Response got = answer.get(20, TimeUnit.SECONDS);
+                assertFalse(got.status() == 200 && got.complete(), "a cut request is answered by no whole answer");
+            } catch (java.util.concurrent.ExecutionException cut) {
+                assertTrue(cut.getCause() instanceof java.io.UncheckedIOException, String.valueOf(cut.getCause()));
+            }
+            assertEquals(List.of(), stops(said), "no wait ran out, so nothing is said");
+        } finally {
+            System.setErr(standardError);
+            stuck.go.countDown();
         }
     }
 

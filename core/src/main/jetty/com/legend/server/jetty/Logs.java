@@ -64,14 +64,6 @@ public final class Logs implements SLF4JServiceProvider {
         REQUESTS.log(System.Logger.Level.INFO, line);
     }
 
-    /** The logger the transport's own lines go to. */
-    private static final System.Logger TRANSPORT = System.getLogger("com.legend.server.transport");
-
-    /** The transport's line of a stop that cut requests short ({@code JettyTransport#stop}), a WARNING. */
-    static void stopped(String line) {
-        TRANSPORT.log(System.Logger.Level.WARNING, line);
-    }
-
     @Override
     public ILoggerFactory getLoggerFactory() {
         return name -> loggers.computeIfAbsent(name, Line::new);

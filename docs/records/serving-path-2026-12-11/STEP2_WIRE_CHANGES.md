@@ -48,9 +48,11 @@ or how long a connection lives and never in what a route answers:
   by nothing (the contract), and the LSP's route, which answers its own failures, says so in a 500. Under the JDK's
   server such a request held its handler until the client closed.
 - **A stop whose wait elapses** (`--stop-wait`, 10 s) closes the connections of the requests still inside, as the
-  JDK's server did after its own wait. It writes one line to the log, which nobody sees from the shipped server:
-  its only stop is the JVM's shutdown (Ctrl-C, SIGTERM), and the JDK's logging is closed there before the line is
-  written (the second audit's should-fix 1; the follow-up to #270 writes the line to standard error).
+  JDK's server did after its own wait, and says so in one line on standard error (not the log: the server's only
+  stop is the JVM's shutdown, Ctrl-C or SIGTERM, where the JDK's logging is closed before a line of it could be
+  written; the second audit's should-fix 1, fixed in the follow-up to #270). A thread still inside half a second
+  after the connections close is interrupted; with `--stop-wait 0` that is half a second after the signal, and
+  nothing is said.
 
 ## ServerWireTest: every changed line
 

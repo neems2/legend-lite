@@ -241,6 +241,14 @@ And with the fewest outside jars, each behind a wall that cannot leak into the p
   tried here before asking: with the pin moved, core builds and 35 of exec's tests fail on one cause, DuckDB 2
   refusing the arrow the DuckDB dialect writes for a lambda. The move is a dialect change before it is a version
   change, so D28's recommendation is now (b). The pin's edit was not committed.
+- **2026-12-12, the follow-up to #270** (the branch `claude/serving-path-steps-1-2-followup-2f1ffk`, on #270's
+  head; a PR of its own once #270 is merged, with its own audit). The second audit's findings that are code: the
+  stop's line is written to standard error, where the JVM's shutdown can still write (shown on the built jar under
+  SIGTERM: `HOMEWORK.md` 16); a second failure of a stop is thrown, not taken for the wait's; the pool is given
+  one second to stop whether the wait ran out or none was asked, so `--stop-wait 0` interrupts after half a second
+  where Jetty's default left 2.5 s; the usage text and the transport's words say what happens; the two probes
+  compile again; a test's comment is true. With it, steps 3 and 4's homework for the drivers that can be run in
+  a session (`HOMEWORK.md` 18 and 19).
 
 The checkpoint's entry is the design's sign-off; none of the others is. Never write a ruling or words the user did not
 give. The entries of
@@ -641,9 +649,11 @@ row that moves the wrong way is brought to the user, never explained away.
   headers stay Jetty's 8 KiB, not a flag: nothing has asked for another. On a database that computes in this process
   more than the processors finish no sooner (`HOMEWORK.md` 15), so `--max-queries` is the flag to lower there until
   step 6; a server in front of a warehouse raises it until step 6 gives each database a bound of its own (its pool's
-  size). A stop whose wait elapses with a request still inside returns. The one line it writes to the log is not
-  seen from the shipped server: its only stop is the JVM's shutdown, where the JDK's logging is closed first (the
-  second audit's should-fix 1, section 3; the follow-up to #270 writes the line to standard error). A
+  size). A stop whose wait runs out with a request still inside returns and says so in one line on standard error
+  (not the log: the server's only stop is the JVM's shutdown, where the JDK's logging is closed first; the second
+  audit's should-fix 1, section 3, fixed in the follow-up to #270). A stop told to wait for nothing
+  (`--stop-wait 0`) closes the connections at once and says nothing; in both, a thread still inside half a second
+  after the connections close is interrupted. A
   connection with no request on it is closed after the write stall's time, as is one whose request's body stops
   coming.
 - **Sight:** one line a request through Jetty's `CustomRequestLog` (the route, the status, the bytes, the time), on the
@@ -683,8 +693,14 @@ row that moves the wrong way is brought to the user, never explained away.
 - **Today:** nothing. A query runs to its end whoever waits; `stop()` waits 10 s and leaves the rest running.
 - **The seam:** `exec.Statements` gains a cancel, callable from another thread: JDBC's `Statement.cancel()`; a
   connector's own sessions bring their own (MongoDB's; step 8's DuckDB: `duckdb_interrupt`). **Homework first:** each
-  pinned driver's `cancel` run once (DuckDB: 2 ms, `HOMEWORK.md` 8; H2, SQLite, PostgreSQL, MariaDB, Trino, MongoDB not
-  run). A driver that cannot cancel is brought to the user, never papered over.
+  pinned driver's `cancel` run once. **Run for five** (`HOMEWORK.md` 8 and 18): DuckDB stops 2 ms after a cancel
+  from a second thread, H2 6 ms, SQLite 5 ms, PostgreSQL 7 to 9 ms, MariaDB 9 ms, each connection usable
+  afterwards; Trino and MongoDB not run. A driver that cannot cancel is brought to the user, never papered over.
+  **Two things it found that shape the step:** a cancel alone does not end a read by cursor (PostgreSQL's went on
+  to its last row, three runs of three: the server is between two fetches and has nothing to stop), so the run's
+  own thread also reads a mark between batches and stops reading; and a driver's own timeout is no deadline
+  (SQLite's does not stop a statement that computes; H2's and PostgreSQL's end with the failure a cancel gives,
+  so why a run stopped comes from its control, never from the failure).
 - **A second thread (D21):** the cancel is called by a thread that is not the run's (the transport's watch, the
   deadline's timer, the server's stop). Two things on record speak to that, and the user answers them, nobody works
   around them: Q4 of the plan-and-result model (`docs/PLAN_AND_RESULT_MODEL_2026_10_18.md`, ratified: "One thread of
@@ -733,7 +749,12 @@ row that moves the wrong way is brought to the user, never explained away.
 - **The others, by homework:** PostgreSQL's driver reads by cursor only with a fetch size and autocommit off, so a
   read runs in a transaction (D10, against `docs/TENET_CHARTER.md` A3); MariaDB's with a fetch size; Trino, H2 and
   SQLite to be read and run. One row of a table a driver: how it is made a cursor, run, with the heap or resident
-  memory it then needs.
+  memory it then needs. **Run for four** (`HOMEWORK.md` 19; 5,000,000 rows under a heap of 96 MiB): SQLite is a
+  cursor as it is; MariaDB with a fetch size alone (first row at 4 ms, 1,330 ms whole); PostgreSQL only with a
+  fetch size and autocommit off (the fetch size in autocommit was run and is not used: D10 stands as asked); H2
+  not by a fetch size but by `LAZY_QUERY_EXECUTION=1` in its URL (first row at 12 ms, 2,773 ms whole), whose
+  limits are to be read before it is used. As today, H2, PostgreSQL and MariaDB each fail that read under 96 MiB
+  and take 473 to 845 MiB of heap for it under 1 GiB. Trino not run.
 - **The scorecard:** a row for the process's peak resident memory over the answer's bytes on DuckDB (gated where it
   repeats: measure its spread first), beside the capped heap; a capped-heap run of a large PostgreSQL answer through
   `tools/postgres/as_unprivileged.sh`, in the heavy lane.
@@ -982,8 +1003,9 @@ pin of `OneEqualityLedgerTest` or `OneSeamLedgerTest` rising, a known red.
 | 0. The routes on core's contract | #266 | **merged** as `98570429ad` (D2: its own PR; CI green; its audit's second round passed, xhigh, no must-fix, its one should-fix and its nits taken into #270). Its audit's first round (xhigh) found the refactor sound in every run and failed it on one question that is the user's: whether the transport's call into the server counts on the one-seam scoreboard (the pins are unmoved because the server hands itself over as a method reference, which the scoreboard does not follow; written as a class the call counts as one more into the `Routes` hook from outside its place). Put to them and ruled ("1 - option a", section 3; D25): the server hands its transport a class, the scoreboard reads the transport's call and names it as the door's entry (`DOOR_ENTRIES`), and no pin moved. The audit's other findings are fixed. It moves no row of the baseline: the card's timing rows before and after are in the PR | 2026-12-12 |
 | The server choice revalidated (the user's question, section 3) | #269 | four servers under the same checks, each limit set with classes the server ships (`HOMEWORK.md` 14, `probes/Bake.java`, `servers/`): Jetty passes every check but the client that leaves, which none of the four passes, on 5 jars; Undertow is the nearest, on 11; Tomcat (2 jars) has no wait that holds no thread and no bound on a body; Helidon never cuts a stalled reader and its virtual threads are held by native calls. Reported to the user, who answered "Jetty yes" (D26). **Merged** as `4a6f8c6039` (CI green; its audit passed, two rounds, no must-fix) | 2026-12-12 |
 | 1 and 2. The wall, and Jetty | #270 | draft, stacked on step 0 (#266): built (stopped for the revalidation, gone on at the user's "Jetty yes"). The module `//core:jetty_transport` is the only code naming Jetty or slf4j; the core names no transport (`JdkHttpTransport`, `WriteStall` and every `com.sun.net.httpserver` import gone); the limits each a setting with a test (`TransportLimitsTest`); the jars wall in `tools/deps`. The server's and the edge's tests, the scorecard and every guard run pass. The one-seam question is ruled (D25: "1 - option a"): the module's `main` and the transport's call of the routes are the door's named entries (`DOOR_ENTRIES`); no pin of the calls moved, and the ways into the door's input fall 5 to 4 (the edge's own `main` is deleted; what starts a server now is a named entry). PR #165's probe on Jetty: `/health` 2 to 5 ms in every scenario (24 s before, with the handlers full); first byte 323 ms; a stalled reader cut and its database let go 20.1 s after it stopped. What a client sees change is accepted ("4 - okay"; `STEP2_WIRE_CHANGES.md`: no status and no body; framing alone). The limits' numbers measured (`HOMEWORK.md` 15: on 4 processors nothing is finished faster with more than 4 inside, and 16 exports at once ended the process) and rebuilt on the user's question ("should it all be configurable based on server size and connection pool config"): each a flag, each default read from the machine, `/health` under no limit. The logging provider is found by its service file (D5: "For logs your pick"). **Its first audit failed** (xhigh, on `8cac3c7033`: `/health` with no thread from six processors up, and D4 unruled; three should-fix, five nits): all fixed in one pass, the queries' default back at `main`'s number. **Its second audit passed** (high, on `b368a86b8d`: no must-fix, two should-fix, five nits; the Markdown among them fixed here, the code in a follow-up PR) and CI is green on that commit. It merges on the user's word on D4 (the other routes' limit, the flags, the body's 64 MiB, the stop's 10 s), which the audit holds open; D27, a defect of today's server the measurement found, is asked with it | 2026-12-12 |
-| 3. A deadline and a cancel | | | |
-| 4. Cursors | | DuckDB's first try stopped by the pinned driver (`HOMEWORK.md` 17; D28): nothing committed; the driver that raises the failure (2.0.1.0) is no drop-in (35 of exec's tests, one cause: the lambda's arrow). The other databases' homework: in the follow-up to #270 | 2026-12-12 |
+| The second audit's code findings; steps 3 and 4's driver homework | (the branch `claude/serving-path-steps-1-2-followup-2f1ffk`; a PR once #270 is merged) | built and run: the stop's line on standard error (seen under SIGTERM on the built jar), `--stop-wait 0` at half a second, the probes compiling; `HOMEWORK.md` 18 and 19 | 2026-12-12 |
+| 3. A deadline and a cancel | | homework run for five drivers (`HOMEWORK.md` 8, 18): each stops within 10 ms of a cancel from a second thread; a cancel alone does not end PostgreSQL's read by cursor; SQLite's own timeout does not stop a statement. Trino and MongoDB not run. Nothing built: D6 to D9 and D21 are the user's | 2026-12-12 |
+| 4. Cursors | | DuckDB's first try stopped by the pinned driver (`HOMEWORK.md` 17; D28): nothing committed; the driver that raises the failure (2.0.1.0) is no drop-in (35 of exec's tests, one cause: the lambda's arrow). The other databases' homework run (`HOMEWORK.md` 19: SQLite a cursor as it is, MariaDB by a fetch size, PostgreSQL by a fetch size and autocommit off, H2 by a setting of its URL), but Trino's | 2026-12-12 |
 | 5. Every format streamed | | needs step 0 only. PR #259 (the contributor's, draft, 2026-12-12) builds JSON's streaming on both doors from #171's order of work: section 4 | |
 | 6. Kept databases, "busy" | | | |
 | 7. The end of an answer | | | |

@@ -848,6 +848,14 @@ machine of section 15 (4 processors), with `bazel-bin/core/server 18473 --max-qu
   wait. The test sees the line only because it stops outside a JVM's shutdown. At `--stop-wait 0` Jetty waits for
   no request and reports no elapsed wait, so there is no line at all, and its pool still gives the threads 2.5 s
   before it interrupts them and 2.5 s after (its default). Both are fixed in the follow-up to #270.
+- **After the follow-up** (2026-12-12; the auditor's program, `probes/StopProbe.java`, on the jar built with the
+  fix, `kill -TERM` with one request inside): at a wait of 2 s the line "WARNING: stopped with requests still
+  inside after the wait of 2 s (--stop-wait): their connections were closed and their threads interrupted" is on
+  standard error and the JVM is gone 2.5 s after the signal (3.0 s with a handler that ignores its interrupt); at
+  10 s the same line and 10.5 s; at 0 no line, and the JVM is gone after 0.5 s (1.0 s with a handler that ignores
+  its interrupt), where it was 2.5 s and 5 s. The line is written to standard error, as the server's own WARNING
+  and NOTE lines are; the pool is given one second to stop in both cases (half before the interrupt, half after),
+  which is Jetty's own number after a wait that ran out.
 - **Section 15's probe** (`probes/KneeProbeTest.java`) names the limits as they were when it ran
   (`JettyTransport.Limits`, `JettyTransport.maker`); they are core's `Transport.Limits` since, carried in
   `Transport.Listen`. Its rows "limit of 4 inside" were the build's default on that machine when it ran; since
@@ -908,3 +916,88 @@ jar's sha256 `3f55cea5cac918c8b4f0519be019f2323fffbdc482dfcd5f73f54189ba9ad5ce`,
   down; not measured), and what else moves (PCT, the corpus) cannot be read before that is done.
 - The pinned version already has what the cursor needs in its C library (the bullet above). `PLAN.md` D28's
   recommendation is therefore the read through the C library, on the pinned version.
+
+## 18. The other drivers' cancel, from a second thread (`probes/DriverHomework.java`, 2026-12-12)
+
+Step 3's homework ("each pinned driver's `cancel` run once"). The pinned jars alone, one JVM a run, JDK 25: H2 2.5.252
+and sqlite-jdbc 3.53.1.0 in the process; PostgreSQL's driver 42.7.13 against a PostgreSQL 16 on this machine; MariaDB's
+3.5.10 against the MariaDB the tests use (`@embedded_mariadb`, 11.4.13), each server started by hand. A statement that
+computes for minutes (a sum over a cross product; SQLite: a recursive count); a second thread calls
+`Statement.cancel()` one second in.
+
+| Database | `cancel()` returned after | The run's thread ended after | What it saw | The connection afterwards |
+|---|---|---|---|---|
+| DuckDB (section 8) | | 2 ms | `SQLTimeoutException`, "INTERRUPT Error: Interrupted!" | |
+| H2 | 0 ms | 6 ms | `JdbcSQLTimeoutException`, SQLState 57014, "Statement was canceled or the session timed out" | answers |
+| SQLite | 0 ms | 5 ms | `SQLiteException`, code 9, `SQLITE_INTERRUPT` | answers |
+| PostgreSQL, computing | 3 ms | 7 ms | `PSQLException`, SQLState 57014, "canceling statement due to user request" | answers |
+| PostgreSQL, waiting (`pg_sleep`) | 3 ms | 9 ms | the same | answers |
+| MariaDB, computing | 2 ms | 9 ms | `SQLTimeoutException`, SQLState 70100, code 1317, "Query execution was interrupted" | answers |
+| MariaDB, waiting (`SLEEP`) | 2 ms | 9 ms | the same | answers |
+
+Every one of the five stops within 10 ms of a cancel from another thread and leaves its connection usable. Three
+more things the same program found:
+
+- **A driver's own timeout** (`setQueryTimeout(1)`, set on the run's thread): H2 ended the statement at 1,023 ms,
+  PostgreSQL at 1,008 ms, MariaDB at 1,011 ms. **SQLite did not:** the statement was still computing when the run
+  was ended from outside, 120 s later. H2's and PostgreSQL's failure is the one a cancel gives, word for word;
+  MariaDB's has a code of its own (1969, "max_statement_time exceeded"). So the driver's timeout cannot be the
+  deadline on every database, and where it works the failure does not say why the statement stopped: the reason comes
+  from the run's control, which knows who stopped it.
+- **A cancel while the answer is read** (20,000,000 rows; the cancel as row 100,000 is read; a cursor each, as
+  section 19 makes one):
+
+  | Database | The read after the cancel |
+  |---|---|
+  | SQLite | the next row fails, `SQLITE_INTERRUPT`; nothing past row 100,000 |
+  | H2, `LAZY_QUERY_EXECUTION=1` | the next row fails, 57014; nothing past row 100,000 |
+  | MariaDB, fetch size 1,000 | the rows already sent are read, then it fails at row 182,000, 1317 |
+  | PostgreSQL, fetch size 1,000, autocommit off | **nothing: the read went on to row 20,000,000 and ended as whole**, three runs of three |
+
+  PostgreSQL's cancel is a message to the server, which acts on it only while it is working on a statement; between
+  two fetches of a cursor it is waiting for the client, and the cancel finds nothing to stop (a reading of what was
+  seen; its server's sources were not read). **So a cancel alone does not end a read by cursor:** the run's own
+  thread must also see that it was told to stop, between batches, and stop reading. That fits the proposal of D21 as
+  written (the second thread only signals; the run's thread does every read and write), and adds to it: the signal is
+  two things, the driver's cancel and a mark the run's thread reads.
+- **By default there is no read to cancel on three of them:** H2, PostgreSQL and MariaDB build the answer whole
+  before its first row (section 19), so a cancel during the send, the first table's, is the only one there is until
+  step 4.
+
+Not run: Trino (its server is not unpacked in this container) and MongoDB (not JDBC: the connector's own session;
+its cancel is to be read from the connector first).
+
+## 19. How each driver reads an answer: whole, or as a cursor (`probes/DriverHomework.java`, 2026-12-12)
+
+Step 4's homework ("one row of a table a driver: how it is made a cursor, run"). The same jars and servers as section
+18. 5,000,000 rows of a whole number and a text of about 47 characters (233,888,896 characters in all), read to the
+last row, under a heap of 96 MiB and of 1 GiB. Core today sets no fetch size and no property on any of them.
+
+| Database | Opened and read | Heap of 96 MiB | Heap of 1 GiB | First row after |
+|---|---|---|---|---|
+| H2 | as today | fails at the send: "Out of memory" (90108), no row | whole; 845 MiB of heap in use, 1,002 MiB resident | 2,773 ms |
+| H2 | a fetch size of 1,000 | the same failure: a fetch size changes nothing | | |
+| H2 | `LAZY_QUERY_EXECUTION=1` in the URL | whole | | 12 ms |
+| SQLite | as today | whole | | 2 ms |
+| PostgreSQL | as today | fails at the send: `OutOfMemoryError` | whole; 780 MiB of heap in use, 929 MiB resident | 2,955 ms |
+| PostgreSQL | a fetch size of 1,000, in autocommit | the same failure: the fetch size is not used | | |
+| PostgreSQL | a fetch size of 1,000, autocommit off | whole | | 313 ms |
+| MariaDB | as today | fails at the send: `OutOfMemoryError` | whole; 473 MiB of heap in use, 595 MiB resident | 1,330 ms |
+| MariaDB | a fetch size of 1,000 | whole | | 4 ms |
+
+- **SQLite is a cursor as it is.** Nothing to change.
+- **MariaDB becomes one with a fetch size alone.** No transaction, no property.
+- **PostgreSQL needs both a fetch size and autocommit off:** the fetch size in autocommit was run and is not used.
+  That is D10's question as the plan put it (a read inside a transaction, against `docs/TENET_CHARTER.md` A3), now
+  with the run behind it. Its first row still waits for the server (313 ms here: `generate_series` is built whole
+  there before the first fetch).
+- **H2 has a setting for it, not a fetch size:** `LAZY_QUERY_EXECUTION=1`. Not read yet, and to be read before it is
+  used: what H2's documentation says the setting excludes, and what a second statement on the connection does to a
+  lazy result that is still open (the test runner and the kept database reuse a connection).
+- **The heap the whole answers take** is three to four times the answer's characters (234 MB): 845, 780 and 473 MiB.
+  With step 2's eight queries at once that is the server's heap several times over, which is the case for step 4
+  apart from DuckDB's.
+- The "whole" runs under 96 MiB show only that the read fits; the heap in use there (63 to 66 MiB, sampled) is the
+  collector's slack, not the read's need.
+
+Not run: Trino. DuckDB: sections 6, 7 and 17.

@@ -18,7 +18,7 @@ public class StreamLateAfter {
                 while (rs.next()) { n++; }
                 System.out.println("  rows " + n);
                 t("rs.next again", rs::next);
-                t("rs.isStreamLateAfterLast", rs::isStreamLateAfterLast);
+                t("rs.isAfterLast", rs::isAfterLast);
                 t("rs.getWarnings", rs::getWarnings);
                 t("st.getWarnings", st::getWarnings);
                 t("c.getWarnings", c::getWarnings);

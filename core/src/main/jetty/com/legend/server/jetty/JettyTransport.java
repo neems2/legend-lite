@@ -63,7 +63,8 @@ import java.util.List;
  *   <li><b>A request's body:</b> {@link SizeLimitHandler}, {@link Transport.Limits#body} bytes on every route,
  *       refused as a 413 that names the limit. <b>Its headers:</b> Jetty's default, 8 KiB.</li>
  *   <li><b>Stop:</b> no new request is taken, those inside are waited for up to {@link Transport.Limits#stop}, then
- *       the connections are closed and the threads interrupted, which one line of the log says; the stop itself
+ *       the connections are closed and a thread still inside half a second later is interrupted. A wait that ran out
+ *       is said in one line on standard error; a wait of none is no wait run out, and says nothing. The stop itself
  *       returns either way. A transport stopped before it was started lets its port go.</li>
  * </ul>
  */
@@ -95,6 +96,10 @@ public final class JettyTransport implements Transport {
     private final QoSHandler control;
     private final Duration stopWait;
 
+    /** What the pool is given to stop once the connections are closed: half before its threads are interrupted,
+     *  half after. Jetty's own number after a wait that ran out. */
+    private static final Duration STOPPING = Duration.ofSeconds(1);
+
     private JettyTransport(Transport.Listen listen, Transport.Handler routes, List<String> runs, List<String> always)
             throws IOException {
         Transport.Limits limits = listen.limits();
@@ -109,6 +114,12 @@ public final class JettyTransport implements Transport {
         // health had no thread once both limits were full, on the shipped binary. With none, the pool's size is the
         // sum above and every thread of it serves the queue.
         pool.setReservedThreads(0);
+        // ONE WAY TO END THE THREADS STILL INSIDE (the second audit of this step, 2026-12-12, nit 4): once the
+        // connections are closed the pool is given a second to stop, half of it for its threads to end by themselves,
+        // then an interrupt, then the other half. After a wait that ran out that is Jetty's own number (Server.doStop:
+        // what is left of the wait, a second at least); with no wait asked (--stop-wait 0) Jetty leaves the pool its
+        // default, five seconds, so a stop told not to wait took 2.5 s to interrupt. A second in both.
+        pool.setStopTimeout(STOPPING.toMillis());
         this.server = new Server(pool);
 
         HttpConfiguration http = new HttpConfiguration();
@@ -215,17 +226,25 @@ public final class JettyTransport implements Transport {
 
     /**
      * Stopped: no new request taken, those inside waited for ({@link Transport.Limits#stop}), then the connections
-     * closed and the threads interrupted. A wait that elapses with a request still inside is this method's stated
-     * outcome, never a failure of the stop: Jetty has by then stopped the connector, closed the connections and
-     * interrupted the threads, and reports the elapsed wait by throwing; that is said in one line of the log and the
-     * stop returns, as the server's shutdown hook needs (the audit of this step, 2026-12-12, should-fix A: the hook
-     * ended the process with a stack trace whenever a query outlived the wait; at the JVM's own shutdown the JDK's
-     * logging may be closed already, and the line with it). A handler inside a native driver's
-     * call may not hear the interrupt; it then runs on, holding its database (as before this transport: the design's
-     * step 3 adds the cancel).
+     * closed and a thread still inside half a second later interrupted ({@link #STOPPING}). A wait that runs out
+     * with a request still inside is this method's stated outcome, never a failure of the stop: Jetty has by then
+     * stopped the connector, closed the connections and interrupted the threads, and reports the wait by throwing
+     * (a {@code TimeoutException}, the first failure of its stop, any other suppressed under it); the stop says so
+     * in one line and returns, as the server's shutdown hook needs (the audit of this step, 2026-12-12, should-fix A:
+     * the hook ended the process with a stack trace whenever a query outlived the wait). A handler inside a native
+     * driver's call may not hear the interrupt; it then runs on, holding its database (as before this transport: the
+     * design's step 3 adds the cancel).
+     *
+     * <p><b>The line is written to standard error, not to the log</b> (the second audit, 2026-12-12, should-fix 1):
+     * the server's one stop is the JVM's shutdown hook, and the JDK's logging closes its handlers in a hook of its
+     * own, which has run by the time a wait ends, so a line of the log was never seen from the shipped server. The
+     * server's own WARNING and NOTE lines are written the same way.
+     *
+     * <p><b>Any other failure of the stop is thrown,</b> one beside a wait that ran out included (the same audit's
+     * nit 5: Jetty hangs it on the wait's as suppressed, where it would have been taken for the wait).
      *
      * <p>A transport never started holds its port all the same (bound where it was made), and Jetty's stop of a
-     * server never started does nothing: the connector is closed here (the same audit's should-fix B).
+     * server never started does nothing: the connector is closed here (the first audit's should-fix B).
      */
     @Override
     public void stop() {
@@ -236,25 +255,17 @@ public final class JettyTransport implements Transport {
         try {
             server.stop();
         } catch (Exception failed) {
-            if (!elapsed(failed)) {
-                throw new IllegalStateException("the server's transport did not stop: " + failed.getMessage(), failed);
+            boolean ranOut = failed instanceof java.util.concurrent.TimeoutException;
+            if (ranOut) {
+                System.err.println("WARNING: stopped with requests still inside after the wait of "
+                        + stopWait.toSeconds() + " s (--stop-wait): their connections were closed and their threads"
+                        + " interrupted");
             }
-            Logs.stopped("stopped with requests still inside after the wait of " + stopWait.toSeconds()
-                    + " s (--stop-wait): their connections were closed and their threads interrupted");
-        }
-    }
-
-    /** Whether {@code failed} is Jetty's report that the wait for the requests inside elapsed. */
-    private static boolean elapsed(Throwable failed) {
-        for (Throwable t = failed; t != null; t = t.getCause()) {
-            if (t instanceof java.util.concurrent.TimeoutException) {
-                return true;
-            }
-            if (t.getCause() == t) {
-                break;
+            Throwable other = ranOut ? (failed.getSuppressed().length == 0 ? null : failed.getSuppressed()[0]) : failed;
+            if (other != null) {
+                throw new IllegalStateException("the server's transport did not stop: " + other.getMessage(), failed);
             }
         }
-        return false;
     }
 
     @Override
@@ -415,8 +426,22 @@ public final class JettyTransport implements Transport {
         }
 
         private static IOException stalled(IOException failed) {
-            return elapsed(failed) ? new IOException("the body of the request stopped coming, and the wait for it"
+            return idledOut(failed) ? new IOException("the body of the request stopped coming, and the wait for it"
                     + " ended (--write-stall)", failed) : failed;
+        }
+
+        /** Whether a read of the body failed on the connection's idle timeout: Jetty's {@code TimeoutException},
+         *  as the failure or among its causes. */
+        private static boolean idledOut(Throwable failed) {
+            for (Throwable t = failed; t != null; t = t.getCause()) {
+                if (t instanceof java.util.concurrent.TimeoutException) {
+                    return true;
+                }
+                if (t.getCause() == t) {
+                    break;
+                }
+            }
+            return false;
         }
 
         @Override

@@ -8,7 +8,7 @@ public class StreamLateChunked {
         for (String url : new String[] {"jdbc:duckdb:", "jdbc:duckdb:;jdbc_stream_results=true"}) {
             try (Connection c = DriverManager.getConnection(url); PreparedStatement ps = c.prepareStatement(q)) {
                 long n = 0;
-                try (DuckDBStreamLateChunkedResult r = ps.unwrap(DuckDBPreparedStatement.class).query()) {
+                try (DuckDBChunkedResult r = ps.unwrap(DuckDBPreparedStatement.class).query()) {
                     while (r.nextChunk()) { n += r.chunk().rowCount(); }
                     System.out.println(url + " chunked read all " + n);
                 } catch (Exception e) {
