@@ -874,6 +874,13 @@ The largest step and the least certain. It starts only after the user's go on 8a
   - **the spike branch:** the binding's sessions under `//core:core_tests_server`, `//core:core_tests_exec` and the
     scorecard, never merged: every class that fails, listed, and the scorecard's rows.
   - Bring the user the inventory, the spike's list and numbers, and a size for 8b to 8f: **go or no-go (D16).**
+  - **The reading half is done** (2026-12-12; `STEP8A_INVENTORY.md`, summarised in `HOMEWORK.md` 20). The binding
+    has no streamed read, takes a null chunk for the end without asking for the error (the pinned driver's own
+    fault, `HOMEWORK.md` 17), reads no DuckDB vector (a decoder from Arrow to core's cells has to be written)
+    and lacks three binds; set-up, loads, transactions and cancel need nothing. The tests: 456 sites, 328 of
+    them handing the product a connection that is the product's own (one root), 21 that need JDBC itself. Sizes:
+    the decode, the sessions and the tests are each large. Not done: the spike branch, and the timestamp
+    export's run (D20).
 - **8b, the batch seam, for every database:** `Statements` hands on a whole batch; JDBC fills primitive columns a
   column at a time (no `ArrayList` a row). Measured on the scorecard's allocation rows, whose pins move down.
 - **8c, the binding moves out:** `warehouse/.../server/duck/` becomes a module of its own (as `//arrow_ipc` moved out
@@ -947,7 +954,7 @@ without TLS and Python's `requests` among them); Arrow Flight SQL as a door.
 | D13 | step 6 | The "busy" answer on lite's door, and a bound on the wait for a kept database that is lent (#165's record: such requests "take turns, as on main") | 503 with `Retry-After`, after a short wait whose number is theirs; a named answer a client can retry, not P0's 30 s refusal as `internal` |
 | D14 | step 6 | PR #217: adopt the contributor's design, or build this plan's keeper | This plan's keeper (one for every host, no jar), with #217's measurements and idle close; one recommendation per ask at the step |
 | D15 | step 7 | The end-of-answer status on lite's door | #171's: a JSON closing field, an Arrow trailer after the end marker; a failed answer also cut |
-| D16 | step 8 | Go or no-go on DuckDB through its C library, on 8a's findings | To be recommended from the findings |
+| D16 | step 8 | Go or no-go on DuckDB through its C library, on 8a's findings | To be recommended from the findings. **The reading half (2026-12-12, `HOMEWORK.md` 20)** sizes it: the decode from Arrow to core's cells, the sessions for the platform's engine and the tests (328 sites on one root) are each large; the binding itself needs little (a streamed read with its error check, three binds). The spike's list and numbers are still owed before the recommendation |
 | D17 | step 8 | Where the C binding lives under `REFLECTION_BANNED`, and its one class that finds its own methods by name (`AuthenticatedUser`, the warehouse's callbacks): is that reflection in their sense | Outside the judged jars, with its own narrow rule (downcalls alone, no Java member looked up by name); that class stays in the warehouse |
 | D18 | step 8 | Shipping DuckDB's native library with the server | Beside the jar by default, a flag to override |
 | D19 | now, from step A's audit and the baseline | The scorecard's concurrency row (`arrow.concurrent_x100`: four requests at once, their time over the same four one after another, times 100; 100 is a server that answers one at a time) reads 50 to 56 on GitHub's runner against its limit of 57 (pinned at 50, with 15% of room). **The baseline (`HOMEWORK.md` 13) says why:** that runner has 4 processors on 2 cores, a request is one thread's work, and the raw JDBC read with no server reads 52 and 58 there, the second above the product's own limit, so the gate sits on the machine's floor; and the ratio should rise as the read gets cheaper (DuckDB's Arrow export reads 58 to 63 in the container and 69 and 75 on the runner while moving six to eight times the rows), so step 8 would be likely to fail it by succeeding | **Ruled 2026-12-12: (b), reported and not gated.** The user, shown section 6's last table, whose row for this ratio says "none; stop gating it": "Agree with table" (section 3's last entry). Asked first the same day: "6 what is the concurrency row do", then "What does the number in the concurrency row mean" and the question that became the baseline. The three ways put to them: (a) keep it gated, pinned at the old plan's target, 60 (its limit 69); (b) report it without a gate, as speed is; (c) leave it, and accept a nightly that can go red on noise. **Recommended since the baseline: (b)**, with what the row guarded asked without a clock by step 2's test (a second request finishes while the first is held), and rows a second at four at once reported beside its floor (D24). Until the baseline the recommendation was (a): against a floor of 52 to 58 a limit of 69 has room today, and none once step 8 lands. The gate comes off in a PR of its own, as step A's did for speed |
@@ -1009,7 +1016,7 @@ pin of `OneEqualityLedgerTest` or `OneSeamLedgerTest` rising, a known red.
 | 5. Every format streamed | | needs step 0 only. PR #259 (the contributor's, draft, 2026-12-12) builds JSON's streaming on both doors from #171's order of work: section 4 | |
 | 6. Kept databases, "busy" | | | |
 | 7. The end of an answer | | | |
-| 8. The batch seam, DuckDB by C | | 8a may start any time; the rest waits on D16 | |
+| 8. The batch seam, DuckDB by C | | 8a's reading half done (`STEP8A_INVENTORY.md`, `HOMEWORK.md` 20; in the follow-up to #270): three large pieces (the decode, the sessions, the tests). Its spike branch not started; the rest waits on D16 | 2026-12-12 |
 
 ## 12. Traps already found
 

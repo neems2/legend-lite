@@ -1001,3 +1001,65 @@ last row, under a heap of 96 MiB and of 1 GiB. Core today sets no fetch size and
   collector's slack, not the read's need.
 
 Not run: Trino. DuckDB: sections 6, 7 and 17.
+
+## 20. Step 8a's reading half: what stands between core's DuckDB and the C binding (`STEP8A_INVENTORY.md`, 2026-12-12)
+
+Section 10 counted; this reads. Core's every use of DuckDB through JDBC set against what the warehouse's binding
+(`warehouse/.../server/duck/`, 13 files, 2,223 lines) declares, and every test that holds DuckDB, sorted. Read at
+`98570429ad`, nothing run; the whole inventory, with file and line for each claim, is `STEP8A_INVENTORY.md` beside
+this file.
+
+**What the binding lacks for core:**
+
+- **A streamed read.** It runs `duckdb_execute_prepared`, which builds the answer whole; none of the streaming or
+  pending calls is declared. And where it reads chunks it takes a null chunk as the end without asking
+  `duckdb_result_error`, so a streamed read through it would end short and silent on a late failure, exactly as the
+  pinned JDBC driver does (section 17). Both are a handful of lines; the second needs section 17's test.
+- **A decode.** The binding reads no DuckDB vector: it exports each chunk to Arrow and copies it into a type of the
+  warehouse's own. Core decodes by the driver's Java classes (`JdbcDecode`, 684 lines, 14 kinds of slot). A decoder
+  from Arrow buffers to core's cells does not exist and is the largest piece; one behaviour it must keep or replace
+  on purpose is that a text slot today is Java's `toString()` of the driver's object for most types.
+- **Three binds:** a decimal, a date, and a list (for `= ANY(?)`), all through one call it does not declare
+  (`duckdb_bind_value`).
+- **An error's record:** core's is built on `SQLException` and its SQLSTATE; the binding's failure has a kind and a
+  message.
+- **Nothing** for the session's set-up (two `SET` statements), loads (statements, and `read_csv(?)` with a bound
+  path; no Appender anywhere), transactions (the driver itself sends `BEGIN`, `COMMIT`, `ROLLBACK` as SQL), cancel
+  (the binding has `duckdb_interrupt`; core has none today), JSON cells (text). Core hands DuckDB no callback.
+
+**The tests.** 456 call sites (335 of `TestBackends.platform`/`platformFile`, 121 of `TestSessions.over`):
+
+| What the site does | Sites |
+|---|---|
+| Opens no connection (the dialect, the type, a plan only) | 71 |
+| Runs SQL only, to set up or inspect | 36 |
+| Hands the connection to the product | 328 |
+| Needs JDBC itself | 21, in 12 files |
+
+The 328 are one root, not 328 places: a platform test's connection is the product's own (`TestBackend.open()` returns
+what `DuckDbConnector.openPrivate` returns). At least 33 of them put fixture SQL on that connection first: the
+two-copies trap's cases. Of the 21, six files use only JDBC's transaction calls and could be re-spelled as
+statements; six observe or test JDBC itself. Outside those three calls: 237 uses of the other `TestBackends` doors
+in 107 files, 25 test files that write `jdbc:duckdb` out, a test backend built on the driver's `duplicate()`, and
+fixtures seeded through typed JDBC binds.
+
+**Sizes** (the inventory's part C):
+
+| Step | Piece | Size |
+|---|---|---|
+| 8b | The batch seam, every database | medium |
+| 8c | The binding moved out; one DuckDB version; the missing binds | medium, small, small |
+| 8c | The streaming calls and the null-chunk check | small in lines, high in risk |
+| 8d | The Arrow-backed batch and the decode | **large** |
+| 8e | The connector and sessions (DuckDB is the platform's engine; loads are refused on the seam MongoDB uses) | **large** |
+| 8e | The tests | **large** |
+| 8e | Error records | medium |
+| 8f | The native library ships | medium |
+
+**Not established by reading,** so the spike's to run: what the export gives for `TIMESTAMP` and `TIMESTAMP_NS` on
+the pinned library (D20); which streaming entry point the pinned library supports; whether `duckdb_result_error`'s
+text is the driver's message; the width and scale of a bare decimal bind; which extensions the shipped library
+carries; whether exec ever sends a statement while a result is still being read.
+
+**What it says for D28.** The cursor that the C library would give DuckDB sits behind three large pieces. It is not
+a near way to bound DuckDB's memory.
