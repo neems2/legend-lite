@@ -520,6 +520,8 @@ final class TransportLimitsTest {
         private final CountDownLatch go = new CountDownLatch(1);
         private final AtomicInteger inside = new AtomicInteger();
         private final AtomicInteger interrupted = new AtomicInteger();
+        /** When the interrupt was heard ({@link System#nanoTime}), 0 before it. */
+        private final java.util.concurrent.atomic.AtomicLong interruptedAt = new java.util.concurrent.atomic.AtomicLong();
 
         Holding(String prefix) {
             this.prefix = prefix;
@@ -538,6 +540,7 @@ final class TransportLimitsTest {
                 return go.await(60, TimeUnit.SECONDS) ? new LiteV1Api.Answer(200, "let go")
                         : new LiteV1Api.Answer(500, "never let go");
             } catch (InterruptedException e) {
+                interruptedAt.set(System.nanoTime());
                 interrupted.incrementAndGet();
                 Thread.currentThread().interrupt();
                 return new LiteV1Api.Answer(500, "interrupted");
@@ -661,15 +664,28 @@ final class TransportLimitsTest {
                 assertTrue(cut.getCause() instanceof java.io.UncheckedIOException, String.valueOf(cut.getCause()));
             }
             assertEquals(List.of("WARNING: stopped with requests still inside after the wait of 1 s (--stop-wait):"
-                    + " their connections were closed and their threads interrupted"), stops(said),
+                    + " their connections were closed and an interrupt sent to their threads"), stops(said),
                     "one line, on standard error (the JDK's logging is closed in the shutdown that stops a server)");
-            assertEquals(1, stuck.interrupted.get(), "the thread inside was interrupted");
+            assertEquals(1, heard(stuck), "the thread inside was sent an interrupt");
             org.junit.jupiter.api.Assertions.assertThrows(IOException.class,
                     () -> Http.post(port, "/test/stuck", "", null), "no request is taken after the stop");
         } finally {
             System.setErr(standardError);
             stuck.go.countDown();
         }
+    }
+
+    /**
+     * How many interrupts the route heard, waited for up to ten seconds: the stop returns once the pool's threads end
+     * or its second runs out, and on a slow machine the thread may still be on its way out (the follow-up's audit,
+     * 2026-12-12, nit 1).
+     */
+    private static int heard(Holding route) throws InterruptedException {
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (route.interrupted.get() < 1 && System.nanoTime() < until) {
+            Thread.sleep(10);
+        }
+        return route.interrupted.get();
     }
 
     /** The lines of a stop among what was written to standard error. */
@@ -704,12 +720,12 @@ final class TransportLimitsTest {
             assertEquals(1, stuck.inside.get(), "the request is inside");
             long t0 = System.nanoTime();
             stopping.server().stop();   // throws nothing
-            long stopped = System.nanoTime() - t0;
-            assertEquals(1, stuck.interrupted.get(), "the thread inside was interrupted before the stop returned");
+            assertEquals(1, heard(stuck), "the thread inside was sent an interrupt");
+            long toInterrupt = stuck.interruptedAt.get() - t0;
             // half a second to the interrupt; Jetty's pool's default would be 2.5 s (the bound leaves room for a
-            // slow machine and still tells the two apart)
-            assertTrue(stopped < TimeUnit.MILLISECONDS.toNanos(2_300), "the stop did not wait, ms: "
-                    + stopped / 1_000_000);
+            // slow machine and still tells the two apart; it times the interrupt itself, not the stop's return)
+            assertTrue(toInterrupt < TimeUnit.MILLISECONDS.toNanos(2_300), "the stop did not wait, ms to the"
+                    + " interrupt: " + toInterrupt / 1_000_000);
             try {
                 Http.Response got = answer.get(20, TimeUnit.SECONDS);
                 assertFalse(got.status() == 200 && got.complete(), "a cut request is answered by no whole answer");

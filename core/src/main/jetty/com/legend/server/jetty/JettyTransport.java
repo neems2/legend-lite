@@ -63,7 +63,7 @@ import java.util.List;
  *   <li><b>A request's body:</b> {@link SizeLimitHandler}, {@link Transport.Limits#body} bytes on every route,
  *       refused as a 413 that names the limit. <b>Its headers:</b> Jetty's default, 8 KiB.</li>
  *   <li><b>Stop:</b> no new request is taken, those inside are waited for up to {@link Transport.Limits#stop}, then
- *       the connections are closed and a thread still inside half a second later is interrupted. A wait that ran out
+ *       the connections are closed and a thread still inside half a second later is sent an interrupt. A wait that ran out
  *       is said in one line on standard error; a wait of none is no wait run out, and says nothing. The stop itself
  *       returns either way. A transport stopped before it was started lets its port go.</li>
  * </ul>
@@ -96,8 +96,9 @@ public final class JettyTransport implements Transport {
     private final QoSHandler control;
     private final Duration stopWait;
 
-    /** What the pool is given to stop once the connections are closed: half before its threads are interrupted,
-     *  half after. Jetty's own number after a wait that ran out. */
+    /** What the pool is given to stop once the connections are closed: half before its threads are sent an
+     *  interrupt, half after. Jetty's own number after a wait that ran out; after a wait that ended early Jetty gives
+     *  the pool what is left of the wait instead, and no request is inside by then. */
     private static final Duration STOPPING = Duration.ofSeconds(1);
 
     private JettyTransport(Transport.Listen listen, Transport.Handler routes, List<String> runs, List<String> always)
@@ -118,7 +119,9 @@ public final class JettyTransport implements Transport {
         // connections are closed the pool is given a second to stop, half of it for its threads to end by themselves,
         // then an interrupt, then the other half. After a wait that ran out that is Jetty's own number (Server.doStop:
         // what is left of the wait, a second at least); with no wait asked (--stop-wait 0) Jetty leaves the pool its
-        // default, five seconds, so a stop told not to wait took 2.5 s to interrupt. A second in both.
+        // default, five seconds, so a stop told not to wait took 2.5 s to interrupt. A second in both. (After a wait
+        // that ended early, every request done, Jetty gives the pool what is left of the wait: nothing is inside to
+        // interrupt; the follow-up's audit, nit 2.)
         pool.setStopTimeout(STOPPING.toMillis());
         this.server = new Server(pool);
 
@@ -226,7 +229,7 @@ public final class JettyTransport implements Transport {
 
     /**
      * Stopped: no new request taken, those inside waited for ({@link Transport.Limits#stop}), then the connections
-     * closed and a thread still inside half a second later interrupted ({@link #STOPPING}). A wait that runs out
+     * closed and a thread still inside half a second later sent an interrupt ({@link #STOPPING}). A wait that runs out
      * with a request still inside is this method's stated outcome, never a failure of the stop: Jetty has by then
      * stopped the connector, closed the connections and interrupted the threads, and reports the wait by throwing
      * (a {@code TimeoutException}, the first failure of its stop, any other suppressed under it); the stop says so
@@ -257,9 +260,11 @@ public final class JettyTransport implements Transport {
         } catch (Exception failed) {
             boolean ranOut = failed instanceof java.util.concurrent.TimeoutException;
             if (ranOut) {
+                // "an interrupt sent", not "interrupted": a thread inside a native call may not hear it and runs on
+                // (the follow-up's audit, 2026-12-12, nit 3)
                 System.err.println("WARNING: stopped with requests still inside after the wait of "
-                        + stopWait.toSeconds() + " s (--stop-wait): their connections were closed and their threads"
-                        + " interrupted");
+                        + stopWait.toSeconds() + " s (--stop-wait): their connections were closed and an interrupt"
+                        + " sent to their threads");
             }
             Throwable other = ranOut ? (failed.getSuppressed().length == 0 ? null : failed.getSuppressed()[0]) : failed;
             if (other != null) {

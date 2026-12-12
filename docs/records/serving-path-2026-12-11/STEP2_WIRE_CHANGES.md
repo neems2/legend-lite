@@ -51,8 +51,9 @@ or how long a connection lives and never in what a route answers:
   JDK's server did after its own wait, and says so in one line on standard error (not the log: the server's only
   stop is the JVM's shutdown, Ctrl-C or SIGTERM, where the JDK's logging is closed before a line of it could be
   written; the second audit's should-fix 1, fixed in the follow-up to #270). A thread still inside half a second
-  after the connections close is interrupted; with `--stop-wait 0` that is half a second after the signal, and
-  nothing is said.
+  after the connections close is sent an interrupt (a thread inside a native driver's call may not hear it, and
+  runs on until step 3's cancel); with `--stop-wait 0` that is half a second after the signal, and nothing is
+  said.
 
 ## ServerWireTest: every changed line
 

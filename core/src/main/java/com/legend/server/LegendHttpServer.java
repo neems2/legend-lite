@@ -783,8 +783,8 @@ public class LegendHttpServer {
               --max-body MIB      the most a request's body may be, in MiB; one over it is refused, a 413 (64 by
                                   default; 1 to 2047)
               --stop-wait SECONDS how long a stop waits for the requests inside; after it (at once at 0) their
-                                  connections are closed and a thread still inside half a second later is
-                                  interrupted; a wait that ran out is said on standard error (10 by default; 0
+                                  connections are closed and a thread still inside half a second later is sent
+                                  an interrupt; a wait that ran out is said on standard error (10 by default; 0
                                   to 3600)
             Environment: LEGEND_LITE_BIND (the listen address, loopback by default), LEGEND_LITE_ALLOWED_ORIGINS (the
             pages beside loopback that may call it), LEGEND_LITE_SOURCE_DIRS (as

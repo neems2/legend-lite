@@ -855,7 +855,8 @@ machine of section 15 (4 processors), with `bazel-bin/core/server 18473 --max-qu
   10 s the same line and 10.5 s; at 0 no line, and the JVM is gone after 0.5 s (1.0 s with a handler that ignores
   its interrupt), where it was 2.5 s and 5 s. The line is written to standard error, as the server's own WARNING
   and NOTE lines are; the pool is given one second to stop in both cases (half before the interrupt, half after),
-  which is Jetty's own number after a wait that ran out.
+  which is Jetty's own number after a wait that ran out. Since the follow-up's audit (2026-12-12, nit 3) the line
+  ends "an interrupt sent to their threads", not "their threads interrupted": the uninterruptible run shows a thread may not hear it.
 - **Section 15's probe** (`probes/KneeProbeTest.java`) names the limits as they were when it ran
   (`JettyTransport.Limits`, `JettyTransport.maker`); they are core's `Transport.Limits` since, carried in
   `Transport.Listen`. Its rows "limit of 4 inside" were the build's default on that machine when it ran; since

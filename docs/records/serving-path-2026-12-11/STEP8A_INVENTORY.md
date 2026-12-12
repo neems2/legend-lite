@@ -15,8 +15,9 @@ Path shorthand: `W/` = `warehouse/src/main/java/com/legend/warehouse/server/duck
 `core/src/main/java/com/legend/sql/dialect/AnsiSqlRenderer.java`; `P` =
 `core/src/main/java/com/legend/executionplan/ExecutionPlan.java`; `T/` = `core/src/test/java/com/legend/`.
 
-HOMEWORK.md section 10, re-checked here and still true: the product names `jdbc:duckdb` only in
-`E/DuckDbConnector.java:35` (file) and `:51` (in-memory); `org.duckdb` is imported in the product only by
+HOMEWORK.md section 10, re-checked here and still true: the product's code names `jdbc:duckdb` only in
+`E/DuckDbConnector.java:35` (file) and `:51` (in-memory), and two javadoc comments in
+`core/src/main/java/com/legend/sql/dialect/DuckDb.java` (`:180`, `:185`) mention it; `org.duckdb` is imported in the product only by
 `core/src/main/duckdb/com/legend/exec/DuckDbCells.java:6`; no `Appender`, `setFetchSize`, `setQueryTimeout`,
 `Statement.cancel`, `jdbc_stream_results` or `duckdb_interrupt` in `core/src/main`.
 
