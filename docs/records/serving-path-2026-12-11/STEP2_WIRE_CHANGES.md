@@ -34,15 +34,21 @@ Not a pin, new with the transport: its own refusals (a body over 64 MiB: 413; a 
 are Jetty's error handler's, plain text by default (`HTTP ERROR 413 ...`), with no CORS headers.
 
 **Added after "4 - okay", so not covered by it** (the limits as rebuilt on the user's question of 2026-12-12: D4,
-`PLAN.md` section 3; no pin changed, and no status or body). Two things a client can notice, both in how long a
-request waits and never in what it is answered:
+`PLAN.md` section 3; no pin changed, and no status or body). What a client can notice, in how long a request waits
+or how long a connection lives and never in what a route answers:
 
-- **Fewer queries inside at once by default on most machines:** the processors, where the first build and P0 ran
-  `max(8, 2 x cores)` (4 in place of 8 on 4 processors; 2 in place of 8 on 2). One over the limit waits, as before;
-  `--max-queries N` sets it.
 - **The other routes have a limit of their own:** compile, plan, the LSP and the stores run the processors' count at
   once (4 at least), and one over it waits where before it queued for a thread behind the queries; `--max-control N`
-  sets it. `/health` is under neither limit.
+  sets it. `/health` is under neither limit. (The queries' default is `main`'s again, twice the processors and 8 at
+  least, since the first audit: `PLAN.md` section 3. Between the two it was the processors.)
+- **A connection with no request on it is closed after the write stall's time** (20 s by default; the first audit's
+  nit 2): the transport's one idle timeout is the write stall, so `--write-stall` sets this too. Under the JDK's
+  server an idle connection was kept for its own default, 30 s. A client that keeps connections open reconnects.
+- **A request whose body stops coming is ended after as long:** a route that reads its body throws and is answered
+  by nothing (the contract), and the LSP's route, which answers its own failures, says so in a 500. Under the JDK's
+  server such a request held its handler until the client closed.
+- **A stop whose wait elapses** (`--stop-wait`, 10 s) closes the connections of the requests still inside, as the
+  JDK's server did after its own wait, and says so in one line of the log.
 
 ## ServerWireTest: every changed line
 

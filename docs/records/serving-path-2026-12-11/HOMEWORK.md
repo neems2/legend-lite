@@ -794,7 +794,9 @@ machine of section 15 (4 processors), with `bazel-bin/core/server 18473 --max-qu
 
 - **The limits in force, said at the start** (standard output): `Limits: 3 queries at once (--max-queries), 4 other
   requests (--max-control), a body of 8 MiB at most (--max-body), a stop that waits 10 s (--stop-wait); 4
-  processors`. With no flag the first number is 4, the processors.
+  processors`. With no flag the first number was 4, the processors, in that build; it is 8 since the first audit
+  (`max(8, 2 x cores)`, `main`'s number: `PLAN.md` section 3), and the line then reads `Limits: 8 queries at once
+  (--max-queries), 4 other requests (--max-control), ...`.
 - **The provider by its service file** (standard error, whole, the JVM's own two "Picked up" lines and the server's
   note on `--sources` aside): slf4j prints nothing of its own, neither section 11's three warnings nor the one line
   the property cost; Jetty's lines and each request's line arrive on the JDK's logger, one line each.
@@ -816,6 +818,72 @@ machine of section 15 (4 processors), with `bazel-bin/core/server 18473 --max-qu
 - **Both limits full, `/health` answers:** `TransportLimitsTest`, at 2 and 2: two queries inside and six waiting, two
   of another route inside and four waiting, and twenty health checks each answered at once; the queries then let go
   all run while the other routes' line still stands.
+- **And at larger limits, since the first audit** (`PLAN.md` section 3; 2026-12-12). The audit held every slot of
+  both limits on the shipped binary with requests whose body never comes (its script, kept as
+  `probes/shipped_starve.py.txt`) and asked for `/health`: answered on 4 and 5 processors, and unanswered in 8 s from 6
+  processors up or with `--max-queries 8` or more, because Jetty by default parks `max(1, ceilPow2(min(processors,
+  threads / 8)))` of the pool's threads for itself and a parked thread serves no job of the pool's queue. With
+  `setReservedThreads(0)`, the same script on the rebuilt binary (`-XX:ActiveProcessorCount=N`, `--write-stall 29`):
+
+  | Processors | Flags | Held inside | `/health` with both limits full, three checks |
+  |---|---|---|---|
+  | 4 | none | 8 queries, 4 others | 200 in 3, 3, 1 ms |
+  | 6 | none | 12 queries, 6 others | 200 in 3, 2, 1 ms |
+  | 8 | none | 16 queries, 8 others | 200 in 3, 2, 1 ms |
+  | 4 | `--max-queries 16` | 16 queries, 4 others | 200 in 3, 2, 1 ms |
+  | 16 | none | 32 queries, 16 others | 200 in 3, 2, 2 ms |
+
+  `TransportLimitsTest.healthAnswersWithBothLimitsFullHoweverLargeTheLimits` holds 16 and 16 inside with 8 more of
+  each waiting, then asks 20 times in turn and 32 times at once; with the fix taken out it fails where the waiting
+  lines should form (3 of 8 waiting: new connections get no thread).
+- **A stop whose wait elapses** (`aStopWhoseWaitElapsesReturns`: a wait of 1 s, one route blocked): the stop returns
+  after the wait, the request is cut, the port is let go, and the log has the one line "stopped with requests still
+  inside after the wait of 1 s (--stop-wait): their connections were closed and their threads interrupted". Not run
+  on the binary under SIGTERM with a query computing (the one run made held a request reading its body, which Jetty
+  closes at once on a stop: exit after 65 ms, no stack trace).
 - **Section 15's probe** (`probes/KneeProbeTest.java`) names the limits as they were when it ran
   (`JettyTransport.Limits`, `JettyTransport.maker`); they are core's `Transport.Limits` since, carried in
   `Transport.Listen`. Its rows "limit of 4 inside" are this build's default on that machine.
+
+## 17. A streamed DuckDB read whose query fails late (`probes/StreamLate*.java`, 2026-12-12)
+
+Step 4's first try: the driver's `jdbc_stream_results=true` on every DuckDB connection core opens (the URL's suffix
+`;jdbc_stream_results=true` works as the property does), with a test of the step's own through `PlanRunner.stream`:
+a statement that fails at its row 5,000,000, whose first rows must reach the writer before the typed failure does.
+The test failed: no failure came at all. Then, with the driver's jar alone (`duckdb_jdbc`, one JVM a run, JDK 25):
+
+**The win, again** (`probes/StreamProbe.java`; 10,000,000 rows by 5 columns, `-Xmx512m`): the first row at 613 ms and
+681 MB resident at the peak by default; 7 to 8 ms and 216 to 218 MB streamed, by the property or by the URL; the read
+takes as long either way (5.3 to 6.1 s). Section 6's numbers, on another table.
+
+**The failure** (`probes/StreamLate.java`; `SELECT CASE WHEN i = 5000000 THEN error('met late') ELSE CAST(i AS
+VARCHAR) END FROM range(10000000) t(i)`, and the same with a cast that fails at that row):
+
+| Driver | Mode | What the read does |
+|---|---|---|
+| 1.5.6.0 (pinned) | default | `executeQuery` throws "Invalid Input Error: met late"; no row is read |
+| 1.5.6.0 (pinned) | streamed | `next()` returns false after 4,935,680 rows; nothing is thrown |
+| 2.0.1.0 | streamed | `next()` throws "Invalid Input Error: met late" (`DuckDBNative.duckdb_jdbc_fetch`) |
+
+- **Why, on 1.5.6.0** (read from its classes): `DuckDBResultSet.next()` takes an empty chunk from the native fetch as
+  the end and sets `finished`; the engine's fetch returns no chunk on a failure and keeps the error on the result,
+  which the driver never asks for.
+- **Nothing in JDBC says so afterwards** (`probes/StreamLateAfter.java`, on a plain and on a prepared statement): a
+  second `next()` is false; `Statement.getWarnings()` and `Connection.getWarnings()` are null; `getMoreResults()` is
+  false; `getUpdateCount()` is -1; `close()` succeeds; the next statement on the connection answers. `ResultSet`'s
+  own `getWarnings()` and `isAfterLast()` are not supported.
+- **The driver's chunked results** (`DuckDBPreparedStatement.query()`, `DuckDBChunkedResult`;
+  `probes/StreamLateChunked.java`) end the same way, short and silent, with or without the property, on 1.5.6.0
+  (4,937,728 rows) and on 2.0.1.0 (4,587,520 and 4,395,008): `nextChunk()` reads `duckdb_fetch_chunk`'s null as
+  the end, and `checkError()`, which asks `duckdb_result_error`, is private to the driver's package and called only
+  when the result is made.
+- **The C library reports it**: the two functions above are its own (`duckdb_fetch_chunk`, then
+  `duckdb_result_error` on a null chunk), and the warehouse's binding declares both
+  (`warehouse/.../duck/Duck.java`). Step 8's read asks after every null chunk.
+- **Versions** (Maven Central, 2026-12-12): `duckdb_jdbc` 1.5.6.0 is the last 1.5; then 2.0.0.0, 2.0.0.1, 2.0.1.0.
+  2.0.1.0 was run for these two probes only; no test of lite's has run on it.
+
+So the switch cannot be turned on with the pinned driver: a query that fails after its first chunk (a division, a
+cast, a `fail()` in a late row) would be answered as a whole, shorter result. The change is parked as
+`probes/step4-streamed.diff` (the connector's two openings, the test, `ConnectorsTest`'s pinned URL), for the day
+the driver under it raises the failure. `PLAN.md` D28.
