@@ -308,7 +308,7 @@ and `//compatibility/test-runner:guardrails` on variant B, with the binding's co
 | Row | JDBC (main's code) | Variant A | Pin, and the limit that gates it on Linux x86-64 only (reported on macOS) |
 |---|---|---|---|
 | `arrow.first_byte_x100` | 2 | 5 | pin 10, limit 12 |
-| `arrow.speed_x100` | 130 | **57** | no pin: reported (P2's target: 130 or less) |
+| `arrow.speed_x100` | 130 | **57** | no pin: reported (P2's target of 130 or less is against another reference, below) |
 | `arrow.concurrent_x100` | 33 | 28 | pin 50, limit 57 |
 | `arrow.run_ahead_x100` | 4 | 3 | pin 25, limit 27 |
 
@@ -316,6 +316,9 @@ and `//compatibility/test-runner:guardrails` on variant B, with the binding's co
   through DuckDB's JDBC in both runs (`TestBackends.platformFile` uses `DriverManager`). So on the binding, the
   served answer took 57% of JDBC's own read of the same rows, against 130% today. The served answer still goes
   through the facade's boxed values and today's row seam.
+- P2's target, 130 or less, takes lite's ADBC pull as its reference, not JDBC's read
+  (`docs/gates/log/2026-12-12-the-arrow-scorecard-s-speed-row-reported-not-gated.md`). So 57 here does not meet or miss
+  it: the two measure against different reads.
 - One run each on macOS arm64. Timing rows gate on Linux x86-64 only, and their spread between runs is wide
   (`PLAN.md` section 6). So these figures are a direction, not a measurement to pin.
 - In that run the raw read's DuckDB (JDBC's copy) and the product's (the binding's) were two engines whenever both
@@ -402,7 +405,8 @@ P1's records are on `rafaelbey/legend-lite` `claude/arrow-p1-spikes` (`docs/reco
 
   HOMEWORK 6's JDBC figures are lower (718-719 MB by default, 293-294 MB streamed), in part because they are Linux's
   `/proc` figures, from another machine. On macOS the peak also counts freed pages that can be reused (S6's note).
-  Compare within one table only.
+  Compare within one table only. The PR's independent audit ran `CProbe` again: 168 MB
+  streamed and 622-625 MB materialized, about 95 MB below these, in the same direction.
 - **Every array, schema and stream released exactly once:** S1 measured it on ADBC. The spike's facade releases each
   chunk once in a `finally`, but it was not counted on this route. 8d needs that leak witness, and S1's README asks
   for a longer one on Linux.
