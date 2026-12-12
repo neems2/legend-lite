@@ -239,14 +239,16 @@ Pool's per-key settings are a pool's, not a key's, and lends slots as step 1 doe
 **What a request sees:** the same answers as today, with no connect when a kept connection is lent, but for what a kept
 connection holds from its connect and from its driver. Today each request connects anew and meets the database as it is
 then. A kept connection keeps what it was given when it connected, and what its driver caches on it, until it closes:
-and it closes only when idle 10 minutes, a failed run or a failed check, so one lent at least every 10 minutes is never
-closed. Each case below was shown by round 8's audit on Postgres 17.12 with PgJDBC 42.7.13, lite's pin (the cached plan
-through `ProductRun`, on one held connection standing in for a kept one; the others by raw JDBC), unless it says
-otherwise; each is for the owner to rule (item 9):
-- **A default changed on the database or role.** Lite's SQL names a table without its schema (`FROM t AS "t0"`), and the
-  Postgres target's session statements pin only `SET TimeZone='UTC'`. After the database's owner changes its default
-  `search_path` (`ALTER DATABASE ... SET search_path`), a new connection reads the new schema's table and a kept one
-  goes on reading the old one's.
+and it closes only when idle 10 minutes, after a failed run or check, when given back inside a transaction or holding a
+raise, or when given back past the 8 kept, so one lent at least every 10 minutes and given back clean may never close.
+Each case below was shown by round 8's audit on Postgres 17.12 with PgJDBC 42.7.13, lite's pin (the cached plan and the
+`search_path` through `ProductRun`, on one held connection standing in for a kept one; the login by raw JDBC), and by
+round 9's where it says so; each is for the owner to rule (item 9):
+- **A default changed on the database or role.** Lite's SQL names a table declared outside a schema without one (`FROM t
+  AS "t0"`; a schema's table is written `s.t`, which a `search_path` change does not reach), and the Postgres target's
+  session statements pin only `SET TimeZone='UTC'`. After the database's owner changes its default `search_path` (`ALTER
+  DATABASE ... SET search_path`), a new connection reads the new schema's table and a kept one goes on reading the old
+  one's.
 - **A login taken away.** After `ALTER ROLE ... NOLOGIN` on lite's role, a new connection is refused and a kept one goes
   on answering; the driver's `Connection.isValid` still passes on it, so the liveness check (item 9) does not close it.
 - **The driver's cached plans.** PgJDBC keeps a statement it has run 5 times prepared on the server, for its connection
@@ -255,10 +257,14 @@ otherwise; each is for the owner to rule (item 9):
   `columns` and the session's own statements go as text). After another client changes the type of a column such a
   statement returns as it is, the next run fails inside a transaction ("cached plan must not change result type"); in
   autocommit the driver prepares it again and answers. Lite reads in a transaction where a read is keyed (a dynamic
-  pivot at REPEATABLE READ, `Postgres.keysSnapshot`, `JdbcStatements.inSnapshot`), and it casts a pivot's keys and
-  values but not its other columns: so a type change of a pivot's grouping column fails the next keyed read once on each
-  kept connection that ran it 5 times, and that connection is closed (above), up to 8 a key in a row, more at once; a
-  type change of a pivot's value column, which lite casts, did not fail. Today each request's new connection answers.
+  pivot, and a raw grid's reports, `PlanMaker.rowsOrGridKeyed`, read, not run; at REPEATABLE READ:
+  `Postgres.keysSnapshot`, `JdbcStatements.inSnapshot`), and such a read returns a column with the table's own type
+  unless lite's lowering casts it. So a type change of any column a keyed read returns uncast, a pivot's grouping column
+  or a value whose aggregate lite does not cast, fails the next keyed read once on each kept connection that ran it 5
+  times, and that connection is closed (above), up to 8 a key in a row, more at once. Of the aggregates round 9 planned
+  and ran on Postgres, `max`, `min` and a Float's `sum` are uncast and failed; an Integer's `sum` and `average` are cast
+  (`CAST(SUM(...) AS NUMERIC(39))`, `CAST(AVG(...) AS DOUBLE PRECISION)`), and the cast `sum` did not fail. Those are
+  examples shown, not a closed list. Today each request's new connection answers.
 - **An H2 server's in-memory database lives on.** On a server that lets a client make a database (`-ifNotExists`; a
   server started without it refuses a remote `mem:` name, error 90149), a `mem:` database with no `DB_CLOSE_DELAY` lives
   while a connection holds it: a kept connection keeps it, and what another client wrote in it, between requests, where
@@ -266,9 +272,12 @@ otherwise; each is for the owner to rule (item 9):
 
 Two more come with a kept connection and are in their own places: past a server's connection limit, connects fail for
 every client of that server (the bound, above), and a kept connection whose database restarted fails one request if
-there is no liveness check (item 9). An option for the owner that bounds the four cases above in time: a maximum age,
-after which a kept connection is closed when next lent and a new one opened; Commons Pool has no such setting (its
-settings at 2.12.1, `BaseObjectPoolConfig`), so it would be the module's.
+there is no liveness check (item 9). An option for the owner: a maximum age, after which a kept connection is closed
+when next lent and a new one opened. It bounds in time a stale default and a stale login, and the window in which a
+cached plan can fail, though under steady traffic it prevents no such failure (`prepareThreshold=0`, or a keyed read
+outside a transaction, would); it bounds an H2 server's `mem:` database only while one connection is kept for its key,
+since two kept connections replaced at different times keep it alive (round 9's run on H2 2.5.252). Commons Pool has no
+such setting (`BaseObjectPoolConfig`'s setters, read at 2.12.1; round 9 read 2.12.0), so it would be the module's.
 
 The invariant: nothing a request leaves on a kept connection is read by a later request, but for the driver's prepared
 statements (above); step 2 tests it.
@@ -322,8 +331,9 @@ statements (above); step 2 tests it.
   transaction, is closed; on MariaDB and MySQL, one holding a raise its reset could not clear is closed; a failed open
   reaches its own request; a connection idle past its time is closed; a target that carries a load is refused by name;
   on Postgres, a kept connection after the database's default `search_path` changes, after lite's login is taken away,
-  and in a keyed read after another client changes a grouping column's type, and an H2 server's `mem:` database between
-  requests, each as item 9 rules; the invariant; a file's database still opened per run.
+  and in a keyed read after another client changes the type of a column it returns uncast (a grouping column; a value
+  under `max`, `min` or a Float's `sum`), and an H2 server's `mem:` database between requests, each as item 9 rules; the
+  invariant; a file's database still opened per run.
 
 ## Tier and landing
 
@@ -360,9 +370,11 @@ only this page and its records, on the owner's word.
    server's connection limit, across its databases; a connection whose run failed, or given back in a transaction or
    holding a raise, closed; a target that carries a declared setup refused by name, none doing so today; what a kept
    connection holds from its connect and its driver while it is in use (a database's or role's old default, a login
-   taken away, Postgres's cached plans failing a keyed read once on each kept connection after a grouping column's type
-   changes, an H2 server's `mem:` database kept alive), and whether a maximum age bounds it; for the cached plans,
-   `prepareThreshold=0` on lite's Postgres URL (so the driver prepares nothing on the server, not measured) is an
-   option, a change to the core's own path that "It would change" would then list; and exec's liveness check, the
-   driver's `Connection.isValid`, as an amendment of the charter's A3, AGENTS.md invariant 3, the total wall's §5.5 and
-   G4, or no check and a failed first request on each kept connection after its database restarts.
+   taken away, Postgres's cached plans failing a keyed read once on each kept connection after a type change of a column
+   it returns uncast (a grouping column, or a value under an aggregate lite does not cast), an H2 server's `mem:`
+   database kept alive), and whether a maximum age bounds it (the stale default and login, the cached plans' window, and
+   the H2 `mem:` database only with one connection kept a key); for the cached plans, `prepareThreshold=0` on lite's
+   Postgres URL (so the driver prepares nothing on the server, not measured) is an option, a change to the core's own
+   path that "It would change" would then list; and exec's liveness check, the driver's `Connection.isValid`, as an
+   amendment of the charter's A3, AGENTS.md invariant 3, the total wall's §5.5 and G4, or no check and a failed first
+   request on each kept connection after its database restarts.
