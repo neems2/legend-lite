@@ -47,8 +47,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>THE REST (the plan's D4: each limit a flag of the server's, each default read from the machine): the routes that
  * run a query are admitted a few at once, the others waiting with no thread; every other route but health is admitted
- * a few at once under a limit of its own, outside the first; health answers with both limits full; a body over the
- * limit is refused, a 413 that names the limit; a stop waits for the request inside.
+ * a few at once under a limit of its own, outside the first; health answers with both limits full, at small limits
+ * and at large ones; a body over the limit is refused, a 413 that names the limit; a body that stops coming ends its
+ * request; a stop waits for the request inside, returns when its wait elapses, and lets the port go of a transport
+ * never started.
  */
 final class TransportLimitsTest {
 
@@ -325,11 +327,12 @@ final class TransportLimitsTest {
     @DisplayName("--max-queries, --max-control, --max-body, --stop-wait: each read from the machine or stated once"
             + " unless named; a value that is no whole number in its range refused by name")
     void theOtherLimitsAreSettings() {
-        // unless named: the machine's processors for the queries (HOMEWORK.md 15: more finish no sooner), the same
-        // and four at least for every other route, 64 MiB, ten seconds
+        // unless named: twice the machine's processors and eight at least for the queries (what the server ran at
+        // once before this transport; the audit of 2026-12-12: fewer by default met the plan's D27 more often), the
+        // processors and four at least for every other route, 64 MiB, ten seconds
         int processors = Runtime.getRuntime().availableProcessors();
         Transport.Limits standing = Transport.Limits.named(null, null, null, null);
-        assertEquals(processors, standing.queries());
+        assertEquals(Math.max(8, 2 * processors), standing.queries());
         assertEquals(Math.max(4, processors), standing.control());
         assertEquals(64L << 20, standing.body());
         assertEquals(Duration.ofSeconds(10), standing.stop());
@@ -383,9 +386,13 @@ final class TransportLimitsTest {
         for (String flag : List.of("--max-queries N", "--max-control N", "--max-body MIB", "--stop-wait SECONDS")) {
             assertTrue(LegendHttpServer.USAGE.contains(flag), flag + ": " + LegendHttpServer.USAGE);
         }
+        String machine = processors + (processors == 1 ? " processor" : " processors");
         assertEquals("32 queries at once (--max-queries), 3 other requests (--max-control), a body of 256 MiB at most"
-                + " (--max-body), a stop that waits 7 s (--stop-wait); " + processors + " processors",
+                + " (--max-body), a stop that waits 7 s (--stop-wait); " + machine,
                 Transport.Limits.named("32", "3", "256", "7").said());
+        assertEquals("1 query at once (--max-queries), 1 other request (--max-control), a body of 1 MiB at most"
+                + " (--max-body), a stop that waits 0 s (--stop-wait); " + machine,
+                Transport.Limits.named("1", "1", "1", "0").said());
     }
 
     @Test
@@ -504,6 +511,214 @@ final class TransportLimitsTest {
         } finally {
             LET_GO.countDown();
             HELD_GO.countDown();
+        }
+    }
+
+    /** A route that holds each request until it is let go, counting those inside. */
+    private static final class Holding implements LegendHttpServer.Routes {
+        private final String prefix;
+        private final CountDownLatch go = new CountDownLatch(1);
+        private final AtomicInteger inside = new AtomicInteger();
+
+        Holding(String prefix) {
+            this.prefix = prefix;
+        }
+
+        @Override
+        public String prefix() {
+            return prefix;
+        }
+
+        @Override
+        public LiteV1Api.Answer answer(String method, String path, String rawQuery, String body,
+                LiteV1Api.Response response) {
+            inside.incrementAndGet();
+            try {
+                return go.await(60, TimeUnit.SECONDS) ? new LiteV1Api.Answer(200, "let go")
+                        : new LiteV1Api.Answer(500, "never let go");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return new LiteV1Api.Answer(500, "interrupted");
+            } finally {
+                inside.decrementAndGet();
+            }
+        }
+    }
+
+    private static Http.Response post(int port, String path, int timeoutMillis) {
+        try {
+            return Http.post(port, path, "", null, "HTTP/1.1", timeoutMillis);
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * The audit of the step's first build (2026-12-12, must-fix 1): Jetty by default parks some of the pool's threads
+     * for itself, more of them the larger the pool and the more processors (four of this pool, on any machine), and a
+     * parked thread serves no job of the pool's queue; with as many parked as the threads no limit can take, health
+     * had no answer once both limits were full. The limits of the test above are too small to meet it.
+     */
+    @Test
+    @DisplayName("health answers with both limits full at limits of sixteen and sixteen, eight more of each waiting:"
+            + " one check after another, and thirty-two at once")
+    void healthAnswersWithBothLimitsFullHoweverLargeTheLimits() throws Exception {
+        Transport.Limits large = new Transport.Limits(16, 16, 1024, Duration.ofSeconds(5));
+        Holding data = new Holding("/test/data");
+        Holding held = new Holding("/test/held");
+        Served.Carried carried = Served.on(context -> new LegendHttpServer.Mounted(List.of(data, held),
+                List.of("/test/data")), LIMIT, large);
+        carried.server().start();
+        int port = carried.server().getPort();
+        int asked = 24;
+        int burst = 32;
+        List<CompletableFuture<Http.Response>> answers = new ArrayList<>();
+        try (var clients = java.util.concurrent.Executors.newFixedThreadPool(2 * asked + burst)) {
+            for (int i = 0; i < asked; i++) {
+                answers.add(CompletableFuture.supplyAsync(() -> post(port, "/test/data", 60_000), clients));
+                answers.add(CompletableFuture.supplyAsync(() -> post(port, "/test/held", 60_000), clients));
+            }
+            long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+            while ((data.inside.get() < large.queries() || held.inside.get() < large.control()
+                    || carried.transport().waiting() < asked - large.queries()
+                    || carried.transport().waitingControl() < asked - large.control())
+                    && System.nanoTime() < until) {
+                Thread.sleep(10);
+            }
+            assertEquals(large.queries(), data.inside.get(), "queries inside at once");
+            assertEquals(large.control(), held.inside.get(), "of the other routes, inside at once");
+            assertEquals(asked - large.queries(), carried.transport().waiting(), "queries waiting for a turn");
+            assertEquals(asked - large.control(), carried.transport().waitingControl(), "the others waiting");
+            // one check after another, each on a connection of its own
+            long worst = 0;
+            for (int i = 0; i < 20; i++) {
+                long t0 = System.nanoTime();
+                Http.Response health = post(port, "/health", 5_000);
+                worst = Math.max(worst, System.nanoTime() - t0);
+                assertEquals(200, health.status(), health.text());
+            }
+            assertTrue(worst < TimeUnit.SECONDS.toNanos(2), "health at worst, ms: " + worst / 1_000_000);
+            // and many at once: more than the threads no limit can take, so they queue for those and all answer
+            List<CompletableFuture<Http.Response>> checks = new ArrayList<>();
+            for (int i = 0; i < burst; i++) {
+                checks.add(CompletableFuture.supplyAsync(() -> post(port, "/health", 10_000), clients));
+            }
+            for (CompletableFuture<Http.Response> check : checks) {
+                assertEquals(200, check.get(15, TimeUnit.SECONDS).status());
+            }
+            // nothing was let in meanwhile, and every held request is answered once let go
+            assertEquals(asked - large.queries(), carried.transport().waiting(), "the queries' line stood");
+            assertEquals(asked - large.control(), carried.transport().waitingControl(), "the others' line stood");
+            data.go.countDown();
+            held.go.countDown();
+            for (CompletableFuture<Http.Response> answer : answers) {
+                Http.Response got = answer.get(30, TimeUnit.SECONDS);
+                assertEquals(200, got.status(), got.text());
+            }
+        } finally {
+            data.go.countDown();
+            held.go.countDown();
+            carried.server().stop();
+        }
+    }
+
+    /** The same audit's should-fix A: Jetty reports a wait that elapsed by throwing from its stop, after it has
+     *  stopped everything; the server's shutdown hook calls this stop, and ended the process with a stack trace. */
+    @Test
+    @DisplayName("a stop whose wait elapses with a request still inside returns all the same: the request is cut,"
+            + " the port let go, and one line of the log says so")
+    void aStopWhoseWaitElapsesReturns() throws Exception {
+        Holding stuck = new Holding("/test/stuck");
+        Served.Carried stopping = Served.on(context -> new LegendHttpServer.Mounted(List.of(stuck), List.of()),
+                LIMIT, new Transport.Limits(2, 2, 1024, Duration.ofSeconds(1)));
+        stopping.server().start();
+        int port = stopping.server().getPort();
+        List<String> said = java.util.Collections.synchronizedList(new ArrayList<>());
+        java.util.logging.Logger logger = java.util.logging.Logger.getLogger("com.legend.server.transport");
+        java.util.logging.Handler listening = new java.util.logging.Handler() {
+            @Override
+            public void publish(java.util.logging.LogRecord line) {
+                said.add(line.getLevel() + " " + line.getMessage());
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        logger.addHandler(listening);
+        try {
+            CompletableFuture<Http.Response> answer = CompletableFuture.supplyAsync(
+                    () -> post(port, "/test/stuck", 30_000));
+            long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            while (stuck.inside.get() < 1 && System.nanoTime() < until) {
+                Thread.sleep(10);
+            }
+            assertEquals(1, stuck.inside.get(), "the request is inside");
+            long t0 = System.nanoTime();
+            stopping.server().stop();   // throws nothing
+            long stopped = System.nanoTime() - t0;
+            assertTrue(stopped >= TimeUnit.MILLISECONDS.toNanos(900), "the stop waited, ms: " + stopped / 1_000_000);
+            assertTrue(stopped < TimeUnit.SECONDS.toNanos(20), "and returned, ms: " + stopped / 1_000_000);
+            // the request inside was cut: no whole answer of the route's
+            try {
+                Http.Response got = answer.get(20, TimeUnit.SECONDS);
+                assertFalse(got.status() == 200 && got.complete(), "a cut request is answered by no whole answer");
+            } catch (java.util.concurrent.ExecutionException cut) {
+                assertTrue(cut.getCause() instanceof java.io.UncheckedIOException, String.valueOf(cut.getCause()));
+            }
+            assertEquals(List.of("WARNING stopped with requests still inside after the wait of 1 s (--stop-wait):"
+                    + " their connections were closed and their threads interrupted"), said);
+            org.junit.jupiter.api.Assertions.assertThrows(IOException.class,
+                    () -> Http.post(port, "/test/stuck", "", null), "no request is taken after the stop");
+        } finally {
+            stuck.go.countDown();
+            logger.removeHandler(listening);
+        }
+    }
+
+    /** The same audit's should-fix B: the port is bound where the transport is made, and Jetty's stop of a server
+     *  never started does nothing. */
+    @Test
+    @DisplayName("a transport stopped before it was started lets its port go")
+    void aStopBeforeAStartLetsThePortGo() throws Exception {
+        Served.Carried never = Served.on(context -> new LegendHttpServer.Mounted(List.of(ECHO), List.of()),
+                LIMIT, LIMITS);
+        int port = never.server().getPort();
+        assertTrue(port > 0, "bound where it was made");
+        never.server().stop();
+        try (java.net.ServerSocket again = new java.net.ServerSocket()) {
+            again.bind(new InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), port));
+            assertEquals(port, again.getLocalPort(), "the port is free");
+        }
+    }
+
+    /** The same audit's nit 4: a body that stops coming is failed by the transport's idle timeout, as a write that
+     *  makes no progress is, and the LSP's route answered with a Java exception's name. */
+    @Test
+    @DisplayName("a request whose body stops coming is ended after the limit: a route that reads it throws and is"
+            + " answered by nothing, and the LSP's route answers in the transport's words")
+    void aBodyThatStopsComingEndsTheRequest() throws Exception {
+        String half = " HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Length: 100\r\n\r\nhalf";
+        try (Socket s = new Socket()) {
+            s.connect(new InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), server.getPort()));
+            s.setSoTimeout(10_000);
+            s.getOutputStream().write(("POST /test/echo" + half).getBytes(StandardCharsets.ISO_8859_1));
+            s.getOutputStream().flush();
+            assertEquals(-1, s.getInputStream().read(), "the connection is closed, with no answer");
+        }
+        try (Socket s = new Socket()) {
+            s.connect(new InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), server.getPort()));
+            s.setSoTimeout(10_000);
+            s.getOutputStream().write(("POST /lsp" + half).getBytes(StandardCharsets.ISO_8859_1));
+            s.getOutputStream().flush();
+            Http.Response lsp = Http.read(s.getInputStream());
+            assertEquals(500, lsp.status(), lsp.text());
+            assertTrue(lsp.text().contains("the body of the request stopped coming"), lsp.text());
+            assertFalse(lsp.text().contains("Exception"), lsp.text());
         }
     }
 

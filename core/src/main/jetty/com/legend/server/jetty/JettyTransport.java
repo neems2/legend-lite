@@ -46,7 +46,8 @@ import java.util.List;
  * <ul>
  *   <li><b>Threads:</b> one pool of platform threads (a native driver's call would hold a virtual thread's carrier:
  *       the homework's section 14 measured it), sized for the requests that run a query, those of every other route,
- *       the paths answered always, and the acceptor and selectors Jetty takes from the same pool.</li>
+ *       the paths answered always, and the acceptor and selectors Jetty takes from the same pool. Jetty reserves
+ *       none of them for itself ({@code setReservedThreads(0)}): every thread serves the pool's queue.</li>
  *   <li><b>The requests that run a query</b> ({@link Transport.Binder}'s {@code runs}): {@link QoSHandler} admits
  *       {@link Transport.Limits#queries} at once; one over the limit waits, holding no thread, and none is refused (a
  *       refusal, "busy", is the design's step 6).</li>
@@ -62,7 +63,8 @@ import java.util.List;
  *   <li><b>A request's body:</b> {@link SizeLimitHandler}, {@link Transport.Limits#body} bytes on every route,
  *       refused as a 413 that names the limit. <b>Its headers:</b> Jetty's default, 8 KiB.</li>
  *   <li><b>Stop:</b> no new request is taken, those inside are waited for up to {@link Transport.Limits#stop}, then
- *       the connections are closed and the threads interrupted.</li>
+ *       the connections are closed and the threads interrupted, which one line of the log says; the stop itself
+ *       returns either way. A transport stopped before it was started lets its port go.</li>
  * </ul>
  */
 public final class JettyTransport implements Transport {
@@ -81,14 +83,17 @@ public final class JettyTransport implements Transport {
         return Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2));
     }
 
-    /** The threads no limit can take: for the paths answered always (health), a preflight and the transport's own
-     *  refusals, each a moment's work. Two, so one health check never waits for another. */
+    /** The threads no limit can take: for the paths answered always (health), a preflight, the transport's own
+     *  refusals and the pool's own jobs (a new connection's set-up, a waiting request's turn), each a moment's work.
+     *  Two, so one health check never waits for another: true because Jetty reserves no thread of the pool (set
+     *  where the pool is made). */
     private static final int FREE = 2;
 
     private final Server server;
     private final ServerConnector connector;
     private final QoSHandler queries;
     private final QoSHandler control;
+    private final Duration stopWait;
 
     private JettyTransport(Transport.Listen listen, Transport.Handler routes, List<String> runs, List<String> always)
             throws IOException {
@@ -97,6 +102,13 @@ public final class JettyTransport implements Transport {
         int threads = limits.queries() + limits.control() + FREE + ACCEPTORS + selectors;
         QueuedThreadPool pool = new QueuedThreadPool(threads, Math.min(8, threads));
         pool.setName("legend-http");
+        // NO THREAD RESERVED (the audit of this step, 2026-12-12, must-fix 1): by default Jetty parks some of the
+        // pool's threads for its own execution strategy, more of them the more processors and the larger the pool
+        // (two from six processors, or from a limit of eight), and a parked one serves no job of the pool's queue,
+        // which is where a new connection's set-up and a waiting request's turn go. With as many parked as FREE,
+        // health had no thread once both limits were full, on the shipped binary. With none, the pool's size is the
+        // sum above and every thread of it serves the queue.
+        pool.setReservedThreads(0);
         this.server = new Server(pool);
 
         HttpConfiguration http = new HttpConfiguration();
@@ -128,6 +140,7 @@ public final class JettyTransport implements Transport {
         graceful.setHandler(sized);
         server.setHandler(graceful);
         server.setStopTimeout(limits.stop().toMillis());
+        this.stopWait = limits.stop();
         // one line a request, on the logger Jetty's own lines go to (Logs): the method, the path with no query (a
         // query string can carry data), the status, the bytes in and out, the milliseconds
         server.setRequestLog(new CustomRequestLog(Logs::request, "%m %U %s %I %O %{ms}T"));
@@ -200,16 +213,48 @@ public final class JettyTransport implements Transport {
         }
     }
 
-    /** Stopped: no new request taken, those inside waited for ({@link Transport.Limits#stop}), then the connections
-     *  closed and the threads interrupted. A handler inside a native driver's call may not hear the interrupt; it then runs on,
-     *  holding its database (as before this transport: the design's step 3 adds the cancel). */
+    /**
+     * Stopped: no new request taken, those inside waited for ({@link Transport.Limits#stop}), then the connections
+     * closed and the threads interrupted. A wait that elapses with a request still inside is this method's stated
+     * outcome, never a failure of the stop: Jetty has by then stopped the connector, closed the connections and
+     * interrupted the threads, and reports the elapsed wait by throwing; that is said in one line of the log and the
+     * stop returns, as the server's shutdown hook needs (the audit of this step, 2026-12-12, should-fix A: the hook
+     * ended the process with a stack trace whenever a query outlived the wait; at the JVM's own shutdown the JDK's
+     * logging may be closed already, and the line with it). A handler inside a native driver's
+     * call may not hear the interrupt; it then runs on, holding its database (as before this transport: the design's
+     * step 3 adds the cancel).
+     *
+     * <p>A transport never started holds its port all the same (bound where it was made), and Jetty's stop of a
+     * server never started does nothing: the connector is closed here (the same audit's should-fix B).
+     */
     @Override
     public void stop() {
+        if (!server.isRunning()) {
+            connector.close();
+            return;
+        }
         try {
             server.stop();
         } catch (Exception failed) {
-            throw new IllegalStateException("the server's transport did not stop: " + failed.getMessage(), failed);
+            if (!elapsed(failed)) {
+                throw new IllegalStateException("the server's transport did not stop: " + failed.getMessage(), failed);
+            }
+            Logs.stopped("stopped with requests still inside after the wait of " + stopWait.toSeconds()
+                    + " s (--stop-wait): their connections were closed and their threads interrupted");
         }
+    }
+
+    /** Whether {@code failed} is Jetty's report that the wait for the requests inside elapsed. */
+    private static boolean elapsed(Throwable failed) {
+        for (Throwable t = failed; t != null; t = t.getCause()) {
+            if (t instanceof java.util.concurrent.TimeoutException) {
+                return true;
+            }
+            if (t.getCause() == t) {
+                break;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -261,8 +306,9 @@ public final class JettyTransport implements Transport {
             try {
                 target = target(request);
             } catch (URISyntaxException unreadable) {
-                // the JDK's server refused such a request line itself, a 400, and no route saw it
-                Response.writeError(request, response, callback, 400, "the request's target is no URI");
+                // the JDK's server refused such a request line itself, a 400, and no route saw it (worded with no
+                // character Jetty's error handler escapes: it writes its plain text as it writes its HTML)
+                Response.writeError(request, response, callback, 400, "the target of the request is no URI");
                 return true;
             }
             try {
@@ -342,9 +388,35 @@ public final class JettyTransport implements Transport {
             return request.getConnectionMetaData().getProtocol();
         }
 
+        /** The body as it arrives. One that stops coming for the write stall's time is failed by Jetty's idle
+         *  timeout, as a write that makes no progress is; the failure is said here in the transport's words, so no
+         *  route's answer carries a Java exception's name (the audit of this step, 2026-12-12, nit 4). */
         @Override
         public InputStream body() {
-            return Content.Source.asInputStream(request);
+            return new java.io.FilterInputStream(Content.Source.asInputStream(request)) {
+                @Override
+                public int read() throws IOException {
+                    try {
+                        return super.read();
+                    } catch (IOException failed) {
+                        throw stalled(failed);
+                    }
+                }
+
+                @Override
+                public int read(byte[] to, int from, int most) throws IOException {
+                    try {
+                        return super.read(to, from, most);
+                    } catch (IOException failed) {
+                        throw stalled(failed);
+                    }
+                }
+            };
+        }
+
+        private static IOException stalled(IOException failed) {
+            return elapsed(failed) ? new IOException("the body of the request stopped coming, and the wait for it"
+                    + " ended (--write-stall)", failed) : failed;
         }
 
         @Override

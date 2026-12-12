@@ -62,11 +62,14 @@ public interface Transport {
      * connections, is the design's step 6; these are the server's whole, which stand over every database.
      * <ul>
      *   <li>{@code queries} ({@code --max-queries N}): the requests that run a query inside at once; one over it
-     *       waits for a turn, holding no thread. By default the machine's processors, as the JVM counts them (a
-     *       container's share where one is set): measured on a DuckDB file, nothing finished sooner with more inside
-     *       than the machine has processors, and each one more held about a gigabyte until sixteen exports at once
-     *       ended the process (docs/records/serving-path-2026-12-11/HOMEWORK.md 15). A server whose queries run on
-     *       another machine (a warehouse) is the case for a larger number.</li>
+     *       waits for a turn, holding no thread. By default twice the machine's processors, as the JVM counts them (a
+     *       container's share where one is set), and eight at least: the number of handlers the server ran at once
+     *       before this transport, so no server takes in fewer by default than it did. Measured on a DuckDB file,
+     *       nothing finished sooner with more inside than the machine has processors, and each one more held about a
+     *       gigabyte (docs/records/serving-path-2026-12-11/HOMEWORK.md 15): the default moves down to the processors
+     *       with the design's step 6, whose kept database ends the failure that fewer inside meets more often today
+     *       (the plan's D27; the audit of 2026-12-12). A server whose queries run on another machine (a warehouse)
+     *       is the case for a larger number.</li>
      *   <li>{@code control} ({@code --max-control N}): the requests of every other route inside at once, the paths
      *       answered always aside. By default the processors, and four at least: they compute in this process.</li>
      *   <li>{@code body} ({@code --max-body MIB}): the most bytes a request's body may have; one over it is refused.
@@ -112,7 +115,8 @@ public interface Transport {
                 @com.legend.base.Nullable String body, @com.legend.base.Nullable String stop) {
             int processors = Runtime.getRuntime().availableProcessors();
             return new Limits(
-                    queries == null ? Math.min(MOST, processors) : (int) whole("--max-queries", queries, 1, MOST),
+                    queries == null ? Math.min(MOST, Math.max(8, 2 * processors))
+                            : (int) whole("--max-queries", queries, 1, MOST),
                     control == null ? Math.min(MOST, Math.max(4, processors))
                             : (int) whole("--max-control", control, 1, MOST),
                     (body == null ? 64L : whole("--max-body", body, 1, MOST_BODY_MIB)) << 20,
@@ -122,10 +126,12 @@ public interface Transport {
 
         /** These limits, as one line of the server's start says them. */
         public String said() {
-            return queries + " queries at once (--max-queries), " + control + " other requests (--max-control), a body"
-                    + " of " + (body % (1L << 20) == 0 ? (body >> 20) + " MiB" : body + " bytes")
+            int processors = Runtime.getRuntime().availableProcessors();
+            return queries + (queries == 1 ? " query" : " queries") + " at once (--max-queries), " + control
+                    + (control == 1 ? " other request" : " other requests") + " (--max-control), a body of "
+                    + (body % (1L << 20) == 0 ? (body >> 20) + " MiB" : body + " bytes")
                     + " at most (--max-body), a stop that waits " + stop.toSeconds() + " s (--stop-wait); "
-                    + Runtime.getRuntime().availableProcessors() + " processors";
+                    + processors + (processors == 1 ? " processor" : " processors");
         }
 
         private static long whole(String flag, String given, long least, long most) {

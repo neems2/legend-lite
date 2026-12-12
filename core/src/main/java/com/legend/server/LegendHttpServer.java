@@ -770,11 +770,13 @@ public class LegendHttpServer {
                                   in the file: a file the server makes is its owner's alone); none by default
               --write-stall SECONDS  cut a streamed answer whose client has accepted no bytes for SECONDS, so its run
                                   lets its database go (20 by default; more than 0 and less than 30; a stalled
-                                  client holds its database for about that long, and the requests behind it wait)
+                                  client holds its database for about that long, and the requests behind it wait);
+                                  a connection with no request on it is closed after as long, and so is one whose
+                                  request's body stops coming
               --max-queries N     the most requests that run a query inside at once; one over it waits for a turn
-                                  (the machine's processors by default: more finish no sooner on a database in
-                                  this process and each holds memory; raise it where queries run on another
-                                  machine; 1 to 10000)
+                                  (twice the machine's processors by default, 8 at least; on a database in this
+                                  process more than the processors finish no sooner and each holds memory, so
+                                  lower it there; raise it where queries run on another machine; 1 to 10000)
               --max-control N     the most requests of every other route inside at once (compile, plan, the LSP,
                                   the stores; the processors by default, 4 at least; 1 to 10000); /health is under
                                   neither limit and always answers
