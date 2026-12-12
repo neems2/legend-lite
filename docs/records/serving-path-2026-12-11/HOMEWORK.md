@@ -840,10 +840,18 @@ machine of section 15 (4 processors), with `bazel-bin/core/server 18473 --max-qu
   after the wait, the request is cut, the port is let go, and the log has the one line "stopped with requests still
   inside after the wait of 1 s (--stop-wait): their connections were closed and their threads interrupted". Not run
   on the binary under SIGTERM with a query computing (the one run made held a request reading its body, which Jetty
-  closes at once on a stop: exit after 65 ms, no stack trace).
+  closes at once on a stop: exit after 65 ms, no stack trace). **The second audit ran it** (2026-12-12; its
+  harness on the shipped jar's classes, a handler computing, `stop()` in a shutdown hook as `serve` registers
+  it, then `kill -TERM`; its report is on #270): at waits of 2 s and 10 s the stop returned with no stack trace and
+  the handler was interrupted, and standard error held no WARNING line, nor Jetty's own "Stopped" lines: the JDK's
+  logging resets its handlers in a shutdown hook of its own, which runs at once, and the line comes after the
+  wait. The test sees the line only because it stops outside a JVM's shutdown. At `--stop-wait 0` Jetty waits for
+  no request and reports no elapsed wait, so there is no line at all, and its pool still gives the threads 2.5 s
+  before it interrupts them and 2.5 s after (its default). Both are fixed in the follow-up to #270.
 - **Section 15's probe** (`probes/KneeProbeTest.java`) names the limits as they were when it ran
   (`JettyTransport.Limits`, `JettyTransport.maker`); they are core's `Transport.Limits` since, carried in
-  `Transport.Listen`. Its rows "limit of 4 inside" are this build's default on that machine.
+  `Transport.Listen`. Its rows "limit of 4 inside" were the build's default on that machine when it ran; since
+  the first audit the default there is 8 (`max(8, 2 x processors)`), and those rows are `--max-queries 4`.
 
 ## 17. A streamed DuckDB read whose query fails late (`probes/StreamLate*.java`, 2026-12-12)
 
@@ -887,3 +895,16 @@ So the switch cannot be turned on with the pinned driver: a query that fails aft
 cast, a `fail()` in a late row) would be answered as a whole, shorter result. The change is parked as
 `probes/step4-streamed.diff` (the connector's two openings, the test, `ConnectorsTest`'s pinned URL), for the day
 the driver under it raises the failure. `PLAN.md` D28.
+
+**2.0.1.0 under lite's own tests** (2026-12-12; the pin moved in `tools/deps/jars_table.bzl` in a checkout, the
+jar's sha256 `3f55cea5cac918c8b4f0519be019f2323fffbdc482dfcd5f73f54189ba9ad5ce`, never committed):
+
+- `//core:core`, `//core:drivers` and `//core:duckdb_cells` build.
+- `bazel test //core:core_tests_exec //tools/deps/... //tools/guards/...`: 33 of 34 targets pass;
+  `//core:core_tests_exec` fails 35 tests, every one with "Binder Error: Deprecated lambda arrow (->) detected.
+  Please transition to the new lambda syntax, i.e., lambda x, i: x + i".
+- So DuckDB 2 refuses the arrow that lite's DuckDB dialect writes for every lambda (`x -> ...`). A move to it
+  starts with the dialect (`lambda x: ...`, five characters longer a lambda, against SQL size pins that only go
+  down; not measured), and what else moves (PCT, the corpus) cannot be read before that is done.
+- The pinned version already has what the cursor needs in its C library (the bullet above). `PLAN.md` D28's
+  recommendation is therefore the read through the C library, on the pinned version.
