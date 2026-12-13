@@ -152,8 +152,13 @@ final class MongoDbStatements implements Statements {
         com.legend.base.RunScope.statement("a statement");   // THE WALL's rule 3, per act (2026-11-06)
         try (Replies replies = send(statement, slots, values)) {
             com.legend.base.RunControl control = com.legend.base.RunScope.control();
-            while (replies.hasNext()) {
-                control.check();   // a stopped run reads no further row (the serving path's D29)
+            for (;;) {
+                // checked before the cursor is asked: at a batch's end it sends a getMore, so a stopped run sends no
+                // further command (D33) and reads no further row (D29)
+                control.check();
+                if (!replies.hasNext()) {
+                    break;
+                }
                 rows.row(text(replies.next()));
             }
         } catch (MongoException e) {
@@ -169,8 +174,13 @@ final class MongoDbStatements implements Statements {
         com.legend.base.RunScope.statement("a statement");   // THE WALL's rule 3, per act (2026-11-06)
         try (Replies replies = send(statement, slots, values)) {
             com.legend.base.RunControl control = com.legend.base.RunScope.control();
-            while (replies.hasNext()) {
-                control.check();   // a stopped run reads no further row (the serving path's D29)
+            for (;;) {
+                // checked before the cursor is asked: at a batch's end it sends a getMore, so a stopped run sends no
+                // further command (D33) and reads no further row (D29)
+                control.check();
+                if (!replies.hasNext()) {
+                    break;
+                }
                 cells.row(MongoDbDecode.row(replies.next(), columns));
             }
         } catch (MongoException e) {

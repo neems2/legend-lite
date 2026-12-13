@@ -339,9 +339,10 @@ class MongoDbPlanTest {
     }
 
     /**
-     * A STOPPED RUN ON MONGODB GOES NO FURTHER (the serving path's D29, ruled 2026-12-13, as a JDBC session's since
-     * step 3): a run stopped before its command is sent sends none, and one stopped while its rows are read reads no
-     * further row; each ends with the stop, its reason the stopper's.
+     * A STOPPED RUN ON MONGODB GOES NO FURTHER (the serving path's D29 and D33, ruled 2026-12-13, as a JDBC session's
+     * since step 3): a run stopped before its command is sent sends none, one stopped while its rows are read reads no
+     * further row, and one stopped as the server's batch runs out sends no {@code getMore}; each ends with the stop,
+     * its reason the stopper's.
      */
     @Test
     void aStoppedRunSendsNothingFurther_andReadsNoFurtherRow() throws Exception {
@@ -364,6 +365,45 @@ class MongoDbPlanTest {
         assertEquals(com.legend.base.RunControl.Reason.GONE, midway.reason());
         assertTrue(reached[0] >= 100 && reached[0] <= 200,
                 "stopped after its first batch, at most a second read: " + reached[0]);
+
+        // as the server's batch runs out (its first, 101 documents by default): the stop is checked before the cursor
+        // would ask for more, so the run sends no getMore (D33; round 7's should-fix 2; before, it sent one). Every
+        // command is recorded
+        List<String> names = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        com.mongodb.event.CommandListener listener = new com.mongodb.event.CommandListener() {
+            @Override
+            public void commandStarted(com.mongodb.event.CommandStartedEvent e) {
+                names.add(e.getCommandName());
+            }
+        };
+        EmbeddedMongoDb db = EmbeddedMongoDb.shared();
+        com.mongodb.MongoClientSettings settings = com.mongodb.MongoClientSettings.builder()
+                .applyToClusterSettings(c -> c.hosts(List.of(new com.mongodb.ServerAddress("127.0.0.1", db.port()))))
+                .credential(com.mongodb.MongoCredential.createCredential(EmbeddedMongoDb.USER, EmbeddedMongoDb.DATABASE,
+                        EmbeddedMongoDb.PASSWORD.toCharArray()))
+                .addCommandListener(listener)
+                .build();
+        ExecutionPlan.Sql sql = plan.answerSql();
+        com.legend.base.RunControl atBatchEnd = new com.legend.base.RunControl();
+        int[] read = {0};
+        List<String> sentByTheRun;
+        try (MongoClient client = com.mongodb.client.MongoClients.create(settings);
+                var run = com.legend.base.RunScope.enter(java.util.UUID.randomUUID(), atBatchEnd)) {
+            Statements st = new MongoDbStatements(client.getDatabase(EmbeddedMongoDb.DATABASE));
+            com.legend.base.RunControl.Stopped stopped = org.junit.jupiter.api.Assertions.assertThrows(
+                    com.legend.base.RunControl.Stopped.class, () -> st.rows(sql.planned(), sql.slots(), List.of(),
+                            ((ExecutionPlan.TdsResult) plan.root()).columns(), row -> {
+                                if (++read[0] == 101) {
+                                    atBatchEnd.stop(com.legend.base.RunControl.Reason.GONE);
+                                }
+                            }));
+            assertEquals(com.legend.base.RunControl.Reason.GONE, stopped.reason());
+            // what the run sent, before the client's own close
+            sentByTheRun = List.copyOf(names);
+        }
+        assertEquals(101, read[0], "the server's first batch, whole");
+        assertEquals(List.of("aggregate", "killCursors"), sentByTheRun,
+                "no getMore after the stop: the run's command, then its cursor's close");
     }
 
     /** A sink counting the rows it is handed into {@code reached}; {@code stop}, where given, stopped at the first

@@ -1147,8 +1147,9 @@ LOG:  execute <unnamed>: SET lock_timeout = '1s'
 LOG:  execute <unnamed>: ALTER TABLE t ADD COLUMN x int
 ```
 
-- **As built (A),** lite makes four JDBC calls around the plan's statement: autocommit off, the fetch size (1,000),
-  commit (or rollback), autocommit back on. Lite writes no SQL text: the driver turns them into `BEGIN`, the plan's
+- **As built (A),** the probe makes the JDBC calls lite's read makes (`JdbcStatements.cursorRead`, copied; the probe
+  is not lite): five around the plan's statement: autocommit read (which sends nothing to the server), autocommit off,
+  the fetch size (1,000), commit (or rollback), autocommit back on. Lite writes no SQL text: the driver turns them into `BEGIN`, the plan's
   `SELECT` opened as a portal (`C_1`) and read 1,000 rows at a time (the three `execute fetch from` lines after the
   first), then `COMMIT`. The session is back in autocommit after it.
 - **Autocommit left on (B):** the driver ignores the fetch size and the whole answer comes in one `execute`, no
