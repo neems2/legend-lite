@@ -298,7 +298,8 @@ jobs:
       # (tools/ci/rerun.py's owned()): a maintainer reruns that job by hand.
       - name: the remote cache (BuildBuddy)
         env:
-          BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_API_KEY }}
+          # THROWAWAY, never merged: no write key, as a fork's PR gets none (the fork-speed measurement, 2026-12-13)
+          BUILDBUDDY_API_KEY: ''
         run: |
           set -euo pipefail
           if [ -n "$BUILDBUDDY_API_KEY" ]; then

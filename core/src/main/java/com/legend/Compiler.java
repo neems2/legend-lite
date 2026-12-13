@@ -1,4 +1,5 @@
 package com.legend;
+// THROWAWAY, never merged: a change to core for the fork-speed measurement (2026-12-13)
 
 import com.legend.planner.CrossStoreGuard;
 
