@@ -12,7 +12,9 @@ package com.legend.base;
  *   <li><b>Planning touches no database.</b> While a body is planned ({@link #plans}), no run starts and no session
  *   opens ({@link #opening}: the session owner's doors), and no statement is sent (rule 3).</li>
  *   <li><b>Every statement is a run's.</b> A session's statements -- a send, a load, a metadata read, a session's
- *   check -- are taken inside a plan's run alone ({@link #statement}: the session's one door to them).</li>
+ *   check -- are taken inside a plan's run alone ({@link #statement}: the session's one door to them). A run's stop
+ *   sends none: its cancel, called from a thread that is not the run's, only signals the driver ({@link RunControl};
+ *   the serving path's D21, ruled 2026-12-13).</li>
  *   <li><b>A run starts no run.</b> A run started inside a run is refused ({@link #enter}): every statement a run
  *   sends is a step of its plan (a caller's message and a split rung's statement are planned sides and verdicts of
  *   the program, P1.2, 2026-11-07). No exception: the engine-text appeal's runs inside a body's run were deleted on
