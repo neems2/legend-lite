@@ -66,7 +66,16 @@ final class DuckDbConnector implements DatabaseConnector {
     @Override
     public Connection openPrivate(com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) throws SQLException {
         DatabaseConnector.noSettings(type(), settings);
-        return DriverManager.getConnection("jdbc:duckdb:");
+        // a budget per engine (the serving path's step 6): its share of the machine's memory where the server shares
+        // it, and a folder of its own to spill to past it; its threads the database's own (the machine's cores:
+        // measured 2026-12-13, a heavy query 1.4 to 3.4 times faster on 4 than on 1, and 64 idle engines' threads 33 MB)
+        java.util.Properties budget = new java.util.Properties();
+        budget.setProperty("temp_directory", Keeper.spillFolder());
+        long memory = Keeper.engineMemory();
+        if (memory > 0) {
+            budget.setProperty("memory_limit", memory + "B");
+        }
+        return DriverManager.getConnection("jdbc:duckdb:", budget);
     }
 
     @Override

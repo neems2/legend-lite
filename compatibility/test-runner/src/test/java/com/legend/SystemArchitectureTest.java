@@ -2096,6 +2096,10 @@ class SystemArchitectureTest {
             java.util.Map.entry("com.legend.exec.Keeper.SWEEPING", StaticKind.RESOURCE),
             java.util.Map.entry("com.legend.exec.Keeper.KINDS", StaticKind.RESOURCE),
             java.util.Map.entry("com.legend.exec.Keeper.LIMITS", StaticKind.RESOURCE),
+            // 2026-12-13, PR #276's step 6 (a budget per engine): each in-process database's spill folder numbered, and
+            // how many ways their memory is shared (a server's queries at once, set where it starts; none in a test)
+            java.util.Map.entry("com.legend.exec.Keeper.SPILLS", StaticKind.RESOURCE),
+            java.util.Map.entry("com.legend.base.EngineShare.WAYS", StaticKind.RESOURCE),
             // the boot model compiled once; a bare name's referents and a built call's names over the platform's tables
             java.util.Map.entry("com.legend.Compiler.BOOT", StaticKind.CACHE),
             // a library's text compiled once a process, by its content (the timeseries branch's A5, docs/TS_V1_PROGRAM

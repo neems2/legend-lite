@@ -1032,9 +1032,12 @@ public class LegendHttpServer {
             System.exit(2);
             return;
         }
+        // the in-process databases' memory shared as many ways as queries run at once (a budget per engine, step 6)
+        com.legend.base.EngineShare.set(limits.queries());
         server.start();
         // what is in force, said once: each default is read from this machine (Transport.Limits)
-        System.out.println("Limits: " + limits.said());
+        System.out.println("Limits: " + limits.said() + "; each in-process database 1/" + limits.queries()
+                + " of the memory one would take alone");
 
         System.out.println();
         System.out.println("======================================");

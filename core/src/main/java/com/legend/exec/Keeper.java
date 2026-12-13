@@ -92,6 +92,37 @@ final class Keeper {
         return LIMITS.getAndSet(java.util.Objects.requireNonNull(next, "next"));
     }
 
+    /** The memory an in-process engine may take, in bytes: four fifths of the machine's memory (what DuckDB takes for
+     *  one engine by default, measured 2026-12-13: 10.6 GiB of the 13,674 MiB a container had) shared
+     *  {@link com.legend.base.EngineShare#ways} ways; 0 where nothing shares it (the database's own default). */
+    static long engineMemory() {
+        int engines = com.legend.base.EngineShare.ways();
+        if (engines == 0) {
+            return 0L;
+        }
+        long machine = ((com.sun.management.OperatingSystemMXBean)
+                java.lang.management.ManagementFactory.getOperatingSystemMXBean()).getTotalMemorySize();
+        return machine / 5 * 4 / engines;
+    }
+
+    /** A folder of an in-process engine's own to spill to past its memory, so a load or a sort past it spills and does
+     *  not fail (measured 2026-12-13: with none, a load past the limit was refused, "Out of Memory Error"; with one, it
+     *  spilled and a full sort over it ended): under the system's temporary folder, never the process's working one
+     *  (DuckDB's default, {@code .tmp}). The database makes it where it first spills, and removes it when it closes;
+     *  the folder it sits in is made here (the database makes only the last). */
+    static String spillFolder() {
+        java.nio.file.Path parent = java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "legend-lite-duckdb");
+        try {
+            java.nio.file.Files.createDirectories(parent);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException("the folder in-process databases spill to: " + parent, e);
+        }
+        return parent.resolve(ProcessHandle.current().pid() + "-" + SPILLS.incrementAndGet()).toString();
+    }
+
+    /** The engines given a spill folder so far in this process: each folder's own number. */
+    private static final java.util.concurrent.atomic.AtomicLong SPILLS = new java.util.concurrent.atomic.AtomicLong();
+
     /** How often what is kept is looked over for something idle past {@link Limits#idle}, and the count past
      *  {@link Limits#most}. */
     private static final Duration SWEEP = Duration.ofMinutes(1);

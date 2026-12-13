@@ -113,8 +113,11 @@ class FixtureWriteCensusTest {
      *  a model's data can say; this file's 927 (923 before #276's three, measured, where the notes above say 922, and
      *  #278's one), the system census's 956. 956 -> 958 (2026-12-13, the serving path's D27, ruled that day, PR #276):
      *  a database file kept open across requests shown on a file of its own, its table made and one row written through
-     *  a session that writes, which no model's data can say (KeptDuckDbFilesTest, 2: a CREATE and an INSERT). */
-    private static final int CEILING = 958;
+     *  a session that writes, which no model's data can say (KeptDuckDbFilesTest, 2: a CREATE and an INSERT). 958 ->
+     *  959 (2026-12-13, the serving path's step 6, PR #276: a budget per engine): a load past an engine's share of
+     *  memory shown spilling to its folder, some 400 MB generated in the engine itself, which no model's data says
+     *  (DuckDbEngineBudgetTest, 1: a CREATE ... AS SELECT from range); the system census's 959. */
+    private static final int CEILING = 959;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
     private static final Map<String, Integer> PINNED = Map.ofEntries(
@@ -141,6 +144,10 @@ class FixtureWriteCensusTest {
             // the platform's private in-memory H2 (one CREATE ... AS SELECT from SYSTEM_RANGE), which no model's data
             // says
             Map.entry("core/src/test/java/com/legend/exec/DatabaseSettingsH2Test.java", 3),
+            // 2026-12-13, the serving path's step 6 (PR #276, a budget per engine): a load past an engine's share of
+            // memory shown spilling to its folder needs some 400 MB generated in the engine itself (one CREATE ... AS
+            // SELECT from range), which no model's data says
+            Map.entry("core/src/test/java/com/legend/exec/DuckDbEngineBudgetTest.java", 1),
             // 2026-11-12, the C checkpoint's MUST-FIX 1: the savepoint's three stand-in texts, typed by Unplanned.sql
             Map.entry("core/src/test/java/com/legend/exec/ProgramRunnerTest.java", 3),
             Map.entry("core/src/test/java/com/legend/exec/ExecutorTest.java", 4),
