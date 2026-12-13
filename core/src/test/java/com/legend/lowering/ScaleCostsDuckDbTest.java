@@ -201,6 +201,55 @@ class ScaleCostsDuckDbTest {
     }
 
     @Test
+    @DisplayName("a guard over a divisor holding a root of a non-negative column is left out once the root's check is")
+    void aGuardKeptForARootsCheckIsLeftOutWhenTheCheckIs() throws SQLException {
+        // y, the root of the band (1 to 7) plus 5, is its ratio's divisor: when the guard's CASE is written, the root
+        // still holds its check, which NonNegative leaves out only in the final passes, so the guard was kept, its
+        // divisor read three times (the rows form of sharpe_ratio's ramp, 2026-12-13); NullGuards.leanAll, after
+        // NonNegative, writes it age / NULLIF(y, 0), the root read once (x read by six columns stays a column below)
+        String query = AGED + "->extend(~x: r|" + BAND + ")"
+                + "->extend(~[s: r|$r.x->sqrt(), t: r|$r.x->sqrt() + 1, u: r|$r.x->sqrt() + 2, v: r|$r.x->sqrt() + 3,"
+                + " w: r|$r.x->sqrt() + 4, y: r|$r.x->sqrt() + 5])"
+                + "->extend(~q: r|if($r.y->isEmpty() || $r.age->isEmpty() || ($r.y->toOne() == 0), |[],"
+                + " |$r.age->toOne() / $r.y->toOne()))->select(~[ID, q])->sort(~ID->ascending())";
+        String rendered = renderQuery(query);
+        assertEquals(1, count(rendered, "sqrt("), rendered);
+        assertEquals(1, count(rendered, "nullif("), rendered);
+        assertEquals(0, count(rendered, "LG#"), rendered);
+        List<Integer> ages = List.of(30, 40, 25, 35, 30);
+        List<List<Double>> expected = new ArrayList<>();
+        for (int i = 0; i < BANDS.size(); i++) {
+            expected.add(List.of(ages.get(i) / (Math.sqrt(BANDS.get(i)) + 5)));
+        }
+        assertEquals(expected, doubles(query, 1));
+    }
+
+    @Test
+    @DisplayName("a value read again under its own condition, and a null test beside a comparison, are written once")
+    void aValueKnownUnderItsConditionIsReadOnce() throws SQLException {
+        // KnownConditions (the lean SQL's finishing plan, step 2, 2026-12-13): in the arm where age > 30 holds, the
+        // inner if of the same condition is its value; in an arm's condition, age IS NOT NULL beside age > 25 is left
+        // out (a WHEN that is NULL is not taken, as one that is FALSE is not); the source's WHERE keeps its own
+        // (ages 30, 40, 25, 35 and 30)
+        String query = AGED + "->extend(~q: r|if($r.age->toOne() > 30, |if($r.age->toOne() > 30, |$r.age->toOne(),"
+                + " |[])->toOne() + 1, |[]))->extend(~p: r|if($r.age->isNotEmpty() && ($r.age->toOne() > 25), |1, |0))"
+                + "->select(~[ID, q, p])->sort(~ID->ascending())";
+        String rendered = renderQuery(query);
+        assertEquals(1, count(rendered, "> 30"), rendered);
+        assertEquals(1, count(rendered, "IS NOT NULL"), rendered);
+        List<List<Double>> expected = new ArrayList<>();
+        for (int age : List.of(30, 40, 25, 35, 30)) {
+            expected.add(java.util.Arrays.asList(age > 30 ? age + 1.0 : null, age > 25 ? 1.0 : 0.0));
+        }
+        List<List<Double>> got = new ArrayList<>();
+        for (List<Object> row : Lean.run(MODEL, query, SqlIslandCases.RUNTIME, session).rows()) {
+            got.add(java.util.Arrays.asList(row.get(1) == null ? null : ((Number) row.get(1)).doubleValue(),
+                    ((Number) row.get(2)).doubleValue()));
+        }
+        assertEquals(expected, got);
+    }
+
+    @Test
     @DisplayName("a Float division by zero and a log of 0 raise, as legend-pure does; a guarded division writes no check")
     void aFloatDivisionByZeroAndALogOfZeroRaise() throws SQLException {
         // legend-pure raises for a zero divisor of every number and for a log at or below 0, in its own words, where

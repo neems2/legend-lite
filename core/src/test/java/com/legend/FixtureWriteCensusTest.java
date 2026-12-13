@@ -104,13 +104,15 @@ class FixtureWriteCensusTest {
      *  with it (this file's 920 and SystemFixtureWriteCensusTest's 29), main's 948. 953 held (2026-12-13, the serving
      *  path's step 3): the stopped runs' generated table, 10,000,000 rows from DuckDB's range() (RunStopTest, 1); this
      *  file's 921. 953 held (2026-12-13, the serving path's step 4, PR #275): MariaDB's cursor test's generated table
-     *  (DataSourceServersTest, 3 -> 4); this file's 922, the system census's 951. 953 -> 955 (2026-12-13, the serving
-     *  path's step 4 and D29, PR #276, measured by both censuses' runs): PostgreSQL's and H2's cursors shown through
+     *  (DataSourceServersTest, 3 -> 4); this file's 922, the system census's 951. 953 held (2026-12-13, PR #278,
+     *  the lean SQL's finishing plan, step 2): KnownConditionsTest's one INSERT, the island's EMP table on every
+     *  in-process database. 953 -> 956 (2026-12-13, the serving path's step 4 and D29, PR #276, with main's #278
+     *  merged in, measured by both censuses' runs on the merged tree): PostgreSQL's and H2's cursors shown through
      *  lite, each on a generated table of its database's own (DataSourceServersTest 4 -> 5, DatabaseSettingsH2Test
      *  2 -> 3), and legend-engine's door stopped at its deadline on a generated DuckDB table (EdgeRunStopTest, 1); none
-     *  a model's data can say; this file's 926 (923 before them, measured, where the note above says 922), the system
-     *  census's 955. */
-    private static final int CEILING = 955;
+     *  a model's data can say; this file's 927 (923 before #276's three, measured, where the notes above say 922, and
+     *  #278's one), the system census's 956. */
+    private static final int CEILING = 956;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
     private static final Map<String, Integer> PINNED = Map.ofEntries(
@@ -178,6 +180,11 @@ class FixtureWriteCensusTest {
             Map.entry("core/src/test/java/com/legend/lowering/CorrelatedComputedColumnTest.java", 1),
             Map.entry("core/src/test/java/com/legend/lowering/GroupByAverageMappingTest.java", 2),
             Map.entry("core/src/test/java/com/legend/lowering/JoinTortureTest.java", 8),
+            // 2026-12-13, PR #278's audit (KnownConditions' bounds, the lean SQL's finishing plan, step 2): the island's
+            // EMP table on every in-process database (one INSERT, as ScaleCostsDuckDbTest's), where an answer turned
+            // into an error on one database only; it reuses the island's JDBC table, as ScaleCostsDuckDbTest does
+            // (the note corrected after #278's third audit, 2026-12-13)
+            Map.entry("core/src/test/java/com/legend/lowering/KnownConditionsTest.java", 1),
             Map.entry("core/src/test/java/com/legend/lowering/LowerRelationDuckDbTest.java", 20),
             Map.entry("core/src/test/java/com/legend/lowering/NullSemanticsTest.java", 2),
             Map.entry("core/src/test/java/com/legend/lowering/OptionalCollectionNullDropTest.java", 2),
