@@ -191,6 +191,16 @@ final class JdbcStatements implements Statements {
             return null;
         }
         com.legend.base.RunScope.statement("a declared error read-back");   // the charter's A3(c), a run's act
+        // the read-back and its reset undo what the failed statement left on the session: sent whether or not the run
+        // was stopped (the audit of PR #274, should-fix c), so no stale raise attaches to a later run's failure
+        try (var undoing = com.legend.base.RunScope.control().undoing()) {
+            return heldUnwatched(c, readBack, failure, state);
+        }
+    }
+
+    /** {@link #held(Connection, ExecutionPlan.RaiseReadBack, SQLException, SessionState)}'s statements, sent. */
+    private static @com.legend.base.Nullable String heldUnwatched(Connection c, ExecutionPlan.RaiseReadBack readBack,
+            SQLException failure, SessionState state) throws SQLException {
         PlannedSql read = readBack.plannedRead();
         PlannedSql reset = readBack.plannedReset();
         String held;
@@ -642,13 +652,17 @@ final class JdbcStatements implements Statements {
      * <p><b>Each statement is watched by the run's control while it is open</b> (the serving path's step 3,
      * 2026-12-12; {@link com.legend.base.RunControl}): a stop from another thread calls the driver's
      * {@code Statement.cancel} on it, which only signals the driver, and nothing else. A stopped run sends nothing
-     * further: its watch refuses the next statement.
+     * further: its watch refuses the next statement, and a stop that came while a statement was made is read just
+     * before it is sent (a driver's cancel that reaches a statement before it runs is lost: the audit of PR #274,
+     * should-fix b; the transport sends the cancel again while the statement stays open). What undoes the run's own
+     * work is sent inside {@code RunControl.undoing}: neither refused nor watched.
      */
     private static <T, X extends Exception> T send(Connection c, PlannedSql statement, Send how, Bind bind,
             Answer<T, X> answer) throws SQLException, X {
         com.legend.base.RunControl control = com.legend.base.RunScope.control();
         if (how == Send.TEXT_QUERY || how == Send.TEXT_EXECUTE) {
             try (Statement st = c.createStatement(); var watched = control.watch(st::cancel)) {
+                control.check();   // a stop that came while the statement was made: it is not sent
                 if (how == Send.TEXT_EXECUTE) {
                     return answer.of(new Answered.Executed(st.execute(statement.text())));
                 }
@@ -659,6 +673,7 @@ final class JdbcStatements implements Statements {
         }
         try (PreparedStatement st = c.prepareStatement(statement.text()); var watched = control.watch(st::cancel)) {
             bind.bind(st);
+            control.check();   // a stop that came while the statement was prepared and bound: it is not sent
             switch (how) {
                 case QUERY -> {
                     try (ResultSet rs = st.executeQuery()) {

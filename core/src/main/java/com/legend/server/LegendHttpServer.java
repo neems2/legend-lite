@@ -792,9 +792,10 @@ public class LegendHttpServer {
                                   (10 by default; 0 to 3600; a wait that ends early, every request done, leaves
                                   nothing to stop)
               --run-deadline SECONDS
-                                  how long a query's run may take, to its answer's last byte; after it the run is
-                                  stopped (an answer not begun is a 504, one begun is cut). A run is also stopped
-                                  when its client leaves. (600 by default; 1 to 86400)
+                                  how long a query's run on lite's door (/api/lite/v1) may take, to its answer's
+                                  last byte; after it the run is stopped (an answer not begun is a 504, one begun is
+                                  cut). Such a run is also stopped when its client leaves. legend-engine's door is not
+                                  stopped yet. (600 by default; 1 to 86400)
             Environment: LEGEND_LITE_BIND (the listen address, loopback by default), LEGEND_LITE_ALLOWED_ORIGINS (the
             pages beside loopback that may call it), LEGEND_LITE_SOURCE_DIRS (as
             --sources).""";

@@ -43,7 +43,10 @@ import java.util.concurrent.TimeoutException;
  *       moment Jetty stops its connector, every run still inside is stopped, before the connections close and before
  *       a thread still inside is interrupted.</li>
  * </ul>
- * The stopping thread only signals ({@link RunControl#stop}): it carries no row and sends no statement.
+ * The stopping thread only signals: it marks the run stopped at once ({@link RunControl#mark}), and the run's open
+ * statements' cancels are sent from a thread of their own ({@link #stop}), so no transport thread waits on a driver's
+ * cancel (MariaDB's opens a connection of its own to send {@code KILL QUERY}; the audit of PR #274, should-fix a). It
+ * carries no row and sends no statement of the run's.
  */
 final class Runs {
 
@@ -71,8 +74,32 @@ final class Runs {
     /** The server stops, its wait for the requests inside run out: every run still inside is stopped. */
     void stopping() {
         for (RunControl run : inside) {
-            run.stop(RunControl.Reason.STOPPING);
+            stop(run, RunControl.Reason.STOPPING);
         }
+    }
+
+    /**
+     * {@code run} marked stopped, for {@code why}, on the calling thread, and its open statements' cancels sent from a
+     * thread of their own, then sent again while a statement stays open, at 50, 100, 200 and 400 ms: a cancel that
+     * reached a statement before its driver began to run it is lost (DuckDB's and MariaDB's return when no query runs;
+     * the audit of PR #274, should-fix b), and the next reaches it running. A second stop of the same run is a no-op.
+     */
+    static void stop(RunControl run, RunControl.Reason why) {
+        if (!run.mark(why)) {
+            return;
+        }
+        Thread.ofVirtual().name("legend-run-stop").start(() -> {
+            long again = 50;
+            while (run.cancelOpen() && again <= 400) {
+                try {
+                    Thread.sleep(again);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+                again *= 2;
+            }
+        });
     }
 
     /** How many runs are inside now: those asked for and not yet ended. */
@@ -83,7 +110,7 @@ final class Runs {
     /** {@code request}'s run begun, its answer {@code response}: its control, stopped from here on as this class
      *  says, until {@link Run#close}. */
     Run begin(Request request, Response response) {
-        RunControl control = RunControl.stoppable();
+        RunControl control = new RunControl();
         EndPoint endPoint = request.getConnectionMetaData().getConnection().getEndPoint();
         if (!(endPoint instanceof SelectableChannelEndPoint channelled)) {
             // the transport serves plain HTTP/1.1 over sockets alone: another end point is a transport defect
@@ -92,7 +119,8 @@ final class Runs {
         }
         inside.add(control);
         Scheduler.Task expiry = scheduler.schedule(() -> {
-            control.stop(RunControl.Reason.DEADLINE);
+            // marked here, before the connection's close, so the write that close fails is the deadline's
+            stop(control, RunControl.Reason.DEADLINE);
             if (response.isCommitted()) {
                 // the answer has begun: its write, where the run's thread waits in one, fails with the connection
                 endPoint.close(new TimeoutException("the run passed its deadline of " + deadline.toSeconds()
@@ -134,11 +162,15 @@ final class Runs {
      * each watched connection's channel registered on it for reading. A channel can be registered with more than one
      * selector, and Jetty's own reads nothing from it while the handler runs. Every change is made on the watch's
      * thread (a registration and its end are queued, and the selector woken), so no registration waits for a select.
+     * The thread outlives whatever one change or one stop throws: it is logged, and every other run is still watched
+     * (the audit of PR #274, must-fix 2: a registration that threw ended the thread, and no client gone was seen
+     * again).
      */
     private static final class Gone implements Runnable {
         private final Selector selector;
         private final ConcurrentLinkedQueue<Runnable> changes = new ConcurrentLinkedQueue<>();
         private final Thread thread;
+        private final System.Logger log = System.getLogger(Runs.class.getName());
         private volatile boolean open = true;
 
         Gone() throws IOException {
@@ -170,10 +202,18 @@ final class Runs {
             SelectionKey[] key = {null};
             changes.add(() -> {
                 try {
+                    SelectionKey last = channel.keyFor(selector);
+                    if (last != null && !last.isValid()) {
+                        // the same connection's last watch, cancelled and not yet deregistered (a keep-alive
+                        // connection's next request): a registration throws until a select deregisters it
+                        selector.selectNow();
+                    }
                     key[0] = channel.register(selector, SelectionKey.OP_READ, run);
                 } catch (ClosedChannelException closed) {
                     // closed before the watch began: the connection is gone with its client
-                    run.stop(RunControl.Reason.GONE);
+                    stop(run, RunControl.Reason.GONE);
+                } catch (IOException failed) {
+                    throw new java.io.UncheckedIOException("the watch's selector failed", failed);
                 }
             });
             selector.wakeup();
@@ -196,7 +236,11 @@ final class Runs {
                     return;
                 }
                 for (Runnable change = changes.poll(); change != null; change = changes.poll()) {
-                    change.run();
+                    try {
+                        change.run();
+                    } catch (RuntimeException defect) {
+                        log.log(System.Logger.Level.ERROR, "a run's client watch was not changed", defect);
+                    }
                 }
                 for (Iterator<SelectionKey> it = selector.selectedKeys().iterator(); it.hasNext(); ) {
                     SelectionKey k = it.next();
@@ -204,7 +248,11 @@ final class Runs {
                     boolean readable = k.isValid() && k.isReadable();
                     k.cancel();
                     if (readable) {
-                        ((RunControl) k.attachment()).stop(RunControl.Reason.GONE);
+                        try {
+                            stop((RunControl) k.attachment(), RunControl.Reason.GONE);
+                        } catch (RuntimeException defect) {
+                            log.log(System.Logger.Level.ERROR, "a run whose client is gone was not stopped", defect);
+                        }
                     }
                 }
             }

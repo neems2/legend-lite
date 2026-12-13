@@ -53,11 +53,11 @@ public final class RunScope implements AutoCloseable {
     }
 
     /** A thread's running execution: its id, as its door minted it; null where none runs. Its control, as its
-     *  caller handed it ({@link RunControl}; the serving path's step 3, 2026-12-12): {@link RunControl#none()} where
-     *  none runs, or the run's caller holds no other thread that could stop it. */
+     *  caller handed it ({@link RunControl}; the serving path's step 3, 2026-12-12); null where the caller handed none
+     *  (a run nobody stops: {@link #control} makes it one the first time a statement asks, and nobody holds it). */
     private static final class Execution {
         java.util.@Nullable UUID id;
-        RunControl control = RunControl.none();
+        @Nullable RunControl control;
     }
 
     /**
@@ -66,7 +66,10 @@ public final class RunScope implements AutoCloseable {
      * as {@link #enter()} is.
      */
     public static RunScope enter(java.util.UUID execution) {
-        return enter(execution, RunControl.none());
+        java.util.Objects.requireNonNull(execution, "execution: the run's door mints it");
+        RunScope scope = enter();
+        EXECUTION.get().id = execution;
+        return scope;
     }
 
     /**
@@ -100,7 +103,7 @@ public final class RunScope implements AutoCloseable {
         }
         DEPTH.get()[0]++;
         EXECUTION.get().id = null;
-        EXECUTION.get().control = RunControl.none();
+        EXECUTION.get().control = null;
         return SCOPE;
     }
 
@@ -108,7 +111,7 @@ public final class RunScope implements AutoCloseable {
     public void close() {
         DEPTH.get()[0]--;
         EXECUTION.get().id = null;
-        EXECUTION.get().control = RunControl.none();
+        EXECUTION.get().control = null;
     }
 
     /** The control of the run on this thread ({@link #enter(java.util.UUID, RunControl)}): what a session's statement
@@ -118,7 +121,14 @@ public final class RunScope implements AutoCloseable {
         if (DEPTH.get()[0] == 0) {
             throw new Refused("the wall: a run's control read outside a plan's run <- " + callers(12));
         }
-        return EXECUTION.get().control;
+        Execution running = EXECUTION.get();
+        RunControl control = running.control;
+        if (control == null) {
+            // a run its caller handed no control: one nobody holds, so nothing stops it
+            control = new RunControl();
+            running.control = control;
+        }
+        return control;
     }
 
     /** The id of the execution running on this thread: what EVERY stamp its statements read binds (one id per plan

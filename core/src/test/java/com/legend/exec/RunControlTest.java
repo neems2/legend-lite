@@ -19,14 +19,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * A RUN'S CONTROL, ITS CONTRACT (the serving path's step 3; D7 and D21 of its plan,
  * docs/records/serving-path-2026-12-11/PLAN.md, the user's to rule): a stop cancels the statements open then and
  * refuses any after; the run's thread reads the mark between rows; a failure met once stopped is the stop's, with the
- * reason the first stop gave; a run nobody stops cannot be told to.
+ * reason the first stop gave; a mark sends nothing, and the cancels come after it; what undoes the run's own work is
+ * neither refused nor watched.
  */
 final class RunControlTest {
 
     @Test
     @DisplayName("a stop cancels the open statements, the last opened first, and the first reason is the run's")
     void aStopCancelsWhatIsOpen() {
-        RunControl control = RunControl.stoppable();
+        RunControl control = new RunControl();
         List<String> cancelled = new ArrayList<>();
         RunControl.Watch first = control.watch(() -> cancelled.add("first"));
         RunControl.Watch second = control.watch(() -> cancelled.add("second"));
@@ -43,7 +44,7 @@ final class RunControlTest {
     @Test
     @DisplayName("once stopped, a run opens no statement and stops at its next row")
     void aStoppedRunGoesNoFurther() {
-        RunControl control = RunControl.stoppable();
+        RunControl control = new RunControl();
         control.check();
         control.stop(RunControl.Reason.STOPPING);
         RunControl.Stopped refused = assertThrows(RunControl.Stopped.class, () -> control.watch(() -> { }));
@@ -55,7 +56,7 @@ final class RunControlTest {
     @Test
     @DisplayName("a failure met once stopped is the stop's, the failure its cause, a cancel's failure kept")
     void aFailureOnceStoppedIsTheStops() {
-        RunControl control = RunControl.stoppable();
+        RunControl control = new RunControl();
         IllegalStateException met = new IllegalStateException("the driver's own words");
         assertNull(control.stoppedBy(met), "a run not stopped keeps its own failure");
         IllegalArgumentException cancelFailed = new IllegalArgumentException("the cancel failed");
@@ -71,14 +72,35 @@ final class RunControlTest {
     }
 
     @Test
-    @DisplayName("a run nobody stops cannot be told to, and its statements are not watched")
-    void aRunNobodyStops() {
-        RunControl none = RunControl.none();
-        none.watch(() -> {
-            throw new AssertionError("a run nobody stops is never cancelled");
-        }).close();
-        none.check();
-        assertThrows(IllegalStateException.class, () -> none.stop(RunControl.Reason.DEADLINE));
-        assertNull(none.reason());
+    @DisplayName("a mark sends nothing; the cancels, sent apart, reach what is open, and say whether any is")
+    void aMarkThenItsCancels() {
+        RunControl control = new RunControl();
+        List<String> cancelled = new ArrayList<>();
+        RunControl.Watch open = control.watch(() -> cancelled.add("open"));
+        assertThrows(IllegalStateException.class, control::cancelOpen, "no cancel before the run is marked");
+        assertEquals(true, control.mark(RunControl.Reason.DEADLINE));
+        assertEquals(false, control.mark(RunControl.Reason.GONE), "a second mark is a no-op");
+        assertEquals(List.of(), cancelled, "a mark sends nothing");
+        assertEquals(true, control.cancelOpen(), "a statement was open");
+        assertEquals(true, control.cancelOpen(), "and is cancelled again while it stays open");
+        open.close();
+        assertEquals(false, control.cancelOpen(), "none is open once it closed");
+        assertEquals(List.of("open", "open"), cancelled);
+        assertSame(RunControl.Reason.DEADLINE, control.reason());
+    }
+
+    @Test
+    @DisplayName("what undoes the run's own work is neither refused nor watched once stopped; outside it, the stop holds")
+    void undoingOnceStopped() {
+        RunControl control = new RunControl();
+        control.stop(RunControl.Reason.GONE);
+        try (RunControl.Undoing undoing = control.undoing()) {
+            control.watch(() -> {
+                throw new AssertionError("what undoes the run's work is never cancelled");
+            }).close();
+            control.check();
+        }
+        assertThrows(RunControl.Stopped.class, () -> control.watch(() -> { }));
+        assertThrows(RunControl.Stopped.class, control::check);
     }
 }

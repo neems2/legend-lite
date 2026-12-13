@@ -73,7 +73,7 @@ public final class Execution {
      *  lite's own execute route, {@code /api/lite/v1/execution/execute} (the edge program's H7; the orchestrator's Q2
      *  ruling of 2026-11-17, "bind at RUN"). The run under {@code control}, which its caller may stop from another
      *  thread (the serving path's step 3, 2026-12-12: the server's request's, {@code Exchange#runControl}; a caller
-     *  that holds no such thread hands {@link com.legend.base.RunControl#none()}). */
+     *  that holds no such thread hands a control it keeps no reference to). */
     public static ExecutionPlan runOnProjectDatabases(TypedQuery typed,
             @com.legend.base.Nullable String runtimeFqn, @com.legend.base.Nullable String admittedSources,
             java.util.Map<String, ?> values, Output output, com.legend.base.RunControl control) throws IOException {

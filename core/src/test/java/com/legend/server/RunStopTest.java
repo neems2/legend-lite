@@ -43,14 +43,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * answer far larger than a connection holds, and each way a run is stopped ends it, its statement cancelled in the
  * database or its write failed, well inside the bound.
  *
- * <p>No timing decides a verdict but the bound: a run that was not stopped would run past it. The server's count of
+ * <p>No timing decides a verdict but the bounds: the design's second, with slack ({@link #FREED}), from what stopped
+ * the run to its end, and the next query on the same database answered within it; a run that was not stopped would
+ * run past them. The server's count of
  * the runs inside ({@link JettyTransport#runsInside}) drops only once the route has returned, and the route returns
  * only once its statement has ended, so a count back at zero is a statement ended.
  */
 final class RunStopTest {
 
-    /** Far below the slow query's own time, far above the time a stopped run takes to end. */
+    /** Far below the slow query's own time, far above the time a stopped run takes to end: how long a check waits. */
     private static final Duration BOUND = Duration.ofSeconds(30);
+
+    /** The design's proof, "its database free within a second" of what stopped the run, with two seconds of slack
+     *  for a loaded CI machine (the audit of PR #274, should-fix d: the bound here was 30 s alone). Measured here: 0.05
+     *  to 0.6 s. */
+    private static final Duration FREED = Duration.ofSeconds(3);
 
     private static Path dir;
     private static String model;
@@ -128,8 +135,10 @@ final class RunStopTest {
             assertEquals(504, answer.statusCode(), answer.body());
             assertEquals("deadline", ((Json.Obj) Json.parse(answer.body())).getString("kind"), answer.body());
             assertTrue(answer.body().contains("it ran past its deadline"), answer.body());
-            assertTrue(took.compareTo(BOUND) < 0, "the deadline of 1 s ended the run after " + took);
+            assertTrue(took.compareTo(Duration.ofSeconds(1).plus(FREED)) < 0,
+                    "the deadline of 1 s ended the run after " + took);
             assertTrue(until(() -> carried.transport().runsInside() == 0), "a run was left inside");
+            assertAnswersPromptly(client, carried);
         } finally {
             carried.server().stop();
         }
@@ -152,7 +161,9 @@ final class RunStopTest {
             // the deadline ends them
             assertTrue(until(() -> carried.transport().runsInside() == 0), "the run went on past its deadline");
             Duration took = Duration.ofNanos(System.nanoTime() - begun);
-            assertTrue(took.compareTo(BOUND) < 0, "the deadline of 2 s ended the answer after " + took);
+            assertTrue(took.compareTo(Duration.ofSeconds(2).plus(FREED)) < 0,
+                    "the deadline of 2 s ended the answer after " + took);
+            assertAnswersPromptly(client, carried);
             // what was sent before the cut, and no more: the answer is cut short of its rows
             socket.setSoTimeout((int) BOUND.toMillis());
             long read = 0;
@@ -185,19 +196,93 @@ final class RunStopTest {
     @DisplayName("a run whose client closed its connection is stopped, its statement cancelled")
     void aClientGoneStopsItsRun() throws Exception {
         Served.Carried carried = served(Duration.ofMinutes(10), Duration.ofSeconds(5));
-        try {
-            long started;
-            try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), carried.transport().port())) {
-                send(socket, run(SLOW, "json"));
-                assertTrue(until(() -> carried.transport().runsInside() == 1), "the run never began");
-                assertStillRunning(carried);
-                started = System.nanoTime();
-            }
-            assertTrue(until(() -> carried.transport().runsInside() == 0), "the run went on with its client gone");
-            Duration took = Duration.ofNanos(System.nanoTime() - started);
-            assertTrue(took.compareTo(BOUND) < 0, "the run ended " + took + " after its client left");
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            assertAClientGoneIsSeen(carried);
+            assertAnswersPromptly(client, carried);
         } finally {
             carried.server().stop();
+        }
+    }
+
+    /**
+     * Every request on one kept-alive connection is watched in turn, and a client gone after them is still seen (the
+     * audit of PR #274, must-fix 2: a connection's next request registered its channel again before a select had
+     * dropped the last request's cancelled watch, which threw and ended the watch's thread, so no client gone was
+     * seen again). Fifty requests back to back on one connection, each answered, then a client that leaves.
+     */
+    @Test
+    @DisplayName("each request on a kept-alive connection is watched, and a client gone after them is still seen")
+    void aKeptAliveConnectionsRequestsAreEachWatched() throws Exception {
+        Served.Carried carried = served(Duration.ofMinutes(10), Duration.ofSeconds(5));
+        try (HttpClient client = HttpClient.newHttpClient();
+                Socket socket = new Socket(InetAddress.getLoopbackAddress(), carried.transport().port())) {
+            socket.setSoTimeout((int) BOUND.toMillis());
+            InputStream in = socket.getInputStream();
+            for (int i = 0; i < 50; i++) {
+                send(socket, run(QUICK, "json"));
+                String status = statusLine(in);
+                assertTrue(status.startsWith("HTTP/1.1 200"), "request " + i + " on one connection: " + status);
+                readAnswersRest(in);
+            }
+            assertTrue(until(() -> carried.transport().runsInside() == 0), "a request was left inside");
+            assertAClientGoneIsSeen(carried);
+            assertAnswersPromptly(client, carried);
+        } finally {
+            carried.server().stop();
+        }
+    }
+
+    /** A slow run whose client closes its connection, ended within {@link #FREED} of the close. */
+    private static void assertAClientGoneIsSeen(Served.Carried carried) throws Exception {
+        long started;
+        try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), carried.transport().port())) {
+            send(socket, run(SLOW, "json"));
+            assertTrue(until(() -> carried.transport().runsInside() == 1), "the run never began");
+            assertStillRunning(carried);
+            started = System.nanoTime();
+        }
+        assertTrue(until(() -> carried.transport().runsInside() == 0), "the run went on with its client gone");
+        Duration took = Duration.ofNanos(System.nanoTime() - started);
+        assertTrue(took.compareTo(FREED) < 0, "the run ended " + took + " after its client left");
+    }
+
+    /** The database the stopped run read is free: a quick query on it is answered within {@link #FREED}. */
+    private static void assertAnswersPromptly(HttpClient client, Served.Carried carried) throws Exception {
+        long started = System.nanoTime();
+        HttpResponse<String> answer = client.send(post(carried, run(QUICK, "json")),
+                HttpResponse.BodyHandlers.ofString());
+        Duration took = Duration.ofNanos(System.nanoTime() - started);
+        assertEquals(200, answer.statusCode(), answer.body());
+        assertTrue(took.compareTo(FREED) < 0, "the next query on the database was answered after " + took);
+    }
+
+    /** The rest of an answer whose status line was read: its headers, then its body by its length or its chunks. */
+    private static void readAnswersRest(InputStream in) throws IOException {
+        long length = -1;
+        boolean chunked = false;
+        for (String header = line(in); !header.isEmpty(); header = line(in)) {
+            String lower = header.toLowerCase(java.util.Locale.ROOT);
+            if (lower.startsWith("content-length:")) {
+                length = Long.parseLong(lower.substring("content-length:".length()).strip());
+            } else if (lower.startsWith("transfer-encoding:") && lower.contains("chunked")) {
+                chunked = true;
+            }
+        }
+        if (chunked) {
+            for (long size = Long.parseLong(line(in).split(";")[0].strip(), 16); size > 0;
+                    size = Long.parseLong(line(in).split(";")[0].strip(), 16)) {
+                in.readNBytes((int) size);
+                line(in);
+            }
+            // the trailers, none sent, to the empty line that ends the answer
+            String trailer;
+            do {
+                trailer = line(in);
+            } while (!trailer.isEmpty());
+        } else if (length >= 0) {
+            in.readNBytes((int) length);
+        } else {
+            throw new IOException("an answer on a kept-alive connection with neither a length nor chunks");
         }
     }
 
@@ -213,7 +298,8 @@ final class RunStopTest {
             long started = System.nanoTime();
             carried.server().stop();
             Duration took = Duration.ofNanos(System.nanoTime() - started);
-            assertTrue(took.compareTo(BOUND) < 0, "the stop took " + took);
+            // the design's bound, and the second Jetty's pool is given to stop after a wait that ran out
+            assertTrue(took.compareTo(FREED.plusSeconds(1)) < 0, "the stop took " + took);
             assertEquals(0, carried.transport().runsInside(), "the stop returned with a run inside");
             // its client hears the stop's 503, or its connection closed: either way, the request ended
             try {
@@ -247,6 +333,11 @@ final class RunStopTest {
 
     /** The answer's first line, read a byte at a time. */
     private static String statusLine(InputStream in) throws IOException {
+        return line(in);
+    }
+
+    /** One line of an answer's head, read a byte at a time, its line break dropped. */
+    private static String line(InputStream in) throws IOException {
         StringBuilder line = new StringBuilder();
         for (int b = in.read(); b >= 0 && b != '\n'; b = in.read()) {
             line.append((char) b);

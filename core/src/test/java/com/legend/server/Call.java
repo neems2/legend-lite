@@ -243,7 +243,7 @@ final class Call implements Exchange {
     /** No transport holds this exchange, so no thread of one can stop its run. */
     @Override
     public com.legend.base.RunControl runControl() {
-        return com.legend.base.RunControl.none();
+        return new com.legend.base.RunControl();
     }
 
     @Override

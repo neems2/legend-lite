@@ -53,7 +53,7 @@ public final class PlanRunner {
      *  stops. */
     public static void stream(ExecutionPlan plan, Map<String, ?> values, PlanSessions.Source sessions,
             ResultSink sink, java.util.UUID execution) throws IOException {
-        stream(plan, values, sessions, sink, Batcher.DEFAULT_CAPACITY, execution, com.legend.base.RunControl.none());
+        stream(plan, values, sessions, sink, Batcher.DEFAULT_CAPACITY, execution, new com.legend.base.RunControl());
     }
 
     /**
@@ -70,7 +70,7 @@ public final class PlanRunner {
      * stopped ends in its stop ({@link com.legend.base.RunControl.Stopped}, its reason), whatever failure the stop made
      * it meet: a driver's cancel (the sender's {@link com.legend.error.DataError}), a write to a connection closed, the
      * next statement refused. Why a run stopped comes from its control, never from the failure. A run nobody stops is
-     * given {@link com.legend.base.RunControl#none()}.
+     * given a control its caller keeps no reference to.
      */
     public static void stream(ExecutionPlan plan, Map<String, ?> values, PlanSessions.Source sessions,
             ResultSink sink, int capacity, java.util.UUID execution, com.legend.base.RunControl control)
@@ -471,7 +471,10 @@ public final class PlanRunner {
         } catch (DataError failed) {
             PlannedSql abort = script.plannedAbort();
             if (abort != null) {
-                sendStatement(abort, st);
+                // what undoes the script's own work: sent whether or not the run was stopped
+                try (var undoing = com.legend.base.RunScope.control().undoing()) {
+                    sendStatement(abort, st);
+                }
             }
             throw failed;
         }
@@ -595,19 +598,24 @@ public final class PlanRunner {
                                     // whatever failed (§3 rule 2, the A checkpoint's tenets audit, 14; the A delta
                                     // audit's note 11, 2026-11-11: until then on a DataError alone): an undo that fails
                                     // is kept beside the load's own failure, never in its place, which is rethrown
-                                    for (PlannedSql statement : reads.plannedAfter()) {
-                                        StatementOrigin.sent(seeding.mark(), statement.text());
-                                        try {
-                                            seeding.execute(statement);
-                                        } catch (com.legend.error.DataError undo) {
-                                            failed.addSuppressed(undo);
+                                    // what undoes the reading's own work: sent whether or not the run was stopped
+                                    try (var undoing = com.legend.base.RunScope.control().undoing()) {
+                                        for (PlannedSql statement : reads.plannedAfter()) {
+                                            StatementOrigin.sent(seeding.mark(), statement.text());
+                                            try {
+                                                seeding.execute(statement);
+                                            } catch (com.legend.error.DataError undo) {
+                                                failed.addSuppressed(undo);
+                                            }
                                         }
                                     }
                                     throw failed;
                                 }
-                                for (PlannedSql statement : reads.plannedAfter()) {
-                                    StatementOrigin.sent(seeding.mark(), statement.text());
-                                    seeding.execute(statement);
+                                try (var undoing = com.legend.base.RunScope.control().undoing()) {
+                                    for (PlannedSql statement : reads.plannedAfter()) {
+                                        StatementOrigin.sent(seeding.mark(), statement.text());
+                                        seeding.execute(statement);
+                                    }
                                 }
                             }
                         }

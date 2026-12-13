@@ -46,7 +46,7 @@ public final class ConnectionResolver {
      *  ({@link LiteV1Planning.Runner}; the edge program's H7, 2026-11-17), its live sources fenced as the server's
      *  other runner's are. */
     public static LiteV1Planning.Runner liteRunner(@com.legend.base.Nullable String admittedSources) {
-        return liteRunner(admittedSources, com.legend.base.RunControl::none);
+        return liteRunner(admittedSources, com.legend.base.RunControl::new);
     }
 
     /** {@link #liteRunner(String)}, each run under the control {@code control} hands it when the run starts (the
