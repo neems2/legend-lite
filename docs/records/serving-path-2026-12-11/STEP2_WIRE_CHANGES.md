@@ -56,6 +56,12 @@ or how long a connection lives and never in what a route answers:
   runs on: since step 3 a run on lite's door is stopped first, its statement cancelled); with `--stop-wait 0` that
   is half a second after the signal, and nothing is said.
 
+Which of these the user has ruled (checked 2026-12-13, before #276's fourth audit): the other routes' limit and
+the stop's wait of 10 s are D4's, ruled 2026-12-13 with the limits as built (`PLAN.md` D4: "the other routes' own
+limit; ... 10 s to stop"). The idle connection closed after the write stall (20 s, where the JDK's
+server kept one 30 s) and the stalled body ended after as long were never put to the user: they go to them at #276's
+checkpoint, unmerged.
+
 ## ServerWireTest: every changed line
 
 1. before: `GET /health => 200 OK |  | content-type: application/json | length 15 | {"status":"ok"}`

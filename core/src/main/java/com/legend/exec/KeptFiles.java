@@ -129,8 +129,11 @@ final class KeptFiles {
      * A read's is read-only, except while a read-write holder has a session open on it: the read joins it, read-write.
      * A read-write holder no session uses is opened again read-only for a read, and a read opens nothing while a
      * write waits. The driver's properties for each mode are {@code connector}'s ({@link
-     * DatabaseConnector#keptFileAccess}). Every wait here, for the file's lock as for its holder, is stopped with the
-     * request's control.
+     * DatabaseConnector#keptFileAccess}). The waits for the file's lock and for its holder are stopped with the
+     * request's control, but one: a wait on {@code changed} takes the lock again before it returns, with no check, so
+     * while another lease holds the lock to open or close the file's holder (a close checkpoints the file) it waits
+     * as long; {@link Lease#close} takes the lock the same way. Not fixed in #276 (frozen): it goes to the design for
+     * kept and pooled databases (the self-check before #276's fourth audit, 2026-12-13).
      */
     static Lease lease(String url, DatabaseConnector connector, boolean writes) throws SQLException {
         KeptFile file = FILES.computeIfAbsent(url, u -> new KeptFile());

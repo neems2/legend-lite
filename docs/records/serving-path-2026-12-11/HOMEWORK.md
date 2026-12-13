@@ -726,10 +726,10 @@ No limit (as many inside as clients):
 | 2 | 23.0 | 87 ms | 90 | 12.2 s | 2.6 GB |
 | 4 | 32.4 | 123 ms | 140 | 15.8 s | 4.4 GB |
 | 8 | 38.3 | 209 ms | 134 | 33.0 s | 8.5 GB |
-| 16 | 38.5 | 416 ms | the process killed for memory at 12.7 GB resident | | |
+| 16 | 38.5 | 416 ms | not run in run 2; in run 1, the process killed for memory (the kernel's log: anon-rss 12,670,540 kB, about 12.1 GiB) | | |
 
-(Run 2; run 1's exports read 42, 85, 149 and 143 MB a second and 1.5, 2.5, 4.1 and 7.7 GB. The group-by's resident
-memory stayed under 0.8 GB at every level.)
+(Run 2, but the export at 16; run 1's exports read 42, 85, 149 and 143 MB a second and 1.5, 2.5, 4.1 and 7.7 GB. The
+group-by's resident memory stayed under 0.8 GB at every level.)
 
 Sixteen clients, at most 4 inside (the processors), the rest waiting outside the database:
 
@@ -791,6 +791,11 @@ What section 15 recommended, as built on the user's answers of that day (`PLAN.m
 configurable based on server size and connection pool config"; "For logs your pick"), and section 11's two runs left
 "for the step's code": the request's line through the provider, and the provider found by a service file. Run on the
 machine of section 15 (4 processors), with `bazel-bin/core/server 18473 --max-queries 3 --max-body 8`.
+
+*Where the figures come from (2026-12-13):* the start, the refusals and the held-limits runs below as printed, in
+`results/16-flags/`. Not kept: the run of `TransportLimitsTest` with the fix taken out ("3 of 8 waiting") and the
+one SIGTERM run on the binary ("exit after 65 ms"), read off the console at the time; the stop timings after the
+follow-up are the auditor's, as #273's description records them.
 
 - **The limits in force, said at the start** (standard output): `Limits: 3 queries at once (--max-queries), 4 other
   requests (--max-control), a body of 8 MiB at most (--max-body), a stop that waits 10 s (--stop-wait); 4
@@ -869,6 +874,9 @@ Step 4's first try: the driver's `jdbc_stream_results=true` on every DuckDB conn
 a statement that fails at its row 5,000,000, whose first rows must reach the writer before the typed failure does.
 The test failed: no failure came at all. Then, with the driver's jar alone (`duckdb_jdbc`, one JVM a run, JDK 25):
 
+*Where the figures come from (2026-12-13):* the probes' console was not kept; the figures in this section, the
+times, the memory, the chunked counts and the test counts, are as read off it and written down at the time.
+
 **The win, again** (`probes/StreamProbe.java`; 10,000,000 rows by 5 columns, `-Xmx512m`): the first row at 613 ms and
 681 MB resident at the peak by default; 7 to 8 ms and 216 to 218 MB streamed, by the property or by the URL; the read
 takes as long either way (5.3 to 6.1 s). Section 6's numbers, on another table.
@@ -943,6 +951,11 @@ and sqlite-jdbc 3.53.1.0 in the process; PostgreSQL's driver 42.7.13 against a P
 computes for minutes (a sum over a cross product; SQLite: a recursive count); a second thread calls
 `Statement.cancel()` one second in.
 
+*Where the figures come from (2026-12-13):* MariaDB's runs, and each driver's cancel during a read, are in
+`results/18-19-drivers/` as printed. H2's, SQLite's and PostgreSQL's rows of the table below, and the drivers' own
+timeouts (1,023, 1,008 and 1,011 ms; SQLite's 120 s), are as read off the console at the time; that output was not
+kept.
+
 | Database | `cancel()` returned after | The run's thread ended after | What it saw | The connection afterwards |
 |---|---|---|---|---|
 | DuckDB (section 8) | | 2 ms | `SQLTimeoutException`, "INTERRUPT Error: Interrupted!" | |
@@ -989,7 +1002,8 @@ its cancel is to be read from the connector first).
 
 Step 4's homework ("one row of a table a driver: how it is made a cursor, run"). The same jars and servers as section
 18. 5,000,000 rows of a whole number and a text of about 47 characters (233,888,896 characters in all), read to the
-last row, under a heap of 96 MiB and of 1 GiB. Core today sets no fetch size and no property on any of them.
+last row, under a heap of 96 MiB and of 1 GiB. Core today sets no fetch size and no property on any of them. The
+runs as printed: `results/18-19-drivers/read.txt` and `maria.txt`.
 
 | Database | Opened and read | Heap of 96 MiB | Heap of 1 GiB | First row after |
 |---|---|---|---|---|
@@ -1012,7 +1026,8 @@ last row, under a heap of 96 MiB and of 1 GiB. Core today sets no fetch size and
 - **H2 has a setting for it, not a fetch size:** `LAZY_QUERY_EXECUTION=1`. Not read yet, and to be read before it is
   used: what H2's documentation says the setting excludes, and what a second statement on the connection does to a
   lazy result that is still open (the test runner and the kept database reuse a connection).
-- **The heap the whole answers take** is three to four times the answer's characters (234 MB): 845, 780 and 473 MiB.
+- **The heap the whole answers take** is two to four times the answer's characters (234 million): 845 MiB for H2,
+  780 for PostgreSQL and 473 for MariaDB (sampled; 3.8, 3.5 and 2.1 times).
   With step 2's eight queries at once that is the server's heap several times over, which is the case for step 4
   apart from DuckDB's.
 - The "whole" runs under 96 MiB show only that the read fits; the heap in use there (63 to 66 MiB, sampled) is the
@@ -1087,7 +1102,8 @@ a near way to bound DuckDB's memory.
 Step 4's H2 part: section 19 found that H2 reads a cursor only with `LAZY_QUERY_EXECUTION=1`, "whose limits are to be
 read before it is used", and a record of 2026-11-01 (the gates log, "The product path's payoff measured") held it back
 for the same reason: "H2's lazy mode has its own limits on a connection's interleaved statements". Run on the pinned
-2.5.252, in memory, each case with the setting off and on.
+2.5.252, in memory, each case with the setting off and on. (The probe's console was not kept: the figures
+below, the rows read and the times, are as read off it at the time.)
 
 | Case | Off (H2's default) | On |
 |---|---|---|
@@ -1117,7 +1133,7 @@ for the same reason: "H2's lazy mode has its own limits on a connection's interl
 
 The user asked on D10 (2026-12-13): "what do we send and how? Why not on the connection?" Run on a scratch PostgreSQL
 16.15 with every statement logged (`log_statement=all`), pgjdbc 42.7.13, a table of 3,500 rows, the cases as the probe
-marks them. The server's log, as run:
+marks them. The server's log, as run: (also kept whole, `results/22-pgwire-log.txt`)
 
 ```
 LOG:  statement: SET application_name = 'PostgreSQL JDBC Driver'
@@ -1166,7 +1182,8 @@ LOG:  execute <unnamed>: ALTER TABLE t ADD COLUMN x int
 
 For D27 as ruled ("a file kept open across requests, closed when idle, opened read-only where lite only reads"). Run on
 core's pinned driver (DuckDB JDBC 1.5.6.0), one process holding the file by a connection of its own (the HOLDER) while
-others open beside it, as the probe numbers them. The output, as run:
+others open beside it, as the probe numbers them. The output, as run: (kept, `results/23-kept-file/`, the scratch
+paths shortened to `<scratch>`)
 
 ```
 1 holder RO, session no props -> FAIL SQLException: Connection Error: Can't open a connection to same database file with a different configuration than existing connections
@@ -1209,9 +1226,10 @@ transaction in RO: ok
 - **Section 15 (c)'s failure, run again on the kept file** (`probes/KneeKeptProbeTest.java`, the knee probe of
   2026-12-12 with its `KNEE_HELD_ONLY` levels changed for D27; `knee/runs.txt`, its last block), the same machine and
   file: at 4 clients at once, three levels of 20 s, 52.6, 60.2 and 60.2 requests a second, 66 to 76 ms a request, none
-  failed (before D27: 29.8 to 36.4 a second, 8 to 11 failed a level; with one connection held beside, 40.5 to 41.3,
-  none failed); at 16 clients with at most 4 inside (the default the processors now give this machine), 60.4 and 61.9
-  a second, none failed (before: 6 and 41 failed). Resident memory 681 to 775 MB, as before.
+  failed (before D27, the file opened a request at 4 clients: 28.5 to 36.4 a second, 7 to 29 failed a level, in runs
+  2, 4 and 5; with one connection held beside, 40.5 to 41.3, none failed); at 16 clients with at most 4 inside (the
+  default the processors now give this machine), 60.4 and 61.9 a second, none failed (before: 39.8 and 39.2 a second,
+  6 and 41 failed, runs 2 and 3). Resident memory 681 to 775 MB, as before.
 
 ## 24. An Arrow answer cut short: do the readers notice? (`probes/ArrowCut.py`, `probes/ArrowCut.mjs`, 2026-12-13)
 
@@ -1220,7 +1238,8 @@ end marker (eight bytes, `ffffffff00000000`), so does a reader take a stream tha
 stream of 30,000 rows in three batches of 10,000, written by pyarrow, then read whole and cut: at each batch's end, in
 the middle of a batch, and four bytes into the end marker; then whole with a trailer after it. Read by pyarrow 26.0.1 (`ipc.open_stream(...).read_all()`)
 and by the JavaScript reader `engine-client` pins, apache-arrow 17.0.0 (`tableFromIPC` and `RecordBatchReader`), on
-Node 22. As run:
+Node 22. As run: (the lines copied from the console at the time; the console's own output and the cut streams were
+not committed)
 
 ```
 pyarrow 26.0.1 | whole stream 240568 bytes, last 8: ffffffff00000000
@@ -1262,6 +1281,7 @@ inventory (`STEP8A_INVENTORY.md`, section 20) could not establish by reading, ru
 `libduckdb_java.so_linux_amd64` unzipped from `duckdb_jdbc-1.5.6.0.jar` (the driver's own native library, which also
 exports DuckDB's C API); `CProbe` calls it through Java's FFM (JDK 25, the Bazel toolchain's), `JProbe` reads the
 same query through the same jar's JDBC driver. In the container: 4 processors, 15 GB. Nothing in the product changed.
+The runs as printed: `results/25-c-library/`.
 
 **Exported by the pinned library** (`nm -D`): `duckdb_execute_prepared_streaming`, `duckdb_pending_prepared_streaming`,
 `duckdb_stream_fetch_chunk`, `duckdb_result_is_streaming`, `duckdb_fetch_chunk`, `duckdb_to_arrow_schema`,
@@ -1368,7 +1388,8 @@ to a server database opens a connection and closes it, so what does that cost, a
 the drivers core pins, PostgreSQL's 42.7.13 against a local PostgreSQL 16 (password login by SCRAM, as a managed
 database asks; with and without TLS, a self-signed certificate), H2 2.5.252 and DuckDB 1.5.6.0 in the process.
 Each number is the median of 30 after 5 warm-up. A proxy that holds each answer from the server for 10 ms counts
-the round trips: the cost at any network distance is the local cost plus that many round trips.
+the round trips: the cost at any network distance is the local cost plus that many round trips. As printed:
+`results/26-connect-cost.txt`.
 
 ```
 PostgreSQL 16, local, SCRAM password login
@@ -1389,9 +1410,10 @@ DuckDB 1.5.6.0, in the process
   round trip of 1 ms (one data centre) a request pays about 16 ms to open a TLS connection, against about 1 ms for
   its query on one already open; at 10 ms (one region), about 70 ms against 10; across regions, more in proportion.
   Most of a short query's time today is the connect.
-- **What a pool adds per request is small:** a liveness check is one round trip (`isValid`, 0.06 to 0.10 ms
-  locally), and handing a connection back clean (`DISCARD ALL`, which resets a session's settings, temporary tables
-  and prepared statements) is one more; #217's rules would do both. Checked only when idle long enough, the check
+- **What a pool adds per request is small:** a liveness check is a statement sent to the server (`isValid`, 0.06 to
+  0.10 ms timed locally; not timed through the 10 ms proxy, so its round trips were not counted, and one each is
+  the expectation, not a measurement), and handing a connection back clean (`DISCARD ALL`, which resets a session's
+  settings, temporary tables and prepared statements, 0.06 ms locally) is one more; #217's rules would do both. Checked only when idle long enough, the check
   costs nothing on a busy connection.
 - **In the process the case is different:** H2 in memory opens in under a millisecond, DuckDB in about 7 ms, both
   without a network. DuckDB's file is kept open since D27 (section 23): its query on an open file took 0.18 ms here.
@@ -1409,36 +1431,44 @@ never part of the build): at each of the six places `PlanSessions` fetches or bu
 its loads timed, then its rows counted (`COUNT(*)` of every table, outside the timing) and its memory read (DuckDB's
 `duckdb_memory()`; H2's heap after two collections, in separate runs so no collection falls inside a timing); each
 lock on a kept database timed from the request's view taken to its close; each run timed at its outermost entry
-(`PlanRunner.stream`, `ProductRun.run`, `ProgramRunner.run`). The suites run, every one passing: core's server,
+(`PlanRunner.stream`, `ProductRun.run`, `ProgramRunner.run`). The suites run, every target passing (the corpus's by
+its roster, which lists the tests it knows fail: on DuckDB 2,206 of its 2,613 answered right): core's server,
 exec, integration (both databases), lowering, resolver, root, compiler and edge tests; compatibility's tests; PCT's
 relation suites on DuckDB and H2; the stress suites on both; and the whole corpus (2,613 tests) on both, by
 `corpus_one` (its CI pass is a build action no `--test_env` reaches). Not run: PCT's other suites, every server and
-cloud lane, `//gates:heavy`. An empty engine's cost was read apart (`probes/EmptyEngine.java`,
-`probes/ManyTables.java`: resident memory and threads from `/proc/self` around each open).
+cloud lane, `//gates:heavy`, so "none" below is of the suites run. An empty engine's cost was read apart (`probes/EmptyEngine.java`,
+`probes/ManyTables.java`: resident memory and threads from `/proc/self` around each open). The tables as the
+scripts made them, the scripts and the empty engine's runs: `results/27-d12-d13/` (the scripts stored as `.txt`; the
+probe's raw lines, 6.1 MB, and the suites' logs, 2.6 MB, were not committed).
 
 ```
 Which suites keep a database at all
   the corpus, the stress suites, PCT's relation suites: none (the harness holds its own session; PCT a fresh one a query)
   core's server, exec, edge and lowering tests, compatibility's tests: 60 kept databases over 6 JVMs
     at most 19 in one JVM, none closed before its JVM ended; 35 of the 60 used by one request only
-    42 distinct contents among the 60 (the same 2-row table under 5 keys in the server's tests)
-    longest gap between two uses of one: 2.6 s (p50 7 ms); the JVMs that kept them lived at most 36 s (76 s in
-    the heap reruns; the longest run of all, 75 s, the DuckDB corpus, kept none)
+    34 distinct shapes among the 60 (a shape: the tables' names and row counts, not their data; 42 counted JVM by
+    JVM); the server's tests built one 2-row shape under 6 keys, 3 on DuckDB and 3 on H2
+    longest gap between two uses of one: 2.6 s (p50 7 ms; 11.5 s in the heap reruns); from its last use to its
+    JVM's end, up to 34 s; the JVMs that kept them lived at most 36 s (76 s in the heap reruns, compatibility's
+    tests)
 Build (open + loads), after an engine's first in its JVM          p50       p95      max
   DuckDB (22)                                                    10.3 ms   26.9 ms   27.9 ms
   H2     (19)                                                     1.2 ms    4.3 ms    6.5 ms
-  SQLite's, warm                                                  under 1 ms (0.48 ms)
-  the first of its engine in a JVM: DuckDB up to 289 ms (its library loads), H2 from under 2 ms to 229 ms (p50 83 ms)
+  SQLite (6)                                                      0.59 ms   1.5 ms    1.6 ms
+  the first of its engine in a JVM: DuckDB up to 289 ms (its library loads), H2 from under 2 ms to 229 ms (p50 83 ms),
+    SQLite up to 96 ms
   the largest: an H2 table of 100,000 rows, 229 ms; the rest at most 2,500 rows and 2 tables
   the largest declared data in the repository (the stress corpus's, 399 tables, 5,031 rows), seeded by its harness:
     858 ms on DuckDB, 312 ms on H2
 Memory once built                                                 p50       p95      max
-  DuckDB, duckdb_memory()                                         68 KiB   1.5 MiB  1.6 MiB
+  DuckDB, duckdb_memory() (27; the empty ones 0)                  68 KiB   1.5 MiB  1.6 MiB
   H2, heap                                                        26 KiB   925 KiB  9.9 MiB (the 100,000 rows)
-  the stress corpus's 399 tables on DuckDB: 385 MiB by duckdb_memory()
+  not a kept database: the stress harness's own, seeded from the stress corpus's 399 tables, on DuckDB:
+    385 MiB by duckdb_memory(), what a kept database of that data would hold
   DuckDB's grows with tables times columns, about 26 KiB a column of a small table, and with rows too
-    (one table: 5.3 MiB at 100,000 rows, 54 MiB at 1,000,000); resident memory about half its figure
-    (400 tables x 10 columns: 101.6 MiB by DuckDB, +52.6 MB resident)
+    (one table: 5.3 MiB at 100,000 rows, 54 MiB at 1,000,000); resident memory against DuckDB's figure: 0.5 to 0.7
+    of it for many small tables (400 x 10 columns: 101.6 MiB by DuckDB, +52.6 MiB resident), 1.1 to 1.6 times it
+    for one table of many rows
 An empty engine
   DuckDB: about 3 MB resident and (threads - 1) OS threads each, threads being the machine's cores by default;
     memory_limit 80% of the machine's memory for each (10.6 GiB here)
@@ -1447,18 +1477,22 @@ An empty engine
 A request's hold of a kept database (its lock, view taken to view closed; 373 holds)
   p50 0.12 to 2.7 ms by suite and kind (SQLite's the shortest), p95 at most 21.2 ms, p99 at most 23.2 ms,
   max 24.0 ms
-  waits for the lock: 73, all in DataDeliveryMatrixTest's four requests at once: p50 3.4 to 6.8 ms, max 18.0 ms
+  waits for the lock: 73, all in compatibility's tests (DataDeliveryMatrixTest's four requests at once): p50 3.4 to
+  6.8 ms, max 18.0 ms
   a wait for another request's build of the same database: up to 236 ms (7 requests waited 232 to 236 ms behind
   the 100,000-row build; the 8th built it)
 ```
 
-- **The suites cannot calibrate the idle close.** No database waited more than 2.6 s between uses and no JVM that
-  kept one lived past 36 s, so a close after any idle time over a few seconds never fires in them: they say nothing
-  for or against 10 minutes. What they do say is the price of a close: the next request rebuilds, in under 1 ms
-  (SQLite) to 28 ms for every kept database they make but one, 229 ms for the one with 100,000 rows (H2), and in
-  under a second for the largest declared data in the repository. (Corrected 2026-12-13 by #276's round 11 audit,
-  should-fix 2: this line, the holds, the first builds, the memory and the build wait were misstated at first.)
-- **A count does not bound memory.** One kept database measured 68 KiB to 385 MiB; 64 of the stress corpus's size
+- **The suites cannot calibrate the idle close.** No kept database went unused more than 2.6 s between two uses
+  (11.5 s in the heap reruns), and none outlived its JVM, which lived at most 36 s (76 s): a close after an idle time
+  of seconds would fire on most of them at the end of their run, and one of 10 minutes never fires. They say nothing
+  for or against 10 minutes. What they do say is the price of a close: the next request rebuilds, once its engine
+  is loaded, in 0.6 ms (SQLite's p50) to 28 ms for every kept database they make but one, 229 ms for the one with
+  100,000 rows (H2), and in under a second for the largest declared data in the repository. (Corrected 2026-12-13
+  by #276's round 11 audit, should-fix 2, and again by the self-check before round 12: the idle times, the build
+  and memory ranges, the shapes, the resident memory and the first builds were misstated at first.)
+- **A count does not bound memory.** A kept database measured up to 1.6 MiB in the suites, and the stress corpus's
+  data took 385 MiB in its harness's database; 64 of the stress corpus's size
   would be about 24 GiB by DuckDB's own figure (arithmetic on the measured numbers). What a count does bound is
   engines: every in-memory DuckDB is an engine of its own, with its own pool of threads and its own memory limit of
   80% of the machine, so 64 of them on 16 cores hold about 960 threads and 64 limits of 80% each. One DuckDB
