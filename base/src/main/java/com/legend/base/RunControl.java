@@ -7,8 +7,9 @@ package com.legend.base;
  * passes, when its client is gone, or when the server stops. It is data the caller sets and the run reads; it decides
  * no value.
  *
- * <p><b>The second thread only signals</b> (D21, the user's to rule: against the plan-and-result model's Q4, "one
- * thread of control", and outside {@link RunScope}'s rule 3, a thread's own scope). {@link #stop} carries no row and
+ * <p><b>The second thread only signals</b> (D21, ruled by the user 2026-12-13: an exception named in the
+ * plan-and-result model's Q4, "one thread of control", and outside {@link RunScope}'s rule 3, a thread's own
+ * scope). {@link #stop} carries no row and
  * sends no statement: it marks the run stopped ({@link #mark}) and calls each {@link Cancel} the run's thread
  * registered for the statements it has open ({@link #cancelOpen}), which only signal the driver (JDBC's
  * {@code Statement.cancel}).

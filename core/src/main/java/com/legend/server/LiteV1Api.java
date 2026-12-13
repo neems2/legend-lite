@@ -371,7 +371,7 @@ public final class LiteV1Api {
         /** A saved query or saved page the request names does not exist (the user, 2026-11-17 ~23:31; spec §3). */
         NOT_FOUND(404, "notFound"),
         /** A run stopped at its deadline before its answer began (the serving path's step 3, 2026-12-12; D9 of its
-         *  plan, the user's to rule): {@code --run-deadline}. A 504, as gRPC's {@code DEADLINE_EXCEEDED} is mapped. */
+         *  plan, ruled 2026-12-13): {@code --run-deadline}. A 504, as gRPC's {@code DEADLINE_EXCEEDED} is mapped. */
         DEADLINE(504, "deadline"),
         /** A run stopped because the server is stopping (step 3, D9): a 503, as {@code UNAVAILABLE} is. */
         STOPPING(503, "stopping"),

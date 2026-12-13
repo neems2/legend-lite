@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * A RUN'S CONTROL, ITS CONTRACT (the serving path's step 3; D7 and D21 of its plan,
- * docs/records/serving-path-2026-12-11/PLAN.md, the user's to rule): a stop cancels the statements open then and
+ * docs/records/serving-path-2026-12-11/PLAN.md, ruled 2026-12-13): a stop cancels the statements open then and
  * refuses any after; the run's thread reads the mark between rows; a failure met once stopped is the stop's, with the
  * reason the first stop gave; a mark sends nothing, and the cancels come after it; what undoes the run's own work is
  * neither refused nor watched.

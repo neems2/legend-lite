@@ -26,9 +26,9 @@ import java.util.concurrent.TimeoutException;
 
 /**
  * THE RUNS THE TRANSPORT STOPS (the serving path's step 3, 2026-12-12; docs/designs/2026-12-11-serving-path.md, and D6,
- * D8 and D21 of its plan, docs/records/serving-path-2026-12-11/PLAN.md, each the user's to rule). Each request's run
- * control ({@code Exchange.runControl}) is made the first time its route asks for it, and is stopped, with its reason,
- * by one of three things, each on a thread of the transport's and never the request's:
+ * D8 and D21 of its plan, docs/records/serving-path-2026-12-11/PLAN.md, each ruled by the user 2026-12-13). Each
+ * request's run control ({@code Exchange.runControl}) is made the first time its route asks for it, and is stopped,
+ * with its reason, by one of three things, each on a thread of the transport's and never the request's:
  * <ul>
  *   <li><b>Its deadline</b> ({@code --run-deadline}, D6): Jetty's scheduler stops the run that long after its route
  *       asked, and where its answer has begun the connection is closed too, which fails a write the run's thread is

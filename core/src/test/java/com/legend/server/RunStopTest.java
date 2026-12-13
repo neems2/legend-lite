@@ -37,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * A RUN IS STOPPED BY ITS DEADLINE, BY ITS CLIENT LEAVING AND BY THE SERVER'S STOP (the serving path's step 3,
  * docs/designs/2026-12-11-serving-path.md; D6, D8, D9 and D21 of its plan, docs/records/serving-path-2026-12-11/PLAN.md,
- * each the user's to rule): a real server, lite's own routes on Jetty, running a query that keeps DuckDB busy for far
+ * each ruled 2026-12-13): a real server, lite's own routes on Jetty, running a query that keeps DuckDB busy for far
  * longer than any bound here (ten million rows' names each compared with every other: a hundred million million
  * comparisons), or an
  * answer far larger than a connection holds, and each way a run is stopped ends it, its statement cancelled in the

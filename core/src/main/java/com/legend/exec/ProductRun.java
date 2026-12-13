@@ -57,7 +57,7 @@ public final class ProductRun {
 
     /** {@link #run(ExecutionPlan, SessionSource, PlanSessions.Source, Establish, Map, Output, int, java.util.UUID)},
      *  the run under {@code control}: data its caller sets and the run reads, deciding no value, by which another
-     *  thread of the caller's may stop it (the serving path's step 3, 2026-12-12; D7 of its plan, the user's to rule:
+     *  thread of the caller's may stop it (the serving path's step 3, 2026-12-12; D7 of its plan, ruled 2026-12-13:
      *  one more thing a run's entry takes, beside its data). */
     public static ExecutionPlan run(ExecutionPlan plan, SessionSource sessions, PlanSessions.Source planSessions,
             Establish establish, Map<String, ?> values, Output output, int batchRows, java.util.UUID execution,

@@ -1293,7 +1293,7 @@ class SystemArchitectureTest {
      * which the user moved into the data-in-the-plan design session, 2026-11-09.)
      *
      * <p>A run's control ({@code com.legend.base.RunControl}; the serving path's step 3, 2026-12-13,
-     * docs/designs/2026-12-11-serving-path.md, D7 of its plan, the user's to rule) passes as a final class: the reason
+     * docs/designs/2026-12-11-serving-path.md, D7 of its plan, ruled 2026-12-13) passes as a final class: the reason
      * the caller's other thread marks, read by the run between rows. It carries no code of the caller's into the run:
      * the cancels it calls are the run's own statements', registered by the run's thread, and it decides no value.
      */
