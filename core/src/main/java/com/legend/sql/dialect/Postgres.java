@@ -224,6 +224,16 @@ public class Postgres extends AnsiSqlRenderer {
         return List.of("SET TimeZone='UTC'");
     }
 
+    /** A pooled connection left as a fresh one's: {@code DISCARD ALL} drops the session's temporary tables (a plan's
+     *  staged rows, the system store's tables on a server), resets every setting (the session's {@code SET}s, a
+     *  {@code statement_timeout}), and deallocates its prepared statements and advisory locks (the pool trial,
+     *  2026-12-13, results/29: a pool that resets nothing handed the next request a changed timeout and a temporary
+     *  table). It runs outside a transaction only: exec rolls one back first. */
+    @Override
+    public List<String> release() {
+        return List.of("DISCARD ALL");
+    }
+
     /** Postgres DDL is transactional: an effect segment is one transaction, so a
      * failing statement applies nothing (DuckDB's form). */
     @Override

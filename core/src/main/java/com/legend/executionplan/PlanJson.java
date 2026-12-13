@@ -182,8 +182,11 @@ public final class PlanJson {
      *  62 since 2026-12-10 (the heavy-failures program's C3, the orchestrator's word on the landing audit): the typed SQL
      *  tree's {@code listElements} source (a list literal's elements with their 1-based places, {@code
      *  SqlSource.ListElements}), which a v61 reader cannot read; a v61 plan is refused by its version, as every older
-     *  one is (the reader reads its own version alone). */
-    public static final int VERSION = 62;
+     *  one is (the reader reads its own version alone).
+     *  63 since 2026-12-13 (the serving path's step 6, pooling; PR #276): a target may carry {@code release}, the
+     *  statements exec sends when it gives a pooled connection back (Postgres's {@code DISCARD ALL}), written only where
+     *  a target declares them; a v62 plan is refused by its version. */
+    public static final int VERSION = 63;
 
     private PlanJson() {
     }
@@ -833,7 +836,8 @@ public final class PlanJson {
      *  2026-11-12: until then exec built a target of its own to write it, and the run side builds no plan record that
      *  carries text). */
     public static String writeHeldDatabase(Target target) {
-        return writeTarget(new Target(target.database(), List.of(), List.of(), null, target.settings(), null));
+        return writeTarget(new Target(target.database(), List.of(), List.of(), null, target.settings(), null,
+                List.of()));
     }
 
     /** {@code t} as a JSON object (the test plan's format writes an appeal's replay target so: step 8b). */
@@ -878,6 +882,11 @@ public final class PlanJson {
         // DuckDB's), written where the target's database has them
         if (t.transaction() != null) {
             to.put("transaction", transaction(t.transaction()));
+        }
+        // the statements that leave a pooled connection as a fresh one's (the serving path's step 6, pooling: Postgres's
+        // DISCARD ALL), written where the target declares them
+        if (!t.release().isEmpty()) {
+            to.put("release", t.release());
         }
         return to;
     }
@@ -1509,7 +1518,7 @@ public final class PlanJson {
     private static Target readTarget(Json.Obj t) {
         // a key the target does not have is refused by name, as its read-back's and settings' are (the C final audit's
         // J4, 2026-11-12: until then one was ignored, so a misspelled "settings" read as a target that declares none)
-        only(t, "a target", "database", "session", "loads", "raiseReadBack", "settings", "transaction");
+        only(t, "a target", "database", "session", "loads", "raiseReadBack", "settings", "transaction", "release");
         // the loads inline: the plan's reader gave each back from its load section (inlineLoads)
         List<ExecutionPlan.Load> loads = new ArrayList<>();
         for (Json.Node n : t.getArr("loads").items()) {
@@ -1540,8 +1549,9 @@ public final class PlanJson {
         }
         ExecutionPlan.Transaction transaction = t.has("transaction")
                 ? readTransaction(t.getObj("transaction"), "a target's transaction") : null;
+        List<String> release = t.has("release") ? t.getStringArray("release") : List.of();
         return new Target(readDatabase(t.getObj("database")), t.getStringArray("session"), loads, readBack, settings,
-                transaction);
+                transaction, release);
     }
 
     private static ExecutionPlan.Database readDatabase(Json.Obj o) {

@@ -135,6 +135,13 @@ public interface DatabaseConnector {
         throw new IllegalStateException(type() + " keeps no database file open across sessions (keepsFiles)");
     }
 
+    /** The driver's properties a connection to a SERVER database this connector's opening names ({@link
+     *  Sessions.Opening.Url}) is opened with, pooled or not (the serving path's step 6, pooling): the bounds of its
+     *  open. None, by default: the driver's own. */
+    default java.util.Properties serverAccess() {
+        return new java.util.Properties();
+    }
+
     /** Whether its sessions are its own and not JDBC's (MongoDB's, docs/MONGODB_PLAN_2026_10_16.md D12, 2026-10-17):
      *  {@link #open} opens one on a declared connection, its credential read by the connector and carried no further,
      *  and nothing reads a JDBC product, an opening or a held raise from it. */

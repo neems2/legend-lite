@@ -188,7 +188,7 @@ class KeeperTest {
             idle = loan.held();
         }
         Keeper.Limits was = Keeper.limits(new Keeper.Limits(Duration.ZERO, Keeper.Limits.DEFAULT.most(),
-                Keeper.Limits.DEFAULT.busy()));
+                Keeper.Limits.DEFAULT.busy(), Keeper.Limits.DEFAULT.connections(), Keeper.Limits.DEFAULT.lifetime()));
         try (Keeper.Loan<Thing> lent = kind.lend(b, () -> new Thing(2, false))) {
             Keeper.sweep();
             assertTrue(idle.closed, "idle past the idle close: closed");
@@ -207,12 +207,12 @@ class KeeperTest {
     void pastTheMostKept_theOneUnusedLongestIsClosed() {
         Keeper.Databases<Thing> kind = kind();
         Keeper.Limits was = Keeper.limits(new Keeper.Limits(Duration.ZERO, Keeper.Limits.DEFAULT.most(),
-                Keeper.Limits.DEFAULT.busy()));
+                Keeper.Limits.DEFAULT.busy(), Keeper.Limits.DEFAULT.connections(), Keeper.Limits.DEFAULT.lifetime()));
         try {
             // everything idle in this JVM closed first (what other tests kept), so the count is this test's
             Keeper.sweep();
             int base = Keeper.kept();
-            Keeper.limits(new Keeper.Limits(Duration.ofHours(1), base + 2, Keeper.Limits.DEFAULT.busy()));
+            Keeper.limits(new Keeper.Limits(Duration.ofHours(1), base + 2, Keeper.Limits.DEFAULT.busy(), Keeper.Limits.DEFAULT.connections(), Keeper.Limits.DEFAULT.lifetime()));
             List<Thing> made = new ArrayList<>();
             for (String name : List.of("a", "b")) {
                 try (Keeper.Loan<Thing> loan = kind.lend(key(name), () -> new Thing(made.size(), false))) {

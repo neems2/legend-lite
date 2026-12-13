@@ -43,7 +43,7 @@ class KeptSessionTurnTest {
     @Test
     void requestsAreServedInTheOrderTheyAsked() throws Exception {
         Keeper.Limits was = Keeper.limits(new Keeper.Limits(Keeper.Limits.DEFAULT.idle(), Keeper.Limits.DEFAULT.most(),
-                java.time.Duration.ofSeconds(30)));
+                java.time.Duration.ofSeconds(30), Keeper.Limits.DEFAULT.connections(), Keeper.Limits.DEFAULT.lifetime()));
         try (Connection c = TestBackends.platform().open()) {
             Sessions.Session owner = Sessions.owned(c);
             List<Integer> served = Collections.synchronizedList(new ArrayList<>());
@@ -81,7 +81,7 @@ class KeptSessionTurnTest {
     void aRequestWaitingPastTheBusyWaitIsAnsweredBusy_andTheNextKeepsItsPlace() throws Exception {
         java.time.Duration busy = java.time.Duration.ofMillis(300);
         Keeper.Limits was = Keeper.limits(new Keeper.Limits(Keeper.Limits.DEFAULT.idle(), Keeper.Limits.DEFAULT.most(),
-                busy));
+                busy, Keeper.Limits.DEFAULT.connections(), Keeper.Limits.DEFAULT.lifetime()));
         try (Connection c = TestBackends.platform().open()) {
             Sessions.Session owner = Sessions.owned(c);
             CompletableFuture<Throwable> refused;
@@ -100,7 +100,7 @@ class KeptSessionTurnTest {
                 assertTrue(met instanceof com.legend.error.Busy b && b.retryAfter().equals(busy), String.valueOf(met));
                 assertTrue(waited >= busy.toMillis(), "refused once it had waited the wait before busy: " + waited);
                 Keeper.limits(new Keeper.Limits(Keeper.Limits.DEFAULT.idle(), Keeper.Limits.DEFAULT.most(),
-                        java.time.Duration.ofSeconds(30)));
+                        java.time.Duration.ofSeconds(30), Keeper.Limits.DEFAULT.connections(), Keeper.Limits.DEFAULT.lifetime()));
                 next = CompletableFuture.supplyAsync(() -> {
                     try (Sessions.Session t = Sessions.locked(owner)) {
                         return null;

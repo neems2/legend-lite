@@ -70,7 +70,7 @@ class SystemDatabaseTest {
         loads.add(host);
         var refused = assertThrows(IllegalArgumentException.class,
                 () -> new ExecutionPlan.Target(catalog.database(), catalog.session(), loads, catalog.raiseReadBack(),
-                        catalog.settings(), catalog.transaction()));
+                        catalog.settings(), catalog.transaction(), java.util.List.of()));
         assertTrue(refused.getMessage().contains("HOST_SESSION"), refused.getMessage());
     }
 

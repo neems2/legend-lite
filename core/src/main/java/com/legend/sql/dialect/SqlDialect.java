@@ -42,6 +42,16 @@ public interface SqlDialect {
         return java.util.List.of();
     }
 
+    /** The statements that leave a session of this SERVER database as a fresh connection's (its temporary tables, its
+     *  settings, its prepared statements gone), so the connection may serve the next request: a pool's (the serving
+     *  path's step 6, pooling; PR #276). The plan's target carries them ({@code ExecutionPlan.Target#release}) for a
+     *  database a connection declares, and exec sends exactly them when it gives a connection back, after its
+     *  transaction is rolled back; none, the default, where no statement does it -- a connection there is opened for
+     *  each request and closed after it, as it always was. Never for a database the platform makes in process. */
+    default java.util.List<String> release() {
+        return java.util.List.of();
+    }
+
     /** The statements that make this database's answers on a session REPEATABLE, run after {@link #sessionSetup}:
      *  where the database would otherwise answer by how it schedules its threads (G10; the compatibility owner's ruling
      *  of 2026-11-19, option (a)). A fact, as {@link #sessionSetup}: a plan that must answer the same on every run (a

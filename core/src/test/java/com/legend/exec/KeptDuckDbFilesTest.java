@@ -59,11 +59,11 @@ class KeptDuckDbFilesTest {
     }
 
     private static Sessions.Session reading(Path f) {
-        return Sessions.open(url(f), DuckDbConnector.INSTANCE, null, false);
+        return Sessions.open(url(f), DuckDbConnector.INSTANCE, null, false, java.util.List.of());
     }
 
     private static Sessions.Session writing(Path f) {
-        return Sessions.open(url(f), DuckDbConnector.INSTANCE, null, true);
+        return Sessions.open(url(f), DuckDbConnector.INSTANCE, null, true, java.util.List.of());
     }
 
     private static long count(Sessions.Session s) throws SQLException {

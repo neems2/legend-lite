@@ -61,20 +61,28 @@ final class Keeper {
 
     /**
      * What the keeper keeps and how long (the serving path's D12 and D13): {@code idle}, how long a thing kept waits
-     * with no request using it before it is closed (D12, ruled at 10 minutes); {@code most}, how many things it keeps
-     * at once, files and in-memory databases together, before it closes the one unused longest to keep another (D12's
-     * cap: a count, since every in-memory DuckDB is an engine of its own); {@code busy}, how long a request waits for a
-     * kept in-memory database another request is using before it is answered busy (D13).
+     * with no request using it before it is closed (D12, ruled at 10 minutes), a pooled connection too; {@code most}, how
+     * many things it keeps at once, files and in-memory databases together, before it closes the one unused longest to
+     * keep another (D12's cap: a count, since every in-memory DuckDB is an engine of its own); {@code busy}, how long a
+     * request waits for a kept in-memory database another request is using, or for a server database's connection
+     * while all of its pool's are lent, before it is answered busy (D13); {@code connections}, how many connections a
+     * server database's pool holds at most, lent and idle together; {@code lifetime}, how long a pooled connection
+     * serves at most (HikariCP's 30 minutes, read in its 7.0.2 sources, 2026-12-13; not its random part of up to a
+     * quarter less, which spreads the reopening of connections opened together: exec draws no random value, and a pool
+     * here opens a connection only for a request that finds none idle).
      */
-    record Limits(Duration idle, int most, Duration busy) {
+    record Limits(Duration idle, int most, Duration busy, int connections, Duration lifetime) {
 
-        /** The limits unless the server's settings name others: 10 minutes, 64 things, 1 second. */
-        static final Limits DEFAULT = new Limits(Duration.ofMinutes(10), 64, Duration.ofSeconds(1));
+        /** The limits unless the server's settings name others: 10 minutes, 64 things, 1 second, 8 connections a server
+         *  database, 30 minutes a connection. */
+        static final Limits DEFAULT = new Limits(Duration.ofMinutes(10), 64, Duration.ofSeconds(1), 8,
+                Duration.ofMinutes(30));
 
         Limits {
-            if (idle.isNegative() || most < 1 || busy.isNegative()) {
-                throw new IllegalArgumentException("the keeper's limits: an idle close and a busy wait of no less than"
-                        + " none, and one thing kept at least; not " + idle + ", " + most + ", " + busy);
+            if (idle.isNegative() || most < 1 || busy.isNegative() || connections < 1 || lifetime.isNegative()) {
+                throw new IllegalArgumentException("the keeper's limits: an idle close, a busy wait and a connection's"
+                        + " lifetime of no less than none, one thing kept and one connection a database at least; not "
+                        + idle + ", " + most + ", " + busy + ", " + connections + ", " + lifetime);
             }
         }
     }
@@ -639,6 +647,240 @@ final class Keeper {
         }
     }
 
+    // ---------------------------------------------------------------------------------------------- the connections
+
+    /**
+     * Each server database's pool, by its URL (the serving path's step 6, pooling; PR #276): the connections a database
+     * a connection declares on a server is reached by, kept open between requests where its target declares how one is
+     * left as a fresh connection's ({@code ExecutionPlan.Target#release}: PostgreSQL's {@code DISCARD ALL}). Opening one
+     * costs a request about five round trips, seven with TLS, against one for a query on a connection open already
+     * (HOMEWORK.md 26: 5.54 ms locally). The rules are HikariCP's, read in its 7.0.2 sources (2026-12-13), and the cases
+     * the pool trial ran against it (results/29): a connection idle more than {@link #ALIVE_WITHOUT_CHECK} is asked
+     * whether it is alive before it is lent (the database restarted, the connection killed: a dead one is closed and
+     * another taken or opened); one given back has been rolled back and released by its session before it is kept,
+     * and is closed where that failed (a dead one); one past its {@link Limits#lifetime} is closed when it comes back; a request waits for one
+     * at most {@link Limits#busy} while all of the pool's are lent, then is answered busy, its wait stopped with its run
+     * as every wait here is; the sweep closes one idle past {@link Limits#idle}. No thread of its own: the keeper's one
+     * sweep. Nothing here retries (invariant 4): an open the driver refuses is the run's failure, as it was.
+     */
+    private static final ConcurrentHashMap<String, Pool> POOLS = new ConcurrentHashMap<>();
+
+    /** How long a connection given back is lent again without asking whether it is alive (HikariCP's
+     *  {@code aliveBypassWindowMs}: 500 ms): one just used is, and the ask costs a round trip. */
+    private static final long ALIVE_WITHOUT_CHECK = TimeUnit.MILLISECONDS.toNanos(500);
+
+    /** How long the ask whether a connection is alive waits for its answer, in seconds (JDBC's {@code isValid} counts in
+     *  whole seconds): one that has not answered by then is dead, as on a network gone quiet. */
+    private static final int ALIVE_CHECK_SECONDS = 1;
+
+    /** One server database's pool: its connections idle, the most recently given back first (so the fewest are kept
+     *  warm, and the sweep closes the others), and how many are open, lent and idle and being opened together. Its
+     *  condition signalled when one is given back or closed. */
+    private static final class Pool {
+        final ReentrantLock lock = new ReentrantLock();
+        final Condition returned = lock.newCondition();
+        /** Guarded by {@link #lock}. */
+        final java.util.ArrayDeque<Idled> idle = new java.util.ArrayDeque<>();
+        /** Guarded by {@link #lock}. */
+        int open;
+
+        /** One connection fewer open: it was closed, or its open failed. */
+        void lost() {
+            lock.lock();
+            try {
+                open--;
+                returned.signalAll();
+            } finally {
+                lock.unlock();
+            }
+        }
+    }
+
+    /** A pooled connection: when it was opened and how long it may serve ({@link Limits#lifetime} as it stood then),
+     *  in nanoseconds. */
+    private record Pooled(Connection connection, long born, long lifetime) {
+        boolean expired(long now) {
+            return now - born >= lifetime;
+        }
+    }
+
+    /** A pooled connection idle since {@code since} ({@link System#nanoTime}). */
+    private record Idled(Pooled pooled, long since) {
+    }
+
+    /** A request's connection from a server database's pool, given back once ({@link #giveBack}). The keeper sends no
+     *  statement: the session that borrowed it releases it first (the plan's release, sent by {@code Sessions}, the
+     *  seam that sends a session's statements). */
+    static final class Borrowed {
+        private final Pool pool;
+        private final Pooled pooled;
+        private final AtomicBoolean out = new AtomicBoolean(true);
+
+        private Borrowed(Pool pool, Pooled pooled) {
+            this.pool = pool;
+            this.pooled = pooled;
+        }
+
+        Connection connection() {
+            return pooled.connection();
+        }
+
+        /** The connection given back: kept idle for the next request where it was {@code released} as a fresh one's
+         *  and its lifetime is not past; else closed, its place freed. Only the first give-back counts. */
+        void giveBack(boolean released) {
+            if (!out.compareAndSet(true, false)) {
+                return;
+            }
+            if (released && !pooled.expired(System.nanoTime())) {
+                pool.lock.lock();
+                try {
+                    pool.idle.addFirst(new Idled(pooled, System.nanoTime()));
+                    pool.returned.signalAll();
+                } finally {
+                    pool.lock.unlock();
+                }
+                return;
+            }
+            closeQuietly(pooled.connection());
+            pool.lost();
+        }
+    }
+
+    /**
+     * A connection to the server database {@code url} reaches, from its pool (only for a target that declares how one
+     * is released: {@code Sessions} borrows, and releases it before it is given back): an idle one,
+     * the one given back last, asked first whether it is alive where it has been idle longer than
+     * {@link #ALIVE_WITHOUT_CHECK}; else one opened with {@code connector}'s properties ({@link
+     * DatabaseConnector#serverAccess}) where fewer than {@link Limits#connections} are open; else, once one comes back
+     * or is closed, that. A request waits at most {@link Limits#busy}, then is answered busy; its wait is stopped with
+     * its run.
+     */
+    static Borrowed borrow(String url, DatabaseConnector connector) throws SQLException {
+        Pool pool = POOLS.computeIfAbsent(url, u -> new Pool());
+        sweeping();
+        com.legend.base.@com.legend.base.Nullable RunControl control = com.legend.base.RunScope.waitControl();
+        Limits limits = LIMITS.get();
+        long until = System.nanoTime() + limits.busy().toNanos();
+        for (;;) {
+            Idled taken = takeOrMake(pool, limits, until, control, url);
+            if (taken == null) {
+                // a place of the pool's taken: this request opens the connection, outside the pool's lock
+                boolean opened = false;
+                try {
+                    Connection made = DriverManager.getConnection(url, connector.serverAccess());
+                    opened = true;
+                    return new Borrowed(pool, new Pooled(made, System.nanoTime(), limits.lifetime().toNanos()));
+                } finally {
+                    if (!opened) {
+                        pool.lost();
+                    }
+                }
+            }
+            long now = System.nanoTime();
+            Pooled p = taken.pooled();
+            if (!p.expired(now) && (now - taken.since() < ALIVE_WITHOUT_CHECK || alive(p.connection()))) {
+                return new Borrowed(pool, p);
+            }
+            // dead or past its lifetime: closed, and another taken or opened
+            closeQuietly(p.connection());
+            pool.lost();
+        }
+    }
+
+    /** An idle connection of {@code pool}'s, taken; or null where this request may open one (a place counted for it);
+     *  waiting while every place is lent, to {@code until}, then busy. */
+    private static @com.legend.base.Nullable Idled takeOrMake(Pool pool, Limits limits, long until,
+            com.legend.base.@com.legend.base.Nullable RunControl control, String url) {
+        boolean interrupted = false;
+        pool.lock.lock();
+        try {
+            while (pool.idle.isEmpty() && pool.open >= limits.connections()) {
+                long left = until - System.nanoTime();
+                if (left <= 0) {
+                    throw new com.legend.error.Busy("every connection of the database this request reads is in other"
+                            + " requests' use (" + limits.connections() + "), and none was free within "
+                            + limits.busy().toMillis() + " ms: ask again", limits.busy());
+                }
+                try {
+                    pool.returned.awaitNanos(Math.min(left, TimeUnit.MILLISECONDS.toNanos(WAIT_MILLIS)));
+                } catch (InterruptedException e) {
+                    interrupted = true;
+                }
+                if (control != null) {
+                    control.check();
+                }
+            }
+            Idled taken = pool.idle.pollFirst();
+            if (taken == null) {
+                pool.open++;
+            }
+            return taken;
+        } finally {
+            pool.lock.unlock();
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    /** Whether {@code c} answers that it is alive within {@link #ALIVE_CHECK_SECONDS}; a failure of the ask is no. */
+    private static boolean alive(Connection c) {
+        try {
+            return c.isValid(ALIVE_CHECK_SECONDS);
+        } catch (SQLException e) {
+            return false;
+        }
+    }
+
+    /** {@code c} closed, its close's failure dropped as one that closed. */
+    private static void closeQuietly(Connection c) {
+        try {
+            c.close();
+        } catch (SQLException e) {
+            // dropped: the connection is forgotten either way
+        }
+    }
+
+    /** Closes every pooled connection idle for {@code idleNanos} or longer, or past its lifetime: the sweep's. */
+    private static void closeIdleConnections(long idleNanos) {
+        for (Pool pool : POOLS.values()) {
+            List<Connection> closing = new ArrayList<>();
+            long now = System.nanoTime();
+            pool.lock.lock();
+            try {
+                var each = pool.idle.iterator();
+                while (each.hasNext()) {
+                    Idled i = each.next();
+                    if (now - i.since() >= idleNanos || i.pooled().expired(now)) {
+                        each.remove();
+                        closing.add(i.pooled().connection());
+                    }
+                }
+            } finally {
+                pool.lock.unlock();
+            }
+            // outside the lock: a close may wait on the network
+            for (Connection c : closing) {
+                closeQuietly(c);
+                pool.lost();
+            }
+        }
+    }
+
+    /** How many connections the pool for {@code url} holds open, lent and idle together; 0 for none: a test's. */
+    static int pooled(String url) {
+        Pool pool = POOLS.get(url);
+        if (pool == null) {
+            return 0;
+        }
+        pool.lock.lock();
+        try {
+            return pool.open;
+        } finally {
+            pool.lock.unlock();
+        }
+    }
+
     // ---------------------------------------------------------------------------------------------- the sweep, the count
 
     /** Something kept that no one uses: when it was last used, and its close where no one has used it for the
@@ -722,6 +964,8 @@ final class Keeper {
             i.close().test(idleNanos);
         }
         capped();
+        // a server database's pooled connections: closed when idle, outside the count (a connection is no engine)
+        closeIdleConnections(idleNanos);
     }
 
     /** Starts the sweep's one daemon thread at the first thing kept: every {@link #SWEEP}, {@link #sweep}. */

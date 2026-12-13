@@ -221,6 +221,9 @@ class PlanTypesAreDataTest {
                     "ExecutionPlan$LoadStep$Stream.sql", "ExecutionPlan$RaiseReadBack.read",
                     "ExecutionPlan$RaiseReadBack.reset", "ExecutionPlan$Region.empty", "ExecutionPlan$Region.lead",
                     "ExecutionPlan$Region.separator", "ExecutionPlan$Sql.statement",
+                    // 2026-12-13, PR #276's step 6 (the pool for server databases): what exec sends when it gives a
+                    // pooled connection back (PostgreSQL's DISCARD ALL), the dialect's, declared by the target
+                    "ExecutionPlan$Target.release",
                     "ExecutionPlan$Transaction.begin", "ExecutionPlan$Transaction.commit",
                     "ExecutionPlan$Transaction.rollback", "SqlSource$Catalog.columnPattern",
                     "SqlSource$Catalog.schemaPattern", "SqlSource$Catalog.tablePattern", "SqlSource$RawSql.sql",

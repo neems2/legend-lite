@@ -198,6 +198,39 @@ final class JdbcStatements implements Statements {
         }
     }
 
+    /**
+     * A pooled connection left as a fresh one's before it is given back (the serving path's step 6, pooling; PR #276):
+     * its open transaction rolled back and auto-commit set again (JDBC's own acts, as the transaction bracket's), then
+     * exactly the statements its target declared for it ({@code ExecutionPlan.Target#release}: the dialect's, sent as
+     * written, as the error read-back's reset is), in the run on this thread under its undoing (neither refused nor
+     * watched: a stopped run's connection is still left clean), or in a run of their own where none runs (a session is
+     * closed after its run as often as inside it). A failure is the caller's: the connection is then closed, never
+     * pooled.
+     */
+    static void release(Connection c, List<PlannedSql> release) throws SQLException {
+        if (!c.getAutoCommit()) {
+            c.rollback();
+            c.setAutoCommit(true);
+        }
+        if (com.legend.base.RunScope.running()) {
+            try (var undoing = com.legend.base.RunScope.control().undoing()) {
+                released(c, release);
+            }
+        } else {
+            try (var run = com.legend.base.RunScope.enter()) {
+                released(c, release);
+            }
+        }
+    }
+
+    /** {@link #release}'s statements, sent. */
+    private static void released(Connection c, List<PlannedSql> release) throws SQLException {
+        for (PlannedSql statement : release) {
+            StatementOrigin.sent(StatementOrigin.SESSION, statement.text());
+            send(c, statement, Send.TEXT_EXECUTE, Bind.NOTHING, JdbcStatements::executedOf);
+        }
+    }
+
     /** {@link #held(Connection, ExecutionPlan.RaiseReadBack, SQLException, SessionState)}'s statements, sent. */
     private static @com.legend.base.Nullable String heldUnwatched(Connection c, ExecutionPlan.RaiseReadBack readBack,
             SQLException failure, SessionState state) throws SQLException {

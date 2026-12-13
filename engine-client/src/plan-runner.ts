@@ -305,7 +305,9 @@ interface Sql {
 // 61 since 2026-11-25 (B2b S7a): no raise record carries words as data; CONSTRAINT_UNEVALUABLE went
 // 62 since 2026-12-10 (the heavy-failures program's C3): the typed SQL tree's listElements source (a list literal's
 // elements with their places); this runner reads a plan's statements, not its tree
-const PLAN_VERSION = 62;
+// 63 since 2026-12-13 (the serving path's step 6, pooling): a target may carry `release`, the statements a pooled
+// server connection is given back with; this runner pools nothing
+const PLAN_VERSION = 63;
 // the version a test's stand-in plan is written at (the doors' witnesses, engine-client/test/run-frame.test.ts); the
 // declaration above stays one line, as PlanVersionsAgreeTest reads it
 export { PLAN_VERSION };

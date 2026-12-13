@@ -2099,6 +2099,9 @@ class SystemArchitectureTest {
             // 2026-12-13, PR #276's step 6 (a budget per engine): each in-process database's spill folder numbered, and
             // how many ways their memory is shared (a server's queries at once, set where it starts; none in a test)
             java.util.Map.entry("com.legend.exec.Keeper.SPILLS", StaticKind.RESOURCE),
+            // 2026-12-13, PR #276's step 6 (the pool for server databases): each server database's pool of connections,
+            // by its URL, its idle ones and how many are open
+            java.util.Map.entry("com.legend.exec.Keeper.POOLS", StaticKind.RESOURCE),
             java.util.Map.entry("com.legend.base.EngineShare.WAYS", StaticKind.RESOURCE),
             // the boot model compiled once; a bare name's referents and a built call's names over the platform's tables
             java.util.Map.entry("com.legend.Compiler.BOOT", StaticKind.CACHE),
