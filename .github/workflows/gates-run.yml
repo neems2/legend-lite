@@ -303,7 +303,8 @@ jobs:
       # against 25.2 without (runs 49146000522, 49141054037).
       - name: the remote cache (BuildBuddy)
         env:
-          BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_API_KEY }}
+          # THROWAWAY, never merged: no write key, as a fork's PR gets none (the fork-sharing spike, round 2)
+          BUILDBUDDY_API_KEY: ''
         run: |
           set -euo pipefail
           if [ -n "$BUILDBUDDY_API_KEY" ]; then

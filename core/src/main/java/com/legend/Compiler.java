@@ -1,4 +1,5 @@
 package com.legend;
+// THROWAWAY, never merged: a change to core for the fork-sharing spike (round 2)
 
 import com.legend.planner.CrossStoreGuard;
 
