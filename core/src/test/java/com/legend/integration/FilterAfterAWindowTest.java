@@ -5,8 +5,6 @@ package com.legend.integration;
 
 import com.legend.testing.LaneFloor;
 import com.legend.testing.Lean;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -47,38 +45,29 @@ class FilterAfterAWindowTest {
 
     private static final String SUM = "#>{store::DB.PERSON}#->extend(over(~GRP), ~TOTAL:{p,w,r|$r.SAL}:y|$y->plus())";
 
-    private Connection conn;
-
-    @BeforeEach
-    void setUp() throws SQLException {
-        conn = LaneFloor.backend().open();
-        try (Statement s = conn.createStatement()) {
-            s.execute("CREATE TABLE PERSON (ID INT, NAME VARCHAR(100), AGE INT, GRP VARCHAR(20), SAL INT)");
-            s.execute("INSERT INTO PERSON VALUES (1, 'Peter', 23, 'A', 10), (2, 'John', 30, 'A', 20),"
-                    + " (3, 'Oliver', 26, 'C', 30), (4, 'Fabrice', 45, 'C', 40)");
-        }
-    }
-
-    @AfterEach
-    void tearDown() throws SQLException {
-        if (conn != null && !conn.isClosed()) {
-            conn.close();
-        }
-    }
-
     /** lite's door, legend-pure's and legend-engine's: each types the code in its edition. */
     private static final Map<String, Lean.Door> DOORS = Map.of("lite", Lean.Door.LITE,
             "pure", com.legend.testing.EdgeDoors.PURE, "engine", com.legend.testing.EdgeDoors.ENGINE);
 
-    /** The query's rows through {@code door}, as each name's second column. */
-    private Map<String, Object> byName(Lean.Door door, String query) {
-        Lean.Result r = Lean.runAt(MODEL, query, "test::RT", conn, door);
-        Map<String, Object> out = new TreeMap<>();
-        for (var row : r.rows()) {
-            Object v = row.get(1);
-            out.put(String.valueOf(row.get(0)), v instanceof Number n ? (Object) n.intValue() : v);
+    /** The query's rows through {@code door}, as each name's second column: on a session opened as the door's plans
+     *  declare it (H2's settings are the door's connection data, {@code Lean.runAt}), holding the four rows. */
+    private static Map<String, Object> byName(Lean.Door door, String query) {
+        try (Connection c = LaneFloor.backend().open(door.opens())) {
+            try (Statement s = c.createStatement()) {
+                s.execute("CREATE TABLE PERSON (ID INT, NAME VARCHAR(100), AGE INT, GRP VARCHAR(20), SAL INT)");
+                s.execute("INSERT INTO PERSON VALUES (1, 'Peter', 23, 'A', 10), (2, 'John', 30, 'A', 20),"
+                        + " (3, 'Oliver', 26, 'C', 30), (4, 'Fabrice', 45, 'C', 40)");
+            }
+            Lean.Result r = Lean.runAt(MODEL, query, "test::RT", c, door);
+            Map<String, Object> out = new TreeMap<>();
+            for (var row : r.rows()) {
+                Object v = row.get(1);
+                out.put(String.valueOf(row.get(0)), v instanceof Number n ? (Object) n.intValue() : v);
+            }
+            return out;
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
         }
-        return out;
     }
 
     @Test
