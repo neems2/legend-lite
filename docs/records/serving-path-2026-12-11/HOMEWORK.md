@@ -918,6 +918,23 @@ jar's sha256 `3f55cea5cac918c8b4f0519be019f2323fffbdc482dfcd5f73f54189ba9ad5ce`,
 - The pinned version already has what the cursor needs in its C library (the bullet above). `PLAN.md` D28's
   recommendation is therefore the read through the C library, on the pinned version.
 
+**2.0.1.0 under every test a PR runs** (2026-12-13; #272, a draft probe never to merge: the pin moved and the DuckDB
+dialect's lambda written `lambda x: ...`; CI run 49029466275, beside main's run 49018566761 at its parent
+`98570429ad`, where every one of the 34 targets below passes). 34 targets fail, 40 test cases, none red or flaky on
+main; the grouped list is the probe's comment on #272. In short:
+
+- **Answers move** (each the user's to bring, never a pin's edit): `ROUND(DOUBLE, 2)` of -31.415 is -31.41 on 2.0.1,
+  -31.42 on 1.5.6 (`testDecimalDivide`, 11 test cases); `substr` over a column no longer clamps a start before the
+  string (3 battery rows); Cypher patterns of more than one hop lose rows with no error (5 cases; cause not found).
+- **The judges disagree**: DuckDB 2 adds a `LINE n:` context quoting the statement to an error's text, and the host
+  and database judges send different statements (4 PCT date tests).
+- **The rest**: two more sites write the arrow (`DuckDb.java` `REPEAT_VALUE` and the Variant elements check); 7 tests
+  pin the arrow's text; size pins rise (the keyword is 5 characters longer); a failed prepare now aborts the
+  transaction; the driver types a bare `NULL` column `"NULL"` and PIVOT's metadata `unknown`; the catalog gains a
+  keyword and two types.
+
+So D28 (a) moves answers on ordinary inputs and splits the judges; (b) stands.
+
 ## 18. The other drivers' cancel, from a second thread (`probes/DriverHomework.java`, 2026-12-12)
 
 Step 3's homework ("each pinned driver's `cancel` run once"). The pinned jars alone, one JVM a run, JDK 25: H2 2.5.252
