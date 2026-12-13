@@ -1254,3 +1254,109 @@ The trailer is a line of JSON written after the whole stream's end marker (`{"st
 - **So D15's recommendation stands for Arrow too:** an end-of-answer status the reader can check, written after
   Arrow's end marker (#171's trailer), which both readers ignore, as run above, so a client that does not look for
   it reads the answer as today; and the cut kept.
+
+## 25. Step 8a's first spike: DuckDB's C library on the pinned version, read, stopped and timed (`probes/CProbe.java`, `probes/JProbe.java`, 2026-12-13)
+
+For D16 and D20, on the user's word of 2026-12-13 ("5 I think at least some spikes are a go for sure"): what the
+inventory (`STEP8A_INVENTORY.md`, section 20) could not establish by reading, run. The library is the one core pins,
+`libduckdb_java.so_linux_amd64` unzipped from `duckdb_jdbc-1.5.6.0.jar` (the driver's own native library, which also
+exports DuckDB's C API); `CProbe` calls it through Java's FFM (JDK 25, the Bazel toolchain's), `JProbe` reads the
+same query through the same jar's JDBC driver. In the container: 4 processors, 15 GB. Nothing in the product changed.
+
+**Exported by the pinned library** (`nm -D`): `duckdb_execute_prepared_streaming`, `duckdb_pending_prepared_streaming`,
+`duckdb_stream_fetch_chunk`, `duckdb_result_is_streaming`, `duckdb_fetch_chunk`, `duckdb_to_arrow_schema`,
+`duckdb_data_chunk_to_arrow`, `duckdb_interrupt`, `duckdb_query_progress`, and the three binds the binding lacks,
+`duckdb_bind_decimal`, `duckdb_bind_date`, `duckdb_bind_value`. So the inventory's A6 ("which streaming entry point
+the pinned header still supports: not established") is answered: all of them, on 1.5.6.0.
+
+**1. What the Arrow export gives each type** (`duckdb_to_arrow_schema` over the result's logical types, the
+connection's own Arrow options, `SET TimeZone='UTC'`; "first" is the first cell's value in its data buffer):
+
+```
+  ts     format=tsu:       first=1704164645123456          TIMESTAMP: microseconds
+  ts_ns  format=tsn:       first=1704164645123456789       TIMESTAMP_NS: nanoseconds
+  ts_ms  format=tsm:       first=1704164645123
+  ts_s   format=tss:       first=1704164645
+  ts_tz  format=tsu:Etc/UTC first=1704164645123456         TIMESTAMPTZ: microseconds, UTC
+  d      format=tdD        first=19724                     DATE: days
+  t      format=ttu        first=11045123456               TIME: microseconds
+  dec4   format=d:4,2,128  first=125                       every DECIMAL as 128-bit
+  dec18  format=d:18,2,128 first=125
+  v      format=u                                          VARCHAR, JSON, UUID: utf8 (not a string view)
+  h      format=d:38,0     first=123                       HUGEINT: as decimal(38,0)
+  iv tin; b z; e C (a dictionary); st +s; m +m; ub L; f f; ti c; l +l
+  ttz    format=ttu        first=11045000000               TIMETZ '03:04:05+01': the offset is not in the export
+  HUGEINT 170141183460469231731687303715884105727 -> d:38,0 first=170141183460469231731687303715884105727
+  UHUGEINT 340282366920938463463374607431768211455 -> d:38,0 first=-1
+```
+
+- **D20 is answered for the export:** a `TIMESTAMP` column comes out in microseconds and a `TIMESTAMP_NS` column in
+  nanoseconds, each saying so in its format. Today's answer is `timestamp[ns, UTC]` for both, so either the writer
+  converts a microsecond column (a multiply a cell, in bulk) or the unit is answered as it is; that is S125's
+  question, not this spike's. The conversion's cost was not measured.
+- **Three types a decoder must read by DuckDB's logical type, not by the Arrow format:** HUGEINT is framed as
+  decimal(38,0) while its buffer holds every 128-bit value, 39 digits included (so the declared precision is not a
+  bound); UHUGEINT is framed the same way and its largest value reads as -1 (signed), so read by the format it is
+  wrong; TIMETZ loses its offset. Lite's dialect has UHUGEINT "not yet decided" and TIME_TZ unread (the inventory,
+  A2), so none moves an answer today; each is a test for step 8's decoder.
+
+**2. A streamed read whose query fails late** (`SELECT i, CASE WHEN i < 1500000 THEN i ELSE error(...) END FROM
+range(3000000)`, executed with `duckdb_execute_prepared_streaming`):
+
+```
+  is_streaming=true
+  streamed: rows=1435648 chunks=701 error_type=32 error=Invalid Input Error: failed late at 1500000
+  materialized: execute: Invalid Input Error: failed late at 1500000
+```
+
+`duckdb_fetch_chunk` ends with NULL after 1,435,648 rows, and `duckdb_result_error` then carries the failure and its
+type. **So D28's (b) holds:** the C library reports a failure that the pinned JDBC driver loses (section 17), on the
+condition that the read asks for the error after the last chunk, which the warehouse's `Result.chunks` does not do
+today (the inventory, A6). That check, and a test whose query fails late, are step 8's.
+
+**3. A stop from another thread** (`duckdb_interrupt` on the connection, 300 ms into a streamed cross join):
+
+```
+  interrupted: rows=34086912 chunks=16644 error_type=29 error=INTERRUPT Error: Interrupted!
+  stopped after 301 ms
+  the connection answers again after the interrupt
+```
+
+The read ends within a millisecond of the interrupt, as a failure of its own type (29), and the connection runs the
+next statement. Step 3's stop works on this path without a cancel of JDBC's.
+
+**4. The time to read 10,000,000 rows** of four columns (`i`, `i * 1.5`, `'row ' || i`, a timestamp), four rounds
+each, one process each side:
+
+```
+  C, streamed, each chunk exported to Arrow, one cell a column touched:   825  830  839  856 ms
+  C, streamed, every cell decoded (a long, a double, a String, a LocalDateTime):  1307 1151  982 1008 ms
+  JDBC 1.5.6.0, materialized (core's read today), every cell by its getter:  5206 4978 4972 4893 ms
+  JDBC 1.5.6.0, jdbc_stream_results=true, the same:                           4969 4843 5065 4997 ms
+```
+
+- **About five times faster with every cell decoded** (about 1.0 s against 4.9 s), and about six with the buffers
+  framed as they are, which is what an Arrow answer would do (8d). The JDBC driver's streamed mode costs the same as
+  its materialized one; only its memory differs.
+- What this does not measure: core's own decode (`JdbcDecode` into core's cells) and the writers, the same on both
+  sides; a JSON answer's text, which is most of a JSON answer's cost; DuckDB 2.0 (D28's follow-up).
+
+**The same probes on DuckDB 2.0.1** (`duckdb_jdbc-2.0.1.0.jar` from Maven Central, its own library, for D28's
+follow-up): every export format is as on 1.5.6.0, the late failure is reported the same way (after 993,280 rows,
+the same message), the interrupt the same (type 29, 301 ms, the connection usable). Timed the same way:
+
+```
+  C, buffers touched:      812  791  748  720 ms
+  C, every cell decoded:  1230 1176 1093 1080 ms
+  JDBC 2.0.1, materialized: 4990 4764 4856 4732 ms
+  JDBC 2.0.1, streamed:     4836 4759 4694 4801 ms
+```
+
+So a move to DuckDB 2 changes neither the C path's behaviour nor its lead: the JDBC driver's read costs about the
+same on both versions, and the C read about the same. The move's cost is the dialect's and the answers' (section
+17), not the read's.
+
+**What is still owed for D16:** the spike branch the plan names (the binding's sessions under the server's and exec's
+tests, every class that fails, listed, and the scorecard's rows). This spike removes the two risks reading could not:
+the streaming calls exist on the pinned library and report a late failure, and the read is fast enough to be worth
+it. The large pieces stand as sized (the decode, the sessions, the tests).
