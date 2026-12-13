@@ -424,7 +424,7 @@ final class JdbcStatements implements Statements {
                     + " how its driver answers is its database's fact");
         }
         try {
-            send(c, statement, Send.QUERY, st -> bindAll(st, slots, values), a -> {
+            send(c, statement, Send.QUERY, read(st -> bindAll(st, slots, values)), a -> {
                 ResultSet rs = rowsOf(a);
                 int answered = rs.getMetaData().getColumnCount();
                 if (answered == 0 && driver.failedWithoutColumns()) {
@@ -476,7 +476,7 @@ final class JdbcStatements implements Statements {
                     + " how its driver answers is its database's fact");
         }
         try {
-            send(c, statement, Send.QUERY, st -> bindAll(st, slots, values), a -> {
+            send(c, statement, Send.QUERY, read(st -> bindAll(st, slots, values)), a -> {
                 ResultSet rs = rowsOf(a);
                 List<ExecutionPlan.Column> reported = new java.util.ArrayList<>();
                 for (Reported r : reported(rs.getMetaData())) {
@@ -598,6 +598,25 @@ final class JdbcStatements implements Statements {
         /** A prepared statement's description of its result; null where the driver gives none. */
         record Described(java.sql.@com.legend.base.Nullable ResultSetMetaData description) implements Answered {
         }
+    }
+
+    /** {@code bind}, and the driver asked to hold the rows the plan's target's connector declares at a time, where it
+     *  declares any ({@link DatabaseConnector#fetchRows}): a read of typed rows as a cursor where asking makes the driver
+     *  read one (the serving path's step 4). Only on a session a plan's target checked, as every typed read is. */
+    private Bind read(Bind bind) {
+        DatabaseConnector connector = declared;
+        if (connector == null) {
+            throw new IllegalStateException("typed rows read on a session no plan target was checked against:"
+                    + " how its driver reads an answer is its database's fact");
+        }
+        int rows = connector.fetchRows();
+        if (rows == 0) {
+            return bind;
+        }
+        return st -> {
+            st.setFetchSize(rows);
+            bind.bind(st);
+        };
     }
 
     /** A prepared statement's slots bound: setters only, nothing sent. */

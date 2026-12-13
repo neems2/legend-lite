@@ -49,4 +49,11 @@ final class ClickHouseConnector implements DatabaseConnector {
     public boolean takesTransactions() {
         return false;
     }
+
+    /** {@inheritDoc} 0: not run (the serving path's step 4 ran SQLite's, H2's, PostgreSQL's and MariaDB's drivers:
+     *  docs/records/serving-path-2026-12-11/HOMEWORK.md 19). */
+    @Override
+    public int fetchRows() {
+        return 0;
+    }
 }

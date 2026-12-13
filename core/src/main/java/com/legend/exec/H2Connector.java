@@ -170,4 +170,11 @@ public final class H2Connector implements DatabaseConnector, DatabaseConnector.N
     public boolean takesTransactions() {
         return true;
     }
+
+    /** {@inheritDoc} 0: a fetch size changes nothing on H2 (docs/records/serving-path-2026-12-11/HOMEWORK.md 19); its
+     *  cursor is a setting of its URL, {@code LAZY_QUERY_EXECUTION}, not used until what it excludes is read. */
+    @Override
+    public int fetchRows() {
+        return 0;
+    }
 }
