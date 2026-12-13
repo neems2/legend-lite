@@ -40,6 +40,24 @@ final class DuckDbConnector implements DatabaseConnector {
         return DatabaseConnector.refused(def);
     }
 
+    /** {@inheritDoc} Yes (the serving path's D27, ruled 2026-12-13): a DuckDB file opened and closed once a request
+     *  could refuse a short query where requests overlapped ("Unique file handle conflict", HOMEWORK.md 15 (c)); held,
+     *  it never did. */
+    @Override
+    public boolean keepsFiles() {
+        return true;
+    }
+
+    /** {@inheritDoc} DuckDB's {@code access_mode}: {@code READ_ONLY} lets another program read the file while it is
+     *  kept, and none write it; {@code READ_WRITE} lets no other program open it. The driver refuses a connection whose
+     *  mode is not its database's (HOMEWORK.md 23). */
+    @Override
+    public java.util.Properties keptFileAccess(boolean writable) {
+        java.util.Properties access = new java.util.Properties();
+        access.setProperty("access_mode", writable ? "READ_WRITE" : "READ_ONLY");
+        return access;
+    }
+
     @Override
     public boolean inProcess() {
         return true;

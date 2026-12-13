@@ -2087,6 +2087,10 @@ class SystemArchitectureTest {
             java.util.Map.entry("com.legend.exec.SystemDatabase.CURRENT", StaticKind.RESOURCE),
             // a private in-memory database's unique name
             java.util.Map.entry("com.legend.exec.H2Connector.PRIVATE_IDS", StaticKind.RESOURCE),
+            // 2026-12-13, the serving path's D27 (ruled that day, PR #276): the database files the process keeps open
+            // across requests, each with its holder and its sessions, and whether the sweep that closes an idle one runs
+            java.util.Map.entry("com.legend.exec.KeptFiles.FILES", StaticKind.RESOURCE),
+            java.util.Map.entry("com.legend.exec.KeptFiles.SWEEPING", StaticKind.RESOURCE),
             // the boot model compiled once; a bare name's referents and a built call's names over the platform's tables
             java.util.Map.entry("com.legend.Compiler.BOOT", StaticKind.CACHE),
             // a library's text compiled once a process, by its content (the timeseries branch's A5, docs/TS_V1_PROGRAM

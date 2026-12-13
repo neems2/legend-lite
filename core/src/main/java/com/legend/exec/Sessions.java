@@ -384,6 +384,9 @@ public final class Sessions {
         while (s instanceof View || s instanceof Locked) {
             s = s instanceof View v ? v.owner : ((Locked) s).owner;
         }
+        if (s instanceof OnKeptFile k) {
+            s = k.session;
+        }
         if (s instanceof Lazy l) {
             Session o = l.ifOpened();
             if (o == null) {
@@ -596,6 +599,15 @@ public final class Sessions {
      *  {@link com.legend.error.DataError}, as every opener's is since D70. */
     public static Session open(Opening.Url url, DatabaseConnector connector,
             com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) {
+        return open(url, connector, settings, false);
+    }
+
+    /** {@link #open(Opening.Url, DatabaseConnector, ExecutionPlan.DatabaseSettings)} for a session that reads, or one
+     *  that {@code writes}: where the connector keeps its files ({@link DatabaseConnector#keepsFiles}, the serving
+     *  path's D27), a session on the file held open across sessions ({@link KeptFiles}), read-only where it only
+     *  reads; else a connection opened for this session alone. */
+    static Session open(Opening.Url url, DatabaseConnector connector,
+            com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings, boolean writes) {
         com.legend.base.RunScope.opening("a session opened");
         if (settings != null && !settings.theDatabasesOwn()) {
             throw new IllegalStateException("a " + connector.type() + " database a connection declares is opened as"
@@ -603,9 +615,52 @@ public final class Sessions {
                     + settings.required() + ": a planner defect");
         }
         try {
+            if (connector.keepsFiles()) {
+                Session session = new OnKeptFile(KeptFiles.lease(url.url(), connector, writes));
+                session.state().settingsHeld(settings);
+                return session;
+            }
             return opened(DriverManager.getConnection(url.url()), settings);
         } catch (SQLException e) {
             throw RaisedErrors.connectionError(e);
+        }
+    }
+
+    /** Closes the holder of every kept database file ({@link KeptFiles}) no session uses, now, so the files are free
+     *  before they would be idle: a test that deletes its file. A file still in use stays held until it is idle. */
+    public static void releaseKeptFiles() {
+        KeptFiles.releaseIdle();
+    }
+
+    /** A session on a kept database file (D27, {@link KeptFiles}): a connection of its own beside the file's holder,
+     *  closed with the session, and its place on the file returned. */
+    private static final class OnKeptFile extends Session {
+        private final KeptFiles.Lease lease;
+        private final Jdbc session;
+
+        OnKeptFile(KeptFiles.Lease lease) {
+            this.lease = lease;
+            this.session = new Jdbc(lease.connection(), false, null);
+        }
+
+        @Override
+        Connection connection() {
+            return session.connection();
+        }
+
+        @Override
+        @com.legend.base.Nullable FileFolder fileFolder() {
+            return null;
+        }
+
+        @Override
+        public SessionState state() {
+            return session.state();
+        }
+
+        @Override
+        public void close() {
+            lease.close();
         }
     }
 

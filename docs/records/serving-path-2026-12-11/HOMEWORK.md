@@ -1161,3 +1161,96 @@ LOG:  execute <unnamed>: ALTER TABLE t ADD COLUMN x int
   something ends that transaction. With step 6's pools every pooled connection would hold one; lite's loads and its
   plans' own tables would each need a commit lite does not send today; and `idle_in_transaction_session_timeout`, if
   set, would close idle pooled connections.
+
+## 23. A DuckDB file kept open: what each mode lets in (`probes/KeptFile.java`, 2026-12-13)
+
+For D27 as ruled ("a file kept open across requests, closed when idle, opened read-only where lite only reads"). Run on
+core's pinned driver (DuckDB JDBC 1.5.6.0), one process holding the file by a connection of its own (the HOLDER) while
+others open beside it, as the probe numbers them. The output, as run:
+
+```
+1 holder RO, session no props -> FAIL SQLException: Connection Error: Can't open a connection to same database file with a different configuration than existing connections
+2 holder RO, session RO -> 10
+3 holder RO, session READ_WRITE -> FAIL SQLException: Connection Error: Can't open a connection to same database file with a different configuration than existing connections
+4 RO session write -> FAIL SQLException: Invalid Input Error: Attempting to execute an unsuccessful or closed pending query result
+5 holder closed, a session still open reads -> 10
+6 all closed, RW opens -> 10
+7 holder RW, session no props -> FAIL SQLException: Connection Error: Can't open a connection to same database file with a different configuration than existing connections
+8 holder RW, session RO -> FAIL SQLException: Connection Error: Can't open a connection to same database file with a different configuration than existing connections
+9 RO on a missing file -> FAIL SQLException: IO Error: Cannot open database ".../missing.duckdb" in read-only mode: database does not exist
+10 RW (no props) on a missing file -> 1 created=true
+11 RO held: another process RO -> opened, count 10
+12 RO held: another process RW -> FAIL IO Error: Could not set lock on file ".../t.duckdb": Conflicting lock is held in .../java (PID 12734). However, you would be able to open this database in read-only mode, e.g. by using the -readonly parameter in the CLI. See also https://duckdb.org/docs/stable/connect/concurrency
+RO access_mode: read_only
+RO delete: Invalid Input Error: Attempting to execute an unsuccessful or closed pending query result
+RW access_mode: read_write
+temp in RO: 10
+transaction in RO: ok
+```
+
+- **One mode a file, in a process (1, 3, 7, 8):** the driver joins every connection to a file it holds to the same
+  database, and refuses one asked in another mode, its default (no `access_mode`, which is read-write) included. So
+  every session on a kept file opens in the holder's mode, and a session that writes waits until no session reads the
+  file read-only, then the holder is opened again read-write (`KeptFiles.lease`). While the holder is read-write a
+  session that reads joins it, read-write: nothing it sends writes.
+- **Another program (11, 12):** while the file is held read-only another process can open it read-only, never
+  read-write (DuckDB's lock on the file). Before D27 the file was free between two requests. The server's usage says
+  so (`LegendHttpServer.USAGE`).
+- **A session outlives the holder (5):** closing the holder does not close a session already open; the database is
+  let go when its last connection closes.
+- **A file that is not there (9, 10):** read-only refuses it ("database does not exist"), where the default made an
+  empty one. A read of a file that is not there is refused now; a write makes it, as before.
+- **A write on a read-only session (4):** refused, in an opaque text. Lite opens read-only only for a plan that writes
+  nothing (the server's project databases, `PlanSessions.projectDatabase`, with no load on acquisition; a load or a
+  plan that writes opens read-write), so the text should not be seen; a statement that writes on a read-only file
+  is a lite defect.
+- **What a read uses (the last lines):** a temporary table and a transaction both work read-only, and the mode is
+  readable as `current_setting('access_mode')`, which `KeptDuckDbFilesTest` asks.
+- **Section 15 (c)'s failure, run again on the kept file** (`probes/KneeKeptProbeTest.java`, the knee probe of
+  2026-12-12 with its `KNEE_HELD_ONLY` levels changed for D27; `knee/runs.txt`, its last block), the same machine and
+  file: at 4 clients at once, three levels of 20 s, 52.6, 60.2 and 60.2 requests a second, 66 to 76 ms a request, none
+  failed (before D27: 29.8 to 36.4 a second, 8 to 11 failed a level; with one connection held beside, 40.5 to 41.3,
+  none failed); at 16 clients with at most 4 inside (the default the processors now give this machine), 60.4 and 61.9
+  a second, none failed (before: 6 and 41 failed). Resident memory 681 to 775 MB, as before.
+
+## 24. An Arrow answer cut short: do the readers notice? (`probes/ArrowCut.py`, `probes/ArrowCut.mjs`, 2026-12-13)
+
+For D15 (step 7), at the user's question of 2026-12-13, "what about arrow?": an Arrow stream already ends with its own
+end marker (eight bytes, `ffffffff00000000`), so does a reader take a stream that stops before it for a failure? One
+stream of 30,000 rows in three batches of 10,000, written by pyarrow, then read whole and cut: at each batch's end, in
+the middle of a batch, and four bytes into the end marker; then whole with a trailer after it. Read by pyarrow 26.0.1 (`ipc.open_stream(...).read_all()`)
+and by the JavaScript reader `engine-client` pins, apache-arrow 17.0.0 (`tableFromIPC` and `RecordBatchReader`), on
+Node 22. As run:
+
+```
+pyarrow 26.0.1 | whole stream 240568 bytes, last 8: ffffffff00000000
+cut at after batch 1                ( 80272 bytes): read 10000 rows, no error
+cut at after batch 2                (160416 bytes): read 20000 rows, no error
+cut at after batch 3                (240560 bytes): read 30000 rows, no error
+cut at whole, with the end marker   (240568 bytes): read 30000 rows, no error
+cut in the middle of batch 2    (120344 bytes): OSError: Expected to be able to read 80000 bytes for message body, got 39928
+cut 4 bytes into the end marker (240564 bytes): ArrowInvalid: Corrupted metadata length, only 0 bytes available
+trailer after the end marker: pyarrow read 30000 rows, no error
+whole: tableFromIPC read 30000 rows, no error
+whole: RecordBatchReader read 30000 rows, no error
+cut1: tableFromIPC read 10000 rows, no error
+cut1: RecordBatchReader read 10000 rows, no error
+cutmid: tableFromIPC Error: Expected to read 80000 bytes for message body, but only read 39928.
+cutmid: RecordBatchReader Error: Expected to read 80000 bytes for message body, but only read 39928.
+trailer: tableFromIPC read 30000 rows, no error
+trailer: RecordBatchReader read 30000 rows, no error
+```
+
+The trailer is a line of JSON written after the whole stream's end marker (`{"status":"complete","rows":30000}`), as
+#171's would be; `cut1` is the stream cut after its first batch, `cutmid` in the middle of its second.
+
+- **A cut between two batches is read as a whole answer** by both readers: 10,000 rows of 30,000, no error. A missing
+  end marker is taken for the end; only a cut inside a message fails. So Arrow's own marker does not tell a reader an
+  answer is whole, and a server that stops between batches (a run stopped, a database's failure after the first
+  batches) hands these readers a short answer that looks complete.
+- **What does tell them today is HTTP's framing:** lite cuts such an answer with no terminal chunk, which a client of
+  HTTP/1.1 reports as a broken connection, where it checks. It does not hold for a body kept or forwarded whole
+  (a file, a cache, a proxy that buffers), nor for HTTP/1.0, whose end is the connection's close.
+- **So D15's recommendation stands for Arrow too:** an end-of-answer status the reader can check, written after
+  Arrow's end marker (#171's trailer), which both readers ignore, as run above, so a client that does not look for
+  it reads the answer as today; and the cut kept.

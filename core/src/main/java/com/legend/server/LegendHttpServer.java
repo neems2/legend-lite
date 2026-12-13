@@ -811,9 +811,9 @@ public class LegendHttpServer {
                                   a connection with no request on it is closed after as long, and so is one whose
                                   request's body stops coming
               --max-queries N     the most requests that run a query inside at once; one over it waits for a turn
-                                  (twice the machine's processors by default, 8 at least; on a database in this
-                                  process more than the processors finish no sooner and each holds memory, so
-                                  lower it there; raise it where queries run on another machine; 1 to 10000)
+                                  (the machine's processors by default, 4 at least; on a database in this process
+                                  more than the processors finish no sooner and each holds memory; raise it where
+                                  queries run on another machine; 1 to 10000)
               --max-control N     the most requests of every other route inside at once (compile, plan, the LSP,
                                   the stores; the processors by default, 4 at least; 1 to 10000); /health is under
                                   neither limit and always answers
@@ -830,6 +830,9 @@ public class LegendHttpServer {
                                   stopped (on lite's door an answer not begun is a 504, on legend-engine's door its
                                   500; one begun is cut). Such a run is also stopped when its client leaves.
                                   (600 by default; 1 to 86400)
+            A DuckDB database file a connection names is kept open between requests, read-only while the server only
+            reads it, until no request has used it for 10 minutes or the process ends: while it is kept no other
+            program can write it (one may read it).
             Environment: LEGEND_LITE_BIND (the listen address, loopback by default), LEGEND_LITE_ALLOWED_ORIGINS (the
             pages beside loopback that may call it), LEGEND_LITE_SOURCE_DIRS (as
             --sources).""";

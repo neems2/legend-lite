@@ -111,8 +111,10 @@ class FixtureWriteCensusTest {
      *  lite, each on a generated table of its database's own (DataSourceServersTest 4 -> 5, DatabaseSettingsH2Test
      *  2 -> 3), and legend-engine's door stopped at its deadline on a generated DuckDB table (EdgeRunStopTest, 1); none
      *  a model's data can say; this file's 927 (923 before #276's three, measured, where the notes above say 922, and
-     *  #278's one), the system census's 956. */
-    private static final int CEILING = 956;
+     *  #278's one), the system census's 956. 956 -> 958 (2026-12-13, the serving path's D27, ruled that day, PR #276):
+     *  a database file kept open across requests shown on a file of its own, its table made and one row written through
+     *  a session that writes, which no model's data can say (KeptDuckDbFilesTest, 2: a CREATE and an INSERT). */
+    private static final int CEILING = 958;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
     private static final Map<String, Integer> PINNED = Map.ofEntries(
@@ -145,6 +147,10 @@ class FixtureWriteCensusTest {
             // 2026-11-12, the final audit's item 2: the box's own table, every DuckDB type's, and today's CREATE beside
             // the Output's plan (the ceiling's note)
             Map.entry("core/src/test/java/com/legend/planner/DuckDbOutputPlanTest.java", 4),
+            // 2026-12-13, the serving path's D27 (ruled that day, PR #276): a kept database file shown needs a file of
+            // its own with a table in it (one CREATE) and a write through a session that writes (one INSERT), which no
+            // model's data can say
+            Map.entry("core/src/test/java/com/legend/exec/KeptDuckDbFilesTest.java", 2),
             Map.entry("core/src/test/java/com/legend/exec/MissingValueInComputedColumnTest.java", 3),
             Map.entry("core/src/test/java/com/legend/exec/Phase1AuditTest.java", 1),
             Map.entry("core/src/test/java/com/legend/exec/PlanRunnerTest.java", 1),

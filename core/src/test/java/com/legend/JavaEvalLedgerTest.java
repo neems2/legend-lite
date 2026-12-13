@@ -619,6 +619,12 @@ class JavaEvalLedgerTest {
                     // session's product checked, a declared connection or a private
                     // in-memory database opened; reads names, computes nothing
                     "Sessions.java",
+                    // 2026-12-13, the serving path's D27 (ruled that day: "a file kept open across requests, closed
+                    // when idle, opened read-only where lite only reads"; PR #276): a database file held open by one
+                    // connection across sessions, read-only for reads, read-write for a write, its holder closed when
+                    // idle. It opens and closes connections and counts the sessions on a file; it sends nothing, and
+                    // no value is evaluated, produced or compared
+                    "KeptFiles.java",
                     // the dialect program's Phase 5 (2026-10-16, docs/DIALECT_LEAK_CENSUS_AND_PLAN_2026_10_12.md):
                     // each database's sessions in a connector of its own -- its driver's product name, the URL a
                     // declared connection opens, its private in-memory instance -- and Connectors the one place

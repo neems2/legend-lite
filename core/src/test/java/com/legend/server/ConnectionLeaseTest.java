@@ -5,6 +5,7 @@ package com.legend.server;
 
 import com.legend.testing.Lean;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -107,6 +108,15 @@ class ConnectionLeaseTest {
                 "test::TestRuntime");
     }
 
+    /** The file's holder let go (D27, 2026-12-13: a file is kept open across requests until it has been idle for 10
+     *  minutes), and the file deleted. */
+    @AfterAll
+    static void teardown() throws java.io.IOException {
+        com.legend.exec.Sessions.releaseKeptFiles();
+        Files.deleteIfExists(Path.of(duckFile + ".wal"));
+        Files.deleteIfExists(duckFile);
+    }
+
     /** {@code query} over the file-backed model on the server's route, written by lite's CSV or JSON rows writer. */
     private static byte[] written(String query, boolean csv) throws java.io.IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -197,6 +207,12 @@ class ConnectionLeaseTest {
         // away when the last one closes (measured). So a leaked connection
         // leaves a .wal behind and a released one does not — true on every
         // platform, because it is the database's behaviour and not the OS's.
+        //
+        // Since D27 (2026-12-13) the file itself is kept open across requests
+        // by one holder until it has been idle for 10 minutes: so the seeds
+        // are followed by a release now, which closes the holder only when no
+        // session is open on the file. A leaked session still keeps
+        // it, and the log with it.
         Path own = Files.createTempFile("lease-wal-", ".duckdb");
         Files.delete(own);
         String ownModel = memModel.replace("specification: DuckDB { };",
@@ -208,6 +224,7 @@ class ConnectionLeaseTest {
                     + " FIRST_NAME VARCHAR(100))", "test::TestRuntime");
             Seed.sql(ownModel, "INSERT INTO T_PERSON VALUES (1, 'Alice')",
                     "test::TestRuntime");
+            com.legend.exec.Sessions.releaseKeptFiles();
             assertTrue(!Files.exists(wal),
                     "the server did not release the connection it resolved:"
                             + " DuckDB left its write-ahead log at " + wal

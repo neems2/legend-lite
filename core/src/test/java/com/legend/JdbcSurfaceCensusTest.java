@@ -211,6 +211,12 @@ class JdbcSurfaceCensusTest {
                     + " nothing. CHECKS left 2026-11-05: no plan names a server version (one H2), so no session's"
                     + " version is read; a handed session's database is its connector's product read",
                     Act.OPENS, Act.TRANSACTS, Act.CLOSES),
+            row("core/src/main/java/com/legend/exec/KeptFiles.java",
+                    "a database file kept open across requests (2026-12-13, the serving path's D27, ruled that day;"
+                    + " PR #276): the file's holder and each session's own connection beside it opened (DriverManager,"
+                    + " in the mode the connector names), the holder closed when idle or when a test lets it go, a"
+                    + " session's connection closed with its session. It sends nothing",
+                    Act.OPENS, Act.CLOSES),
             row("core/src/main/java/com/legend/exec/Connectors.java",
                     "which database a session is on, the driver's product name (the dialect program's Phase 5,"
                     + " 2026-10-16); the connectors found by ServiceLoader",
