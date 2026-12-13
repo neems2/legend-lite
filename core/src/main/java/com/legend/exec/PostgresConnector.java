@@ -58,12 +58,19 @@ final class PostgresConnector implements DatabaseConnector {
         return true;
     }
 
-    /** {@inheritDoc} 0: its driver reads by cursor only with autocommit off as well, a read inside a transaction, which
-     *  is D10 of docs/records/serving-path-2026-12-11/PLAN.md, the user's (HOMEWORK.md 19: a fetch size in autocommit is
-     *  not used). A read inside {@code inSnapshot}, where autocommit is already off, would take one: 0 keeps those reads
-     *  as they were, on purpose, until D10. */
+    /** {@inheritDoc} 1,000: asked for a fetch size inside a transaction ({@link #fetchesInTransaction}), pgjdbc reads
+     *  the answer as a cursor; 5,000,000 rows read under a heap of 96 MiB, where read whole they failed that heap and
+     *  took 780 MiB of a larger one (the serving path's step 4,
+     *  docs/records/serving-path-2026-12-11/HOMEWORK.md 19). */
     @Override
     public int fetchRows() {
-        return 0;
+        return 1_000;
+    }
+
+    /** {@inheritDoc} Yes: pgjdbc does not use a fetch size in autocommit (HOMEWORK.md 19), so a read of typed rows
+     *  runs in a transaction of its own (the serving path's D10, ruled 2026-12-13). */
+    @Override
+    public boolean fetchesInTransaction() {
+        return true;
     }
 }

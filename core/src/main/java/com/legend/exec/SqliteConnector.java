@@ -74,4 +74,10 @@ final class SqliteConnector implements DatabaseConnector {
     public int fetchRows() {
         return 0;
     }
+
+    /** {@inheritDoc} No: its driver reads a cursor as it is (HOMEWORK.md 19). */
+    @Override
+    public boolean fetchesInTransaction() {
+        return false;
+    }
 }

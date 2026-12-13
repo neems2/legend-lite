@@ -177,4 +177,10 @@ public final class H2Connector implements DatabaseConnector, DatabaseConnector.N
     public int fetchRows() {
         return 0;
     }
+
+    /** {@inheritDoc} No: it asks no fetch size ({@link #fetchRows}): H2's cursor is a setting of its URL. */
+    @Override
+    public boolean fetchesInTransaction() {
+        return false;
+    }
 }

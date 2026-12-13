@@ -64,4 +64,10 @@ final class SnowflakeConnector implements DatabaseConnector {
     public int fetchRows() {
         return 0;
     }
+
+    /** {@inheritDoc} No: it asks no fetch size ({@link #fetchRows}). */
+    @Override
+    public boolean fetchesInTransaction() {
+        return false;
+    }
 }

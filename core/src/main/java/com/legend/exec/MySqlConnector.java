@@ -30,4 +30,11 @@ final class MySqlConnector extends MariaDbConnector {
     public int fetchRows() {
         return 0;
     }
+
+    /** {@inheritDoc} No: its driver is MariaDB's, not run on MySQL's server, and it asks no fetch size
+     *  ({@link #fetchRows}). */
+    @Override
+    public boolean fetchesInTransaction() {
+        return false;
+    }
 }

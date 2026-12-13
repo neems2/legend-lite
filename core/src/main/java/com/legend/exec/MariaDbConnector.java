@@ -68,4 +68,10 @@ class MariaDbConnector implements DatabaseConnector {
     public int fetchRows() {
         return 1_000;
     }
+
+    /** {@inheritDoc} No: its driver reads by its fetch size in autocommit (HOMEWORK.md 19). */
+    @Override
+    public boolean fetchesInTransaction() {
+        return false;
+    }
 }

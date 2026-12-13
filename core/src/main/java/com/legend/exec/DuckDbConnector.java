@@ -82,4 +82,10 @@ final class DuckDbConnector implements DatabaseConnector {
     public int fetchRows() {
         return 0;
     }
+
+    /** {@inheritDoc} No: it asks no fetch size ({@link #fetchRows}): DuckDB's cursor is step 8's. */
+    @Override
+    public boolean fetchesInTransaction() {
+        return false;
+    }
 }

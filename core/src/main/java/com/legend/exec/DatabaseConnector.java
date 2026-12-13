@@ -87,6 +87,12 @@ public interface DatabaseConnector {
      *  docs/records/serving-path-2026-12-11/HOMEWORK.md 19). Each connector answers. */
     int fetchRows();
 
+    /** Whether this database's driver reads an answer by {@link #fetchRows} only inside a transaction (autocommit off):
+     *  then the read of typed rows runs in a transaction of its own, committed after it and rolled back if it fails, or
+     *  joins one the caller holds (PostgreSQL's driver: a fetch size in autocommit is not used, HOMEWORK.md 19; the
+     *  serving path's D10, ruled 2026-12-13). Each connector answers. */
+    boolean fetchesInTransaction();
+
     /** The facts of this database's JDBC driver that reading a row back needs and no plan column's slot can say
      *  (D72, 2026-10-30; until then four {@code SqlDialect} hooks the runtime read through the plan side -- a driver's
      *  fact is the connector's, the execution side's counterpart of a dialect): whether the driver re-fetches a

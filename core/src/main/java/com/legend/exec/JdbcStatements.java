@@ -434,46 +434,48 @@ final class JdbcStatements implements Statements {
             throw new IllegalStateException("typed rows read on a session no plan target was checked against:"
                     + " how its driver answers is its database's fact");
         }
-        try {
-            send(c, statement, Send.QUERY, read(connector.fetchRows(), st -> bindAll(st, slots, values)), a -> {
-                ResultSet rs = rowsOf(a);
-                int answered = rs.getMetaData().getColumnCount();
-                if (answered == 0 && driver.failedWithoutColumns()) {
-                    // a failing statement's result opened with no columns: the first read raises its own error (the
-                    // database's message, never the column count's; 2026-10-27, measured on the Trino lane)
-                    rs.next();
-                }
-                int declared = com.legend.result.RowDecode.physicalColumns(columns);
-                if (answered != declared) {
-                    throw new IllegalStateException("the statement answers " + answered + " columns, and the plan"
-                            + " declares " + declared + " " + columns.stream().map(ExecutionPlan.Column::name)
-                            .toList() + ": a typed-rows statement answers the plan's columns in their order"
-                            + (declared == columns.size() ? "" : " (a tagged column's slots beside it)"));
-                }
-                // a column whose kind is the wire's (a raw grid's, read by name) is read as its result reports it
-                List<ExecutionPlan.Column> read = columns;
-                if (columns.stream().anyMatch(c -> c.slot() == null
-                        && com.legend.result.RowDecode.ANY.equals(c.type()))) {
-                    List<Reported> reported = reported(rs.getMetaData());
-                    read = new java.util.ArrayList<>(columns.size());
-                    int at = 0;   // the physical column (a tagged column answers its slots beside it)
-                    for (ExecutionPlan.Column c : columns) {
-                        read.add(WireTypes.decodedAs(c, reported.get(at)));
-                        at += com.legend.result.RowDecode.physicalColumns(List.of(c));
+        cursorRead(connector, () -> {
+            try {
+                send(c, statement, Send.QUERY, read(connector.fetchRows(), st -> bindAll(st, slots, values)), a -> {
+                    ResultSet rs = rowsOf(a);
+                    int answered = rs.getMetaData().getColumnCount();
+                    if (answered == 0 && driver.failedWithoutColumns()) {
+                        // a failing statement's result opened with no columns: the first read raises its own error (the
+                        // database's message, never the column count's; 2026-10-27, measured on the Trino lane)
+                        rs.next();
                     }
-                }
-                // the decode kind of each column read once (main's product-path tier 1), over the columns as read
-                JdbcDecode.Reader reader = new JdbcDecode.Reader(read, driver);
-                com.legend.base.RunControl control = com.legend.base.RunScope.control();
-                while (rs.next()) {
-                    control.check();   // a stopped run reads no further row (the serving path's step 3)
-                    cells.row(reader.row(rs));
-                }
-                return Boolean.TRUE;   // the rows went to the act's sink
-            });
-        } catch (SQLException e) {
-            throw naming(e, failed(e, statement), slots);
-        }
+                    int declared = com.legend.result.RowDecode.physicalColumns(columns);
+                    if (answered != declared) {
+                        throw new IllegalStateException("the statement answers " + answered + " columns, and the plan"
+                                + " declares " + declared + " " + columns.stream().map(ExecutionPlan.Column::name)
+                                .toList() + ": a typed-rows statement answers the plan's columns in their order"
+                                + (declared == columns.size() ? "" : " (a tagged column's slots beside it)"));
+                    }
+                    // a column whose kind is the wire's (a raw grid's, read by name) is read as its result reports it
+                    List<ExecutionPlan.Column> read = columns;
+                    if (columns.stream().anyMatch(c -> c.slot() == null
+                            && com.legend.result.RowDecode.ANY.equals(c.type()))) {
+                        List<Reported> reported = reported(rs.getMetaData());
+                        read = new java.util.ArrayList<>(columns.size());
+                        int at = 0;   // the physical column (a tagged column answers its slots beside it)
+                        for (ExecutionPlan.Column c : columns) {
+                            read.add(WireTypes.decodedAs(c, reported.get(at)));
+                            at += com.legend.result.RowDecode.physicalColumns(List.of(c));
+                        }
+                    }
+                    // the decode kind of each column read once (main's product-path tier 1), over the columns as read
+                    JdbcDecode.Reader reader = new JdbcDecode.Reader(read, driver);
+                    com.legend.base.RunControl control = com.legend.base.RunScope.control();
+                    while (rs.next()) {
+                        control.check();   // a stopped run reads no further row (the serving path's step 3)
+                        cells.row(reader.row(rs));
+                    }
+                    return Boolean.TRUE;   // the rows went to the act's sink
+                });
+            } catch (SQLException e) {
+                throw naming(e, failed(e, statement), slots);
+            }
+        });
     }
 
     /** {@inheritDoc} Each reported column named by the wire table ({@link WireTypes#column}). */
@@ -487,25 +489,27 @@ final class JdbcStatements implements Statements {
             throw new IllegalStateException("typed rows read on a session no plan target was checked against:"
                     + " how its driver answers is its database's fact");
         }
-        try {
-            send(c, statement, Send.QUERY, read(connector.fetchRows(), st -> bindAll(st, slots, values)), a -> {
-                ResultSet rs = rowsOf(a);
-                List<ExecutionPlan.Column> reported = new java.util.ArrayList<>();
-                for (Reported r : reported(rs.getMetaData())) {
-                    reported.add(WireTypes.column(r));
-                }
-                columns.columns(reported);
-                JdbcDecode.Reader reader = new JdbcDecode.Reader(reported, driver);
-                com.legend.base.RunControl control = com.legend.base.RunScope.control();
-                while (rs.next()) {
-                    control.check();   // a stopped run reads no further row (the serving path's step 3)
-                    cells.row(reader.row(rs));
-                }
-                return Boolean.TRUE;   // the rows went to the act's sink
-            });
-        } catch (SQLException e) {
-            throw naming(e, failed(e, statement), slots);
-        }
+        cursorRead(connector, () -> {
+            try {
+                send(c, statement, Send.QUERY, read(connector.fetchRows(), st -> bindAll(st, slots, values)), a -> {
+                    ResultSet rs = rowsOf(a);
+                    List<ExecutionPlan.Column> reported = new java.util.ArrayList<>();
+                    for (Reported r : reported(rs.getMetaData())) {
+                        reported.add(WireTypes.column(r));
+                    }
+                    columns.columns(reported);
+                    JdbcDecode.Reader reader = new JdbcDecode.Reader(reported, driver);
+                    com.legend.base.RunControl control = com.legend.base.RunScope.control();
+                    while (rs.next()) {
+                        control.check();   // a stopped run reads no further row (the serving path's step 3)
+                        cells.row(reader.row(rs));
+                    }
+                    return Boolean.TRUE;   // the rows went to the act's sink
+                });
+            } catch (SQLException e) {
+                throw naming(e, failed(e, statement), slots);
+            }
+        });
     }
 
     /** {@inheritDoc} JDBC: auto-commit off for the work, at the snapshot's isolation (the database's own kept for
@@ -623,6 +627,21 @@ final class JdbcStatements implements Statements {
             st.setFetchSize(rows);
             bind.bind(st);
         };
+    }
+
+    /** {@code read}, a read of typed rows, run where its database's driver reads it as a cursor: inside a transaction
+     *  where the driver uses its fetch size only with autocommit off ({@link DatabaseConnector#fetchesInTransaction},
+     *  PostgreSQL's; the serving path's step 4, D10, ruled 2026-12-13), a snapshot's own transaction at the database's
+     *  isolation ({@link #inSnapshot}: committed after the read, rolled back if it fails or is stopped, autocommit set
+     *  back), or the transaction a caller holds, joined; anywhere else as it is. A read held in a transaction keeps its
+     *  snapshot open while the answer is written, which holds back PostgreSQL's cleanup of old rows and makes a change
+     *  to the table's schema wait: both end with the read, by its end or by the run's deadline. */
+    private void cursorRead(DatabaseConnector connector, Work read) throws IOException {
+        if (connector.fetchRows() > 0 && connector.fetchesInTransaction()) {
+            inSnapshot(ExecutionPlan.Keyed.Snapshot.TRANSACTION, read);
+        } else {
+            read.run();
+        }
     }
 
     /** A prepared statement's slots bound: setters only, nothing sent. */

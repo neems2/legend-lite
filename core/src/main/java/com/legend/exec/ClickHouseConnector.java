@@ -56,4 +56,10 @@ final class ClickHouseConnector implements DatabaseConnector {
     public int fetchRows() {
         return 0;
     }
+
+    /** {@inheritDoc} No: it asks no fetch size ({@link #fetchRows}), and its driver takes no transaction. */
+    @Override
+    public boolean fetchesInTransaction() {
+        return false;
+    }
 }
