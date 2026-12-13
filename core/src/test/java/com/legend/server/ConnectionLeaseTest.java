@@ -212,7 +212,10 @@ class ConnectionLeaseTest {
         // by one holder until it has been idle for 10 minutes: so the seeds
         // are followed by a release now, which closes the holder only when no
         // session is open on the file. A leaked session still keeps
-        // it, and the log with it.
+        // it, and the log with it. The seeds write, so they reach the file
+        // through the server's path for a write (Seed.sql: shared().openToChange,
+        // read-write), not its read path (projectDatabase): the read path's
+        // release is leaseReleasesOwnedKeepsBorrowed's (the round 9 audit's nit).
         Path own = Files.createTempFile("lease-wal-", ".duckdb");
         Files.delete(own);
         String ownModel = memModel.replace("specification: DuckDB { };",

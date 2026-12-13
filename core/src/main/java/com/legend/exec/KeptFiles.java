@@ -27,8 +27,11 @@ import java.util.concurrent.locks.ReentrantLock;
  * <p>READ-ONLY WHERE LITE ONLY READS: the holder opens the file read-only for a session that reads, so another
  * program may read the file while it is kept and none may write it (HOMEWORK.md 23). A session that writes takes the
  * file read-write: it waits until no session reads it read-only (the driver refuses a connection in a mode other
- * than the holder's), and a session that reads waits behind it; while the holder is read-write, a session that reads
- * joins it. A run waiting for the file is stopped as any run is: its deadline, its client gone, its server stopping.
+ * than the holder's), and a session that reads waits behind it; while the holder is read-write and a session is open
+ * on it, a session that reads joins it, and the first read to find no session open on it opens the file read-only
+ * again. A run waiting for the file is stopped as any run is (its deadline, its client gone, its server stopping),
+ * inside its run or before its run enters: the wait reads the control of the request its thread serves
+ * ({@code RunScope.waitControl}; ProductRun sets it before it opens the answer's session).
  *
  * <p>Nothing here retries (invariant 4): an open the driver refuses is the run's failure, as it was.
  */
@@ -47,8 +50,10 @@ final class KeptFiles {
     /** How long a session waiting for the file waits before it asks its run again whether it was stopped. */
     private static final long WAIT_MILLIS = 100;
 
-    /** Each kept file by its URL. An entry stays when its holder closes (an empty state): a file a server reads is
-     *  one of the few its runtimes name. */
+    /** Each kept file by its URL, as its connection names it: two spellings of one file (a relative path and an
+     *  absolute one) are two entries on one database, and the driver refuses the second's connection where its mode
+     *  differs, the run's failure. An entry stays when its holder closes (an empty state): a file a server reads is one
+     *  of the few its runtimes name (the round 9 audit's nits). */
     private static final ConcurrentHashMap<String, KeptFile> FILES = new ConcurrentHashMap<>();
 
     /** Whether the sweep's thread runs: started at the first file kept. */
@@ -127,8 +132,9 @@ final class KeptFiles {
     static Lease lease(String url, DatabaseConnector connector, boolean writes) throws SQLException {
         KeptFile file = FILES.computeIfAbsent(url, u -> new KeptFile());
         sweeping();
-        com.legend.base.@com.legend.base.Nullable RunControl control = com.legend.base.RunScope.running()
-                ? com.legend.base.RunScope.control() : null;
+        // the request's control, inside its run or before it enters (the answer's session is opened before the plan's
+        // run: ProductRun sets it), so a wait here is stopped with the run (the round 9 audit's must-fix 1)
+        com.legend.base.@com.legend.base.Nullable RunControl control = com.legend.base.RunScope.waitControl();
         file.lock.lock();
         try {
             if (writes) {
@@ -138,15 +144,20 @@ final class KeptFiles {
                 for (;;) {
                     State s = file.state.get();
                     Connection holder = s.holder();
-                    boolean joins = holder != null && (s.writable() || (!writes && s.writers() == 0));
+                    // a write joins a read-write holder; a read joins a read-only one no write waits for, or a
+                    // read-write one while a session is open on it (a read-write holder no session uses is opened again
+                    // read-only for a read: the round 9 audit's should-fix 1)
+                    boolean joins = holder != null && (writes ? s.writable()
+                            : s.writable() ? s.sessions() > 0 : s.writers() == 0);
                     if (joins) {
                         Connection own = DriverManager.getConnection(url, connector.keptFileAccess(s.writable()));
                         file.state.set(file.state.get().sessions(1));
                         return new Lease(file, own);
                     }
-                    // free to open in the mode asked: none held and no write waiting ahead of a read, or a read-only
-                    // holder no session uses and a write asking
-                    boolean opens = writes ? holder == null || s.sessions() == 0 : holder == null && s.writers() == 0;
+                    // free to open in the mode asked: none held, or one in the other mode no session uses; a read
+                    // opens nothing while a write waits ahead of it
+                    boolean opens = writes ? holder == null || s.sessions() == 0
+                            : (holder == null || s.sessions() == 0) && s.writers() == 0;
                     if (opens) {
                         if (holder != null) {
                             holder.close();

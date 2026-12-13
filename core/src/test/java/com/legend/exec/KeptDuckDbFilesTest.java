@@ -25,6 +25,7 @@ import java.util.concurrent.TimeoutException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -127,12 +128,47 @@ class KeptDuckDbFilesTest {
         } finally {
             other.shutdownNow();
         }
-        Sessions.releaseKeptFiles();
-        // read again: the file opened anew, read-only, the write's row in it
+        // read again, no session open: the file opened again read-only, the write's row in it, and another program
+        // may read it again (the round 9 audit's should-fix 1)
         try (Sessions.Session r = reading(f)) {
             assertEquals("read_only", mode(r));
             assertEquals(1001, count(r));
         }
+    }
+
+    /** A read waiting behind a waiting write, its request's control set before its run enters (ProductRun opens the
+     *  answer's session so: {@code RunScope.serving}), is stopped with its request (the round 9 audit's must-fix 1). */
+    @Test
+    void aReadWaitingBeforeItsRunEntersIsStoppedWithItsRequest() throws Exception {
+        Path f = file("served.duckdb");
+        com.legend.base.RunControl control = new com.legend.base.RunControl();
+        CompletableFuture<Throwable> write;
+        try (Sessions.Session read = reading(f)) {
+            write = CompletableFuture.supplyAsync(() -> {
+                try (Sessions.Session w = writing(f)) {
+                    return null;
+                } catch (Throwable t) {
+                    return t;
+                }
+            });
+            Thread.sleep(200);
+            assertFalse(write.isDone(), "the write waits for the read");
+            CompletableFuture<Throwable> waiting = CompletableFuture.supplyAsync(() -> {
+                try (var serving = com.legend.base.RunScope.serving(control); Sessions.Session r = reading(f)) {
+                    return null;
+                } catch (Throwable t) {
+                    return t;
+                }
+            });
+            Thread.sleep(200);
+            assertFalse(waiting.isDone(), "the read waits behind the write");
+            control.stop(com.legend.base.RunControl.Reason.DEADLINE);
+            Throwable stopped = waiting.get(10, TimeUnit.SECONDS);
+            assertTrue(stopped instanceof com.legend.base.RunControl.Stopped s
+                    && s.reason() == com.legend.base.RunControl.Reason.DEADLINE, String.valueOf(stopped));
+            assertFalse(write.isDone(), "the write still waits for the read");
+        }
+        assertNull(write.get(10, TimeUnit.SECONDS), "the write takes the file once the read closed");
     }
 
     @Test
