@@ -1081,3 +1081,32 @@ carries; whether exec ever sends a statement while a result is still being read.
 
 **What it says for D28.** The cursor that the C library would give DuckDB sits behind three large pieces. It is not
 a near way to bound DuckDB's memory.
+
+## 21. H2's lazy execution, read and run before it is used (`probes/H2Lazy.java`, 2026-12-13)
+
+Step 4's H2 part: section 19 found that H2 reads a cursor only with `LAZY_QUERY_EXECUTION=1`, "whose limits are to be
+read before it is used", and a record of 2026-11-01 (the gates log, "The product path's payoff measured") held it back
+for the same reason: "H2's lazy mode has its own limits on a connection's interleaved statements". Run on the pinned
+2.5.252, in memory, each case with the setting off and on.
+
+| Case | Off (H2's default) | On |
+|---|---|---|
+| A division by zero at row 50,000 of 100,000, plain read | fails at the send, no row read | 49,999 rows read, then the read fails, 22012, the same message |
+| A second query, a `CREATE TEMP TABLE` and an `INSERT` on the connection while an answer is open (two rows read) | all run | all run |
+| The open answer read on after them | 99,998 more rows, in order | 99,998 more rows, in order |
+| First row of `SELECT *` over 300,000 rows | 63 ms | 0 ms |
+| ... `ORDER BY` the primary key | 75 ms | 38 ms |
+| ... `ORDER BY` a column with no index | 165 ms | 84 ms |
+| ... `DISTINCT` | 410 ms | 464 ms |
+| ... a window (`ROW_NUMBER() OVER (ORDER BY ID)`) | 360 ms | 199 ms |
+| ... `GROUP BY` | 901 ms | 782 ms |
+
+- **What it leaves out, as run:** a plain read and one in an index's order stream (a first row in 0 and 38 ms); a
+  `DISTINCT` and a `GROUP BY` take as long to a first row as without it, built whole first as before; a sort with no
+  index and a window are faster to a first row but still wait on their whole input. Nothing is refused. (H2's own
+  documentation of the setting is not in the pinned jar and was not read.)
+- **A late failure raises on the read,** never a short answer (DuckDB 1.5.6.0's defect, section 17, is not H2's).
+- **Interleaved statements work on 2.5.252:** the 2026-11-01 concern does not hold on this version for a query, a
+  table made, or a row written while an answer is open; the open answer reads on whole and in order.
+- **It is a setting of the session,** not of the database: the platform writes it on the URL of every in-memory H2
+  it opens (`H2Connector.CURSOR`), and a file or a server a connection declares is opened as declared.
