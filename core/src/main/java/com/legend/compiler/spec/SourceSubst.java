@@ -58,7 +58,7 @@ public final class SourceSubst {
                     env));
         }
         return new LambdaFunction(lam.parameters(),
-                List.of(substitute(lam.body().get(lam.body().size() - 1), env)));
+                List.of(substitute(lam.body().get(lam.body().size() - 1), env)), lam.pos());
     }
 
     /** {@link #inlineLets}, but the lets {@code keep} names stay statements, their values with the other lets inlined
@@ -516,9 +516,9 @@ public final class SourceSubst {
                     af.parameters().stream()
                             .map(p -> subst(p, env, renames, call))
                             .toList());
-            // the owner class (older JSON's written detail) rides through; the position does not, as before
+            // every component kept but the receiver (the NameResolver drops, 2: the position was dropped)
             case AppliedProperty ap -> new AppliedProperty(
-                    subst(ap.receiver(), env, renames, call), ap.property(), null, ap.ownerClass());
+                    subst(ap.receiver(), env, renames, call), ap.property(), ap.pos(), ap.ownerClass());
             case LambdaFunction lf -> {
                 Map<String, ValueSpecification> inner = new LinkedHashMap<>(env);
                 Map<String, String> renamed = new LinkedHashMap<>(renames);
@@ -554,10 +554,10 @@ public final class SourceSubst {
                     }
                     body.add(st);
                 }
-                yield new LambdaFunction(params, body);
+                yield new LambdaFunction(params, body, lf.pos());
             }
             case PureCollection pc -> new PureCollection(pc.values().stream()
-                    .map(x -> subst(x, env, renames, call)).toList());
+                    .map(x -> subst(x, env, renames, call)).toList(), pc.pos());
             // LOSSLESS rebuild (F3.2c): the 5-arg ctor silently dropped
             // qualified/colType/stereotypes — a substituted ColSpec must
             // carry every component it arrived with
@@ -572,7 +572,7 @@ public final class SourceSubst {
                     cs.qualified(), cs.pos(), cs.colType(), cs.colTypeMult(),
                     cs.stereotypes(), cs.taggedValues());
             case ColSpecArray ca -> new ColSpecArray(ca.colSpecs().stream()
-                    .map(c -> (ColSpec) subst(c, env, renames, call)).toList());
+                    .map(c -> (ColSpec) subst(c, env, renames, call)).toList(), ca.pos());
             case NewInstance ni -> {
                 java.util.List<NewInstance.KeyBinding> props =
                         ni.properties().stream().map(b ->
@@ -583,7 +583,7 @@ public final class SourceSubst {
                                                 b.expression().isAdd(),
                                                 b.expression().isLocal())))
                                 .toList();
-                yield new NewInstance(ni.className(), ni.typeArguments(), props);
+                yield new NewInstance(ni.className(), ni.typeArguments(), ni.typeMultiplicityArguments(), props);
             }
             case NewInstanceCast nc -> new NewInstanceCast(nc.className(),
                     nc.typeArguments(), subst(nc.src(), env, renames, call),
