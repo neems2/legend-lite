@@ -230,7 +230,7 @@ class FixtureWriteCensusTest {
             // from DuckDB's range(), which no model's data can say (one CREATE)
             Map.entry("core/src/test/java/com/legend/server/RunStopTest.java", 1),
             // 2026-12-13, the serving path's D29: legend-engine's door stopped at its deadline needs a query that runs
-            // for minutes, 1,000,000 rows from DuckDB's range(), which no model's data can say (one CREATE)
+            // for hours, 1,000,000 rows from DuckDB's range(), which no model's data can say (one CREATE)
             Map.entry("core/src/test/java/com/legend/server/EdgeRunStopTest.java", 1),
             Map.entry("core/src/test/java/com/legend/server/SqlIslandPostgresTest.java", 4),
             Map.entry("core/src/test/java/com/legend/server/SqlParityPostgresTest.java", 2),

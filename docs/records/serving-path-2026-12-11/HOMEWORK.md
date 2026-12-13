@@ -1112,3 +1112,51 @@ for the same reason: "H2's lazy mode has its own limits on a connection's interl
   table made, or a row written while an answer is open; the open answer reads on whole and in order.
 - **It is a setting of the session,** not of the database: the platform writes it on the URL of every in-memory H2
   it opens (`H2Connector.CURSOR`), and a file or a server a connection declares is opened as declared.
+
+## 22. What a PostgreSQL read sends, and why not on the connection (`probes/PgWire.java`, 2026-12-13)
+
+The user asked on D10 (2026-12-13): "what do we send and how? Why not on the connection?" Run on a scratch PostgreSQL
+16.15 with every statement logged (`log_statement=all`), pgjdbc 42.7.13, a table of 3,500 rows, the cases as the probe
+marks them. The server's log, as run:
+
+```
+LOG:  statement: SET application_name = 'PostgreSQL JDBC Driver'
+LOG:  execute <unnamed>: CREATE TABLE IF NOT EXISTS t AS SELECT g AS id FROM generate_series(1, 3500) g
+LOG:  statement: SET application_name = 'PostgreSQL JDBC Driver'
+LOG:  execute <unnamed>: SELECT '---- A as built: one read in its own transaction'
+LOG:  statement: BEGIN
+LOG:  execute <unnamed>/C_1: SELECT id FROM t ORDER BY id
+LOG:  execute fetch from <unnamed>/C_1: SELECT id FROM t ORDER BY id
+LOG:  execute fetch from <unnamed>/C_1: SELECT id FROM t ORDER BY id
+LOG:  execute fetch from <unnamed>/C_1: SELECT id FROM t ORDER BY id
+LOG:  execute S_2: COMMIT
+LOG:  execute <unnamed>: SELECT '---- A after: the session back in autocommit, rows=3500'
+LOG:  statement: SET application_name = 'PostgreSQL JDBC Driver'
+LOG:  execute <unnamed>: SELECT '---- B autocommit on, fetch size 1000'
+LOG:  execute <unnamed>: SELECT id FROM t ORDER BY id
+LOG:  statement: SET application_name = 'PostgreSQL JDBC Driver'
+LOG:  statement: BEGIN
+LOG:  execute <unnamed>/C_1: SELECT '---- C on the connection: request 1'
+LOG:  execute <unnamed>/C_2: SELECT id FROM t ORDER BY id
+LOG:  execute fetch from <unnamed>/C_2: SELECT id FROM t ORDER BY id
+LOG:  execute fetch from <unnamed>/C_2: SELECT id FROM t ORDER BY id
+LOG:  execute fetch from <unnamed>/C_2: SELECT id FROM t ORDER BY id
+LOG:  statement: SET application_name = 'PostgreSQL JDBC Driver'
+LOG:  execute <unnamed>: SELECT state FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND datname = 'postgres' AND state IS NOT NULL AND backend_type = 'client backend'
+LOG:  execute <unnamed>: SET lock_timeout = '1s'
+LOG:  execute <unnamed>: ALTER TABLE t ADD COLUMN x int
+```
+
+- **As built (A),** lite makes four JDBC calls around the plan's statement: autocommit off, the fetch size (1,000),
+  commit (or rollback), autocommit back on. Lite writes no SQL text: the driver turns them into `BEGIN`, the plan's
+  `SELECT` opened as a portal (`C_1`) and read 1,000 rows at a time (the three `execute fetch from` lines after the
+  first), then `COMMIT`. The session is back in autocommit after it.
+- **Autocommit left on (B):** the driver ignores the fetch size and the whole answer comes in one `execute`, no
+  portal: the transaction is what makes PostgreSQL's cursor.
+- **On the connection (C):** the fetch size can be a setting of the connection (pgjdbc's `defaultRowFetchSize` on its
+  URL, which then applies to every statement, the probe's own marker included). Autocommit off for the connection's
+  life streams the same way, but between two requests the kept connection sits `idle in transaction`, and a schema
+  change on a table it read waits on it (`canceling statement due to lock timeout`, at a 1 s lock timeout), until
+  something ends that transaction. With step 6's pools every pooled connection would hold one; lite's loads and its
+  plans' own tables would each need a commit lite does not send today; and `idle_in_transaction_session_timeout`, if
+  set, would close idle pooled connections.
