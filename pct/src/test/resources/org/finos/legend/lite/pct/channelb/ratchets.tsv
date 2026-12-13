@@ -9,8 +9,8 @@ channel_b.grammar.judge.chars	362908
 channel_b.grammar.judge.plan	7380073
 channel_b.relation.discovered	469
 channel_b.relation.judge.statements	469
-channel_b.relation.judge.chars	1162954
-channel_b.relation.judge.plan	21320823
+channel_b.relation.judge.chars	1162956
+channel_b.relation.judge.plan	21320840
 channel_b.standard.discovered	205
 channel_b.standard.judge.statements	221
 channel_b.standard.judge.chars	728939

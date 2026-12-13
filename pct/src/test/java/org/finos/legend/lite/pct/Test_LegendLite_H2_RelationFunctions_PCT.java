@@ -65,7 +65,7 @@ public class Test_LegendLite_H2_RelationFunctions_PCT extends PCTReportConfigura
             one("meta::pure::functions::relation::variant::tests::flatten::testFlatten_LateralJoin_Function_1__Boolean_1_", "UNNEST reached a dialect without an unnest placement"),
             one("meta::pure::functions::relation::variant::tests::flatten::testFlatten_LateralJoin_Nested_Function_1__Boolean_1_", "UNNEST reached a dialect without an unnest placement"),
             one("meta::pure::functions::relation::tests::composition::testVariantMapColumn_keys_LateralFlatten_Function_1__Boolean_1_", "UNNEST reached a dialect without an unnest placement"),
-            one("meta::pure::functions::relation::tests::composition::testVariantMapColumn_values_LateralFlatten_Function_1__Boolean_1_", "UNNEST reached a dialect without an unnest placement")
+            one("meta::pure::functions::relation::tests::composition::testVariantMapColumn_values_LateralFlatten_Function_1__Boolean_1_", "UNNEST reached a dialect without an unnest placement"),
             // NOTE 2026-10-20 (the parity phase): testSimpleProject, testSimpleProjectList, testSimpleProjectWithEmpty
             // and testFilterPostProject unpinned -- a lateral over a constant list is that list's rows, each struct
             // field a column (ConstantLateralsAsRows)
@@ -76,6 +76,13 @@ public class Test_LegendLite_H2_RelationFunctions_PCT extends PCTReportConfigura
             // the ten uncast dynamic pivots answer since the probe plan (2026-10-20, KeyedPivot: the keys read
             // first, the body written for them on every database); their pins of step 9 (2026-10-19) removed
             // with the run that passed them
+            // 2026-12-13, claude/window-filter-editions, register S16 (the user, 2026-12-13: "The rule is that each
+            // edition is faithful to its upstream - pure edition to pure and engine edition to engine - lite I think we
+            // said to use Pure mostly"): legend-pure's own interpreter answers these rows: its core-interpreted
+            // manifest excludes the test with the same text. At legend-pure's door a filter after a window is
+            // computed after it; the expected rows are legend-engine's, whose one aggregate column over a window
+            // filters first (legend-engine's lane, Test_LegendLite_Engine_PCT, still passes the test)
+            one("meta::pure::functions::relation::tests::composition::testExtendFilterOutNull_Function_1__Boolean_1_", "\"\nexpected: '#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,80\n   200,3,30,80\n   200,1,10,80\n   200,1,10,80\n   100,3,30,60\n   100,2,20,60\n   100,1,10,60\n   0,1,10,20\n   0,1,10,20\n#'\nactual:   '#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,110\n   200,3,30,110\n   200,1,10,110\n   200,1,10,110\n   100,3,30,110\n   100,2,20,110\n   100,1,10,110\n   0,1,10,50\n   0,1,10,50\n#'\"")
     );
 
     public static Test suite() {

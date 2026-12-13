@@ -114,7 +114,12 @@ class ChannelBRelationTest {
         // two-argument ascending/descending pass on channel B (ERROR 20 -> 13)
         // 456 -> 469 (group-lambda aggregates + variant emptiness, 2026-09-12):
         // the WHOLE relation universe passes on channel B (ERROR 13 -> 0)
-        assertTrue(c.pass() >= 469, "relation PASS fell: " + c.pass());
+        // 469 -> 468 (2026-12-13, claude/window-filter-editions, register S16; the user, 2026-12-13: "The rule is that
+        // each edition is faithful to its upstream - pure edition to pure and engine edition to engine - lite I think
+        // we said to use Pure mostly"): composition::testExtendFilterOutNull fails at legend-pure's door, the window
+        // computed before the filter as legend-pure's own interpreter answers it (its core-interpreted manifest
+        // excludes the test with the same text); channel A's ledger and this lane's rows hold it (an AGREE-FAIL)
+        assertTrue(c.pass() >= 468, "relation PASS fell: " + c.pass());
         // 33→28 (slice 1: singleton extremes, carrier norm, chunk)
         // →24 (slice 4: CANONICAL variant text — to_json over the
         // JSON-cast value, compact with leaf quoting preserved)

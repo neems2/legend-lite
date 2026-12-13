@@ -47,6 +47,14 @@ import java.util.LinkedHashMap;
  * 728307 -> 728418 (+111), unclassified 75260 -> 75334 (+74). {@code judge.plan} (the node's JSON): essential 13234573
  * -> 13178821 (-55752), grammar 7413842 -> 7380073 (-33769), relation 21320443 -> 21320823 (+380), standard 12152587 ->
  * 12153155 (+568), unclassified 1502130 -> 1502506 (+376). Statements unchanged.</li>
+ * <li>2026-12-13, claude/window-filter-editions, register S16 (the user, 2026-12-13: "The rule is that each edition is
+ * faithful to its upstream - pure edition to pure and engine edition to engine - lite I think we said to use Pure
+ * mostly"): {@code channel_b.relation.judge.chars} 1162954 -> 1162956 (+2) and {@code channel_b.relation.judge.plan}
+ * 21320823 -> 21320840 (+17), measured by {@code bazel run //pct:update_ratchets} at the branch's head; every other key
+ * unchanged, statements too. Under lite's own rules a filter after a window is computed after it
+ * ({@code lowering.Fold.filterSlot}), so {@code composition::testExtendFilterOutNull}'s filter is a {@code QUALIFY}
+ * where it was a {@code WHERE}: the +2 characters (the plan JSON's +17 is not attributed test by test). A size pin
+ * rising: PENDING THE USER'S WORD, asked 2026-12-13 -- not to merge without it.</li>
  * </ul>
  *
  * <pre>

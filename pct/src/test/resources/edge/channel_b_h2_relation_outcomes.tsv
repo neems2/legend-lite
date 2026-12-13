@@ -11,7 +11,7 @@ meta::pure::functions::relation::tests::composition::testConcatenateFilterInSubQ
 meta::pure::functions::relation::tests::composition::testConcatenateWithJoinOnOneSide	PASS	
 meta::pure::functions::relation::tests::composition::testExtendAddOnNull	PASS	
 meta::pure::functions::relation::tests::composition::testExtendFilter	PASS	
-meta::pure::functions::relation::tests::composition::testExtendFilterOutNull	PASS	
+meta::pure::functions::relation::tests::composition::testExtendFilterOutNull	ERROR	AssertFailed: expected: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,80\n   200,3,30,80\n   200,1,10,80\n   200,1,10,80\n   100,3,30,60\n   100,2,20,60\n   100,1,10,60\n   0,1,10,20\n   0,1,10,20\n#", actual: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,110\n   200,3,30,110\n   200,1,10,110\n   200,1,10,110\n   100,3,30,110\n   100,2,20,110\n   100,1,10,110\n   0,1,10,50\n   0,1,10,50\n#"
 meta::pure::functions::relation::tests::composition::testExtendJoinStringOnNull	ERROR	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 meta::pure::functions::relation::tests::composition::testExtendLeadAdjustDerivedOffset	PASS	
 meta::pure::functions::relation::tests::composition::testExtendWindowFilter	PASS	
