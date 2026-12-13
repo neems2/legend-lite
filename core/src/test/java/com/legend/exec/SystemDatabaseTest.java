@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test;
 import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -42,6 +44,43 @@ class SystemDatabaseTest {
         assertTrue(refused.getMessage().contains("HOST_SESSION"), refused.getMessage());
     }
 
+    /** A run waiting for the catalog's turn is stopped with its run, and the turn is the next run's once the first
+     *  ends (PR #276's round 11 audit, must-fix 1, 2026-12-13: a {@code lock()} its deadline, its client gone and the
+     *  server's stop did not end; a metamodel query holds the turn until its answer is written). */
+    @Test
+    void aRunWaitingForTheCatalogsTurnIsStoppedWithItsRun() throws Exception {
+        ExecutionPlan.Target catalog = com.legend.planner.SystemCatalog.target(com.legend.Compiler.compileModel(""),
+                com.legend.planner.ConnectionPlans.type(Databases.PLATFORM));
+        com.legend.base.RunControl control = new com.legend.base.RunControl();
+        try (SystemDatabase.Leases first = SystemDatabase.leases()) {
+            first.sessionFor(catalog);
+            CompletableFuture<Throwable> waiting = CompletableFuture.supplyAsync(() -> {
+                try (var serving = com.legend.base.RunScope.serving(control);
+                        SystemDatabase.Leases second = SystemDatabase.leases()) {
+                    second.sessionFor(catalog);
+                    return null;
+                } catch (Throwable t) {
+                    return t;
+                }
+            });
+            Thread.sleep(200);
+            assertFalse(waiting.isDone(), "the second run waits for the first's turn");
+            control.stop(com.legend.base.RunControl.Reason.DEADLINE);
+            Throwable stopped = waiting.get(10, TimeUnit.SECONDS);
+            assertTrue(stopped instanceof com.legend.base.RunControl.Stopped s
+                    && s.reason() == com.legend.base.RunControl.Reason.DEADLINE, String.valueOf(stopped));
+        }
+        CompletableFuture<Throwable> next = CompletableFuture.supplyAsync(() -> {
+            try (SystemDatabase.Leases again = SystemDatabase.leases()) {
+                again.sessionFor(catalog);
+                return null;
+            } catch (Throwable t) {
+                return t;
+            }
+        });
+        assertEquals(null, next.get(10, TimeUnit.SECONDS), "the turn is the next run's once the first ended");
+    }
+
     /**
      * Every turn ends and is released whatever its end throws (the B checkpoint's correctness audit, C8, 2026-11-11:
      * only a {@code DataError} was caught, so any other failure left the turns after it locked, the run's list
@@ -56,7 +95,7 @@ class SystemDatabaseTest {
             SystemDatabase.Held second = new SystemDatabase.Held("b", TestSessions.over(b));
             SystemDatabase.Held third = new SystemDatabase.Held("c", TestSessions.over(c));
             List<SystemDatabase.Held> turns = new ArrayList<>(List.of(first, second, third));
-            turns.forEach(h -> h.turn.lock());
+            turns.forEach(h -> h.turn.take(null));
             IllegalStateException notData = new IllegalStateException("not a DataError");
             com.legend.error.DataError data = new com.legend.error.DataError("the rollback failed", null);
             List<Sessions.Session> ended = new ArrayList<>();
@@ -73,7 +112,7 @@ class SystemDatabaseTest {
             assertEquals(List.of(data), List.of(thrown.getSuppressed()), "the later one suppressed into it");
             assertEquals(3, ended.size(), "every turn's end tried");
             for (SystemDatabase.Held h : List.of(first, second, third)) {
-                assertFalse(h.turn.isHeldByCurrentThread(), h.key + " released");
+                assertFalse(h.turn.heldByCurrentThread(), h.key + " released");
             }
             assertTrue(first.broken && third.broken, "a turn whose end failed: its catalog broken");
             assertFalse(second.broken, "a turn that ended: its catalog as it was");

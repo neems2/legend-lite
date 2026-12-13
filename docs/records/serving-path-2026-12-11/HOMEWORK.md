@@ -1422,11 +1422,13 @@ Which suites keep a database at all
   core's server, exec, edge and lowering tests, compatibility's tests: 60 kept databases over 6 JVMs
     at most 19 in one JVM, none closed before its JVM ended; 35 of the 60 used by one request only
     42 distinct contents among the 60 (the same 2-row table under 5 keys in the server's tests)
-    longest gap between two uses of one: 2.6 s (p50 7 ms); longest JVM: 76 s
+    longest gap between two uses of one: 2.6 s (p50 7 ms); the JVMs that kept them lived at most 36 s (76 s in
+    the heap reruns; the longest run of all, 75 s, the DuckDB corpus, kept none)
 Build (open + loads), after an engine's first in its JVM          p50       p95      max
   DuckDB (22)                                                    10.3 ms   26.9 ms   27.9 ms
   H2     (19)                                                     1.2 ms    4.3 ms    6.5 ms
-  the first of its engine in a JVM: DuckDB up to 289 ms (its library loads), H2 83 to 229 ms
+  SQLite's, warm                                                  under 1 ms (0.48 ms)
+  the first of its engine in a JVM: DuckDB up to 289 ms (its library loads), H2 from under 2 ms to 229 ms (p50 83 ms)
   the largest: an H2 table of 100,000 rows, 229 ms; the rest at most 2,500 rows and 2 tables
   the largest declared data in the repository (the stress corpus's, 399 tables, 5,031 rows), seeded by its harness:
     858 ms on DuckDB, 312 ms on H2
@@ -1434,23 +1436,28 @@ Memory once built                                                 p50       p95 
   DuckDB, duckdb_memory()                                         68 KiB   1.5 MiB  1.6 MiB
   H2, heap                                                        26 KiB   925 KiB  9.9 MiB (the 100,000 rows)
   the stress corpus's 399 tables on DuckDB: 385 MiB by duckdb_memory()
-  DuckDB's grows with tables times columns, not rows: about 26 KiB a column of a table with rows;
-    resident memory about half its figure (400 tables x 10 columns: 101.6 MiB by DuckDB, +52.6 MB resident)
+  DuckDB's grows with tables times columns, about 26 KiB a column of a small table, and with rows too
+    (one table: 5.3 MiB at 100,000 rows, 54 MiB at 1,000,000); resident memory about half its figure
+    (400 tables x 10 columns: 101.6 MiB by DuckDB, +52.6 MB resident)
 An empty engine
   DuckDB: about 3 MB resident and (threads - 1) OS threads each, threads being the machine's cores by default;
     memory_limit 80% of the machine's memory for each (10.6 GiB here)
     64 at 4 threads: +182 MB, +191 threads; 64 at threads=16: +209 MB, +959 threads; the threads freed on close
   H2: about 20 KB of heap
 A request's hold of a kept database (its lock, view taken to view closed; 373 holds)
-  p50 1.1 to 2.7 ms by suite and kind, p95 at most 10.1 ms, p99 at most 18.2 ms, max 24.0 ms
+  p50 0.12 to 2.7 ms by suite and kind (SQLite's the shortest), p95 at most 21.2 ms, p99 at most 23.2 ms,
+  max 24.0 ms
   waits for the lock: 73, all in DataDeliveryMatrixTest's four requests at once: p50 3.4 to 6.8 ms, max 18.0 ms
-  a wait for another request's build of the same database: up to 236 ms (8 requests behind the 100,000-row build)
+  a wait for another request's build of the same database: up to 236 ms (7 requests waited 232 to 236 ms behind
+  the 100,000-row build; the 8th built it)
 ```
 
-- **The suites cannot calibrate the idle close.** No database waited more than 2.6 s between uses and no JVM lived
-  past 76 s, so a close after any idle time over a few seconds never fires in them: they say nothing for or against
-  10 minutes. What they do say is the price of a close: the next request rebuilds, in 1 to 28 ms for every kept
-  database they make, and in under a second for the largest declared data in the repository.
+- **The suites cannot calibrate the idle close.** No database waited more than 2.6 s between uses and no JVM that
+  kept one lived past 36 s, so a close after any idle time over a few seconds never fires in them: they say nothing
+  for or against 10 minutes. What they do say is the price of a close: the next request rebuilds, in under 1 ms
+  (SQLite) to 28 ms for every kept database they make but one, 229 ms for the one with 100,000 rows (H2), and in
+  under a second for the largest declared data in the repository. (Corrected 2026-12-13 by #276's round 11 audit,
+  should-fix 2: this line, the holds, the first builds, the memory and the build wait were misstated at first.)
 - **A count does not bound memory.** One kept database measured 68 KiB to 385 MiB; 64 of the stress corpus's size
   would be about 24 GiB by DuckDB's own figure (arithmetic on the measured numbers). What a count does bound is
   engines: every in-memory DuckDB is an engine of its own, with its own pool of threads and its own memory limit of
@@ -1465,5 +1472,7 @@ A request's hold of a kept database (its lock, view taken to view closed; 373 ho
   lock, and the wait for the lock itself was a `lock()` (`Sessions.locked`): neither the run's deadline nor a cancel
   stopped either, and a "busy" bound on the lock alone would not cover the first. Both are stopped with the
   request's run since 2026-12-13 (#276: `RunScope.waitControl` read every 100 ms, as the kept file's lock wait is
-  since round 10, now one method, `Sessions.take`; `HandleStoreTest`, `KeptSessionTurnTest`).
+  since round 10; `HandleStoreTest`, `KeptSessionTurnTest`). The turn's first fix, a loop of timed `tryLock`s, lost
+  the requests' order, and the system catalog's turn was a third such wait: both found by round 11's audit, both
+  fixed by `exec/Turn` (in the order asked, stopped with the run; `KeptSessionTurnTest`, `SystemDatabaseTest`).
 - The declared data of the 20 databases built empty runs on every acquisition, inside the lock: in the hold above.

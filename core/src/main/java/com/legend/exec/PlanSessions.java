@@ -94,7 +94,7 @@ public final class PlanSessions {
     private static final HandleStore<Sessions.Session> SHARED = new HandleStore<>(PlanSessions::waitingStopped);
 
     /** What a request waiting for another's build of the same kept database runs every 100 ms ({@code HandleStore}):
-     *  its run's stop, read as a wait for a kept database's turn reads it ({@link Sessions#take}), so its deadline, its
+     *  its run's stop, read as a wait for a kept database's turn reads it ({@link Turn#take}), so its deadline, its
      *  client gone or the server's stop ends the wait (the serving path's D13 measure, 2026-12-13, {@code HOMEWORK.md}
      *  27: a {@code join} nothing stopped until then). */
     private static void waitingStopped() {

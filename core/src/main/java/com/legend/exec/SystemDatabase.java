@@ -54,7 +54,9 @@ public final class SystemDatabase {
     static final class Held {
         final String key;
         final Sessions.Session session;
-        final java.util.concurrent.locks.ReentrantLock turn = new java.util.concurrent.locks.ReentrantLock();
+        /** One run at a time, in the order they asked, each wait stopped with its run ({@link Turn}: a {@code lock()}
+         *  nothing stopped until PR #276's round 11 audit, must-fix 1, 2026-12-13). */
+        final Turn turn = new Turn();
         /** Guarded by {@link #turn}: the catalog's ONCE loads ran ({@code made}), or failed part-way ({@code broken}). */
         boolean made;
         boolean broken;
@@ -138,11 +140,11 @@ public final class SystemDatabase {
          *  its rollback would undo the outer's registration), the catalog made first if it is not, then a transaction
          *  begun. */
         private void take(Held catalog, com.legend.executionplan.ExecutionPlan.Target target) {
-            if (catalog.turn.isHeldByCurrentThread()) {
+            if (catalog.turn.heldByCurrentThread()) {
                 throw new IllegalStateException("a run on the system catalog inside another run's turn on it, on one"
                         + " thread: its rollback would undo the other's registration");
             }
-            catalog.turn.lock();
+            catalog.turn.take(com.legend.base.RunScope.waitControl());
             boolean taken = false;
             try {
                 if (catalog.broken) {
@@ -184,7 +186,7 @@ public final class SystemDatabase {
                 }
             } finally {
                 if (!taken) {
-                    catalog.turn.unlock();
+                    catalog.turn.give();
                 }
             }
         }
@@ -217,7 +219,7 @@ public final class SystemDatabase {
                         failed.addSuppressed(e);
                     }
                 } finally {
-                    h.turn.unlock();
+                    h.turn.give();
                 }
             }
         } finally {

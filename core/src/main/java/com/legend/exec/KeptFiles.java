@@ -138,7 +138,7 @@ final class KeptFiles {
         // the request's control, inside its run or before it enters (the answer's session is opened before the plan's
         // run: ProductRun sets it), so a wait here is stopped with the run (the round 9 audit's must-fix 1)
         com.legend.base.@com.legend.base.Nullable RunControl control = com.legend.base.RunScope.waitControl();
-        acquire(file, control, url);
+        acquire(file, control);
         try {
             if (writes) {
                 file.state.set(file.state.get().writers(1));
@@ -191,10 +191,31 @@ final class KeptFiles {
         }
     }
 
-    /** Takes {@code file}'s lock, the wait stopped with {@code control}: another lease may hold it while it opens or
-     *  closes the file's holder, and a close checkpoints (the round 10 audit of #276, 2026-12-13). */
-    private static void acquire(KeptFile file, com.legend.base.@com.legend.base.Nullable RunControl control, String url) {
-        Sessions.take(file.lock, control, "the database file " + url);
+    /** Takes {@code file}'s lock, the wait stopped with {@code control}, read every {@link #WAIT_MILLIS}: another lease
+     *  may hold it while it opens or closes the file's holder, and a close checkpoints (the round 10 audit of #276,
+     *  2026-12-13). The lock guards the file's state for those moments only, and a lease's readers and writers are
+     *  ordered by that state ({@code changed}), so the waits for it are not kept in the order they came, as a kept
+     *  session's are ({@link Turn}). An interrupt does not end the wait; the thread's interrupt is kept. */
+    private static void acquire(KeptFile file, com.legend.base.@com.legend.base.Nullable RunControl control) {
+        boolean interrupted = false;
+        try {
+            while (true) {
+                try {
+                    if (file.lock.tryLock(WAIT_MILLIS, TimeUnit.MILLISECONDS)) {
+                        return;
+                    }
+                } catch (InterruptedException e) {
+                    interrupted = true;
+                }
+                if (control != null) {
+                    control.check();
+                }
+            }
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }
     }
 
     /** Closes the holder of every kept file no session uses, now, so the files are free: for a caller that must have

@@ -130,9 +130,11 @@ public final class HandleStore<T> {
     /**
      * Another caller's open of the key, waited for. The store's {@code waiting} runs every {@link #WAIT_MILLIS} and
      * ends the wait by throwing (exec's stops it with the waiting request's run, as a wait for a kept file's lock is);
-     * otherwise it ends only when the open does, which the opener's own run bounds (the serving path's D13, measured
-     * 2026-12-13: {@code HOMEWORK.md} 27; a {@code join} nothing stopped until then). An interrupt does not end it, as
-     * it did not end that {@code join}; the thread's interrupt is kept for its caller.
+     * otherwise it ends only when the open does, which the opener's run bounds where it has a bound (a project's
+     * database is built in a run of its own that has none: the serving path's deferral, a kept database stopped in the
+     * middle of a load) (the serving path's D13, measured 2026-12-13: {@code HOMEWORK.md} 27; a {@code join} nothing
+     * stopped until then). An interrupt does not end it, as it did not end that {@code join}; the thread's interrupt
+     * is kept for its caller.
      */
     private T awaitOpen(java.util.concurrent.CompletableFuture<T> open) {
         boolean interrupted = false;

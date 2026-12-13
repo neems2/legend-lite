@@ -50,8 +50,9 @@ public final class Sessions {
          *  session in a view-holder's hands). */
         private final Object token = new Object();
 
-        /** One request at a time on a kept session ({@link Sessions#locked}): its views' lock. */
-        final java.util.concurrent.locks.ReentrantLock requests = new java.util.concurrent.locks.ReentrantLock();
+        /** One request at a time on a kept session ({@link Sessions#locked}), in the order they asked: its views'
+         *  turn. */
+        final Turn requests = new Turn();
 
         Session() {
         }
@@ -313,7 +314,8 @@ public final class Sessions {
      *  (docs/DATA_DELIVERY_DESIGN_2026_11_10.md §3 rule 4, A4): it takes the owner's lock when made and lets it go when
      *  closed, so two requests never run statements on one connection at once (two payloads' tables dropped and made
      *  over each other: the correctness audit's S8). Reentrant: a request's nested views of its own session wait on
-     *  nothing. The wait for another request's turn is stopped with this request's run ({@link #take}). */
+     *  nothing. The requests are served in the order they asked, and a wait for another's turn is stopped with this
+     *  request's run ({@link Turn}). */
     static Session locked(Session owner) {
         Session root = owner;
         while (root instanceof View v) {
@@ -322,40 +324,16 @@ public final class Sessions {
         return new Locked(owner, root.requests);
     }
 
-    /** How often a request waiting for a kept database's lock reads its run's control ({@link #take}). */
-    private static final long WAIT_MILLIS = 100;
-
-    /**
-     * {@code lock} taken for a request, a wait its run stops: {@code control} ({@code RunScope.waitControl}: the
-     * request's deadline, its client gone, the server's stop) read every {@link #WAIT_MILLIS}; an interrupt ends the
-     * wait as a failure, the thread's interrupt kept. {@code what} names what was waited for. A kept database's turn
-     * ({@link #locked}: a {@code lock()} no deadline stopped until the serving path's D13 measure, 2026-12-13,
-     * {@code HOMEWORK.md} 27; D13's "busy" answer is to bound it) and a kept file's ({@code KeptFiles}) alike.
-     */
-    static void take(java.util.concurrent.locks.Lock lock, com.legend.base.@com.legend.base.Nullable RunControl control,
-            String what) {
-        try {
-            while (!lock.tryLock(WAIT_MILLIS, java.util.concurrent.TimeUnit.MILLISECONDS)) {
-                if (control != null) {
-                    control.check();
-                }
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new com.legend.error.DataError("interrupted while waiting for " + what, e);
-        }
-    }
-
-    /** {@link #locked}'s view: the lock held from its making to its first close. */
+    /** {@link #locked}'s view: the turn held from its making to its first close. */
     private static final class Locked extends Session {
         private final Session owner;
-        private final java.util.concurrent.locks.ReentrantLock lock;
+        private final Turn turn;
         private final java.util.concurrent.atomic.AtomicBoolean held = new java.util.concurrent.atomic.AtomicBoolean(true);
 
-        Locked(Session owner, java.util.concurrent.locks.ReentrantLock lock) {
-            take(lock, com.legend.base.RunScope.waitControl(), "its turn on a kept database");
+        Locked(Session owner, Turn turn) {
+            turn.take(com.legend.base.RunScope.waitControl());
             this.owner = owner;
-            this.lock = lock;
+            this.turn = turn;
         }
 
         @Override
@@ -385,9 +363,9 @@ public final class Sessions {
 
         @Override
         public void close() {
-            // a view: the owner closes; the request's lock goes
+            // a view: the owner closes; the request's turn goes
             if (held.compareAndSet(true, false)) {
-                lock.unlock();
+                turn.give();
             }
         }
     }
