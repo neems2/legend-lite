@@ -1,0 +1,31 @@
+INFO: Invocation ID: f1dc9f55-980f-4771-981b-ba720fdad6d1
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: 2 targets (1 packages loaded, 0 targets configured)
+Analyzing: 2 targets (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed 2 targets (1 packages loaded, 2072 targets configured).
+[95 / 100] Building core/libexec.jar (36 source files); 1s disk-cache, multiplex-worker ... (2 actions running)
+[96 / 100] Building core/libcore_tests_lib-class.jar (617 source files); 3s disk-cache, multiplex-worker
+[96 / 100] Building core/libcore_tests_lib-class.jar (617 source files); 9s disk-cache, multiplex-worker
+[96 / 100] Building core/libcore_tests_lib-class.jar (617 source files); 10s disk-cache, multiplex-worker
+[96 / 100] Building core/libcore_tests_lib-class.jar (617 source files); 11s disk-cache, multiplex-worker
+[97 / 100] [Prepa] Building Java resource jar
+[100 / 102] Testing //core:core_tests_root; 1s disk-cache, linux-sandbox ... (2 actions, 1 running)
+[100 / 102] Testing //core:core_tests_root; 10s disk-cache, linux-sandbox ... (2 actions, 1 running)
+[100 / 102] Testing //core:core_tests_root; 12s disk-cache, linux-sandbox ... (2 actions running)
+[101 / 102] 1 / 2 tests; Testing //core:core_tests_exec; 1s disk-cache, linux-sandbox
+[101 / 102] 1 / 2 tests; Testing //core:core_tests_exec; 11s disk-cache, linux-sandbox
+FAIL: //core:core_tests_exec (Exit 1) (see /root/.cache/bazel/_bazel_root/23c683ce09b657e8e72410edb841a184/execroot/_main/bazel-out/k8-fastbuild/testlogs/core/core_tests_exec/test.log)
+[101 / 102] 2 / 2 tests, 1 failed; Testing //core:core_tests_exec; 26s disk-cache, linux-sandbox
+INFO: Found 2 test targets...
+INFO: Elapsed time: 62.095s, Critical Path: 61.33s
+INFO: 9 processes: 93 action cache hit, 3 internal, 4 linux-sandbox, 3 worker.
+INFO: Build completed, 1 test FAILED, 9 total actions
+//core:core_tests_root                                                   PASSED in 12.8s
+//core:core_tests_exec                                                   FAILED in 26.6s
+  /root/.cache/bazel/_bazel_root/23c683ce09b657e8e72410edb841a184/execroot/_main/bazel-out/k8-fastbuild/testlogs/core/core_tests_exec/test.log
+
+Executed 2 out of 2 tests: 1 test passes and 1 fails locally.
+There were tests whose specified size is too big. Use the --test_verbose_timeout_warnings command line option to see which ones these are.
