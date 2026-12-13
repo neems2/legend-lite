@@ -173,8 +173,8 @@ class OneSeamLedgerTest {
             Map.entry("com.legend.compiler.spec.OrderedAsserts$AtAssert", 2),
             // 26 -> 28: 2026-12-13, claude/window-filter-editions: the edition row filteredUnderTheirWindows, its reader
             // and its one caller (register S16) -- EditionRules#filteredUnderItsWindows -> filteredUnderTheirWindows, and
-            // FilterUnderAWindow#reordered -> EditionRules.filteredUnderItsWindows (a wrapper); PENDING THE USER'S WORD,
-            // asked 2026-12-13 -- not to merge without it
+            // FilterUnderAWindow#reordered -> EditionRules.filteredUnderItsWindows (a wrapper); RULED by the user 2026-12-13,
+            // "Yes, allow and merge", asked to allow these guard moves
             Map.entry("com.legend.compiler.spec.edition.EditionRows", 28),
             // NEW, RULED by the user 2026-12-04, "Hmm okay" (piece 1's batch 2, B1, B6, B7, said after "Sounds like we didn't build the referee correctly?"; the referee is one item of the list of record) (2026-12-04, the one-seam program's build 1): the record a compatibility door
             // writes on an assert it hands its edge (compiler.spec.typed.TypedJudgedAtEdge's Judgment, implemented by the

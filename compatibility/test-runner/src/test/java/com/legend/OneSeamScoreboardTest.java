@@ -1644,8 +1644,8 @@ class OneSeamScoreboardTest {
             // 2026-12-13, claude/window-filter-editions (register S16): one new row of the edition,
             // EditionRows#filteredUnderTheirWindows, read by EditionRules#filteredUnderItsWindows and called by
             // compiler.spec.edition.FilterUnderAWindow#reordered -- a new rule in the same mechanism and the same
-            // place (the ruled seam compiler.spec.edition: RULED_TOTAL 164 and COUNTED_TOTAL 23 unchanged); PENDING THE
-            // USER'S WORD, asked 2026-12-13 -- not to merge without it: raw, method level and layer 147 -> 151
+            // place (the ruled seam compiler.spec.edition: RULED_TOTAL 164 and COUNTED_TOTAL 23 unchanged); RULED by the user 2026-12-13,
+            // "Yes, allow and merge", asked to allow these guard moves: raw, method level and layer 147 -> 151
             Map.entry("com.legend.compiler.spec.edition.EditionRows", c(151, 151, 0, 0, 151, 0, 0)),
             Map.entry("com.legend.compiler.spec.typed.TypedJudgedAtEdge$Judgment", c(0, 0, 0, 0, 0, 0, 0)),
             Map.entry("com.legend.compiler.spec.typed.TypedPrinted$Print", c(0, 0, 0, 0, 0, 0, 0)),
@@ -1681,8 +1681,8 @@ class OneSeamScoreboardTest {
     // 2026-12-13, claude/window-filter-editions (register S16): one new row of the edition,
     // EditionRows#filteredUnderTheirWindows, read by EditionRules#filteredUnderItsWindows and called by
     // compiler.spec.edition.FilterUnderAWindow#reordered -- a new rule in the same mechanism and the same place (the
-    // ruled seam compiler.spec.edition: RULED_TOTAL 164 and COUNTED_TOTAL 23 unchanged); PENDING THE USER'S WORD,
-    // asked 2026-12-13 -- not to merge without it: raw 318 -> 322, method level 315 -> 319, layer 255 -> 259
+    // ruled seam compiler.spec.edition: RULED_TOTAL 164 and COUNTED_TOTAL 23 unchanged); RULED by the user 2026-12-13,
+    // "Yes, allow and merge", asked to allow these guard moves: raw 318 -> 322, method level 315 -> 319, layer 255 -> 259
     static final int RULED_TOTAL = 164;
     static final int RAW_TOTAL = 322;
     static final int METHOD_TOTAL = 319;
@@ -1717,8 +1717,8 @@ class OneSeamScoreboardTest {
             // 2026-12-13, claude/window-filter-editions (register S16): one new row of the edition,
             // EditionRows#filteredUnderTheirWindows, read by EditionRules#filteredUnderItsWindows and called by
             // compiler.spec.edition.FilterUnderAWindow#reordered -- a new rule in the same mechanism and the same
-            // place (the ruled seam compiler.spec.edition: RULED_TOTAL 164 and COUNTED_TOTAL 23 unchanged); PENDING THE
-            // USER'S WORD, asked 2026-12-13 -- not to merge without it: its one chain end
+            // place (the ruled seam compiler.spec.edition: RULED_TOTAL 164 and COUNTED_TOTAL 23 unchanged); RULED by the user 2026-12-13,
+            // "Yes, allow and merge", asked to allow these guard moves: its one chain end
             "com.legend.compiler.spec.edition.FilterUnderAWindow#reordered",
             "com.legend.compiler.spec.edition.OutsideAStoreQuery#all",
             "com.legend.compiler.spec.edition.OutsideAStoreQuery#node",

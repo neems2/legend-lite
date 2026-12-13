@@ -54,7 +54,7 @@ import java.util.LinkedHashMap;
  * unchanged, statements too. Under lite's own rules a filter after a window is computed after it
  * ({@code lowering.Fold.filterSlot}), so {@code composition::testExtendFilterOutNull}'s filter is a {@code QUALIFY}
  * where it was a {@code WHERE}: the +2 characters (the plan JSON's +17 is not attributed test by test). A size pin
- * rising: PENDING THE USER'S WORD, asked 2026-12-13 -- not to merge without it.</li>
+ * rising: RULED by the user 2026-12-13, "Yes, allow and merge", asked to allow these guard moves.</li>
  * </ul>
  *
  * <pre>
