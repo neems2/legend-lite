@@ -52,7 +52,7 @@ public final class ProductRun {
             Establish establish, Map<String, ?> values, Output output, int batchRows, java.util.UUID execution)
             throws IOException {
         return run(plan, sessions, planSessions, establish, values, output, batchRows, execution,
-                com.legend.base.RunControl.none());
+                new com.legend.base.RunControl());
     }
 
     /** {@link #run(ExecutionPlan, SessionSource, PlanSessions.Source, Establish, Map, Output, int, java.util.UUID)},
@@ -93,7 +93,7 @@ public final class ProductRun {
      *  Output, int, java.util.UUID)}): lite's own execute route (the edge program's H7, 2026-11-17). */
     public static ExecutionPlan onProjectDatabases(ExecutionPlan plan, @com.legend.base.Nullable String admittedSources,
             Map<String, ?> values, Output output, java.util.UUID execution) throws IOException {
-        return onProjectDatabases(plan, admittedSources, values, output, execution, com.legend.base.RunControl.none());
+        return onProjectDatabases(plan, admittedSources, values, output, execution, new com.legend.base.RunControl());
     }
 
     /** {@link #onProjectDatabases(ExecutionPlan, String, Map, Output, java.util.UUID)}, the run under {@code control}

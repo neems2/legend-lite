@@ -2443,7 +2443,7 @@ class PlannerSurfaceTest {
                         () -> Execution.runOnProjectDatabases(typed.get(), runtime, null, null)),
                 Map.entry("Execution#runOnProjectDatabases(TypedQuery, String, String, Map<String, ?>, Output, RunControl)",
                         () -> Execution.runOnProjectDatabases(typed.get(), runtime, null, Map.of(), null,
-                                com.legend.base.RunControl.none()))));
+                                new com.legend.base.RunControl()))));
         Set<String> refusing = new TreeSet<>();
         QUERY_ROADS.forEach((sig, road) -> {
             if (road == QueryRoad.REFUSES_RAW_SQL) {

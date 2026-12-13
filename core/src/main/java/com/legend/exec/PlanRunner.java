@@ -53,7 +53,7 @@ public final class PlanRunner {
      *  stops. */
     public static void stream(ExecutionPlan plan, Map<String, ?> values, PlanSessions.Source sessions,
             ResultSink sink, java.util.UUID execution) throws IOException {
-        stream(plan, values, sessions, sink, Batcher.DEFAULT_CAPACITY, execution, com.legend.base.RunControl.none());
+        stream(plan, values, sessions, sink, Batcher.DEFAULT_CAPACITY, execution, new com.legend.base.RunControl());
     }
 
     /**
@@ -70,7 +70,7 @@ public final class PlanRunner {
      * stopped ends in its stop ({@link com.legend.base.RunControl.Stopped}, its reason), whatever failure the stop made
      * it meet: a driver's cancel (the sender's {@link com.legend.error.DataError}), a write to a connection closed, the
      * next statement refused. Why a run stopped comes from its control, never from the failure. A run nobody stops is
-     * given {@link com.legend.base.RunControl#none()}.
+     * given a control its caller keeps no reference to.
      */
     public static void stream(ExecutionPlan plan, Map<String, ?> values, PlanSessions.Source sessions,
             ResultSink sink, int capacity, java.util.UUID execution, com.legend.base.RunControl control)

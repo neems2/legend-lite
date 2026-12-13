@@ -43,7 +43,7 @@ public record Rows(List<ExecutionPlan.Column> columns, List<List<Object>> rows) 
         Collector collector = new Collector();
         // a test's run, which nobody stops (the serving path's step 3: the product's one entry, its control none)
         PlanRunner.stream(plan, values, sessions, collector, com.legend.result.Batcher.DEFAULT_CAPACITY, execution,
-                com.legend.base.RunControl.none());
+                new com.legend.base.RunControl());
         return of(collector);
     }
 
