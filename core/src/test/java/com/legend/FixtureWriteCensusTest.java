@@ -103,7 +103,8 @@ class FixtureWriteCensusTest {
      *  from DuckDB's range(), which no model's data can say (ArrowScorecardTest, 1); the system census's total 949
      *  with it (this file's 920 and SystemFixtureWriteCensusTest's 29), main's 948. 953 held (2026-12-13, the serving
      *  path's step 3): the stopped runs' generated table, 10,000,000 rows from DuckDB's range() (RunStopTest, 1); this
-     *  file's 921. */
+     *  file's 921. 953 held (2026-12-13, the serving path's step 4, PR #275): MariaDB's cursor test's generated table
+     *  (DataSourceServersTest, 3 -> 4); this file's 922, the system census's 951. */
     private static final int CEILING = 953;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
@@ -118,7 +119,10 @@ class FixtureWriteCensusTest {
             // 2026-11-13, the ClickHouse identifier breakout (the user's ruling: every dialect's identifier escaped for
             // its own lexer): the test's own table, its backslash-named columns in ClickHouse's own spelling -- made
             // by the server's DDL, never by the dialect whose identifier writer the test checks
-            Map.entry("core/src/test/java/com/legend/exec/DataSourceServersTest.java", 3),
+            // 3 -> 4 (2026-12-13, the serving path's step 4, PR #275, its audit's should-fix 2): MariaDB's cursor shown
+            // through lite, a generated table of 10,000 rows (one CREATE ... SELECT from MariaDB's seq_1_to_10000),
+            // which no model's data says
+            Map.entry("core/src/test/java/com/legend/exec/DataSourceServersTest.java", 4),
             // 2026-11-12, the third re-audit's MUST-FIX 2: a declared database's own table, made by its user (the
             // ceiling's note)
             Map.entry("core/src/test/java/com/legend/exec/DatabaseSettingsH2Test.java", 2),

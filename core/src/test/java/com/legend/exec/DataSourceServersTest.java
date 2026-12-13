@@ -186,10 +186,10 @@ class DataSourceServersTest {
     void aMariaDbAnswerIsReadAsACursor_aLateRaiseArrivingTypedAfterItsFirstRows() throws Exception {
         var backend = TestBackends.of(DatabaseType.MariaDB);
         try (java.sql.Connection c = backend.open(); java.sql.Statement s = c.createStatement()) {
-            s.execute("DROP TABLE IF EXISTS LATE");
-            s.execute("CREATE TABLE LATE (ID BIGINT NOT NULL PRIMARY KEY, D BIGINT NOT NULL)");
-            // row 5,000's divisor zero: lite's guarded division raises there, past the first fetch's 1,000 rows
-            s.execute("INSERT INTO LATE SELECT seq, CASE WHEN seq = 5000 THEN 0 ELSE 1 END FROM seq_1_to_10000");
+            // 10,000 generated rows, which no model's data says; row 5,000's divisor zero: lite's guarded division
+            // raises there, past the first fetch's 1,000 rows
+            s.execute("CREATE OR REPLACE TABLE LATE (ID BIGINT NOT NULL PRIMARY KEY, D BIGINT NOT NULL)"
+                    + " SELECT seq AS ID, CASE WHEN seq = 5000 THEN 0 ELSE 1 END AS D FROM seq_1_to_10000");
         }
         String model = """
                 ###Relational
