@@ -800,7 +800,8 @@ row that moves the wrong way is brought to the user, never explained away.
     the session that statement holds, and nothing is computed or decided with it.
   - **Runs not under control yet:** legend-engine's door (the edge's routes are a mounted module handed no exchange,
     so its runs are given a control nobody holds) and MongoDB's statements (no cancel here; it could still check the
-    mark between rows). The design says every run (D29). The `--run-deadline` usage text says lite's door.
+    mark between rows). The design says every run (D29). The `--run-deadline` usage text says lite's door. (MongoDB's
+    since put under the control, step 6's "Before this step".)
   - **Deferred** (written here so they outlive the PR): a kept in-memory database stopped in the middle of a load (the
     audit's should-fix d, its second half); step 3's rows of the scorecard before and after (should-fix e, which this
     step's proof, "the scorecard holds", waits on: the baseline's probe copied into core and run on two commits);
@@ -942,6 +943,13 @@ row that moves the wrong way is brought to the user, never explained away.
 - **Before this step (D29, the user, 2026-12-13: "add the follow-up before step 6"):** legend-engine's door and
   MongoDB's statements under the run control, as lite's door is (step 3). Once databases are kept and shared, a run
   that cannot be stopped holds a database every other request on it waits for.
+  - **MongoDB's half, built** (2026-12-13, in #276): its one send reads the run's control just before a command is
+    sent, and its two row reads between rows (`MongoDbStatements`, as `JdbcStatements` since step 3), so a stopped run
+    sends nothing further and reads no further document; what undoes a run's work goes through inside
+    `RunControl.undoing`. A command the server is working on is not cancelled (the driver's cursor is not one to close
+    from another thread): a stop takes effect when the server answers its next batch. Shown: `MongoDbPlanTest` on the
+    embedded MongoDB, a run stopped before its send reading no row, and one stopped after its first batch of 100
+    reading no further.
 - **A DuckDB file kept open (D27, ruled 2026-12-13):** one instance a file across requests, lent as an in-memory one
   is, closed when idle, opened read-only where lite only reads; no other program can write a kept file, said where
   the server is documented.

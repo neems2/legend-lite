@@ -338,6 +338,56 @@ class MongoDbPlanTest {
                 PlanCases.Written.JSON, Map.of()));
     }
 
+    /**
+     * A STOPPED RUN ON MONGODB GOES NO FURTHER (the serving path's D29, ruled 2026-12-13, as a JDBC session's since
+     * step 3): a run stopped before its command is sent sends none, and one stopped while its rows are read reads no
+     * further row; each ends with the stop, its reason the stopper's.
+     */
+    @Test
+    void aStoppedRunSendsNothingFurther_andReadsNoFurtherRow() throws Exception {
+        loadBig(2_000, "x");
+        ExecutionPlan plan = Compiler.query(Compiler.compileModel(model), "#>{test::Store.big}#->select(~n)")
+                .executionPlan("test::RT");
+        int[] reached = {0};
+        com.legend.base.RunControl before = new com.legend.base.RunControl();
+        before.stop(com.legend.base.RunControl.Reason.DEADLINE);
+        com.legend.base.RunControl.Stopped unsent = org.junit.jupiter.api.Assertions.assertThrows(
+                com.legend.base.RunControl.Stopped.class, () -> PlanRunner.stream(plan, Map.of(), PlanSessions.shared(),
+                        counting(reached, null), 100, java.util.UUID.randomUUID(), before));
+        assertEquals(com.legend.base.RunControl.Reason.DEADLINE, unsent.reason());
+        assertEquals(0, reached[0], "no row: the command was never sent");
+
+        com.legend.base.RunControl during = new com.legend.base.RunControl();
+        com.legend.base.RunControl.Stopped midway = org.junit.jupiter.api.Assertions.assertThrows(
+                com.legend.base.RunControl.Stopped.class, () -> PlanRunner.stream(plan, Map.of(), PlanSessions.shared(),
+                        counting(reached, during), 100, java.util.UUID.randomUUID(), during));
+        assertEquals(com.legend.base.RunControl.Reason.GONE, midway.reason());
+        assertTrue(reached[0] >= 100 && reached[0] < 2_000, "stopped after its first batch: " + reached[0]);
+    }
+
+    /** A sink counting the rows it is handed into {@code reached}; {@code stop}, where given, stopped at the first
+     *  batch, as a client gone. */
+    private static com.legend.result.ResultSink counting(int[] reached,
+            com.legend.base.@com.legend.base.Nullable RunControl stop) {
+        return new com.legend.result.ResultSink() {
+            @Override
+            public void columns(List<ExecutionPlan.Column> columns) {
+            }
+
+            @Override
+            public void batch(com.legend.result.Batch batch) {
+                reached[0] += batch.size();
+                if (stop != null) {
+                    stop.stop(com.legend.base.RunControl.Reason.GONE);
+                }
+            }
+
+            @Override
+            public void end() {
+            }
+        };
+    }
+
     private static void loadBig(int rows, String filler) {
         try (MongoClient client = EmbeddedMongoDb.shared().client()) {
             var big = client.getDatabase(EmbeddedMongoDb.DATABASE).getCollection("big");
