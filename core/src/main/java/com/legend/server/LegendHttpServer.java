@@ -828,8 +828,9 @@ public class LegendHttpServer {
               --run-deadline SECONDS
                                   how long a query's run may take, to its answer's last byte; after it the run is
                                   stopped (on lite's door an answer not begun is a 504, on legend-engine's door its
-                                  500; one begun is cut). Such a run is also stopped when its client leaves.
-                                  (600 by default; 1 to 86400)
+                                  500; one begun is cut). Such a run is also stopped when its client leaves, and
+                                  sooner where a connection it reaches declares a queryTimeOutInSeconds (from the
+                                  run's start, for the whole run). (600 by default; 1 to 86400)
             A DuckDB database file a connection names is kept open between requests, read-only while the server only
             reads it, until no request has used it for 10 minutes or the process ends: while it is kept no other
             program can write it (one may read it).
