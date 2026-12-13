@@ -253,29 +253,28 @@ final class Fold {
     }
 
     /**
-     * A filter always has a slot in an UNTRUNCATED select: WHERE normally,
-     * HAVING over GROUP BY, QUALIFY over window columns or beside a QUALIFY
-     * (filtering commutes
-     * with sorting, so ORDER BY does not force isolation &mdash; but LIMIT/OFFSET
-     * truncate, and filtering does not commute with truncation). DISTINCT is
-     * also a boundary: filtering after dedup can only be expressed after the
-     * dedup happened; so is an aggregate with no GROUP BY
-     * ({@link #aggregatesWithoutKeys}).
+     * Where a filter of {@code s}'s rows goes. A filter has a slot in an UNTRUNCATED select: WHERE normally, HAVING
+     * over GROUP BY, QUALIFY after the select's windows. LIMIT/OFFSET truncate, and a filter does not commute with
+     * truncation; DISTINCT, and an aggregate with no GROUP BY ({@link #aggregatesWithoutKeys}), are boundaries too: each
+     * ISOLATEs (a select of its own around {@code s}). A filter commutes with a sort, so ORDER BY does not.
+     *
+     * <p>A filter after a select that computes windows runs after them, as the steps are written: QUALIFY, never a
+     * WHERE or a HAVING, which run before the windows and shrink the rows they read. That is Pure's meaning, lite's, and
+     * legend-engine's for every extend but one, whose filter its edition writes under the extend before it reaches
+     * the lowering ({@code compiler.spec.edition.FilterUnderAWindow}; the user, 2026-12-13: "each edition is faithful
+     * to its upstream"). A filter reading a window's column, or after a QUALIFY, was after the windows already (the
+     * timeseries ramp, 2026-11-01: a mean over 3 rows began 3 rows late, not 1, where a later filter was a WHERE). One
+     * filter stays under the windows, exactly: one that reads only columns every window of the select partitions by
+     * ({@link #keepsWholePartitions}), which keeps or drops whole partitions.
      */
-    static FilterSlot filterSlot(SqlSelect s, boolean referencesWindowColumn) {
+    static FilterSlot filterSlot(SqlSelect s, boolean referencesWindowColumn, SqlExpr predicate) {
         if (s.limit() != null || s.offset() != null || s.distinct() || aggregatesWithoutKeys(s)) {
             return FilterSlot.ISOLATE;
         }
-        if (referencesWindowColumn) {
+        if (referencesWindowColumn || s.qualify() != null) {
             return FilterSlot.QUALIFY;
         }
-        // a filter after a QUALIFY is after the select's windows, as legend-engine's is (it wraps the window's filter
-        // and filters outside): beside the QUALIFY, never a WHERE, which runs before the windows and shrank the rows
-        // they read -- extend(over(~k, ~d), ~rn: rowNumber)->filter(rn > 3)->filter(v->isNotEmpty()) numbered the
-        // rows the later filter kept (2026-11-01, the timeseries ramp: a mean over 3 rows began 3 rows late, not 1).
-        // A filter after a window COLUMN alone keeps legend-engine's fold, a WHERE under the window (PCT
-        // testExtendFilterOutNull; RelationMappingWindowSeamTest)
-        if (s.qualify() != null) {
+        if (windowed(s) && !keepsWholePartitions(s, predicate)) {
             return FilterSlot.QUALIFY;
         }
         if (!s.groupBy().isEmpty()) {
@@ -285,6 +284,64 @@ final class Fold {
     }
 
     enum FilterSlot { WHERE, HAVING, QUALIFY, ISOLATE }
+
+    /** Whether a projection of {@code s} computes a window. */
+    private static boolean windowed(SqlSelect s) {
+        return s.projections().stream().anyMatch(p -> containsWindow(p.expr()));
+    }
+
+    /** Whether {@code predicate} keeps or drops whole partitions of every window of {@code s}: it reads at least one
+     *  column and nothing but columns every window partitions by (no window, no aggregate -- a HAVING's aggregate is
+     *  a group's, which differs within a partition -- no subquery, no fresh draw), so its value is one across each
+     *  partition and the windows read the same rows whether it runs before them or after. */
+    static boolean keepsWholePartitions(SqlSelect s, SqlExpr predicate) {
+        if (com.legend.sql.SqlAgg.aggregatesSelect(predicate)) {
+            return false;
+        }
+        java.util.Set<List<Object>> read = new java.util.HashSet<>();
+        if (!columnsOnly(predicate, read) || read.isEmpty()) {
+            return false;
+        }
+        List<SqlExpr.WindowCall> windows = new ArrayList<>();
+        s.projections().forEach(p -> collectWindows(p.expr(), windows));
+        for (SqlExpr.WindowCall w : windows) {
+            java.util.Set<List<Object>> keys = new java.util.HashSet<>();
+            for (SqlExpr k : w.partitionBy()) {
+                if (k instanceof SqlExpr.Column c) {
+                    keys.add(java.util.Arrays.asList(c.table(), c.name()));
+                }
+            }
+            if (!keys.containsAll(read)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean columnsOnly(SqlExpr e, java.util.Set<List<Object>> read) {
+        if (e instanceof SqlExpr.WindowCall || e instanceof SqlExpr.Exists || e instanceof SqlExpr.InSubquery
+                || e instanceof SqlExpr.ScalarSubquery || e instanceof SqlExpr.Quantified || nondeterministic(e)) {
+            return false;
+        }
+        if (e instanceof SqlExpr.Column c) {
+            read.add(java.util.Arrays.asList(c.table(), c.name()));
+            return true;
+        }
+        for (SqlExpr child : e.children()) {
+            if (!columnsOnly(child, read)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void collectWindows(SqlExpr e, List<SqlExpr.WindowCall> out) {
+        if (e instanceof SqlExpr.WindowCall w) {
+            out.add(w);
+            return;
+        }
+        e.children().forEach(c -> collectWindows(c, out));
+    }
 
     /**
      * Whether {@code s} aggregates with no GROUP BY: an aggregate in a

@@ -2553,11 +2553,11 @@ public final class Lowerer {
         } finally {
             verbatimEquality = prevVerbatim;
         }
-        Fold.FilterSlot slot = Fold.filterSlot(src, windowRef);
+        Fold.FilterSlot slot = Fold.filterSlot(src, windowRef, predicate);
         if (slot == Fold.FilterSlot.ISOLATE) {
             src = isolate(src);
             predicate = predicateOrThrow(src, f.predicate(), "filter", true);
-            slot = Fold.filterSlot(src, false);
+            slot = Fold.filterSlot(src, false, predicate);
         }
         return switch (slot) {
             case WHERE -> {

@@ -311,4 +311,16 @@ public final class EngineEditionRows implements EditionRows {
     public Map<FunctionId, FunctionId> outsideFunctions() {
         return OUTSIDE;
     }
+
+    /** legend-engine's extend of one aggregate column over a window, which its SQL generator leaves unwrapped
+     *  ({@code pureToSQLQuery.pure}, processRelationWindowColumn's last expression: every other extend is
+     *  {@code isolateSubSelectIfNotLastOperation}'d), so a filter after it is the window's own WHERE. Run on H2 and
+     *  DuckDB (legend-engine 4.145.0, the spike of 2026-12-13): {@code extend(over(~dept), ~s:{p,w,r|$r.ID}:y|$y->plus())
+     *  ->filter(x|$x.salary > 85.0)} sums the kept rows alone, and {@code over(~dept, ~ID->ascending())} likewise, and
+     *  with a plain extend or a select of columns between them; a lag, a row number, an array of one aggregate column
+     *  and a sum with no window are each computed first, and so is a filter of the window's own column (a QUALIFY). */
+    @Override
+    public java.util.Set<FunctionId> filteredUnderTheirWindows() {
+        return java.util.Set.of(FunctionId.of(Pure.EXTEND__RELATION_1__WINDOW_1__AGG_COL_SPEC_1));
+    }
 }

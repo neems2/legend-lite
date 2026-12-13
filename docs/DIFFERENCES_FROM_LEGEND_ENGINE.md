@@ -672,6 +672,18 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **What to do:** where a client of yours reads the number, declare the property as the column's type (`Integer`), or
   read the text it now holds.
 
+### 41. A filter after one aggregate column over a window (2026-12-13; register S16, ruled by the user: "each edition is faithful to its upstream")
+- **You write** one aggregate column over a window, then a filter that does not read it, directly or through a plain
+  extend or a select of columns: `->extend(over(~dept), ~total:{p,w,r|$r.salary}:y|$y->plus())->filter(x|$x.age > 25)`.
+- **legend-engine** (**measured** on H2 and DuckDB) filters first: the window sums only the rows the filter keeps. Every
+  other window -- a lag, a row number, a rank, an array of aggregate columns, a sum with no window -- it computes over
+  every row first, and legend-pure computes all of them over every row first.
+- **At legend-engine's door, lite answers legend-engine's:** the filter first. On lite's own route and at legend-pure's
+  door the window reads every row, then the filter.
+- **Until 2026-12-13 lite filtered first after every window, on every door.** A lag, a row number or a rank followed by
+  a filter now reads every row on every door, as legend-engine and legend-pure both do.
+- **What to do:** to sum only the kept rows on lite's own route, write the filter before the extend.
+
 ## Gaps lite has today (not differences by design)
 
 - **H2 functions lite does not write yet** are refused by name, never answered wrongly: `greatest`, `least`, `mode`,

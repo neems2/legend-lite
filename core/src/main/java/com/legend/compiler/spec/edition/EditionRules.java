@@ -152,6 +152,16 @@ public final class EditionRules {
         };
     }
 
+    /** Whether a filter written right after a call of {@code extend}, reading no column it adds, reads the rows the
+     *  extend's windows read in {@code edition}'s code ({@link FilterUnderAWindow}): lite's never, the window computed
+     *  over every row first (Pure's meaning); the other editions' as their rows say. */
+    public static boolean filteredUnderItsWindows(Edition edition, FunctionId extend) {
+        return switch (edition) {
+            case LITE -> false;
+            case PURE, ENGINE -> rows(edition).filteredUnderTheirWindows().contains(extend);
+        };
+    }
+
     /** The format a test-data generator written in {@code edition}'s code writes a timestamp in (C13, the one-edition
      *  program's L7, 2026-12-03): lite's the product's text of a date-time, the other editions' as their rows say. */
     public static java.util.List<com.legend.sql.DateFmt> generatedTimestampText(Edition edition) {

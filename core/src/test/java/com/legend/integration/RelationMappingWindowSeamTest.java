@@ -27,11 +27,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * expects John ranked 2nd in Group A although the 1st-ranked Peter is
  * filtered out by {@code age > 25}).
  *
- * <p>The OPPOSITE holds in plain relation composition — the engine folds an
- * ordinary predicate to WHERE under a window (PCT testExtendFilterOutNull:
- * the window sees the FILTERED rows) — and the second test pins that the
- * stamp is seam-local: the same pipeline written as a relation query keeps
- * the fold.
+ * <p>Plain relation composition computes the window first too (the user, 2026-12-13: each edition follows its
+ * upstream; legend-pure's interpreter and legend-engine both rank John 2nd here, legend-engine wrapping this extend
+ * and filtering outside, run on H2 and DuckDB): the second test pins it, the seam's boundary and the composition's
+ * QUALIFY reaching one answer. (Until 2026-12-13 the composition folded the filter under the window, John 1st,
+ * citing legend-engine; legend-engine does that for one extend alone, one aggregate column over a window, and its
+ * edition keeps it: {@code FilterAfterAWindowTest}.)
  */
 @DisplayName("Relation ~func mapping: windows are extent boundaries")
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
@@ -122,14 +123,14 @@ class RelationMappingWindowSeamTest {
     }
 
     @Test
-    @DisplayName("plain relation composition keeps the engine's WHERE-under-window fold")
-    void relationCompositionFoldsTheFilterUnderTheWindow() throws SQLException {
+    @DisplayName("plain relation composition ranks every row, then filters")
+    void relationCompositionRanksEveryRowThenFilters() throws SQLException {
         var r = exec("#>{store::DB.PERSON}#"
                 + "->extend(over(~GRP, ~SAL->ascending()), ~[RANK:{p,w,r|$p->rank($w, $r)}])"
                 + "->filter(x|$x.AGE > 25)->select(~[NAME, RANK])");
-        // PCT testExtendFilterOutNull semantics: the window sees the
-        // FILTERED rows, so John is alone in Group A and ranks 1st.
-        assertEquals(Map.of("John", 1, "Oliver", 1, "Fabrice", 2), rankByName(r));
+        // the window reads every row of Group A, Peter included, so John
+        // keeps rank 2 -- as the class filter over the mapping does
+        assertEquals(Map.of("John", 2, "Oliver", 1, "Fabrice", 2), rankByName(r));
     }
 
     @Test

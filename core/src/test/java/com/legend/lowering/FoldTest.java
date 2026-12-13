@@ -31,6 +31,9 @@ class FoldTest {
                     new com.legend.sql.OutputCol("NAME", com.legend.sql.SqlType.Scalar.VARCHAR, false),
                     new com.legend.sql.OutputCol("C", com.legend.sql.SqlType.Scalar.BIGINT, false)), false, java.util.Map.of(), com.legend.sql.NameQuoting.BARE));
 
+    /** A filter that reads no column. */
+    private static final SqlExpr TRUE_ = new SqlExpr.BoolLit(true);
+
     private static SqlExpr col(String n) {
         // stamped from the fixture's own declared outputs (M2: a
         // resolved reference carries the source's declared type)
@@ -41,24 +44,30 @@ class FoldTest {
     @Test
     @DisplayName("filter slots: WHERE bare; HAVING over groupBy; QUALIFY over window refs")
     void filterSlots() {
-        assertEquals(Fold.FilterSlot.WHERE, Fold.filterSlot(BARE, false));
+        SqlExpr a = SqlExpr.Call.of(SqlFn.IS_NOT_NULL, col("A"));
+        assertEquals(Fold.FilterSlot.WHERE, Fold.filterSlot(BARE, false, a));
         // ORDER BY does NOT force isolation — filtering commutes with sorting.
         assertEquals(Fold.FilterSlot.WHERE,
-                Fold.filterSlot(BARE.withOrderBy(List.of(SqlSelect.SortKey.asc(col("A")))), false));
+                Fold.filterSlot(BARE.withOrderBy(List.of(SqlSelect.SortKey.asc(col("A")))), false, a));
         assertEquals(Fold.FilterSlot.HAVING,
-                Fold.filterSlot(BARE.withGroupBy(List.of(col("A"))), false));
-        assertEquals(Fold.FilterSlot.QUALIFY, Fold.filterSlot(BARE, true));
-        // Engine relational parity (PCT testExtendFilterOutNull green on
-        // the H2 and DuckDB reference adapters): an ORDINARY predicate
-        // folds to WHERE even over a window-carrying select — the window
-        // sees the filtered rows. The mapping-seam isolation, not this
-        // rule, protects mapped windowed relations.
+                Fold.filterSlot(BARE.withGroupBy(List.of(col("A"))), false, a));
+        assertEquals(Fold.FilterSlot.QUALIFY, Fold.filterSlot(BARE, true, a));
+        // a filter after a select's windows runs after them, as the steps are written (the user, 2026-12-13: each
+        // edition follows its upstream; legend-engine's one exception is written by its edition before the lowering,
+        // compiler.spec.edition.FilterUnderAWindow): a QUALIFY, never a WHERE, which the window would read under
         SqlExpr rank = new SqlExpr.WindowCall(
                 new com.legend.sql.SqlAgg.RankingFn(com.legend.sql.SqlAgg.Fn.RANK, List.of()),
-                List.of(), List.of(SqlSelect.SortKey.asc(col("A"))), null);
-        assertEquals(Fold.FilterSlot.WHERE, Fold.filterSlot(
-                BARE.withProjections(List.of(
-                        new SqlSelect.Projection(rank, "r", null))), false));
+                List.of(col("B")), List.of(SqlSelect.SortKey.asc(col("A"))), null);
+        SqlSelect ranked = BARE.withProjections(List.of(new SqlSelect.Projection(rank, "r", null)));
+        assertEquals(Fold.FilterSlot.QUALIFY, Fold.filterSlot(ranked, false, a));
+        // ...but a filter of the windows' partition columns alone keeps or drops whole partitions: a WHERE, exactly
+        SqlExpr b = SqlExpr.Call.of(SqlFn.IS_NOT_NULL, col("B"));
+        assertEquals(Fold.FilterSlot.WHERE, Fold.filterSlot(ranked, false, b));
+        // a window with no partition has one partition, every row: no filter keeps it whole
+        SqlSelect overAll = BARE.withProjections(List.of(new SqlSelect.Projection(new SqlExpr.WindowCall(
+                new com.legend.sql.SqlAgg.RankingFn(com.legend.sql.SqlAgg.Fn.RANK, List.of()),
+                List.of(), List.of(SqlSelect.SortKey.asc(col("A"))), null), "r", null)));
+        assertEquals(Fold.FilterSlot.QUALIFY, Fold.filterSlot(overAll, false, b));
         // ...and expression-deep containment stays available to the seam
         assertTrue(Fold.containsWindow(
                 SqlExpr.Call.of(SqlFn.PLUS, rank, new SqlExpr.IntLit(1))));
@@ -80,13 +89,13 @@ class FoldTest {
     @Test
     @DisplayName("filter isolates on every truncation/dedup boundary")
     void filterBoundaries() {
-        assertEquals(Fold.FilterSlot.ISOLATE, Fold.filterSlot(BARE.withLimit(5L), false));
-        assertEquals(Fold.FilterSlot.ISOLATE, Fold.filterSlot(BARE.withOffset(2L), false));
-        assertEquals(Fold.FilterSlot.ISOLATE, Fold.filterSlot(BARE.withDistinct(), false));
+        assertEquals(Fold.FilterSlot.ISOLATE, Fold.filterSlot(BARE.withLimit(5L), false, TRUE_));
+        assertEquals(Fold.FilterSlot.ISOLATE, Fold.filterSlot(BARE.withOffset(2L), false, TRUE_));
+        assertEquals(Fold.FilterSlot.ISOLATE, Fold.filterSlot(BARE.withDistinct(), false, TRUE_));
         // ...even when the predicate would otherwise take HAVING or QUALIFY.
         assertEquals(Fold.FilterSlot.ISOLATE,
-                Fold.filterSlot(BARE.withGroupBy(List.of(col("A"))).withLimit(1L), false));
-        assertEquals(Fold.FilterSlot.ISOLATE, Fold.filterSlot(BARE.withLimit(1L), true));
+                Fold.filterSlot(BARE.withGroupBy(List.of(col("A"))).withLimit(1L), false, TRUE_));
+        assertEquals(Fold.FilterSlot.ISOLATE, Fold.filterSlot(BARE.withLimit(1L), true, TRUE_));
     }
 
     @Test
@@ -98,7 +107,7 @@ class FoldTest {
                 List.of(col("A")), false, List.of());
         SqlSelect counted = BARE.withProjections(List.of(new SqlSelect.Projection(count, "n", null)));
         assertTrue(Fold.aggregatesWithoutKeys(counted));
-        assertEquals(Fold.FilterSlot.ISOLATE, Fold.filterSlot(counted, false));
+        assertEquals(Fold.FilterSlot.ISOLATE, Fold.filterSlot(counted, false, TRUE_));
         assertFalse(Fold.groupByFolds(counted));
         assertFalse(Fold.projectionFolds(counted));
         // an aggregate under an expression aggregates the select too
@@ -108,12 +117,12 @@ class FoldTest {
         SqlExpr windowed = new SqlExpr.WindowCall(count, List.of(), List.of(), null);
         assertFalse(Fold.aggregatesWithoutKeys(BARE.withProjections(List.of(
                 new SqlSelect.Projection(windowed, "w", null)))));
-        assertEquals(Fold.FilterSlot.WHERE, Fold.filterSlot(BARE.withProjections(List.of(
-                new SqlSelect.Projection(windowed, "w", null))), false));
+        assertEquals(Fold.FilterSlot.QUALIFY, Fold.filterSlot(BARE.withProjections(List.of(
+                new SqlSelect.Projection(windowed, "w", null))), false, TRUE_), "after the window: the window reads every row");
         assertFalse(Fold.aggregatesWithoutKeys(BARE.withProjections(List.of(new SqlSelect.Projection(
                 new SqlExpr.Lambda(List.of("x"), count), "l", null)))));
         // with keys it is a GROUP BY's: HAVING, as before
-        assertEquals(Fold.FilterSlot.HAVING, Fold.filterSlot(counted.withGroupBy(List.of(col("B"))), false));
+        assertEquals(Fold.FilterSlot.HAVING, Fold.filterSlot(counted.withGroupBy(List.of(col("B"))), false, TRUE_));
     }
 
     @Test
