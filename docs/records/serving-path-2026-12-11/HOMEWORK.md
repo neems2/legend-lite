@@ -1360,3 +1360,41 @@ same on both versions, and the C read about the same. The move's cost is the dia
 tests, every class that fails, listed, and the scorecard's rows). This spike removes the two risks reading could not:
 the streaming calls exist on the pinned library and report a late failure, and the read is fast enough to be worth
 it. The large pieces stand as sized (the decode, the sessions, the tests).
+
+## 26. What a connection costs to open, against reusing one (`probes/ConnectCost.java`, 2026-12-13)
+
+For the user's question of 2026-12-13, "Do we have a real plan on server connection pooling?": today every request
+to a server database opens a connection and closes it, so what does that cost, and what would a pool save? Run on
+the drivers core pins, PostgreSQL's 42.7.13 against a local PostgreSQL 16 (password login by SCRAM, as a managed
+database asks; with and without TLS, a self-signed certificate), H2 2.5.252 and DuckDB 1.5.6.0 in the process.
+Each number is the median of 30 after 5 warm-up. A proxy that holds each answer from the server for 10 ms counts
+the round trips: the cost at any network distance is the local cost plus that many round trips.
+
+```
+PostgreSQL 16, local, SCRAM password login
+  plain open + SELECT 1 + close:   5.54 ms local;   56.2 ms at a 10 ms round trip (5.1 round trips)
+  plain SELECT 1 on an open connection:   0.09 ms local;   10.5 ms at 10 ms (1.0 round trips)
+  plain isValid (a pool's liveness check): 0.06 ms; DISCARD ALL (given back clean): 0.06 ms
+  TLS   open + SELECT 1 + close:  10.50 ms local;   80.9 ms at a 10 ms round trip (7.0 round trips)
+  TLS   SELECT 1 on an open connection:   0.08 ms local;   10.4 ms at 10 ms (1.0 round trips)
+  TLS   isValid (a pool's liveness check): 0.10 ms; DISCARD ALL (given back clean): 0.06 ms
+H2 2.5.252, in the process
+  in-memory, open + SELECT 1 + close: 0.80 ms; a file, the same: 4.19 ms
+DuckDB 1.5.6.0, in the process
+  in-memory, open + SELECT 1 + close: 6.73 ms; a file, the same: 7.04 ms; on an open file: 0.175 ms
+```
+
+- **A PostgreSQL connection costs about four round trips to open without TLS and six with it** (the query is the
+  last of the 5 and 7), plus 5 to 10 ms of work at the two ends (SCRAM's key stretching, TLS's handshake). At a
+  round trip of 1 ms (one data centre) a request pays about 16 ms to open a TLS connection, against about 1 ms for
+  its query on one already open; at 10 ms (one region), about 70 ms against 10; across regions, more in proportion.
+  Most of a short query's time today is the connect.
+- **What a pool adds per request is small:** a liveness check is one round trip (`isValid`, 0.06 to 0.10 ms
+  locally), and handing a connection back clean (`DISCARD ALL`, which resets a session's settings, temporary tables
+  and prepared statements) is one more; #217's rules would do both. Checked only when idle long enough, the check
+  costs nothing on a busy connection.
+- **In the process the case is different:** H2 in memory opens in under a millisecond, DuckDB in about 7 ms, both
+  without a network. DuckDB's file is kept open since D27 (section 23): its query on an open file took 0.18 ms here.
+- Not measured: a cloud database's own login (IAM tokens, Snowflake's and BigQuery's sessions, which are slower
+  still); a server's limit on connections (#217: 13 databases with 8 idle each can pass PostgreSQL's default of
+  100); the time a connection lives before the database or a proxy drops it.
