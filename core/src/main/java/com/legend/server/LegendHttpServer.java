@@ -761,7 +761,7 @@ public class LegendHttpServer {
     static final String USAGE = """
             legend-lite server: [PORT] [--query-store DIR] [--sources DIR]... [--engine NAME] [--query-log FILE]
                                 [--write-stall SECONDS] [--max-queries N] [--max-control N] [--max-body MIB]
-                                [--stop-wait SECONDS] [--help]
+                                [--stop-wait SECONDS] [--run-deadline SECONDS] [--help]
               PORT                the port to listen on (or $PORT; 8080 by default)
               --query-store DIR   the saved queries' directory (DataCube's saved pages in DIR/dataCube)
               --sources DIR       a folder a model's file: sources may read, repeatable (or $LEGEND_LITE_SOURCE_DIRS,
@@ -786,9 +786,10 @@ public class LegendHttpServer {
                                   neither limit and always answers
               --max-body MIB      the most a request's body may be, in MiB; one over it is refused, a 413 (64 by
                                   default; 1 to 2047)
-              --stop-wait SECONDS how long a stop waits for the requests inside; after it (at once at 0) their
-                                  runs are stopped, their connections closed and a thread still inside half a
-                                  second later sent an interrupt; a wait that ran out is said on standard error
+              --stop-wait SECONDS how long a stop waits for the requests inside; after it (at once at 0) the runs
+                                  of lite's door among them are stopped, their connections closed and a thread
+                                  still inside half a second later sent an interrupt; a wait that ran out is said
+                                  on standard error
                                   (10 by default; 0 to 3600; a wait that ends early, every request done, leaves
                                   nothing to stop)
               --run-deadline SECONDS

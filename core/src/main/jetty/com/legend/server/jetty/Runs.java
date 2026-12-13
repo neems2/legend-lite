@@ -38,7 +38,8 @@ import java.util.concurrent.TimeoutException;
  *       asked for more, so it does not learn that a client left until the handler writes (the homework's section 8).
  *       A watch of the connection's channel of the transport's own, one thread for every connection, registered for
  *       reading while the answer is owed: readable then means the client closed, half-closed, or sent a second request
- *       before its answer (which no client of ours does), each a client gone.</li>
+ *       before its answer (which no client of ours does), each a client gone. So is a client that sends a stray line
+ *       end after its request's body (which HTTP/1.1 lets a server ignore, and no client of ours sends).</li>
  *   <li><b>The server's stop</b>: when the stop's wait for the requests inside ran out ({@code --stop-wait}), the
  *       moment Jetty stops its connector, every run still inside is stopped, before the connections close and before
  *       a thread still inside is interrupted.</li>
@@ -80,9 +81,10 @@ final class Runs {
 
     /**
      * {@code run} marked stopped, for {@code why}, on the calling thread, and its open statements' cancels sent from a
-     * thread of their own, then sent again while a statement stays open, at 50, 100, 200 and 400 ms: a cancel that
-     * reached a statement before its driver began to run it is lost (DuckDB's and MariaDB's return when no query runs;
-     * the audit of PR #274, should-fix b), and the next reaches it running. A second stop of the same run is a no-op.
+     * thread of their own, then sent again while a statement stays open, after waits of 50, 100, 200 and 400 ms (at
+     * 50, 150, 350 and 750 ms): a cancel that reached a statement before its driver began to run it is lost (DuckDB's
+     * and MariaDB's return when no query runs; the audit of PR #274, should-fix b), and the next reaches it running. A
+     * second stop of the same run is a no-op.
      */
     static void stop(RunControl run, RunControl.Reason why) {
         if (!run.mark(why)) {

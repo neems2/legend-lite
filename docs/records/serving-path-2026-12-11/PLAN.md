@@ -255,6 +255,13 @@ And with the fewest outside jars, each behind a wall that cannot leak into the p
 - **2026-12-13, DuckDB 2.0.1.0 under a PR's CI** (#272, a draft probe, never to merge; the branch
   `claude/serving-path-duckdb2-probe-2f1ffk`). 34 targets fail, 40 test cases, none red on main; answers move and
   the judges disagree on an error's text (`HOMEWORK.md` 17's last part). D28's recommendation stays (b).
+- **2026-12-13, one PR for what is built** (the user, in the session's chat): "I don't want to push anything to main,
+  can we do one single stacked PR? I want at the end to give it to another person working on the project to own".
+  Steps 1 and 2, the follow-up, step 3 and step 4's first part are one draft PR, #276, against `main`, with one audit
+  of the whole in place of the four drafts' (#270, #273, #274 and #275, each closed in its favour with a comment). It
+  sets aside, for these steps and on their word, the design's landing rule ("each step its own PR or PRs ... (steps
+  1 and 2 one PR)", the design's "Tier and landing"). Nothing of it reaches `main` until #276 merges, which waits on
+  the decisions of section 9; it is built to be handed to another person to own.
 
 The checkpoint's entry is the design's sign-off; none of the others is. Never write a ruling or words the user did not
 give. The entries of
@@ -753,9 +760,9 @@ row that moves the wrong way is brought to the user, never explained away.
     two entries, a run nobody stops and the run under a control; the test runner calls the second with a control nobody holds, so
     the core's contract with it does not grow.
   - **Who stops it** is the transport (`jetty/Runs.java`). It marks the run at once on its own thread and sends the
-    cancels from a virtual thread of their own, again at 50, 100, 200 and 400 ms while a statement stays open (a
-    cancel that reaches a statement before its driver runs it is lost: DuckDB's and MariaDB's, by the audit's probes),
-    so no transport thread waits on a driver's cancel (MariaDB's opens a connection to send `KILL QUERY`). The
+    cancels from a virtual thread of their own, again after waits of 50, 100, 200 and 400 ms while a statement stays
+    open (a cancel that reaches a statement before its driver runs it is lost: DuckDB's and MariaDB's, by the audit's
+    probes), so no transport thread waits on a driver's cancel (MariaDB's opens a connection to send `KILL QUERY`). The
     cancels run under the control's lock, so a statement never closes while it is cancelled and no cancel reaches the
     session after:
     - the deadline, by Jetty's scheduler, from the moment the route asks for the control to the answer's last byte
@@ -775,6 +782,12 @@ row that moves the wrong way is brought to the user, never explained away.
   - **Runs not under control yet:** legend-engine's door (the edge's routes are a mounted module handed no exchange,
     so its runs are given a control nobody holds) and MongoDB's statements (no cancel here; it could still check the
     mark between rows). The design says every run (D29). The `--run-deadline` usage text says lite's door.
+  - **Deferred** (written here so they outlive the PR): a kept in-memory database stopped in the middle of a load (the
+    audit's should-fix d, its second half); step 3's rows of the scorecard before and after (should-fix e, which this
+    step's proof, "the scorecard holds", waits on: the baseline's probe copied into core and run on two commits);
+    `Sessions.locked`'s lock, which a stop does not interrupt; an answer whose database has finished is still written
+    to its end after its deadline; and an expiry that fires as its request ends, which `cancel` cannot stop, may close
+    the kept-alive connection after the next request on it began (#276's audit, a nit; the window is that moment).
   - **Proof:** `RunStopTest` runs a real server on a DuckDB file of ten million rows.
     - Each name compared with every other before the first row, hours of work: stopped by a deadline of 1 s (a 504),
       by its client closing the connection, and by the server's stop with a wait of 0. Each time the run ends, its
@@ -1040,6 +1053,7 @@ without TLS and Python's `requests` among them); Arrow Flight SQL as a door.
 | D28 | now (found by step 4's first try) | How DuckDB gets its cursor. On the pinned driver (1.5.6.0) a streamed read whose query fails late ends as a short answer with no error (`HOMEWORK.md` 17), so step 4's switch cannot be turned on there. Two ways: (a) move core's DuckDB to 2.0.1.0, whose driver raises the failure on the read, then turn the switch on; a version move is theirs (1.5.6.0 was "on the user's ask"), and what it moves in PCT and the corpus is not known until a probe PR runs them; (b) leave the version and take the cursor from step 8's read through the C library, which reports a failed fetch; nothing moves, and DuckDB keeps its whole answer in memory until step 8 lands | **(b), and the probe PR says why (2026-12-13, #272, never to merge; `HOMEWORK.md` 17's last part):** with the pin at 2.0.1.0 and the lambdas rewritten, 34 targets of a PR's CI fail, none red on main: answers move (`ROUND(DOUBLE, 2)`, `substr` over a column, Cypher patterns of more than one hop losing rows) and the two judges disagree on an error's text, which DuckDB 2 makes quote the statement. **Before the probe, (b) since (a) was tried locally the same day** (nothing committed): with the pin at 2.0.1.0 core builds, and 35 of `//core:core_tests_exec`'s tests fail on one cause, "Binder Error: Deprecated lambda arrow (->) detected": DuckDB 2 refuses the arrow the DuckDB dialect writes for every lambda. So (a) is a dialect change first (each lambda written `lambda x: ...`, five characters longer, against SQL size pins that only go down; what else moves in PCT and the corpus cannot be read until that is done), and only then a version move. (b) moves nothing and brings the cursor with the read that also reports a failed fetch. Until the first recommendation was tested it read: (a) as a probe first, a draft PR that only moves the version; if it moves answers, (b) |
 | D29 | step 3 (its audit's must-fix 3a) | The design says every run has a deadline and can be stopped. As built, lite's door is; legend-engine's door is not (its routes are a mounted module handed no exchange; a control would reach them through that module's hook, which the one-seam ruling makes the user's word) and MongoDB's statements are not (no cancel here) | Lite's door now; legend-engine's door and MongoDB as a follow-up step, written into the plan, with the hook's change put to the user when it is built |
 | D30 | step 3 (its audit's must-fix 3b) | The design says "`Statements` gains a cancel". As built, the run's entry takes a `RunControl`, `RunScope` holds it, and core's one sender watches each statement with it: one place sends and one cancels, and `Statements` is unchanged | Accept the control as built (D7's question, now said as a departure from the design's sentence), and amend the design's sentence on the user's word |
+| D31 | now (asked in the session's chat, 2026-12-12; still open) | How the rest of the plan is built: ask before each step's choices, or build on the plan's recommendations and bring each step's decisions together once it is built. Since 2026-12-13 nothing reaches `main` before #276 merges (section 3), so a step built on a recommendation is undone, not reverted, if the answer differs | Build on the recommendations and bring the decisions at each step's checkpoint, stopping first only for what the rules reserve (a test's answer moving, a new difference from legend-engine, a guard's pin rising, a change to a ruling, anything costly or irreversible) |
 
 Ask once, at the step's natural checkpoint, every open decision of that step together, each with its reason
 (`AGENTS.md`, "Asking the user"). Escalate unmerged: any test whose answer moves, any new difference from upstream, a
