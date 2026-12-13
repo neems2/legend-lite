@@ -50,7 +50,8 @@ A pool brings two dangers.
    No in-process database declares one. The plan's format goes from version 62 to 63, and the field is written only
    where it is not empty. The TypeScript and Python plan runners read 63.
 2. **One pool for each database URL, in the keeper** (`Keeper`, beside the kept in-process databases: about 290
-   lines there, 440 in all with the plan's field and the sessions' wiring). The rules are HikariCP's, read in its sources, without its threads:
+   lines there, 440 in all with the plan's field and the sessions' wiring). The rules are HikariCP's, read in its
+   sources, without its threads:
    - at most 8 connections open for each database (`Keeper.Limits.connections`);
    - the connection given back last is lent first;
    - one idle for under 0.5 s is lent without a check, and an older one only after `isValid(1)`;
@@ -78,6 +79,15 @@ starts two threads: 13 pools took 26 (case F). Ours matched it where it was righ
 | B: the connection killed; the next request answered in | 6 ms | 16 ms |
 | D: a full pool; the waiting request ended in | 1,004 ms | 1,001 ms |
 
+## What it costs
+- **The plan of every PostgreSQL server target grows by 26 characters**, `"release":["DISCARD ALL"]`. On the lean-SQL
+  baseline's fixed set, 27 PostgreSQL families grow 18,486 characters of plan JSON in all (0.34%). No SQL text and no
+  statement count grows, and no other database moves. The baseline is shrink-only (G3), so it is re-pinned only on
+  the user's word; until then `//core:lean_sql_baseline_test` is red on PR #276.
+- **One release a request:** `DISCARD ALL` costs 0.06 ms on the server, against 5.54 ms (locally) to 56 ms (at a
+  10 ms round trip) for the connection it saves.
+- **Exec draws no random value,** so the lifetime has no random spread (above).
+
 ## What it will not do
 - **Pool no other database yet.** A target's dialect must declare a release.
   - MySQL and MariaDB reset a connection through the protocol (`COM_RESET_CONNECTION`), not a statement, so a
@@ -91,8 +101,8 @@ starts two threads: 13 pools took 26 (case F). Ours matched it where it was righ
 - **No server flags for the pool's numbers yet,** like the keeper's (8, 30 minutes, 0.5 s, 10 s).
 
 ## The proof
-`//core:server_pool_postgres_test` runs on an embedded PostgreSQL 16, in the core lane of `//gates:lanes`. It has 8 cases, each
-on a database of its own:
+`//core:server_pool_postgres_test` runs on an embedded PostgreSQL 16, in the core lane of `//gates:lanes`. It has 8
+cases, each on a database of its own:
 1. PostgreSQL's target declares the release, and the plan's JSON keeps it.
 2. A connection a request left with a setting, a temporary table and an open transaction is lent again, the same
    backend, as a fresh one's.
@@ -103,9 +113,10 @@ on a database of its own:
 7. The sweep closes an idle connection.
 8. A session opened through exec on a target with a release is pooled; one without a release is not.
 
-`PlanJsonTest` reads version 63 and refuses 62. `PlanVersionsAgreeTest` checks that the TypeScript and Python runners read 63 too.
+`PlanJsonTest` reads version 63 and refuses 62. `PlanVersionsAgreeTest` checks that the TypeScript and Python
+runners read 63 too.
 
 ## Tier and landing
 Core, exec and the plan's format: the audit's highest tier (xhigh). It lands in PR #276 with the rest of the serving
-path, after the user signs off this page and the A3(c) amendment. On their word, the amendment goes into
-`docs/TENET_CHARTER.md` A3(c) in the words above.
+path, after the user signs off this page, the A3(c) amendment and the baseline's re-pin. On their word, the
+amendment goes into `docs/TENET_CHARTER.md` A3(c) in the words above.
