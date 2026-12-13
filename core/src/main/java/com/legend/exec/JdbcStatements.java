@@ -273,7 +273,9 @@ final class JdbcStatements implements Statements {
     /** Each row's one text, in order: the database's own, passed on unread (a plan's read-back answers texts). */
     private static List<String> texts(ResultSet rs) throws SQLException {
         List<String> out = new java.util.ArrayList<>();
+        com.legend.base.RunControl control = com.legend.base.RunScope.control();
         while (rs.next()) {
+            control.check();   // a stopped run reads no further row (the serving path's step 3)
             out.add(rs.getString(1));
         }
         return out;
@@ -397,7 +399,9 @@ final class JdbcStatements implements Statements {
         try {
             send(c, statement, Send.QUERY, st -> bindAll(st, slots, values), a -> {
                 ResultSet rs = rowsOf(a);
+                com.legend.base.RunControl control = com.legend.base.RunScope.control();
                 while (rs.next()) {
+                    control.check();   // a stopped run reads no further row (the serving path's step 3)
                     rows.row(rs.getString(1));
                 }
                 return Boolean.TRUE;   // the rows went to the act's sink
@@ -449,7 +453,9 @@ final class JdbcStatements implements Statements {
                 }
                 // the decode kind of each column read once (main's product-path tier 1), over the columns as read
                 JdbcDecode.Reader reader = new JdbcDecode.Reader(read, driver);
+                com.legend.base.RunControl control = com.legend.base.RunScope.control();
                 while (rs.next()) {
+                    control.check();   // a stopped run reads no further row (the serving path's step 3)
                     cells.row(reader.row(rs));
                 }
                 return Boolean.TRUE;   // the rows went to the act's sink
@@ -478,7 +484,9 @@ final class JdbcStatements implements Statements {
                 }
                 columns.columns(reported);
                 JdbcDecode.Reader reader = new JdbcDecode.Reader(reported, driver);
+                com.legend.base.RunControl control = com.legend.base.RunScope.control();
                 while (rs.next()) {
+                    control.check();   // a stopped run reads no further row (the serving path's step 3)
                     cells.row(reader.row(rs));
                 }
                 return Boolean.TRUE;   // the rows went to the act's sink
@@ -615,11 +623,17 @@ final class JdbcStatements implements Statements {
      * {@code Statement.execute*} and {@code addBatch}, of the product is here and nowhere else
      * ({@code ArchitectureTest.jdbcSendsAtOneChokePoint}): until then each act prepared and executed for itself, so a
      * helper beside them could have sent text of its own with every guard green.
+     *
+     * <p><b>Each statement is watched by the run's control while it is open</b> (the serving path's step 3,
+     * 2026-12-12; {@link com.legend.base.RunControl}): a stop from another thread calls the driver's
+     * {@code Statement.cancel} on it, which only signals the driver, and nothing else. A stopped run sends nothing
+     * further: its watch refuses the next statement.
      */
     private static <T, X extends Exception> T send(Connection c, PlannedSql statement, Send how, Bind bind,
             Answer<T, X> answer) throws SQLException, X {
+        com.legend.base.RunControl control = com.legend.base.RunScope.control();
         if (how == Send.TEXT_QUERY || how == Send.TEXT_EXECUTE) {
-            try (Statement st = c.createStatement()) {
+            try (Statement st = c.createStatement(); var watched = control.watch(st::cancel)) {
                 if (how == Send.TEXT_EXECUTE) {
                     return answer.of(new Answered.Executed(st.execute(statement.text())));
                 }
@@ -628,7 +642,7 @@ final class JdbcStatements implements Statements {
                 }
             }
         }
-        try (PreparedStatement st = c.prepareStatement(statement.text())) {
+        try (PreparedStatement st = c.prepareStatement(statement.text()); var watched = control.watch(st::cancel)) {
             bind.bind(st);
             switch (how) {
                 case QUERY -> {

@@ -49,10 +49,11 @@ public class LegendHttpServer {
     private final @com.legend.base.Nullable SavedQueries queryStore;
     /** DataCube's saved pages, beside the queries ({@code DIR/dataCube}; the program's B6), or null. */
     private final @com.legend.base.Nullable SavedCubes cubeStore;
-    /** The product door with its run's parameter values, its file: sources fenced to the folders the server's startup
-     *  settings name, none when they name none ({@link #sources}; the user's ruling of 2026-11-10): {@code query/run}'s
-     *  ({@link LiteV1Planning#queryRun}; the edge program's H7 and lite's API v1, 2026-11-17). */
-    private final LiteV1Planning.Runner liteRunner;
+    /** The folders the server's startup settings name, to which {@code query/run}'s file: sources are fenced, none
+     *  when they name none ({@link #sources}; the user's ruling of 2026-11-10): each request's runner is made from them
+     *  with the request's run control ({@link LiteV1Planning#queryRun}; the edge program's H7 and lite's API v1,
+     *  2026-11-17; the serving path's step 3). */
+    private final String liteSources;
     /**
      * A module of routes the server mounts beside lite's own (phase D's D1.0b, 2026-11-12): everything under its
      * {@link #prefix}, answered by {@link #answer}. Lite's own server mounts none; the shipped binary's root, the edge's
@@ -128,7 +129,7 @@ public class LegendHttpServer {
         // the folders validated once, where the server starts: a folder that is none refuses the start, never every
         // query after it (the A delta audit's 5, 2026-11-11)
         validateSources(sources);
-        this.liteRunner = ConnectionResolver.liteRunner(sources);
+        this.liteSources = sources;
         this.lspServer = new PureLspServer();
         this.origins = origins;
         this.queryStore = queryStore == null ? null
@@ -256,7 +257,7 @@ public class LegendHttpServer {
         // lite's own API, v1 (lite's API v1 spec §2, 2026-11-17): one POST per operation, /api/lite/v1/<operation>
         // (LiteV1Api.route); legend-engine's pure/v1 routes are the edge's module, mounted by the shipped binary's root
         // (phase D's D1.0b, 2026-11-12; spec §6)
-        route("/api/lite/v1/", new LiteHandler(liteRunner));
+        route("/api/lite/v1/", new LiteHandler(liteSources));
         // the saved queries and DataCube's saved pages at lite's own route, queries/ (spec §2 and §7: the same store and
         // the same records; the orchestrator's ruling of 2026-11-12: the store is the product's, legend-engine's
         // /api/pure/v1/query the edge's adapter over it)
@@ -613,10 +614,10 @@ public class LegendHttpServer {
      * lite's shape, kind {@code request}.
      */
     private static final class LiteHandler implements RouteHandler {
-        private final LiteV1Planning.Runner runner;
+        private final String sources;
 
-        LiteHandler(LiteV1Planning.Runner runner) {
-            this.runner = runner;
+        LiteHandler(String sources) {
+            this.sources = sources;
         }
 
         @Override
@@ -633,6 +634,9 @@ public class LegendHttpServer {
             String path = exchange.path();
             // a streamed answer (query/run's Arrow) written to the response as the run makes it
             LiteV1Api.Response response = Streamed.of(exchange);
+            // the request's run under the control its transport stops it by (the serving path's step 3): asked for
+            // when the run starts, after the body was read above
+            LiteV1Planning.Runner runner = ConnectionResolver.liteRunner(sources, exchange::runControl);
             LiteV1Api.Answer answer = "POST".equals(exchange.method())
                     ? LiteV1Api.route(path, body, runner, LiteV1Api.Models.COMPILED, response)
                     : LiteV1Api.refuse(LiteV1Api.Kind.REQUEST, "lite's operations take POST, not "
@@ -783,9 +787,14 @@ public class LegendHttpServer {
               --max-body MIB      the most a request's body may be, in MiB; one over it is refused, a 413 (64 by
                                   default; 1 to 2047)
               --stop-wait SECONDS how long a stop waits for the requests inside; after it (at once at 0) their
-                                  connections are closed and a thread still inside half a second later is sent
-                                  an interrupt; a wait that ran out is said on standard error (10 by default; 0
-                                  to 3600)
+                                  runs are stopped, their connections closed and a thread still inside half a
+                                  second later sent an interrupt; a wait that ran out is said on standard error
+                                  (10 by default; 0 to 3600; a wait that ends early, every request done, leaves
+                                  nothing to stop)
+              --run-deadline SECONDS
+                                  how long a query's run may take, to its answer's last byte; after it the run is
+                                  stopped (an answer not begun is a 504, one begun is cut). A run is also stopped
+                                  when its client leaves. (600 by default; 1 to 86400)
             Environment: LEGEND_LITE_BIND (the listen address, loopback by default), LEGEND_LITE_ALLOWED_ORIGINS (the
             pages beside loopback that may call it), LEGEND_LITE_SOURCE_DIRS (as
             --sources).""";
@@ -909,6 +918,7 @@ public class LegendHttpServer {
         String maxControl = null;
         String maxBody = null;
         String stopWait = null;
+        String runDeadline = null;
         for (int i = 0; i < args.length; i++) {
             if ("--help".equals(args[i]) || "-h".equals(args[i])) {
                 System.out.println(USAGE);
@@ -935,6 +945,9 @@ public class LegendHttpServer {
                 maxBody = args[++i];
             } else if ("--stop-wait".equals(args[i]) && i + 1 < args.length) {
                 stopWait = args[++i];
+            } else if ("--run-deadline".equals(args[i]) && i + 1 < args.length) {
+                // a run's deadline (Transport.Limits; the serving path's step 3, D6), read as the other limits are
+                runDeadline = args[++i];
             } else if ("--query-log".equals(args[i]) && i + 1 < args.length) {
                 // the query log (step 9's S11, 2026-11-30): the planner's typed observer heard by the server, which
                 // owns the file; off unless named
@@ -968,7 +981,7 @@ public class LegendHttpServer {
         LegendHttpServer server;
         Transport.Limits limits;
         try {
-            limits = Transport.Limits.named(maxQueries, maxControl, maxBody, stopWait);
+            limits = Transport.Limits.named(maxQueries, maxControl, maxBody, stopWait, runDeadline);
             server = new LegendHttpServer(Origins.fromEnv(System.getenv("LEGEND_LITE_ALLOWED_ORIGINS")), queryStore,
                     sources, mount,
                     transport.at(new Transport.Listen(address, port, Transport.Listen.stall(writeStall), limits)));

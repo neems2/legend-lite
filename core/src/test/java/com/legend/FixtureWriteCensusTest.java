@@ -101,7 +101,9 @@ class FixtureWriteCensusTest {
      *  the Arrow data path's P0, docs/ARROW_DATA_PATH_PLAN_2026_12_06.md section 3, rebased onto main 0f0a4a12c9,
      *  measured by the census's run on the rebased tree): the Arrow scorecard's generated relation, 1,000,000 rows
      *  from DuckDB's range(), which no model's data can say (ArrowScorecardTest, 1); the system census's total 949
-     *  with it (this file's 920 and SystemFixtureWriteCensusTest's 29), main's 948. */
+     *  with it (this file's 920 and SystemFixtureWriteCensusTest's 29), main's 948. 953 held (2026-12-13, the serving
+     *  path's step 3): the stopped runs' generated table, 10,000,000 rows from DuckDB's range() (RunStopTest, 1); this
+     *  file's 921. */
     private static final int CEILING = 953;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
@@ -208,6 +210,10 @@ class FixtureWriteCensusTest {
             Map.entry("core/src/test/java/com/legend/server/IqParityPostgresTest.java", 2),
             // 2026-11-12, the B2d.3 audit's M4: a column's own collation on Postgres (the ceiling's note)
             Map.entry("core/src/test/java/com/legend/server/PostgresArmTest.java", 2),
+            // 2026-12-13, the serving path's step 3 (docs/records/serving-path-2026-12-11/PLAN.md): the runs a server
+            // stops need a query that runs for minutes and an answer larger than a connection holds, 10,000,000 rows
+            // from DuckDB's range(), which no model's data can say (one CREATE)
+            Map.entry("core/src/test/java/com/legend/server/RunStopTest.java", 1),
             Map.entry("core/src/test/java/com/legend/server/SqlIslandPostgresTest.java", 4),
             Map.entry("core/src/test/java/com/legend/server/SqlParityPostgresTest.java", 2),
             Map.entry("core/src/test/java/com/legend/setup/RowLoadCellsTest.java", 2),

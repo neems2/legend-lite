@@ -240,6 +240,12 @@ final class Call implements Exchange {
         return new ByteArrayInputStream(payload);
     }
 
+    /** No transport holds this exchange, so no thread of one can stop its run. */
+    @Override
+    public com.legend.base.RunControl runControl() {
+        return com.legend.base.RunControl.none();
+    }
+
     @Override
     public void header(String name, String value) {
         if (status != -1) {

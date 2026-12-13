@@ -33,7 +33,7 @@ final class Served {
             throws IOException {
         return new LegendHttpServer(origins, queryStore, sources, mount,
                 JettyTransport.MAKER.at(new Transport.Listen(bind, port, Transport.Listen.DEFAULT_STALL,
-                        Transport.Limits.named(null, null, null, null))));
+                        Transport.Limits.named(null, null, null, null, null))));
     }
 
     /** A server and the transport that carries it: for a test that reads the transport's own counts. */
@@ -43,11 +43,18 @@ final class Served {
     /** {@code mount}'s modules beside lite's routes on any free port of the loopback interface, a client that accepts
      *  no bytes cut after {@code stall}, at {@code limits}. */
     static Carried on(LegendHttpServer.Mount mount, Duration stall, Transport.Limits limits) throws IOException {
+        return on(mount, LegendHttpServer.NO_SOURCES, stall, limits);
+    }
+
+    /** {@link #on(LegendHttpServer.Mount, Duration, Transport.Limits)} with a query's file: sources fenced to
+     *  {@code sources} ({@code --sources}). */
+    static Carried on(LegendHttpServer.Mount mount, String sources, Duration stall, Transport.Limits limits)
+            throws IOException {
         JettyTransport[] made = new JettyTransport[1];
         Transport.Binder binder = JettyTransport.MAKER
                 .at(new Transport.Listen(InetAddress.getLoopbackAddress(), 0, stall, limits));
         LegendHttpServer server = new LegendHttpServer(LegendHttpServer.Origins.LOOPBACK, null,
-                LegendHttpServer.NO_SOURCES, mount, (routes, runs, always) -> {
+                sources, mount, (routes, runs, always) -> {
                     made[0] = (JettyTransport) binder.bind(routes, runs, always);
                     return made[0];
                 });

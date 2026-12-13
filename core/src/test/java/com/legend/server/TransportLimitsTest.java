@@ -24,6 +24,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -67,7 +68,9 @@ final class TransportLimitsTest {
 
     /** The limits here: two of the routes that run a query inside at once, two of every other route, a body of 1 KiB
      *  at most, a stop that waits five seconds. */
-    private static final Transport.Limits LIMITS = new Transport.Limits(2, 2, 1024, Duration.ofSeconds(5));
+    /** A run's deadline where a test sets none of its own: the default. */
+    private static final Duration DEADLINE = Transport.Limits.DEFAULT_DEADLINE;
+    private static final Transport.Limits LIMITS = new Transport.Limits(2, 2, 1024, Duration.ofSeconds(5), DEADLINE);
 
     /** {@code /test/data}: the route that stands for one running a query (the mount names it so: its {@code runs}).
      *  It waits until it is let go. */
@@ -331,22 +334,26 @@ final class TransportLimitsTest {
         // once before this transport; the audit of 2026-12-12: fewer by default met the plan's D27 more often), the
         // processors and four at least for every other route, 64 MiB, ten seconds
         int processors = Runtime.getRuntime().availableProcessors();
-        Transport.Limits standing = Transport.Limits.named(null, null, null, null);
+        Transport.Limits standing = Transport.Limits.named(null, null, null, null, null);
         assertEquals(Math.max(8, 2 * processors), standing.queries());
         assertEquals(Math.max(4, processors), standing.control());
         assertEquals(64L << 20, standing.body());
         assertEquals(Duration.ofSeconds(10), standing.stop());
         // named: each alone, the others as they stood
-        assertEquals(new Transport.Limits(32, standing.control(), standing.body(), standing.stop()),
-                Transport.Limits.named("32", null, null, null));
-        assertEquals(new Transport.Limits(standing.queries(), 3, standing.body(), standing.stop()),
-                Transport.Limits.named(null, " 3 ", null, null));
-        assertEquals(new Transport.Limits(standing.queries(), standing.control(), 256L << 20, standing.stop()),
-                Transport.Limits.named(null, null, "+256", null));
-        assertEquals(new Transport.Limits(standing.queries(), standing.control(), standing.body(), Duration.ZERO),
-                Transport.Limits.named(null, null, null, "0"));
-        assertEquals(new Transport.Limits(10_000, 10_000, 2_047L << 20, Duration.ofHours(1)),
-                Transport.Limits.named("10000", "10000", "2047", "3600"), "each at its most");
+        assertEquals(new Transport.Limits(32, standing.control(), standing.body(), standing.stop(),
+                standing.deadline()),
+                Transport.Limits.named("32", null, null, null, null));
+        assertEquals(new Transport.Limits(standing.queries(), 3, standing.body(), standing.stop(),
+                standing.deadline()),
+                Transport.Limits.named(null, " 3 ", null, null, null));
+        assertEquals(new Transport.Limits(standing.queries(), standing.control(), 256L << 20, standing.stop(),
+                standing.deadline()),
+                Transport.Limits.named(null, null, "+256", null, null));
+        assertEquals(new Transport.Limits(standing.queries(), standing.control(), standing.body(), Duration.ZERO,
+                standing.deadline()),
+                Transport.Limits.named(null, null, null, "0", null));
+        assertEquals(new Transport.Limits(10_000, 10_000, 2_047L << 20, Duration.ofHours(1), Duration.ofDays(1)),
+                Transport.Limits.named("10000", "10000", "2047", "3600", "86400"), "each at its most");
         // refused by name: no whole number, or one out of its range, however long
         record Refused(String flag, String range, List<String> values) {
         }
@@ -358,6 +365,8 @@ final class TransportLimitsTest {
                 new Refused("--max-body", "from 1 to 2047", List.of("0", "2048", "64MiB", "-64",
                         "99999999999999999999")),
                 new Refused("--stop-wait", "from 0 to 3600", List.of("-1", "3601", "soon",
+                        "99999999999999999999")),
+                new Refused("--run-deadline", "from 1 to 86400", List.of("0", "-1", "86401", "forever",
                         "99999999999999999999")))) {
             for (String value : r.values()) {
                 var e = org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
@@ -365,7 +374,8 @@ final class TransportLimitsTest {
                                 r.flag().equals("--max-queries") ? value : null,
                                 r.flag().equals("--max-control") ? value : null,
                                 r.flag().equals("--max-body") ? value : null,
-                                r.flag().equals("--stop-wait") ? value : null), r.flag() + " " + value);
+                                r.flag().equals("--stop-wait") ? value : null,
+                                r.flag().equals("--run-deadline") ? value : null), r.flag() + " " + value);
                 assertTrue(e.getMessage().startsWith(r.flag() + " "), e.getMessage());
                 assertTrue(e.getMessage().contains(r.range()), e.getMessage());
                 assertTrue(e.getMessage().endsWith("not " + value), e.getMessage());
@@ -373,26 +383,31 @@ final class TransportLimitsTest {
         }
         // and limits given as numbers (the record's own check)
         for (org.junit.jupiter.api.function.Executable refused : List.<org.junit.jupiter.api.function.Executable>of(
-                () -> new Transport.Limits(0, 1, 1, Duration.ZERO),
-                () -> new Transport.Limits(1, 0, 1, Duration.ZERO),
-                () -> new Transport.Limits(1, 10_001, 1, Duration.ZERO),
-                () -> new Transport.Limits(1, 1, 0, Duration.ZERO),
-                () -> new Transport.Limits(1, 1, (2_047L << 20) + 1, Duration.ZERO),
-                () -> new Transport.Limits(1, 1, 1, Duration.ofSeconds(-1)),
-                () -> new Transport.Limits(1, 1, 1, Duration.ofSeconds(Long.MAX_VALUE)))) {
+                () -> new Transport.Limits(0, 1, 1, Duration.ZERO, DEADLINE),
+                () -> new Transport.Limits(1, 0, 1, Duration.ZERO, DEADLINE),
+                () -> new Transport.Limits(1, 10_001, 1, Duration.ZERO, DEADLINE),
+                () -> new Transport.Limits(1, 1, 0, Duration.ZERO, DEADLINE),
+                () -> new Transport.Limits(1, 1, (2_047L << 20) + 1, Duration.ZERO, DEADLINE),
+                () -> new Transport.Limits(1, 1, 1, Duration.ofSeconds(-1), DEADLINE),
+                () -> new Transport.Limits(1, 1, 1, Duration.ofSeconds(Long.MAX_VALUE), DEADLINE),
+                () -> new Transport.Limits(1, 1, 1, Duration.ZERO, Duration.ZERO),
+                () -> new Transport.Limits(1, 1, 1, Duration.ZERO, Duration.ofDays(1).plusSeconds(1)))) {
             org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, refused);
         }
         // the usage names each flag, and the server's start says what is in force
-        for (String flag : List.of("--max-queries N", "--max-control N", "--max-body MIB", "--stop-wait SECONDS")) {
+        for (String flag : List.of("--max-queries N", "--max-control N", "--max-body MIB", "--stop-wait SECONDS",
+                "--run-deadline SECONDS")) {
             assertTrue(LegendHttpServer.USAGE.contains(flag), flag + ": " + LegendHttpServer.USAGE);
         }
         String machine = processors + (processors == 1 ? " processor" : " processors");
         assertEquals("32 queries at once (--max-queries), 3 other requests (--max-control), a body of 256 MiB at most"
-                + " (--max-body), a stop that waits 7 s (--stop-wait); " + machine,
-                Transport.Limits.named("32", "3", "256", "7").said());
+                + " (--max-body), a stop that waits 7 s (--stop-wait), a run's deadline 90 s (--run-deadline); "
+                + machine,
+                Transport.Limits.named("32", "3", "256", "7", "90").said());
         assertEquals("1 query at once (--max-queries), 1 other request (--max-control), a body of 1 MiB at most"
-                + " (--max-body), a stop that waits 0 s (--stop-wait); " + machine,
-                Transport.Limits.named("1", "1", "1", "0").said());
+                + " (--max-body), a stop that waits 0 s (--stop-wait), a run's deadline 1 s (--run-deadline); "
+                + machine,
+                Transport.Limits.named("1", "1", "1", "0", "1").said());
     }
 
     @Test
@@ -521,7 +536,7 @@ final class TransportLimitsTest {
         private final AtomicInteger inside = new AtomicInteger();
         private final AtomicInteger interrupted = new AtomicInteger();
         /** When the interrupt was heard ({@link System#nanoTime}), 0 before it. */
-        private final java.util.concurrent.atomic.AtomicLong interruptedAt = new java.util.concurrent.atomic.AtomicLong();
+        private final AtomicLong interruptedAt = new AtomicLong();
 
         Holding(String prefix) {
             this.prefix = prefix;
@@ -570,7 +585,7 @@ final class TransportLimitsTest {
     @DisplayName("health answers with both limits full at limits of sixteen and sixteen, eight more of each waiting:"
             + " one check after another, and thirty-two at once")
     void healthAnswersWithBothLimitsFullHoweverLargeTheLimits() throws Exception {
-        Transport.Limits large = new Transport.Limits(16, 16, 1024, Duration.ofSeconds(5));
+        Transport.Limits large = new Transport.Limits(16, 16, 1024, Duration.ofSeconds(5), DEADLINE);
         Holding data = new Holding("/test/data");
         Holding held = new Holding("/test/held");
         Served.Carried carried = Served.on(context -> new LegendHttpServer.Mounted(List.of(data, held),
@@ -637,7 +652,7 @@ final class TransportLimitsTest {
     void aStopWhoseWaitElapsesReturns() throws Exception {
         Holding stuck = new Holding("/test/stuck");
         Served.Carried stopping = Served.on(context -> new LegendHttpServer.Mounted(List.of(stuck), List.of()),
-                LIMIT, new Transport.Limits(2, 2, 1024, Duration.ofSeconds(1)));
+                LIMIT, new Transport.Limits(2, 2, 1024, Duration.ofSeconds(1), DEADLINE));
         stopping.server().start();
         int port = stopping.server().getPort();
         java.io.PrintStream standardError = System.err;
@@ -704,7 +719,7 @@ final class TransportLimitsTest {
     void aStopThatWaitsForNothingEndsTheRequestInside() throws Exception {
         Holding stuck = new Holding("/test/stuck");
         Served.Carried stopping = Served.on(context -> new LegendHttpServer.Mounted(List.of(stuck), List.of()),
-                LIMIT, new Transport.Limits(2, 2, 1024, Duration.ZERO));
+                LIMIT, new Transport.Limits(2, 2, 1024, Duration.ZERO, DEADLINE));
         stopping.server().start();
         int port = stopping.server().getPort();
         java.io.PrintStream standardError = System.err;
@@ -720,8 +735,12 @@ final class TransportLimitsTest {
             assertEquals(1, stuck.inside.get(), "the request is inside");
             long t0 = System.nanoTime();
             stopping.server().stop();   // throws nothing
+            long stopped = System.nanoTime() - t0;
             assertEquals(1, heard(stuck), "the thread inside was sent an interrupt");
             long toInterrupt = stuck.interruptedAt.get() - t0;
+            // and the stop returned (#273's second audit, nit 1: a stop that interrupted in time and then hung would
+            // pass the bound on the interrupt alone)
+            assertTrue(stopped < TimeUnit.SECONDS.toNanos(10), "the stop returned, ms: " + stopped / 1_000_000);
             // half a second to the interrupt; Jetty's pool's default would be 2.5 s (the bound leaves room for a
             // slow machine and still tells the two apart; it times the interrupt itself, not the stop's return)
             assertTrue(toInterrupt < TimeUnit.MILLISECONDS.toNanos(2_300), "the stop did not wait, ms to the"

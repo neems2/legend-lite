@@ -63,7 +63,8 @@ import java.util.List;
  *   <li><b>A request's body:</b> {@link SizeLimitHandler}, {@link Transport.Limits#body} bytes on every route,
  *       refused as a 413 that names the limit. <b>Its headers:</b> Jetty's default, 8 KiB.</li>
  *   <li><b>Stop:</b> no new request is taken, those inside are waited for up to {@link Transport.Limits#stop}, then
- *       the connections are closed and a thread still inside half a second later is sent an interrupt. A wait that ran out
+ *       their runs are stopped ({@link Runs}), the connections closed, and a thread still inside half a second later
+ *       sent an interrupt. A wait that ran out
  *       is said in one line on standard error; a wait of none is no wait run out, and says nothing. The stop itself
  *       returns either way. A transport stopped before it was started lets its port go.</li>
  * </ul>
@@ -95,6 +96,8 @@ public final class JettyTransport implements Transport {
     private final QoSHandler queries;
     private final QoSHandler control;
     private final Duration stopWait;
+    /** The runs inside, and what stops them (the serving path's step 3). */
+    private final Runs running;
 
     /** What the pool is given to stop once the connections are closed: half before its threads are sent an
      *  interrupt, half after. Jetty's own number after a wait that ran out; after a wait that ended early Jetty gives
@@ -136,10 +139,21 @@ public final class JettyTransport implements Transport {
         connector.setPort(listen.port());
         connector.setIdleTimeout(listen.stall().toMillis());
         server.addConnector(connector);
+        this.running = new Runs(limits.deadline(), server.getScheduler());
+        // THE STOP'S CANCEL (step 3): Jetty stops its connector once its wait for the requests inside has ended (at
+        // once with no wait), before it closes their connections and interrupts their threads; the runs still inside
+        // are stopped then, their statements cancelled, which a thread inside a native driver's call hears where it
+        // does not hear an interrupt
+        connector.addEventListener(new org.eclipse.jetty.util.component.LifeCycle.Listener() {
+            @Override
+            public void lifeCycleStopping(org.eclipse.jetty.util.component.LifeCycle stopping) {
+                running.stopping();
+            }
+        });
 
         // two limits, neither inside the other's count: a request is under the first if its path runs a query, under
         // the second if it is any other route but one answered always, and under none if it is a preflight
-        this.control = admitting(new Routes(routes), limits.control(),
+        this.control = admitting(new Routes(routes, running), limits.control(),
                 request -> under(request, runs, always) == Under.CONTROL);
         this.queries = admitting(control, limits.queries(),
                 request -> under(request, runs, always) == Under.QUERIES);
@@ -222,6 +236,7 @@ public final class JettyTransport implements Transport {
     public void start() {
         try {
             server.start();
+            running.start();
         } catch (Exception failed) {
             throw new IllegalStateException("the server's transport did not start: " + failed.getMessage(), failed);
         }
@@ -253,6 +268,7 @@ public final class JettyTransport implements Transport {
     public void stop() {
         if (!server.isRunning()) {
             connector.close();
+            running.close();
             return;
         }
         try {
@@ -270,7 +286,14 @@ public final class JettyTransport implements Transport {
             if (other != null) {
                 throw new IllegalStateException("the server's transport did not stop: " + other.getMessage(), failed);
             }
+        } finally {
+            running.close();
         }
+    }
+
+    /** The runs inside now: asked for by their routes ({@link Exchange#runControl}) and not yet over. */
+    public int runsInside() {
+        return running.inside();
     }
 
     @Override
@@ -311,9 +334,11 @@ public final class JettyTransport implements Transport {
     /** The server's routes as Jetty's handler: each request on one of the pool's threads, start to end. */
     private static final class Routes extends org.eclipse.jetty.server.Handler.Abstract {
         private final Transport.Handler routes;
+        private final Runs runs;
 
-        Routes(Transport.Handler routes) {
+        Routes(Transport.Handler routes, Runs runs) {
             this.routes = routes;
+            this.runs = runs;
         }
 
         @Override
@@ -327,10 +352,13 @@ public final class JettyTransport implements Transport {
                 Response.writeError(request, response, callback, 400, "the target of the request is no URI");
                 return true;
             }
+            Carried carried = new Carried(request, response, target, runs);
             try {
-                routes.handle(new Carried(request, response, target));
+                routes.handle(carried);
+                carried.ended();
                 callback.succeeded();
             } catch (Throwable failed) {
+                carried.ended();
                 HttpException refusal = refusal(failed);
                 if (response.isCommitted()) {
                     // the contract's cut: the answer had begun, so the connection ends with no end of the body
@@ -367,11 +395,37 @@ public final class JettyTransport implements Transport {
         private final Request request;
         private final Response response;
         private final URI target;
+        private final Runs runs;
+        /** The request's run, once its route asked for its control; null before. */
+        private Runs.@com.legend.base.Nullable Run run;
 
-        Carried(Request request, Response response, URI target) {
+        Carried(Request request, Response response, URI target, Runs runs) {
             this.request = request;
             this.response = response;
             this.target = target;
+            this.runs = runs;
+        }
+
+        /** The run's control, begun at the first ask: its deadline from now, its client watched from now (the body
+         *  has been read by then, so a readable connection is a client gone). */
+        @Override
+        public com.legend.base.RunControl runControl() {
+            Runs.Run begun = run;
+            if (begun == null) {
+                begun = runs.begin(request, response);
+                run = begun;
+            }
+            return begun.control();
+        }
+
+        /** The request is over, its answer whole or failed: its run, if it began one, is ended (its deadline, its
+         *  watch). Before the callback is told, so no stop reaches a run whose connection serves another request. */
+        void ended() {
+            Runs.Run begun = run;
+            if (begun != null) {
+                run = null;
+                begun.close();
+            }
         }
 
         @Override

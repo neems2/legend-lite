@@ -76,9 +76,14 @@ public interface Transport {
      *       By default 64 MiB: a model travels in a body, and a route reads its body whole.</li>
      *   <li>{@code stop} ({@code --stop-wait SECONDS}): how long a stop waits for the requests inside. By default
      *       ten seconds.</li>
+     *   <li>{@code deadline} ({@code --run-deadline SECONDS}): how long a run may take, from its start to its answer's
+     *       last byte (the serving path's step 3, D6 of its plan, the user's to rule); after it the run is stopped
+     *       ({@link Exchange#runControl}), its statement cancelled and an answer that has begun cut. By default ten
+     *       minutes: a kept database serves one request at a time, so a bound a slow reader cannot outlast is what
+     *       keeps the wait of those behind it bounded. Zero is refused: a run with no deadline is not offered.</li>
      * </ul>
      */
-    record Limits(int queries, int control, long body, Duration stop) {
+    record Limits(int queries, int control, long body, Duration stop, Duration deadline) {
 
         /** No count is more than this: each request inside holds a thread of the machine's. */
         public static final int MOST = 10_000;
@@ -88,6 +93,12 @@ public interface Transport {
 
         /** No stop waits longer than this. */
         public static final Duration LONGEST_STOP = Duration.ofHours(1);
+
+        /** A run's deadline unless the settings name one. */
+        public static final Duration DEFAULT_DEADLINE = Duration.ofMinutes(10);
+
+        /** No run's deadline is longer than this. */
+        public static final Duration LONGEST_DEADLINE = Duration.ofDays(1);
 
         public Limits {
             if (queries < 1 || queries > MOST) {
@@ -103,16 +114,21 @@ public interface Transport {
             if (stop.isNegative() || stop.compareTo(LONGEST_STOP) > 0) {
                 throw outOfRange("--stop-wait", 0, LONGEST_STOP.getSeconds(), stop.toString());
             }
+            if (deadline.compareTo(Duration.ofSeconds(1)) < 0 || deadline.compareTo(LONGEST_DEADLINE) > 0) {
+                throw outOfRange("--run-deadline", 1, LONGEST_DEADLINE.getSeconds(), deadline.toString());
+            }
         }
 
         /**
          * The limits the server's settings name, each as written on its command line or null where it names none:
-         * {@code --max-queries N}, {@code --max-control N}, {@code --max-body MIB}, {@code --stop-wait SECONDS}. One
-         * that is no whole number in its range is refused by name (where the server is made: it does not start); one
-         * the settings do not name is read from the machine the server runs on, or is the number stated above.
+         * {@code --max-queries N}, {@code --max-control N}, {@code --max-body MIB}, {@code --stop-wait SECONDS},
+         * {@code --run-deadline SECONDS}. One that is no whole number in its range is refused by name (where the
+         * server is made: it does not start); one the settings do not name is read from the machine the server runs
+         * on, or is the number stated above.
          */
         public static Limits named(@com.legend.base.Nullable String queries, @com.legend.base.Nullable String control,
-                @com.legend.base.Nullable String body, @com.legend.base.Nullable String stop) {
+                @com.legend.base.Nullable String body, @com.legend.base.Nullable String stop,
+                @com.legend.base.Nullable String deadline) {
             int processors = Runtime.getRuntime().availableProcessors();
             return new Limits(
                     queries == null ? Math.min(MOST, Math.max(8, 2 * processors))
@@ -121,7 +137,9 @@ public interface Transport {
                             : (int) whole("--max-control", control, 1, MOST),
                     (body == null ? 64L : whole("--max-body", body, 1, MOST_BODY_MIB)) << 20,
                     Duration.ofSeconds(stop == null ? 10L
-                            : whole("--stop-wait", stop, 0, LONGEST_STOP.getSeconds())));
+                            : whole("--stop-wait", stop, 0, LONGEST_STOP.getSeconds())),
+                    deadline == null ? DEFAULT_DEADLINE
+                            : Duration.ofSeconds(whole("--run-deadline", deadline, 1, LONGEST_DEADLINE.getSeconds())));
         }
 
         /** These limits, as one line of the server's start says them. */
@@ -130,7 +148,8 @@ public interface Transport {
             return queries + (queries == 1 ? " query" : " queries") + " at once (--max-queries), " + control
                     + (control == 1 ? " other request" : " other requests") + " (--max-control), a body of "
                     + (body % (1L << 20) == 0 ? (body >> 20) + " MiB" : body + " bytes")
-                    + " at most (--max-body), a stop that waits " + stop.toSeconds() + " s (--stop-wait); "
+                    + " at most (--max-body), a stop that waits " + stop.toSeconds() + " s (--stop-wait), a run's"
+                    + " deadline " + deadline.toSeconds() + " s (--run-deadline); "
                     + processors + (processors == 1 ? " processor" : " processors");
         }
 

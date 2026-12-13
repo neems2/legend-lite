@@ -61,6 +61,16 @@ public interface Exchange {
      *  the client sends, as the JDK's server does today, and a limit comes as a setting of the transport that has one
      *  (the serving path's step 2). */
     InputStream body();
+    /**
+     * The control of the run this request starts (the serving path's step 3, 2026-12-12;
+     * {@link com.legend.base.RunControl}): asked by the route on its own thread once the request's body is read and
+     * before its run, the same control however often it is asked. From the first ask the transport stops the run, by
+     * another thread of its own, when the run's deadline passes ({@link Transport.Limits#deadline}, from the ask to the
+     * answer's last byte: an answer that has begun is cut then too), when its client is gone (the connection closed or
+     * half-closed while its answer is owed), or when the server stops and its wait for the requests inside ran out.
+     * Nothing of the transport's reaches the route but the control.
+     */
+    com.legend.base.RunControl runControl();
 
     // ---- what a route writes --------------------------------------------------------------------------------------
 

@@ -736,6 +736,34 @@ row that moves the wrong way is brought to the user, never explained away.
 - **Proof:** a run past its deadline ends, its database free within a second; a client that leaves frees its
   database within a second (today: when the query ends); `stop()` leaves no run behind; a run that ends in time is
   untouched (the scorecard holds).
+- **As built** (#274, a draft stacked on #273; it does not merge before the user rules D6 to D9 and D21):
+  - **The control** is `base.RunControl`: a reason (deadline, stopping, gone), `stop` from any thread, `watch` for
+    each open statement, `check` between rows, and `stoppedBy`, which names the stop as the cause of whatever failure
+    the run met once stopped. A run nobody can stop gets `RunControl.none()`.
+  - **How it reaches the statement:** the run's entry takes it (`ProductRun.run` and `onProjectDatabases`,
+    `PlanRunner.stream`, `Execution.runOnProjectDatabases`: D7), and `RunScope.enter` holds it for the run's thread.
+    `JdbcStatements`, core's one sender, watches every statement it opens with the statement's `cancel` and reads
+    the mark on every row. So the seam is the run's control, not a cancel added to `exec.Statements`: one place
+    sends and one place cancels. The JDBC census gains the act `CANCELS`, on that one row. `PlanRunner.stream` keeps
+    two entries, a run nobody stops and the run under a control; the test runner calls the second with `none()`, so
+    the core's contract with it does not grow.
+  - **Who stops it** is the transport (`jetty/Runs.java`):
+    - the deadline, by Jetty's scheduler, from the moment the route asks for the control to the answer's last byte
+      (`--run-deadline`, 10 minutes by default, 1 s to a day; an answer already begun has its connection closed);
+    - the client gone, by one selector of the transport's own, which watches each running request's channel for
+      reading (D8);
+    - the server's stop, when Jetty stops its connector after the stop's wait (`--stop-wait`).
+  - **What a stopped run answers** before its first byte (D9, proposed in `docs/records/lite-api-v1-2026-11-17.md`
+    §3): 504 `deadline`, 503 `stopping`, 499 `gone`.
+  - **Proof:** `RunStopTest` runs a real server on a DuckDB file of ten million rows.
+    - Each name compared with every other before the first row, hours of work: stopped by a deadline of 1 s (a 504),
+      by its client closing the connection, and by the server's stop with a wait of 0. Each time the run ends, its
+      statement cancelled, well inside the test's bound.
+    - Ten million ids in Arrow, whose client stops reading: cut by a deadline of 2 s.
+    - `RunControlTest` holds the control's contract.
+  - **Not under control yet:** legend-engine's door. The edge's routes are a mounted module, and a module is handed
+    no exchange, so its runs get `none()`. Nor is MongoDB, which has no cancel of its own here; it could still check
+    the mark between rows.
 
 ### Step 4. Every answer is read as a cursor
 
@@ -1015,7 +1043,7 @@ pin of `OneEqualityLedgerTest` or `OneSeamLedgerTest` rising, a known red.
 | The server choice revalidated (the user's question, section 3) | #269 | four servers under the same checks, each limit set with classes the server ships (`HOMEWORK.md` 14, `probes/Bake.java`, `servers/`): Jetty passes every check but the client that leaves, which none of the four passes, on 5 jars; Undertow is the nearest, on 11; Tomcat (2 jars) has no wait that holds no thread and no bound on a body; Helidon never cuts a stalled reader and its virtual threads are held by native calls. Reported to the user, who answered "Jetty yes" (D26). **Merged** as `4a6f8c6039` (CI green; its audit passed, two rounds, no must-fix) | 2026-12-12 |
 | 1 and 2. The wall, and Jetty | #270 | draft, stacked on step 0 (#266): built (stopped for the revalidation, gone on at the user's "Jetty yes"). The module `//core:jetty_transport` is the only code naming Jetty or slf4j; the core names no transport (`JdkHttpTransport`, `WriteStall` and every `com.sun.net.httpserver` import gone); the limits each a setting with a test (`TransportLimitsTest`); the jars wall in `tools/deps`. The server's and the edge's tests, the scorecard and every guard run pass. The one-seam question is ruled (D25: "1 - option a"): the module's `main` and the transport's call of the routes are the door's named entries (`DOOR_ENTRIES`); no pin of the calls moved, and the ways into the door's input fall 5 to 4 (the edge's own `main` is deleted; what starts a server now is a named entry). PR #165's probe on Jetty: `/health` 2 to 5 ms in every scenario (24 s before, with the handlers full); first byte 323 ms; a stalled reader cut and its database let go 20.1 s after it stopped. What a client sees change is accepted ("4 - okay"; `STEP2_WIRE_CHANGES.md`: no status and no body; framing alone). The limits' numbers measured (`HOMEWORK.md` 15: on 4 processors nothing is finished faster with more than 4 inside, and 16 exports at once ended the process) and rebuilt on the user's question ("should it all be configurable based on server size and connection pool config"): each a flag, each default read from the machine, `/health` under no limit. The logging provider is found by its service file (D5: "For logs your pick"). **Its first audit failed** (xhigh, on `8cac3c7033`: `/health` with no thread from six processors up, and D4 unruled; three should-fix, five nits): all fixed in one pass, the queries' default back at `main`'s number. **Its second audit passed** (high, on `b368a86b8d`: no must-fix, two should-fix, five nits; the Markdown among them fixed here, the code in a follow-up PR) and CI is green on that commit. It merges on the user's word on D4 (the other routes' limit, the flags, the body's 64 MiB, the stop's 10 s), which the audit holds open; D27, a defect of today's server the measurement found, is asked with it | 2026-12-12 |
 | The second audit's code findings; steps 3 and 4's driver homework; step 8a's reading half | #273 (a draft stacked on #270; merges after it) | built and run: the stop's line on standard error (seen under SIGTERM on the built jar), `--stop-wait 0` at half a second, the probes compiling; `HOMEWORK.md` 18 and 19; the inventory, `STEP8A_INVENTORY.md` and `HOMEWORK.md` 20. Its audit (medium) passed, two should-fix and four nits, fixed in one pass: the stderr guard scans every tree of `core/src/main` (32 measured, the ceiling unchanged), the stop's line says "an interrupt sent to their threads" | 2026-12-12 |
-| 3. A deadline and a cancel | | homework run for five drivers (`HOMEWORK.md` 8, 18): each stops within 10 ms of a cancel from a second thread; a cancel alone does not end PostgreSQL's read by cursor; SQLite's own timeout does not stop a statement. Trino and MongoDB not run. Nothing built: D6 to D9 and D21 are the user's | 2026-12-12 |
+| 3. A deadline and a cancel | #274 (a draft stacked on #273) | homework run for five drivers (`HOMEWORK.md` 8, 18): each stops within 10 ms of a cancel from a second thread; a cancel alone does not end PostgreSQL's read by cursor; SQLite's own timeout does not stop a statement. Trino and MongoDB not run. **Built** as recommended (step 3's "As built"): a run's control, cancelled by its deadline, by its client leaving and by the server's stop, each shown on a real server and a DuckDB query that would run for minutes. It merges only once the user rules D6 to D9 and D21; legend-engine's door is not under control yet | 2026-12-13 |
 | 4. Cursors | | DuckDB's first try stopped by the pinned driver (`HOMEWORK.md` 17; D28): nothing committed; the driver that raises the failure (2.0.1.0) is no drop-in (35 of exec's tests, one cause: the lambda's arrow). The other databases' homework run (`HOMEWORK.md` 19: SQLite a cursor as it is, MariaDB by a fetch size, PostgreSQL by a fetch size and autocommit off, H2 by a setting of its URL), but Trino's | 2026-12-12 |
 | 5. Every format streamed | | needs step 0 only. PR #259 (the contributor's, draft, 2026-12-12) builds JSON's streaming on both doors from #171's order of work: section 4 | |
 | 6. Kept databases, "busy" | | | |

@@ -155,7 +155,7 @@ class TypedPlanTest {
                 public void end() {
                     events.add("end");
                 }
-            }, 2, java.util.UUID.randomUUID());
+            }, 2, java.util.UUID.randomUUID(), com.legend.base.RunControl.none());
         }
         assertEquals(List.of("columns [ID, NAME]", "batch 2 1", "batch 1 3", "end"), events);
     }
