@@ -91,6 +91,8 @@ final class Definitions {
             return sel.from() instanceof SqlSource.Join || sel.from() instanceof SqlSource.Dual
                     ? null : definition(sel.from(), name, depth + 1);
         }
+        @com.legend.base.Nullable SqlSource starred = null;
+        int stars = 0;
         for (SqlSelect.Projection p : sel.projections()) {
             String out = p.alias() != null ? p.alias() : p.expr() instanceof SqlExpr.Column c ? c.name() : null;
             if (name.equals(out)) {
@@ -100,7 +102,24 @@ final class Definitions {
                 }
                 return p.expr();
             }
+            if (p.expr() instanceof SqlExpr.Star st) {
+                stars++;
+                starred = starSource(sel, st.table());
+            } else if (p.expr() instanceof SqlExpr.StarExcept st && !st.except().contains(name)) {
+                stars++;
+                starred = starSource(sel, st.table());
+            }
         }
-        return null;
+        // no projection of its own by that name: the one star that passes its source's columns on (two are not followed)
+        return stars == 1 && starred != null ? definition(starred, name, depth + 1) : null;
+    }
+
+    /** The source a star of {@code sel} passes on: {@code table}'s, or the select's own source where it names none and
+     *  reads no join; null where that source is read twice or is not found. */
+    private @com.legend.base.Nullable SqlSource starSource(SqlSelect sel, @com.legend.base.Nullable String table) {
+        if (table == null) {
+            return sel.from() instanceof SqlSource.Join || sel.from() instanceof SqlSource.Dual ? null : sel.from();
+        }
+        return twice.contains(table) ? null : sources.get(table);
     }
 }

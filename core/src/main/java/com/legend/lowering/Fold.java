@@ -618,10 +618,22 @@ final class Fold {
             written.add(column);
         }
 
-        /** {@code column}'s read resolved to {@code e}: spends the growth the write brings, or refuses the read. */
+        /**
+         * {@code column}'s read resolved to {@code e}: spends the growth the write brings, or refuses the read.
+         * A CHECKED VALUE IS WRITTEN ONCE, THEN READ BY NAME (design A, A1: docs/designs/2026-12-12-ts-checks-once.md;
+         * the lean SQL's finishing plan, step 3, 2026-12-13): a column that holds a raise (a check, a division's zero
+         * check, the #TS library's {@code fail}) is moved by its first write as any column is, but never written a
+         * second time, whatever the budget: the read is unfoldable, so the base is isolated and the reads go through
+         * the subselect by name. The check is then evaluated
+         * once a row, on the column's own rows, where each copy carried it before -- and a column a raise holds is
+         * one no pass may drop unread or merge ({@code SqlExpr.raisesNothing}), so each copy held its level apart.
+         */
         void spend(String column, SqlExpr e) {
             if (e instanceof SqlExpr.Column || written.add(column)) {
                 return;
+            }
+            if (!SqlExpr.raisesNothing(e)) {
+                throw new Resolvers.UnfoldableRef(column);
             }
             int growth = nodes(e) - 1;
             if (growth > left) {
@@ -671,6 +683,10 @@ final class Fold {
         int most = 0;
         String worst = null;
         for (java.util.Map.Entry<SqlExpr, Integer> c : copies.entrySet()) {
+            if (c.getValue() > free.getOrDefault(c.getKey(), 1) && !SqlExpr.raisesNothing(c.getKey())) {
+                // a column that holds a raise, written more than once: read by name instead (Budget.spend, A1)
+                return computed.get(c.getKey());
+            }
             int g = Math.max(0, c.getValue() - free.getOrDefault(c.getKey(), 1)) * (nodes(c.getKey()) - 1);
             growth += g;
             if (g > most) {
