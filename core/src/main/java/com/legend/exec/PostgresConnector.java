@@ -60,7 +60,8 @@ final class PostgresConnector implements DatabaseConnector {
 
     /** {@inheritDoc} 0: its driver reads by cursor only with autocommit off as well, a read inside a transaction, which
      *  is D10 of docs/records/serving-path-2026-12-11/PLAN.md, the user's (HOMEWORK.md 19: a fetch size in autocommit is
-     *  not used). */
+     *  not used). A read inside {@code inSnapshot}, where autocommit is already off, would take one: 0 keeps those reads
+     *  as they were, on purpose, until D10. */
     @Override
     public int fetchRows() {
         return 0;

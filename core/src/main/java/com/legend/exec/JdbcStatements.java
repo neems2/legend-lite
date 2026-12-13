@@ -419,12 +419,13 @@ final class JdbcStatements implements Statements {
             List<ExecutionPlan.Column> columns, Cells cells) throws IOException {
         act();   // THE WALL's rule 3, per act (2026-11-06)
         DatabaseConnector.Decoding driver = this.driver;
-        if (driver == null) {
+        DatabaseConnector connector = this.declared;
+        if (driver == null || connector == null) {
             throw new IllegalStateException("typed rows read on a session no plan target was checked against:"
                     + " how its driver answers is its database's fact");
         }
         try {
-            send(c, statement, Send.QUERY, read(st -> bindAll(st, slots, values)), a -> {
+            send(c, statement, Send.QUERY, read(connector.fetchRows(), st -> bindAll(st, slots, values)), a -> {
                 ResultSet rs = rowsOf(a);
                 int answered = rs.getMetaData().getColumnCount();
                 if (answered == 0 && driver.failedWithoutColumns()) {
@@ -471,12 +472,13 @@ final class JdbcStatements implements Statements {
             ReportedColumns columns, Cells cells) throws IOException {
         act();   // THE WALL's rule 3, per act (2026-11-06)
         DatabaseConnector.Decoding driver = this.driver;
-        if (driver == null) {
+        DatabaseConnector connector = this.declared;
+        if (driver == null || connector == null) {
             throw new IllegalStateException("typed rows read on a session no plan target was checked against:"
                     + " how its driver answers is its database's fact");
         }
         try {
-            send(c, statement, Send.QUERY, read(st -> bindAll(st, slots, values)), a -> {
+            send(c, statement, Send.QUERY, read(connector.fetchRows(), st -> bindAll(st, slots, values)), a -> {
                 ResultSet rs = rowsOf(a);
                 List<ExecutionPlan.Column> reported = new java.util.ArrayList<>();
                 for (Reported r : reported(rs.getMetaData())) {
@@ -600,16 +602,10 @@ final class JdbcStatements implements Statements {
         }
     }
 
-    /** {@code bind}, and the driver asked to hold the rows the plan's target's connector declares at a time, where it
-     *  declares any ({@link DatabaseConnector#fetchRows}): a read of typed rows as a cursor where asking makes the driver
-     *  read one (the serving path's step 4). Only on a session a plan's target checked, as every typed read is. */
-    private Bind read(Bind bind) {
-        DatabaseConnector connector = declared;
-        if (connector == null) {
-            throw new IllegalStateException("typed rows read on a session no plan target was checked against:"
-                    + " how its driver reads an answer is its database's fact");
-        }
-        int rows = connector.fetchRows();
+    /** {@code bind}, and the driver asked to hold {@code rows} at a time, the plan's target's connector's
+     *  ({@link DatabaseConnector#fetchRows}), where it declares any: a read of typed rows as a cursor where asking makes
+     *  the driver read one (the serving path's step 4). */
+    private static Bind read(int rows, Bind bind) {
         if (rows == 0) {
             return bind;
         }

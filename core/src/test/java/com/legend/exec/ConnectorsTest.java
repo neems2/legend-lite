@@ -304,6 +304,25 @@ class ConnectorsTest {
         }
     }
 
+    /** The rows each connector's driver fetches at a time ({@code DatabaseConnector.fetchRows}; the serving path's
+     *  step 4, PR #275, whose audit asked that each be pinned): MariaDB's answers read as a cursor, 1,000 rows a fetch;
+     *  every other JDBC connector 0, its driver's own way, each connector's javadoc saying why. MongoDB's statements
+     *  read no JDBC row, and its connector is not on this test's class path. */
+    @Test
+    void eachConnectorDeclaresTheRowsItsDriverFetchesAtATime() {
+        Map<DatabaseType, Integer> expected = new LinkedHashMap<>();
+        for (DatabaseType t : List.of(DatabaseType.H2, DatabaseType.SQLite, DatabaseType.Postgres, DatabaseType.MySQL,
+                DatabaseType.ClickHouse, DatabaseType.Databricks, DatabaseType.Snowflake, DatabaseType.BigQuery,
+                DatabaseType.DuckDB, DatabaseType.Trino)) {
+            expected.put(t, 0);
+        }
+        expected.put(DatabaseType.MariaDB, 1_000);
+        for (Map.Entry<DatabaseType, Integer> e : expected.entrySet()) {
+            assertEquals(e.getValue(), Connectors.of(com.legend.planner.ConnectionPlans.type(e.getKey())).fetchRows(),
+                    e.getKey().toString());
+        }
+    }
+
     /** THE ONE RULE for a project's Data (the M1 tenets audit's finding 1, 2026-11-09): the planner plans the fill only
      *  where {@code ConnectionSpecification.platformMakes} says the platform makes the database, and exec makes it only
      *  where a connector's opening is held or named by the opener. Equal for every database type and specification a
