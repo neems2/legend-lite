@@ -792,8 +792,8 @@ configurable based on server size and connection pool config"; "For logs your pi
 "for the step's code": the request's line through the provider, and the provider found by a service file. Run on the
 machine of section 15 (4 processors), with `bazel-bin/core/server 18473 --max-queries 3 --max-body 8`.
 
-*Where the figures come from (2026-12-13):* the start, the refusals and the held-limits runs below as printed, in
-`results/16-flags/`. Not kept: the run of `TransportLimitsTest` with the fix taken out ("3 of 8 waiting") and the
+*Where the figures come from (2026-12-13):* the start, the refusal of `--stop-wait -3` and the held-limits runs below as
+printed, in `results/16-flags/`. Not kept: the other three refusals and their exit code 2, the run of `TransportLimitsTest` with the fix taken out ("3 of 8 waiting") and the
 one SIGTERM run on the binary ("exit after 65 ms"), read off the console at the time; the stop timings after the
 follow-up are the auditor's, as #273's description records them.
 
@@ -1491,7 +1491,8 @@ A request's hold of a kept database (its lock, view taken to view closed; 373 ho
   100,000 rows (H2), and in under a second for the largest declared data in the repository. (Corrected 2026-12-13
   by #276's round 11 audit, should-fix 2, and again by the self-check before round 12: the idle times, the build
   and memory ranges, the shapes, the resident memory and the first builds were misstated at first.)
-- **A count does not bound memory.** A kept database measured up to 1.6 MiB in the suites, and the stress corpus's
+- **A count does not bound memory.** A kept database measured up to 1.6 MiB on DuckDB (`duckdb_memory()`) and 9.9 MiB of
+  heap on H2 (the 100,000 rows) in the suites, and the stress corpus's
   data took 385 MiB in its harness's database; 64 of the stress corpus's size
   would be about 24 GiB by DuckDB's own figure (arithmetic on the measured numbers). What a count does bound is
   engines: every in-memory DuckDB is an engine of its own, with its own pool of threads and its own memory limit of

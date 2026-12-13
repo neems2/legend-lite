@@ -24,6 +24,36 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** The process's CATALOG's leases (B4, 2026-11-11): what a target may hold, and how a run's turns end. */
 class SystemDatabaseTest {
 
+    /** A run stopped as it makes the catalog does not leave it half made: the make is the process's, run where a stop
+     *  cannot land, and the stop is read once it is made, so the next run's turn is taken (PR #276's round 12 audit,
+     *  must-fix 1, 2026-12-13: a stop inside the make left it refused to every later run, "the system catalog's loads
+     *  failed when it was made", until the process ended). On a catalog of the test's own, opened as the process's is:
+     *  the process's may have been made by another class in this JVM, and a made catalog meets no make. */
+    @Test
+    void aRunStoppedAsTheCatalogIsMadeLeavesItMadeForTheNext() {
+        ExecutionPlan.Target catalog = com.legend.planner.SystemCatalog.target(com.legend.Compiler.compileModel(""),
+                com.legend.planner.ConnectionPlans.type(Databases.PLATFORM));
+        com.legend.executionplan.DatabaseType engine = com.legend.planner.ConnectionPlans.type(Databases.PLATFORM);
+        try (Sessions.Session own = Sessions.lazy(() -> Sessions.openPrivate(engine, catalog.settings()))) {
+            SystemDatabase.Held held = new SystemDatabase.Held("the test's own", own);
+            com.legend.base.RunControl stopped = new com.legend.base.RunControl();
+            stopped.stop(com.legend.base.RunControl.Reason.GONE);
+            try (var run = com.legend.base.RunScope.enter(java.util.UUID.randomUUID(), stopped);
+                    SystemDatabase.Leases leases = SystemDatabase.leases()) {
+                var failed = assertThrows(com.legend.base.RunControl.Stopped.class, () -> leases.take(held, catalog));
+                assertSame(com.legend.base.RunControl.Reason.GONE, failed.reason());
+            }
+            assertTrue(held.made && !held.broken, "the catalog made, not broken, by the stopped run");
+            assertFalse(held.turn.heldByCurrentThread(), "the stopped run's turn given back");
+            try (var run = com.legend.base.RunScope.enter(java.util.UUID.randomUUID(),
+                    new com.legend.base.RunControl());
+                    SystemDatabase.Leases leases = SystemDatabase.leases()) {
+                leases.take(held, catalog);
+                assertTrue(held.turn.heldByCurrentThread(), "the next run's turn taken");
+            }
+        }
+    }
+
     /** A host's own load never reaches the catalog's target (the B checkpoint's tenets audit, LOW 3, 2026-11-11): a
      *  target holds its ONCE loads, then its PER_ACQUISITION ones, and refuses any other by name -- so the catalog's
      *  switch over a load's cadence (made an expression, javac holding it to every cadence, with a throwing arm for a
@@ -52,7 +82,11 @@ class SystemDatabaseTest {
         ExecutionPlan.Target catalog = com.legend.planner.SystemCatalog.target(com.legend.Compiler.compileModel(""),
                 com.legend.planner.ConnectionPlans.type(Databases.PLATFORM));
         com.legend.base.RunControl control = new com.legend.base.RunControl();
-        try (SystemDatabase.Leases first = SystemDatabase.leases()) {
+        // the first run inside a run of its own: where the catalog is not made yet in this JVM, it is made here, and a
+        // make sends statements only inside a plan's run (THE WALL; PR #276's round 12 audit, must-fix 2: outside a
+        // run this test passed only after another class had made the catalog)
+        try (var run = com.legend.base.RunScope.enter(java.util.UUID.randomUUID(), new com.legend.base.RunControl());
+                SystemDatabase.Leases first = SystemDatabase.leases()) {
             first.sessionFor(catalog);
             CompletableFuture<Throwable> waiting = CompletableFuture.supplyAsync(() -> {
                 try (var serving = com.legend.base.RunScope.serving(control);

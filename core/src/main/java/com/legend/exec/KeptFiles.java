@@ -22,7 +22,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * session on the file opens a connection of its own beside the holder, which the driver joins to the holder's
  * database, and closes it with the session. Until then the database was opened and closed once a request, and a short
  * query could fail where requests overlapped ("Unique file handle conflict", HOMEWORK.md 15 (c)); with one connection
- * to the file held, none did, and the queries ran 15 to 35% more a second.
+ * to the file held, none did, and the queries ran 13 to 36% more a second (knee/runs.txt, run 5).
  *
  * <p>READ-ONLY WHERE LITE ONLY READS: the holder opens the file read-only for a session that reads, so another
  * program may read the file while it is kept and none may write it (HOMEWORK.md 23). A session that writes takes the

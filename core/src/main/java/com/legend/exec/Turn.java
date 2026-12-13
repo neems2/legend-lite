@@ -15,12 +15,13 @@ import java.util.concurrent.locks.ReentrantLock;
  * One request's turn at a time on a kept session ({@link Sessions#locked}) or on the system catalog
  * ({@code SystemDatabase}): the requests served in the order they asked, each wait stopped with its run.
  *
- * <p>A {@code lock()} kept the order and nothing stopped it; a loop of timed {@code tryLock}s stopped it and lost the
- * order, each waiter that timed out joining the queue again at its end (PR #276's round 11 audit, must-fix 1 and
- * should-fix 1, 2026-12-13: six requests 20 ms apart, each holding 300 ms, served as [2,3,4,1,0,5]). Here a waiter keeps
- * its place while it reads its run's control every {@link #WAIT_MILLIS}; a stopped waiter leaves its place and the next
- * is served. A thread holding the turn takes it again at once (a request's nested views of its own session). An
- * interrupt does not end a wait, as it did not end the {@code lock()} this replaces; the thread's interrupt is kept.
+ * <p>A {@code lock()} (a non-fair one, which lets an arriving thread go before those queued) nothing stopped; a loop of
+ * timed {@code tryLock}s stopped it and lost the order, each waiter that timed out joining the queue again at its end
+ * (PR #276's round 11 audit, must-fix 1 and should-fix 1, 2026-12-13: six requests 20 ms apart, each holding 300 ms,
+ * served as [2,3,4,1,0,5]). Here a waiter keeps its place while it reads its run's control every {@link #WAIT_MILLIS};
+ * a stopped waiter leaves its place and the next is served. A thread holding the turn takes it again at once (a
+ * request's nested views of its own session). An interrupt does not end a wait, as it did not end the {@code lock()}
+ * this replaces; the thread's interrupt is kept.
  */
 final class Turn {
 

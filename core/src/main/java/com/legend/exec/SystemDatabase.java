@@ -138,8 +138,8 @@ public final class SystemDatabase {
 
         /** This run's turn on {@code catalog}: one run at a time (a run nested in another on this thread refused by name:
          *  its rollback would undo the outer's registration), the catalog made first if it is not, then a transaction
-         *  begun. */
-        private void take(Held catalog, com.legend.executionplan.ExecutionPlan.Target target) {
+         *  begun. Package-private for the test that makes a catalog of its own. */
+        void take(Held catalog, com.legend.executionplan.ExecutionPlan.Target target) {
             if (catalog.turn.heldByCurrentThread()) {
                 throw new IllegalStateException("a run on the system catalog inside another run's turn on it, on one"
                         + " thread: its rollback would undo the other's registration");
@@ -155,13 +155,22 @@ public final class SystemDatabase {
                     // (another run's target registered it and has not made it yet: this one must make it)
                     refuseUnmakeable(target);
                     catalog.broken = true;
-                    for (var load : target.loads()) {
-                        if (load.cadence() == com.legend.executionplan.ExecutionPlan.Load.Cadence.ONCE) {
-                            PlanRunner.establishOn(load, catalog.session);
+                    // the make is the process's, not this run's: a stop landing in it would leave the catalog half
+                    // made, refused to every later run until the process ends, so it runs where a stop cannot land
+                    // (the control's undoing: neither refused nor cancelled), as a kept database is made in a run of
+                    // its own with no control (PlanSessions.made); the run's stop, if one came, is read once it is
+                    // made (PR #276's round 12 audit, must-fix 1, 2026-12-13)
+                    com.legend.base.RunControl control = com.legend.base.RunScope.control();
+                    try (var undoing = control.undoing()) {
+                        for (var load : target.loads()) {
+                            if (load.cadence() == com.legend.executionplan.ExecutionPlan.Load.Cadence.ONCE) {
+                                PlanRunner.establishOn(load, catalog.session);
+                            }
                         }
                     }
                     catalog.broken = false;
                     catalog.made = true;
+                    control.check();
                 }
                 Sessions.beginTurn(catalog.session);
                 turns.add(catalog);
