@@ -122,7 +122,7 @@ public interface DatabaseConnector {
     }
 
     /** Whether a database FILE this connector's opening names ({@link Sessions.Opening.Url}) is kept open across
-     *  sessions ({@code KeptFiles}, the serving path's D27, ruled 2026-12-13): held by one connection from its first
+     *  sessions ({@code Keeper}, the serving path's D27, ruled 2026-12-13): held by one connection from its first
      *  session until idle, every session's own connection beside it. No, by default: such a URL is opened anew for each
      *  session and closed with it. */
     default boolean keepsFiles() {

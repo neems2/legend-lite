@@ -24,8 +24,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>WHY THIS CLASS EXISTS (docs/CONNECTION_LEASE_DESIGN_2026_09_09.md). The
  * resolver hands back connections under two ownership rules through one
- * signature: in-memory DuckDB/SQLite are owned by {@code cache/HandleStore} for
- * the life of the process (evicting one would drop its tables), while every
+ * signature: in-memory DuckDB/SQLite are owned by the one keeper ({@code exec.Keeper};
+ * until 2026-12-13 {@code cache/HandleStore}, for the life of the process: now closed
+ * when idle and made again from its loads, PR #276's step 6), while every
  * other arm is a fresh {@code DriverManager} connection that somebody must
  * close. Nobody did. A runtime-instrumented census of the whole core suite
  * (2026-09-09) found the suite reaches {@code resolve} 17 times through only
@@ -190,7 +191,7 @@ class ConnectionLeaseTest {
         }
         assertTrue(!com.legend.exec.Sessions.closed(borrowed),
                 "an in-memory connection is STORE-OWNED: closing it would drop"
-                        + " the tables HandleStore exists to keep, and break the"
+                        + " the tables the keeper exists to keep, and break the"
                         + " persistence ConnectionIsolationTest pins");
     }
 

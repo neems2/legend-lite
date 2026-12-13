@@ -92,6 +92,10 @@ class CodeShapeGuardrailTest {
             // took the turn, a synchronizer's own state as a ReentrantLock's is, guarded by the Turn's lock and read
             // only under it; one Turn a kept session or the system catalog
             "Turn.holder", "Turn.holds",
+            // 2026-12-13, PR #276's step 6 (D12, D35): how many loans are out on a kept in-memory database and when the
+            // last came back, guarded by the keeper's lock and read only under it, as a Turn's holder is; one Kept a
+            // kept database
+            "Kept.loans", "Kept.idleSince",
             // 2026-11-12, C2 (D4): the error read-back the plan's target declared when it last checked the session, a
             // session's fact as its checked driver is -- what the seam sends after a statement, or a bracket's commit,
             // fails on it (the charter's A3(c))

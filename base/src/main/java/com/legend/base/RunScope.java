@@ -139,7 +139,7 @@ public final class RunScope implements AutoCloseable {
     /**
      * {@code control} the control of what this thread does until the returned scope closes, outside a plan's run as well
      * as inside it: a run's databases are opened before its run enters (the answer's session; a project's database made,
-     * its loads in a run of their own), and a wait for one ({@code exec.KeptFiles}) is stopped with the run (the serving
+     * its loads in a run of their own), and a wait for one ({@code exec.Keeper}) is stopped with the run (the serving
      * path's D27, the round 9 audit of PR #276, must-fix 1, 2026-12-13). It admits no statement and sends nothing: a
      * statement is still a run's ({@link #control}). The scope restores the control it found when it closes.
      */

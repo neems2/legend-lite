@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A DATABASE FILE KEPT OPEN ACROSS REQUESTS (the serving path's D27, ruled 2026-12-13: "a file kept open across
- * requests, closed when idle, opened read-only where lite only reads"): {@link KeptFiles}, through the sessions the
+ * requests, closed when idle, opened read-only where lite only reads"): {@link Keeper}'s files, through the sessions the
  * product opens on a declared DuckDB file by its URL ({@code Sessions.open}). Each test lets the kept files go at its
  * end ({@code Sessions.releaseKeptFiles}), so its folder can be deleted (a file held open cannot be, on Windows).
  */

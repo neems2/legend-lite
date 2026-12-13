@@ -623,8 +623,11 @@ class JavaEvalLedgerTest {
                     // when idle, opened read-only where lite only reads"; PR #276): a database file held open by one
                     // connection across sessions, read-only for reads, read-write for a write, its holder closed when
                     // idle. It opens and closes connections and counts the sessions on a file; it sends nothing, and
-                    // no value is evaluated, produced or compared
-                    "KeptFiles.java",
+                    // no value is evaluated, produced or compared. Renamed from KeptFiles.java 2026-12-13 (PR #276,
+                    // step 6, D35 ruled "3 - okay": one keeper for files and in-memory databases): it also keeps the
+                    // in-memory databases, lends them, closes one idle or past the most kept, and counts them; still
+                    // nothing sent, evaluated, produced or compared
+                    "Keeper.java",
                     // 2026-12-13, PR #276's round 11 audit (must-fix 1, should-fix 1): one request's turn at a time on a
                     // kept session or the system catalog, in the order asked, each wait stopped with its run (the lock()
                     // nothing stopped, then a tryLock loop that lost the order). It orders threads; it sends nothing,

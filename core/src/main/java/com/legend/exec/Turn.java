@@ -41,10 +41,21 @@ final class Turn {
      * The turn taken by this thread: at once where it holds it already, else after every thread that asked before it.
      * {@code control} (the request's: {@code RunScope.waitControl}) is read every {@link #WAIT_MILLIS} while it waits,
      * and its stop ({@link RunControl.Stopped}) ends the wait, the place given up; null where nothing stops the wait.
+     * The wait has no other bound.
      */
     void take(@Nullable RunControl control) {
+        take(control, null);
+    }
+
+    /**
+     * {@link #take(RunControl)}, the wait bounded by {@code busy} where it is given: a thread not served within it gives
+     * up its place and is refused ({@link com.legend.error.Busy}, the serving path's D13: a request finding its kept
+     * database in another's use is told to come back, not held), the client told to ask again after the same time.
+     */
+    void take(@Nullable RunControl control, java.time.@Nullable Duration busy) {
         Thread me = Thread.currentThread();
         boolean interrupted = false;
+        long until = busy == null ? 0L : System.nanoTime() + busy.toNanos();
         guard.lock();
         try {
             if (holder == me) {
@@ -55,8 +66,19 @@ final class Turn {
             boolean served = false;
             try {
                 while (holder != null || waiting.peekFirst() != me) {
+                    long wait = TimeUnit.MILLISECONDS.toNanos(WAIT_MILLIS);
+                    if (busy != null) {
+                        long left = until - System.nanoTime();
+                        if (left <= 0) {
+                            throw new com.legend.error.Busy("the database this request reads is in another request's"
+                                    + " use, and was not free within " + busy.toMillis() + " ms: ask again", busy);
+                        }
+                        if (left < wait) {
+                            wait = left;   // to the end of the wait, not past it
+                        }
+                    }
                     try {
-                        changed.await(WAIT_MILLIS, TimeUnit.MILLISECONDS);
+                        changed.awaitNanos(wait);
                     } catch (InterruptedException e) {
                         interrupted = true;
                     }
