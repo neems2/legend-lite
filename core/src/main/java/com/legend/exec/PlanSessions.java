@@ -91,10 +91,21 @@ public final class PlanSessions {
     }
 
     /** The sessions kept by a target's content: a platform database or a held in-memory one, set up once. */
-    private static final HandleStore<Sessions.Session> SHARED = new HandleStore<>();
+    private static final HandleStore<Sessions.Session> SHARED = new HandleStore<>(PlanSessions::waitingStopped);
+
+    /** What a request waiting for another's build of the same kept database runs every 100 ms ({@code HandleStore}):
+     *  its run's stop, read as a wait for a kept database's turn reads it ({@link Sessions#take}), so its deadline, its
+     *  client gone or the server's stop ends the wait (the serving path's D13 measure, 2026-12-13, {@code HOMEWORK.md}
+     *  27: a {@code join} nothing stopped until then). */
+    private static void waitingStopped() {
+        com.legend.base.@com.legend.base.Nullable RunControl control = com.legend.base.RunScope.waitControl();
+        if (control != null) {
+            control.check();
+        }
+    }
 
     /** The named in-memory databases kept alive by a keeper session (the session that opened them). */
-    private static final HandleStore<Named> NAMED = new HandleStore<>();
+    private static final HandleStore<Named> NAMED = new HandleStore<>(PlanSessions::waitingStopped);
 
     private record Named(Sessions.Session keeper, String name) {
     }
@@ -369,7 +380,7 @@ public final class PlanSessions {
     }
 
     /** The projects' own databases (C5), kept by their identity: made once, then reused. */
-    private static final HandleStore<Sessions.Session> PROJECTS = new HandleStore<>();
+    private static final HandleStore<Sessions.Session> PROJECTS = new HandleStore<>(PlanSessions::waitingStopped);
 
     /** The server's session source: each plan's target opened as a project's own database ({@link #projectDatabase})
      *  -- a declared connection by {@code Sessions}' opening, the platform's engine for a runtime binding only model

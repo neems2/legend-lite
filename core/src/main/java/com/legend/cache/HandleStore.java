@@ -36,6 +36,18 @@ public final class HandleStore<T> {
 
     private final ConcurrentHashMap<String, T> live = new ConcurrentHashMap<>();
 
+    /** What a caller waiting for another caller's open runs, every {@link #WAIT_MILLIS}: it ends the wait by throwing. */
+    private final Runnable waiting;
+
+    /**
+     * A store whose callers, waiting for another's open of the same key ({@link #getOrOpenSlowly}), run {@code
+     * waiting} every {@link #WAIT_MILLIS}: the caller's own way to end the wait, by throwing (exec's: the request's run
+     * stopped, its deadline, its client gone, the server's stop). This package knows no run (the leaves rule).
+     */
+    public HandleStore(Runnable waiting) {
+        this.waiting = java.util.Objects.requireNonNull(waiting, "waiting: what ends a caller's wait");
+    }
+
     /** Handle opener that may throw the caller's checked exception. */
     @FunctionalInterface
     public interface Open<T, E extends Exception> {
@@ -76,7 +88,7 @@ public final class HandleStore<T> {
     /**
      * The live handle for {@code key}, its open run OUTSIDE the map's lock — for an open that takes time (a database
      * loaded with its data): the first caller for a key opens it; a later caller for the same key waits for that open,
-     * until its own run is stopped ({@link #awaitOpen}); a caller for another key is never held up. A failed open is forgotten, so the next caller opens again; a dead
+     * until {@code waiting} ends it ({@link #awaitOpen}); a caller for another key is never held up. A failed open is forgotten, so the next caller opens again; a dead
      * handle is replaced.
      */
     public <E extends Exception> T getOrOpenSlowly(Hash key, Predicate<T> dead, Open<T, E> open) throws E {
@@ -112,34 +124,31 @@ public final class HandleStore<T> {
         }
     }
 
-    /** How often a caller waiting for another's open reads its run's control. */
+    /** How often a caller waiting for another's open runs the store's {@code waiting}. */
     private static final long WAIT_MILLIS = 100;
 
     /**
-     * Another caller's open of the key, waited for. The wait is stopped by the waiting caller's run ({@code
-     * RunScope.waitControl}: its deadline, its client gone, the server's stop), read every {@link #WAIT_MILLIS}, as a
-     * wait for a kept file's lock is ({@code exec.KeptFiles}); otherwise it ends only when the open does, which the
-     * opener's own run bounds (the serving path's D13, measured 2026-12-13: {@code HOMEWORK.md} 27). An interrupt does
-     * not end it, as it did not end the {@code join} this replaces; the thread's interrupt is kept for its caller.
+     * Another caller's open of the key, waited for. The store's {@code waiting} runs every {@link #WAIT_MILLIS} and
+     * ends the wait by throwing (exec's stops it with the waiting request's run, as a wait for a kept file's lock is);
+     * otherwise it ends only when the open does, which the opener's own run bounds (the serving path's D13, measured
+     * 2026-12-13: {@code HOMEWORK.md} 27; a {@code join} nothing stopped until then). An interrupt does not end it, as
+     * it did not end that {@code join}; the thread's interrupt is kept for its caller.
      */
-    private static <T> T awaitOpen(java.util.concurrent.CompletableFuture<T> open) {
-        com.legend.base.@com.legend.base.Nullable RunControl control = com.legend.base.RunScope.waitControl();
+    private T awaitOpen(java.util.concurrent.CompletableFuture<T> open) {
         boolean interrupted = false;
         try {
             while (true) {
                 try {
                     return open.get(WAIT_MILLIS, java.util.concurrent.TimeUnit.MILLISECONDS);
                 } catch (java.util.concurrent.TimeoutException e) {
-                    // still opening: the waiting run read
+                    // still opening: the caller's waiting run
                 } catch (InterruptedException e) {
                     interrupted = true;
                 } catch (java.util.concurrent.ExecutionException e) {
                     // an open is completed with its handle or cancelled (getOrOpenSlowly), never exceptionally
                     throw new IllegalStateException("a slow open completed exceptionally", e.getCause());
                 }
-                if (control != null) {
-                    control.check();
-                }
+                waiting.run();
             }
         } finally {
             if (interrupted) {

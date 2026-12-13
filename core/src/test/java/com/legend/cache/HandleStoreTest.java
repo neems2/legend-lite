@@ -3,8 +3,6 @@
 
 package com.legend.cache;
 
-import com.legend.base.RunControl;
-import com.legend.base.RunScope;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.CountDownLatch;
@@ -28,9 +26,13 @@ class HandleStoreTest {
     private record Handle(int id, boolean dead) {
     }
 
+    /** A waiting that never ends a caller's wait: the wait ends when the open does. */
+    private static final Runnable WAIT_FOR_EVER = () -> {
+    };
+
     @Test
     void sameKeySameHandle() throws Exception {
-        HandleStore<Handle> store = new HandleStore<>();
+        HandleStore<Handle> store = new HandleStore<>(WAIT_FOR_EVER);
         Hash k = Hash.ofUtf8("a");
         Handle first = store.getOrOpen(k, Handle::dead, () -> new Handle(1, false));
         Handle again = store.getOrOpen(k, Handle::dead, () -> new Handle(2, false));
@@ -39,7 +41,7 @@ class HandleStoreTest {
 
     @Test
     void distinctKeysDistinctHandles() throws Exception {
-        HandleStore<Handle> store = new HandleStore<>();
+        HandleStore<Handle> store = new HandleStore<>(WAIT_FOR_EVER);
         Handle a = store.getOrOpen(Hash.ofUtf8("a"), Handle::dead,
                 () -> new Handle(1, false));
         Handle b = store.getOrOpen(Hash.ofUtf8("b"), Handle::dead,
@@ -49,7 +51,7 @@ class HandleStoreTest {
 
     @Test
     void deadHandleIsReplaced() throws Exception {
-        HandleStore<Handle> store = new HandleStore<>();
+        HandleStore<Handle> store = new HandleStore<>(WAIT_FOR_EVER);
         Hash k = Hash.ofUtf8("a");
         store.getOrOpen(k, Handle::dead, () -> new Handle(1, true));
         Handle replacement = store.getOrOpen(k, Handle::dead,
@@ -59,7 +61,7 @@ class HandleStoreTest {
 
     @Test
     void checkedExceptionPropagatesAndCachesNothing() throws Exception {
-        HandleStore<Handle> store = new HandleStore<>();
+        HandleStore<Handle> store = new HandleStore<>(WAIT_FOR_EVER);
         Hash k = Hash.ofUtf8("a");
         assertThrows(java.io.IOException.class, () -> store.getOrOpen(k,
                 Handle::dead, () -> {
@@ -74,7 +76,7 @@ class HandleStoreTest {
      * the old check-then-act let several through and leaked the losers. */
     @Test
     void concurrentDemandOpensOnce() throws Exception {
-        HandleStore<Handle> store = new HandleStore<>();
+        HandleStore<Handle> store = new HandleStore<>(WAIT_FOR_EVER);
         Hash k = Hash.ofUtf8("a");
         AtomicInteger opens = new AtomicInteger();
         int threads = 8;
@@ -113,7 +115,7 @@ class HandleStoreTest {
     private static void awaitParked(Thread... threads) throws InterruptedException {
         long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
         for (Thread t : threads) {
-            // a waiter reads its run's control every 100 ms (awaitOpen), so it waits timed
+            // a waiter runs the store's waiting every 100 ms (awaitOpen), so it waits timed
             while (t.getState() != Thread.State.WAITING && t.getState() != Thread.State.TIMED_WAITING) {
                 if (System.nanoTime() > deadline) {
                     throw new AssertionError(t.getName() + " never waited: " + t.getState());
@@ -139,7 +141,7 @@ class HandleStoreTest {
      *  of another key is not held up meanwhile. */
     @Test
     void aSlowOpenRunsOnce_itsKeysDemandersWait_andAnotherKeyIsNotHeldUp() throws Exception {
-        HandleStore<Handle> store = new HandleStore<>();
+        HandleStore<Handle> store = new HandleStore<>(WAIT_FOR_EVER);
         Hash k = Hash.ofUtf8("a");
         AtomicInteger opens = new AtomicInteger();
         CountDownLatch entered = new CountDownLatch(1);
@@ -179,12 +181,17 @@ class HandleStoreTest {
         }
     }
 
-    /** A demander waiting for another's open is stopped by its own run (its deadline, its client gone, the server's
-     *  stop), the open going on; the next demander gets what it opened. The wait was a {@code join} nothing stopped,
-     *  found by the serving path's D13 measure (2026-12-13, {@code HOMEWORK.md} 27). */
+    /** A demander waiting for another's open is ended by the store's {@code waiting}, run while it waits (exec's: its
+     *  request's run stopped), the open going on; the next demander gets what it opened. The wait was a {@code join}
+     *  nothing ended, found by the serving path's D13 measure (2026-12-13, {@code HOMEWORK.md} 27). */
     @Test
-    void aWaiterForAnotherOpenIsStoppedByItsRun_andTheOpenGoesOn() throws Exception {
-        HandleStore<Handle> store = new HandleStore<>();
+    void aWaiterIsEndedByTheStoresWaiting_andTheOpenGoesOn() throws Exception {
+        java.util.concurrent.atomic.AtomicBoolean stop = new java.util.concurrent.atomic.AtomicBoolean();
+        HandleStore<Handle> store = new HandleStore<>(() -> {
+            if (stop.get()) {
+                throw new IllegalStateException("the waiting request was stopped");
+            }
+        });
         Hash k = Hash.ofUtf8("a");
         AtomicInteger opens = new AtomicInteger();
         CountDownLatch entered = new CountDownLatch(1);
@@ -203,10 +210,9 @@ class HandleStoreTest {
         });
         opener.start();
         entered.await();
-        RunControl control = new RunControl();
         Throwable[] met = new Throwable[1];
         Thread waiter = new Thread(() -> {
-            try (RunScope.Serving serving = RunScope.serving(control)) {
+            try {
                 store.getOrOpenSlowly(k, Handle::dead, () -> new Handle(opens.incrementAndGet(), false));
             } catch (Throwable t) {
                 met[0] = t;
@@ -214,11 +220,11 @@ class HandleStoreTest {
         }, "waiter");
         waiter.start();
         awaitParked(waiter);
-        control.mark(RunControl.Reason.DEADLINE);
+        stop.set(true);
         waiter.join(10_000);
-        assertFalse(waiter.isAlive(), "the waiter stopped with its run, the open still going");
-        RunControl.Stopped stopped = assertInstanceOf(RunControl.Stopped.class, met[0]);
-        assertEquals(RunControl.Reason.DEADLINE, stopped.reason());
+        assertFalse(waiter.isAlive(), "the waiter's wait ended, the open still going");
+        IllegalStateException stopped = assertInstanceOf(IllegalStateException.class, met[0]);
+        assertEquals("the waiting request was stopped", stopped.getMessage());
         release.countDown();
         opener.join();
         assertSame(first[0], store.getOrOpenSlowly(k, Handle::dead, () -> new Handle(99, false)),
@@ -229,7 +235,7 @@ class HandleStoreTest {
     /** A failed open is the failing demander's: it is forgotten, and a demander that waited for it opens in its turn. */
     @Test
     void aFailedSlowOpenIsForgotten_andAWaiterOpensInItsTurn() throws Exception {
-        HandleStore<Handle> store = new HandleStore<>();
+        HandleStore<Handle> store = new HandleStore<>(WAIT_FOR_EVER);
         Hash k = Hash.ofUtf8("a");
         AtomicInteger opens = new AtomicInteger();
         CountDownLatch entered = new CountDownLatch(1);
@@ -261,11 +267,11 @@ class HandleStoreTest {
 
     @Test
     void aSlowlyOpenedDeadHandleIsReplaced() throws Exception {
-        HandleStore<Handle> store = new HandleStore<>();
+        HandleStore<Handle> store = new HandleStore<>(WAIT_FOR_EVER);
         Hash k = Hash.ofUtf8("a");
         Handle live = store.getOrOpenSlowly(k, Handle::dead, () -> new Handle(1, false));
         assertSame(live, store.getOrOpenSlowly(k, Handle::dead, () -> new Handle(2, false)), "a live handle is reused");
-        HandleStore<Handle> dying = new HandleStore<>();
+        HandleStore<Handle> dying = new HandleStore<>(WAIT_FOR_EVER);
         dying.getOrOpenSlowly(k, Handle::dead, () -> new Handle(1, true));
         assertEquals(2, dying.getOrOpenSlowly(k, Handle::dead, () -> new Handle(2, false)).id(),
                 "a dead handle is replaced");
