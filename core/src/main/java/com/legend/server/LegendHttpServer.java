@@ -833,8 +833,8 @@ public class LegendHttpServer {
                                   run's start, for the whole run). (600 by default; 1 to 86400)
             A DuckDB database file a connection names is kept open between requests, read-only while the server only
             reads it, until no request has used it for 10 minutes or the process ends: while it is kept no other
-            program can write it (one may read it, except while the server writes it), and a file replaced on disk is
-            read as it was until it is let go.
+            program can write it (one may read it, except while the server writes it or a read it began during a
+            write is open), and a file replaced on disk is read as it was until it is let go.
             Environment: LEGEND_LITE_BIND (the listen address, loopback by default), LEGEND_LITE_ALLOWED_ORIGINS (the
             pages beside loopback that may call it), LEGEND_LITE_SOURCE_DIRS (as
             --sources).""";

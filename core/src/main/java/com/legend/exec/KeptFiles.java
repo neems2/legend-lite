@@ -125,9 +125,12 @@ final class KeptFiles {
     }
 
     /**
-     * A connection of a session's own to the file {@code url} names, held open by its holder: read-only where the
-     * session only reads ({@code writes} false) and no read-write holder is open, else read-write. The driver's
-     * properties for each mode are {@code connector}'s ({@link DatabaseConnector#keptFileAccess}).
+     * A connection of a session's own to the file {@code url} names, held open by its holder. A write's is read-write.
+     * A read's is read-only, except while a read-write holder has a session open on it: the read joins it, read-write.
+     * A read-write holder no session uses is opened again read-only for a read, and a read opens nothing while a
+     * write waits. The driver's properties for each mode are {@code connector}'s ({@link
+     * DatabaseConnector#keptFileAccess}). Every wait here, for the file's lock as for its holder, is stopped with the
+     * request's control.
      */
     static Lease lease(String url, DatabaseConnector connector, boolean writes) throws SQLException {
         KeptFile file = FILES.computeIfAbsent(url, u -> new KeptFile());
@@ -135,7 +138,7 @@ final class KeptFiles {
         // the request's control, inside its run or before it enters (the answer's session is opened before the plan's
         // run: ProductRun sets it), so a wait here is stopped with the run (the round 9 audit's must-fix 1)
         com.legend.base.@com.legend.base.Nullable RunControl control = com.legend.base.RunScope.waitControl();
-        file.lock.lock();
+        acquire(file, control, url);
         try {
             if (writes) {
                 file.state.set(file.state.get().writers(1));
@@ -185,6 +188,21 @@ final class KeptFiles {
             }
         } finally {
             file.lock.unlock();
+        }
+    }
+
+    /** Takes {@code file}'s lock, the wait stopped with {@code control}: another lease may hold it while it opens or
+     *  closes the file's holder, and a close checkpoints (the round 10 audit of #276, 2026-12-13). */
+    private static void acquire(KeptFile file, com.legend.base.@com.legend.base.Nullable RunControl control, String url) {
+        try {
+            while (!file.lock.tryLock(WAIT_MILLIS, TimeUnit.MILLISECONDS)) {
+                if (control != null) {
+                    control.check();
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new com.legend.error.DataError("interrupted while waiting for the database file " + url, e);
         }
     }
 
