@@ -440,8 +440,8 @@ public class LegendHttpServer {
     }
 
     /**
-     * An answer sent: a streamed one's body finished ({@link Streamed}), a held one ({@link LiteV1Api.Buffered}: an
-     * HTTP/1.0 client's) and any other in one piece. A streamed answer that failed is answered as its refusal while
+     * An answer sent: a streamed one's body finished ({@link Streamed}), a held one ({@link HeldWhole}: an HTTP/1.0
+     * client's) and any other in one piece. A streamed answer that failed is answered as its refusal while
      * none of its body has gone, and cut short once some has: the handler throws with its body's stream open, which the
      * transport answers by ending the connection with no end of the body sent ({@link Exchange}; the JDK's server: no
      * terminal chunk, sun.net.httpserver.ServerImpl.Exchange#run), so no HTTP/1.1 client takes the part for the whole
@@ -452,7 +452,7 @@ public class LegendHttpServer {
      */
     static void respond(Exchange exchange, LiteV1Api.Answer answer, LiteV1Api.Response response)
             throws IOException {
-        if (response instanceof LiteV1Api.Buffered whole) {
+        if (response instanceof HeldWhole whole) {
             sendWhole(exchange, whole.answer(answer));
             return;
         }
@@ -483,6 +483,34 @@ public class LegendHttpServer {
         sendResponse(exchange, answer.status(), answer.body(), answer.contentType());
     }
 
+    /** An HTTP/1.0 client's answer, held whole ({@link Streamed#of}): its body a {@link LiteV1Api.Buffered}'s, sent
+     *  with its length; its run's control the exchange's, as a streamed answer's (the serving path's D29: both doors
+     *  ask a run's control of the response they are handed). */
+    static final class HeldWhole extends LiteV1Api.Response {
+        private final Exchange exchange;
+        private final LiteV1Api.Buffered whole = new LiteV1Api.Buffered();
+
+        HeldWhole(Exchange exchange) {
+            this.exchange = exchange;
+        }
+
+        /** {@inheritDoc} The exchange's ({@link Exchange#runControl}), begun at the first ask. */
+        @Override
+        public com.legend.base.RunControl control() {
+            return exchange.runControl();
+        }
+
+        @Override
+        public OutputStream open(String contentType, java.util.Map<String, String> headers) {
+            return whole.open(contentType, headers);
+        }
+
+        /** {@code routed} with the body held here, as {@link LiteV1Api.Buffered#answer} answers it. */
+        LiteV1Api.Answer answer(LiteV1Api.Answer routed) {
+            return whole.answer(routed);
+        }
+    }
+
     /**
      * THE SERVER'S STREAMED RESPONSE (the Arrow data path's P0, docs/ARROW_DATA_PATH_PLAN_2026_12_06.md section 4,
      * 2026-12-07): the body held until {@link #HELD} bytes are written, then sent as the route writes it, chunked. A body
@@ -508,8 +536,13 @@ public class LegendHttpServer {
          * answer went before P0. The rule is the routes', whatever carries them ({@link Exchange#protocol}).
          */
         static LiteV1Api.Response of(Exchange exchange) {
-            return "HTTP/1.0".equalsIgnoreCase(exchange.protocol()) ? new LiteV1Api.Buffered()
-                    : new Streamed(exchange);
+            return "HTTP/1.0".equalsIgnoreCase(exchange.protocol()) ? new HeldWhole(exchange) : new Streamed(exchange);
+        }
+
+        /** {@inheritDoc} The exchange's ({@link Exchange#runControl}), begun at the first ask. */
+        @Override
+        public com.legend.base.RunControl control() {
+            return exchange.runControl();
         }
 
         @Override
@@ -634,9 +667,9 @@ public class LegendHttpServer {
             String path = exchange.path();
             // a streamed answer (query/run's Arrow) written to the response as the run makes it
             LiteV1Api.Response response = Streamed.of(exchange);
-            // the request's run under the control its transport stops it by (the serving path's step 3): asked for
-            // when the run starts, after the body was read above
-            LiteV1Planning.Runner runner = ConnectionResolver.liteRunner(sources, exchange::runControl);
+            // the request's run under the control its transport stops it by (the serving path's step 3), asked of
+            // its response when the run starts, after the body was read above: as legend-engine's door asks it (D29)
+            LiteV1Planning.Runner runner = ConnectionResolver.liteRunner(sources, response::control);
             LiteV1Api.Answer answer = "POST".equals(exchange.method())
                     ? LiteV1Api.route(path, body, runner, LiteV1Api.Models.COMPILED, response)
                     : LiteV1Api.refuse(LiteV1Api.Kind.REQUEST, "lite's operations take POST, not "
@@ -787,16 +820,16 @@ public class LegendHttpServer {
               --max-body MIB      the most a request's body may be, in MiB; one over it is refused, a 413 (64 by
                                   default; 1 to 2047)
               --stop-wait SECONDS how long a stop waits for the requests inside; after it (at once at 0) the runs
-                                  of lite's door among them are stopped, their connections closed and a thread
+                                  among them are stopped, their connections closed and a thread
                                   still inside half a second later sent an interrupt; a wait that ran out is said
                                   on standard error
                                   (10 by default; 0 to 3600; a wait that ends early, every request done, leaves
                                   nothing to stop)
               --run-deadline SECONDS
-                                  how long a query's run on lite's door (/api/lite/v1) may take, to its answer's
-                                  last byte; after it the run is stopped (an answer not begun is a 504, one begun is
-                                  cut). Such a run is also stopped when its client leaves. legend-engine's door is not
-                                  stopped yet. (600 by default; 1 to 86400)
+                                  how long a query's run may take, to its answer's last byte; after it the run is
+                                  stopped (on lite's door an answer not begun is a 504, on legend-engine's door its
+                                  500; one begun is cut). Such a run is also stopped when its client leaves.
+                                  (600 by default; 1 to 86400)
             Environment: LEGEND_LITE_BIND (the listen address, loopback by default), LEGEND_LITE_ALLOWED_ORIGINS (the
             pages beside loopback that may call it), LEGEND_LITE_SOURCE_DIRS (as
             --sources).""";

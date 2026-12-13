@@ -362,7 +362,8 @@ class MongoDbPlanTest {
                 com.legend.base.RunControl.Stopped.class, () -> PlanRunner.stream(plan, Map.of(), PlanSessions.shared(),
                         counting(reached, during), 100, java.util.UUID.randomUUID(), during));
         assertEquals(com.legend.base.RunControl.Reason.GONE, midway.reason());
-        assertTrue(reached[0] >= 100 && reached[0] < 2_000, "stopped after its first batch: " + reached[0]);
+        assertTrue(reached[0] >= 100 && reached[0] <= 200,
+                "stopped after its first batch, at most a second read: " + reached[0]);
     }
 
     /** A sink counting the rows it is handed into {@code reached}; {@code stop}, where given, stopped at the first

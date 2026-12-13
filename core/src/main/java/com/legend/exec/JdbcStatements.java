@@ -524,10 +524,15 @@ final class JdbcStatements implements Statements {
             return;
         }
         boolean autoCommit;
-        int isolation;
+        // the isolation to set back, read only where the snapshot sets one: pgjdbc asks the server for it each time,
+        // a round trip each PostgreSQL read in its own transaction would pay (the serving path's step 4, its audit)
+        @com.legend.base.Nullable Integer isolation;
         try {
             autoCommit = c.getAutoCommit();
-            isolation = c.getTransactionIsolation();
+            isolation = switch (snapshot) {
+                case REPEATABLE_READ, SERIALIZABLE -> c.getTransactionIsolation();
+                case TRANSACTION, NONE -> null;
+            };
             c.setAutoCommit(false);
             switch (snapshot) {
                 case REPEATABLE_READ -> c.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
@@ -550,7 +555,7 @@ final class JdbcStatements implements Statements {
                 // transaction, autocommit off and the isolation set, and every later request joined it; as
                 // Sessions.inTransaction catches it) -- the session rolled back and set back as it can be
                 try {
-                    restore(snapshot, autoCommit, isolation, true);
+                    restore(autoCommit, isolation, true);
                 } catch (SQLException restore) {
                     e.addSuppressed(restore);
                 }
@@ -559,14 +564,14 @@ final class JdbcStatements implements Statements {
                 // the commit failed: rolled back and set back as it can be, the commit's failure told
                 RuntimeException failure = failed(e);
                 try {
-                    restore(snapshot, autoCommit, isolation, true);
+                    restore(autoCommit, isolation, true);
                 } catch (SQLException restore) {
                     failure.addSuppressed(restore);
                 }
                 throw failure;
             }
             try {
-                restore(snapshot, autoCommit, isolation, false);
+                restore(autoCommit, isolation, false);
             } catch (SQLException e) {
                 throw failed(e);
             }
@@ -576,8 +581,8 @@ final class JdbcStatements implements Statements {
     }
 
     /** The connection set back after a snapshot: rolled back first when the work failed, its isolation (where the
-     *  snapshot set one) and its auto-commit as they were. */
-    private void restore(ExecutionPlan.Keyed.Snapshot snapshot, boolean autoCommit, int isolation, boolean rollback)
+     *  snapshot set one, {@code isolation} the one it had; null where it set none) and its auto-commit as they were. */
+    private void restore(boolean autoCommit, @com.legend.base.Nullable Integer isolation, boolean rollback)
             throws SQLException {
         if (rollback) {
             // a session statement run inside the transaction may be undone with it (Postgres's SET is transactional):
@@ -586,7 +591,7 @@ final class JdbcStatements implements Statements {
             state.rolledBack();
             c.rollback();
         }
-        if (snapshot != ExecutionPlan.Keyed.Snapshot.TRANSACTION) {
+        if (isolation != null) {
             c.setTransactionIsolation(isolation);
         }
         c.setAutoCommit(autoCommit);
@@ -635,7 +640,10 @@ final class JdbcStatements implements Statements {
      *  isolation ({@link #inSnapshot}: committed after the read, rolled back if it fails or is stopped, autocommit set
      *  back), or the transaction a caller holds, joined; anywhere else as it is. A read held in a transaction keeps its
      *  snapshot open while the answer is written, which holds back PostgreSQL's cleanup of old rows and makes a change
-     *  to the table's schema wait: both end with the read, by its end or by the run's deadline. */
+     *  to the table's schema wait: both end with the read, by its end or, on the server, by the run's deadline (a run
+     *  through the library has no deadline but its caller's). A database set with
+     *  {@code idle_in_transaction_session_timeout} ends a read whose answer's writer waits longer than that between two
+     *  fetches (a slow client): the session is closed and the read fails. */
     private void cursorRead(DatabaseConnector connector, Work read) throws IOException {
         if (connector.fetchRows() > 0 && connector.fetchesInTransaction()) {
             inSnapshot(ExecutionPlan.Keyed.Snapshot.TRANSACTION, read);

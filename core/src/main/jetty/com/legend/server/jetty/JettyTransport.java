@@ -63,8 +63,8 @@ import java.util.List;
  *   <li><b>A request's body:</b> {@link SizeLimitHandler}, {@link Transport.Limits#body} bytes on every route,
  *       refused as a 413 that names the limit. <b>Its headers:</b> Jetty's default, 8 KiB.</li>
  *   <li><b>Stop:</b> no new request is taken, those inside are waited for up to {@link Transport.Limits#stop}, then
- *       the runs of lite's door among them are stopped ({@link Runs}; legend-engine's door holds no run control yet,
- *       the plan's D29), the connections closed, and a thread still inside half a second later sent an interrupt. A
+ *       the runs among them are stopped ({@link Runs}; legend-engine's door's too since the plan's D29 follow-up),
+ *       the connections closed, and a thread still inside half a second later sent an interrupt. A
  *       wait that ran out is said in one line on standard error; a wait of none is no wait run out, and says
  *       nothing. The stop itself returns either way. A transport stopped before it was started lets its port
  *       go.</li>

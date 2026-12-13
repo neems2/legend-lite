@@ -306,10 +306,10 @@ class ConnectorsTest {
 
     /** The rows each connector's driver fetches at a time ({@code DatabaseConnector.fetchRows}), and whether it reads
      *  them only inside a transaction ({@code fetchesInTransaction}; the serving path's step 4, PR #275, whose audit
-     *  asked that each be pinned, and D10, ruled 2026-12-13): MariaDB's answers read as a cursor, 1,000 rows a fetch, in
-     *  autocommit; PostgreSQL's 1,000 rows a fetch inside a transaction; every other JDBC connector 0, its driver's own
-     *  way, each connector's javadoc saying why. MongoDB's statements read no JDBC row, and its connector is not on this
-     *  test's class path. */
+     *  asked that each be pinned, and D10, ruled 2026-12-13): MariaDB's answers read as a cursor, 1,000 rows a fetch,
+     *  in autocommit; PostgreSQL's 1,000 rows a fetch inside a transaction; every other JDBC connector 0, its driver's
+     *  own way, each connector's javadoc saying why. MongoDB's statements read no JDBC row, and its connector is not
+     *  on this test's class path. */
     @Test
     void eachConnectorDeclaresTheRowsItsDriverFetchesAtATime() {
         Map<DatabaseType, String> expected = new LinkedHashMap<>();

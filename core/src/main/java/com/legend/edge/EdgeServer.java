@@ -37,17 +37,25 @@ public final class EdgeServer {
     /** legend-engine's API, mounted beside lite's own routes. Its routes answer legend-engine's meaning, with no setting
      *  (the user's ruling of 2026-11-20 ~07:55: {@link PureV1Routes#asLegendEngine}). */
     public static final LegendHttpServer.Mount UPSTREAM = context -> new LegendHttpServer.Mounted(List.of(
-            pureV1(runner(context.sources())),
+            pureV1(context.sources()),
             engineStore(context.queryStore(), context.cubeStore()),
             currentUser()), RUNS);
 
     /** The run of an upstream execute: the product's door, planned in the edge's dialects, its file: sources fenced
      *  to {@code sources} as the server's own runner fences them. */
     public static Shipped runner(@com.legend.base.Nullable String sources) {
+        return runner(sources, com.legend.base.RunControl::new);
+    }
+
+    /** {@link #runner(String)}, each run under the control {@code control} hands it when the run starts (the serving
+     *  path's D29, ruled 2026-12-13: the server's request's, which its transport stops, as lite's runner's,
+     *  {@code ConnectionResolver.liteRunner}). */
+    public static Shipped runner(@com.legend.base.Nullable String sources,
+            java.util.function.Supplier<com.legend.base.RunControl> control) {
         // planned in the edge's style; a raise says the one catalog's sentence, legend-pure's, as the product's run
         // words it (stage B's BE, 2026-11-21: until then RaisedWords reworded it here)
         return (query, runtime, output) -> com.legend.Execution.runOnProjectDatabases(
-                query, runtime, sources, output);
+                query, runtime, sources, java.util.Map.of(), output, control.get());
     }
 
     /** The shipped route's runner, by its type: what an edge golden net that claims to record pure/v1 must run
@@ -55,8 +63,10 @@ public final class EdgeServer {
     public interface Shipped extends LiteV1Api.Runner {
     }
 
-    /** {@code /api/pure/v1/...}: POST only, as upstream serves it. */
-    static LegendHttpServer.Routes pureV1(LiteV1Api.Runner runner) {
+    /** {@code /api/pure/v1/...}: POST only, as upstream serves it; each request's runs under its control, asked of its
+     *  response when a run starts ({@link LiteV1Api.Response#control}: the serving path's D29), its live sources fenced
+     *  to {@code sources}. */
+    static LegendHttpServer.Routes pureV1(@com.legend.base.Nullable String sources) {
         return new LegendHttpServer.Routes() {
             @Override
             public String prefix() {
@@ -69,7 +79,8 @@ public final class EdgeServer {
                 if (!"POST".equals(method)) {
                     return new LiteV1Api.Answer(405, "{\"error\":\"Method not allowed\"}");
                 }
-                return PureV1Routes.route(path, rawQuery, body, runner, LiteV1Api.Models.COMPILED, response);
+                return PureV1Routes.route(path, rawQuery, body, runner(sources, response::control),
+                        LiteV1Api.Models.COMPILED, response);
             }
         };
     }

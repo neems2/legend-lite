@@ -76,9 +76,9 @@ public interface Transport {
      *       By default 64 MiB: a model travels in a body, and a route reads its body whole.</li>
      *   <li>{@code stop} ({@code --stop-wait SECONDS}): how long a stop waits for the requests inside. By default
      *       ten seconds.</li>
-     *   <li>{@code deadline} ({@code --run-deadline SECONDS}): how long a run on lite's door may take, from its start
+     *   <li>{@code deadline} ({@code --run-deadline SECONDS}): how long a run may take, on either door, from its start
      *       to its answer's last byte (the serving path's step 3, D6 of its plan, ruled 2026-12-13; legend-engine's
-     *       door is not stopped yet, D29); after it the run is stopped ({@link Exchange#runControl}), its statement
+     *       door since D29's follow-up); after it the run is stopped ({@link Exchange#runControl}), its statement
      *       cancelled and an answer that has begun cut. By default ten minutes: a kept database serves one request at
      *       a time, so a bound a slow reader cannot outlast is what keeps the wait of those behind it bounded. Zero is
      *       refused: a run with no deadline is not offered.</li>

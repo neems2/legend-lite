@@ -1091,7 +1091,7 @@ for the same reason: "H2's lazy mode has its own limits on a connection's interl
 
 | Case | Off (H2's default) | On |
 |---|---|---|
-| A division by zero at row 50,000 of 100,000, plain read | fails at the send, no row read | 49,999 rows read, then the read fails, 22012, the same message |
+| A division by zero at row 50,000 of 100,000, plain read | fails at the send, no row read | 49,999 rows read, then the read fails, 22012, the same message but for its quote of the statement (below) |
 | A second query, a `CREATE TEMP TABLE` and an `INSERT` on the connection while an answer is open (two rows read) | all run | all run |
 | The open answer read on after them | 99,998 more rows, in order | 99,998 more rows, in order |
 | First row of `SELECT *` over 300,000 rows | 63 ms | 0 ms |
@@ -1104,8 +1104,10 @@ for the same reason: "H2's lazy mode has its own limits on a connection's interl
 - **What it leaves out, as run:** a plain read and one in an index's order stream (a first row in 0 and 38 ms); a
   `DISTINCT` and a `GROUP BY` take as long to a first row as without it, built whole first as before; a sort with no
   index and a window are faster to a first row but still wait on their whole input. Nothing is refused. (H2's own
-  documentation of the setting is not in the pinned jar and was not read.)
+  documentation of the setting is not in the pinned jar and was not read, nor is its source.)
 - **A late failure raises on the read,** never a short answer (DuckDB 1.5.6.0's defect, section 17, is not H2's).
+  Its message no longer ends with H2's quote of the statement ("; SQL statement: ..."), which H2 adds only to a failure
+  at the send: found by #276's CI, one edge golden answer moving with it (the plan's D32), not by this probe.
 - **Interleaved statements work on 2.5.252:** the 2026-11-01 concern does not hold on this version for a query, a
   table made, or a row written while an answer is open; the open answer reads on whole and in order.
 - **It is a setting of the session,** not of the database: the platform writes it on the URL of every in-memory H2

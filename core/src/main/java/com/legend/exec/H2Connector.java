@@ -188,7 +188,8 @@ public final class H2Connector implements DatabaseConnector, DatabaseConnector.N
         return 0;
     }
 
-    /** {@inheritDoc} No: it asks no fetch size ({@link #fetchRows}): H2's cursor is a setting of its URL. */
+    /** {@inheritDoc} No: it asks no fetch size ({@link #fetchRows}): H2's cursor is a setting of the session,
+     *  {@link #CURSOR}. */
     @Override
     public boolean fetchesInTransaction() {
         return false;

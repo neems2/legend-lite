@@ -84,6 +84,13 @@ public final class LiteV1Api {
         /** The body, opened once, under a 200, {@code contentType} and {@code headers}. */
         public abstract java.io.OutputStream open(String contentType, Map<String, String> headers)
                 throws java.io.IOException;
+
+        /** The control of the run this request starts, asked once its body is read and when its run starts, the same
+         *  however often it is asked: the server's request's ({@code Exchange#runControl}: the transport stops the run
+         *  at its deadline, when its client leaves, or when the server stops), or, for a host with no transport, one
+         *  nobody holds. Both doors ask it here, lite's and a mounted module's, legend-engine's, which is handed no
+         *  exchange, only its answer's response (the serving path's D29, ruled 2026-12-13). */
+        public abstract com.legend.base.RunControl control();
     }
 
     /** A response held whole in memory: the answer of a host with no stream of its own (the browser's edge and the
@@ -92,6 +99,17 @@ public final class LiteV1Api {
         private final java.io.ByteArrayOutputStream body = new java.io.ByteArrayOutputStream();
         private @com.legend.base.Nullable String contentType;
         private Map<String, String> headers = Map.of();
+        /** The run's control, made at the first {@link #control} and held, so every ask is answered the same. */
+        private final java.util.concurrent.atomic.AtomicReference<com.legend.base.RunControl> control =
+                new java.util.concurrent.atomic.AtomicReference<>();
+
+        /** {@inheritDoc} One nobody holds: this host has no transport to stop a run (the browser's edge, the tests). The
+         *  server holds an HTTP/1.0 client's answer whole in one of these, and answers the exchange's control itself
+         *  ({@code LegendHttpServer.HeldWhole}). */
+        @Override
+        public com.legend.base.RunControl control() {
+            return control.updateAndGet(held -> held != null ? held : new com.legend.base.RunControl());
+        }
 
         @Override
         public java.io.OutputStream open(String contentType, Map<String, String> headers) {
