@@ -3,12 +3,16 @@
 
 package com.legend.cache;
 
+import com.legend.base.RunControl;
+import com.legend.base.RunScope;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -109,7 +113,8 @@ class HandleStoreTest {
     private static void awaitParked(Thread... threads) throws InterruptedException {
         long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
         for (Thread t : threads) {
-            while (t.getState() != Thread.State.WAITING) {
+            // a waiter reads its run's control every 100 ms (awaitOpen), so it waits timed
+            while (t.getState() != Thread.State.WAITING && t.getState() != Thread.State.TIMED_WAITING) {
                 if (System.nanoTime() > deadline) {
                     throw new AssertionError(t.getName() + " never waited: " + t.getState());
                 }
@@ -172,6 +177,53 @@ class HandleStoreTest {
         for (Handle h : got) {
             assertSame(first[0], h, "every waiter sees the one opened handle");
         }
+    }
+
+    /** A demander waiting for another's open is stopped by its own run (its deadline, its client gone, the server's
+     *  stop), the open going on; the next demander gets what it opened. The wait was a {@code join} nothing stopped,
+     *  found by the serving path's D13 measure (2026-12-13, {@code HOMEWORK.md} 27). */
+    @Test
+    void aWaiterForAnotherOpenIsStoppedByItsRun_andTheOpenGoesOn() throws Exception {
+        HandleStore<Handle> store = new HandleStore<>();
+        Hash k = Hash.ofUtf8("a");
+        AtomicInteger opens = new AtomicInteger();
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        Handle[] first = new Handle[1];
+        Thread opener = new Thread(() -> {
+            try {
+                first[0] = store.getOrOpenSlowly(k, Handle::dead, () -> {
+                    entered.countDown();
+                    release.await();
+                    return new Handle(opens.incrementAndGet(), false);
+                });
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+        });
+        opener.start();
+        entered.await();
+        RunControl control = new RunControl();
+        Throwable[] met = new Throwable[1];
+        Thread waiter = new Thread(() -> {
+            try (RunScope.Serving serving = RunScope.serving(control)) {
+                store.getOrOpenSlowly(k, Handle::dead, () -> new Handle(opens.incrementAndGet(), false));
+            } catch (Throwable t) {
+                met[0] = t;
+            }
+        }, "waiter");
+        waiter.start();
+        awaitParked(waiter);
+        control.mark(RunControl.Reason.DEADLINE);
+        waiter.join(10_000);
+        assertFalse(waiter.isAlive(), "the waiter stopped with its run, the open still going");
+        RunControl.Stopped stopped = assertInstanceOf(RunControl.Stopped.class, met[0]);
+        assertEquals(RunControl.Reason.DEADLINE, stopped.reason());
+        release.countDown();
+        opener.join();
+        assertSame(first[0], store.getOrOpenSlowly(k, Handle::dead, () -> new Handle(99, false)),
+                "the open went on: the next demander gets it");
+        assertEquals(1, opens.get(), "one open of the key");
     }
 
     /** A failed open is the failing demander's: it is forgotten, and a demander that waited for it opens in its turn. */

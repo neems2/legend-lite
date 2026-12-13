@@ -1398,3 +1398,72 @@ DuckDB 1.5.6.0, in the process
 - Not measured: a cloud database's own login (IAM tokens, Snowflake's and BigQuery's sessions, which are slower
   still); a server's limit on connections (#217: 13 databases with 8 idle each can pass PostgreSQL's default of
   100); the time a connection lives before the database or a proxy drops it.
+
+## 27. D12's and D13's numbers, measured against the suites (`probes/D12Probe.java`, 2026-12-13)
+
+For the user's question of 2026-12-13 on D12's idle close and cap and D13's wait before "busy", "are we just
+guessing or have we tested core/pct/rcorpus/stress corpus and real world to know how to calibrate properly with
+data?": every kept in-memory database the suites make, timed and sized. Run on `099292d9c1` (a worktree of its own,
+a 4-core, 15 GB machine) with temporary lines in exec (`probes/d12-instrumentation.diff`, `probes/D12Probe.java`;
+never part of the build): at each of the six places `PlanSessions` fetches or builds a kept database, the open and
+its loads timed, then its rows counted (`COUNT(*)` of every table, outside the timing) and its memory read (DuckDB's
+`duckdb_memory()`; H2's heap after two collections, in separate runs so no collection falls inside a timing); each
+lock on a kept database timed from the request's view taken to its close; each run timed at its outermost entry
+(`PlanRunner.stream`, `ProductRun.run`, `ProgramRunner.run`). The suites run, every one passing: core's server,
+exec, integration (both databases), lowering, resolver, root, compiler and edge tests; compatibility's tests; PCT's
+relation suites on DuckDB and H2; the stress suites on both; and the whole corpus (2,613 tests) on both, by
+`corpus_one` (its CI pass is a build action no `--test_env` reaches). Not run: PCT's other suites, every server and
+cloud lane, `//gates:heavy`. An empty engine's cost was read apart (`probes/EmptyEngine.java`,
+`probes/ManyTables.java`: resident memory and threads from `/proc/self` around each open).
+
+```
+Which suites keep a database at all
+  the corpus, the stress suites, PCT's relation suites: none (the harness holds its own session; PCT a fresh one a query)
+  core's server, exec, edge and lowering tests, compatibility's tests: 60 kept databases over 6 JVMs
+    at most 19 in one JVM, none closed before its JVM ended; 35 of the 60 used by one request only
+    42 distinct contents among the 60 (the same 2-row table under 5 keys in the server's tests)
+    longest gap between two uses of one: 2.6 s (p50 7 ms); longest JVM: 76 s
+Build (open + loads), after an engine's first in its JVM          p50       p95      max
+  DuckDB (22)                                                    10.3 ms   26.9 ms   27.9 ms
+  H2     (19)                                                     1.2 ms    4.3 ms    6.5 ms
+  the first of its engine in a JVM: DuckDB up to 289 ms (its library loads), H2 83 to 229 ms
+  the largest: an H2 table of 100,000 rows, 229 ms; the rest at most 2,500 rows and 2 tables
+  the largest declared data in the repository (the stress corpus's, 399 tables, 5,031 rows), seeded by its harness:
+    858 ms on DuckDB, 312 ms on H2
+Memory once built                                                 p50       p95      max
+  DuckDB, duckdb_memory()                                         68 KiB   1.5 MiB  1.6 MiB
+  H2, heap                                                        26 KiB   925 KiB  9.9 MiB (the 100,000 rows)
+  the stress corpus's 399 tables on DuckDB: 385 MiB by duckdb_memory()
+  DuckDB's grows with tables times columns, not rows: about 26 KiB a column of a table with rows;
+    resident memory about half its figure (400 tables x 10 columns: 101.6 MiB by DuckDB, +52.6 MB resident)
+An empty engine
+  DuckDB: about 3 MB resident and (threads - 1) OS threads each, threads being the machine's cores by default;
+    memory_limit 80% of the machine's memory for each (10.6 GiB here)
+    64 at 4 threads: +182 MB, +191 threads; 64 at threads=16: +209 MB, +959 threads; the threads freed on close
+  H2: about 20 KB of heap
+A request's hold of a kept database (its lock, view taken to view closed; 373 holds)
+  p50 1.1 to 2.7 ms by suite and kind, p95 at most 10.1 ms, p99 at most 18.2 ms, max 24.0 ms
+  waits for the lock: 73, all in DataDeliveryMatrixTest's four requests at once: p50 3.4 to 6.8 ms, max 18.0 ms
+  a wait for another request's build of the same database: up to 236 ms (8 requests behind the 100,000-row build)
+```
+
+- **The suites cannot calibrate the idle close.** No database waited more than 2.6 s between uses and no JVM lived
+  past 76 s, so a close after any idle time over a few seconds never fires in them: they say nothing for or against
+  10 minutes. What they do say is the price of a close: the next request rebuilds, in 1 to 28 ms for every kept
+  database they make, and in under a second for the largest declared data in the repository.
+- **A count does not bound memory.** One kept database measured 68 KiB to 385 MiB; 64 of the stress corpus's size
+  would be about 24 GiB by DuckDB's own figure (arithmetic on the measured numbers). What a count does bound is
+  engines: every in-memory DuckDB is an engine of its own, with its own pool of threads and its own memory limit of
+  80% of the machine, so 64 of them on 16 cores hold about 960 threads and 64 limits of 80% each. One DuckDB
+  engine with the databases attached to it (`ATTACH ':memory:' AS ...`) would share one
+  pool and one limit: not tried.
+- **The holds are short in the suites and unknown in use.** The suites' queries are small (most kept databases hold
+  0 to 3 rows) and no client reads slowly, so a hold of 24 ms is the suites' answer, not a server's: a request holds
+  its database for its whole answer, to the last byte read.
+- **Two waits no deadline stopped, found by the measure.** The wait for another request's build of the same
+  database was in the keyed store (`cache/HandleStore.getOrOpenSlowly`, a `CompletableFuture.join()`), before the
+  lock, and the wait for the lock itself was a `lock()` (`Sessions.locked`): neither the run's deadline nor a cancel
+  stopped either, and a "busy" bound on the lock alone would not cover the first. Both are stopped with the
+  request's run since 2026-12-13 (#276: `RunScope.waitControl` read every 100 ms, as the kept file's lock wait is
+  since round 10, now one method, `Sessions.take`; `HandleStoreTest`, `KeptSessionTurnTest`).
+- The declared data of the 20 databases built empty runs on every acquisition, inside the lock: in the hold above.

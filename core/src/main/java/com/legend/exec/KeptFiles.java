@@ -194,16 +194,7 @@ final class KeptFiles {
     /** Takes {@code file}'s lock, the wait stopped with {@code control}: another lease may hold it while it opens or
      *  closes the file's holder, and a close checkpoints (the round 10 audit of #276, 2026-12-13). */
     private static void acquire(KeptFile file, com.legend.base.@com.legend.base.Nullable RunControl control, String url) {
-        try {
-            while (!file.lock.tryLock(WAIT_MILLIS, TimeUnit.MILLISECONDS)) {
-                if (control != null) {
-                    control.check();
-                }
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new com.legend.error.DataError("interrupted while waiting for the database file " + url, e);
-        }
+        Sessions.take(file.lock, control, "the database file " + url);
     }
 
     /** Closes the holder of every kept file no session uses, now, so the files are free: for a caller that must have
