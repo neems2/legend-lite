@@ -117,11 +117,37 @@ public final class SubselectPrune {
             mergeCteReads(refs);
             SqlQuery next = relabeledReads(rewriteQuery(q, refs), refs.relabeled());
             if (next.equals(q)) {
-                return q;
+                return qualifyWithoutWindows(q);
             }
             q = next;
         }
-        return q;
+        return qualifyWithoutWindows(q);
+    }
+
+    /**
+     * A QUALIFY left in a select with no window -- its windows pruned, no one reading them -- is the WHERE it then is:
+     * the same rows (no window to run before or after it), which every database accepts, where DuckDB refuses a
+     * QUALIFY of a select with no window function. A filter after a window is a QUALIFY (Fold.filterSlot, 2026-12-13:
+     * each edition follows its upstream, register S16), and its windows may be columns nothing reads (DataCube's
+     * correlation of a series with itself). Not where the select groups, has a HAVING or aggregates with no GROUP BY
+     * (a QUALIFY there filters the groups, or the one row), nor where its ORDER BY computes a window (which reads the
+     * rows a WHERE would drop).
+     */
+    static SqlQuery qualifyWithoutWindows(SqlQuery q) {
+        return new com.legend.sql.SqlRewriter() {
+            @Override
+            protected SqlQuery select(SqlSelect s) {
+                if (s.qualify() == null || !s.groupBy().isEmpty() || s.having() != null
+                        || Fold.aggregatesWithoutKeys(s) || Fold.containsWindow(s.qualify())
+                        || s.projections().stream().anyMatch(p -> Fold.containsWindow(p.expr()))
+                        || s.orderBy().stream().anyMatch(k -> Fold.containsWindow(k.expr()))) {
+                    return s;
+                }
+                SqlExpr filter = s.qualify();
+                return s.withQualify(null).withWhere(s.where() == null ? filter
+                        : SqlExpr.Call.of(com.legend.sql.SqlFn.AND, s.where(), filter));
+            }
+        }.rewrite(q);
     }
 
     // ===== reference collection (exhaustive — a new variant must be

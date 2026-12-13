@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -71,6 +72,25 @@ class FoldTest {
         // ...and expression-deep containment stays available to the seam
         assertTrue(Fold.containsWindow(
                 SqlExpr.Call.of(SqlFn.PLUS, rank, new SqlExpr.IntLit(1))));
+    }
+
+    @Test
+    @DisplayName("a QUALIFY left with no window in its select is its WHERE; one beside a window stays")
+    void aQualifyWithNoWindowIsAWhere() {
+        // a filter after a window is a QUALIFY, and pruning may drop the windows no one reads (DataCube's correlation
+        // of a series with itself, 2026-12-13): DuckDB refuses a QUALIFY of a select with no window function
+        SqlExpr a = SqlExpr.Call.of(SqlFn.IS_NOT_NULL, col("A"));
+        SqlSelect bare = BARE.withProjections(List.of(new SqlSelect.Projection(col("A"), "A", null))).withQualify(a);
+        SqlSelect out = (SqlSelect) SubselectPrune.qualifyWithoutWindows(bare);
+        assertEquals(a, out.where());
+        assertEquals(null, out.qualify());
+        SqlExpr rank = new SqlExpr.WindowCall(
+                new com.legend.sql.SqlAgg.RankingFn(com.legend.sql.SqlAgg.Fn.RANK, List.of()),
+                List.of(col("B")), List.of(SqlSelect.SortKey.asc(col("A"))), null);
+        SqlSelect ranked = BARE.withProjections(List.of(new SqlSelect.Projection(rank, "r", null))).withQualify(a);
+        assertSame(ranked, SubselectPrune.qualifyWithoutWindows(ranked), "a window beside it: still after it");
+        SqlSelect grouped = bare.withGroupBy(List.of(col("A")));
+        assertSame(grouped, SubselectPrune.qualifyWithoutWindows(grouped), "a group's filter stays");
     }
 
     @Test
