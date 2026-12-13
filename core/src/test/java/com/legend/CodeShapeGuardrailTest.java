@@ -88,6 +88,10 @@ class CodeShapeGuardrailTest {
             // query's minted stamp, JdbcStatements.reserved and ExecutionTrace.reserved, went with C1, 2026-11-12: the
             // database receives exactly the plan's text, the execution id the runner's bound value.)
             "JdbcStatements.driver", "Sessions.version",
+            // 2026-12-13, PR #276's round 11 audit (must-fix 1, should-fix 1): a turn's holder and how many times it
+            // took the turn, a synchronizer's own state as a ReentrantLock's is, guarded by the Turn's lock and read
+            // only under it; one Turn a kept session or the system catalog
+            "Turn.holder", "Turn.holds",
             // 2026-11-12, C2 (D4): the error read-back the plan's target declared when it last checked the session, a
             // session's fact as its checked driver is -- what the seam sends after a statement, or a bracket's commit,
             // fails on it (the charter's A3(c))

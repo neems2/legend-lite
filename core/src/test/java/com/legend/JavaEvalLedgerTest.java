@@ -625,6 +625,11 @@ class JavaEvalLedgerTest {
                     // idle. It opens and closes connections and counts the sessions on a file; it sends nothing, and
                     // no value is evaluated, produced or compared
                     "KeptFiles.java",
+                    // 2026-12-13, PR #276's round 11 audit (must-fix 1, should-fix 1): one request's turn at a time on a
+                    // kept session or the system catalog, in the order asked, each wait stopped with its run (the lock()
+                    // nothing stopped, then a tryLock loop that lost the order). It orders threads; it sends nothing,
+                    // and no value is evaluated, produced or compared
+                    "Turn.java",
                     // the dialect program's Phase 5 (2026-10-16, docs/DIALECT_LEAK_CENSUS_AND_PLAN_2026_10_12.md):
                     // each database's sessions in a connector of its own -- its driver's product name, the URL a
                     // declared connection opens, its private in-memory instance -- and Connectors the one place
