@@ -34,8 +34,8 @@ class DuckDbOutputPlanTest {
 
     /** The box's one table, as its fixture makes it. */
     private static Connection withTrades() throws SQLException {
-        Connection c = com.legend.exec.Connectors.of(ConnectionPlans.type(
-                com.legend.model.ConnectionDefinition.DatabaseType.DuckDB)).openPrivate(null);
+        // the tests' DuckDB, read through its C library as the product reads it (the serving path's step 8)
+        Connection c = com.legend.testbackend.DuckDbJdbc.inMemory();
         try (Statement s = c.createStatement()) {
             s.execute("CREATE TABLE trades (id INTEGER, desk VARCHAR, amount DECIMAL(10,2), day DATE)");
             s.execute("INSERT INTO trades VALUES (1, 'FX', 10.50, DATE '2024-01-01'),"

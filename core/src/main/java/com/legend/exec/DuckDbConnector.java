@@ -71,7 +71,9 @@ final class DuckDbConnector implements DatabaseConnector {
             return;
         }
         String file = System.getProperty(LIBRARY);
-        java.nio.file.Path path = file == null || file.strip().isEmpty() ? besideTheJar() : java.nio.file.Path.of(file);
+        java.nio.file.Path path = file == null || file.strip().isEmpty()
+                ? besideTheJar()
+                : java.nio.file.Path.of(file).toAbsolutePath();   // a relative name, against the working folder
         if (path == null) {
             throw new com.legend.error.NotImplementedException("DuckDB's library is not given: put "
                     + com.legend.duckdb.DuckLibrary.resourceName() + " (the native library DuckDB's JDBC jar carries)"

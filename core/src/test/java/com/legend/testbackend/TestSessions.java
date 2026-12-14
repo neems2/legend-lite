@@ -51,6 +51,19 @@ public final class TestSessions {
         });
     }
 
+    /** A host's {@link Sessions.Opener} over {@code connections}: each session it opens OWNS a new connection of them
+     *  ({@link #owning}; the serving path's step 8, 2026-12-14: the opener answers a session, so a database the tests
+     *  read through its own library -- DuckDB's C library -- is read as the product reads it). */
+    public static Sessions.Opener opening(Connections connections) {
+        return () -> owning(connections.open());
+    }
+
+    /** A test's own connections, each one new. */
+    @FunctionalInterface
+    public interface Connections {
+        Connection open() throws java.sql.SQLException;
+    }
+
     /** The session that OWNS {@code connection} ({@link Sessions#owned}: closing it closes the connection), registered
      *  as the one session over it. */
     public static Sessions.Session owning(Connection connection) {

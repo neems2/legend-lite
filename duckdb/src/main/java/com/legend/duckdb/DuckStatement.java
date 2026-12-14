@@ -196,6 +196,19 @@ public final class DuckStatement implements AutoCloseable {
         }
     }
 
+    /** A {@code TIME}: {@code micros} since midnight. */
+    public void bindTime(int index, long micros) throws DuckException {
+        try (Arena a = Arena.ofConfined()) {
+            MemorySegment time = a.allocate(Duck.INT64);
+            time.set(JAVA_LONG, 0, micros);
+            check(index, (int) Duck.api().bindTime.invokeExact(handle, (long) index, time));
+        } catch (DuckException e) {
+            throw e;
+        } catch (Throwable t) {
+            throw Duck.fail(t);
+        }
+    }
+
     /** A list of {@code element}'s type ({@link Duck}'s type id: BIGINT, VARCHAR, BOOLEAN, DOUBLE, DATE, TIMESTAMP),
      *  its items each a {@link Long}, {@link String}, {@link Boolean}, {@link Double}, a day count ({@link Integer})
      *  or a microsecond count ({@link Long}), as {@code element} says. */

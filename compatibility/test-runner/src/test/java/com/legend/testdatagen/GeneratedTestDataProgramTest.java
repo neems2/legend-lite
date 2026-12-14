@@ -541,7 +541,7 @@ class GeneratedTestDataProgramTest {
         // a fresh, seeded session per judge (isolated BOTH runs each judge's plan alone; the orchestrator's (b'), 2026-11-17)
         // the seed's text rendered before the run (the runtime wall: a run renders nothing)
         List<String> seed = CsvSeed.sqls(CSV, "t::DB", ctx, backend.dialect());
-        com.legend.exec.Sessions.Opener seeded = () -> {
+        com.legend.testbackend.TestSessions.Connections seeded = () -> {
             Connection c = backend.open(style);   // the style's database (the audit's J22, 2026-11-17)
             try (Statement s = c.createStatement()) {
                 for (String sql : seed) {
@@ -560,7 +560,8 @@ class GeneratedTestDataProgramTest {
             }
         };
         try {
-            TestExecution.runProgram(typed(ctx, body, door), "t::RT", new com.legend.exec.SessionSource.Fresh(seeded),
+            TestExecution.runProgram(typed(ctx, body, door), "t::RT", new com.legend.exec.SessionSource.Fresh(
+                    com.legend.testbackend.TestSessions.opening(seeded)),
                     // the run's hook goes with its style (census C1, the orchestrator's ruling of 2026-11-17)
                     listener, door == com.legend.testing.Lean.Door.LITE ? com.legend.testexec.NoEdgeRun.NONE
                             : com.legend.compat.AppealRun.with(null), ExecuteOptions.NONE.withJudgeMode(judge)

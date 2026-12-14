@@ -1323,8 +1323,9 @@ class SystemArchitectureTest {
     /** The open types a run may take, each named for what it is: receivers that decide nothing the run does (the
      *  answer's rows, the verdicts: {@code theListenerIsOutputOnly}; the stream an answer is written to), the edge's
      *  extension point, referee and data marker (the compatibility mode's, G5: every {@code Extension} is a record,
-     *  {@code PlanTypesAreDataTest}), the host's connection (a resource, as a data source is), and a session, which exec
-     *  alone makes ({@code onlyTheSeamMakesSessions}). */
+     *  {@code PlanTypesAreDataTest}), the host's connection (a resource, as a data source is: its opener answers a session
+     *  exec's makers made since the serving path's step 8, 2026-12-14, PR #276), and a session, which exec alone makes
+     *  ({@code onlyTheSeamMakesSessions}). */
     static final java.util.Set<Class<?>> CALLER_INTERFACES = java.util.Set.of(
             com.legend.result.ResultSink.class, com.legend.testexecutionplan.AssertListener.class,
             java.io.Writer.class, java.io.OutputStream.class,

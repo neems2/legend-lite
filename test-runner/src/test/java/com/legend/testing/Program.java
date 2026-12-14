@@ -122,8 +122,9 @@ public final class Program {
             ExecuteOptions options, com.legend.testexec.EdgeRun edgeRun,
             java.util.function.UnaryOperator<com.legend.TypedQuery> door) {
         return run(Compiler.compileModel(model), body, runtime, new com.legend.exec.SessionSource.Fresh(
-                com.legend.testbackend.TestBackends.of(com.legend.database.Databases.PLATFORM)::open), options, edgeRun,
-                door);
+                com.legend.testbackend.TestSessions.opening(
+                        com.legend.testbackend.TestBackends.of(com.legend.database.Databases.PLATFORM)::open)),
+                options, edgeRun, door);
     }
 
     /** {@link #runFresh(String, String, String, ExecuteOptions, com.legend.testexec.EdgeRun)}, each session opened on
@@ -132,8 +133,8 @@ public final class Program {
             com.legend.model.ConnectionDefinition.DatabaseType database, ExecuteOptions options,
             com.legend.testexec.EdgeRun edgeRun) {
         return run(Compiler.compileModel(model), body, runtime,
-                new com.legend.exec.SessionSource.Fresh(com.legend.testbackend.TestBackends.of(database)::open), options,
-                edgeRun, liteDoor(options));
+                new com.legend.exec.SessionSource.Fresh(com.legend.testbackend.TestSessions.opening(
+                        com.legend.testbackend.TestBackends.of(database)::open)), options, edgeRun, liteDoor(options));
     }
 
     /** {@code body} PLANNED over {@code model}, typed as {@link #run} types it, never run: the test plan, its data. */

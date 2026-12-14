@@ -498,12 +498,12 @@ public final class SqlParity {
             case Float f -> f.doubleValue();
             case Double d -> d;
             case Boolean b -> b;
-            // a json or jsonb value, from Postgres (a PGobject) or from DuckDB (its JsonNode): the JSON value it holds
+            // a json or jsonb value, from Postgres (a PGobject) or from DuckDB (its JSON cell, the tests' DuckDB's read
+            // through its C library since the serving path's step 8, 2026-12-14): the JSON value it holds
             case Object o when o.getClass().getName().equals("org.postgresql.util.PGobject")
                     && JSON_TYPES.contains(pgObject(o, "getType")) -> JsonValue.of(pgObject(o, "getValue"));
             // (DuckDB's JSON holds a double that is not finite, NaN or an infinity, as a bare token: NonFiniteJson)
-            case Object o when o.getClass().getName().equals("org.duckdb.JsonNode") -> JsonValue.ofNonFinite(
-                    o.toString());
+            case com.legend.testbackend.DuckDbJdbc.Json j -> JsonValue.ofNonFinite(j.text());
             case java.sql.Timestamp ts -> timestamp(ts.toLocalDateTime());
             case java.sql.Date d -> d.toLocalDate().toString();
             case java.time.LocalDate d -> d.toString();

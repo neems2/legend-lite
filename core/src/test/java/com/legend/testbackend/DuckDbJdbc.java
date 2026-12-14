@@ -47,7 +47,8 @@ import java.util.WeakHashMap;
  *
  * <p>It is what the tests use of DuckDB's JDBC driver (1.5), as that driver answered it (measured 2026-12-14): a
  * TIMESTAMP's object a {@link Timestamp}, a DATE's a {@link LocalDate}, a zoned timestamp's an {@link OffsetDateTime}
- * at UTC, a JSON cell's its text, a list's a {@link java.sql.Array}, a struct's a {@link java.sql.Struct}, a map's a
+ * at UTC, a JSON cell's its text in a {@link Json} (the driver's {@code JsonNode}, which the harnesses told from text by
+ * its class), a list's a {@link java.sql.Array}, a struct's a {@link java.sql.Struct}, a map's a
  * {@link LinkedHashMap}, an interval's DuckDB's own text; a cell's string its object's text. Everything else JDBC has
  * is refused by name ({@link DuckDbJdbcBases}). A statement's answer is read whole ({@link DuckStatement#execute}), so
  * a test's statement never holds the connection the product streams on.
@@ -476,11 +477,14 @@ public final class DuckDbJdbc {
                 case BigDecimal d -> st.bindDecimal(i, d);
                 case Boolean b -> st.bindBoolean(i, b);
                 case String s -> st.bindText(i, s);
+                case Json j -> st.bindText(i, j.text());
                 case byte[] b -> st.bindBlob(i, b);
                 case java.sql.Date d -> st.bindDate(i, (int) d.toLocalDate().toEpochDay());
                 case LocalDate d -> st.bindDate(i, (int) d.toEpochDay());
                 case Timestamp t -> st.bindTimestamp(i, micros(t.toLocalDateTime()));
                 case LocalDateTime t -> st.bindTimestamp(i, micros(t));
+                case java.sql.Time t -> st.bindTime(i, t.toLocalTime().toNanoOfDay() / 1_000L);
+                case java.time.LocalTime t -> st.bindTime(i, t.toNanoOfDay() / 1_000L);
                 default -> {
                     if (v == NULL) {
                         st.bindNull(i);
@@ -1258,6 +1262,16 @@ public final class DuckDbJdbc {
     }
 
     /** A list's or an array's cell: its elements, each read as a cell is. */
+    /** A JSON cell: its text, told apart from a VARCHAR's as DuckDB's JDBC driver told it ({@code org.duckdb.JsonNode},
+     *  whose string is the text; the serving path's step 8, 2026-12-14: the native Cypher store's harness infers a
+     *  stored list from it, and read every JSON cell as a string until then). */
+    public record Json(String text) {
+        @Override
+        public String toString() {
+            return text;
+        }
+    }
+
     static final class Arr extends DuckDbJdbcBases.ArrayBase {
         private final DuckType element;
         private final List<@Nullable Object> items;
@@ -1394,7 +1408,7 @@ public final class DuckDbJdbc {
                 default -> new BigDecimal(BigInteger.valueOf(v.getUpper(row)).shiftLeft(64)
                         .add(unsigned(v.getLower(row))), t.scale());
             };
-            case Duck.VARCHAR -> v.getString(row);
+            case Duck.VARCHAR -> t.json() ? new Json(v.getString(row)) : v.getString(row);
             case Duck.DATE -> LocalDate.ofEpochDay(v.getInt(row));
             case Duck.TIME -> LocalTime.ofNanoOfDay(v.getLong(row) * 1_000L);
             case Duck.TIMESTAMP -> Timestamp.valueOf(at(Math.floorDiv(v.getLong(row), 1_000_000L),
