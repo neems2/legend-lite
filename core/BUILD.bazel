@@ -244,7 +244,10 @@ legend_java_library(
     # setup or database facts. A plan and a session in, typed rows out: the plan records (:execution_plan) carry every
     # type and spelling fact the runtime reads, the connector every driver fact. ArchitectureTest.execReachesNoPlanning
     # says it at the class level; tools/deps/core-layers.txt pins this list.
-    deps = ["//base", "//json", ":cache", ":diagnostics", ":error", ":execution_plan", ":result", ":sql", ":values"],
+    # //duckdb: DuckDB read through its C library, the binding's sessions (the serving path's step 8, D16, 2026-12-14):
+    # a runtime library of the product's own, reaching //base alone, never a planning one
+    deps = ["//base", "//duckdb", "//json", ":cache", ":diagnostics", ":error", ":execution_plan", ":result", ":sql",
+            ":values"],
 )
 # (THE PROGRAM RUNNER, :exec_program, its own target since 2026-11-08: folded into :exec, step 9's S8, 2026-11-30 -- it
 # is exec's one walker, the product's plans of several steps run by it too)
