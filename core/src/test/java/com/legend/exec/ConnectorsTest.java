@@ -21,6 +21,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -121,7 +122,8 @@ class ConnectorsTest {
         Function<String, String> server = prefix -> spec instanceof ConnectionSpecification.StaticDatasource s
                 ? "url " + prefix + s.host() + ":" + s.port() + "/" + s.database() : refused;
         return switch (type) {
-            case DuckDB -> fileOrHeld.apply("jdbc:duckdb:");
+            // its file by path: read through its C library, no JDBC URL (the serving path's step 8, 2026-12-14)
+            case DuckDB -> fileOrHeld.apply("");
             case SQLite -> fileOrHeld.apply("jdbc:sqlite:");
             case H2 -> switch (spec) {
                 case ConnectionSpecification.LocalFile f -> "url jdbc:h2:file:" + f.path();
@@ -240,9 +242,19 @@ class ConnectorsTest {
                 // its private instance is a session of its own database, whose errors carry their raise: no read-back
                 // declared by any target (the plan's since C2, 2026-11-12), so the seam reads nothing back after a
                 // failure (JdbcStatements.held)
-                try (Connection c = Connectors.of(com.legend.planner.ConnectionPlans.type(type)).openPrivate(
-                        com.legend.testbackend.TestBackends.settings(type))) {
-                    assertSame(Connectors.of(com.legend.planner.ConnectionPlans.type(type)), Connectors.of(c));
+                DatabaseConnector connector = Connectors.of(com.legend.planner.ConnectionPlans.type(type));
+                if (type == DatabaseType.DuckDB) {
+                    // DuckDB's is read through its C library (the serving path's step 8, 2026-12-14): a session with no
+                    // JDBC connection, and a JDBC one refused by name
+                    try (Sessions.Session s = connector.privateSession(com.legend.testbackend.TestBackends.settings(type))) {
+                        assertNotNull(DuckDbSessions.duckOf(s));
+                    }
+                    assertThrows(IllegalStateException.class,
+                            () -> connector.openPrivate(com.legend.testbackend.TestBackends.settings(type)));
+                    continue;
+                }
+                try (Connection c = connector.openPrivate(com.legend.testbackend.TestBackends.settings(type))) {
+                    assertSame(connector, Connectors.of(c));
                     assertNull(JdbcStatements.held(c, new SessionState(), new java.sql.SQLException("the statement's")));
                 }
             } else {
@@ -301,6 +313,29 @@ class ConnectorsTest {
         expected.put(DatabaseType.Trino, new DatabaseConnector.Decoding(true, false, true, false, true));
         for (Map.Entry<DatabaseType, DatabaseConnector.Decoding> e : expected.entrySet()) {
             assertEquals(e.getValue(), Connectors.of(com.legend.planner.ConnectionPlans.type(e.getKey())).decoding(), e.getKey().toString());
+        }
+    }
+
+    /** The rows each connector's driver fetches at a time ({@code DatabaseConnector.fetchRows}), and whether it reads
+     *  them only inside a transaction ({@code fetchesInTransaction}; the serving path's step 4, PR #275, whose audit
+     *  asked that each be pinned, and D10, ruled 2026-12-13): MariaDB's answers read as a cursor, 1,000 rows a fetch,
+     *  in autocommit; PostgreSQL's 1,000 rows a fetch inside a transaction; every other JDBC connector 0, its driver's
+     *  own way, each connector's javadoc saying why. MongoDB's statements read no JDBC row, and its connector is not
+     *  on this test's class path. */
+    @Test
+    void eachConnectorDeclaresTheRowsItsDriverFetchesAtATime() {
+        Map<DatabaseType, String> expected = new LinkedHashMap<>();
+        for (DatabaseType t : List.of(DatabaseType.H2, DatabaseType.SQLite, DatabaseType.MySQL,
+                DatabaseType.ClickHouse, DatabaseType.Databricks, DatabaseType.Snowflake, DatabaseType.BigQuery,
+                DatabaseType.DuckDB, DatabaseType.Trino)) {
+            expected.put(t, "0");
+        }
+        expected.put(DatabaseType.MariaDB, "1000");
+        expected.put(DatabaseType.Postgres, "1000 in a transaction");
+        for (Map.Entry<DatabaseType, String> e : expected.entrySet()) {
+            DatabaseConnector connector = Connectors.of(com.legend.planner.ConnectionPlans.type(e.getKey()));
+            assertEquals(e.getValue(), connector.fetchRows() + (connector.fetchesInTransaction() ? " in a transaction"
+                    : ""), e.getKey().toString());
         }
     }
 

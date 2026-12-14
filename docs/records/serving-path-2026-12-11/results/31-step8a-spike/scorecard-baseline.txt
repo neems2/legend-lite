@@ -1,0 +1,7 @@
+[scorecard] planted: eight more copies of the answer -> arrow.alloc_x100_per_answer_byte = 3371 (pin 2573, limit 2830)
+[scorecard] rows=1000000 os=Linux/amd64
+| Row | Measured | Pin | Gate | Target |
+|---|---|---|---|---|
+| arrow.alloc_bytes_per_row | 1397 | 1398 | <= 1537 | P2: near 0 (no Java object per cell) |
+| arrow.alloc_x100_per_answer_byte | 2570 | 2573 | <= 2830 | P0: 100 or less (one copy); P6: near 0 |
+| arrow.same_answer | 1 | - | must be 1 | always yes |

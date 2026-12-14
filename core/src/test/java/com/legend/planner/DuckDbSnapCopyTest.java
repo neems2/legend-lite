@@ -138,8 +138,8 @@ class DuckDbSnapCopyTest {
      *  after its drop leaves the table as it was. */
     @Test
     void runAsAHostTheCopyHoldsThePullsRows_aFailedCopyLeavesTheTableAsItWas() throws Exception {
-        try (Connection c = com.legend.exec.Connectors.of(ConnectionPlans.type(
-                com.legend.model.ConnectionDefinition.DatabaseType.DuckDB)).openPrivate(null)) {
+        // the tests' DuckDB, read through its C library as the product reads it (the serving path's step 8)
+        try (Connection c = com.legend.testbackend.DuckDbJdbc.inMemory()) {
             runAsAHost(c, copy(request(JSON_MODEL, "m::RT", JSON_PULL, null, "people")));
             assertEquals(List.of(List.of("a", "1"), List.of("b", "2")),
                     rows(c, "SELECT name, n FROM people ORDER BY name"));

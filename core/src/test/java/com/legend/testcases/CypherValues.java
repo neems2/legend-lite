@@ -481,11 +481,13 @@ public final class CypherValues {
             }
             return new Mp(entries);
         }
-        // a list or map, as the Variant lite returns (C8): DuckDB's JsonNode, Postgres's json/jsonb PGobject
-        String cls = cell.getClass().getName();
-        if (cls.equals("org.duckdb.JsonNode")) {
-            return ofJson(com.legend.exec.NonFiniteJson.parse(cell.toString()));
+        // a list or map, as the Variant lite returns (C8): DuckDB's JSON cell (the tests' DuckDB's, read through its C
+        // library since the serving path's step 8, 2026-12-14; its JDBC driver's JsonNode until then), Postgres's
+        // json/jsonb PGobject
+        if (cell instanceof com.legend.testbackend.DuckDbJdbc.Json j) {
+            return ofJson(com.legend.exec.NonFiniteJson.parse(j.text()));
         }
+        String cls = cell.getClass().getName();
         if (cls.equals("org.postgresql.util.PGobject")) {
             try {
                 String type = (String) cell.getClass().getMethod("getType").invoke(cell);

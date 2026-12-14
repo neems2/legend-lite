@@ -41,10 +41,27 @@ public final class TestSessions {
         purge();
         return OVER.computeIfAbsent(connection, c -> {
             Sessions.FileFolder folder = FOLDERS.get(c);
-            Sessions.Session s = folder == null ? Sessions.borrowed(c) : Sessions.borrowed(c, folder);
+            // a database the tests read through a library of its own (DuckDB's C library), as the product reads it
+            Sessions.Session s = TestBackends.ownSession(c, folder, false);
+            if (s == null) {
+                s = folder == null ? Sessions.borrowed(c) : Sessions.borrowed(c, folder);
+            }
             OF.put(Sessions.identity(s), c);
             return s;
         });
+    }
+
+    /** A host's {@link Sessions.Opener} over {@code connections}: each session it opens OWNS a new connection of them
+     *  ({@link #owning}; the serving path's step 8, 2026-12-14: the opener answers a session, so a database the tests
+     *  read through its own library -- DuckDB's C library -- is read as the product reads it). */
+    public static Sessions.Opener opening(Connections connections) {
+        return () -> owning(connections.open());
+    }
+
+    /** A test's own connections, each one new. */
+    @FunctionalInterface
+    public interface Connections {
+        Connection open() throws java.sql.SQLException;
     }
 
     /** The session that OWNS {@code connection} ({@link Sessions#owned}: closing it closes the connection), registered
@@ -52,7 +69,11 @@ public final class TestSessions {
     public static Sessions.Session owning(Connection connection) {
         purge();
         Sessions.FileFolder folder = FOLDERS.get(connection);
-        Sessions.Session s = folder == null ? Sessions.owned(connection) : Sessions.owned(connection, folder);
+        // a database the tests read through a library of its own (DuckDB's C library), as the product reads it
+        Sessions.Session s = TestBackends.ownSession(connection, folder, true);
+        if (s == null) {
+            s = folder == null ? Sessions.owned(connection) : Sessions.owned(connection, folder);
+        }
         OVER.put(connection, s);
         OF.put(Sessions.identity(s), connection);
         return s;

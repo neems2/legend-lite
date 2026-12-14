@@ -256,7 +256,8 @@ class CatalogModelTest {
      */
     @Test
     void aReadOnlySourcesZonedColumnAnswersItsUtcInstant() throws Exception {
-        try (java.sql.Connection conn = java.sql.DriverManager.getConnection("jdbc:duckdb:");
+        // DuckDB as the product reads it, through its C library (the serving path's step 8)
+        try (java.sql.Connection conn = com.legend.testbackend.DuckDbJdbc.inMemory();
              java.sql.Statement st = conn.createStatement()) {
             // the user's table, as a catalog source finds it; the plan's declared setup puts the session in UTC
             st.execute("CREATE TABLE orders AS SELECT CAST(1 AS BIGINT) AS id,"

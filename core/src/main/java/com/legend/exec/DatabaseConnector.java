@@ -42,6 +42,12 @@ public interface DatabaseConnector {
         throw new com.legend.error.NotImplementedException("no in-memory instance of database type '" + type() + "'");
     }
 
+    /** {@link #openPrivate}'s instance as a session, owned: closing it closes the instance. A database read through a
+     *  library of its own gives its own session (DuckDB's, through its C library: {@code DuckDbConnector}). */
+    default Sessions.Session privateSession(com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) throws SQLException {
+        return Sessions.owned(openPrivate(settings));
+    }
+
     /** {@code settings} refused by name for a database whose instance takes none where it is opened: only a target
      *  that declares none opens it. */
     static void noSettings(com.legend.executionplan.DatabaseType type, com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) {
@@ -80,6 +86,19 @@ public interface DatabaseConnector {
      *  rule 1, the orchestrator's check of 2026-11-10). Each connector answers. */
     boolean takesTransactions();
 
+    /** The rows a read of typed rows asks this database's driver to hold at a time ({@code Statement.setFetchSize}),
+     *  where asking is what makes the driver read an answer as a cursor, row by row, rather than whole into memory
+     *  before its first row; 0 where it is not asked: its driver reads as a cursor already, asking changes nothing, or
+     *  what asking does is not yet run (the serving path's step 4; each database's driver read and run,
+     *  docs/records/serving-path-2026-12-11/HOMEWORK.md 19). Each connector answers. */
+    int fetchRows();
+
+    /** Whether this database's driver reads an answer by {@link #fetchRows} only inside a transaction (autocommit off):
+     *  then the read of typed rows runs in a transaction of its own, committed after it and rolled back if it fails, or
+     *  joins one the caller holds (PostgreSQL's driver: a fetch size in autocommit is not used, HOMEWORK.md 19; the
+     *  serving path's D10, ruled 2026-12-13). Each connector answers. */
+    boolean fetchesInTransaction();
+
     /** The facts of this database's JDBC driver that reading a row back needs and no plan column's slot can say
      *  (D72, 2026-10-30; until then four {@code SqlDialect} hooks the runtime read through the plan side -- a driver's
      *  fact is the connector's, the execution side's counterpart of a dialect): whether the driver re-fetches a
@@ -106,6 +125,36 @@ public interface DatabaseConnector {
      *  type no caller outside exec could name). */
     record Decoding(boolean javaTime, boolean dropsDecimalZeros, boolean failedWithoutColumns,
             boolean nonFiniteJson, boolean bindsJavaTime) {
+    }
+
+    /** Whether a database FILE this connector's opening names ({@link Sessions.Opening.Url}) is kept open across
+     *  sessions ({@code Keeper}, the serving path's D27, ruled 2026-12-13): held by one connection from its first
+     *  session until idle, every session's own connection beside it. No, by default: such a URL is opened anew for each
+     *  session and closed with it. */
+    default boolean keepsFiles() {
+        return false;
+    }
+
+    /** A kept file's holder ({@link #keepsFiles}): the database file {@code path} opened read-write where
+     *  {@code writable}, else read-only, whose engine every session's connection beside it shares
+     *  ({@link Keeper.Holder}). */
+    default Keeper.Holder keepFile(String path, boolean writable) {
+        throw new IllegalStateException(type() + " keeps no database file open across sessions (keepsFiles)");
+    }
+
+    /** The driver's properties a connection to a SERVER database this connector's opening names ({@link
+     *  Sessions.Opening.Url}) is opened with, pooled or not (the serving path's step 6, pooling): the bounds of its
+     *  open. None, by default: the driver's own. */
+    default java.util.Properties serverAccess() {
+        return new java.util.Properties();
+    }
+
+    /** Whether a connection to a SERVER database this connector opens by URL is kept in a pool between requests
+     *  ({@link Keeper#borrow}; the serving path's step 6, pooling): where a request leaves nothing on its connection but
+     *  what its transaction held, and its target's session statements hold once run as the connection opens. No, by
+     *  default: a connection opened for each session and closed after it. */
+    default boolean pooled() {
+        return false;
     }
 
     /** Whether its sessions are its own and not JDBC's (MongoDB's, docs/MONGODB_PLAN_2026_10_16.md D12, 2026-10-17):

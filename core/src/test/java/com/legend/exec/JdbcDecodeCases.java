@@ -45,11 +45,22 @@ final class JdbcDecodeCases {
         return new ExecutionPlan.Column(name, type, new ExecutionPlan.Multiplicity(0, null), slot, null, null);
     }
 
+    /** {@code sql}'s rows, each column read by the plan's {@code columns}, on {@code c}'s database as the product
+     *  reads it: through the session the product makes of it ({@code TestSessions.over}). */
     static List<List<Object>> rows(Connection c, com.legend.model.ConnectionDefinition.DatabaseType type, String sql,
             List<ExecutionPlan.Column> columns) throws Exception {
+        return read(com.legend.testbackend.TestSessions.over(c), type, sql, columns);
+    }
+
+    static List<List<Object>> read(Sessions.Session session, com.legend.model.ConnectionDefinition.DatabaseType type,
+            String sql, List<ExecutionPlan.Column> columns) throws Exception {
+        return read(session.statementsOf(), type, sql, columns);
+    }
+
+    static List<List<Object>> read(Statements st, com.legend.model.ConnectionDefinition.DatabaseType type,
+            String sql, List<ExecutionPlan.Column> columns) throws Exception {
         List<List<Object>> out = new ArrayList<>();
         // checked against its database first, as the runner checks every session (the timestamp re-read is its fact)
-        JdbcStatements st = new JdbcStatements(c, new SessionState());
         // the seam's acts are a run's (THE WALL's rule 3, 2026-11-06)
         try (var run = com.legend.base.RunScope.enter()) {
             st.check(new ExecutionPlan.Target(new ExecutionPlan.Database.Platform(com.legend.planner.ConnectionPlans.type(type), null),

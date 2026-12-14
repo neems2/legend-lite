@@ -49,6 +49,18 @@ final class JdbcDecode {
     private JdbcDecode() {
     }
 
+    /** A JSON cell's text as a session that reads its database itself hands it (DuckDB's, through its C library:
+     *  {@code DuckDbDecode}): the carrier its JDBC driver's own node object was ({@link DriverCells}), read where that
+     *  was -- a JSON slot's text, a Variant's, a structure's under a class -- and refused where that was refused (a
+     *  text slot reads the database's text, never this). */
+    record JsonText(String text) {
+    }
+
+    /** A list's elements as a session that reads its database itself hands them (DuckDB's: {@code DuckDbDecode}),
+     *  each the object its JDBC driver's array held: read where a driver's {@link java.sql.Array} is. */
+    record Items(List<Object> items) {
+    }
+
     /**
      * ONE STATEMENT'S READ OF ITS ROWS (the payoff measurement, 2026-11-01): what each column's cells need is decided
      * once, before the first row -- its slot's kind, read from the plan's column -- never per cell (a cell asked it
@@ -242,8 +254,8 @@ final class JdbcDecode {
     }
 
     /** {@link #decode(Object, ExecutionPlan.Column, DatabaseConnector.Decoding)} with {@code c}'s slot kind
-     *  {@code kind} already read. */
-    private static @com.legend.base.Nullable Object decode(@com.legend.base.Nullable Object v, ExecutionPlan.Column c,
+     *  {@code kind} already read (a reader's: this class's, and {@code DuckDbDecode}'s). */
+    static @com.legend.base.Nullable Object decode(@com.legend.base.Nullable Object v, ExecutionPlan.Column c,
             Kind kind, DatabaseConnector.Decoding driver) throws SQLException {
         if (v == null) {
             return null;
@@ -468,6 +480,9 @@ final class JdbcDecode {
         if (v instanceof String s) {
             return s;
         }
+        if (v instanceof JsonText j) {
+            return j.text();
+        }
         if (v instanceof byte[] b) {
             return new String(b, StandardCharsets.UTF_8);
         }
@@ -483,7 +498,7 @@ final class JdbcDecode {
         // a driver's Array, or a list inside ClickHouse's Tuple, which its driver hands as a java.util.List (channel
         // B's testHeadComplex and testFirstComplex, 2026-10-20)
         Object[] items = v instanceof java.sql.Array a ? (Object[]) a.getArray()
-                : v instanceof List<?> l ? l.toArray() : null;
+                : v instanceof List<?> l ? l.toArray() : v instanceof Items i ? i.items().toArray() : null;
         if (items != null) {
             List<Object> out = new ArrayList<>(items.length);
             for (Object item : items) {
@@ -664,8 +679,15 @@ final class JdbcDecode {
                 }
                 yield out;
             }
+            case Items i -> {
+                List<Object> out = new ArrayList<>(i.items().size());
+                for (Object item : i.items()) {
+                    out.add(decode(item, c, driver));
+                }
+                yield out;
+            }
             default -> {
-                String json = DriverCells.jsonTextOf(v);
+                String json = v instanceof JsonText j ? j.text() : DriverCells.jsonTextOf(v);
                 if (json == null) {
                     throw refused(v, c);
                 }

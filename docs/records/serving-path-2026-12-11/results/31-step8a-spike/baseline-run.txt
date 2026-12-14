@@ -1,0 +1,66 @@
+Starting local Bazel server (9.3.3) and connecting to it...
+WARNING: ignoring _JAVA_OPTIONS in environment.
+WARNING: ignoring JAVA_TOOL_OPTIONS in environment.
+INFO: Invocation ID: ef5ea758-305d-4c0d-91e7-9dc1856e9615
+Computing main repo mapping: 
+Computing main repo mapping: 
+Loading: 
+Loading: 2 packages loaded
+Analyzing: 5 targets (7 packages loaded, 6 targets configured)
+Analyzing: 5 targets (7 packages loaded, 6 targets configured)
+
+Analyzing: 5 targets (116 packages loaded, 418 targets configured)
+
+Analyzing: 5 targets (150 packages loaded, 5130 targets configured)
+
+DEBUG: /root/.cache/bazel/_bazel_root/23c683ce09b657e8e72410edb841a184/external/toolchains_llvm+/toolchain/internal/system_module_map.bzl:88:18: WARNING: Sysroot @@toolchains_llvm++llvm+llvm_toolchain//:sysroot-components-x86_64-linux resolved to 15676 files. Consider using the `sysroot` repository rule in @toolchains_llvm//toolchain:sysroot.bzl which provides a single-file (directory) sysroot for more efficient builds.
+DEBUG: /root/.cache/bazel/_bazel_root/23c683ce09b657e8e72410edb841a184/external/toolchains_llvm+/toolchain/internal/system_module_map.bzl:88:18: WARNING: Sysroot @@toolchains_llvm++llvm+llvm_toolchain//:sysroot-components-x86_64-linux resolved to 15676 files. Consider using the `sysroot` repository rule in @toolchains_llvm//toolchain:sysroot.bzl which provides a single-file (directory) sysroot for more efficient builds.
+DEBUG: /root/.cache/bazel/_bazel_root/23c683ce09b657e8e72410edb841a184/external/rules_python+/python/private/py_executable.bzl:1595:14: 
+======================================================================
+WARNING: Target @@bazel_tools//tools/jdk:proguard_allowlister is using implicit __init__.py creation.
+  This diabolic behavior is deprecated and will be disabled by default in a
+  future release.
+  See https://github.com/bazel-contrib/rules_python/issues/2945
+
+  Ensure all __init__.py files are explicitly created and
+  added to the srcs or deps of your targets.
+
+  Disable implicit creation for your module in MODULE.bazel:
+
+    rules_python_config = use_extension("@rules_python//python/extensions:config.bzl", "config")
+    rules_python_config.explicit_init_py(default = True)
+
+  Or for a specific target by setting:
+
+    legacy_create_init = 0
+
+  Or globally with the following Bazel flag:
+
+    --incompatible_default_to_explicit_init_py
+======================================================================
+Analyzing: 5 targets (209 packages loaded, 23444 targets configured)
+[1 / 1] no actions running
+INFO: Analyzed 5 targets (209 packages loaded, 23444 targets configured).
+[202 / 206] Testing //core:arrow_scorecard_heap_test; 0s disk-cache, linux-sandbox ... (3 actions, 1 running)
+[202 / 206] Testing //core:arrow_scorecard_heap_test; 10s disk-cache, linux-sandbox ... (3 actions, 1 running)
+[202 / 206] Testing //core:arrow_scorecard_heap_test; 12s disk-cache, linux-sandbox ... (3 actions, 2 running)
+[204 / 206] 2 / 5 tests; Testing //core:arrow_scorecard_test; 1s disk-cache, linux-sandbox ... (2 actions, 1 running)
+[204 / 206] 2 / 5 tests; Testing //core:arrow_scorecard_test; 11s disk-cache, linux-sandbox ... (2 actions running)
+[205 / 206] 3 / 5 tests; Testing //core:core_tests_exec; 1s disk-cache, linux-sandbox
+[205 / 206] 3 / 5 tests; Testing //core:core_tests_exec; 11s disk-cache, linux-sandbox
+[205 / 206] 4 / 5 tests; Testing //core:core_tests_exec; 23s disk-cache, linux-sandbox
+[206 / 207] 4 / 5 tests; Testing //core:arrow_scorecard_timing_test; 1s disk-cache, linux-sandbox
+[206 / 207] 5 / 5 tests; Testing //core:arrow_scorecard_timing_test; 20s disk-cache, linux-sandbox
+INFO: Found 5 test targets...
+INFO: Elapsed time: 76.348s, Critical Path: 48.30s
+INFO: 207 processes: 147 disk cache hit, 58 internal, 4 linux-sandbox.
+INFO: Build completed successfully, 207 total actions
+//core:core_tests_server                                        (cached) PASSED in 45.3s
+//core:arrow_scorecard_heap_test                                         PASSED in 12.6s
+//core:arrow_scorecard_test                                              PASSED in 11.6s
+//core:arrow_scorecard_timing_test                                       PASSED in 20.0s
+//core:core_tests_exec                                                   PASSED in 23.8s
+
+Executed 4 out of 5 tests: 5 tests pass.
+There were tests whose specified size is too big. Use the --test_verbose_timeout_warnings command line option to see which ones these are.
+EXIT=0

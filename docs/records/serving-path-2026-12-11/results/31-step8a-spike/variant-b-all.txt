@@ -1,0 +1,84 @@
+INFO: Invocation ID: 4649bd95-58f3-4c48-9175-2fae48fac8e6
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: 23 targets (0 packages loaded, 0 targets configured)
+Analyzing: 23 targets (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed 23 targets (0 packages loaded, 21 targets configured).
+[122 / 143] 1 / 23 tests; Testing //core:core_tests_exec; 1s disk-cache, linux-sandbox ... (3 actions, 1 running)
+[122 / 143] 1 / 23 tests; Testing //core:core_tests_exec; 11s disk-cache, linux-sandbox ... (3 actions, 1 running)
+[122 / 143] 1 / 23 tests; Testing //core:core_tests_exec; 25s disk-cache, linux-sandbox ... (3 actions, 2 running)
+FAIL: //core:core_tests_exec (Exit 1) (see /root/.cache/bazel/_bazel_root/23c683ce09b657e8e72410edb841a184/execroot/_main/bazel-out/k8-fastbuild/testlogs/core/core_tests_exec/test.log)
+[123 / 143] 2 / 23 tests, 1 failed; Testing //core:core_tests_lowering; 1s disk-cache, linux-sandbox ... (3 actions, 1 running)
+[123 / 143] 2 / 23 tests, 1 failed; Testing //core:core_tests_lowering; 7s disk-cache, linux-sandbox ... (3 actions, 2 running)
+[124 / 143] 3 / 23 tests, 1 failed; Testing //core:core_tests_parser; 1s disk-cache, linux-sandbox ... (3 actions, 1 running)
+[131 / 150] 4 / 23 tests, 1 failed; Testing //core:core_tests_architecture; 0s disk-cache, linux-sandbox ... (3 actions, 1 running)
+[132 / 150] 5 / 23 tests, 1 failed; Testing //core:core_tests_lineage; 0s disk-cache, linux-sandbox ... (3 actions, 1 running)
+[133 / 150] 6 / 23 tests, 1 failed; Testing //core:core_tests_model; 1s disk-cache, linux-sandbox ... (3 actions, 1 running)
+[134 / 150] 7 / 23 tests, 1 failed; Testing //core:core_tests_planner; 0s disk-cache, linux-sandbox ... (3 actions, 1 running)
+[134 / 150] 7 / 23 tests, 1 failed; Testing //core:core_tests_planner; 11s disk-cache, linux-sandbox ... (3 actions, 1 running)
+[134 / 150] 7 / 23 tests, 1 failed; Testing //core:core_tests_planner; 15s disk-cache, linux-sandbox ... (3 actions, 2 running)
+FAIL: //core:core_tests_planner (Exit 1) (see /root/.cache/bazel/_bazel_root/23c683ce09b657e8e72410edb841a184/execroot/_main/bazel-out/k8-fastbuild/testlogs/core/core_tests_planner/test.log)
+[135 / 150] 8 / 23 tests, 2 failed; Testing //core:core_tests_protocol; 1s disk-cache, linux-sandbox ... (3 actions, 1 running)
+[135 / 150] 8 / 23 tests, 2 failed; Testing //core:core_tests_protocol; 4s disk-cache, linux-sandbox ... (3 actions, 2 running)
+[136 / 150] 9 / 23 tests, 2 failed; Testing //core:core_tests_compiler; 1s disk-cache, linux-sandbox ... (3 actions, 1 running)
+[136 / 150] 9 / 23 tests, 2 failed; Testing //core:core_tests_compiler; 7s disk-cache, linux-sandbox ... (3 actions, 2 running)
+[138 / 150] 11 / 23 tests, 2 failed; Testing //core:core_tests_platform; 0s disk-cache, linux-sandbox ... (3 actions, 1 running)
+[138 / 150] 11 / 23 tests, 2 failed; Testing //core:core_tests_platform; 1s disk-cache, linux-sandbox ... (3 actions, 2 running)
+[139 / 150] 12 / 23 tests, 2 failed; Testing //core:core_tests_setup; 1s disk-cache, linux-sandbox ... (3 actions, 1 running)
+[140 / 150] 13 / 23 tests, 2 failed; Testing //core:core_tests_ide; 0s disk-cache, linux-sandbox ... (3 actions, 2 running)
+[142 / 150] 15 / 23 tests, 2 failed; Testing //core:core_tests_builtin; 0s disk-cache, linux-sandbox ... (3 actions, 1 running)
+[142 / 150] 15 / 23 tests, 2 failed; Testing //core:core_tests_builtin; 1s disk-cache, linux-sandbox ... (3 actions, 2 running)
+[143 / 150] 16 / 23 tests, 2 failed; Testing //core:core_tests_root; 1s disk-cache, linux-sandbox ... (3 actions, 1 running)
+[143 / 150] 16 / 23 tests, 2 failed; Testing //core:core_tests_root; 11s disk-cache, linux-sandbox ... (3 actions, 1 running)
+FAIL: //core:core_tests_root (Exit 1) (see /root/.cache/bazel/_bazel_root/23c683ce09b657e8e72410edb841a184/execroot/_main/bazel-out/k8-fastbuild/testlogs/core/core_tests_root/test.log)
+[144 / 150] 17 / 23 tests, 3 failed; Testing //core:core_tests_testdatagen; 1s disk-cache, linux-sandbox ... (3 actions, 1 running)
+[144 / 150] 17 / 23 tests, 3 failed; Testing //core:core_tests_testdatagen; 2s disk-cache, linux-sandbox ... (3 actions, 2 running)
+[145 / 150] 18 / 23 tests, 3 failed; Testing //core:core_tests_integration; 1s disk-cache, linux-sandbox ... (3 actions, 1 running)
+[145 / 150] 18 / 23 tests, 3 failed; Testing //core:core_tests_integration; 11s disk-cache, linux-sandbox ... (3 actions, 1 running)
+[145 / 150] 18 / 23 tests, 3 failed; Testing //core:core_tests_integration; 41s disk-cache, linux-sandbox ... (3 actions, 1 running)
+[145 / 150] 18 / 23 tests, 3 failed; Testing //core:core_tests_integration; 55s disk-cache, linux-sandbox ... (3 actions, 2 running)
+FAIL: //core:core_tests_integration (Exit 1) (see /root/.cache/bazel/_bazel_root/23c683ce09b657e8e72410edb841a184/execroot/_main/bazel-out/k8-fastbuild/testlogs/core/core_tests_integration/test.log)
+[147 / 150] 20 / 23 tests, 4 failed; Testing //core:core_tests_normalizer; 1s disk-cache, linux-sandbox ... (3 actions, 1 running)
+[147 / 150] 20 / 23 tests, 4 failed; Testing //core:core_tests_normalizer; 2s disk-cache, linux-sandbox ... (3 actions, 2 running)
+[148 / 150] 21 / 23 tests, 4 failed; Testing //core:core_tests_sql; 1s disk-cache, linux-sandbox ... (2 actions, 1 running)
+[148 / 150] 21 / 23 tests, 4 failed; Testing //core:core_tests_sql; 11s disk-cache, linux-sandbox ... (2 actions, 1 running)
+[148 / 150] 21 / 23 tests, 4 failed; Testing //core:core_tests_sql; 13s disk-cache, linux-sandbox ... (2 actions running)
+[149 / 150] 22 / 23 tests, 4 failed; Testing //core:core_tests_resolver; 1s disk-cache, linux-sandbox
+[149 / 150] 23 / 23 tests, 4 failed; Testing //core:core_tests_resolver; 6s disk-cache, linux-sandbox
+INFO: Found 23 test targets...
+INFO: Elapsed time: 169.796s, Critical Path: 70.97s
+INFO: 149 processes: 1 action cache hit, 13 disk cache hit, 106 internal, 22 linux-sandbox, 8 worker.
+INFO: Build completed, 4 tests FAILED, 149 total actions
+//core:core_tests_server                                        (cached) PASSED in 38.6s
+//core:core_tests_architecture                                           PASSED in 1.6s
+//core:core_tests_builtin                                                PASSED in 1.3s
+//core:core_tests_cache                                                  PASSED in 0.9s
+//core:core_tests_compiler                                               PASSED in 7.0s
+//core:core_tests_ide                                                    PASSED in 1.0s
+//core:core_tests_lexer                                                  PASSED in 0.9s
+//core:core_tests_lineage                                                PASSED in 1.0s
+//core:core_tests_lowering                                               PASSED in 7.4s
+//core:core_tests_model                                                  PASSED in 1.9s
+//core:core_tests_normalizer                                             PASSED in 2.8s
+//core:core_tests_parser                                                 PASSED in 2.0s
+//core:core_tests_platform                                               PASSED in 1.7s
+//core:core_tests_protocol                                               PASSED in 4.5s
+//core:core_tests_resolver                                               PASSED in 6.3s
+//core:core_tests_setup                                                  PASSED in 2.4s
+//core:core_tests_sql                                                    PASSED in 13.4s
+//core:core_tests_testdatagen                                            PASSED in 2.7s
+//core:core_tests_testing                                                PASSED in 0.9s
+//core:core_tests_exec                                                   FAILED in 25.8s
+  /root/.cache/bazel/_bazel_root/23c683ce09b657e8e72410edb841a184/execroot/_main/bazel-out/k8-fastbuild/testlogs/core/core_tests_exec/test.log
+//core:core_tests_integration                                            FAILED in 55.4s
+  /root/.cache/bazel/_bazel_root/23c683ce09b657e8e72410edb841a184/execroot/_main/bazel-out/k8-fastbuild/testlogs/core/core_tests_integration/test.log
+//core:core_tests_planner                                                FAILED in 15.5s
+  /root/.cache/bazel/_bazel_root/23c683ce09b657e8e72410edb841a184/execroot/_main/bazel-out/k8-fastbuild/testlogs/core/core_tests_planner/test.log
+//core:core_tests_root                                                   FAILED in 12.8s
+  /root/.cache/bazel/_bazel_root/23c683ce09b657e8e72410edb841a184/execroot/_main/bazel-out/k8-fastbuild/testlogs/core/core_tests_root/test.log
+
+Executed 22 out of 23 tests: 19 tests pass and 4 fail locally.
+There were tests whose specified size is too big. Use the --test_verbose_timeout_warnings command line option to see which ones these are.
+EXIT=3

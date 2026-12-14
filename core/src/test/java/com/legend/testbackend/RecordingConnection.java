@@ -33,8 +33,17 @@ public final class RecordingConnection {
     private RecordingConnection() {
     }
 
-    /** {@code connection}, each statement sent on it appended to {@code into}. */
+    /** {@code connection}, each statement sent on it appended to {@code into}. Where its database keeps its own log of
+     *  them (DuckDB read through its C library, the serving path's step 8, 2026-12-14: {@link TestBackends#ownRecording})
+     *  the statements are read from it: the product's session reads that database through its library, beside this
+     *  connection's JDBC, and both run every statement on the one connection, whose log sees each; the JDBC here then
+     *  records none itself, so that none is recorded twice. */
     public static Connection wrap(Connection connection, List<String> into) {
+        Connection own = TestBackends.ownRecording(connection, into, c -> proxy(c, new java.util.ArrayList<>()));
+        return own != null ? own : proxy(connection, into);
+    }
+
+    private static Connection proxy(Connection connection, List<String> into) {
         Connection[] recording = {null};
         recording[0] = (Connection) Proxy.newProxyInstance(RecordingConnection.class.getClassLoader(),
                 new Class<?>[] {Connection.class}, (proxy, method, args) -> {

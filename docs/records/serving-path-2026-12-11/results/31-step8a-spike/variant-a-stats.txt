@@ -1,0 +1,23 @@
+core_tests_architecture ok=1 failed=0 no C open
+core_tests_builtin ok=39 failed=0 no C open
+core_tests_cache ok=21 failed=0 no C open
+core_tests_compiler ok=683 failed=0 no C open
+core_tests_exec ok=263 failed=2 opens=235 statements=660 rows=1435947 overlaps=0 
+core_tests_ide ok=55 failed=0 no C open
+core_tests_integration ok=1985 failed=0 opens=1 statements=1488 rows=724 overlaps=0 
+core_tests_lexer ok=36 failed=0 no C open
+core_tests_lineage ok=3 failed=0 no C open
+core_tests_lowering ok=247 failed=0 opens=2 statements=22 rows=5 overlaps=0 
+core_tests_model ok=15 failed=0 no C open
+core_tests_normalizer ok=153 failed=0 no C open
+core_tests_parser ok=456 failed=0 no C open
+core_tests_planner ok=136 failed=0 opens=1 statements=12 rows=8 overlaps=0 
+core_tests_platform ok=24 failed=0 no C open
+core_tests_protocol ok=615 failed=0 no C open
+core_tests_resolver ok=201 failed=0 no C open
+core_tests_root ok=134 failed=0 opens=2 statements=7 rows=0 overlaps=0 
+core_tests_server ok=135 failed=0 opens=79 statements=358 rows=497734 overlaps=0 
+core_tests_setup ok=17 failed=0 no C open
+core_tests_sql ok=296 failed=0 no C open
+core_tests_testdatagen ok=18 failed=0 no C open
+core_tests_testing ok=5 failed=0 no C open

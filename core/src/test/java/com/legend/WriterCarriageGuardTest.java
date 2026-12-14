@@ -282,6 +282,22 @@ class WriterCarriageGuardTest {
                     // text tests of the plan's slot and Pure type names (DECIMAL(p,s), Decimal(p,s)), never a cell
                     Map.entry("startsWith(\"\")", 2),
                     Map.entry("endsWith(\"\")", 1))),
+            // DuckDB's carriers read from its vectors through its C library (the serving path's step 8, PR #276,
+            // 2026-12-14), each the conversion DuckDB's JDBC driver made before it: a DECIMAL from its unscaled
+            // integer and its type's scale (BigDecimal.valueOf x3, new BigDecimal x1 for a HUGEINT's; scale x6, the
+            // type's declared scale read); a TIMESTAMP_MS/_NS/microsecond count as its seconds and nanoseconds
+            // (Math.floorDiv and floorMod, x6); a union's tag as the int it is (intValue)
+            Map.entry("DuckDbDecode.java", Map.ofEntries(
+                    Map.entry("BigDecimal.valueOf", 3),
+                    Map.entry("new BigDecimal", 1),
+                    Map.entry("scale", 6),
+                    Map.entry("Math.", 6),
+                    Map.entry("intValue", 1))),
+            // a parameter bound through DuckDB's C library (the serving path's step 8, 2026-12-14): a date as its epoch
+            // day and a date-time as its epoch microseconds, an overflow refused (Math.toIntExact x2, addExact,
+            // multiplyExact); a list parameter's date-time finer than its database keeps refused, never cut (S181), and
+            // a date-time's microseconds (getNano x2)
+            Map.entry("DuckDbStatements.java", Map.of("Math.", 4, "getNano", 2)),
             Map.entry("MongoDbDecode.java", Map.ofEntries(
                     // MongoDB's carriers (a BSON number as its slot's carrier; Decimal128 as its exact decimal, its
                     // integral form as its integer; a negative zero's sign read, negate)
@@ -311,6 +327,10 @@ class WriterCarriageGuardTest {
             Map.entry("RaisedErrors.java", Map.of("Integer.parseInt", 2)),
             // a list parameter's date-time finer than its database keeps refused, never cut (S181)
             Map.entry("JdbcStatements.java", Map.of("getNano", 1)),
+            // the pool's wait for a connection given back: the lesser of what is left of the busy wait and one step, a
+            // wait's length, never a cell (the serving path's step 6, the pool for server databases, PR #276,
+            // 2026-12-13)
+            Map.entry("Keeper.java", Map.of("Math.", 1)),
             // a date-time parameter finer than milliseconds refused (S181) (Integer.parseInt x1 GONE 2026-11-12: the
             // server's version check deleted by the C final audit's J3)
             Map.entry("MongoDbStatements.java", Map.of("getNano", 1)),
