@@ -3,11 +3,10 @@
 
 package com.legend.exec;
 
-import com.legend.executionplan.ExecutionPlan;
 import com.legend.executionplan.PlannedSql;
-import com.legend.model.AuthenticationSpec;
 import com.legend.model.ConnectionDefinition;
-import com.legend.model.ConnectionSpecification;
+import com.legend.testbackend.TestBackend;
+import com.legend.testbackend.TestBackends;
 import com.legend.testing.EmbeddedPostgres;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -19,31 +18,37 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * A SERVER DATABASE'S POOL (the serving path's step 6, pooling; PR #276): the keeper's connections to a PostgreSQL
- * database a connection declares, on the cases the pool trial ran HikariCP and a pool of lite's own against
- * (2026-12-13, docs/records/serving-path-2026-12-11/results/29): a connection given back with a setting changed, a
- * temporary table and a transaction open is lent again as a fresh one's (HikariCP's kept the setting and the table);
- * one the server killed is not lent; a full pool answers busy after its wait; one past its lifetime or idle past the
- * idle close is closed. Each test its own database, so its own pool (a pool is the URL's).
+ * A SERVER DATABASE'S POOL (the serving path's step 6, pooling; PR #276; the user, 2026-12-13, "Yes": a connection set
+ * up once as it is opened, and no reset): the keeper's connections to a PostgreSQL database a connection declares. A
+ * connection is set up by its target's session statements (the time zone) once, as it is opened, and the setup holds
+ * for its life, a rollback included; a request leaves nothing on it but what its transaction held, which its end takes
+ * back, so lite's own query leaves the connection as it was lent; one a program sent its own SQL on is closed; the
+ * driver's statements prepared on the server stay prepared for the next request; one the server killed is not lent; a
+ * full pool answers busy after its wait; one past its lifetime or idle past the idle close is closed. Each test its own
+ * database, so its own pool (a pool is the URL's and its setup's), but the one that runs lite's query.
  */
 class ServerPoolPostgresTest {
 
     private static final AtomicInteger DATABASES = new AtomicInteger();
 
-    /** The release Postgres's dialect declares, as a plan's target carries it. */
-    private static final List<PlannedSql> RELEASE = PlannedSql.allFromPlan(
-            com.legend.database.Databases.dialect(ConnectionDefinition.DatabaseType.Postgres).release());
+    /** The session statements Postgres's dialect declares, as a plan's target carries them: a pooled connection's
+     *  setup. */
+    private static final List<PlannedSql> OPENING = PlannedSql.allFromPlan(
+            com.legend.database.Databases.dialect(ConnectionDefinition.DatabaseType.Postgres).sessionSetup());
+
+    /** A connection as it was opened: auto-commit, the setup's setting and the driver's own, no temporary table. */
+    private static final String AS_OPENED = "autocommit true; settings set TimeZone,application_name; temporary tables 0";
 
     private Keeper.Limits was = Keeper.limits();
 
@@ -63,7 +68,7 @@ class ServerPoolPostgresTest {
     }
 
     private static Sessions.Session borrow(String url) throws SQLException {
-        return Sessions.pooled(url, PostgresConnector.INSTANCE, RELEASE);
+        return Sessions.pooled(url, PostgresConnector.INSTANCE, OPENING);
     }
 
     private static int backend(Connection c) throws SQLException {
@@ -80,59 +85,157 @@ class ServerPoolPostgresTest {
         }
     }
 
-    @Test
-    void postgresDeclaresItsReleaseAndADeclaredServersTargetCarriesIt() {
-        assertEquals(List.of("DISCARD ALL"),
-                com.legend.database.Databases.dialect(ConnectionDefinition.DatabaseType.Postgres).release());
-        ExecutionPlan.Database declared = new ExecutionPlan.Database.Declared(com.legend.planner.ConnectionPlans.of(
-                new ConnectionDefinition("store::Conn", "store::DB", ConnectionDefinition.DatabaseType.Postgres,
-                        new ConnectionSpecification.StaticDatasource("127.0.0.1", 5432, "db"),
-                        new AuthenticationSpec.TestAuth())), null);
-        ExecutionPlan.Target target = com.legend.planner.Targets.of(declared,
-                com.legend.database.Databases.dialect(ConnectionDefinition.DatabaseType.Postgres));
-        assertEquals(List.of("DISCARD ALL"), target.release());
-        // the plan's JSON keeps it
-        ExecutionPlan.Target read = com.legend.executionplan.PlanJson.targetOf((com.legend.json.Json.Obj)
-                com.legend.json.Json.parse(com.legend.json.Json.toCompact(
-                        com.legend.executionplan.PlanJson.targetJson(target))));
-        assertEquals(List.of("DISCARD ALL"), read.release());
+    private static void run(Connection c, String statement) throws SQLException {
+        try (Statement st = c.createStatement()) {
+            st.execute(statement);
+        }
+    }
+
+    /** What a request may leave on a connection, read: auto-commit, the settings changed in the session (none but
+     *  the setup's, and the driver's own name, which PgJDBC sets with a {@code SET} of its own as it connects, where it
+     *  is not told the server is 9.0 or later), and the session's temporary tables. */
+    private static String leftOn(Connection c) throws SQLException {
+        return "autocommit " + c.getAutoCommit()
+                + "; settings set " + one(c, "SELECT coalesce(string_agg(name, ',' ORDER BY name), '') FROM pg_settings"
+                        + " WHERE source = 'session'")
+                + "; temporary tables " + one(c, "SELECT count(*) FROM pg_class"
+                        + " WHERE relnamespace = pg_my_temp_schema()");
     }
 
     @Test
-    void aConnectionGivenBackIsLentAgain_leftAsAFreshOnes() throws SQLException {
+    void aConnectionIsSetUpOnceAsItOpens_andTheSetupHoldsForItsLife() throws SQLException {
+        assertEquals(List.of("SET TimeZone='UTC'"), OPENING.stream().map(PlannedSql::text).toList());
         String url = database();
+        long setUps = StatementOrigin.counted(StatementOrigin.SESSION);
         int first;
         try (Sessions.Session b = borrow(url)) {
             Connection c = b.connection();
             first = backend(c);
-            try (Statement st = c.createStatement()) {
-                st.execute("SET statement_timeout = 1234");
-                st.execute("CREATE TEMPORARY TABLE leftover(x int)");
-            }
+            assertTrue(b.state().openedWith(List.of("SET TimeZone='UTC'")), "the runner sends it no more");
+            assertEquals("UTC", one(c, "SHOW TimeZone"));
+            // a rollback keeps it: it was set outside any transaction
             c.setAutoCommit(false);
+            run(c, "SET LOCAL statement_timeout = 1234");
+            c.rollback();
+            c.setAutoCommit(true);
+            assertEquals("UTC", one(c, "SHOW TimeZone"));
+        }
+        try (Sessions.Session b = borrow(url)) {
+            Connection c = b.connection();
+            assertEquals(first, backend(c), "the same connection, lent again");
+            assertEquals("UTC", one(c, "SHOW TimeZone"));
+            assertEquals(AS_OPENED, leftOn(c));
+        }
+        assertEquals(setUps + 1, StatementOrigin.counted(StatementOrigin.SESSION),
+                "one setup for the connection, two requests on it");
+    }
+
+    @Test
+    void aConnectionGivenBackHasItsTransactionEnded() throws SQLException {
+        String url = database();
+        try (Sessions.Session b = borrow(url)) {
+            Connection c = b.connection();
             try (Statement st = c.createStatement()) {
-                st.execute("INSERT INTO leftover VALUES (1)");
+                st.execute("CREATE TABLE kept_rows(x int)");
+                c.setAutoCommit(false);
+                st.execute("INSERT INTO kept_rows VALUES (1)");
             }
             // given back with its transaction open
         }
         assertEquals(1, Keeper.pooled(url));
         try (Sessions.Session b = borrow(url)) {
             Connection c = b.connection();
-            assertEquals(first, backend(c), "the same connection, lent again");
-            assertTrue(c.getAutoCommit());
-            assertEquals("0", one(c, "SHOW statement_timeout"));
-            assertNull(one(c, "SELECT to_regclass('pg_temp.leftover')::text"));
+            assertEquals("0", one(c, "SELECT count(*) FROM kept_rows"), "the open transaction rolled back");
+            assertEquals(AS_OPENED, leftOn(c));
         }
     }
 
-    /** The driver's own cache of the statements it prepared on the server is dropped with them: a statement prepared
-     *  past the driver's threshold (five uses) before the release is prepared again after it, not run by a name the
-     *  server no longer has. */
+    /** A program's own SQL (executeInDb's script) may leave anything on its connection: it is closed, not lent again
+     *  (the user, 2026-12-13: "it's okay if executeInDb is special case"). */
     @Test
-    void aStatementPreparedOnTheServerBeforeTheReleaseRunsAfterIt() throws SQLException {
+    void aConnectionAProgramSentItsOwnSqlOnIsClosed() throws SQLException {
+        String url = database();
+        int first;
+        try (Sessions.Session b = borrow(url)) {
+            first = backend(b.connection());
+            b.state().programsOwnSqlSent();
+            run(b.connection(), "SET statement_timeout = 1234");
+        }
+        assertEquals(0, Keeper.pooled(url));
+        try (Sessions.Session b = borrow(url)) {
+            assertNotEquals(first, backend(b.connection()));
+            assertEquals("0", one(b.connection(), "SHOW statement_timeout"));
+        }
+    }
+
+    /** Lite's own query, run as the server runs it (on the connection the runtime declares, from the pool), leaves its
+     *  connection as it was lent: only the setup on it, no transaction, no temporary table; and a second query on it
+     *  sends no setup. */
+    @Test
+    void litesOwnQueryLeavesNothingOnItsConnectionButItsSetup() throws Exception {
+        TestBackend postgres = TestBackends.of(ConnectionDefinition.DatabaseType.Postgres);
+        loginRole(postgres);
+        String model = """
+                ###Relational
+                Database store::PgDB ( Table T ( ID INTEGER PRIMARY KEY ) )
+
+                ###Connection
+                RelationalDatabaseConnection store::PgConn {
+                    %s
+                }
+
+                ###Runtime
+                Runtime test::PgRuntime {
+                    mappings: [ ];
+                    connections: [ store::PgDB: [ environment: store::PgConn ] ];
+                }
+                """.formatted(postgres.connectionBody());
+        Set<String> before = new HashSet<>(Keeper.pooledUrls());
+        String answered = com.legend.testing.Lean.service(model, "#SQL{select 41 + 1 as answer}#", "test::PgRuntime")
+                .rows().toString();
+        assertEquals("[[42]]", answered);
+        Set<String> urls = new HashSet<>(Keeper.pooledUrls());
+        urls.removeAll(before);
+        assertEquals(1, urls.size(), "the query's connection pooled: " + urls);
+        String url = urls.iterator().next();
+        long setUps = StatementOrigin.counted(StatementOrigin.SESSION);
+        assertEquals("[[42]]", com.legend.testing.Lean.service(model, "#SQL{select 41 + 1 as answer}#",
+                "test::PgRuntime").rows().toString());
+        assertEquals(setUps, StatementOrigin.counted(StatementOrigin.SESSION), "no setup sent on a pooled connection");
+        assertEquals(1, Keeper.pooled(url));
+        try (Sessions.Session b = borrow(url)) {
+            assertEquals(AS_OPENED, leftOn(b.connection()));
+        }
+    }
+
+    /** The arm's connection sends no user, so the driver logs in as the operating-system account: a login role for it
+     *  on the test's own server (PostgresArmTest's). */
+    private static void loginRole(TestBackend postgres) throws SQLException {
+        String account = System.getProperty("user.name");
+        try (Connection admin = postgres.open();
+                PreparedStatement exists = admin.prepareStatement("SELECT 1 FROM pg_roles WHERE rolname = ?")) {
+            exists.setString(1, account);
+            try (ResultSet r = exists.executeQuery()) {
+                if (!r.next()) {
+                    try (Statement create = admin.createStatement()) {
+                        create.execute("CREATE ROLE \"" + account.replace("\"", "\"\"") + "\" LOGIN");
+                    }
+                }
+            }
+        }
+    }
+
+    /** The driver's statements prepared on the server (past its threshold, five uses) stay prepared on the connection
+     *  for the next request: nothing resets them. */
+    @Test
+    void aStatementPreparedOnTheServerStaysPreparedForTheNextRequest() throws SQLException {
         String url = database();
         for (int round = 0; round < 2; round++) {
             try (Sessions.Session b = borrow(url)) {
+                if (round == 1) {
+                    assertTrue(Integer.parseInt(one(b.connection(), "SELECT count(*) FROM pg_prepared_statements"
+                            + " WHERE statement LIKE '%::int + 1%'")) > 0, "prepared by the request before");
+                }
                 for (int i = 0; i < 10; i++) {
                     try (PreparedStatement ps = b.connection().prepareStatement("SELECT ?::int + 1")) {
                         ps.setInt(1, i);
@@ -161,7 +264,7 @@ class ServerPoolPostgresTest {
         Thread.sleep(700);   // past the half second a connection given back is lent without asking
         try (Sessions.Session b = borrow(url)) {
             assertNotEquals(killed, backend(b.connection()));
-            assertEquals("1", one(b.connection(), "SELECT 1"));
+            assertEquals("UTC", one(b.connection(), "SHOW TimeZone"), "the new one set up as it opened");
         }
         assertEquals(1, Keeper.pooled(url), "the dead one closed, one open");
     }
@@ -211,26 +314,27 @@ class ServerPoolPostgresTest {
         assertEquals(0, Keeper.pooled(url));
     }
 
-    /** A session the platform opens on a declared server whose target declares a release takes its connection from the
-     *  pool and gives it back when it closes; one whose target declares none opens its own and closes it. */
+    /** A session the platform opens on a declared PostgreSQL server takes its connection from the pool, set up by its
+     *  target's session statements, and gives it back when it closes; two setups never share a pool. */
     @Test
-    void aSessionOnADeclaredServerIsPooledWhereItsTargetDeclaresARelease() throws SQLException {
+    void aSessionOnADeclaredServerIsPooledAndSetUpByItsTarget() throws SQLException {
+        assertTrue(PostgresConnector.INSTANCE.pooled());
+        assertTrue(!PostgresConnector.INSTANCE.serverAccess().isEmpty(), "Postgres's login is bounded");
         String url = database();
         Sessions.Opening.Url opening = new Sessions.Opening.Url(url);
         int first;
-        try (Sessions.Session s = Sessions.open(opening, PostgresConnector.INSTANCE, null, false, RELEASE)) {
+        try (Sessions.Session s = Sessions.open(opening, PostgresConnector.INSTANCE, null, false, OPENING)) {
             first = backend(s.connection());
         }
-        try (Sessions.Session s = Sessions.open(opening, PostgresConnector.INSTANCE, null, false, RELEASE)) {
+        try (Sessions.Session s = Sessions.open(opening, PostgresConnector.INSTANCE, null, false, OPENING)) {
             assertEquals(first, backend(s.connection()));
         }
         assertEquals(1, Keeper.pooled(url));
-        Connection own;
-        try (Sessions.Session s = Sessions.open(opening, PostgresConnector.INSTANCE, null, false, List.of())) {
-            own = s.connection();
-            assertNotEquals(first, backend(own));
+        try (Sessions.Session s = Sessions.open(opening, PostgresConnector.INSTANCE, null, false,
+                PlannedSql.allFromPlan(List.of("SET TimeZone='Asia/Tokyo'")))) {
+            assertNotEquals(first, backend(s.connection()), "another setup, another pool");
+            assertEquals("Asia/Tokyo", one(s.connection(), "SHOW TimeZone"));
         }
-        assertTrue(own.isClosed(), "a session not pooled closes its connection");
-        assertFalse(PostgresConnector.INSTANCE.serverAccess().isEmpty(), "Postgres's login is bounded");
+        assertEquals(2, Keeper.pooled(url));
     }
 }

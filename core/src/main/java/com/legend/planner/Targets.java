@@ -24,7 +24,7 @@ public final class Targets {
     public static ExecutionPlan.Target of(ExecutionPlan.Database database, com.legend.sql.dialect.SqlDialect dialect,
             List<ExecutionPlan.Load> loads) {
         return new ExecutionPlan.Target(database, dialect.sessionSetup(), loads, readBack(dialect),
-                settings(database, dialect), transaction(dialect), release(database, dialect));
+                settings(database, dialect), transaction(dialect));
     }
 
     /** The settings {@code database}'s target declares: the dialect's, where the platform MAKES the database (its own
@@ -70,7 +70,7 @@ public final class Targets {
             session.addAll(dialect.repeatableSessionSetup());
         }
         return new ExecutionPlan.Target(database, session, List.of(), readBack(dialect), settings(database, dialect),
-                transaction(dialect), release(database, dialect));
+                transaction(dialect));
     }
 
     /** {@code database}'s target as {@code dialect} writes it, with no load. */
@@ -92,12 +92,6 @@ public final class Targets {
                 com.legend.sql.dialect.HostOperations.of(dialect).transaction();
         return spelled == null ? null
                 : new ExecutionPlan.Transaction(spelled.begin(), spelled.commit(), spelled.rollback());
-    }
-
-    /** The release {@code dialect} declares for a pooled connection to {@code database} ({@code SqlDialect.release}): a
-     *  database a connection declares on a server; none for one this process makes, which is never pooled. */
-    static List<String> release(ExecutionPlan.Database database, com.legend.sql.dialect.SqlDialect dialect) {
-        return madeInProcess(database) ? List.of() : dialect.release();
     }
 
     /** The read-back {@code dialect} declares, as plan data; null where its database's errors carry a raise. */

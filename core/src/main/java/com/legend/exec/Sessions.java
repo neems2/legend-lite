@@ -697,12 +697,13 @@ public final class Sessions {
     /** {@link #open(Opening.Url, DatabaseConnector, ExecutionPlan.DatabaseSettings)} for a session that reads, or one
      *  that {@code writes}: where the connector keeps its files ({@link DatabaseConnector#keepsFiles}, the serving
      *  path's D27), a session on the file held open across sessions ({@link Keeper}), read-only where it only
-     *  reads; where the target declares how a connection is released ({@code release}, the plan's: the serving path's
-     *  step 6, pooling), a connection from the server database's pool ({@link Keeper#borrow}), given back released when
-     *  the session closes; else a connection opened for this session alone. */
+     *  reads; where the connector's connections are pooled ({@link DatabaseConnector#pooled}: the serving path's step
+     *  6, pooling), a connection from the server database's pool ({@link Keeper#borrow}), set up by {@code opening},
+     *  its target's session statements, as it was opened, and given back when the session closes; else a connection
+     *  opened for this session alone, on which the target's session statements run as before. */
     static Session open(Opening.Url url, DatabaseConnector connector,
             com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings, boolean writes,
-            java.util.List<com.legend.executionplan.PlannedSql> release) {
+            java.util.List<com.legend.executionplan.PlannedSql> opening) {
         com.legend.base.RunScope.opening("a session opened");
         if (settings != null && !settings.theDatabasesOwn()) {
             throw new IllegalStateException("a " + connector.type() + " database a connection declares is opened as"
@@ -715,8 +716,8 @@ public final class Sessions {
                 session.state().settingsHeld(settings);
                 return session;
             }
-            if (!release.isEmpty()) {
-                Session session = pooled(url.url(), connector, release);
+            if (connector.pooled()) {
+                Session session = pooled(url.url(), connector, opening);
                 session.state().settingsHeld(settings);
                 return session;
             }
@@ -765,28 +766,53 @@ public final class Sessions {
     }
 
     /** A session on a connection from the pool of the server database {@code url} reaches ({@link Keeper#borrow}),
-     *  given back released by {@code release}, its target's, when the session closes. Never with no release: a target
-     *  that declares none is not pooled. */
+     *  among those opened with {@code opening}: one the pool opens is set up by them as it is opened, outside any
+     *  transaction, so they hold for its life and are not sent on it again ({@link SessionState#openedWith}). */
     static Session pooled(String url, DatabaseConnector connector,
-            java.util.List<com.legend.executionplan.PlannedSql> release) throws SQLException {
-        if (release.isEmpty()) {
-            throw new IllegalArgumentException("a server database's connection is pooled only where its target declares"
-                    + " how one is released: none for " + url);
+            java.util.List<com.legend.executionplan.PlannedSql> opening) throws SQLException {
+        java.util.List<String> texts = opening.stream().map(com.legend.executionplan.PlannedSql::text).toList();
+        Session session = new OnPooled(Keeper.borrow(url, texts, () -> openedForPool(url, connector, opening)));
+        session.state().connectionOpenedWith(texts);
+        return session;
+    }
+
+    /** A connection to {@code url} opened with {@code connector}'s properties ({@link DatabaseConnector#serverAccess})
+     *  and set up by {@code opening} as it is opened ({@link JdbcStatements#setUp}), or closed where that failed. */
+    private static Connection openedForPool(String url, DatabaseConnector connector,
+            java.util.List<com.legend.executionplan.PlannedSql> opening) throws SQLException {
+        Connection made = DriverManager.getConnection(url, connector.serverAccess());
+        boolean setUp = false;
+        try {
+            JdbcStatements.setUp(made, opening);
+            setUp = true;
+            return made;
+        } finally {
+            if (!setUp) {
+                closeAfterFailure(made);
+            }
         }
-        return new OnPooled(Keeper.borrow(url, connector), release);
+    }
+
+    /** {@code made}, whose setup failed, closed; the setup's failure is the one thrown, a close's dropped. */
+    private static void closeAfterFailure(Connection made) {
+        try {
+            made.close();
+        } catch (SQLException e) {
+            // the setup's failure is thrown on; a connection that will not close is the driver's to drop
+        }
     }
 
     /** A session on a server database's pooled connection (the serving path's step 6, pooling; {@link Keeper#borrow}):
-     *  its state its own, as a fresh connection's (the target's session statements are sent again on it, as on one
-     *  opened), and the connection given back, released, when the session closes. */
+     *  its state its own, as a fresh session's, and the connection given back when the session closes: its open
+     *  transaction rolled back ({@link JdbcStatements#endTransaction}), and nothing else sent, since a request leaves
+     *  nothing on it but its transaction; closed instead where that failed, or where a program sent SQL of its own on
+     *  it ({@link SessionState#sentProgramsOwnSql}). */
     private static final class OnPooled extends Session {
         private final Keeper.Borrowed borrowed;
-        private final java.util.List<com.legend.executionplan.PlannedSql> release;
         private final Jdbc session;
 
-        OnPooled(Keeper.Borrowed borrowed, java.util.List<com.legend.executionplan.PlannedSql> release) {
+        OnPooled(Keeper.Borrowed borrowed) {
             this.borrowed = borrowed;
-            this.release = release;
             this.session = new Jdbc(borrowed.connection(), false, null);
         }
 
@@ -805,20 +831,19 @@ public final class Sessions {
             return session.state();
         }
 
-        /** The connection rolled back and released ({@link JdbcStatements#release}), then given back to be kept;
-         *  given back to be closed where that failed (a connection gone dead, a database restarted). An unchecked
-         *  failure of the release closes it too, its place freed, and is thrown on. */
+        /** The connection's transaction ended, then the connection given back to be kept; given back to be closed
+         *  where that failed (a connection gone dead, a database restarted) or a program's own SQL ran on it. */
         @Override
         public void close() {
-            boolean released = false;
+            boolean ended = false;
             try {
-                JdbcStatements.release(borrowed.connection(), release);
-                released = true;
+                JdbcStatements.endTransaction(borrowed.connection());
+                ended = true;
             } catch (SQLException e) {
-                // not left as a fresh connection's: never lent again (dropped, as a close's failure is: the product
-                // writes no log of its own, and the next request opens another)
+                // not as it was lent: never lent again (dropped, as a close's failure is: the product writes no log of
+                // its own, and the next request opens another)
             } finally {
-                borrowed.giveBack(released);
+                borrowed.giveBack(ended && !state().sentProgramsOwnSql());
             }
         }
     }

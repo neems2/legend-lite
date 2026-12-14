@@ -650,20 +650,39 @@ final class Keeper {
     // ---------------------------------------------------------------------------------------------- the connections
 
     /**
-     * Each server database's pool, by its URL (the serving path's step 6, pooling; PR #276): the connections a database
-     * a connection declares on a server is reached by, kept open between requests where its target declares how one is
-     * left as a fresh connection's ({@code ExecutionPlan.Target#release}: PostgreSQL's {@code DISCARD ALL}). Opening one
-     * costs a request about five round trips, seven with TLS, against one for a query on a connection open already
-     * (HOMEWORK.md 26: 5.54 ms locally). The rules are HikariCP's, read in its 7.0.2 sources (2026-12-13), and the cases
-     * the pool trial ran against it (results/29): a connection idle more than {@link #ALIVE_WITHOUT_CHECK} is asked
-     * whether it is alive before it is lent (the database restarted, the connection killed: a dead one is closed and
-     * another taken or opened); one given back has been rolled back and released by its session before it is kept,
-     * and is closed where that failed (a dead one); one past its {@link Limits#lifetime} is closed when it comes back; a request waits for one
-     * at most {@link Limits#busy} while all of the pool's are lent, then is answered busy, its wait stopped with its run
-     * as every wait here is; the sweep closes one idle past {@link Limits#idle}. No thread of its own: the keeper's one
+     * Each server database's pool (the serving path's step 6, pooling; PR #276), by the database's URL and the
+     * statements a connection to it is opened with ({@link PoolKey}): the connections a server database a connection
+     * declares is reached by, kept open between requests. Opening one costs a request about five round trips, seven
+     * with TLS, against one for a query on a connection open already (HOMEWORK.md 26: 5.54 ms locally). A connection is
+     * set up once, as it is opened (its target's session statements: PostgreSQL's time zone), and a request leaves
+     * nothing on it but what its transaction held, which its end takes back: so one is given back as it was lent, and
+     * none is reset (the user, 2026-12-13, "Yes", to the connection set up as it is opened and no reset; until then
+     * each was reset by the plan's {@code DISCARD ALL}, which also undid its setup). The rules are HikariCP's, read in
+     * its 7.0.2 sources (2026-12-13), and the cases the pool trial ran against it (results/29): a connection idle more
+     * than {@link #ALIVE_WITHOUT_CHECK} is asked whether it is alive before it is lent (the database restarted, the
+     * connection killed: a dead one is closed and another taken or opened); one given back has had its transaction
+     * ended by its session, and is closed where that failed (a dead one) or where the request sent SQL of its own (a
+     * program's script); one past its {@link Limits#lifetime} is closed when it comes back; a request waits for one at
+     * most {@link Limits#busy} while all of the pool's are lent, then is answered busy, its wait stopped with its run as
+     * every wait here is; the sweep closes one idle past {@link Limits#idle}. No thread of its own: the keeper's one
      * sweep. Nothing here retries (invariant 4): an open the driver refuses is the run's failure, as it was.
      */
-    private static final ConcurrentHashMap<String, Pool> POOLS = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<PoolKey, Pool> POOLS = new ConcurrentHashMap<>();
+
+    /** A pool's key: the server database's URL and the statements each of its connections ran as it was opened. Two
+     *  targets that open a connection alike share one; any other two never lend each other's. */
+    private record PoolKey(String url, List<String> opening) {
+        PoolKey {
+            opening = List.copyOf(opening);
+        }
+    }
+
+    /** How a pool opens a connection: the borrowing session's, which sets it up as it opens it (the keeper sends no
+     *  statement). A failure leaves no connection open. */
+    @FunctionalInterface
+    interface Opener {
+        Connection open() throws SQLException;
+    }
 
     /** How long a connection given back is lent again without asking whether it is alive (HikariCP's
      *  {@code aliveBypassWindowMs}: 500 ms): one just used is, and the ask costs a round trip. */
@@ -709,8 +728,8 @@ final class Keeper {
     }
 
     /** A request's connection from a server database's pool, given back once ({@link #giveBack}). The keeper sends no
-     *  statement: the session that borrowed it releases it first (the plan's release, sent by {@code Sessions}, the
-     *  seam that sends a session's statements). */
+     *  statement: the session that borrowed it ends its transaction first ({@code Sessions}, the seam that holds a
+     *  session's connection). */
     static final class Borrowed {
         private final Pool pool;
         private final Pooled pooled;
@@ -725,13 +744,14 @@ final class Keeper {
             return pooled.connection();
         }
 
-        /** The connection given back: kept idle for the next request where it was {@code released} as a fresh one's
-         *  and its lifetime is not past; else closed, its place freed. Only the first give-back counts. */
-        void giveBack(boolean released) {
+        /** The connection given back: kept idle for the next request where it is {@code reusable} (its transaction
+         *  ended, and no SQL of the request's own sent on it) and its lifetime is not past; else closed, its place
+         *  freed. Only the first give-back counts. */
+        void giveBack(boolean reusable) {
             if (!out.compareAndSet(true, false)) {
                 return;
             }
-            if (released && !pooled.expired(System.nanoTime())) {
+            if (reusable && !pooled.expired(System.nanoTime())) {
                 pool.lock.lock();
                 try {
                     pool.idle.addFirst(new Idled(pooled, System.nanoTime()));
@@ -747,16 +767,15 @@ final class Keeper {
     }
 
     /**
-     * A connection to the server database {@code url} reaches, from its pool (only for a target that declares how one
-     * is released: {@code Sessions} borrows, and releases it before it is given back): an idle one,
+     * A connection to the server database {@code url} reaches, set up by {@code opening}, from its pool ({@link
+     * PoolKey}; {@code Sessions} borrows, and ends the connection's transaction before it is given back): an idle one,
      * the one given back last, asked first whether it is alive where it has been idle longer than
-     * {@link #ALIVE_WITHOUT_CHECK}; else one opened with {@code connector}'s properties ({@link
-     * DatabaseConnector#serverAccess}) where fewer than {@link Limits#connections} are open; else, once one comes back
-     * or is closed, that. A request waits at most {@link Limits#busy}, then is answered busy; its wait is stopped with
-     * its run.
+     * {@link #ALIVE_WITHOUT_CHECK}; else one {@code opener} opens and sets up where fewer than {@link
+     * Limits#connections} are open; else, once one comes back or is closed, that. A request waits at most {@link
+     * Limits#busy}, then is answered busy; its wait is stopped with its run.
      */
-    static Borrowed borrow(String url, DatabaseConnector connector) throws SQLException {
-        Pool pool = POOLS.computeIfAbsent(url, u -> new Pool());
+    static Borrowed borrow(String url, List<String> opening, Opener opener) throws SQLException {
+        Pool pool = POOLS.computeIfAbsent(new PoolKey(url, opening), k -> new Pool());
         sweeping();
         com.legend.base.@com.legend.base.Nullable RunControl control = com.legend.base.RunScope.waitControl();
         Limits limits = LIMITS.get();
@@ -767,7 +786,7 @@ final class Keeper {
                 // a place of the pool's taken: this request opens the connection, outside the pool's lock
                 boolean opened = false;
                 try {
-                    Connection made = DriverManager.getConnection(url, connector.serverAccess());
+                    Connection made = opener.open();
                     opened = true;
                     return new Borrowed(pool, new Pooled(made, System.nanoTime(), limits.lifetime().toNanos()));
                 } finally {
@@ -867,12 +886,29 @@ final class Keeper {
         }
     }
 
-    /** How many connections the pool for {@code url} holds open, lent and idle together; 0 for none: a test's. */
-    static int pooled(String url) {
-        Pool pool = POOLS.get(url);
-        if (pool == null) {
-            return 0;
+    /** The URLs of the server databases with a pool: a test's. */
+    static java.util.Set<String> pooledUrls() {
+        java.util.Set<String> urls = new java.util.TreeSet<>();
+        for (PoolKey key : POOLS.keySet()) {
+            urls.add(key.url());
         }
+        return urls;
+    }
+
+    /** How many connections the pools for {@code url} hold open, lent and idle together, however they are opened; 0
+     *  for none: a test's. */
+    static int pooled(String url) {
+        int open = 0;
+        for (var e : POOLS.entrySet()) {
+            if (e.getKey().url().equals(url)) {
+                open += pooled(e.getValue());
+            }
+        }
+        return open;
+    }
+
+    /** How many connections {@code pool} holds open, lent and idle together. */
+    private static int pooled(Pool pool) {
         pool.lock.lock();
         try {
             return pool.open;

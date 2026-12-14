@@ -45,6 +45,14 @@ final class PostgresConnector implements DatabaseConnector {
         return access;
     }
 
+    /** {@inheritDoc} Yes: PostgreSQL's dialect leaves nothing on a session but what its transaction holds (a staged
+     *  table is dropped within it), and its session statement (the time zone) holds once run as the connection opens
+     *  ({@code ServerPoolPostgresTest} proves both). */
+    @Override
+    public boolean pooled() {
+        return true;
+    }
+
     @Override
     public String storelessDeclaration() {
         throw new IllegalArgumentException(type() + " is a server: its storeless runtime declares the session's"

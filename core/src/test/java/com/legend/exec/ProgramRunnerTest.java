@@ -43,7 +43,7 @@ final class ProgramRunnerTest {
     static void setUp() throws SQLException {
         conn = TestBackends.platform().open();
         target = new ExecutionPlan.Target(new ExecutionPlan.Database.Platform(com.legend.planner.ConnectionPlans.type(Databases.PLATFORM), null),
-                List.of(), List.of(), null, null, null, java.util.List.of());
+                List.of(), List.of(), null, null, null);
     }
 
     @AfterAll
@@ -102,7 +102,7 @@ final class ProgramRunnerTest {
     @Test
     void aSystemTargetThatMakesNoCatalogIsRefusedByName() {
         ExecutionPlan.Target bare = new ExecutionPlan.Target(new ExecutionPlan.Database.System(
-                com.legend.planner.ConnectionPlans.type(Databases.PLATFORM), "a-graph"), List.of(), List.of(), null, null, null, java.util.List.of());
+                com.legend.planner.ConnectionPlans.type(Databases.PLATFORM), "a-graph"), List.of(), List.of(), null, null, null);
         try (SystemDatabase.Leases leases = SystemDatabase.leases()) {
             var refused = assertThrows(IllegalStateException.class, () -> leases.sessionFor(bare));
             assertTrue(refused.getMessage().contains("makes the catalog") || refused.getMessage().contains(
@@ -120,7 +120,7 @@ final class ProgramRunnerTest {
                 continue;
             }
             ExecutionPlan.Target server = new ExecutionPlan.Target(new ExecutionPlan.Database.System(
-                    com.legend.planner.ConnectionPlans.type(type), "a-graph"), List.of(), List.of(), null, null, null, java.util.List.of());
+                    com.legend.planner.ConnectionPlans.type(type), "a-graph"), List.of(), List.of(), null, null, null);
             try (SystemDatabase.Leases leases = SystemDatabase.leases()) {
                 var refused = assertThrows(IllegalStateException.class, () -> leases.sessionFor(server), type.name());
                 assertTrue(refused.getMessage().contains("in process"), type + ": " + refused.getMessage());
@@ -225,7 +225,7 @@ final class ProgramRunnerTest {
                 "t::Timed", null, com.legend.planner.ConnectionPlans.type(Databases.PLATFORM),
                 new com.legend.executionplan.ConnectionSpecification.InMemory(),
                 new com.legend.executionplan.AuthenticationSpec.NoAuth(), -1L), null), List.of(), List.of(), null, null,
-                null, java.util.List.of());
+                null);
         ExecutionPlan.TdsResult read = new ExecutionPlan.TdsResult(ExecutionPlan.TdsResult.Shape.RELATION,
                 List.of(col("value", "Integer", "INTEGER")), ExecutionPlan.Sql.of("SELECT 5 AS value", timed));
         List<Integer> called = new ArrayList<>();

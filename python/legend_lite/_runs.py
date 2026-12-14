@@ -27,8 +27,7 @@ from ._runframe import in_run, runs
 # 59 since 2026-11-20 (stage B's B1): a site's facts, no words; the plan's raises its kinds
 # 61 since 2026-11-25 (B2b S7a): no raise record carries words as data; CONSTRAINT_UNEVALUABLE went
 # 62 since 2026-12-10 (the heavy-failures program's C3): the typed SQL tree's listElements source; the statements as before
-# 63 since 2026-12-13 (the serving path's step 6, pooling): a target's release, for a pooled server connection; none here
-PLAN_VERSION = 63
+PLAN_VERSION = 62
 
 
 class LoadRefused(ValueError):

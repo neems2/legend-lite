@@ -1,12 +1,15 @@
-# A server database's connections kept between requests, each given back as a fresh one's (2026-12-13)
+# A server database's connections kept between requests, each set up once as it opens (2026-12-13)
 
-Not yet signed off.
+**Signed off:** the user, 2026-12-13: "Yes", to the pool rebuilt as described to them: a connection set up once as it
+opens (the time zone), a pool for each database and setup, no reset when a connection comes back (its transaction
+ended, nothing else), and a connection a program's own SQL (`executeInDb`) ran on closed, not reused ("I think it's
+okay if executeInDb is special case that cleans up only if that makes it easier / more simple / less complex"), with
+this page updated to match. The first version, which reset each connection with the plan's `DISCARD ALL`, was never
+signed off; this one replaces it.
 
 This page is step 6's last part in the serving path's design (`docs/designs/2026-12-11-serving-path.md`, signed off
-2026-12-12): "A server database's connections are reused last, once a measured connect cost says so." It needs its
-own sign-off for two reasons. The plan gains a field: the signed-off page says "no change to the plan ... but where
-the user rules one". And exec sends one more kind of declared statement: the charter's A3 lists the allowed kinds,
-and "nothing else is allowed".
+2026-12-12): "A server database's connections are reused last, once a measured connect cost says so." The plan does
+not change, and exec sends no statement the plan does not carry (the charter's A3, unamended).
 
 ## The problem
 Every request to a server database opens a connection and closes it. PostgreSQL 16 with a SCRAM password login
@@ -19,59 +22,58 @@ Every request to a server database opens a connection and closes it. PostgreSQL 
 | with TLS, at a 10 ms round trip | 80.9 ms (7.0 round trips) | 10.4 ms (1.0) |
 
 So at a 10 ms round trip, opening the connection costs five round trips, four of them more than the query itself.
-Asking whether a kept connection is alive (`isValid`) takes 0.06 ms, and `DISCARD ALL` takes 0.06 ms.
 
 A pool brings two dangers.
-- **A connection given back carries the last request's state** to the next one: its settings, its temporary tables,
-  its prepared statements. The trial (results/29, case E) found HikariCP 7.0.2 lends one on with the last request's
-  `statement_timeout` and its temporary table. HikariCP resets only six JDBC properties: read-only, autocommit,
-  isolation, catalog, schema and network timeout.
+- **A connection given back carries the last request's state** to the next one. The trial (results/29, case E)
+  planted a setting and a temporary table on a connection, and HikariCP 7.0.2 lent them on.
 - **A dead connection lent out** (a restarted database, a killed backend), or a request waiting forever for one.
 
-## The rulings it rests on
-- **The serving path's design, signed off:** one keeper in exec and no pool library; "busy" past a short wait (D13:
-  503 with `Retry-After`).
-- **The charter's A3,** "Exec sends no statement the plan does not contain": the statement that cleans a connection
-  must be the plan's. **This page amends A3(c) on the user's word.** (c) is "Declared read-backs: statements the
-  plan's target declares, sent as written when the run needs them", and today it has two items: MariaDB's raised
-  error and H2's settings. The amendment adds a third, worded for the charter:
-  > **A pooled connection's release.** Where the plan's target declares a release (PostgreSQL's `DISCARD ALL`),
-  > exec sends it, as written, each time it gives a connection back to its database's pool: after a rollback of
-  > what the request left open, and before any other request is lent the connection. It is plan text, counted as
-  > the session's. A target that declares none is not pooled. Code: `SqlDialect.release`,
-  > `ExecutionPlan.Target#release`, `Sessions.pooled`, `JdbcStatements.release`.
-- **RunScope:** a statement is sent only inside a run. A connection given back after its run has ended is released
-  inside a scope of its own. One given back inside a run is released there, under `undoing()`, as a rollback is.
-- **Invariant 4, no defaulting:** a pool needs a release, and a target without one is never pooled.
+## Where a PostgreSQL setting lives
+Three places, each lasting a different time (measured 2026-12-13 on PostgreSQL 16 and PgJDBC 42.7.13, the server's
+Java in New York time):
+1. **The driver's connect message**, for the connection's life; a reset goes back to it. PgJDBC always sends the Java
+   process's own time zone there and overrides one asked for in `options` (`-c TimeZone=UTC` still read New York).
+2. **A session `SET`**, until something changes or resets it. `DISCARD ALL` undid a `SET TimeZone='UTC'` made on
+   open, back to New York.
+3. **A transaction's `SET LOCAL`**, gone when the transaction ends.
 
 ## The approach
-1. **The plan's target carries `release`**, the statements its dialect declares (`SqlDialect.release()`). PostgreSQL
-   declares `DISCARD ALL`, which drops temporary tables, resets every setting and deallocates prepared statements.
-   No in-process database declares one. The plan's format goes from version 62 to 63, and the field is written only
-   where it is not empty. The TypeScript and Python plan runners read 63.
-2. **One pool for each database URL, in the keeper** (`Keeper`, beside the kept in-process databases: about 290
-   lines there, 440 in all with the plan's field and the sessions' wiring). The rules are HikariCP's, read in its
-   sources, without its threads:
-   - at most 8 connections open for each database (`Keeper.Limits.connections`);
+1. **A connection is set up once, as it opens.** Its target's session statements (`ExecutionPlan.Target#session`, the
+   dialect's: PostgreSQL's `SET TimeZone='UTC'`) are sent as the pool opens the connection, outside any transaction,
+   so no rollback undoes them (`Sessions.pooled`, `JdbcStatements.setUp`). The connect message cannot carry the zone
+   (above), so it is one `SET` a connection, about once each 30 minutes, not one a request. The plan still decides
+   the statement; only when it is sent changes, and it is the plan's text as before (A3).
+2. **A pool for each database and setup, in the keeper** (`Keeper`, beside the kept in-process databases). Its key is
+   the URL and the setup statements, so every connection in a pool was opened that way: nothing is remembered about a
+   connection. The runner sends no session statement on a connection that ran it as it opened
+   (`SessionState.openedWith`). The rules are HikariCP's, read in its sources, without its threads:
+   - at most 8 connections open for each pool (`Keeper.Limits.connections`);
    - the connection given back last is lent first;
    - one idle for under 0.5 s is lent without a check, and an older one only after `isValid(1)`;
-   - a lifetime of 30 minutes. HikariCP also takes off a random part, up to a quarter, so that connections opened
-     together are not all reopened together. Exec draws no random value (a standing rule, guarded), so ours keeps
-     the whole 30 minutes; it opens a connection only for a request that finds none idle;
-   - a connection past its lifetime, one whose release fails, and one found dead are closed, and their places
-     freed;
-   - an idle connection is closed by the keeper's sweep after the keeper's idle time (10 minutes, D12).
-   - When all 8 are lent, a request waits up to the busy wait (1 s), then is answered busy. A stopped run ends its
+   - a lifetime of 30 minutes, checked when a connection comes back, is taken, or is swept, never during a request.
+     HikariCP also takes off a random part, up to a quarter, so that connections opened together are not all reopened
+     together. Exec draws no random value (a standing rule, guarded), and ours needs none: a connection retires when
+     it comes back, and requests come back at different moments;
+   - a connection past its lifetime, one whose transaction could not be ended, and one found dead are closed, and
+     their places freed;
+   - an idle connection is closed by the keeper's sweep after the keeper's idle time (10 minutes, D12);
+   - when all 8 are lent, a request waits up to the busy wait (1 s), then is answered busy. A stopped run ends its
      wait.
-3. **A connection given back:** the pooled session (`Sessions`, the seam that sends a session's statements) rolls
-   back an open transaction and sends the release; then the keeper keeps the connection. A failure of either
-   closes it. The keeper sends no statement.
-4. **The connector names how to connect** (`DatabaseConnector.serverAccess`). PostgreSQL's sets a login timeout of
-   10 s. Without it, a connection opened to a host that answers nothing waited past 60 s (trial case C).
+3. **A connection given back has its transaction ended and nothing else.** The pooled session rolls back an open
+   transaction and sets auto-commit again, JDBC's own acts (`JdbcStatements.endTransaction`). No statement is sent:
+   lite's SQL leaves nothing on a PostgreSQL connection but what its transaction held (a staged table is dropped
+   within it), and the proof below checks it on lite's own query. The keeper sends no statement.
+4. **A program's own SQL closes its connection.** An effect's script (`executeInDb`'s, `ExecutionPlan.Effect#script`)
+   is SQL lite did not write and may leave anything. The session is marked (`SessionState.programsOwnSqlSent`), and its
+   connection is closed instead of given back. The product's doors refuse a program's own SQL in a read
+   (`RawSqlRefusal`), so only the test runner's programs meet this.
+5. **The connector says whether it pools and how to connect** (`DatabaseConnector.pooled`,
+   `DatabaseConnector.serverAccess`). PostgreSQL's pools, and sets a login timeout of 10 s: without it, a connection
+   opened to a host that answers nothing waited past 60 s (trial case C).
 
-**Why not HikariCP.** The release would still be needed: HikariCP does not clean a connection (case E). Beyond
-that, it is one more jar (9,677 lines) on the serving wall, and each jar there is the user's word. Each of its pools
-starts two threads: 13 pools took 26 (case F). Ours matched it where it was right, and its rules are copied above.
+**Why not HikariCP.** It is one more jar (9,677 lines) on the serving wall, and each jar there is the user's word. Each
+of its pools starts two threads: 13 pools took 26 (case F). Its setup on open (`connectionInitSql`) and its reset of
+JDBC's properties are the same ideas as ours, and its rules are copied above.
 
 | Trial case (results/29) | HikariCP | Ours |
 |---|---|---|
@@ -80,43 +82,42 @@ starts two threads: 13 pools took 26 (case F). Ours matched it where it was righ
 | D: a full pool; the waiting request ended in | 1,004 ms | 1,001 ms |
 
 ## What it costs
-- **The plan of every PostgreSQL server target grows by 26 characters**, `"release":["DISCARD ALL"]`. On the lean-SQL
-  baseline's fixed set, 27 PostgreSQL families grow 18,486 characters of plan JSON in all (0.34%). No SQL text and no
-  statement count grows, and no other database moves. The baseline is shrink-only (G3), so it is re-pinned only on
-  the user's word; until then `//core:lean_sql_baseline_test` is red on PR #276.
-- **One release a request:** `DISCARD ALL` costs 0.06 ms on the server, against 5.54 ms (locally) to 56 ms (at a
-  10 ms round trip) for the connection it saves.
-- **Exec draws no random value,** so the lifetime has no random spread (above).
+- **Nothing in the plan.** No field, no format version, no SQL; the lean-SQL baseline does not move.
+- **One `SET` a connection** instead of one a request, and no reset: on a pooled connection a request sends its query
+  and, where it opened a transaction, its end.
+- **The driver's statements prepared on the server stay prepared** for the next request on the connection, where a
+  reset would have dropped them.
+- **A request after a program's own SQL** opens a new connection (5.5 ms here, 56 ms at a 10 ms round trip): only the
+  test runner's programs.
 
 ## What it will not do
-- **Pool no other database yet.** A target's dialect must declare a release.
-  - MySQL and MariaDB reset a connection through the protocol (`COM_RESET_CONNECTION`), not a statement, so a
-    connector method would have to send it. That is another A3 question.
-  - ClickHouse and Trino are HTTP: there is no connection to keep.
-  - Each other database comes with its own release and a test.
+- **Pool no other database yet.** Each comes with its connector's `pooled`, its proof that its SQL leaves nothing on a
+  connection, and a test. MySQL and MariaDB likely fit the same way (their drivers take session settings as they
+  connect), to be checked. ClickHouse and Trino are HTTP: there is no connection to keep.
 - **Pool no connection that carries a credential.** The product refuses those today (`Sessions.openingFor`). When
-  credentials come, a pool's key becomes the URL and the identity together.
+  credentials come, a pool's key gains the identity.
 - **No pool library, no background thread** (the sweep is the keeper's), **no minimum of idle connections, no leak
-  detector,** and **no statement cache across requests** (`DISCARD ALL` deallocates).
-- **No server flags for the pool's numbers yet,** like the keeper's (8, 30 minutes, 0.5 s, 10 s).
+  detector.**
+- **No server flags for the pool's numbers yet,** like the keeper's (8, 30 minutes, 0.5 s, 10 s). The lifetime belongs
+  to whoever runs the server, just under their network's own limit, so a `--pool-lifetime` flag is the natural next
+  one.
 
 ## The proof
-`//core:server_pool_postgres_test` runs on an embedded PostgreSQL 16, in the core lane of `//gates:lanes`. It has 8
-cases, each on a database of its own:
-1. PostgreSQL's target declares the release, and the plan's JSON keeps it.
-2. A connection a request left with a setting, a temporary table and an open transaction is lent again, the same
-   backend, as a fresh one's.
-3. A statement the driver prepared on the server before the release runs after it (PgJDBC survives `DISCARD ALL`).
-4. A connection the server killed is not lent.
-5. A full pool answers busy after its wait.
-6. A connection past its lifetime is closed when given back.
-7. The sweep closes an idle connection.
-8. A session opened through exec on a target with a release is pooled; one without a release is not.
-
-`PlanJsonTest` reads version 63 and refuses 62. `PlanVersionsAgreeTest` checks that the TypeScript and Python
-runners read 63 too.
+`//core:server_pool_postgres_test` runs on an embedded PostgreSQL 16, in the core lane of `//gates:lanes`. It has 10
+cases, each on a database of its own but the one that runs lite's query:
+1. A connection is set up once as it opens: the time zone is UTC, a rollback keeps it, and two requests on one
+   connection send one setup.
+2. A connection given back with its transaction open has it rolled back, and is lent as it was opened.
+3. A connection a program's own SQL ran on is closed, and the next request gets a new one, without that SQL's setting.
+4. Lite's own query, run as the server runs it, leaves its connection as it was opened (auto-commit, the setup's
+   setting and the driver's own name, no temporary table), and a second query on it sends no setup.
+5. A statement the driver prepared on the server stays prepared for the next request.
+6. A connection the server killed is not lent, and the new one is set up as it opens.
+7. A full pool answers busy after its wait.
+8. A connection past its lifetime is closed when given back.
+9. The sweep closes an idle connection.
+10. A session opened through exec on a declared PostgreSQL server is pooled and set up by its target; another setup
+    gets another pool.
 
 ## Tier and landing
-Core, exec and the plan's format: the audit's highest tier (xhigh). It lands in PR #276 with the rest of the serving
-path, after the user signs off this page, the A3(c) amendment and the baseline's re-pin. On their word, the
-amendment goes into `docs/TENET_CHARTER.md` A3(c) in the words above.
+Core and exec: the audit's highest tier (xhigh). It lands in PR #276 with the rest of the serving path.

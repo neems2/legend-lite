@@ -120,8 +120,13 @@ class FixtureWriteCensusTest {
      *  (2026-12-13, the serving path's step 6, PR #276: the pool for server databases): a pooled PostgreSQL connection
      *  shown given back as a fresh one's, on a database of its own (CREATE DATABASE), after a request left a temporary
      *  table with a row in it (CREATE TEMPORARY TABLE, INSERT), which no model's data can say: a load is the plan's,
-     *  and what is shown is what the release takes away (ServerPoolPostgresTest, 3). */
-    private static final int CEILING = 962;
+     *  and what is shown is what the release takes away (ServerPoolPostgresTest, 3). 962 -> 963 (2026-12-13, the
+     *  serving path's step 6, PR #276: the pool rebuilt on the user's "Yes", a connection set up once as it opens and
+     *  no reset): the temporary table is gone (no reset takes it away), and three writes show what is left: a
+     *  database of the test's own (CREATE DATABASE), a transaction left open on a connection given back (CREATE TABLE,
+     *  INSERT), and the login role lite's own query on the backend's connection logs in as (CREATE ROLE, as
+     *  PostgresArmTest's), which no model's data can say (ServerPoolPostgresTest, 3 -> 4). */
+    private static final int CEILING = 963;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
     private static final Map<String, Integer> PINNED = Map.ofEntries(
@@ -164,7 +169,8 @@ class FixtureWriteCensusTest {
             Map.entry("core/src/test/java/com/legend/exec/KeptDuckDbFilesTest.java", 2),
             // 2026-12-13, the serving path's step 6 (PR #276): a pooled connection shown released after a request left
             // a temporary table with a row, on a database of the test's own (the ceiling's note)
-            Map.entry("core/src/test/java/com/legend/exec/ServerPoolPostgresTest.java", 3),
+            // 3 -> 4 (2026-12-13, the pool rebuilt: the CEILING's note)
+            Map.entry("core/src/test/java/com/legend/exec/ServerPoolPostgresTest.java", 4),
             Map.entry("core/src/test/java/com/legend/exec/MissingValueInComputedColumnTest.java", 3),
             Map.entry("core/src/test/java/com/legend/exec/Phase1AuditTest.java", 1),
             Map.entry("core/src/test/java/com/legend/exec/PlanRunnerTest.java", 1),

@@ -1566,8 +1566,9 @@ junit_test(
     visibility = ["//gates:__pkg__"],
 )
 
-# A server database's pool on Postgres (the serving path's step 6, pooling; PR #276): a connection lent again left as a
-# fresh one's, a killed one not lent, a full pool's busy answer, the lifetime and the idle close
+# A server database's pool on Postgres (the serving path's step 6, pooling; PR #276): a connection set up once as it
+# opens, lite's own query leaving nothing on it, one a program's own SQL ran on closed, a killed one not lent, a full
+# pool's busy answer, the lifetime and the idle close
 junit_test(
     name = "server_pool_postgres_test",
     memory_mb = 768,
@@ -1583,6 +1584,9 @@ junit_test(
     target_compatible_with = EMBEDDED_POSTGRES_COMPATIBLE,
     deps = [
         ":core",
+        # lite's own query on Postgres's backend, run as the server runs it (testing/Lean)
+        ":test_backends",
+        ":test_cases",
         "//testing",
         "@maven_test//:org_junit_jupiter_junit_jupiter_api",
     ],

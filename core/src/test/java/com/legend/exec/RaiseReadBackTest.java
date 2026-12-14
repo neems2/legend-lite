@@ -105,7 +105,7 @@ class RaiseReadBackTest {
         try (Connection c = RecordingConnection.wrap(TestBackends.of(DatabaseType.H2).open(), sent)) {
             ExecutionPlan.Target target = new ExecutionPlan.Target(new ExecutionPlan.Database.Platform(
                     com.legend.planner.ConnectionPlans.type(DatabaseType.H2), null), List.of(), List.of(), readBack,
-                    com.legend.testbackend.TestBackends.settings(DatabaseType.H2), null, java.util.List.of());
+                    com.legend.testbackend.TestBackends.settings(DatabaseType.H2), null);
             com.legend.error.DataError failed = assertThrows(com.legend.error.DataError.class, () -> PlanRunnerTest.run(
                     ExecutionPlan.reading(List.of(), PlanRunnerTest.cell(ExecutionPlan.Sql.of(RAISING, target))),
                     PlanSessions.of(Sessions.borrowed(c))));
@@ -218,7 +218,7 @@ class RaiseReadBackTest {
         try (Connection c = TestBackends.of(DatabaseType.H2).open()) {
             ExecutionPlan.Target target = new ExecutionPlan.Target(new ExecutionPlan.Database.Platform(
                     com.legend.planner.ConnectionPlans.type(DatabaseType.H2), null), List.of(), List.of(), unresettable,
-                    com.legend.testbackend.TestBackends.settings(DatabaseType.H2), null, java.util.List.of());
+                    com.legend.testbackend.TestBackends.settings(DatabaseType.H2), null);
             PlanSessions.Source borrowed = PlanSessions.of(Sessions.borrowed(c));
             com.legend.error.DataError failed = assertThrows(com.legend.error.DataError.class, () -> PlanRunnerTest.run(
                     ExecutionPlan.reading(List.of(), PlanRunnerTest.cell(ExecutionPlan.Sql.of(RAISING, target))),
@@ -259,13 +259,11 @@ class RaiseReadBackTest {
         assertEquals(1, made.length, "one constructor: the record's own");
         // moved 2026-11-12 (the C checkpoint's SHOULD-FIX 3): the target says its database's settings too, as it says
         // its read-back, never defaulted; and again the same day (the re-audit's S8): its transaction's statements,
-        // which a host's runner opens one with, never asking the planner at run; and 2026-12-13 (the serving path's
-        // step 6, the pool for server databases, PR #276): its release, what exec sends when it gives a pooled
-        // connection back, said even where it is none (none: never pooled)
+        // which a host's runner opens one with, never asking the planner at run
         assertEquals(List.of(ExecutionPlan.Database.class, List.class, List.class, ExecutionPlan.RaiseReadBack.class,
-                ExecutionPlan.DatabaseSettings.class, ExecutionPlan.Transaction.class, List.class),
+                ExecutionPlan.DatabaseSettings.class, ExecutionPlan.Transaction.class),
                 List.of(made[0].getParameterTypes()),
-                "the read-back, the settings, the transaction and the release are said, never defaulted");
+                "the read-back, the settings and the transaction are said, never defaulted");
     }
 
     @Test

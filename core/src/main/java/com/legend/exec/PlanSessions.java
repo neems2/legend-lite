@@ -352,7 +352,7 @@ public final class PlanSessions {
                     // a kept file (D27) read-only: no load reaches it here, and a plan that writes opens to change
                     case Sessions.Opening.Url u -> {
                         refuseLoads(target, d, "a database reached by a URL");
-                        yield Sessions.open(u, connector, target.settings(), false, target.plannedRelease());
+                        yield Sessions.open(u, connector, target.settings(), false, target.plannedSession());
                     }
                 };
             }
@@ -379,7 +379,7 @@ public final class PlanSessions {
                 case Sessions.Opening.Url u -> {
                     refuseLoads(target, d, "a database reached by a URL");
                     yield Sessions.open(u, Connectors.of(d.connection().databaseType()), target.settings(), true,
-                            target.plannedRelease());
+                            target.plannedSession());
                 }
             };
         };
@@ -445,7 +445,7 @@ public final class PlanSessions {
                     case Sessions.Opening.Url u -> {
                         refuseFill(target, d, "a database reached by a URL");
                         yield Sessions.open(u, connector, target.settings(), !target.loads().isEmpty(),
-                                target.plannedRelease());
+                                target.plannedSession());
                     }
                     // a named in-memory database is kept alive by its name: the user's, else one per project and
                     // connection (D5), made once with the project's Data; its maker is the kept session, served one

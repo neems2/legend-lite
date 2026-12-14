@@ -142,6 +142,14 @@ public interface DatabaseConnector {
         return new java.util.Properties();
     }
 
+    /** Whether a connection to a SERVER database this connector opens by URL is kept in a pool between requests
+     *  ({@link Keeper#borrow}; the serving path's step 6, pooling): where a request leaves nothing on its connection but
+     *  what its transaction held, and its target's session statements hold once run as the connection opens. No, by
+     *  default: a connection opened for each session and closed after it. */
+    default boolean pooled() {
+        return false;
+    }
+
     /** Whether its sessions are its own and not JDBC's (MongoDB's, docs/MONGODB_PLAN_2026_10_16.md D12, 2026-10-17):
      *  {@link #open} opens one on a declared connection, its credential read by the connector and carried no further,
      *  and nothing reads a JDBC product, an opening or a held raise from it. */

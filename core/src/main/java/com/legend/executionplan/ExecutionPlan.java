@@ -1039,19 +1039,15 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
      * sends them -- its runner opens one around a plan's writes, a target's loads and a keyed snapshot (the re-audit's
      * S8, 2026-11-12: until then a host's session asked the planner for them at run, and a run never plans, G4; null
      * where no host spells them: a host's runner refuses such a plan's transaction by name; Java's exec opens its own on
-     * the connection, as JDBC does). {@code release}: the statements that leave a session of a server database as a
-     * fresh connection's, which exec sends when it gives a pooled connection back (the serving path's step 6, pooling,
-     * PR #276: PostgreSQL's {@code DISCARD ALL}) -- declared by the dialect for a database a connection declares; none
-     * where none does it, and there a connection is opened for each request and closed after it.
+     * the connection, as JDBC does).
      */
     public record Target(Database database, List<String> session, List<Load> loads,
             @com.legend.base.Nullable RaiseReadBack raiseReadBack, @com.legend.base.Nullable DatabaseSettings settings,
-            @com.legend.base.Nullable Transaction transaction, List<String> release) {
+            @com.legend.base.Nullable Transaction transaction) {
         public Target {
             Objects.requireNonNull(database, "database");
             session = List.copyOf(session);
             loads = List.copyOf(loads);
-            release = List.copyOf(release);
             java.util.Set<String> identities = new java.util.HashSet<>();
             boolean acquired = false;
             for (Load load : loads) {
@@ -1067,8 +1063,7 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
                         || !load.target().session().equals(session)
                         || !Objects.equals(load.target().raiseReadBack(), raiseReadBack)
                         || !Objects.equals(load.target().settings(), settings)
-                        || !Objects.equals(load.target().transaction(), transaction)
-                        || !load.target().release().equals(release)) {
+                        || !Objects.equals(load.target().transaction(), transaction)) {
                     throw new IllegalArgumentException("a target's load loads into the target's own database and"
                             + " session, and names no load of its own: " + load.identity());
                 }
@@ -1080,18 +1075,12 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
 
         /** This target with no load: where its loads load. */
         public Target bare() {
-            return loads.isEmpty() ? this
-                    : new Target(database, session, List.of(), raiseReadBack, settings, transaction, release);
+            return loads.isEmpty() ? this : new Target(database, session, List.of(), raiseReadBack, settings, transaction);
         }
 
         /** The session statements, as the plan holds them: what a session sends ({@link PlannedSql}). */
         public List<PlannedSql> plannedSession() {
             return PlannedSql.allFromPlan(session);
-        }
-
-        /** The release, as the plan holds it: what exec sends when it gives a pooled connection back. */
-        public List<PlannedSql> plannedRelease() {
-            return PlannedSql.allFromPlan(release);
         }
     }
 
