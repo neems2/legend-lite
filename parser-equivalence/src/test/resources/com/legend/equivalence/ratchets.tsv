@@ -679,6 +679,8 @@ own_corpus.rejected:src/test/java/com/legend/exec/RootComparisonTest.java	1
 
 own_corpus.rejected:src/test/java/com/legend/exec/RunTimeComparisonTest.java	1
 
+own_corpus.rejected:src/test/java/com/legend/exec/ServerPoolPostgresTest.java	1
+
 own_corpus.rejected:src/test/java/com/legend/exec/SubstringRangeTest.java	1
 
 own_corpus.rejected:src/test/java/com/legend/exec/TaggedListTest.java	1
@@ -857,7 +859,7 @@ own_corpus.rejected:src/test/java/com/legend/server/ModelTextInjectionFuzzTest.j
 
 own_corpus.rejected:src/test/java/com/legend/server/ModelWriterUpstreamTest.java	1
 
-own_corpus.rejected:src/test/java/com/legend/server/PostgresArmTest.java	3
+own_corpus.rejected:src/test/java/com/legend/server/PostgresArmTest.java	2
 
 own_corpus.rejected:src/test/java/com/legend/server/PureLspServerTest.java	2
 
