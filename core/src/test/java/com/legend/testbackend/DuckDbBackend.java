@@ -10,7 +10,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 
 /** DuckDB's sessions: a private in-memory instance each, the platform's own engine ({@code Databases.PLATFORM}), read
- *  through its C library as the product reads it: a test's JDBC is {@link DuckJdbc}, over the same engine the product's
+ *  through its C library as the product reads it: a test's JDBC is {@link DuckDbJdbc}, over the same engine the product's
  *  session is on (the serving path's step 8, 2026-12-14). Its corpus workspaces are catalogs of one long-lived
  *  in-process instance ({@link DuckDbWorkspaces}). */
 final class DuckDbBackend extends InProcessBackend {
@@ -21,12 +21,12 @@ final class DuckDbBackend extends InProcessBackend {
     private final DuckDbWorkspaces workspaces = new DuckDbWorkspaces(new DuckDbWorkspaces.Instance() {
         @Override
         public Connection root() throws SQLException {
-            return DuckJdbc.memory(spillingOnly());
+            return DuckDbJdbc.memory(spillingOnly());
         }
 
         @Override
         public Connection another(Connection root) throws SQLException {
-            return java.util.Objects.requireNonNull(DuckJdbc.adapterOf(root), "the root is the tests' DuckDB").another();
+            return java.util.Objects.requireNonNull(DuckDbJdbc.adapterOf(root), "the root is the tests' DuckDB").another();
         }
     });
 
@@ -47,7 +47,7 @@ final class DuckDbBackend extends InProcessBackend {
      *  raw read, the reference its speed is measured against (docs/ARROW_DATA_PATH_PLAN_2026_12_06.md section 3,
      *  2026-12-07). */
     static Connection openFile(java.nio.file.Path file) throws SQLException {
-        return DuckJdbc.file(file);
+        return DuckDbJdbc.file(file);
     }
 
     /** {@inheritDoc} DuckDB's in memory, through its C library (its connector opens no JDBC connection). */
@@ -58,7 +58,7 @@ final class DuckDbBackend extends InProcessBackend {
         if (settings != null) {
             throw new SQLException("DuckDB's private instance takes no settings: " + settings);
         }
-        return DuckJdbc.memory(spillingOnly());
+        return DuckDbJdbc.memory(spillingOnly());
     }
 
     @Override
@@ -100,11 +100,11 @@ final class DuckDbBackend extends InProcessBackend {
         if (ws == null || ws.isBlank()) {
             throw new SQLException("a DuckDB session that names no catalog: no reader can be pointed at its data");
         }
-        DuckJdbc.Conn on = DuckJdbc.adapterOf(session);
+        DuckDbJdbc.Conn on = DuckDbJdbc.adapterOf(session);
         if (on == null) {
             throw new SQLException("not a DuckDB session of the tests': no reader can be pointed at its data");
         }
-        DuckJdbc.Conn reader = on.another();
+        DuckDbJdbc.Conn reader = on.another();
         try (Statement st = reader.createStatement()) {
             com.legend.exec.StatementOrigin.count(com.legend.exec.StatementOrigin.SESSION);
             st.execute("USE " + ws);

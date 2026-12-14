@@ -112,23 +112,6 @@ final class Keeper {
         return machine / 5 * 4 / engines;
     }
 
-    /** A folder of an in-process engine's own to spill to past its memory, so a load or a sort past it spills and does
-     *  not fail (measured 2026-12-13: with none, a load past the limit was refused, "Out of Memory Error"; with one, it
-     *  spilled and a full sort over it ended): under the system's temporary folder, never the process's working one
-     *  (DuckDB's default, {@code .tmp}). The database makes it where it first spills, and removes it when it closes;
-     *  the folder it sits in is made here (the database makes only the last). */
-    static String spillFolder() {
-        java.nio.file.Path parent = java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "legend-lite-duckdb");
-        try {
-            java.nio.file.Files.createDirectories(parent);
-        } catch (java.io.IOException e) {
-            throw new java.io.UncheckedIOException("the folder in-process databases spill to: " + parent, e);
-        }
-        return parent.resolve(ProcessHandle.current().pid() + "-" + SPILLS.incrementAndGet()).toString();
-    }
-
-    /** The engines given a spill folder so far in this process: each folder's own number. */
-    private static final java.util.concurrent.atomic.AtomicLong SPILLS = new java.util.concurrent.atomic.AtomicLong();
 
     /** How often what is kept is looked over for something idle past {@link Limits#idle}, and the count past
      *  {@link Limits#most}. */
@@ -154,7 +137,7 @@ final class Keeper {
      *  sessions waiting to write it, when its last session closed (nanoseconds, {@link System#nanoTime}), and whether
      *  its holder is being opened or closed (outside the file's lock, by one thread: no other acts on the holder until
      *  it is done). */
-    record State(com.legend.duckdb.@com.legend.base.Nullable DuckDatabase holder, boolean writable, int sessions,
+    record State(@com.legend.base.Nullable Holder holder, boolean writable, int sessions,
             int writers,
             long idleSince, boolean changing) {
         static final State NONE = new State(null, false, 0, 0, 0L, false);
@@ -169,7 +152,7 @@ final class Keeper {
         }
 
         /** The holder now {@code holder}, its change done. */
-        State held(com.legend.duckdb.@com.legend.base.Nullable DuckDatabase holder, boolean writable) {
+        State held(@com.legend.base.Nullable Holder holder, boolean writable) {
             return new State(holder, writable, sessions, writers, System.nanoTime(), false);
         }
 
@@ -187,20 +170,31 @@ final class Keeper {
         final AtomicReference<State> state = new AtomicReference<>(State.NONE);
     }
 
-    /** A session's own connection to a kept file: closing it closes the connection and returns the session's place
+    /** A kept file's holder (D27): the file opened in one mode by its connector ({@link DatabaseConnector#keepFile}),
+     *  each session a connection of its own to the holder's engine. Its database's own (DuckDB's, through its C library:
+     *  {@code DuckDbSessions}); a failure of either act a {@link com.legend.error.DataError}. */
+    interface Holder {
+        /** A session of its own on the holder's engine: closing it closes its connection. */
+        Sessions.Session connect();
+
+        /** Closes the holder: the file is free once its sessions are closed too. */
+        void close();
+    }
+
+    /** A session's own connection to a kept file: closing it closes the session and returns the session's place
      *  (once). */
     static final class Lease implements AutoCloseable {
         private final KeptFile file;
-        private final com.legend.duckdb.DuckConnection connection;
+        private final Sessions.Session session;
         private final AtomicBoolean open = new AtomicBoolean(true);
 
-        private Lease(KeptFile file, com.legend.duckdb.DuckConnection connection) {
+        private Lease(KeptFile file, Sessions.Session session) {
             this.file = file;
-            this.connection = connection;
+            this.session = session;
         }
 
-        com.legend.duckdb.DuckConnection connection() {
-            return connection;
+        Sessions.Session session() {
+            return session;
         }
 
         @Override
@@ -209,7 +203,7 @@ final class Keeper {
                 return;
             }
             try {
-                connection.close();
+                session.close();
             } finally {
                 file.lock.lock();
                 try {
@@ -226,8 +220,8 @@ final class Keeper {
      * A connection of a session's own to the database file {@code path}, held open by its holder. A write's is read-write.
      * A read's is read-only, except while a read-write holder has a session open on it: the read joins it, read-write.
      * A read-write holder no session uses is opened again read-only for a read, and a read opens nothing while a
-     * write waits. The settings each mode is opened with are {@code connector}'s ({@link
-     * DatabaseConnector#keptFileAccess}); a session's own connection is its holder's engine's. The waits for the file's lock and for its holder are stopped with the
+     * write waits. The holder in each mode is {@code connector}'s ({@link DatabaseConnector#keepFile}); a session's own
+     * connection is its holder's engine's. The waits for the file's lock and for its holder are stopped with the
      * request's control. A holder is opened and closed outside the file's lock (a close checkpoints the file, an open
      * reads it), its state marked changing meanwhile, so the lock is held only to read and change the state and to
      * open a session's own connection beside a holder open already: a wait on {@code changed}, which takes the lock
@@ -235,8 +229,7 @@ final class Keeper {
      * most (the self-check before #276's fourth audit found them waiting out a checkpoint; fixed 2026-12-13, PR #276's
      * step 6).
      */
-    static Lease lease(String path, DatabaseConnector connector, boolean writes)
-            throws com.legend.duckdb.DuckException {
+    static Lease lease(String path, DatabaseConnector connector, boolean writes) {
         KeptFile file = FILES.computeIfAbsent(path, u -> new KeptFile());
         sweeping();
         // the request's control, inside its run or before it enters (the answer's session is opened before the plan's
@@ -251,7 +244,7 @@ final class Keeper {
             try {
                 for (;;) {
                     State s = file.state.get();
-                    com.legend.duckdb.DuckDatabase holder = s.holder();
+                    Holder holder = s.holder();
                     if (s.changing()) {
                         // another lease opens or closes the holder, outside the lock: wait for it to be done
                         if (control != null) {
@@ -266,7 +259,7 @@ final class Keeper {
                     boolean joins = holder != null && (writes ? s.writable()
                             : s.writable() ? s.sessions() > 0 : s.writers() == 0);
                     if (joins) {
-                        com.legend.duckdb.DuckConnection own = java.util.Objects.requireNonNull(holder).connect();
+                        Sessions.Session own = java.util.Objects.requireNonNull(holder).connect();
                         file.state.set(file.state.get().sessions(1));
                         return new Lease(file, own);
                     }
@@ -277,13 +270,13 @@ final class Keeper {
                     if (opens) {
                         // outside the lock, the state marked changing: a close checkpoints the file, an open reads it
                         file.state.set(s.beingChanged());
-                        com.legend.duckdb.DuckDatabase held = null;
+                        Holder held = null;
                         file.lock.unlock();
                         try {
                             if (holder != null) {
                                 holder.close();
                             }
-                            held = com.legend.duckdb.DuckDatabase.file(path, connector.keptFileAccess(writes));
+                            held = connector.keepFile(path, writes);
                         } finally {
                             // taken again whatever happened, to record it (held briefly by every other: no stop here)
                             file.lock.lock();
@@ -364,10 +357,10 @@ final class Keeper {
         if (!file.lock.tryLock()) {
             return null;   // in use this moment: it is not idle
         }
-        com.legend.duckdb.DuckDatabase closing;
+        Holder closing;
         try {
             State s = file.state.get();
-            com.legend.duckdb.DuckDatabase holder = s.holder();
+            Holder holder = s.holder();
             if (holder == null || s.changing() || s.sessions() != 0 || s.writers() != 0
                     || System.nanoTime() - s.idleSince() < idleNanos) {
                 return null;
@@ -381,7 +374,7 @@ final class Keeper {
         try {
             closing.close();
             return null;
-        } catch (RuntimeException e) {
+        } catch (com.legend.error.DataError e) {
             return e;
         } finally {
             file.lock.lock();
@@ -938,7 +931,7 @@ final class Keeper {
         }
         for (KeptFile file : FILES.values()) {
             State s = file.state.get();
-            com.legend.duckdb.DuckDatabase holder = s.holder();
+            Holder holder = s.holder();
             if (holder != null && !s.changing() && s.sessions() == 0 && s.writers() == 0) {
                 // closed where this holder is the one gone (a failed close drops it as well: releaseFile)
                 idle.add(new Idle(s.idleSince(), idleNanos -> {

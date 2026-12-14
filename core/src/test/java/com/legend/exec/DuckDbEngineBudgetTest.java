@@ -35,7 +35,7 @@ class DuckDbEngineBudgetTest {
 
     /** The memory DuckDB says it takes where it is opened with {@code limit} (null: its own default). */
     private static String memoryOf(@com.legend.base.Nullable String limit) throws SQLException {
-        try (Connection c = com.legend.testbackend.DuckJdbc.memory(limit == null ? java.util.Map.of()
+        try (Connection c = com.legend.testbackend.DuckDbJdbc.memory(limit == null ? java.util.Map.of()
                 : java.util.Map.of("memory_limit", limit))) {
             return setting(c, "memory_limit");
         }
@@ -45,8 +45,8 @@ class DuckDbEngineBudgetTest {
     private record Private(Sessions.Session session, Connection jdbc) implements AutoCloseable {
         static Private open() {
             Sessions.Session s = DuckDbConnector.INSTANCE.privateSession(null);
-            return new Private(s, com.legend.testbackend.DuckJdbc.over(
-                    java.util.Objects.requireNonNull(Sessions.duckOf(s), "a DuckDB session")));
+            return new Private(s, com.legend.testbackend.DuckDbJdbc.over(
+                    java.util.Objects.requireNonNull(DuckDbSessions.duckOf(s), "a DuckDB session")));
         }
 
         @Override

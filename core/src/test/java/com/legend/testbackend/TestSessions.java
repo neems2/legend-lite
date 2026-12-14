@@ -41,10 +41,11 @@ public final class TestSessions {
         purge();
         return OVER.computeIfAbsent(connection, c -> {
             Sessions.FileFolder folder = FOLDERS.get(c);
-            com.legend.duckdb.DuckConnection duck = DuckJdbc.duckOf(c);
-            Sessions.Session s = duck != null
-                    ? folder == null ? Sessions.borrowed(duck) : Sessions.borrowed(duck, folder)
-                    : folder == null ? Sessions.borrowed(c) : Sessions.borrowed(c, folder);
+            // a database the tests read through a library of its own (DuckDB's C library), as the product reads it
+            Sessions.Session s = TestBackends.ownSession(c, folder, false);
+            if (s == null) {
+                s = folder == null ? Sessions.borrowed(c) : Sessions.borrowed(c, folder);
+            }
             OF.put(Sessions.identity(s), c);
             return s;
         });
@@ -55,29 +56,14 @@ public final class TestSessions {
     public static Sessions.Session owning(Connection connection) {
         purge();
         Sessions.FileFolder folder = FOLDERS.get(connection);
-        com.legend.duckdb.DuckConnection duck = DuckJdbc.duckOf(connection);
-        Sessions.Session s;
-        if (duck != null) {
-            s = folder == null ? Sessions.owned(duck) : Sessions.owned(duck, folder);
-            if (!(connection instanceof DuckJdbc.Conn)) {
-                // the session closes the DuckDB connection beneath; what the test's own connection does as it closes
-                // (a workspace's DETACH) is done then too
-                duck.whenClosed(() -> closeQuietly(connection));
-            }
-        } else {
+        // a database the tests read through a library of its own (DuckDB's C library), as the product reads it
+        Sessions.Session s = TestBackends.ownSession(connection, folder, true);
+        if (s == null) {
             s = folder == null ? Sessions.owned(connection) : Sessions.owned(connection, folder);
         }
         OVER.put(connection, s);
         OF.put(Sessions.identity(s), connection);
         return s;
-    }
-
-    private static void closeQuietly(Connection connection) {
-        try {
-            connection.close();
-        } catch (java.sql.SQLException e) {
-            throw new IllegalStateException("the test's connection did not close: " + e.getMessage(), e);
-        }
     }
 
     /** {@code connection}'s database reads a load's file from {@code folder} (Sessions.FileFolder): every session this

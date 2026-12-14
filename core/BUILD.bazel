@@ -410,14 +410,15 @@ genquery(
 # does not, and then carries no external jar at all.
 legend_java_library(
     name = "drivers",
+    # (no DuckDB: the product reads it through its C library, //duckdb, a dependency of exec's; its JDBC driver and its
+    # cells, :duckdb_cells, are the tests' alone since the serving path's step 8, 2026-12-14 -- the parity test reads
+    # beside it)
     runtime_deps = [
-        ":duckdb_cells",
         # MongoDB's connector rides with the drivers (2026-10-17, docs/MONGODB_PLAN_2026_10_16.md D12): a running core
         # is given its connectors as it is given its drivers, by ServiceLoader
         ":mongodb_connector",
-        # Postgres's JSON cells (jsonb as JSON text) behind the DriverCells seam, as DuckDB's (step 9, 2026-10-19)
+        # Postgres's JSON cells (jsonb as JSON text) behind the DriverCells seam (step 9, 2026-10-19)
         ":postgres_cells",
-        "@duckdb_jdbc//jar",
         "@h2//jar",
         "@postgresql//jar",
         "@sqlite_jdbc//jar",
@@ -545,10 +546,11 @@ legend_java_library(
     visibility = ["//compatibility/test-runner:__pkg__"],
 )
 
-# DuckDB's own cell types behind core's DriverCells seam, found by ServiceLoader: it rides with the drivers, so core
-# still compiles against none. Until A2 (2026-11-10, docs/DATA_DELIVERY_DESIGN_2026_11_10.md) it was :duckdb_load and
-# held DuckDB's bulk load too (its Appender behind a BulkLoad seam), deleted with the plan's rows step: the model's
-# data is statements in the plan.
+# DuckDB's JDBC driver's own cell types behind core's DriverCells seam, found by ServiceLoader: the tests' alone since the
+# serving path's step 8 (2026-12-14), the product reading DuckDB through its C library -- JdbcDecodeDuckDbTest reads the
+# driver's cells beside the C library's, and holds the two equal. Until A2 (2026-11-10,
+# docs/DATA_DELIVERY_DESIGN_2026_11_10.md) it was :duckdb_load and held DuckDB's bulk load too (its Appender behind a
+# BulkLoad seam), deleted with the plan's rows step: the model's data is statements in the plan.
 legend_java_library(
     name = "duckdb_cells",
     srcs = glob(["src/main/duckdb/**/*.java"]),
@@ -575,6 +577,18 @@ legend_java_binary(
     # module that holds Jetty holds main and hands core its transport; com.legend.server.LegendHttpServer#launch is
     # the product's entry it calls)
     main_class = "com.legend.server.jetty.Main",
+    # DuckDB's C library (the serving path's step 8f, 2026-12-14): `bazel run` names it as a path relative to the
+    # runfiles folder it starts in, as //warehouse:server does; a server started another way is told with
+    # --duckdb-library (the tests' starters: query-store/test/lite-server.ts, query/demo/verify.mjs)
+    args = [
+        "--duckdb-library",
+        "$(rootpath //duckdb:library)",
+    ],
+    data = ["//duckdb:library"],
+    # DuckDB's library is called through FFM: allowed, so the JDK prints no warning -- on `bazel run` and in the
+    # deploy jar run with java -jar
+    deploy_manifest_lines = ["Enable-Native-Access: ALL-UNNAMED"],
+    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
     runtime_deps = [
         ":core",
         ":drivers",
@@ -2866,7 +2880,7 @@ legend_java_library(
     visibility = [":test_machinery", "//pct:__pkg__", "//spec:__pkg__", "//tools/census:__pkg__"],
     deps = [
         ":core",
-        # DuckDB through its C library, as the product reads it: the tests' JDBC over it (DuckJdbc, the serving
+        # DuckDB through its C library, as the product reads it: the tests' JDBC over it (DuckDbJdbc, the serving
         # path's step 8)
         "//duckdb",
         "//testing",

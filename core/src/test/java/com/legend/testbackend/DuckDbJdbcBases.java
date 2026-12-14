@@ -6,14 +6,14 @@ package com.legend.testbackend;
 /**
  * JDBC's interfaces with every method refused by name ({@link java.sql.SQLFeatureNotSupportedException}, or an
  * {@link UnsupportedOperationException} where the method declares none), for the tests' JDBC over DuckDB's C library
- * ({@code DuckJdbc}) to override what the tests use: a test that reaches anything else is told which method, never
+ * ({@code DuckDbJdbc}) to override what the tests use: a test that reaches anything else is told which method, never
  * answered by a default. Written once by a generator over the JDK's {@code java.sql} interfaces (the serving path's
  * step 8, 2026-12-14), one class per interface.
  */
 @SuppressWarnings({"deprecation", "unused"})
-final class JdbcUnsupported {
+final class DuckDbJdbcBases {
 
-    private JdbcUnsupported() {
+    private DuckDbJdbcBases() {
     }
 
     static java.sql.SQLFeatureNotSupportedException refused(String method) {

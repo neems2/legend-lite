@@ -7,6 +7,8 @@ import com.legend.base.Nullable;
 import com.legend.duckdb.Duck;
 import com.legend.duckdb.DuckChunk;
 import com.legend.duckdb.DuckConnection;
+import com.legend.exec.DuckDbSessions;
+import com.legend.exec.Sessions;
 import com.legend.duckdb.DuckDatabase;
 import com.legend.duckdb.DuckException;
 import com.legend.duckdb.DuckResult;
@@ -34,7 +36,6 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 import java.util.WeakHashMap;
 
 /**
@@ -48,33 +49,25 @@ import java.util.WeakHashMap;
  * TIMESTAMP's object a {@link Timestamp}, a DATE's a {@link LocalDate}, a zoned timestamp's an {@link OffsetDateTime}
  * at UTC, a JSON cell's its text, a list's a {@link java.sql.Array}, a struct's a {@link java.sql.Struct}, a map's a
  * {@link LinkedHashMap}, an interval's DuckDB's own text; a cell's string its object's text. Everything else JDBC has
- * is refused by name ({@link JdbcUnsupported}). A statement's answer is read whole ({@link DuckStatement#execute}), so
+ * is refused by name ({@link DuckDbJdbcBases}). A statement's answer is read whole ({@link DuckStatement#execute}), so
  * a test's statement never holds the connection the product streams on.
  */
-public final class DuckJdbc {
+public final class DuckDbJdbc {
 
-    private DuckJdbc() {
+    private DuckDbJdbc() {
     }
 
     /** The adapter beneath each connection a test wrapped over one (a workspace's, a recording's), found here: a
      *  recording refuses {@code unwrap} by name, so that no statement goes past it unrecorded. */
     private static final Map<Connection, Conn> BENEATH = Collections.synchronizedMap(new WeakHashMap<>());
 
-    /** DuckDB's library loaded, once a process: the file the product is told of ({@code legend.duckdb.library}, set by
-     *  the test launcher from the test's runfiles). */
+    /** DuckDB's library loaded, once a process, as the product loads it ({@link DuckDbSessions#library}: the file the
+     *  test launcher names from the test's runfiles; junit_test gives every test its path, which JUnitMain resolves). */
     static void library() throws SQLException {
-        if (Duck.loaded()) {
-            return;
-        }
-        String file = System.getProperty("legend.duckdb.library");
-        if (file == null || file.isBlank()) {
-            throw new SQLException("DuckDB's library is not given (-Dlegend.duckdb.library): junit_test gives every"
-                    + " test its runfiles path, which JUnitMain resolves");
-        }
         try {
-            com.legend.duckdb.DuckLibrary.load(java.nio.file.Path.of(file));
-        } catch (java.io.IOException e) {
-            throw new SQLException("DuckDB's library " + file + " is not loaded: " + e.getMessage(), e);
+            DuckDbSessions.library();
+        } catch (RuntimeException e) {
+            throw new SQLException(e.getMessage(), e);
         }
     }
 
@@ -84,7 +77,7 @@ public final class DuckJdbc {
         return memory(Map.of());
     }
 
-    /** {@code duck}, a session's (exec's tests: {@code Sessions.duckOf}), as JDBC: closing this closes nothing, the
+    /** {@code duck}, a session's (exec's tests: {@code DuckDbSessions.duckOf}), as JDBC: closing this closes nothing, the
      *  connection being the session's. */
     public static Connection over(DuckConnection duck) {
         Conn c = new Conn(null, duck);
@@ -130,6 +123,69 @@ public final class DuckJdbc {
         return new Conn(db, c);
     }
 
+    /** The product's session over {@code c} where it is a DuckDB connection of the tests' (the binding's connection
+     *  beneath, read through DuckDB's C library as the product reads DuckDB): owning it where {@code owning}, its
+     *  database reading a load's file from {@code folder} where one is named; null for a connection of any other
+     *  database. DuckDB's own JDBC driver ("DuckDBJ") is refused: the product reads DuckDB through its C library, so a
+     *  test hands it DuckDB as this class opens it, and fixture and product read one engine (a database a driver of
+     *  another kind serves as DuckDB -- the warehouse's lane, pgjdbc -- is JDBC, and allowed). */
+    static Sessions.@Nullable Session session(Connection c, Sessions.@Nullable FileFolder folder, boolean owning) {
+        DuckConnection duck = duckOf(c);
+        if (duck == null) {
+            String product;
+            try {
+                product = c.getMetaData().getDatabaseProductName();
+            } catch (SQLException e) {
+                throw new IllegalStateException("the test's connection did not answer its database's name: "
+                        + e.getMessage(), e);
+            }
+            if ("DuckDB".equals(product)) {
+                throw new IllegalStateException("a DuckDB connection the product cannot read through DuckDB's C library"
+                        + " handed to it (DuckDB's JDBC driver's, or a wrapper of this adapter's not registered by"
+                        + " DuckDbJdbc.wraps): open it with DuckDbJdbc (inMemory, file)");
+            }
+            return null;
+        }
+        if (!owning) {
+            return folder == null ? DuckDbSessions.borrowed(duck) : DuckDbSessions.borrowed(duck, folder);
+        }
+        if (!(c instanceof Conn)) {
+            // the session closes the DuckDB connection beneath; what the test's own connection does as it closes (a
+            // workspace's DETACH) is done then too
+            duck.whenClosed(() -> {
+                try {
+                    c.close();
+                } catch (SQLException e) {
+                    throw new IllegalStateException("the test's connection did not close: " + e.getMessage(), e);
+                }
+            });
+        }
+        return folder == null ? DuckDbSessions.owned(duck) : DuckDbSessions.owned(duck, folder);
+    }
+
+    /** {@code c} recording each statement sent on it into {@code into}, where it is a DuckDB connection of the tests':
+     *  read from its connection's own log ({@link DuckConnection#whenSent}), which sees the product's statements and
+     *  the test's alike, both on the one connection; {@code proxy} makes the JDBC view, recording none itself, so that
+     *  none is recorded twice. Null for a connection of any other database. */
+    static @Nullable Connection recording(Connection c, java.util.List<String> into,
+            java.util.function.Function<Connection, Connection> proxy) {
+        DuckConnection duck = duckOf(c);
+        if (duck == null) {
+            return null;
+        }
+        duck.whenSent(into::add);
+        Connection recording = proxy.apply(c);
+        wraps(recording, c);
+        return recording;
+    }
+
+    /** Whether a result streamed on {@code c}'s connection is open now, where it is a DuckDB connection of the tests'
+     *  (a streamed result holds its connection until it is read to its end); null for any other database's. */
+    static java.util.function.@Nullable BooleanSupplier streaming(Connection c) {
+        DuckConnection duck = duckOf(c);
+        return duck == null ? null : duck::streaming;
+    }
+
     /** The binding's connection beneath {@code c}, or null where {@code c} is no DuckDB connection of the tests'. */
     public static @Nullable DuckConnection duckOf(Connection c) {
         Conn a = adapterOf(c);
@@ -153,7 +209,7 @@ public final class DuckJdbc {
     }
 
     /** The connection: one {@link DuckConnection}, and the database it was opened on (for another connection to it). */
-    public static final class Conn extends JdbcUnsupported.ConnectionBase {
+    public static final class Conn extends DuckDbJdbcBases.ConnectionBase {
         /** Its database, for another connection to it; null for a session's connection seen as JDBC ({@link #over}). */
         private final @Nullable DuckDatabase db;
         final DuckConnection duck;
@@ -221,7 +277,7 @@ public final class DuckJdbc {
 
         private static void forwardOnly(int type, int concurrency) throws SQLException {
             if (type != ResultSet.TYPE_FORWARD_ONLY || concurrency != ResultSet.CONCUR_READ_ONLY) {
-                throw JdbcUnsupported.refused("a result set that scrolls or updates");
+                throw DuckDbJdbcBases.refused("a result set that scrolls or updates");
             }
         }
 
@@ -330,19 +386,19 @@ public final class DuckJdbc {
 
         @Override
         public String toString() {
-            return "DuckJdbc(" + duck.database() + ")";
+            return "DuckDbJdbc(" + duck.database() + ")";
         }
     }
 
     /** A statement, plain ({@code sql} null: each execute names its text) or prepared, run whole each time. */
-    static final class Stmt extends JdbcUnsupported.PreparedStatementBase {
+    static final class Stmt extends DuckDbJdbcBases.PreparedStatementBase {
         private static final Object NULL = new Object();
 
         private final Conn conn;
         private final @Nullable String sql;
         /** {@code sql} prepared, at its first execute; closed with the statement. */
         private @Nullable DuckStatement prepared;
-        private final TreeMap<Integer, Object> parameters = new TreeMap<>();
+        private final Map<Integer, Object> parameters = new java.util.HashMap<>();
         private final List<Map<Integer, Object>> batch = new ArrayList<>();
         private final List<String> texts = new ArrayList<>();
         private @Nullable Rs current;
@@ -429,7 +485,7 @@ public final class DuckJdbc {
                     if (v == NULL) {
                         st.bindNull(i);
                     } else {
-                        throw JdbcUnsupported.refused("binding a " + v.getClass().getName());
+                        throw DuckDbJdbcBases.refused("binding a " + v.getClass().getName());
                     }
                 }
             }
@@ -501,7 +557,7 @@ public final class DuckJdbc {
 
         @Override
         public void addBatch() {
-            batch.add(new TreeMap<>(parameters));
+            batch.add(new java.util.HashMap<>(parameters));
         }
 
         @Override
@@ -720,7 +776,7 @@ public final class DuckJdbc {
     }
 
     /** A statement's answer, read whole: a chunk at a time, each cell read as DuckDB's JDBC driver read it. */
-    static final class Rs extends JdbcUnsupported.ResultSetBase {
+    static final class Rs extends DuckDbJdbcBases.ResultSetBase {
         private final Stmt statement;
         private final DuckResult result;
         private final @Nullable DuckStatement owned;
@@ -856,8 +912,8 @@ public final class DuckJdbc {
         private static String text(Object o) throws SQLException {
             return switch (o) {
                 case byte[] b -> new String(b, StandardCharsets.UTF_8);
-                case Arr a -> throw JdbcUnsupported.refused("getString of DuckDB's " + a.getBaseTypeName() + "[]");
-                case Rec r -> throw JdbcUnsupported.refused("getString of DuckDB's " + r.getSQLTypeName());
+                case Arr a -> throw DuckDbJdbcBases.refused("getString of DuckDB's " + a.getBaseTypeName() + "[]");
+                case Rec r -> throw DuckDbJdbcBases.refused("getString of DuckDB's " + r.getSQLTypeName());
                 default -> o.toString();
             };
         }
@@ -1074,7 +1130,7 @@ public final class DuckJdbc {
     }
 
     /** A statement's columns as JDBC describes them (DuckDB's driver's names, types and sizes). */
-    static final class Rsmd extends JdbcUnsupported.ResultSetMetaDataBase {
+    static final class Rsmd extends DuckDbJdbcBases.ResultSetMetaDataBase {
         private final List<DuckResult.Column> columns;
 
         Rsmd(List<DuckResult.Column> columns) {
@@ -1146,7 +1202,7 @@ public final class DuckJdbc {
     }
 
     /** The database's description: DuckDB, and its columns as {@code information_schema} lists them. */
-    static final class Meta extends JdbcUnsupported.DatabaseMetaDataBase {
+    static final class Meta extends DuckDbJdbcBases.DatabaseMetaDataBase {
         private final Conn conn;
 
         Meta(Conn conn) {
@@ -1202,7 +1258,7 @@ public final class DuckJdbc {
     }
 
     /** A list's or an array's cell: its elements, each read as a cell is. */
-    static final class Arr extends JdbcUnsupported.ArrayBase {
+    static final class Arr extends DuckDbJdbcBases.ArrayBase {
         private final DuckType element;
         private final List<@Nullable Object> items;
 
@@ -1237,7 +1293,7 @@ public final class DuckJdbc {
     }
 
     /** A struct's cell: its fields' values, each read as a cell is. */
-    static final class Rec extends JdbcUnsupported.StructBase {
+    static final class Rec extends DuckDbJdbcBases.StructBase {
         private final DuckType type;
         private final List<@Nullable Object> attributes;
 
@@ -1355,10 +1411,10 @@ public final class DuckJdbc {
                 yield OffsetTime.of(LocalTime.ofNanoOfDay((bits >>> 24) * 1_000L),
                         ZoneOffset.ofTotalSeconds(57_599 - (int) (bits & 0xFF_FFFFL)));
             }
-            case Duck.INTERVAL_T -> interval(v.intervalMonths(row), v.intervalDays(row), v.intervalMicros(row));
+            case Duck.INTERVAL_T -> v.intervalText(row);
             case Duck.BLOB -> v.getBytes(row);
             case Duck.BIT -> bits(v.getBytes(row));
-            case Duck.UUID -> new java.util.UUID(v.getUpper(row) ^ Long.MIN_VALUE, v.getLower(row));
+            case Duck.UUID -> v.getUuid(row);
             case Duck.ENUM -> t.dictionary().get(switch (t.internal()) {
                 case Duck.UTINYINT -> Byte.toUnsignedInt(v.getByte(row));
                 case Duck.USMALLINT -> Short.toUnsignedInt(v.getShort(row));
@@ -1402,7 +1458,7 @@ public final class DuckJdbc {
                 }
                 yield out;
             }
-            default -> throw JdbcUnsupported.refused("reading DuckDB's " + t.sqlName());
+            default -> throw DuckDbJdbcBases.refused("reading DuckDB's " + t.sqlName());
         };
     }
 
@@ -1451,54 +1507,5 @@ public final class DuckJdbc {
             out.append((bytes[1 + at / 8] >> (7 - at % 8) & 1) == 1 ? '1' : '0');
         }
         return out.toString();
-    }
-
-    /** An INTERVAL as DuckDB writes it ({@code IntervalToStringCast}, the text its JDBC driver handed): years and
-     *  months, days, then the time of day, each only where it is not zero, and {@code 00:00:00} for none. */
-    private static String interval(int months, int days, long micros) {
-        StringBuilder out = new StringBuilder();
-        int years = months / 12;
-        int rest = months - years * 12;
-        part(out, years, "year");
-        part(out, rest, "month");
-        part(out, days, "day");
-        if (micros != 0) {
-            if (!out.isEmpty()) {
-                out.append(' ');
-            }
-            BigInteger left = BigInteger.valueOf(micros);
-            if (micros < 0) {
-                out.append('-');
-                left = left.negate();
-            }
-            long all = left.longValue();
-            long hours = all / 3_600_000_000L;
-            all -= hours * 3_600_000_000L;
-            long minutes = all / 60_000_000L;
-            all -= minutes * 60_000_000L;
-            long seconds = all / 1_000_000L;
-            all -= seconds * 1_000_000L;
-            out.append(hours < 10 ? "0" : "").append(hours).append(':').append(minutes < 10 ? "0" : "").append(minutes)
-                    .append(':').append(seconds < 10 ? "0" : "").append(seconds);
-            if (all != 0) {
-                String digits = Long.toString(all);
-                String fraction = "000000".substring(digits.length()) + digits;
-                int end = fraction.length();
-                while (fraction.charAt(end - 1) == '0') {
-                    end--;
-                }
-                out.append('.').append(fraction, 0, end);
-            }
-        }
-        return out.isEmpty() ? "00:00:00" : out.toString();
-    }
-
-    private static void part(StringBuilder out, int n, String unit) {
-        if (n != 0) {
-            if (!out.isEmpty()) {
-                out.append(' ');
-            }
-            out.append(n).append(' ').append(unit).append(n == 1 || n == -1 ? "" : "s");
-        }
     }
 }

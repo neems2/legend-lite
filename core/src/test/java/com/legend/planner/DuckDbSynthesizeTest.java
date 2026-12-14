@@ -139,7 +139,7 @@ class DuckDbSynthesizeTest {
         int n = 200_000;
         ExecutionPlan plan = plan(TRADES, "trades::DB", "TRADES", n, tradeKnobs());
         // DuckDB in memory, through its C library as the product reads it (the serving path's step 8, 2026-12-14)
-        try (Connection c = com.legend.testbackend.DuckJdbc.inMemory()) {
+        try (Connection c = com.legend.testbackend.DuckDbJdbc.inMemory()) {
             try (Statement s = c.createStatement()) {
                 for (ExecutionPlan.LoadStep step : load(plan).steps()) {
                     s.execute(((ExecutionPlan.LoadStep.Statement) step).sql());

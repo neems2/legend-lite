@@ -12,8 +12,9 @@ import java.sql.SQLException;
 /** DuckDB's sessions: a file or an in-memory database, which lives exactly as long as its one connection
  *  ({@link Sessions.Opening.Held}). Read through DuckDB's C library ({@code //duckdb}, the serving path's step 8,
  *  docs/records/serving-path-2026-12-11/PLAN.md D16), never its JDBC driver: a session is the binding's connection
- *  ({@link Sessions#owned(com.legend.duckdb.DuckConnection)}), a file is opened by its path, and the library is loaded
- *  once, from the file the property {@value #LIBRARY} names (the server's {@code --duckdb-library} sets it). */
+ *  ({@link DuckDbSessions#owned(com.legend.duckdb.DuckConnection)}), a file is opened by its path, and the library is loaded
+ *  once, from the file the property {@value #LIBRARY} names (the server's {@code --duckdb-library} sets it), else the
+ *  one beside the jar this class is in (D18: never unpacked from a jar). */
 final class DuckDbConnector implements DatabaseConnector {
 
     static final DuckDbConnector INSTANCE = new DuckDbConnector();
@@ -53,33 +54,56 @@ final class DuckDbConnector implements DatabaseConnector {
         return true;
     }
 
-    /** {@inheritDoc} DuckDB's {@code access_mode}: {@code READ_ONLY} lets another program read the file while it is
-     *  kept, and none write it; {@code READ_WRITE} lets no other program open it. The driver refuses a connection whose
-     *  mode is not its database's (HOMEWORK.md 23). */
+    /** {@inheritDoc} The file opened through DuckDB's C library in DuckDB's {@code access_mode}: {@code READ_ONLY}
+     *  lets another program read the file while it is kept, and none write it; {@code READ_WRITE} lets no other program
+     *  open it. DuckDB refuses a connection whose mode is not its database's (HOMEWORK.md 23). */
     @Override
-    public java.util.Map<String, String> keptFileAccess(boolean writable) {
-        library();   // asked as a kept file is opened: its library loaded first
-        return java.util.Map.of("access_mode", writable ? "READ_WRITE" : "READ_ONLY");
+    public Keeper.Holder keepFile(String path, boolean writable) {
+        library();
+        return DuckDbSessions.keptFile(path, java.util.Map.of("access_mode", writable ? "READ_WRITE" : "READ_ONLY"));
     }
 
-    /** DuckDB's library loaded, once a process: the file {@value #LIBRARY} names; refused by name where none is
-     *  named (a product reads DuckDB through no other library). */
+    /** DuckDB's library loaded, once a process: the file {@value #LIBRARY} names, else the one beside this class's jar
+     *  under its platform's name (the serving path's step 8f, D18, 2026-12-14: the server's jar ships with it beside
+     *  it); refused by name where there is neither (a product reads DuckDB through no other library). */
     static void library() {
         if (com.legend.duckdb.Duck.loaded()) {
             return;
         }
         String file = System.getProperty(LIBRARY);
-        if (file == null || file.isBlank()) {
-            throw new com.legend.error.NotImplementedException("DuckDB's library is not given: name it with -D"
-                    + LIBRARY + "=FILE (the server's --duckdb-library), "
-                    + com.legend.duckdb.DuckLibrary.resourceName() + " from DuckDB's release");
+        java.nio.file.Path path = file == null || file.strip().isEmpty() ? besideTheJar() : java.nio.file.Path.of(file);
+        if (path == null) {
+            throw new com.legend.error.NotImplementedException("DuckDB's library is not given: put "
+                    + com.legend.duckdb.DuckLibrary.resourceName() + " (the native library DuckDB's JDBC jar carries)"
+                    + " beside the server's jar, or name it with --duckdb-library FILE (-D" + LIBRARY + "=FILE)");
         }
         try {
-            com.legend.duckdb.DuckLibrary.load(java.nio.file.Path.of(file));
+            com.legend.duckdb.DuckLibrary.load(path);
         } catch (java.io.IOException | IllegalArgumentException e) {
-            throw new com.legend.error.NotImplementedException("DuckDB's library " + file + " is not loaded: "
+            throw new com.legend.error.NotImplementedException("DuckDB's library " + path + " is not loaded: "
                     + e.getMessage());
         }
+    }
+
+    /** The library beside the jar this class was loaded from, under its platform's name; null where there is none (a
+     *  class loaded from a folder, as a test's are, or a jar with no library beside it). */
+    private static java.nio.file.@com.legend.base.Nullable Path besideTheJar() {
+        java.security.CodeSource source = DuckDbConnector.class.getProtectionDomain().getCodeSource();
+        if (source == null || !"file".equals(source.getLocation().getProtocol())) {
+            return null;
+        }
+        java.nio.file.Path jar;
+        try {
+            jar = java.nio.file.Path.of(source.getLocation().toURI());
+        } catch (java.net.URISyntaxException e) {
+            return null;
+        }
+        java.nio.file.Path folder = jar.getParent();
+        if (folder == null || !jar.getFileName().toString().endsWith(".jar")) {
+            return null;
+        }
+        java.nio.file.Path beside = folder.resolve(com.legend.duckdb.DuckLibrary.resourceName());
+        return java.nio.file.Files.isRegularFile(beside) ? beside : null;
     }
 
     @Override
@@ -105,18 +129,37 @@ final class DuckDbConnector implements DatabaseConnector {
         // it, and a folder of its own to spill to past it; its threads the database's own (the machine's cores:
         // measured 2026-12-13, a heavy query 1.4 to 3.4 times faster on 4 than on 1, and 64 idle engines' threads 33 MB)
         java.util.Map<String, String> budget = new java.util.LinkedHashMap<>();
-        budget.put("temp_directory", Keeper.spillFolder());
+        budget.put("temp_directory", spillFolder());
         long memory = Keeper.engineMemory();
         if (memory > 0) {
             budget.put("memory_limit", memory + "B");
         }
         try (com.legend.duckdb.DuckDatabase database = com.legend.duckdb.DuckDatabase.memory(budget)) {
             // the opening let go at once: the engine lives as long as its one connection
-            return Sessions.owned(database.connect());
+            return DuckDbSessions.owned(database.connect());
         } catch (com.legend.duckdb.DuckException e) {
-            throw RaisedErrors.connectionError(e);
+            throw DuckDbSessions.connectionError(e);
         }
     }
+
+    /** A folder of an in-process engine's own to spill to past its memory, so a load or a sort past it spills and does
+     *  not fail (measured 2026-12-13: with none, a load past the limit was refused, "Out of Memory Error"; with one, it
+     *  spilled and a full sort over it ended): under the system's temporary folder, never the process's working one
+     *  (DuckDB's default, {@code .tmp}). The database makes it where it first spills, and removes it when it closes;
+     *  the folder it sits in is made here (the database makes only the last). */
+    static String spillFolder() {
+        java.nio.file.Path parent = java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "legend-lite-duckdb");
+        try {
+            java.nio.file.Files.createDirectories(parent);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException("the folder in-process databases spill to: " + parent, e);
+        }
+        return parent.resolve(ProcessHandle.current().pid() + "-" + SPILLS.incrementAndGet()).toString();
+    }
+
+    /** The engines given a spill folder so far in this process: each folder's own number. */
+    private static final java.util.concurrent.atomic.AtomicLong SPILLS = new java.util.concurrent.atomic.AtomicLong();
+
 
     @Override
     public String storelessDeclaration() {
