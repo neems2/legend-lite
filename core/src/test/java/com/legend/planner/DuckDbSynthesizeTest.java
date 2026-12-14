@@ -138,8 +138,8 @@ class DuckDbSynthesizeTest {
     void theDemoTableIsFilledWithTwoHundredThousandRows() throws Exception {
         int n = 200_000;
         ExecutionPlan plan = plan(TRADES, "trades::DB", "TRADES", n, tradeKnobs());
-        try (Connection c = com.legend.exec.Connectors.of(com.legend.planner.ConnectionPlans.type(
-                com.legend.model.ConnectionDefinition.DatabaseType.DuckDB)).openPrivate(null)) {
+        // DuckDB in memory, through its C library as the product reads it (the serving path's step 8, 2026-12-14)
+        try (Connection c = com.legend.testbackend.DuckJdbc.inMemory()) {
             try (Statement s = c.createStatement()) {
                 for (ExecutionPlan.LoadStep step : load(plan).steps()) {
                     s.execute(((ExecutionPlan.LoadStep.Statement) step).sql());

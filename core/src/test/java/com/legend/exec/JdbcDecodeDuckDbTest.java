@@ -21,7 +21,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The typed seam's decode ({@link JdbcDecodeCases}) on DuckDB's driver. */
+/** The typed seam's decode ({@link JdbcDecodeCases}) on DuckDB: each case read through DuckDB's C library, as the
+ *  product reads it, and held equal to the read of DuckDB's JDBC driver, the product's until the serving path's step 8
+ *  (2026-12-14; {@code JdbcDecodeCases.rows}). */
 class JdbcDecodeDuckDbTest {
 
     private static final com.legend.model.ConnectionDefinition.DatabaseType DUCKDB =
@@ -129,6 +131,74 @@ class JdbcDecodeDuckDbTest {
                     () -> JdbcDecodeCases.row(c, DUCKDB, "SELECT 1 AS a, 2 AS b", List.of(JdbcDecodeCases.col("a", "Integer", "INTEGER")))).getMessage();
             assertEquals("the statement answers 2 columns, and the plan declares 1 [a]: a typed-rows statement"
                     + " answers the plan's columns in their order", columns);
+        }
+    }
+
+    /** Every type DuckDB answers, under the slot its column would declare and under a text slot: the C library's read
+     *  is the JDBC driver's, value for value, refusal for refusal (JdbcDecodeCases.rows holds the two equal). */
+    @Test
+    void everyTypeReadsAsTheDriverReadIt() throws Exception {
+        String[][] cases = {
+            {"true", "Boolean", "BOOLEAN"}, {"1::TINYINT", "Integer", "TINYINT"}, {"1::SMALLINT", "Integer", "SMALLINT"},
+            {"1::INTEGER", "Integer", "INTEGER"}, {"-1::BIGINT", "Integer", "BIGINT"}, {"200::UTINYINT", "Integer", "INTEGER"},
+            {"60000::USMALLINT", "Integer", "INTEGER"}, {"4000000000::UINTEGER", "Integer", "BIGINT"},
+            {"18446744073709551615::UBIGINT", "Integer", "BIGINT"},
+            {"-170141183460469231731687303715884105727::HUGEINT", "Integer", "BIGINT"},
+            {"1.5::FLOAT", "Float", "FLOAT"}, {"1.5::DOUBLE", "Float", "DOUBLE"},
+            {"-12.30::DECIMAL(4,2)", "Decimal", "DECIMAL(4,2)"}, {"12.30::DECIMAL(9,2)", "Decimal", "DECIMAL(9,2)"},
+            {"12.30::DECIMAL(18,2)", "Decimal", "DECIMAL(18,2)"}, {"-12.30::DECIMAL(38,10)", "Decimal", "DECIMAL(38,10)"},
+            {"'x'::VARCHAR", "String", "VARCHAR"}, {"DATE '2024-01-02'", "StrictDate", "DATE"},
+            {"DATE '-0044-03-15'", "StrictDate", "DATE"}, {"TIME '04:05:06.5'", "Time", "TIME"},
+            {"TIMESTAMP '2024-01-02 03:04:05.123456'", "DateTime", "TIMESTAMP"},
+            {"TIMESTAMP '1969-12-31 23:59:59.999999'", "DateTime", "TIMESTAMP"},
+            {"TIMESTAMP_S '2024-01-02 03:04:05'", "DateTime", "TIMESTAMP"},
+            {"TIMESTAMP_MS '2024-01-02 03:04:05.123'", "DateTime", "TIMESTAMP"},
+            {"TIMESTAMP_NS '2024-01-02 03:04:05.123456789'", "DateTime", "TIMESTAMP"},
+            {"TIMESTAMPTZ '2024-01-02 03:04:05.5+00'", "DateTime", "TIMESTAMP"},
+            {"[1, 2]::BIGINT[]", "Integer", "ARRAY<BIGINT>"}, {"['a', NULL]", "String", "ARRAY<VARCHAR>"},
+            {"[TIMESTAMP '2024-01-02 03:04:05']", "DateTime", "ARRAY<TIMESTAMP>"},
+            {"array_value(1, 2)", "Integer", "ARRAY<INTEGER>"},
+            {"{'name': 'a', 'age': 1}", "t::P", "STRUCT<name VARCHAR, age INTEGER>"},
+            {"{'name': 'a', 'tags': ['x', 'y']}", "t::P", "STRUCT<name VARCHAR, tags ARRAY<VARCHAR>>"},
+            {"'{\"k\": [1, 2]}'::JSON", "meta::pure::metamodel::variant::Variant", "JSON"},
+        };
+        String[] texts = {"true", "1::TINYINT", "-1::BIGINT", "18446744073709551615::UBIGINT",
+            "170141183460469231731687303715884105727::HUGEINT", "1.5::FLOAT", "1.5::DOUBLE", "1e300::DOUBLE",
+            "-12.30::DECIMAL(4,2)", "-12.30::DECIMAL(38,10)", "DATE '2024-01-02'", "TIME '04:05:06.5'",
+            "TIMESTAMP '2024-01-02 03:04:05.123456'", "TIMESTAMP '2024-01-02 03:04:05'",
+            "TIMESTAMP_NS '2024-01-02 03:04:05.123456789'", "TIMESTAMPTZ '2024-01-02 03:04:05.5+00'",
+            "TIMETZ '04:05:06+02'", "INTERVAL '1 year 2 months 3 days 4 hours 5 minutes 6.5 seconds'",
+            "INTERVAL '-1 day'", "INTERVAL '6.25 seconds'", "INTERVAL '0 seconds'", "'ab'::BLOB",
+            "'00000000-0000-0000-0000-000000000001'::UUID", "gen_random_uuid() IS NULL",
+            "'b'::ENUM('a', 'b')", "'101'::BIT", "'{\"k\":1}'::JSON"};
+        // the one difference: a list, a struct, a map or a union under a text slot, whose text the JDBC driver wrote
+        // itself (DuckDB's for a list or a struct, Java's for a map, the member's for a union), is refused by name
+        // through the C library -- a text slot reads a scalar, and a plan that wants a nested value's text casts it
+        // in its SQL (the serving path's step 8, 2026-12-14)
+        String[] nested = {"[1, 2]", "{'x': 1}", "MAP {'k': 1}", "union_value(n := 1)"};
+        try (Connection c = DriverManager.getConnection("jdbc:duckdb:")) {
+            for (String[] k : cases) {
+                try {
+                    JdbcDecodeCases.row(c, DUCKDB, "SELECT " + k[0] + " AS v", List.of(JdbcDecodeCases.col("v", k[1], k[2])));
+                } catch (Exception refusedAlike) {
+                    // a refusal the two reads share (JdbcDecodeCases.rows holds them equal first)
+                }
+            }
+            for (String t : texts) {
+                try {
+                    JdbcDecodeCases.row(c, DUCKDB, "SELECT " + t + " AS v", List.of(JdbcDecodeCases.col("v", "String", "VARCHAR")));
+                } catch (Exception refusedAlike) {
+                    // a refusal the two reads share
+                }
+            }
+        }
+        for (String t : nested) {
+            try (Connection c = com.legend.testbackend.DuckJdbc.inMemory()) {
+                String refused = assertThrows(com.legend.error.NotImplementedException.class, () -> JdbcDecodeCases.row(
+                        c, DUCKDB, "SELECT " + t + " AS v", List.of(JdbcDecodeCases.col("v", "String", "VARCHAR"))))
+                        .getMessage();
+                assertTrue(refused.contains("is not read as text: a text slot reads a scalar"), refused);
+            }
         }
     }
 }

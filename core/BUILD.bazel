@@ -783,6 +783,9 @@ legend_java_library(
         ":test_cases",
         # the Arrow writer's gate frames the stream it checks (ZstdFrame; track A, 2026-10-29)
         "//arrow_ipc",
+        # DuckDB's connection beneath a session (the serving path's step 8): exec's tests read a session's database
+        # through it, and the decode's parity test reads beside the JDBC driver
+        "//duckdb",
         "//testing",
         # (no //wasm:boundary: the boundary answers legend-engine's routes, so it reaches the edge; the tests that call it
         # as a host does are core_edge_tests_lib's, Phase 7's build half, 2026-11-17)

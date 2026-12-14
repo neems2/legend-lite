@@ -7,7 +7,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
 
@@ -32,7 +31,8 @@ class ExecuteInDbDuckDbEdgeTest {
 
     @org.junit.jupiter.api.BeforeEach
     void open() throws Exception {
-        conn = DriverManager.getConnection("jdbc:duckdb:");
+        // DuckDB through its C library, as the product reads it (the serving path's step 8, 2026-12-14)
+        conn = com.legend.testbackend.DuckJdbc.inMemory();
     }
 
     @org.junit.jupiter.api.AfterEach

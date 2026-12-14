@@ -50,6 +50,11 @@ public final class DuckConnection implements AutoCloseable {
         return closed.get();
     }
 
+    /** Whether a streamed result is open on it: until it is closed, no other statement may be sent. */
+    public boolean streaming() {
+        return streaming.get() != null;
+    }
+
     /** {@code sql} prepared: a script's statements before its last run first, each as it is prepared, the last the
      *  statement returned, the caller's to close. */
     public DuckStatement prepare(String sql) throws DuckException {
