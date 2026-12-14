@@ -167,7 +167,8 @@ class DataLoadsTest {
     void aFileFolderIsAbsoluteAndEveryViewGivesItsOwners(@TempDir Path dir) throws Exception {
         assertThrows(IllegalArgumentException.class, () -> new Sessions.FileFolder(Path.of("relative", "folder")));
         assertEquals(dir.toAbsolutePath(), new Sessions.FileFolder(dir.toAbsolutePath().resolve("x").resolve("..")).path());
-        try (Connection c = TestBackends.platform().open()) {
+        // a JDBC session's (H2's): DuckDB's, read through its C library, reads a load's file from its own folder
+        try (Connection c = TestBackends.of(com.legend.model.ConnectionDefinition.DatabaseType.H2).open()) {
             Sessions.FileFolder folder = new Sessions.FileFolder(dir.toAbsolutePath());
             Sessions.Session owner = Sessions.owned(c, folder);
             assertEquals(folder, owner.fileFolder());

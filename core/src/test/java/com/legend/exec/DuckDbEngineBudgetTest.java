@@ -8,11 +8,9 @@ import org.junit.jupiter.api.Test;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -37,12 +35,23 @@ class DuckDbEngineBudgetTest {
 
     /** The memory DuckDB says it takes where it is opened with {@code limit} (null: its own default). */
     private static String memoryOf(@com.legend.base.Nullable String limit) throws SQLException {
-        Properties p = new Properties();
-        if (limit != null) {
-            p.setProperty("memory_limit", limit);
-        }
-        try (Connection c = DriverManager.getConnection("jdbc:duckdb:", p)) {
+        try (Connection c = com.legend.testbackend.DuckJdbc.memory(limit == null ? java.util.Map.of()
+                : java.util.Map.of("memory_limit", limit))) {
             return setting(c, "memory_limit");
+        }
+    }
+
+    /** A private instance as the connector opens one, and the test's JDBC over its connection. */
+    private record Private(Sessions.Session session, Connection jdbc) implements AutoCloseable {
+        static Private open() {
+            Sessions.Session s = DuckDbConnector.INSTANCE.privateSession(null);
+            return new Private(s, com.legend.testbackend.DuckJdbc.over(
+                    java.util.Objects.requireNonNull(Sessions.duckOf(s), "a DuckDB session")));
+        }
+
+        @Override
+        public void close() {
+            session.close();
         }
     }
 
@@ -52,19 +61,19 @@ class DuckDbEngineBudgetTest {
         Path spills = Path.of(System.getProperty("java.io.tmpdir"), "legend-lite-duckdb");
         try {
             com.legend.base.EngineShare.set(0);
-            try (Connection alone = DuckDbConnector.INSTANCE.openPrivate(null);
-                    Connection other = DuckDbConnector.INSTANCE.openPrivate(null)) {
-                assertEquals(memoryOf(null), setting(alone, "memory_limit"), "nothing shared: the database's own");
-                assertTrue(Path.of(setting(alone, "temp_directory")).startsWith(spills), setting(alone, "temp_directory"));
-                assertNotEquals(setting(alone, "temp_directory"), setting(other, "temp_directory"),
+            try (Private alone = Private.open(); Private other = Private.open()) {
+                assertEquals(memoryOf(null), setting(alone.jdbc(), "memory_limit"), "nothing shared: the database's own");
+                assertTrue(Path.of(setting(alone.jdbc(), "temp_directory")).startsWith(spills),
+                        setting(alone.jdbc(), "temp_directory"));
+                assertNotEquals(setting(alone.jdbc(), "temp_directory"), setting(other.jdbc(), "temp_directory"),
                         "each engine spills to a folder of its own");
             }
             com.legend.base.EngineShare.set(4);
             long share = Keeper.engineMemory();
             assertTrue(share > 0);
-            try (Connection shared = DuckDbConnector.INSTANCE.openPrivate(null)) {
-                assertEquals(memoryOf(share + "B"), setting(shared, "memory_limit"), "a quarter of the budget");
-                assertNotEquals(memoryOf(null), setting(shared, "memory_limit"));
+            try (Private shared = Private.open()) {
+                assertEquals(memoryOf(share + "B"), setting(shared.jdbc(), "memory_limit"), "a quarter of the budget");
+                assertNotEquals(memoryOf(null), setting(shared.jdbc(), "memory_limit"));
             }
         } finally {
             com.legend.base.EngineShare.set(was);
@@ -81,8 +90,8 @@ class DuckDbEngineBudgetTest {
                     java.lang.management.ManagementFactory.getOperatingSystemMXBean()).getTotalMemorySize();
             com.legend.base.EngineShare.set((int) (machine / 5 * 4 / (64L << 20)));
             String folder;
-            try (Connection c = DuckDbConnector.INSTANCE.openPrivate(null); Statement s = c.createStatement()) {
-                folder = setting(c, "temp_directory");
+            try (Private p = Private.open(); Statement s = p.jdbc().createStatement()) {
+                folder = setting(p.jdbc(), "temp_directory");
                 // some 400 MB of text: six times the share
                 s.execute("CREATE TABLE big AS SELECT i, md5(CAST(i AS VARCHAR)) AS n FROM range(12000000) t(i)");
                 try (ResultSet r = s.executeQuery("SELECT count(*) FROM big")) {

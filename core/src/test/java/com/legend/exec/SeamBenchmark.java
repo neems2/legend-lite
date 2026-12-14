@@ -215,7 +215,7 @@ final class SeamBenchmark {
             paths.put("6 plan runner, no writer", crc -> () -> productDrain(c, plan, null, null));
             // the same, every fetch on ONE session (its session statements sent once, not per fetch): what a
             // request's own session costs is the difference from path 6
-            PlanSessions.Source held = PlanSessions.of(Sessions.borrowed(c));
+            PlanSessions.Source held = PlanSessions.of(com.legend.testbackend.TestSessions.over(c));
             paths.put("6s  same, one session held", crc -> () -> productDrain(held, plan, null, null));
             paths.put("7 + JsonRowsWriter", crc -> () -> {
                 CountingWriter w = new CountingWriter();
@@ -305,7 +305,7 @@ final class SeamBenchmark {
     private static Drained productDrain(Connection c, ExecutionPlan plan,
             com.legend.result.@com.legend.base.Nullable ResultSink writer,
             java.util.function.@com.legend.base.Nullable LongSupplier written) throws Exception {
-        return productDrain(PlanSessions.of(Sessions.borrowed(c)), plan, writer, written);
+        return productDrain(PlanSessions.of(com.legend.testbackend.TestSessions.over(c)), plan, writer, written);
     }
 
     private static Drained productDrain(PlanSessions.Source sessions, ExecutionPlan plan,

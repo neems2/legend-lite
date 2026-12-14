@@ -190,11 +190,13 @@ public final class Sessions {
     private static final class Native extends Session {
         private final com.legend.duckdb.DuckConnection c;
         private final boolean owning;
+        private final @com.legend.base.Nullable FileFolder folder;
         private final SessionState state = new SessionState();
 
-        Native(com.legend.duckdb.DuckConnection c, boolean owning) {
+        Native(com.legend.duckdb.DuckConnection c, boolean owning, @com.legend.base.Nullable FileFolder folder) {
             this.c = c;
             this.owning = owning;
+            this.folder = folder;
         }
 
         @Override
@@ -205,7 +207,7 @@ public final class Sessions {
 
         @Override
         @com.legend.base.Nullable FileFolder fileFolder() {
-            return null;
+            return folder;
         }
 
         @Override
@@ -229,13 +231,31 @@ public final class Sessions {
     /** A session that OWNS the DuckDB {@code connection} (the binding's, {@code //duckdb}): closing it closes the
      *  connection. */
     public static Session owned(com.legend.duckdb.DuckConnection connection) {
-        return new Native(connection, true);
+        return new Native(connection, true, null);
+    }
+
+    /** {@link #owned(com.legend.duckdb.DuckConnection)}, its database reading a load's file from {@code folder} alone
+     *  (a database fenced to it, as {@link #owned(Connection, FileFolder)}'s). */
+    public static Session owned(com.legend.duckdb.DuckConnection connection, FileFolder folder) {
+        return new Native(connection, true, folder);
     }
 
     /** A session over the DuckDB {@code connection} its caller keeps: closing it closes nothing (one session per
      *  connection is the caller's to keep, as {@link #borrowed(Connection)}'s). */
     public static Session borrowed(com.legend.duckdb.DuckConnection connection) {
-        return new Native(connection, false);
+        return new Native(connection, false, null);
+    }
+
+    /** {@link #borrowed(com.legend.duckdb.DuckConnection)}, its database reading a load's file from {@code folder}
+     *  alone. */
+    public static Session borrowed(com.legend.duckdb.DuckConnection connection, FileFolder folder) {
+        return new Native(connection, false, folder);
+    }
+
+    /** The DuckDB connection beneath {@code session}, one read through DuckDB's C library, or null for any other:
+     *  what exec's own tests read the session's database through (a statement of their own, beside the plan's). */
+    static com.legend.duckdb.@com.legend.base.Nullable DuckConnection duckOf(Session session) {
+        return root(session) instanceof Native n ? n.c : null;
     }
 
     /** The session {@code session} is or views, and for one opened on first use or on a kept file, the session
@@ -885,7 +905,7 @@ public final class Sessions {
 
         OnKeptFile(Keeper.Lease lease) {
             this.lease = lease;
-            this.session = new Native(lease.connection(), false);
+            this.session = new Native(lease.connection(), false, null);
         }
 
         @Override
