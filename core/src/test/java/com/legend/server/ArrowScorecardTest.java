@@ -89,8 +89,11 @@ final class ArrowScorecardTest {
             // ratios pinned at the plan's targets, 10 and 25, not at what macOS measured (2026-12-07, the P0 audit's
             // SHOULD-FIX 2): how far the server writes ahead and when its first byte lands depend on the platform's
             // socket buffers (Linux's loopback autotunes to 4 MB of send buffer) -- PLATFORM_BOUND.
-            "arrow.alloc_bytes_per_row", 1398,
-            "arrow.alloc_x100_per_answer_byte", 2573,
+            // Moved down 2026-12-14 by the serving path's step 8 (PR #276: DuckDB read through its C library, a
+            // chunk's vectors decoded where its JDBC driver made objects of each cell), measured on Linux x86_64 at
+            // 1,000,000 rows: 1398 -> 1007 and 2573 -> 1853 (the card said each was more than 15% better than its pin).
+            "arrow.alloc_bytes_per_row", 1007,
+            "arrow.alloc_x100_per_answer_byte", 1853,
             "arrow.first_byte_x100", 10,
             "arrow.run_ahead_x100", 25
             // The timed rows (speed and concurrency: neither is pinned now, below), pinned 2026-12-07 at the worst of
