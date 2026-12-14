@@ -657,10 +657,184 @@ final class KeyedCounts {
             return a.equals(b);
         }
 
+        /**
+         * Whether {@code s} computes a window a database can push no filter below but on its partition (a row number, a
+         * lag, a sum, a count of a value: any but a count of rows, which this pass may fold away): every filter written
+         * above {@code s} stops there, so a check its source wrote runs on every row of that source, whatever filters
+         * the database moves (the plan's step C5, 2026-12-14: DuckDB moved the answer's not-null filter into the
+         * ramp's own filter, AND'ed with its check, and skipped the check where the filter was FALSE). A filter of a
+         * partition's column passes the window, and in the same way passes every check above it: the rows it drops
+         * reach no check, with or without this one.
+         */
+        private static boolean shields(SqlSelect s) {
+            for (SqlSelect.Projection p : s.projections()) {
+                List<SqlExpr.WindowCall> ws = new ArrayList<>();
+                collectWindows(p.expr(), ws);
+                for (SqlExpr.WindowCall w : ws) {
+                    if (!(w.fn() instanceof SqlAgg.Reducer r && r.fn() == SqlAgg.Fn.COUNT && r.args().isEmpty())) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private static void collectWindows(SqlExpr e, List<SqlExpr.WindowCall> out) {
+            if (e instanceof SqlExpr.WindowCall w) {
+                out.add(w);
+                return;
+            }
+            e.children().forEach(c -> collectWindows(c, out));
+        }
+
+        /** {@link #checkedUnique} of {@code s}, each column set under the names {@code s} gives them; a column it does
+         *  not name leaves its set out. */
+        private List<Set<String>> checkedNames(SqlSelect s) {
+            if (!s.groupBy().isEmpty() || Fold.unnestInProjections(s)) {
+                return List.of();
+            }
+            Map<Col, Set<Col>> same = equal(s);
+            List<Set<String>> out = new ArrayList<>();
+            for (Set<Col> k : checkedUnique(s)) {
+                List<Set<String>> named = new ArrayList<>(List.of(new LinkedHashSet<>()));
+                for (Col c : k) {
+                    List<String> names = namesOf(s, c, same);
+                    List<Set<String>> next = new ArrayList<>();
+                    for (Set<String> partial : named) {
+                        for (String n : names) {
+                            if (next.size() < MAX_KEYS) {
+                                Set<String> grown = new LinkedHashSet<>(partial);
+                                grown.add(n);
+                                next.add(grown);
+                            }
+                        }
+                    }
+                    named = next;
+                }
+                for (Set<String> n : named) {
+                    if (!out.contains(n)) {
+                        out.add(n);
+                    }
+                }
+            }
+            return out;
+        }
+
+        /**
+         * The column sets {@code s}'s rows are unique on because its QUALIFY keeps a row only where its rows' count
+         * over them is at most 1 (#TS's check once a line, the plan's step C5, 2026-12-14: a line checked in a step
+         * of its own, then again above it, read twice; reversion B, 2.83 s with the second check, 1.85 s without):
+         * a conjunct {@code CASE WHEN COUNT(*) OVER (PARTITION BY cols) > 1 THEN <raise, FALSE or NULL> ...} is TRUE
+         * on a row only where its partition holds that row alone, and {@code CASE WHEN <such a check> THEN x ELSE
+         * FALSE END} only where the check is TRUE. Every row the select keeps passed the check, so no two of them
+         * share those columns: a fact of its rows the database enforces (a refusal, or a row dropped), never one the
+         * model asserts (S147's declared key). Only a count of the whole partition (no ORDER BY, no frame) of plain
+         * columns of the select's source; a QUALIFY holding a subquery is read as no fact.
+         */
+        private static List<Set<Col>> checkedUnique(SqlSelect s) {
+            if (s.qualify() == null || !s.groupBy().isEmpty() || SqlProbes.containsSubquery(s.qualify())) {
+                return List.of();
+            }
+            List<Set<Col>> out = new ArrayList<>();
+            for (SqlExpr c : conjuncts(bare(s.qualify()))) {
+                Set<Col> p = provesOne(c);
+                if (p != null && !out.contains(p)) {
+                    out.add(p);
+                }
+            }
+            return out;
+        }
+
+        /** The partition {@code e}, TRUE, proves its row alone in: a count's check, a CASE TRUE only where such a check
+         *  is, or an AND holding one; null where it proves none. */
+        private static @com.legend.base.Nullable Set<Col> provesOne(SqlExpr e) {
+            SqlExpr x = bare(e);
+            if (x instanceof SqlExpr.Call and && and.fn() == SqlFn.AND) {
+                for (SqlExpr c : conjuncts(x)) {
+                    Set<Col> p = provesOne(c);
+                    if (p != null) {
+                        return p;
+                    }
+                }
+                return null;
+            }
+            if (!(x instanceof SqlExpr.Case k) || k.whens().isEmpty()) {
+                return null;
+            }
+            SqlExpr.Case.When first = k.whens().get(0);
+            // CASE WHEN count > 1 THEN <never TRUE> ...: TRUE only where the count is at most 1
+            Set<Col> counted = countAboveOne(bare(first.condition()));
+            if (counted != null && neverTrue(first.then())) {
+                return counted;
+            }
+            // CASE WHEN c THEN x ELSE <never TRUE> END: TRUE only where c is
+            if (k.whens().size() == 1 && (k.otherwise() == null || neverTrue(k.otherwise()))) {
+                return provesOne(first.condition());
+            }
+            return null;
+        }
+
+        /** Whether an arm is never TRUE: FALSE, NULL, or a raise. */
+        private static boolean neverTrue(SqlExpr arm) {
+            SqlExpr a = bare(arm);
+            return a instanceof SqlExpr.BoolLit b && !b.value() || a instanceof SqlExpr.NullLit
+                    || a.type() instanceof com.legend.sql.TypeFact.Raises;
+        }
+
+        /** The partition of {@code c}, {@code COUNT(*) OVER (PARTITION BY cols) > 1} (or {@code >= 2}) over the whole
+         *  partition of plain columns; null where it is anything else. */
+        private static @com.legend.base.Nullable Set<Col> countAboveOne(SqlExpr c) {
+            if (!(c instanceof SqlExpr.Call call) || call.args().size() != 2) {
+                return null;
+            }
+            SqlExpr w;
+            long bound;
+            if (call.fn() == SqlFn.GREATER || call.fn() == SqlFn.GREATER_EQUAL) {
+                w = bare(call.args().get(0));
+                bound = call.args().get(1) instanceof SqlExpr.IntLit i ? i.value() : Long.MIN_VALUE;
+            } else if (call.fn() == SqlFn.LESS || call.fn() == SqlFn.LESS_EQUAL) {
+                w = bare(call.args().get(1));
+                bound = call.args().get(0) instanceof SqlExpr.IntLit i ? i.value() : Long.MIN_VALUE;
+            } else {
+                return null;
+            }
+            boolean strict = call.fn() == SqlFn.GREATER || call.fn() == SqlFn.LESS;
+            if (!(strict ? bound == 1 : bound == 2)) {
+                return null;
+            }
+            if (!(w instanceof SqlExpr.WindowCall win) || !(win.fn() instanceof SqlAgg.Reducer r)
+                    || r.fn() != SqlAgg.Fn.COUNT || !r.args().isEmpty() || r.distinct() || !r.orderBy().isEmpty()
+                    || !win.orderBy().isEmpty() || win.frame() != null || win.partitionBy().isEmpty()) {
+                return null;
+            }
+            Set<Col> partition = new LinkedHashSet<>();
+            for (SqlExpr p : win.partitionBy()) {
+                if (!(p instanceof SqlExpr.Column col) || col.table() == null) {
+                    return null;
+                }
+                partition.add(new Col(col.table(), col.name()));
+            }
+            return partition;
+        }
+
+        /** {@code e} under its parentheses. */
+        private static SqlExpr bare(SqlExpr e) {
+            SqlExpr x = e;
+            while (x instanceof SqlExpr.Group g) {
+                x = g.inner();
+            }
+            return x;
+        }
+
         /** The keys of {@code s}'s rows before its projections: its source's, each less the columns its WHERE fixes
          *  to a literal. */
         private List<Set<Col>> rowKeys(SqlSelect s, Map<String, List<Set<String>>> ctes) {
-            List<Set<Col>> keys = sourceKeys(s.from(), ctes);
+            List<Set<Col>> keys = new ArrayList<>(sourceKeys(s.from(), ctes));
+            // a subselect whose filter checked its rows unique on some columns, read by a select whose window shields that
+            // check from every filter above it: unique on them (checkedUnique)
+            if (s.from() instanceof SqlSource.Subselect sub && sub.inner() instanceof SqlSelect in && shields(s)) {
+                keys.addAll(qualified(sub.alias(), checkedNames(in)));
+            }
             if (keys.isEmpty() || s.where() == null) {
                 return keys;
             }

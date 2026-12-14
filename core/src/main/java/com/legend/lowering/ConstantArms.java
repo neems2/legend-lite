@@ -17,7 +17,9 @@ import java.util.List;
  * answers its ELSE, so the CASE is that ELSE: an arm whose condition is FALSE is never taken (nor raises: a CASE
  * branch never taken never raises, measured on every dialect), and an arm whose condition is TRUE is taken, so the
  * arms after it are not. Folded only where the CASE's SQL type is the type of what is left, so no value's type moves,
- * and only where that is safe on every database ({@link #foldable}).
+ * and only where that is safe on every database ({@link #foldable}); and, one more case (the design's item 3, amended
+ * 2026-12-14), a decided CASE every other arm of which is NULL, to that arm where it reads a column ({@link #othersNull},
+ * {@link #readsAColumn}).
  */
 final class ConstantArms {
 
@@ -82,7 +84,8 @@ final class ConstantArms {
      * {@code let enum = if(5 > 3, |CONTRACT, |FULL_TIME)}). Never a number's column or computation: the CASE's
      * type is the database's widening of its arms, which lite's types may not tell apart from the arm's own; a
      * literal left is cast to the CASE's type (IQ's parity, substring_by_a_smallint: a SMALLINT's 32767 + 1
-     * overflows once its CASE is gone). Both found 2026-12-12.
+     * overflows once its CASE is gone). Both found 2026-12-12. (The one exception is read before this: a CASE every
+     * other arm of which is NULL is its arm where that arm reads a column, whose type no NULL widens.)
      */
     private static boolean foldable(com.legend.sql.SqlType t, SqlExpr left) {
         if (t == com.legend.sql.SqlType.Scalar.BOOLEAN) {
