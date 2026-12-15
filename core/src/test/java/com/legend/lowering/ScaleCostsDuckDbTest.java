@@ -204,9 +204,10 @@ class ScaleCostsDuckDbTest {
     @DisplayName("a guard over a divisor holding a root of a non-negative column is left out once the root's check is")
     void aGuardKeptForARootsCheckIsLeftOutWhenTheCheckIs() throws SQLException {
         // y, the root of the band (1 to 7) plus 5, is its ratio's divisor: when the guard's CASE is written, the root
-        // still holds its check, which NonNegative leaves out only in the final passes, so the guard was kept, its
-        // divisor read three times (the rows form of sharpe_ratio's ramp, 2026-12-13); NonNegative.roots, after
-        // NonNegative, writes it age / NULLIF(y, 0), the root read once (x read by six columns stays a column below)
+        // still holds its check, which is left out only once the statement is lowered, so the guard was kept, its
+        // divisor read three times (the rows form of sharpe_ratio's ramp, 2026-12-13); NonNegative.roots judges the
+        // guard again once the check is out: age / NULLIF(y, 0), the root read once (x read by six columns stays a
+        // column below)
         String query = AGED + "->extend(~x: r|" + BAND + ")"
                 + "->extend(~[s: r|$r.x->sqrt(), t: r|$r.x->sqrt() + 1, u: r|$r.x->sqrt() + 2, v: r|$r.x->sqrt() + 3,"
                 + " w: r|$r.x->sqrt() + 4, y: r|$r.x->sqrt() + 5])"

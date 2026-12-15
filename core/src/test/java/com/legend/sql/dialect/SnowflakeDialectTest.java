@@ -255,6 +255,34 @@ class SnowflakeDialectTest {
     }
 
     /**
+     * A pair its caller already masked is not masked again under an ordered window (NullMasks; lead_lag, 2026-12-15:
+     * each mask inside a window's argument is written at every sum): each side is NULL wherever the other is, so it is
+     * written as it is. A plain pair is masked by the writer, as before.
+     */
+    @Test
+    void aPairAlreadyMaskedIsNotMaskedAgainUnderAnOrderedWindow() {
+        SqlExpr a = col("t", "a");
+        SqlExpr b = col("t", "b");
+        java.util.function.BinaryOperator<SqlExpr> mask = (h, v) -> new SqlExpr.Case(List.of(new SqlExpr.Case.When(
+                SqlExpr.Call.of(SqlFn.IS_NULL, h), new SqlExpr.NullLit(com.legend.sql.SqlTyping.BOTTOM))), v,
+                SqlExpr.Reason.OPERATOR);
+        List<SqlSelect.SortKey> order = List.of(new SqlSelect.SortKey(col("t", "o"), true, null, null));
+        java.util.function.BinaryOperator<SqlExpr> corr = (x, y) -> new SqlExpr.WindowCall(
+                new com.legend.sql.SqlAgg.Reducer(com.legend.sql.SqlAgg.Fn.CORR, List.of(x, y), false, List.of()),
+                List.of(col("t", "k")), order, null);
+        String masked = rendered(table("t", "a", "b", "k", "o"),
+                corr.apply(mask.apply(b, a), mask.apply(a, b)), List.of());
+        assertTrue(masked.contains("COUNT(CASE WHEN \"t\".\"B\" IS NULL THEN NULL ELSE \"t\".\"A\" END)"), masked);
+        assertFalse(masked.contains("IS NULL THEN NULL ELSE (CASE"), masked);
+        String plain = rendered(table("t", "a", "b", "k", "o"), corr.apply(a, b), List.of());
+        assertTrue(plain.contains("COUNT(CASE WHEN (\"t\".\"B\") IS NULL THEN NULL ELSE (\"t\".\"A\") END)"), plain);
+        // one side masked alone: it is NULL wherever the other is, and is written as it is; the other is masked by it
+        String half = rendered(table("t", "a", "b", "k", "o"), corr.apply(mask.apply(b, a), b), List.of());
+        assertTrue(half.contains("CASE WHEN (CASE WHEN \"t\".\"B\" IS NULL THEN NULL ELSE \"t\".\"A\" END) IS NULL THEN NULL"
+                + " ELSE (\"t\".\"B\") END"), half);
+    }
+
+    /**
      * CORR and the covariances under an ordered window are their frame's sums (2026-11-07, item 10): Snowflake takes
      * them over a whole partition alone ("Sliding window frame unsupported for function CORR", measured); over a whole
      * partition they are its own.

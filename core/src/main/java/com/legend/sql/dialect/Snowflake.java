@@ -7,6 +7,7 @@ import com.legend.sql.Conditions;
 import com.legend.sql.DialectCapability;
 
 import com.legend.sql.DatePart;
+import com.legend.sql.NullMasks;
 import com.legend.sql.SqlAgg;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlFn;
@@ -2975,6 +2976,17 @@ public class Snowflake extends AnsiSqlRenderer {
     private static final Set<SqlAgg.Fn> PAIR_MOMENTS = Set.of(SqlAgg.Fn.CORR, SqlAgg.Fn.COVAR_SAMP,
             SqlAgg.Fn.COVAR_POP);
 
+    /** {@code x} where {@code other} has a value, else NULL: masked, or as it is where it is NULL there already (a
+     *  pair its caller masked: {@link NullMasks}, read off the reducer's own arguments {@code ofX} and
+     *  {@code ofOther}, as a cast to DOUBLE is NULL exactly where its value is). */
+    private static SqlWriter.Piece present(SqlExpr x, SqlExpr other, SqlExpr ofX, SqlExpr ofOther) {
+        if (NullMasks.nullWherever(ofX, ofOther)) {
+            return w -> w.expr(x, 0);
+        }
+        return w -> w.append("CASE WHEN (").expr(other, 0).append(") IS NULL THEN NULL ELSE (").expr(x, 0)
+                .append(") END");
+    }
+
     /**
      * CORR, COVAR_SAMP and COVAR_POP over an ordered window. Snowflake takes them over a whole partition alone
      * ("Sliding window frame unsupported for function CORR", "Cumulative window frame unsupported for function
@@ -2994,10 +3006,8 @@ public class Snowflake extends AnsiSqlRenderer {
         SqlExpr a = d.args().get(0);
         SqlExpr b = d.args().get(1);
         // each side present where the other is: a pair's values, or none
-        SqlWriter.Piece pa = w -> w.append("CASE WHEN (").expr(b, 0).append(") IS NULL THEN NULL ELSE (").expr(a, 0)
-                .append(") END");
-        SqlWriter.Piece pb = w -> w.append("CASE WHEN (").expr(a, 0).append(") IS NULL THEN NULL ELSE (").expr(b, 0)
-                .append(") END");
+        SqlWriter.Piece pa = present(a, b, r.args().get(0), r.args().get(1));
+        SqlWriter.Piece pb = present(b, a, r.args().get(1), r.args().get(0));
         java.util.function.Function<SqlWriter.Piece, SqlWriter.Piece> sum = x -> w -> {
             w.append("SUM(").piece(x).append(")");
             over(w, win);
