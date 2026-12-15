@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.util.List;
 
 /** {@link SeamBenchmark} on DuckDB: a generated relation of {@code seam.rows} rows (10 million by default). */
@@ -19,7 +20,7 @@ final class SeamBenchmarkDuckDbTest {
 
     @Test
     void duckdb() throws Exception {
-        try (Connection c = com.legend.testbackend.DuckJdbc.inMemory()) {
+        try (Connection c = DriverManager.getConnection("jdbc:duckdb:")) {
             bench(c, DUCKDB_ROWS);
             SeamBenchmark.run("duckdb", c, SeamBenchmark.TextDatabase.same(c), Databases.dialect(DatabaseType.DuckDB),
                     false, DUCKDB_ROWS, true,
@@ -36,7 +37,7 @@ final class SeamBenchmarkDuckDbTest {
     /** Small fetches ({@link SeamBenchmark#smallFetches}): the same relation, as many rows as the largest size. */
     @Test
     void smallFetches() throws Exception {
-        try (Connection c = com.legend.testbackend.DuckJdbc.inMemory()) {
+        try (Connection c = DriverManager.getConnection("jdbc:duckdb:")) {
             bench(c, java.util.Arrays.stream(SeamBenchmark.smallSizes()).max().orElseThrow());
             SeamBenchmark.smallFetches("duckdb", c, DatabaseType.DuckDB);
         }

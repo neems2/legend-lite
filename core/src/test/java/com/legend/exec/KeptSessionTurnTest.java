@@ -45,7 +45,7 @@ class KeptSessionTurnTest {
         Keeper.Limits was = Keeper.limits(new Keeper.Limits(Keeper.Limits.DEFAULT.idle(), Keeper.Limits.DEFAULT.most(),
                 java.time.Duration.ofSeconds(30), Keeper.Limits.DEFAULT.connections(), Keeper.Limits.DEFAULT.lifetime()));
         try (Connection c = TestBackends.platform().open()) {
-            Sessions.Session owner = com.legend.testbackend.TestSessions.owning(c);
+            Sessions.Session owner = Sessions.owned(c);
             List<Integer> served = Collections.synchronizedList(new ArrayList<>());
             List<Thread> requests = new ArrayList<>();
             try (Sessions.Session first = Sessions.locked(owner)) {
@@ -83,7 +83,7 @@ class KeptSessionTurnTest {
         Keeper.Limits was = Keeper.limits(new Keeper.Limits(Keeper.Limits.DEFAULT.idle(), Keeper.Limits.DEFAULT.most(),
                 busy, Keeper.Limits.DEFAULT.connections(), Keeper.Limits.DEFAULT.lifetime()));
         try (Connection c = TestBackends.platform().open()) {
-            Sessions.Session owner = com.legend.testbackend.TestSessions.owning(c);
+            Sessions.Session owner = Sessions.owned(c);
             CompletableFuture<Throwable> refused;
             CompletableFuture<Throwable> next;
             try (Sessions.Session first = Sessions.locked(owner)) {
@@ -169,7 +169,7 @@ class KeptSessionTurnTest {
     @Test
     void aRequestWaitingForItsTurnIsStoppedWithItsRun_andTheTurnIsTheNextRequestsOnceLetGo() throws Exception {
         try (Connection c = TestBackends.platform().open()) {
-            Sessions.Session owner = com.legend.testbackend.TestSessions.owning(c);
+            Sessions.Session owner = Sessions.owned(c);
             RunControl control = new RunControl();
             CompletableFuture<Throwable> waiting;
             try (Sessions.Session turn = Sessions.locked(owner)) {

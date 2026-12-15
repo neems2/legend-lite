@@ -3,7 +3,6 @@
 
 package com.legend.exec;
 
-import com.legend.testbackend.DuckJdbc;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -11,6 +10,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -48,14 +48,14 @@ class KeptDuckDbFilesTest {
     /** A DuckDB file of {@code T(N)}, 1,000 rows, made and closed before any session opens it. */
     private Path file(String name) throws SQLException {
         Path f = dir.resolve(name);
-        try (Connection c = DuckJdbc.file(f); Statement s = c.createStatement()) {
+        try (Connection c = DriverManager.getConnection("jdbc:duckdb:" + f); Statement s = c.createStatement()) {
             s.execute("CREATE TABLE T AS SELECT range AS N FROM range(1000)");
         }
         return f;
     }
 
     private static Sessions.Opening.Url url(Path f) {
-        return new Sessions.Opening.Url(f.toString());
+        return new Sessions.Opening.Url("jdbc:duckdb:" + f);
     }
 
     private static Sessions.Session reading(Path f) {
@@ -66,13 +66,8 @@ class KeptDuckDbFilesTest {
         return Sessions.open(url(f), DuckDbConnector.INSTANCE, null, true, java.util.List.of());
     }
 
-    /** The session's DuckDB connection, as the tests' JDBC: a statement of the test's own on it. */
-    private static Connection jdbc(Sessions.Session s) {
-        return DuckJdbc.over(java.util.Objects.requireNonNull(Sessions.duckOf(s), "a DuckDB session"));
-    }
-
     private static long count(Sessions.Session s) throws SQLException {
-        try (Statement st = jdbc(s).createStatement(); ResultSet r = st.executeQuery("SELECT count(*) FROM T")) {
+        try (Statement st = s.connection().createStatement(); ResultSet r = st.executeQuery("SELECT count(*) FROM T")) {
             r.next();
             return r.getLong(1);
         }
@@ -80,16 +75,16 @@ class KeptDuckDbFilesTest {
 
     /** The mode the session's database was opened in, as DuckDB says it: {@code read_only} or {@code read_write}. */
     private static String mode(Sessions.Session s) throws SQLException {
-        try (Statement st = jdbc(s).createStatement();
+        try (Statement st = s.connection().createStatement();
                 ResultSet r = st.executeQuery("SELECT current_setting('access_mode')")) {
             r.next();
             return r.getString(1);
         }
     }
 
-    /** Whether an opening in no mode of the kept file's (DuckDB's default) is refused: the file is held. */
+    /** Whether a connection in no mode of the kept file's (the driver's default) is refused: the file is held. */
     private static boolean held(Path f) {
-        try (Connection c = DuckJdbc.file(f)) {
+        try (Connection c = DriverManager.getConnection("jdbc:duckdb:" + f)) {
             return false;
         } catch (SQLException refused) {
             assertTrue(String.valueOf(refused.getMessage()).contains("different configuration"), refused.getMessage());
@@ -121,7 +116,7 @@ class KeptDuckDbFilesTest {
                     "a write waits while a session reads the file read-only");
             read.close();
             try (Sessions.Session w = write.get(10, TimeUnit.SECONDS);
-                    Statement st = jdbc(w).createStatement()) {
+                    Statement st = w.connection().createStatement()) {
                 assertEquals("read_write", mode(w));
                 st.execute("INSERT INTO T VALUES (1000)");
                 // a read while the holder is read-write joins it

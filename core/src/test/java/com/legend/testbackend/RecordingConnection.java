@@ -33,23 +33,8 @@ public final class RecordingConnection {
     private RecordingConnection() {
     }
 
-    /** {@code connection}, each statement sent on it appended to {@code into}. On DuckDB the statements are read from
-     *  its connection's own log ({@link com.legend.duckdb.DuckConnection#whenSent}, the serving path's step 8,
-     *  2026-12-14): the product's session reads DuckDB through its C library, beside this connection's JDBC, and both
-     *  run every statement on the one connection, whose log sees each; the JDBC here records none itself, so that none
-     *  is recorded twice. */
+    /** {@code connection}, each statement sent on it appended to {@code into}. */
     public static Connection wrap(Connection connection, List<String> into) {
-        com.legend.duckdb.DuckConnection duck = DuckJdbc.duckOf(connection);
-        if (duck != null) {
-            duck.whenSent(into::add);
-            Connection recording = proxy(connection, new java.util.ArrayList<>());
-            DuckJdbc.wraps(recording, connection);
-            return recording;
-        }
-        return proxy(connection, into);
-    }
-
-    private static Connection proxy(Connection connection, List<String> into) {
         Connection[] recording = {null};
         recording[0] = (Connection) Proxy.newProxyInstance(RecordingConnection.class.getClassLoader(),
                 new Class<?>[] {Connection.class}, (proxy, method, args) -> {

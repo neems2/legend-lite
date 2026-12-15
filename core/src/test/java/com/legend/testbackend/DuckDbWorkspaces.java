@@ -86,14 +86,8 @@ final class DuckDbWorkspaces {
             com.legend.exec.StatementOrigin.count(com.legend.exec.StatementOrigin.SESSION);
             st.execute("SET TimeZone='UTC'");
         }
-        DuckJdbc.Conn duck = DuckJdbc.adapterOf(conn);
-        if (duck != null) {
-            duck.catalog(ws);
-        }
         live.add(ws);
-        Connection workspace = closeDetaches(conn, ws);
-        DuckJdbc.wraps(workspace, conn);
-        return workspace;
+        return closeDetaches(conn, ws);
     }
 
     private Connection root() throws SQLException {

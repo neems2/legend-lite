@@ -1083,7 +1083,7 @@ class DuckDBIntegrationTest extends AbstractDatabaseTest {
         // THEN: Should fail somewhere in the compile/execute pipeline
         assertThrows(Exception.class,
                 () -> {
-                    try (var conn = backend().open()) {
+                    try (var conn = java.sql.DriverManager.getConnection("jdbc:duckdb:")) {
                         Lean.run(model, invalidQuery, "test::TestRuntime", conn);
                     }
                 },

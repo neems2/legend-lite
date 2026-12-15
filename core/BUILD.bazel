@@ -2863,10 +2863,9 @@ legend_java_library(
     visibility = [":test_machinery", "//pct:__pkg__", "//spec:__pkg__", "//tools/census:__pkg__"],
     deps = [
         ":core",
-        # DuckDB through its C library, as the product reads it: the tests' JDBC over it (DuckJdbc, the serving
-        # path's step 8)
-        "//duckdb",
         "//testing",
+        # DuckDB's corpus workspaces duplicate a connection (DuckDbWorkspaces)
+        "@duckdb_jdbc//jar",
     ],
 )
 
