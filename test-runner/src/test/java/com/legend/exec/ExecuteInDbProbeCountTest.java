@@ -14,7 +14,9 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Proxy;
 import java.sql.Connection;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -26,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * probe ran when the tree demanded a late-bound grid's schema, P3-2's single-query pin). An undemanded grid executes
  * as ONE query whose columns are the ones its result reports; a by-name read names its column; {@code columnNames}
  * and {@code values} are a keyed plan whose keys step (one {@code LIMIT 0}) runs with the plan, never at planning.
- * This test counts the statements actually sent, recorded on the connection it hands in.
+ * This test counts actual JDBC traffic through a proxy and the statement-origin census.
  */
 class ExecuteInDbProbeCountTest {
 
@@ -46,8 +48,32 @@ class ExecuteInDbProbeCountTest {
         real.close();
     }
 
-    /** Every SQL string executed on the recorded connection. */
+    /** Every SQL string executed through the proxied connection. */
     private static List<String> executed;
+
+    private static Connection counting(Connection target) {
+        return (Connection) Proxy.newProxyInstance(
+                ExecuteInDbProbeCountTest.class.getClassLoader(),
+                new Class<?>[] {Connection.class},
+                (proxy, method, args) -> {
+                    Object r = method.invoke(target, args);
+                    if (r instanceof Statement st
+                            && method.getName().equals("createStatement")) {
+                        return Proxy.newProxyInstance(
+                                ExecuteInDbProbeCountTest.class.getClassLoader(),
+                                new Class<?>[] {Statement.class},
+                                (p2, m2, a2) -> {
+                                    if (a2 != null && a2.length > 0
+                                            && a2[0] instanceof String sql
+                                            && m2.getName().startsWith("execute")) {
+                                        executed.add(sql);
+                                    }
+                                    return m2.invoke(st, a2);
+                                });
+                    }
+                    return r;
+                });
+    }
 
     private static long probes() {
         return executed.stream()
@@ -57,8 +83,7 @@ class ExecuteInDbProbeCountTest {
 
     private static Lean.Result run(String tail) throws Exception {
         executed = new ArrayList<>();
-        return Program.last(StorelessRuntime.with("", Databases.PLATFORM), CONN_LET + tail, StorelessRuntime.RUNTIME,
-                com.legend.testbackend.RecordingConnection.wrap(real, executed));
+        return Program.last(StorelessRuntime.with("", Databases.PLATFORM), CONN_LET + tail, StorelessRuntime.RUNTIME, counting(real));
     }
 
     @Test

@@ -111,7 +111,7 @@ final class DuckDbStatements implements Statements {
     @Override
     public void check(ExecutionPlan.Target target) {
         act();   // THE WALL's rule 3, per act
-        Sessions.checkProduct(DuckDbConnector.INSTANCE.jdbcProduct(), target.database().type());
+        Sessions.checkNative(target.database().type());
         declared = Connectors.of(target.database().type());
         driver = declared.decoding();
         // DuckDB's errors carry their raise's text: a target that declares a read-back of one is a planner defect

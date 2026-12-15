@@ -32,7 +32,7 @@ class ExecuteInDbDuckDbEdgeTest {
     @org.junit.jupiter.api.BeforeEach
     void open() throws Exception {
         // DuckDB through its C library, as the product reads it (the serving path's step 8, 2026-12-14)
-        conn = com.legend.testbackend.DuckDbJdbc.inMemory();
+        conn = com.legend.testbackend.DuckJdbc.inMemory();
     }
 
     @org.junit.jupiter.api.AfterEach

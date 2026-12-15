@@ -86,13 +86,13 @@ final class DuckDbWorkspaces {
             com.legend.exec.StatementOrigin.count(com.legend.exec.StatementOrigin.SESSION);
             st.execute("SET TimeZone='UTC'");
         }
-        DuckDbJdbc.Conn duck = DuckDbJdbc.adapterOf(conn);
+        DuckJdbc.Conn duck = DuckJdbc.adapterOf(conn);
         if (duck != null) {
             duck.catalog(ws);
         }
         live.add(ws);
         Connection workspace = closeDetaches(conn, ws);
-        DuckDbJdbc.wraps(workspace, conn);
+        DuckJdbc.wraps(workspace, conn);
         return workspace;
     }
 

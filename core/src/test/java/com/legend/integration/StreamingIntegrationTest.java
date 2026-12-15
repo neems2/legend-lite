@@ -468,9 +468,9 @@ class StreamingIntegrationTest {
      *  distinct fetched-row counts; a materialized result (even one that writes an opening "[" first) writes at one
      *  or two. */
     private void assertWrittenThroughoutFetch(String query) throws Exception {
-        java.util.function.BooleanSupplier streaming = com.legend.testbackend.TestBackends.streaming(connection);
-        if (streaming != null) {
-            writtenWhileStreaming(query, streaming);
+        com.legend.duckdb.DuckConnection duck = com.legend.testbackend.DuckJdbc.duckOf(connection);
+        if (duck != null) {
+            writtenWhileStreaming(query, duck);
             return;
         }
         AtomicInteger fetched = new AtomicInteger();
@@ -497,12 +497,11 @@ class StreamingIntegrationTest {
                 + " still being fetched (" + fetchedAtWrites + "): the result was materialized before writing");
     }
 
-    /** {@link #assertWrittenThroughoutFetch} on a database the product reads through a library of its own (DuckDB's C
-     *  library, the serving path's step 8, 2026-12-14): its rows come a chunk at a time, no JDBC {@code next()} to
-     *  count, and a streamed result holds its connection until it is read to its end ({@code streaming}). Every row
-     *  written while the connection still holds the result is written as the rows are read, never after a read that
-     *  took them all and let the result go. */
-    private void writtenWhileStreaming(String query, java.util.function.BooleanSupplier streaming) throws Exception {
+    /** {@link #assertWrittenThroughoutFetch} on DuckDB, read through its C library (the serving path's step 8,
+     *  2026-12-14): its rows come a chunk at a time, no JDBC {@code next()} to count, and a streamed result holds its
+     *  connection until it is read to its end. Every row written while the connection still holds the result is
+     *  written as the rows are read, never after a read that took them all and let the result go. */
+    private void writtenWhileStreaming(String query, com.legend.duckdb.DuckConnection duck) throws Exception {
         AtomicInteger writes = new AtomicInteger();
         AtomicInteger whileStreaming = new AtomicInteger();
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
@@ -517,7 +516,7 @@ class StreamingIntegrationTest {
             }
             private void count() {
                 writes.incrementAndGet();
-                if (streaming.getAsBoolean()) {
+                if (duck.streaming()) {
                     whileStreaming.incrementAndGet();
                 }
             }
@@ -528,7 +527,7 @@ class StreamingIntegrationTest {
         assertTrue(buffer.size() > 0, "Should have produced some output");
         assertTrue(whileStreaming.get() >= 50, "only " + whileStreaming.get() + " of " + writes.get() + " writes were"
                 + " made while the connection held its streamed result: the result was read whole before writing");
-        assertFalse(streaming.getAsBoolean(), "the streamed result is let go once read");
+        assertFalse(duck.streaming(), "the streamed result is let go once read");
     }
 
     /** {@code inner}, with every ResultSet its statements return counting its next() calls into {@code fetched}. */

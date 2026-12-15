@@ -258,6 +258,13 @@ public final class RaisedErrors {
                 e);
     }
 
+    /** {@link #connectionError(java.sql.SQLException)} of a DuckDB session's open or close, through its C library
+     *  ({@code //duckdb}): {@code CONNECTION_ERROR}, DuckDB's own message verbatim (it gives no SQLSTATE). */
+    static com.legend.error.DataError connectionError(com.legend.duckdb.DuckException e) {
+        String own = String.valueOf(e.getMessage());
+        return com.legend.error.DataError.database(com.legend.error.ErrorKind.CONNECTION_ERROR, null, own, own, e);
+    }
+
     /** A failed statement's error, its sites the plan's for it, with the raise the session holds read back where the
      *  error carries none ({@link #unwrapped(java.sql.SQLException, List, java.util.function.Supplier)}). */
     static com.legend.error.DataError dataError(java.sql.SQLException e, List<ExecutionPlan.Site> sites,

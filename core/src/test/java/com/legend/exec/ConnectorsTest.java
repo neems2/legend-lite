@@ -247,7 +247,7 @@ class ConnectorsTest {
                     // DuckDB's is read through its C library (the serving path's step 8, 2026-12-14): a session with no
                     // JDBC connection, and a JDBC one refused by name
                     try (Sessions.Session s = connector.privateSession(com.legend.testbackend.TestBackends.settings(type))) {
-                        assertNotNull(DuckDbSessions.duckOf(s));
+                        assertNotNull(Sessions.duckOf(s));
                     }
                     assertThrows(IllegalStateException.class,
                             () -> connector.openPrivate(com.legend.testbackend.TestBackends.settings(type)));

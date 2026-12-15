@@ -1,8 +1,6 @@
 // LEGEND-LITE'S SERVER for a test (`//core:server --query-store DIR`, a fresh directory): started before the file's
 // tests, stopped after them -- what lite.test.ts holds to the query store's suite, and DataCube's saved pages' suite to
-// theirs (datacube/test/saved-pages/server.test.ts). `LEGEND_SERVER` names the server's launcher and
-// `LEGEND_DUCKDB_LIBRARY` DuckDB's C library, which the server reads every DuckDB database through (--duckdb-library;
-// the serving path's step 8f, 2026-12-14).
+// theirs (datacube/test/saved-pages/server.test.ts). `LEGEND_SERVER` names the server's launcher.
 
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
@@ -24,7 +22,6 @@ export function liteServer(): { readonly api: () => string } {
 
   const RUNFILES = process.env['RUNFILES_DIR'] ?? process.env['TEST_SRCDIR'] ?? '';
   const SERVER = runfileFromEnv('LEGEND_SERVER');
-  const LIBRARY = runfileFromEnv('LEGEND_DUCKDB_LIBRARY');
 
   let server: ChildProcess | undefined;
   let api = '';
@@ -35,7 +32,7 @@ export function liteServer(): { readonly api: () => string } {
     const store = mkdtempSync(join(process.env['TEST_TMPDIR'] ?? tmpdir(), 'query-store-'));
     // port 0: the server binds a free port itself and prints it (Bazel workplan P3-16; a port probed here first could
     // be taken by another test before the server bound it)
-    server = spawn(SERVER, ['0', '--query-store', store, '--engine', 'legend-engine', '--duckdb-library', LIBRARY], {
+    server = spawn(SERVER, ['0', '--query-store', store, '--engine', 'legend-engine'], {
       env: { ...process.env, RUNFILES_DIR: RUNFILES, JAVA_RUNFILES: RUNFILES },
       stdio: ['ignore', 'pipe', 'pipe'],
     });

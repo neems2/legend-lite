@@ -228,8 +228,7 @@ final class DuckDbDecode {
     static final class Node {
         final DuckVector vector;
         final DuckType type;
-        /** A list's, an array's or a map's entries' vector, read with the node (null for any other type). */
-        private final @com.legend.base.Nullable Node child;
+        private @com.legend.base.Nullable Node child;
         /** A struct's fields' vectors, each read when first needed (null until then). */
         private final Node[] fields;
 
@@ -237,21 +236,21 @@ final class DuckDbDecode {
             this.vector = vector;
             this.type = type;
             this.fields = new Node[type.fields().size()];
-            this.child = switch (type.id()) {
-                case Duck.LIST -> new Node(vector.listChild(), java.util.Objects.requireNonNull(type.element()));
-                case Duck.ARRAY -> new Node(vector.arrayChild(), java.util.Objects.requireNonNull(type.element()));
-                // a map is a list of (key, value) structs
-                case Duck.MAP -> new Node(vector.listChild(), new DuckType(Duck.STRUCT, null, 0, 0, 0, List.of(), null,
-                        0, type.fields()));
-                default -> null;
-            };
         }
 
         /** A list's, an array's or a map's entries' vector. */
         Node child() {
             Node c = child;
             if (c == null) {
-                throw new IllegalStateException("DuckDB's " + type.sqlName() + " has no elements");
+                c = switch (type.id()) {
+                    case Duck.LIST -> new Node(vector.listChild(), java.util.Objects.requireNonNull(type.element()));
+                    case Duck.ARRAY -> new Node(vector.arrayChild(), java.util.Objects.requireNonNull(type.element()));
+                    // a map is a list of (key, value) structs
+                    case Duck.MAP -> new Node(vector.listChild(), new DuckType(Duck.STRUCT, null, 0, 0, 0, List.of(),
+                            null, 0, type.fields()));
+                    default -> throw new IllegalStateException("DuckDB's " + type.sqlName() + " has no elements");
+                };
+                child = c;
             }
             return c;
         }
@@ -307,9 +306,9 @@ final class DuckDbDecode {
                     Math.floorMod(v.getLong(row), 1_000_000_000L));
             case Duck.TIMESTAMP_TZ -> OffsetDateTime.of(micros(v.getLong(row)), ZoneOffset.UTC);
             case Duck.TIME_TZ -> timeTz(v.getLong(row));
-            case Duck.INTERVAL_T -> v.intervalText(row);
+            case Duck.INTERVAL_T -> interval(v.intervalMonths(row), v.intervalDays(row), v.intervalMicros(row));
             case Duck.BLOB -> new Blob(v.getBytes(row));
-            case Duck.UUID -> v.getUuid(row);
+            case Duck.UUID -> new java.util.UUID(v.getUpper(row) ^ Long.MIN_VALUE, v.getLower(row));
             case Duck.ENUM -> t.dictionary().get(switch (t.internal()) {
                 case Duck.UTINYINT -> Byte.toUnsignedInt(v.getByte(row));
                 case Duck.USMALLINT -> Short.toUnsignedInt(v.getShort(row));
@@ -470,6 +469,62 @@ final class DuckDbDecode {
         for (int i = 0; i < count; i++) {
             int at = i + padding;
             out.append((bytes[1 + at / 8] >> (7 - at % 8) & 1) == 1 ? '1' : '0');
+        }
+        return out.toString();
+    }
+
+    /** An INTERVAL as DuckDB writes it ({@code IntervalToStringCast}, the text its JDBC driver handed): years and
+     *  months, days, then the time of day, each only where it is not zero, and {@code 00:00:00} for none. */
+    static String interval(int months, int days, long micros) {
+        StringBuilder out = new StringBuilder();
+        if (months != 0) {
+            int years = months / 12;
+            int rest = months - years * 12;
+            if (years != 0) {
+                out.append(years).append(" year").append(years == 1 || years == -1 ? "" : "s");
+            }
+            if (rest != 0) {
+                if (!out.isEmpty()) {
+                    out.append(' ');
+                }
+                out.append(rest).append(" month").append(rest == 1 || rest == -1 ? "" : "s");
+            }
+        }
+        if (days != 0) {
+            if (!out.isEmpty()) {
+                out.append(' ');
+            }
+            out.append(days).append(" day").append(days == 1 || days == -1 ? "" : "s");
+        }
+        if (micros != 0) {
+            if (!out.isEmpty()) {
+                out.append(' ');
+            }
+            BigInteger left = BigInteger.valueOf(micros);
+            if (micros < 0) {
+                out.append('-');
+                left = left.negate();
+            }
+            long all = left.longValue();
+            long hours = all / 3_600_000_000L;
+            all -= hours * 3_600_000_000L;
+            long minutes = all / 60_000_000L;
+            all -= minutes * 60_000_000L;
+            long seconds = all / 1_000_000L;
+            all -= seconds * 1_000_000L;
+            out.append(hours < 10 ? "0" : "").append(hours).append(':').append(minutes < 10 ? "0" : "").append(minutes)
+                    .append(':').append(seconds < 10 ? "0" : "").append(seconds);
+            if (all != 0) {
+                String digits = Long.toString(all);
+                String fraction = "000000".substring(digits.length()) + digits;
+                int end = fraction.length();
+                while (fraction.charAt(end - 1) == '0') {
+                    end--;
+                }
+                out.append('.').append(fraction, 0, end);
+            }
+        } else if (out.isEmpty()) {
+            out.append("00:00:00");
         }
         return out.toString();
     }

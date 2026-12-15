@@ -3,7 +3,7 @@
 
 package com.legend.exec;
 
-import com.legend.testbackend.DuckDbJdbc;
+import com.legend.testbackend.DuckJdbc;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -48,7 +48,7 @@ class KeptDuckDbFilesTest {
     /** A DuckDB file of {@code T(N)}, 1,000 rows, made and closed before any session opens it. */
     private Path file(String name) throws SQLException {
         Path f = dir.resolve(name);
-        try (Connection c = DuckDbJdbc.file(f); Statement s = c.createStatement()) {
+        try (Connection c = DuckJdbc.file(f); Statement s = c.createStatement()) {
             s.execute("CREATE TABLE T AS SELECT range AS N FROM range(1000)");
         }
         return f;
@@ -68,7 +68,7 @@ class KeptDuckDbFilesTest {
 
     /** The session's DuckDB connection, as the tests' JDBC: a statement of the test's own on it. */
     private static Connection jdbc(Sessions.Session s) {
-        return DuckDbJdbc.over(java.util.Objects.requireNonNull(DuckDbSessions.duckOf(s), "a DuckDB session"));
+        return DuckJdbc.over(java.util.Objects.requireNonNull(Sessions.duckOf(s), "a DuckDB session"));
     }
 
     private static long count(Sessions.Session s) throws SQLException {
@@ -89,7 +89,7 @@ class KeptDuckDbFilesTest {
 
     /** Whether an opening in no mode of the kept file's (DuckDB's default) is refused: the file is held. */
     private static boolean held(Path f) {
-        try (Connection c = DuckDbJdbc.file(f)) {
+        try (Connection c = DuckJdbc.file(f)) {
             return false;
         } catch (SQLException refused) {
             assertTrue(String.valueOf(refused.getMessage()).contains("different configuration"), refused.getMessage());

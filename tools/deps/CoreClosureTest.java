@@ -31,8 +31,7 @@ class CoreClosureTest {
             // drivers compiles against it; four jars, the driver's required closure (tools/deps/jars_table.bzl)
             "bson",
             "bson_record_codec",
-            // (duckdb_jdbc left 2026-12-14, the serving path's step 8, PR #276: the product reads DuckDB through its C
-            // library, //duckdb, which exec reaches and which reaches no jar; DuckDB's JDBC driver is the tests')
+            "duckdb_jdbc",
             "h2",
             "mongodb_driver_core",
             "mongodb_driver_sync",

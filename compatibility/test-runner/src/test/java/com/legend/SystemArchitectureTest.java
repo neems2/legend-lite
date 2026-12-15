@@ -2097,10 +2097,8 @@ class SystemArchitectureTest {
             java.util.Map.entry("com.legend.exec.Keeper.KINDS", StaticKind.RESOURCE),
             java.util.Map.entry("com.legend.exec.Keeper.LIMITS", StaticKind.RESOURCE),
             // 2026-12-13, PR #276's step 6 (a budget per engine): each in-process database's spill folder numbered, and
-            // how many ways their memory is shared (a server's queries at once, set where it starts; none in a test);
-            // the numbering moved to DuckDB's connector 2026-12-14 (step 8: the keeper names no database), the only
-            // in-process database that spills
-            java.util.Map.entry("com.legend.exec.DuckDbConnector.SPILLS", StaticKind.RESOURCE),
+            // how many ways their memory is shared (a server's queries at once, set where it starts; none in a test)
+            java.util.Map.entry("com.legend.exec.Keeper.SPILLS", StaticKind.RESOURCE),
             // 2026-12-13, PR #276's step 6 (the pool for server databases): each server database's pool of connections,
             // by its URL, its idle ones and how many are open
             java.util.Map.entry("com.legend.exec.Keeper.POOLS", StaticKind.RESOURCE),

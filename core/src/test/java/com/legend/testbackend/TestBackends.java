@@ -106,26 +106,6 @@ public final class TestBackends {
     }
 
     /** Every database the platform executes on ({@code Databases.implemented()}), each one's backend. */
-    /** The product's session over {@code c} where the tests read its database through a library of the database's own
-     *  (DuckDB's C library: {@link DuckDbJdbc#session}), else null -- a JDBC session's is the caller's to make. */
-    static com.legend.exec.Sessions.@com.legend.base.Nullable Session ownSession(Connection c,
-            com.legend.exec.Sessions.@com.legend.base.Nullable FileFolder folder, boolean owning) {
-        return DuckDbJdbc.session(c, folder, owning);
-    }
-
-    /** {@code c} recording each statement sent on it into {@code into} where its database keeps its own log of them
-     *  (DuckDB's: {@link DuckDbJdbc#recording}), {@code proxy} making the JDBC view; else null. */
-    static @com.legend.base.Nullable Connection ownRecording(Connection c, List<String> into,
-            java.util.function.Function<Connection, Connection> proxy) {
-        return DuckDbJdbc.recording(c, into, proxy);
-    }
-
-    /** Whether a streamed result holds {@code c}'s connection now, where its database says (DuckDB's, read through its
-     *  C library: {@link DuckDbJdbc#streaming}); null where it does not. */
-    public static java.util.function.@com.legend.base.Nullable BooleanSupplier streaming(Connection c) {
-        return DuckDbJdbc.streaming(c);
-    }
-
     public static List<TestBackend> all() {
         return Databases.implemented().stream().map(TestBackends::of).toList();
     }

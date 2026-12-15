@@ -135,10 +135,9 @@ public interface DatabaseConnector {
         return false;
     }
 
-    /** A kept file's holder ({@link #keepsFiles}): the database file {@code path} opened read-write where
-     *  {@code writable}, else read-only, whose engine every session's connection beside it shares
-     *  ({@link Keeper.Holder}). */
-    default Keeper.Holder keepFile(String path, boolean writable) {
+    /** The settings that open a kept file ({@link #keepsFiles}) read-write where {@code writable}, else read-only: its
+     *  holder's, whose engine every session's connection beside it shares. */
+    default java.util.Map<String, String> keptFileAccess(boolean writable) {
         throw new IllegalStateException(type() + " keeps no database file open across sessions (keepsFiles)");
     }
 

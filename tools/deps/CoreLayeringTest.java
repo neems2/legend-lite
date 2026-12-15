@@ -172,9 +172,7 @@ class CoreLayeringTest {
                     .replaceFirst("^//base(:base)?$", "base")
                     .replaceFirst("^//json(:json)?$", "json")
                     // track A, 2026-10-29: the Arrow IPC framer, the third module below core
-                    .replaceFirst("^//arrow_ipc(:arrow_ipc)?$", "arrow_ipc")
-                    // the serving path's step 8, 2026-12-14: DuckDB's binding, the fourth module below core
-                    .replaceFirst("^//duckdb(:duckdb)?$", "duckdb");
+                    .replaceFirst("^//arrow_ipc(:arrow_ipc)?$", "arrow_ipc");
             out.add(s);
         }
         return String.join(" ", out);
