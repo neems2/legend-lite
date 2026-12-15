@@ -4,6 +4,7 @@
 package com.legend.exec;
 
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -142,11 +143,9 @@ final class Keeper {
 
     // ---------------------------------------------------------------------------------------------- the files
 
-    /** Each kept file by its path, as its connection names it: two spellings of one file (a relative path and an
-     *  absolute one) are two entries on one database, and DuckDB refuses the second's opening where its mode differs,
-     *  the run's failure. Every kept file is DuckDB's (the one connector that keeps files), opened through its C
-     *  library ({@code //duckdb}, the serving path's step 8): its holder a {@link com.legend.duckdb.DuckDatabase}, which
-     *  keeps the engine on the file alive, and each session's own a connection to that engine. An entry stays when its holder closes (an empty state): a file a server reads is one
+    /** Each kept file by its URL, as its connection names it: two spellings of one file (a relative path and an
+     *  absolute one) are two entries on one database, and the driver refuses the second's connection where its mode
+     *  differs, the run's failure. An entry stays when its holder closes (an empty state): a file a server reads is one
      *  of the few its runtimes name (the round 9 audit's nits). */
     private static final ConcurrentHashMap<String, KeptFile> FILES = new ConcurrentHashMap<>();
 
@@ -154,8 +153,7 @@ final class Keeper {
      *  sessions waiting to write it, when its last session closed (nanoseconds, {@link System#nanoTime}), and whether
      *  its holder is being opened or closed (outside the file's lock, by one thread: no other acts on the holder until
      *  it is done). */
-    record State(com.legend.duckdb.@com.legend.base.Nullable DuckDatabase holder, boolean writable, int sessions,
-            int writers,
+    record State(@com.legend.base.Nullable Connection holder, boolean writable, int sessions, int writers,
             long idleSince, boolean changing) {
         static final State NONE = new State(null, false, 0, 0, 0L, false);
 
@@ -169,7 +167,7 @@ final class Keeper {
         }
 
         /** The holder now {@code holder}, its change done. */
-        State held(com.legend.duckdb.@com.legend.base.Nullable DuckDatabase holder, boolean writable) {
+        State held(@com.legend.base.Nullable Connection holder, boolean writable) {
             return new State(holder, writable, sessions, writers, System.nanoTime(), false);
         }
 
@@ -191,15 +189,15 @@ final class Keeper {
      *  (once). */
     static final class Lease implements AutoCloseable {
         private final KeptFile file;
-        private final com.legend.duckdb.DuckConnection connection;
+        private final Connection connection;
         private final AtomicBoolean open = new AtomicBoolean(true);
 
-        private Lease(KeptFile file, com.legend.duckdb.DuckConnection connection) {
+        private Lease(KeptFile file, Connection connection) {
             this.file = file;
             this.connection = connection;
         }
 
-        com.legend.duckdb.DuckConnection connection() {
+        Connection connection() {
             return connection;
         }
 
@@ -210,6 +208,8 @@ final class Keeper {
             }
             try {
                 connection.close();
+            } catch (SQLException e) {
+                throw RaisedErrors.connectionError(e);
             } finally {
                 file.lock.lock();
                 try {
@@ -223,11 +223,11 @@ final class Keeper {
     }
 
     /**
-     * A connection of a session's own to the database file {@code path}, held open by its holder. A write's is read-write.
+     * A connection of a session's own to the file {@code url} names, held open by its holder. A write's is read-write.
      * A read's is read-only, except while a read-write holder has a session open on it: the read joins it, read-write.
      * A read-write holder no session uses is opened again read-only for a read, and a read opens nothing while a
-     * write waits. The settings each mode is opened with are {@code connector}'s ({@link
-     * DatabaseConnector#keptFileAccess}); a session's own connection is its holder's engine's. The waits for the file's lock and for its holder are stopped with the
+     * write waits. The driver's properties for each mode are {@code connector}'s ({@link
+     * DatabaseConnector#keptFileAccess}). The waits for the file's lock and for its holder are stopped with the
      * request's control. A holder is opened and closed outside the file's lock (a close checkpoints the file, an open
      * reads it), its state marked changing meanwhile, so the lock is held only to read and change the state and to
      * open a session's own connection beside a holder open already: a wait on {@code changed}, which takes the lock
@@ -235,9 +235,8 @@ final class Keeper {
      * most (the self-check before #276's fourth audit found them waiting out a checkpoint; fixed 2026-12-13, PR #276's
      * step 6).
      */
-    static Lease lease(String path, DatabaseConnector connector, boolean writes)
-            throws com.legend.duckdb.DuckException {
-        KeptFile file = FILES.computeIfAbsent(path, u -> new KeptFile());
+    static Lease lease(String url, DatabaseConnector connector, boolean writes) throws SQLException {
+        KeptFile file = FILES.computeIfAbsent(url, u -> new KeptFile());
         sweeping();
         // the request's control, inside its run or before it enters (the answer's session is opened before the plan's
         // run: ProductRun sets it), so a wait here is stopped with the run (the round 9 audit's must-fix 1)
@@ -251,7 +250,7 @@ final class Keeper {
             try {
                 for (;;) {
                     State s = file.state.get();
-                    com.legend.duckdb.DuckDatabase holder = s.holder();
+                    Connection holder = s.holder();
                     if (s.changing()) {
                         // another lease opens or closes the holder, outside the lock: wait for it to be done
                         if (control != null) {
@@ -266,7 +265,7 @@ final class Keeper {
                     boolean joins = holder != null && (writes ? s.writable()
                             : s.writable() ? s.sessions() > 0 : s.writers() == 0);
                     if (joins) {
-                        com.legend.duckdb.DuckConnection own = java.util.Objects.requireNonNull(holder).connect();
+                        Connection own = DriverManager.getConnection(url, connector.keptFileAccess(s.writable()));
                         file.state.set(file.state.get().sessions(1));
                         return new Lease(file, own);
                     }
@@ -277,13 +276,13 @@ final class Keeper {
                     if (opens) {
                         // outside the lock, the state marked changing: a close checkpoints the file, an open reads it
                         file.state.set(s.beingChanged());
-                        com.legend.duckdb.DuckDatabase held = null;
+                        Connection held = null;
                         file.lock.unlock();
                         try {
                             if (holder != null) {
                                 holder.close();
                             }
-                            held = com.legend.duckdb.DuckDatabase.file(path, connector.keptFileAccess(writes));
+                            held = DriverManager.getConnection(url, connector.keptFileAccess(writes));
                         } finally {
                             // taken again whatever happened, to record it (held briefly by every other: no stop here)
                             file.lock.lock();
@@ -301,7 +300,7 @@ final class Keeper {
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                throw new com.legend.error.DataError("interrupted while waiting for the database file " + path, e);
+                throw new com.legend.error.DataError("interrupted while waiting for the database file " + url, e);
             } finally {
                 if (writes) {
                     file.state.set(file.state.get().writers(-1));
@@ -348,26 +347,26 @@ final class Keeper {
      *  them free before they would be idle (a test that deletes its file). A file in use stays held until it is idle.
      *  A holder that failed to close is the caller's failure (each holder is dropped either way). */
     static void releaseIdle() {
-        RuntimeException failed = null;
+        SQLException failed = null;
         for (KeptFile file : FILES.values()) {
-            RuntimeException f = releaseFile(file, 0L);
+            SQLException f = releaseFile(file, 0L);
             failed = failed == null ? f : failed;
         }
         if (failed != null) {
-            throw failed;
+            throw RaisedErrors.connectionError(failed);
         }
     }
 
     /** Closes {@code file}'s holder where no session has used it for {@code idleNanos}; the close's failure, or null.
      *  A holder is dropped whether or not its close succeeds: the next session opens the file anew. */
-    private static @com.legend.base.Nullable RuntimeException releaseFile(KeptFile file, long idleNanos) {
+    private static @com.legend.base.Nullable SQLException releaseFile(KeptFile file, long idleNanos) {
         if (!file.lock.tryLock()) {
             return null;   // in use this moment: it is not idle
         }
-        com.legend.duckdb.DuckDatabase closing;
+        Connection closing;
         try {
             State s = file.state.get();
-            com.legend.duckdb.DuckDatabase holder = s.holder();
+            Connection holder = s.holder();
             if (holder == null || s.changing() || s.sessions() != 0 || s.writers() != 0
                     || System.nanoTime() - s.idleSince() < idleNanos) {
                 return null;
@@ -381,7 +380,7 @@ final class Keeper {
         try {
             closing.close();
             return null;
-        } catch (RuntimeException e) {
+        } catch (SQLException e) {
             return e;
         } finally {
             file.lock.lock();
@@ -938,7 +937,7 @@ final class Keeper {
         }
         for (KeptFile file : FILES.values()) {
             State s = file.state.get();
-            com.legend.duckdb.DuckDatabase holder = s.holder();
+            Connection holder = s.holder();
             if (holder != null && !s.changing() && s.sessions() == 0 && s.writers() == 0) {
                 // closed where this holder is the one gone (a failed close drops it as well: releaseFile)
                 idle.add(new Idle(s.idleSince(), idleNanos -> {

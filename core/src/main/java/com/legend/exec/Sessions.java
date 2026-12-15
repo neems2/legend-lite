@@ -91,14 +91,7 @@ public final class Sessions {
          *  plan's text as it is: no per-execution comment is written in front of it (C1, 2026-11-12, the user's ruling
          *  of 2026-11-10, "Agree with all": the execution id is bound plan data, ExecutionPlan.Sql#stamp). */
         Statements statementsOf() {
-            return statementsWith(state());
-        }
-
-        /** This session's statements keeping {@code state} (a session opened on first use keeps its own state, the
-         *  session beneath it opened later: {@link Lazy}): JDBC's over {@link #connection()}, unless the session reads
-         *  its database through a library of its own (DuckDB's, {@link Native}). */
-        Statements statementsWith(SessionState state) {
-            return new JdbcStatements(connection(), state);
+            return new JdbcStatements(connection(), state());
         }
 
         /** {@code work} in one transaction on this session ({@link Statements#inTransaction}: a caller's open one
@@ -182,83 +175,6 @@ public final class Sessions {
         }
     }
 
-    /**
-     * A DuckDB session, read through DuckDB's C library ({@code //duckdb}; the serving path's step 8, D16): the
-     * binding's connection, its statements {@link DuckDbStatements}. It has no JDBC connection: {@link #connection()}
-     * refuses by name, and every act on it is its statements' (DuckDB is read by no JDBC driver in the product).
-     */
-    private static final class Native extends Session {
-        private final com.legend.duckdb.DuckConnection c;
-        private final boolean owning;
-        private final SessionState state = new SessionState();
-
-        Native(com.legend.duckdb.DuckConnection c, boolean owning) {
-            this.c = c;
-            this.owning = owning;
-        }
-
-        @Override
-        Connection connection() {
-            throw new IllegalStateException("a DuckDB session is read through DuckDB's C library: it has no JDBC"
-                    + " connection");
-        }
-
-        @Override
-        @com.legend.base.Nullable FileFolder fileFolder() {
-            return null;
-        }
-
-        @Override
-        public SessionState state() {
-            return state;
-        }
-
-        @Override
-        Statements statementsWith(SessionState state) {
-            return new DuckDbStatements(c, state);
-        }
-
-        @Override
-        public void close() {
-            if (owning) {
-                c.close();
-            }
-        }
-    }
-
-    /** A session that OWNS the DuckDB {@code connection} (the binding's, {@code //duckdb}): closing it closes the
-     *  connection. */
-    public static Session owned(com.legend.duckdb.DuckConnection connection) {
-        return new Native(connection, true);
-    }
-
-    /** A session over the DuckDB {@code connection} its caller keeps: closing it closes nothing (one session per
-     *  connection is the caller's to keep, as {@link #borrowed(Connection)}'s). */
-    public static Session borrowed(com.legend.duckdb.DuckConnection connection) {
-        return new Native(connection, false);
-    }
-
-    /** The session {@code session} is or views, and for one opened on first use or on a kept file, the session
-     *  beneath (opened now, for one opened on first use: asked inside a run). */
-    private static Session root(Session session) {
-        Session s = session;
-        while (true) {
-            if (s instanceof View v) {
-                s = v.owner;
-            } else if (s instanceof Locked l) {
-                s = l.owner;
-            } else if (s instanceof Returning r) {
-                s = r.joined;
-            } else if (s instanceof OnKeptFile k) {
-                s = k.session;
-            } else if (s instanceof Lazy l) {
-                s = l.opened();
-            } else {
-                return s;
-            }
-        }
-    }
-
     /** A non-closing view of a session: the owner's connection, state, version and statements. */
     private static final class View extends Session {
         private final Session owner;
@@ -290,11 +206,6 @@ public final class Sessions {
         @Override
         Statements statementsOf() {
             return owner.statementsOf();
-        }
-
-        @Override
-        Statements statementsWith(SessionState state) {
-            return owner.statementsWith(state);
         }
 
         @Override
@@ -353,16 +264,6 @@ public final class Sessions {
         @Override
         Connection connection() {
             return opened().connection();
-        }
-
-        @Override
-        Statements statementsOf() {
-            return opened().statementsWith(state);
-        }
-
-        @Override
-        Statements statementsWith(SessionState state) {
-            return opened().statementsWith(state);
         }
 
         @Override
@@ -493,11 +394,6 @@ public final class Sessions {
         }
 
         @Override
-        Statements statementsWith(SessionState state) {
-            return owner.statementsWith(state);
-        }
-
-        @Override
         public void close() {
             // a view: the owner closes; the request's turn goes, then its loan
             if (held.compareAndSet(true, false)) {
@@ -555,11 +451,6 @@ public final class Sessions {
         }
 
         @Override
-        Statements statementsWith(SessionState state) {
-            return joined.statementsWith(state);
-        }
-
-        @Override
         public void close() {
             try {
                 joined.close();
@@ -595,9 +486,6 @@ public final class Sessions {
             }
             return closed(o);
         }
-        if (s instanceof Native n) {
-            return n.c.closed();
-        }
         if (!(s instanceof Jdbc jdbc)) {
             return false;
         }
@@ -610,8 +498,7 @@ public final class Sessions {
 
     /** The product name the driver of {@code session} reports: the handle a refusal names. */
     static String product(Session session) {
-        Session root = root(session);
-        return root instanceof Native ? DuckDbConnector.INSTANCE.jdbcProduct() : product(root.connection());
+        return product(session.connection());
     }
 
     /** Opens a session on a system connection: the HOST's to configure, apart from every runtime's (the platform holds
@@ -646,26 +533,10 @@ public final class Sessions {
      *  reinterpreted (D67, 2026-10-30: the execution front door holds no connection). */
     public static void check(Session session, DatabaseType declared) {
         com.legend.base.RunScope.statement("a session's check");
-        Session root = root(session);
-        if (root instanceof Native) {
-            checkNative(declared);
-        } else {
-            check(root.connection(), declared);
-        }
+        check(session.connection(), declared);
     }
 
-    /** {@link #check(Session, DatabaseType)} of a DuckDB session read through DuckDB's C library ({@link Native}). */
-    static void checkNative(DatabaseType declared) {
-        if (declared != DatabaseType.DuckDB) {
-            throw new com.legend.error.NotImplementedException("the query executes on " + declared
-                    + " but the session is " + DuckDbConnector.INSTANCE.jdbcProduct()
-                    + " — dialect/connection mismatch");
-        }
-    }
-
-    /** {@link #check(Session, DatabaseType)} of the driver's connection (the seam's): a DuckDB target is met on one
-     *  only where a server speaks for DuckDB over a wire (the warehouse's PostgreSQL protocol); the product opens every
-     *  DuckDB database of its own through its C library ({@link Native}). */
+    /** {@link #check(Session, DatabaseType)} of the driver's connection (the seam's). */
     static void check(Connection session, DatabaseType declared) {
         String product = product(session);
         if (!jdbcProduct(declared).equals(product)) {
@@ -731,14 +602,9 @@ public final class Sessions {
      *  that {@link #endTurn} rolls back. Its holder's act ({@code SystemDatabase}), refused while this thread plans. */
     static void beginTurn(Session session) {
         com.legend.base.RunScope.opening("a catalog's turn");
-        Session root = root(session);
         try {
-            if (root instanceof Native n) {
-                n.c.setAutoCommit(false);
-            } else {
-                root.connection().setAutoCommit(false);
-            }
-        } catch (SQLException | com.legend.duckdb.DuckException e) {
+            session.connection().setAutoCommit(false);
+        } catch (SQLException e) {
             throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
         }
         session.state().turnBegan();
@@ -750,17 +616,11 @@ public final class Sessions {
         com.legend.base.RunScope.opening("a catalog's turn");
         session.state().rolledBack();
         session.state().turnEnded();
-        Session root = root(session);
         try {
-            if (root instanceof Native n) {
-                n.c.rollback();
-                n.c.setAutoCommit(true);
-            } else {
-                Connection c = root.connection();
-                c.rollback();
-                c.setAutoCommit(true);
-            }
-        } catch (SQLException | com.legend.duckdb.DuckException e) {
+            Connection c = session.connection();
+            c.rollback();
+            c.setAutoCommit(true);
+        } catch (SQLException e) {
             throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
         }
     }
@@ -856,10 +716,6 @@ public final class Sessions {
                 session.state().settingsHeld(settings);
                 return session;
             }
-        } catch (com.legend.duckdb.DuckException e) {
-            throw RaisedErrors.connectionError(e);
-        }
-        try {
             if (connector.pooled()) {
                 Session session = pooled(url.url(), connector, opening);
                 session.state().settingsHeld(settings);
@@ -877,25 +733,20 @@ public final class Sessions {
         Keeper.releaseIdle();
     }
 
-    /** A session on a kept database file (D27, {@link Keeper}): a connection of its own beside the file's holder (a
-     *  DuckDB file's, read through its C library), closed with the session, and its place on the file returned. */
+    /** A session on a kept database file (D27, {@link Keeper}): a connection of its own beside the file's holder,
+     *  closed with the session, and its place on the file returned. */
     private static final class OnKeptFile extends Session {
         private final Keeper.Lease lease;
-        private final Native session;
+        private final Jdbc session;
 
         OnKeptFile(Keeper.Lease lease) {
             this.lease = lease;
-            this.session = new Native(lease.connection(), false);
+            this.session = new Jdbc(lease.connection(), false, null);
         }
 
         @Override
         Connection connection() {
             return session.connection();
-        }
-
-        @Override
-        Statements statementsWith(SessionState state) {
-            return session.statementsWith(state);
         }
 
         @Override
@@ -1041,7 +892,11 @@ public final class Sessions {
     /** Opens the in-memory database a {@link Opening.Held} opening names: it lives as long as this session. */
     public static Session openHeld(Opening.Held held, com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) {
         com.legend.base.RunScope.opening("a session opened");
-        return privateSession(held.connector(), settings);
+        try {
+            return opened(held.connector().openPrivate(settings), settings);
+        } catch (SQLException e) {
+            throw RaisedErrors.connectionError(e);
+        }
     }
 
     /** A PRIVATE in-memory database of {@code type}, gone when this session closes (the system database, the
@@ -1049,17 +904,8 @@ public final class Sessions {
      *  by name. */
     public static Session openPrivate(DatabaseType type, com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) {
         com.legend.base.RunScope.opening("a session opened");
-        return privateSession(Connectors.of(type), settings);
-    }
-
-    /** {@code connector}'s private in-memory instance ({@link DatabaseConnector#privateSession}), its state holding
-     *  {@code settings}: owned, gone when the session closes. */
-    private static Session privateSession(DatabaseConnector connector,
-            com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) {
         try {
-            Session session = connector.privateSession(settings);
-            session.state().settingsHeld(settings);
-            return session;
+            return opened(Connectors.of(type).openPrivate(settings), settings);
         } catch (SQLException e) {
             throw RaisedErrors.connectionError(e);
         }

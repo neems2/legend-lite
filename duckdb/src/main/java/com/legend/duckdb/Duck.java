@@ -71,11 +71,6 @@ public final class Duck {
         return d;
     }
 
-    /** Whether DuckDB's library is loaded in this process ({@link #load}). */
-    public static boolean loaded() {
-        return loaded != null;
-    }
-
     /** Loads DuckDB's library (once per process); later calls return the first. */
     public static synchronized Duck load(Path library) {
         Duck d = loaded;
