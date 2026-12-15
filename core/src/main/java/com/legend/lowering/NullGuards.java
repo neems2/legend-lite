@@ -3,6 +3,7 @@
 
 package com.legend.lowering;
 
+import com.legend.sql.NullMasks;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlFn;
 import com.legend.sql.TypeFact;
@@ -27,7 +28,9 @@ import java.util.Set;
  *   <li>{@code e} is NULL wherever any {@code gi} is: built of the NULL-strict operators ({@link #STRICT}: SQL's
  *       arithmetic that is NULL for a NULL operand and checks nothing of its own on any dialect; DIVIDE, MOD and the
  *       math functions are not among them, as a dialect may write a check around them) and casts, down to each
- *       {@code gi};</li>
+ *       {@code gi}. A mask ({@link NullMasks}: {@code CASE WHEN h IS NULL THEN NULL ELSE v END}) is NULL exactly
+ *       where one of its parts is, and is read as them on both sides: a pair masked twice is masked once (lead_lag,
+ *       2026-12-15);</li>
  *   <li>nothing else {@code e} reads can raise: every other leaf is a column or a literal, so the operands the guard
  *       left unevaluated raise nothing evaluated.</li>
  * </ul>
@@ -82,7 +85,7 @@ final class NullGuards {
             case SqlExpr.Call call when call.fn() == SqlFn.OR ->
                     call.args().stream().allMatch(a -> tests(a, nulls, zeros));
             case SqlExpr.Call call when call.fn() == SqlFn.IS_NULL && call.args().size() == 1 -> {
-                nulls.add(call.args().get(0));
+                nulls.addAll(NullMasks.parts(call.args().get(0)));   // a mask is NULL exactly where one of its parts is
                 yield true;
             }
             case SqlExpr.Call call when EqSame.isEquality(call)
@@ -344,7 +347,8 @@ final class NullGuards {
         };
     }
 
-    /** Whether {@code e} is NULL wherever {@code g} is: {@code g} itself, or a strict operator or a cast over it. */
+    /** Whether {@code e} is NULL wherever {@code g} is: {@code g} itself, a strict operator or a cast over it, or a
+     *  mask one of whose parts is. */
     private static boolean strictIn(SqlExpr e, SqlExpr g) {
         if (e.equals(g)) {
             return true;
@@ -352,6 +356,8 @@ final class NullGuards {
         return switch (e) {
             case SqlExpr.Group grp -> strictIn(grp.inner(), g);
             case SqlExpr.Cast cast -> SqlExpr.raisesNothing(cast) && strictIn(cast.value(), g);
+            case SqlExpr.Case mask when NullMasks.is(mask) ->
+                    NullMasks.parts(mask).stream().anyMatch(p -> strictIn(p, g));
             case SqlExpr.Call call when STRICT.contains(call.fn()) || nullPassing(call) ->
                     call.args().stream().anyMatch(a -> strictIn(a, g));
             default -> false;
@@ -364,8 +370,8 @@ final class NullGuards {
                 || call.fn() == SqlFn.NULLIF && call.args().size() == 2 && zero(call.args().get(1));
     }
 
-    /** Whether everything {@code e} reads, down through its strict operators and casts, is one of {@code guarded}, a
-     *  column or a literal. */
+    /** Whether everything {@code e} reads, down through its strict operators, casts and masks, is one of
+     *  {@code guarded}, a column or a literal. */
     private static boolean quietBut(SqlExpr e, List<SqlExpr> guarded) {
         if (guarded.contains(e)) {
             return true;
@@ -373,6 +379,8 @@ final class NullGuards {
         return switch (e) {
             case SqlExpr.Group grp -> quietBut(grp.inner(), guarded);
             case SqlExpr.Cast cast -> SqlExpr.raisesNothing(cast) && quietBut(cast.value(), guarded);
+            case SqlExpr.Case mask when NullMasks.is(mask) ->
+                    NullMasks.parts(mask).stream().allMatch(p -> quietBut(p, guarded));
             case SqlExpr.Call call when STRICT.contains(call.fn()) || QUIET.contains(call.fn()) || nullPassing(call) ->
                     call.args().stream().allMatch(a -> quietBut(a, guarded));
             case SqlExpr.Column col -> true;
