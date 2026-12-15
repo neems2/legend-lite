@@ -268,11 +268,16 @@ final class NullGuards {
     }
 
     /**
-     * {@code e}, a CASE, with each division's zero check left out where an earlier arm of it is taken wherever that
-     * divisor is 0 (an arm whose condition has {@code d = 0} as a disjunct): after that arm, d is not 0. An arm whose
-     * whole condition is such a {@code d = 0} is never taken, and goes; in the arms after, a division's own check of
-     * d goes ({@link #unguarded}). The flattened form of {@code if($s == 0 || ..., |[], |$x / $s)}: {@code CASE WHEN
-     * ... OR s = 0 THEN NULL WHEN s = 0 THEN <raise> ELSE x / s END} (the review of the SQL's guards, 2026-12-12).
+     * {@code e}, a CASE, with each check left out that an earlier arm of it decided: an arm taken wherever a value d
+     * is 0 (its condition has {@code d = 0} as a disjunct, or {@code abs(d) <= 0}, the same rows). After that arm, d
+     * is not 0. An arm whose whole condition is TRUE only where d is 0 is never taken, and goes: a division's
+     * {@code d = 0}, and the domain check of a log of d's absolute value, {@code abs(d) <= 0}. In the arms after, a
+     * division's own check of d goes ({@link #unguarded}). The flattened form of {@code if($s == 0 || ..., |[],
+     * |$x / $s)}: {@code CASE WHEN ... OR s = 0 THEN NULL WHEN s = 0 THEN <raise> ELSE x / s END} (the review of the
+     * SQL's guards, 2026-12-12); and of a product summed as logs, {@code if($x == 0, |[], |log(abs($x)))}: {@code CASE
+     * WHEN x = 0 THEN NULL WHEN abs(x) <= 0 THEN <raise> ELSE ln(abs(x)) END} (2026-12-15). The arm that goes read
+     * {@code abs(d)}; the log it guarded reads it again in the ELSE, so a database that refuses the absolute value of
+     * its smallest whole number refuses it there still.
      */
     static SqlExpr covered(SqlExpr e) {
         if (!(e instanceof SqlExpr.Case c)) {
@@ -297,7 +302,8 @@ final class NullGuards {
         return changed && !kept.isEmpty() ? new SqlExpr.Case(kept, otherwise, c.reason()) : e;
     }
 
-    /** The d of a condition that is exactly {@code d = 0}, or null. */
+    /** The d of a condition that is TRUE exactly where d is 0, or null: {@code d = 0}, or {@code abs(d) <= 0}, the
+     *  domain check of a log of an absolute value (an absolute value is at or below 0 only at 0). */
     private static @com.legend.base.Nullable SqlExpr zeroOnly(SqlExpr cond) {
         SqlExpr bare = cond instanceof SqlExpr.Group g ? g.inner() : cond;
         if (bare instanceof SqlExpr.Call call && EqSame.isEquality(call) && call.args().size() == 2) {
@@ -308,10 +314,16 @@ final class NullGuards {
                 return unwrapped(call.args().get(1));
             }
         }
+        if (bare instanceof SqlExpr.Call call && call.fn() == SqlFn.LESS_EQUAL && call.args().size() == 2
+                && zero(call.args().get(1)) && unwrapped(call.args().get(0)) instanceof SqlExpr.Call abs
+                && abs.fn() == SqlFn.ABS && abs.args().size() == 1) {
+            return unwrapped(abs.args().get(0));
+        }
         return null;
     }
 
-    /** Each d of a {@code d = 0} disjunct of {@code cond} (the condition itself, or an OR's argument) into {@code zeros}. */
+    /** Each d of a disjunct of {@code cond} that is TRUE exactly where d is 0 ({@link #zeroOnly}: {@code d = 0}, or
+     *  {@code abs(d) <= 0}; the condition itself, or an OR's argument) into {@code zeros}. */
     private static void disjunctZeros(SqlExpr cond, java.util.Map<SqlExpr, SqlExpr> zeros) {
         SqlExpr bare = cond instanceof SqlExpr.Group g ? g.inner() : cond;
         if (bare instanceof SqlExpr.Call call && call.fn() == SqlFn.OR) {

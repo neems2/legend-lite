@@ -359,6 +359,33 @@ class ScaleCostsDuckDbTest {
     }
 
     /** {@code query}'s rows on DuckDB, each its columns {@code columns} as doubles. */
+    @Test
+    @DisplayName("a log's domain check goes where an earlier arm took its operand's zero, and stays where none did")
+    void aLogsDomainCheckAnEarlierArmDecidedIsNotWritten() throws SQLException {
+        // a product summed as logs (2026-12-15): if(x == 0, [], log(abs(x))) lowers to CASE WHEN x = 0 THEN NULL WHEN
+        // abs(x) <= 0 THEN <raise> ELSE ln(abs(x)) END, and its second arm can never be taken (NullGuards.covered).
+        // Planned from the Pure, so the rule is held to the shape the log's lowering writes
+        String x = "($r.age->toOne() - 30)";
+        String query = AGED + "->extend(~l: r|if(" + x + " == 0, |[], |log(abs(" + x + "))))->select(~[ID, l])"
+                + "->sort(~ID->ascending())";
+        String rendered = renderQuery(query);
+        assertEquals(0, count(rendered, "LG#"), rendered);
+        // ages 30, 40, 25, 35, 30: none at 30, else the log of the distance from it
+        List<List<Object>> rows = Lean.run(MODEL, query, SqlIslandCases.RUNTIME, session).rows();
+        List<Double> expected = java.util.Arrays.asList(null, Math.log(10), Math.log(5), Math.log(5), null);
+        for (int i = 0; i < expected.size(); i++) {
+            Object cell = rows.get(i).get(1);
+            if (expected.get(i) == null) {
+                assertEquals(null, cell, "row " + i);
+            } else {
+                assertEquals(expected.get(i), ((Number) cell).doubleValue(), 1e-12, "row " + i);
+            }
+        }
+        // an arm that took another value's zero decides nothing of this one: the check stays
+        String other = renderQuery(AGED + "->extend(~l: r|if($r.ID == 0, |[], |log(abs(" + x + "))))->select(~[ID, l])");
+        assertEquals(1, count(other, "LG#"), other);
+    }
+
     private static List<List<Double>> doubles(String query, int... columns) throws SQLException {
         List<List<Double>> out = new ArrayList<>();
         for (List<Object> row : Lean.run(MODEL, query, SqlIslandCases.RUNTIME, session).rows()) {
