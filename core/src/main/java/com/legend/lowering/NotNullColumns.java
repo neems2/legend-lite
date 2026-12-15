@@ -125,6 +125,15 @@ final class NotNullColumns {
                 conjuncts.set(i, tighten(cond));
                 from[0] = h.from;
                 changed = true;
+                continue;
+            }
+            // nothing to read from below: the value is written here, over this select's own columns, and its test is
+            // taken apart in place, no column passed up
+            Took here = new Took();
+            SqlExpr inPlace = plain(tested, NONE_KNOWN, here);
+            if (inPlace != null && here.any) {
+                conjuncts.set(i, tighten(inPlace));
+                changed = true;
             }
         }
         if (!changed) {
@@ -496,8 +505,7 @@ final class NotNullColumns {
                 boolean covered = compared.stream().allMatch(col -> testedNotNull.contains(col)
                         || nullTested.contains(col) || col.type() instanceof TypeFact.Typed t && !t.nullable());
                 if (covered) {
-                    List<SqlExpr> kept = new ArrayList<>();
-                    kept.add(SqlExpr.Call.of(SqlFn.NOT, cond));
+                    List<SqlExpr> kept = negated(cond, compared);
                     for (SqlExpr t : terms) {
                         if (!(ungrouped(t) instanceof SqlExpr.Call nn && nn.fn() == SqlFn.IS_NOT_NULL
                                 && (compared.contains(ungrouped(nn.args().get(0)))
@@ -510,6 +518,57 @@ final class NotNullColumns {
             }
         }
         return new SqlExpr.Case(whens, els, c.reason());
+    }
+
+    /**
+     * {@code NOT c} as its conjuncts, {@code c} an OR that {@link #comparesColumns}: De Morgan's, exact in SQL's three
+     * values, each disjunct negated. An order comparison of exact numbers is its complement ({@link #complement});
+     * any other comparison stays under its own NOT (an equality too: this pass writes no comparison of two values,
+     * which is the equality classes' to write). A NULL test of a column a comparison reads is not written: the
+     * comparison is NULL there, and a WHERE keeps a NULL no more than a FALSE; of any other column it is
+     * {@code IS NOT NULL}. So {@code NOT (n < 63 OR v IS NULL OR v = 0)} is {@code n >= 63 AND NOT v = 0}: each
+     * column read once (lead_lag's filter, 2026-12-15).
+     */
+    private static List<SqlExpr> negated(SqlExpr c, Set<SqlExpr> compared) {
+        List<SqlExpr> ds = new ArrayList<>();
+        disjuncts(c, ds);
+        List<SqlExpr> out = new ArrayList<>(ds.size());
+        for (SqlExpr d : ds) {
+            SqlExpr.Call call = (SqlExpr.Call) ungrouped(d);   // a call: comparesColumns held
+            if (call.fn() == SqlFn.IS_NULL) {
+                if (!compared.contains(ungrouped(call.args().get(0)))) {
+                    out.add(SqlExpr.Call.of(SqlFn.IS_NOT_NULL, call.args().get(0)));
+                }
+                continue;
+            }
+            SqlFn opposite = complement(call);
+            out.add(opposite == null ? SqlExpr.Call.of(SqlFn.NOT, d)
+                    : SqlExpr.Call.of(opposite, call.args().get(0), call.args().get(1)));
+        }
+        return out;
+    }
+
+    /** The order comparison TRUE exactly where {@code call} is FALSE, and NULL where it is: its complement, where
+     *  both sides are exact numbers (a whole number, a Decimal). Null for any other: a Float's NaN is ordered above
+     *  every number on one database and compares FALSE with all on another, so {@code NOT (x < 1)} and {@code x >= 1}
+     *  can differ there. */
+    private static @com.legend.base.Nullable SqlFn complement(SqlExpr.Call call) {
+        if (!ORDER.contains(call.fn()) || !call.args().stream().allMatch(NotNullColumns::exactNumber)) {
+            return null;
+        }
+        return switch (call.fn()) {
+            case LESS -> SqlFn.GREATER_EQUAL;
+            case LESS_EQUAL -> SqlFn.GREATER;
+            case GREATER -> SqlFn.LESS_EQUAL;
+            default -> SqlFn.LESS;   // GREATER_EQUAL, the last of ORDER
+        };
+    }
+
+    /** Whether {@code e} is typed a whole number or a Decimal. */
+    private static boolean exactNumber(SqlExpr e) {
+        return e.type() instanceof TypeFact.Typed t && (t.type() == SqlType.Scalar.INTEGER
+                || t.type() == SqlType.Scalar.BIGINT || t.type() == SqlType.Scalar.HUGEINT
+                || t.type() instanceof SqlType.Decimal);
     }
 
     /** Whether {@code c} is an OR of comparisons of columns and literals ({@link #ORDER}, an equality) and NULL tests of

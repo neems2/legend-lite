@@ -236,4 +236,64 @@ class NotNullColumnsTest {
         String rewritten = where((SqlSelect) NotNullColumns.lean(q));
         assertEquals(true, rewritten.startsWith("NOT \"t2\".\"nn0_y\" = 0 AND"), rewritten);
     }
+
+    /** A count: a whole number, never NULL. */
+    private static SqlExpr count(String table, String name) {
+        return SqlExpr.Column.of(table, name, SqlType.Scalar.BIGINT, false, OutputCol.Origin.DERIVED);
+    }
+
+    private static SqlExpr or(SqlExpr... args) {
+        return SqlExpr.Call.of(SqlFn.OR, args);
+    }
+
+    /** {@code SELECT 1 FROM t AS t0 WHERE <value> IS NOT NULL}: the value written in the select that tests it. */
+    private static String inPlace(SqlExpr value) {
+        return where((SqlSelect) NotNullColumns.lean(select(t("t0"), notNull(value), Map.of("one",
+                new SqlExpr.IntLit(1)))));
+    }
+
+    @Test
+    void aValueWrittenInItsOwnSelectIsTestedInPlaceAsPlainComparisons() {
+        // a correlation's answer (lead_lag's, 2026-12-15): none under 63 pairs or where a side does not vary, else c
+        // clamped. Nothing is below to read from: the test is taken apart where it stands, no column passed up, and
+        // NOT (n < 63 OR va IS NULL OR va = 0) is n >= 63 AND NOT va = 0 -- each column read once, va's NULL test left
+        // to its comparison (n, a count, is never NULL: a column that could be, and that nothing tests, keeps the
+        // CASE -- aGuardOverAColumnNothingTestsStaysACase)
+        SqlExpr n = count("t0", "n");
+        SqlExpr va = num("t0", "va");
+        SqlExpr c = num("t0", "c");
+        SqlExpr clamped = SqlExpr.Call.of(SqlFn.DIVIDE, dbl(c), dbl(SqlExpr.Call.of(SqlFn.GREATEST,
+                new SqlExpr.DecimalLit(java.math.BigDecimal.ONE), SqlExpr.Call.of(SqlFn.ABS, c))));
+        SqlExpr value = when(or(SqlExpr.Call.of(SqlFn.LESS, n, new SqlExpr.IntLit(63)),
+                SqlExpr.Call.of(SqlFn.IS_NULL, va), SqlExpr.Call.of(SqlFn.EQUAL, va, ZERO)),
+                new SqlExpr.NullLit(), clamped);
+        assertEquals("\"t0\".\"n\" >= 63 AND NOT \"t0\".\"va\" = 0 AND \"t0\".\"c\" IS NOT NULL", inPlace(value));
+    }
+
+    @Test
+    void anOrderComparisonOfAFloatStaysUnderItsNot() {
+        // a NaN is above every number on one database and compares FALSE with all on another: NOT (x < 1) and x >= 1
+        // can differ there, so only an exact number's comparison is written as its complement
+        SqlExpr x = num("t0", "x");
+        SqlExpr value = when(SqlExpr.Call.of(SqlFn.LESS, x, new SqlExpr.IntLit(1)), new SqlExpr.NullLit(),
+                SqlExpr.Call.of(SqlFn.PLUS, x, num("t0", "y")));
+        assertEquals("NOT \"t0\".\"x\" < 1 AND \"t0\".\"y\" IS NOT NULL", inPlace(value));
+    }
+
+    @Test
+    void aNullTestOfAColumnNoComparisonReadsIsItsOpposite() {
+        // z is only NULL-tested: NOT (z IS NULL OR y = 0) is z IS NOT NULL AND NOT y = 0
+        SqlExpr value = when(or(SqlExpr.Call.of(SqlFn.IS_NULL, num("t0", "z")),
+                SqlExpr.Call.of(SqlFn.EQUAL, num("t0", "y"), ZERO)), new SqlExpr.NullLit(),
+                SqlExpr.Call.of(SqlFn.DIVIDE, dbl(num("t0", "x")), dbl(num("t0", "y"))));
+        assertEquals("\"t0\".\"z\" IS NOT NULL AND NOT \"t0\".\"y\" = 0 AND \"t0\".\"x\" IS NOT NULL", inPlace(value));
+    }
+
+    @Test
+    void aTestInPlaceThatWouldTakeNothingApartIsLeftAsItIs() {
+        // a column under its CASE: nothing to take apart, the filter as written
+        SqlExpr value = when(SqlExpr.Call.of(SqlFn.IS_NULL, num("t0", "z")), new SqlExpr.NullLit(), num("t0", "x"));
+        SqlSelect q = select(t("t0"), notNull(value), Map.of("one", new SqlExpr.IntLit(1)));
+        assertSame(q, NotNullColumns.lean(q));
+    }
 }
