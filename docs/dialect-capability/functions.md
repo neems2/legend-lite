@@ -1472,7 +1472,7 @@ Database types planned with it: ClickHouse.
 | `MINUS` | spelled | `an operator (infix)` |  | 146 |
 | `TIMES` | spelled | `an operator (infix)` |  | 32 |
 | `DIVIDE` | emulated | `divideAsDoubles` |  | 30 |
-| `MOD` | emulated | `modulo, operand: (CASE WHEN … = 0 THEN NULL ELSE ((…, …) + …, …) END)` |  | 23 |
+| `MOD` | emulated | `by its operands: ((…, …) + …, …) / (CASE WHEN … = 0 THEN NULL ELSE ((…, …) + …, …) END)` |  | 23 |
 | `REM` | emulated | `by its operands: (…, …) / (CASE WHEN … = 0 THEN NULL ELSE (…, …) END)` |  | 14 |
 | `NEGATE` | spelled | `an operator (negation)` |  | 0 |
 | `ABS` | emulated | `by its operands: accurateCast(abs(…), 'Int64') / abs(…)` |  | 65 |
@@ -1603,7 +1603,7 @@ Database types planned with it: ClickHouse.
 | `COT` | emulated | `(1 / tan(…))` |  | 2 |
 | `RADIANS` | spelled | `radians` |  | 1 |
 | `DEGREES` | spelled | `degrees` |  | 1 |
-| `INT_DIVIDE` | emulated | `(CASE WHEN … = 0 THEN NULL ELSE intDivOrZero(…, …) END)` |  | 40 |
+| `INT_DIVIDE` | emulated | `by its operands: intDivOrZero(…, …) / (CASE WHEN … = 0 THEN NULL ELSE intDivOrZero(…, …) END)` |  | 40 |
 | `REPEAT_STR` | emulated | `repeat(…, toUInt64(greatest(…, 0)))` |  | 4 |
 | `JARO_WINKLER` | spelled | `jaroWinklerSimilarity` |  | 2 |
 | `DECODE_BASE64` | spelled | `base64Decode` |  | 4 |
