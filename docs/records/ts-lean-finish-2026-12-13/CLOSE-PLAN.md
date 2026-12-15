@@ -145,3 +145,36 @@ The three reviews of 2026-12-14 (the dialect and core, the lowering, the library
 ## Findings
 
 (Each spike's result is written here when it ends.)
+
+**Step 1.4, the library (2026-12-15, #312).** Named once each: the rows forms' line check (55 copies,
+`lines::oncePerPeriod`), `ewmaClosed`'s block length (3, `ewmaBlock`, its reason for 2^-60 restored), the periods a
+year a figure is annualized by (4, `lines::annualizedBy`), gs-quant's annualized return of two levels (5,
+`line::helpers::annualizedOf`) and Sharpe's ramp test (2, `rows::sharpePast`). The 21 last steps that copied a column
+unchanged are gone.
+
+- **Two ways a library edit moves SQL text and nothing else, put to the user** (the design's proof says "byte for
+  byte"; the audit's M1). Any edit shifts the library's line numbers inside every check's message. And a step that
+  made a column, once gone, lowers the counter of generated names: 40 of the 490 captured statements differ only in
+  those numbers (`va_44` to `va_43`), renamed one to one at the same length; the other 450 are main's but for the
+  line numbers. The gallery's answers on DuckDB are main's.
+- **A function of a value that may be none puts a level in the SQL.** Sharpe's point test and its ratio (three copies
+  each) named as functions made the island's Sharpe statement 10% longer (29,500 to 32,566 characters on DuckDB), so
+  they stay written out, as this step's rule says; Sharpe's condition tree is still written twice but for its ramp
+  test. A function of values that are always there (the five above) moves nothing. Why the inliner does so is not
+  looked into here: a follow-up.
+- **The timeseries tile's budget is of compressed bytes, and comments ship in it.** Copies compress to almost nothing,
+  so naming a thing once frees none of the budget, and each new function and comment line spends it: the step's
+  first build was 500 bytes over (`//datacube:bundle_budget_test`, 149,003 of 148,500), with the library's text 721
+  bytes shorter. So the budget is not raised, the new functions carry a line of comment at most, the two reasons the
+  review asked back (the line check's place, the block length's 2^-60) are a line each with the rest in
+  `docs/designs/2026-12-13-ts-line-check-once.md` and here, and Bollinger's guard (three copies on adjacent lines)
+  stays written out. `ewmaClosed`'s block length W is the fewest values with decay^W under 2^-60: a weight's inverse,
+  decay^-pos (pos < W), stays under 2^60 in a double, and the blocks before the one carried in weigh under 2^-60 of
+  it, below a double's precision (`ewmaFrom`'s comment until 2026-12-11). A follow-up for the user: the browser's
+  copy could ship without comments, their lines left empty so a check's line number stays true.
+- **Left, each a change to the product's text or SQL that comes to the user with its measurement:** `rows::rooted`
+  raises by taking a square root; `ewmaRecursive` is shipped and only tests call it.
+- **Left, not shown unchanged:** `performanceStatistics`' growth is the same arithmetic as `annualizedOf` (GIPS', not
+  gs-quant's); no captured statement reads it, so its SQL could not be compared. The bodies of
+  `rows::annualizedReturn` and `...ToDate`, and of `rows::perYear` and `perYearOf`, differ by one step each; one table
+  function for a pair puts a rename between two windows (the library's note of 2026-11-03).
