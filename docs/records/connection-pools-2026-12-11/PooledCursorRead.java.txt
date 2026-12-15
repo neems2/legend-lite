@@ -1,0 +1,59 @@
+// The cursor-read probe (the contributor, 2026-12-14): #276's JdbcStatements.cursorRead bracket (at afa48d66), which
+// that branch runs for every PostgreSQL read of typed rows (PostgresConnector.fetchRows 1,000, fetchesInTransaction
+// true), on one held connection, as a pooled one would be. Raw JDBC on PgJDBC 42.7.13 (lite's pin), PostgreSQL 17.12
+// in a scratch cluster (initdb -U postgres -A trust, port 54918, a database db). Run with
+// java -cp postgresql-42.7.13.jar PooledCursorRead.java (renamed from .java.txt). Its output is cursor-read-output.txt.
+import java.sql.*;
+
+/** #276's cursorRead bracket on one held (pooled) connection: autocommit off, fetch size 1,000, the database's own
+ *  isolation, a prepared statement, commit, autocommit back on. 6 runs; another client changes a column's type; runs
+ *  7 and 8 on the held connection. Not a keyed read: a plain projection and a plain aggregate. */
+public class PooledCursorRead {
+    static final String URL = "jdbc:postgresql://localhost:54918/db";
+    public static void main(String[] a) throws Exception {
+        String[][] cases = {
+            {"projection, v int->bigint", "v", "bigint", "SELECT \"t0\".id AS \"ID\", \"t0\".v AS \"V\" FROM t AS \"t0\" WHERE \"t0\".id > ?"},
+            {"max(v), v int->bigint", "v", "bigint", "SELECT MAX(\"t0\".v) AS \"M\" FROM t AS \"t0\" WHERE \"t0\".id > ?"},
+            {"count(v), v int->text", "v", "text", "SELECT COUNT(\"t0\".v) AS \"C\" FROM t AS \"t0\" WHERE \"t0\".id > ?"},
+        };
+        for (String[] c : cases) {
+            try (Connection admin = DriverManager.getConnection(URL, "postgres", "")) {
+                try (Statement s = admin.createStatement()) {
+                    s.execute("DROP TABLE IF EXISTS t");
+                    s.execute("CREATE TABLE t (id int primary key, v int)");
+                    s.execute("INSERT INTO t VALUES (1,10),(2,20),(3,30)");
+                }
+                System.out.println("== " + c[0]);
+                try (Connection held = DriverManager.getConnection(URL, "postgres", "")) {
+                    for (int i = 1; i <= 6; i++) run(held, c[3]);
+                    System.out.println("  runs 1-6 answered");
+                    try (Statement s = admin.createStatement()) {
+                        s.execute("ALTER TABLE t ALTER COLUMN " + c[1] + " TYPE " + c[2] + " USING " + c[1] + "::" + c[2]);
+                    }
+                    System.out.println("  after ALTER, run 7: " + run(held, c[3]));
+                    System.out.println("  run 8: " + run(held, c[3]));
+                }
+            }
+        }
+    }
+    static String run(Connection c, String sql) {
+        try {
+            c.setAutoCommit(false);
+            try (PreparedStatement st = c.prepareStatement(sql)) {
+                st.setFetchSize(1000);
+                st.setInt(1, 0);
+                StringBuilder out = new StringBuilder();
+                try (ResultSet rs = st.executeQuery()) {
+                    while (rs.next()) out.append(rs.getString(rs.getMetaData().getColumnCount())).append(' ');
+                }
+                c.commit();
+                return "answered " + out.toString().trim();
+            }
+        } catch (SQLException e) {
+            try { c.rollback(); } catch (SQLException ignored) { }
+            return "FAILED " + e.getSQLState() + " " + e.getMessage().split("\n")[0];
+        } finally {
+            try { c.setAutoCommit(true); } catch (SQLException ignored) { }
+        }
+    }
+}
