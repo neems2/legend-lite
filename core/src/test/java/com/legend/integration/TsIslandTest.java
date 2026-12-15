@@ -127,6 +127,19 @@ class TsIslandTest {
 
     /** {@code c} given the tables, as {@code backend}'s dialect writes them, and their rows. */
     private static void seed(TestBackend backend, Connection c) throws java.sql.SQLException {
+        Object[][] prices = new Object[AAA.length + BBB.length][];
+        for (int i = 0; i < AAA.length; i++) {
+            prices[i] = new Object[] {"AAA", i, AAA[i]};
+        }
+        for (int i = 0; i < BBB.length; i++) {
+            prices[AAA.length + i] = new Object[] {"BBB", i, BBB[i]};
+        }
+        seed(backend, c, prices);
+    }
+
+    /** {@link #seed(TestBackend, Connection)} with PRICES holding {@code given} (a symbol, its days after
+     *  {@link #FIRST}, its close): the rows of a case the seeded prices cannot make. */
+    private static void seed(TestBackend backend, Connection c, Object[][] given) throws java.sql.SQLException {
         List<com.legend.model.DatabaseDefinition.TableDefinition> tables = Compiler.parseModel(STORE).elements()
                 .stream().filter(e -> e instanceof com.legend.model.DatabaseDefinition)
                 .flatMap(e -> ((com.legend.model.DatabaseDefinition) e).tables().stream()).toList();
@@ -141,17 +154,15 @@ class TsIslandTest {
         boolean javaTime = com.legend.exec.Connectors.of(com.legend.planner.ConnectionPlans.type(backend.type())).decoding().bindsJavaTime();
         String prices = backend.dialect().storedName(tables.get(0).name(), tables.get(0).quoted());
         try (java.sql.PreparedStatement ps = c.prepareStatement("INSERT INTO " + prices + " VALUES (?, ?, ?)")) {
-            for (Map.Entry<String, double[]> line : Map.of("AAA", AAA, "BBB", BBB).entrySet()) {
-                for (int i = 0; i < line.getValue().length; i++) {
-                    ps.setString(1, line.getKey());
-                    if (!javaTime) {
-                        ps.setDate(2, java.sql.Date.valueOf(FIRST.plusDays(i)));
-                    } else {
-                        ps.setObject(2, FIRST.plusDays(i));
-                    }
-                    ps.setDouble(3, line.getValue()[i]);
-                    ps.addBatch();
+            for (Object[] row : given) {
+                ps.setString(1, (String) row[0]);
+                if (!javaTime) {
+                    ps.setDate(2, java.sql.Date.valueOf(FIRST.plusDays((Integer) row[1])));
+                } else {
+                    ps.setObject(2, FIRST.plusDays((Integer) row[1]));
                 }
+                ps.setDouble(3, (Double) row[2]);
+                ps.addBatch();
             }
             ps.executeBatch();
         }
@@ -1847,6 +1858,41 @@ class TsIslandTest {
                 Exception e = assertThrows(Exception.class, () -> rows(backend, run), backend + ": " + q + ", tied in its ramp");
                 assertTrue(String.valueOf(e.getMessage()).contains("several rows on one date, which have no order: add BY"),
                         backend + ": " + q + " tied in its ramp, refused by name: " + e.getMessage());
+            }
+        }
+    }
+
+    /** {@code query}'s answer on {@code backend}, in process, over PRICES holding {@code prices} (a symbol, its days
+     *  after {@link #FIRST}, its close) in place of the seeded ones: for a case the seeded rows cannot make. */
+    private static String over(TestBackend backend, Object[][] prices, String query) throws Exception {
+        ExecutionPlan plan = Compiler.query(Compiler.compileModel(model(backend, true)), query).executionPlan("ts::RT");
+        try (Connection c = backend.open()) {
+            seed(backend, c, prices);
+            return PlanCases.write(plan, c, Map.of(), PlanCases.Written.CSV::writer);
+        }
+    }
+
+    @Test
+    void aRatioOfTwoLinesTiedOnADateIsRefusedThoughItsDivisorIsZeroThere() throws Exception {
+        // #307's audit (2026-12-15): AAA and BBB each have two rows on the third day, and BBB's close, the divisor, is
+        // 0 on both of its rows there. The answer has no value on that date (a ratio over 0 is none) and drops it. With
+        // the answer's not-null filter taken apart into a test of the divisor alone, a database applied that test under
+        // the join of the two lines, before the check that their rows meet: DuckDB and SQLite answered the other four
+        // dates. Refused on every database, as it is where the divisor there is not 0
+        String ratio = "|#TS{SELECT CLOSE[SYMBOL = 'AAA'] / CLOSE[SYMBOL = 'BBB'] AS ts_value FROM PRICES ON DAY}#";
+        for (TestBackend backend : backends()) {
+            if (!backend.inProcess()) {
+                continue;   // rows of its own: a server's workspace is seeded once a shard
+            }
+            for (double divisor : new double[] {22.0, 0.0}) {
+                Object[][] prices = {
+                    {"AAA", 0, 10.0}, {"AAA", 1, 11.0}, {"AAA", 2, 12.0}, {"AAA", 2, 12.5}, {"AAA", 3, 13.0},
+                    {"AAA", 4, 14.0}, {"BBB", 0, 20.0}, {"BBB", 1, 21.0}, {"BBB", 2, divisor}, {"BBB", 2, divisor},
+                    {"BBB", 3, 23.0}, {"BBB", 4, 24.0}};
+                Exception e = assertThrows(Exception.class, () -> over(backend, prices, ratio),
+                        backend + ": a divisor of " + divisor + " on the tied date");
+                assertTrue(String.valueOf(e.getMessage()).contains("both have several rows on one date"),
+                        backend + ": a divisor of " + divisor + ", refused by name: " + e.getMessage());
             }
         }
     }

@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 
 import com.legend.sql.OutputCol;
 import com.legend.sql.RaiseKind;
+import com.legend.sql.SqlAgg;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlFn;
 import com.legend.sql.SqlQuery;
@@ -246,54 +247,143 @@ class NotNullColumnsTest {
         return SqlExpr.Call.of(SqlFn.OR, args);
     }
 
-    /** {@code SELECT 1 FROM t AS t0 WHERE <value> IS NOT NULL}: the value written in the select that tests it. */
-    private static String inPlace(SqlExpr value) {
-        return where((SqlSelect) NotNullColumns.lean(select(t("t0"), notNull(value), Map.of("one",
-                new SqlExpr.IntLit(1)))));
+    /** {@code SUM(t0.<of>) OVER (ORDER BY t0.o)}: a value its select's window computes. */
+    private static SqlExpr window(String of) {
+        return new SqlExpr.WindowCall(new SqlAgg.Reducer(SqlAgg.Fn.SUM, List.of(num("t0", of)), false, List.of()),
+                List.of(), List.of(new SqlSelect.SortKey(num("t0", "o"), true, null, null)), null);
+    }
+
+    /** {@code SELECT 1 FROM (SELECT <each of below> FROM t AS t0) AS t1 WHERE <value> IS NOT NULL}: the value written
+     *  in the select that tests it, over the columns of the select below. */
+    private static SqlSelect tested(Map<String, SqlExpr> below, SqlExpr value) {
+        return select(new SqlSource.Subselect(select(t("t0"), null, below), "t1", null), notNull(value),
+                Map.of("one", new SqlExpr.IntLit(1)));
+    }
+
+    private static String inPlace(Map<String, SqlExpr> below, SqlExpr value) {
+        return where((SqlSelect) NotNullColumns.lean(tested(below, value)));
+    }
+
+    /** n, va, c and x, each a window's result of the select below. */
+    private static final Map<String, SqlExpr> WINDOWS = new java.util.LinkedHashMap<>();
+
+    static {
+        for (String name : List.of("n", "va", "c", "x", "y", "z")) {
+            WINDOWS.put(name, window(name));
+        }
     }
 
     @Test
-    void aValueWrittenInItsOwnSelectIsTestedInPlaceAsPlainComparisons() {
+    void aValueWrittenOverTheWindowsBelowIsTestedInPlaceAsPlainComparisons() {
         // a correlation's answer (lead_lag's, 2026-12-15): none under 63 pairs or where a side does not vary, else c
         // clamped. Nothing is below to read from: the test is taken apart where it stands, no column passed up, and
         // NOT (n < 63 OR va IS NULL OR va = 0) is n >= 63 AND NOT va = 0 -- each column read once, va's NULL test left
         // to its comparison (n, a count, is never NULL: a column that could be, and that nothing tests, keeps the
         // CASE -- aGuardOverAColumnNothingTestsStaysACase)
-        SqlExpr n = count("t0", "n");
-        SqlExpr va = num("t0", "va");
-        SqlExpr c = num("t0", "c");
+        SqlExpr n = count("t1", "n");
+        SqlExpr va = num("t1", "va");
+        SqlExpr c = num("t1", "c");
         SqlExpr clamped = SqlExpr.Call.of(SqlFn.DIVIDE, dbl(c), dbl(SqlExpr.Call.of(SqlFn.GREATEST,
                 new SqlExpr.DecimalLit(java.math.BigDecimal.ONE), SqlExpr.Call.of(SqlFn.ABS, c))));
         SqlExpr value = when(or(SqlExpr.Call.of(SqlFn.LESS, n, new SqlExpr.IntLit(63)),
                 SqlExpr.Call.of(SqlFn.IS_NULL, va), SqlExpr.Call.of(SqlFn.EQUAL, va, ZERO)),
                 new SqlExpr.NullLit(), clamped);
-        assertEquals("\"t0\".\"n\" >= 63 AND NOT \"t0\".\"va\" = 0 AND \"t0\".\"c\" IS NOT NULL", inPlace(value));
+        assertEquals("\"t1\".\"n\" >= 63 AND NOT \"t1\".\"va\" = 0 AND \"t1\".\"c\" IS NOT NULL",
+                inPlace(WINDOWS, value));
     }
 
     @Test
-    void anOrderComparisonOfAFloatStaysUnderItsNot() {
-        // a NaN is above every number on one database and compares FALSE with all on another: NOT (x < 1) and x >= 1
-        // can differ there, so only an exact number's comparison is written as its complement
-        SqlExpr x = num("t0", "x");
-        SqlExpr value = when(SqlExpr.Call.of(SqlFn.LESS, x, new SqlExpr.IntLit(1)), new SqlExpr.NullLit(),
-                SqlExpr.Call.of(SqlFn.PLUS, x, num("t0", "y")));
-        assertEquals("NOT \"t0\".\"x\" < 1 AND \"t0\".\"y\" IS NOT NULL", inPlace(value));
+    void onlyAValueOverTheWindowsOfTheSelectBelowIsTakenApartInPlace() {
+        // #307's audit (2026-12-15): taken apart, a test is several, each of fewer columns, and a database applies a
+        // test as far down as its columns reach. A window's result reaches no further than its own select; a column
+        // only passed on, or computed from its row, reaches below it -- under a join, before the check that two lines'
+        // rows meet (a ratio of two lines tied on a date, the divisor 0 there: answered where main refuses;
+        // TsIslandTest.aRatioOfTwoLinesTiedOnADateIsRefusedThoughItsDivisorIsZeroThere). So the in-place path asks
+        // that every column the value reads be a window's result in the one select below
+        SqlExpr quotient = when(SqlExpr.Call.of(SqlFn.EQUAL, num("t1", "y"), ZERO), new SqlExpr.NullLit(),
+                SqlExpr.Call.of(SqlFn.DIVIDE, dbl(num("t1", "x")), dbl(num("t1", "y"))));
+        java.util.function.Function<Map<String, SqlExpr>, SqlSource> below =
+                columns -> new SqlSource.Subselect(select(t("t0"), null, columns), "t1", null);
+        assertEquals(true, NotNullColumns.windowsBelow(quotient, below.apply(WINDOWS)));
+        assertEquals("NOT \"t1\".\"y\" = 0 AND \"t1\".\"x\" IS NOT NULL", inPlace(WINDOWS, quotient));
+        // y only passed on by the select below, and y computed there from its row
+        Map<String, SqlExpr> passed = new java.util.LinkedHashMap<>(WINDOWS);
+        passed.put("y", num("t0", "y"));
+        assertEquals(false, NotNullColumns.windowsBelow(quotient, below.apply(passed)));
+        Map<String, SqlExpr> computed = new java.util.LinkedHashMap<>(WINDOWS);
+        computed.put("y", SqlExpr.Call.of(SqlFn.PLUS, num("t0", "y"), new SqlExpr.IntLit(1)));
+        assertEquals(false, NotNullColumns.windowsBelow(quotient, below.apply(computed)));
+        // a table, and a join of two selects: there is no one select below whose windows they are
+        assertEquals(false, NotNullColumns.windowsBelow(quotient, t("t1")));
+        SqlSource join = new SqlSource.Join(below.apply(WINDOWS), new SqlSource.Subselect(select(t("t0"), null,
+                WINDOWS), "t2", null), SqlSource.Join.Kind.INNER, new SqlExpr.BoolLit(true));
+        assertEquals(false, NotNullColumns.windowsBelow(quotient, join));
+        // a value that reads no column at all
+        assertEquals(false, NotNullColumns.windowsBelow(ZERO, below.apply(WINDOWS)));
+    }
+
+    @Test
+    void aValueTheSelectBelowComputesOverWindowsIsWrittenPlainlyToo() {
+        // SELECT t2.v FROM (SELECT <value over t1's windows> AS v FROM (SELECT <windows> FROM t AS t0) AS t1) AS t2
+        // WHERE t2.v IS NOT NULL: the value's inputs are passed up by name (a correlation's answer, 2026-12-15), and
+        // each is a window's result of the one select below the value's, so its test is written plainly as well
+        SqlExpr n = count("t1", "n");
+        SqlExpr va = num("t1", "va");
+        SqlExpr value = when(or(SqlExpr.Call.of(SqlFn.LESS, n, new SqlExpr.IntLit(63)),
+                SqlExpr.Call.of(SqlFn.IS_NULL, va), SqlExpr.Call.of(SqlFn.EQUAL, va, ZERO)),
+                new SqlExpr.NullLit(), SqlExpr.Call.of(SqlFn.PLUS, num("t1", "c"), num("t1", "x")));
+        SqlSelect computing = select(new SqlSource.Subselect(select(t("t0"), null, WINDOWS), "t1", null), null,
+                Map.of("v", value));
+        SqlExpr v = num("t2", "v");
+        SqlQuery q = select(new SqlSource.Subselect(computing, "t2", null), notNull(v), Map.of("v", v));
+        assertEquals("\"t2\".\"nn0_n\" >= 63 AND NOT \"t2\".\"nn0_va\" = 0 AND \"t2\".\"nn0_c\" IS NOT NULL"
+                + " AND \"t2\".\"nn0_x\" IS NOT NULL", where((SqlSelect) NotNullColumns.lean(q)));
+        // over a table's columns (aGuardedQuotientIsReadFromItsInputs) the NOT stays one test, as before
+    }
+
+    @Test
+    void anOrderComparisonOfExactNumbersIsItsComplementAndAFloatsStaysUnderItsNot() {
+        SqlExpr n = count("t1", "n");
+        SqlExpr rest = SqlExpr.Call.of(SqlFn.PLUS, num("t1", "x"), num("t1", "y"));
+        String tail = " AND \"t1\".\"x\" IS NOT NULL AND \"t1\".\"y\" IS NOT NULL";
+        // each of the four, a whole number against a whole number: <, <=, >, >=
+        Map<SqlFn, String> complements = new java.util.LinkedHashMap<>();
+        complements.put(SqlFn.LESS, ">=");
+        complements.put(SqlFn.LESS_EQUAL, ">");
+        complements.put(SqlFn.GREATER, "<=");
+        complements.put(SqlFn.GREATER_EQUAL, "<");
+        complements.forEach((fn, op) -> assertEquals("\"t1\".\"n\" " + op + " 5" + tail, inPlace(WINDOWS,
+                when(SqlExpr.Call.of(fn, n, new SqlExpr.IntLit(5)), new SqlExpr.NullLit(), rest)), fn.toString()));
+        // the literal on the left: the operands keep their sides
+        assertEquals("5 >= \"t1\".\"n\"" + tail, inPlace(WINDOWS,
+                when(SqlExpr.Call.of(SqlFn.LESS, new SqlExpr.IntLit(5), n), new SqlExpr.NullLit(), rest)));
+        // a Decimal is exact too
+        SqlExpr d = SqlExpr.Column.of("t1", "z", new SqlType.Decimal(38, 2), false, OutputCol.Origin.DERIVED);
+        assertEquals("\"t1\".\"z\" > 1.50" + tail, inPlace(WINDOWS, when(SqlExpr.Call.of(SqlFn.LESS_EQUAL, d,
+                new SqlExpr.DecimalLit(new java.math.BigDecimal("1.50"))), new SqlExpr.NullLit(), rest)));
+        // a Float's stays under its NOT: a NaN is above every number on one database and compares FALSE with all on
+        // another, so NOT (x < 1) and x >= 1 can differ there
+        SqlExpr x = num("t1", "x");
+        assertEquals("NOT \"t1\".\"x\" < 1 AND \"t1\".\"y\" IS NOT NULL", inPlace(WINDOWS,
+                when(SqlExpr.Call.of(SqlFn.LESS, x, new SqlExpr.IntLit(1)), new SqlExpr.NullLit(),
+                        SqlExpr.Call.of(SqlFn.PLUS, x, num("t1", "y")))));
     }
 
     @Test
     void aNullTestOfAColumnNoComparisonReadsIsItsOpposite() {
         // z is only NULL-tested: NOT (z IS NULL OR y = 0) is z IS NOT NULL AND NOT y = 0
-        SqlExpr value = when(or(SqlExpr.Call.of(SqlFn.IS_NULL, num("t0", "z")),
-                SqlExpr.Call.of(SqlFn.EQUAL, num("t0", "y"), ZERO)), new SqlExpr.NullLit(),
-                SqlExpr.Call.of(SqlFn.DIVIDE, dbl(num("t0", "x")), dbl(num("t0", "y"))));
-        assertEquals("\"t0\".\"z\" IS NOT NULL AND NOT \"t0\".\"y\" = 0 AND \"t0\".\"x\" IS NOT NULL", inPlace(value));
+        SqlExpr value = when(or(SqlExpr.Call.of(SqlFn.IS_NULL, num("t1", "z")),
+                SqlExpr.Call.of(SqlFn.EQUAL, num("t1", "y"), ZERO)), new SqlExpr.NullLit(),
+                SqlExpr.Call.of(SqlFn.DIVIDE, dbl(num("t1", "x")), dbl(num("t1", "y"))));
+        assertEquals("\"t1\".\"z\" IS NOT NULL AND NOT \"t1\".\"y\" = 0 AND \"t1\".\"x\" IS NOT NULL",
+                inPlace(WINDOWS, value));
     }
 
     @Test
     void aTestInPlaceThatWouldTakeNothingApartIsLeftAsItIs() {
         // a column under its CASE: nothing to take apart, the filter as written
-        SqlExpr value = when(SqlExpr.Call.of(SqlFn.IS_NULL, num("t0", "z")), new SqlExpr.NullLit(), num("t0", "x"));
-        SqlSelect q = select(t("t0"), notNull(value), Map.of("one", new SqlExpr.IntLit(1)));
+        SqlExpr value = when(SqlExpr.Call.of(SqlFn.IS_NULL, num("t1", "z")), new SqlExpr.NullLit(), num("t1", "x"));
+        SqlSelect q = tested(WINDOWS, value);
         assertSame(q, NotNullColumns.lean(q));
     }
 }
