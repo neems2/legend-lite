@@ -3699,8 +3699,9 @@ public final class Lowerer {
     /** A window's partition or order key: a computed value that may raise ({@link SqlExpr#raisesNothing}) is never
      *  written into the window, but read as its column of the level below (the caller isolates). A raise is volatile,
      *  and DuckDB refuses a volatile expression in a window's PARTITION BY ("PARTITION BY window expressions cannot be
-     *  volatile"): met 2026-12-11 by the #TS library's lean ewmaClosed, whose block, a division guarded against 0, is
-     *  small enough to fold. */
+     *  volatile"): met 2026-12-11 by the #TS library's lean ewmaClosed, whose block, then a division guarded against
+     *  0, is small enough to fold (a span's block raises nothing since 2026-12-15, and is written into its windows;
+     *  a Float decay's keeps the check of its own division, and stays a column). */
     private static SqlExpr keyOfWindow(SqlExpr key, String column) {
         if (!SqlExpr.raisesNothing(key)) {
             throw new UnfoldableRef(column);

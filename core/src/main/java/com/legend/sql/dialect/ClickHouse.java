@@ -2049,7 +2049,10 @@ public class ClickHouse extends AnsiSqlRenderer {
             // a zero divisor raises; unguarded, a zero divisor is NULL, as DuckDB's (the OrZero forms answer 0). Pure's
             // mod takes the divisor's sign: ((a rem b) + b) rem b
             // (moduloOrZero takes no Decimal, measured; a Decimal's is plain modulo, under the same guard)
-            case REM -> writer.append("(CASE WHEN ").expr(a.get(1), 0).append(" = 0 THEN NULL ELSE ")
+            // (a divisor written as a number other than zero needs no NULL at zero: the test would only write it again)
+            case REM -> neverZeroLiteral(a.get(1))
+                    ? writer.append(modulo(a)).append("(").piece(operand(a, 0)).append(", ").piece(operand(a, 1)).append(")")
+                    : writer.append("(CASE WHEN ").expr(a.get(1), 0).append(" = 0 THEN NULL ELSE ")
                     .append(modulo(a)).append("(").piece(operand(a, 0)).append(", ").piece(operand(a, 1)).append(") END)");
             case MOD -> writer.append("(CASE WHEN ").expr(a.get(1), 0).append(" = 0 THEN NULL ELSE ").append(modulo(a))
                     .append("(").append(modulo(a)).append("(").piece(operand(a, 0)).append(", ").piece(operand(a, 1))
@@ -2475,6 +2478,21 @@ public class ClickHouse extends AnsiSqlRenderer {
     }
 
     /** The modulo for these operands: moduloOrZero (no constant-folded raise), plain modulo over a Decimal. */
+
+    /** Whether {@code d} is a number written other than zero, under its casts and parentheses: a divisor that is never
+     *  zero by its token (a literal's sign, the folds ruling as amended 2026-12-12), so {@link SqlFn#REM}'s NULL at
+     *  zero is not written for it (a Float or Decimal literal's remainder wrote its divisor twice, 2026-12-15). */
+    private static boolean neverZeroLiteral(SqlExpr d) {
+        return switch (d) {
+            case SqlExpr.Group g -> neverZeroLiteral(g.inner());
+            case SqlExpr.Cast c -> neverZeroLiteral(c.value());
+            case SqlExpr.IntLit i -> i.value() != 0;
+            case SqlExpr.FloatLit f -> f.value() != 0;
+            case SqlExpr.DecimalLit dl -> dl.value().signum() != 0;
+            default -> false;
+        };
+    }
+
     private static String modulo(List<SqlExpr> a) {
         return typeOf(a.get(0)) instanceof SqlType.Decimal || typeOf(a.get(1)) instanceof SqlType.Decimal
                 || a.get(0) instanceof SqlExpr.FloatLit || a.get(1) instanceof SqlExpr.FloatLit ? "modulo" : "moduloOrZero";

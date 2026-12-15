@@ -233,17 +233,23 @@ class ScaleCostsDuckDbTest {
         // words wrote 278 of them, each use's check holding the length's again)
         String block = "max(1, ceiling((-60.0 * log(2.0)) / log(11 / 13)))";
         String query = AGED + "->extend(~[b: r|floor($r.age->toOne() / " + block + "), p: r|rem($r.age->toOne(), "
-                + block + ")])->select(~[ID, b, p])->sort(~ID->ascending())";
+                + block + "), q: r|meta::legend::lite::quotient($r.age->toOne(), " + block + ")])"
+                + "->select(~[ID, b, p, q])->sort(~ID->ascending())";
         String rendered = renderQuery(query);
         assertEquals(0, count(rendered, "LG#"), rendered);
-        // the length is 249: each age is in block 0, at its own place
-        assertEquals(List.of(List.of(0.0, 30.0), List.of(0.0, 40.0), List.of(0.0, 25.0), List.of(0.0, 35.0),
-                List.of(0.0, 30.0)), doubles(query, 1, 2));
-        // what the tokens do not decide keeps its check: one number over itself, and a decay written as a Float
-        for (String decay : List.of("13 / 13", "0.94")) {
+        // the length is 249: each age is in block 0, at its own place, its integer quotient 0
+        assertEquals(List.of(List.of(0.0, 30.0, 0.0), List.of(0.0, 40.0, 0.0), List.of(0.0, 25.0, 0.0),
+                List.of(0.0, 35.0, 0.0), List.of(0.0, 30.0, 0.0)), doubles(query, 1, 2, 3));
+        // what the tokens do not decide keeps its check: one number over itself, a decay written as a Float, and two
+        // whole numbers past the bound (as DOUBLEs their quotient could be 1)
+        for (String decay : List.of("13 / 13", "0.94", "4294967297 / 4294967296")) {
             String kept = renderQuery(AGED + "->extend(~b: r|$r.age->toOne() / log(" + decay + "))->select(~[ID, b])");
             assertEquals(1, count(kept, "LG#"), kept);
         }
+        // the ratio's numbers cast to a Float by the program are read as they are
+        String cast = renderQuery(AGED + "->extend(~b: r|$r.age->toOne() / log(11->toFloat() / 13->toFloat()))"
+                + "->select(~[ID, b])");
+        assertEquals(0, count(cast, "LG#"), cast);
     }
 
     @Test

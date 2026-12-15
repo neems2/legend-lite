@@ -54,7 +54,8 @@ final class DecimalKindRules {
         // for any zero divisor, CompiledSupport.divide, where a database answers infinity, NULL or a refusal in words
         // of its own). A divisor that can never be 0 needs no check (NullGuards.nonZero: a literal other than 0 -- its
         // spelled token, nothing computed; 2026-10-30, Wilder's (w - 1) / w guarded at each of RSI's 64 terms --,
-        // a NULLIF(d, 0), a GREATEST of a literal above 0); nor one a CASE above answers NULL at (NullGuards.lean).
+        // a NULLIF(d, 0), a GREATEST of a literal above 0, the log of a ratio of two different whole numbers); nor one
+        // a CASE above answers NULL at (NullGuards.lean).
         SqlExpr quotient = args.size() != 3 ? new SqlExpr.Call(SqlFn.DIVIDE, args)
                 : decimalScaleCast(n, 2, new SqlExpr.Call(SqlFn.ROUND_HALF_UP, List.of(
                         SqlExpr.Call.of(SqlFn.DIVIDE, args.get(0), args.get(1)), args.get(2))));
