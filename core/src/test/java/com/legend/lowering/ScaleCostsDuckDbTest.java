@@ -225,6 +225,28 @@ class ScaleCostsDuckDbTest {
     }
 
     @Test
+    @DisplayName("a divisor never zero by its shape carries no check: divide's, rem's, and the log of a span's decay")
+    void aDivisorNeverZeroByItsShapeCarriesNoCheck() throws SQLException {
+        // ewmaClosed's block length (2026-12-15): max(1, ceiling(-60 ln 2 / ln(decay))), decay a span's
+        // (k - 1) / (k + 1). The log of a ratio of two different whole numbers is never 0 and a max of 1 is never 0,
+        // so the length's own division, the division by it and the rem by it write no check (the gallery's EWMA
+        // words wrote 278 of them, each use's check holding the length's again)
+        String block = "max(1, ceiling((-60.0 * log(2.0)) / log(11 / 13)))";
+        String query = AGED + "->extend(~[b: r|floor($r.age->toOne() / " + block + "), p: r|rem($r.age->toOne(), "
+                + block + ")])->select(~[ID, b, p])->sort(~ID->ascending())";
+        String rendered = renderQuery(query);
+        assertEquals(0, count(rendered, "LG#"), rendered);
+        // the length is 249: each age is in block 0, at its own place
+        assertEquals(List.of(List.of(0.0, 30.0), List.of(0.0, 40.0), List.of(0.0, 25.0), List.of(0.0, 35.0),
+                List.of(0.0, 30.0)), doubles(query, 1, 2));
+        // what the tokens do not decide keeps its check: one number over itself, and a decay written as a Float
+        for (String decay : List.of("13 / 13", "0.94")) {
+            String kept = renderQuery(AGED + "->extend(~b: r|$r.age->toOne() / log(" + decay + "))->select(~[ID, b])");
+            assertEquals(1, count(kept, "LG#"), kept);
+        }
+    }
+
+    @Test
     @DisplayName("a value read again under its own condition, and a null test beside a comparison, are written once")
     void aValueKnownUnderItsConditionIsReadOnce() throws SQLException {
         // KnownConditions (the lean SQL's finishing plan, step 2, 2026-12-13): in the arm where age > 30 holds, the

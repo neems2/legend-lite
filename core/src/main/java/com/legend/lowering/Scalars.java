@@ -410,10 +410,10 @@ final class Scalars {
                 Pure.AT_LEGEND_LITE_REM_AS_THE_DATABASE)) {
             RULES.put(f, (n, rawArgs) -> {
                 var args = decimalJoin(rawArgs);
-                if (args.get(1) instanceof SqlExpr.IntLit lit && lit.value() != 0) {
-                    // a literal divisor that is not zero: no guard to raise (the Cypher island's x % 2 inside a
-                    // lambda, 2026-10-17: the guard's raise envelope types as text where Postgres wants the
-                    // remainder's integer)
+                if (NullGuards.nonZero(args.get(1))) {
+                    // a divisor that can never be zero, as divide's (NullGuards.nonZero): no guard to raise (the
+                    // Cypher island's x % 2 inside a lambda, 2026-10-17: the guard's raise envelope types as text
+                    // where Postgres wants the remainder's integer)
                     return new SqlExpr.Call(SqlFn.REM, args);
                 }
                 // a zero divisor raises DIVIDE_BY_ZERO, the dividend its operand (legend-pure's sentence, 'Cannot
@@ -2249,11 +2249,14 @@ final class Scalars {
         // truncates; 2026-10-17, the IQ island's scale)
         for (com.legend.model.FunctionId f : com.legend.model.FunctionId.all(Pure.AT_LEGEND_LITE_QUOTIENT,
                 Pure.AT_LEGEND_LITE_QUOTIENT_AS_THE_DATABASE)) {
-            // a zero divisor raises as rem's does (DIVIDE_BY_ZERO, the dividend its operand): DuckDB's // gives NULL
-            RULES.put(f, (n, args) -> guarded(n,
-                    SqlExpr.Call.of(SqlFn.EQUAL, args.get(1), new SqlExpr.IntLit(0)),
-                    new SqlExpr.RaiseText(com.legend.sql.RaiseKind.DIVIDE_BY_ZERO, List.of(args.get(0))),
-                    SqlExpr.Call.of(SqlFn.INT_DIVIDE, args.get(0), args.get(1))));
+            // a zero divisor raises as rem's does (DIVIDE_BY_ZERO, the dividend its operand): DuckDB's // gives NULL;
+            // one that can never be zero needs no check, as rem's and divide's (NullGuards.nonZero)
+            RULES.put(f, (n, args) -> NullGuards.nonZero(args.get(1))
+                    ? SqlExpr.Call.of(SqlFn.INT_DIVIDE, args.get(0), args.get(1))
+                    : guarded(n,
+                            SqlExpr.Call.of(SqlFn.EQUAL, args.get(1), new SqlExpr.IntLit(0)),
+                            new SqlExpr.RaiseText(com.legend.sql.RaiseKind.DIVIDE_BY_ZERO, List.of(args.get(0))),
+                            SqlExpr.Call.of(SqlFn.INT_DIVIDE, args.get(0), args.get(1))));
         }
         for (com.legend.model.FunctionId f : Pure.AT_LEGEND_LITE_INSTANT_IN) {
             RULES.put(f, (n, args) -> new SqlExpr.Call(SqlFn.TIMEZONE, List.of(new SqlExpr.StringLit("UTC"),
