@@ -230,7 +230,6 @@ public final class Duck {
         signatures.put("duckdb_bind_decimal", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, DECIMAL));
         signatures.put("duckdb_bind_date", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, INT32));
         signatures.put("duckdb_bind_timestamp", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, INT64));
-        signatures.put("duckdb_bind_time", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, INT64));
         signatures.put("duckdb_bind_blob", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, JAVA_LONG));
         signatures.put("duckdb_execute_prepared_streaming", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
         signatures.put("duckdb_data_chunk_get_column_count", FunctionDescriptor.of(JAVA_LONG, ADDRESS));
@@ -275,9 +274,9 @@ public final class Duck {
             setBindDataCopy, getBindData, chunkSize, assignString, setExtraInfo, bindExtraInfo, setError;
     // -- core's sessions: settings, the instance cache, binds, a streamed read, vectors -----
     public final MethodHandle createConfig, setConfig, destroyConfig, createInstanceCache, getOrCreateFromCache,
-            preparedType, bindValue, bindFloat, bindDecimal, bindDate, bindTimestamp, bindTime, bindBlob,
-            executeStreaming, chunkColumnCount, chunkVector, vectorData, vectorValidity, listVectorChild,
-            listVectorSize, structVectorChild, arrayVectorChild, decimalInternalType;
+            preparedType, bindValue, bindFloat, bindDecimal, bindDate, bindTimestamp, bindBlob, executeStreaming,
+            chunkColumnCount, chunkVector, vectorData, vectorValidity, listVectorChild, listVectorSize,
+            structVectorChild, arrayVectorChild, decimalInternalType;
     // -- values (a nested cell's text, rendered by DuckDB) ---------------------------------
     public final MethodHandle createBool, createInt8, createUint8, createInt16, createUint16, createInt32, createUint32,
             createInt64, createUint64, createHugeint, createUhugeint, createFloat, createDouble, createDecimal,
@@ -422,7 +421,6 @@ public final class Duck {
         bindDecimal = fn("duckdb_bind_decimal");
         bindDate = fn("duckdb_bind_date");
         bindTimestamp = fn("duckdb_bind_timestamp");
-        bindTime = fn("duckdb_bind_time");
         bindBlob = fn("duckdb_bind_blob");
         executeStreaming = fn("duckdb_execute_prepared_streaming");
         chunkColumnCount = fn("duckdb_data_chunk_get_column_count");

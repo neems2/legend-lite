@@ -583,21 +583,17 @@ public final class Sessions {
     }
 
     /** Opens a session on a system connection: the HOST's to configure, apart from every runtime's (the platform holds
-     *  no server credential, C3b) -- a server engine's system database lives in it (the driver's {@code SystemDatabase} since D72).
-     *  It answers a session that owns its connection, made by exec's own makers ({@link #owned}, or a database's own
-     *  library's: DuckDB's), never a bare JDBC connection: a database read through its own library has none to hand
-     *  over (the serving path's step 8, 2026-12-14, PR #276: until then it answered a connection, which this class
-     *  wrapped through JDBC). */
+     *  no server credential, C3b) -- a server engine's system database lives in it (the driver's {@code SystemDatabase} since D72). */
     @FunctionalInterface
     public interface Opener {
-        Session open() throws SQLException;
+        Connection open() throws SQLException;
     }
 
     /** The session {@code opener} opens, owned: a failure of the open is a {@link com.legend.error.DataError}. */
     public static Session open(Opener opener) {
         com.legend.base.RunScope.opening("a session opened");
         try {
-            return opener.open();
+            return owned(opener.open());
         } catch (SQLException e) {
             throw RaisedErrors.connectionError(e);
         }

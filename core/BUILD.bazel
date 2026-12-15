@@ -3921,13 +3921,11 @@ legend_java_library(
         "//spec:gen_imports",
         "//spec:gen_natives",
     ],
-    # core's sources import the four modules below core (null annotations, the JSON codec, the Arrow IPC
-    # framer -- track A, 2026-10-29: the result package's ArrowWriter -- and DuckDB's binding, the serving path's
-    # step 8, 2026-12-14: exec's DuckDB sessions)
+    # core's sources import the three modules below core (null annotations, the JSON codec, the Arrow IPC
+    # framer -- track A, 2026-10-29: the result package's ArrowWriter)
     deps = [
         "//arrow_ipc",
         "//base",
-        "//duckdb",
         "//json",
     ],
     resources = glob(
