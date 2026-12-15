@@ -125,6 +125,74 @@ class KeyedCountsTest {
         assertEquals(unkeyed.qualify(), ((SqlSelect) KeyedCounts.fold(unkeyed, KEYS)).qualify());
     }
 
+    /** {@code CASE WHEN n > 1 THEN <raise> ELSE TRUE END}: the #TS library's check once a line. */
+    private static SqlExpr lineCheck(SqlExpr n) {
+        SqlExpr raise = SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(com.legend.sql.RaiseKind.DIVIDE_BY_ZERO,
+                List.of()));
+        return new SqlExpr.Case(List.of(new SqlExpr.Case.When(SqlExpr.Call.of(SqlFn.GREATER, n,
+                new SqlExpr.IntLit(1)), raise)), new SqlExpr.BoolLit(true), SqlExpr.Reason.OPERATOR);
+    }
+
+    /** prices read as t5 (no declared key), its symbol and date as c0 and c1, kept by {@code qualify}; read by a select
+     *  as t11 that numbers its rows where {@code shield} (a window no filter above it moves below); and a select over
+     *  that as t12 whose QUALIFY checks its rows on c0 and c1 again. */
+    private static SqlSelect checkedTwice(SqlExpr qualify, boolean shield) {
+        SqlSelect inner = select(prices("t5"), null, col("t5", "symbol"), col("t5", "date")).withQualify(qualify);
+        SqlExpr rn = new SqlExpr.WindowCall(new SqlAgg.RankingFn(SqlAgg.Fn.ROW_NUMBER, List.of()), List.of(col("t11", "c0")),
+                List.of(SqlSelect.SortKey.asc(col("t11", "c1"))), null);
+        SqlSelect middle = shield
+                ? select(new SqlSource.Subselect(inner, "t11", null), null, col("t11", "c0"), col("t11", "c1"), rn)
+                : select(new SqlSource.Subselect(inner, "t11", null), null, col("t11", "c0"), col("t11", "c1"));
+        return select(new SqlSource.Subselect(middle, "t12", null), null, col("t12", "c0"), col("t12", "c1"))
+                .withQualify(lineCheck(count(col("t12", "c0"), col("t12", "c1"))));
+    }
+
+    @Test
+    void aLineCheckedUnderAWindowIsUniqueAbove() {
+        // reversion B (the plan's step C5, 2026-12-14): its ramp checks the line, then its answer checks it again over the
+        // rows the ramp kept -- a check that can never raise where the first ran on every row. It does where a window
+        // above the first shields it from every filter written later (the ramp's row number): the rows it keeps are
+        // unique on its columns, the select above counts 1, and its check is decided
+        SqlExpr below = lineCheck(count(col("t5", "symbol"), col("t5", "date")));
+        SqlSelect out = (SqlSelect) KeyedCounts.fold(checkedTwice(below, true), Map.of());
+        assertEquals(null, out.qualify(), out.toString());
+        // the check below stays: no check proves itself
+        SqlSelect inner = (SqlSelect) ((SqlSource.Subselect) ((SqlSelect) ((SqlSource.Subselect) out.from()).inner())
+                .from()).inner();
+        assertEquals(below, inner.qualify());
+        // the check under a filter, CASE WHEN <check> THEN x ELSE FALSE END: TRUE only where the check is
+        SqlExpr ramp = new SqlExpr.Case(List.of(new SqlExpr.Case.When(below, SqlExpr.Call.of(SqlFn.GREATER,
+                col("t5", "close"), new SqlExpr.IntLit(252)))), new SqlExpr.BoolLit(false), SqlExpr.Reason.OPERATOR);
+        assertEquals(null, ((SqlSelect) KeyedCounts.fold(checkedTwice(ramp, true), Map.of())).qualify());
+    }
+
+    @Test
+    void aLineCheckNoWindowShieldsProvesNothing() {
+        // with no window above it, a database may move a later filter into the check's own and skip the check where that
+        // filter is FALSE (DuckDB moved the answer's not-null filter so, and a line of several rows a date answered
+        // none where it is refused: TsIslandTest's D8, 2026-12-14): the check above stays
+        SqlExpr below = lineCheck(count(col("t5", "symbol"), col("t5", "date")));
+        SqlSelect out = (SqlSelect) KeyedCounts.fold(checkedTwice(below, false), Map.of());
+        assertEquals(true, out.qualify() != null, out.toString());
+    }
+
+    @Test
+    void onlyACheckThatKeepsNoTwoRowsMakesThemUnique() {
+        // a running count (ORDER BY) counts a row's predecessors, a check that can be TRUE where the count is 2 keeps
+        // both rows, and a check over a column the select above does not count by proves nothing of its count
+        SqlExpr running = new SqlExpr.WindowCall(new SqlAgg.Reducer(SqlAgg.Fn.COUNT, List.of(), false, List.of()),
+                List.of(col("t5", "symbol"), col("t5", "date")), List.of(SqlSelect.SortKey.asc(col("t5", "close"))),
+                null);
+        SqlExpr lenient = new SqlExpr.Case(List.of(new SqlExpr.Case.When(SqlExpr.Call.of(SqlFn.GREATER,
+                count(col("t5", "symbol"), col("t5", "date")), new SqlExpr.IntLit(1)), col("t5", "flag"))),
+                new SqlExpr.BoolLit(true), SqlExpr.Reason.OPERATOR);
+        SqlExpr byClose = lineCheck(count(col("t5", "symbol"), col("t5", "close")));
+        for (SqlExpr q : List.of(lineCheck(running), lenient, byClose)) {
+            SqlSelect out = (SqlSelect) KeyedCounts.fold(checkedTwice(q, true), Map.of());
+            assertEquals(true, out.qualify() != null, q.toString());
+        }
+    }
+
     @Test
     void aValueUnderACheckTheKeyDecidedIsTheValue() {
         // CASE WHEN (CASE WHEN t6.c1 > 1 THEN <raise> ELSE TRUE END) THEN t6.c0 END, the count below made 1 by the key:
@@ -152,7 +220,8 @@ class KeyedCountsTest {
         // CASE's type (a bare 1 beside a SMALLINT is one, and 32767 + 1 overflows on DuckDB), and a text's is not folded
         SqlExpr one = ConstantArms.fold(new SqlExpr.Case(List.of(new SqlExpr.Case.When(new SqlExpr.BoolLit(true),
                 new SqlExpr.IntLit(1))), new SqlExpr.NullLit(), SqlExpr.Reason.OPERATOR));
-        assertEquals(false, one instanceof SqlExpr.IntLit, one.toString());
+        assertEquals(new SqlExpr.Cast(new SqlExpr.IntLit(1), com.legend.sql.SqlType.Scalar.BIGINT,
+                SqlExpr.Reason.OPERATOR), one, one.toString());
         SqlExpr text = ConstantArms.fold(new SqlExpr.Case(List.of(new SqlExpr.Case.When(new SqlExpr.BoolLit(true),
                 new SqlExpr.StringLit("a"))), new SqlExpr.NullLit(), SqlExpr.Reason.OPERATOR));
         assertEquals(true, text instanceof SqlExpr.Case, text.toString());

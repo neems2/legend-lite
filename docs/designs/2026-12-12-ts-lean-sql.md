@@ -70,7 +70,10 @@ replayed too), and the suites below stay green.
 3. **A constant CASE arm folded** (`lowering/ConstantArms`): `CASE WHEN FALSE THEN 2 ELSE 126 END` is `126`. A Boolean
    CASE folds to what is left; a number's only to a literal, cast to the CASE's type (a bare literal takes its other
    operand's width on DuckDB: IQ parity's SMALLINT overflow); a text's never (an enum's equality reads its other side's
-   shape: the corpus's testTdsProjectWithEnumVarEquality).
+   shape: the corpus's testTdsProjectWithEnumVarEquality). *Amended 2026-12-14* (the user, "Merge the shorter sql for
+   sure"; #291, the plan's step C3): a decided CASE every other arm of which is NULL is its one valued arm where that arm
+   reads a column, whatever its type -- a NULL widens nothing, and a column's type is its own wherever it stands
+   (`CASE WHEN TRUE THEN v END`, a check a declared key decided); a literal keeps the rules above.
 4. **A difference of two dates in hours, minutes or seconds** is their difference in days times the unit's count in a
    day, exactly: a #TS line's number in time was 35 nodes on Snowflake, read by every word.
 5. **A generic function's table read twice is written once** (`compiler/spec/Overloads`, `SourceSubst`): a let whose

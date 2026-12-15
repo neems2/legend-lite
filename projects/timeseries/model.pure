@@ -2388,12 +2388,12 @@ function timeseries::line::helpers::annualized<K,D>(x: Relation<(key:K, date:D, 
 
 // gs-quant's ramp for a window of w observations (normalize_window's Window(w, w); apply_ramp drops the first w points
 // by position): x from its (w + 1)-th row on (the user, 2026-11-01: "Why would we not match gs-quant?"; O1). A dropped
-// date with several rows is refused (D8: which of a tie is dropped orders every window; the A2' review, 2026-11-06), in
-// the filter's one condition: SQLite filters on the row number before computing a dropped row's columns.
+// date with several rows is refused (D8: which of a tie is dropped orders every window; the A2' review, 2026-11-06): the
+// check filters first, under the row number's window, which no database moves a filter below (C5, 2026-12-14).
 function timeseries::line::helpers::ramped<K,D>(x: Relation<(key:K, date:D, value:Number)>[1], w: Integer[1]): Relation<(key:K, date:D, value:Number)>[1]
 {
-  $x->extend(over(~[key], [~date->ascending()]), ~rn:{p,f,r|$p->rowNumber($r)})->extend(over(~[key, date]), ~lo:{p,f,r|1}:y|$y->count())
-    ->filter(r|if(timeseries::lines::once($r.lo), |$r.rn > $w, |false))->select(~[key, date, value])
+  $x->extend(over(~[key, date]), ~lo:{p,f,r|1}:y|$y->count())->filter(r|timeseries::lines::once($r.lo))
+    ->extend(over(~[key], [~date->ascending()]), ~rn:{p,f,r|$p->rowNumber($r)})->filter(r|$r.rn > $w)->select(~[key, date, value])
 }
 
 // GS-QUANT'S SHARPE RATIO (econometrics.get_ratio_pure; item 13b, 2026-11-08, S155 retired): of a line of excess-return
@@ -4372,10 +4372,10 @@ function timeseries::line::lead_lag<K,D>(x: Relation<(key:K, date:D, value:Numbe
     ->timeseries::leadLag(over(~[key], [~date->ascending()], rows(-($w - 1), 0)), ~pa, ~pb, if($w < 2, |2, |$w), ~line_v)
     // its line from its w-th pair on (its reference's ramp): y's lag of its own line costs the met rows none where y
     // starts before x, so no count of rows says where it ends (the checkpoint's fix series, 2026-11-09: w + lag rows
-    // dropped NEWCO's first value) -- a date of several rows refused, as ramped's (D8)
+    // dropped NEWCO's first value) -- a date of several rows refused, as ramped's (D8), under the count's window
+    ->extend(over(~[key, date]), ~line_lo:{p,f,r|1}:y|$y->count())->filter(r|timeseries::lines::once($r.line_lo))
     ->extend(over(~[key], [~date->ascending()], rows(unbounded(), 0)), ~line_np:{p,f,r|$r.pa}:y|$y->count())
-    ->extend(over(~[key, date]), ~line_lo:{p,f,r|1}:y|$y->count())
-    ->filter(r|if(timeseries::lines::once($r.line_lo), |$r.line_np >= $w, |false))
+    ->filter(r|$r.line_np >= $w)
     ->select(~[key, date, line_v])->rename(~line_v, ~value)
 }
 
