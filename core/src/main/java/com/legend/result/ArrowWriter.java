@@ -486,7 +486,7 @@ public final class ArrowWriter implements ResultSink {
                     bound *= 10;
                 }
                 for (int i = 0; i < n; i++) {
-                    long unscaled = (long) Batch.LONGS.get(decimals.values, i << 4);
+                    long unscaled = Batch.longAt(decimals.values, i << 4);
                     if ((unscaled >= bound || unscaled <= -bound) && !v.isNull(i)) {
                         throw new IllegalStateException("column '" + column.name() + "' (" + column.type() + ", slot "
                                 + column.slot() + "): the cell " + BigDecimal.valueOf(unscaled, scale)

@@ -241,12 +241,35 @@ public final class Batch {
         return vectors[column];
     }
 
-    static final java.lang.invoke.VarHandle LONGS = java.lang.invoke.MethodHandles.byteArrayViewVarHandle(
-            long[].class, java.nio.ByteOrder.LITTLE_ENDIAN);
-    private static final java.lang.invoke.VarHandle DOUBLES = java.lang.invoke.MethodHandles.byteArrayViewVarHandle(
-            double[].class, java.nio.ByteOrder.LITTLE_ENDIAN);
-    private static final java.lang.invoke.VarHandle INTS = java.lang.invoke.MethodHandles.byteArrayViewVarHandle(
-            int[].class, java.nio.ByteOrder.LITTLE_ENDIAN);
+    // (plain shifts, not a VarHandle's byte view: the browser's planner compiles this package too, and TeaVM has no
+    // VarHandle -- the spike's first CI round, 2026-12-15)
+    static long longAt(byte[] a, int at) {
+        return (a[at] & 0xFFL) | (a[at + 1] & 0xFFL) << 8 | (a[at + 2] & 0xFFL) << 16 | (a[at + 3] & 0xFFL) << 24
+                | (a[at + 4] & 0xFFL) << 32 | (a[at + 5] & 0xFFL) << 40 | (a[at + 6] & 0xFFL) << 48
+                | (a[at + 7] & 0xFFL) << 56;
+    }
+
+    static void longAt(byte[] a, int at, long v) {
+        a[at] = (byte) v;
+        a[at + 1] = (byte) (v >>> 8);
+        a[at + 2] = (byte) (v >>> 16);
+        a[at + 3] = (byte) (v >>> 24);
+        a[at + 4] = (byte) (v >>> 32);
+        a[at + 5] = (byte) (v >>> 40);
+        a[at + 6] = (byte) (v >>> 48);
+        a[at + 7] = (byte) (v >>> 56);
+    }
+
+    private static int intAt(byte[] a, int at) {
+        return (a[at] & 0xFF) | (a[at + 1] & 0xFF) << 8 | (a[at + 2] & 0xFF) << 16 | (a[at + 3] & 0xFF) << 24;
+    }
+
+    private static void intAt(byte[] a, int at, int v) {
+        a[at] = (byte) v;
+        a[at + 1] = (byte) (v >>> 8);
+        a[at + 2] = (byte) (v >>> 16);
+        a[at + 3] = (byte) (v >>> 24);
+    }
 
     /** One column's cells in Arrow's layout: its values' buffers, and a validity bitmap (a bit set: present) made at
      *  the column's first null -- none while every cell is present, as Arrow writes a column of no null. */
@@ -333,7 +356,7 @@ public final class Batch {
         }
 
         void put(int row, long value) {
-            LONGS.set(values, row << 3, value);
+            longAt(values, row << 3, value);
         }
 
         @Override
@@ -346,7 +369,7 @@ public final class Batch {
             if (isNull(row)) {
                 return null;
             }
-            return other != null && other[row] != null ? other[row] : (Object) (long) LONGS.get(values, row << 3);
+            return other != null && other[row] != null ? other[row] : (Object) longAt(values, row << 3);
         }
 
         @Override
@@ -380,7 +403,7 @@ public final class Batch {
         }
 
         void put(int row, double value) {
-            DOUBLES.set(values, row << 3, value);
+            longAt(values, row << 3, Double.doubleToRawLongBits(value));
         }
 
         @Override
@@ -393,7 +416,7 @@ public final class Batch {
             if (isNull(row)) {
                 return null;
             }
-            return other != null && other[row] != null ? other[row] : (Object) (double) DOUBLES.get(values, row << 3);
+            return other != null && other[row] != null ? other[row] : (Object) Double.longBitsToDouble(longAt(values, row << 3));
         }
 
         @Override
@@ -484,12 +507,12 @@ public final class Batch {
                 }
             }
             used = at;
-            INTS.set(offsets, (row + 1) << 2, at);
+            intAt(offsets, (row + 1) << 2, at);
         }
 
         @Override
         void nulled(int row) {
-            INTS.set(offsets, (row + 1) << 2, used);   // a null cell spans nothing
+            intAt(offsets, (row + 1) << 2, used);   // a null cell spans nothing
         }
 
         @Override
@@ -497,8 +520,8 @@ public final class Batch {
             if (isNull(row)) {
                 return null;
             }
-            int from = (int) INTS.get(offsets, row << 2);
-            return new String(data, from, (int) INTS.get(offsets, (row + 1) << 2) - from,
+            int from = intAt(offsets, row << 2);
+            return new String(data, from, intAt(offsets, (row + 1) << 2) - from,
                     java.nio.charset.StandardCharsets.UTF_8);
         }
 
@@ -539,7 +562,7 @@ public final class Batch {
             if (v < lo) {
                 return false;
             }
-            LONGS.set(values, row << 3, v);
+            longAt(values, row << 3, v);
             return true;
         }
 
@@ -556,7 +579,7 @@ public final class Batch {
             if (other != null && other[row] != null) {
                 return other[row];
             }
-            long v = (long) LONGS.get(values, row << 3);
+            long v = longAt(values, row << 3);
             return com.legend.values.PureDateLiteral.fromDatabaseTimestamp(java.time.LocalDateTime.ofEpochSecond(
                     Math.floorDiv(v, unit.perSecond), (int) Math.floorMod(v, unit.perSecond) * unit.nanosEach,
                     java.time.ZoneOffset.UTC));
@@ -589,8 +612,8 @@ public final class Batch {
         }
 
         void put(int row, long unscaled) {
-            LONGS.set(values, row << 4, unscaled);
-            LONGS.set(values, (row << 4) + 8, unscaled >> 63);
+            longAt(values, row << 4, unscaled);
+            longAt(values, (row << 4) + 8, unscaled >> 63);
         }
 
         @Override
@@ -606,7 +629,7 @@ public final class Batch {
             if (other != null && other[row] != null) {
                 return other[row];
             }
-            return java.math.BigDecimal.valueOf((long) LONGS.get(values, row << 4), scale);
+            return java.math.BigDecimal.valueOf(longAt(values, row << 4), scale);
         }
 
         @Override
