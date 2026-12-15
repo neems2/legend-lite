@@ -8,8 +8,8 @@
 //
 // Each rule is the Java writer's (edge.Presenter#writeEngine), held equal to it byte for byte by one corpus both run.
 
-import type { RawTable } from '../engine.ts';
-import type { Scalar } from '../result.ts';
+import type { RawTable } from '../../engine-client/src/engine.ts';
+import type { Scalar } from '../../engine-client/src/result.ts';
 
 /** The closed list of spellings a runner implements (edge.Presenter#engineSpelling); JAVA is "not on the runner's side". */
 export const SPELLINGS = ['INTEGER', 'FLOAT', 'FLOAT4', 'DECIMAL_AS_FLOAT', 'DECIMAL', 'BOOLEAN', 'TEXT', 'DAY', 'DATETIME'] as const;
