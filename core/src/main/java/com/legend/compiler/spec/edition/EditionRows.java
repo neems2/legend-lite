@@ -119,4 +119,12 @@ public interface EditionRows {
      *  {@code max} of two numbers keeps a tie's own element there). A function {@link #calledFunctions} chooses is
      *  the function it was chosen for, and is not listed. */
     Map<FunctionId, FunctionId> outsideFunctions();
+
+    /** The extend functions under whose windows a filter written right after them, reading no column they add, reads
+     *  its rows in this edition: the window reads only the rows the filter keeps ({@link FilterUnderAWindow}; the user,
+     *  2026-12-13: "each edition is faithful to its upstream"). legend-engine's: its one aggregate column over a window,
+     *  the one extend its SQL generator does not wrap ({@code pureToSQLQuery.pure}, processRelationWindowColumn's last
+     *  expression), so a filter after it is the window's own WHERE. legend-pure's: none (its interpreter computes the
+     *  window over every row, then filters). */
+    java.util.Set<FunctionId> filteredUnderTheirWindows();
 }

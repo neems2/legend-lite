@@ -111,4 +111,12 @@ public final class PureEditionRows implements EditionRows {
     public Map<FunctionId, FunctionId> outsideFunctions() {
         return Map.of();
     }
+
+    /** None: legend-pure computes a window over every row and then filters, for every extend (its interpreter,
+     *  {@code ProjectExtend} and {@code Filter}; its own core-interpreted manifest records that answer for PCT
+     *  {@code testExtendFilterOutNull}, whose expected rows are legend-engine's). */
+    @Override
+    public java.util.Set<FunctionId> filteredUnderTheirWindows() {
+        return java.util.Set.of();
+    }
 }

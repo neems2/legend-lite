@@ -1641,7 +1641,12 @@ class OneSeamScoreboardTest {
             // changes on main in docs/records/build-guard-pin-2026-12-06/BUILD.md
             Map.entry("com.legend.compiler.spec.CrossTypeRule", c(43, 40, 40, 0, 43, 0, 0)),
             Map.entry("com.legend.compiler.spec.OrderedAsserts$AtAssert", c(4, 4, 4, 0, 4, 0, 0)),
-            Map.entry("com.legend.compiler.spec.edition.EditionRows", c(147, 147, 0, 0, 147, 0, 0)),
+            // 2026-12-13, claude/window-filter-editions (register S16): one new row of the edition,
+            // EditionRows#filteredUnderTheirWindows, read by EditionRules#filteredUnderItsWindows and called by
+            // compiler.spec.edition.FilterUnderAWindow#reordered -- a new rule in the same mechanism and the same
+            // place (the ruled seam compiler.spec.edition: RULED_TOTAL 164 and COUNTED_TOTAL 23 unchanged); RULED by the user 2026-12-13,
+            // "Yes, allow and merge", asked to allow these guard moves: raw, method level and layer 147 -> 151
+            Map.entry("com.legend.compiler.spec.edition.EditionRows", c(151, 151, 0, 0, 151, 0, 0)),
             Map.entry("com.legend.compiler.spec.typed.TypedJudgedAtEdge$Judgment", c(0, 0, 0, 0, 0, 0, 0)),
             Map.entry("com.legend.compiler.spec.typed.TypedPrinted$Print", c(0, 0, 0, 0, 0, 0, 0)),
             Map.entry("com.legend.error.ErrorRecord$Words", c(15, 15, 15, 0, 15, 0, 0)),
@@ -1673,11 +1678,16 @@ class OneSeamScoreboardTest {
     // at the measured value is no raise; from here each pin moves up only on the user's word
     // 2026-12-06, PlanStyle deleted (the user's "agree on b - lets delete the code"; a shrink): ruled 166 -> 164, raw
     // 320 -> 318, method level 317 -> 315, layer 257 -> 255 -- ResultSink's two callers, the styled Execution overloads
+    // 2026-12-13, claude/window-filter-editions (register S16): one new row of the edition,
+    // EditionRows#filteredUnderTheirWindows, read by EditionRules#filteredUnderItsWindows and called by
+    // compiler.spec.edition.FilterUnderAWindow#reordered -- a new rule in the same mechanism and the same place (the
+    // ruled seam compiler.spec.edition: RULED_TOTAL 164 and COUNTED_TOTAL 23 unchanged); RULED by the user 2026-12-13,
+    // "Yes, allow and merge", asked to allow these guard moves: raw 318 -> 322, method level 315 -> 319, layer 255 -> 259
     static final int RULED_TOTAL = 164;
-    static final int RAW_TOTAL = 318;
-    static final int METHOD_TOTAL = 315;
+    static final int RAW_TOTAL = 322;
+    static final int METHOD_TOTAL = 319;
     static final int COUNTED_TOTAL = 23;
-    static final int LAYER_TOTAL = 255;
+    static final int LAYER_TOTAL = 259;
 
     /** M2's chain ends: every method where a wrapper's chain ends (the raw view), a label in effect. */
     static final Set<String> CHAIN_ENDS = Set.of(
@@ -1704,6 +1714,12 @@ class OneSeamScoreboardTest {
             "com.legend.compiler.spec.edition.EditionRules#puresOwn",
             "com.legend.compiler.spec.edition.EditionRules#traceWords",
             "com.legend.compiler.spec.edition.EditionRules#typedFunction",
+            // 2026-12-13, claude/window-filter-editions (register S16): one new row of the edition,
+            // EditionRows#filteredUnderTheirWindows, read by EditionRules#filteredUnderItsWindows and called by
+            // compiler.spec.edition.FilterUnderAWindow#reordered -- a new rule in the same mechanism and the same
+            // place (the ruled seam compiler.spec.edition: RULED_TOTAL 164 and COUNTED_TOTAL 23 unchanged); RULED by the user 2026-12-13,
+            // "Yes, allow and merge", asked to allow these guard moves: its one chain end
+            "com.legend.compiler.spec.edition.FilterUnderAWindow#reordered",
             "com.legend.compiler.spec.edition.OutsideAStoreQuery#all",
             "com.legend.compiler.spec.edition.OutsideAStoreQuery#node",
             "com.legend.error.ErrorRecord#sentence",

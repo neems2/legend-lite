@@ -103,7 +103,10 @@ class FixtureWriteCensusTest {
      *  from DuckDB's range(), which no model's data can say (ArrowScorecardTest, 1); the system census's total 949
      *  with it (this file's 920 and SystemFixtureWriteCensusTest's 29), main's 948. 953 held (2026-12-13, PR #278,
      *  the lean SQL's finishing plan, step 2): KnownConditionsTest's one INSERT, the island's EMP table on every
-     *  in-process database. */
+     *  in-process database. 953 held (2026-12-13, claude/window-filter-editions, register S16, measured by the system
+     *  census's run): FilterAfterAWindowTest's two, the PERSON table RelationMappingWindowSeamTest makes (CREATE,
+     *  INSERT), for each edition's answer to a filter after a window on every in-process lane; the system census's total
+     *  953 with it. */
     private static final int CEILING = 953;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
@@ -136,6 +139,11 @@ class FixtureWriteCensusTest {
             Map.entry("core/src/test/java/com/legend/integration/CypherIslandIntegrationTest.java", 9),
             Map.entry("core/src/test/java/com/legend/integration/DuckDBIntegrationTest.java", 247),
             Map.entry("core/src/test/java/com/legend/integration/EnumIntegrationTest.java", 16),
+            // 2026-12-13, claude/window-filter-editions (register S16; the user, 2026-12-13: "The rule is that each
+            // edition is faithful to its upstream - pure edition to pure and engine edition to engine - lite I think we
+            // said to use Pure mostly"): each edition's answer to a filter after a window, on every in-process lane --
+            // the PERSON table RelationMappingWindowSeamTest makes, made the same way (CREATE, INSERT; the ceiling's note)
+            Map.entry("core/src/test/java/com/legend/integration/FilterAfterAWindowTest.java", 2),
             Map.entry("core/src/test/java/com/legend/integration/GetCheckerTest.java", 4),
             Map.entry("core/src/test/java/com/legend/integration/GraphFetchCheckedIntegrationTest.java", 12),
             Map.entry("core/src/test/java/com/legend/integration/InheritanceIntegrationTest.java", 5),

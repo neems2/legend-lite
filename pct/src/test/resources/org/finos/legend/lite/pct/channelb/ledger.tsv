@@ -15,6 +15,7 @@
 # 2026-11-24, B3 step 3 (the user's rulings of 2026-11-24: "keep errors close to pure when cheap/fast so don't have to reword everything on compatibility"; one line, lite's value forms in the slots): 63 rows' texts re-recorded on every lane, the cloud lanes' too, each converted frame by frame to the catalog's legend-pure sentence ("expected X, got Y" -> "expected: X, actual: Y"; "expected the error "M", got none" -> "Execution error message mismatch. The actual message was "No error was thrown" where the expected message was:"M""; ...); no key, status or row moved
 # 2026-11-26, the edition program's step 1 (the user's ruling of 2026-11-25 on the Pure-mode gaps): chunk with a written size writes a literal pattern, so the checking code's chunk(1) runs where a regular-expression function takes a literal pattern alone -- ten Relation rows left for sqlite and the same ten for bigquery, mariadb and mysql (the eight testSimpleGroupBy_*, testOLAPAggStringWithPartitionAndUnboundedWindow, testJoinStrings_GroupBy_Unordered); each lane's round 4 measured its ten passing
 # 2026-11-26: 28 Relation rows that pass, and have passed on this branch in each of the lane's five rounds since c06ebbab, left the ledger -- mysql's 21 (the sixteen window-frame testRows_*, four testOLAPWith*MultipleColumns*, testLateralJoin_Chained), clickhouse's 5 and mariadb's 2 (testFlatten_LateralJoin_Nested and _Extend on both; clickhouse's three testVariantColumn_*). They failed on main (c04c30ec) and were fixed by earlier steps of the compatibility program, which could not run these server lanes; MariaDB's shuffle tests are not ledgered and stay as they are
+# 2026-12-13, claude/window-filter-editions, register S16 (the user, 2026-12-13: "The rule is that each edition is faithful to its upstream - pure edition to pure and engine edition to engine - lite I think we said to use Pure mostly"): at legend-pure's door and lite's a filter after a window is computed after it (lowering.Fold.filterSlot), as legend-pure's own interpreter answers composition::testExtendFilterOutNull -- its core-interpreted manifest excludes the test with the same text; the expected rows are legend-engine's, whose one aggregate column over a window filters first (legend-engine's edition keeps that, compiler.spec.edition.FilterUnderAWindow). One Relation row joined each lane, the same whole text on each; channel A's ledgers hold the test too
 
 # duckdb, the reference lane: measured here at the walk's closing (2026-11-03)
 # a date past the database's range: the expected literal itself (the engine fails the actual side's cast). The text
@@ -29,6 +30,8 @@ duckdb	Essential	meta::pure::functions::date::tests::testAdjustByMonthsBigNumber
 duckdb	Essential	meta::pure::functions::date::tests::testAdjustByWeeksBigNumber	DataError: Conversion Error: date field value out of range: "236611261-10-03"
 duckdb	Essential	meta::pure::functions::date::tests::testAdjustByDaysBigNumber	DataError: Conversion Error: date field value out of range: "33803336-12-17"
 duckdb	Essential	meta::pure::functions::date::tests::testAdjustByHoursBigNumber	DataError: Conversion Error: timestamp field value out of range: "1410404-07-12T00:00:00"
+# 2026-12-13, claude/window-filter-editions (register S16, the note at the head of this file): a filter after a window computed after it -- measured by this lane's run that day
+duckdb	Relation	meta::pure::functions::relation::tests::composition::testExtendFilterOutNull	AssertFailed: expected: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,80\n   200,3,30,80\n   200,1,10,80\n   200,1,10,80\n   100,3,30,60\n   100,2,20,60\n   100,1,10,60\n   0,1,10,20\n   0,1,10,20\n#", actual: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,110\n   200,3,30,110\n   200,1,10,110\n   200,1,10,110\n   100,3,30,110\n   100,2,20,110\n   100,1,10,110\n   0,1,10,50\n   0,1,10,50\n#"
 
 # postgres: measured by its lane session at fb8ee3da (2026-11-03, round 14)
 # a fold whose accumulator is a struct list: Postgres's list accumulator is the jsonb carrier of scalars (channel A fails it too)
@@ -54,6 +57,8 @@ postgres	Relation	meta::pure::functions::relation::tests::extend::testVariantCol
 # SELECT chr(CAST(0 AS INTEGER)), is sent and Postgres raises -- the DataError channel A has pinned for this test since
 # c022f534 (Test_LegendLite_Postgres_UnclassifiedFunctions_PCT); the old road's refusal at planning hid it
 postgres	Unclassified	meta::pure::functions::string::tests::char::testEmptyChar	DataError: ERROR: null character not permitted
+# 2026-12-13, claude/window-filter-editions (register S16, the note at the head of this file): a filter after a window computed after it -- measured by this lane's run that day
+postgres	Relation	meta::pure::functions::relation::tests::composition::testExtendFilterOutNull	AssertFailed: expected: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,80\n   200,3,30,80\n   200,1,10,80\n   200,1,10,80\n   100,3,30,60\n   100,2,20,60\n   100,1,10,60\n   0,1,10,20\n   0,1,10,20\n#", actual: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,110\n   200,3,30,110\n   200,1,10,110\n   200,1,10,110\n   100,3,30,110\n   100,2,20,110\n   100,1,10,110\n   0,1,10,50\n   0,1,10,50\n#"
 
 # sqlite: measured by its lane session at fb8ee3da (2026-11-03, round 14)
 # a date past the database's range: the expected literal itself (the engine fails the actual side's cast)
@@ -84,6 +89,8 @@ sqlite	Grammar	meta::pure::functions::math::tests::times::testLargeTimes	DataErr
 # SQLite has no users
 sqlite	Relation	meta::pure::functions::relation::tests::composition::TestJoin_CurrentUserId	DialectCapability: CURRENT_USER_FN reached SQLite: SQLite has no users
 sqlite	Unclassified	meta::pure::functions::runtime::currentUserId::testCurrentUserId	DialectCapability: CURRENT_USER_FN reached SQLite: SQLite has no users
+# 2026-12-13, claude/window-filter-editions (register S16, the note at the head of this file): a filter after a window computed after it -- measured by this lane's run that day
+sqlite	Relation	meta::pure::functions::relation::tests::composition::testExtendFilterOutNull	AssertFailed: expected: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,80\n   200,3,30,80\n   200,1,10,80\n   200,1,10,80\n   100,3,30,60\n   100,2,20,60\n   100,1,10,60\n   0,1,10,20\n   0,1,10,20\n#", actual: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,110\n   200,3,30,110\n   200,1,10,110\n   200,1,10,110\n   100,3,30,110\n   100,2,20,110\n   100,1,10,110\n   0,1,10,50\n   0,1,10,50\n#"
 
 # trino: measured by its lane session at fb8ee3da (2026-11-03, round 14)
 # a date past the database's range: the expected literal itself (the engine fails the actual side's cast)
@@ -91,6 +98,8 @@ trino	Essential	meta::pure::functions::date::tests::testAdjustByMonthsBigNumber	
 trino	Essential	meta::pure::functions::date::tests::testAdjustByWeeksBigNumber	'236611261-10-03' is not a valid DATE literal
 trino	Essential	meta::pure::functions::date::tests::testAdjustByDaysBigNumber	'33803336-12-17' is not a valid DATE literal
 trino	Essential	meta::pure::functions::date::tests::testAdjustByHoursBigNumber	'1410404-07-12 00:00:00' is not a valid TIMESTAMP literal
+# 2026-12-13, claude/window-filter-editions (register S16, the note at the head of this file): a filter after a window computed after it -- measured by this lane's run that day
+trino	Relation	meta::pure::functions::relation::tests::composition::testExtendFilterOutNull	AssertFailed: expected: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,80\n   200,3,30,80\n   200,1,10,80\n   200,1,10,80\n   100,3,30,60\n   100,2,20,60\n   100,1,10,60\n   0,1,10,20\n   0,1,10,20\n#", actual: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,110\n   200,3,30,110\n   200,1,10,110\n   200,1,10,110\n   100,3,30,110\n   100,2,20,110\n   100,1,10,110\n   0,1,10,50\n   0,1,10,50\n#"
 # (getAll::testBasic left 2026-11-11, B4: the system metamodel store is the process's in-process catalog on every
 # database, so Trino no longer makes its tables a session's own -- the lane round at 0b9bae2 measured it passing)
 
@@ -128,6 +137,8 @@ h2	Relation	meta::pure::functions::relation::tests::composition::testVariantColu
 h2	Relation	meta::pure::functions::relation::tests::composition::testVariantArrayColumn_joinStrings	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 h2	Relation	meta::pure::functions::relation::tests::composition::testVariantMapColumn_keys_LateralFlatten	DialectCapability: UNNEST reached a dialect without an unnest placement
 h2	Relation	meta::pure::functions::relation::tests::composition::testVariantMapColumn_values_LateralFlatten	DialectCapability: UNNEST reached a dialect without an unnest placement
+# 2026-12-13, claude/window-filter-editions (register S16, the note at the head of this file): a filter after a window computed after it -- measured by this lane's run that day
+h2	Relation	meta::pure::functions::relation::tests::composition::testExtendFilterOutNull	AssertFailed: expected: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,80\n   200,3,30,80\n   200,1,10,80\n   200,1,10,80\n   100,3,30,60\n   100,2,20,60\n   100,1,10,60\n   0,1,10,20\n   0,1,10,20\n#", actual: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,110\n   200,3,30,110\n   200,1,10,110\n   200,1,10,110\n   100,3,30,110\n   100,2,20,110\n   100,1,10,110\n   0,1,10,50\n   0,1,10,50\n#"
 
 # mariadb: measured by its lane session at fb8ee3da (2026-11-03, round 14)
 # a date past the database's range: the expected literal itself (the engine fails the actual side's cast)
@@ -143,6 +154,8 @@ mariadb	Essential	meta::pure::functions::string::tests::format::testFormatDate	D
 # a regular expression with a non-literal pattern: the database has none -- channel A passes, no engine manifest for it (a true wire bug pinned since 2026-10-11)
 # a fold that reads a row: MariaDB's recursive CTE cannot read an outer column
 mariadb	Relation	meta::pure::functions::relation::tests::extend::testVariantColumn_fold	DialectCapability: a fold that reads a row reached MariaDB, whose recursive CTE cannot read an outer column (measured: Unknown column)
+# 2026-12-13, claude/window-filter-editions (register S16, the note at the head of this file): a filter after a window computed after it -- measured by this lane's run that day
+mariadb	Relation	meta::pure::functions::relation::tests::composition::testExtendFilterOutNull	AssertFailed: expected: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,80\n   200,3,30,80\n   200,1,10,80\n   200,1,10,80\n   100,3,30,60\n   100,2,20,60\n   100,1,10,60\n   0,1,10,20\n   0,1,10,20\n#", actual: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,110\n   200,3,30,110\n   200,1,10,110\n   200,1,10,110\n   100,3,30,110\n   100,2,20,110\n   100,1,10,110\n   0,1,10,50\n   0,1,10,50\n#"
 # a regular expression with a non-literal pattern: the database has none -- channel A passes, no engine manifest for it (a true wire bug pinned since 2026-10-11)
 # a nested lateral flatten of a variant answers other rows than the engine's (pinned since 2026-10-12 among the lane's wire bugs; the cause not yet read)
 
@@ -168,6 +181,8 @@ mysql	Relation	meta::pure::functions::relation::tests::filter::testVariantColumn
 # a regular expression with a non-literal pattern: the database has none -- channel A passes, no engine manifest for it (a true wire bug pinned since 2026-10-11)
 # MySQL's JSON rewrites a variant's key order
 mysql	Relation	meta::pure::functions::relation::tests::extend::testVariantColumn_keyExtraction	AssertFailed: expected: "#TDS\n   id,payload,booleanKey,integerKey,stringKey\n   1,'{\"boolean\":true,\"integer\":1,\"string\":\"hello\"}','true','1','\"hello\"'\n   2,'{\"boolean\":false,\"integer\":2,\"string\":\"world\"}','false','2','\"world\"'\n   3,'{\"boolean\":true,\"integer\":3,\"string\":\"world\"}','true','3','\"world\"'\n#", actual: "#TDS\n   id,payload,booleanKey,integerKey,stringKey\n   1,'{\"string\":\"hello\",\"boolean\":true,\"integer\":1}','true','1','\"hello\"'\n   2,'{\"string\":\"world\",\"boolean\":false,\"integer\":2}','false','2','\"world\"'\n   3,'{\"string\":\"world\",\"boolean\":true,\"integer\":3}','true','3','\"world\"'\n#"
+# 2026-12-13, claude/window-filter-editions (register S16, the note at the head of this file): a filter after a window computed after it -- measured by this lane's run that day
+mysql	Relation	meta::pure::functions::relation::tests::composition::testExtendFilterOutNull	AssertFailed: expected: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,80\n   200,3,30,80\n   200,1,10,80\n   200,1,10,80\n   100,3,30,60\n   100,2,20,60\n   100,1,10,60\n   0,1,10,20\n   0,1,10,20\n#", actual: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,110\n   200,3,30,110\n   200,1,10,110\n   200,1,10,110\n   100,3,30,110\n   100,2,20,110\n   100,1,10,110\n   0,1,10,50\n   0,1,10,50\n#"
 # a regular expression with a non-literal pattern: the database has none -- channel A passes, no engine manifest for it (a true wire bug pinned since 2026-10-11)
 # a chained lateral join's rows in another order: the query sorts nothing, SQL promises no order (a true wire bug pinned since 2026-10-11)
 
@@ -187,6 +202,8 @@ clickhouse	Essential	meta::pure::functions::date::tests::testAdjustBySecondsBigN
 clickhouse	Standard	meta::pure::functions::boolean::tests::inequalities::between::testBetween_Date	DialectCapability: the date 1032-01-01 00:32:34.000000 reached ClickHouse, whose dates are 1900 to 2299 (it clamps a date past either end)
 clickhouse	Standard	meta::pure::functions::boolean::tests::inequalities::between::testBetween_StrictDate	DialectCapability: the date 1032-01-01 reached ClickHouse, whose dates are 1900 to 2299 (it clamps a date past either end)
 clickhouse	Standard	meta::pure::functions::boolean::tests::inequalities::between::testBetween_DateTime	DialectCapability: the date 1032-01-01 00:32:34.000000 reached ClickHouse, whose dates are 1900 to 2299 (it clamps a date past either end)
+# 2026-12-13, claude/window-filter-editions (register S16, the note at the head of this file): a filter after a window computed after it -- measured by this lane's run that day
+clickhouse	Relation	meta::pure::functions::relation::tests::composition::testExtendFilterOutNull	AssertFailed: expected: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,80\n   200,3,30,80\n   200,1,10,80\n   200,1,10,80\n   100,3,30,60\n   100,2,20,60\n   100,1,10,60\n   0,1,10,20\n   0,1,10,20\n#", actual: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,110\n   200,3,30,110\n   200,1,10,110\n   200,1,10,110\n   100,3,30,110\n   100,2,20,110\n   100,1,10,110\n   0,1,10,50\n   0,1,10,50\n#"
 
 # snowflake: measured by its lane session at fb8ee3da (2026-11-03, round 14)
 # 2026-11-03, round 18: weeks and days carry the text both judges' failures contain -- the host reads the expected date ('Date value ... is out of range.'), the database judge's one statement reaches the amount first ('Numeric value ... is out of range')
@@ -200,6 +217,8 @@ snowflake	Essential	meta::pure::functions::date::tests::testAdjustByWeeksBigNumb
 snowflake	Essential	meta::pure::functions::date::tests::testAdjustByDaysBigNumber	is out of range
 snowflake	Essential	meta::pure::functions::date::tests::testAdjustByHoursBigNumber	DataError: Numeric value '12345678912' is out of range
 snowflake	Essential	meta::pure::functions::date::tests::testAdjustByMinutesBigNumber	DataError: Timestamp '-21457-01-08T20:48:00' is not recognized
+# 2026-12-13, claude/window-filter-editions (register S16, the note at the head of this file): a filter after a window computed after it -- PREDICTED from that day's runs of every other lane (the same text on each: duckdb, h2, sqlite, postgres, mariadb, mysql, clickhouse, trino and the lite lanes), to be confirmed by the PR's run-cloud
+snowflake	Relation	meta::pure::functions::relation::tests::composition::testExtendFilterOutNull	AssertFailed: expected: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,80\n   200,3,30,80\n   200,1,10,80\n   200,1,10,80\n   100,3,30,60\n   100,2,20,60\n   100,1,10,60\n   0,1,10,20\n   0,1,10,20\n#", actual: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,110\n   200,3,30,110\n   200,1,10,110\n   200,1,10,110\n   100,3,30,110\n   100,2,20,110\n   100,1,10,110\n   0,1,10,50\n   0,1,10,50\n#"
 
 # bigquery: measured by its lane session at fb8ee3da (2026-11-03, round 14)
 # a list of lists: BigQuery's arrays hold no array (measured: "nested arrays are not supported")
@@ -226,6 +245,8 @@ bigquery	Relation	meta::pure::functions::relation::tests::composition::testProje
 # BigQuery has no Jaro-Winkler similarity
 bigquery	Unclassified	meta::pure::functions::string::tests::jaroWinklerSimilarity::testJaroWinklerSimilarityEqual	DialectCapability: JARO_WINKLER reached BigQuery: BigQuery has no Jaro-Winkler similarity
 bigquery	Unclassified	meta::pure::functions::string::tests::jaroWinklerSimilarity::testJaroWinklerSimilarityNotEqual	DialectCapability: JARO_WINKLER reached BigQuery: BigQuery has no Jaro-Winkler similarity
+# 2026-12-13, claude/window-filter-editions (register S16, the note at the head of this file): a filter after a window computed after it -- PREDICTED from that day's runs of every other lane (the same text on each: duckdb, h2, sqlite, postgres, mariadb, mysql, clickhouse, trino and the lite lanes), to be confirmed by the PR's run-cloud
+bigquery	Relation	meta::pure::functions::relation::tests::composition::testExtendFilterOutNull	AssertFailed: expected: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,80\n   200,3,30,80\n   200,1,10,80\n   200,1,10,80\n   100,3,30,60\n   100,2,20,60\n   100,1,10,60\n   0,1,10,20\n   0,1,10,20\n#", actual: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,110\n   200,3,30,110\n   200,1,10,110\n   200,1,10,110\n   100,3,30,110\n   100,2,20,110\n   100,1,10,110\n   0,1,10,50\n   0,1,10,50\n#"
 
 # databricks: measured by its lane session at fb8ee3da (2026-11-03, round 14)
 # 2026-11-03, round 18: each statement failure's row is Spark's own words (the text after "Error Message:"), which both judges' failures contain -- the statement each judge writes differs; the detail now keeps its tail, where they are
@@ -247,6 +268,8 @@ databricks	Relation	meta::pure::functions::relation::tests::distinct::testDistin
 databricks	Relation	meta::pure::functions::relation::tests::distinct::testDistinctAll_MultipleExpressions	`.`val` cannot be resolved.
 databricks	Relation	meta::pure::functions::relation::tests::composition::test_GroupBy_Distinct	`.`str` cannot be resolved.
 databricks	Relation	meta::pure::functions::relation::tests::composition::testProjectDistinct	`.`id` cannot be resolved.
+# 2026-12-13, claude/window-filter-editions (register S16, the note at the head of this file): a filter after a window computed after it -- PREDICTED from that day's runs of every other lane (the same text on each: duckdb, h2, sqlite, postgres, mariadb, mysql, clickhouse, trino and the lite lanes), to be confirmed by the PR's run-cloud
+databricks	Relation	meta::pure::functions::relation::tests::composition::testExtendFilterOutNull	AssertFailed: expected: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,80\n   200,3,30,80\n   200,1,10,80\n   200,1,10,80\n   100,3,30,60\n   100,2,20,60\n   100,1,10,60\n   0,1,10,20\n   0,1,10,20\n#", actual: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,110\n   200,3,30,110\n   200,1,10,110\n   200,1,10,110\n   100,3,30,110\n   100,2,20,110\n   100,1,10,110\n   0,1,10,50\n   0,1,10,50\n#"
 
 # 2026-11-11, the user's ruling on round 34 ("I guess refuse for now and put this on feature list for after total
 # separation complete"): refused, never cut (S181): the lane's database keeps 6 digits of a second; pending the
@@ -400,6 +423,8 @@ duckdb-lite	Essential	meta::pure::functions::date::tests::testAdjustByMonthsBigN
 duckdb-lite	Essential	meta::pure::functions::date::tests::testAdjustByWeeksBigNumber	DataError: Conversion Error: date field value out of range: "236611261-10-03"
 duckdb-lite	Essential	meta::pure::functions::date::tests::testAdjustByDaysBigNumber	DataError: Conversion Error: date field value out of range: "33803336-12-17"
 duckdb-lite	Essential	meta::pure::functions::date::tests::testAdjustByHoursBigNumber	DataError: Conversion Error: timestamp field value out of range: "1410404-07-12T00:00:00"
+# 2026-12-13, claude/window-filter-editions (register S16, the note at the head of this file): a filter after a window computed after it -- measured by this lane's run that day
+duckdb-lite	Relation	meta::pure::functions::relation::tests::composition::testExtendFilterOutNull	AssertFailed: expected: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,80\n   200,3,30,80\n   200,1,10,80\n   200,1,10,80\n   100,3,30,60\n   100,2,20,60\n   100,1,10,60\n   0,1,10,20\n   0,1,10,20\n#", actual: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,110\n   200,3,30,110\n   200,1,10,110\n   200,1,10,110\n   100,3,30,110\n   100,2,20,110\n   100,1,10,110\n   0,1,10,50\n   0,1,10,50\n#"
 # h2-lite: the LITE-PCT lane on H2, the Relation suite (2026-12-06, the user's "Channel B okay": per push inside
 # //gates:pct_h2; docs/records/build-both-judges-2026-12-06/BUILD.md): channel B under lite's own rules and settings, both
 # judges isolated; measured at its first run, 406 pass and these 63, no judge disagreement. Each row its whole detail.
@@ -466,6 +491,8 @@ h2-lite	Relation	meta::pure::functions::relation::tests::project::testSimpleProj
 h2-lite	Relation	meta::pure::functions::relation::variant::tests::flatten::testFlatten_LateralJoin	DialectCapability: UNNEST reached a dialect without an unnest placement
 h2-lite	Relation	meta::pure::functions::relation::variant::tests::flatten::testFlatten_LateralJoin_Nested	DialectCapability: UNNEST reached a dialect without an unnest placement
 h2-lite	Relation	meta::pure::functions::relation::variant::tests::flatten::testFlatten_LateralJoin_Nested_Extend	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+# 2026-12-13, claude/window-filter-editions (register S16, the note at the head of this file): a filter after a window computed after it -- measured by this lane's run that day
+h2-lite	Relation	meta::pure::functions::relation::tests::composition::testExtendFilterOutNull	AssertFailed: expected: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,80\n   200,3,30,80\n   200,1,10,80\n   200,1,10,80\n   100,3,30,60\n   100,2,20,60\n   100,1,10,60\n   0,1,10,20\n   0,1,10,20\n#", actual: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,110\n   200,3,30,110\n   200,1,10,110\n   200,1,10,110\n   100,3,30,110\n   100,2,20,110\n   100,1,10,110\n   0,1,10,50\n   0,1,10,50\n#"
 # postgres-lite: the LITE-PCT lane on Postgres 16, the five suites (2026-12-06, docs/records/build-both-judges-2026-12-06/BUILD.md):
 # channel B under lite's own rules and settings, both judges isolated; measured at its first run, 1,155 pass and these 88.
 # Pinned whole, as h2-lite's (NotPinnedYet.PINNED_WHOLE: its database is on the not-pinned list, this lane is not). Six bodies the judges disagree on are no row (a defect, never a row): follow-ups 5c3/5c4, min(jsonb) x4 and
@@ -559,3 +586,5 @@ postgres-lite	Standard	meta::pure::functions::math::tests::min::testMin_Numbers	
 postgres-lite@x86_64	Standard	meta::pure::functions::math::tests::stdDev::testFloatStdDev	AssertFailed: expected: 3.14, actual: 3.1399999999999997
 postgres-lite	Standard	meta::pure::functions::math::hashCode::tests::testHashCodeAggregate	ModelException: assertEquals compares in order, and its actual side's order is not defined (a store or frame read with no sort, or past a grouping, a join or a union): the database's arrival order would decide the verdict -- sort it, or say assertSameElements when the order does not matter
 postgres-lite	Unclassified	meta::pure::functions::string::tests::char::testEmptyChar	DialectCapability: a string holding NUL reached Postgres, whose text type cannot hold it
+# 2026-12-13, claude/window-filter-editions (register S16, the note at the head of this file): a filter after a window computed after it -- measured by this lane's run that day
+postgres-lite	Relation	meta::pure::functions::relation::tests::composition::testExtendFilterOutNull	AssertFailed: expected: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,80\n   200,3,30,80\n   200,1,10,80\n   200,1,10,80\n   100,3,30,60\n   100,2,20,60\n   100,1,10,60\n   0,1,10,20\n   0,1,10,20\n#", actual: "#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,110\n   200,3,30,110\n   200,1,10,110\n   200,1,10,110\n   100,3,30,110\n   100,2,20,110\n   100,1,10,110\n   0,1,10,50\n   0,1,10,50\n#"

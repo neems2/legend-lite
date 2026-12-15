@@ -42,13 +42,20 @@ public class Test_LegendLite_RelationFunctions_PCT extends PCTReportConfiguratio
             // \'…\' since the 5.92.0 TDS reader quotes with the Pure string
             // form (Render.pctCell); the failure is the SAME (the empty-
             // string cell), only its spelling moved.
-            one("meta::pure::functions::relation::tests::composition::testVariantArrayColumn_joinStrings_Function_1__Boolean_1_", "\"\nexpected: '#TDS\n   id,payload,joined\n   1,\\'[1,2,3]\\',1,2,3\n   2,\\'[4,5,6]\\',4,5,6\n   3,\\'[7,8,9]\\',7,8,9\n   4,\\'null\\',\n#'\nactual:   '#TDS\n   id,payload,joined\n   1,\\'[1,2,3]\\',1,2,3\n   2,\\'[4,5,6]\\',4,5,6\n   3,\\'[7,8,9]\\',7,8,9\n   4,\\'null\\',null\n#'\"")
+            one("meta::pure::functions::relation::tests::composition::testVariantArrayColumn_joinStrings_Function_1__Boolean_1_", "\"\nexpected: '#TDS\n   id,payload,joined\n   1,\\'[1,2,3]\\',1,2,3\n   2,\\'[4,5,6]\\',4,5,6\n   3,\\'[7,8,9]\\',7,8,9\n   4,\\'null\\',\n#'\nactual:   '#TDS\n   id,payload,joined\n   1,\\'[1,2,3]\\',1,2,3\n   2,\\'[4,5,6]\\',4,5,6\n   3,\\'[7,8,9]\\',7,8,9\n   4,\\'null\\',null\n#'\""),
             // 4.145.0 (batch 8): the relation universe grew 350 -> 469; every
             // new-function row it opened LANDED 2026-09-12 (the quantification
             // family, the sort null forms, the group-lambda aggregates, the
             // variant emptiness conversions). The ONE row above is the
             // reference adapters' own verdict at 4.145.0 (their manifests
             // pin the same expected/actual text).
+            // 2026-12-13, claude/window-filter-editions, register S16 (the user, 2026-12-13: "The rule is that each
+            // edition is faithful to its upstream - pure edition to pure and engine edition to engine - lite I think we
+            // said to use Pure mostly"): legend-pure's own interpreter answers these rows: its core-interpreted
+            // manifest excludes the test with the same text. At legend-pure's door a filter after a window is
+            // computed after it; the expected rows are legend-engine's, whose one aggregate column over a window
+            // filters first (legend-engine's lane, Test_LegendLite_Engine_PCT, still passes the test)
+            one("meta::pure::functions::relation::tests::composition::testExtendFilterOutNull_Function_1__Boolean_1_", "\"\nexpected: '#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,80\n   200,3,30,80\n   200,1,10,80\n   200,1,10,80\n   100,3,30,60\n   100,2,20,60\n   100,1,10,60\n   0,1,10,20\n   0,1,10,20\n#'\nactual:   '#TDS\n   p,o,i,newCol\n   300,2,20,30\n   300,1,10,30\n   200,3,30,110\n   200,3,30,110\n   200,1,10,110\n   200,1,10,110\n   100,3,30,110\n   100,2,20,110\n   100,1,10,110\n   0,1,10,50\n   0,1,10,50\n#'\"")
     );
 
     /**
