@@ -228,7 +228,12 @@ this spike's question still. Rule 2 and #292 are decided after the rules below a
   divide, rem and the integer quotient; and that rule reads the log of a ratio of two different whole numbers as never
   0. 12 gallery statements 8.70 s to 7.02 s (macd C 1.81 s to 1.23 s, macd B 1.19 s to 0.84 s). Two things in it are
   the user's: for a decay of 1 or more the numbers change (wrong before, otherwise wrong now; a refusal above 2^60
-  becomes a number), and the log shape is a new fact the folds ruling's list does not name.
+  becomes a number), and the log shape is a new fact the folds ruling's list does not name. The product's `rem` by a
+  Float or Decimal literal other than zero loses its check on every database, outside #TS too.
+- *A fifth rule, measured and not built.* The NULL test of a flag read as the flag's condition (`CASE WHEN c THEN 1
+  END IS NOT NULL` is `c`, where c is a NULL test): 71 gallery statements carry such a test. As a prototype, 47
+  gallery statements 15.65 s to 14.80 s and 9 documents 20.44 s to 19.69 s: 1.6 s in all, under the plan's bar of 2 s
+  for a rule. It is recorded, on the scratch branch `claude/ts-lean-flag-presence`.
 - *About 40 of the other 106 are decided by an earlier arm of their own CASE.* The first shape, a log's domain check
   of `abs(x)` after an arm that took `x = 0`, as a prototype: 11 gallery statements 8.52 s to 7.39 s (excess D −27%,
   basket B −18%), guide-09 1.58 s to 1.25 s, spec-15 3.50 s to 2.41 s at best of 7. The others (`n - 1 = 0` after
@@ -240,7 +245,7 @@ this spike's question still. Rule 2 and #292 are decided after the rules below a
 |---|---|---|---|
 | the answer's filter in place, as plain comparisons | the end of the lowering (`NotNullColumns`) | its rule 3 | #307 |
 | a pair already masked is not masked again | the end of the lowering (`NullGuards`), and Snowflake's writer | not named: in place of rule 1 | #303 |
-| an EWMA's block length carries no check of a constant | the library, and the end of the lowering | not named (step 1.4's item, measured as a rule) | #304 |
+| an EWMA's block length carries no check of a constant | the library; the lowering's rules for `rem` and the integer quotient, asking divide's "never zero"; ClickHouse's writer (no NULL at zero of its own for a literal divisor) | not named (step 1.4's item, measured as a rule) | #304 |
 | a check an earlier arm of its CASE decided | the end of the lowering (`NullGuards.covered`) | not named | #308 |
 | a window reads columns (rule 1) | | named | not built: −5% |
 | a line checked once (rule 2) | | named | open: spike C |
