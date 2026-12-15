@@ -199,11 +199,13 @@ column passed up: 54 gallery statements 15.39 s to 14.50 s (−6%). Written as p
 read once: 73 gallery statements 30.13 s to 26.87 s (−11%, best of 5), 2 documents 0.36 s to 0.32 s. spec-15's
 filter is not touched. The half that would read the types was not measured.
 
-Two forms of the comparisons were timed. `NOT (n < 63 OR v IS NULL OR v = 0)` as `n >= 63 AND v <> 0`: 74 statements
-31.38 s to 27.10 s (−14%, best of 3). As `n >= 63 AND NOT v = 0`, which is what #307 writes: −11%. The first writes
-a comparison of two values outside the equality classes, which the one-equality guard pins at none for this pass,
-and that ledger moves only on the user's word; so the equality stays under its NOT. Seven statements read slower in
-the first run at best of 3; at best of 9 all are within 2% but zscores A (65 ms to 71 ms).
+Two forms of the comparisons were timed: `NOT (n < 63 OR v IS NULL OR v = 0)` as `n >= 63 AND v <> 0` (74
+statements 31.38 s to 27.10 s, −14%, best of 3), and as `n >= 63 AND NOT v = 0` (−11%, best of 5), which is what #307
+writes. Head to head at best of 9, on the four statements where the two runs differed most (reversion B and C,
+excess D, basket B), the two forms are the same within the noise, and on those four the rule gains nothing. The
+first form writes a comparison of two values outside the equality classes, which the one-equality guard pins at none
+for this pass; the second needs no pin moved. Seven statements read slower in the first run; at best of 9 all are
+within 2% but zscores A (65 ms to 71 ms).
 
 **Spike E: the shared facts are not built; step 1.3 is dropped.** The six passes share about 3% of their lines. Their
 sign and NULL tests differ in 25 places, each for a reason an audit put there, and a set of facts worked out once would
