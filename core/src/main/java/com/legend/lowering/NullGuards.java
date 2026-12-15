@@ -222,15 +222,41 @@ final class NullGuards {
         return nonZero(div.args().get(1));
     }
 
-    /** Whether {@code d} can never be 0, so a division by it needs no zero check (DecimalKindRules): a value above 0
-     *  ({@link #positive}), a {@code NULLIF(..., 0)} or its CASE form, a literal other than zero, or a {@code GREATEST}
-     *  of a literal above zero. */
+    /** Whether {@code d} can never be 0, so a division by it needs no zero check (DecimalKindRules; rem's and the
+     *  integer quotient's, Scalars): a value above 0 ({@link #positive}), a {@code NULLIF(..., 0)} or its CASE form, a
+     *  literal other than zero, a {@code GREATEST} of a literal above zero, or the log of a ratio that is never 1
+     *  ({@link #logOfUnequalWholes}). */
     static boolean nonZero(SqlExpr d) {
         return positive(d) || nullWhereZeroCase(unwrapped(d)) || d instanceof SqlExpr.Call n && n.fn() == SqlFn.NULLIF && n.args().size() == 2 && zero(n.args().get(1))
                 || (d instanceof SqlExpr.IntLit || d instanceof SqlExpr.FloatLit || d instanceof SqlExpr.DecimalLit)
                         && !zero(d)
                 || unwrapped(d) instanceof SqlExpr.Call g && g.fn() == SqlFn.GREATEST
-                        && g.args().stream().anyMatch(NullGuards::positive);
+                        && g.args().stream().anyMatch(NullGuards::positive)
+                || logOfUnequalWholes(unwrapped(d));
+    }
+
+    /** Whether {@code e} is the log of a ratio of two different whole-number literals above zero, each as it is or as
+     *  a DOUBLE: a span's decay, {@code ln(11 / 13)}, the divisor of an average's block length. Never 0: the two
+     *  tokens differ (the folds ruling: a whole number's token is its value, and two are compared), each is exact in
+     *  a DOUBLE, and the quotient of two different whole numbers below 2^31 is at least 2^-31 from 1, so it is not 1
+     *  as a DOUBLE and its log is not 0. Nothing is computed. */
+    private static boolean logOfUnequalWholes(SqlExpr e) {
+        if (!(e instanceof SqlExpr.Call ln && ln.fn() == SqlFn.LN && ln.args().size() == 1
+                && com.legend.sql.Conditions.ungrouped(ln.args().get(0)) instanceof SqlExpr.Call ratio
+                && ratio.fn() == SqlFn.DIVIDE
+                && ratio.args().size() == 2 && wholeAsDouble(ratio.args().get(0)) instanceof SqlExpr.IntLit a
+                && wholeAsDouble(ratio.args().get(1)) instanceof SqlExpr.IntLit b)) {
+            return false;
+        }
+        return a.value() > 0 && b.value() > 0 && a.value() != b.value() && a.value() <= Integer.MAX_VALUE
+                && b.value() <= Integer.MAX_VALUE;
+    }
+
+    /** {@code e} under its parentheses and a cast to DOUBLE (a whole number divided as Pure divides it). */
+    private static SqlExpr wholeAsDouble(SqlExpr e) {
+        SqlExpr bare = com.legend.sql.Conditions.ungrouped(e);
+        return bare instanceof SqlExpr.Cast c && c.target() == com.legend.sql.SqlType.Scalar.DOUBLE
+                ? com.legend.sql.Conditions.ungrouped(c.value()) : bare;
     }
 
     /** Whether {@code e} is a NULLIF written as a CASE, never 0: {@code CASE WHEN <x = 0, or x IS NOT NULL AND x = 0>

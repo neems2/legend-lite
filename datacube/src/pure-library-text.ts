@@ -538,9 +538,16 @@ function timeseries::quantileOfLine<T,L,V,O>(t: Relation<T>[1], line: ColSpec<L�
     ->without(~[l, v, gl])->rename(~o, $out);
 }
 
+// The values in a block of ewmaClosed's, W: decay^W under 2^-60, and one value at least (a divisor that is never 0 by
+// its shape, so a division or a remainder by it carries no check: lean SQL, 2026-12-15).
+function timeseries::ewmaBlock(decay: Float[1]): Integer[1]
+{
+  max(1, ceiling((-60.0 * log(2.0)) / log($decay)))
+}
+
 // An exponentially weighted average from the at-th value on (pandas' ewm(adjust=False), gs-quant's): the seed there,
 // then decay·y[-1] + (1 - decay)·x, in closed form: y = (1 - decay)·Σ decay^(t-i)·x'_i, x'_0 = seed / (1 - decay), in
-// blocks of W values (decay^W under 2^-60), the block before's total (grouped by block) carried in. None
+// blocks of W values (ewmaBlock), the block before's total (grouped by block) carried in. None
 // before the at-th value or with no value.
 function timeseries::ewmaClosed<T,L,D,V,S,O>(t: Relation<T>[1], line: ColSpec<L⊆T>[1], date: ColSpec<D⊆T>[1], value: ColSpec<V⊆T>[1], decay: Float[1], at: Integer[1], seed: ColSpec<S⊆T>[1], out: ColSpec<O>[1]): Relation<T+O>[1]
 {
@@ -548,13 +555,13 @@ function timeseries::ewmaClosed<T,L,D,V,S,O>(t: Relation<T>[1], line: ColSpec<L�
     ->extend(over(~l, [~d->ascending()], rows(unbounded(), 0)), ~n:{p,f,r|$r.v}:y|$y->count())
     ->extend(~k:x|$x.n - (1 + $at))
     ->extend(~ok:x|if($x.v->isEmpty() || ($x.k < 0), |0, |1))
-    ->extend(~blk:x|floor($x.k / ceiling((-60.0 * log(2.0)) / log($decay))))
-    ->extend(~pos:x|rem($x.k, ceiling((-60.0 * log(2.0)) / log($decay))))
+    ->extend(~blk:x|floor($x.k / timeseries::ewmaBlock($decay)))
+    ->extend(~pos:x|rem($x.k, timeseries::ewmaBlock($decay)))
     ->extend(~u:x|if($x.ok == 0, |[], |if($x.k == 0, |$x.sv->toOne() / (1.0 - $decay), |$x.v->toOne()) * pow($decay, 0 - $x.pos)))
     ->extend(over(~[l, blk], [~d->ascending()], rows(unbounded(), 0)), ~s:{p,f,r|$r.u}:y|$y->plus());
   $b->join($b->groupBy(~[l, blk], ~tt:x|$x.u:y|$y->plus())->extend(~nb:x|$x.blk + 1)->select(~[l, nb, tt])->rename(~l, ~tl),
       meta::pure::functions::relation::JoinKind.LEFT, {a,c|($a.l == $c.tl) && ($a.blk == $c.nb)})
-    ->extend(~o:x|if($x.ok == 0, |[], |((1.0 - $decay) * pow($decay, $x.pos)) * ($x.s->toOne() + (pow($decay, ceiling((-60.0 * log(2.0)) / log($decay))) * coalesce($x.tt, 0.0)))))
+    ->extend(~o:x|if($x.ok == 0, |[], |((1.0 - $decay) * pow($decay, $x.pos)) * ($x.s->toOne() + (pow($decay, timeseries::ewmaBlock($decay)) * coalesce($x.tt, 0.0)))))
     ->without(~[l, d, v, sv, n, k, ok, blk, pos, u, s, tl, nb, tt])->rename(~o, $out);
 }
 
