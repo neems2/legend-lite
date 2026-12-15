@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * A CONDITION KNOWN WHERE IT IS READ (the lean SQL's finishing plan, step 2, 2026-12-13): two identities of SQL's
+ * A CONDITION KNOWN WHERE IT IS READ (the lean SQL's finishing plan, step 2, 2026-12-13): three identities of SQL's
  * conditions, each exact on every database within the bounds below, so a value read again under its own condition is
  * written once.
  * <ol>
@@ -38,6 +38,14 @@ import java.util.Set;
  *       that raises), are not this pass's: their null tests are kept, as Snowflake plans by them -- left out there,
  *       two_grids C compiled in 4.0 s against 2.0 s, guide-14 in 0.98 s against 0.40 s (measured 2026-12-13); a value
  *       CASE standing inside one is leaned as anywhere.</li>
+ *   <li>The NULL test of a flag is the flag's condition: {@code CASE WHEN c THEN k END IS NOT NULL}, k a literal that
+ *       is not NULL (no ELSE, or ELSE NULL), is {@code c}, and its {@code IS NULL} is {@code NOT c}, where c is
+ *       TRUE or FALSE on every row and never NULL ({@link #twoValued}: a NULL test, or an AND, an OR or a NOT of
+ *       such). The same condition is read once either way. The #TS rows forms mark a value's points with such a
+ *       flag and read the value under "is there a point": {@code CASE WHEN NOT CASE WHEN NOT ord IS NULL THEN 1 ELSE
+ *       NULL END IS NULL THEN m ELSE NULL END} is {@code CASE WHEN NOT ord IS NULL THEN m ELSE NULL END}
+ *       (2026-12-15: 222 such tests in 71 of the gallery's statements, correlation A's returns written 58 times
+ *       under one).</li>
  * </ol>
  * The pairs trade's position ({@code CASE WHEN z > 2 THEN -1 WHEN z < -2 THEN 1 ELSE 0 END} over a z-score, SQL's
  * NULL logic spelled in Pure as {@code z IS NOT NULL AND z > 2}, each z its points' {@code CASE WHEN <points> THEN
@@ -54,9 +62,64 @@ final class KnownConditions {
         return new SqlRewriter() {
             @Override
             protected SqlExpr expr(SqlExpr e) {
-                return e instanceof SqlExpr.Case c ? arms(c) : e;
+                if (e instanceof SqlExpr.Case c) {
+                    return arms(c);
+                }
+                return e instanceof SqlExpr.Call call ? flagTest(call) : e;
             }
         }.rewrite(q);
+    }
+
+    /** {@code call}, the NULL test of a flag, as the flag's own condition (identity 3); any other call as it is. */
+    static SqlExpr flagTest(SqlExpr.Call call) {
+        boolean absent = call.fn() == SqlFn.IS_NULL;
+        if (!absent && call.fn() != SqlFn.IS_NOT_NULL || call.args().size() != 1
+                || !(Conditions.ungrouped(call.args().get(0)) instanceof SqlExpr.Case flag) || flag.whens().size() != 1
+                || flag.otherwise() != null && !(Conditions.ungrouped(flag.otherwise()) instanceof SqlExpr.NullLit)
+                || !presentLiteral(flag.whens().get(0).then()) || !twoValued(flag.whens().get(0).condition())) {
+            return call;
+        }
+        SqlExpr condition = flag.whens().get(0).condition();
+        return absent ? not(condition) : condition;
+    }
+
+    /** Whether {@code e} is a literal that is not NULL, under its casts and parentheses. */
+    private static boolean presentLiteral(SqlExpr e) {
+        return switch (e) {
+            case SqlExpr.Group g -> presentLiteral(g.inner());
+            case SqlExpr.Cast c -> SqlExpr.raisesNothing(c) && presentLiteral(c.value());
+            case SqlExpr.IntLit i -> true;
+            case SqlExpr.FloatLit f -> true;
+            case SqlExpr.DecimalLit d -> true;
+            case SqlExpr.StringLit t -> true;
+            case SqlExpr.BoolLit b -> true;
+            default -> false;
+        };
+    }
+
+    /** Whether {@code c} is TRUE or FALSE on every row, never NULL: a NULL test, or an AND, an OR or a NOT of such. */
+    private static boolean twoValued(SqlExpr c) {
+        return Conditions.ungrouped(c) instanceof SqlExpr.Call k && k.args().size() >= 1
+                && ((k.fn() == SqlFn.IS_NULL || k.fn() == SqlFn.IS_NOT_NULL) && k.args().size() == 1
+                        || (k.fn() == SqlFn.NOT || k.fn() == SqlFn.AND || k.fn() == SqlFn.OR)
+                                && k.args().stream().allMatch(KnownConditions::twoValued));
+    }
+
+    /** {@code NOT c}, of a two-valued {@code c}: a NOT taken off, a NULL test turned, any other under a NOT. */
+    private static SqlExpr not(SqlExpr c) {
+        SqlExpr bare = Conditions.ungrouped(c);
+        if (bare instanceof SqlExpr.Call k && k.args().size() == 1) {
+            if (k.fn() == SqlFn.NOT) {
+                return k.args().get(0);
+            }
+            if (k.fn() == SqlFn.IS_NULL) {
+                return SqlExpr.Call.of(SqlFn.IS_NOT_NULL, k.args().get(0));
+            }
+            if (k.fn() == SqlFn.IS_NOT_NULL) {
+                return SqlExpr.Call.of(SqlFn.IS_NULL, k.args().get(0));
+            }
+        }
+        return SqlExpr.Call.of(SqlFn.NOT, new SqlExpr.Group(bare));
     }
 
     /** {@code c} with each arm's condition {@link #condition leaned} and its THEN read under it ({@link #under}). */
