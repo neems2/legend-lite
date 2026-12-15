@@ -145,6 +145,168 @@ public final class WriterExports {
         return report.toString();
     }
 
+    /** The real writer's stages, each alone (a probe). */
+    @JSExport
+    public static String profile2(String plan, JSObject columns, String kinds, int rowCount) {
+        StringBuilder report = new StringBuilder();
+        try {
+            Json.Obj planned = Json.parseObject(plan);
+            List<ExecutionPlan.Column> planColumns = com.legend.executionplan.PlanJson.readColumns(
+                    Json.toCompact(planned.get("resultColumns")));
+            int n = planColumns.size();
+            JSObject[] cells = new JSObject[n];
+            String[] names = new String[n];
+            for (int i = 0; i < n; i++) {
+                cells[i] = at(columns, i);
+                names[i] = planColumns.get(i).name();
+            }
+            java.util.ArrayList<List<Object>> decoded = new java.util.ArrayList<>(rowCount);
+            for (int r = 0; r < rowCount; r++) {
+                LinkedHashMap<String, Json.Node> row = new LinkedHashMap<>();
+                for (int i = 0; i < n; i++) {
+                    row.put(names[i], node(cells[i], r, kinds.charAt(i)));
+                }
+                decoded.add(com.legend.result.RowDecode.cells(new Json.Obj(row), planColumns));
+            }
+            long t = System.nanoTime();
+            java.util.ArrayList<com.legend.result.Batch> batches = new java.util.ArrayList<>();
+            com.legend.result.Batcher batcher = new com.legend.result.Batcher(planColumns, new com.legend.result.ResultSink() {
+                @Override
+                public void columns(List<ExecutionPlan.Column> cs) {
+                }
+
+                @Override
+                public void batch(com.legend.result.Batch b) {
+                    batches.add(b);
+                }
+
+                @Override
+                public void end() {
+                }
+            }, com.legend.result.Batcher.DEFAULT_CAPACITY);
+            batcher.start();
+            for (List<Object> row : decoded) {
+                batcher.row(row);
+            }
+            batcher.end();
+            t = lap(report, "fill: decoded rows into " + batches.size() + " batches", t);
+            String answer = com.legend.edge.HostAnswers.jsonAnswer(plan, (cs, sink) -> {
+                sink.columns(cs);
+                for (com.legend.result.Batch b : batches) {
+                    sink.batch(b);
+                }
+                sink.end();
+            }).json();
+            t = lap(report, "write: the batches through the real writer (" + answer.length() + " chars)", t);
+            int held = 0;
+            for (com.legend.result.Batch b : batches) {
+                for (int r = 0; r < b.size(); r++) {
+                    for (int i = 0; i < n; i++) {
+                        if (b.get(r, i) != null) {
+                            held++;
+                        }
+                    }
+                }
+            }
+            t = lap(report, "batch.get of every cell (" + held + " not null)", t);
+            for (int i = 0; i < n; i++) {
+                StringBuilder sb = new StringBuilder();
+                Json.Writer w = Json.compactWriter(sb);
+                ExecutionPlan.Column c = planColumns.get(i);
+                w.beginArray();
+                for (com.legend.result.Batch b : batches) {
+                    for (int r = 0; r < b.size(); r++) {
+                        com.legend.edge.Presenter.writeEngine(w, b.get(r, i), c);
+                    }
+                }
+                w.endArray();
+                t = lap(report, "writeEngine of column " + c.name() + " (" + c.type() + "; " + sb.length() + " chars)", t);
+            }
+            StringBuilder sb = new StringBuilder();
+            for (int r = 0; r < rowCount; r++) {
+                sb.append((long) r * 7919L).append(',');
+            }
+            t = lap(report, "StringBuilder.append(long) x" + rowCount + " (" + sb.length() + " chars)", t);
+            sb = new StringBuilder();
+            for (int r = 0; r < rowCount; r++) {
+                sb.append(Long.toString((long) r * 7919L)).append(',');
+            }
+            t = lap(report, "Long.toString then append x" + rowCount + " (" + sb.length() + " chars)", t);
+            sb = new StringBuilder();
+            for (List<Object> row : decoded) {
+                if (row.get(1) instanceof String text) {
+                    sb.append('"');
+                    Json.escapeTo(sb, text, false);
+                    sb.append('"');
+                }
+            }
+            t = lap(report, "Json.escapeTo of one text column (" + sb.length() + " chars)", t);
+            sb = new StringBuilder();
+            for (List<Object> row : decoded) {
+                if (row.get(1) instanceof String text) {
+                    sb.append('"').append(text).append('"');
+                }
+            }
+            t = lap(report, "plain append of the same text column (" + sb.length() + " chars)", t);
+            double sum = 0;
+            for (List<Object> row : decoded) {
+                if (row.get(3) instanceof Double d) {
+                    sum += d;
+                }
+            }
+            t = lap(report, "instanceof Double and unbox, one column (" + (long) sum + ")", t);
+        } catch (java.io.IOException | RuntimeException e) {
+            report.append("FAILED: ").append(e);
+        }
+        return report.toString();
+    }
+
+    /** PARK-23's measure: {@code count} random doubles (random bits, all of 16 or 17 digits) written, in milliseconds;
+     *  then the same count of short ones (a whole number over 100). */
+    @JSExport
+    public static String doubles(int count) {
+        long state = 1;
+        double[] values = new double[count];
+        for (int i = 0; i < count; ) {
+            long z = state += 0x9E3779B97F4A7C15L;
+            z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+            z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+            double v = Double.longBitsToDouble(z ^ (z >>> 31));
+            if (!Double.isNaN(v) && !Double.isInfinite(v)) {
+                values[i++] = v;
+            }
+        }
+        long t = System.nanoTime();
+        int chars = 0;
+        for (double v : values) {
+            chars += Double.toString(v).length();
+        }
+        long random = System.nanoTime() - t;
+        t = System.nanoTime();
+        for (int i = 0; i < count; i++) {
+            chars += Double.toString((i * 7919 % 1000003) / 100.0).length();
+        }
+        long shortOnes = System.nanoTime() - t;
+        return count + " random doubles " + random / 1_000_000 + " ms; " + count + " short ones "
+                + shortOnes / 1_000_000 + " ms (" + chars + " chars)";
+    }
+
+    /** What handing a text back to JavaScript costs: a text of {@code chars} characters. */
+    @JSExport
+    public static String bigText(int chars) {
+        StringBuilder sb = new StringBuilder(chars);
+        for (int i = 0; i < chars; i++) {
+            sb.append((char) ('a' + i % 26));
+        }
+        return sb.toString();
+    }
+
+    /** {@link #bigText} made and dropped: its length alone crosses. */
+    @JSExport
+    public static int bigTextLength(int chars) {
+        return bigText(chars).length();
+    }
+
     private static long lap(StringBuilder report, String what, long since) {
         long now = System.nanoTime();
         report.append(what).append(": ").append((now - since) / 1_000_000).append(" ms\n");

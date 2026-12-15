@@ -25,3 +25,21 @@ Run: `bazel build //wasm:engine_writer //wasm:engine_planner`, then
 "$(readlink -f bazel-bin/wasm/engine_planner)" "$(readlink -f bazel-bin/wasm/engine_writer)"`.
 `corpus.mjs` compares the TypeScript writer with Java's cell kind by cell kind (add `--experimental-strip-types`, and
 the repository's root as its second argument).
+
+## Making the one Java writer fast (2026-12-15, after the user chose it)
+
+The same table, with each change added in turn (`measure.mjs`; `profile2.mjs` times the real writer's stages):
+
+| 100,000 rows | Time |
+|---|---|
+| At the start | 2,675 ms |
+| A Float cell's token written directly (#309) | 1,935 ms |
+| `Double.toString` in constant time in the tab (#310, PARK-23) | 1,542 ms |
+| The same, fed columns instead of JSON text (this spike's export) | 636 ms |
+| By hand in JavaScript, for reference | 109 ms |
+
+Inside the writer module after both fixes: the real writer over its batches 276 ms (718 before #310, of which
+`Double.toString` 520); row objects made of the host's cells 258 ms and `RowDecode.cells` 85 ms, which a fill straight
+into the batch's columns removes; handing the 6.7 million characters back to JavaScript 8 ms. Of today's 1,542 ms,
+about 1,150 is reading the rows back from JSON text (`Json.parse` makes a `BigDecimal` and reads a double exactly for
+every number that is not whole).
