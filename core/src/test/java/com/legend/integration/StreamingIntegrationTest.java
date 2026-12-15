@@ -468,11 +468,6 @@ class StreamingIntegrationTest {
      *  distinct fetched-row counts; a materialized result (even one that writes an opening "[" first) writes at one
      *  or two. */
     private void assertWrittenThroughoutFetch(String query) throws Exception {
-        com.legend.duckdb.DuckConnection duck = com.legend.testbackend.DuckJdbc.duckOf(connection);
-        if (duck != null) {
-            writtenWhileStreaming(query, duck);
-            return;
-        }
         AtomicInteger fetched = new AtomicInteger();
         java.util.Set<Integer> fetchedAtWrites = java.util.Collections.synchronizedSet(new java.util.TreeSet<>());
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
@@ -495,39 +490,6 @@ class StreamingIntegrationTest {
         long midFetch = fetchedAtWrites.stream().filter(n -> n > 0 && n < fetched.get()).count();
         assertTrue(midFetch >= 50, "the output was written at only " + midFetch + " distinct points while rows were"
                 + " still being fetched (" + fetchedAtWrites + "): the result was materialized before writing");
-    }
-
-    /** {@link #assertWrittenThroughoutFetch} on DuckDB, read through its C library (the serving path's step 8,
-     *  2026-12-14): its rows come a chunk at a time, no JDBC {@code next()} to count, and a streamed result holds its
-     *  connection until it is read to its end. Every row written while the connection still holds the result is
-     *  written as the rows are read, never after a read that took them all and let the result go. */
-    private void writtenWhileStreaming(String query, com.legend.duckdb.DuckConnection duck) throws Exception {
-        AtomicInteger writes = new AtomicInteger();
-        AtomicInteger whileStreaming = new AtomicInteger();
-        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-        OutputStream out = new OutputStream() {
-            @Override public void write(int b) {
-                count();
-                buffer.write(b);
-            }
-            @Override public void write(byte[] b, int off, int len) {
-                count();
-                buffer.write(b, off, len);
-            }
-            private void count() {
-                writes.incrementAndGet();
-                if (duck.streaming()) {
-                    whileStreaming.incrementAndGet();
-                }
-            }
-            @Override public void flush() {}
-            @Override public void close() {}
-        };
-        stream(LaneFloor.model(PURE_MODEL, connection), query, connection, out, 1);
-        assertTrue(buffer.size() > 0, "Should have produced some output");
-        assertTrue(whileStreaming.get() >= 50, "only " + whileStreaming.get() + " of " + writes.get() + " writes were"
-                + " made while the connection held its streamed result: the result was read whole before writing");
-        assertFalse(duck.streaming(), "the streamed result is let go once read");
     }
 
     /** {@code inner}, with every ResultSet its statements return counting its next() calls into {@code fetched}. */

@@ -45,71 +45,11 @@ final class JdbcDecodeCases {
         return new ExecutionPlan.Column(name, type, new ExecutionPlan.Multiplicity(0, null), slot, null, null);
     }
 
-    /**
-     * {@code sql}'s rows, each column read by the plan's {@code columns}, on {@code c}'s database as the product reads
-     * it: through DuckDB's C library for the tests' DuckDB ({@code DuckJdbc}); and for a connection of DuckDB's JDBC
-     * driver, the read the product's was until the serving path's step 8 (2026-12-14), BOTH, held equal -- the C
-     * library's read of the same statement on a database of its own answers what the driver's did, or fails as it
-     * failed -- the C library's answered.
-     */
     static List<List<Object>> rows(Connection c, com.legend.model.ConnectionDefinition.DatabaseType type, String sql,
             List<ExecutionPlan.Column> columns) throws Exception {
-        com.legend.duckdb.DuckConnection duck = com.legend.testbackend.DuckJdbc.duckOf(c);
-        if (duck != null) {
-            return read(Sessions.borrowed(duck), type, sql, columns);
-        }
-        if (type != com.legend.model.ConnectionDefinition.DatabaseType.DuckDB) {
-            return read(new JdbcStatements(c, new SessionState()), type, sql, columns);
-        }
-        Outcome driver = Outcome.of(() -> read(new JdbcStatements(c, new SessionState()), type, sql, columns));
-        Outcome library = Outcome.of(() -> {
-            try (Sessions.Session s = DuckDbConnector.INSTANCE.privateSession(null)) {
-                return read(s, type, sql, columns);
-            }
-        });
-        assertEquals(driver.said(), library.said(), "DuckDB's C library reads as its JDBC driver read: " + sql);
-        return library.answer();
-    }
-
-    /** A read's answer: its rows, or what it failed with. */
-    private record Outcome(@com.legend.base.Nullable List<List<Object>> rows,
-            @com.legend.base.Nullable Exception failure) {
-        interface Read {
-            List<List<Object>> rows() throws Exception;
-        }
-
-        static Outcome of(Read read) {
-            try {
-                return new Outcome(read.rows(), null);
-            } catch (Exception e) {
-                return new Outcome(null, e);
-            }
-        }
-
-        /** What it answered, comparable: its rows, or its failure's class and message. */
-        Object said() {
-            Exception e = failure;
-            return e == null ? java.util.Objects.requireNonNull(rows) : e.getClass().getName() + ": " + e.getMessage();
-        }
-
-        List<List<Object>> answer() throws Exception {
-            Exception e = failure;
-            if (e != null) {
-                throw e;
-            }
-            return java.util.Objects.requireNonNull(rows);
-        }
-    }
-
-    private static List<List<Object>> read(Sessions.Session session, com.legend.model.ConnectionDefinition.DatabaseType type,
-            String sql, List<ExecutionPlan.Column> columns) throws Exception {
-        return read(session.statementsOf(), type, sql, columns);
-    }
-
-    private static List<List<Object>> read(Statements st, com.legend.model.ConnectionDefinition.DatabaseType type,
-            String sql, List<ExecutionPlan.Column> columns) throws Exception {
         List<List<Object>> out = new ArrayList<>();
         // checked against its database first, as the runner checks every session (the timestamp re-read is its fact)
+        JdbcStatements st = new JdbcStatements(c, new SessionState());
         // the seam's acts are a run's (THE WALL's rule 3, 2026-11-06)
         try (var run = com.legend.base.RunScope.enter()) {
             st.check(new ExecutionPlan.Target(new ExecutionPlan.Database.Platform(com.legend.planner.ConnectionPlans.type(type), null),
