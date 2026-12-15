@@ -48,6 +48,13 @@ import static com.legend.sql.Conditions.ungrouped;
  *       pass it on (by name, or through a star) are followed. A column exposed from deeper is one more definition the
  *       database writes out: reversion B followed into its quotient's windows saved nothing (5.0 s), stopped at the
  *       quotient's column it is 2.9 s.</li>
+ *   <li>A value written in the testing select itself, over the columns of the one select below, is taken apart where
+ *       it stands, no column passed up -- only where every column it reads is a window's result in that select
+ *       ({@link #windowsBelow}): a test of fewer columns is one a database may apply further down, before a check
+ *       there. Such a test's comparisons are written plainly ({@link #negated}): {@code NOT (n < 63 OR v IS NULL OR
+ *       v = 0)} as {@code n >= 63 AND NOT v = 0}, each column read once; so are those of a value the select below
+ *       computes over the windows of the one select below it (rule 3 of
+ *       docs/designs/2026-12-15-ts-lean-sql-three-homes.md, 2026-12-15: lead_lag's answer, a correlation's).</li>
  *   <li>Where it does not reach, the filter is left as it is: a condition that would copy anything but plain columns
  *       and the value's own conditions (copied, a computation costs what it saved: the core set's Cypher statements,
  *       whose arms reduce a list); one that takes nothing apart (a column read again under its CASE saves nothing, and
@@ -122,8 +129,18 @@ final class NotNullColumns {
             Holder h = new Holder(from[0], new Took());
             SqlExpr cond = at(tested, h, NONE_KNOWN);
             if (cond != null && h.changed && h.took.any) {
-                conjuncts.set(i, tighten(cond));
+                conjuncts.set(i, tighten(cond, false));
                 from[0] = h.from;
+                changed = true;
+                continue;
+            }
+            // nothing to read from below: the value is written here, over this select's own columns, and its test is
+            // taken apart in place, no column passed up -- where no part of it can be read sooner than the whole was
+            // (windowsBelow)
+            Took here = new Took();
+            SqlExpr inPlace = windowsBelow(tested, from[0]) ? plain(tested, NONE_KNOWN, here) : null;
+            if (inPlace != null && here.any) {
+                conjuncts.set(i, tighten(inPlace, true));
                 changed = true;
             }
         }
@@ -135,6 +152,49 @@ final class NotNullColumns {
             out = SqlExpr.Call.of(SqlFn.AND, out, conjuncts.get(i));
         }
         return out;
+    }
+
+    /**
+     * Whether every column {@code e} reads is a window's result in the one select that is {@code from}: the only
+     * values whose test is taken apart in place. Taken apart, a test is several, each of fewer columns, and a database
+     * applies a test as far down as its columns reach. A window's result reaches no further than its own select, so
+     * no part is read sooner than the whole was. A column passed up from deeper, or a side of a join, does: a test
+     * of one line's column alone was applied under the join, before the check that two lines' rows meet, and a
+     * refusal became an answer (#307's audit, 2026-12-15: a ratio of two lines, each with two rows on a date, the
+     * divisor 0 on both; DuckDB and SQLite answered where main refuses).
+     */
+    static boolean windowsBelow(SqlExpr e, SqlSource from) {
+        if (!(from instanceof SqlSource.Subselect sub) || !(sub.inner() instanceof SqlSelect below)) {
+            return false;
+        }
+        List<SqlExpr.Column> read = new ArrayList<>();
+        columns(e, read);
+        if (read.isEmpty()) {
+            return false;
+        }
+        for (SqlExpr.Column c : read) {
+            if (!sub.alias().equals(c.table())) {
+                return false;
+            }
+            SqlExpr computed = null;
+            for (SqlSelect.Projection p : below.projections()) {
+                if (c.name().equals(p.outputName())) {
+                    computed = p.expr();
+                }
+            }
+            if (computed == null || !Fold.containsWindow(computed)) {
+                return false;   // a star's column, or one the select only passes on or computes from its row
+            }
+        }
+        return true;
+    }
+
+    private static void columns(SqlExpr e, List<SqlExpr.Column> out) {
+        if (e instanceof SqlExpr.Column c) {
+            out.add(c);
+        } else {
+            e.children().forEach(child -> columns(child, out));
+        }
     }
 
     /** The x of a conjunct {@code x IS NOT NULL} or {@code NOT x IS NULL}; null for any other conjunct. */
@@ -465,20 +525,21 @@ final class NotNullColumns {
      * AND is FALSE or NULL where the CASE was FALSE), and c FALSE means every column it reads is not NULL (so x's tests
      * of them are TRUE). A NULL test the comparisons already make is not written again: Snowflake compiled reversion
      * B's filter in 4.9 s with {@code se IS NOT NULL} beside {@code se = 0}, 2.9 s without it (2026-12-13).
+     * With {@code plainly}, {@code NOT c} is written as its conjuncts ({@link #negated}).
      */
-    private static SqlExpr tighten(SqlExpr e) {
+    private static SqlExpr tighten(SqlExpr e, boolean plainly) {
         SqlExpr bare = ungrouped(e);
         if (bare instanceof SqlExpr.Call and && and.fn() == SqlFn.AND) {
-            return and(and.args().stream().map(NotNullColumns::tighten).toList());
+            return and(and.args().stream().map(a -> tighten(a, plainly)).toList());
         }
         if (!(bare instanceof SqlExpr.Case c)) {
             return e;
         }
         List<SqlExpr.Case.When> whens = new ArrayList<>(c.whens().size());
         for (SqlExpr.Case.When w : c.whens()) {
-            whens.add(new SqlExpr.Case.When(w.condition(), tighten(w.then())));
+            whens.add(new SqlExpr.Case.When(w.condition(), tighten(w.then(), plainly)));
         }
-        SqlExpr els = c.otherwise() == null ? null : tighten(c.otherwise());
+        SqlExpr els = c.otherwise() == null ? null : tighten(c.otherwise(), plainly);
         // only where x raises nothing: an AND keeps no order, and a check in x must stay in its branch (#285's audit, S1)
         if (whens.size() == 1 && els != null && ungrouped(whens.get(0).then()) instanceof SqlExpr.BoolLit b
                 && !b.value() && SqlExpr.raisesNothing(els)) {
@@ -496,8 +557,11 @@ final class NotNullColumns {
                 boolean covered = compared.stream().allMatch(col -> testedNotNull.contains(col)
                         || nullTested.contains(col) || col.type() instanceof TypeFact.Typed t && !t.nullable());
                 if (covered) {
-                    List<SqlExpr> kept = new ArrayList<>();
-                    kept.add(SqlExpr.Call.of(SqlFn.NOT, cond));
+                    // (written plainly, as its own conjuncts, only where the columns are all windows' results of one
+                    // select -- windowsBelow -- so that a conjunct of one column is read no sooner than the whole was;
+                    // of any other columns the NOT stays one test of them all, as it was)
+                    List<SqlExpr> kept = plainly ? negated(cond, compared)
+                            : new ArrayList<>(List.of(SqlExpr.Call.of(SqlFn.NOT, cond)));
                     for (SqlExpr t : terms) {
                         if (!(ungrouped(t) instanceof SqlExpr.Call nn && nn.fn() == SqlFn.IS_NOT_NULL
                                 && (compared.contains(ungrouped(nn.args().get(0)))
@@ -510,6 +574,58 @@ final class NotNullColumns {
             }
         }
         return new SqlExpr.Case(whens, els, c.reason());
+    }
+
+    /**
+     * {@code NOT c} as its conjuncts, {@code c} an OR that {@link #comparesColumns}: De Morgan's, exact in SQL's three
+     * values, each disjunct negated. An order comparison of exact numbers is its complement ({@link #complement});
+     * any other comparison stays under its own NOT (an equality too: this pass writes no equality or inequality of
+     * two values, which are the equality classes' to write). A NULL test of a column a comparison reads is not written: the
+     * comparison is NULL there, and a WHERE keeps a NULL no more than a FALSE; of any other column it is
+     * {@code IS NOT NULL}. So {@code NOT (n < 63 OR v IS NULL OR v = 0)} is {@code n >= 63 AND NOT v = 0}: each
+     * column read once (lead_lag's filter, 2026-12-15).
+     */
+    private static List<SqlExpr> negated(SqlExpr c, Set<SqlExpr> compared) {
+        List<SqlExpr> ds = new ArrayList<>();
+        disjuncts(c, ds);
+        List<SqlExpr> out = new ArrayList<>(ds.size());
+        for (SqlExpr d : ds) {
+            SqlExpr.Call call = (SqlExpr.Call) ungrouped(d);   // a call: comparesColumns held
+            if (call.fn() == SqlFn.IS_NULL) {
+                if (!compared.contains(ungrouped(call.args().get(0)))) {
+                    out.add(SqlExpr.Call.of(SqlFn.IS_NOT_NULL, call.args().get(0)));
+                }
+                continue;
+            }
+            SqlFn opposite = complement(call);
+            out.add(opposite == null ? SqlExpr.Call.of(SqlFn.NOT, d)
+                    : SqlExpr.Call.of(opposite, call.args().get(0), call.args().get(1)));
+        }
+        return out;
+    }
+
+    /** The order comparison TRUE exactly where {@code call} is FALSE, and NULL where it is: its complement, where
+     *  both sides are exact numbers (a whole number, a Decimal). Null for any other: a Float's NaN is ordered above
+     *  every number on one database and compares FALSE with all on another, so {@code NOT (x < 1)} and {@code x >= 1}
+     *  can differ there. */
+    private static @com.legend.base.Nullable SqlFn complement(SqlExpr.Call call) {
+        if (!ORDER.contains(call.fn()) || !call.args().stream().allMatch(NotNullColumns::exactNumber)) {
+            return null;
+        }
+        return switch (call.fn()) {
+            case LESS -> SqlFn.GREATER_EQUAL;
+            case LESS_EQUAL -> SqlFn.GREATER;
+            case GREATER -> SqlFn.LESS_EQUAL;
+            case GREATER_EQUAL -> SqlFn.LESS;
+            default -> null;   // none: ORDER holds the four above
+        };
+    }
+
+    /** Whether {@code e} is typed a whole number or a Decimal. */
+    private static boolean exactNumber(SqlExpr e) {
+        return e.type() instanceof TypeFact.Typed t && (t.type() == SqlType.Scalar.INTEGER
+                || t.type() == SqlType.Scalar.BIGINT || t.type() == SqlType.Scalar.HUGEINT
+                || t.type() instanceof SqlType.Decimal);
     }
 
     /** Whether {@code c} is an OR of comparisons of columns and literals ({@link #ORDER}, an equality) and NULL tests of
@@ -716,6 +832,11 @@ final class NotNullColumns {
             cond = plain(value, NONE_KNOWN, took);
             if (cond == null) {
                 return null;
+            }
+            if (windowsBelow(value, s.from())) {
+                // every input a window's result of the one select below this one: its test is written plainly here,
+                // as one taken apart in place is (windowsBelow says why only then)
+                cond = tighten(cond, true);
             }
         } else {
             return null;
