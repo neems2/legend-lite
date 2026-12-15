@@ -1473,7 +1473,7 @@ Database types planned with it: ClickHouse.
 | `TIMES` | spelled | `an operator (infix)` |  | 32 |
 | `DIVIDE` | emulated | `divideAsDoubles` |  | 30 |
 | `MOD` | emulated | `modulo, operand: (CASE WHEN … = 0 THEN NULL ELSE ((…, …) + …, …) END)` |  | 23 |
-| `REM` | emulated | `modulo, operand: (CASE WHEN … = 0 THEN NULL ELSE (…, …) END)` |  | 14 |
+| `REM` | emulated | `by its operands: (…, …) / (CASE WHEN … = 0 THEN NULL ELSE (…, …) END)` |  | 14 |
 | `NEGATE` | spelled | `an operator (negation)` |  | 0 |
 | `ABS` | emulated | `by its operands: accurateCast(abs(…), 'Int64') / abs(…)` |  | 65 |
 | `IS_NULL` | spelled | `an operator (isNullTest)` |  | 519 |

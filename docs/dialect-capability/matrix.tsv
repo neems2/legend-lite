@@ -1682,7 +1682,7 @@ ClickHouse	ClickHouse	call	MINUS	spelled	an operator (infix)		146
 ClickHouse	ClickHouse	call	TIMES	spelled	an operator (infix)		32
 ClickHouse	ClickHouse	call	DIVIDE	emulated	divideAsDoubles		30
 ClickHouse	ClickHouse	call	MOD	emulated	modulo, operand: (CASE WHEN … = 0 THEN NULL ELSE ((…, …) + …, …) END)		23
-ClickHouse	ClickHouse	call	REM	emulated	modulo, operand: (CASE WHEN … = 0 THEN NULL ELSE (…, …) END)		14
+ClickHouse	ClickHouse	call	REM	emulated	by its operands: (…, …) / (CASE WHEN … = 0 THEN NULL ELSE (…, …) END)		14
 ClickHouse	ClickHouse	call	NEGATE	spelled	an operator (negation)		0
 ClickHouse	ClickHouse	call	ABS	emulated	by its operands: accurateCast(abs(…), 'Int64') / abs(…)		65
 ClickHouse	ClickHouse	call	IS_NULL	spelled	an operator (isNullTest)		519
