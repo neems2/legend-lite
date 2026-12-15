@@ -99,7 +99,7 @@ final class DuckDbConnector implements DatabaseConnector {
             return null;
         }
         java.nio.file.Path folder = jar.getParent();
-        if (folder == null || !java.nio.file.Files.isRegularFile(jar)) {
+        if (folder == null || !jar.getFileName().toString().endsWith(".jar")) {
             return null;
         }
         java.nio.file.Path beside = folder.resolve(com.legend.duckdb.DuckLibrary.resourceName());
