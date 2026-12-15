@@ -134,3 +134,38 @@ Tier 2 for the lowering, the layout and the library; each step its own PR, froze
 its tier (`core/`: xhigh at most, less for a mechanical step). The spikes are scratch branches, never merged. The
 order, the spikes and what each decides are in `docs/records/ts-lean-finish-2026-12-13/CLOSE-PLAN.md`. This page lands
 on the user's word, with that plan.
+
+## Proposed amendment, 2026-12-15: the rules as the spikes found them
+
+**Not signed off.** This section is what the user is asked on 2026-12-15, written out; it becomes "Amended" with
+their words, or is changed to what they rule. The spikes' results are in the plan's Findings
+(`docs/records/ts-lean-finish-2026-12-13/CLOSE-PLAN.md`). The three jobs stand. What changes:
+
+1. **Rule 1, "a window reads columns", is not built.** Its prototype saved 5% over the statements it changed. What
+   a window's argument cost was the same pair masked by three layers. In its place: **a pair already masked is not
+   masked again** (#303). A mask (`CASE WHEN h IS NULL THEN NULL ELSE v END`) is NULL exactly where one of its parts
+   is, so a guard over a value that is NULL there already is not written.
+2. **Rule 3 is built as written** (#307): the answer's filter is read in place, as plain comparisons.
+3. **Rule 2, "a line is checked once", is open**: its spike is not run. It and #292 are decided after the rules
+   here are in.
+4. **Two rules this page did not name, both of the simplify job: a check that can never fire is not written.**
+   - *A divisor that is never zero by its shape* (#304): one rule for divide, `rem` and the integer quotient; the
+     library writes an EWMA's block length once, and at least 1; and the log of a ratio of two different whole-number
+     literals is read as never 0 (the folds ruling, as proposed to be amended the same day).
+   - *A check an earlier arm of its CASE decided* (#308): after an arm that took `x = 0`, the domain check of
+     `ln(abs(x))`.
+5. **A dialect is a home too, for a test it writes itself.** Snowflake's writer of a correlation over an ordered
+   window masks its pair; ClickHouse's writer adds a NULL at zero to a remainder, a modulo and an integer quotient.
+   The lowering cannot leave these out, because it does not see what a dialect adds. Where the tree already makes
+   such a test unnecessary (a side that is NULL wherever the other is and raises nothing; a divisor that is a number
+   literal other than zero), the dialect that writes it leaves it out. It decides nothing else, and no database is
+   branched on above the dialects.
+6. **"The end of the lowering" is the home of a rule about a statement.** A rule about one value is where that value
+   is written: the scalar rules (divide's, `rem`'s and the quotient's "never zero") and the CASE folds, as before.
+7. **One answer changes, for an input no word accepts.** With the block length at least 1, an EWMA of a decay of 1
+   or more answers other numbers than before (both wrong against the recursion), and above 2^60 a division-by-zero
+   refusal becomes a number. Every EWMA word declares its decay under 1 and nothing enforces a word's declared
+   limits; enforcing them is a ruling of its own.
+8. **The shared facts are not built** (spike E), and step 1.3 is dropped.
+9. **A rule worth under 2 s is not built**, as the plan says: the NULL test of a flag read as its condition measured
+   1.6 s and is recorded only.
