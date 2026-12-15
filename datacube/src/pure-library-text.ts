@@ -443,19 +443,13 @@ function timeseries::maxDrawdown<T,V,O>(t: Relation<T>[1], win: _Window<T>[1], v
     ->without(~[pk, dd, md, n])->rename(~o, $out)
 }
 
-// A band's window is short: fewer values than its ramp, or than the two a sample deviation takes.
-function timeseries::bandShort(n: Integer[1], ramp: Integer[1]): Boolean[1]
-{
-  ($n < $ramp) || ($n < 2)
-}
-
 // Bands k sample deviations either side of the window's mean, and their width (gs-quant's bollinger_bands): none until
 // the window holds ramp values, and two.
 function timeseries::bollingerBands<T,V,O1,O2,O3>(t: Relation<T>[1], win: _Window<T>[1], value: ColSpec<V⊆T>[1], ramp: Integer[1], k: Number[1], lower: ColSpec<O1>[1], upper: ColSpec<O2>[1], width: ColSpec<O3>[1]): Relation<T+O1+O2+O3>[1]
 {
   $t->extend($win, ~[m:{p,f,r|$r->read($value)}:y|$y->average(), s:{p,f,r|$r->read($value)}:y|$y->stdDevSample(), n:{p,f,r|$r->read($value)}:y|$y->count()])
-    ->extend(~[lo:x|if(timeseries::bandShort($x.n->toOne(), $ramp), |[], |$x.m->toOne() - $k * $x.s->toOne()), hi:x|if(timeseries::bandShort($x.n->toOne(), $ramp), |[], |$x.m->toOne() + $k * $x.s->toOne()),
-      wd:x|if(timeseries::bandShort($x.n->toOne(), $ramp), |[], |(2 * $k) * $x.s->toOne())])
+    ->extend(~[lo:x|if(($x.n->toOne() < $ramp) || ($x.n->toOne() < 2), |[], |$x.m->toOne() - $k * $x.s->toOne()), hi:x|if(($x.n->toOne() < $ramp) || ($x.n->toOne() < 2), |[], |$x.m->toOne() + $k * $x.s->toOne()),
+      wd:x|if(($x.n->toOne() < $ramp) || ($x.n->toOne() < 2), |[], |(2 * $k) * $x.s->toOne())])
     ->without(~[m, s, n])->rename(~lo, $lower)->rename(~hi, $upper)->rename(~wd, $width)
 }
 
@@ -564,9 +558,7 @@ function timeseries::ewmaClosed<T,L,D,V,S,O>(t: Relation<T>[1], line: ColSpec<L�
     ->without(~[l, d, v, sv, n, k, ok, blk, pos, u, s, tl, nb, tt])->rename(~o, $out);
 }
 
-// ewmaClosed's block length W, the fewest values with decay^W under 2^-60: a weight's inverse, decay^-pos (pos < W),
-// stays under 2^60 in a double, and the blocks before the one carried in weigh under 2^-60 of it, below a double's
-// precision.
+// ewmaClosed's W: decay^-pos under 2^60; blocks before the one carried in weigh under 2^-60 of it.
 function timeseries::ewmaBlock(decay: Float[1]): Integer[1]
 {
   ceiling((-60.0 * log(2.0)) / log($decay))
@@ -697,8 +689,7 @@ function timeseries::stochastic<T,L,D,H,N,C,O>(t: Relation<T>[1], line: ColSpec<
 }
 
 // Keltner channels (DataCube's own; gs-quant has none): k average true ranges over a (atr) either side of the close's exponential average of
-// span w (ewmaSpan), and their width -- none until the average holds w closes. The width reads no average, so it says
-// itself where the average is none; the bands are none there by reading it.
+// span w (ewmaSpan), and their width -- none until the average holds w closes.
 function timeseries::keltnerChannels<T,L,D,H,N,C,O1,O2,O3>(t: Relation<T>[1], line: ColSpec<L⊆T>[1], date: ColSpec<D⊆T>[1], high: ColSpec<H⊆T>[1], low: ColSpec<N⊆T>[1], close: ColSpec<C⊆T>[1], w: Integer[1], a: Integer[1], k: Number[1], lower: ColSpec<O1>[1], upper: ColSpec<O2>[1], width: ColSpec<O3>[1]): Relation<T+O1+O2+O3>[1]
 {
   $t->timeseries::ewmaSpan($line, $date, $close, $w, ~mid)->timeseries::atr($line, $date, $high, $low, $close, $a, ~av)
@@ -2405,8 +2396,8 @@ function timeseries::lines::perYear(sample: timeseries::Sample[1]): Integer[1]
     |if($sample == timeseries::Sample.month, |12, |if($sample == timeseries::Sample.quarter, |4, |1))))
 }
 
-// The periods a year a figure is annualized by: the factor given, else SAMPLE BY's, else what the line's dates infer.
-function timeseries::lines::perYear(annualization_factor: Integer[0..1], sample: timeseries::Sample[0..1], inferred: Integer[0..1]): Integer[0..1]
+// The periods a year: the factor given, else SAMPLE BY's, else the dates'.
+function timeseries::lines::annualizedBy(annualization_factor: Integer[0..1], sample: timeseries::Sample[0..1], inferred: Integer[0..1]): Integer[0..1]
 {
   if($annualization_factor->isNotEmpty(), |$annualization_factor->toOne(), |if($sample->isNotEmpty(), |timeseries::lines::perYear($sample->toOne()), |$inferred))
 }
@@ -2417,7 +2408,7 @@ function timeseries::line::helpers::annualized<K,D>(x: Relation<(key:K, date:D, 
 {
   $x->extend(~tm:r|dateDiff(%1970-01-01, $r.date->cast(@Date), meta::pure::functions::date::DurationUnit.SECONDS))
     ->timeseries::periodsPerYear(~key, ~tm, meta::pure::functions::date::DurationUnit.SECONDS, ~pyi)
-    ->extend(~py:r|timeseries::lines::perYear($annualization_factor, $sample, $r.pyi))
+    ->extend(~py:r|timeseries::lines::annualizedBy($annualization_factor, $sample, $r.pyi))
     ->select(~[key, date, value, py])
 }
 
@@ -2460,9 +2451,8 @@ function timeseries::line::helpers::firstNone<K,D>(x: Relation<(key:K, date:D, v
     ->extend(~line_fv:r|if($r.line_fn == 1, |[], |$r.value))->select(~[key, date, line_fv])->rename(~line_fv, ~value)
 }
 
-// gs-quant's _annualized_return of two levels: the later over the earlier, to the power 365.25 over the days between
-// them, less 1.
-function timeseries::line::helpers::annualized(level: Number[1], earlier: Number[1], days: Integer[1]): Number[1]
+// gs-quant's _annualized_return of two levels.
+function timeseries::line::helpers::annualizedOf(level: Number[1], earlier: Number[1], days: Integer[1]): Number[1]
 {
   pow($level / $earlier, 365.25 / $days) - 1
 }
@@ -2475,7 +2465,7 @@ function timeseries::line::helpers::annualizedReturn<K,D>(x: Relation<(key:K, da
     ->extend(over(~[key], [~date->ascending()]), ~line_e0:{p,f,row|$p->lag($row, $back).value})
     ->extend(over(~[key], [~date->ascending()]), ~line_d0:{p,f,row|$p->lag($row, $back).line_dn})
     ->filter(row|$row.value->isNotEmpty() && $row.line_e0->isNotEmpty() && ($row.line_dn->toOne() > $row.line_d0->toOne()))
-    ->extend(~line_v:row|timeseries::line::helpers::annualized($row.value->toOne(), $row.line_e0->toOne(), $row.line_dn->toOne() - $row.line_d0->toOne()))
+    ->extend(~line_v:row|timeseries::line::helpers::annualizedOf($row.value->toOne(), $row.line_e0->toOne(), $row.line_dn->toOne() - $row.line_d0->toOne()))
     ->select(~[key, date, line_v])->rename(~line_v, ~value)
 }
 
@@ -2487,7 +2477,7 @@ function timeseries::line::helpers::annualizedReturnToDate<K,D>(x: Relation<(key
     ->timeseries::first(~key, ~date, ~value, ~line_e0)
     ->extend(over(~[key]), ~line_d0:{p,f,row|if($row.value->isNotEmpty(), |$row.line_dn, |[])}:y|$y->min())
     ->filter(row|$row.value->isNotEmpty() && $row.line_e0->isNotEmpty() && ($row.line_dn->toOne() > $row.line_d0->toOne()))
-    ->extend(~line_v:row|timeseries::line::helpers::annualized($row.value->toOne(), $row.line_e0->toOne(), $row.line_dn->toOne() - $row.line_d0->toOne()))
+    ->extend(~line_v:row|timeseries::line::helpers::annualizedOf($row.value->toOne(), $row.line_e0->toOne(), $row.line_dn->toOne() - $row.line_d0->toOne()))
     ->select(~[key, date, line_v])->rename(~line_v, ~value)
 }
 
@@ -2499,7 +2489,7 @@ function timeseries::line::helpers::annualizedReturnPeriod<K,D>(x: Relation<(key
   $x->timeseries::lagPeriod(~key, ~date, ~value, $n, $unit, ~line_e0)
     ->extend(~line_days:row|dateDiff($row.date->toOne()->cast(@Date)->adjust(0 - $n, $unit), $row.date->toOne()->cast(@Date), meta::pure::functions::date::DurationUnit.DAYS))
     ->filter(row|$row.value->isNotEmpty() && $row.line_e0->isNotEmpty() && ($row.line_days->toOne() > 0))
-    ->extend(~line_v:row|timeseries::line::helpers::annualized($row.value->toOne(), $row.line_e0->toOne(), $row.line_days->toOne()))
+    ->extend(~line_v:row|timeseries::line::helpers::annualizedOf($row.value->toOne(), $row.line_e0->toOne(), $row.line_days->toOne()))
     ->select(~[key, date, line_v])->rename(~line_v, ~value)
 }
 
@@ -2702,11 +2692,7 @@ function timeseries::lines::once(n: Integer[1]): Boolean[1]
   if($n > 1, |fail('a word that reads its line in order met a line with several rows on one date, which have no order: add BY or a subscript, or SAMPLE BY 1d with last(x) (D8)'), |true)
 }
 
-// A ROWS FORM'S LINE, CHECKED: t with each row's count of its key's rows on its period under out (perPeriod), refused
-// where a key has several there (once). Every rows form that reads its line in order starts here: the check is the
-// line's own filter, right after the count and before the form's windows. Placed after them, a database reads a
-// ramp's filter first and skips the check on the rows that drops (two refusals lost on DuckDB); written in each value
-// instead, Snowflake compiles it with every window that reads the value.
+// A rows form's line checked as untied's, before its windows.
 function timeseries::lines::oncePerPeriod<T,K,P,O>(t: Relation<T>[1], key: ColSpec<K⊆T>[1], period: ColSpec<P⊆T>[1], out: ColSpec<O>[1]): Relation<T+O>[1]
 {
   $t->timeseries::lines::perPeriod($key, $period, $out)->filter(x|timeseries::lines::once($x->read($out)->toOne()))
@@ -3202,7 +3188,7 @@ function timeseries::rows::perYear<T,K,D,O>(t: Relation<T>[1], key: ColSpec<K⊆
 {
   $t->extend(~rows_tm:r|dateDiff(%1970-01-01, $r->read($date)->toOne()->cast(@Date), meta::pure::functions::date::DurationUnit.SECONDS))
     ->timeseries::periodsPerYear($key, ~rows_tm, meta::pure::functions::date::DurationUnit.SECONDS, ~rows_pyi)
-    ->extend(~rows_py:r|timeseries::lines::perYear($annualization_factor, $sample, $r.rows_pyi))
+    ->extend(~rows_py:r|timeseries::lines::annualizedBy($annualization_factor, $sample, $r.rows_pyi))
     ->without(~[rows_tm, rows_pyi])->rename(~rows_py, $out)
 }
 
@@ -4128,7 +4114,7 @@ function timeseries::line::helpers::annualizedPair<K,D>(m: Relation<(key:K, date
 {
   $m->extend(~tm:r|dateDiff(%1970-01-01, $r.date->cast(@Date), meta::pure::functions::date::DurationUnit.SECONDS))
     ->timeseries::periodsPerYear(~key, ~tm, meta::pure::functions::date::DurationUnit.SECONDS, ~pyi)
-    ->extend(~py:r|timeseries::lines::perYear($annualization_factor, $sample, $r.pyi))
+    ->extend(~py:r|timeseries::lines::annualizedBy($annualization_factor, $sample, $r.pyi))
     ->select(~[key, date, x, y, py])
 }
 
@@ -5296,7 +5282,7 @@ function timeseries::rows::perYearOf<T,K,D,P,O>(t: Relation<T>[1], key: ColSpec<
 {
   $t->extend(~rows_tm:r|if($r->read($present)->isEmpty(), |[], |dateDiff(%1970-01-01, $r->read($date)->toOne()->cast(@Date), meta::pure::functions::date::DurationUnit.SECONDS)))
     ->timeseries::periodsPerYear($key, ~rows_tm, meta::pure::functions::date::DurationUnit.SECONDS, ~rows_pyi)
-    ->extend(~rows_py:r|timeseries::lines::perYear($annualization_factor, $sample, $r.rows_pyi))
+    ->extend(~rows_py:r|timeseries::lines::annualizedBy($annualization_factor, $sample, $r.rows_pyi))
     ->without(~[rows_tm, rows_pyi])->rename(~rows_py, $out)
 }
 
@@ -5314,7 +5300,7 @@ function timeseries::rows::annualizedReturn<T,K,D,V,P,O>(t: Relation<T>[1], key:
     ->extend(over($key, [$date->ascending()]), ~rows_e0:{p,f,r|$p->lag($r, $back)->read($value)})
     ->extend(over($key, [$date->ascending()]), ~rows_d0:{p,f,r|$p->lag($r, $back).rows_dn})
     ->extend(~rows_ap:r|if($r->read($value)->isNotEmpty() && $r.rows_e0->isNotEmpty() && ($r.rows_dn->toOne() > $r.rows_d0->toOne()), |1, |[]))
-    ->extend(~rows_av:r|if($r.rows_ap->isNotEmpty(), |timeseries::line::helpers::annualized($r->read($value)->toOne(), $r.rows_e0->toOne(), $r.rows_dn->toOne() - $r.rows_d0->toOne()), |[]))
+    ->extend(~rows_av:r|if($r.rows_ap->isNotEmpty(), |timeseries::line::helpers::annualizedOf($r->read($value)->toOne(), $r.rows_e0->toOne(), $r.rows_dn->toOne() - $r.rows_d0->toOne()), |[]))
     ->without(~[rows_dn, rows_e0, rows_d0])->rename(~rows_ap, $pointOut)->rename(~rows_av, $out)
 }
 
@@ -5324,7 +5310,7 @@ function timeseries::rows::annualizedReturnToDate<T,K,D,V,P,O>(t: Relation<T>[1]
     ->timeseries::first($key, $date, $value, ~rows_e0)
     ->extend(over($key), ~rows_d0:{p,f,r|if($r->read($value)->isNotEmpty(), |$r.rows_dn, |[])}:y|$y->min())
     ->extend(~rows_ap:r|if($r->read($value)->isNotEmpty() && $r.rows_e0->isNotEmpty() && ($r.rows_dn->toOne() > $r.rows_d0->toOne()), |1, |[]))
-    ->extend(~rows_av:r|if($r.rows_ap->isNotEmpty(), |timeseries::line::helpers::annualized($r->read($value)->toOne(), $r.rows_e0->toOne(), $r.rows_dn->toOne() - $r.rows_d0->toOne()), |[]))
+    ->extend(~rows_av:r|if($r.rows_ap->isNotEmpty(), |timeseries::line::helpers::annualizedOf($r->read($value)->toOne(), $r.rows_e0->toOne(), $r.rows_dn->toOne() - $r.rows_d0->toOne()), |[]))
     ->without(~[rows_dn, rows_e0, rows_d0])->rename(~rows_ap, $pointOut)->rename(~rows_av, $out)
 }
 
@@ -5356,11 +5342,8 @@ function timeseries::rows::volatility<T,K,D,V,P,O,Q>(t: Relation<T>[1], key: Col
 }
 
 // sharpe_ratio of Window(w, r) and Window(all, r): its window helpers::sharpe's; its answer none where the ratio is
-// (the volatility none or 0), so it reads the volatility once (a / NULLIF(v, 0)), its points the exact ones. Its
-// points and its answer each test the row first by sharpePast: a row of a line of w points at least, past the ramp (r
-// points, one more where the line holds more than w). The answer does not ask for the return's point, the points do: a
-// return is none wherever its point is. (The point's test and the ratio stay written out: a function of a value that
-// may be none puts a level in the SQL, the island's Sharpe 10% longer, 2026-12-15.)
+// (the volatility none or 0), so it reads the volatility once (a / NULLIF(v, 0)), its points the exact ones.
+// sharpePast: a row past the ramp of a line of w points.
 function timeseries::rows::sharpePast(c: Integer[1], n: Integer[1], w: Integer[1], r: Integer[1]): Boolean[1]
 {
   ($c >= $w) && ($n > if($c == $w, |$r, |$r + 1))
