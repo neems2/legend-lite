@@ -40,9 +40,17 @@ public final class HostRows {
             throw new IllegalArgumentException("the host's rows are not a JSON array of rows; they begin: "
                     + head(rowsJson));
         }
+        stream(rows.items().iterator(), columns, sink);
+    }
+
+    /** {@link #stream(String, List, ResultSink)} of rows already read, one JSON object a row, however the host handed
+     *  them (a spike, 2026-12-15: a host that hands columns, not text). */
+    public static void stream(java.util.Iterator<? extends Json.Node> rows, List<ExecutionPlan.Column> columns,
+            ResultSink sink) throws IOException {
         Batcher batcher = new Batcher(columns, sink, Batcher.DEFAULT_CAPACITY);
         batcher.start();
-        for (Json.Node row : rows.items()) {
+        while (rows.hasNext()) {
+            Json.Node row = rows.next();
             if (!(row instanceof Json.Obj r)) {
                 throw new IllegalArgumentException("a host's row is not a JSON object of its columns: " + head(
                         Json.toCompact(row)));

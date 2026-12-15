@@ -149,6 +149,20 @@ public final class PureV1Writer implements ResultSink {
     /** A relational answer's frame after its last row. */
     private static final String TAIL = "]}}";
 
+    /** A relational answer's frame as text, for a runner that writes the rows itself (a spike, 2026-12-15): what stands
+     *  before the first row and after the last, around a row's cells, and between two rows and two cells -- the text
+     *  {@link #batch} writes, said once as data. */
+    public static java.util.Map<String, Object> frame(Envelope e, java.util.UUID execution) {
+        java.util.Map<String, Object> f = new java.util.LinkedHashMap<>();
+        f.put("head", head(e, execution));
+        f.put("tail", TAIL);
+        f.put("rowOpen", "{\"values\": [");
+        f.put("rowClose", "]}");
+        f.put("rowSeparator", ",");
+        f.put("cellSeparator", ",");
+        return f;
+    }
+
     /**
      * A VALUE THE PROGRAM WROTE, answered with nothing sent (step 8's part B, item 8, 2026-11-30): a plan's constant
      * answer ({@code ExecutionPlan.Constant}: a String or Boolean literal lite folds, register S199) written bare, as

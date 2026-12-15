@@ -143,6 +143,33 @@ teavm_wasm(
     ],
 )
 
+# A SPIKE (2026-12-15), not for merging: legend-engine's answer writer as a module of its own, no planner in it
+# (com.legend.edge.wasm.WriterExports).
+legend_java_library(
+    name = "edge_writer_tab",
+    nullaway = False,
+    srcs = ["src/edge/java/com/legend/edge/wasm/WriterExports.java"],
+    deps = [
+        ":boundary",
+        ":tab",
+        "//core:edge",
+        "//core:plan_side",
+        "//json",
+        "//tools/teavm:api",
+    ],
+)
+
+teavm_wasm(
+    name = "engine_writer",
+    main_class = "com.legend.edge.wasm.WriterExports",
+    visibility = ["//visibility:public"],
+    deps = [
+        ":edge_writer_tab",
+        "@maven_teavm//:org_teavm_teavm_classlib",
+        "@maven_teavm//:org_teavm_teavm_jso",
+    ],
+)
+
 # The planner as ONE directory (classes.wasm beside its runtime), so a test names it with one $(rlocationpath)
 # (node_test's WASM_PLANNER, Bazel workplan P1-24).
 copy_to_directory(

@@ -65,6 +65,43 @@ public final class Presenter {
         };
     }
 
+    /**
+     * HOW LEGEND-ENGINE'S JSON ANSWER SPELLS A CELL OF COLUMN {@code c}, BY NAME (a spike, 2026-12-15: the answer written
+     * on the runner's side). The choice {@link #engine} makes cell by cell, made once from the column the plan types
+     * and carried in the plan half ({@code HostAnswers.jsonPlan}'s {@code spellings}), so a host's runner spells each
+     * cell and decides nothing: a closed list, each name one rule a runner implements.
+     * <ul>
+     *   <li>{@code INTEGER}: the digits;</li>
+     *   <li>{@code FLOAT}: Java's {@code Double.toString} of the double, a NaN or an infinity {@code null};
+     *       {@code FLOAT4} the same of a four-byte float's own shortest digits; {@code DECIMAL_AS_FLOAT} the same of a
+     *       decimal's nearest double (a Float column the database holds as a decimal);</li>
+     *   <li>{@code DECIMAL}: the decimal's digits as the database wrote them, a bare token;</li>
+     *   <li>{@code BOOLEAN}, {@code TEXT}: JSON's own;</li>
+     *   <li>{@code DAY}: the date's day, a string; {@code DATETIME}: a date with no time of day as its day, any
+     *       other with its seconds, nine fraction digits and {@code +0000}, a string;</li>
+     *   <li>{@code JAVA}: no runner-side rule yet (a structure, a tagged cell, a Variant, a time of day, a text-carried
+     *       number): the host hands the rows to this writer, as before.</li>
+     * </ul>
+     */
+    public static String engineSpelling(ExecutionPlan.Column c) {
+        if (c.type().equals(com.legend.result.RowDecode.VARIANT)) {
+            return "JAVA";
+        }
+        String slot = com.legend.result.RowDecode.slotWord(c.slot());
+        boolean numeric = com.legend.result.RowDecode.numericPure(c.type());
+        return switch (slot) {
+            case "INTEGER", "BIGINT", "SMALLINT", "TINYINT", "HUGEINT" -> numeric ? "INTEGER" : "JAVA";
+            case "DOUBLE", "FLOAT" -> numeric ? "FLOAT" : "JAVA";
+            case "REAL" -> numeric ? "FLOAT4" : "JAVA";
+            case "DECIMAL", "NUMERIC" -> !numeric ? "JAVA" : isFloat(c) ? "DECIMAL_AS_FLOAT" : "DECIMAL";
+            case "BOOLEAN" -> "BOOLEAN";
+            case "VARCHAR", "CHAR", "TEXT" -> "TEXT";
+            case "DATE", "TIMESTAMP", "TIMESTAMPTZ" ->
+                    c.precision() == ExecutionPlan.Precision.DAY ? "DAY" : "DATETIME";
+            default -> "JAVA";
+        };
+    }
+
     /** {@link #engine}'s token of a cell written straight into {@code w}: the same choices and text as the node
      *  ({@code CellTextDirectTest} holds the two forms equal). */
     public static void writeEngine(Json.Writer w, @com.legend.base.Nullable Object cell, ExecutionPlan.Column c) {
@@ -74,7 +111,14 @@ public final class Presenter {
             case BigInteger b -> w.writeToken(b.toString());
             // a Float's spelling decided in one place, its node's ({@link #engine}): a double, and a decimal the
             // database holds under a Float column
-            case Double d -> Json.write(w, engine(d, c));
+            // (a spike, 2026-12-15: the token written as it is, no node and no BigDecimal made of it -- the same bytes)
+            case Double d -> {
+                if (Double.isFinite(d)) {
+                    w.writeToken(Double.toString(d));
+                } else {
+                    w.writeNull();
+                }
+            }
             case BigDecimal d when isFloat(c) -> Json.write(w, engine(d, c));
             case BigDecimal d -> w.writeToken(d.toPlainString());
             case Boolean b -> w.writeBool(b);

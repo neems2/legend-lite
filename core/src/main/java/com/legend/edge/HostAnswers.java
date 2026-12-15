@@ -374,6 +374,29 @@ public final class HostAnswers {
                 out.put("builder", Json.parse(e.builder()));
                 out.put("activities", Json.parse(e.activities(execution)));
                 out.put("columns", e.names());
+                // HOW THE ANSWER IS WRITTEN, AS DATA (a spike, 2026-12-15: the answer written on the runner's side):
+                // the frame's text around the rows, and for each of the answer's columns the plan's column it reads
+                // (the writer's own match, PureV1Writer#columns) and its cells' spelling by name
+                // (Presenter#engineSpelling). Decided here, once; a host's runner spells and decides nothing
+                Map<String, Object> write = new LinkedHashMap<>(PureV1Writer.frame(e, execution));
+                List<Object> cells = new java.util.ArrayList<>();
+                for (String name : e.names()) {
+                    com.legend.executionplan.ExecutionPlan.Column source = null;
+                    for (var c : result.columns()) {
+                        if (Presenter.presentedName(c.name()).equals(name)) {
+                            source = c;
+                        }
+                    }
+                    if (source == null) {
+                        throw new IllegalStateException("the engine's column '" + name + "' is none of the plan's");
+                    }
+                    Map<String, Object> cell = new LinkedHashMap<>();
+                    cell.put("column", source.name());
+                    cell.put("spelling", Presenter.engineSpelling(source));
+                    cells.add(cell);
+                }
+                write.put("cells", cells);
+                out.put("write", write);
             }
             return Json.toCompact(out);
         });
@@ -387,6 +410,18 @@ public final class HostAnswers {
      * computed every value; the writer spells them.
      */
     public static Answer jsonAnswer(String plan, String rows) {
+        return jsonAnswer(plan, (columns, sink) -> com.legend.result.HostRows.stream(rows, columns, sink));
+    }
+
+    /** A host's rows, however it hands them, streamed to the answer's sink by the plan's columns (a spike,
+     *  2026-12-15). */
+    public interface HostRowSource {
+        void stream(List<com.legend.executionplan.ExecutionPlan.Column> columns, com.legend.result.ResultSink sink)
+                throws java.io.IOException;
+    }
+
+    /** {@link #jsonAnswer(String, String)} of rows the host hands by {@code rows}. */
+    public static Answer jsonAnswer(String plan, HostRowSource rows) {
         return answer(500, "COMPILATION", () -> {
             // jsonPlan's own answer, handed back: read by kind, never cast (the tab's WebAssembly has no ClassCastException)
             Json.Obj planned;
@@ -437,7 +472,7 @@ public final class HostAnswers {
                         + "' is none jsonPlan answers");
             }
             try {
-                com.legend.result.HostRows.stream(rows, columns, sink);
+                rows.stream(columns, sink);
             } catch (java.io.IOException e) {
                 throw new java.io.UncheckedIOException(e);
             }
