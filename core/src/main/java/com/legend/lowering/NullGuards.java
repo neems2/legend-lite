@@ -3,7 +3,6 @@
 
 package com.legend.lowering;
 
-import com.legend.sql.Conditions;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlFn;
 import com.legend.sql.TypeFact;
@@ -243,7 +242,8 @@ final class NullGuards {
      *  as a DOUBLE and its log is not 0. Nothing is computed. */
     private static boolean logOfUnequalWholes(SqlExpr e) {
         if (!(e instanceof SqlExpr.Call ln && ln.fn() == SqlFn.LN && ln.args().size() == 1
-                && Conditions.ungrouped(ln.args().get(0)) instanceof SqlExpr.Call ratio && ratio.fn() == SqlFn.DIVIDE
+                && com.legend.sql.Conditions.ungrouped(ln.args().get(0)) instanceof SqlExpr.Call ratio
+                && ratio.fn() == SqlFn.DIVIDE
                 && ratio.args().size() == 2 && wholeAsDouble(ratio.args().get(0)) instanceof SqlExpr.IntLit a
                 && wholeAsDouble(ratio.args().get(1)) instanceof SqlExpr.IntLit b)) {
             return false;
@@ -254,9 +254,9 @@ final class NullGuards {
 
     /** {@code e} under its parentheses and a cast to DOUBLE (a whole number divided as Pure divides it). */
     private static SqlExpr wholeAsDouble(SqlExpr e) {
-        SqlExpr bare = Conditions.ungrouped(e);
+        SqlExpr bare = com.legend.sql.Conditions.ungrouped(e);
         return bare instanceof SqlExpr.Cast c && c.target() == com.legend.sql.SqlType.Scalar.DOUBLE
-                ? Conditions.ungrouped(c.value()) : bare;
+                ? com.legend.sql.Conditions.ungrouped(c.value()) : bare;
     }
 
     /** Whether {@code e} is a NULLIF written as a CASE, never 0: {@code CASE WHEN <x = 0, or x IS NOT NULL AND x = 0>
