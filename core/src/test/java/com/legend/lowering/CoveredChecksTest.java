@@ -27,6 +27,8 @@ class CoveredChecksTest {
     private static final SqlExpr ZERO = new SqlExpr.IntLit(0);
     private static final SqlExpr NULL = new SqlExpr.NullLit(com.legend.sql.SqlTyping.BOTTOM);
     private static final SqlExpr RAISE =
+            SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.LOG_OUT_OF_DOMAIN, List.of()));
+    private static final SqlExpr BY_ZERO =
             SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.DIVIDE_BY_ZERO, List.of()));
 
     private static SqlExpr dbl(SqlExpr e) {
@@ -70,7 +72,8 @@ class CoveredChecksTest {
     @Test
     void anArmThatTookAnAbsoluteValueAtOrBelowZeroCoversADivision() {
         // abs(x) <= 0 is x = 0: after it, a division's own check of x can never fire
-        SqlExpr division = cases(SqlExpr.Call.of(SqlFn.DIVIDE, Y, X), when(SqlExpr.Call.of(SqlFn.EQUAL, X, ZERO), RAISE));
+        SqlExpr division = cases(SqlExpr.Call.of(SqlFn.DIVIDE, Y, X),
+                when(SqlExpr.Call.of(SqlFn.EQUAL, X, ZERO), BY_ZERO));
         assertEquals(cases(SqlExpr.Call.of(SqlFn.DIVIDE, Y, X), when(notAboveZero(X), NULL)),
                 NullGuards.covered(cases(division, when(notAboveZero(X), NULL))));
     }

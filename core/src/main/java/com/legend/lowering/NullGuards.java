@@ -275,8 +275,9 @@ final class NullGuards {
      * division's own check of d goes ({@link #unguarded}). The flattened form of {@code if($s == 0 || ..., |[],
      * |$x / $s)}: {@code CASE WHEN ... OR s = 0 THEN NULL WHEN s = 0 THEN <raise> ELSE x / s END} (the review of the
      * SQL's guards, 2026-12-12); and of a product summed as logs, {@code if($x == 0, |[], |log(abs($x)))}: {@code CASE
-     * WHEN x = 0 THEN NULL WHEN abs(x) <= 0 THEN <raise> ELSE ln(abs(x)) END} (2026-12-15: excess D compiled in
-     * 1.46 s on Snowflake with the arm, 1.07 s without).
+     * WHEN x = 0 THEN NULL WHEN abs(x) <= 0 THEN <raise> ELSE ln(abs(x)) END} (2026-12-15). The arm that goes read
+     * {@code abs(d)}; the log it guarded reads it again in the ELSE, so a database that refuses the absolute value of
+     * its smallest whole number refuses it there still.
      */
     static SqlExpr covered(SqlExpr e) {
         if (!(e instanceof SqlExpr.Case c)) {
@@ -321,7 +322,8 @@ final class NullGuards {
         return null;
     }
 
-    /** Each d of a {@code d = 0} disjunct of {@code cond} (the condition itself, or an OR's argument) into {@code zeros}. */
+    /** Each d of a disjunct of {@code cond} that is TRUE exactly where d is 0 ({@link #zeroOnly}: {@code d = 0}, or
+     *  {@code abs(d) <= 0}; the condition itself, or an OR's argument) into {@code zeros}. */
     private static void disjunctZeros(SqlExpr cond, java.util.Map<SqlExpr, SqlExpr> zeros) {
         SqlExpr bare = cond instanceof SqlExpr.Group g ? g.inner() : cond;
         if (bare instanceof SqlExpr.Call call && call.fn() == SqlFn.OR) {
