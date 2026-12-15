@@ -194,11 +194,16 @@ The pair was masked by three layers: the caller's `pairs`, the word's own, and S
 out, and the writer does not mask a side that is NULL wherever the other is (where the other raises nothing). 4
 gallery statements 8.28 s to 6.39 s (lead_lag A −41%, B −44%), spec-16 3.04 s to 1.92 s.
 
-**Spike D: rule 3 is built.** A filter over a value written in its own select is taken apart in place, no column
-passed up: 54 gallery statements 15.39 s to 14.50 s (−6%). Written as plain comparisons (`NOT (n < 63 OR v IS NULL OR
-v = 0)` as `n >= 63 AND v <> 0`, each column read once): 74 gallery statements 31.38 s to 27.10 s (−14%), 2 documents
-0.43 s to 0.36 s. Seven statements read slower at best of 3; at best of 9 all are within 2% but zscores A (65 ms to
-71 ms). spec-15's filter is not touched. The half that would read the types was not measured.
+**Spike D: rule 3 is built (#307).** A filter over a value written in its own select is taken apart in place, no
+column passed up: 54 gallery statements 15.39 s to 14.50 s (−6%). Written as plain comparisons as well, each column
+read once: 73 gallery statements 30.13 s to 26.87 s (−11%, best of 5), 2 documents 0.36 s to 0.32 s. spec-15's
+filter is not touched. The half that would read the types was not measured.
+
+Two forms of the comparisons were timed. `NOT (n < 63 OR v IS NULL OR v = 0)` as `n >= 63 AND v <> 0`: 74 statements
+31.38 s to 27.10 s (−14%, best of 3). As `n >= 63 AND NOT v = 0`, which is what #307 writes: −11%. The first writes
+a comparison of two values outside the equality classes, which the one-equality guard pins at none for this pass,
+and that ledger moves only on the user's word; so the equality stays under its NOT. Seven statements read slower in
+the first run at best of 3; at best of 9 all are within 2% but zscores A (65 ms to 71 ms).
 
 **Spike E: the shared facts are not built; step 1.3 is dropped.** The six passes share about 3% of their lines. Their
 sign and NULL tests differ in 25 places, each for a reason an audit put there, and a set of facts worked out once would
@@ -231,9 +236,9 @@ this spike's question still. Rule 2 and #292 are decided after the rules below a
 
 | rule | home | the design | state |
 |---|---|---|---|
-| the answer's filter in place, as plain comparisons | the end of the lowering (`NotNullColumns`) | its rule 3 | prototype |
+| the answer's filter in place, as plain comparisons | the end of the lowering (`NotNullColumns`) | its rule 3 | #307 |
 | a pair already masked is not masked again | the end of the lowering (`NullGuards`), and Snowflake's writer | not named: in place of rule 1 | #303 |
 | an EWMA's block length carries no check of a constant | the library, and the end of the lowering | not named (step 1.4's item, measured as a rule) | #304 |
-| a check an earlier arm of its CASE decided | the end of the lowering (`NullGuards.covered`) | not named | prototype |
+| a check an earlier arm of its CASE decided | the end of the lowering (`NullGuards.covered`) | not named | #308 |
 | a window reads columns (rule 1) | | named | not built: −5% |
 | a line checked once (rule 2) | | named | open: spike C |
