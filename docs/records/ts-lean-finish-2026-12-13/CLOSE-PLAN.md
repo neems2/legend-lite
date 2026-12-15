@@ -10,9 +10,10 @@ The user, 2026-12-15: "Write it up, with spikes if we need more homework instead
 
 - **Merged:** C1 (#285), C2 (#289), C3 (#291). **Open:** #292 (C5's ramp check; its audit failed), #290 (the window
   filter; parked on its function-call corner). **Never done:** C4 (masks below the windows, macd C computed twice).
-- **C5's four document fixes, none merged.** The calendar windows in one frame were measured as a probe and are a
+- **C5's five document fixes, none merged.** The calendar windows in one frame were measured as a probe and are a
   finding: spec-15 2.87 s to 2.33 s, spec-01 0.82 s to 1.03 s in two runs, and 26 library functions copied, past the
-  tile's budget. The ramp's check is #292. spec-16's windows on its one answered date and spec-15's lines lined up by
+  tile's budget (measured in the session of 2026-12-14 on a scratch branch; its files were not kept, so these three
+  figures have no file behind them). The ramp's check is #292. spec-16's windows on its one answered date and spec-15's lines lined up by
   one union are follow-ups on the user's word, 2026-12-14: "Follow-up after TS (Recommended)", answering "spec-16
   [...] and spec-15 [...] each need the #TS translator, about 2,000 lines, to compile a shape differently. [...] Do
   them inside this program, or close TS first and run them as a follow-up?". spec-02's check across its copies is
@@ -85,7 +86,7 @@ for byte (the gallery's 432 files, the documents' and island's 60), and CI's SQL
 | 1.1 | **One copy of each shared helper.** The helpers that split a condition into its ANDs and those that take off a grouping, each to one home, used by the lowering and the dialects (every copy, the ones outside this program's code too: a shared helper is one only if every reader uses it); `SelectLayers`' pasted blocks to one | nothing |
 | 1.2 | **The simplify rules as one ordered list.** The nested call at the end of `Lowerer` becomes a list, each rule with the reason for its place; the three sites that chain the CASE folds call one function; the root check's second judgment (`NullGuards.leanAll`, keyed on a square root) joins `NonNegative`'s rule | nothing |
 | 1.3 | **One set of facts.** One way to follow a column to its definition (`Definitions`; three today, capped at 32 and 64 levels), one set of sign and zero tests (three today), read by every rule | spike E |
-| 1.4 | **The library, each thing once.** The 55 copies of the line check to one helper; the 21 steps C2 left that do nothing, out; Sharpe's condition tree once (it is written twice, not quite the same); periods a year and the annualized return once (3 and 4 copies); the block size of `ewmaClosed` named once, with its reason restored. A change here that moves any SQL is taken out and measured as a rule, or left | nothing |
+| 1.4 | **The library, each thing once.** The 59 calls of the line check to one helper (55 was the review's count); the 21 steps C2 left that do nothing, out; Sharpe's condition tree once (it is written twice, not quite the same); periods a year and the annualized return once (3 and 4 copies); the block size of `ewmaClosed` named once, with its reason restored. A change here that moves any SQL is taken out and measured as a rule, or left | nothing |
 | 1.5 | **Small corrections.** Notes about how the work went, out of the code's comments; `safeDivisor`'s comment made true; `Overloads.declaresATable` decided by the function's type, not its name, if the type-checker has it (else a named follow-up) | nothing |
 
 ### Checkpoint: the spikes' table, to the user
@@ -144,4 +145,95 @@ The three reviews of 2026-12-14 (the dialect and core, the lowering, the library
 
 ## Findings
 
-(Each spike's result is written here when it ends.)
+Written 2026-12-15, after the spikes. Every timing is Snowflake's compile in one session, today's SQL beside the
+changed SQL; the scripts are beside this file (`sf_bench.py`; `ablate.py` and `ablate2.py`, timing only: their
+answers differ; `expanded.py`, `expanded_top.py`, `lgcensus.py`, `capdiff.py`). **The checkpoint was not held before
+the first rule was built:** two rules went up as draft PRs (#303, #304) first, and both audits stopped them on it.
+Nothing merged. The table of what is built, at the end, is what the user is asked.
+
+**What Snowflake's compile time follows.** A statement's size with every column read replaced by the expression that
+defines it, down to the tables (`expanded.py`), not its text. Over the 116 timings above 0.3 s the correlation is 0.70
+against 0.41 for the written nodes (over all 490: 0.94 against 0.89). So naming a value once in a level saves nothing;
+making a definition smaller, or leaving it out, does. macd C is an outlier of the measure, which undercounts unions
+and joins.
+
+**Step 1.1 (#299).** The helper that splits a condition was written 17 times, not 12, in three behaviours (every
+grouping opened; a parenthesized AND opened and a conjunct's own parentheses kept; a parenthesized operand left
+whole). One home, three functions (`com.legend.sql.Conditions`).
+
+**Spike A: what each rule is worth** (the 56 statements over 0.3 s, best of 3):
+
+| set | today | every check out | the answer's filter out | both |
+|---|---|---|---|---|
+| the gallery's 42 | 43.5 s | −11.6 s | −11.4 s | −20.2 s |
+| the documents' 13 | 25.5 s | −4.9 s | mixed | |
+| the island | 4.2 s | −1.4 s | | |
+
+The documents' filter is mixed because spec-15 is 12.8 s slower without its filter and spec-16 2.45 s faster. The
+checks by kind, over the 20 gallery statements where they cost 0.2 s or more (25.0 s, best of 3): the product's own
+guards (a division by zero, a root's sign, a log's domain) 5.9 s, the library's order check 3.7 s, its meeting check
+0.2 s. So the guards, which the design did not name, are the largest of the three.
+
+**Spike B: rule 1 is not built; the cost was masks.** The copies are in the lowering's fold (a read of a computed
+column is written as its expression, under a budget) and in Snowflake's writer of a correlation over an ordered
+window, which writes the pair into each of its sums; a capture with `SelectLayers` off already had them. The rule as a
+prototype (each window's operands named in a level below, each window written once): 19 gallery statements 18.95 s to
+18.03 s (−5%), 4 documents 15.70 s to 15.95 s. lead_lag B edited one step at a time (best of 9):
+
+| lead_lag B | compile |
+|---|---|
+| today | 1.87 s |
+| the prototype's levels | 1.69 s |
+| only the writer's masks made single | 1.56 s |
+| every mask single, written in place, no levels | 1.02 s |
+| the levels and single masks | 0.96 s |
+| by hand | about 0.38 s |
+
+The pair was masked by three layers: the caller's `pairs`, the word's own, and Snowflake's writer. **The mask rule
+(#303):** a mask is NULL exactly where one of its parts is, so a guard over a mask that is NULL there already is left
+out, and the writer does not mask a side that is NULL wherever the other is (where the other raises nothing). 4
+gallery statements 8.28 s to 6.39 s (lead_lag A −41%, B −44%), spec-16 3.04 s to 1.92 s.
+
+**Spike D: rule 3 is built.** A filter over a value written in its own select is taken apart in place, no column
+passed up: 54 gallery statements 15.39 s to 14.50 s (−6%). Written as plain comparisons (`NOT (n < 63 OR v IS NULL OR
+v = 0)` as `n >= 63 AND v <> 0`, each column read once): 74 gallery statements 31.38 s to 27.10 s (−14%), 2 documents
+0.43 s to 0.36 s. Seven statements read slower at best of 3; at best of 9 all are within 2% but zscores A (65 ms to
+71 ms). spec-15's filter is not touched. The half that would read the types was not measured.
+
+**Spike E: the shared facts are not built; step 1.3 is dropped.** The six passes share about 3% of their lines. Their
+sign and NULL tests differ in 25 places, each for a reason an audit put there, and a set of facts worked out once would
+be stale after the first rule ran. The ordered list landed alone (#302), with the two reasons for its order that were
+written nowhere.
+
+**Spike F: macd C.** Its SQL, and spec-02's, changed only at C2 (#289), by the captures kept at each step: the
+signal's rows form checks the macd line again.
+
+**Spike C: not run.** The order check costs most in reversion B (1.1 s), reversion C (0.8 s) and lead_lag A (0.6 s);
+reversion B writes two such checks and lead_lag A three. Whether any of them checks a line already checked below is
+this spike's question still. Rule 2 and #292 are decided after the rules below are in.
+
+**The guards: two findings the design did not foresee.**
+
+- *278 of the gallery's 384 guards test nothing but constants.* All are `ewmaClosed`'s block length,
+  `ceiling(-60 ln 2 / ln(decay))`, written three times a call, each use's zero check holding the length again (macd
+  C: 55). This is step 1.4's "the block size of `ewmaClosed` named once", which moved SQL and so is measured as a
+  rule (#304): the library says the length once and at least 1; "a divisor that can never be zero" is one rule for
+  divide, rem and the integer quotient; and that rule reads the log of a ratio of two different whole numbers as never
+  0. 12 gallery statements 8.70 s to 7.02 s (macd C 1.81 s to 1.23 s, macd B 1.19 s to 0.84 s). Two things in it are
+  the user's: for a decay of 1 or more the numbers change (wrong before, otherwise wrong now; a refusal above 2^60
+  becomes a number), and the log shape is a new fact the folds ruling's list does not name.
+- *About 40 of the other 106 are decided by an earlier arm of their own CASE.* The first shape, a log's domain check
+  of `abs(x)` after an arm that took `x = 0`, as a prototype: 11 gallery statements 8.52 s to 7.39 s (excess D −27%,
+  basket B −18%), guide-09 1.58 s to 1.25 s, spec-15 3.50 s to 2.41 s at best of 7. The others (`n - 1 = 0` after
+  `n < 2`; a root's check after `x <= 0`) are not built until measured.
+
+**What is built** (each its own PR; DuckDB's answers over the gallery's 216 statements the same for every row):
+
+| rule | home | the design | state |
+|---|---|---|---|
+| the answer's filter in place, as plain comparisons | the end of the lowering (`NotNullColumns`) | its rule 3 | prototype |
+| a pair already masked is not masked again | the end of the lowering (`NullGuards`), and Snowflake's writer | not named: in place of rule 1 | #303 |
+| an EWMA's block length carries no check of a constant | the library, and the end of the lowering | not named (step 1.4's item, measured as a rule) | #304 |
+| a check an earlier arm of its CASE decided | the end of the lowering (`NullGuards.covered`) | not named | prototype |
+| a window reads columns (rule 1) | | named | not built: −5% |
+| a line checked once (rule 2) | | named | open: spike C |
