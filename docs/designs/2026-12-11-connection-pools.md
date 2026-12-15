@@ -5,7 +5,7 @@ Not yet signed off.
 **Status:** proposed by the contributor, awaiting the owner's (neema2's) ruling. Nothing here is ruled. It replaces this
 PR's first draft, a connection per read (the spike at `4d5b002b52`): the contributor would keep the lock on the core's
 path and put pools first; on the server, a pool of one per database takes the lock's place. This revision answers the
-independent audits' rounds 1 to 10 (PR #217) and the contributor's direction of 2026-12-11, 2026-12-12 and 2026-12-14:
+independent audits' rounds 1 to 11 (PR #217) and the contributor's direction of 2026-12-11, 2026-12-12 and 2026-12-14:
 no pool library in the core; the core's own code does what it does today, for the library, local runs and tests; the
 server injects a pool built on Apache Commons Pool; a request holds the connection it borrows for its whole run; the
 wait for a busy database is the pool's own, never a lock in front of it; the pool clears no database to make room for
@@ -46,10 +46,11 @@ but are opened as they are and kept in no store; a read of the metamodel alone r
 of an in-memory H2 database the user named, opens a new connection when its run starts and closes it when the run ends
 (`PlanSessions.projectDatabase`: `Sessions.open` for a URL, `Sessions.openNamed` for a name). They do not pile up as the
 in-memory ones do, but every request pays a connect (not measured here; the owner's pool page on #276's branch measured
-PostgreSQL's, below: 5.54 ms to open, query and close against 0.09 ms for the query on an open connection on one
-machine, 5.1 round trips at a 10 ms round trip), and nothing bounds the connections to one database but the server's
-handler threads. Only a connection that carries no credential opens today (`Sessions.openingFor` refuses one that does,
-by name). MongoDB's connector opens its own sessions.
+PostgreSQL 16's with a SCRAM password login, which lite's connections, carrying no credential, do not make: 5.54 ms to
+open, query and close against 0.09 ms for the query on an open connection on one machine, 5.1 round trips at a 10 ms
+round trip), and nothing bounds the connections to one database but the server's handler threads. Only a connection that
+carries no credential opens today (`Sessions.openingFor` refuses one that does, by name). MongoDB's connector opens its
+own sessions.
 
 **Two other stores, `openShared`'s, are kept the same way and are not this design's.** `SHARED` keeps the platform's
 private database and a held in-memory one (DuckDB, SQLite), behind the lock. `NAMED` keeps an H2 keeper made with
@@ -65,16 +66,16 @@ no change, so the server's plans are not shown to reach them, and they are left 
 - **The serving path, signed off, and its step 6** (`docs/designs/2026-12-11-serving-path.md`, on `main`, signed off by
   the owner 2026-12-12; this page did not name it before round 10's audit). Its step 6 plans this page's ground: "One
   keeper in exec, no library: a kept in-memory database is lent to one request at a time (today's lock, by the user's
-  assumption), closed when idle and built again from its load, their number capped […]. A request that cannot get its
-  database within a short wait is answered "busy". A server database's connections are reused last, once a measured
-  connect cost says so. PR #217's draft designs part of this step; it is reviewed against this page before either is
-  built." The same page holds "one way to hold a database", "no pool library" and "No second connection to a kept
-  in-memory database", and "A step that must depart from this page stops and asks the user." Its plan
-  (`docs/records/serving-path-2026-12-11/PLAN.md`) leaves D14 open, to be asked at step 6, "PR #217: adopt the
-  contributor's design, or build this plan's keeper", and recommends "This plan's keeper (one for every host, no jar),
-  with #217's measurements and idle close"; it describes this PR at `d8f9c7c5`, whose cleanup in the plan was since
-  withdrawn. This page is the contributor's answer to D14. It departs from step 6 on five points, (a) to (e) under "It
-  would change", each the owner's to rule.
+  assumption), closed when idle and built again from its load, their number capped, each engine given a budget of
+  threads and memory. A request that cannot get its database within a short wait is answered "busy". A server database's
+  connections are reused last, once a measured connect cost says so. PR #217's draft designs part of this step; it is
+  reviewed against this page before either is built." The same page holds "one way to hold a database", "no pool
+  library" and "No second connection to a kept in-memory database", and "A step that must depart from this page stops
+  and asks the user." Its plan (`docs/records/serving-path-2026-12-11/PLAN.md`) leaves D14 open, to be asked at step 6,
+  "PR #217: adopt the contributor's design, or build this plan's keeper", and recommends "This plan's keeper (one for
+  every host, no jar), with #217's measurements and idle close"; it describes this PR at `d8f9c7c5`, whose cleanup in
+  the plan was since withdrawn. This page is the contributor's answer to D14. It departs from that page on seven points,
+  six of its step 6 and one of its order, (a) to (g) under "It would change", each the owner's to rule.
 - **The owner's keeper and pool, on a branch, not on `main`.** On #276's branch (at `afa48d66`; a draft, frozen since
   2026-12-13): a pool page for a server database's connections (`docs/designs/2026-12-13-server-database-pool.md`, whose
   header records the owner's sign-off of 2026-12-13), a keeper built in exec (`exec/Keeper.java`, holding the kept
@@ -133,8 +134,8 @@ no change, so the server's plans are not shown to reach them, and they are left 
     `docs/TOTAL_WALL_START_HERE_2026_11_11.md` §5.5 allows ("and no others"), nor G4's "exec runs only the plan's
     statements". Step 2's PR amends them as a ruling, on the owner's word (item 9); without it, step 2 runs with no
     check;
-  - the serving path's step 6, a signed-off design, on five points, each an amendment on the owner's word and the
-    contributor's answer to D14:
+  - the serving path's design, signed off, on seven points, six of its step 6 and one of its order, each an amendment on
+    the owner's word and the contributor's answer to D14:
     - (a) a pool library, Commons Pool 2 on the server's binary (item 3), against "no pool library" and "no library";
     - (b) two keepers, the core's own (today's code) and the server's module (items 1 and 4), against "One keeper in
       exec" and "one way to hold a database";
@@ -142,7 +143,16 @@ no change, so the server's plans are not shown to reach them, and they are left 
     - (d) a wait for a busy database with no limit (decision 9, item 6), against an answer of "busy" after "a short
       wait";
     - (e) step 2 now (item 9), against "reused last, once a measured connect cost says so": no cost is measured here
-      (one is on #276's branch, above).
+      (one is on #276's branch, above);
+    - (f) no budget of threads and memory for each engine as part of the step (item 8 asks a smaller `threads` or
+      `memory_limit` as an option), against "each engine given a budget of threads and memory"; the serving path's plan
+      names it a difference from this PR, "a budget per engine as part of the step (8)";
+    - (g) step 1 built on `main` as it is today, ahead of the serving path's steps 1 to 3, against its steps landing "in
+      the order above": its step 2 removes `com.sun.net.httpserver` and `WriteStall`, whose comments step 1 rewrites and
+      whose stop (`JdkHttpTransport.stop`) ends step 1's waiting borrow, and its step 3 ends a run "at its deadline, at
+      the server's stop, or when its client is gone", which the wait with no limit (d) does not answer. Kept in that
+      order, step 1 is built on that step's transport instead, and its borrow is given the run's remaining time
+      (`borrowObject(key, borrowMaxWaitMillis)`) and ended by the run's cancel; which order is the owner's.
 
 ## The approach (step 1): in-memory databases
 
@@ -236,21 +246,21 @@ opened for the run, closed with it). The server's module keeps them in a second 
 Pool's per-key settings are a pool's, not a key's, and lends slots as step 1 does:
 - **Beside the owner's pool page** (#276's branch, not on `main`; "The rulings it rests on"). It keeps a PostgreSQL
   connection between requests in exec's keeper, with no library. Step 2 differs from it, each difference the owner's to
-  rule with item 9:
+  rule with item 9 (the key is alike: there the URL and the setup statements, here also the settings, the read-back and
+  the transaction):
   - a library (a second `GenericKeyedObjectPool` in the server's module) against a pool in exec's keeper with HikariCP's
     rules and no library;
   - no cap a key (the handler threads bound it) against 8 open a pool and "busy" after 1 s;
   - a maximum age as an option (below) against a lifetime of 30 minutes;
-  - the liveness check as an amendment of A3 ("It would change") against `isValid(1)` read as inside A3, "unamended".
-    PgJDBC 42.7.13's `isValid` sends an empty statement to the server (its bytecode), and the serving path's plan on
-    `main` calls a liveness check "a fourth thing exec does beyond a plan's text (A3), the user's to rule then";
+  - the liveness check as an amendment of A3 ("It would change") against `isValid(1)` read as inside A3, "unamended",
+    where PgJDBC 42.7.13's `isValid` sends an empty statement to the server (its bytecode), and the serving path's plan
+    on `main` calls a liveness check "a fourth thing exec does beyond a plan's text (A3), the user's to rule then";
   - the driver's prepared statements a failure to answer ("What a request sees") against a gain (its "What it costs" and
     its proof 5);
   - Postgres, MariaDB, MySQL, Trino, an H2 server and an H2 database the user named against PostgreSQL alone (it reads
     Trino as HTTP, with no connection to keep; not checked here);
   - a failed run's connection closed against one whose transaction is ended and kept (a program's own SQL closes its
     connection there).
-  - the key alike: there the URL and the setup statements, here also the settings, the read-back and the transaction.
 - **The key is what the connection reaches, never the model:** the URL the connector opens for the connection (the
   database's name, for an H2 database the user named), and the target's session statements, settings, error read-back
   and transaction. Not the model's stores or Data rows, which the target's project key carries (`Project.key`,
@@ -298,8 +308,8 @@ and it closes only when idle 10 minutes, after a failed run or check, when given
 raise, or when given back past the 8 kept, so one lent at least every 10 minutes and given back clean may never close.
 Each case below was shown on Postgres 17.12 with PgJDBC 42.7.13, lite's pin: by round 8's audit, the `search_path` and a
 grouping column's cached plan through `ProductRun`, on one held connection standing in for a kept one, and the login by
-raw JDBC; by rounds 9 and 10, the aggregates by raw JDBC on the planner's SQL; by the contributor, #276's cursor read by
-raw JDBC. Each is for the owner to rule (item 9):
+raw JDBC; by rounds 9 and 10, the aggregates by raw JDBC, on SQL written by hand in the shape the planner plans; by the
+contributor, #276's cursor read by raw JDBC. Each is for the owner to rule (item 9):
 - **A default changed on the database or role.** Lite's SQL names a table declared outside a schema without one (`FROM t
   AS "t0"`; a schema's table is written `s.t`, which a `search_path` change does not reach), and the Postgres target's
   session statements pin only `SET TimeZone='UTC'`. After the database's owner changes its default `search_path` (`ALTER
@@ -320,10 +330,13 @@ raw JDBC. Each is for the owner to rule (item 9):
   follows its input's (`max`, `min` and a Float's `sum`, of those planned). A column whose type does not follow does not
   fail: an Integer's `sum` and `average`, which lite casts (`CAST(SUM(...) AS NUMERIC(39))`, `CAST(AVG(...) AS DOUBLE
   PRECISION)`), and a `count`, uncast but always `bigint` (round 10's run). Those are examples shown, not a closed list.
-  On #276's branch every PostgreSQL read of typed rows runs in a transaction of its own, to read as a cursor
-  (`JdbcStatements.cursorRead`, `fetchesInTransaction`, the serving path's D10 as recorded there), so there any read is
-  exposed: in that bracket on one held connection a projection and a `max` failed once and a `count` did not (the
-  contributor's run, 2026-12-14, `PooledCursorRead` in this PR's records). Today each request's new connection answers.
+  The serving path's step 4, signed off on `main`, reads every answer as a cursor, and its plan reads PostgreSQL's in a
+  transaction to do so ("PostgreSQL's driver reads by cursor only with a fetch size and autocommit off, so a read runs
+  in a transaction"; D10, open on `main`, recommended yes). #276's branch built it (`JdbcStatements.cursorRead`,
+  `fetchesInTransaction`). So with that step, on this page's kept connections as on the owner's pool, any read is
+  exposed, not only a keyed one: in that bracket on one held connection a projection and a `max` failed once and a
+  `count` did not (the contributor's run, 2026-12-14, `PooledCursorRead` in this PR's records; round 11 ran it again,
+  with the same output). Today each request's new connection answers.
 - **An H2 server's in-memory database lives on.** On a server that lets a client make a database (`-ifNotExists`; a
   server started without it refuses a remote `mem:` name, error 90149), a `mem:` database with no `DB_CLOSE_DELAY` lives
   while a connection holds it: a kept connection keeps it, and what another client wrote in it, between requests, where
@@ -333,12 +346,13 @@ Two more come with a kept connection and are in their own places: past a server'
 every client of that server (the bound, above), and a kept connection whose database restarted fails one request if
 there is no liveness check (item 9). An option for the owner: a maximum age, after which a kept connection is closed
 when next lent and a new one opened. It bounds in time a stale default and a stale login, and the window in which a
-cached plan can fail, though under steady traffic it prevents no such failure (`prepareThreshold=0`, PgJDBC's
-`autosave=conservative`, a savepoint of the driver's own before each query, or a read outside a transaction, would; none
-measured); it bounds an H2 server's `mem:` database only while one connection is kept for its key, since two kept
-connections replaced at different times keep it alive (round 9's run on H2 2.5.252). Commons Pool has no such setting
-(`BaseObjectPoolConfig`'s setters, read at 2.12.1; round 9 read 2.12.0), so it would be the module's. The owner's pool
-page has one, 30 minutes, checked when a connection comes back, is taken or is swept.
+cached plan can fail, though under steady traffic it prevents no such failure (`prepareThreshold=0` or PgJDBC's
+`autosave=conservative` would, each shown by round 11 to answer in the cursor bracket where the read failed without it,
+or a read outside a transaction; `autosave` sends a statement of the driver's own, `SAVEPOINT PGJDBC_AUTOSAVE`, before
+each query in a transaction, 23 in that run, item 9); it bounds an H2 server's `mem:` database only while one connection
+is kept for its key, since two kept connections replaced at different times keep it alive (round 9's run on H2 2.5.252).
+Commons Pool has no such setting (`BaseObjectPoolConfig`'s setters, read at 2.12.1; round 9 read 2.12.0), so it would be
+the module's. The owner's pool page has one, 30 minutes, checked when a connection comes back, is taken or is swept.
 
 The invariant: nothing a request leaves on a kept connection is read by a later request, but for the driver's prepared
 statements (above); step 2 tests it.
@@ -403,18 +417,23 @@ xhigh (`core/`, the build). Step 1 is one PR: exec's interface and keeper, the s
 `run-heavy` on its final commit. The guards that move, each with its dated reason in the same change:
 `ServiceLoaderSitesTest`'s `SITES` and `PROVIDERS`; the new closure pin on `//core:server`; `tools/deps`' layer and jar
 lists where they name the new target and jar (`CoreClosureTest` itself should not move: `//core:core` reaches no new
-jar). Step 2 is a second PR, after step 1: the second pool, exec's liveness check and its refusal of a target that
-carries a load, `ProductRun`'s failed run marked before the close, and their tests, with any row of the JDBC census the
-check moves. It amends A3, invariant 3, §5.5 and G4 as a ruling, so it lands only on the owner's word. Both steps depart
-from the serving path's step 6 ((a) to (e)), so neither is built before the owner answers D14. This PR lands only this
-page and its records, on the owner's word.
+jar), and the serving path's `SERVER_JARS`, if its step 1 has landed by then (it is not on `main`). The jar's homework,
+as the serving path's step 1 asks it ("what of ours it replaces, every jar it needs as run, their size"): Apache Commons
+Pool 2.12.1 is one jar of 152,289 bytes (Maven Central), needing no other jar as run (its POM's two compile
+dependencies, `cglib` and `asm-util`, are optional, for proxied pools this page does not use); it replaces, on the
+server only, `HandleStore`'s keeping and `Sessions.locked` for project databases, which the core keeps. Step 2 is a
+second PR, after step 1: the second pool, exec's liveness check and its refusal of a target that carries a load,
+`ProductRun`'s failed run marked before the close, and their tests, with any row of the JDBC census the check moves. It
+amends A3, invariant 3, §5.5 and G4 as a ruling, so it lands only on the owner's word. Both steps depart from the
+serving path ((a) to (g)), so neither is built before the owner answers D14. This PR lands only this page and its
+records, on the owner's word.
 
 ## For the owner to rule
 
 1. The direction: the core keeps today's code, its lock included; the server injects a pool; a project's in-memory
    database is a pool of one, held by a request for its whole run, which on the server takes the lock's place; a server
-   database's connections are kept and reused (step 2). It departs from the serving path's step 6 ((a) to (e)), and is
-   the contributor's answer to its D14.
+   database's connections are kept and reused (step 2). It departs from the serving path ((a) to (g)), and is the
+   contributor's answer to its D14.
 2. Closing an idle project database on the server, against `HandleStore`'s "No eviction".
 3. Apache Commons Pool 2 as a dependency of the server's binary, outside the core's libraries, against the serving
    path's "no pool library" (departure (a)).
@@ -431,7 +450,8 @@ page and its records, on the owner's word.
    stop.
 7. The two answers a database made again can move (a non-repeatable setup's rows start afresh; a setup that fails when
    run again succeeds once), and whether either is a difference from legend-engine needing a register row.
-8. Whether a kept DuckDB database also gets a smaller `threads` or `memory_limit`.
+8. Whether a kept DuckDB database also gets a smaller `threads` or `memory_limit`, against the serving path's "each
+   engine given a budget of threads and memory" as part of the step (departure (f)).
 9. Step 2, now, against the serving path's "reused last, once a measured connect cost says so" (departure (e)) and
    beside the owner's pool page on #276's branch (its differences listed under step 2): a connection onto a database
    opened per request today, kept and reused across requests on the server (a file's database left as today); keyed by
@@ -439,11 +459,13 @@ page and its records, on the owner's word.
    databases; a connection whose run failed, or given back in a transaction or holding a raise, closed; a target that
    carries a declared setup refused by name, none doing so today; what a kept connection holds from its connect and its
    driver while it is in use (a database's or role's old default, a login taken away, Postgres's cached plans failing a
-   read once on each kept connection after a type change of a column whose returned type follows it (on `main` a keyed
-   read, on #276's branch any read), an H2 server's `mem:` database kept alive), and whether a maximum age bounds it
-   (the stale default and login, the cached plans' window, and the H2 `mem:` database only with one connection kept a
-   key); for the cached plans, `prepareThreshold=0` on lite's Postgres URL (so the driver prepares nothing on the
-   server, not measured) or PgJDBC's `autosave=conservative` is an option, a change to the core's own path that "It
-   would change" would then list; and exec's liveness check, the driver's `Connection.isValid`, as an amendment of the
-   charter's A3, AGENTS.md invariant 3, the total wall's §5.5 and G4, or no check and a failed first request on each
-   kept connection after its database restarts.
+   read once on each kept connection after a type change of a column whose returned type follows it (on `main` today a
+   keyed read; with the serving path's step 4, as built on #276's branch, any read), an H2 server's `mem:` database kept
+   alive), and whether a maximum age bounds it (the stale default and login, the cached plans' window, and the H2 `mem:`
+   database only with one connection kept a key); for the cached plans, `prepareThreshold=0` on lite's Postgres URL (so
+   the driver prepares nothing on the server, not measured) or PgJDBC's `autosave=conservative` is an option, each shown
+   by round 11 to answer, a change to the core's own path that "It would change" would then list; `autosave` sends a
+   `SAVEPOINT` of the driver's own before each query in a transaction, so it is read as `isValid` is, an amendment of
+   A3, or as the charter's C1.1 ("manage transactions and savepoints"), the owner's to say; and exec's liveness check,
+   the driver's `Connection.isValid`, as an amendment of the charter's A3, AGENTS.md invariant 3, the total wall's §5.5
+   and G4, or no check and a failed first request on each kept connection after its database restarts.
