@@ -12,11 +12,12 @@ import java.util.List;
  * what its WHENs test and its value, so whether one expression is NULL wherever another is can be read off the two's
  * parts, and a mask over a value that is NULL there already need not be written: masking a pair that is already
  * masked changes nothing. On Snowflake, which writes a value out in full at each read, each mask inside a window's
- * argument is paid for at every use of the window (lead_lag B, 2026-12-15: 1.87 s compiling with its pairs masked
- * three deep, 1.03 s with them masked once).
+ * argument is paid for at every use of the window (lead_lag B, 2026-12-15: 1.85 s compiling with its pairs masked
+ * by three layers, two deep at each read, 1.03 s with them masked once).
  *
  * <p>For the lowering, which leaves out a guard SQL already gives ({@code NullGuards}), and for a dialect that masks
- * a pair itself (Snowflake's correlation over an ordered window).
+ * a pair itself (Snowflake's correlation over an ordered window). This class reads where a value is NULL, never
+ * what raises: a caller that leaves a test out answers for what the test read on the rows it kept away.
  */
 public final class NullMasks {
 

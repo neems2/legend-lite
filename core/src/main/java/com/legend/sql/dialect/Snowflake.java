@@ -2978,9 +2978,11 @@ public class Snowflake extends AnsiSqlRenderer {
 
     /** {@code x} where {@code other} has a value, else NULL: masked, or as it is where it is NULL there already (a
      *  pair its caller masked: {@link NullMasks}, read off the reducer's own arguments {@code ofX} and
-     *  {@code ofOther}, as a cast to DOUBLE is NULL exactly where its value is). */
+     *  {@code ofOther}, as a cast to DOUBLE is NULL exactly where its value is). Only where the other side raises
+     *  nothing: the mask reads it on every row, and left out, a refusal of its own would go with it on the rows
+     *  {@code x} does not read it (#303's audit: a parse on one side, masked on the other by a third column). */
     private static SqlWriter.Piece present(SqlExpr x, SqlExpr other, SqlExpr ofX, SqlExpr ofOther) {
-        if (NullMasks.nullWherever(ofX, ofOther)) {
+        if (NullMasks.nullWherever(ofX, ofOther) && SqlExpr.raisesNothing(ofOther)) {
             return w -> w.expr(x, 0);
         }
         return w -> w.append("CASE WHEN (").expr(other, 0).append(") IS NULL THEN NULL ELSE (").expr(x, 0)

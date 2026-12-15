@@ -280,6 +280,19 @@ class SnowflakeDialectTest {
         String half = rendered(table("t", "a", "b", "k", "o"), corr.apply(mask.apply(b, a), b), List.of());
         assertTrue(half.contains("CASE WHEN (CASE WHEN \"t\".\"B\" IS NULL THEN NULL ELSE \"t\".\"A\" END) IS NULL THEN NULL"
                 + " ELSE (\"t\".\"B\") END"), half);
+        // a side that can raise is read on every row, as before: an arc cosine masked by a third column, against the
+        // arc cosine (#303's audit: left out, its refusal went with the mask on the rows where k is NULL)
+        SqlExpr arc = SqlExpr.Call.of(SqlFn.ACOS, b);
+        String raising = rendered(table("t", "a", "b", "k", "o"), corr.apply(mask.apply(col("t", "k"), arc), arc),
+                List.of());
+        assertTrue(raising.contains(") IS NULL THEN NULL ELSE (CASE WHEN \"t\".\"K\" IS NULL THEN NULL ELSE "), raising);
+        // the covariances take the same path
+        String covar = rendered(table("t", "a", "b", "k", "o"), new SqlExpr.WindowCall(
+                new com.legend.sql.SqlAgg.Reducer(com.legend.sql.SqlAgg.Fn.COVAR_SAMP,
+                        List.of(mask.apply(b, a), mask.apply(a, b)), false, List.of()),
+                List.of(col("t", "k")), order, null), List.of());
+        assertTrue(covar.contains("COUNT(CASE WHEN \"t\".\"B\" IS NULL THEN NULL ELSE \"t\".\"A\" END)"), covar);
+        assertFalse(covar.contains("IS NULL THEN NULL ELSE (CASE"), covar);
     }
 
     /**
