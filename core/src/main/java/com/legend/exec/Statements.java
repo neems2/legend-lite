@@ -103,6 +103,42 @@ public interface Statements {
             List<ExecutionPlan.Column> columns, Cells cells) throws IOException;
 
     /**
+     * {@link #rows}, a batch at a time (the serving path's phase 5.1 spike, 2026-12-15): the same statement, the same
+     * cells, handed to {@code batches} as batches of up to {@code capacity} rows of {@code columns}, after the unit
+     * each timestamp column is answered in. A session that reads its driver's typed values fills each column's
+     * buffer itself; this one gathers {@link #rows}' cells.
+     */
+    default void batches(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
+            List<ExecutionPlan.Column> columns, int capacity, Batches batches) throws IOException {
+        com.legend.result.Batch.Builder[] b = {null};
+        rows(statement, slots, values, columns, cells -> {
+            if (b[0] == null) {
+                batches.units(java.util.Collections.nCopies(columns.size(), null));
+                b[0] = com.legend.result.Batch.builder(columns, capacity);
+            }
+            b[0].add(cells);
+            if (b[0].full()) {
+                batches.batch(b[0].build());
+                b[0] = com.legend.result.Batch.builder(columns, capacity);
+            }
+        });
+        if (b[0] == null) {
+            batches.units(java.util.Collections.nCopies(columns.size(), null));
+        } else if (b[0].size() > 0) {
+            batches.batch(b[0].build());
+        }
+    }
+
+    /** Where a query's typed rows go, a batch at a time. */
+    interface Batches {
+        /** The unit each column's timestamps are answered in (null: none told), once the statement has answered and
+         *  before any batch. */
+        void units(List<com.legend.result.Batch.@com.legend.base.Nullable Unit> units) throws IOException;
+
+        void batch(com.legend.result.Batch batch) throws IOException;
+    }
+
+    /**
      * {@code statement}'s rows with the columns its RESULT reports (the planner-driver seam program's S3c, 2026-10-30):
      * a raw grid's, whose columns the program never named, read from the real run as the engine reads a raw result
      * set. {@code columns} receives them before any row -- each its label, the Pure type the wire table names for the
@@ -207,6 +243,12 @@ public interface Statements {
         public void rows(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
                 List<ExecutionPlan.Column> columns, Cells cells) throws IOException {
             inner.rows(statement, slots, values, columns, cells);
+        }
+
+        @Override
+        public void batches(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
+                List<ExecutionPlan.Column> columns, int capacity, Batches batches) throws IOException {
+            inner.batches(statement, slots, values, columns, capacity, batches);
         }
 
         @Override

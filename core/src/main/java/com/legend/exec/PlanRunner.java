@@ -196,9 +196,9 @@ public final class PlanRunner {
                     Objects.requireNonNull(streamed[0], "the session handed no reported columns").end();
                     return;
                 }
-                Streamed streamed = new Streamed(tds.columns(), sink, capacity);
+                StreamedBatches streamed = new StreamedBatches(tds.columns(), sink);
                 send(tds.sql(), checked, sessions, (st, statement, bound) ->
-                        st.rows(statement, tds.sql().slots(), bound, tds.columns(), streamed::row));
+                        st.batches(statement, tds.sql().slots(), bound, tds.columns(), capacity, streamed));
                 streamed.end();
             }
             case ExecutionPlan.Keyed keyed -> keyed(keyed, checked, sessions, new KeyedStream(sink, capacity));
@@ -390,6 +390,44 @@ public final class PlanRunner {
                 batcher.start();
             }
             batcher.end();
+        }
+    }
+
+    /** A typed answer on its way to a sink a batch at a time ({@link Streamed}'s rule: the columns once the statement
+     *  has answered), with the unit the session told of each timestamp column (the phase 5.1 spike, 2026-12-15). */
+    private static final class StreamedBatches implements Statements.Batches {
+        private final List<ExecutionPlan.Column> columns;
+        private final ResultSink sink;
+        private List<com.legend.result.Batch.@Nullable Unit> units;
+        private boolean started;
+
+        StreamedBatches(List<ExecutionPlan.Column> columns, ResultSink sink) {
+            this.columns = List.copyOf(columns);
+            this.sink = sink;
+            this.units = java.util.Collections.nCopies(columns.size(), null);
+        }
+
+        @Override
+        public void units(List<com.legend.result.Batch.@Nullable Unit> told) {
+            units = told;
+        }
+
+        @Override
+        public void batch(com.legend.result.Batch batch) throws IOException {
+            start();
+            sink.batch(batch);
+        }
+
+        void end() throws IOException {
+            start();
+            sink.end();
+        }
+
+        private void start() throws IOException {
+            if (!started) {
+                started = true;
+                sink.columns(columns, units);
+            }
         }
     }
 

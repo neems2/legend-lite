@@ -517,6 +517,62 @@ final class JdbcStatements implements Statements {
         });
     }
 
+    /** {@inheritDoc} This session reads its driver's typed getters into each column's buffer
+     *  ({@link JdbcDecode.Reader#fill}); the checks before the first row are {@link #rows}' own. */
+    @Override
+    public void batches(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
+            List<ExecutionPlan.Column> columns, int capacity, Batches batches) throws IOException {
+        act();   // THE WALL's rule 3, per act (2026-11-06)
+        DatabaseConnector.Decoding driver = this.driver;
+        DatabaseConnector connector = this.declared;
+        if (driver == null || connector == null) {
+            throw new IllegalStateException("typed rows read on a session no plan target was checked against:"
+                    + " how its driver answers is its database's fact");
+        }
+        if (columns.stream().anyMatch(c -> c.slot() == null && com.legend.result.RowDecode.ANY.equals(c.type()))) {
+            // a column whose kind is the wire's: read as rows reads it, gathered
+            Statements.super.batches(statement, slots, values, columns, capacity, batches);
+            return;
+        }
+        cursorRead(connector, () -> {
+            try {
+                send(c, statement, Send.QUERY, read(connector.fetchRows(), st -> bindAll(st, slots, values)), a -> {
+                    ResultSet rs = rowsOf(a);
+                    int answered = rs.getMetaData().getColumnCount();
+                    if (answered == 0 && driver.failedWithoutColumns()) {
+                        rs.next();
+                    }
+                    int declared = com.legend.result.RowDecode.physicalColumns(columns);
+                    if (answered != declared) {
+                        throw new IllegalStateException("the statement answers " + answered + " columns, and the plan"
+                                + " declares " + declared + " " + columns.stream().map(ExecutionPlan.Column::name)
+                                .toList() + ": a typed-rows statement answers the plan's columns in their order"
+                                + (declared == columns.size() ? "" : " (a tagged column's slots beside it)"));
+                    }
+                    JdbcDecode.Reader reader = new JdbcDecode.Reader(columns, driver);
+                    reader.typed(rs.getMetaData(), connector);
+                    batches.units(reader.units());
+                    com.legend.base.RunControl control = com.legend.base.RunScope.control();
+                    com.legend.result.Batch.Builder b = reader.builder(columns, capacity);
+                    while (rs.next()) {
+                        control.check();   // a stopped run reads no further row (the serving path's step 3)
+                        reader.fill(rs, b);
+                        if (b.full()) {
+                            batches.batch(b.build());
+                            b = reader.builder(columns, capacity);
+                        }
+                    }
+                    if (b.size() > 0) {
+                        batches.batch(b.build());
+                    }
+                    return Boolean.TRUE;   // the rows went to the act's sink
+                });
+            } catch (SQLException e) {
+                throw naming(e, failed(e, statement), slots);
+            }
+        });
+    }
+
     /** {@inheritDoc} Each reported column named by the wire table ({@link WireTypes#column}). */
     @Override
     public void reportedRows(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,

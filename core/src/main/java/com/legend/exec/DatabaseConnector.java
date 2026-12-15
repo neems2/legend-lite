@@ -114,6 +114,14 @@ public interface DatabaseConnector {
         return new Decoding(true, false, false, false, true);
     }
 
+    /** The unit a result column holds a timestamp in, where the driver names the column's type {@code typeName}
+     *  (upper case): the column's own unit as this database answers it (the serving path's D20, ruled 2026-12-15),
+     *  which an Arrow answer carries. Null where this connector names none: the column's cells are then its
+     *  carriers, written as nanoseconds (the phase 5.1 spike: each connector's answer is phase 5's own). */
+    default com.legend.result.Batch.@com.legend.base.Nullable Unit timestampUnit(String typeName) {
+        return null;
+    }
+
     /** {@link #decoding}'s five facts, the reader's four in the order it reads them, then the binder's (the
      *  connector's own record since the D72 audit: the decoder's package-private class had held it, a
      *  type no caller outside exec could name). */

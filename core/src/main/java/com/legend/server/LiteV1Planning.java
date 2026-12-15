@@ -367,6 +367,13 @@ public final class LiteV1Planning {
         }
 
         @Override
+        public void columns(List<com.legend.executionplan.ExecutionPlan.Column> columns,
+                List<com.legend.result.Batch.@com.legend.base.Nullable Unit> units) throws java.io.IOException {
+            opened().writer().columns(columns, units);
+            stage = Stage.FRAMED;
+        }
+
+        @Override
         public void batch(com.legend.result.Batch batch) throws java.io.IOException {
             opened().writer().batch(batch);
             rows += batch.size();

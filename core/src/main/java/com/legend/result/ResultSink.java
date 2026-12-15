@@ -34,6 +34,14 @@ public interface ResultSink {
     /** The result's columns, in order, before any batch. */
     void columns(List<ExecutionPlan.Column> columns) throws IOException;
 
+    /** The result's columns with what the database answered of them beyond the plan's facts: {@code units} holds, for
+     *  each column, the unit its timestamps are answered in, or null where the session told none (the serving path's
+     *  phase 5.1 spike, 2026-12-15). A sink that reads no unit takes the columns alone. */
+    default void columns(List<ExecutionPlan.Column> columns, List<Batch.@com.legend.base.Nullable Unit> units)
+            throws IOException {
+        columns(columns);
+    }
+
     /** The next rows of the result, in its order; a batch holds at least one row. */
     void batch(Batch batch) throws IOException;
 
