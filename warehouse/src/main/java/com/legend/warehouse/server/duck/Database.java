@@ -1,8 +1,5 @@
 package com.legend.warehouse.server.duck;
 
-import com.legend.duckdb.Duck;
-import com.legend.duckdb.DuckException;
-
 import static java.lang.foreign.ValueLayout.ADDRESS;
 
 import com.legend.base.Nullable;

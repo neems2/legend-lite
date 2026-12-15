@@ -3,8 +3,6 @@
 
 package com.legend.warehouse.server.duck;
 
-import com.legend.duckdb.Duck;
-
 import java.io.IOException;
 import java.lang.foreign.AddressLayout;
 import java.lang.foreign.FunctionDescriptor;

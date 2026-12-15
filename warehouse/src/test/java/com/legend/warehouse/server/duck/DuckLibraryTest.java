@@ -1,7 +1,5 @@
 package com.legend.warehouse.server.duck;
 
-import com.legend.duckdb.DuckLibrary;
-
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 

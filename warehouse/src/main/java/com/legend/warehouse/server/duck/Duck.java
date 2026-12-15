@@ -1,4 +1,4 @@
-package com.legend.duckdb;
+package com.legend.warehouse.server.duck;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_BOOLEAN;
@@ -21,11 +21,10 @@ import java.lang.invoke.MethodHandle;
 import java.nio.file.Path;
 
 /**
- * DuckDB's C API (duckdb.h, v1.5.5 and v1.5.6), called through Java's Foreign Function &amp;
+ * DuckDB's C API (duckdb.h, v1.5.5), called through Java's Foreign Function &amp;
  * Memory API: no JDBC, no reflection, no library beyond DuckDB's own
  * (docs/WAREHOUSE_FFM_HOMEWORK_2026_09_26.md). Every signature was read from
- * that header. The warehouse's binding until the serving path's step 8 (8c, PR #276): the one binding of the
- * repository since, the warehouse's server and core's DuckDB sessions both on it, in a module that reaches neither.
+ * that header.
  *
  * <p>In a native image a call costs ~2.3 us (on the JVM ~8 ns), so callers make
  * few of them: a whole 2,048-row chunk becomes Arrow buffers in one call.
@@ -34,45 +33,45 @@ import java.nio.file.Path;
  * are the ones every caller needs. A pointer is a {@link MemorySegment};
  * DuckDB's null pointer is {@link MemorySegment#NULL}.
  */
-public final class Duck {
+final class Duck {
 
-    public static final Linker LINKER = Linker.nativeLinker();
+    static final Linker LINKER = Linker.nativeLinker();
 
     /** {@code duckdb_result}: three idx_t and three pointers, passed BY VALUE to duckdb_fetch_chunk. */
-    public static final StructLayout RESULT = MemoryLayout.structLayout(JAVA_LONG, JAVA_LONG, JAVA_LONG, ADDRESS, ADDRESS, ADDRESS);
+    static final StructLayout RESULT = MemoryLayout.structLayout(JAVA_LONG, JAVA_LONG, JAVA_LONG, ADDRESS, ADDRESS, ADDRESS);
     /** {@code struct ArrowSchema} and {@code struct ArrowArray} (the Arrow C data interface). */
-    public static final long SCHEMA_SIZE = 72;
-    public static final long ARRAY_SIZE = 80;
-    public static final StructLayout INT32 = MemoryLayout.structLayout(JAVA_INT);
-    public static final StructLayout INT64 = MemoryLayout.structLayout(JAVA_LONG);
-    public static final StructLayout HUGEINT = MemoryLayout.structLayout(JAVA_LONG, JAVA_LONG);
-    public static final StructLayout INTERVAL = MemoryLayout.structLayout(JAVA_INT, JAVA_INT, JAVA_LONG);
-    public static final StructLayout DECIMAL = MemoryLayout.structLayout(JAVA_BYTE, JAVA_BYTE,
+    static final long SCHEMA_SIZE = 72;
+    static final long ARRAY_SIZE = 80;
+    static final StructLayout INT32 = MemoryLayout.structLayout(JAVA_INT);
+    static final StructLayout INT64 = MemoryLayout.structLayout(JAVA_LONG);
+    static final StructLayout HUGEINT = MemoryLayout.structLayout(JAVA_LONG, JAVA_LONG);
+    static final StructLayout INTERVAL = MemoryLayout.structLayout(JAVA_INT, JAVA_INT, JAVA_LONG);
+    static final StructLayout DECIMAL = MemoryLayout.structLayout(JAVA_BYTE, JAVA_BYTE,
             MemoryLayout.paddingLayout(6), JAVA_LONG, JAVA_LONG);
 
     // duckdb_type (the ids DuckDB reports for a logical type)
-    public static final int BOOLEAN = 1, TINYINT = 2, SMALLINT = 3, INTEGER = 4, BIGINT = 5, UTINYINT = 6, USMALLINT = 7,
+    static final int BOOLEAN = 1, TINYINT = 2, SMALLINT = 3, INTEGER = 4, BIGINT = 5, UTINYINT = 6, USMALLINT = 7,
             UINTEGER = 8, UBIGINT = 9, FLOAT = 10, DOUBLE = 11, TIMESTAMP = 12, DATE = 13, TIME = 14, INTERVAL_T = 15,
             HUGEINT_T = 16, VARCHAR = 17, BLOB = 18, DECIMAL_T = 19, TIMESTAMP_S = 20, TIMESTAMP_MS = 21,
             TIMESTAMP_NS = 22, ENUM = 23, LIST = 24, STRUCT = 25, MAP = 26, UUID = 27, UNION = 28, BIT = 29,
             TIME_TZ = 30, TIMESTAMP_TZ = 31, UHUGEINT = 32, ARRAY = 33;
 
     // duckdb_result_type
-    public static final int RESULT_CHANGED_ROWS = 1, RESULT_NOTHING = 2, RESULT_QUERY = 3;
+    static final int RESULT_CHANGED_ROWS = 1, RESULT_NOTHING = 2, RESULT_QUERY = 3;
     // duckdb_error_type
-    public static final int ERROR_PARSER = 14, ERROR_CATALOG = 13, ERROR_BINDER = 24, ERROR_INTERRUPT = 29;
+    static final int ERROR_PARSER = 14, ERROR_CATALOG = 13, ERROR_BINDER = 24, ERROR_INTERRUPT = 29;
 
     private static volatile @Nullable Duck loaded;
 
     /** The API, once {@link #load} has run. */
-    public static Duck api() {
+    static Duck api() {
         Duck d = loaded;
         if (d == null) throw new IllegalStateException("DuckDB's library is not loaded");
         return d;
     }
 
     /** Loads DuckDB's library (once per process); later calls return the first. */
-    public static synchronized Duck load(Path library) {
+    static synchronized Duck load(Path library) {
         Duck d = loaded;
         if (d == null) {
             d = new Duck(SymbolLookup.libraryLookup(library, Arena.global()));
@@ -86,9 +85,9 @@ public final class Duck {
     /** Every DuckDB function this class calls, by symbol, with its signature (read from duckdb.h): one table that the
      *  handles below are made from and //warehouse:reachability_metadata renders into the native image's FFM metadata, so
      *  a new signature cannot ship without its metadata (Bazel workplan P2-09). */
-    public static final java.util.Map<String, FunctionDescriptor> DOWNCALLS;
+    static final java.util.Map<String, FunctionDescriptor> DOWNCALLS;
     /** An Arrow struct's release callback, called through its pointer, not by symbol. */
-    public static final FunctionDescriptor RELEASE = FunctionDescriptor.ofVoid(ADDRESS);
+    static final FunctionDescriptor RELEASE = FunctionDescriptor.ofVoid(ADDRESS);
 
     static {
         java.util.Map<String, FunctionDescriptor> signatures = new java.util.LinkedHashMap<>();
@@ -210,32 +209,6 @@ public final class Duck {
         signatures.put("duckdb_create_map_value", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, ADDRESS, JAVA_LONG));
         signatures.put("duckdb_get_varchar", FunctionDescriptor.of(ADDRESS, ADDRESS));
         signatures.put("duckdb_destroy_value", FunctionDescriptor.ofVoid(ADDRESS));
-        // -- core's DuckDB sessions (the serving path's step 8, PR #276): a database opened with its settings, a file
-        // through the process's one instance cache, a statement's kind, the binds a plan's slot makes, a streamed read,
-        // and a chunk read by its vectors -- each signature read from duckdb.h, v1.5.6
-        signatures.put("duckdb_create_config", FunctionDescriptor.of(JAVA_INT, ADDRESS));
-        signatures.put("duckdb_set_config", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
-        signatures.put("duckdb_destroy_config", FunctionDescriptor.ofVoid(ADDRESS));
-        signatures.put("duckdb_create_instance_cache", FunctionDescriptor.of(ADDRESS));
-        signatures.put("duckdb_get_or_create_from_cache",
-                FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS));
-        signatures.put("duckdb_prepared_statement_type", FunctionDescriptor.of(JAVA_INT, ADDRESS));
-        signatures.put("duckdb_bind_value", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS));
-        signatures.put("duckdb_bind_float", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, JAVA_FLOAT));
-        signatures.put("duckdb_bind_decimal", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, DECIMAL));
-        signatures.put("duckdb_bind_date", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, INT32));
-        signatures.put("duckdb_bind_timestamp", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, INT64));
-        signatures.put("duckdb_bind_blob", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, JAVA_LONG));
-        signatures.put("duckdb_execute_prepared_streaming", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
-        signatures.put("duckdb_data_chunk_get_column_count", FunctionDescriptor.of(JAVA_LONG, ADDRESS));
-        signatures.put("duckdb_data_chunk_get_vector", FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_LONG));
-        signatures.put("duckdb_vector_get_data", FunctionDescriptor.of(ADDRESS, ADDRESS));
-        signatures.put("duckdb_vector_get_validity", FunctionDescriptor.of(ADDRESS, ADDRESS));
-        signatures.put("duckdb_list_vector_get_child", FunctionDescriptor.of(ADDRESS, ADDRESS));
-        signatures.put("duckdb_list_vector_get_size", FunctionDescriptor.of(JAVA_LONG, ADDRESS));
-        signatures.put("duckdb_struct_vector_get_child", FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_LONG));
-        signatures.put("duckdb_array_vector_get_child", FunctionDescriptor.of(ADDRESS, ADDRESS));
-        signatures.put("duckdb_decimal_internal_type", FunctionDescriptor.of(JAVA_INT, ADDRESS));
         DOWNCALLS = java.util.Collections.unmodifiableMap(signatures);
     }
 
@@ -247,33 +220,28 @@ public final class Duck {
     }
 
     // -- database, connection, query -------------------------------------------------------
-    public final MethodHandle openExt, close, connect, disconnect, interrupt, query, destroyResult, resultError,
+    final MethodHandle openExt, close, connect, disconnect, interrupt, query, destroyResult, resultError,
             resultErrorType, resultReturnType, rowsChanged, columnCount, columnName, columnLogicalType, free,
             rowCount, valueVarchar, valueInt64, libraryVersion;
     // -- chunks and Arrow ------------------------------------------------------------------
-    public final MethodHandle fetchChunk, destroyChunk, arrowOptions, destroyArrowOptions, chunkToArrow, errorHas,
+    final MethodHandle fetchChunk, destroyChunk, arrowOptions, destroyArrowOptions, chunkToArrow, errorHas,
             errorMessage, destroyError, release;
     // -- prepared statements and scripts ---------------------------------------------------
-    public final MethodHandle prepare, prepareError, destroyPrepare, psColumnCount, psColumnName, psColumnLogicalType,
+    final MethodHandle prepare, prepareError, destroyPrepare, psColumnCount, psColumnName, psColumnLogicalType,
             nparams, executePrepared, extract, extractError, prepareExtracted, destroyExtracted, bindVarchar, bindInt64,
             bindNull, bindDouble, bindBoolean;
     // -- client context --------------------------------------------------------------------
-    public final MethodHandle connectionContext, contextConnectionId, destroyContext;
+    final MethodHandle connectionContext, contextConnectionId, destroyContext;
     // -- logical types ---------------------------------------------------------------------
-    public final MethodHandle typeId, decimalWidth, decimalScale, listChild, arrayChild, arraySize, structCount, structName,
+    final MethodHandle typeId, decimalWidth, decimalScale, listChild, arrayChild, arraySize, structCount, structName,
             structType, mapKey, mapValue, alias, destroyLogicalType, createLogicalType, enumInternalType,
             enumSize, enumValue;
     // -- scalar functions (the identity function) ------------------------------------------
-    public final MethodHandle createScalarFunction, setName, setReturnType, setVolatile, setFunction, setBind,
+    final MethodHandle createScalarFunction, setName, setReturnType, setVolatile, setFunction, setBind,
             registerScalarFunction, destroyScalarFunction, bindContext, bindSetError, setBindData,
             setBindDataCopy, getBindData, chunkSize, assignString, setExtraInfo, bindExtraInfo, setError;
-    // -- core's sessions: settings, the instance cache, binds, a streamed read, vectors -----
-    public final MethodHandle createConfig, setConfig, destroyConfig, createInstanceCache, getOrCreateFromCache,
-            preparedType, bindValue, bindFloat, bindDecimal, bindDate, bindTimestamp, bindBlob, executeStreaming,
-            chunkColumnCount, chunkVector, vectorData, vectorValidity, listVectorChild, listVectorSize,
-            structVectorChild, arrayVectorChild, decimalInternalType;
     // -- values (a nested cell's text, rendered by DuckDB) ---------------------------------
-    public final MethodHandle createBool, createInt8, createUint8, createInt16, createUint16, createInt32, createUint32,
+    final MethodHandle createBool, createInt8, createUint8, createInt16, createUint16, createInt32, createUint32,
             createInt64, createUint64, createHugeint, createUhugeint, createFloat, createDouble, createDecimal,
             createVarchar, createBlob, createUuid, createDate, createTime, createTimestamp, createTimestampS,
             createTimestampMs, createTimestampNs, createTimestampTz, createInterval, createEnum, createNull,
@@ -404,33 +372,10 @@ public final class Duck {
         createMap = fn("duckdb_create_map_value");
         getVarchar = fn("duckdb_get_varchar");
         destroyValue = fn("duckdb_destroy_value");
-
-        createConfig = fn("duckdb_create_config");
-        setConfig = fn("duckdb_set_config");
-        destroyConfig = fn("duckdb_destroy_config");
-        createInstanceCache = fn("duckdb_create_instance_cache");
-        getOrCreateFromCache = fn("duckdb_get_or_create_from_cache");
-        preparedType = fn("duckdb_prepared_statement_type");
-        bindValue = fn("duckdb_bind_value");
-        bindFloat = fn("duckdb_bind_float");
-        bindDecimal = fn("duckdb_bind_decimal");
-        bindDate = fn("duckdb_bind_date");
-        bindTimestamp = fn("duckdb_bind_timestamp");
-        bindBlob = fn("duckdb_bind_blob");
-        executeStreaming = fn("duckdb_execute_prepared_streaming");
-        chunkColumnCount = fn("duckdb_data_chunk_get_column_count");
-        chunkVector = fn("duckdb_data_chunk_get_vector");
-        vectorData = fn("duckdb_vector_get_data");
-        vectorValidity = fn("duckdb_vector_get_validity");
-        listVectorChild = fn("duckdb_list_vector_get_child");
-        listVectorSize = fn("duckdb_list_vector_get_size");
-        structVectorChild = fn("duckdb_struct_vector_get_child");
-        arrayVectorChild = fn("duckdb_array_vector_get_child");
-        decimalInternalType = fn("duckdb_decimal_internal_type");
     }
 
     /** DuckDB's version, as its drivers report it ("v1.5.5"). */
-    public String version() {
+    String version() {
         try {
             String v = text((MemorySegment) libraryVersion.invokeExact());
             return v == null ? "" : v;
@@ -440,12 +385,12 @@ public final class Duck {
     }
 
     /** A C string DuckDB owns, as Java text; null for NULL. */
-    public static @Nullable String text(MemorySegment cString) {
+    static @Nullable String text(MemorySegment cString) {
         return cString.equals(MemorySegment.NULL) ? null : cString.reinterpret(Long.MAX_VALUE).getString(0);
     }
 
     /** A C string the caller must free with duckdb_free, as Java text (freed here). */
-    public String owned(MemorySegment cString) {
+    String owned(MemorySegment cString) {
         String s = text(cString);
         if (s == null) return "";
         try {
@@ -457,7 +402,7 @@ public final class Duck {
     }
 
     /** An FFM call failed in a way no caller handles (a missing symbol, a wrong signature). */
-    public static RuntimeException fail(Throwable t) {
+    static RuntimeException fail(Throwable t) {
         if (t instanceof Error e) throw e;
         if (t instanceof RuntimeException r) return r;
         return new IllegalStateException(t);

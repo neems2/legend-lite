@@ -1,7 +1,5 @@
 package com.legend.warehouse.server.duck;
 
-import com.legend.duckdb.Duck;
-
 import java.lang.foreign.MemorySegment;
 import java.util.Locale;
 import java.util.Set;

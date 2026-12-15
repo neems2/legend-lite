@@ -1,4 +1,4 @@
-package com.legend.duckdb;
+package com.legend.warehouse.server.duck;
 
 import com.legend.base.Nullable;
 import java.io.IOException;

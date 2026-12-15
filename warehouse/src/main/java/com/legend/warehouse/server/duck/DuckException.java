@@ -1,12 +1,11 @@
-package com.legend.duckdb;
+package com.legend.warehouse.server.duck;
 
-/** A statement DuckDB refused or failed: its message, and DuckDB's kind for it (duckdb_error_type). The warehouse's
- *  until the serving path's step 8 (8c, PR #276), the binding's since. */
+/** A statement DuckDB refused or failed: its message, and DuckDB's kind for it (duckdb_error_type). */
 public final class DuckException extends Exception {
 
     private final int kind;
 
-    public DuckException(int kind, String message) {
+    DuckException(int kind, String message) {
         super(message);
         this.kind = kind;
     }
@@ -30,12 +29,6 @@ public final class DuckException extends Exception {
 
     private boolean leadsWith(String kindName) {
         return String.valueOf(getMessage()).startsWith(kindName);
-    }
-
-    /** DuckDB's kind for the failure ({@code duckdb_error_type}); 0 where DuckDB gave none (a refusal while
-     *  preparing). */
-    public int kind() {
-        return kind;
     }
 
     public boolean interrupted() {

@@ -1,7 +1,5 @@
 package com.legend.warehouse.server.duck;
 
-import com.legend.duckdb.Duck;
-
 import com.legend.json.Json;
 import com.legend.warehouse.sqlapi.ApiValues;
 import com.legend.warehouse.sqlapi.Columnar;
