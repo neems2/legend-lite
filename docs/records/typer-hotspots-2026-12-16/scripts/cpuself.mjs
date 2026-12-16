@@ -1,11 +1,13 @@
-// self and inclusive shares under a root regex, excluding stacks matching excl; share of the root's samples
+// self and inclusive shares under a root frame, excluding stacks with an excluded frame; share of the root's samples.
+// A frame matches a name when it equals it, or contains it where the name ends with '*' (plain text, no regex).
 import { readFileSync } from 'node:fs';
 const [file, rootRe, exclRe, top, mode] = process.argv.slice(2);
 const p = JSON.parse(readFileSync(file, 'utf8'));
 const byId = new Map(p.nodes.map((n) => [n.id, n]));
 const parent = new Map();
 for (const n of p.nodes) for (const c of n.children ?? []) parent.set(c, n.id);
-const re = new RegExp(rootRe), ex = new RegExp(exclRe);
+const matcher = (n) => (n.endsWith('*') ? (x) => x.includes(n.slice(0, -1)) : (x) => x === n);
+const re = { test: matcher(rootRe) }, ex = { test: matcher(exclRe) };
 let under = 0, excluded = 0; const self = new Map(), incl = new Map();
 const msPer = (p.endTime - p.startTime) / 1000 / p.samples.length;
 for (const s of p.samples) {

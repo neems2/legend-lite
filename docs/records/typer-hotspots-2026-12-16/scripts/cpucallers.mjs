@@ -4,7 +4,8 @@ const p = JSON.parse(readFileSync(file, 'utf8'));
 const byId = new Map(p.nodes.map((n) => [n.id, n]));
 const parent = new Map();
 for (const n of p.nodes) for (const c of n.children ?? []) parent.set(c, n.id);
-const re = new RegExp(targetRe); const m = new Map(); let tot = 0;
+// the target frame: equal to the name, or containing it where the name ends with '*' (plain text, no regex)
+const re = { test: targetRe.endsWith('*') ? (x) => x.includes(targetRe.slice(0, -1)) : (x) => x === targetRe }; const m = new Map(); let tot = 0;
 for (const s of p.samples) {
   const names = [];
   for (let cur = s; cur !== undefined; cur = parent.get(cur)) names.push(byId.get(cur).callFrame.functionName || '(anon)');
