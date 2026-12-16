@@ -1,0 +1,144 @@
+# The typer's hotspots: the measurements (2026-12-16)
+
+The measurements behind `docs/designs/2026-12-16-typer-hotspots.md`. They were taken on `main` at `381bd615`, which
+includes PR #322's reader.
+
+## Method
+
+- **The model:** the benchmark model of `../normalizer-on-demand-2026-12-16/` (3,158,582 bytes, SHA-1
+  `6bcb0b9a93658cac240c848c3e23b8ff5451b42d`) and its PMCD.
+- **The scratch targets:** the normalizer record's README gives them. This record adds one target:
+
+  ```
+  legend_java_binary(name = "scratch_typerbench_jvm", main_class = "normbench.TyperBench",
+                     jvm_flags = ["-Xmx6g"], runtime_deps = [":scratch_normbench"])
+  ```
+
+  - [scripts/TyperBench.java](scripts/TyperBench.java) goes beside `NormBench.java`. Its modes:
+    - `kinds`: each kind, with its node count;
+    - `worst`: each function's fastest time;
+    - `prof`: JFR over the typing alone;
+    - `query`: query typing;
+    - `tables`;
+    - `errors`.
+  - [scripts/WasmBench.java](scripts/WasmBench.java) is the normalizer record's module, with a `typer` export added. It
+    times the model's tables, then the remaining bodies, then the queries.
+  - The scratch targets are never committed.
+- **The queries:** [queries.txt](queries.txt), six Studio shapes over `core_party`. They are each typed on a fresh
+  model.
+- **JFR, read with:** [JfrIn](scripts/JfrIn.java), [JfrSelf](scripts/JfrSelf.java),
+  [JfrCallers](scripts/JfrCallers.java) and [JfrExc](scripts/JfrExc.java). `JfrExc` reads the exceptions thrown;
+  it needs `EXC=1` set on `TyperBench prof`.
+- **Node's profiler:** [typerprof.mjs](scripts/typerprof.mjs), on a module with TeaVM's names kept
+  (`tools/teavm/TeaVmCompile.java`'s `setObfuscated(false)`, never committed). The profile is read with
+  [cpuself.mjs](scripts/cpuself.mjs) and [cpucallers.mjs](scripts/cpucallers.mjs).
+- **Paired runs:** [tpaired.mjs](scripts/tpaired.mjs) loads two module builds in one Node process and alternates them.
+- **Variance:** runs vary by 20 to 40%. Compare medians, ratios and the fastest runs.
+
+## The routes in wasm (`routes.mjs`, median of 8)
+
+| Route | ms |
+|---|---|
+| compile (PMCD) | 1,259 |
+| `lambdaReturnType` (`\|1`) | 488 |
+| `lambdaRelationType` | 453 |
+
+## The body checks by kind
+
+Each function is checked alone, over a fresh model each round. The JVM numbers are the median of the warm half of 20
+rounds. The wasm numbers are from 10 rounds, in lite's edition. The model's tables are paid inside the first derived
+property.
+
+| Kind | Functions | Nodes | JVM | µs a node | wasm |
+|---|---|---|---|---|---|
+| `$class$` | 893 | 51,046 | 136 ms | 2.7 | 538 ms |
+| `$assoc$` | 455 | 8,950 | 15 ms | 1.6 | 53 ms |
+| `$prop$` (146 refused) | 1,211 | 7,524 | 22 ms | 2.9 | 92 ms |
+| `$constraint$` | 348 | 1,838 | 4.4 ms | 2.4 | 17.5 ms |
+| `$view$` | 50 | 3,342 | 4.5 ms | 1.3 | 12.5 ms |
+| the user's functions | 44 | 247 | 0.5 ms | 2.1 | 3.1 ms |
+
+**The fastest run of each function** (`worst`) on the JVM, as a line fit against nodes:
+
+| Kind | Fixed cost | Per node | Median |
+|---|---|---|---|
+| derived properties | 5.7 µs | 1.0 µs | 10 µs at 6 nodes |
+| constraints | 2.9 µs | 1.9 µs | — |
+| views | 27 µs | 1.5 µs | — |
+
+The one outlier: the first function typed, at 8.8 ms, which builds the model's tables.
+
+**wasm, the `typer` export, median of 10:**
+- the model's tables: 15.2 ms (the catalog's alone: 4.8 ms);
+- the remaining bodies: 133 ms.
+
+## The tables (`tables`, JVM, median of 40)
+
+| What is built | ms |
+|---|---|
+| `DeclarationTable.of` over the catalog (1,026) | 0.61 |
+| `ImplementationTable.build` over that | 0.88 |
+| both, over the catalog and the model, at a model's first typed call | 6.42 |
+
+`SignatureMangle.mangle`, inside `FunctionId.of`, is most of `DeclarationTable.of`.
+
+## Queries (`query`, JVM, median of the warm half of 30)
+
+A query that is the first to make a generic call on a model pays the tables:
+
+| Query | Typed first | Typed after the tables |
+|---|---|---|
+| `EntityIdentifier` filter, navigation, project, sort, limit | 9.2 ms | 1.3 ms |
+| `LegalEntity` filter, derived property, project | 9.9 ms | 0.6 ms |
+| project, groupBy, sort | — | 0.7 ms |
+| graphFetch with serialize | — | 0.3 ms |
+
+In wasm, the typing after the tables costs 0.1-1.6 ms, and the first query with a call costs 15.1 ms.
+
+## Where the body typing goes
+
+**The JVM:** JFR over the typing alone of the kinds that stay (40 rounds). Shares are of all samples.
+- The model's tables (`PureModelContext.implementations`): 21.6%. Of that, `DeclarationTable.of` is 10.6%,
+  `FunctionId.of` 7.4% and `ImplementationTable.build` 9.8%.
+- `GroupByChecker` (the views): 13.1%.
+- `findProperty`: 8.7%.
+- `resolveOverload`: 7.2%.
+- `findClass`, with `ClassCompiler.compile`: 6.8%.
+- The rest is under 3% a method.
+
+**wasm, Node's profiler:** 8 rounds, with `SpecCompiler.compile` as the root (901 ms).
+- `TypeInferenceException.<init>`: 268 ms, 33 ms a round. All of it is `Throwable.fillInStackTrace`, through
+  `takeStackTrace` in JavaScript.
+- `findProperty`: 15%, with `ClassCompiler.compile` 10.6%.
+- `compared` / `doorsOwn`: 6.5%.
+- `TdsDesugars.tdsSchemaDesugars`: 3.6%.
+- `functionCandidates`: 3.5%.
+- `TableReferenceChecker`: 3.4%.
+- The garbage collector: 16.4% of all samples.
+
+**The exceptions** (`JfrExc`, 10 rounds): 2,920 thrown, 292 a round. Half are thrown at `Overloads.checkGenericTyped`
+(the unknown `orElse`), and half at `SpecCompiler.compile`, which wraps each in its frame. No exception is thrown on a
+path that succeeds.
+
+**The association functions** (`prof assoc`, the in-place check's nearest shape), JVM:
+- `TableReferenceChecker`: 18.4%. Each reference builds its row type: `StoreCompiler.tableSchema` builds a
+  `RelationType`, and `TypedTableReference` copies a `LinkedHashMap`.
+- The join condition's own typing (`$s.A->equal($t.B)`): about 5%, about 4-5 µs each.
+
+## The scratch experiment
+
+**Compile errors without a stack trace.** `LegendCompileException.fillInStackTrace()` returned `this`; it was reverted
+afterwards. Two module builds, paired in one process (`tpaired.mjs`), 8 pairs:
+
+| | `main` | no stack |
+|---|---|---|
+| the remaining bodies, wasm | 135.0 ms (min 115.9) | 99.3 ms (min 92.9); faster in 7 of 8 |
+| the model's tables, wasm | 17.0 ms | 15.3 ms; 4 of 8 (unchanged) |
+
+## The errors (`errors`, engine edition)
+
+All 146 failures are one shape: "in function '…$prop$…': unknown function 'orElse' — no function of this name in the
+native or user catalog (unported platform function, or a misspelling)".
+
+The record dump comes from `NewChecker`. Its message "property 'p' of 'C': … (value: " is followed by
+`String.valueOf(key.value())`.
