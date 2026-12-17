@@ -367,6 +367,9 @@ docs/dialect-capability/functions.md	M	generated	generated		regenerated: the Dee
 docs/dialect-capability/matrix.tsv	M	generated	generated		regenerated: the Deephaven column (p2-dialect) and ema's rows (p1-ema)
 docs/records/deephaven-43-reader-2026-12-17/README.md	A	docs	docs		spike 1's numbers on 42.7 and 43.1
 docs/records/deephaven-43-reader-2026-12-17/make-fixtures.py	A	docs	docs		a hand tool: a recorded answer's values as pyarrow reads them
+docs/records/deephaven-corpus-2026-12-17/README.md	A	docs	docs		phase 1's first measurement: what the branch's corpus moves from main, and three ways to land it
+docs/records/deephaven-corpus-2026-12-17/compare.py	A	docs	docs		a hand tool: the generated services of two revisions compared, a service at a time
+docs/records/deephaven-corpus-2026-12-17/tables.py	A	docs	docs		a hand tool: the seeded rows of two revisions compared, a table at a time
 docs/records/deephaven-handoff-2026-12-17.md	A	docs	docs		
 docs/records/deephaven-landing-inventory-2026-12-10.md	A	docs	docs		
 docs/records/deephaven-landing-ledger/UNSURE.md	A	docs	docs		the ledger's least sure rows

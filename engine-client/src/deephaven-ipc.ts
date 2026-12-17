@@ -13,7 +13,7 @@
 // constructor). What is lite's: finding each column's buffers. A layout this does not read is refused by name (a
 // union, a run-end encoded or dictionary-encoded column inside another).
 
-import { DataType, makeData, Message, Vector, type Data, type Dictionary, type Field } from 'apache-arrow';
+import { DataType, makeData, Message, Vector, type Data, type Field } from 'apache-arrow';
 
 import type { ArrowishVector } from './duckdb.ts';
 
@@ -52,13 +52,6 @@ interface Chunk {
   readonly entries: ArrowishVector | null;
 }
 
-/** A dictionary batch's metadata as the library reads it (Message.fbs `DictionaryBatch`). */
-interface DictionaryMetadata {
-  readonly id: number | bigint;
-  readonly isDelta: boolean;
-  readonly data: BatchMetadata;
-}
-
 /** A schema as the library reads it: its fields, and each dictionary's value type by the dictionary's id. */
 interface SchemaRead {
   readonly fields: readonly Field[];
@@ -92,7 +85,7 @@ function described(field: Field, runEndEncoded: boolean): AnswerField {
   const values = runEndEncoded ? field.type.children?.[1] : undefined;
   const held = values ? values.type : field.type;
   // Deephaven writes a run-end encoded column's values dictionary-encoded too (measured on 43.1, 2026-12-17)
-  const type = DataType.isDictionary(held) ? (held as Dictionary).dictionary : held;
+  const type: DataType = DataType.isDictionary(held) ? held.dictionary : held;
   return { name: field.name, type, metadata: field.metadata };
 }
 
@@ -110,7 +103,9 @@ export function deephavenAnswer(stream: Uint8Array): Answer {
       read = schema(metadata);
     } else if (type === RECORD_BATCH) {
       if (read === null) throw new Error('a Deephaven answer holds rows before its schema');
-      const batch = Message.decode(metadata).header() as unknown as BatchMetadata;
+      const message = Message.decode(metadata);
+      if (!message.isRecordBatch()) throw new Error("a Deephaven answer's record batch is not read as one");
+      const batch = message.header();
       const loader = new Loader(batch, aligned(body));
       const runs = read.runs;
       chunks.push(read.fields.map((field, c) => loader.column(field, runs.has(c), dictionaries)));
@@ -118,7 +113,9 @@ export function deephavenAnswer(stream: Uint8Array): Answer {
       numRows += Number(batch.length);
     } else if (type === DICTIONARY_BATCH) {
       if (read === null) throw new Error('a Deephaven answer holds a dictionary before its schema');
-      const sent = Message.decode(metadata).header() as unknown as DictionaryMetadata;
+      const message = Message.decode(metadata);
+      if (!message.isDictionaryBatch()) throw new Error("a Deephaven answer's dictionary batch is not read as one");
+      const sent = message.header();
       const id = Number(sent.id);
       const valueType = read.dictionaries.get(id);
       if (valueType === undefined) throw new Error(`a Deephaven answer holds the dictionary ${id}, which no column of its schema reads`);
@@ -150,7 +147,7 @@ export function deephavenAnswer(stream: Uint8Array): Answer {
  *  place that names it. */
 function rows<T>(chunk: Chunk, decode: (vector: ArrowishVector, place: number) => T, column: string): (T | null)[] {
   const entries = chunk.entries;
-  const decoded = new Map<number, T>();
+  const decoded = new Map<number, { readonly value: T }>();
   const at = (place: number): T | null => {
     if (entries === null) return decode(chunk.values, place);
     const named: unknown = entries.get(place);
@@ -159,8 +156,12 @@ function rows<T>(chunk: Chunk, decode: (vector: ArrowishVector, place: number) =
     if (!(entry >= 0 && entry < chunk.values.length)) {
       throw new Error(`the Deephaven column '${column}' names the entry ${entry} of a dictionary of ${chunk.values.length}`);
     }
-    if (!decoded.has(entry)) decoded.set(entry, decode(chunk.values, entry));
-    return decoded.get(entry) as T;
+    let held = decoded.get(entry);
+    if (held === undefined) {
+      held = { value: decode(chunk.values, entry) };
+      decoded.set(entry, held);
+    }
+    return held.value;
   };
   const out = new Array<T | null>(chunk.length);
   if (chunk.runEnds === null) {
@@ -264,7 +265,9 @@ function schema(metadata: Uint8Array): SchemaRead {
     }
   };
   walk(fieldsAt, true);
-  const read = Message.decode(copy).header() as unknown as Pick<SchemaRead, 'fields' | 'dictionaries'>;
+  const decoded = Message.decode(copy);
+  if (!decoded.isSchema()) throw new Error("a Deephaven answer's schema is not read as one");
+  const read = decoded.header();
   for (const c of runs) {
     const children = read.fields[c]?.type.children ?? [];
     if (children.length !== 2 || !DataType.isInt(children[0]?.type)) {
@@ -299,18 +302,18 @@ class Loader {
    *  children) its runs' ends beside its runs' values; and where the values are dictionary-encoded (laid out as their
    *  places' type), the places beside the dictionary they name, as `dictionaries` holds it now. */
   column(field: Field, runEndEncoded: boolean, dictionaries: ReadonlyMap<number, Vector>): Chunk {
-    const vector = (data: Data): ArrowishVector => new Vector([data]) as unknown as ArrowishVector;
+    const vector = (data: Data): ArrowishVector => new Vector([data]);
     const held = (type: DataType): { values: ArrowishVector; entries: ArrowishVector | null; length: number } => {
       if (!DataType.isDictionary(type)) {
         const data = this.array(type, field.name);
         return { values: vector(data), entries: null, length: data.length };
       }
-      const dictionary = dictionaries.get((type as Dictionary).id);
+      const dictionary = dictionaries.get(type.id);
       if (dictionary === undefined) {
-        throw new Error(`the Deephaven column '${field.name}' reads the dictionary ${(type as Dictionary).id}, which the answer has not sent`);
+        throw new Error(`the Deephaven column '${field.name}' reads the dictionary ${type.id}, which the answer has not sent`);
       }
-      const entries = this.array((type as Dictionary).indices, field.name);
-      return { values: dictionary as unknown as ArrowishVector, entries: vector(entries), length: entries.length };
+      const entries = this.array(type.indices, field.name);
+      return { values: dictionary, entries: vector(entries), length: entries.length };
     };
     if (!runEndEncoded) {
       const { values, entries, length } = held(field.type);
@@ -343,30 +346,44 @@ class Loader {
     const node = this.nextNode(column);
     const length = Number(node.length);
     const nullCount = Number(node.nullCount);
-    const make = (props: Record<string, unknown>): Data =>
-      (makeData as unknown as (p: Record<string, unknown>) => Data)({ type, length, nullCount, ...props });
-    if (DataType.isNull(type)) return make({});
+    // each layout by the library's own constructor for its type (`makeData`), which takes the buffers as the batch
+    // holds them: validity, then offsets where the layout has them, then the values or the children
+    if (DataType.isNull(type)) return makeData({ type, length });
     if (DataType.isDictionary(type) || DataType.isUnion(type)) {
       throw new Error(`the Deephaven column '${column}' is ${String(type)}, a layout the tab does not read`);
     }
     const nullBitmap = this.nextBuffer(column);
+    const own = { length, nullCount, nullBitmap };
     if (DataType.isUtf8(type) || DataType.isBinary(type) || DataType.isLargeUtf8(type) || DataType.isLargeBinary(type)) {
       const valueOffsets = this.nextBuffer(column);
-      return make({ nullBitmap, valueOffsets, data: this.nextBuffer(column) });
+      const data = this.nextBuffer(column);
+      if (DataType.isUtf8(type)) return makeData({ type, ...own, valueOffsets, data });
+      if (DataType.isBinary(type)) return makeData({ type, ...own, valueOffsets, data });
+      if (DataType.isLargeUtf8(type)) return makeData({ type, ...own, valueOffsets, data });
+      return makeData({ type, ...own, valueOffsets, data });
     }
-    if (DataType.isList(type) || DataType.isMap(type)) {
+    if (DataType.isList(type)) {
       const valueOffsets = this.nextBuffer(column);
-      return make({ nullBitmap, valueOffsets, child: this.child(type, 0, column) });
+      return makeData({ type, ...own, valueOffsets, child: this.child(type, 0, column) });
     }
-    if (DataType.isFixedSizeList(type)) return make({ nullBitmap, child: this.child(type, 0, column) });
+    if (DataType.isMap(type)) {
+      const valueOffsets = this.nextBuffer(column);
+      return makeData({ type, ...own, valueOffsets, child: this.child(type, 0, column) });
+    }
+    if (DataType.isFixedSizeList(type)) return makeData({ type, ...own, child: this.child(type, 0, column) });
     if (DataType.isStruct(type)) {
-      return make({ nullBitmap, children: type.children.map((_, i) => this.child(type, i, column)) });
+      return makeData({ type, ...own, children: type.children.map((_, i) => this.child(type, i, column)) });
     }
-    if (DataType.isBool(type) || DataType.isInt(type) || DataType.isFloat(type) || DataType.isDecimal(type)
-        || DataType.isDate(type) || DataType.isTime(type) || DataType.isTimestamp(type) || DataType.isInterval(type)
-        || DataType.isDuration(type) || DataType.isFixedSizeBinary(type)) {
-      return make({ nullBitmap, data: this.nextBuffer(column) });
-    }
+    if (DataType.isBool(type)) return makeData({ type, ...own, data: this.nextBuffer(column) });
+    if (DataType.isInt(type)) return makeData({ type, ...own, data: this.nextBuffer(column) });
+    if (DataType.isFloat(type)) return makeData({ type, ...own, data: this.nextBuffer(column) });
+    if (DataType.isDecimal(type)) return makeData({ type, ...own, data: this.nextBuffer(column) });
+    if (DataType.isDate(type)) return makeData({ type, ...own, data: this.nextBuffer(column) });
+    if (DataType.isTime(type)) return makeData({ type, ...own, data: this.nextBuffer(column) });
+    if (DataType.isTimestamp(type)) return makeData({ type, ...own, data: this.nextBuffer(column) });
+    if (DataType.isInterval(type)) return makeData({ type, ...own, data: this.nextBuffer(column) });
+    if (DataType.isDuration(type)) return makeData({ type, ...own, data: this.nextBuffer(column) });
+    if (DataType.isFixedSizeBinary(type)) return makeData({ type, ...own, data: this.nextBuffer(column) });
     throw new Error(`the Deephaven column '${column}' is ${String(type)}, a layout the tab does not read`);
   }
 
