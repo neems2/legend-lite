@@ -78,12 +78,18 @@ final class MappingPrePass {
         // ledger does, and come after every mapping's own pre-pass error, as the expansion's errors did. A strict
         // build rejects the first in the record's order; a module build poisons a set by id, an association
         // mapping by position.
+        // The records run in include order (the normalizer on demand, step 2a), so each include's verdicts are known
+        // before any mapping that includes it: a strict build rejects an include's own error before anything that
+        // includes it, which so never reads a refused input; a module build's record reads the closure its includes
+        // accepted (their refused sets and association mappings left out, nothing of a walled include), and the
+        // classes so lost are refused in the including mapping in the refusal's words.
         Map<String, ResolvedMapping> out = new LinkedHashMap<>();
-        for (Map.Entry<String, ResolvedMapping> entry : pre.entrySet()) {
-            String name = entry.getKey();
-            ResolvedMapping r = entry.getValue();
+        Map<String, Verdict> verdicts = new HashMap<>();
+        for (String name : includeOrder(pre)) {
+            ResolvedMapping r0 = java.util.Objects.requireNonNull(pre.get(name));
             try {
                 out.put(name, MappingNormalizer.withElement(name, () -> {
+                    ResolvedMapping r = wallSink == null ? r0 : accepted(r0, model, verdicts, wallSink);
                     MappingValidation.Findings found = MappingValidation.record(r, model, pre,
                             java.util.Objects.requireNonNull(validated.get(name)));
                     if (wallSink == null && found.first() != null) {
@@ -94,6 +100,7 @@ final class MappingPrePass {
                     Map<Integer, String> associationReasons = new LinkedHashMap<>();
                     found.associations().forEach((i, e) ->
                             associationReasons.put(i, String.valueOf(e.getMessage())));
+                    verdicts.put(name, new Verdict(reasons, associationReasons));
                     return r.withInvalid(reasons, associationReasons,
                             java.util.Objects.requireNonNull(found.expansionMapping()));
                 }));
@@ -101,7 +108,194 @@ final class MappingPrePass {
                 wall(e, wallSink);
             }
         }
-        return out;
+        // the result in element order, as before
+        Map<String, ResolvedMapping> inOrder = new LinkedHashMap<>();
+        for (String name : pre.keySet()) {
+            ResolvedMapping r = out.get(name);
+            if (r != null) {
+                inOrder.put(name, r);
+            }
+        }
+        return inOrder;
+    }
+
+    /** A mapping's record's verdicts: its refused sets by set id, its refused association mappings by position, each
+     *  with its reason. */
+    private record Verdict(Map<String, String> sets, Map<Integer, String> associations) {
+    }
+
+    /** The pre-passed mappings, each after the mappings it includes (depth-first in include order), else in element
+     *  order. */
+    private static List<String> includeOrder(Map<String, ResolvedMapping> pre) {
+        List<String> order = new ArrayList<>();
+        Set<String> seen = new java.util.HashSet<>();
+        for (String name : pre.keySet()) {
+            visitIncludes(name, pre, seen, order);
+        }
+        return order;
+    }
+
+    private static void visitIncludes(String name, Map<String, ResolvedMapping> pre, Set<String> seen,
+            List<String> order) {
+        if (!seen.add(name)) {
+            return;
+        }
+        ResolvedMapping r = pre.get(name);
+        if (r == null) {
+            return;     // walled in its pre-pass, or no legacy mapping of this build
+        }
+        for (com.legend.model.MappingInclude inc : r.includes()) {
+            visitIncludes(inc.mappingPath(), pre, seen, order);
+        }
+        order.add(name);
+    }
+
+    /**
+     * {@code r} over the closure its includes' records accepted (the normalizer on demand, step 2a: the record hands
+     * the expansion only what it accepted): an include's refused sets and association mappings left out, nothing of a
+     * walled include (nor of what it includes, which reaches {@code r} only through it); with the classes so lost,
+     * each with the first refusal's words, for the expansion to refuse in this mapping where nothing it still sees
+     * maps them; and its direct includes walled whole, which its compiled mapping leaves out. {@code r} itself where
+     * nothing in its closure was refused.
+     */
+    private static ResolvedMapping accepted(ResolvedMapping r, ModelBuilder model, Map<String, Verdict> verdicts,
+            Map<String, String> walls) {
+        MappingClosures closures = MappingClosures.of(model);
+        String fqn = r.qualifiedName();
+        if (nothingRefused(closures.closure(fqn).mappings(), verdicts, walls)) {
+            return r;
+        }
+        // each included mapping's accepted definition, fixed now, when every include's verdict is known
+        Map<String, LegacyMappingDefinition> definitions = new HashMap<>();
+        for (LegacyMappingDefinition m : closures.closure(fqn).mappings()) {
+            definitions.put(m.qualifiedName(), acceptedDefinition(m, verdicts.get(m.qualifiedName()), walls));
+        }
+        MappingClosures.Closure accepted = closures.accepted(fqn, definitions);
+        // what the accepted closure still maps, this mapping's own among it
+        Set<String> classes = new java.util.HashSet<>();
+        Set<String> associations = new java.util.HashSet<>();
+        for (ClassMapping cm : r.classMappings()) {
+            classes.add(cm.className());
+        }
+        for (com.legend.model.AssociationMapping am : r.associationMappings()) {
+            associations.add(associationOf(model, fqn, am));
+        }
+        for (LegacyMappingDefinition m : accepted.mappings()) {
+            for (ClassMapping cm : m.classMappings()) {
+                classes.add(cm.className());
+            }
+            for (com.legend.model.AssociationMapping am : m.associationMappings()) {
+                associations.add(associationOf(model, m.qualifiedName(), am));
+            }
+        }
+        Lost lost = new Lost(classes, associations);
+        lost.walk(closures, model, r.includes(), null, verdicts, walls);
+        Set<String> walledIncludes = new java.util.LinkedHashSet<>();
+        for (com.legend.model.MappingInclude inc : r.includes()) {
+            if (!verdicts.containsKey(inc.mappingPath()) && walls.containsKey(inc.mappingPath())) {
+                walledIncludes.add(inc.mappingPath());
+            }
+        }
+        return r.withAcceptedClosure(accepted, lost.classes, lost.associations, walledIncludes);
+    }
+
+    /** {@code m} as its record accepted it: nothing of a walled mapping; else without its refused sets and association
+     *  mappings; as written where no record judged it (no legacy mapping of this build). */
+    private static LegacyMappingDefinition acceptedDefinition(LegacyMappingDefinition m,
+            @com.legend.base.Nullable Verdict v, Map<String, String> walls) {
+        if (v == null) {
+            return walls.containsKey(m.qualifiedName())
+                    ? new LegacyMappingDefinition(m.qualifiedName(), List.of(), List.of(), List.of(), List.of())
+                    : m;
+        }
+        if (v.sets().isEmpty() && v.associations().isEmpty()) {
+            return m;
+        }
+        List<ClassMapping> sets = new ArrayList<>();
+        for (ClassMapping cm : m.classMappings()) {
+            if (!v.sets().containsKey(ResolvedMapping.idOf(cm))) {
+                sets.add(cm);
+            }
+        }
+        List<com.legend.model.AssociationMapping> associations = new ArrayList<>();
+        for (int i = 0; i < m.associationMappings().size(); i++) {
+            if (!v.associations().containsKey(i)) {
+                associations.add(m.associationMappings().get(i));
+            }
+        }
+        return new LegacyMappingDefinition(m.qualifiedName(), m.includes(), sets, associations,
+                m.enumerationMappings());
+    }
+
+    /** An association mapping's association, by its qualified name where the model has it, else as written. */
+    private static String associationOf(ModelBuilder model, String mappingFqn, com.legend.model.AssociationMapping am) {
+        return AssociationSynthesis.resolveAssociation(model, mappingFqn, am)
+                .map(a -> a.qualifiedName()).orElse(am.associationName());
+    }
+
+    /**
+     * What a mapping's includes would give it that no accepted route still gives it: each class and association,
+     * with its first refusal's words (everything below a walled include in that include's, a refused set or
+     * association mapping in its record's). Depth-first in include order, as the closures walk.
+     */
+    private static final class Lost {
+        private final Set<String> stillClasses;
+        private final Set<String> stillAssociations;
+        final Map<String, String> classes = new LinkedHashMap<>();
+        final Map<String, String> associations = new LinkedHashMap<>();
+        private final Set<String> seen = new java.util.HashSet<>();
+
+        Lost(Set<String> stillClasses, Set<String> stillAssociations) {
+            this.stillClasses = stillClasses;
+            this.stillAssociations = stillAssociations;
+        }
+
+        void walk(MappingClosures closures, ModelBuilder model, List<com.legend.model.MappingInclude> includes,
+                @com.legend.base.Nullable String inherited, Map<String, Verdict> verdicts, Map<String, String> walls) {
+            for (com.legend.model.MappingInclude inc : includes) {
+                String path = inc.mappingPath();
+                java.util.Optional<LegacyMappingDefinition> found = closures.surfaceAt(path);
+                if (found.isEmpty()) {
+                    continue;   // an include of no mapping: its includer's own refusal, not a loss
+                }
+                LegacyMappingDefinition surface = found.get();
+                Verdict v = verdicts.get(path);
+                String below = inherited != null ? inherited
+                        : v == null && walls.containsKey(path)
+                                ? "the included mapping '" + path + "' is refused: " + walls.get(path)
+                                : null;
+                if (!seen.add(below == null ? path : path + " (refused)")) {
+                    continue;
+                }
+                for (ClassMapping cm : surface.classMappings()) {
+                    String why = below != null ? below : v != null ? v.sets().get(ResolvedMapping.idOf(cm)) : null;
+                    if (why != null && !stillClasses.contains(cm.className())) {
+                        classes.putIfAbsent(cm.className(), why);
+                    }
+                }
+                for (int i = 0; i < surface.associationMappings().size(); i++) {
+                    String why = below != null ? below : v != null ? v.associations().get(i) : null;
+                    String association = associationOf(model, path, surface.associationMappings().get(i));
+                    if (why != null && !stillAssociations.contains(association)) {
+                        associations.putIfAbsent(association, why);
+                    }
+                }
+                walk(closures, model, surface.includes(), below, verdicts, walls);
+            }
+        }
+    }
+
+    /** Whether no mapping of {@code closure} was refused anything: then the accepted closure is the surfaces'. */
+    private static boolean nothingRefused(List<LegacyMappingDefinition> closure, Map<String, Verdict> verdicts,
+            Map<String, String> walls) {
+        for (LegacyMappingDefinition m : closure) {
+            Verdict v = verdicts.get(m.qualifiedName());
+            if ((v == null && walls.containsKey(m.qualifiedName()))
+                    || (v != null && (!v.sets().isEmpty() || !v.associations().isEmpty()))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** A mapping's own error: walled under a tolerant build, thrown under a strict one. */

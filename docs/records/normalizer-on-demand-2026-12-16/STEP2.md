@@ -50,6 +50,17 @@ Step 2 lands between that and today, by what the check in place costs.
     check to read; the expansion's own lookups move onto the bindings.
   - With it, #323's fourth audit's should-fix and nits (`ModelBuilder`'s lifecycle javadoc, `mainTableDefOf`'s, the
     record's wording, the raw timing lines).
+  - **Landed in two PRs:** the accepted closure first (with the nits), then bind once. What the first one changed:
+    - Every build runs the records in include order. A strict build reports an include's own error before any error of
+      a mapping that includes it (before: element order), so a mapping's record never reads a refused include.
+    - A module build's record reads its includes' accepted definitions (`MappingClosures.accepted`, fixed when the
+      record runs; the cached surface closures are unchanged). An include walled whole is left out of the compiled
+      mapping. A class or association lost to a refusal is refused in the including mapping, in the refusal's words.
+    - Three internal errors on main become the model's own errors or a working build: an include walled whole
+      (`AssociationSynthesis#1` failed the whole module build); an embedded block on an undeclared class where an
+      association end has no set of its own (the anchor lookup, strict and module builds); a query through an
+      including mapping of a walled include ("includes unknown mapping").
+    - Tests: `MappingRecordTest`'s four step 2a tests, each failing on main.
 - **2b. The check in place, on the compile route:** each relational property mapping's translated expression typed
   against its row (and a navigation's joined row), its type and multiplicity against the property's; each M2M
   transform and filter against its source class; each store join against its two tables, each store filter against

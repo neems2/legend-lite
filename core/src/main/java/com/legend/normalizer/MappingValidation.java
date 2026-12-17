@@ -105,13 +105,35 @@ final class MappingValidation {
             Findings validated) {
         Map<String, ModelException> invalid = new LinkedHashMap<>(validated.sets());
         List<ModelException> inOrder = new ArrayList<>();
-        ResolvedMapping view = MappingReferences.expansionView(r, model);
         Set<String> mapped = MappingLedger.mappedInClosure(r, prePassed);
+        // the sets the view's injection would read and cannot (an embedded block on a class lite does not know, read
+        // anchoring an association's end), refused before the view is computed, by their own check, so the view reads
+        // only sets the record accepts (the normalizer on demand, step 2a); each keeps its place in the order below
+        Map<String, ModelException> unreadable = new LinkedHashMap<>();
+        Map<String, Integer> ownPerClass = new HashMap<>();
+        for (ClassMapping cm : r.raw().classMappings()) {
+            ownPerClass.merge(cm.className(), 1, Integer::sum);
+        }
+        for (ClassMapping cm : r.raw().classMappings()) {
+            if (!invalid.containsKey(ResolvedMapping.idOf(cm)) && unreadableByTheView(cm, model)) {
+                unreadable.put(ResolvedMapping.idOf(cm),
+                        ownCheck(cm, r, model, mapped, aggregateViews(cm, ownPerClass)));
+            }
+        }
+        Map<String, String> unreadableReasons = new LinkedHashMap<>();
+        unreadable.forEach((setId, e) -> unreadableReasons.put(setId, String.valueOf(e.getMessage())));
+        ResolvedMapping view = MappingReferences.expansionView(
+                unreadable.isEmpty() ? r : r.withRefusedSets(unreadableReasons), model);
         Map<String, Integer> setsPerClass = new HashMap<>();
         for (ClassMapping cm : view.classMappings()) {
             setsPerClass.merge(cm.className(), 1, Integer::sum);
         }
         for (ClassMapping cm : view.classMappings()) {
+            ModelException early = unreadable.get(ResolvedMapping.idOf(cm));
+            if (early != null) {
+                keepFirst(invalid, ResolvedMapping.idOf(cm), early, inOrder);
+                continue;
+            }
             if (invalid.containsKey(ResolvedMapping.idOf(cm))) {
                 continue;
             }
@@ -146,6 +168,34 @@ final class MappingValidation {
         // the view these checks read is the one the expansion synthesizes: it rides the record (one view, computed
         // once)
         return new Findings(invalid, invalidAssociations, inOrder.isEmpty() ? null : inOrder.get(0), view.raw());
+    }
+
+    /** Whether the view's injection cannot read {@code cm}: a relational set with an embedded block whose class lite
+     *  does not know (AssociationSynthesis.anchorTableOf reads the class of every such set). */
+    private static boolean unreadableByTheView(ClassMapping cm, ModelBuilder model) {
+        if (!(cm instanceof ClassMapping.Relational rcm)
+                || model.knowledge().hierarchyClass(rcm.className()).isPresent()) {
+            return false;
+        }
+        for (PropertyMapping pm : rcm.propertyMappings()) {
+            if (pm instanceof PropertyMapping.Embedded || pm instanceof PropertyMapping.OtherwiseEmbedded) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** {@code cm}'s own check over the mapping as written, which refuses it (an embedded block's unknown owner at the
+     *  latest): the error the set's check would raise over the view. */
+    private static ModelException ownCheck(ClassMapping cm, ResolvedMapping r, ModelBuilder model, Set<String> mapped,
+            boolean aggregateViews) {
+        try {
+            MappingReferences.checkSet(cm, r, model, mapped, aggregateViews);
+        } catch (ModelException e) {
+            return e;
+        }
+        throw MappingReferences.missedByRecord("set '" + ResolvedMapping.idOf(cm)
+                + "' has an embedded block on a class lite does not know, and its check refuses nothing");
     }
 
     /** A set's first reason, kept; the order a strict build rejects in. */

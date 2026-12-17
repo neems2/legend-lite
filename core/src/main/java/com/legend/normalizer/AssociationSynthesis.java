@@ -60,9 +60,9 @@ final class AssociationSynthesis {
         // top-level normalization injects — hoisting an included owner
         // set into this definition when needed (the hoisted copy shadows
         // the included one for this mapping's synthesis).
-        List<LegacyMappingDefinition> closure = new ArrayList<>();
-        closure.add(md);
-        closure.addAll(MappingClosures.of(model).closure(md.qualifiedName()).mappings());
+        // the record's closure: under a module build, what its includes' records accepted (the normalizer on
+        // demand, step 2a), so an include's refused association mapping is never read here
+        List<LegacyMappingDefinition> closure = pp.closure();
         List<AssociationMapping.Relational> rels = new ArrayList<>();
         for (LegacyMappingDefinition m : closure) {
             for (AssociationMapping am : m.associationMappings()) {
@@ -370,22 +370,28 @@ final class AssociationSynthesis {
     static java.util.Optional<AssociationDefinition> resolveAssociation(
             ModelBuilder model, ResolvedMapping md,
             AssociationMapping am) {
+        return resolveAssociation(model, md.qualifiedName(), am);
+    }
+
+    /** {@code am}'s association, its name read in the scope of the mapping {@code mappingFqn} that writes it. */
+    static java.util.Optional<AssociationDefinition> resolveAssociation(
+            ModelBuilder model, String mappingFqn, AssociationMapping am) {
         String name = am.associationName();
         var direct = model.findAssociation(name);
         if (direct.isPresent() || name.contains("::")) {
             return direct;
         }
-        for (String pkg : model.importsOf(md.qualifiedName()).wildcards()) {
+        for (String pkg : model.importsOf(mappingFqn).wildcards()) {
             var hit = model.findAssociation(pkg + "::" + name);
             if (hit.isPresent()) {
                 return hit;
             }
         }
         // same-package fallback (an unimported sibling)
-        int cut = md.qualifiedName().lastIndexOf("::");
+        int cut = mappingFqn.lastIndexOf("::");
         return cut < 0 ? java.util.Optional.empty()
                 : model.findAssociation(
-                        md.qualifiedName().substring(0, cut) + "::" + name);
+                        mappingFqn.substring(0, cut) + "::" + name);
     }
 
     static @com.legend.base.Nullable FunctionDefinition synthesizeAssociationMapping(ResolvedMapping md,
@@ -722,14 +728,20 @@ final class AssociationSynthesis {
                 if (!(cm instanceof ClassMapping.Relational rcm)) {
                     continue;
                 }
+                if (md.invalidReason(cm) != null) {
+                    // a set the record refused takes no part: its verdict, not this lookup's miss (the normalizer on
+                    // demand, step 2a; an include's refused sets are not in the accepted closure at all)
+                    continue;
+                }
                 for (PropertyMapping pm : rcm.propertyMappings()) {
                     if (!(pm instanceof PropertyMapping.Embedded
                             || pm instanceof PropertyMapping
                                     .OtherwiseEmbedded)) {
                         continue;
                     }
-                    ClassDefinition owner =
-                            model.knowledge().hierarchyClass(rcm.className()).orElseThrow(() -> new IllegalStateException("F7.8: class unresolved at AssociationSynthesis#1 (this default NEVER fired on the corpus census; a miss here is a real model gap): " + rcm.className()));
+                    ClassDefinition owner = model.knowledge().hierarchyClass(rcm.className()).orElseThrow(() ->
+                            MappingReferences.missedByRecord(MappingReferences.embeddedUnknownOwner(
+                                    pm.propertyName(), rcm.className(), m.qualifiedName())));
                     TypeExpression pt = owner == null ? null
                             : model.knowledge().propertyType(owner, pm.propertyName());
                     if (pt instanceof TypeExpression.NameRef nr

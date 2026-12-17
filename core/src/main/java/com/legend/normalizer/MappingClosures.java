@@ -78,6 +78,23 @@ final class MappingClosures {
         return c;
     }
 
+    /**
+     * {@code mappingFqn}'s closure over the definitions its includes' records accepted (the normalizer on demand, step
+     * 2a: the record hands the expansion only what it accepted): {@code accepted} holds each included mapping's
+     * accepted definition, fixed when the record ran; a mapping it does not hold (the mapping itself) reads its
+     * surface. Never cached here: the cached {@link #closure} stays the surfaces', which the pre-pass and a strict
+     * build read.
+     */
+    Closure accepted(String mappingFqn, Map<String, LegacyMappingDefinition> accepted) {
+        Map<String, LegacyMappingDefinition> fixed = java.util.Collections.unmodifiableMap(new HashMap<>(accepted));
+        return new Closure(mappingFqn, path -> Optional.ofNullable(fixed.get(path)).or(() -> surfaceOf(path)));
+    }
+
+    /** The surface of the mapping at {@code path}, as the closures read it. */
+    Optional<LegacyMappingDefinition> surfaceAt(String path) {
+        return surfaceOf(path);
+    }
+
     /** The SURFACE of the authored mapping: itself plus the identity
      * {@link ClassMapping.Relational} ({@code sourceUrl} set) for every
      * class a runtime's JSON connection binds through it, unless the
@@ -140,12 +157,26 @@ final class MappingClosures {
         private @com.legend.base.Nullable Map<String, List<ClassMapping.Relational>> relationalSets;
         private final Map<String, Map<String, List<PropertyMapping.Join>>> pairEntries = new HashMap<>();
 
+        /** How this closure reads a mapping's definition: the surface, or, for a record's accepted closure, the
+         *  definition the record accepted (its refused sets and association mappings left out, nothing of a refused
+         *  mapping): {@link MappingClosures#accepted}. */
+        private final java.util.function.Function<String, Optional<LegacyMappingDefinition>> surfaces;
+
         private Closure(String fqn) {
+            this(fqn, MappingClosures.this::surfaceOf);
+        }
+
+        private Closure(String fqn, java.util.function.Function<String, Optional<LegacyMappingDefinition>> surfaces) {
             this.fqn = fqn;
+            this.surfaces = surfaces;
+        }
+
+        private Optional<LegacyMappingDefinition> look(String path) {
+            return surfaces.apply(path);
         }
 
         private List<MappingInclude> includes() {
-            return surfaceOf(fqn).map(LegacyMappingDefinition::includes).orElse(List.of());
+            return look(fqn).map(LegacyMappingDefinition::includes).orElse(List.of());
         }
 
         /** The included mappings, depth-first in include order, each once
@@ -157,7 +188,7 @@ final class MappingClosures {
                 Set<String> seen = new HashSet<>();
                 seen.add(fqn);
                 for (MappingInclude inc : includes()) {
-                    surfaceOf(inc.mappingPath()).ifPresent(m -> walkMappings(m, out, seen));
+                    look(inc.mappingPath()).ifPresent(m -> walkMappings(m, out, seen));
                 }
                 known = List.copyOf(out);
                 mappings = known;
@@ -172,7 +203,7 @@ final class MappingClosures {
             }
             out.add(md);
             for (MappingInclude inc : md.includes()) {
-                surfaceOf(inc.mappingPath()).ifPresent(m -> walkMappings(m, out, seen));
+                look(inc.mappingPath()).ifPresent(m -> walkMappings(m, out, seen));
             }
         }
 
@@ -214,7 +245,7 @@ final class MappingClosures {
                 if (!seen.add(inc.mappingPath())) {
                     continue;
                 }
-                LegacyMappingDefinition included = surfaceOf(inc.mappingPath()).orElseThrow(
+                LegacyMappingDefinition included = look(inc.mappingPath()).orElseThrow(
                         () -> missingMapping(inc.mappingPath()));
                 Map<String, ClassMapping> local = new LinkedHashMap<>();
                 walkSets(included.includes(), local, seen);
@@ -239,7 +270,7 @@ final class MappingClosures {
                 Map<String, ClassMapping.Inheritance> outI = new LinkedHashMap<>();
                 for (MappingInclude inc : includes()) {
                     Map<String, ClassMapping.Union> o = out;
-                    surfaceOf(inc.mappingPath()).ifPresent(m -> walkOps(m, o, outI));
+                    look(inc.mappingPath()).ifPresent(m -> walkOps(m, o, outI));
                 }
                 unions = out;
                 inheritances = outI;
@@ -257,7 +288,7 @@ final class MappingClosures {
         private void walkOps(LegacyMappingDefinition md, Map<String, ClassMapping.Union> out,
                 Map<String, ClassMapping.Inheritance> outI) {
             for (MappingInclude inc : md.includes()) {
-                surfaceOf(inc.mappingPath()).ifPresent(m -> walkOps(m, out, outI));
+                look(inc.mappingPath()).ifPresent(m -> walkOps(m, out, outI));
             }
             for (ClassMapping cm : md.classMappings()) {
                 if (cm instanceof ClassMapping.Union u) {
@@ -286,7 +317,7 @@ final class MappingClosures {
             if (!seen.add(mappingFqn)) {
                 return;
             }
-            LegacyMappingDefinition md = surfaceOf(mappingFqn).orElseThrow(() -> missingMapping(mappingFqn));
+            LegacyMappingDefinition md = look(mappingFqn).orElseThrow(() -> missingMapping(mappingFqn));
             for (MappingInclude inc : md.includes()) {
                 walkIds(inc.mappingPath(), owner, first, dups, seen);
             }
@@ -317,7 +348,7 @@ final class MappingClosures {
                 for (MappingInclude inc : includes()) {
                     if (seen.add(inc.mappingPath())) {
                         LinkedHashMap<String, ClassMapping> o = out;
-                        surfaceOf(inc.mappingPath()).ifPresent(m -> walkRoots(m, o, seen));
+                        look(inc.mappingPath()).ifPresent(m -> walkRoots(m, o, seen));
                     }
                 }
                 roots = out;
@@ -329,7 +360,7 @@ final class MappingClosures {
                 Set<String> seen) {
             for (MappingInclude inc : md.includes()) {
                 if (seen.add(inc.mappingPath())) {
-                    surfaceOf(inc.mappingPath()).ifPresent(m -> walkRoots(m, out, seen));
+                    look(inc.mappingPath()).ifPresent(m -> walkRoots(m, out, seen));
                 }
             }
             ownRoots(md, out);
@@ -358,7 +389,7 @@ final class MappingClosures {
                 List<EnumerationMapping> out = new ArrayList<>();
                 Set<String> seen = new HashSet<>();
                 seen.add(fqn);
-                surfaceOf(fqn).ifPresent(m -> walkEnums(m, out, seen));
+                look(fqn).ifPresent(m -> walkEnums(m, out, seen));
                 e = List.copyOf(out);
                 enums = e;
             }
@@ -380,7 +411,7 @@ final class MappingClosures {
                     continue;
                 }
                 String includedPath = path;
-                LegacyMappingDefinition included = surfaceOf(includedPath).orElseThrow(() -> missingMapping(includedPath));
+                LegacyMappingDefinition included = look(includedPath).orElseThrow(() -> missingMapping(includedPath));
                 out.addAll(included.enumerationMappings());
                 walkEnums(included, out, seen);
             }
@@ -397,7 +428,7 @@ final class MappingClosures {
                 Set<String> seen = new HashSet<>();
                 seen.add(fqn);
                 for (MappingInclude inc : includes()) {
-                    surfaceOf(inc.mappingPath()).ifPresent(m -> walkPairs(m, classFqn, out, seen));
+                    look(inc.mappingPath()).ifPresent(m -> walkPairs(m, classFqn, out, seen));
                 }
                 out.replaceAll((k, v) -> List.copyOf(v));
                 hit = java.util.Collections.unmodifiableMap(out);
@@ -413,7 +444,7 @@ final class MappingClosures {
             }
             ownPairs(md, classFqn, out);
             for (MappingInclude inc : md.includes()) {
-                surfaceOf(inc.mappingPath()).ifPresent(m -> walkPairs(m, classFqn, out, seen));
+                look(inc.mappingPath()).ifPresent(m -> walkPairs(m, classFqn, out, seen));
             }
         }
 
