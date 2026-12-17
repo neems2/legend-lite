@@ -31,8 +31,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <ul>
  *   <li>a function the check types is the function the expansion writes, equal record for record: the check reads the
  *       mapping's code through the expansion's own synthesis, never a translation of its own;</li>
- *   <li>a function the check leaves out types clean, no property refused: it holds no code the typer can refuse, so
- *       the compile route lost no error by leaving it out.</li>
+ *   <li>the function of a set the check types by its join chains alone types clean, no property refused (but a call
+ *       lite does not know, refused at use on every route): it holds no other code the typer can refuse, so the
+ *       compile route lost no error by typing its chains alone.</li>
  * </ul>
  */
 class MappingCodeInPlaceGuardTest {
@@ -70,10 +71,17 @@ class MappingCodeInPlaceGuardTest {
                 try {
                     CompiledFunction typed = specs.compile(ctx.signatureOf(f));
                     for (TypedRefusal refused : TypedRefusal.in(typed.body())) {
-                        unclean.add(f.qualifiedName() + ": " + refused.error().getMessage());
+                        if (!refused.unsupported()) {
+                            unclean.add(f.qualifiedName() + ": " + refused.error().getMessage());
+                        }
                     }
                 } catch (RuntimeException e) {
-                    unclean.add(f.qualifiedName() + ": " + e.getMessage());
+                    // a call lite does not know, or what it cannot type yet, is refused at use on every route: no
+                    // compile error to lose
+                    if (!com.legend.error.UnknownFunctionException.in(e)
+                            && !(e instanceof com.legend.error.NotImplementedException)) {
+                        unclean.add(f.qualifiedName() + ": " + e.getMessage());
+                    }
                 }
             }
         }

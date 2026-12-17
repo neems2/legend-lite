@@ -324,16 +324,18 @@ public final class MappingNormalizer {
         public Checked check() {
             MappingLedger ledger = new MappingLedger(MappingLedger.mappedInClosure(pp, resolved));
             List<FunctionDefinition> functions;
+            Set<String> typedFilters = new HashSet<>();
             try {
-                functions = withElement(pp.qualifiedName(), () -> checkedFunctions(pp, model, ledger));
+                functions = withElement(pp.qualifiedName(), () -> checkedFunctions(pp, model, ledger, typedFilters));
             } catch (ModelException e) {
-                return new Checked(List.of(), e.element() != null ? e : ModelException.attributed(e, pp.qualifiedName()));
+                return new Checked(List.of(), Set.of(),
+                        e.element() != null ? e : ModelException.attributed(e, pp.qualifiedName()));
             }
             RuntimeException failure = strict && !ledger.strictErrors.isEmpty() ? ledger.strictErrors.get(0) : null;
             if (failure instanceof ModelException e && e.element() == null) {
                 failure = ModelException.attributed(e, pp.qualifiedName());
             }
-            return new Checked(names == null ? functions : names.resolve(functions), failure);
+            return new Checked(names == null ? functions : names.resolve(functions), typedFilters, failure);
         }
 
         Written write() {
@@ -596,28 +598,41 @@ public final class MappingNormalizer {
     }
 
     /**
-     * The functions {@link #normalizeMapping} writes for {@code pp}'s sets that carry code the typer can refuse
-     * ({@link MappingCodeInPlace#carriesCode}) and for its associations, each written as it writes it -- the same
-     * view of the record, the same name for each set's function, the same synthesis -- for the compile route's check
-     * in place (the normalizer on demand, step 2b). A set or an association the record refused, or lite cannot expand
-     * yet, is left out, as the expansion poisons it; a model error is recorded on {@code ledger}, as the expansion
-     * records it.
+     * What the compile route's check in place types of {@code pp} (the normalizer on demand, step 2b): for each set
+     * {@link MappingCodeInPlace#setCheck} types whole, the function {@link #normalizeMapping} writes for it, as it
+     * writes it -- the same view of the record, the same name, the same synthesis -- the store filters those sets read
+     * into {@code typedFilters}; for each other set, its join chains' pieces ({@link MappingCodeInPlace#chainPieces});
+     * and each association's function. A set or an association the record refused, or lite cannot expand yet, is left
+     * out, as the expansion poisons it; a model error is recorded on {@code ledger}, as the expansion records it.
      */
     private static List<FunctionDefinition> checkedFunctions(ResolvedMapping pp, ModelBuilder model,
-            MappingLedger ledger) {
+            MappingLedger ledger, Set<String> typedFilters) {
         ResolvedMapping md = pp.expansionView();
         Map<String, Long> mappingsPerClass = new HashMap<>();
         for (ClassMapping cm : md.classMappings()) {
             mappingsPerClass.merge(cm.className(), 1L, Long::sum);
         }
         List<FunctionDefinition> out = new ArrayList<>();
+        Set<String> chains = new HashSet<>();
         for (ClassMapping cm : md.classMappings()) {
-            if (!MappingCodeInPlace.carriesCode(cm, model) || pp.invalidReason(cm) != null) {
+            if (pp.invalidReason(cm) != null) {
                 continue;
             }
             boolean setDiscriminated = java.util.Objects.requireNonNull(mappingsPerClass.get(cm.className())) > 1
                     && !cm.root();
             try {
+                if (MappingCodeInPlace.setCheck(cm, md, model) == MappingCodeInPlace.SetCheck.CHAINS) {
+                    if (cm instanceof ClassMapping.Relational r) {
+                        out.addAll(MappingCodeInPlace.chainPieces(r, md, model, ledger, chains));
+                    }
+                    continue;
+                }
+                if (cm instanceof ClassMapping.Relational r && r.filter() != null && r.mainTable() != null) {
+                    typedFilters.add(MappingCodeInPlace.filterKey(switch (r.filter()) {
+                        case FilterMapping.Direct d -> d.filter();
+                        case FilterMapping.JoinMediated j -> j.filter();
+                    }, r.mainTable().database()));
+                }
                 out.add(synthesizeClassMapping(md, cm, model, setDiscriminated, ledger));
                 if (!setDiscriminated && cm instanceof ClassMapping.Relational aggMain
                         && aggMain.aggregation() != null) {

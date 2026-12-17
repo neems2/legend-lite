@@ -214,6 +214,7 @@ public record FunctionDefinition(
                 case PRE        -> "pre-condition '" + memberName + "' of " + ownerFqn;
                 case POST       -> "post-condition '" + memberName + "' of " + ownerFqn;
                 case FILTER     -> "filter '" + memberName + "' of " + ownerFqn;
+                case JOIN       -> "join chain '" + memberName + "' of " + ownerFqn;
             };
         }
     }

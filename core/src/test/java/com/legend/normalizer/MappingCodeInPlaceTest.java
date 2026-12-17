@@ -94,11 +94,13 @@ class MappingCodeInPlaceTest {
     }
 
     @Test
-    @DisplayName("every error the compile route found when it typed every set's function, it finds, in the same words")
+    @DisplayName("every error the compile route found when it typed every set's function, it finds, a join's at the join")
     void theCompileRouteFindsWhatTypingEverySetFound() {
         // each model and the compile route's one failure when it typed every mapping's functions (main at 8bc16670,
         // run 2026-12-17): the set's own code, its joins' conditions, its filter's, its group's keys, its local
-        // properties, a join's terminal, every set of a class, an association's join (PR #334's first audit)
+        // properties, a join's terminal, every set of a class, an association's join (PR #334's first audit). The
+        // same words, but a join's condition read by a set typed by its chains alone, named at the join chain it is
+        // in, once per table it is read from
         String[][] cases = {
             {sets("*w::Person[p1] : Relational { ~mainTable [w::DB] PERSON name: plus([w::DB] PERSON.AGE, 1) }"
                     + " w::Person[p2] : Relational { ~mainTable [w::DB] PERSON name: [w::DB] PERSON.NAME }"),
@@ -117,9 +119,12 @@ class MappingCodeInPlaceTest {
                 "in function 'w::M$class$w::Person': no overload of 'meta::pure::functions::string::plus'"},
             {person("name: [w::DB] PERSON.NAME, firm: [w::DB] @PersonFirm").replace(
                     "Join PersonFirm(PERSON.FIRM_ID = FIRM.ID)", "Join PersonFirm(PERSON.FIRM_ID = FIRM.ID and PERSON.NAME)"),
-                "in function 'w::M$class$w::Person': in call to 'meta::pure::functions::collection::and', argument 2:"
-                        + " expected Boolean, got String"},
+                "in function 'w::DB$join$PERSON@PersonFirm>w::Firm': in call to 'meta::pure::functions::collection::and',"
+                        + " argument 2: expected Boolean, got String"},
             {person("name: [w::DB] PERSON.NAME, firm: [w::DB] @PersonFirm").replace(
+                    "Join PersonFirm(PERSON.FIRM_ID = FIRM.ID)", "Join PersonFirm(plus(PERSON.NAME, 1) = FIRM.ID)"),
+                "in function 'w::DB$join$PERSON@PersonFirm>w::Firm': no overload of 'meta::pure::functions::string::plus'"},
+            {person("name: concat([w::DB] PERSON.NAME, 'x'), firm: [w::DB] @PersonFirm").replace(
                     "Join PersonFirm(PERSON.FIRM_ID = FIRM.ID)", "Join PersonFirm(plus(PERSON.NAME, 1) = FIRM.ID)"),
                 "in function 'w::M$class$w::Person': no overload of 'meta::pure::functions::string::plus'"},
             {RELATIONAL.replace("Join PersonFirm(PERSON.FIRM_ID = FIRM.ID)",
@@ -135,6 +140,12 @@ class MappingCodeInPlaceTest {
                 "in function 'w::M$class$w::Person': no overload of 'meta::pure::functions::string::plus'"},
             {person("name: [w::DB] PERSON.NAME, kind: [w::DB] PERSON.K"),
                 "in function 'w::M$class$w::Person': property 'kind' of 'w::Person': expected w::Kind, got String"},
+            // a column decoded by another enumeration's mapping: the set's function is typed, so found
+            {person("name: [w::DB] PERSON.NAME, kind: EnumerationMapping OM: [w::DB] PERSON.K")
+                    .replace("Enum w::Kind { A, B }", "Enum w::Kind { A, B } Enum w::Other { X }")
+                    .replace("w::Kind : EnumerationMapping KM { A: 'a', B: 'b' }",
+                            "w::Kind : EnumerationMapping KM { A: 'a', B: 'b' } w::Other : EnumerationMapping OM { X: 'x' }"),
+                "in function 'w::M$class$w::Person': property 'kind' of 'w::Person': expected w::Kind, got w::Other"},
         };
         for (String[] c : cases) {
             List<String> failures = compileRoute(c[0]);
@@ -210,18 +221,20 @@ class MappingCodeInPlaceTest {
     }
 
     @Test
-    @DisplayName("a database filter's condition is typed: in its store when no set reads it, else in the set's function")
+    @DisplayName("a database filter's condition is typed once: in the function of a set whose function is typed, else in its store")
     void aFilterIsTypedInPlace() {
         String notBoolean = RELATIONAL.replace("Filter IsX(PERSON.NAME = 'x')", "Filter IsX(PERSON.NAME)");
         List<String> failures = compileRoute(notBoolean);
         assertEquals(1, failures.size(), failures.toString());
         assertTrue(failures.get(0).contains("in function 'w::DB$filter$IsX': expected Boolean, got String"),
                 failures.toString());
-        // the same filter, read by a set: one failure, where the set's function types it (as when every set's
-        // function was typed)
+        // the same filter, read by a set of columns: one failure, the filter's own, its set typed by its chains
+        assertEquals(failures, compileRoute(notBoolean.replace("~mainTable [w::DB] PERSON",
+                "~filter [w::DB] IsX ~mainTable [w::DB] PERSON")));
+        // read by a set whose function is typed (a formula): one failure, where that function types it
         assertEquals(List.of("in function 'w::M$class$w::Person': expected Boolean, got String"),
-                compileRoute(notBoolean.replace("~mainTable [w::DB] PERSON",
-                        "~filter [w::DB] IsX ~mainTable [w::DB] PERSON")));
+                compileRoute(notBoolean.replace("~mainTable [w::DB] PERSON name: [w::DB] PERSON.NAME",
+                        "~filter [w::DB] IsX ~mainTable [w::DB] PERSON name: concat([w::DB] PERSON.NAME, 'x')")));
         // a Boolean filter, used or not, compiles
         assertEquals(List.of(), compileRoute(RELATIONAL));
         assertEquals(List.of(), compileRoute(RELATIONAL.replace("~mainTable [w::DB] PERSON",

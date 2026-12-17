@@ -89,6 +89,12 @@ public final class SynthFqn {
         return hatFqn(dbFqn, SynthHat.FILTER, filterName);
     }
 
+    /** {@code <db>$join$<table>@<join>[><join>...][><target>]}: a join chain's conditions from a table (to a class or
+     *  set, for a navigation), the check in place's piece (never indexed). */
+    public static String joinChain(String dbFqn, String member) {
+        return hatFqn(dbFqn, SynthHat.JOIN, member);
+    }
+
     public static String mappingClass(String mappingFqn, String classFqn) {
         return hatFqn(mappingFqn, SynthHat.CLASS, classFqn);
     }

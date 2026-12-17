@@ -41,7 +41,10 @@ public enum SynthHat {
     POST,
     /** A database FILTER's condition over its table's row, typed where the store writes it and never indexed: the
      *  compile check's piece {@code <db>$filter$<name>} (the normalizer on demand, step 2, the check in place). */
-    FILTER;
+    FILTER,
+    /** A database JOIN chain's conditions from a table a mapping's set reads it from, typed where the store writes
+     *  them and never indexed: the compile route's check in place (the normalizer on demand, step 2b). */
+    JOIN;
 
     /** The lowercase {@code $}-sigil segment for this hat (e.g. {@code CLASS -> "class"}). */
     public String segment() {

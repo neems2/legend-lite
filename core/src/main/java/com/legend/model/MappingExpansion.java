@@ -49,20 +49,23 @@ public interface MappingExpansion {
 
     /**
      * The mapping's code for the compile route to type (the check in place, the normalizer on demand's step 2b,
-     * {@code docs/designs/2026-12-16-normalizer-on-demand.md}): the functions {@link #expand} writes for the sets whose
-     * code the typer can refuse, and for the associations, written as it writes them, for the check alone -- never
-     * indexed, and expanding nothing. A set whose every property is a column of its own table read as a platform
-     * primitive is left out: its function holds no code the typer can refuse ({@code normalizer.MappingCodeInPlace}),
-     * as a union's or an inheritance's, which compose their members, checked as sets of their own. A set or an
-     * association lite cannot expand yet is left out too: a gap, refused when a query needs it.
+     * {@code docs/designs/2026-12-16-normalizer-on-demand.md}): for each set whose code the typer can refuse beyond its
+     * joins' conditions and its table's filter, the function {@link #expand} writes for it, as it writes it; for each
+     * other set, its join chains' conditions from its table, each written as the set's function writes them
+     * ({@code normalizer.MappingCodeInPlace#setCheck}); and each association's function -- for the check alone, never
+     * indexed, and expanding nothing. A set or an association lite cannot expand yet is left out: a gap, refused when a
+     * query needs it.
      */
     Checked check();
 
-    /** What the check reads: the functions to type, and the model error writing them raised, if one did (the
-     *  expansion's first, as a strict build's expansion raises it). */
-    record Checked(List<FunctionDefinition> functions, @com.legend.base.Nullable RuntimeException failure) {
+    /** What the check reads: the functions to type; the store filters the sets it types read, as {@code db.name}
+     *  (typed in those sets' functions, so never again in their store); and the model error writing them raised, if
+     *  one did (the expansion's first, as a strict build's expansion raises it). */
+    record Checked(List<FunctionDefinition> functions, java.util.Set<String> typedFilters,
+            @com.legend.base.Nullable RuntimeException failure) {
         public Checked {
             functions = List.copyOf(functions);
+            typedFilters = java.util.Set.copyOf(typedFilters);
         }
     }
 }
