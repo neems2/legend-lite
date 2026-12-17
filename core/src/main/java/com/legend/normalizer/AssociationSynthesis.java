@@ -60,13 +60,14 @@ final class AssociationSynthesis {
         // top-level normalization injects — hoisting an included owner
         // set into this definition when needed (the hoisted copy shadows
         // the included one for this mapping's synthesis).
-        // the record's closure: under a module build, what its includes' records accepted (the normalizer on
-        // demand, step 2a), so an include's refused association mapping is never read here
         List<LegacyMappingDefinition> closure = pp.closure();
         List<AssociationMapping.Relational> rels = new ArrayList<>();
         for (LegacyMappingDefinition m : closure) {
-            for (AssociationMapping am : m.associationMappings()) {
-                if (am instanceof AssociationMapping.Relational r) {
+            List<AssociationMapping> ams = m.associationMappings();
+            for (int i = 0; i < ams.size(); i++) {
+                // an include's association mapping its record refused, or a walled include's, takes no part (the
+                // normalizer on demand, step 2a: the record's verdict, IncludedRefusals)
+                if (ams.get(i) instanceof AssociationMapping.Relational r && pp.refusals().inView(m.qualifiedName(), i)) {
                     rels.add(r);
                 }
             }
@@ -728,9 +729,9 @@ final class AssociationSynthesis {
                 if (!(cm instanceof ClassMapping.Relational rcm)) {
                     continue;
                 }
-                if (md.invalidReason(cm) != null) {
-                    // a set the record refused takes no part: its verdict, not this lookup's miss (the normalizer on
-                    // demand, step 2a; an include's refused sets are not in the accepted closure at all)
+                if (md.classUnknown(rcm.className())) {
+                    // a set of a class lite does not know anchors nothing: the record's binding of its class, read
+                    // here at record time and at expansion alike (the normalizer on demand, step 2a)
                     continue;
                 }
                 for (PropertyMapping pm : rcm.propertyMappings()) {

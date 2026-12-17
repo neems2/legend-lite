@@ -562,14 +562,16 @@ public final class MappingNormalizer {
                                 .orElse(am.associationName()), fn.qualifiedName()));
             }
         }
-        // a class or association an include would give this mapping, lost to an include's refusal (nothing the
-        // mapping still sees maps it), is refused here in that refusal's words; an include walled whole gives nothing
-        // and is left out (the normalizer on demand, step 2a: the record hands the expansion only what it accepted)
-        pp.lostClasses().forEach((classFqn, reason) -> ledger.poison(new PoisonKey.ForClass(classFqn), reason));
-        pp.lostAssociations().forEach((association, reason) ->
+        // a class or association an include would give this mapping, lost to an include's refusal (no set or
+        // association mapping this mapping can still read gives it), is refused here in that refusal's words; an
+        // include walled whole has no compiled mapping and is left out (the normalizer on demand, step 2a: the
+        // record's verdicts on the includes, IncludedRefusals)
+        IncludedRefusals refused = pp.refusals();
+        refused.lostClasses().forEach((classFqn, reason) -> ledger.poison(new PoisonKey.ForClass(classFqn), reason));
+        refused.lostAssociations().forEach((association, reason) ->
                 ledger.poison(new PoisonKey.ForAssociation(association), reason));
-        List<com.legend.model.MappingInclude> includes = pp.walledIncludes().isEmpty() ? md.includes()
-                : md.includes().stream().filter(inc -> !pp.walledIncludes().contains(inc.mappingPath())).toList();
+        List<com.legend.model.MappingInclude> includes = refused.walledIncludes().isEmpty() ? md.includes()
+                : md.includes().stream().filter(inc -> !refused.walledIncludes().contains(inc.mappingPath())).toList();
         // includes survive the rewrite unchanged — one shared MappingInclude type.
         // Enumeration mappings are FLATTENED here (own + includes',
         // transitively): the fact rides the compiled artifact, so no

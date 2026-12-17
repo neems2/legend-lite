@@ -47,15 +47,12 @@ final class ResolvedMapping {
      *  routed association ends injected as class-typed join property mappings, included sets hoisted with them
      *  ({@link MappingReferences#expansionView}). Null until the record is written. */
     private final @com.legend.base.Nullable LegacyMappingDefinition expansionMapping;
-    /** The classes this mapping's includes would give it that a refusal took away (the normalizer on demand, step
-     *  2a: its closure, {@link #closure}, is then the one its includes' records accepted, and nothing it sees still
-     *  maps them), each with the first refusal's words, in which the expansion refuses them in this mapping. Empty
-     *  under a strict build. */
-    private final Map<String, String> lostClasses;
-    /** The associations a refusal took from this mapping's includes, the same way (step 2a). */
-    private final Map<String, String> lostAssociations;
-    /** This mapping's direct includes walled whole, which its compiled mapping leaves out (step 2a). */
-    private final Set<String> walledIncludes;
+    /** What this mapping's includes' records refused, as this mapping reads it (the normalizer on demand, step 2a):
+     *  {@link IncludedRefusals#NONE} under a strict build, which rejects an include's own error first. */
+    private final IncludedRefusals refusals;
+    /** The classes of this mapping's sets and its includes' that lite does not know: the record binds them to no
+     *  class, and the anchor walk reads none of their sets (step 2a). */
+    private final Set<String> unknownClasses;
     /** The lifted view bodies (E.5, LiftedViews) every view-expansion site of
      * this mapping reads — an input of the phase, never recomputed here. */
     private final LiftedViews views;
@@ -71,20 +68,19 @@ final class ResolvedMapping {
     ResolvedMapping(LegacyMappingDefinition md, LegacyMappingDefinition surface,
             Map<String, MappingDefinition.ClassBinding.DeclaredKeys> declaredKeys,
             Map<String, String> invalid, MappingClosures.Closure closure, LiftedViews views) {
-        this(md, surface, declaredKeys, invalid, Map.of(), null, closure, Map.of(), Map.of(), Set.of(), views);
+        this(md, surface, declaredKeys, invalid, Map.of(), null, closure, IncludedRefusals.NONE, Set.of(), views);
     }
 
     private ResolvedMapping(LegacyMappingDefinition md, LegacyMappingDefinition surface,
             Map<String, MappingDefinition.ClassBinding.DeclaredKeys> declaredKeys,
             Map<String, String> invalid, Map<Integer, String> invalidAssociations,
             @com.legend.base.Nullable LegacyMappingDefinition expansionMapping,
-            MappingClosures.Closure closure, Map<String, String> lostClasses,
-            Map<String, String> lostAssociations, Set<String> walledIncludes, LiftedViews views) {
+            MappingClosures.Closure closure, IncludedRefusals refusals, Set<String> unknownClasses,
+            LiftedViews views) {
         this.md = md;
         this.closure = closure;
-        this.lostClasses = lostClasses;
-        this.lostAssociations = lostAssociations;
-        this.walledIncludes = walledIncludes;
+        this.refusals = refusals;
+        this.unknownClasses = unknownClasses;
         this.surface = surface;
         this.declaredKeys = declaredKeys;
         this.invalid = invalid;
@@ -110,41 +106,30 @@ final class ResolvedMapping {
      * multi-hop injection). */
     ResolvedMapping withMapping(LegacyMappingDefinition rewritten) {
         return new ResolvedMapping(rewritten, surface, declaredKeys, invalid, invalidAssociations, expansionMapping,
-                closure, lostClasses, lostAssociations, walledIncludes, views);
+                closure, refusals, unknownClasses, views);
     }
 
-    /** The same record over the closure its includes' records accepted ({@link MappingClosures#accepted}), with the
-     *  classes a refusal took away and why, and its includes walled whole (the normalizer on demand, step 2a). */
-    ResolvedMapping withAcceptedClosure(MappingClosures.Closure accepted, Map<String, String> lostClasses,
-            Map<String, String> lostAssociations, Set<String> walled) {
-        return new ResolvedMapping(md, surface, declaredKeys, invalid, invalidAssociations, expansionMapping, accepted,
-                java.util.Collections.unmodifiableMap(new LinkedHashMap<>(lostClasses)),
-                java.util.Collections.unmodifiableMap(new LinkedHashMap<>(lostAssociations)),
-                java.util.Collections.unmodifiableSet(new LinkedHashSet<>(walled)), views);
+    /** The same record reading what its includes' records refused (the normalizer on demand, step 2a). */
+    ResolvedMapping withIncludedRefusals(IncludedRefusals refused) {
+        return new ResolvedMapping(md, surface, declaredKeys, invalid, invalidAssociations, expansionMapping, closure,
+                refused, unknownClasses, views);
     }
 
-    /** This mapping's direct includes walled whole, with nothing to give it. */
-    Set<String> walledIncludes() {
-        return walledIncludes;
+    /** The same record with the classes of its closure's sets that lite does not know (step 2a). */
+    ResolvedMapping withUnknownClasses(Set<String> unknown) {
+        return new ResolvedMapping(md, surface, declaredKeys, invalid, invalidAssociations, expansionMapping, closure,
+                refusals, java.util.Collections.unmodifiableSet(new LinkedHashSet<>(unknown)), views);
     }
 
-    /** The same record with {@code refusedSets} (by set id) refused before its view is computed: the sets the view's
-     *  injection could not read (the normalizer on demand, step 2a). */
-    ResolvedMapping withRefusedSets(Map<String, String> refusedSets) {
-        Map<String, String> all = new LinkedHashMap<>(invalid);
-        refusedSets.forEach(all::putIfAbsent);
-        return new ResolvedMapping(md, surface, declaredKeys, all, invalidAssociations, expansionMapping, closure,
-                lostClasses, lostAssociations, walledIncludes, views);
+    /** What this mapping's includes' records refused, as this mapping reads it. */
+    IncludedRefusals refusals() {
+        return refusals;
     }
 
-    /** The classes a refusal took from this mapping's includes, each with the first refusal's words. */
-    Map<String, String> lostClasses() {
-        return lostClasses;
-    }
-
-    /** The associations a refusal took from this mapping's includes, each with the first refusal's words. */
-    Map<String, String> lostAssociations() {
-        return lostAssociations;
+    /** Whether lite knows no class {@code classFqn}, a set's class in this mapping's closure: the record's binding of
+     *  it, read where a set's class would be looked up again. */
+    boolean classUnknown(String classFqn) {
+        return unknownClasses.contains(classFqn);
     }
 
     /** The same record with the sets the validation walled (by set id), the
@@ -153,7 +138,7 @@ final class ResolvedMapping {
     ResolvedMapping withInvalid(Map<String, String> walled, Map<Integer, String> walledAssociations,
             LegacyMappingDefinition expansionMapping) {
         return new ResolvedMapping(md, surface, declaredKeys, walled, walledAssociations, expansionMapping, closure,
-                lostClasses, lostAssociations, walledIncludes, views);
+                refusals, unknownClasses, views);
     }
 
     /** The record the expansion reads: the mapping the record checked, its association ends injected and included

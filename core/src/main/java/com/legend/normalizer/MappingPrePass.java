@@ -79,17 +79,19 @@ final class MappingPrePass {
         // build rejects the first in the record's order; a module build poisons a set by id, an association
         // mapping by position.
         // The records run in include order (the normalizer on demand, step 2a), so each include's verdicts are known
-        // before any mapping that includes it: a strict build rejects an include's own error before anything that
-        // includes it, which so never reads a refused input; a module build's record reads the closure its includes
-        // accepted (their refused sets and association mappings left out, nothing of a walled include), and the
-        // classes so lost are refused in the including mapping in the refusal's words.
+        // before any mapping that includes it: a strict build rejects an include's record error before any record
+        // error of a mapping that includes it; a module build's record reads what its includes refused
+        // (IncludedRefusals: their refused association mappings, and a walled include's, take no part in its view;
+        // what it loses to them is refused in its own name, in the refusal's words). Every record reads the classes
+        // of its closure's sets that lite does not know, so its view's anchor walk never reads their sets.
         Map<String, ResolvedMapping> out = new LinkedHashMap<>();
         Map<String, Verdict> verdicts = new HashMap<>();
         for (String name : includeOrder(pre)) {
             ResolvedMapping r0 = java.util.Objects.requireNonNull(pre.get(name));
             try {
                 out.put(name, MappingNormalizer.withElement(name, () -> {
-                    ResolvedMapping r = wallSink == null ? r0 : accepted(r0, model, verdicts, wallSink);
+                    ResolvedMapping r = (wallSink == null ? r0 : refused(r0, model, verdicts, wallSink))
+                            .withUnknownClasses(unknownClasses(r0, model));
                     MappingValidation.Findings found = MappingValidation.record(r, model, pre,
                             java.util.Objects.requireNonNull(validated.get(name)));
                     if (wallSink == null && found.first() != null) {
@@ -150,81 +152,146 @@ final class MappingPrePass {
         order.add(name);
     }
 
+    /** The classes of {@code r}'s sets and its includes' that lite does not know (step 2a). */
+    private static Set<String> unknownClasses(ResolvedMapping r, ModelBuilder model) {
+        Set<String> unknown = new java.util.LinkedHashSet<>();
+        for (LegacyMappingDefinition m : r.closure()) {
+            for (ClassMapping cm : m.classMappings()) {
+                if (model.knowledge().hierarchyClass(cm.className()).isEmpty()) {
+                    unknown.add(cm.className());
+                }
+            }
+        }
+        return unknown;
+    }
+
     /**
-     * {@code r} over the closure its includes' records accepted (the normalizer on demand, step 2a: the record hands
-     * the expansion only what it accepted): an include's refused sets and association mappings left out, nothing of a
-     * walled include (nor of what it includes, which reaches {@code r} only through it); with the classes so lost,
-     * each with the first refusal's words, for the expansion to refuse in this mapping where nothing it still sees
-     * maps them; and its direct includes walled whole, which its compiled mapping leaves out. {@code r} itself where
-     * nothing in its closure was refused.
+     * {@code r} reading what its includes' records refused (the normalizer on demand, step 2a; {@link
+     * IncludedRefusals}): {@code r} itself where nothing in its closure was refused. An included mapping is reached
+     * through the include tree as written; one reached only through a walled include is out of reach, in that
+     * include's words.
      */
-    private static ResolvedMapping accepted(ResolvedMapping r, ModelBuilder model, Map<String, Verdict> verdicts,
+    private static ResolvedMapping refused(ResolvedMapping r, ModelBuilder model, Map<String, Verdict> verdicts,
             Map<String, String> walls) {
         MappingClosures closures = MappingClosures.of(model);
         String fqn = r.qualifiedName();
         if (nothingRefused(closures.closure(fqn).mappings(), verdicts, walls)) {
             return r;
         }
-        // each included mapping's accepted definition, fixed now, when every include's verdict is known
-        Map<String, LegacyMappingDefinition> definitions = new HashMap<>();
+        // the included mappings reached through mappings no wall stops, and those reached only through a walled one
+        Set<String> reached = new java.util.LinkedHashSet<>();
+        reach(closures, r.includes(), verdicts, walls, reached);
+        Map<String, String> outOfReach = new LinkedHashMap<>();
         for (LegacyMappingDefinition m : closures.closure(fqn).mappings()) {
-            definitions.put(m.qualifiedName(), acceptedDefinition(m, verdicts.get(m.qualifiedName()), walls));
+            if (!reached.contains(m.qualifiedName())) {
+                outOfReach.put(m.qualifiedName(), null);
+            }
         }
-        MappingClosures.Closure accepted = closures.accepted(fqn, definitions);
-        // what the accepted closure still maps, this mapping's own among it
-        Set<String> classes = new java.util.HashSet<>();
-        Set<String> associations = new java.util.HashSet<>();
+        wallWords(closures, r.includes(), null, verdicts, walls, outOfReach, new java.util.HashSet<>());
+        // the association mappings out of the view, and what still maps a class or an association
+        Map<String, Set<Integer>> associationsOut = new LinkedHashMap<>();
+        Set<String> stillClasses = new java.util.HashSet<>();
+        Set<String> stillAssociations = new java.util.HashSet<>();
         for (ClassMapping cm : r.classMappings()) {
-            classes.add(cm.className());
+            stillClasses.add(cm.className());
         }
         for (com.legend.model.AssociationMapping am : r.associationMappings()) {
-            associations.add(associationOf(model, fqn, am));
+            stillAssociations.add(associationOf(model, fqn, am));
         }
-        for (LegacyMappingDefinition m : accepted.mappings()) {
+        for (LegacyMappingDefinition m : closures.closure(fqn).mappings()) {
+            String path = m.qualifiedName();
+            Verdict v = verdicts.get(path);
+            boolean out = outOfReach.containsKey(path);
+            Set<Integer> positions = new java.util.TreeSet<>();
+            for (int i = 0; i < m.associationMappings().size(); i++) {
+                if (out || (v != null && v.associations().containsKey(i))) {
+                    positions.add(i);
+                } else {
+                    stillAssociations.add(associationOf(model, path, m.associationMappings().get(i)));
+                }
+            }
+            if (!positions.isEmpty()) {
+                associationsOut.put(path, java.util.Collections.unmodifiableSet(positions));
+            }
             for (ClassMapping cm : m.classMappings()) {
-                classes.add(cm.className());
-            }
-            for (com.legend.model.AssociationMapping am : m.associationMappings()) {
-                associations.add(associationOf(model, m.qualifiedName(), am));
+                if (!out && (v == null || !v.sets().containsKey(ResolvedMapping.idOf(cm)))) {
+                    stillClasses.add(cm.className());
+                }
             }
         }
-        Lost lost = new Lost(classes, associations);
-        lost.walk(closures, model, r.includes(), null, verdicts, walls);
+        // what is lost, each with its first refusal's words, in the closure's order
+        Map<String, String> lostClasses = new LinkedHashMap<>();
+        Map<String, String> lostAssociations = new LinkedHashMap<>();
+        for (LegacyMappingDefinition m : closures.closure(fqn).mappings()) {
+            String path = m.qualifiedName();
+            Verdict v = verdicts.get(path);
+            String wall = outOfReach.get(path);
+            for (ClassMapping cm : m.classMappings()) {
+                String why = wall != null ? wall : v != null ? v.sets().get(ResolvedMapping.idOf(cm)) : null;
+                if (why != null && !stillClasses.contains(cm.className())) {
+                    lostClasses.putIfAbsent(cm.className(), why);
+                }
+            }
+            for (int i = 0; i < m.associationMappings().size(); i++) {
+                String why = wall != null ? wall : v != null ? v.associations().get(i) : null;
+                String association = associationOf(model, path, m.associationMappings().get(i));
+                if (why != null && !stillAssociations.contains(association)) {
+                    lostAssociations.putIfAbsent(association, why);
+                }
+            }
+        }
         Set<String> walledIncludes = new java.util.LinkedHashSet<>();
         for (com.legend.model.MappingInclude inc : r.includes()) {
-            if (!verdicts.containsKey(inc.mappingPath()) && walls.containsKey(inc.mappingPath())) {
+            if (walled(inc.mappingPath(), verdicts, walls)) {
                 walledIncludes.add(inc.mappingPath());
             }
         }
-        return r.withAcceptedClosure(accepted, lost.classes, lost.associations, walledIncludes);
+        return r.withIncludedRefusals(new IncludedRefusals(
+                java.util.Collections.unmodifiableMap(associationsOut),
+                java.util.Collections.unmodifiableMap(lostClasses),
+                java.util.Collections.unmodifiableMap(lostAssociations),
+                java.util.Collections.unmodifiableSet(walledIncludes)));
     }
 
-    /** {@code m} as its record accepted it: nothing of a walled mapping; else without its refused sets and association
-     *  mappings; as written where no record judged it (no legacy mapping of this build). */
-    private static LegacyMappingDefinition acceptedDefinition(LegacyMappingDefinition m,
-            @com.legend.base.Nullable Verdict v, Map<String, String> walls) {
-        if (v == null) {
-            return walls.containsKey(m.qualifiedName())
-                    ? new LegacyMappingDefinition(m.qualifiedName(), List.of(), List.of(), List.of(), List.of())
-                    : m;
+    /** Whether the mapping at {@code path} was walled before its record judged it. */
+    private static boolean walled(String path, Map<String, Verdict> verdicts, Map<String, String> walls) {
+        return !verdicts.containsKey(path) && walls.containsKey(path);
+    }
+
+    /** The included mappings {@code includes} reach through mappings no wall stops (a walled one is not reached, nor
+     *  what only it includes). */
+    private static void reach(MappingClosures closures, List<com.legend.model.MappingInclude> includes,
+            Map<String, Verdict> verdicts, Map<String, String> walls, Set<String> reached) {
+        for (com.legend.model.MappingInclude inc : includes) {
+            String path = inc.mappingPath();
+            if (walled(path, verdicts, walls) || !reached.add(path)) {
+                continue;
+            }
+            closures.surfaceAt(path).ifPresent(m -> reach(closures, m.includes(), verdicts, walls, reached));
         }
-        if (v.sets().isEmpty() && v.associations().isEmpty()) {
-            return m;
-        }
-        List<ClassMapping> sets = new ArrayList<>();
-        for (ClassMapping cm : m.classMappings()) {
-            if (!v.sets().containsKey(ResolvedMapping.idOf(cm))) {
-                sets.add(cm);
+    }
+
+    /** Each mapping out of reach with the words of the first walled include above it, depth-first in include order. */
+    private static void wallWords(MappingClosures closures, List<com.legend.model.MappingInclude> includes,
+            @com.legend.base.Nullable String inherited, Map<String, Verdict> verdicts, Map<String, String> walls,
+            Map<String, String> outOfReach, Set<String> seen) {
+        for (com.legend.model.MappingInclude inc : includes) {
+            String path = inc.mappingPath();
+            String below = inherited != null ? inherited
+                    : walled(path, verdicts, walls)
+                            ? "the included mapping '" + path + "' is refused: " + walls.get(path)
+                            : null;
+            if (outOfReach.containsKey(path) && below != null && outOfReach.get(path) == null) {
+                outOfReach.put(path, below);
+            }
+            if (!seen.add(below == null ? path : path + " (refused)")) {
+                continue;
+            }
+            java.util.Optional<LegacyMappingDefinition> surface = closures.surfaceAt(path);
+            if (surface.isPresent()) {
+                wallWords(closures, surface.get().includes(), below, verdicts, walls, outOfReach, seen);
             }
         }
-        List<com.legend.model.AssociationMapping> associations = new ArrayList<>();
-        for (int i = 0; i < m.associationMappings().size(); i++) {
-            if (!v.associations().containsKey(i)) {
-                associations.add(m.associationMappings().get(i));
-            }
-        }
-        return new LegacyMappingDefinition(m.qualifiedName(), m.includes(), sets, associations,
-                m.enumerationMappings());
     }
 
     /** An association mapping's association, by its qualified name where the model has it, else as written. */
@@ -233,64 +300,12 @@ final class MappingPrePass {
                 .map(a -> a.qualifiedName()).orElse(am.associationName());
     }
 
-    /**
-     * What a mapping's includes would give it that no accepted route still gives it: each class and association,
-     * with its first refusal's words (everything below a walled include in that include's, a refused set or
-     * association mapping in its record's). Depth-first in include order, as the closures walk.
-     */
-    private static final class Lost {
-        private final Set<String> stillClasses;
-        private final Set<String> stillAssociations;
-        final Map<String, String> classes = new LinkedHashMap<>();
-        final Map<String, String> associations = new LinkedHashMap<>();
-        private final Set<String> seen = new java.util.HashSet<>();
-
-        Lost(Set<String> stillClasses, Set<String> stillAssociations) {
-            this.stillClasses = stillClasses;
-            this.stillAssociations = stillAssociations;
-        }
-
-        void walk(MappingClosures closures, ModelBuilder model, List<com.legend.model.MappingInclude> includes,
-                @com.legend.base.Nullable String inherited, Map<String, Verdict> verdicts, Map<String, String> walls) {
-            for (com.legend.model.MappingInclude inc : includes) {
-                String path = inc.mappingPath();
-                java.util.Optional<LegacyMappingDefinition> found = closures.surfaceAt(path);
-                if (found.isEmpty()) {
-                    continue;   // an include of no mapping: its includer's own refusal, not a loss
-                }
-                LegacyMappingDefinition surface = found.get();
-                Verdict v = verdicts.get(path);
-                String below = inherited != null ? inherited
-                        : v == null && walls.containsKey(path)
-                                ? "the included mapping '" + path + "' is refused: " + walls.get(path)
-                                : null;
-                if (!seen.add(below == null ? path : path + " (refused)")) {
-                    continue;
-                }
-                for (ClassMapping cm : surface.classMappings()) {
-                    String why = below != null ? below : v != null ? v.sets().get(ResolvedMapping.idOf(cm)) : null;
-                    if (why != null && !stillClasses.contains(cm.className())) {
-                        classes.putIfAbsent(cm.className(), why);
-                    }
-                }
-                for (int i = 0; i < surface.associationMappings().size(); i++) {
-                    String why = below != null ? below : v != null ? v.associations().get(i) : null;
-                    String association = associationOf(model, path, surface.associationMappings().get(i));
-                    if (why != null && !stillAssociations.contains(association)) {
-                        associations.putIfAbsent(association, why);
-                    }
-                }
-                walk(closures, model, surface.includes(), below, verdicts, walls);
-            }
-        }
-    }
-
-    /** Whether no mapping of {@code closure} was refused anything: then the accepted closure is the surfaces'. */
+    /** Whether no mapping of {@code closure} was refused anything. */
     private static boolean nothingRefused(List<LegacyMappingDefinition> closure, Map<String, Verdict> verdicts,
             Map<String, String> walls) {
         for (LegacyMappingDefinition m : closure) {
             Verdict v = verdicts.get(m.qualifiedName());
-            if ((v == null && walls.containsKey(m.qualifiedName()))
+            if (walled(m.qualifiedName(), verdicts, walls)
                     || (v != null && (!v.sets().isEmpty() || !v.associations().isEmpty()))) {
                 return false;
             }

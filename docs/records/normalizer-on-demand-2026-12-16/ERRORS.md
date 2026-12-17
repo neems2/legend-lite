@@ -115,12 +115,12 @@ by per-end injection", which is a bug, not a model error.
   - `ModelBuilder.viewMainTable`: a join condition naming a malformed view, in a tolerant build. A strict build stops at
     the view's lift first.
   - A walled view's error, rethrown by `LiftedViews.body` when a set reads the view, in a tolerant build.
-- A bug assertion a user's text reaches, kept an internal error as the census rules for the F7.8 assertions:
-  `AssociationSynthesis#1` (`injectMultiHopAssociationPMs`), an included mapping's association mapping naming an
-  association the model lacks. A strict build rejects the included mapping's own error first ("Can't find
-  association"): the record runs once every mapping is pre-passed. A module build walls the included mapping, then
-  fails on the including one, as on `main`: now in the record, which reads the expansion's view, not in the
-  expansion.
+- `AssociationSynthesis#1` (`injectMultiHopAssociationPMs`), an included mapping's association mapping naming an
+  association the model lacks, a bug assertion a user's text reached on `main`. A strict build rejects the included
+  mapping's own error first ("Can't find association"). A module build walled the included mapping, then failed on the
+  including one. Since step 2a (PR #331), it walls the included mapping alone: the including mapping's view reads no
+  association mapping of a walled include, nor one an include's record refused, and a query through it is refused in
+  the include's words.
 
 ## The answers this predicts will move in step 1
 

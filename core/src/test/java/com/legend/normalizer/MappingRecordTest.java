@@ -298,6 +298,39 @@ class MappingRecordTest {
     }
 
     @Test
+    @DisplayName("a diamond over an include walled whole: the including mappings compile, the class refused in its words")
+    void aDiamondOverAnIncludeWalledWhole() {
+        // the first audit of PR #331, P6: main failed the whole module build on the assertion (AssociationSynthesis#1)
+        String text = """
+                Class w::Person { name: String[1]; }
+                Class w::Firm { legal: String[1]; }
+                ###Relational
+                Database w::DB (
+                  Table PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(100), FIRM_ID INTEGER)
+                  Table FIRM (ID INTEGER PRIMARY KEY, LEGAL VARCHAR(100))
+                  Join PersonFirm(PERSON.FIRM_ID = FIRM.ID)
+                )
+                ###Mapping
+                Mapping w::Inner (
+                  *w::Person : Relational { ~mainTable [w::DB] PERSON name: [w::DB] PERSON.NAME }
+                  w::NoSuchAssoc : Relational { AssociationMapping ( firm: [w::DB]@PersonFirm,
+                                                                    staff: [w::DB]@PersonFirm ) }
+                )
+                Mapping w::Mid1 ( include w::Inner )
+                Mapping w::Mid2 (
+                  include w::Inner
+                  *w::Firm : Relational { ~mainTable [w::DB] FIRM legal: [w::DB] FIRM.LEGAL }
+                )
+                Mapping w::Outer ( include w::Mid1 include w::Mid2 )
+                """;
+        Compiler.BuiltModule module = module(text);
+        assertEquals(java.util.Set.of("w::Inner"), module.walls().keySet(), module.walls().toString());
+        assertNotNull(sources(module).get("w::Outer", "w::Firm", null), "Mid2's own set runs through w::Outer");
+        String words = refusedQuery(module, "w::Outer", "w::Person");
+        assertTrue(words.contains("(the included mapping 'w::Inner' is refused: Can't find association"), words);
+    }
+
+    @Test
     @DisplayName("an include's refused set: the including mapping compiles, the class is refused in the set's words")
     void anIncludesRefusedSet() {
         String text = """
@@ -327,6 +360,85 @@ class MappingRecordTest {
             assertTrue(words.contains("class 'w::Person' is not mapped in mapping '" + mapping + "' ("), words);
             assertTrue(words.contains(refusal), words);
         }
+    }
+
+    @Test
+    @DisplayName("an include's refused set named by id (a union member, a pin, an Inline): main's answers, never a part")
+    void anIncludesRefusedSetNamedById() {
+        // the first audit of PR #331, M2, M3 and S2: the include closure is read as written, so a reference by set id
+        // finds the set its include refused, as on main, and the query that needs it is refused; never a union's
+        // other arm alone, a set found elsewhere in the model, or "unknown setId"
+        String union = """
+                Class w::Person { name: String[1]; }
+                ###Relational
+                Database w::DB ( Table PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(100)) )
+                ###Mapping
+                Mapping w::Inner (
+                  w::Person[p1] : Relational { ~mainTable [w::DB] PERSON name: [w::DB] PERSON.NAMEX }
+                  w::Person[p2] : Relational { ~mainTable [w::DB] PERSON name: [w::DB] PERSON.NAME }
+                )
+                Mapping w::Outer (
+                  include w::Inner
+                  *w::Person : Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(p1, p2) }
+                )
+                """;
+        Compiler.BuiltModule unionModule = module(union);
+        assertTrue(unionModule.walls().isEmpty(), unionModule.walls().toString());
+        String member = refusedQuery(unionModule, "w::Outer", "w::Person");
+        assertTrue(member.contains("names member set 'p1', which mapping 'w::Outer' and its includes do not bind"),
+                member);
+        // a pin to it: a query that does not navigate the pinned property runs, as on main
+        String pin = """
+                Class w::Person { name: String[1]; }
+                Class w::Firm { legal: String[1]; }
+                Association w::Emp { firm: w::Firm[0..1]; staff: w::Person[*]; }
+                ###Relational
+                Database w::DB (
+                  Table PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(100), FIRM_ID INTEGER)
+                  Table FIRM (ID INTEGER PRIMARY KEY, LEGAL VARCHAR(100))
+                  Join PersonFirm(PERSON.FIRM_ID = FIRM.ID)
+                )
+                ###Mapping
+                Mapping w::Inner (
+                  *w::Firm[f1] : Relational { ~mainTable [w::DB] FIRM legal: [w::DB] FIRM.LEGALX }
+                )
+                Mapping w::Outer (
+                  include w::Inner
+                  *w::Person[p] : Relational { ~mainTable [w::DB] PERSON name: [w::DB] PERSON.NAME,
+                                               firm[f1]: [w::DB]@PersonFirm }
+                )
+                """;
+        Compiler.BuiltModule pinModule = module(pin);
+        assertNotNull(sources(pinModule).get("w::Outer", "w::Person", null), "Person runs through w::Outer");
+        String firm = refusedQuery(pinModule, "w::Outer", "w::Firm");
+        assertTrue(firm.contains("class 'w::Firm' is not mapped in mapping 'w::Outer' (Can't find column 'LEGALX')"),
+                firm);
+        // an Inline splice of it: refused for the include's own fault, as on main
+        String inline = """
+                Class w::Person { name: String[1]; }
+                Class w::Firm { legal: String[1]; }
+                Association w::Emp { firm: w::Firm[0..1]; staff: w::Person[*]; }
+                ###Relational
+                Database w::DB (
+                  Table PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(100), FIRM_ID INTEGER)
+                  Table FIRM (ID INTEGER PRIMARY KEY, LEGAL VARCHAR(100))
+                  Join PersonFirm(PERSON.FIRM_ID = FIRM.ID)
+                )
+                ###Mapping
+                Mapping w::Inner (
+                  w::Firm[f1] : Relational { ~mainTable [w::DB] FIRM legal: [w::DB] FIRM.LEGALX }
+                )
+                Mapping w::Outer (
+                  include w::Inner
+                  *w::Person[p] : Relational { ~mainTable [w::DB] PERSON name: [w::DB] PERSON.NAME,
+                                               firm () Inline[f1] }
+                )
+                """;
+        Compiler.BuiltModule inlineModule = module(inline);
+        RuntimeException spliced = assertThrows(RuntimeException.class,
+                () -> sources(inlineModule).get("w::Outer", "w::Person", null));
+        assertTrue(spliced.getMessage().contains("LEGALX") && !spliced.getMessage().contains("unknown setId"),
+                spliced.getMessage());
     }
 
     @Test
@@ -462,6 +574,32 @@ class MappingRecordTest {
                                                             staff[f, p]: [w::DB]@PersonFirm ) }
                 )
                 """;
+        // and the Ghost set under ~groupBy, whose embedded block the record does not walk (the first audit of PR #331,
+        // on its second commit): the anchor walk reads the record's binding of the set's class, none, and skips it
+        String noFirmSetGrouped = """
+                Class w::Person { name: String[1]; }
+                Class w::Firm { legal: String[1]; }
+                Association w::Emp { firm: w::Firm[0..1]; staff: w::Person[*]; }
+                ###Relational
+                Database w::DB (
+                  Table PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(100), FIRM_ID INTEGER)
+                  Table FIRM (ID INTEGER PRIMARY KEY, LEGAL VARCHAR(100))
+                  Join PersonFirm(PERSON.FIRM_ID = FIRM.ID)
+                )
+                ###Mapping
+                Mapping w::M (
+                  *w::Ghost[g] : Relational { ~groupBy ([w::DB] PERSON.NAME) ~mainTable [w::DB] PERSON
+                                              addr ( street: [w::DB] PERSON.NAME ) }
+                  *w::Person[p] : Relational { ~mainTable [w::DB] PERSON name: [w::DB] PERSON.NAME }
+                  w::Emp : Relational { AssociationMapping ( firm[p, f]: [w::DB]@PersonFirm,
+                                                            staff[f, p]: [w::DB]@PersonFirm ) }
+                )
+                """;
+        ModelException grouped = assertThrows(ModelException.class, () -> Compiler.compileModel(noFirmSetGrouped));
+        assertTrue(grouped.getMessage().contains("w::Ghost"), grouped.getMessage());
+        Compiler.BuiltModule groupedModule = module(noFirmSetGrouped);
+        assertTrue(groupedModule.walls().isEmpty(), groupedModule.walls().toString());
+        assertNotNull(sources(groupedModule).get("w::M", "w::Person", null), "Person still runs");
         ModelException noFirm = assertThrows(ModelException.class, () -> Compiler.compileModel(noFirmSet));
         assertTrue(noFirm.getMessage().contains(refusal + "w::M"), noFirm.getMessage());
         Compiler.BuiltModule noFirmModule = module(noFirmSet);
@@ -505,16 +643,23 @@ class MappingRecordTest {
                   *w::Firm[f] : Relational { ~mainTable [w::DB] FIRM legal: [w::DB] FIRM.LEGAL }
                 )
                 """;
-        ModelException first = assertThrows(ModelException.class, () -> Compiler.compileModel(included));
-        assertTrue(first.getMessage().contains(refusal + "w::Inner"), first.getMessage());
-        assertEquals("w::Inner", first.element());
-        Compiler.BuiltModule module = module(included);
-        assertTrue(module.walls().isEmpty(), module.walls().toString());
-        for (String mapping : List.of("w::Inner", "w::Outer")) {
-            String words = refusedQuery(module, mapping, "w::Ghost");
-            assertTrue(words.contains(refusal + "w::Inner"), words);
-            assertNotNull(sources(module).get(mapping, "w::Person", null), "Person still runs through " + mapping);
+        // and with a plain association mapping in the including mapping (the first audit of PR #330's nit 2)
+        String includedPlain = included.replace("firm[p, f]: [w::DB]@PersonFirm,", "firm: [w::DB]@PersonFirm,")
+                .replace("staff[f, p]: [w::DB]@PersonFirm", "staff: [w::DB]@PersonFirm");
+        for (String one : List.of(included, includedPlain)) {
+            ModelException first = assertThrows(ModelException.class, () -> Compiler.compileModel(one));
+            assertTrue(first.getMessage().contains(refusal + "w::Inner"), first.getMessage());
+            assertEquals("w::Inner", first.element());
+            Compiler.BuiltModule module = module(one);
+            assertTrue(module.walls().isEmpty(), module.walls().toString());
+            for (String mapping : List.of("w::Inner", "w::Outer")) {
+                String words = refusedQuery(module, mapping, "w::Ghost");
+                assertTrue(words.contains(refusal + "w::Inner"), words);
+                assertNotNull(sources(module).get(mapping, "w::Person", null),
+                        "Person still runs through " + mapping);
+            }
+            assertTrue(module.context().mappingAssociationPoison("w::Outer", "w::Emp").isEmpty(),
+                    "the association too");
         }
-        assertTrue(module.context().mappingAssociationPoison("w::Outer", "w::Emp").isEmpty(), "the association too");
     }
 }

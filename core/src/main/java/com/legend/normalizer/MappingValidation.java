@@ -105,37 +105,13 @@ final class MappingValidation {
             Findings validated) {
         Map<String, ModelException> invalid = new LinkedHashMap<>(validated.sets());
         List<ModelException> inOrder = new ArrayList<>();
+        ResolvedMapping view = MappingReferences.expansionView(r, model);
         Set<String> mapped = MappingLedger.mappedInClosure(r, prePassed);
-        // the sets the view's injection would read and cannot (an embedded block on a class lite does not know, read
-        // anchoring an association's end) that their own check refuses, refused before the view is computed, so the
-        // view reads none of them (the normalizer on demand, step 2a); each keeps its place in the order below. A set
-        // whose check refuses nothing (its walk stops first at a gap of lite's, an unresolved class name say) is
-        // left as it was: the expansion stops at the same gap
-        Map<String, ModelException> unreadable = new LinkedHashMap<>();
-        Map<String, Integer> ownPerClass = new HashMap<>();
-        for (ClassMapping cm : r.raw().classMappings()) {
-            ownPerClass.merge(cm.className(), 1, Integer::sum);
-        }
-        for (ClassMapping cm : r.raw().classMappings()) {
-            if (!invalid.containsKey(ResolvedMapping.idOf(cm)) && unreadableByTheView(cm, model)) {
-                ownRefusal(cm, r, model, mapped, aggregateViews(cm, ownPerClass))
-                        .ifPresent(e -> unreadable.put(ResolvedMapping.idOf(cm), e));
-            }
-        }
-        Map<String, String> unreadableReasons = new LinkedHashMap<>();
-        unreadable.forEach((setId, e) -> unreadableReasons.put(setId, String.valueOf(e.getMessage())));
-        ResolvedMapping view = MappingReferences.expansionView(
-                unreadable.isEmpty() ? r : r.withRefusedSets(unreadableReasons), model);
         Map<String, Integer> setsPerClass = new HashMap<>();
         for (ClassMapping cm : view.classMappings()) {
             setsPerClass.merge(cm.className(), 1, Integer::sum);
         }
         for (ClassMapping cm : view.classMappings()) {
-            ModelException early = unreadable.get(ResolvedMapping.idOf(cm));
-            if (early != null) {
-                keepFirst(invalid, ResolvedMapping.idOf(cm), early, inOrder);
-                continue;
-            }
             if (invalid.containsKey(ResolvedMapping.idOf(cm))) {
                 continue;
             }
@@ -170,32 +146,6 @@ final class MappingValidation {
         // the view these checks read is the one the expansion synthesizes: it rides the record (one view, computed
         // once)
         return new Findings(invalid, invalidAssociations, inOrder.isEmpty() ? null : inOrder.get(0), view.raw());
-    }
-
-    /** Whether the view's injection cannot read {@code cm}: a relational set with an embedded block whose class lite
-     *  does not know (AssociationSynthesis.anchorTableOf reads the class of every such set). */
-    private static boolean unreadableByTheView(ClassMapping cm, ModelBuilder model) {
-        if (!(cm instanceof ClassMapping.Relational rcm)
-                || model.knowledge().hierarchyClass(rcm.className()).isPresent()) {
-            return false;
-        }
-        for (PropertyMapping pm : rcm.propertyMappings()) {
-            if (pm instanceof PropertyMapping.Embedded || pm instanceof PropertyMapping.OtherwiseEmbedded) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** {@code cm}'s own check over the mapping as written: the error the set's check raises over the view, if any. */
-    private static java.util.Optional<ModelException> ownRefusal(ClassMapping cm, ResolvedMapping r, ModelBuilder model,
-            Set<String> mapped, boolean aggregateViews) {
-        try {
-            MappingReferences.checkSet(cm, r, model, mapped, aggregateViews);
-            return java.util.Optional.empty();
-        } catch (ModelException e) {
-            return java.util.Optional.of(e);
-        }
     }
 
     /** A set's first reason, kept; the order a strict build rejects in. */

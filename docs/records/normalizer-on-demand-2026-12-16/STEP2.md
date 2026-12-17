@@ -1,13 +1,14 @@
 # The normalizer on demand, step 2: the plan (2026-12-17)
 
 Design: docs/designs/2026-12-16-normalizer-on-demand.md (signed off 2026-12-16; amended 2026-12-17: bind once is
-step 2's first part; probes first).
+step 2's first part). Probes first: the user's ruling, 2026-12-17 (Method, below).
 
 ## Goal
 The compile route stops expanding legacy mappings and typing the synthesized $class$/$assoc$ functions; it checks
 the user's own expressions in place instead.
 
-**The ceiling, measured (2026-12-17, the spike):** the compile route with no mapping expanded and no mapping function
+**The ceiling, measured (2026-12-17, the spike; its raw lines were not kept, so 2b's own measurement is the one
+committed with its raw lines):** the compile route with no mapping expanded and no mapping function
 typed (scratch: failuresOf's expansion and bodyFailures' listing skipped), against step 1's final module, the
 benchmark model, 10 pairs, answers byte for byte the same:
 - Node: compile JSON 994 -> 408 ms (2.45x, 10/10), compile text 1,088 -> 448 ms (2.34x, 10/10)
@@ -30,37 +31,38 @@ Step 2 lands between that and today, by what the check in place costs.
 - Lite's own tests that expect $class$-function errors: to enumerate (grep "in function '...$class$").
 
 ## PRs
-- **2a. The record hands the expansion only what it accepted; bind once.** (The user, 2026-12-17: "Fold everything into
-  2a and let's go", closing PR #330, whose three audits found the root cause.) Today the record computes the view the
-  expansion reads from the include closure's raw definitions, before it judges them, and an include's broken parts
-  reach an assertion (`AssociationSynthesis#1`) that fails a whole module build. The design:
-  - **Includes first.** The record runs over the mappings in include order, so each include's verdicts (walled; its
-    refused sets by id; its refused association mappings by position) are known before any mapping that includes it.
-  - **The accepted closure.** Every closure fact derives from one hook, `MappingClosures.surfaceOf(path)`: it returns
-    an include's accepted definition (its refused sets and association mappings left out; nothing for a walled
-    include), so the view and every expansion reading the closure read only accepted inputs. The expansion's lookups
-    stay loud: a miss is a bug (`missedByRecord`), never a skip. A model with no error reads exactly what it reads
-    today.
-  - **A mapping's own refused inputs** are refused before its view is computed (an embedded block on an unknown class
-    today first refused after it), and its view reads its own accepted sets.
-  - **True words.** A class an including mapping would take from a refused include is refused, in that mapping, with
-    the include's reason (the record's poison channel), where today a query reads "includes unknown mapping".
+- **2a. The record's verdicts reach every read of a refused input; bind once.** (The user, 2026-12-17: "Fold
+  everything into 2a and let's go", closing PR #330, whose three audits found the root cause.) On `main` the record
+  computes the view the expansion reads from the include closure's raw definitions, before it judges them, and an
+  include's broken parts reach an assertion (`AssociationSynthesis#1`) that fails a whole module build.
+  - **Includes first.** The records run in include order, so each include's verdicts (walled; its refused sets by
+    id; its refused association mappings by position) are known before any mapping that includes it. A strict build
+    reports an include's record error before any record error of a mapping that includes it (pre-pass errors still
+    come in element order).
+  - **One representation of a refusal.** A refused set stays in the include closure, as a mapping's own refused set
+    stays in its mapping: a reference by set id (a union member, a pin, an Inline splice, an association end) finds
+    it, as on `main`, and the query that needs it is refused. (PR #331's first try left an include's refused sets
+    out of the closure; its first audit showed what absence does: a union answered its other arm alone, a pin found
+    the set elsewhere in the model, an Inline read "unknown setId".)
+  - **The two reads that failed on `main` read the record's verdicts** (`IncludedRefusals`, the record's binding of
+    each set's class): the view's association injection reads no association mapping an include's record refused,
+    nor any of a walled include's; the anchor walk reads no set whose class lite does not know, at record time and at
+    expansion alike. The expansion's lookups stay loud: a miss is a bug (`missedByRecord`), never a skip.
+  - **True words.** A class or association an including mapping would take only from a refused include is refused in
+    that mapping, with the include's reason (the record's poison channel); an include walled whole is left out of
+    the compiled mapping, where a query read "includes unknown mapping".
   - **Then bind once:** the record's walk keeps what it resolved (per set and property mapping: the class property,
     the table or view and its row, each column, each join hop and its target, each enumeration mapping) for 2b's
     check to read; the expansion's own lookups move onto the bindings.
   - With it, #323's fourth audit's should-fix and nits (`ModelBuilder`'s lifecycle javadoc, `mainTableDefOf`'s, the
     record's wording, the raw timing lines).
-  - **Landed in two PRs:** the accepted closure first (with the nits), then bind once. What the first one changed:
-    - Every build runs the records in include order. A strict build reports an include's own error before any error of
-      a mapping that includes it (before: element order), so a mapping's record never reads a refused include.
-    - A module build's record reads its includes' accepted definitions (`MappingClosures.accepted`, fixed when the
-      record runs; the cached surface closures are unchanged). An include walled whole is left out of the compiled
-      mapping. A class or association lost to a refusal is refused in the including mapping, in the refusal's words.
-    - Three internal errors on main become the model's own errors or a working build: an include walled whole
-      (`AssociationSynthesis#1` failed the whole module build); an embedded block on an undeclared class where an
-      association end has no set of its own (the anchor lookup, strict and module builds); a query through an
-      including mapping of a walled include ("includes unknown mapping").
-    - Tests: `MappingRecordTest`'s four step 2a tests, each failing on main.
+  - **Lands in two PRs** (to the user for their word, PR #331's first audit, S4): the verdicts first, PR #331, then
+    bind once. What PR #331 changes: three internal errors on `main` become the model's own error or a working build
+    (an include walled whole; an embedded block on an undeclared class where an association end has no set of its own,
+    in either build; a query through an including mapping of a walled include), and a refusal through an including
+    mapping carries the include's reason. Every other answer is `main`'s (the first audit's probes, run against both).
+  - **A follow-up, older than step 2** (PR #331's first audit, nit 5): a union naming a member set no mapping has
+    drops that arm silently on `main`; it should be refused.
 - **2b. The check in place, on the compile route:** each relational property mapping's translated expression typed
   against its row (and a navigation's joined row), its type and multiplicity against the property's; each M2M
   transform and filter against its source class; each store join against its two tables, each store filter against
