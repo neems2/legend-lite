@@ -111,6 +111,18 @@ public abstract class LegendCompileException extends RuntimeException implements
     }
 
     /**
+     * A compile error records no Java stack: it is the user's error, and its record (its code, its values, its
+     * position, its frames) is the whole of what it says (the typer's hotspots design, 2026-12-16, approach 2). In
+     * WebAssembly a stack is taken by a call into JavaScript, about 0.1 ms each (measured: a third of the body checks
+     * of a model with 146 broken derived properties). An error of lite's own (an {@code IllegalStateException}, a
+     * refusal of what lite cannot run yet) still records its stack, and a wrapped error keeps its cause.
+     */
+    @Override
+    public synchronized Throwable fillInStackTrace() {
+        return this;
+    }
+
+    /**
      * FQN of the model element the failure is about, when the throw site
      * knows it — the driver decorates the message with the element's
      * {@code [line:col]} ({@code ParsedModel.position}: its offset into the

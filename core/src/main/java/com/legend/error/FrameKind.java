@@ -19,6 +19,17 @@ public enum FrameKind implements ErrorCode {
     IN_PRE_CONDITION("in pre-condition '%1$s' of %2$s: ", ""),
     /** A function's post-condition: the condition's name, the function. */
     IN_POST_CONDITION("in post-condition '%1$s' of %2$s: ", ""),
+    /** A derived property's body: the property, its class (the typer's hotspots design, 2026-12-16: until then the
+     *  function lite lifts it to, {@code <class>$prop$<name>}, which the user never wrote). */
+    IN_DERIVED_PROPERTY("in derived property '%1$s' of %2$s: ", ""),
+    /** A class's constraint: the constraint's name, its class. */
+    IN_CONSTRAINT("in constraint '%1$s' of %2$s: ", ""),
+    /** The message of a class's constraint or of a function's pre- or post-condition: the constraint, its owner. */
+    IN_CONSTRAINT_MESSAGE("in the message of constraint '%1$s' of %2$s: ", ""),
+    /** A store's view: the view, its database. */
+    IN_VIEW("in view '%1$s' of %2$s: ", ""),
+    /** A service's query: the service. */
+    IN_SERVICE_QUERY("in the query of service %1$s: ", ""),
     /** The calls an error was inlined through, outermost first: each function's name. */
     INLINED_VIA("", " [inlined via %1$s]"),
     /** A relation function's body whose columns are not its declared type's: the function, the body's columns, the

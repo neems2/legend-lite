@@ -125,14 +125,16 @@ public final class SpecCompiler {
         try {
             cf = check(fn);   // flat: check() never re-enters compile()
         } catch (TypeInferenceException e) {
-            // Positions stopgap: name the ENCLOSING FUNCTION (synth FQNs
-            // encode owner+property, e.g. test::Person$prop$age) — the
-            // expression-level [line:col] is the deferred big lift.
-            // -Dlegend.spec.trace=<name fragment> prints WHO demanded the body
+            // Positions stopgap: name the ENCLOSING body (frameOf: a derived
+            // property, a constraint, a view... as written; a function by its
+            // name) — the expression-level [line:col] is the deferred big lift.
+            // -Dlegend.spec.trace=<name fragment> prints WHO demanded the body:
+            // the stack here, as a compile error records none of its own
+            // (LegendCompileException.fillInStackTrace)
             String trace = System.getProperty("legend.spec.trace");
             if (trace != null && fn.qualifiedName().contains(trace)) {
                 System.err.println("[spec] compile of " + fn.qualifiedName() + " failed: " + e.getMessage());
-                e.printStackTrace(System.err);
+                new Throwable("[spec] the body of " + fn.qualifiedName() + " was demanded by").printStackTrace(System.err);
             }
             // the body's error inside the function's frame (stage B's BE, 2026-11-21, the one error model)
             throw new TypeInferenceException(frameOf(fn), e);
@@ -145,11 +147,12 @@ public final class SpecCompiler {
         return cf;
     }
 
-    /** Where a body's error is: its function -- or, for a property's default and a function's condition, what was
-     *  written (2026-10-21, the independent audit: their synthesized names leaked into the message). A derived
-     *  property's and a mapping's synthesized functions keep their names, which the corpora's expectations quote. */
-    /** The frame a body's error passes through: a property's default value, a pre- or post-condition, or else the
-     *  function (stage B's BE, 2026-11-21: until then its text, "in " and the synthesized function's description). */
+    /** Where a body's error is: its function -- or, for a property's default, a function's condition, a derived
+     *  property, a constraint, a constraint's message, a view and a service's query, what was written (2026-10-21, the independent audit: their synthesized names
+     *  leaked into the message; the rest by the typer's hotspots design,
+     *  2026-12-16). A mapping's synthesized functions keep their names until the normalizer checks mappings in place.
+     *  The frame is data (stage B's BE, 2026-11-21: until then its text, "in " and the synthesized function's
+     *  description). */
     private static com.legend.error.ErrorRecord.Frame frameOf(TypedFunction fn) {
         if (fn.definition() instanceof com.legend.model.FunctionDefinition fd && fd.synthesizedFrom() != null) {
             com.legend.model.FunctionDefinition.Synthesized s = fd.synthesizedFrom();
@@ -165,6 +168,26 @@ public final class SpecCompiler {
                 case POST -> {
                     return new com.legend.error.ErrorRecord.Frame(com.legend.error.FrameKind.IN_POST_CONDITION,
                             List.of(s.memberName(), s.ownerFqn()));
+                }
+                case PROP -> {
+                    return new com.legend.error.ErrorRecord.Frame(com.legend.error.FrameKind.IN_DERIVED_PROPERTY,
+                            List.of(s.memberName(), s.ownerFqn()));
+                }
+                case CONSTRAINT -> {
+                    return new com.legend.error.ErrorRecord.Frame(com.legend.error.FrameKind.IN_CONSTRAINT,
+                            List.of(s.memberName(), s.ownerFqn()));
+                }
+                case CONSTRAINT_MSG -> {
+                    return new com.legend.error.ErrorRecord.Frame(com.legend.error.FrameKind.IN_CONSTRAINT_MESSAGE,
+                            List.of(s.memberName(), s.ownerFqn()));
+                }
+                case VIEW -> {
+                    return new com.legend.error.ErrorRecord.Frame(com.legend.error.FrameKind.IN_VIEW,
+                            List.of(s.memberName(), s.ownerFqn()));
+                }
+                case QUERY -> {
+                    return new com.legend.error.ErrorRecord.Frame(com.legend.error.FrameKind.IN_SERVICE_QUERY,
+                            List.of(s.ownerFqn()));
                 }
                 default -> {
                 }
