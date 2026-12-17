@@ -50,8 +50,9 @@ final class ResolvedMapping {
     /** What this mapping's includes' records refused, as this mapping reads it (the normalizer on demand, step 2a):
      *  {@link IncludedRefusals#NONE} under a strict build, which rejects an include's own error first. */
     private final IncludedRefusals refusals;
-    /** The classes of this mapping's sets and its includes' that lite does not know: the record binds them to no
-     *  class, and the anchor walk reads none of their sets (step 2a). */
+    /** The classes lite does not know of the relational sets with an embedded block, this build's (the record's
+     *  binding of each such set's class, once a build: {@code MappingPrePass}); the anchor walk, which reads the class
+     *  of such a set only, reads none of their sets (step 2a). */
     private final Set<String> unknownClasses;
     /** The lifted view bodies (E.5, LiftedViews) every view-expansion site of
      * this mapping reads — an input of the phase, never recomputed here. */
@@ -115,10 +116,11 @@ final class ResolvedMapping {
                 refused, unknownClasses, views);
     }
 
-    /** The same record with the classes of its closure's sets that lite does not know (step 2a). */
+    /** The same record with the classes lite does not know of the sets with an embedded block (step 2a), shared by
+     *  the build's records. */
     ResolvedMapping withUnknownClasses(Set<String> unknown) {
         return new ResolvedMapping(md, surface, declaredKeys, invalid, invalidAssociations, expansionMapping, closure,
-                refusals, java.util.Collections.unmodifiableSet(new LinkedHashSet<>(unknown)), views);
+                refusals, unknown, views);
     }
 
     /** What this mapping's includes' records refused, as this mapping reads it. */
@@ -126,8 +128,8 @@ final class ResolvedMapping {
         return refusals;
     }
 
-    /** Whether lite knows no class {@code classFqn}, a set's class in this mapping's closure: the record's binding of
-     *  it, read where a set's class would be looked up again. */
+    /** Whether lite knows no class {@code classFqn}, the class of a set with an embedded block: the record's binding
+     *  of it, read where the anchor walk would look the class up again. */
     boolean classUnknown(String classFqn) {
         return unknownClasses.contains(classFqn);
     }

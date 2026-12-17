@@ -86,12 +86,13 @@ final class MappingPrePass {
         // of its closure's sets that lite does not know, so its view's anchor walk never reads their sets.
         Map<String, ResolvedMapping> out = new LinkedHashMap<>();
         Map<String, Verdict> verdicts = new HashMap<>();
+        Set<String> unknownClasses = unknownEmbeddingClasses(parsed, pre, model);
         for (String name : includeOrder(pre)) {
             ResolvedMapping r0 = java.util.Objects.requireNonNull(pre.get(name));
             try {
                 out.put(name, MappingNormalizer.withElement(name, () -> {
                     ResolvedMapping r = (wallSink == null ? r0 : refused(r0, model, verdicts, wallSink))
-                            .withUnknownClasses(unknownClasses(r0, model));
+                            .withUnknownClasses(unknownClasses);
                     MappingValidation.Findings found = MappingValidation.record(r, model, pre,
                             java.util.Objects.requireNonNull(validated.get(name)));
                     if (wallSink == null && found.first() != null) {
@@ -152,17 +153,44 @@ final class MappingPrePass {
         order.add(name);
     }
 
-    /** The classes of {@code r}'s sets and its includes' that lite does not know (step 2a). */
-    private static Set<String> unknownClasses(ResolvedMapping r, ModelBuilder model) {
+    /**
+     * The record's binding of the class of every relational set with an embedded block, in this build's mappings as
+     * pre-passed and as written (a mapping's include closure reads the second): the classes lite does not know, each
+     * looked up once (step 2a). The anchor walk reads the class of such a set only, and reads none of these.
+     */
+    private static Set<String> unknownEmbeddingClasses(ParsedModel parsed, Map<String, ResolvedMapping> pre,
+            ModelBuilder model) {
+        MappingClosures closures = MappingClosures.of(model);
+        List<LegacyMappingDefinition> definitions = new ArrayList<>();
+        for (ResolvedMapping r : pre.values()) {
+            definitions.add(r.raw());
+        }
+        for (PackageableElement el : parsed.elements()) {
+            if (el instanceof LegacyMappingDefinition md) {
+                definitions.add(closures.surface(md));
+            }
+        }
+        Set<String> seen = new java.util.HashSet<>();
         Set<String> unknown = new java.util.LinkedHashSet<>();
-        for (LegacyMappingDefinition m : r.closure()) {
+        for (LegacyMappingDefinition m : definitions) {
             for (ClassMapping cm : m.classMappings()) {
-                if (model.knowledge().hierarchyClass(cm.className()).isEmpty()) {
-                    unknown.add(cm.className());
+                if (cm instanceof ClassMapping.Relational rcm && embeds(rcm) && seen.add(rcm.className())
+                        && model.knowledge().hierarchyClass(rcm.className()).isEmpty()) {
+                    unknown.add(rcm.className());
                 }
             }
         }
-        return unknown;
+        return java.util.Collections.unmodifiableSet(unknown);
+    }
+
+    /** Whether {@code rcm} maps a property with an embedded block (the sets the anchor walk reads the class of). */
+    private static boolean embeds(ClassMapping.Relational rcm) {
+        for (PropertyMapping pm : rcm.propertyMappings()) {
+            if (pm instanceof PropertyMapping.Embedded || pm instanceof PropertyMapping.OtherwiseEmbedded) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
