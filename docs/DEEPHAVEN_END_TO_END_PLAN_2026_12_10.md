@@ -461,16 +461,20 @@ user at its end, as the dev loop asks.
   - **The fold, where a database has one** (first): Databricks and Snowflake, whose array folds (`aggregate`/`reduce`,
     `REDUCE`) spell DuckDB's fold as it is; ClickHouse's `arrayFold` likewise (its `exponentialMovingAverage` is
     time-based with a half-life, another definition, so not it). The definition written down, `EmaTest`'s cases carried.
-  - **Windows, where none has one** (Postgres, H2, SQLite, MySQL, MariaDB, BigQuery), in the CHUNKED form, never the
-    naive one. The naive closed form, `(1-α)^n × SUM(x_k × (1-α)^-k) OVER (ROWS UNBOUNDED PRECEDING)`, overflows a
+  - **Windows, where none has one** (Postgres, H2, SQLite, MySQL, MariaDB, BigQuery), in an exact CHUNKED form, never
+    the naive one. The naive closed form, `(1-α)^n × SUM(x_k × (1-α)^-k) OVER (ROWS UNBOUNDED PRECEDING)`, overflows a
     double once `(1-α)^-k` passes about 1.8e308: about 6,700 rows at α 0.1, 1,000 at 0.5, 300 at 0.9, so a live
-    desk's partition (100,000 prints) would answer Infinity. The chunked form restarts the exponent every `m` rows
-    (DuckDB's horizon, `ceil(64 ln 2 / -ln(1-α))`, 421 at α 0.1), so no factor passes about 2^64, and adds the previous
-    chunk's last value by `LAG`, decayed; what it drops weighs under 2^-64, DuckDB's own tolerance today. Linear time;
-    three nested selects; the row index counts non-null values only; the first value is the start, not an `α` term;
-    its own numerical tests against the fold before it is trusted. Written once, shared by those dialects.
-  - **Then DuckDB's choice:** its fold reads back up to `m` rows a row (0.3 s for 100,000 prints at α 0.1) and the whole
-    history where a value may be null; the chunked windows are linear. Measured both ways before it switches.
+    desk's partition (100,000 prints) would answer Infinity. The exact chunked form numbers the non-null values,
+    folds each chunk of `m` of them once, folds the chunks' results in order to carry the true running value into each
+    chunk, and finishes each row from its chunk's start: nothing dropped, so an early NaN, infinity or huge value is
+    carried as the row-by-row fold carries it (PR #244's audit found a form that dropped what weighs under 2^-64
+    forgetting each, 2026-12-11; this note described such a form until then). Regrouped sums may differ from the
+    row-by-row fold in the last digit. Its own design, numerical tests against the fold (nulls, NaN, infinities, huge
+    values, many partitions) and measurement before it is trusted. Written once, shared by those dialects.
+  - **Then DuckDB's choice:** its fold, exact since 2026-12-11 (the user, "Go"), folds each row's whole frame: a running
+    frame's cost the square of its partition's length (the desk's tape, 25,000 prints over 100 names, 0.23 s; one
+    name's 20,000 prints 5.3 s, 100,000 out of memory; DuckDB 1.4.4). The exact chunked form is linear; measured both
+    ways before it switches. Until then a screen that wants the last values asks for them in its frame (`rows(-n, 0)`).
 
   (The user's question of 2026-12-10, a fold or rows in a window: both, by what the database has.)
 
