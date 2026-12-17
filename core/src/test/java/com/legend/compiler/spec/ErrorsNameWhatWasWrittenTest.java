@@ -56,24 +56,25 @@ class ErrorsNameWhatWasWrittenTest {
         assertEquals("in function 'a::f': property 'name' of 'a::P': expected String, got Integer (value: 1 + 2)", m);
     }
 
-    private static final String STORE = "Class a::C\n{\n  x: Integer[1];\n}\n"
-            + "###Relational\nDatabase a::Db\n(\n  Table T (X INTEGER, Y VARCHAR(10))\n%s)\n"
-            + "###Mapping\nMapping a::M\n(\n  a::C: Relational\n  {\n    ~mainTable [a::Db]T\n    x: [a::Db]T.X\n  }\n)\n"
-            + "###Connection\nRelationalDatabaseConnection a::Conn { store: a::Db; type: DuckDB; specification: DuckDB { };"
-            + " auth: Test; }\n"
-            + "###Runtime\nRuntime a::R { mappings: [ a::M ]; connections: [ a::Db: [ db: a::Conn ] ]; }\n%s";
-
     @Test
     void aViewsErrorNamesTheView() {
-        String m = theError(STORE.formatted("  View V ( a: noSuchFunction(T.X) )\n", ""));
+        String m = theError("Class a::C\n{\n  x: Integer[1];\n}\n"
+                + "###Relational\nDatabase a::Db\n(\n  Table T (X INTEGER, Y VARCHAR(10))\n"
+                + "  View V ( a: noSuchFunction(T.X) )\n)\n");
         assertTrue(m.startsWith("in view 'V' of a::Db: "), m);
     }
 
     @Test
     void aServicesQueryErrorNamesTheService() {
-        String m = theError(STORE.formatted("", "###Service\nService a::S\n{\n  pattern: '/x';\n  documentation: '';\n"
-                + "  autoActivateUpdates: true;\n  execution: Single\n  {\n    query: |a::C.all()->noSuchFunction();\n"
-                + "    mapping: a::M;\n    runtime: a::R;\n  }\n}\n"));
+        String m = theError("Class a::C\n{\n  x: Integer[1];\n}\n"
+                + "###Relational\nDatabase a::Db\n(\n  Table T (X INTEGER, Y VARCHAR(10))\n)\n"
+                + "###Mapping\nMapping a::M\n(\n  a::C: Relational\n  {\n    ~mainTable [a::Db]T\n    x: [a::Db]T.X\n  }\n)\n"
+                + "###Connection\nRelationalDatabaseConnection a::Conn { store: a::Db; type: DuckDB; specification: DuckDB { };"
+                + " auth: Test; }\n"
+                + "###Runtime\nRuntime a::R { mappings: [ a::M ]; connections: [ a::Db: [ db: a::Conn ] ]; }\n"
+                + "###Service\nService a::S\n{\n  pattern: '/x';\n  documentation: '';\n  autoActivateUpdates: true;\n"
+                + "  execution: Single\n  {\n    query: |a::C.all()->noSuchFunction();\n    mapping: a::M;\n"
+                + "    runtime: a::R;\n  }\n}\n");
         assertTrue(m.startsWith("in the query of service a::S: "), m);
     }
 }

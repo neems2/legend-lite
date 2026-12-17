@@ -101,6 +101,8 @@ own_corpus.matched:src/test/java/com/legend/compiler/spec/CaptureStressTest.java
 
 own_corpus.matched:src/test/java/com/legend/compiler/spec/CompileFunctionTest.java	17
 
+own_corpus.matched:src/test/java/com/legend/compiler/spec/ErrorsNameWhatWasWrittenTest.java	13
+
 own_corpus.matched:src/test/java/com/legend/compiler/spec/ExactIntegerFoldTest.java	1
 
 own_corpus.matched:src/test/java/com/legend/compiler/spec/InferenceKernelTest.java	6
