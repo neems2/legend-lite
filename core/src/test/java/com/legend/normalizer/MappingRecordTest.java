@@ -193,6 +193,39 @@ class MappingRecordTest {
     }
 
     @Test
+    @DisplayName("an included mapping's association mapping of an undeclared association: a module build walls both")
+    void anIncludedUndeclaredAssociation() {
+        // the user's follow-up to PR #323, 2026-12-17: the including mapping's view hoists the include's association
+        // mappings, and the injection's assertion (AssociationSynthesis#1) failed the whole module build
+        String text = """
+                Class w::Person { name: String[1]; }
+                Class w::Firm { legal: String[1]; }
+                ###Relational
+                Database w::DB (
+                  Table PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(100), FIRM_ID INTEGER)
+                  Table FIRM (ID INTEGER PRIMARY KEY, LEGAL VARCHAR(100))
+                  Join PersonFirm(PERSON.FIRM_ID = FIRM.ID)
+                )
+                ###Mapping
+                Mapping w::Inner (
+                  *w::Person : Relational { ~mainTable [w::DB] PERSON name: [w::DB] PERSON.NAME }
+                  *w::Firm : Relational { ~mainTable [w::DB] FIRM legal: [w::DB] FIRM.LEGAL }
+                  w::NoSuchAssoc : Relational { AssociationMapping ( firm: [w::DB]@PersonFirm,
+                                                                    staff: [w::DB]@PersonFirm ) }
+                )
+                Mapping w::Outer ( include w::Inner )
+                """;
+        ModelException strict = assertThrows(ModelException.class, () -> Compiler.compileModel(text));
+        assertTrue(strict.getMessage().contains("Can't find association 'w::NoSuchAssoc'"), strict.getMessage());
+        assertEquals("w::Inner", strict.element());
+        Compiler.BuiltModule module = module(text);
+        for (String mapping : List.of("w::Inner", "w::Outer")) {
+            assertTrue(String.valueOf(module.walls().get(mapping)).contains("Can't find association 'w::NoSuchAssoc'"),
+                    module.walls().toString());
+        }
+    }
+
+    @Test
     @DisplayName("a join between a view and the table it reads is a gap of lite's: the model compiles, the set is refused")
     void aJoinToAViewOfItsOwnTable() {
         // the second audit of PR #323, M1(a): legend-engine compiles the model; lite's view resolution leaves the

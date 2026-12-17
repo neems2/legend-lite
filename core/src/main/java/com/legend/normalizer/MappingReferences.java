@@ -76,6 +76,22 @@ final class MappingReferences {
     /** The record the expansion reads ({@code MappingNormalizer.normalizeMapping}'s first step): the multi-hop and
      *  routed association ends injected as class-typed join property mappings, included sets hoisted with them. */
     static ResolvedMapping expansionView(ResolvedMapping r, ModelBuilder model) {
+        // the injection reads the relational association mappings of the whole include closure and asserts each one's
+        // association exists (AssociationSynthesis#1). One that names an association the model lacks is its own
+        // mapping's error, refused by that mapping's pre-pass; it is this mapping's too, whose view hoists it: refused
+        // here in the same words, so a module build walls this mapping where the assertion failed the whole build (the
+        // user's follow-up to PR #323, 2026-12-17)
+        List<LegacyMappingDefinition> closure = new ArrayList<>();
+        closure.add(r.raw());
+        closure.addAll(MappingClosures.of(model).closure(r.raw().qualifiedName()).mappings());
+        for (LegacyMappingDefinition m : closure) {
+            for (AssociationMapping am : m.associationMappings()) {
+                if (am instanceof AssociationMapping.Relational && model.findAssociation(am.associationName()).isEmpty()) {
+                    throw new ModelException(LegendCompileException.Phase.MAPPING, CompileKind.MISSING,
+                            List.of("association", am.associationName()));
+                }
+            }
+        }
         return r.withMapping(AssociationSynthesis.injectMultiHopAssociationPMs(r, model));
     }
 
