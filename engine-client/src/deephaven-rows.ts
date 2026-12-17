@@ -6,8 +6,7 @@
 // complement). The plan names and types the columns BY POSITION: the target writes each result column under its own
 // name where Deephaven holds that name, else `__c<i>` (com.legend.sql.dialect.DeephavenBatch).
 
-import { tableFromIPC } from 'apache-arrow';
-
+import { deephavenAnswer } from './deephaven-ipc.ts';
 import { decoderFor, type ArrowishVector, type Decode } from './duckdb.ts';
 import { QueryError, type RawTable } from './engine.ts';
 import type { Plan } from './relation-type.ts';
@@ -16,17 +15,15 @@ import { familyOf, hasTimeOfDay, isBoolean, isDay, isEitherDate, isFractional, i
 import { decimalText, exactInteger, timeText, timestampText } from './values.ts';
 import type { FollowedRows } from './deephaven-live.ts';
 
-/** An Arrow IPC stream of a Deephaven result as its columns and values, untyped: the plan types them (`byPosition`). */
+/** An Arrow IPC stream of a Deephaven result as its columns and values, untyped: the plan types them (`byPosition`).
+ *  Read by lite's own loader (deephaven-ipc.ts), which reads the run-end encoded columns Deephaven writes from 43. */
 export function deephavenRows(stream: Uint8Array, epoch: number, elapsedMs: number): RawTable {
-  const table = tableFromIPC(stream);
-  const columns = table.schema.fields.map((field, c) => {
-    const vector: ArrowishVector | null = table.getChildAt(c);
-    const decode = decoderOf(field.name, String(field.type), field.metadata.get('deephaven:type'), field.type);
-    const values: Scalar[] = new Array<Scalar>(table.numRows);
-    for (let r = 0; r < table.numRows; r++) values[r] = vector ? decode(vector, r) : null;
-    return { name: field.name, values };
+  const answer = deephavenAnswer(stream);
+  const columns = answer.columns.map((column) => {
+    const decode = decoderOf(column.name, String(column.type), column.metadata.get('deephaven:type'), column.type);
+    return { name: column.name, values: column.read<Scalar>(decode) };
   });
-  return { columns, rowCount: table.numRows, epoch, elapsedMs };
+  return { columns, rowCount: answer.numRows, epoch, elapsedMs };
 }
 
 /** A column's decoder: Deephaven's own forms by their Java type, every other by its Arrow type. */

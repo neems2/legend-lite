@@ -4,7 +4,7 @@
 // at a fixed place, so filling one moves nothing. This fills those places and reads the server's answers; it encodes
 // nothing, plans nothing, and reads no step's readable form (a person's and an error message's alone).
 
-import { tableFromIPC } from 'apache-arrow';
+import { deephavenFields } from './deephaven-ipc.ts';
 
 /** The format a step plan names first: a plan of another is refused by name. */
 export const STEPS_FORMAT = 'legend-deephaven-steps';
@@ -192,22 +192,10 @@ function exportOf(reference: Uint8Array): number {
   return 0;
 }
 
-/** A schema message's columns: each field's name and its `deephaven:type`, read by Arrow's own reader. */
+/** A schema message's columns: each field's name and its `deephaven:type`, read by lite's own loader of a Deephaven
+ *  answer (deephaven-ipc.ts), which reads a run-end encoded column's field where the library's reader refuses it. */
 function schemaColumns(header: Uint8Array): readonly MadeColumn[] {
-  const framed = header.length >= 8 && new DataView(header.buffer, header.byteOffset, 4).getInt32(0, true) === -1;
-  const prefix = framed ? new Uint8Array() : (() => {
-    const p = new Uint8Array(8);
-    new DataView(p.buffer).setUint32(0, 0xffffffff, true);
-    new DataView(p.buffer).setInt32(4, header.length, true);
-    return p;
-  })();
-  const end = new Uint8Array(8);
-  new DataView(end.buffer).setUint32(0, 0xffffffff, true);
-  const stream = new Uint8Array(prefix.length + header.length + end.length);
-  stream.set(prefix, 0);
-  stream.set(header, prefix.length);
-  stream.set(end, prefix.length + header.length);
-  return tableFromIPC(stream).schema.fields.map((f) => ({ name: f.name, type: f.metadata.get('deephaven:type') ?? null }));
+  return deephavenFields(header).map((f) => ({ name: f.name, type: f.metadata.get('deephaven:type') ?? null }));
 }
 
 /** A protobuf message's fields, each its number and either its varint value or its bytes. */

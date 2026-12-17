@@ -87,6 +87,9 @@ _RUN = [
     # module imported): what docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md removes; the live engine takes its statements
     "src/deephaven-engine.ts",
     "src/deephaven-held.ts",
+    # lite's own loader of a Deephaven answer's Arrow stream (2026-12-17, the landing plan's reader): it reads the
+    # run-end encoded columns Deephaven writes from 43, which the apache-arrow library does not
+    "src/deephaven-ipc.ts",
     "src/deephaven-live.ts",
     "src/deephaven-rows.ts",
     # 2026-11-17 (docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md §4, §7.1): the planner's steps as a runtime reads them -- the
@@ -496,6 +499,34 @@ node_test(
     env = {"DOGET_ANSWER": "$(rlocationpath test/deephaven/doget-answer.hex)"},
 )
 
+# lite's own loader of a Deephaven answer's Arrow stream (deephaven-ipc.ts, 2026-12-17: the landing plan's reader):
+# the 42.7 answer against the Arrow library's reader, three answers a 43.1 server sent -- run-end encoded and
+# dictionary-encoded columns, which the library does not read -- against the values pyarrow reads (the .json beside
+# each .hex), and what it refuses -- no server here
+node_test(
+    name = "deephaven_ipc_test",
+    size = "small",
+    data = [
+        ":engine_client",
+        ":node_modules/apache-arrow",
+        "test/deephaven/doget-answer.hex",
+    ] + ["test/deephaven/answer-43-%s.%s" % (answer, kind) for answer in [
+        "dictionaries",
+        "runs",
+        "runs-of-dictionary",
+    ] for kind in [
+        "hex",
+        "json",
+    ]],
+    entry_point = "test/deephaven-ipc.test.ts",
+    env = {
+        "ANSWER_43_DICTIONARIES": "$(rlocationpath test/deephaven/answer-43-dictionaries.hex)",
+        "ANSWER_43_RUNS": "$(rlocationpath test/deephaven/answer-43-runs.hex)",
+        "ANSWER_43_RUNS_OF_DICTIONARY": "$(rlocationpath test/deephaven/answer-43-runs-of-dictionary.hex)",
+        "DOGET_ANSWER": "$(rlocationpath test/deephaven/doget-answer.hex)",
+    },
+)
+
 # what a runtime's Deephaven server must hold when it connects (deephaven-held.ts, docs/DEPLOYMENT_DESIGN_2026_11_14.md
 # §9 step 3): every table tried, any refused refusing the whole by name -- no server here
 # WHAT A DEEPHAVEN SESSION SENDS IS THE PLAN'S (docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md §9, 2026-11-17): a capturing
@@ -757,6 +788,8 @@ test_suite(
     tests = [
         ":arrow_ipc_test",
         ":deephaven_held_test",
+        # lite's own loader of a Deephaven answer (2026-12-17)
+        ":deephaven_ipc_test",
         # found in no lane by CI's lane guard on PR #204 (2026-12-10, main 8348b1f9 merged into the Deephaven branch)
         ":deephaven_rows_test",
         ":deephaven_session_test",

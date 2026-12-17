@@ -1,0 +1,100 @@
+# A Deephaven statement in the plan: its request beside its text (2026-12-17)
+
+**Signed off:** Not yet signed off.
+
+Spike 2 of the Deephaven landing plan's phase 0 (`docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md`).
+
+## The problem
+
+On the branch, a Deephaven query's plan has one statement whose **text is a second plan**: a JSON document with a
+format name of its own (`legend-deephaven-steps`), a list of steps, and the session's three requests. A loop in the
+Deephaven session runs it. The run-side design named this as drift on 2026-11-17, and the landing plan rules that it
+does not land.
+
+Read from the code, the document holds four different things:
+
+| In the document | What it is | Where it belongs in the plan |
+|---|---|---|
+| `steps` (always exactly one today) | the statement | one statement a node, as every plan has |
+| `request`, `exports`, `identity`, `operations` | the statement as the server reads it: the bytes, and where the session writes its numbers | the statement |
+| `readable` | the same operations as text, for a person | the statement's text |
+| `requests` (release, fetch, publish) | what a session sends around any statement; the same bytes in every plan | the target, beside its session statements |
+
+Packing them into the text also loses something: the planner rebuilds the statement from the document alone, so the
+**raise sites the dialect wrote are dropped** (`PlanMaker.sql`). A Deephaven plan declares no raise today, though its
+operations can raise (a division by zero does, as on every database).
+
+## The rulings it rests on
+
+- The user, 2026-11-16 (`docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md` §13): "the planner writes the exact bytes and no
+  runtime encodes"; "the readable form beside the bytes"; the session's requests declared once a plan.
+- The same document's §2: a Deephaven plan is the one execution plan, "never steps packed inside one statement's
+  text"; and the landing plan's "nothing ruled out lands".
+- Goal G4: the plan is SQL and data only, never stuffed to dodge the rule. Goal G11: the plan is portable data.
+- It changes no ruling. It adds a contract (two records of the plan, and the plan's version), which is why it is a
+  design.
+
+## The approach
+
+**A statement keeps its text and gains its request.** Two additions to the plan's records, no new kind of node:
+
+1. `ExecutionPlan.Sql` gains `request`, empty for every database but one that reads a binary protocol:
+   - `bytes`: the statement as the server reads it (one `BatchTableRequest`), written by the planner;
+   - `exports`: each place a session writes the number it holds a table under, the operation it exports, and, for a
+     store's table, that table as its store declares it (the check a runtime makes on the answer);
+   - `answers`: how many answers the server gives for it;
+   - `identity`: SHA-256 of the bytes with every place zeroed, the name a session holds the made table by.
+2. `ExecutionPlan.Target` gains `requests`, empty for every database but that one: the bytes and places of letting a
+   table go, reading a table's rows, and publishing a table under a shared name. It sits beside `session`,
+   `raiseReadBack` and `settings`, which are the same kind of thing: what a session of this database sends around a
+   plan's statements.
+
+The statement's **text stays what the dialect rendered**: the operations as JSON, with their raise sites. That is what
+`main` already does for its other database that speaks no SQL: a MongoDB statement is its dialect's JSON command. The
+difference is who sends what. MongoDB's session parses the text and sends it; Deephaven's session sends `request` as it
+is and never reads the text. The text is the readable form the user ruled beside the bytes, the query pane's text, and
+the key a cache holds a plan by. A test holds the two equal.
+
+**What goes away:** the steps document, its format name, `kept` (always true), the session's loop over steps, and the
+TypeScript reader of the document. `DeephavenSteps` becomes the writer of a `request` and of the target's `requests`.
+
+**What each side does:**
+
+- **The planner** (`PlanMaker.sql`) keeps the rendered statement and attaches its request. Nothing else in planning
+  changes; a relation's result on Deephaven is still a `TdsResult`, read by every writer and edge as it is today.
+- **The plan's JSON** moves to version 63 (`sql.request`, `target.requests`); the tab's and Python's readers move with
+  it, as the version guard requires.
+- **The tab** reads a plan's statement and request into the plan it hands a database adapter. The Deephaven adapter
+  sends that one request and reads its answers; it has no loop and no document to parse.
+- **Java and Python** have no Deephaven session (the user, 2026-11-16: Java right after, Python later). Until then a
+  statement with a request is refused by name there, never sent as text.
+
+**The base, later (phase 5)** needs no new kind of node either: a kept table is an effect step of the plan's own
+sequence, and the statement that reads it gains one more list of places. That is the third design
+(`2026-12-17-deephaven-base-identity.md`).
+
+## What it will not do
+
+It adds no kind of node, no second plan format and no second runner. The alternatives considered, and why not:
+
+- **A new node beside `TdsResult`.** A Deephaven relation result is a `TdsResult` in everything but its statement:
+  shape, columns, writers. About thirty files read those; a second node would copy them.
+- **A sealed statement type (SQL or request).** Exact, but five kinds of node hold a statement and each reader would
+  have to choose, for a database with no Java session. Worth doing if a second binary-protocol database arrives.
+- **The bytes as the text** (base64, the places as slots). The readable form is lost, and a slot binds a typed
+  parameter, which a session's number is not.
+
+## The proof
+
+- `PlanTypesAreDataTest` lists each new text component as a fact, with a dated note; `PlanJsonTest` and the three
+  version guards move to 63.
+- A statement of a database that writes table operations has a request, and no other statement has one: checked where
+  the planner makes it and where the tab reads it.
+- The existing witness stays: what a session sends is the plan's bytes (`deephaven_session_test`).
+- The seven real-server lanes, unchanged, are the proof that nothing a query answers moved.
+
+## Tier and landing
+
+Tier 2 (`core/`, the plan's records, a guard's lists). It is phase 2's first package, before the dialect and the wire:
+the plan's records and JSON, then the planner, then the tab, in one pull request so that no commit of `main` holds a
+plan one side cannot read.

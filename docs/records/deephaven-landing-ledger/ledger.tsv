@@ -358,10 +358,15 @@ docs/PROTON_STUDY_2026_10_26.md	A	docs	docs
 docs/SEMANTICS_REGISTER.md	M	docs	docs		the note renaming the branch's twelve rows to slugs; lands with the first row
 docs/TENET_CHARTER.md	M	2	p2-plan-node		a ruling amended (2026-11-16) for requests that are not SQL text; names DeephavenSteps
 docs/decisions/the-invariants.md	M	2	p2-plan-node		a ruling amended (2026-11-16) for requests that are not SQL text; names DeephavenSteps
+docs/designs/2026-12-17-deephaven-answer-loader.md	A	docs	docs		spike 1: the design of lite's own loader, not yet signed off
+docs/designs/2026-12-17-deephaven-base-identity.md	A	docs	docs		spike 3: the base's identity, not yet signed off
+docs/designs/2026-12-17-deephaven-statement-request.md	A	docs	docs		spike 2: a statement's request in the plan, not yet signed off
 docs/dialect-capability/README.md	M	generated	generated		regenerated: the Deephaven column (p2-dialect) and ema's rows (p1-ema)
 docs/dialect-capability/aggregates.md	M	generated	generated		regenerated: the Deephaven column (p2-dialect) and ema's rows (p1-ema)
 docs/dialect-capability/functions.md	M	generated	generated		regenerated: the Deephaven column (p2-dialect) and ema's rows (p1-ema)
 docs/dialect-capability/matrix.tsv	M	generated	generated		regenerated: the Deephaven column (p2-dialect) and ema's rows (p1-ema)
+docs/records/deephaven-43-reader-2026-12-17/README.md	A	docs	docs		spike 1's numbers on 42.7 and 43.1
+docs/records/deephaven-43-reader-2026-12-17/make-fixtures.py	A	docs	docs		a hand tool: a recorded answer's values as pyarrow reads them
 docs/records/deephaven-handoff-2026-12-17.md	A	docs	docs		
 docs/records/deephaven-landing-inventory-2026-12-10.md	A	docs	docs		
 docs/records/deephaven-landing-ledger/UNSURE.md	A	docs	docs		the ledger's least sure rows
@@ -386,6 +391,7 @@ engine-client/BUILD.bazel	M	2	p2-driver	p2-reader,p2-plan-node,p3-engine,p3-live
 engine-client/src/arrow-ipc.ts	M	1	p1-live-tab	p1-market	made columns of instants, truths and days, written for the live tables
 engine-client/src/deephaven-engine.ts	A	3	p3-engine	p3-live,p3-grids,p4-load	the QueryEngine over a session: follow, windows, holds
 engine-client/src/deephaven-held.ts	A	2	p2-driver	p4-load	the check on connect's run side
+engine-client/src/deephaven-ipc.ts	A	2	p2-reader		lite's own loader of a Deephaven answer: runs and dictionaries
 engine-client/src/deephaven-live.ts	A	3	p3-live		
 engine-client/src/deephaven-rows.ts	A	2	p2-reader	p3-live	followedTable reads the JS library's rows too
 engine-client/src/deephaven-steps.ts	A	2	p2-plan-node		
@@ -410,8 +416,15 @@ engine-client/src/timeline.ts	A	1	p1-live-tab	p2-driver	dh:<step> measures; the 
 engine-client/src/types.ts	M	2	p2-reader		isFloat and isEitherDate; only deephaven-rows.ts calls them
 engine-client/test/arrow-ipc.test.ts	M	1	p1-live-tab	p1-market	made columns of instants, truths and days, written for the live tables
 engine-client/test/deephaven-held.test.ts	A	2	p2-driver	p4-load	the check on connect's run side
+engine-client/test/deephaven-ipc.test.ts	A	2	p2-reader		
 engine-client/test/deephaven-rows.test.ts	A	2	p2-reader		
 engine-client/test/deephaven-session.test.ts	A	2	p2-driver	p2-plan-node	the byte-for-byte witness the charter's amendment names
+engine-client/test/deephaven/answer-43-dictionaries.hex	A	2	p2-reader		an answer a 43.1 server sent
+engine-client/test/deephaven/answer-43-dictionaries.json	A	2	p2-reader		its values as pyarrow reads them
+engine-client/test/deephaven/answer-43-runs-of-dictionary.hex	A	2	p2-reader		an answer a 43.1 server sent
+engine-client/test/deephaven/answer-43-runs-of-dictionary.json	A	2	p2-reader		its values as pyarrow reads them
+engine-client/test/deephaven/answer-43-runs.hex	A	2	p2-reader		an answer a 43.1 server sent
+engine-client/test/deephaven/answer-43-runs.json	A	2	p2-reader		its values as pyarrow reads them
 engine-client/test/deephaven/doget-answer.hex	A	2	p2-reader		
 engine-client/test/duckdb-live.test.ts	A	1	p1-live-tab		
 experiments/kafka-door-spike/README.md	A	4	p4-load		
