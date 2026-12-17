@@ -102,11 +102,12 @@ Where that time goes:
    - A mapping's functions keep their names until the normalizer's step 2 checks mapping code in place. This program
      adds that code's frames the same way, in PR 5, timed with step 2 (told to the normalizer session, 2026-12-16):
      `IN_PROPERTY_MAPPING` (mapping, set, property), `IN_JOIN` (store, join) and `IN_FILTER` (store, filter).
-   - A value in an error is written as Pure text (`PureComposer`), never as a Java record. It is left out only where
-     Pure's grammar has no text for a node of it (`PureComposer.NoText`: a node upstream's composer writes none for,
-     and a literal the code never wrote). A node the composer has no rule for yet is no reason to leave it out: it is
-     refused, and fixed in the composer. A value in a mapping's function is the normalizer's text
-     (`meta::legend::lite::trustOne(...)`) until step 2.
+   - A value in an error is written as Pure text (`PureComposer`), never as a Java record. Where the composer writes no
+     text for a node of it (a node upstream's composer writes none for, a literal the code never wrote, or a node it
+     has no rule for yet, such as a function type), the value is left out and the user's compile error stands, framed
+     by what was written. A gap of the composer is fixed in the composer; it never replaces the user's error (#329's
+     second audit: refusing there turned a compile error into an internal one). Put to the user, 2026-12-17. A value in
+     a mapping's function is the normalizer's text (`meta::legend::lite::trustOne(...)`) until step 2.
    - A join's shape errors (`JOIN_NO_TABLE`, `JOIN_MANY_TABLES`, `JOIN_UNDIRECTED_SELF`), and a missing table or
      column inside a join, are placed at the join, not at the database's first line. The join keeps its position
      (`PDbJoin`'s source information, which the door drops today). This is the normalizer program's handover of
