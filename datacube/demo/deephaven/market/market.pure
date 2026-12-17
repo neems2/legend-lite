@@ -292,7 +292,7 @@ function market::screens::fills(): Relation<(exec:String[1], at:DateTime[1], ord
 function market::screens::orders(): Relation<(order:String[1], created:DateTime[1], trader:String[0..1],
   desk:String[0..1], book:String[0..1], ticker:String[1], side:String[1], strategy:String[0..1], qty:Float[1],
   filled:Float[0..1], status:String[1], limit:Float[0..1], tif:String[1], eo:String[1], fills:Integer[1],
-  fillNotional:Float[1], arrival:Float[0..1], pctFilled:Float[1], avgPx:Float[1], open:Integer[1],
+  fillNotional:Float[1], arrival:Float[0..1], pctFilled:Float[1], avgPx:Float[0..1], open:Integer[1],
   slipBps:Float[1])>[1]
 {
   trading::Order.all()
@@ -304,9 +304,11 @@ function market::screens::orders(): Relation<(order:String[1], created:DateTime[
         ->extend(~[en:x|$x.eq * $x.epx])
         ->groupBy(~[eo], ~[fills:x|$x.eq:y|$y->count(), fillNotional:x|$x.en:y|$y->sum(), arrival:x|$x.earrival:y|$y->max()]),
       meta::pure::functions::relation::JoinKind.LEFT, {o, e|$o.order == $e.eo})
-    ->extend(~[pctFilled:x|$x.filled->toOne() / $x.qty, avgPx:x|$x.fillNotional->toOne() / $x.filled->toOne(),
+    // an order nothing has filled yet has no average price (a division by its zero is Pure's error), so no slippage
+    ->extend(~[pctFilled:x|$x.filled->toOne() / $x.qty,
+      avgPx:x|if($x.filled->toOne() == 0.0, |[], |$x.fillNotional->toOne() / $x.filled->toOne()),
       open:x|if($x.status->in(['NEW', 'WORKING', 'PARTIALLY_FILLED']), |1, |0)])
-    ->extend(~[slipBps:x|if($x.side == 'BUY', |1.0, |-1.0) * ($x.avgPx - $x.arrival->toOne()) / $x.arrival->toOne() * 10000.0])
+    ->extend(~[slipBps:x|if($x.side == 'BUY', |1.0, |-1.0) * ($x.avgPx->toOne() - $x.arrival->toOne()) / $x.arrival->toOne() * 10000.0])
 }
 
 // ---------------------------------------------------------------- K11: the options desk

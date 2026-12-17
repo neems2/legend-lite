@@ -3032,7 +3032,8 @@ executable_of(
 browser_test(
     name = "deephaven_test",
     size = "medium",
-    # in //gates:heavy until a per-push lane for it is the user's call (its server is a 270 MB download)
+    # in the `deephaven` lane (//gates:deephaven) since the user ruled the real-server lanes into CI, 2026-12-17; manual
+    # so that //... does not fetch its server, a 270 MB download
     tags = ["manual"],
     data = [
         "test/deephaven/deephaven.mjs",
@@ -3318,11 +3319,19 @@ genrule(
         "test/deephaven/cases/desk-tables.json",
         "test/deephaven/cases/tables.json",
     ],
-    cmd = "$(location //compatibility/test-runner:stress_deephaven) cases $(RULEDIR)/test/deephaven/cases" +
+    # DuckDB's library by its path in this action (2026-12-17, main 1fa8e0fb merged into the Deephaven branch: DuckDB
+    # is read through its C library, which no jar carries; a binary names it by its root path, right where
+    # `bazel run` starts it and wrong in a genrule, which runs in the execution root)
+    cmd = "$(location //compatibility/test-runner:stress_deephaven)" +
+          " --jvm_flag=-Dlegend.duckdb.library=$(execpath //duckdb:library)" +
+          " cases $(RULEDIR)/test/deephaven/cases" +
           " $(location demo/deephaven/market/market.pure) $(location demo/deephaven/market/environments.pure)" +
           " $(location test/deephaven/desk-rows.csv) > /dev/null",
     tags = ["manual"],
-    tools = ["//compatibility/test-runner:stress_deephaven"],
+    tools = [
+        "//compatibility/test-runner:stress_deephaven",
+        "//duckdb:library",
+    ],
 )
 
 legend_java_binary(
