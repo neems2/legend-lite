@@ -61,8 +61,20 @@ Step 2 lands between that and today, by what the check in place costs.
     (an include walled whole; an embedded block on an undeclared class where an association end has no set of its own,
     in either build; a query through an including mapping of a walled include), and a refusal through an including
     mapping carries the include's reason. Every other answer is `main`'s (the first audit's probes, run against both).
+  - **PR #331, measured** (2026-12-17, the benchmark model; `same.mjs` and `paired.mjs` in Node 22 with
+    `--experimental-wasm-exnref`; A = `main` at `1fa8e0fb`, B = `55ad19d6`, each the `//wasm:engine_planner` module):
+    the five routes answer byte for byte the same, and none moves beyond the noise of a shared container:
+
+    ```
+    compile JSON (PMCD)      A median  1330  B median  1201  median of A/B per pair 1.054  (B faster in 8/10)
+    compile text             A median  1211  B median  1250  median of A/B per pair 0.980  (B faster in 3/10)
+    jsonToGrammar/model      A median   247  B median   251  median of A/B per pair 0.979  (B faster in 4/10)
+    lambdaReturnType JSON    A median   309  B median   326  median of A/B per pair 0.973  (B faster in 4/10)
+    lambdaRelationType JSON  A median   367  B median   347  median of A/B per pair 1.051  (B faster in 7/10)
+    ```
   - **A follow-up, older than step 2** (PR #331's first audit, nit 5): a union naming a member set no mapping has
-    drops that arm silently on `main`; it should be refused.
+    drops that arm silently on `main`. legend-engine 4.145.0 refuses it at compile: "Can't find class mapping 'p1' in
+    mapping 'w::M'" (the engine runner, 2026-12-17); the record should too.
 - **2b. The check in place, on the compile route:** each relational property mapping's translated expression typed
   against its row (and a navigation's joined row), its type and multiplicity against the property's; each M2M
   transform and filter against its source class; each store join against its two tables, each store filter against
