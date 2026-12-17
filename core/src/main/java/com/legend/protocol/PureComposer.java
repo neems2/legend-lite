@@ -234,8 +234,8 @@ public final class PureComposer {
             case PackageableElementPtr ptr -> ptr.fullPath();
             case TypeAnnotation.Named named -> printGenericType(named.type());
             case TypeAnnotation.RelationShape rs -> relationShape(rs);
-            case TypeAnnotation.MultiplicityRef m -> throw noText("a multiplicity annotation: upstream writes none");
-            case TypeAnnotation.Wildcard w -> throw noText("a wildcard type annotation: upstream writes none");
+            case TypeAnnotation.MultiplicityRef m -> throw refused("a multiplicity annotation: upstream writes none");
+            case TypeAnnotation.Wildcard w -> throw refused("a wildcard type annotation: upstream writes none");
             case NewInstance ni -> newInstance(ni);
             case ColSpec cs -> "~" + printColSpec(cs, tail);
             case ColSpecArray ca -> printColSpecArray(ca);
@@ -250,7 +250,7 @@ public final class PureComposer {
             // a quote/eval carrier's wire face is its original call
             case QuotedTreeCall q -> visit(q.original(), tail);
             case QuotedGrammarCall q -> visit(q.original(), tail);
-            case NewInstanceCast nc -> throw noText("a new-instance cast: upstream writes none");
+            case NewInstanceCast nc -> throw refused("a new-instance cast: upstream writes none");
         };
     }
 
@@ -413,7 +413,7 @@ public final class PureComposer {
             return appliedFunction(special, false);
         }
         if (ni.className().isEmpty()) {
-            throw noText("a new-instance on a variable receiver: upstream writes none");
+            throw refused("a new-instance on a variable receiver: upstream writes none");
         }
         List<String> keys = new ArrayList<>(ni.properties().size());
         for (NewInstance.KeyBinding k : ni.properties()) {
@@ -728,7 +728,7 @@ public final class PureComposer {
         List<String> cols = new ArrayList<>();
         for (TypeAnnotation.RelationShape.Column c : rs.columns()) {
             if (!(c.type() instanceof TypeAnnotation.Named nt) || c.name() == null) {
-                throw noText("a wildcard @Relation column: upstream writes none");
+                throw refused("a wildcard @Relation column: upstream writes none");
             }
             boolean zeroOne = isZeroOne(c.multiplicity());
             cols.add(convertIdentifier(c.name()) + ":" + printGenericType(nt.type())
@@ -766,7 +766,7 @@ public final class PureComposer {
 
     private static String written(@com.legend.base.Nullable String written, String what) {
         if (written == null) {
-            throw noText("a " + what + " literal without its written form: synthesized, not printable");
+            throw refused("a " + what + " literal without its written form: synthesized, not printable");
         }
         return written;
     }
@@ -1001,25 +1001,5 @@ public final class PureComposer {
 
     private static IllegalArgumentException refused(String why) {
         return new IllegalArgumentException("lambda JSON: " + why);
-    }
-
-    private static NoText noText(String why) {
-        return new NoText("lambda JSON: " + why);
-    }
-
-    /**
-     * A refusal of a node Pure's grammar writes no text for: one upstream's composer writes none for (a multiplicity or
-     * wildcard annotation, a new-instance cast, a new instance on a variable, a wildcard relation column), or a literal
-     * the code never wrote (synthesized, with no written form). Apart from a gap of this composer (a node it has no rule
-     * for yet, refused as a plain {@link IllegalArgumentException}, to be fixed here): a reader that only shows a value
-     * where it can (a compile error's {@code (value: ...)}, the typer's hotspots design, 2026-12-16) leaves out what
-     * has no text, and never a gap.
-     */
-    public static final class NoText extends IllegalArgumentException {
-        private static final long serialVersionUID = 1L;
-
-        NoText(String message) {
-            super(message);
-        }
     }
 }

@@ -69,7 +69,11 @@ public final class PeRatchets {
             "own_corpus.rejected:src/test/java/com/legend/exec/TimestampUnitDuckDbTest.java 0 -> 1 (2026-12-15, PR #315,"
                     + " the serving path's phase 5, a new test file): its model template, whose connection is a %s the"
                     + " test fills from its backend, which the reference parser cannot read, as TsEwmaFormsTest's; it has"
-                    + " no other element");
+                    + " no other element",
+            "own_corpus.rejected:src/test/java/com/legend/compiler/spec/ErrorsNameWhatWasWrittenTest.java 0 -> 1"
+                    + " (2026-12-17, PR #329, #329's second audit, must-fix 1): a probe whose value casts to a function"
+                    + " type (@Function<{String[1]->Boolean[1]}>), which the reference parser does not read; lite's"
+                    + " compile error on it is what the probe checks; the file's other 13 elements match");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {

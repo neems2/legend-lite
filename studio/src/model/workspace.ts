@@ -279,10 +279,14 @@ export class Workspace {
     const named = owner ?? /\bin \w+ '([^']+)'/.exec(message);
     if (named) {
       const name = named[1]!;
-      for (const f of this.files()) {
-        const path = f.savedPath ?? '';
-        if (path === name || path.startsWith(`${name}_`) || f.text.includes(name)) return { key: f.key, message };
-      }
+      const files = this.files();
+      // the file saved as the element, else the file that declares it, else one that mentions it
+      const declares = new RegExp(`(?:^|\\n)\\s*(?:Class|Association|Enum|Profile|Measure|Database|Mapping|Service|Runtime|function)\\b[^\\n{(]*?(?<![\\w:])${name.replace(/[.*+?^${}()|[\]\\$]/g, '\\$&')}(?![\\w:])`);
+      const file =
+        files.find((f) => f.savedPath === name || (f.savedPath ?? '').startsWith(`${name}_`)) ??
+        files.find((f) => declares.test(f.text)) ??
+        files.find((f) => f.text.includes(name));
+      if (file) return { key: file.key, message };
     }
     return { message };
   }

@@ -24,15 +24,16 @@ final class NewChecker {
     }
 
     /** The value an error names, as Pure text (the typer's hotspots design, 2026-12-16: until then its Java records'
-     *  text, {@code AppliedFunction[function=...]}), at most 400 characters; left out where Pure's grammar has no text
-     *  for a node of it ({@link com.legend.protocol.PureComposer.NoText}: a node upstream writes none for, a literal
-     *  never written), the property and its class already naming the place. A gap of the composer is never left out:
-     *  it is refused, to be fixed there. */
+     *  text, {@code AppliedFunction[function=...]}), at most 400 characters. Where the composer writes no text for a
+     *  node of it -- one upstream's composer writes none for, a literal the code never wrote, or a node it has no rule
+     *  for yet (a function type, a multiplicity parameter) -- the value is left out and the error stands as it is: the
+     *  user's compile error, framed by what was written, is the answer, and the value only shows where it is
+     *  (#329's second audit: refusing there replaced the user's error with an internal one). */
     static String writtenValue(com.legend.protocol.spec.ValueSpecification value) {
         String v;
         try {
             v = com.legend.protocol.PureComposer.valueSpecification(value, com.legend.protocol.PureComposer.Style.STANDARD);
-        } catch (com.legend.protocol.PureComposer.NoText noText) {
+        } catch (IllegalArgumentException noText) {
             return "";
         }
         return " (value: " + (v.length() > 400 ? v.substring(0, 400) : v) + ")";

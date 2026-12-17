@@ -57,6 +57,15 @@ class ErrorsNameWhatWasWrittenTest {
     }
 
     @Test
+    void aValueThePrinterCannotWriteLeavesTheErrorAsItIs() {
+        // a function type: no rule of the composer's yet -- the user's error and its frame stand, the value left out
+        String m = theError("Class a::P\n{\n  name: String[1];\n}\n"
+                + "function a::g(): a::P[1]\n{\n  ^a::P(name = 1->cast(@Function<{String[1]->Boolean[1]}>))\n}\n");
+        assertTrue(m.startsWith("in function 'a::g': property 'name' of 'a::P': expected String, got "), m);
+        assertFalse(m.contains("(value: "), m);
+    }
+
+    @Test
     void aViewsErrorNamesTheView() {
         String m = theError("Class a::C\n{\n  x: Integer[1];\n}\n"
                 + "###Relational\nDatabase a::Db\n(\n  Table T (X INTEGER, Y VARCHAR(10))\n"
