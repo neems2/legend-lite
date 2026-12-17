@@ -107,8 +107,10 @@ final class MappingValidation {
         List<ModelException> inOrder = new ArrayList<>();
         Set<String> mapped = MappingLedger.mappedInClosure(r, prePassed);
         // the sets the view's injection would read and cannot (an embedded block on a class lite does not know, read
-        // anchoring an association's end), refused before the view is computed, by their own check, so the view reads
-        // only sets the record accepts (the normalizer on demand, step 2a); each keeps its place in the order below
+        // anchoring an association's end) that their own check refuses, refused before the view is computed, so the
+        // view reads none of them (the normalizer on demand, step 2a); each keeps its place in the order below. A set
+        // whose check refuses nothing (its walk stops first at a gap of lite's, an unresolved class name say) is
+        // left as it was: the expansion stops at the same gap
         Map<String, ModelException> unreadable = new LinkedHashMap<>();
         Map<String, Integer> ownPerClass = new HashMap<>();
         for (ClassMapping cm : r.raw().classMappings()) {
@@ -116,8 +118,8 @@ final class MappingValidation {
         }
         for (ClassMapping cm : r.raw().classMappings()) {
             if (!invalid.containsKey(ResolvedMapping.idOf(cm)) && unreadableByTheView(cm, model)) {
-                unreadable.put(ResolvedMapping.idOf(cm),
-                        ownCheck(cm, r, model, mapped, aggregateViews(cm, ownPerClass)));
+                ownRefusal(cm, r, model, mapped, aggregateViews(cm, ownPerClass))
+                        .ifPresent(e -> unreadable.put(ResolvedMapping.idOf(cm), e));
             }
         }
         Map<String, String> unreadableReasons = new LinkedHashMap<>();
@@ -185,17 +187,15 @@ final class MappingValidation {
         return false;
     }
 
-    /** {@code cm}'s own check over the mapping as written, which refuses it (an embedded block's unknown owner at the
-     *  latest): the error the set's check would raise over the view. */
-    private static ModelException ownCheck(ClassMapping cm, ResolvedMapping r, ModelBuilder model, Set<String> mapped,
-            boolean aggregateViews) {
+    /** {@code cm}'s own check over the mapping as written: the error the set's check raises over the view, if any. */
+    private static java.util.Optional<ModelException> ownRefusal(ClassMapping cm, ResolvedMapping r, ModelBuilder model,
+            Set<String> mapped, boolean aggregateViews) {
         try {
             MappingReferences.checkSet(cm, r, model, mapped, aggregateViews);
+            return java.util.Optional.empty();
         } catch (ModelException e) {
-            return e;
+            return java.util.Optional.of(e);
         }
-        throw MappingReferences.missedByRecord("set '" + ResolvedMapping.idOf(cm)
-                + "' has an embedded block on a class lite does not know, and its check refuses nothing");
     }
 
     /** A set's first reason, kept; the order a strict build rejects in. */

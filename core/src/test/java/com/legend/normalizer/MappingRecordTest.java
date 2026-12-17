@@ -367,6 +367,37 @@ class MappingRecordTest {
     }
 
     @Test
+    @DisplayName("an embedded block on an undeclared class the record stops before: left to the gap, as on main")
+    void anEmbeddedBlockTheRecordStopsBefore() {
+        // the record walks a ~groupBy set's keys, not its property mappings (the expansion reads the grouped row), so
+        // its embedded block on an undeclared class is refused by nothing in the record: the set is left as it was,
+        // a gap of lite's in a module build, the class's own error in phase F in a strict one (CI's corpus on PR #331
+        // met this shape, an unresolved class name, in groupByTestMapping)
+        String text = """
+                Class w::Address { street: String[1]; }
+                Class w::Firm { legal: String[1]; }
+                ###Relational
+                Database w::DB (
+                  Table PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(100), STREET VARCHAR(100))
+                  Table FIRM (ID INTEGER PRIMARY KEY, LEGAL VARCHAR(100))
+                )
+                ###Mapping
+                Mapping w::M (
+                  *w::Firm : Relational { ~mainTable [w::DB] FIRM legal: [w::DB] FIRM.LEGAL }
+                  *w::Nobody : Relational { ~groupBy ([w::DB] PERSON.NAME) ~mainTable [w::DB] PERSON
+                                            name: [w::DB] PERSON.NAME, address ( street: [w::DB] PERSON.STREET ) }
+                )
+                """;
+        ModelException strict = assertThrows(ModelException.class, () -> Compiler.compileModel(text));
+        assertTrue(strict.getMessage().contains("Unknown type: 'w::Nobody'"), strict.getMessage());
+        Compiler.BuiltModule module = module(text);
+        assertTrue(module.walls().isEmpty(), module.walls().toString());
+        String gap = module.context().mappingPoison("w::M", "w::Nobody").orElseThrow();
+        assertTrue(gap.contains("is not supported under ~groupBy"), gap);
+        assertNotNull(sources(module).get("w::M", "w::Firm", null), "Firm still runs");
+    }
+
+    @Test
     @DisplayName("an embedded block on an undeclared class: its set refused alone, never an internal error")
     void anEmbeddedBlockOfAnUndeclaredClass() {
         // the audits of PR #330: the view's injection anchors an association's end on an embedded block's owner and
