@@ -272,8 +272,11 @@ export class Workspace {
       if (file) return { key: file.key, line: line - file.line + 1, column, message: message.slice(at[0].length) };
       return { message: message.slice(at[0].length) };
     }
+    // "in derived property 'd' of a::B:", "in the message of constraint 'c' of a::B:", "in view 'V' of a::Db:", "in the
+    // query of service a::S:": the element that owns what was written (a member's name is no element's)
+    const owner = /^in (?:the (?:message|query) of )?(?:[\w -]+ '[^']+' of |service )([\w$]+(?:::[\w$]+)+):/.exec(message);
     // "in function 'a::b'", "in class 'a::B'": the element it names
-    const named = /\bin \w+ '([^']+)'/.exec(message);
+    const named = owner ?? /\bin \w+ '([^']+)'/.exec(message);
     if (named) {
       const name = named[1]!;
       for (const f of this.files()) {

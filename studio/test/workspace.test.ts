@@ -105,4 +105,19 @@ describe('a workspace in Studio', () => {
     assert.equal(body[0]!.key, key);
     assert.match(body[0]!.message, /in function 'demo::total'/);
   });
+
+  it('attaches an error in a constraint or a derived property to the class that owns it', async () => {
+    const ws = new Workspace(client, compiler, P, 'w');
+    await ws.load();
+    // a file whose text holds the member's name, before the owner's: never the error's file
+    ws.add('Class demo::Flags\n{\n  positive: Boolean[1];\n  doubled: Boolean[1];\n}\n');
+    const owner = ws.add('Class demo::Item\n[\n  positive: $this.id->noSuchFunction()\n]\n{\n  id: Integer[1];\n}\n');
+    const [constraint] = await ws.compile();
+    assert.match(constraint!.message, /^in constraint 'positive' of demo::Item: /);
+    assert.equal(constraint!.key, owner);
+    ws.edit(owner, 'Class demo::Item\n{\n  id: Integer[1];\n  doubled() { $this.id->noSuchFunction() }: Integer[1];\n}\n');
+    const [derived] = await ws.compile();
+    assert.match(derived!.message, /^in derived property 'doubled' of demo::Item: /);
+    assert.equal(derived!.key, owner);
+  });
 });

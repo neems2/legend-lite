@@ -113,8 +113,8 @@ public abstract class LegendCompileException extends RuntimeException implements
     /**
      * A compile error records no Java stack: it is the user's error, and its record (its code, its values, its
      * position, its frames) is the whole of what it says (the typer's hotspots design, 2026-12-16, approach 2). In
-     * WebAssembly a stack is taken by a call into JavaScript, about 0.1 ms each (measured: a third of the body checks
-     * of a model with 146 broken derived properties). An error of lite's own (an {@code IllegalStateException}, a
+     * WebAssembly a stack is taken by a call into JavaScript, about 0.1 ms each (measured on a model with 146 broken
+     * derived properties: its body checks 95 to 81 ms). An error of lite's own (an {@code IllegalStateException}, a
      * refusal of what lite cannot run yet) still records its stack, and a wrapped error keeps its cause.
      */
     @Override

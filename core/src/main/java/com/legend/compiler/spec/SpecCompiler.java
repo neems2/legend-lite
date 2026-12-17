@@ -148,8 +148,8 @@ public final class SpecCompiler {
     }
 
     /** Where a body's error is: its function -- or, for a property's default, a function's condition, a derived
-     *  property, a constraint, a constraint's message, a view and a service's query, what was written (2026-10-21, the independent audit: their synthesized names
-     *  leaked into the message; the rest by the typer's hotspots design,
+     *  property, a constraint, a constraint's message, a view and a service's query, what was written (2026-10-21, the
+     *  independent audit: their synthesized names leaked into the message; the rest by the typer's hotspots design,
      *  2026-12-16). A mapping's synthesized functions keep their names until the normalizer checks mappings in place.
      *  The frame is data (stage B's BE, 2026-11-21: until then its text, "in " and the synthesized function's
      *  description). */
