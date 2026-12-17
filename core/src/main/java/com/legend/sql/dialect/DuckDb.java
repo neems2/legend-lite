@@ -1,5 +1,6 @@
 package com.legend.sql.dialect;
 
+import com.legend.sql.Conditions;
 import com.legend.sql.DialectCapability;
 
 import com.legend.sql.SqlExpr;
@@ -38,8 +39,7 @@ public class DuckDb extends AnsiSqlRenderer {
         if (kind != SqlSource.Join.Kind.LEFT && kind != SqlSource.Join.Kind.RIGHT && kind != SqlSource.Join.Kind.FULL) {
             return on;
         }
-        List<SqlExpr> conjuncts = new java.util.ArrayList<>();
-        conjuncts(on, conjuncts);
+        List<SqlExpr> conjuncts = Conditions.andOperands(on);
         java.util.Set<SqlExpr> compared = new java.util.HashSet<>();
         for (SqlExpr c : conjuncts) {
             if (c instanceof SqlExpr.Call call && COMPARISONS.contains(call.fn())) {
@@ -66,15 +66,6 @@ public class DuckDb extends AnsiSqlRenderer {
     /** The comparisons that are never TRUE for a NULL operand. */
     private static final Set<SqlFn> COMPARISONS = Set.of(SqlFn.EQUAL, SqlFn.NOT_EQUAL, SqlFn.LESS, SqlFn.LESS_EQUAL,
             SqlFn.GREATER, SqlFn.GREATER_EQUAL);
-
-    /** Into {@code out}, {@code e}'s conjuncts under AND. */
-    private static void conjuncts(SqlExpr e, List<SqlExpr> out) {
-        if (e instanceof SqlExpr.Call call && call.fn() == SqlFn.AND) {
-            call.args().forEach(a -> conjuncts(a, out));
-        } else {
-            out.add(e);
-        }
-    }
 
     /** {@inheritDoc} 9: a literal with a nonzero digit past the microsecond is a {@code TIMESTAMP_NS} ({@link #timestampLit}) (S181, A7, 2026-11-10). */
     @Override
@@ -538,6 +529,7 @@ public class DuckDb extends AnsiSqlRenderer {
         // every function, each by name (the dialect program's Phase 1, 2026-10-13: an exhaustive switch, so a new
         // function asks this dialect too)
         return switch (c.fn()) {
+            case NULLIF -> writer.function("nullif", c.args());
             // census J20 (2026-11-18): the one numeric rule, this dialect's full match (AnsiSqlRenderer.isNumeric)
             case IS_NUMERIC -> isNumeric(writer, c.args().get(0), parentPrec);
             // ---- DuckDB's own spellings (the base renderer's until the dialect program's Phase 1, D1, 2026-10-13)

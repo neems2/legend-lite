@@ -58,7 +58,47 @@ public final class PeRatchets {
                     + " 0 -> 1 and IngestTopicsTest.java 0 -> 1 (###Lakehouse ingests, a Deployment, lite's own Kafka,"
                     + " Files and Simulated connections; §16, OwnDialectCensusTest's extension hosts);"
                     + " src/test/java/com/legend/server/PureV1ApiTest.java 0 -> 2 (a Deephaven connection, §15, and a Kafka"
-                    + " connection, §16)");
+                    + " connection, §16)",
+            "own_corpus.rejected:src/test/java/com/legend/integration/TsEwmaFormsTest.java 0 -> 1 (2026-12-11, PR #247, a"
+                    + " new test file): its model template, whose connection is a %s the test fills per database, which"
+                    + " the reference parser cannot read, as TsDocumentsTest's; its store matches (own_corpus.matched 1)",
+            "own_corpus.rejected:src/test/java/com/legend/sql/dialect/NarrowedStarReadsTest.java 0 -> 3 (2026-12-12, PR"
+                    + " #249, a new test file): its model is joined from pieces around each case's column names and"
+                    + " connection, so the reference parser reads three fragments, never the model; it has no other"
+                    + " element",
+            "own_corpus.rejected:src/test/java/com/legend/integration/LetSharingTest.java 0 -> 1 (2026-12-12, PR #250, a new"
+                    + " test file): its function generic over relations, lite's own grammar (legend-engine refuses a"
+                    + " function's type parameters; S112), as ComparisonProvenanceTest's; its other models match",
+            "own_corpus.rejected:src/test/java/com/legend/exec/DataSourceServersTest.java 1 -> 2 (2026-12-13, PR #275, the"
+                    + " serving path's step 4, its audit's should-fix 2; landed 2026-12-15 by PR #298, the serving path's"
+                    + " layer 1): its MariaDB cursor test's model template, whose connection is a %s the test fills from"
+                    + " the embedded server, which the reference parser cannot read, as the same file's ClickHouse model"
+                    + " already is",
+            "own_corpus.rejected:src/test/java/com/legend/exec/ServerPoolPostgresTest.java 0 -> 1 (2026-12-13, PR #276,"
+                    + " the serving path's step 6, the pool rebuilt; landed 2026-12-15 by the serving path's layer 4):"
+                    + " lite's own query run on Postgres's backend with"
+                    + " PostgresArmTest's model template, whose connection is a %s the test fills from the backend, which"
+                    + " the reference parser cannot read; the corpus counts the one template under the first file that"
+                    + " has it, so PostgresArmTest's count falls 3 -> 2 and the total does not move",
+            "own_corpus.rejected:src/test/java/com/legend/exec/TimestampUnitDuckDbTest.java 0 -> 1 (2026-12-15, PR #315,"
+                    + " the serving path's phase 5, a new test file): its model template, whose connection is a %s the"
+                    + " test fills from its backend, which the reference parser cannot read, as TsEwmaFormsTest's; it has"
+                    + " no other element",
+            "own_corpus.rejected:src/test/java/com/legend/compiler/ExpansionOnDemandTest.java 0 -> 1 (2026-12-16, PR #323,"
+                    + " the normalizer on demand, a new test file): its model template, whose connection's type is a %s"
+                    + " the test fills with the platform's database, which the reference parser cannot read, as"
+                    + " TsEwmaFormsTest's; it has no other element",
+            "own_corpus.rejected:src/test/java/com/legend/normalizer/MappingRecordTest.java 0 -> 1 (2026-12-16, PR #323,"
+                    + " the normalizer on demand, a new test file): its model template, whose property mapping and"
+                    + " association join are %s the test fills per case, which the reference parser cannot read; its"
+                    + " other 6 models match (own_corpus.matched 6)",
+            "own_corpus.rejected:src/test/java/com/legend/compiler/element/JoinShapeTest.java 0 -> 1 (2026-12-17, PR"
+                    + " #323, the audit's M1, a new test file): its database template, whose join is a %s the test fills"
+                    + " per case, which the reference parser cannot read; it has no other element",
+            "own_corpus.rejected:src/test/java/com/legend/normalizer/MappingRecordTest.java 1 -> 2 (2026-12-17, PR #323,"
+                    + " the second audit's M1(b)): a second model template, whose set's body is a %s the test fills per"
+                    + " case, which the reference parser cannot read; the file's new view model matches"
+                    + " (own_corpus.matched 6 -> 9)");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {

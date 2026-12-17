@@ -34,8 +34,9 @@ about work (type-check bodies, lower, SQL, execute). Read `docs/TENETS.md` befor
 (and `PctDisciplineTest`, and compatibility's system guards under `compatibility/test-runner/src/test`) are this file's
 rules in mechanical form. A ceiling, pin, or allowlist entry moves ONLY with a dated justification comment naming the
 task/incident — never as an edit-in-passing to make a build green (`docs/FOUNDATIONS_PLAN.md` §0.4). **Two ledgers are
-stricter:** `OneEqualityLedgerTest`'s and `OneSeamLedgerTest`'s pins, and the one-seam places' lists of hook types,
-move up ONLY on the user's own word, never by a dated note.
+stricter:** `OneEqualityLedgerTest`'s and `OneSeamLedgerTest`'s pins, the one-seam places' lists of hook types, and
+the door's named entries (`OneSeamScoreboardTest.DOOR_ENTRIES`) move up ONLY on the user's own word, never by a dated
+note.
 
 ## The rules
 
@@ -92,12 +93,15 @@ shrink-only (the old measure); the zero-calls number is CONVENTION until the gua
 door's input, the door's presenter, and the harness's door table; a seam is added, or a place's hook types grow, only
 on the user's word. **The finish line is ZERO calls into a hook from outside its place, and zero flags** (a hook and a
 flag as the ruling defines them); fewer ifs, an if behind an interface or a do-nothing object is NOT consolidated.
+Two calls are the door's named entries, in none of the counts: the server's transport handing the routes a request,
+and its module's `main` starting the server (amended 2026-12-12); every other call counts.
 **Every report leads with** "calls from outside a hook's place N -> 0; flags M -> 0; hook types K, each listed" (until
 the guard measures it, the old measure: "hooks N -> target 4; call sites M -> target 4").
 
 **Folds and error records** ([ruling](docs/decisions/folds-and-error-records.md)). The compiler folds constants and
 facts fixed by the types, never row data, and compares two written values only where the token is the value (a String,
-a Boolean, an enumeration's value, a whole number). A raised error's record is typed output that compatibility may word.
+a Boolean, an enumeration's value, a whole number); a number literal's sign may choose which SQL is written, never
+compute a value (amended 2026-12-12). A raised error's record is typed output that compatibility may word.
 
 **Asserts are a product feature, run by the test runner** `[CONVENTION]`
 ([ruling](docs/decisions/asserts-are-a-product-feature.md)). The core plans and computes an assert's condition and
@@ -191,7 +195,7 @@ entry point (`ArchitectureTest.PLANNER_ENTRIES_ONLY`, default-deny).
 | **Lexer** | text → tokens | anything else; it is JDK-only and stays that way |
 | **PmcdParser (ElementParser) / SpecParser** | tokens → `Protocol` records (the door makes them `model.PackageableElement`s), `protocol.spec.ValueSpecification` | type info, semantic decisions |
 | **NameResolver** | simple name → FQN over the parsed model | consulting the compiled model; type checking |
-| **ModelNormalizer** | legacy mapping DSL → synthesized `FunctionDefinition`s | mutating the model; running after the typer |
+| **ModelNormalizer** | legacy mapping DSL → synthesized `FunctionDefinition`s: each mapping's record checked in E, its expansion written into the index when a lookup first needs it ([design](docs/designs/2026-12-16-normalizer-on-demand.md)) | mutating the model but by writing an expansion's own products; a model error after E (the record raises it) |
 | **PureModelContext** (phase F) | definitions → `TypedElement` in a `ModelContext` | type-checking bodies (that is G, on demand) |
 | **SpecCompiler / Typer** | `ValueSpecification` + model → `TypedSpec`; resolves overloads; computes types and multiplicities | mutating `ModelContext`; emitting MIR |
 | **StoreResolver** | logical `TypedSpec` → physical | re-running type checks |
@@ -269,10 +273,10 @@ with the user's words: [the ruling](docs/decisions/dev-loop-and-landing-2026-12-
 - **Never push to a PR while its CI is running**, unless the push fixes a failure of that run: a push cancels the run.
   New work waits on a local commit until the run ends, then goes up in one push.
 - **Labels are one-shot:** on for one run, on the final commit, put on or taken off only when no run is in progress,
-  off when it ends. `run-heavy` (`//gates:nightly_extra`: the measurements and the scale tests; the heavy correctness
-  tests run on every PR since 2026-12-10) for a change to core, the planner, a dialect, exec or the build; `run-cloud`
-  where a cloud database could answer differently; `run-platforms` (macOS, Windows, Linux arm64) rarely. A major change
-  takes `run-heavy` once, on its final commit, without asking. The by-hand tests no label runs
+  off when it ends. `run-cloud` where a cloud database could answer differently; `run-platforms` (macOS, Windows,
+  Linux arm64) rarely. **No change needs `run-heavy`:** the heavy correctness tests run on every PR (since 2026-12-10),
+  and the label adds only the night's measurements and scale tests (`//gates:nightly_extra`), for a change aimed at
+  them, never as a condition of landing (the user, 2026-12-12). The by-hand tests no label runs
   (`//gates:heavy_dispatch`) are run by hand when the change can touch them.
 - **What a PR runs:** every test is in a lane of `//gates:lanes`, which every PR runs, but the by-hand ones, the
   night's measurements and scale tests, the cloud databases and the known reds, each in its group of `//gates:heavy`
@@ -302,8 +306,10 @@ with the user's words: [the ruling](docs/decisions/dev-loop-and-landing-2026-12-
 4. **Never block on a run:** long runs go in the background; while Bazel builds, do what needs no Bazel.
 5. **An independent audit per PR, early and once.** Start it the moment the change's code is final, in parallel with
    CI and any measurement, never after them; from the fixed brief `tools/ci/AUDIT_BRIEF.md` (its seven fields, nothing
-   else), at the PR's tier (medium for Markdown, high for other code, xhigh for `core/`, the build, CI, the guards and
-   the rules). Fix every finding in one pass. **An audit carries forward** across later commits that touch only
+   else), at an effort proportional to the change (the user, 2026-12-12): its tier's (medium for Markdown, high for
+   other code, xhigh for `core/`, the build, CI, the guards and the rules) is the most it needs, and a small change
+   takes less (a rule's wording or a few lines: a quick audit, low); the auditor says so if it was too little. Fix
+   every finding in one pass. **An audit carries forward** across later commits that touch only
    Markdown outside the rules (tier 0 by `tools/ci/tiers.py`: never `AGENTS.md`, `docs/decisions/`, `docs/designs/`,
    `docs/register/` or a file `AGENTS.md` links) or are clean merges of `main` (the gate checks this); anything else
    after it (code, a workflow, a build file, a merge that resolved a conflict) is re-audited, that diff alone. A third
@@ -315,7 +321,9 @@ with the user's words: [the ruling](docs/decisions/dev-loop-and-landing-2026-12-
 
 **Traps:** a heavy test `Killed` at Bazel's default concurrency: rerun it alone with `--jobs=3 --local_test_jobs=2`.
 Postgres-backed tests in a cloud session: run them through `tools/postgres/as_unprivileged.sh`. Cloud credentials come
-only from `tools/cloud-lane-credentials.sh` (`docs/CLOUD_SESSIONS.md`); nobody pastes a key anywhere.
+only from `tools/cloud-lane-credentials.sh` (`docs/CLOUD_SESSIONS.md`); nobody pastes a key anywhere, with one named
+exception: the public read-only BuildBuddy key of `.bazelrc`'s `cache_read` config, which cannot upload
+([amended 2026-12-13](docs/decisions/dev-loop-and-landing-2026-12-09.md)); any other needs the user's word.
 
 ## Landing a change
 

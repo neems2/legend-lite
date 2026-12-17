@@ -344,11 +344,13 @@ class DeephavenDialectTest {
     void anIfOfTwoConditionsIsTheConditionOfTheBranchItTakes() {
         // a print off the exchange has no side; one on it a buyer's or a seller's: TRUE when the branch taken is TRUE,
         // FALSE (its negation, which keeps what the branch's FALSE keeps) likewise
+        // (the merge of 2026-12-17: main's lowering no longer asks the condition's truth twice, so the year's null
+        // test is written once)
         filters("if($x.year > 2020, |$x.region->isNotEmpty(), |$x.region->in(['B', 'S']))",
-                "\"((!isNull(t0__year) && (!isNull(t0__year) && t0__year > 2020L)) ? !isNull(t0__region) :"
+                "\"((!isNull(t0__year) && t0__year > 2020L) ? !isNull(t0__region) :"
                         + " (!isNull(t0__region) && (t0__region == `B` || t0__region == `S`)))\"");
         filters("!if($x.year > 2020, |$x.region->isNotEmpty(), |$x.region->in(['B', 'S']))",
-                "\"((!isNull(t0__year) && (!isNull(t0__year) && t0__year > 2020L)) ? isNull(t0__region) :"
+                "\"((!isNull(t0__year) && t0__year > 2020L) ? isNull(t0__region) :"
                         + " !(!isNull(t0__region) && (t0__region == `B` || t0__region == `S`)))\"");
     }
 
@@ -581,7 +583,18 @@ class DeephavenDialectTest {
         // a decimal over a whole number is a DOUBLE (DuckDB's /), computed in doubles: the server's own BigDecimal division
         // kept fewer digits (1666666.66666667 where SQL answers 1666666.6666666667)
         String books = "#>{risk::Ref.books}#";
-        formulaOver(books, "bid", "$x.used / $x.bid", "((t0__used.doubleValue()) / bid)");
+        // (the merge of 2026-12-17: since main's zero-divisor ruling, PR #268, the lowering guards the division with
+        // Pure's error where the divisor is 0; the division it guards is what this test holds)
+        String b = batch(books + "->extend(~r:x|$x.used / $x.bid)->select(~[bid, r])");
+        assertTrue(b.contains("\"r = ((bid == 0L) ? ") && b.contains(" : ((t0__used.doubleValue()) / bid))\""), b);
+    }
+
+    @Test
+    void aDivisorNullWhereItIsZeroIsItsTypedNull() {
+        // main's lean SQL (NullGuards, 2026-12-12) writes a division the query guards against a zero divisor as a
+        // division by NULLIF(divisor, 0): the divisor's own null where it is 0, the formula language's typed null
+        formulaOver("#>{risk::Ref.books}#", "bid", "if($x.bid == 0, |[], |$x.used / $x.bid)",
+                "((t0__used.doubleValue()) / ((bid == 0L) ? NULL_LONG : bid))");
     }
 
     @Test

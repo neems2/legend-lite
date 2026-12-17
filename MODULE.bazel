@@ -132,7 +132,7 @@ maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
 # http_jar fetches each, pinned by sha256, with no Maven resolution (tools/deps/jars_table.bzl, the one table;
 # docs/BUILD_REBUILD_DESIGN_2026_10_05.md, section 5b).
 product_jars = use_extension("//tools/deps:jars.bzl", "product_jars")
-use_repo(product_jars, "bigquery_jdbc", "bson", "bson_record_codec", "clickhouse_jdbc", "databricks_jdbc", "duckdb_jdbc", "duckdb_jdbc_warehouse", "h2", "h2_engine", "mariadb_jdbc", "mongodb_driver_core", "mongodb_driver_sync", "postgresql", "snowflake_jdbc", "sqlite_jdbc", "trino_jdbc")
+use_repo(product_jars, "bigquery_jdbc", "bson", "bson_record_codec", "clickhouse_jdbc", "databricks_jdbc", "duckdb_jdbc", "duckdb_jdbc_warehouse", "h2", "h2_engine", "jetty_http", "jetty_io", "jetty_server", "jetty_util", "mariadb_jdbc", "mongodb_driver_core", "mongodb_driver_sync", "postgresql", "slf4j_api", "snowflake_jdbc", "sqlite_jdbc", "trino_jdbc")
 
 # THE POSTGRES the Postgres lanes run on (tools/postgres/postgres.bzl): pinned Postgres 16 binaries, one
 # repository per platform, unpacked by Bazel -- no Docker, no jar on a classpath -- and the hub
@@ -191,9 +191,13 @@ _TEST_ARTIFACTS = [
     # legend-sdlc's own file-system backend uses (legend-sdlc-server-fs/pom.xml), never the machine's git
     # (2026-10-04, the Studio line; the Bazel program session's ruling: no host programs in tests)
     "org.eclipse.jgit:org.eclipse.jgit:6.3.0.202209071007-r",
-    # held at the version the pool had before JGit (ArchUnit's): JGit 6.3 asks for 1.7.30, and the resolver's
-    # nearest-wins would otherwise move the whole pool down to it (slf4j 2's API serves a 1.7 caller)
-    "org.slf4j:slf4j-api:2.0.12",
+    # held at one version: JGit 6.3 asks for 1.7.30, and the resolver's nearest-wins would otherwise move the whole
+    # pool down to it (slf4j 2's API serves a 1.7 caller). The version is the PRODUCT's (tools/deps/jars_table.bzl's
+    # slf4j_api, which Jetty asks for), since the serving path's step 2 (2026-12-12): the server's tests carry both
+    # pools on one classpath, and G11 (//tools/guards:classpath_test) refuses two versions of one coordinate. It was
+    # 2.0.12, ArchUnit's, until then; ArchUnit 1.3.0 and JGit use the API alone, which 2.0.20 serves unchanged. A
+    # bump of the product's slf4j_api bumps this line in the same change.
+    "org.slf4j:slf4j-api:2.0.20",
 
     # USED DIRECTLY by BUILD files, so declared: strict_visibility (Bazel workplan P1-25) makes an
     # undeclared transitive artifact invisible.
@@ -536,7 +540,7 @@ http_file(
     urls = ["https://repo1.maven.org/maven2/io/deephaven/deephaven-proto-backplane-grpc/43.1/deephaven-proto-backplane-grpc-43.1.jar"],
 )
 
-# DuckDB's httpfs extension for Python's DuckDB (1.5.5, as duckdb's Python wheel is pinned: tools/python/requirements.in;
+# DuckDB's httpfs extension for Python's DuckDB (1.5.5, as duckdb's Python wheel is pinned: pyproject.toml;
 # it must match exactly), one per platform, pinned by content. Pinned 2026-10-12 on the user's ruling that day: httpfs
 # hermetic in the build (never downloaded where legend-lite runs, CI reading remote files offline), and Python reading
 # only remote URL schemes. A page on Python reads a remote file through it
@@ -635,8 +639,9 @@ use_repo(
 
 # PYTHON (Bazel workplan P1-07; decision D12: 3.12): one hermetic interpreter, never the machine's python3
 # (binaries start from a bash stub: .bazelrc bootstrap_impl),
-# and one locked pip hub. The lock changes only by `bazel run //tools/python:requirements.update`, and
-# //tools/python:lock_matches_requirements checks it offline.
+# and one locked pip hub. The lock is uv's (//:uv.lock, written from //:pyproject.toml; pip-compile's
+# requirements_lock.txt until #133): it changes only by `bazel run //:uv_lock.update`, and
+# //tools/python:uv_lock_check and :lock_matches_pyproject check it offline.
 bazel_dep(name = "rules_python", version = "2.3.4")
 
 # no implicit __init__.py: a module is a package only when it says so
@@ -675,6 +680,17 @@ pip.default(
 pip.parse(
     hub_name = "pypi",
     python_version = "3.12",
-    requirements_lock = "//tools/python:requirements_lock.txt",
+    uv_lock = "//:uv.lock",
 )
 use_repo(pip, "pypi")
+
+# uv itself, for //:uv_lock and the lock's check, //tools/python:uv_lock_check (a build never runs it: the hub reads
+# the lock's text): the release that wrote the lock
+uv = use_extension("@rules_python//python/uv:uv.bzl", "uv", dev_dependency = True)
+uv.configure(version = "0.13.6")
+
+# PYTHON'S LINTER, FORMATTER AND TYPE CHECKER: Ruff and ty, each a pinned binary rules_lint brings (ruff
+# 0.16.8, ty 0.0.81 at this release: they move with it), run as aspects over the Python targets (tools/lint) and as
+# `bazel run //tools/format`; their settings are //:pyproject.toml's. The aspects not on Windows (they are bash;
+# aspect-build/rules_lint#1029); the format check runs there too.
+bazel_dep(name = "aspect_rules_lint", version = "2.9.1", dev_dependency = True)

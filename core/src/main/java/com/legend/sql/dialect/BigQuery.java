@@ -258,6 +258,14 @@ public class BigQuery extends AnsiSqlRenderer {
      *  or LIMIT, or a union, is parenthesized. */
     @Override
     protected SqlWriter query(SqlWriter writer, SqlQuery q, int depth) {
+        if (q instanceof com.legend.sql.SqlWith w && w.recursive() && depth != 0) {
+            // a recursion lowered in place (Lowerer.recurse: a derived table) -- the #TS library's ewmaRecursive, a
+            // Cypher walk -- where BigQuery takes WITH RECURSIVE at a statement's top alone (measured; a closed fold is
+            // hoisted there): refused by name (docs/designs/2026-12-11-ts-exponential-averages-recursive.md, the
+            // user, 2026-12-11: "Big query okay")
+            throw new DialectCapability("a WITH RECURSIVE inside a query reached BigQuery, which takes one at a"
+                    + " statement's top alone");
+        }
         if (!(q instanceof SqlUnion u)) {
             return super.query(writer, q, depth);
         }
@@ -1632,6 +1640,7 @@ public class BigQuery extends AnsiSqlRenderer {
     protected SqlWriter call(SqlWriter writer, SqlExpr.Call c, int parentPrec) {
         List<SqlExpr> a = c.args();
         return switch (c.fn()) {
+            case NULLIF -> writer.function("nullif", c.args());
             // census J20 (2026-11-18): the one numeric rule, this dialect's full match (AnsiSqlRenderer.isNumeric)
             case IS_NUMERIC -> isNumeric(writer, c.args().get(0), parentPrec);
             // ---- each function as this dialect spells it, by name (the dialect program's Phase 1, D1, 2026-10-13:

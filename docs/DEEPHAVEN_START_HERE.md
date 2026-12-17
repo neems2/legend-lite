@@ -1,5 +1,12 @@
 # Deephaven: start here (handoff, 2026-10-24)
 
+> **Amended 2026-12-17.** This page is history from here down. The plan of record for landing the line on `main` is
+> `docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md`, and the latest handoff is
+> `docs/records/deephaven-handoff-2026-12-17.md`. The rule below, "Nothing reaches `main` before the licence answer",
+> no longer holds: the user answered it on 2026-12-10 ("We had license discussion and got DeepHaven to release the
+> proto as apache 2"; `docs/records/deephaven-landing-inventory-2026-12-10.md` §5), and ruled on 2026-12-17 what lite
+> may call on the user's own server (the landing plan, §4).
+
 For a session picking up the Deephaven line with no context. Read this, then the parts of the plan it points to. The
 plan (`docs/DEEPHAVEN_PLAN_2026_10_22.md`) is the record: its §5 the decisions (DH1-DH27), its §9 every landing with
 what it measured. This page is where things stand and what is open.

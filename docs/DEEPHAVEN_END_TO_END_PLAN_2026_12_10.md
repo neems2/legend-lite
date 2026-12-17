@@ -1,5 +1,10 @@
 # Deephaven and DataCube, end to end: the plan (2026-12-10)
 
+> **Amended 2026-12-17.** §4 below ("The PRs, in order") is replaced by
+> `docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md`, which the user signed that day: six phases that land every feature of the
+> branch, in place of the twelve slices. The decisions D1 to D16 below stand where that page does not restate them; it
+> rules D11 (the real-server lanes run in CI) and the reader of D7's blocker (lite's own for ordinary reads).
+
 **Status: PROPOSED for the user's ruling, 2026-12-10. Nothing new is built until the user rules.** It replaces
 docs/DATACUBE_ENGINE_AND_DEEPHAVEN_PLAN_2026_11_17.md (proposed, never ruled), whose decisions P1 to P7 are answered
 here in the light of `main` as of 8348b1f9. It keeps every ruling the user has already made: the run side

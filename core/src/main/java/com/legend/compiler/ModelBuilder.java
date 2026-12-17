@@ -152,6 +152,21 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     public record LegacySet(LegacyMappingDefinition defining, ClassMapping set) {
     }
     private final ArrayList<MappingDefinition>     mappings      = new ArrayList<>();
+    /**
+     * THE MAPPINGS WAITING FOR THEIR EXPANSION (the normalizer on demand,
+     * docs/designs/2026-12-16-normalizer-on-demand.md): phase E checked each one's record and left its
+     * compiled binding table and realizing functions to the first lookup that needs them -- {@link #findMapping}, a
+     * function name the mapping lifts ({@code <mapping>$...}), or a listing of every mapping or function -- in
+     * element order. An expansion runs once: it leaves this map when it runs, whatever it answers.
+     */
+    private final java.util.LinkedHashMap<String, com.legend.model.MappingExpansion> waiting =
+            new java.util.LinkedHashMap<>();
+    /** A mapping whose expansion failed: the failure, raised again at every use (a gap of lite's, refused when a
+     *  query needs the mapping; or, from a strict build's ledger, the model's error). */
+    private final Map<String, RuntimeException> failedExpansions = new HashMap<>();
+    /** The mappings expanded in this index, in the order they were (the guard's count: a route that reads no
+     *  mapping expands none). */
+    private final java.util.LinkedHashSet<String> expandedMappings = new java.util.LinkedHashSet<>();
     private final ArrayList<ServiceDefinition>     services      = new ArrayList<>();
     /** {@code ###Data} elements — the bodies test suites reference by name. */
     private final ArrayList<com.legend.model.DataDefinition> dataElements = new ArrayList<>();
@@ -211,6 +226,11 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      * for per-schema views.
      */
     private final Map<Integer, Map<String, IndexedView>> viewsByDb = new HashMap<>();
+    /** Every key of every map in {@link #viewsByDb}: a name no database declares a view by is no database's view,
+     *  answered without the include walk ({@link #indexedView}). Most names asked are tables': the walk through every
+     *  included database for each was a measured share of reading a large model in the browser's module
+     *  (2026-12-16, docs/records/pmcd-json-speed-2026-12-15/). Only ever added to, as the maps only are. */
+    private final java.util.Set<String> viewSpellings = new java.util.HashSet<>();
     /** Per-database tables by spelling ({@link TableIndex}), built at ingest
      * beside the join and view indexes. */
     private final Map<Integer, TableIndex> tablesByDb = new HashMap<>();
@@ -513,6 +533,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
             }
             if (!byName.isEmpty()) {
                 viewsByDb.put(id, byName);
+                viewSpellings.addAll(byName.keySet());
                 viewsInOrder.put(id, List.copyOf(declared));
             }
         }
@@ -923,7 +944,113 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      * {@code fqn}, if any. Populated at Phase F (from a {@code NormalizedModel}).
      */
     public Optional<MappingDefinition> findMapping(String fqn) {
+        expandIfWaiting(fqn);
         return Optional.ofNullable(idGet(mappings, symbols.resolveId(fqn)));
+    }
+
+    // ====================================================================
+    // Expansion on demand (the normalizer on demand, step 1)
+    // ====================================================================
+
+    /** Hand the index phase E's waiting expansions (the E-to-F gate): each runs at the first lookup that needs it. */
+    public void addExpansions(List<com.legend.model.MappingExpansion> expansions) {
+        for (com.legend.model.MappingExpansion x : expansions) {
+            waiting.putIfAbsent(x.mappingFqn(), x);
+        }
+    }
+
+    /** Run every waiting expansion now, in element order (a listing of every mapping or function, the compile
+     *  route's check of every body). A gap of lite's that keeps a whole mapping from expanding is recorded, raised
+     *  again when the mapping is used, and fails nothing here; any other failure is thrown, the first in element
+     *  order. */
+    public void expandAll() {
+        while (!waiting.isEmpty()) {
+            String next = waiting.keySet().iterator().next();
+            try {
+                expandIfWaiting(next);
+            } catch (com.legend.error.NotImplementedException gap) {
+                // recorded by expandIfWaiting: the mapping is refused when a query needs it
+            }
+        }
+    }
+
+    /** Whether {@code fqn} names a compiled mapping, or one waiting for its expansion (or one whose expansion failed:
+     *  it exists, and is refused when used), expanding nothing -- the question of a check that a name is a mapping
+     *  (a runtime's, a query's {@code from}), which needs no binding table. */
+    public boolean hasMapping(String fqn) {
+        return waiting.containsKey(fqn) || failedExpansions.containsKey(fqn)
+                || idGet(mappings, symbols.resolveId(fqn)) != null;
+    }
+
+    /** The mappings expanded in this index so far, in the order they were. */
+    public Set<String> expandedMappings() {
+        return Collections.unmodifiableSet(expandedMappings);
+    }
+
+    /** The mappings still waiting for their expansion, in element order. */
+    public Set<String> waitingMappings() {
+        return Collections.unmodifiableSet(waiting.keySet());
+    }
+
+    /** The expansions still waiting, in element order: the records phase F checks while they wait. */
+    public java.util.Collection<com.legend.model.MappingExpansion> waitingExpansions() {
+        return Collections.unmodifiableCollection(waiting.values());
+    }
+
+    /** Run {@code mappingFqn}'s waiting expansion, if it has one; a mapping whose expansion failed raises the
+     *  failure again. */
+    private void expandIfWaiting(String mappingFqn) {
+        if (waiting.isEmpty() && failedExpansions.isEmpty()) {
+            return;
+        }
+        RuntimeException failed = failedExpansions.get(mappingFqn);
+        if (failed != null) {
+            throw failed;
+        }
+        com.legend.model.MappingExpansion x = waiting.remove(mappingFqn);
+        if (x == null) {
+            return;
+        }
+        com.legend.model.MappingExpansion.Expanded e;
+        boolean written = false;
+        try {
+            e = x.expand();
+            written = true;
+            expandedMappings.add(mappingFqn);
+        } catch (com.legend.error.NotImplementedException | com.legend.error.LegendCompileException failure) {
+            // a gap of lite's, or a residue's model error: recorded, raised again at every use of the mapping
+            failedExpansions.put(mappingFqn, failure);
+            expandedMappings.add(mappingFqn);
+            throw failure;
+        } finally {
+            if (!written && !failedExpansions.containsKey(mappingFqn)) {
+                // a bug: the mapping waits again, so its next use raises the bug again rather than finding no mapping
+                waiting.put(mappingFqn, x);
+            }
+        }
+        // registered as the gate registers a compiled mapping and lifted functions: by name, in order; nothing
+        // the class knowledge holds changes, so its indexes stay
+        elementOrder.add(intern(e.mapping().qualifiedName()));
+        putAtId(mappings, intern(e.mapping().qualifiedName()), e.mapping());
+        for (FunctionDefinition fn : e.functions()) {
+            elementOrder.add(intern(fn.qualifiedName()));
+            appendFunction(fn);
+        }
+    }
+
+    /** The mapping whose expansion lifts {@code functionName} ({@code <mapping>$<hat>$...}: the reserved sigil
+     *  after the mapping's path) expanded first, when it waits. */
+    private void expandOwnerOf(String functionName) {
+        if (waiting.isEmpty()) {
+            return;
+        }
+        int sigil = functionName.indexOf('$');
+        if (sigil > 0) {
+            String owner = functionName.substring(0, sigil);
+            if (waiting.containsKey(owner)) {
+                expandIfWaiting(owner);
+            }
+        }
     }
 
     /**
@@ -988,6 +1115,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      * Empty list if none are declared. The list is unmodifiable.
      */
     public List<Function> findFunction(String fqn) {
+        expandOwnerOf(fqn);
         List<Function> hit = idGet(functions, symbols.resolveId(fqn));
         return hit == null ? List.of() : Collections.unmodifiableList(hit);
     }
@@ -996,12 +1124,14 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      * ({@code meta::pure::functions::boolean::and_Boolean_1__Boolean_1__Boolean_1_}):
      * an exact key, never a name cut apart. Empty if none. */
     public List<Function> findFunctionById(String qualifiedId) {
+        expandOwnerOf(qualifiedId);
         List<Function> hit = functionsById.get(qualifiedId);
         return hit == null ? List.of() : Collections.unmodifiableList(hit);
     }
 
     /** Whether some registered function's engine signature id is exactly {@code qualifiedId}. */
     public boolean hasFunctionId(String qualifiedId) {
+        expandOwnerOf(qualifiedId);
         return functionsById.containsKey(qualifiedId);
     }
 
@@ -1017,17 +1147,17 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      */
     public Optional<FilterDefinition> findFilter(@com.legend.base.Nullable String dbFqn,
             String filterName) {
-        return findFilter(dbFqn, filterName, new java.util.HashSet<>());
+        return findFilter(dbFqn, filterName, null);
     }
 
     /** Include-closure aware, mirroring {@link #findJoin}: an including
      * database resolves the included database's filters. Own wins. */
     private Optional<FilterDefinition> findFilter(@com.legend.base.Nullable String dbFqn,
-            String filterName, java.util.Set<String> seen) {
+            String filterName, java.util.@com.legend.base.Nullable Set<String> seen) {
         if (dbFqn == null) {
             return Optional.empty();
         }
-        if (!seen.add(dbFqn)) {
+        if (seen != null && !seen.add(dbFqn)) {
             return Optional.empty();
         }
         int id = symbols.resolveId(dbFqn);
@@ -1038,9 +1168,10 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
             return Optional.of(own);
         }
         DatabaseDefinition db = findDatabase(dbFqn).orElse(null);
-        if (db != null) {
+        if (db != null && !db.includes().isEmpty()) {
+            java.util.Set<String> walked = walking(dbFqn, seen);
             for (String inc : db.includes()) {
-                Optional<FilterDefinition> hit = findFilter(inc, filterName, seen);
+                Optional<FilterDefinition> hit = findFilter(inc, filterName, walked);
                 if (hit.isPresent()) {
                     return hit;
                 }
@@ -1055,7 +1186,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      */
     public Optional<JoinDefinition> findJoin(@com.legend.base.Nullable String dbFqn,
             String joinName) {
-        return findJoin(dbFqn, joinName, new java.util.HashSet<>());
+        return findJoin(dbFqn, joinName, null);
     }
 
     /** Include-closure aware (real Legend: Database MyDb ( include db )
@@ -1063,11 +1194,11 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      * testSubtypeMapping.pure:170-172). Own definitions win. */
     private Optional<JoinDefinition> findJoin(@com.legend.base.Nullable String dbFqn,
             String joinName,
-            java.util.Set<String> seen) {
+            java.util.@com.legend.base.Nullable Set<String> seen) {
         if (dbFqn == null) {
             return Optional.empty();
         }
-        if (!seen.add(dbFqn)) {
+        if (seen != null && !seen.add(dbFqn)) {
             return Optional.empty();
         }
         int id = symbols.resolveId(dbFqn);
@@ -1078,10 +1209,11 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
                 return Optional.of(own);
             }
             DatabaseDefinition db = findDatabase(dbFqn).orElse(null);
-            if (db != null) {
+            if (db != null && !db.includes().isEmpty()) {
+                java.util.Set<String> walked = walking(dbFqn, seen);
                 for (String inc : db.includes()) {
                     Optional<JoinDefinition> hit =
-                            findJoin(inc, joinName, seen);
+                            findJoin(inc, joinName, walked);
                     if (hit.isPresent()) {
                         return hit;
                     }
@@ -1102,7 +1234,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      */
     @Override
     public Optional<ViewDefinition> findView(String dbFqn, String viewName) {
-        return indexedView(dbFqn, viewName, new java.util.HashSet<>()).map(IndexedView::definition);
+        return indexedView(dbFqn, viewName, null).map(IndexedView::definition);
     }
 
     /** The TABLE {@code name} reached from {@code dbFqn} through the include
@@ -1112,12 +1244,12 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     @Override
     public Optional<DatabaseDefinition.TableDefinition> findTableDefinition(String dbFqn,
             String name) {
-        return findTableDefinition(dbFqn, name, new java.util.HashSet<>());
+        return findTableDefinition(dbFqn, name, null);
     }
 
     private Optional<DatabaseDefinition.TableDefinition> findTableDefinition(String dbFqn,
-            String name, java.util.Set<String> seen) {
-        if (!seen.add(dbFqn)) {
+            String name, java.util.@com.legend.base.Nullable Set<String> seen) {
+        if (seen != null && !seen.add(dbFqn)) {
             return Optional.empty();
         }
         DatabaseDefinition db = findDatabase(dbFqn).orElse(null);
@@ -1125,11 +1257,12 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
             return Optional.empty();
         }
         Optional<DatabaseDefinition.TableDefinition> own = findOwnTableDefinition(dbFqn, name);
-        if (own.isPresent()) {
+        if (own.isPresent() || db.includes().isEmpty()) {
             return own;
         }
+        java.util.Set<String> walked = walking(dbFqn, seen);
         for (String inc : db.includes()) {
-            Optional<DatabaseDefinition.TableDefinition> hit = findTableDefinition(inc, name, seen);
+            Optional<DatabaseDefinition.TableDefinition> hit = findTableDefinition(inc, name, walked);
             if (hit.isPresent()) {
                 return hit;
             }
@@ -1278,14 +1411,19 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     /** The view reached as {@code viewName} from {@code dbFqn} (include
      *  closure, like {@link #findTable}), whatever spelling reached it. */
     public Optional<ViewLift> viewLift(String dbFqn, String viewName) {
-        return indexedView(dbFqn, viewName, new java.util.HashSet<>()).map(IndexedView::lift);
+        return indexedView(dbFqn, viewName, null).map(IndexedView::lift);
     }
 
     /** Include-closure aware, mirroring {@link #findJoin}: an including
      * database resolves the included database's views. Own wins. */
     private Optional<IndexedView> indexedView(String dbFqn, String viewName,
-            java.util.Set<String> seen) {
-        if (!seen.add(dbFqn)) {
+            java.util.@com.legend.base.Nullable Set<String> seen) {
+        if (seen == null && dbFqn != null && !viewSpellings.contains(viewName)) {
+            // no database declares a view so spelled: the walk below would find none (a null database still goes
+            // the walk's way, to its refusal)
+            return Optional.empty();
+        }
+        if (seen != null && !seen.add(dbFqn)) {
             return Optional.empty();
         }
         int id = symbols.resolveId(dbFqn);
@@ -1296,15 +1434,30 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
             return Optional.of(own);
         }
         DatabaseDefinition db = findDatabase(dbFqn).orElse(null);
-        if (db != null) {
+        if (db != null && !db.includes().isEmpty()) {
+            java.util.Set<String> walked = walking(dbFqn, seen);
             for (String inc : db.includes()) {
-                Optional<IndexedView> hit = indexedView(inc, viewName, seen);
+                Optional<IndexedView> hit = indexedView(inc, viewName, walked);
                 if (hit.isPresent()) {
                     return hit;
                 }
             }
         }
         return Optional.empty();
+    }
+
+    /** The databases an include walk from {@code dbFqn} has been to: {@code seen}, or, on the walk's first step into
+     *  includes (null), a set of {@code dbFqn} alone. A lookup the database's own definitions answer builds no set:
+     *  a set each lookup was a measured share of reading a large model in the browser's module (2026-12-16,
+     *  docs/records/pmcd-json-speed-2026-12-15/). */
+    private static java.util.Set<String> walking(@com.legend.base.Nullable String dbFqn,
+            java.util.@com.legend.base.Nullable Set<String> seen) {
+        if (seen != null) {
+            return seen;
+        }
+        java.util.Set<String> first = new java.util.HashSet<>();
+        first.add(dbFqn);
+        return first;
     }
 
     // ====================================================================
@@ -1334,8 +1487,16 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
         return inOrder(associations);
     }
 
-    /** All function overloads (user + Phase-E lifted) in ingest order. */
+    /** All function overloads (user + Phase-E lifted) in ingest order: every waiting mapping expanded first. */
     public Stream<Function> functions() {
+        expandAll();
+        return functionsSoFar();
+    }
+
+    /** The function overloads indexed so far, in ingest order, expanding nothing: a waiting mapping's realizing
+     *  functions are not among them (the element names, the declaration table, phase F's integrity check -- none of
+     *  which reads a mapping's functions). */
+    public Stream<Function> functionsSoFar() {
         return inOrder(functions).flatMap(List::stream);
     }
 
@@ -1349,8 +1510,15 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
         return inOrder(dataElements);
     }
 
-    /** All canonical {@link MappingDefinition}s in ingest order (Phase F). */
+    /** All canonical {@link MappingDefinition}s in ingest order (Phase F): every waiting mapping expanded first. */
     public Stream<MappingDefinition> mappings() {
+        expandAll();
+        return mappingsSoFar();
+    }
+
+    /** The compiled mappings indexed so far, expanding nothing (phase F's integrity check: a waiting mapping's record
+     *  was checked in phase E). */
+    public Stream<MappingDefinition> mappingsSoFar() {
         return inOrder(mappings);
     }
 

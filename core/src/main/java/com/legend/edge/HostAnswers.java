@@ -92,7 +92,7 @@ public final class HostAnswers {
         if (run.status() != 200) {
             return run;
         }
-        return Answer.bytes(200, com.legend.arrowipc.ZstdFrame.of(out.toByteArray()), "application/json",
+        return new Answer(200, "", "application/json", com.legend.arrowipc.ZstdFrame.of(out.toByteArray()),
                 Map.of("x-legend-response-format", "FormatNotSet"));
     }
 
@@ -470,8 +470,8 @@ public final class HostAnswers {
                     + "project's model with Data rows (in a database of its own); the request's model is neither: if "
                     + "the engine's model changed since it was read (a frame whose columns changed), read it again");
         }
-        LambdaFunction lambda = ProtocolReader.lambda(
-                boundParameters(request.getObj("function"), request.getArrOr("parameterValues", null)));
+        LambdaFunction lambda = boundParameters(ProtocolReader.lambda(request.getObj("function")),
+                ExecuteInputs.parameterValues(request.getArrOr("parameterValues", null)));
         com.legend.compiler.element.ModelContext ctx = com.legend.Compiler.compileModel(model);
         // legend-engine's meaning at this door too, as at pure/v1's execute (B3 step 5a's review, M2, 2026-11-25)
         com.legend.TypedQuery query = EngineComparisons.query(ctx, lambda);

@@ -18,10 +18,10 @@
 # release.MODULE.bazel's MongoDB exclusion). A test that cannot run on a platform says so itself
 # (target_compatible_with: a fact, never where CI chooses to run it), and Bazel skips it there, in a suite or named in a
 # shard, on a desk as in CI: the embedded MariaDB, MySQL, ClickHouse and MongoDB on Linux x86-64 alone (their builds),
-# Trino's PCT on Linux and macOS alone (LINUX_AND_MACOS, 2026-12-11: Trino starts on no other OS), the Python lock's
-# re-resolution on Linux alone (LINUX_ONLY, 2026-12-11: its check compares the lock's text, written on Linux), the
-# browser harnesses where the pinned Chromium is. A landing is AGENTS.md's "Landing a change" (the merge flow,
-# docs/decisions/merge-flow-2026-12-10.md).
+# Trino's PCT on Linux and macOS alone (LINUX_AND_MACOS, 2026-12-11: Trino starts on no other OS), Python's linter
+# and type checker on Linux and macOS alone (LINUX_AND_MACOS, #133: rules_lint's aspects are bash; its format check
+# runs on every platform), the browser harnesses where the pinned Chromium is. A landing is AGENTS.md's "Landing a
+# change" (the merge flow, docs/decisions/merge-flow-2026-12-10.md).
 load("//tools/guards:defs.bzl", "guards_package")
 
 # the gate's own list, read by core's TaggedClassesHaveATargetTest: every census and guardrail class runs in a target
@@ -94,6 +94,8 @@ test_suite(
         # //core:duckdb_load_test went with DuckDB's Appender (A2, 2026-11-10: the model's data is statements in the
         # plan, docs/DATA_DELIVERY_DESIGN_2026_11_10.md)
         "//core:section_grammar_registry_test",
+        # a server database's pool on the embedded Postgres 16 (the serving path's step 6, pooling, 2026-12-13)
+        "//core:server_pool_postgres_test",
         # the #SQL{}# island's cases on the embedded Postgres 16: Postgres's own answers, and the islands through the
         # Postgres dialect
         "//core:sql_island_postgres_test",
@@ -114,6 +116,10 @@ test_suite(
         "//core:ts_documents_postgres_test",
         # every example of the #TS spec and the guide for quants runs, or is listed with why (A9, 2026-11-03)
         "//core:ts_documents_test",
+        # the exponential average's two forms held to each other on DuckDB in process and on the embedded Postgres,
+        # and the recursion's SQL per dialect (docs/designs/2026-12-11-ts-exponential-averages-recursive.md)
+        "//core:ts_ewma_forms_postgres_test",
+        "//core:ts_ewma_forms_test",
         # every mapped word of #TS against gs-quant's own function at the oracle's pin (tools/gs-quant-oracle/pins.env),
         # snapped by tools/gs-quant-oracle (2026-11-07),
         # each case's verdict held by tools/gs-quant-oracle/ledger.tsv
@@ -186,10 +192,14 @@ test_suite(
         "//projects:tests",
         "//python:host_sql_test",
         "//python:planned_guard_test",
+        # Python's linter and type checker over legend-lite's package (#133): Ruff's default rules and ty, each with
+        # nothing to say (Linux and macOS; tools/lint)
+        "//python:ruff_test",
         # Python's plan/exec split, a plain dependency rule (C5-P, 2026-11-15: it replaced the run wall's Python half,
         # //python:run_wall_test, in this suite since the final audit of 9af16fbe58's P1, 2026-11-14); TypeScript's, the
         # layers' rule (C5-T, 2026-11-15: //tools/deps:layers_alone and //tools/deps:ts_layering_test, in the checks above)
         "//python:run_closure_test",
+        "//python:ty_test",
         "//scripts/corpus:changed_test",
         "//scripts/corpus:density_gate",
         "//scripts/corpus:executed_gate",
@@ -231,6 +241,8 @@ test_suite(
         "//tools/deps:core_layering_test",
         # the core's product tests reach no test machinery but a pinned, shrinking set (step 9's S6, 2026-11-30)
         "//tools/deps:core_tests_reach_no_test_machinery_test",
+        # DuckDB's binding stands on //base alone (the serving path's step 8, 8c, PR #276)
+        "//tools/deps:duckdb_closure_test",
         # the product's tests reach no edge (F's census lines A5 and A6, 2026-11-17)
         "//tools/deps:edge_separation_closure_test",
         # each TypeScript run and planner layer typechecked alone (C5-T, 2026-11-15: the rule that replaces the run wall)
@@ -245,6 +257,8 @@ test_suite(
         "//tools/deps:warehouse_closure_test",
         # the tab's planner module is a product root: its closure holds no edge (the user's K2 ruling, 2026-11-18)
         "//tools/deps:wasm_planner_closure_test",
+        # Python's formatter over legend-lite's package (#133): Ruff's format, with nothing to say (every platform)
+        "//tools/format:format_test",
         # the #TS{...}# island's gs-quant oracle (tools/gs-quant-oracle/README.md): built here, run by hand (snap.sh installs
         # the pin, tools/gs-quant-oracle/pins.env)
         "//tools/gs-quant-oracle:tools_build_test",
@@ -278,7 +292,11 @@ test_suite(
         "//tools/junit:tools_build_test",
         # the #Cypher{}# island's oracle (tools/neo4j-oracle/README.md): built here, run by hand where a Neo4j runs
         "//tools/neo4j-oracle:tools_build_test",
-        "//tools/python:lock_matches_requirements",
+        "//tools/python:lock_matches_pyproject",
+        # uv's own check of the Python lock, offline: the lock holds the resolution `uv lock` writes from pyproject.toml
+        # now (#133,
+        # in place of pip-compile's network re-resolution, //tools/python:requirements.test, in `corpora` until then)
+        "//tools/python:uv_lock_check",
         # the WebAssembly modules' data segment offsets re-encoded after TeaVM writes them (PARK-40, 2026-10-26)
         "//tools/teavm:data_offsets_test",
     ],
@@ -379,10 +397,26 @@ test_suite(
     ],
 )
 
+# the Arrow scorecard (docs/ARROW_DATA_PATH_PLAN_2026_12_06.md section 3, 2026-12-07): the outcomes of the Arrow data
+# path that repeat, each held to its pin -- heap per row, heap per answer byte, the same answer, 10M rows in a 256 MB
+# heap (a PR runs it in its shards, the nightly on every platform). Its timing rows are
+# //core:arrow_scorecard_timing_test's, in nightly_reports (the owner's ruling, 2026-12-09: "Gate PRs on the measures
+# that repeat; move the timing measures to the nightly")
+test_suite(
+    name = "perf",
+    tests = [
+        "//core:arrow_scorecard_heap_test",
+        "//core:arrow_scorecard_test",
+    ],
+)
+
 # the warehouse's tests on the JVM: the server, and its SQL API compiled to WebAssembly (P3-24)
 test_suite(
     name = "warehouse_jvm",
     tests = [
+        # DuckDB's binding, the warehouse's and core's (the serving path's step 8, 8c, PR #276): its own rules and a
+        # round trip through the library
+        "//duckdb:duckdb_test",
         "//warehouse:sqlapi_wasm_build_test",
         "//warehouse:tests",
     ],
@@ -596,6 +630,7 @@ test_suite(
         "//core:mongodb_plan_test",
         # #TS's documents and replay on the embedded ClickHouse against DuckDB (docs/TS_DECISIONS_2026_11_07.md item 9)
         "//core:ts_documents_clickhouse_test",
+        "//core:ts_ewma_forms_clickhouse_test",
         "//core:ts_replay_clickhouse_test",
         # channel B on each server database, diffed against its lane's own channel A ledger (2026-10-11, the user's ask;
         # pct/BUILD.bazel, CHANNEL B ON EVERY LANE)
@@ -635,8 +670,7 @@ test_suite(
 )
 
 # the corpora and the oracles: the corpus's door parity, the reference lane, the manifest world's and the grammar's
-# census floors, the warehouse corpus's verdict (it builds the GraalVM server), legend-engine re-asked, the Python lock
-# re-resolved
+# census floors, the warehouse corpus's verdict (it builds the GraalVM server), legend-engine re-asked
 test_suite(
     name = "corpora",
     tags = ["manual"],
@@ -659,8 +693,8 @@ test_suite(
         # the pure/v1 golden requests planned and run by legend-engine 4.145.0, its answers and how each golden differs
         # from them pinned
         "//tools/engine-runner:pure_v1_oracle_test",
-        # the Python lock re-resolved against PyPI (rules_python's requirements-network test)
-        "//tools/python:requirements.test",
+        # //tools/python:requirements.test went with pip-compile's lock (#133: the Python lock is uv's, //:uv.lock; uv's
+        # own check of it, offline, is //tools/python:uv_lock_check, in `checks`)
     ],
 )
 
@@ -685,6 +719,7 @@ test_suite(
         ":pct_h2",
         ":pct_more",
         ":pct_postgres",
+        ":perf",
         ":sdlc",
         ":servers",
         ":stress",
@@ -701,12 +736,12 @@ test_suite(
 # every platform. The user, of a first cut that put constraints on each test: "What is the right expert bazel way to do
 # this 'run everything on Linux x86, run subset on everything else'? That makes it simple and easy"; and of PR 3's
 # browser tests: "We shouldn't just group these tests as a grouping or something?". So the split is Bazel's usual one: a
-# test's target_compatible_with says where it CANNOT run (a fact: Trino off Windows, the Python lock's check on Linux
-# alone, the embedded servers' builds), and this suite says, lane by lane, what each platform's CI CHOOSES to run (a
-# policy); every test still runs on any desk it can run on. tools/ci/platform_suites.bzl maps each CI platform to its
-# suite; each platform's shard map is packed from its suite's lanes (tools/ci/repack.sh) and held to exactly its tests
-# (//tools/ci:shards_test), and gates-run.yml's lanes mode runs the lanes of the platform's map. Widening it is a line
-# here and a repack of the three maps.
+# test's target_compatible_with says where it CANNOT run (a fact: Trino and Python's lint off Windows, the embedded
+# servers' builds), and this suite says, lane by lane, what each platform's CI CHOOSES to run (a policy); every test
+# still runs on any desk it can run on. tools/ci/platform_suites.bzl maps each CI platform to its suite; each platform's
+# shard map is packed from its suite's lanes (tools/ci/repack.sh) and held to exactly its tests (//tools/ci:shards_test),
+# and gates-run.yml's lanes mode runs the lanes of the platform's map. Widening it is a line here and a repack of the
+# three maps.
 test_suite(
     name = "lanes_every_platform",
     tags = ["manual"],
@@ -722,6 +757,7 @@ test_suite(
         ":pct_duckdb",
         ":pct_h2",
         ":pct_postgres",
+        ":perf",
         ":sdlc",
         ":stress",
         ":ui",
@@ -740,6 +776,10 @@ test_suite(
     tests = [
         # channel A's answer snapshot (a manual measurement found in no lane by PR1's review, 2026-11-15)
         "//core:answer_snapshot",
+        # the Arrow scorecard's timing rows (docs/ARROW_DATA_PATH_PLAN_2026_12_06.md section 3; the owner's ruling,
+        # 2026-12-09, on P0's pull request: "First byte, run-ahead, speed and concurrency move to a target of their own
+        # that the nightly runs, gated on Linux x86_64, and that PR shards don't"): nightly_reports
+        "//core:arrow_scorecard_timing_test",
         # the identifier escaping measured on a live cloud (core/BUILD.bazel's identifier_escaping_cloud_probe, the
         # orchestrator's item 4, 2026-11-13): manual, external and local, a measurement run by hand -- an account's
         # credentials (LEGENDLITE_PCT_CLOUD_PROPERTIES) and its cost; found in no lane by CI's lane guard on PR #101
@@ -760,6 +800,9 @@ test_suite(
         "//core:seam_benchmark",
         "//core:seam_benchmark_small_heap",
         "//core:ts_documents_snowflake_test",
+        # the exponential average's two forms on Snowflake (docs/designs/2026-12-11-ts-exponential-averages-recursive.md):
+        # manual, the account's credentials and its cost
+        "//core:ts_ewma_forms_snowflake_test",
         # the #TS island on Snowflake (docs/TS_DECISIONS_2026_11_07.md item 10, 2026-11-07): manual, a real account's
         # credentials (LEGENDLITE_PCT_CLOUD_PROPERTIES) and its cost
         "//core:ts_island_snowflake_test",
@@ -831,17 +874,21 @@ test_suite(
 #   into theirs -- early shards, and late ones that wait for the build-stage jobs they read. Until
 #   2026-12-10 the heavy correctness tests were here too (nightly_servers, nightly_pct, nightly_corpora): CI where Bazel
 #   judges, PR 5, made them the lanes `servers`, `pct_more` and `corpora` above.
-# - THE CLOUD (`cloud_*`): one job each, the repository's credentials, a red to the night's issue, and on a PR only by its
-#   label run-cloud (2026-12-09; the clouds' money): each database's PCT, channels A and B; Snowflake's #TS tests in one job, every shard and
-#   part at once (the warehouse is billed while it is up, and these wait on its compiler).
+# - THE CLOUD (`cloud_*`): each database's group the union of its jobs' suites (four for each database's PCT, channels
+#   A and B; two for Snowflake's #TS tests: below), the repository's credentials, a red to the night's issue, and on a
+#   PR only by its label run-cloud (2026-12-09; the clouds' money). A job's tests run at once (the warehouse is billed
+#   while it is up, and these wait on it: the cloud jobs within eight minutes, 2026-12-11).
 # - BY HAND (`heavy_dispatch`).
 # - THE KNOWN REDS (`known_red`, `cloud_bigquery_known_red`), the nightly's quarantine, below.
 
-# the measurements (their numbers in the test's outputs) and the DataCube tour
+# the measurements (their numbers in the test's outputs), the DataCube tour, and the Arrow scorecard's timing rows
+# (each pinned row gated on Linux x86_64, where this lane runs: the owner's ruling, 2026-12-09; speed and concurrency
+# have no pin since 2026-12-12 and are printed, gated nowhere)
 test_suite(
     name = "nightly_reports",
     tags = ["manual"],
     tests = [
+        "//core:arrow_scorecard_timing_test",
         "//core:seam_benchmark",
         "//core:seam_benchmark_small_heap",
         "//datacube:model_scale_measure",
@@ -900,45 +947,212 @@ test_suite(
     tests = [],
 )
 
-# Databricks: PCT channels A and B
+# THE CLOUD'S JOBS (the cloud jobs within eight minutes, 2026-12-11: docs/records/ci-bazel-judges-2026-12-10/PLAN.md
+# section 6.13; the user: "would like to dig in and see if we can get all the cloud jobs to finish within 8 min PR time"):
+# each database's group below is the union of its jobs' suites, and each job is one of these suites, so a cloud test is
+# in one job (gate.yml's and nightly.yml's lists name the jobs). A cloud test waits on its database, one statement at a
+# time, so a job's length is its slowest test once its tests run at once: each PCT job holds one suite's channels A and
+# B (two JVMs of 4,096 and 2,048 MB on a 16 GB runner), Grammar's and Unclassified's together (the two shortest); the
+# #TS tests are two jobs, the island's six shards, and the other six (1,024 MB each). Until then one job a database:
+# its ten PCT tests three or four at once (Bazel's --jobs, the runner's four cores, capped the cloud's
+# --local_test_jobs=12), 6.9 to 12.5 minutes; the #TS job four at once, 24 to 31 minutes (section 6.13's profile).
+# BAZEL'S MEMORY BUDGET KEEPS A JOB INSIDE ITS RUNNER: with --local_test_jobs set, Bazel 9.3.3 still counts each test's
+# resources:memory tag (its memory_mb) against .bazelrc's --local_resources=memory=HOST_RAM*.6, about 9.6 GB on a 16 GB
+# runner, beside the number of tests (the audit of #232, round 2; round 1 said otherwise, wrongly). The packing decides
+# how many fit at once: a suite's two (6,144 MB) together, Grammar's and Unclassified's four (12,288 MB) three at once.
+# A NEW CLOUD TEST GOES INTO ONE OF THESE JOB SUITES: one listed only in a database's group passes the guards and runs
+# in no job.
+
+# Databricks's Essential, channels A and B
+test_suite(
+    name = "cloud_databricks_essential",
+    tags = ["manual"],
+    tests = [
+        "//pct:pct_channel_b_databricks_essential",
+        "//pct:pct_databricks_essential",
+    ],
+)
+
+# Databricks's Grammar and Unclassified, channels A and B
+test_suite(
+    name = "cloud_databricks_grammar_unclassified",
+    tags = ["manual"],
+    tests = [
+        "//pct:pct_channel_b_databricks_grammar",
+        "//pct:pct_channel_b_databricks_unclassified",
+        "//pct:pct_databricks_grammar",
+        "//pct:pct_databricks_unclassified",
+    ],
+)
+
+# Databricks's Relation, channels A and B
+test_suite(
+    name = "cloud_databricks_relation",
+    tags = ["manual"],
+    tests = [
+        "//pct:pct_channel_b_databricks_relation",
+        "//pct:pct_databricks_relation",
+    ],
+)
+
+# Databricks's Standard, channels A and B
+test_suite(
+    name = "cloud_databricks_standard",
+    tags = ["manual"],
+    tests = [
+        "//pct:pct_channel_b_databricks_standard",
+        "//pct:pct_databricks_standard",
+    ],
+)
+
+# Databricks: PCT channels A and B, its jobs above
 test_suite(
     name = "cloud_databricks",
     tags = ["manual"],
     tests = [
-        "//pct:pct_channel_b_databricks",
-        "//pct:pct_databricks",
+        ":cloud_databricks_essential",
+        ":cloud_databricks_grammar_unclassified",
+        ":cloud_databricks_relation",
+        ":cloud_databricks_standard",
     ],
 )
 
-# BigQuery: PCT channels A and B
+# BigQuery's Essential, channels A and B
+test_suite(
+    name = "cloud_bigquery_essential",
+    tags = ["manual"],
+    tests = [
+        "//pct:pct_bigquery_essential",
+        "//pct:pct_channel_b_bigquery_essential",
+    ],
+)
+
+# BigQuery's Grammar and Unclassified, channels A and B
+test_suite(
+    name = "cloud_bigquery_grammar_unclassified",
+    tags = ["manual"],
+    tests = [
+        "//pct:pct_bigquery_grammar",
+        "//pct:pct_bigquery_unclassified",
+        "//pct:pct_channel_b_bigquery_grammar",
+        "//pct:pct_channel_b_bigquery_unclassified",
+    ],
+)
+
+# BigQuery's Relation, channels A and B
+test_suite(
+    name = "cloud_bigquery_relation",
+    tags = ["manual"],
+    tests = [
+        "//pct:pct_bigquery_relation",
+        "//pct:pct_channel_b_bigquery_relation",
+    ],
+)
+
+# BigQuery's Standard, channels A and B
+test_suite(
+    name = "cloud_bigquery_standard",
+    tags = ["manual"],
+    tests = [
+        "//pct:pct_bigquery_standard",
+        "//pct:pct_channel_b_bigquery_standard",
+    ],
+)
+
+# BigQuery: PCT channels A and B, its jobs above
 test_suite(
     name = "cloud_bigquery",
     tags = ["manual"],
     tests = [
-        "//pct:pct_bigquery",
-        "//pct:pct_channel_b_bigquery",
+        ":cloud_bigquery_essential",
+        ":cloud_bigquery_grammar_unclassified",
+        ":cloud_bigquery_relation",
+        ":cloud_bigquery_standard",
     ],
 )
 
-# Snowflake: PCT channels A and B (the user, 2026-12-07: "Snowflake nightly")
+# Snowflake's Essential, channels A and B
+test_suite(
+    name = "cloud_snowflake_essential",
+    tags = ["manual"],
+    tests = [
+        "//pct:pct_channel_b_snowflake_essential",
+        "//pct:pct_snowflake_essential",
+    ],
+)
+
+# Snowflake's Grammar and Unclassified, channels A and B
+test_suite(
+    name = "cloud_snowflake_grammar_unclassified",
+    tags = ["manual"],
+    tests = [
+        "//pct:pct_channel_b_snowflake_grammar",
+        "//pct:pct_channel_b_snowflake_unclassified",
+        "//pct:pct_snowflake_grammar",
+        "//pct:pct_snowflake_unclassified",
+    ],
+)
+
+# Snowflake's Relation, channels A and B
+test_suite(
+    name = "cloud_snowflake_relation",
+    tags = ["manual"],
+    tests = [
+        "//pct:pct_channel_b_snowflake_relation",
+        "//pct:pct_snowflake_relation",
+    ],
+)
+
+# Snowflake's Standard, channels A and B
+test_suite(
+    name = "cloud_snowflake_standard",
+    tags = ["manual"],
+    tests = [
+        "//pct:pct_channel_b_snowflake_standard",
+        "//pct:pct_snowflake_standard",
+    ],
+)
+
+# Snowflake: PCT channels A and B (the user, 2026-12-07: "Snowflake nightly"), its jobs above
 test_suite(
     name = "cloud_snowflake",
     tags = ["manual"],
     tests = [
-        "//pct:pct_channel_b_snowflake",
-        "//pct:pct_snowflake",
+        ":cloud_snowflake_essential",
+        ":cloud_snowflake_grammar_unclassified",
+        ":cloud_snowflake_relation",
+        ":cloud_snowflake_standard",
     ],
 )
 
-# Snowflake's #TS tests, in one job at once: the documents' examples, the island (six shards), the gallery's replay (four
-# parts)
+# Snowflake's #TS island, its six shards at once (each shard a JVM of its own with its own workspace)
+test_suite(
+    name = "cloud_snowflake_ts_island",
+    tags = ["manual"],
+    tests = [
+        "//core:ts_island_snowflake_test",
+    ],
+)
+
+# Snowflake's other #TS tests, at once: the documents' examples, the gallery's replay (four parts), the exponential
+# average's two forms
+test_suite(
+    name = "cloud_snowflake_ts_replay",
+    tags = ["manual"],
+    tests = [
+        "//core:ts_documents_snowflake_test",
+        "//core:ts_ewma_forms_snowflake_test",
+        "//core:ts_replay_snowflake_test",
+    ],
+)
+
+# Snowflake's #TS tests, its two jobs above
 test_suite(
     name = "cloud_snowflake_ts",
     tags = ["manual"],
     tests = [
-        "//core:ts_documents_snowflake_test",
-        "//core:ts_island_snowflake_test",
-        "//core:ts_replay_snowflake_test",
+        ":cloud_snowflake_ts_island",
+        ":cloud_snowflake_ts_replay",
     ],
 )
 

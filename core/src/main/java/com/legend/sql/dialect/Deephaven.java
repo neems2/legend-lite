@@ -559,6 +559,16 @@ public final class Deephaven extends AnsiSqlRenderer {
         return writer.expr(x, 0).append(" == ").expr(y, 0).append("))");
     }
 
+    /** {@code NULLIF(x, y)}: x, or its typed null where x equals y -- main's lean SQL, a divisor NULL where it is 0
+     *  (NullGuards, 2026-12-12; met at the merge of 2026-12-17). The test is this dialect's own "both null, or neither
+     *  null and equal": where both are null the answer is x's null either way. */
+    private SqlWriter nullIf(SqlWriter writer, SqlExpr.Call c) {
+        String nul = num(c.type()) == Num.DECIMAL ? "(java.math.BigDecimal) null" : typedNull(c.type(), "a NULLIF");
+        writer.append("(");
+        nullSafeEqual(writer, c.args(), true).append(" ? " + nul + " : ");
+        return writer.expr(c.args().get(0), 0).append(")");
+    }
+
     private SqlWriter stringTest(SqlWriter writer, List<SqlExpr> a, String method, boolean holds) {
         writer.append("(");
         guard(writer, a);
@@ -888,6 +898,7 @@ public final class Deephaven extends AnsiSqlRenderer {
                     && (c.type() instanceof TypeFact.Typed t && t.type() == SqlType.Scalar.DOUBLE
                         || !a.stream().allMatch(Deephaven::bigDecimal))
                     ? coalesceInDoubles(writer, a, 0) : coalesce(writer, a, 0);
+            case NULLIF -> nullIf(writer, c);
             case CONCAT -> concat(writer, c);
             // the scalars a screen's computed column calls (docs/DEEPHAVEN_TRADER_DEMOS_2026_10_24.md §2, the stress
             // corpus's TF_TradeScalars): Pure's round is half-even (SqlFn's contract), as Java's rint is; mod is the
@@ -994,6 +1005,8 @@ public final class Deephaven extends AnsiSqlRenderer {
         if (e instanceof SqlExpr.Call c) {
             return switch (c.fn()) {
                 case COALESCE -> c.args().stream().allMatch(Deephaven::bigDecimal);
+                // its first value, or a null of that value's type
+                case NULLIF -> bigDecimal(c.args().get(0));
                 case PLUS, MINUS, TIMES, DIVIDE, NEGATE -> c.args().stream().anyMatch(Deephaven::bigDecimal);
                 default -> readsDecimalColumn(e);
             };

@@ -3,16 +3,16 @@
 
 package com.legend.planner;
 
+import com.legend.exec.Sessions;
 import com.legend.executionplan.DatabaseType;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.executionplan.PlanJson;
+import com.legend.model.ConnectionDefinition;
 import com.legend.sql.dialect.DuckDb;
+import com.legend.testbackend.Fixture;
+import com.legend.testbackend.TestBackends;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -65,7 +65,7 @@ class DuckDbIngestPlansTest {
 
     /** The plan's load run on {@code st}, as a host runs it: each statement as it is, an attach the host's -- here the
      *  test's: {@code held}'s rows made the relation the plan names. */
-    private static void run(Statement st, ExecutionPlan plan, String held) throws Exception {
+    private static void run(Fixture st, ExecutionPlan plan, String held) throws Exception {
         ExecutionPlan.Load load = load(plan);
         for (ExecutionPlan.LoadStep step : load.steps()) {
             switch (step) {
@@ -85,12 +85,10 @@ class DuckDbIngestPlansTest {
         }
     }
 
-    private static List<String> rows(Statement st, String sql) throws Exception {
+    private static List<String> rows(Fixture st, String sql) {
         List<String> out = new ArrayList<>();
-        try (ResultSet rs = st.executeQuery(sql)) {
-            while (rs.next()) {
-                out.add(rs.getString(1));
-            }
+        for (List<Object> row : st.rows(sql)) {
+            out.add(String.valueOf(row.get(0)));
         }
         return out;
     }
@@ -101,7 +99,8 @@ class DuckDbIngestPlansTest {
         assertEquals(2L, p.keepEvery(), "kept when a tenth of its retention has arrived");
         assertTrue(load(p.land()).steps().stream().anyMatch(s -> s instanceof ExecutionPlan.LoadStep.Attach a
                 && a.as().equals("__land_PRINTS")), "the batch is attached as the planner's relation");
-        try (Connection c = DriverManager.getConnection("jdbc:duckdb:"); Statement st = c.createStatement()) {
+        try (Sessions.Session c = TestBackends.of(ConnectionDefinition.DatabaseType.DuckDB).openSession();
+                Fixture st = Fixture.on(c)) {
             run(st, p.make(), null);
             assertEquals(List.of("0"), rows(st, "SELECT count(*) FROM PRINTS"), "made empty");
             assertEquals(List.of("SYMBOL VARCHAR", "SEQ BIGINT", "PRICE DOUBLE"), rows(st, "SELECT column_name || ' ' "
@@ -136,7 +135,8 @@ class DuckDbIngestPlansTest {
         IngestPlanner.Plans p = plans(MODEL, "QUOTES");
         assertNull(p.keep());
         assertNull(p.keepEvery());
-        try (Connection c = DriverManager.getConnection("jdbc:duckdb:"); Statement st = c.createStatement()) {
+        try (Sessions.Session c = TestBackends.of(ConnectionDefinition.DatabaseType.DuckDB).openSession();
+                Fixture st = Fixture.on(c)) {
             run(st, p.make(), null);
             run(st, p.land(), "SELECT * FROM (VALUES ('AAPL', 1.0), ('MSFT', 10.0), ('AAPL', 3.0)) t(SYMBOL, BID)");
             run(st, p.land(), "SELECT * FROM (VALUES ('MSFT', 12.0)) t(SYMBOL, BID)");
@@ -150,7 +150,8 @@ class DuckDbIngestPlansTest {
     @Test
     void aDeleteIndicatorsRowRemovesItsKey() throws Exception {
         IngestPlanner.Plans p = plans(MODEL, "NAMES");
-        try (Connection c = DriverManager.getConnection("jdbc:duckdb:"); Statement st = c.createStatement()) {
+        try (Sessions.Session c = TestBackends.of(ConnectionDefinition.DatabaseType.DuckDB).openSession();
+                Fixture st = Fixture.on(c)) {
             run(st, p.make(), null);
             run(st, p.land(), "SELECT * FROM (VALUES ('A', 'Apple', false), ('B', 'Bank', false), ('C', 'Corp', false))"
                     + " t(ID, NAME, GONE)");

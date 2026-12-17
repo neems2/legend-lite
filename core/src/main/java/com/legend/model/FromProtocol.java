@@ -508,9 +508,11 @@ public final class FromProtocol {
                         if (cd.storeName() == null) {
                             // an inline island may omit store: — the OUTER
                             // binding names it
+                            // its query timeout carried (the serving path's follow-up, 2026-12-13); its row mappers
+                            // are not, as before (found 2026-12-13; ruled the same day, the plan's D38: fixed in a PR of its own)
                             cd = new ConnectionDefinition(synth, store,
                                     cd.databaseType(), cd.specification(),
-                                    cd.authentication());
+                                    cd.authentication(), List.of(), cd.data(), cd.queryTimeOutInSeconds());
                         }
                         // named in an object reference where the runtime writes it (2026-12-06, register S362)
                         inline.add(cd.withData(ConnectionData.declared(
@@ -858,8 +860,10 @@ public final class FromProtocol {
                 }
             }
         }
+        // its query timeout as declared, a bound on a run that reaches it (the serving path's follow-up, ruled by the
+        // user 2026-12-13: "1 - B yes"); what it means is exec's (PlanRunner.bound)
         return new ConnectionDefinition(qualifiedName, r.element(), type, spec,
-                auth, rowMappers);
+                auth, rowMappers, ConnectionData.declared(qualifiedName), r.queryTimeOutInSeconds());
     }
 
     /** A Deephaven server's port, which is a TCP port; any other number refused by name. */

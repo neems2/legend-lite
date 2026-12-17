@@ -3,13 +3,14 @@
 
 package com.legend.sql.dialect;
 
+import com.legend.exec.Sessions;
+import com.legend.model.ConnectionDefinition;
+import com.legend.testbackend.Fixture;
+import com.legend.testbackend.TestBackends;
 import com.legend.testing.Lean;
 import com.legend.error.ModelException;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -36,8 +37,8 @@ class EmaTest {
             """;
 
     private static List<String> run(String query) throws Exception {
-        try (Connection c = DriverManager.getConnection("jdbc:duckdb:")) {
-            try (Statement st = c.createStatement()) {
+        try (Sessions.Session c = TestBackends.of(ConnectionDefinition.DatabaseType.DuckDB).openSession()) {
+            try (Fixture st = Fixture.on(c)) {
                 st.execute("CREATE TABLE t (sym VARCHAR(8), seq INTEGER PRIMARY KEY, px DOUBLE, qty INTEGER)");
                 st.execute("INSERT INTO t VALUES ('A', 1, 10.0, 4), ('A', 2, 12.0, 8), ('A', 3, NULL, 2), ('A', 4, 8.0, 6),"
                         + " ('B', 5, NULL, 1), ('B', 6, 20.0, 3)");
@@ -80,8 +81,8 @@ class EmaTest {
                 .plan("local::RT").sql();
         assertTrue(sql.contains("UNBOUNDED PRECEDING AND CURRENT ROW") && !sql.contains("ROWS BETWEEN CAST("),
                 "the query's own frame, whole: " + sql);
-        try (Connection c = DriverManager.getConnection("jdbc:duckdb:")) {
-            try (Statement st = c.createStatement()) {
+        try (Sessions.Session c = TestBackends.of(ConnectionDefinition.DatabaseType.DuckDB).openSession()) {
+            try (Fixture st = Fixture.on(c)) {
                 st.execute("CREATE TABLE s (sym VARCHAR(8) NOT NULL, seq INTEGER PRIMARY KEY, px DOUBLE NOT NULL)");
                 st.execute("INSERT INTO s SELECT n.sym, n.k * 1000 + i + 1, CASE WHEN i = 0 THEN n.first ELSE 1.0 END"
                         + " FROM range(1000) r(i), (VALUES ('N', 0, 'NaN'::DOUBLE), ('I', 1, 'Infinity'::DOUBLE),"

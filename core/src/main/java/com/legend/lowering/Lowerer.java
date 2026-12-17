@@ -66,6 +66,7 @@ import com.legend.compiler.spec.typed.TypedWrite;
 import com.legend.error.LegendCompileException;
 import com.legend.error.ModelException;
 import com.legend.error.NotImplementedException;
+import com.legend.sql.Conditions;
 import com.legend.sql.OutputCol;
 import com.legend.sql.SqlAgg;
 import com.legend.sql.SqlExpr;
@@ -851,8 +852,7 @@ public final class Lowerer {
             // under it (LetBinding); the query as it was where nothing repeats
             q = LetBinding.bindRepeats(q);
         }
-        // a count of rows a declared key makes one is 1 (KeyedCounts: the time model's D2), then the unread pruned
-        return SubselectPrune.prune(KeyedCounts.fold(q, tableKeys), true);
+        return LeanRules.of(q, tableKeys);
     }
 
     /** {@code root} lowered with each relation it reads more than once written once (SharedRelations): the statement's
@@ -1418,7 +1418,10 @@ public final class Lowerer {
      *  round yields none. The expression's columns are the base's. */
     private SqlSelect recurse(com.legend.compiler.spec.typed.TypedRecurse r) {
         SqlSelect base = relation(r.source());
-        String name = "__walk" + recursions.size();
+        // upper case: Snowflake refuses a recursive CTE whose quoted name has a lower-case letter ("'__walk0' is an
+        // invalid Recursive CTE", measured on the account 2026-12-11), and a name kept as written (the user's ruling 3)
+        // is then one every dialect takes
+        String name = "__WALK" + recursions.size();
         List<OutputCol> outputs = base.outputs().stream().map(o -> new OutputCol(o.name(), o.type(), o.nullable(),
                 OutputCol.Origin.DERIVED)).toList();
         String param = r.step().parameters().get(0);
@@ -2580,9 +2583,9 @@ public final class Lowerer {
                 yield src.withWhere(mergeWhere(src.where(), predicate));
             }
             case HAVING -> src.withHaving(src.having() == null ? predicate
-                    : Fold.mergeAnd(src.having(), predicate));
+                    : Conditions.allOf(src.having(), predicate));
             case QUALIFY -> src.withQualify(src.qualify() == null ? predicate
-                    : Fold.mergeAnd(src.qualify(), predicate));
+                    : Conditions.allOf(src.qualify(), predicate));
             case ISOLATE -> throw new IllegalStateException("unreachable: isolated above");
         };
     }
@@ -2634,9 +2637,9 @@ public final class Lowerer {
             case TypedIf i -> {
                 TypedSpec thenB = PureSql.thunkBody(i.thenBranch());
                 TypedSpec elseB = i.elseBranch().map(PureSql::thunkBody).orElse(null);
-                yield MixedEncoding.lubCase(i.info().type(), thenB, elseB,
+                yield LeanRules.ofCase(MixedEncoding.lubCase(i.info().type(), thenB, elseB,
                         asCondition(i.condition(), () -> overReducers(base, a, i.condition())),
-                        overReducers(base, a, thenB), elseB == null ? new SqlExpr.NullLit() : overReducers(base, a, elseB));
+                        overReducers(base, a, thenB), elseB == null ? new SqlExpr.NullLit() : overReducers(base, a, elseB)));
             }
             case TypedNativeCall c -> {
                 List<SqlExpr> args = new ArrayList<>();
@@ -2675,7 +2678,7 @@ public final class Lowerer {
      *  2026-12-02, L10's zones: legend-engine's form ordered the conjuncts by zone to write legend-engine's SQL shape --
      *  deleted, the one-edition program's L2, census C12f.) */
     private static SqlExpr mergeWhere(@com.legend.base.Nullable SqlExpr existing, SqlExpr predicate) {
-        return existing == null ? predicate : Fold.mergeAnd(existing, predicate);
+        return existing == null ? predicate : Conditions.allOf(existing, predicate);
     }
 
     /** The isolate-terminal boundary: the select was JUST isolated, so an
@@ -3368,8 +3371,7 @@ public final class Lowerer {
             return right;
         }
         String ra = right.alias();
-        List<SqlExpr> conjuncts = new ArrayList<>();
-        conjunctsOf(on, conjuncts);
+        List<SqlExpr> conjuncts = Conditions.conjuncts(on);
         List<SqlExpr> keys = new ArrayList<>();
         // a conjunct of the right side alone (q.venue != 'DARK') filters its rows before the rank, so the row kept is
         // one the ON takes; a conjunct of the left side alone chooses no right row; any other that reads both sides
@@ -3440,17 +3442,6 @@ public final class Lowerer {
         SqlSelect one = SqlSelect.starOf(rankedSource).withProjections(kept).withWhere(
                 SqlExpr.Call.of(SqlFn.EQUAL, SqlExpr.Column.of(inner, rankOut), new SqlExpr.IntLit(1)));
         return new SqlSource.Subselect(one, ra, null);
-    }
-
-    /** {@code e}'s conjuncts: an AND's, a parenthesized one's, else itself. */
-    private static void conjunctsOf(SqlExpr e, List<SqlExpr> out) {
-        if (e instanceof SqlExpr.Group g) {
-            conjunctsOf(g.inner(), out);
-        } else if (e instanceof SqlExpr.Call c && c.fn() == SqlFn.AND) {
-            c.args().forEach(a -> conjunctsOf(a, out));
-        } else {
-            out.add(e);
-        }
     }
 
     /** Whether {@code e} reads a column of {@code alias}. */
@@ -3710,13 +3701,13 @@ public final class Lowerer {
     private Over lowerOver(SqlSelect base, TypedOver over) {
         List<SqlExpr> parts = new ArrayList<>(over.partitions().size());
         for (String p : over.partitions()) {
-            parts.add(resolveOrThrow(base, p));
+            parts.add(keyOfWindow(resolveOrThrow(base, p), p));
         }
         List<SqlSelect.SortKey> keys = new ArrayList<>(over.sortKeys().size());
         for (TypedSort.TypedSortKey k : over.sortKeys()) {
             // an EXPLICIT placement (emptyFirst/emptyLast) wins over the
             // window's canonical one (ASC nulls last, DESC nulls first)
-            keys.add(new SqlSelect.SortKey(resolveOrThrow(base, k.column()), k.ascending(),
+            keys.add(new SqlSelect.SortKey(keyOfWindow(resolveOrThrow(base, k.column()), k.column()), k.ascending(),
                     k.nullOrder() != null ? Sorts.nullsOf(k, false)
                             : k.ascending() ? SqlSelect.SortKey.NullOrder.NULLS_LAST
                                     : SqlSelect.SortKey.NullOrder.NULLS_FIRST, null));
@@ -3725,6 +3716,18 @@ public final class Lowerer {
         ColumnResolver none = scopedResolver(base, null);
         return new Over(parts, keys, over.frame().map(f -> Windows.sqlFrame(f, v -> scalar(refusingFail(v), none)))
                 .orElse(null));
+    }
+
+    /** A window's partition or order key: a computed value that may raise ({@link SqlExpr#raisesNothing}) is never
+     *  written into the window, but read as its column of the level below (the caller isolates). A raise is volatile,
+     *  and DuckDB refuses a volatile expression in a window's PARTITION BY ("PARTITION BY window expressions cannot be
+     *  volatile"): met 2026-12-11 by the #TS library's lean ewmaClosed, whose block, a division guarded against 0, is
+     *  small enough to fold. */
+    private static SqlExpr keyOfWindow(SqlExpr key, String column) {
+        if (!SqlExpr.raisesNothing(key)) {
+            throw new UnfoldableRef(column);
+        }
+        return key;
     }
 
     /**
@@ -3863,34 +3866,17 @@ public final class Lowerer {
             // if(cond, |then, |else) in a window body: CASE WHEN whose arms
             // stay on the window channel (lead/lag accesses inside branches).
             case TypedIf i -> {
-                return new SqlExpr.Case(
+                return LeanRules.ofCase(new SqlExpr.Case(
                         List.of(new SqlExpr.Case.When(
                                 asCondition(i.condition(), () -> windowScalar(i.condition(), base, over)),
                                 windowScalar(PureSql.thunkBody(i.thenBranch()), base, over))),
                         i.elseBranch().map(e -> windowScalar(PureSql.thunkBody(e), base, over))
-                                .orElse(new SqlExpr.NullLit()), SqlExpr.Reason.USER);
+                                .orElse(new SqlExpr.NullLit()), SqlExpr.Reason.USER));
             }
             default -> {
                 return scalar(body, (v, name) -> resolveOrThrow(base, name));
             }
         }
-    }
-
-    /** A CASE whose ELSE is a CASE, as one CASE of both's WHENs: {@code CASE WHEN a THEN x ELSE CASE WHEN b THEN y
-     *  ELSE z END END} is {@code CASE WHEN a THEN x WHEN b THEN y ELSE z END} in every SQL (2026-10-15). Not where the
-     *  ELSE is an enum's decode the CASE around it is no part of (2026-10-16, the relational corpus's
-     *  tdsWithEnumReturn: {@code if(c, |$p.e, |$p.e)} over an enum, flattened, read as no decode of one column, so its
-     *  plan's column type went unspelled): the decode keeps its own CASE. */
-    private static SqlExpr flatCase(SqlExpr e) {
-        if (e instanceof SqlExpr.Case c && c.otherwise() instanceof SqlExpr.Case inner
-                && (com.legend.sql.DecodeShapes.flattenDecode(inner).isEmpty()
-                        || com.legend.sql.DecodeShapes.flattenDecode(e).isPresent())) {
-            List<SqlExpr.Case.When> whens = new ArrayList<>(c.whens().size() + inner.whens().size());
-            whens.addAll(c.whens());
-            whens.addAll(inner.whens());
-            return new SqlExpr.Case(whens, inner.otherwise(), c.reason());
-        }
-        return e;
     }
 
     /** {@code spec}, a value that reads no row (a frame's or a lag's offset), refused when planned where it fails
@@ -4610,7 +4596,7 @@ public final class Lowerer {
             case TypedSpec js when JsonEmission.owns(js) -> JsonEmission.lower(this, js, columns);
             // if(cond, {|then}, {|else}) — scalar position: CASE WHEN.
             // If-chains (the mapping enum decode emission, a SQL island's CASE
-            // of many WHENs) render as ONE CASE (flatCase): nested in the
+            // of many WHENs) render as ONE CASE (LeanRules.ofFlatCase): nested in the
             // otherwise slot they were correct, but DuckDB refuses a CASE
             // nested past its max_expression_depth (1,000), which one CASE of
             // 1,000 WHENs is not (2026-10-15, the IQ island's census scale
@@ -4621,7 +4607,7 @@ public final class Lowerer {
                         .map(PureSql::thunkBody).orElse(null);
                 // Any-LUB branch alignment (variant carrier) lives in
                 // MixedEncoding.lubCase — the mixed-kind discipline.
-                yield flatCase(MixedEncoding.lubCase(i.info().type(), thenB, elseB,
+                yield LeanRules.ofFlatCase(MixedEncoding.lubCase(i.info().type(), thenB, elseB,
                         asCondition(i.condition(), () -> scalar(i.condition(), columns)),
                         scalar(thenB, columns),
                         elseB == null ? new SqlExpr.NullLit()

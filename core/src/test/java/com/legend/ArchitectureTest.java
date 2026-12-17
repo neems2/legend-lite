@@ -160,6 +160,39 @@ final class ArchitectureTest {
     }
 
     /**
+     * <strong>The core names no transport</strong> (the serving path's steps 1 and 2,
+     * docs/designs/2026-12-11-serving-path.md, signed off by the user 2026-12-12). Three halves of one wall:
+     * <ul>
+     *   <li>no class of the product or its edge depends on the JDK's HTTP server ({@code com.sun.net.httpserver}),
+     *       which carried the routes until step 2 and is gone from the product (the warehouse and the SDLC server are
+     *       other modules, with servers of their own, and are not judged here);</li>
+     *   <li>Jetty and slf4j are named by the transport's module alone ({@code com.legend.server.jetty},
+     *       {@code //core:jetty_transport}: the server's five jars, {@code tools/deps}' {@code SERVER_JARS}, have that
+     *       one user);</li>
+     *   <li>and nothing names the module: the server is handed its transport ({@code Transport.Binder}) by the
+     *       module's own {@code Main}, so the core and the edge stand without it.</li>
+     * </ul>
+     */
+    @Test
+    void theCoreNamesNoTransport() {
+        noClasses()
+            .should().dependOnClassesThat().resideInAnyPackage("com.sun.net.httpserver..")
+            .as("the serving path's step 2 (2026-12-12): no class of the product or its edge depends on the JDK's HTTP"
+              + " server -- the routes are carried by the transport the server is handed (server.Transport)")
+            .check(CORE_AND_EDGE_CLASSES);
+        noClasses().that().resideOutsideOfPackage("com.legend.server.jetty..")
+            .should().dependOnClassesThat().resideInAnyPackage("org.eclipse.jetty..", "org.slf4j..")
+            .as("the serving path's step 1 (2026-12-12): Jetty and slf4j are named by the transport's module alone"
+              + " (com.legend.server.jetty)")
+            .check(CORE_AND_EDGE_CLASSES);
+        noClasses().that().resideOutsideOfPackage("com.legend.server.jetty..")
+            .should().dependOnClassesThat().resideInAPackage("com.legend.server.jetty..")
+            .as("the serving path's step 2 (2026-12-12): nothing names the transport's module -- the server is handed"
+              + " its transport, and the module's own Main is what names both")
+            .check(CORE_AND_EDGE_CLASSES);
+    }
+
+    /**
      * <strong>The legend-sql wall (LEGEND_SQL_VISION.md).</strong> The SQL
      * layer is built to stand alone: it must not import the Pure compiler.
      * Frontend types meet SQL types only at the lowering boundary
@@ -1530,6 +1563,120 @@ final class ArchitectureTest {
             .check(CORE_AND_EDGE_CLASSES);
     }
 
+    /** The classes of a legacy mapping's expansion (the normalizer on demand, 2026-12-16; the census's list,
+     *  docs/records/normalizer-on-demand-2026-12-16/ERRORS.md): MappingNormalizer's synthesis and what it calls. A
+     *  nested class is its outer class's. */
+    static final java.util.Set<String> EXPANSION_CLASSES = java.util.Set.of(
+            "com.legend.normalizer.MappingNormalizer", "com.legend.normalizer.AssociationSynthesis",
+            "com.legend.normalizer.JoinChainEmission", "com.legend.normalizer.RelOpTranslator",
+            "com.legend.normalizer.UnionSynthesis", "com.legend.normalizer.XStorePureEnds",
+            "com.legend.normalizer.ViewRelation", "com.legend.normalizer.GroupBySynthesis",
+            "com.legend.normalizer.ModelJoinNesting", "com.legend.normalizer.RelationReads",
+            "com.legend.normalizer.AggregateViewLift", "com.legend.normalizer.M2mRouteGuards",
+            "com.legend.normalizer.DeclaredCoercions", "com.legend.normalizer.MilestoningFacts",
+            "com.legend.normalizer.Pipeline");
+
+    /** The methods of the expansion's classes that may raise a model error, by class (a nested class by its binary
+     *  name), each with why. Moves only with a dated justification naming the task (AGENTS.md, guard files). */
+    static final java.util.Map<String, java.util.Set<String>> EXPANSION_MODEL_ERRORS = java.util.Map.ofEntries(
+            // 2026-12-16, the normalizer on demand, step 1: the census's residues and the paths the expansion shares
+            // (docs/records/normalizer-on-demand-2026-12-16/ERRORS.md)
+            java.util.Map.entry("com.legend.normalizer.MappingNormalizer", java.util.Set.of(
+                    // the driver's: a tolerant build walls an element whose normalization failed
+                    "withElement",
+                    // the clean-sheet door's bindings (cleanSheetToCanonical), translated in phase E on every route
+                    "inlineRootSource", "refBody", "liftAssocInline",
+                    // shared with the record, which calls it first on the same set; the expansion's caller raises an
+                    // IllegalStateException
+                    "inferMainTable")),
+                    // (2026-12-17, the second audit of PR #323, M1: determineTargetTable and mainTableDefOf left this
+                    // list. A landing with no table but the source is a gap of lite's view resolution in a mapping
+                    // (RelOpTranslator.gap), the declared join's shape refused in phase F; a set with no main table
+                    // lite can name or infer is a gap, the sets neither upstream finds a table for refused by the
+                    // record)
+            java.util.Map.entry("com.legend.normalizer.MappingNormalizer$LegacyExpansion", java.util.Set.of(
+                    // places a residue's model error at its mapping, as a strict build places it
+                    "expand")),
+            java.util.Map.entry("com.legend.normalizer.JoinChainEmission", java.util.Set.of(
+                    // the view lift's (E.5) hop, with no mapping; a mapping's raises an IllegalStateException
+                    "emitJoinChain")),
+            java.util.Map.entry("com.legend.normalizer.RelOpTranslator", java.util.Set.of(
+                    // the view lift's pipeline; a mapping's (PipelineView.expandsMapping) raises a gap or an
+                    // IllegalStateException there; gap: the same choice for a shape lite cannot translate, by the
+                    // caller's context (2026-12-17, the audit of PR #323, S1: the view lift keeps main's model error)
+                    "columnRead", "translate", "gap")),
+            java.util.Map.entry("com.legend.normalizer.ViewRelation", java.util.Set.of(
+                    // the view lift's
+                    "viewRelationExpr")),
+            java.util.Map.entry("com.legend.normalizer.M2mRouteGuards", java.util.Set.of(
+                    // shared with the record (MappingValidation), which refuses first
+                    "requireBenignRoute")),
+            java.util.Map.entry("com.legend.normalizer.UnionSynthesis", java.util.Set.of(
+                    // shared with the record (MappingReferences), which calls it first; the expansion's caller
+                    // raises an IllegalStateException
+                    "collectRoutedJoins")));
+
+    /**
+     * <strong>The expansion raises no model error</strong> (2026-12-16, the normalizer on demand, step 1:
+     * docs/designs/2026-12-16-normalizer-on-demand.md, its drift guard). A legacy mapping's expansion runs when a
+     * query first needs the mapping, so an error in the user's model raised there would surface at plan time, and on
+     * one route but not another. Every reference and structure check is the mapping's record's
+     * ({@code MappingReferences}, in the pre-pass, on every route); the expansion meets a gap of lite's
+     * ({@code NotImplementedException}, refused when the mapping is used) or a bug ({@code IllegalStateException}).
+     * So no code of {@link #EXPANSION_CLASSES} constructs a {@code ModelException}, or asks {@code ModelException}
+     * for one, outside the methods {@link #EXPANSION_MODEL_ERRORS} names.
+     */
+    @Test
+    void theExpansionRaisesNoModelError() {
+        for (String k : EXPANSION_CLASSES) {
+            org.junit.jupiter.api.Assertions.assertTrue(CORE_PROD_CLASSES.contain(k), k + " is not a product class");
+        }
+        EXPANSION_MODEL_ERRORS.forEach((k, methods) -> {
+            java.util.Set<String> declared = new java.util.HashSet<>();
+            CORE_PROD_CLASSES.get(k).getCodeUnits().forEach(u -> declared.add(u.getName()));
+            for (String m : methods) {
+                org.junit.jupiter.api.Assertions.assertTrue(declared.contains(m), k + " declares no " + m);
+            }
+        });
+        classes().that(com.tngtech.archunit.base.DescribedPredicate.describe("are the expansion's",
+                        (com.tngtech.archunit.core.domain.JavaClass c) ->
+                                EXPANSION_CLASSES.contains(c.getName().split("\\$")[0])))
+            .should(new com.tngtech.archunit.lang.ArchCondition<com.tngtech.archunit.core.domain.JavaClass>(
+                    "construct no ModelException outside the methods EXPANSION_MODEL_ERRORS names") {
+                @Override
+                public void check(com.tngtech.archunit.core.domain.JavaClass c,
+                        com.tngtech.archunit.lang.ConditionEvents events) {
+                    java.util.Set<String> allowed = EXPANSION_MODEL_ERRORS.getOrDefault(c.getName(), java.util.Set.of());
+                    java.util.List<com.tngtech.archunit.core.domain.JavaAccess<?>> raising = new java.util.ArrayList<>();
+                    c.getConstructorCallsFromSelf().stream()
+                            .filter(call -> call.getTargetOwner().getFullName().equals("com.legend.error.ModelException"))
+                            .forEach(raising::add);
+                    c.getMethodCallsFromSelf().stream()
+                            .filter(call -> call.getTargetOwner().getFullName().equals("com.legend.error.ModelException")
+                                    && call.getTarget().getRawReturnType().getFullName()
+                                            .equals("com.legend.error.ModelException"))
+                            .forEach(raising::add);
+                    for (com.tngtech.archunit.core.domain.JavaAccess<?> call : raising) {
+                        if (!allowed.contains(enclosingMethod(call.getOrigin().getName()))) {
+                            events.add(com.tngtech.archunit.lang.SimpleConditionEvent.violated(call,
+                                    call.getDescription()));
+                        }
+                    }
+                }
+            })
+            .check(CORE_PROD_CLASSES);
+    }
+
+    /** The method a code unit is written in: a lambda's body ({@code lambda$name$n}) is its enclosing method's. */
+    private static String enclosingMethod(String codeUnit) {
+        if (codeUnit.startsWith("lambda$")) {
+            String rest = codeUnit.substring("lambda$".length());
+            int end = rest.lastIndexOf('$');
+            return end > 0 ? rest.substring(0, end) : rest;
+        }
+        return codeUnit;
+    }
+
     /**
      * <strong>No JDBC type in a public signature outside the seam</strong> (2026-10-30, the java.sql revamp's step 3,
      * D69): a public class outside {@code com.legend.exec} declares no public or protected method, constructor or
@@ -1749,10 +1896,13 @@ final class ArchitectureTest {
      *  ({@code duckdb_load}, {@code postgres_cells}) hold exec classes this rule judges too, and a blacklist left the
      *  root and the judge open to them. The model left the list with exec's model dependency (2026-11-08, the
      *  plan-as-data design's step 7a: exec opens a session from the plan's own connection description; the slice 2
-     *  audit closed the class-level half). */
+     *  audit closed the class-level half). The binding of DuckDB's C library joined it 2026-12-14 (the serving path's
+     *  step 8, PR #276: exec reads DuckDB through {@code //duckdb}, a driver, as it reads the others through JDBC;
+     *  core-layers.txt's exec line names it). */
     static final java.util.Set<String> EXEC_MAY_REACH = java.util.Set.of("com.legend.exec", "com.legend.base",
             "com.legend.json", "com.legend.cache", "com.legend.diagnostics", "com.legend.error",
-            "com.legend.executionplan", "com.legend.result", "com.legend.sql", "com.legend.values");
+            "com.legend.executionplan", "com.legend.result", "com.legend.sql", "com.legend.values",
+            "com.legend.duckdb");
 
     /* EXEC_PLANNING_REFERENCES, the ratchet of exec's reaches into planning (2026-10-09 to 2026-10-30): sixteen rows at
      * its widest, five after D71 (the judges and the probes out), none after D72 (the seam-and-wall program's B2: the
@@ -2202,9 +2352,11 @@ final class ArchitectureTest {
 
     /** The seam: the runners, the session owners and the implementations (ProgramRunner since 2026-11-08, the
      *  plan-as-data design's step 3, the user's ruling: the runner's program half, its own target until step 9's S8 folded it into exec -- the program's
-     *  transaction bracket and snapshot, as the runner took them before the split). */
+     *  transaction bracket and snapshot, as the runner took them before the split). DuckDB's since 2026-12-14 (the
+     *  serving path's step 8: DuckDB read through its C library, never its JDBC driver): its implementation,
+     *  {@code DuckDbStatements}, and the session owner that makes it, {@code DuckDbSessions}, as MongoDB's are. */
     static final String SESSION_SEAM = "com\\.legend\\.exec\\.(PlanRunner|ProgramRunner|PlanSessions|Sessions"
-            + "|JdbcStatements|MongoDbStatements|Statements)(\\$.*)?";
+            + "|JdbcStatements|MongoDbStatements|DuckDbStatements|DuckDbSessions|Statements)(\\$.*)?";
 
     /** THE DOORS (the rule of {@link #theRunnerIsTheOneCallerOfTheSessionsStatements}). */
     static final com.tngtech.archunit.lang.ArchRule RUNNER_IS_THE_ONE_CALLER = noClasses()
@@ -2246,6 +2398,12 @@ final class ArchitectureTest {
             .orShould().accessTargetWhere(invokes(StrictMath.class, "random"))
             // SecureRandom and ThreadLocalRandom are Randoms
             .orShould().dependOnClassesThat().areAssignableTo(java.util.Random.class)
+            // and each by its name: the import holds the product's classes, not the JDK's, so a JDK class's supertype
+            // is unknown to it and ThreadLocalRandom passed the line above (2026-12-13, PR #276: the pool's lifetime
+            // spread drew from it, seen by reading the rule's words; the planted Drawn and DrawnSecurely show it bites)
+            .orShould().dependOnClassesThat().belongToAnyOf(java.util.Random.class, java.util.SplittableRandom.class,
+                    java.util.concurrent.ThreadLocalRandom.class, java.security.SecureRandom.class,
+                    java.util.random.RandomGenerator.class)
             .as("exec makes no value of its own: an execution's id is its door's (Execution, TestExecution), passed in"
                     + " and bound, never made by exec, the test's run, the result library or the run's scope -- not"
                     + " drawn at random, built, parsed nor named");
@@ -2316,6 +2474,12 @@ final class ArchitectureTest {
                     a -> a.getName().equals("now") && a.getTargetOwner().getPackageName().equals("java.time")))
             // SecureRandom and ThreadLocalRandom are Randoms
             .orShould().dependOnClassesThat().areAssignableTo(java.util.Random.class)
+            // and each by its name: the import holds the product's classes, not the JDK's, so a JDK class's supertype
+            // is unknown to it and ThreadLocalRandom passed the line above (2026-12-13, PR #276: the pool's lifetime
+            // spread drew from it, seen by reading the rule's words; the planted Drawn and DrawnSecurely show it bites)
+            .orShould().dependOnClassesThat().belongToAnyOf(java.util.Random.class, java.util.SplittableRandom.class,
+                    java.util.concurrent.ThreadLocalRandom.class, java.security.SecureRandom.class,
+                    java.util.random.RandomGenerator.class)
             .as("planning makes no value of its own: the same model and query plan to the same plan, byte for byte");
     }
 
@@ -2353,7 +2517,9 @@ final class ArchitectureTest {
                 com.legend.exec.PlantedRandomUuid.Built.class, com.legend.exec.PlantedRandomUuid.Parsed.class,
                 com.legend.exec.PlantedRandomUuid.Named.class,
                 // an id built by the constructor's reference (2026-11-13, the orchestrator's completion B)
-                com.legend.exec.PlantedRandomUuid.BuiltByReference.class)) {
+                com.legend.exec.PlantedRandomUuid.BuiltByReference.class,
+                // a value drawn from a generator of the JDK's, the thread's or a secure one (2026-12-13, PR #276)
+                com.legend.exec.PlantedRandomUuid.Drawn.class, com.legend.exec.PlantedRandomUuid.DrawnSecurely.class)) {
             bites(EXEC_MAKES_NO_VALUE, planted);
         }
     }

@@ -200,7 +200,7 @@ final class StressOnDeephaven {
         ModelContext on = onDeephaven(ctx, DESK_RUNTIME);
         ModelContext duck = onReference(ctx, DESK_RUNTIME, rows);
         List<Object> cases = new ArrayList<>();
-        try (java.sql.Connection session = com.legend.testbackend.TestBackends.platform().open()) {
+        try (com.legend.exec.Sessions.Session session = com.legend.testbackend.TestBackends.platform().openSession()) {
             for (String screen : SCREENS) {
                 String query = "|market::screens::" + screen;
                 Map<String, Object> c = new LinkedHashMap<>();
@@ -214,8 +214,7 @@ final class StressOnDeephaven {
                 com.legend.Execution.run(Compiler.queryResolved(duck,
                                 Compiler.resolveQuery(body(parsed), new ImportScope(List.of()), duck)),
                         DESK_RUNTIME + REFERENCE,
-                        com.legend.exec.SessionSource.given(com.legend.testbackend.TestSessions.over(session)),
-                        com.legend.exec.PlanSessions.of(com.legend.testbackend.TestSessions.over(session)),
+                        com.legend.exec.SessionSource.given(session), com.legend.exec.PlanSessions.of(session),
                         com.legend.exec.ProductRun.Establish.DECLARED_SETUP,
                         new com.legend.result.Output.Rows(new com.legend.compat.TdsObjectsWriter(answer,
                                 com.legend.executionplan.ExecutionPlan.TdsResult.Shape.RELATION)));

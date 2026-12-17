@@ -4,12 +4,13 @@
 package com.legend.sql.dialect;
 
 import com.legend.Compiler;
+import com.legend.exec.Sessions;
+import com.legend.model.ConnectionDefinition;
+import com.legend.testbackend.Fixture;
+import com.legend.testbackend.TestBackends;
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.Statement;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -51,8 +52,8 @@ class DuckDbSharedSubtreesTest {
     }
 
     private static List<String> run(String query) throws Exception {
-        try (Connection c = DriverManager.getConnection("jdbc:duckdb:")) {
-            try (Statement st = c.createStatement()) {
+        try (Sessions.Session c = TestBackends.of(ConnectionDefinition.DatabaseType.DuckDB).openSession()) {
+            try (Fixture st = Fixture.on(c)) {
                 st.execute("CREATE TABLE t (sym VARCHAR(8), seq INTEGER PRIMARY KEY, px DOUBLE)");
                 st.execute("INSERT INTO t VALUES ('A', 1, 3.0), ('A', 2, 4.0), ('B', 3, -2.0), ('B', 4, NULL)");
             }

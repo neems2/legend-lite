@@ -111,6 +111,11 @@ WATCHED = {
     "core/src/test/java/com/legend/CompatSpellingGuardTest.java": ["REGISTER"],
     # the Java-eval ledger's named residue, file by file
     "core/src/test/java/com/legend/JavaEvalLedgerTest.java": ["EVICT_SIZE"],
+    # the Arrow scorecard's pins (docs/ARROW_DATA_PATH_PLAN_2026_12_06.md section 3, 2026-12-07): each lower is better;
+    # one raised loosens the card, as does a tolerance or the slack raised, or a row made timed (the P0 audit's
+    # SHOULD-FIX 7, 2026-12-07); the capped heap's pin, PASSES, likewise
+    "core/src/test/java/com/legend/server/ArrowScorecardTest.java": ["PINS", "TOLERANCE_PERCENT", "SLACK", "TIMED"],
+    "core/src/test/java/com/legend/server/ArrowScorecardHeapTest.java": ["PASSES"],
     # the GUARD stream's pins (section C, 2026-11-17)
     "core/src/test/java/com/legend/TerminalRowsFrozenTest.java": ["TERMINAL"],
     # (HookLambdasTest's TWO_FORM_CALLERS: deleted 2026-12-04 by build 4 of the one-edition program, 92e780c, with
@@ -152,6 +157,14 @@ WATCHED = {
     "compatibility/test-runner/src/test/java/com/legend/SystemTerminalRowsFrozenTest.java": ["TERMINAL"],
     # (SystemCompatSpellingGuardTest.REGISTER is this list by name)
     "test-runner/src/test/java/com/legend/TestRunnerSpellingRows.java": ["REGISTER"],
+    # the tests that still hold JDBC, by test tree (the serving path's tests' contract, phase 4, 2026-12-15): a pin
+    # raised admits a new test file on a java.sql.Connection
+    # (2026-12-15, the audit of PR #314, S1: the named lists too. A file added to IMPLEMENTATION or REFEREES holds
+    # JDBC while the pins stay put, so a list grows only with a dated note, as the census's own text says)
+    "core/src/test/java/com/legend/TestsHoldSessionsCensusTest.java": [
+        "HOLDING", "IMPLEMENTATION", "REFEREES"],
+    "compatibility/test-runner/src/test/java/com/legend/SystemTestsHoldSessionsCensusTest.java": [
+        "HOLDING", "IMPLEMENTATION", "REFEREES"],
 }
 
 # THE GROW-ONLY PINS (the review of C.13-CI, S5, 2026-11-18): vocabularies EdgeSeparationTest.found() flags by

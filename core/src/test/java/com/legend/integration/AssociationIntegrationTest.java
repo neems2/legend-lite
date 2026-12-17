@@ -1,11 +1,12 @@
 package com.legend.integration;
 
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.*;
 
-import java.sql.*;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -38,16 +39,16 @@ import static org.junit.jupiter.api.Assertions.*;
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class AssociationIntegrationTest {
 
-    private Connection conn;
+    private Sessions.Session conn;
 
     @BeforeEach
-    void setUp() throws SQLException {
-        conn = LaneFloor.backend().open();
+    void setUp() {
+        conn = LaneFloor.backend().openSession();
     }
 
     @AfterEach
-    void tearDown() throws SQLException {
-        if (conn != null && !conn.isClosed()) conn.close();
+    void tearDown() {
+        if (conn != null && !Sessions.closed(conn)) conn.close();
     }
 
     // ==================== Helpers ====================
@@ -67,12 +68,12 @@ class AssociationIntegrationTest {
                 """.formatted(mappingName, dbName);
     }
 
-    private Lean.Result exec(String model, String query) throws SQLException {
+    private Lean.Result exec(String model, String query) {
         return Lean.run(model, query, "test::RT", conn);
     }
 
-    private void sql(String... statements) throws SQLException {
-        try (Statement s = conn.createStatement()) {
+    private void sql(String... statements) {
+        try (Fixture s = Fixture.on(conn)) {
             for (String stmt : statements) s.execute(stmt);
         }
     }
@@ -87,7 +88,7 @@ class AssociationIntegrationTest {
                 .collect(Collectors.toList());
     }
 
-    private String execGraph(String model, String query) throws SQLException {
+    private String execGraph(String model, String query) {
         var result = exec(model, query);
         assertEquals(com.legend.executionplan.ExecutionPlan.TdsResult.Shape.OBJECTS, result.shape());
         return result.json();
@@ -108,7 +109,7 @@ class AssociationIntegrationTest {
      * Alice has 2 addresses -> tests to-many expansion and EXISTS non-explosion.
      * Charlie has no addresses -> tests LEFT JOIN NULL.
      */
-    private void setupTables() throws SQLException {
+    private void setupTables() {
         sql("CREATE TABLE T_PERSON (ID INT PRIMARY KEY, NAME VARCHAR(100), FIRM_ID INT, DEPT_ID INT)",
             "CREATE TABLE T_FIRM (ID INT PRIMARY KEY, LEGAL_NAME VARCHAR(100))",
             "CREATE TABLE T_DEPT (ID INT PRIMARY KEY, NAME VARCHAR(50), ORG_ID INT)",
@@ -214,11 +215,11 @@ class AssociationIntegrationTest {
     class ToOneBasic {
 
         @BeforeEach
-        void setup() throws SQLException { setupTables(); }
+        void setup() { setupTables(); }
 
         @Test
         @DisplayName("Project through to-one: Person -> Firm")
-        void testProjectToOne() throws SQLException {
+        void testProjectToOne() {
             var r = exec(fullModel(), "test::Person.all()->project([x|$x.name, x|$x.firm.legalName], ['name', 'firm'])");
             assertEquals(4, r.rows().size());
             Map<String, String> map = new HashMap<>();
@@ -231,7 +232,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Filter on to-one: firm.legalName == 'Acme'")
-        void testFilterToOne() throws SQLException {
+        void testFilterToOne() {
             var r = exec(fullModel(), "test::Person.all()->filter({p|$p.firm.legalName == 'Acme'})->project(~[name:p|$p.name])");
             assertEquals(2, r.rowCount());
             var names = colStr(r, 0);
@@ -243,7 +244,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Project local + association in same projection")
-        void testProjectLocalAndAssoc() throws SQLException {
+        void testProjectLocalAndAssoc() {
             var r = exec(fullModel(), "test::Person.all()->project([x|$x.name, x|$x.id, x|$x.firm.legalName], ['name', 'id', 'firm'])");
             assertEquals(4, r.rows().size());
             Map<String, String> nameFirm = new HashMap<>();
@@ -260,7 +261,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Multiple to-one from same class: Person -> Firm AND Person -> Dept")
-        void testMultipleToOne() throws SQLException {
+        void testMultipleToOne() {
             var r = exec(fullModel(), "test::Person.all()->project([x|$x.name, x|$x.firm.legalName, x|$x.dept.name], ['name', 'firm', 'dept'])");
             assertEquals(4, r.rows().size());
             Map<String, String> firms = new HashMap<>();
@@ -288,11 +289,11 @@ class AssociationIntegrationTest {
     class ToMany {
 
         @BeforeEach
-        void setup() throws SQLException { setupTables(); }
+        void setup() { setupTables(); }
 
         @Test
         @DisplayName("Project through to-many: Person -> Address (LEFT JOIN row expansion)")
-        void testProjectToMany() throws SQLException {
+        void testProjectToMany() {
             var r = exec(fullModel(), "test::Person.all()->project([x|$x.name, x|$x.addresses.city], ['name', 'city'])");
             // Alice: 2 addresses (NYC, LA), Bob: 1 (Chicago), Charlie: 0 (NULL), Diana: 0 (NULL)
             assertEquals(5, r.rows().size());
@@ -312,7 +313,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Filter to-many EXISTS: no row explosion")
-        void testFilterToManyExists() throws SQLException {
+        void testFilterToManyExists() {
             var r = exec(fullModel(), "test::Person.all()->filter({p|$p.addresses.city == 'NYC'})->project(~[name:p|$p.name])");
             // Alice has NYC address — should appear exactly ONCE (EXISTS, not JOIN)
             assertEquals(1, r.rowCount());
@@ -321,7 +322,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("No-match LEFT JOIN produces NULL")
-        void testToManyNoMatch() throws SQLException {
+        void testToManyNoMatch() {
             var r = exec(fullModel(), "test::Person.all()->filter({p|$p.name == 'Charlie'})->project([x|$x.name, x|$x.addresses.city], ['name', 'city'])");
             assertEquals(1, r.rows().size());
             assertEquals("Charlie", r.rows().get(0).get(0).toString());
@@ -330,7 +331,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Two independent to-many: Person -> Address AND Person -> Phone")
-        void testTwoIndependentToMany() throws SQLException {
+        void testTwoIndependentToMany() {
             sql("CREATE TABLE T_PERSON2 (ID INT PRIMARY KEY, NAME VARCHAR(100))",
                 "CREATE TABLE T_ADDR (ID INT, PERSON_ID INT, CITY VARCHAR(100))",
                 "CREATE TABLE T_PHONE (ID INT, PERSON_ID INT, NUMBER VARCHAR(20))",
@@ -400,7 +401,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Pre-filter to single to-many match, then project through association — no explosion")
-        void testPreFilterThenToManyProject() throws SQLException {
+        void testPreFilterThenToManyProject() {
             // Alice has 2 addresses (NYC, LA) and Bob has 1 (Chicago).
             // Pre-filter to only people who have exactly 1 address (Bob, Charlie=0, Diana=0).
             // Then project the address — Bob gets Chicago, others get NULL.
@@ -420,7 +421,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Pre-filter narrows multi-address person, project still shows all addresses")
-        void testPreFilterDoesNotLimitProjection() throws SQLException {
+        void testPreFilterDoesNotLimitProjection() {
             // Alice has 2 addresses (NYC, LA). Filter on firm='Acme' (which Alice matches).
             // Then project addresses — Alice should still show BOTH addresses (2 rows).
             // The filter is on a DIFFERENT association (firm), not on addresses.
@@ -442,7 +443,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Take before a to-many project counts people, not their addresses")
-        void testTakeThenToManyProject() throws SQLException {
+        void testTakeThenToManyProject() {
             // the class's sort and take cut its OBJECTS: the first person by
             // name is Alice, and projecting her addresses gives both of them.
             // 2026-10-27: the LIMIT came after the LEFT JOIN to T_ADDRESS, so
@@ -455,7 +456,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Sort descending and take before a to-many project: the people's rows, all of each one's")
-        void testSortDescendingTakeThenToManyProject() throws SQLException {
+        void testSortDescendingTakeThenToManyProject() {
             // by name descending: Diana (0 addresses), Charlie (0), Bob (1),
             // Alice (2) -- the four people, five rows; a LIMIT 4 on the
             // address rows drops one of Alice's
@@ -467,7 +468,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Take before a to-one hop then a to-many hop: the person's rows, all of them")
-        void testTakeThenToOneThenToManyProject() throws SQLException {
+        void testTakeThenToOneThenToManyProject() {
             // Alice's department's organisation has two departments
             // (Engineering, Sales): the first person, two rows
             var r = exec(fullModel(),
@@ -478,7 +479,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("A class sort reversed is the descending sort, its take the last people's")
-        void testSortByReversedThenTake() throws SQLException {
+        void testSortByReversedThenTake() {
             // sortBy(name)->reverse(): Diana, Charlie, Bob, Alice; the first
             // three, and Bob's one address (2026-10-27: an internal error)
             var r = exec(fullModel(),
@@ -502,7 +503,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Slice before a to-many project counts people, not their addresses")
-        void testSliceThenToManyProject() throws SQLException {
+        void testSliceThenToManyProject() {
             // by name: Alice (2 addresses), Bob (1), Charlie (0), Diana (0) --
             // the slice [0, 2) keeps Alice and Bob, three address rows
             var r = exec(fullModel(),
@@ -513,7 +514,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("An asOfJoin of two class queries' rows resolves both sides")
-        void testAsOfJoinOfTwoClassQueries() throws SQLException {
+        void testAsOfJoinOfTwoClassQueries() {
             // each address takes the person with the greatest id at or below
             // its own id, among people other than Bob: 1 -> Alice, 2 -> Alice
             // (Bob, id 2, filtered out), 3 -> Charlie (2026-10-27: the resolver
@@ -528,7 +529,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("An asOfJoin of two class queries with a key condition matches within the key")
-        void testAsOfJoinOfTwoClassQueriesWithAKey() throws SQLException {
+        void testAsOfJoinOfTwoClassQueriesWithAKey() {
             // the key is the address's person: NYC and LA are Alice's, Chicago
             // Bob's, each at or below the address's id
             var r = exec(fullModel(),
@@ -541,7 +542,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Filter to-many: multiple matches still returns person once")
-        void testFilterToManyMultipleMatchesOnePerson() throws SQLException {
+        void testFilterToManyMultipleMatchesOnePerson() {
             // ROW SEMANTICS (engine testInNegated golden — a bare LEFT JOIN
             // with the predicate in WHERE): Alice's NYC and LA address rows
             // BOTH survive, so Alice appears once PER MATCHING CHILD. The
@@ -561,11 +562,11 @@ class AssociationIntegrationTest {
     class MultiHop {
 
         @BeforeEach
-        void setup() throws SQLException { setupTables(); }
+        void setup() { setupTables(); }
 
         @Test
         @DisplayName("Two-hop to-one: Person -> Dept -> Org")
-        void testTwoHopToOne() throws SQLException {
+        void testTwoHopToOne() {
             var r = exec(fullModel(), "test::Person.all()->project([x|$x.name, x|$x.dept.org.name], ['name', 'org'])");
             assertEquals(4, r.rows().size());
             Map<String, String> map = new HashMap<>();
@@ -578,7 +579,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Two-hop with filter: dept.org.name == 'Acme Corp'")
-        void testTwoHopFilter() throws SQLException {
+        void testTwoHopFilter() {
             var r = exec(fullModel(), "test::Person.all()->filter({p|$p.dept.org.name == 'Acme Corp'})->project(~[name:p|$p.name])");
             assertEquals(3, r.rowCount());
             var names = colStr(r, 0);
@@ -590,7 +591,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("To-one then to-many: Person -> Dept, then Dept -> members (reverse)")
-        void testToOneThenToMany() throws SQLException {
+        void testToOneThenToMany() {
             // Navigate to dept, then navigate dept's properties
             var r = exec(fullModel(), "test::Person.all()->project([x|$x.name, x|$x.dept.name], ['name', 'deptName'])");
             assertEquals(4, r.rows().size());
@@ -604,7 +605,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Filter on two-hop, project local")
-        void testFilterTwoHopProjectLocal() throws SQLException {
+        void testFilterTwoHopProjectLocal() {
             var r = exec(fullModel(), "test::Person.all()->filter({p|$p.dept.org.name == 'Acme Corp'})->project(~[name:p|$p.name, id:p|$p.id])");
             assertEquals(3, r.rowCount());
             Map<String, Integer> nameId = new HashMap<>();
@@ -622,11 +623,11 @@ class AssociationIntegrationTest {
     class MultipleAssoc {
 
         @BeforeEach
-        void setup() throws SQLException { setupTables(); }
+        void setup() { setupTables(); }
 
         @Test
         @DisplayName("To-one + to-many: project firm AND addresses")
-        void testToOneAndToMany() throws SQLException {
+        void testToOneAndToMany() {
             var r = exec(fullModel(), "test::Person.all()->project([x|$x.name, x|$x.firm.legalName, x|$x.addresses.city], ['name', 'firm', 'city'])");
             // Alice: 2 address rows, Bob: 1, Charlie: 1 (NULL city), Diana: 1 (NULL both)
             assertEquals(5, r.rows().size());
@@ -642,7 +643,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Filter on one assoc, project through another")
-        void testFilterOneProjectAnother() throws SQLException {
+        void testFilterOneProjectAnother() {
             var r = exec(fullModel(), "test::Person.all()->filter({p|$p.firm.legalName == 'Acme'})->project([x|$x.name, x|$x.addresses.city], ['name', 'city'])");
             // Acme people: Alice (2 addresses) and Bob (1 address) = 3 rows
             assertEquals(3, r.rows().size());
@@ -654,7 +655,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Two to-one filters ANDed: firm AND dept")
-        void testTwoToOneFilters() throws SQLException {
+        void testTwoToOneFilters() {
             var r = exec(fullModel(), "test::Person.all()->filter({p|$p.firm.legalName == 'Acme' && $p.dept.name == 'Engineering'})->project(~[name:p|$p.name])");
             assertEquals(1, r.rowCount());
             assertEquals("Alice", colStr(r, 0).get(0));
@@ -668,11 +669,11 @@ class AssociationIntegrationTest {
     class CompositionRelationApi {
 
         @BeforeEach
-        void setup() throws SQLException { setupTables(); }
+        void setup() { setupTables(); }
 
         @Test
         @DisplayName("Filter local + project association")
-        void testFilterLocalProjectAssoc() throws SQLException {
+        void testFilterLocalProjectAssoc() {
             var r = exec(fullModel(), "test::Person.all()->filter({p|$p.name == 'Alice'})->project([x|$x.name, x|$x.firm.legalName], ['name', 'firm'])");
             assertEquals(1, r.rows().size());
             assertEquals("Alice", r.rows().get(0).get(0).toString());
@@ -681,7 +682,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Sort by association property")
-        void testSortByAssociation() throws SQLException {
+        void testSortByAssociation() {
             var r = exec(fullModel(), "test::Person.all()->project(~[firm:x|$x.firm.legalName, name:x|$x.name])->sort(~firm->ascending())");
             assertEquals(4, r.rowCount());
             var firms = colStr(r, 0);
@@ -697,7 +698,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("GroupBy association property with count")
-        void testGroupByAssociation() throws SQLException {
+        void testGroupByAssociation() {
             var r = exec(fullModel(), "test::Person.all()->project(~[firm:x|$x.firm.legalName, name:x|$x.name])->groupBy(~firm, ~cnt:x|$x.name:y|$y->count())->sort(~firm->ascending())");
             assertEquals(3, r.rowCount());
             Map<String, Integer> firmCount = new HashMap<>();
@@ -711,7 +712,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Distinct on association projection")
-        void testDistinctAssociation() throws SQLException {
+        void testDistinctAssociation() {
             var r = exec(fullModel(), "test::Person.all()->project(~[firm:x|$x.firm.legalName])->distinct()");
             // 3 distinct values: Acme, Globex, NULL
             assertEquals(3, r.rowCount());
@@ -723,7 +724,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Limit after association project")
-        void testLimitAssociation() throws SQLException {
+        void testLimitAssociation() {
             var r = exec(fullModel(), "test::Person.all()->project(~[name:x|$x.name, firm:x|$x.firm.legalName])->sort(~name->ascending())->limit(2)");
             assertEquals(2, r.rowCount());
             assertEquals("Alice", colStr(r, 0).get(0));
@@ -732,7 +733,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Extend with computed from association")
-        void testExtendFromAssociation() throws SQLException {
+        void testExtendFromAssociation() {
             var r = exec(fullModel(), "test::Person.all()->project(~[name:x|$x.name, firm:x|$x.firm.legalName])->extend(~upper:x|$x.firm->toOne()->toUpper())->sort(~name->ascending())->limit(2)");
             assertEquals(2, r.rowCount());
             assertEquals("ACME", colStr(r, 2).get(0));
@@ -741,7 +742,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Full pipeline: filter -> sort -> limit through association")
-        void testFullPipeline() throws SQLException {
+        void testFullPipeline() {
             var r = exec(fullModel(), "test::Person.all()->filter({p|$p.firm.legalName == 'Acme'})->project(~[name:x|$x.name, dept:x|$x.dept.name])->sort(~name->ascending())->limit(1)");
             assertEquals(1, r.rowCount());
             assertEquals("Alice", colStr(r, 0).get(0));
@@ -756,11 +757,11 @@ class AssociationIntegrationTest {
     class CompositionMappingFeatures {
 
         @BeforeEach
-        void setup() throws SQLException { setupTables(); }
+        void setup() { setupTables(); }
 
         @Test
         @DisplayName("Association + ~filter (mapping-level filter)")
-        void testAssociationWithMappingFilter() throws SQLException {
+        void testAssociationWithMappingFilter() {
             String model = withRuntime("""
                     ###Pure
                     import store::*;
@@ -811,7 +812,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Association + ~distinct")
-        void testAssociationWithMappingDistinct() throws SQLException {
+        void testAssociationWithMappingDistinct() {
             String model = withRuntime("""
                     ###Pure
                     import store::*;
@@ -858,7 +859,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Join chain property AND association nav in same query")
-        void testJoinChainAndAssociation() throws SQLException {
+        void testJoinChainAndAssociation() {
             String model = withRuntime("""
                     ###Pure
                     import store::*;
@@ -920,7 +921,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Explicit AssociationMapping: navigate both directions")
-        void testExplicitAssocMappingBothDirections() throws SQLException {
+        void testExplicitAssocMappingBothDirections() {
             // Person -> Firm (to-one)
             var r1 = exec(fullModel(), "test::Person.all()->filter({p|$p.name == 'Alice'})->project([x|$x.name, x|$x.firm.legalName], ['name', 'firm'])");
             assertEquals(1, r1.rows().size());
@@ -941,7 +942,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Multi-column equi-join")
-        void testMultiColumnEquiJoin() throws SQLException {
+        void testMultiColumnEquiJoin() {
             sql("CREATE TABLE T_EMP (DEPT_ID INT, TEAM_ID INT, NAME VARCHAR(100))",
                 "CREATE TABLE T_TEAM (DEPT_ID INT, TEAM_ID INT, TEAM_NAME VARCHAR(100))",
                 "INSERT INTO T_TEAM VALUES (1, 1, 'Alpha'), (1, 2, 'Beta'), (2, 1, 'Gamma')",
@@ -996,7 +997,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Join with AND + inequality filter in condition")
-        void testJoinWithInequality() throws SQLException {
+        void testJoinWithInequality() {
             sql("CREATE TABLE T_PARENT (ID INT, NAME VARCHAR(100))",
                 "CREATE TABLE T_CHILD (ID INT, PARENT_ID INT, ACTIVE INT, NAME VARCHAR(100))",
                 "INSERT INTO T_PARENT VALUES (1, 'Parent1'), (2, 'Parent2')",
@@ -1054,7 +1055,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Empty target table: all associations NULL")
-        void testEmptyTargetTable() throws SQLException {
+        void testEmptyTargetTable() {
             sql("CREATE TABLE T_PERSON (ID INT, NAME VARCHAR(100), FIRM_ID INT)",
                 "CREATE TABLE T_FIRM (ID INT, LEGAL_NAME VARCHAR(100))",
                 "INSERT INTO T_PERSON VALUES (1, 'Alice', 1), (2, 'Bob', 2)");
@@ -1094,7 +1095,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("NULL foreign keys: person with NULL firm_id")
-        void testNullForeignKey() throws SQLException {
+        void testNullForeignKey() {
             setupTables();
             // Diana has NULL firm_id
             var r = exec(fullModel(), "test::Person.all()->filter({p|$p.name == 'Diana'})->project([x|$x.name, x|$x.firm.legalName], ['name', 'firm'])");
@@ -1105,7 +1106,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("All NULLs in FK: every person has NULL firm_id")
-        void testAllNullForeignKeys() throws SQLException {
+        void testAllNullForeignKeys() {
             sql("CREATE TABLE T_PERSON (ID INT, NAME VARCHAR(100), FIRM_ID INT)",
                 "CREATE TABLE T_FIRM (ID INT, LEGAL_NAME VARCHAR(100))",
                 "INSERT INTO T_FIRM VALUES (1, 'Acme')",
@@ -1145,7 +1146,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Circular model (A->B, B->A): navigate one direction without loop")
-        void testCircularModel() throws SQLException {
+        void testCircularModel() {
             setupTables();
             // Person->Firm (to-one) and Firm->employees (to-many) form a cycle
             // Navigate Person->Firm only — no infinite loop
@@ -1155,7 +1156,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Same join used by two association ends: both directions work")
-        void testSameJoinBothDirections() throws SQLException {
+        void testSameJoinBothDirections() {
             setupTables();
             // Person->Firm uses @PersonFirm, Firm->employees uses same @PersonFirm
             var r1 = exec(fullModel(), "test::Person.all()->filter({p|$p.name == 'Alice'})->project([x|$x.firm.legalName], ['firm'])");
@@ -1175,11 +1176,11 @@ class AssociationIntegrationTest {
     class DemandDriven {
 
         @BeforeEach
-        void setup() throws SQLException { setupTables(); }
+        void setup() { setupTables(); }
 
         @Test
         @DisplayName("No association access -> correct row count (no unnecessary JOIN)")
-        void testNoAssociationAccess() throws SQLException {
+        void testNoAssociationAccess() {
             var r = exec(fullModel(), "test::Person.all()->project(~[name:p|$p.name])");
             // 4 persons — no JOIN should mean exactly 4 rows
             assertEquals(4, r.rowCount());
@@ -1187,7 +1188,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("One association access -> correct data from one JOIN")
-        void testOneAssociationAccess() throws SQLException {
+        void testOneAssociationAccess() {
             var r = exec(fullModel(), "test::Person.all()->project([x|$x.name, x|$x.firm.legalName], ['name', 'firm'])");
             assertEquals(4, r.rows().size());
             Map<String, String> map = new HashMap<>();
@@ -1197,7 +1198,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Two association accesses -> both resolved correctly")
-        void testTwoAssociationAccesses() throws SQLException {
+        void testTwoAssociationAccesses() {
             var r = exec(fullModel(), "test::Person.all()->project([x|$x.name, x|$x.firm.legalName, x|$x.dept.name], ['name', 'firm', 'dept'])");
             assertEquals(4, r.rows().size());
             Map<String, String> firms = new HashMap<>();
@@ -1221,11 +1222,11 @@ class AssociationIntegrationTest {
     class WildStress {
 
         @BeforeEach
-        void setup() throws SQLException { setupTables(); }
+        void setup() { setupTables(); }
 
         @Test
         @DisplayName("Reverse to-many as root: test::Firm.all() projecting employees")
-        void testReverseToManyAsRoot() throws SQLException {
+        void testReverseToManyAsRoot() {
             // Start from Firm, navigate to employees (to-many)
             var r = exec(fullModel(), "test::Firm.all()->filter({f|$f.employees.name == 'Alice'})->project(~[legalName:f|$f.legalName])");
             assertEquals(1, r.rowCount());
@@ -1234,7 +1235,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Cross-association filter: EXISTS on to-many AND equals on to-one")
-        void testCrossAssociationFilter() throws SQLException {
+        void testCrossAssociationFilter() {
             // Filter: has address in NYC (EXISTS) AND firm is Acme (equi-join)
             // Only Alice has NYC address AND works at Acme
             var r = exec(fullModel(), "test::Person.all()->filter({p|$p.addresses.city == 'NYC' && $p.firm.legalName == 'Acme'})->project(~[name:p|$p.name])");
@@ -1244,7 +1245,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Filter on deep path + project on different deep path")
-        void testFilterDeepProjectDifferent() throws SQLException {
+        void testFilterDeepProjectDifferent() {
             // Filter on dept.org.name, project firm.legalName — two completely independent association paths
             var r = exec(fullModel(), "test::Person.all()->filter({p|$p.dept.org.name == 'Acme Corp'})->project([x|$x.name, x|$x.firm.legalName], ['name', 'firm'])");
             assertEquals(3, r.rows().size());
@@ -1257,7 +1258,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Limit after to-many expansion: project addresses then limit")
-        void testLimitAfterToManyExpansion() throws SQLException {
+        void testLimitAfterToManyExpansion() {
             // Person->addresses produces 5 rows (Alice x2, Bob x1, Charlie NULL, Diana NULL)
             // Sort by name ASC then limit 2 — should get Alice's first 2 rows
             var r = exec(fullModel(),
@@ -1270,7 +1271,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Distinct after to-many expansion: dedup expanded rows")
-        void testDistinctAfterToManyExpansion() throws SQLException {
+        void testDistinctAfterToManyExpansion() {
             // Project just the person name through addresses — Alice appears twice (2 addresses)
             // Distinct should collapse Alice back to 1
             var r = exec(fullModel(),
@@ -1282,7 +1283,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Empty source table: 0 persons, joins still produce 0 rows")
-        void testEmptySourceTable() throws SQLException {
+        void testEmptySourceTable() {
             sql("CREATE TABLE T_EMPTY_PERSON (ID INT, NAME VARCHAR(100), FIRM_ID INT)",
                 "CREATE TABLE T_EMPTY_FIRM (ID INT, LEGAL_NAME VARCHAR(100))",
                 "INSERT INTO T_EMPTY_FIRM VALUES (1, 'Acme')");
@@ -1320,7 +1321,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Diamond: two paths to same org concept via different associations")
-        void testDiamondTwoPaths() throws SQLException {
+        void testDiamondTwoPaths() {
             // Person->dept.org.name AND Person->dept.name — both through dept but different depths
             // Verify both resolve independently with correct values
             var r = exec(fullModel(),
@@ -1343,7 +1344,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Sort by to-many association property: addresses.city with row expansion")
-        void testSortByToManyProperty() throws SQLException {
+        void testSortByToManyProperty() {
             var r = exec(fullModel(),
                 "test::Person.all()->project(~[name:x|$x.name, city:x|$x.addresses.city])->sort(~city->ascending())");
             assertEquals(5, r.rowCount());
@@ -1360,7 +1361,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Three associations in one projection: firm + dept + addresses")
-        void testThreeAssociationsOneProjection() throws SQLException {
+        void testThreeAssociationsOneProjection() {
             var r = exec(fullModel(),
                 "test::Person.all()->project([x|$x.name, x|$x.firm.legalName, x|$x.dept.name, x|$x.addresses.city], ['name', 'firm', 'dept', 'city'])");
             // Alice: 2 address rows, Bob: 1, Charlie: 1 (NULL city), Diana: 1 (NULL all)
@@ -1381,7 +1382,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("GroupBy to-one association after NEGATED to-many filter (null-tolerant ∃)")
-        void testGroupByToOneAfterToManyFilter() throws SQLException {
+        void testGroupByToOneAfterToManyFilter() {
             // REFERENCE SEMANTICS (corpus testInNegated golden SQL:
             // `not X or <read> is null` over the LEFT join): a NEGATED
             // crossing leaf admits (a) children whose crossed value is NULL
@@ -1407,7 +1408,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Association property in string computation: extend with toUpper on firm name")
-        void testAssociationInComputation() throws SQLException {
+        void testAssociationInComputation() {
             var r = exec(fullModel(),
                 "test::Person.all()->filter({p|$p.name == 'Alice'})->project(~[name:x|$x.name, firm:x|$x.firm.legalName])->extend(~upper:x|$x.firm->toOne()->toUpper())");
             assertEquals(1, r.rowCount());
@@ -1418,7 +1419,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Self-join two hops: Dev -> VP -> CEO (manager's manager)")
-        void testSelfJoinTwoHops() throws SQLException {
+        void testSelfJoinTwoHops() {
             sql("CREATE TABLE T_EMP2 (ID INT PRIMARY KEY, NAME VARCHAR(100), MANAGER_ID INT)",
                 "INSERT INTO T_EMP2 VALUES (1, 'CEO', NULL), (2, 'VP', 1), (3, 'Dev', 2), (4, 'Intern', 3)");
 
@@ -1458,7 +1459,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Filter on self-join property: manager.name == 'CEO'")
-        void testFilterOnSelfJoin() throws SQLException {
+        void testFilterOnSelfJoin() {
             sql("CREATE TABLE T_EMP3 (ID INT PRIMARY KEY, NAME VARCHAR(100), MANAGER_ID INT)",
                 "INSERT INTO T_EMP3 VALUES (1, 'CEO', NULL), (2, 'VP', 1), (3, 'Director', 1), (4, 'Dev', 2)");
 
@@ -1499,7 +1500,7 @@ class AssociationIntegrationTest {
     class CombinedTraverse {
 
         @BeforeEach
-        void setup() throws SQLException { setupTables(); }
+        void setup() { setupTables(); }
 
         /**
          * Model with deptId mapped so it's available in TDS for navigate()+extend() FK reference.
@@ -1551,7 +1552,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Association nav project + navigate()+extend() in same query")
-        void testAssocNavPlusExtendTraverse() throws SQLException {
+        void testAssocNavPlusExtendTraverse() {
             // Classic association: Person->firm.legalName (MappingNormalizer-synthesized navigate)
             // User-written: navigate(~n1, ...)->extend(~deptName) (explicit Relation API navigate)
             // Project includes deptId so navigate can use it as FK
@@ -1579,7 +1580,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Filter on association nav, then navigate()+extend() on result")
-        void testFilterAssocThenExtendTraverse() throws SQLException {
+        void testFilterAssocThenExtendTraverse() {
             // Filter via classic association (firm='Acme'), then add dept via navigate()+extend()
             var r = exec(combinedModel(),
                 "test::Person.all()->filter({p|$p.firm.legalName == 'Acme'})" +
@@ -1594,7 +1595,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("navigate()+extend() multi-hop + association nav in same query")
-        void testMultiHopExtendTraversePlusAssocNav() throws SQLException {
+        void testMultiHopExtendTraversePlusAssocNav() {
             // User-written multi-hop traverse: Person -> Dept -> Org (via extend)
             // Classic association: Person -> firm.legalName
             // Both in same query
@@ -1617,7 +1618,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("navigate()+extend() then filter on traversed + association column")
-        void testExtendTraverseThenFilterOnBoth() throws SQLException {
+        void testExtendTraverseThenFilterOnBoth() {
             // Add dept via navigate()+extend(), then filter on traversed col AND association col
             var r = exec(combinedModel(),
                 "test::Person.all()->project([x|$x.name, x|$x.firm.legalName, x|$x.deptId], ['name', 'firm', 'deptId'])" +
@@ -1639,7 +1640,7 @@ class AssociationIntegrationTest {
     class BossAllMapping {
 
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             // 7 tables: Person -> Firm (assoc), Person -> Dept -> Org -> Country (3-hop chain), Person -> Addr (1-hop chain)
             sql("CREATE TABLE T_COUNTRY (ID INT PRIMARY KEY, NAME VARCHAR(100))",
                 "CREATE TABLE T_ORG (ID INT PRIMARY KEY, NAME VARCHAR(100), COUNTRY_ID INT)",
@@ -1716,7 +1717,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Project all: name + firm (assoc) + dept (1-hop) + org (2-hop) + country (3-hop) + city (1-hop)")
-        void testProjectAll() throws SQLException {
+        void testProjectAll() {
             var r = exec(bossModel(),
                 "test::Person.all()->project([x|$x.name, x|$x.firm.legalName, x|$x.deptName, x|$x.orgName, x|$x.countryName, x|$x.city], " +
                 "['name', 'firm', 'dept', 'org', 'country', 'city'])->sort(~name->ascending())");
@@ -1753,7 +1754,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Filter on 3-hop chain + 1-hop chain, project association nav")
-        void testFilterChainProjectAssoc() throws SQLException {
+        void testFilterChainProjectAssoc() {
             // Filter: USA (3-hop chain) + Engineering (1-hop chain). Project: firm (association nav)
             var r = exec(bossModel(),
                 "test::Person.all()->filter({p|$p.countryName == 'USA' && $p.deptName == 'Engineering'})" +
@@ -1765,7 +1766,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Filter on 1-hop chain, project 3-hop chain + association")
-        void testFilterOneHopProjectThreeHop() throws SQLException {
+        void testFilterOneHopProjectThreeHop() {
             // Filter by dept, project country + firm
             var r = exec(bossModel(),
                 "test::Person.all()->filter({p|$p.deptName == 'Engineering'})" +
@@ -1778,7 +1779,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("GroupBy on 2-hop chain column, count via association")
-        void testGroupByChainColumn() throws SQLException {
+        void testGroupByChainColumn() {
             // Count employees per org
             var r = exec(bossModel(),
                 "test::Person.all()->filter({p|$p.orgName->isNotEmpty()})" +
@@ -1800,7 +1801,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Self-join: Person -> manager (same table)")
-        void testSelfJoin() throws SQLException {
+        void testSelfJoin() {
             sql("CREATE TABLE T_EMP (ID INT PRIMARY KEY, NAME VARCHAR(100), MANAGER_ID INT)",
                 "INSERT INTO T_EMP VALUES (1, 'CEO', NULL), (2, 'VP', 1), (3, 'Dev', 2)");
 
@@ -1852,11 +1853,11 @@ class AssociationIntegrationTest {
     class GraphFetchToMany {
 
         @BeforeEach
-        void setup() throws SQLException { setupTables(); }
+        void setup() { setupTables(); }
 
         @Test
         @DisplayName("graphFetch: to-many addresses as nested JSON array")
-        void testGraphFetchToManyAddresses() throws SQLException {
+        void testGraphFetchToManyAddresses() {
             var json = execGraph(fullModel(), """
                     test::Person.all()->sortBy({p|$p.name})
                         ->graphFetch(#{ Person { name, addresses { city } } }#)
@@ -1874,7 +1875,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("graphFetch: to-one firm as nested JSON object")
-        void testGraphFetchToOneFirm() throws SQLException {
+        void testGraphFetchToOneFirm() {
             var json = execGraph(fullModel(), """
                     test::Person.all()->sortBy({p|$p.name})
                         ->graphFetch(#{ Person { name, firm { legalName } } }#)
@@ -1888,7 +1889,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("graphFetch: mixed to-one + to-many in same fetch")
-        void testGraphFetchMixedToOneAndToMany() throws SQLException {
+        void testGraphFetchMixedToOneAndToMany() {
             var json = execGraph(fullModel(), """
                     test::Person.all()->sortBy({p|$p.name})
                         ->graphFetch(#{ Person { name, firm { legalName }, addresses { city } } }#)
@@ -1906,7 +1907,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("graphFetch: person with no addresses gets empty array")
-        void testGraphFetchToManyEmpty() throws SQLException {
+        void testGraphFetchToManyEmpty() {
             var json = execGraph(fullModel(), """
                     test::Person.all()->filter({p|$p.name == 'Charlie'})
                         ->graphFetch(#{ Person { name, addresses { city } } }#)
@@ -1921,7 +1922,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("graphFetch: filter then to-many — only Alice's addresses")
-        void testGraphFetchFilterThenToMany() throws SQLException {
+        void testGraphFetchFilterThenToMany() {
             var json = execGraph(fullModel(), """
                     test::Person.all()->filter({p|$p.name == 'Alice'})
                         ->graphFetch(#{ Person { name, addresses { city } } }#)
@@ -1936,7 +1937,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("graphFetch: to-many with multiple child properties")
-        void testGraphFetchToManyMultipleChildProps() throws SQLException {
+        void testGraphFetchToManyMultipleChildProps() {
             // Address has id and city — fetch both
             var json = execGraph(fullModel(), """
                     test::Person.all()->filter({p|$p.name == 'Alice'})
@@ -1950,7 +1951,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("graphFetch: NULL FK person gets null nested object for to-one")
-        void testGraphFetchNullFkToOne() throws SQLException {
+        void testGraphFetchNullFkToOne() {
             var json = execGraph(fullModel(), """
                     test::Person.all()->filter({p|$p.name == 'Diana'})
                         ->graphFetch(#{ Person { name, firm { legalName } } }#)
@@ -1964,7 +1965,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("graphFetch: scalar props only — no association overhead")
-        void testGraphFetchScalarOnly() throws SQLException {
+        void testGraphFetchScalarOnly() {
             var json = execGraph(fullModel(), """
                     test::Person.all()->sortBy({p|$p.name})
                         ->graphFetch(#{ Person { name, id } }#)
@@ -2003,7 +2004,7 @@ class AssociationIntegrationTest {
          * Diana: firm=NULL, dept=NULL, addresses=[], phones=[]
          */
         @BeforeEach
-        void setup() throws SQLException {
+        void setup() {
             sql("CREATE TABLE T_PERSON (ID INT PRIMARY KEY, NAME VARCHAR(100), FIRM_ID INT, DEPT_ID INT)",
                 "CREATE TABLE T_FIRM (ID INT PRIMARY KEY, LEGAL_NAME VARCHAR(100))",
                 "CREATE TABLE T_DEPT (ID INT PRIMARY KEY, NAME VARCHAR(50), ORG_ID INT)",
@@ -2088,7 +2089,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("2-level to-one: Person → Dept → Org")
-        void testDeepNestingToOneToOne() throws SQLException {
+        void testDeepNestingToOneToOne() {
             var json = execGraph(deepModel(), """
                     test::Person.all()->filter({p|$p.name == 'Alice'})
                         ->graphFetch(#{ Person { name, dept { name, org { name } } } }#)
@@ -2101,7 +2102,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("2-level with to-many: Person → addresses[*] → country")
-        void testDeepNestingToManyThenToOne() throws SQLException {
+        void testDeepNestingToManyThenToOne() {
             // Alice has 2 addresses: NYC (USA), London (UK)
             var json = execGraph(deepModel(), """
                     test::Person.all()->filter({p|$p.name == 'Alice'})
@@ -2117,7 +2118,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Multiple disjoint nesting: Person { firm {}, dept {}, addresses {} }")
-        void testMultipleDisjointNesting() throws SQLException {
+        void testMultipleDisjointNesting() {
             var json = execGraph(deepModel(), """
                     test::Person.all()->filter({p|$p.name == 'Alice'})
                         ->graphFetch(#{ Person { name, firm { legalName }, dept { name, org { name } }, addresses { city, country { name } } } }#)
@@ -2136,7 +2137,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("NULL FK at depth 2: Dept with NULL ORG_ID → org is null")
-        void testDeepNestingNullFkAtDepth2() throws SQLException {
+        void testDeepNestingNullFkAtDepth2() {
             // Bob is in Sales dept which has ORG_ID=NULL
             var json = execGraph(deepModel(), """
                     test::Person.all()->filter({p|$p.name == 'Bob'})
@@ -2150,7 +2151,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("NULL FK at depth 2 in to-many: Address with NULL COUNTRY_ID → country is null")
-        void testDeepNestingNullFkToManyAtDepth2() throws SQLException {
+        void testDeepNestingNullFkToManyAtDepth2() {
             // Charlie has 1 address (Paris) with COUNTRY_ID=NULL
             var json = execGraph(deepModel(), """
                     test::Person.all()->filter({p|$p.name == 'Charlie'})
@@ -2165,7 +2166,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Nested to-many: Person → addresses[*] → tags[*]")
-        void testNestedToManyInToMany() throws SQLException {
+        void testNestedToManyInToMany() {
             // Alice: NYC has tags [home, work], London has tag [vacation]
             var json = execGraph(deepModel(), """
                     test::Person.all()->filter({p|$p.name == 'Alice'})
@@ -2182,7 +2183,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Nested to-many with empty child: Bob's Chicago address has no tags")
-        void testNestedToManyEmpty() throws SQLException {
+        void testNestedToManyEmpty() {
             // Bob: Chicago address has no tags
             var json = execGraph(deepModel(), """
                     test::Person.all()->filter({p|$p.name == 'Bob'})
@@ -2197,7 +2198,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Disjoint to-many: Person { addresses[*] {}, phones[*] {} }")
-        void testDisjointToMany() throws SQLException {
+        void testDisjointToMany() {
             // Alice: addresses=[NYC, London], phones=[555-1111, 555-2222]
             var json = execGraph(deepModel(), """
                     test::Person.all()->filter({p|$p.name == 'Alice'})
@@ -2213,7 +2214,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Disjoint to-many + to-one: Person { firm {}, addresses[*] {}, phones[*] {} }")
-        void testDisjointToManyPlusToOne() throws SQLException {
+        void testDisjointToManyPlusToOne() {
             // Alice: firm=Acme, addresses=[NYC, London], phones=[555-1111, 555-2222]
             var json = execGraph(deepModel(), """
                     test::Person.all()->filter({p|$p.name == 'Alice'})
@@ -2230,7 +2231,7 @@ class AssociationIntegrationTest {
 
         @Test
         @DisplayName("Disjoint to-many with empty: Diana has no addresses and no phones")
-        void testDisjointToManyBothEmpty() throws SQLException {
+        void testDisjointToManyBothEmpty() {
             var json = execGraph(deepModel(), """
                     test::Person.all()->filter({p|$p.name == 'Diana'})
                         ->graphFetch(#{ Person { name, addresses { city }, phones { number } } }#)
