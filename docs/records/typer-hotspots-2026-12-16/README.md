@@ -24,7 +24,8 @@ branch, `claude/normalizer-on-demand`.
     - `prof`: JFR over the typing alone;
     - `query`: query typing;
     - `tables`;
-    - `errors`.
+    - `errors`;
+    - `routes`: each of the five routes' answers, written whole to a file.
   - [scripts/WasmBench.java](scripts/WasmBench.java) is the normalizer record's module, with a `typer` export added. It
     times the model's tables, then the remaining bodies, then the queries.
   - The scratch targets are never committed.
@@ -157,7 +158,7 @@ The design states these. Each is worked out from the measurements above; none wa
 | about 7.5 µs a table reference on the JVM | 18.4% of the association functions' typing (JFR; median 37 ms) over their 910 references |
 | 1,114 joins, 225 filters, 734 tables | the normalizer record's census of the benchmark model |
 | about 2,450 references in the step-2 checks | 2 × 1,114 joins + 225 filters |
-| the step-2 saving of PR 2: 5-7 ms on the JVM, 20-25 ms in wasm | PR 2's measurement below (about 5 ms over about 1,850 references), scaled to 2,450; wasm at the kinds' ratio of about 4. (The page first said 18 ms and 70 ms: 2,450 × 7.5 µs is the whole checker's cost, of which reading the facts is about a third) |
+| the step-2 saving of PR 2: 5-7 ms on the JVM, 75-110 ms in wasm | the JVM: PR 2's JFR measurement below (about 5 ms over about 1,850 references), scaled to 2,450. wasm: PR 2's compile route below, 1.066-1.096 times faster, about 60-85 ms over the about 2,000 table references it types (#328's second audit counted 1,998), 30-45 µs a reference, scaled to 2,450. (The page first said 18 ms and 70 ms, the whole checker's cost on the JVM scaled by 4, then 20-25 ms in wasm, the JVM's saving scaled by 4: the facts cost far more in wasm than that ratio) |
 | four to five lookups by id on each native call | read from `Typer.doorsOwn`: `PureOnlyTexts.admit`, `PlanHandles.admit`, `Comparisons.readByADoor`, then `EditionRules.comparisonFunction` or `calledFunction`, and `typedFunction` |
 | about 148 ms falls to about 100 ms | 148 ms less the stacks' 33 ms (measured: 135 to 99 ms) and most of the tables' 15 ms |
 
@@ -189,7 +190,9 @@ ran 26-47 ms on both.
 **wasm, the typer export's queries** (median of the warm half of 10; the queries of [queries.txt](queries.txt), the
 third the first to make a call on its model): 0.1, 0.5, 15.1, 1.1, 0.5 and 1.0 ms.
 
-**The routes' answers, byte for byte** (`main`, PR 2 and PR 1; the JVM and `//wasm:engine_planner_dir`): PR 2 answers
+**The routes' answers, byte for byte** (`main`, PR 2 and PR 1; the JVM by `TyperBench routes`, wasm by
+[dumproutes.mjs](scripts/dumproutes.mjs) over `//wasm:engine_planner_dir`, each answer written whole and compared with
+`cmp`): PR 2 answers
 all five routes the same on both. PR 1 answers `jsonToGrammar`, `lambdaReturnType` and `lambdaRelationType` the same,
 and the two compile routes with the one error's new words:
 `in function 'client_portal::CpoDocumentView$prop$wasEngaged': unknown function 'orElse' ...` becomes

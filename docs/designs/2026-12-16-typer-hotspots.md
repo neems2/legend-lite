@@ -56,8 +56,10 @@ Where that time goes:
      Read once per table (PR 2), it is 12%: the measured saving, about 5 ms of about 115 ms on the JVM.
    - The normalizer's step 2 types each of the 1,114 joins over its two tables, and each of the 225 filters over its
      table (counts from #323's record): about 2,450 references for 734 tables. The estimated saving there, scaled from
-     the measurement: 5-7 ms on the JVM and 20-25 ms in wasm. (This page first said 18 ms and 70 ms: that was the whole
-     checker's cost, of which reading the facts is about a third.)
+     PR 2's measurements: 5-7 ms on the JVM and 75-110 ms in wasm, where PR 2 made the compile route 1.07 to 1.10 times
+     faster (about 60-85 ms over about 2,000 references). This page first said 18 ms and 70 ms (the whole checker's
+     cost on the JVM, scaled by 4), then 20-25 ms in wasm (the JVM's saving scaled by 4): reading a table's facts costs
+     far more in wasm than that ratio says.
 4. **The rest is spread thin: 1-2 µs a node on the JVM, about four times that in wasm.** It goes to the generic call
    path:
    - ranking overloads (`InferenceKernel.match` allocates a map per candidate);

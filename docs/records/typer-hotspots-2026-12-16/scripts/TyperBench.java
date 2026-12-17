@@ -84,6 +84,7 @@ public final class TyperBench {
             case "qprof" -> query(records, Integer.parseInt(a[2]), Path.of(a[4]), Path.of(a[3]));
             case "errors" -> errors(records, ed(a[2]));
             case "tables" -> tables(records, Integer.parseInt(a[2]));
+            case "routes" -> routes(a[2], a[3], a[4], a[5]);
             default -> throw new IllegalArgumentException(mode);
         }
     }
@@ -250,8 +251,21 @@ public final class TyperBench {
             sink = ctx.implementations();
             full[i] = (System.nanoTime() - t3) / 1e6;
         }
+        var c0 = com.legend.Compiler.compileModel(records);
+        System.out.printf("a model's declaration table: %d ids (the catalog's %d)%n", c0.declarations().size(), all.size());
         System.out.printf("catalog %d declarations: DeclarationTable.of %.2f ms, ImplementationTable.build %.2f ms; a model's both %.2f ms%n",
                 all.size(), med(d), med(b), med(full));
+    }
+
+    /** The five routes' answers, each written whole to {@code out}/<route>.txt. */
+    static void routes(String pmcdPath, String textPath, String relPath, String out) throws Exception {
+        String pmcd = Files.readString(Path.of(pmcdPath), StandardCharsets.UTF_8);
+        String text = Files.readString(Path.of(textPath), StandardCharsets.UTF_8);
+        String rel = Files.readString(Path.of(relPath), StandardCharsets.UTF_8);
+        Files.createDirectories(Path.of(out));
+        for (String r : List.of("compile", "text", "j2g", "ltype", "rtype")) {
+            Files.writeString(Path.of(out, r + ".txt"), NormBench.route(r, pmcd, text, rel), StandardCharsets.UTF_8);
+        }
     }
 
     static double med(double[] x) {
