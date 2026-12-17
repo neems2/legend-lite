@@ -20,11 +20,11 @@ route (its step 1, PR #323, still types them all). What the typer keeps:
 
 | Kind | Functions | Nodes | JVM | wasm |
 |---|---|---|---|---|
-| derived properties (`$prop$`; 146 refused) | 1,211 | 7,524 | 22 ms | 92 ms |
+| derived properties (`$prop$`; 146 refused; with the model's tables, built at the first) | 1,211 | 7,524 | 22 ms | 92 ms |
 | constraints | 348 | 1,838 | 4.4 ms | 17.5 ms |
 | views | 50 | 3,342 | 4.5 ms | 12.5 ms |
 | the user's functions | 44 | 247 | 0.5 ms | 3.1 ms |
-| a Studio query with a call, after the model's first typed call | 1 | — | 0.3 to 1.3 ms | 0.5 to 1.6 ms |
+| a Studio query with a call, after the model's first typed call | 1 | — | 0.3 to 1.3 ms | 0.5 to 1.1 ms |
 
 In wasm, the compile route spends about 148 ms on these bodies:
 - 15 ms building a model's function tables;
@@ -38,11 +38,12 @@ Where that time goes:
    - The model has 146 failing derived properties, all failing on `orElse`. Each failure throws twice: the error, then
      its frame.
    - A scratch build that captures no stack for compile errors cut the body typing from 135 to 99 ms (the median of 8
-     pairs; faster in 7 of 8).
-   - On the JVM a stack costs 0.5% of the typing (JFR).
+     pairs; faster in 7 of 8). PR 1 itself, against `main` at `6ccc65aa`: 95 to 81 ms (two runs of 8 pairs; faster in 8
+     and in 7); `main` had become faster in between.
+   - On the JVM a stack costs 0.5% of the typing (JFR's samples, which may miss time spent in the VM).
 2. **The function tables, rebuilt for every model: 6.4 ms on the JVM, 15 ms in wasm.**
    - `DeclarationTable` and `ImplementationTable` are built at a model's first typed call. They cover the catalog (1,026
-     declarations) and every function in the model (about 3,500 today).
+     declarations) and every function in the model (3,416 in the benchmark model today).
    - Most of the cost is mangling each function's signature into its id.
    - The catalog's share, 1.5 ms on the JVM and 4.8 ms in wasm, is the same on every request.
      `PlatformRegistrations.catalogTable()` already builds that share once.
@@ -50,11 +51,13 @@ Where that time goes:
      about 8-9 ms on the JVM more than the same query typed after the tables (0.6-1.3 ms). `|1`, the benchmark's lambda, calls no function, so it
      never builds the tables.
 3. **A table's facts, read at every `tableReference`.**
-   - The checker reads the row type, the quoted columns, the declared store types and the key each time: 16% of the
-     typing of the class, association and view functions (JFR), and an estimated 7.5 µs a reference on the JVM.
+   - The checker reads the row type, the quoted columns, the declared store types and the key each time. It is 16% of
+     the typing of the class, association and view functions (JFR), about 1,850 references to at most 734 tables.
+     Read once per table (PR 2), it is 12%: the measured saving, about 5 ms of about 115 ms on the JVM.
    - The normalizer's step 2 types each of the 1,114 joins over its two tables, and each of the 225 filters over its
-     table (counts from #323's record): about 2,450 references for 734 tables.
-   - Read at each reference, that is an estimated 18 ms on the JVM and 70 ms in wasm.
+     table (counts from #323's record): about 2,450 references for 734 tables. The estimated saving there, scaled from
+     the measurement: 5-7 ms on the JVM and 20-25 ms in wasm. (This page first said 18 ms and 70 ms: that was the whole
+     checker's cost, of which reading the facts is about a third.)
 4. **The rest is spread thin: 1-2 µs a node on the JVM, about four times that in wasm.** It goes to the generic call
    path:
    - ranking overloads (`InferenceKernel.match` allocates a map per candidate);
@@ -63,7 +66,7 @@ Where that time goes:
    - the edition's lookups on each native call (`Typer.doorsOwn`, read: four to five lookups by id).
 
    The largest shares (JFR, of the typing): `GroupByChecker` 13% (the views), `findProperty` 9% (15% in wasm, two thirds
-   of it building classes on demand), `resolveOverload` 7%; every other method under 3%. Garbage collection is 16% of
+   of it building classes on demand), `resolveOverload` 7%, `findClass` 7% (building classes on demand); every other method under 3%. Garbage collection is 16% of
    the wasm samples. A class compiled on demand (`ClassCompiler`, 10% in wasm) is phase F's work, paid once per class,
    and out of scope here.
 
@@ -91,11 +94,13 @@ Where that time goes:
      names. It gets a frame for each body the compile route types that is no mapping's: `IN_DERIVED_PROPERTY`
      (property, class), `IN_CONSTRAINT` (constraint, class), `IN_CONSTRAINT_MESSAGE` (constraint, owner), `IN_VIEW`
      (view, store) and `IN_SERVICE_QUERY` (service).
-   - A mapping's functions keep their names until the normalizer's step 2 checks mapping code in place. That step's PR
-     adds its frames the same way: `IN_PROPERTY_MAPPING` (mapping, set, property), `IN_JOIN` (store, join) and
-     `IN_FILTER` (store, filter).
-   - A value in an error is written as Pure text (`PureComposer`), never as a Java record; where Pure's grammar has no
-     text for a node of it, the value is left out. A value in a mapping's function is the normalizer's text
+   - A mapping's functions keep their names until the normalizer's step 2 checks mapping code in place. This program
+     adds that code's frames the same way, in PR 5, timed with step 2 (told to the normalizer session, 2026-12-16):
+     `IN_PROPERTY_MAPPING` (mapping, set, property), `IN_JOIN` (store, join) and `IN_FILTER` (store, filter).
+   - A value in an error is written as Pure text (`PureComposer`), never as a Java record. It is left out only where
+     Pure's grammar has no text for a node of it (`PureComposer.NoText`: a node upstream's composer writes none for,
+     and a literal the code never wrote). A node the composer has no rule for yet is no reason to leave it out: it is
+     refused, and fixed in the composer. A value in a mapping's function is the normalizer's text
      (`meta::legend::lite::trustOne(...)`) until step 2.
    - A join's shape errors (`JOIN_NO_TABLE`, `JOIN_MANY_TABLES`, `JOIN_UNDIRECTED_SELF`), and a missing table or
      column inside a join, are placed at the join, not at the database's first line. The join keeps its position
@@ -141,7 +146,7 @@ Where that time goes:
 
 | | Today | After |
 |---|---|---|
-| A model's function tables | built at its first typed call over the catalog and every model function | the catalog's once per process; a model function's row when a call asks for it |
+| A model's function tables | built at its first typed call over the catalog and every model function | the catalog's once per process; the model's own rows over it, eagerly or when a call asks (pending the user's ruling on approach 3) |
 | A table's facts | read at every `tableReference` | once per table per typer |
 | A compile error's Java stack | captured at every throw | none; compiler bugs keep theirs |
 | An error in a derived property, a constraint or its message, a view, a service's query | names the synthesized function | names what was written and its owner |
@@ -154,8 +159,10 @@ changes comes to you in the PR.
 
 - Cache anything across requests, or rebuild the typer.
 - Change what any body or query types to.
-- Touch phase F's work done on demand (`ClassCompiler`) or the files PR #323 owns. Approach 3 edits
-  `PureModelContext.declarations()` and `implementations()`, so it waits for #323 to land and is rebased on it.
+- Touch phase F's work done on demand (`ClassCompiler`) or the files left to PR #323 (`normalizer/`, `ModelBuilder`,
+  `PureModelContext`, `ModelIntegrity`, `FunctionCompiler`, `Compiler`, `NormalizedModel`). PR 2 edits `Typer.java`,
+  which #323 also edits, in other lines: the two merge cleanly. Approach 3 edits `PureModelContext.declarations()` and
+  `implementations()`, so it waits for #323 to land and is rebased on it.
 
 ## The proof
 
@@ -169,17 +176,20 @@ changes comes to you in the PR.
   - PR 1: no compile error's message contains a synthesized name (`$prop$`, `$constraint$`, `$constraintMsg$`,
     `$view$`, `$query`) or a record dump (`AppliedFunction[`), over a probe model of each kind, and a compile error has
     no stack trace (`ErrorsNameWhatWasWrittenTest`);
-  - the normalizer's step 2 adds `$class$` and `$assoc$` with its frames.
+  - PR 5 adds `$class$` and `$assoc$`, with their frames.
 - **Timings:** the routes and the typer's kinds, on the JVM (one process each, alternating, with `-Xlog:gc`) and in wasm
   (paired in one Node process). The expected results:
-  - on the body typing in wasm, about 148 ms falls to about 95 ms;
-  - on the lambda routes, the first typed call's 15 ms of tables in wasm falls to the model's own rows asked for;
-  - the step-2 join checks read each table's facts once.
+  - on the body typing in wasm, about 148 ms falls to about 100 ms;
+  - on the lambda routes, the first typed call's 15 ms of tables in wasm falls by the catalog's share at least, the
+    rest pending the user's ruling on approach 3;
+  - the step-2 join checks read each table's facts once (measured when step 2 lands).
 
 ## Tier and landing
 
-Core: tier 2, its audits at effort up to xhigh. Four PRs:
+Core: tier 2, its audits at effort up to xhigh. This page lands first (#325): the audit gate reads the design at each
+PR's head, so PRs 1 and 2 merge `main` once it has landed. Five PRs:
 1. the errors (approach 1 and 2, but the mapping frames and the joins' placement), now;
 2. a table's facts (approach 4), now;
 3. the joins' placement, after #323 lands;
-4. the tables and the trims (approach 3 and 5), after #323 lands and the user rules on them, measured then.
+4. the tables and the trims (approach 3 and 5), after #323 lands and the user rules on them, measured then;
+5. the mapping code's frames, with the normalizer's step 2.

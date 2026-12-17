@@ -157,6 +157,55 @@ The design states these. Each is worked out from the measurements above; none wa
 | about 7.5 µs a table reference on the JVM | 18.4% of the association functions' typing (JFR; median 37 ms) over their 910 references |
 | 1,114 joins, 225 filters, 734 tables | the normalizer record's census of the benchmark model |
 | about 2,450 references in the step-2 checks | 2 × 1,114 joins + 225 filters |
-| about 18 ms on the JVM, about 70 ms in wasm | 2,450 × 7.5 µs; wasm at the kinds' ratio of about 4 |
+| the step-2 saving of PR 2: 5-7 ms on the JVM, 20-25 ms in wasm | PR 2's measurement below (about 5 ms over about 1,850 references), scaled to 2,450; wasm at the kinds' ratio of about 4. (The page first said 18 ms and 70 ms: 2,450 × 7.5 µs is the whole checker's cost, of which reading the facts is about a third) |
 | four to five lookups by id on each native call | read from `Typer.doorsOwn`: `PureOnlyTexts.admit`, `PlanHandles.admit`, `Comparisons.readByADoor`, then `EditionRules.comparisonFunction` or `calledFunction`, and `typedFunction` |
-| about 148 ms falls to about 95 ms | 148 ms less the stacks' 33 ms (measured: 135 to 99 ms) and most of the tables' 15 ms |
+| about 148 ms falls to about 100 ms | 148 ms less the stacks' 33 ms (measured: 135 to 99 ms) and most of the tables' 15 ms |
+
+## After the design: PRs 1 and 2 measured (2026-12-17, `main` at `6ccc65aa`)
+
+**The model's declaration table** (`tables`, with the id count printed): 4,442 ids, of which the catalog's are 1,026
+and the model's 3,416.
+
+**PR 2, a table's facts read once** (#328, `0b50bd03`). JFR over typing the class, association and view functions (40
+rounds each, about 1,850 table references):
+
+| | `main` | PR 2 |
+|---|---|---|
+| typing, median of 40 | 118.5 ms | 115.0 ms |
+| `TableReferenceChecker`, share of the typing | 16.3% | 11.8% |
+| of which the facts' reads (once per table) | — | 3.4% |
+
+Wall time alone (alternating processes, 3 each) does not separate them: the typing of the association functions alone
+ran 26-47 ms on both.
+
+**PR 1, the errors** (#329). wasm, the `typer` export, two module builds paired in one Node process (`tpaired.mjs`,
+8 pairs, run twice):
+
+| | `main` | PR 1 |
+|---|---|---|
+| the bodies the compile route keeps | 93.1 / 97.1 ms | 82.6 / 80.5 ms (faster in 7 and 8 of 8) |
+| the model's tables | 11.9 / 13.8 ms | 13.9 / 13.1 ms (unchanged) |
+
+**wasm, the typer export's queries** (median of the warm half of 10; the queries of [queries.txt](queries.txt), the
+third the first to make a call on its model): 0.1, 0.5, 15.1, 1.1, 0.5 and 1.0 ms.
+
+**The routes' answers, byte for byte** (`main`, PR 2 and PR 1; the JVM and `//wasm:engine_planner_dir`): PR 2 answers
+all five routes the same on both. PR 1 answers `jsonToGrammar`, `lambdaReturnType` and `lambdaRelationType` the same,
+and the two compile routes with the one error's new words:
+`in function 'client_portal::CpoDocumentView$prop$wasEngaged': unknown function 'orElse' ...` becomes
+`in derived property 'wasEngaged' of client_portal::CpoDocumentView: unknown function 'orElse' ...`.
+
+**The routes' timings.** wasm, `paired.mjs` against `main`, 8 pairs (ratio of `main`'s time to the PR's):
+
+| Route | PR 2 | PR 1 |
+|---|---|---|
+| compile (PMCD) | 1.096 (7 of 8) | 1.028 (5 of 8) |
+| compile text | 1.042 (6 of 8) | 1.030 (5 of 8) |
+| `jsonToGrammar` | 1.006 | 0.992 (14 pairs) |
+| `lambdaReturnType` | 1.022 | 1.010 (14 pairs) |
+| `lambdaRelationType` | 1.014 | 0.990 (14 pairs) |
+
+(PR 1's three lambda and grammar routes first read 0.96, 0.99 and 0.93 over 8 pairs; 14 pairs put them at 0.99-1.01.)
+The JVM, `NormBench route`, one process each, alternating A B B A, 40 runs, warm medians: compile `main` 210-253 ms,
+PR 2 227-228 ms, PR 1 225-242 ms; `lambdaRelationType` `main` 113-130 ms, PR 2 123-125 ms, PR 1 120-127 ms: no
+difference past the noise.
