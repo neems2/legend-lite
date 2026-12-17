@@ -1,6 +1,8 @@
 # The typer: less fixed cost per request, and errors that name what was written (2026-12-16)
 
-Not yet signed off.
+**Signed off:** the user, 2026-12-17: "Teach me all of the fixes we want to make clearly in plain English with some
+detail. Then hopefully we do the two non overlapping" (the two: the errors, approach 1 and 2, and a table's row type,
+approach 4; the tables and the trims come after #323, as below).
 
 ## The problem
 
@@ -84,6 +86,10 @@ Where that time goes:
    - The normalizer's in-place check gets its frames the same way, when its step 2 lands: `IN_PROPERTY_MAPPING`
      (mapping, set, property), `IN_JOIN` (store, join) and `IN_FILTER` (store, filter).
    - A value in an error is written as Pure text (`PureComposer`), never as a Java record.
+   - A join's shape errors (`JOIN_NO_TABLE`, `JOIN_MANY_TABLES`, `JOIN_UNDIRECTED_SELF`), and a missing table or
+     column inside a join, are placed at the join, not at the database's first line. The join keeps its position
+     (`PDbJoin`'s source information, which the door drops today). This is the normalizer program's handover of
+     2026-12-17 (the user's ruling: it belongs to these frames). It edits `ModelIntegrity`, so it lands after #323.
 2. **Compile errors carry no Java stack.**
    - `LegendCompileException` captures no stack trace. A compile error is the user's error, and its record (code,
      values, position, frames) is the whole answer.
@@ -147,9 +153,8 @@ changes comes to you in the PR.
 
 ## Tier and landing
 
-Core, so the audit's tier is xhigh. Three PRs:
-1. the errors (approach 1 and 2);
-2. the row types and the trims (approach 4 and 5);
-3. the tables (approach 3), after #323 lands.
-
-PR 1 and PR 2 can start now.
+Core, so the audit's tier is xhigh. Four PRs:
+1. the errors (approach 1 and 2, but the joins' placement), now;
+2. a table's row type (approach 4), now;
+3. the joins' placement, after #323 lands;
+4. the tables and the trims (approach 3 and 5), after #323 lands, measured on its workload.
