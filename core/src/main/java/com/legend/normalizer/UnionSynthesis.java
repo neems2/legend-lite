@@ -105,8 +105,10 @@ final class UnionSynthesis {
         if (setId == null) {
             return null;
         }
-        ClassMapping own = md.set(setId);
-        if (own != null) {
+        ResolvedMapping.SetBinding found = md.binding(setId);
+        if (found != null) {
+            // SCRATCH (R3): a set the closure has is the pin's, refused with its verdict, never one found model-wide
+            ClassMapping own = found.accepted();
             // the defining mapping: matched by class + effective id (the
             // closure hands out SUBSTITUTED copies, never the same object)
             for (LegacyMappingDefinition m : md.closure()) {
@@ -363,7 +365,7 @@ final class UnionSynthesis {
                 // A set OUTSIDE this closure is never this mapping's root:
                 // its route names the set's function (pinned-single).
                 boolean rootOrSole = set instanceof ClassMapping.Relational
-                        && md.set(j.targetSetId()) != null && md.isRootOrSole(set);
+                        && md.binding(j.targetSetId()) != null && md.isRootOrSole(set);
                 if (ord >= 0) {
                     routes.add(new UnionRoute(ord, j));
                 } else if (memberIds != null && distinctPins > 1) {
@@ -494,7 +496,7 @@ final class UnionSynthesis {
                         add.addAll(lvl);
                     }
                     ClassMapping up =
-                            md.set(cur);
+                            AssociationSynthesis.structural(md.binding(cur));
                     cur = up instanceof ClassMapping.Relational ur
                             ? ur.extendsSetId() : null;
                 }

@@ -129,8 +129,8 @@ final class AssociationSynthesis {
                 // extents, so such a pair is routed onto its sets too
                 String tgtSetId = join.targetSetId() != null
                         ? join.targetSetId() : apm.targetSetId();
-                ClassMapping tgtSet = tgtSetId == null ? null : view.set(tgtSetId);
-                ClassMapping srcSet = view.set(apm.sourceSetId());
+                ClassMapping tgtSet = accepted(view.binding(tgtSetId));
+                ClassMapping srcSet = accepted(view.binding(apm.sourceSetId()));
                 boolean nonRootEnd = (tgtSet != null && !view.isRootOrSole(tgtSet))
                         || (srcSet != null && !view.isRootOrSole(srcSet));
                 if (!unionTgt && !inheritanceTgt && !opOwner && !nonRootEnd
@@ -226,7 +226,7 @@ final class AssociationSynthesis {
         String cur = ResolvedMapping.idOf(cm);
         while (cur != null && seen.add(cur)) {
             out.add(cur);
-            ClassMapping up = view.set(cur);
+            ClassMapping up = structural(view.binding(cur));
             cur = up instanceof ClassMapping.Relational ur ? ur.extendsSetId() : null;
         }
         return out;
@@ -497,7 +497,7 @@ final class AssociationSynthesis {
         // destination on tgtRow; the resolver reverses by property name).
         boolean targetIsA = false;
         if (!classA.equals(classB) && firstAm.sourceSetId() != null) {
-            ClassMapping srcSet = md.set(firstAm.sourceSetId());
+            ClassMapping srcSet = accepted(md.binding(firstAm.sourceSetId()));
             targetIsA = srcSet != null && srcSet.className().equals(classB);
         }
         ValueSpecification predicateBody = buildAssocPredicateBody(firstJoin, classA,
@@ -770,12 +770,12 @@ final class AssociationSynthesis {
      * owner's main table). Null when the id names no such set. */
     private static LegacyMappingDefinition.@com.legend.base.Nullable TableReference anchorOfSet(
             ResolvedMapping md, String setId) {
-        if (md.set(setId) instanceof ClassMapping.Relational rcm) {
+        if (accepted(md.binding(setId)) instanceof ClassMapping.Relational rcm) {
             return mainTableOfSet(rcm);
         }
         for (int cut = setId.lastIndexOf('_'); cut > 0; cut = setId.lastIndexOf('_', cut - 1)) {
             String prop = setId.substring(cut + 1);
-            if (md.set(setId.substring(0, cut)) instanceof ClassMapping.Relational owner
+            if (accepted(md.binding(setId.substring(0, cut))) instanceof ClassMapping.Relational owner
                     && owner.propertyMappings().stream().anyMatch(pm ->
                             (pm instanceof PropertyMapping.Embedded
                                     || pm instanceof PropertyMapping.OtherwiseEmbedded)
@@ -800,5 +800,16 @@ final class AssociationSynthesis {
                 anchorTableOf(md, classFqn, model),
                 () -> "no predicate anchor for '" + classFqn + "' in "
                         + md.qualifiedName()).table();
+    }
+
+    /** SCRATCH (R3): a set whose content this synthesis reads: refused with its verdict, else the set (null: none). */
+    static @com.legend.base.Nullable ClassMapping accepted(
+            ResolvedMapping.@com.legend.base.Nullable SetBinding b) {
+        return b == null ? null : b.accepted();
+    }
+
+    /** SCRATCH (R3): a set read for its shape only (its kind, its extends): the set as written. */
+    static @com.legend.base.Nullable ClassMapping structural(ResolvedMapping.@com.legend.base.Nullable SetBinding b) {
+        return b == null ? null : b.set();
     }
 }

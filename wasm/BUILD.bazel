@@ -4,7 +4,7 @@ load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_library")
 load("@bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory")
 load("//tools/js:defs.bzl", "node_test")
-load("//tools/java:defs.bzl", "legend_java_library")
+load("//tools/java:defs.bzl", "legend_java_binary", "legend_java_library")
 
 load("//tools/java_run:defs.bzl", "java_run")
 load("//tools/teavm:defs.bzl", "teavm_wasm")
@@ -367,3 +367,18 @@ build_test(
 )
 
 guards_package()
+
+# SCRATCH (never committed): the normalizer program's benches
+legend_java_library(
+    name = "scratch_normbench",
+    nullaway = False,
+    srcs = glob(["scratch_normbench/*.java"]),
+    deps = [":boundary", ":edge_boundary", "//core:edge", "//core:plan_side", "//json"],
+)
+
+legend_java_binary(
+    name = "scratch_normbench_jvm",
+    main_class = "normbench.NormBench",
+    jvm_flags = ["-Xmx6g"],
+    runtime_deps = [":scratch_normbench"],
+)

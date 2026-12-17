@@ -95,8 +95,10 @@ final class ResolvedMapping {
     /** The same record over a rewritten mapping (a construction step, the
      * multi-hop injection). */
     ResolvedMapping withMapping(LegacyMappingDefinition rewritten) {
-        return new ResolvedMapping(rewritten, surface, declaredKeys, invalid, invalidAssociations, expansionMapping,
-                closure, views);
+        ResolvedMapping r = new ResolvedMapping(rewritten, surface, declaredKeys, invalid, invalidAssociations,
+                expansionMapping, closure, views);
+        r.records = records;   // SCRATCH (R3)
+        return r;
     }
 
     /** The same record with the sets the validation walled (by set id), the
@@ -149,12 +151,70 @@ final class ResolvedMapping {
     // ---- resolutions (today's rules; B2 adopts the engine's) -------------
     /** The set with id {@code setId}: this mapping's own first, else one
      * visible through the includes. Null for a null id or no such set. */
-    @com.legend.base.Nullable ClassMapping set(@com.legend.base.Nullable String setId) {
+    private @com.legend.base.Nullable ClassMapping rawSet(@com.legend.base.Nullable String setId) {
         if (setId == null) {
             return null;
         }
         ClassMapping own = ownById.get(setId);
         return own != null ? own : closure.sets().get(setId);
+    }
+
+    // ---- SCRATCH (research R3, never committed): bindings with the record's verdict ----
+
+    /** The build's records, by mapping: set at expansion, when every record is written; null in the record itself. */
+    private java.util.@com.legend.base.Nullable Map<String, ResolvedMapping> records;
+
+    /** The same record reading the build's records' verdicts. */
+    ResolvedMapping withRecords(Map<String, ResolvedMapping> all) {
+        ResolvedMapping r = new ResolvedMapping(md, surface, declaredKeys, invalid, invalidAssociations,
+                expansionMapping, closure, views);
+        r.records = all;
+        return r;
+    }
+
+    /** A set found by id, with its mapping and that mapping's record's verdict on it. */
+    record SetBinding(ClassMapping set, @com.legend.base.Nullable String owner,
+            @com.legend.base.Nullable String refusal) {
+        /** The set, or the refusal of whatever needs it, in the set's own words. */
+        ClassMapping accepted() {
+            if (refusal != null) {
+                throw new RefusedReference("set '" + idOf(set) + "' of mapping '" + owner + "' is refused: " + refusal);
+            }
+            return set;
+        }
+    }
+
+    /** SCRATCH (R3): a reference to a refused set, refused in its words (the expansion's gap catches poison it). */
+    static final class RefusedReference extends com.legend.error.NotImplementedException {
+        RefusedReference(String message) {
+            super(message);
+        }
+    }
+
+    /** The set with id {@code setId} with its verdict: this mapping's own first, else one visible through the
+     *  includes. Null for a null id or no such set. */
+    @com.legend.base.Nullable SetBinding binding(@com.legend.base.Nullable String setId) {
+        ClassMapping found = rawSet(setId);
+        if (found == null) {
+            return null;
+        }
+        if (ownById.get(setId) == found) {
+            return new SetBinding(found, md.qualifiedName(), invalid.get(setId));
+        }
+        String owner = null;
+        for (LegacyMappingDefinition m : closure.mappings()) {
+            for (ClassMapping cm : m.classMappings()) {
+                if (cm == found) {
+                    owner = m.qualifiedName();
+                }
+            }
+        }
+        String refusal = null;
+        if (records != null && owner != null) {
+            ResolvedMapping r = records.get(owner);
+            refusal = r == null ? "the mapping is refused" : r.invalidReason(found);
+        }
+        return new SetBinding(found, owner, refusal);
     }
 
     /** This mapping then its includes, depth-first in include order, each once. */
@@ -265,14 +325,14 @@ final class ResolvedMapping {
             return direct;
         }
         for (int i = 0; i < memberIds.size(); i++) {
-            ClassMapping m = set(memberIds.get(i));
+            ClassMapping m = rawSet(memberIds.get(i));
             Set<String> seen = new HashSet<>();
             while (m instanceof ClassMapping.Relational r
                     && r.extendsSetId() != null && seen.add(r.extendsSetId())) {
                 if (r.extendsSetId().equals(setId)) {
                     return i;
                 }
-                m = set(r.extendsSetId());
+                m = rawSet(r.extendsSetId());
             }
         }
         return -1;

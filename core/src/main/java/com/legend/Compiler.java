@@ -1007,6 +1007,10 @@ public final class Compiler {
     /** {@link #compileAllBodies(ModelContext)}'s errors themselves, typed in {@code edition}: a door words them
      *  (lite's error record is its typed output; the edge words upstream's sentence from it, tenet 3 of the six --
      *  the one-edition program's L7, C38, 2026-12-03: until then a door handed the core its words). */
+    /** SCRATCH (research R2, never committed): the compile route's body check, v0 as main, v1 without the generated
+     *  mapping functions, v2 with the M2M sets' alone. */
+    static final String SPIKE = java.util.Objects.requireNonNullElse(System.getenv("LITE_SPIKE_CHECK"), "v0");
+
     private static java.util.Map<String, RuntimeException> bodyFailures(ModelContext ctx,
             com.legend.compiler.spec.edition.Edition edition) {
         // a compile check is the door's: each body typed in the edition the door admits it in (lite's refuses a
@@ -1028,15 +1032,25 @@ public final class Compiler {
         // database's check (phase F) refuse the model's errors first, so a strict build meets none here (the second
         // audit of PR #323, 2026-12-17, M1)
         java.util.Set<String> fqns = null;
+        // SCRATCH (research R2): v1 types no generated mapping function and expands nothing; v2 types the M2M sets'
+        java.util.Set<String> m2m = SPIKE.equals("v2") ? ctx.spikeM2mClassFqns() : java.util.Set.of();
         while (fqns == null) {
             try {
-                fqns = ctx.functionFqns();
+                fqns = SPIKE.equals("v0") ? ctx.functionFqns() : ctx.spikeFunctionFqnsSoFar();
             } catch (com.legend.error.LegendCompileException expansion) {
                 // by its mapping, where the expansion placed it; one with none under a key of its own, so a second
                 // never replaces the first
                 walls.put(expansion.element() != null ? expansion.element()
                         : "<a mapping's expansion " + (walls.size() + 1) + ">", expansion);
             }
+        }
+        if (!SPIKE.equals("v0")) {
+            java.util.Set<String> kept = new java.util.TreeSet<>();
+            for (String f : fqns) {
+                if (!f.contains("$class$") && !f.contains("$assoc$")) kept.add(f);
+            }
+            kept.addAll(m2m);
+            fqns = kept;
         }
         for (String fqn : new java.util.TreeSet<>(fqns)) {
             java.util.List<com.legend.compiler.element.TypedFunction> overloads;
@@ -1117,7 +1131,7 @@ public final class Compiler {
             // the whole model's check expands every mapping before it types a body, as phase E expanded them all
             // before (the normalizer on demand): what an expansion raises is the model's failure, as it was; a gap of
             // lite's fails nothing (the index refuses the mapping when a query needs it)
-            ctx.functionFqns();
+            if (SPIKE.equals("v0")) ctx.functionFqns();   // SCRATCH (research R2): v1/v2 expand nothing here
         } catch (com.legend.error.LegendCompileException | com.legend.error.NotImplementedException e) {
             return java.util.List.of(e);
         }

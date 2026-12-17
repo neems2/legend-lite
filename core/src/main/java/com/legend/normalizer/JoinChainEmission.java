@@ -287,7 +287,7 @@ final class JoinChainEmission {
             if (targetClassFqn != null && routedSetId != null
                     && (routeEntries == null || routeEntries.size() == 1)
                     && !MappingNormalizer.hasMainTable(Objects.requireNonNull(owner), targetClassFqn, model)
-                    && owner.set(routedSetId)
+                    && AssociationSynthesis.structural(owner.binding(routedSetId))
                             instanceof ClassMapping routed
                     && !routed.className().equals(targetClassFqn)
                     && model.knowledge().isSubtype(routed.className(), targetClassFqn)) {

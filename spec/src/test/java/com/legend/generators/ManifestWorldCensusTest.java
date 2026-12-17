@@ -152,6 +152,12 @@ public class ManifestWorldCensusTest {
         }
         int fileCount = sources.size();
         long tRead = System.nanoTime() - t0;
+        // SCRATCH (research R4, never committed): the tolerant build of the whole world, its broken mappings and the
+        // mappings that include them, and the test files that name those
+        if (System.getProperty("research.r4") != null) {
+            researchR4(new ArrayList<>(sources));
+            return;
+        }
         // TIMING (nanoTime, this JVM, warm classes): three full parses, the
         // fastest reported — the loading cost a corpus lane would pay per run
         long tParse = Long.MAX_VALUE;
@@ -394,5 +400,105 @@ public class ManifestWorldCensusTest {
 
     private static void bump(Map<String, Integer> m, String k) {
         m.merge(k, 1, Integer::sum);
+    }
+
+    /** SCRATCH (research R4, never committed). */
+    private static void researchR4(List<Compiler.ModelSource> sources) throws IOException {
+        Compiler.ParsedModule module = Compiler.parseSources(sources, (n, err) -> { },
+                com.legend.parser.GrammarLevel.LEGEND_PLATFORM);
+        List<PackageableElement> kept = module.model().elements().stream()
+                .filter(e -> !(e instanceof com.legend.model.NativeFunctionDefinition)).toList();
+        ParsedModel parsed = new ParsedModel(kept, module.model().imports(), module.model().source(),
+                module.model().elementOffsets(), module.model().elementImports(), module.model().elementSources(),
+                module.model().unclaimedSections());
+        List<String> out = new ArrayList<>();
+        Map<String, com.legend.model.LegacyMappingDefinition> legacy = new LinkedHashMap<>();
+        for (PackageableElement e : kept) {
+            if (e instanceof com.legend.model.LegacyMappingDefinition md) legacy.put(md.qualifiedName(), md);
+        }
+        out.add("mappings " + legacy.size());
+        Compiler.BuiltModule built;
+        long b0 = System.nanoTime();
+        try {
+            built = Compiler.buildModule(parsed);
+        } catch (RuntimeException crash) {
+            out.add("TOLERANT BUILD THREW: " + crash);
+            for (StackTraceElement st : crash.getStackTrace()) {
+                if (st.getClassName().startsWith("com.legend")) out.add("  at " + st);
+            }
+            Files.write(com.legend.testing.TestOutputs.file("research-r4.txt"), out);
+            out.forEach(System.out::println);
+            return;
+        }
+        out.add(String.format(java.util.Locale.ROOT, "tolerant build %.1fs, walls %d", (System.nanoTime() - b0) / 1e9,
+                built.walls().size()));
+        // the broken mappings: walled, or with a refused set, class or association
+        Map<String, String> broken = new LinkedHashMap<>();
+        int setPoisons = 0, classPoisons = 0, assocPoisons = 0;
+        for (String fqn : legacy.keySet()) {
+            String wall = built.walls().get(fqn);
+            if (wall != null) {
+                broken.put(fqn, "walled: " + SpecBodyCensusTest.first(wall));
+                continue;
+            }
+            java.util.Optional<com.legend.model.MappingDefinition> md;
+            try {
+                md = built.context().findMapping(fqn);
+            } catch (RuntimeException e) {
+                broken.put(fqn, "findMapping threw: " + SpecBodyCensusTest.first(String.valueOf(e.getMessage())));
+                continue;
+            }
+            if (md.isEmpty()) {
+                broken.put(fqn, "no compiled mapping");
+                continue;
+            }
+            var poisons = md.get().facts().poisons();
+            for (var k : poisons.keySet()) {
+                switch (k) {
+                    case com.legend.model.PoisonKey.ForSet x -> setPoisons++;
+                    case com.legend.model.PoisonKey.ForClass x -> classPoisons++;
+                    case com.legend.model.PoisonKey.ForAssociation x -> assocPoisons++;
+                }
+            }
+            if (!poisons.isEmpty()) {
+                broken.put(fqn, poisons.size() + " poisons, e.g. " + poisons.keySet().iterator().next() + ": "
+                        + SpecBodyCensusTest.first(poisons.values().iterator().next()));
+            }
+        }
+        out.add("broken mappings " + broken.size() + " (poisons: class " + classPoisons + ", set " + setPoisons
+                + ", association " + assocPoisons + ")");
+        // the mappings whose include closure holds a broken one (as written)
+        Map<String, List<String>> includers = new java.util.TreeMap<>();
+        for (var md : legacy.values()) {
+            java.util.Set<String> seen = new java.util.LinkedHashSet<>();
+            java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>();
+            md.includes().forEach(inc -> queue.add(inc.mappingPath()));
+            while (!queue.isEmpty()) {
+                String p = queue.poll();
+                if (!seen.add(p)) continue;
+                var inc = legacy.get(p);
+                if (inc != null) inc.includes().forEach(i2 -> queue.add(i2.mappingPath()));
+            }
+            List<String> bad = seen.stream().filter(broken::containsKey).toList();
+            if (!bad.isEmpty()) includers.put(md.qualifiedName(), bad);
+        }
+        out.add("mappings including a broken one " + includers.size());
+        // the test files that name each such includer
+        Map<String, List<String>> named = new java.util.TreeMap<>();
+        for (Compiler.ModelSource src : sources) {
+            if (!src.name().contains("/test")) continue;
+            for (String inc : includers.keySet()) {
+                if (src.text().contains(inc)) named.computeIfAbsent(inc, k -> new ArrayList<>()).add(src.name());
+            }
+        }
+        out.add("of them named in a test file " + named.size());
+        out.add("");
+        out.add("== broken mappings");
+        broken.forEach((k, v) -> out.add(k + "\t" + v));
+        out.add("");
+        out.add("== mappings including a broken one (the broken ones; the test files naming it)");
+        includers.forEach((k, v) -> out.add(k + "\t" + v + "\t" + named.getOrDefault(k, List.of())));
+        Files.write(com.legend.testing.TestOutputs.file("research-r4.txt"), out);
+        out.stream().limit(8).forEach(System.out::println);
     }
 }

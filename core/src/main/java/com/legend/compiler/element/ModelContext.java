@@ -290,6 +290,16 @@ public interface ModelContext extends StoreLookups {
 
     /** Every USER function FQN in the model (natives excluded) — the
      * eager-G compileAll mode enumerates over this. */
+    /** SCRATCH (research R2): the functions listed so far, no mapping expanded. */
+    default java.util.Set<String> spikeFunctionFqnsSoFar() {
+        return functionFqns();
+    }
+
+    /** SCRATCH (research R2): the generated class functions of the M2M (Pure) sets. */
+    default java.util.Set<String> spikeM2mClassFqns() {
+        return java.util.Set.of();
+    }
+
     default java.util.Set<String> functionFqns() {
         return java.util.Set.of();
     }

@@ -320,7 +320,7 @@ public final class MappingNormalizer {
         Written write() {
             MappingLedger ledger = new MappingLedger(MappingLedger.mappedInClosure(pp, resolved));
             List<FunctionDefinition> lifted = new ArrayList<>();
-            MappingDefinition m = normalizeMapping(pp, model, lifted, stores, ledger);
+            MappingDefinition m = normalizeMapping(pp.withRecords(resolved), model, lifted, stores, ledger);
             // THE DRIVER'S policy (B4): a STRICT build rejects
             // what the engine's compiler rejects — the first
             // recorded error; a MODULE build keeps the poisons
@@ -386,7 +386,7 @@ public final class MappingNormalizer {
                 unionRooted.add(un.className());
                 // MIXED-KIND (route b): resolver arms need PER-SET bindings
                 for (String sid : un.memberSetIds()) {
-                    if (md.set(sid) instanceof ClassMapping.Pure) {
+                    if (AssociationSynthesis.structural(md.binding(sid)) instanceof ClassMapping.Pure) {
                         mixedUnionRooted.add(un.className());
                         break;
                     }

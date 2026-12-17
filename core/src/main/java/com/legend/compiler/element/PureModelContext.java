@@ -890,6 +890,30 @@ public final class PureModelContext implements ModelContext {
     }
 
     @Override
+    public java.util.Set<String> spikeFunctionFqnsSoFar() {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        model.functionsSoFar().forEach(f -> out.add(f.qualifiedName()));
+        return out;
+    }
+
+    @Override
+    public java.util.Set<String> spikeM2mClassFqns() {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        model.legacyMappings().forEach(md -> {
+            for (com.legend.model.ClassMapping cm : md.classMappings()) {
+                if (cm instanceof com.legend.model.ClassMapping.Pure) {
+                    out.add(com.legend.compiler.SynthFqn.mappingClass(md.qualifiedName(), cm.className()));
+                    if (cm.setId() != null) {
+                        out.add(com.legend.compiler.SynthFqn.mappingClassSet(md.qualifiedName(), cm.className(),
+                                cm.setId()));
+                    }
+                }
+            }
+        });
+        return out;
+    }
+
+    @Override
     public java.util.Set<String> functionFqns() {
         java.util.Set<String> out = new java.util.HashSet<>();
         model.functions().forEach(f -> out.add(f.qualifiedName()));
