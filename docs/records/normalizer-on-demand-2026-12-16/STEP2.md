@@ -13,7 +13,8 @@
    and `Pair` refused (M1). It is refused where the set's code is typed, by the check in place. (The user,
    2026-12-17, asked "OK for the mapping check to refuse three names, with an unknown source class caught by 2b's
    check?": "Stop asking me questions about ordering - we need to do all of it anyway, just do the work - all of
-   it".)
+   it", read as: proceed; every name is still refused, three by the record and the `~src` class by the check in
+   place.)
 2. **The check in place (2b).** The compile route stops expanding mappings and typing their class functions, and
    writes none. It types the user's code where it is written: an M2M set's code against its `~src` type (the prototype
    the research measured typed the M2M sets' class functions, expanding them, as a stand-in; every M2M probe must
