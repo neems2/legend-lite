@@ -38,7 +38,10 @@ public enum SynthHat {
     /** A function's PRE-condition, over its parameters: {@code <function>$pre$<name>} (E.3c, 2026-10-21). */
     PRE,
     /** A function's POST-condition, over its parameters and {@code $return}: {@code <function>$post$<name>}. */
-    POST;
+    POST,
+    /** A database FILTER's condition over its table's row, typed where the store writes it and never indexed: the
+     *  compile check's piece {@code <db>$filter$<name>} (the normalizer on demand, step 2, the check in place). */
+    FILTER;
 
     /** The lowercase {@code $}-sigil segment for this hat (e.g. {@code CLASS -> "class"}). */
     public String segment() {

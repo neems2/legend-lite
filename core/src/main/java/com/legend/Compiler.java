@@ -1022,23 +1022,38 @@ public final class Compiler {
         // graph's other version at a boot name is the graph's, typed here;
         // Phase 3b item 1b — by name, every version at those names was skipped)
         java.util.Set<com.legend.model.FunctionId> bootIds = boot().functionsById().keySet();
-        // every mapping expands first (the normalizer on demand): a gap of lite's is recorded and refused when the
-        // mapping is used; an expansion that raises the model's error anyway is its mapping's wall, and the others
-        // still expand -- this check never throws (docs/decisions/pipeline-and-entry-points.md). The record and the
-        // database's check (phase F) refuse the model's errors first, so a strict build meets none here (the second
-        // audit of PR #323, 2026-12-17, M1)
-        java.util.Set<String> fqns = null;
-        while (fqns == null) {
-            try {
-                fqns = ctx.functionFqns();
-            } catch (com.legend.error.LegendCompileException expansion) {
-                // by its mapping, where the expansion placed it; one with none under a key of its own, so a second
-                // never replaces the first
-                walls.put(expansion.element() != null ? expansion.element()
-                        : "<a mapping's expansion " + (walls.size() + 1) + ">", expansion);
+        // the model's own bodies, no mapping expanded, and the code a mapping or a store carries typed where it is
+        // written, as functions no index holds (the normalizer on demand, step 2: the check in place,
+        // normalizer.MappingCodeInPlace): an M2M set's, a relational set's with a formula, a database filter's. A gap
+        // of lite's fails nothing (refused when a query needs it); what a mapping's expansion raises while its pieces
+        // are built is its mapping's failure, as it was. Every failure in name order, the pieces among the model's
+        // functions, as when every mapping's functions were typed
+        java.util.Set<String> fqns = ctx.declaredFunctionFqns();
+        java.util.Map<String, com.legend.model.FunctionDefinition> pieces = new java.util.HashMap<>();
+        ctx.index().ifPresent(index -> {
+            com.legend.normalizer.MappingCodeInPlace.Pieces built = com.legend.normalizer.MappingCodeInPlace.of(index);
+            walls.putAll(built.walls());
+            built.functions().forEach(f -> pieces.put(f.qualifiedName(), f));
+        });
+        java.util.TreeSet<String> ordered = new java.util.TreeSet<>(fqns);
+        ordered.addAll(pieces.keySet());
+        for (String fqn : ordered) {
+            com.legend.model.FunctionDefinition piece = pieces.get(fqn);
+            if (piece != null) {
+                com.legend.compiler.element.TypedFunction tf;
+                try {
+                    tf = ctx.signatureOf(piece);
+                } catch (RuntimeException e) {
+                    walls.put(fqn, e);
+                    continue;
+                }
+                try {
+                    specs.compile(tf);
+                } catch (RuntimeException e) {
+                    walls.put(tf.id().qualified(), e);
+                }
+                continue;
             }
-        }
-        for (String fqn : new java.util.TreeSet<>(fqns)) {
             java.util.List<com.legend.compiler.element.TypedFunction> overloads;
             try {
                 overloads = ctx.findFunction(fqn);
@@ -1114,10 +1129,6 @@ public final class Compiler {
         ModelContext ctx;
         try {
             ctx = model.get();
-            // the whole model's check expands every mapping before it types a body, as phase E expanded them all
-            // before (the normalizer on demand): what an expansion raises is the model's failure, as it was; a gap of
-            // lite's fails nothing (the index refuses the mapping when a query needs it)
-            ctx.functionFqns();
         } catch (com.legend.error.LegendCompileException | com.legend.error.NotImplementedException e) {
             return java.util.List.of(e);
         }

@@ -83,6 +83,12 @@ public final class SynthFqn {
         return hatFqn(dbFqn, SynthHat.VIEW, viewName);
     }
 
+    /** A database FILTER's condition as the compile check types it in place: {@code <db>$filter$<name>}, a function
+     *  no index holds (the normalizer on demand, step 2). */
+    public static String filter(String dbFqn, String filterName) {
+        return hatFqn(dbFqn, SynthHat.FILTER, filterName);
+    }
+
     public static String mappingClass(String mappingFqn, String classFqn) {
         return hatFqn(mappingFqn, SynthHat.CLASS, classFqn);
     }

@@ -897,6 +897,30 @@ public final class PureModelContext implements ModelContext {
     }
 
     @Override
+    public java.util.Set<String> declaredFunctionFqns() {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        model.functionsSoFar().forEach(f -> {
+            com.legend.model.FunctionDefinition.Synthesized s =
+                    f instanceof com.legend.model.FunctionDefinition fd ? fd.synthesizedFrom() : null;
+            // a legacy mapping's functions are its expansion's (written at a lookup that needs them), never the model's
+            if (s == null || (s.hat() != com.legend.model.SynthHat.CLASS && s.hat() != com.legend.model.SynthHat.ASSOC)) {
+                out.add(f.qualifiedName());
+            }
+        });
+        return out;
+    }
+
+    @Override
+    public java.util.Optional<ModelBuilder> index() {
+        return java.util.Optional.of(model);
+    }
+
+    @Override
+    public TypedFunction signatureOf(com.legend.model.Function f) {
+        return functions.compile(f);
+    }
+
+    @Override
     public java.util.Set<String> nameableFunctionFqns() {
         java.util.Set<String> out = new java.util.HashSet<>();
         model.functionsSoFar().forEach(f -> {

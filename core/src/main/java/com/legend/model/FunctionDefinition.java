@@ -213,6 +213,7 @@ public record FunctionDefinition(
                 case DEFAULT    -> "default value of property '" + memberName + "' of " + ownerFqn;
                 case PRE        -> "pre-condition '" + memberName + "' of " + ownerFqn;
                 case POST       -> "post-condition '" + memberName + "' of " + ownerFqn;
+                case FILTER     -> "filter '" + memberName + "' of " + ownerFqn;
             };
         }
     }

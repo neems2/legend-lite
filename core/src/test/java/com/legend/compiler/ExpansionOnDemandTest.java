@@ -22,7 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The normalizer on demand, step 1 (docs/designs/2026-12-16-normalizer-on-demand.md): a legacy mapping's record is
  * checked when the model is built, and its expansion (its compiled binding table and realizing functions) runs at the
  * first lookup that needs it, once. Typing a query expands no mapping (the type routes: lambdaReturnType,
- * lambdaRelationType); planning one expands the mappings it reads; the compile check of every body expands them all.
+ * lambdaRelationType); planning one expands the mappings it reads; the compile check of every body expands none (step
+ * 2b: it types a mapping's code in place, as functions no index holds).
  */
 class ExpansionOnDemandTest {
 
@@ -84,10 +85,13 @@ class ExpansionOnDemandTest {
     }
 
     @Test
-    @DisplayName("the compile check of every body expands every mapping")
-    void theCompileCheckExpandsEveryMapping() {
+    @DisplayName("the compile check of every body expands no mapping: it types a mapping's code in place")
+    void theCompileCheckExpandsNoMapping() {
+        // step 2b of the normalizer on demand (2026-12-17, the check in place; until then this test pinned
+        // "the compile check of every body expands every mapping"): the check types the model's own bodies and the
+        // code a mapping or a store carries, as functions no index holds, so it expands none
         PureModelContext ctx = compiled();
         assertEquals(java.util.Map.of(), Compiler.compileAllBodies(ctx));
-        assertEquals(Set.of("w::PersonMapping", "w::FirmMapping"), ctx.expandedMappings());
+        assertEquals(Set.of(), ctx.expandedMappings());
     }
 }
