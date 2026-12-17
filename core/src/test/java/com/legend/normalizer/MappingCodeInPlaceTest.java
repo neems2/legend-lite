@@ -43,7 +43,7 @@ class MappingCodeInPlaceTest {
             Mapping w::M (
               w::Kind : EnumerationMapping KM { A: 'a', B: 'b' }
               *w::Firm[f] : Relational { ~mainTable [w::DB] FIRM legal: [w::DB] FIRM.LEGAL }
-              *w::Person[p] : Relational { ~mainTable [w::DB] PERSON PERSON_MAPPING }
+              *w::Person[p] : Relational { ~mainTable [w::DB] PERSON name: [w::DB] PERSON.NAME }
             )
             ###Connection
             RelationalDatabaseConnection w::Conn { store: w::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
@@ -51,8 +51,11 @@ class MappingCodeInPlaceTest {
             Runtime w::RT { mappings: [w::M]; connections: [ w::DB: [ c0: w::Conn ] ]; }
             """;
 
+    /** The model with the Person set's property mappings replaced (the constant stays a whole model, which the
+     *  reference parser reads: parser equivalence's own corpus). */
     private static String person(String propertyMappings) {
-        return RELATIONAL.replace("PERSON_MAPPING", propertyMappings);
+        return RELATIONAL.replace("~mainTable [w::DB] PERSON name: [w::DB] PERSON.NAME }",
+                "~mainTable [w::DB] PERSON " + propertyMappings + " }");
     }
 
     private static List<String> compileRoute(String model) {
@@ -106,8 +109,7 @@ class MappingCodeInPlaceTest {
     @Test
     @DisplayName("a database filter's condition is typed where the store writes it, used by a set or not")
     void aFilterIsTypedInPlace() {
-        String notBoolean = RELATIONAL.replace("Filter IsX(PERSON.NAME = 'x')", "Filter IsX(PERSON.NAME)")
-                .replace("PERSON_MAPPING", "name: [w::DB] PERSON.NAME");
+        String notBoolean = RELATIONAL.replace("Filter IsX(PERSON.NAME = 'x')", "Filter IsX(PERSON.NAME)");
         List<String> failures = compileRoute(notBoolean);
         assertEquals(1, failures.size(), failures.toString());
         assertTrue(failures.get(0).contains("in function 'w::DB$filter$IsX': expected Boolean, got String"),
@@ -116,9 +118,9 @@ class MappingCodeInPlaceTest {
         assertEquals(failures, compileRoute(notBoolean.replace("~mainTable [w::DB] PERSON",
                 "~filter [w::DB] IsX ~mainTable [w::DB] PERSON")));
         // a Boolean filter, used or not, compiles
-        assertEquals(List.of(), compileRoute(person("name: [w::DB] PERSON.NAME")));
+        assertEquals(List.of(), compileRoute(RELATIONAL));
         assertEquals(List.of(), compileRoute(RELATIONAL.replace("~mainTable [w::DB] PERSON",
-                "~filter [w::DB] IsX ~mainTable [w::DB] PERSON").replace("PERSON_MAPPING", "name: [w::DB] PERSON.NAME")));
+                "~filter [w::DB] IsX ~mainTable [w::DB] PERSON")));
     }
 
     private static final String M2M = """
@@ -127,27 +129,28 @@ class MappingCodeInPlaceTest {
             Class w::Dst { name: String[1]; age: Integer[0..1]; }
             ###Mapping
             Mapping w::M (
-              *w::Dst : Pure { ~src SOURCE BINDINGS }
+              *w::Dst : Pure { ~src w::Src name: $src.name, age: $src.age }
             )
             """;
+
+    /** The M2M model with the set's source and bindings replaced (the constant stays a whole model). */
+    private static String m2m(String source, String bindings) {
+        return M2M.replace("~src w::Src name: $src.name, age: $src.age", "~src " + source + " " + bindings);
+    }
 
     @Test
     @DisplayName("an M2M set's code is typed in place, against its source type")
     void anM2mSetIsTypedInPlace() {
-        assertEquals(List.of(), compileRoute(M2M.replace("SOURCE", "w::Src")
-                .replace("BINDINGS", "name: $src.name, age: $src.age")));
-        List<String> wrongType = compileRoute(M2M.replace("SOURCE", "w::Src")
-                .replace("BINDINGS", "name: $src.age->toOne(), age: $src.age"));
+        assertEquals(List.of(), compileRoute(m2m("w::Src", "name: $src.name, age: $src.age")));
+        List<String> wrongType = compileRoute(m2m("w::Src", "name: $src.age->toOne(), age: $src.age"));
         assertEquals(1, wrongType.size(), wrongType.toString());
         assertTrue(wrongType.get(0).contains("property 'name' of 'w::Dst': expected String, got Integer"),
                 wrongType.toString());
-        List<String> manyToOne = compileRoute(M2M.replace("SOURCE", "w::Src")
-                .replace("BINDINGS", "name: $src.names, age: $src.age"));
+        List<String> manyToOne = compileRoute(m2m("w::Src", "name: $src.names, age: $src.age"));
         assertEquals(1, manyToOne.size(), manyToOne.toString());
         assertTrue(manyToOne.get(0).contains("property 'name' of 'w::Dst' declares multiplicity"), manyToOne.toString());
         // an unknown ~src is refused where the set's code is typed (PR #332's record leaves it to the typer)
-        List<String> unknownSource = compileRoute(M2M.replace("SOURCE", "w::NoSuchClass")
-                .replace("BINDINGS", "name: 'x'"));
+        List<String> unknownSource = compileRoute(m2m("w::NoSuchClass", "name: 'x'"));
         assertEquals(1, unknownSource.size(), unknownSource.toString());
         assertTrue(unknownSource.get(0).contains("w::NoSuchClass"), unknownSource.toString());
     }
@@ -155,8 +158,8 @@ class MappingCodeInPlaceTest {
     @Test
     @DisplayName("the compile check writes no mapping function: a mapping's pieces are never indexed")
     void theCompileCheckIndexesNoMappingFunction() {
-        PureModelContext ctx = (PureModelContext) Compiler.compileModel(M2M.replace("SOURCE", "w::Src")
-                .replace("BINDINGS", "name: $src.name, age: $src.age") + person("name: concat([w::DB] PERSON.NAME, 'x')")
+        PureModelContext ctx = (PureModelContext) Compiler.compileModel(m2m("w::Src", "name: $src.name, age: $src.age")
+                + person("name: concat([w::DB] PERSON.NAME, 'x')")
                 .replace("Mapping w::M", "Mapping w::R").replace("[w::M]", "[w::R]"));
         assertEquals(java.util.Map.of(), Compiler.compileAllBodies(ctx));
         assertEquals(Set.of(), ctx.expandedMappings());

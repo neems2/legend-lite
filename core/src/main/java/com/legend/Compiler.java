@@ -1038,25 +1038,11 @@ public final class Compiler {
         java.util.TreeSet<String> ordered = new java.util.TreeSet<>(fqns);
         ordered.addAll(pieces.keySet());
         for (String fqn : ordered) {
+            // a piece: its own function, its signature typed here (never indexed); else the model's overloads
             com.legend.model.FunctionDefinition piece = pieces.get(fqn);
-            if (piece != null) {
-                com.legend.compiler.element.TypedFunction tf;
-                try {
-                    tf = ctx.signatureOf(piece);
-                } catch (RuntimeException e) {
-                    walls.put(fqn, e);
-                    continue;
-                }
-                try {
-                    specs.compile(tf);
-                } catch (RuntimeException e) {
-                    walls.put(tf.id().qualified(), e);
-                }
-                continue;
-            }
             java.util.List<com.legend.compiler.element.TypedFunction> overloads;
             try {
-                overloads = ctx.findFunction(fqn);
+                overloads = piece != null ? java.util.List.of(ctx.signatureOf(piece)) : ctx.findFunction(fqn);
             } catch (RuntimeException e) {
                 walls.put(fqn, e);
                 continue;
@@ -1064,8 +1050,8 @@ public final class Compiler {
             for (com.legend.compiler.element.TypedFunction tf : overloads) {
                 // a function generic over relations is typed at each call, over that call's tables
                 // (RelationGenerics, docs/SEMANTICS_REGISTER.md S112): its body has no check of its own
-                if (tf.body().isEmpty() || bootIds.contains(tf.id())
-                        || com.legend.compiler.spec.RelationGenerics.of(tf)) {
+                if (piece == null && (tf.body().isEmpty() || bootIds.contains(tf.id())
+                        || com.legend.compiler.spec.RelationGenerics.of(tf))) {
                     continue;
                 }
                 try {
