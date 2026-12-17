@@ -261,7 +261,7 @@ two modules swapped (163 against 162 ms), so the second module's place, step 1's
 fixes (the database's join check in phase F, the record's further checks) cost the type routes 1.9% and 2.4% by the
 pairs' median ratio (Node, step 1 before them against after, 10 pairs, `paired.mjs` over the modules of `4f8338ab` and
 `9eae5fb0`: lambdaReturnType 309 against 310 ms, the pairs 0.981, after faster in 4 of 10; lambdaRelationType 306
-against 323 ms, the pairs 0.976, after faster in 3 of 10; every run's raw output:
+against 323 ms, the pairs 0.976, after faster in 3 of 10; each run's summary line:
 [results/step1-final-timings.txt](results/step1-final-timings.txt)). Before them, at `4f8338ab`, Node gave 559 against 359 ms and 590 against 377 ms on a slower
 container.
 

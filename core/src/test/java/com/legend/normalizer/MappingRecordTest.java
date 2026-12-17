@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -198,7 +199,7 @@ class MappingRecordTest {
     }
 
     @Test
-    @DisplayName("an included mapping's association mapping of an undeclared association: a module build walls both")
+    @DisplayName("an included mapping's association mapping of an undeclared association: the include refused alone")
     void anIncludedUndeclaredAssociation() {
         // the user's follow-up to PR #323, 2026-12-17: the including mapping's view hoists the include's association
         // mappings, and the injection's assertion (AssociationSynthesis#1) failed the whole module build
@@ -223,21 +224,24 @@ class MappingRecordTest {
         ModelException strict = assertThrows(ModelException.class, () -> Compiler.compileModel(text));
         assertTrue(strict.getMessage().contains("Can't find association 'w::NoSuchAssoc'"), strict.getMessage());
         assertEquals("w::Inner", strict.element());
+        // a module build walls the include alone: its association mapping takes no part in the including mapping's
+        // view (the audits of PR #330), whose sets still run
         Compiler.BuiltModule module = module(text);
-        for (String mapping : List.of("w::Inner", "w::Outer")) {
-            assertTrue(String.valueOf(module.walls().get(mapping)).contains("Can't find association 'w::NoSuchAssoc'"),
-                    module.walls().toString());
-        }
+        assertTrue(String.valueOf(module.walls().get("w::Inner")).contains("Can't find association 'w::NoSuchAssoc'"),
+                module.walls().toString());
+        assertFalse(module.walls().containsKey("w::Outer"), module.walls().toString());
     }
 
     @Test
-    @DisplayName("an embedded block on an undeclared class, read anchoring an association's end: refused, never an internal error")
+    @DisplayName("an embedded block on an undeclared class: its set refused alone, never an internal error")
     void anEmbeddedBlockOfAnUndeclaredClass() {
-        // the audit of PR #330, S1: the view's injection anchors an association's end on an embedded block's owner and
-        // asserted the owner class resolves (AssociationSynthesis#1), before the record refused the set; in one mapping
-        // a strict build met the assertion, and an include's set failed a whole module build
+        // the audits of PR #330: the view's injection anchors an association's end on an embedded block's owner and
+        // asserted the owner class resolves (AssociationSynthesis#1), before the record refused the set; now such a
+        // set takes no part in anchoring, and the record refuses it where it checks it, a module build poisoning it
         String refusal = "Embedded PM 'addr' on 'w::Ghost' but owner class unknown; mapping=";
-        String one = """
+        // one mapping: an association anchored by set ids (the assertion's path), and a plain one (the second audit's
+        // scenario A, whose set main poisoned and nothing more)
+        String setIds = """
                 Class w::Person { name: String[1]; }
                 Class w::Firm { legal: String[1]; }
                 Association w::Emp { firm: w::Firm[0..1]; staff: w::Person[*]; }
@@ -251,16 +255,40 @@ class MappingRecordTest {
                 Mapping w::M (
                   *w::Ghost[g] : Relational { ~mainTable [w::DB] PERSON addr ( street: [w::DB] PERSON.NAME ) }
                   *w::Person[p] : Relational { ~mainTable [w::DB] PERSON name: [w::DB] PERSON.NAME }
+                  *w::Firm[f] : Relational { ~mainTable [w::DB] FIRM legal: [w::DB] FIRM.LEGAL }
                   w::Emp : Relational { AssociationMapping ( firm[p, f]: [w::DB]@PersonFirm,
                                                             staff[f, p]: [w::DB]@PersonFirm ) }
                 )
                 """;
-        ModelException strict = assertThrows(ModelException.class, () -> Compiler.compileModel(one));
-        assertTrue(strict.getMessage().contains(refusal + "w::M"), strict.getMessage());
-        assertTrue(String.valueOf(module(one).walls().get("w::M")).contains(refusal + "w::M"),
-                module(one).walls().toString());
+        String plain = """
+                Class w::Person { name: String[1]; }
+                Class w::Firm { legal: String[1]; }
+                Association w::Emp { firm: w::Firm[0..1]; staff: w::Person[*]; }
+                ###Relational
+                Database w::DB (
+                  Table PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(100), FIRM_ID INTEGER)
+                  Table FIRM (ID INTEGER PRIMARY KEY, LEGAL VARCHAR(100))
+                  Join PersonFirm(PERSON.FIRM_ID = FIRM.ID)
+                )
+                ###Mapping
+                Mapping w::M (
+                  *w::Ghost[g] : Relational { ~mainTable [w::DB] PERSON addr ( street: [w::DB] PERSON.NAME ) }
+                  *w::Person[p] : Relational { ~mainTable [w::DB] PERSON name: [w::DB] PERSON.NAME }
+                  *w::Firm[f] : Relational { ~mainTable [w::DB] FIRM legal: [w::DB] FIRM.LEGAL }
+                  w::Emp : Relational { AssociationMapping ( firm: [w::DB]@PersonFirm, staff: [w::DB]@PersonFirm ) }
+                )
+                """;
+        for (String one : List.of(setIds, plain)) {
+            ModelException strict = assertThrows(ModelException.class, () -> Compiler.compileModel(one));
+            assertTrue(strict.getMessage().contains(refusal + "w::M"), strict.getMessage());
+            Compiler.BuiltModule module = module(one);
+            assertFalse(module.walls().containsKey("w::M"), module.walls().toString());
+            String poison = module.context().mappingPoison("w::M", "w::Ghost").orElseThrow();
+            assertTrue(poison.contains(refusal + "w::M"), poison);
+            assertTrue(module.context().mappingPoison("w::M", "w::Person").isEmpty(), "Person still runs");
+        }
         // an include: the include's own error first in a strict build; in a module build the include's set is
-        // poisoned, as a set's error always is, and the including mapping, whose view reads the set, is walled
+        // poisoned, and the including mapping still runs
         String included = """
                 Class w::Person { name: String[1]; }
                 Class w::Firm { legal: String[1]; }
@@ -285,8 +313,7 @@ class MappingRecordTest {
         ModelException first = assertThrows(ModelException.class, () -> Compiler.compileModel(included));
         assertTrue(first.getMessage().contains(refusal + "w::Inner"), first.getMessage());
         Compiler.BuiltModule module = module(included);
-        assertTrue(String.valueOf(module.walls().get("w::Outer")).contains(refusal + "w::Inner"),
-                module.walls().toString());
+        assertFalse(module.walls().containsKey("w::Outer"), module.walls().toString());
         String poison = module.context().mappingPoison("w::Inner", "w::Ghost").orElseThrow();
         assertTrue(poison.contains(refusal + "w::Inner"), poison);
     }

@@ -115,14 +115,14 @@ by per-end injection", which is a bug, not a model error.
   - `ModelBuilder.viewMainTable`: a join condition naming a malformed view, in a tolerant build. A strict build stops at
     the view's lift first.
   - A walled view's error, rethrown by `LiftedViews.body` when a set reads the view, in a tolerant build.
-- The expansion's view's two assertions a user's text reached, both `AssociationSynthesis#1`, now the record's
-  refusals (PR #330, the user's follow-up to PR #323, and its audit): the view's injection reads the association
-  mappings of the include closure, asserting each relational one's association exists, and, anchoring an
-  association's end, the class of every relational set of the closure with an embedded block. Each is its own
-  mapping's error ("Can't find association", "Embedded PM ... but owner class unknown"), and the record refuses it,
-  in those words, before the injection runs (`MappingReferences.viewInputs`, over the closure the injection reads).
-  A strict build rejects an include's own error first, as before; a module build walls the including mapping, where
-  the assertion failed the whole build, as on `main`.
+- The expansion's view's two assertions a user's text reached, both `AssociationSynthesis#1`: the view's injection
+  read the association mappings of the include closure, asserting each relational one's association exists, and,
+  anchoring an association's end, that the class of every relational set of the closure with an embedded block
+  resolves. Each is its own mapping's or set's error, refused where the record or the pre-pass checks it ("Can't find
+  association", "Embedded PM ... but owner class unknown"). Since PR #330 the injection takes no part from such an
+  input (two censused misses, `FallbackLedgerTest`): a strict build rejects the error where it is checked, and a module
+  build walls the include, or poisons the set, alone, the including mapping and the other sets still running. Before
+  it, the assertion failed a whole module build, and, for a set in the mapping itself, a strict build.
 
 ## The answers this predicts will move in step 1
 

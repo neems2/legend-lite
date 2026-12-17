@@ -76,48 +76,10 @@ final class MappingReferences {
     /** The record the expansion reads ({@code MappingNormalizer.normalizeMapping}'s first step): the multi-hop and
      *  routed association ends injected as class-typed join property mappings, included sets hoisted with them. */
     static ResolvedMapping expansionView(ResolvedMapping r, ModelBuilder model) {
-        viewInputs(r, model);
+        // the injection takes no part from an input the record refuses where it checks it: an include's association
+        // mapping of an association the model lacks (the include's pre-pass), a set whose class lite does not know
+        // (the record's set check), so a module build refuses the include or the set alone (PR #330 and its audits)
         return r.withMapping(AssociationSynthesis.injectMultiHopAssociationPMs(r, model));
-    }
-
-    /**
-     * What the expansion's view asserts on, refused first and in one place (the user's follow-up to PR #323, and its
-     * audit, 2026-12-17). The view's injection reads the association mappings of this mapping's include closure
-     * ({@link ResolvedMapping#closure}, the one walk it and this check share): it asserts each relational one's
-     * association exists (AssociationSynthesis#1), and, anchoring an association's end, that the class of every
-     * relational set of the closure with an embedded block resolves ({@link AssociationSynthesis#anchorTableOf}).
-     * Each is its own mapping's error, refused by that mapping's pre-pass or record in these words; it is this
-     * mapping's too, whose view reads it, so it is refused here, before the injection runs: the injection meets
-     * nothing the record let through, and a module build walls this mapping where an assertion failed the whole
-     * build. The lookups are the injection's own ({@code findAssociation}, {@code hierarchyClass}), and stay so.
-     */
-    private static void viewInputs(ResolvedMapping r, ModelBuilder model) {
-        boolean associations = false;
-        for (LegacyMappingDefinition m : r.closure()) {
-            for (AssociationMapping am : m.associationMappings()) {
-                associations = true;
-                if (am instanceof AssociationMapping.Relational
-                        && model.findAssociation(am.associationName()).isEmpty()) {
-                    throw new ModelException(LegendCompileException.Phase.MAPPING, CompileKind.MISSING,
-                            List.of("association", am.associationName()));
-                }
-            }
-        }
-        if (!associations) {
-            return;     // no association's end to anchor: the view reads no embedded block
-        }
-        for (LegacyMappingDefinition m : r.closure()) {
-            for (ClassMapping cm : m.classMappings()) {
-                if (cm instanceof ClassMapping.Relational rcm
-                        && model.knowledge().hierarchyClass(rcm.className()).isEmpty()) {
-                    for (PropertyMapping pm : rcm.propertyMappings()) {
-                        if (pm instanceof PropertyMapping.Embedded || pm instanceof PropertyMapping.OtherwiseEmbedded) {
-                            throw refused(embeddedUnknownOwner(pm.propertyName(), rcm.className(), m.qualifiedName()));
-                        }
-                    }
-                }
-            }
-        }
     }
 
     // ====================================================================

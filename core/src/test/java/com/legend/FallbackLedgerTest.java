@@ -53,7 +53,12 @@ class FallbackLedgerTest {
      * {@code MissProbe.miss()}, {@code MissProbe.knownMiss(}). Measured
      * 2026-09-15 (audit fix A10b). */
     private static final Map<String, Integer> FUNNEL = new TreeMap<>(Map.ofEntries(
-            Map.entry("AssociationSynthesis.java", 1),
+            // 1 -> 3 (2026-12-17, PR #330, the user's follow-up to PR #323, and its audits): the expansion view's
+            // injection takes no part from an input the record refuses at its own granularity -- an include's
+            // association mapping of an association the model lacks (the include's pre-pass), a set whose class lite
+            // does not know (the record's set check); each was an assertion a user's text reached, failing a whole
+            // module build or a strict one
+            Map.entry("AssociationSynthesis.java", 3),
             Map.entry("DeclaredCoercions.java", 2),
             Map.entry("ImplicitInheritance.java", 1),
             Map.entry("JoinChainEmission.java", 4),
@@ -86,7 +91,10 @@ class FallbackLedgerTest {
     // 6 -> 5 (2026-10-21, the independent audit of the reference checks): ImplicitInheritance#1, an association
     // mapping of an association the model has not, reached from a user's text (ReferenceIntegrityTest
     // anAssociationMappingsAssociationExists): "Can't find association 'x'" now
-    private static final int NEVER_FIRED_FLOOR = 5;
+    // 5 -> 4 (2026-12-17, PR #330): AssociationSynthesis#1, an include's association mapping of an association the
+    // model lacks, reached from a user's text (MappingRecordTest anIncludedUndeclaredAssociation): now a censused miss,
+    // the include's own refusal ("Can't find association") its answer
+    private static final int NEVER_FIRED_FLOOR = 4;
 
     @org.junit.jupiter.api.Test
     void noBareEmptyAnswerOutsideTheFunnel() throws IOException {

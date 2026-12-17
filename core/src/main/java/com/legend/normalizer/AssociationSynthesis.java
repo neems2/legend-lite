@@ -76,7 +76,14 @@ final class AssociationSynthesis {
         Map<String, List<PropertyMapping>> byClass = new LinkedHashMap<>();
         Map<String, Map<String, List<PropertyMapping>>> bySet = new LinkedHashMap<>();
         for (AssociationMapping.Relational rel : rels) {
-            AssociationDefinition ad = model.findAssociation(rel.associationName()).orElseThrow(() -> MissProbe.neverFired("AssociationSynthesis#1"));
+            // an association the model lacks is its own mapping's error, refused by that mapping's pre-pass
+            // (ImplicitInheritance, "Can't find association"); an include's takes no part in this mapping's view, so a
+            // module build walls the include alone (PR #330 and its audits, 2026-12-17: until then an assertion that
+            // failed the whole build)
+            AssociationDefinition ad = MissProbe.knownMiss(model.findAssociation(rel.associationName()));
+            if (ad == null) {
+                continue;
+            }
             // per (source set, property): a pair group whose TARGET class
             // is union- or inheritance-mapped (or cannot anchor a
             // predicate) is a ROUTED group — ALL its entries, single-hop
@@ -721,18 +728,20 @@ final class AssociationSynthesis {
                 if (!(cm instanceof ClassMapping.Relational rcm)) {
                     continue;
                 }
+                // a set whose class lite does not know embeds nothing it can tell: the record refuses it where it
+                // checks the set ("Embedded PM ... but owner class unknown"), and a module build poisons it; it takes
+                // no part in anchoring (PR #330 and its audits, 2026-12-17: until then an assertion a strict build met)
+                ClassDefinition owner = MissProbe.knownMiss(model.knowledge().hierarchyClass(rcm.className()));
+                if (owner == null) {
+                    continue;
+                }
                 for (PropertyMapping pm : rcm.propertyMappings()) {
                     if (!(pm instanceof PropertyMapping.Embedded
                             || pm instanceof PropertyMapping
                                     .OtherwiseEmbedded)) {
                         continue;
                     }
-                    // the record refuses an embedded block's unknown owner class first (MappingReferences.viewInputs)
-                    ClassDefinition owner = model.knowledge().hierarchyClass(rcm.className()).orElseThrow(() ->
-                            MappingReferences.missedByRecord(MappingReferences.embeddedUnknownOwner(
-                                    pm.propertyName(), rcm.className(), m.qualifiedName())));
-                    TypeExpression pt = owner == null ? null
-                            : model.knowledge().propertyType(owner, pm.propertyName());
+                    TypeExpression pt = model.knowledge().propertyType(owner, pm.propertyName());
                     if (pt instanceof TypeExpression.NameRef nr
                             && nr.name().equals(classFqn)) {
                         LegacyMappingDefinition.TableReference mt =
