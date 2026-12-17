@@ -227,7 +227,7 @@ shapes; `newUnit`/`getUnitValue` natives (no SQL carrier: lowering walls); a mea
   (`assertEquals(a,b); rest` is `if(equal(a,b), |rest, |fail(msg))`, likewise assertTrue/False/Empty/NotEmpty/NotEquals);
 - a DOTTED copy key walks the navigation path (`^$p(address.name='x')`).
 
-**Diagnostics:** `-Dlegend.spec.trace=<name>` prints the failure's own stack; census rows name an overload by its parameter types.
+**Diagnostics:** `-Dlegend.spec.trace=<name>` printed the failure's own stack until 2026-12-17; since then it prints the stack of whoever demanded the body, as a compile error records none of its own (docs/designs/2026-12-16-typer-hotspots.md). Census rows name an overload by its parameter types.
 
 ### 9.2 The 3 that remain
 

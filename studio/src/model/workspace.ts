@@ -272,14 +272,21 @@ export class Workspace {
       if (file) return { key: file.key, line: line - file.line + 1, column, message: message.slice(at[0].length) };
       return { message: message.slice(at[0].length) };
     }
+    // "in derived property 'd' of a::B:", "in the message of constraint 'c' of a::B:", "in view 'V' of a::Db:", "in the
+    // query of service a::S:": the element that owns what was written (a member's name is no element's)
+    const owner = /^in (?:the (?:message|query) of )?(?:[\w -]+ '[^']+' of |service )([\w$]+(?:::[\w$]+)+):/.exec(message);
     // "in function 'a::b'", "in class 'a::B'": the element it names
-    const named = /\bin \w+ '([^']+)'/.exec(message);
+    const named = owner ?? /\bin \w+ '([^']+)'/.exec(message);
     if (named) {
       const name = named[1]!;
-      for (const f of this.files()) {
-        const path = f.savedPath ?? '';
-        if (path === name || path.startsWith(`${name}_`) || f.text.includes(name)) return { key: f.key, message };
-      }
+      const files = this.files();
+      // the file saved as the element, else the file that declares it, else one that mentions it
+      const declares = new RegExp(`(?:^|\\n)\\s*(?:Class|Association|Enum|Profile|Measure|Database|Mapping|Service|Runtime|function)\\b[^\\n{(]*?(?<![\\w:])${name.replace(/[.*+?^${}()|[\]\\$]/g, '\\$&')}(?![\\w:])`);
+      const file =
+        files.find((f) => f.savedPath === name || (f.savedPath ?? '').startsWith(`${name}_`)) ??
+        files.find((f) => declares.test(f.text)) ??
+        files.find((f) => f.text.includes(name));
+      if (file) return { key: file.key, message };
     }
     return { message };
   }
