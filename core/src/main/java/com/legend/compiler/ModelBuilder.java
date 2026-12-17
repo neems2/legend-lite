@@ -54,12 +54,14 @@ import java.util.stream.Stream;
  * compiled mapping); at the E&rarr;F gate {@link #add(List)} indexes
  * those products and the boot layer's prepared elements. After the gate
  * a lookup may still write: {@link #findMapping}, a lifted function's
- * lookup and every listing run a legacy mapping's waiting expansion and
- * index its products (the normalizer on demand, 2026-12-16), and the two
- * lazy indexes rebuild on first read after a batch. So an instance is
- * shared across threads only once expanded whole ({@link #expandAll}, as
- * the boot and library layers are when built) or under a lock (a held
- * model's, {@code HeldModels.with}): the fourth audit of PR #323, S1.
+ * lookup and the listings of functions and mappings ({@link #functions},
+ * {@link #mappings}) run a legacy mapping's waiting expansion and index its
+ * products (the normalizer on demand, 2026-12-16), and the two lazy indexes
+ * rebuild on first read after a batch. So an instance is shared across
+ * threads only once nothing waits ({@link #expandAll}; the boot and library
+ * layers are built expanded, {@code Compiler.Layer.expanded}) or under a
+ * lock (a held model's, {@code HeldModels.with}): the fourth audit of
+ * PR #323, S1, and the audits of PR #330.
  *
  * <h2>Storage layout</h2>
  * Matches engine: every {@link PackageableElement} kind gets its own
