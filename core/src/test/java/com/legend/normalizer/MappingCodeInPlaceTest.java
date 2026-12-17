@@ -87,6 +87,85 @@ class MappingCodeInPlaceTest {
         }
     }
 
+    /** The model with its Person set replaced by {@code sets} (one set or more). */
+    private static String sets(String sets) {
+        return RELATIONAL.replace("*w::Person[p] : Relational { ~mainTable [w::DB] PERSON name: [w::DB] PERSON.NAME }",
+                sets);
+    }
+
+    @Test
+    @DisplayName("every error the compile route found when it typed every set's function, it finds, in the same words")
+    void theCompileRouteFindsWhatTypingEverySetFound() {
+        // each model and the compile route's one failure when it typed every mapping's functions (main at 8bc16670,
+        // run 2026-12-17): the set's own code, its joins' conditions, its filter's, its group's keys, its local
+        // properties, a join's terminal, every set of a class, an association's join (PR #334's first audit)
+        String[][] cases = {
+            {sets("*w::Person[p1] : Relational { ~mainTable [w::DB] PERSON name: plus([w::DB] PERSON.AGE, 1) }"
+                    + " w::Person[p2] : Relational { ~mainTable [w::DB] PERSON name: [w::DB] PERSON.NAME }"),
+                "in function 'w::M$class$w::Person': property 'name' of 'w::Person': expected String, got Integer"},
+            {sets("*w::Person[p1] : Relational { ~mainTable [w::DB] PERSON name: [w::DB] PERSON.NAME }"
+                    + " w::Person[p2] : Relational { ~mainTable [w::DB] PERSON name: plus([w::DB] PERSON.AGE, 1) }"),
+                "in function 'w::M$class$w::Person$set$p2': property 'name' of 'w::Person': expected String, got"
+                        + " Integer"},
+            {person("name: plus([w::DB] PERSON.AGE, 1), age: noSuchFn([w::DB] PERSON.AGE)"),
+                "in function 'w::M$class$w::Person': property 'name' of 'w::Person': expected String, got Integer"},
+            {person("name: [w::DB] @PersonFirm | plus(FIRM.ID, 1)"),
+                "in function 'w::M$class$w::Person': property 'name' of 'w::Person': expected String, got Integer"},
+            {person("name: [w::DB] PERSON.NAME, firm: [w::DB] @PersonFirm | FIRM.ID"),
+                "in function 'w::M$class$w::Person': property 'firm' of 'w::Person': expected w::Firm, got Integer"},
+            {person("name: [w::DB] @PersonFirm | plus(FIRM.LEGAL, 1)"),
+                "in function 'w::M$class$w::Person': no overload of 'meta::pure::functions::string::plus'"},
+            {person("name: [w::DB] PERSON.NAME, firm: [w::DB] @PersonFirm").replace(
+                    "Join PersonFirm(PERSON.FIRM_ID = FIRM.ID)", "Join PersonFirm(PERSON.FIRM_ID = FIRM.ID and PERSON.NAME)"),
+                "in function 'w::M$class$w::Person': in call to 'meta::pure::functions::collection::and', argument 2:"
+                        + " expected Boolean, got String"},
+            {person("name: [w::DB] PERSON.NAME, firm: [w::DB] @PersonFirm").replace(
+                    "Join PersonFirm(PERSON.FIRM_ID = FIRM.ID)", "Join PersonFirm(plus(PERSON.NAME, 1) = FIRM.ID)"),
+                "in function 'w::M$class$w::Person': no overload of 'meta::pure::functions::string::plus'"},
+            {RELATIONAL.replace("Join PersonFirm(PERSON.FIRM_ID = FIRM.ID)",
+                    "Join PersonFirm(PERSON.FIRM_ID = FIRM.ID and PERSON.NAME)").replace("  *w::Person[p] : Relational",
+                    "  w::Emp : Relational { AssociationMapping ( firm[p, f]: [w::DB]@PersonFirm,"
+                            + " staff[f, p]: [w::DB]@PersonFirm ) }\n  *w::Person[p] : Relational"),
+                "in function 'w::M$assoc$w::Emp': in call to 'meta::pure::functions::collection::and', argument 2:"
+                        + " expected Boolean, got String"},
+            {sets("*w::Person[p] : Relational { ~groupBy([w::DB] plus(PERSON.NAME, 1)) ~mainTable [w::DB] PERSON"
+                    + " name: [w::DB] PERSON.NAME }"),
+                "in function 'w::M$class$w::Person': no overload of 'meta::pure::functions::string::plus'"},
+            {person("name: [w::DB] PERSON.NAME, +extra: Integer[0..1]: plus([w::DB] PERSON.NAME, 1)"),
+                "in function 'w::M$class$w::Person': no overload of 'meta::pure::functions::string::plus'"},
+            {person("name: [w::DB] PERSON.NAME, kind: [w::DB] PERSON.K"),
+                "in function 'w::M$class$w::Person': property 'kind' of 'w::Person': expected w::Kind, got String"},
+        };
+        for (String[] c : cases) {
+            List<String> failures = compileRoute(c[0]);
+            assertEquals(1, failures.size(), c[1] + " -> " + failures);
+            assertTrue(failures.get(0).startsWith(c[1]), c[1] + " -> " + failures);
+        }
+        // what it never found stays unfound: a join no set or association reads, columns read as their properties
+        // are declared
+        assertEquals(List.of(), compileRoute(RELATIONAL.replace("Join PersonFirm(PERSON.FIRM_ID = FIRM.ID)",
+                "Join PersonFirm(PERSON.FIRM_ID = FIRM.ID) Join Bad(PERSON.FIRM_ID = FIRM.ID and PERSON.NAME)")));
+        assertEquals(List.of(), compileRoute(person("name: [w::DB] PERSON.ID, age: [w::DB] PERSON.NAME")));
+    }
+
+    @Test
+    @DisplayName("a call lite does not know, in a property's formula or a filter, is refused at use, never at compile")
+    void anUnknownCallIsNeverACompileError() {
+        // the first failing property was the set's one failure when every set's function was typed; a call lite does
+        // not know is refused at use alone, so the property after it is the one found
+        assertEquals(List.of(), compileRoute(person("name: [w::DB] PERSON.NAME, age: noSuchFn([w::DB] PERSON.AGE)")));
+        List<String> after = compileRoute(person("age: noSuchFn([w::DB] PERSON.AGE), name: plus([w::DB] PERSON.AGE, 1)"));
+        assertEquals(1, after.size(), after.toString());
+        assertTrue(after.get(0).contains("property 'name' of 'w::Person': expected String, got Integer"), after.toString());
+        // a filter calling one, read by a set or not, and a filter lite cannot translate yet: refused where used
+        String unknown = RELATIONAL.replace("Filter IsX(PERSON.NAME = 'x')", "Filter IsX(noSuchFn(PERSON.NAME) = 'x')");
+        assertEquals(List.of(), compileRoute(unknown));
+        assertEquals(List.of(), compileRoute(unknown.replace("~mainTable [w::DB] PERSON",
+                "~filter [w::DB] IsX ~mainTable [w::DB] PERSON")));
+        assertEquals(List.of(), compileRoute(RELATIONAL.replace("Filter IsX(PERSON.NAME = 'x')",
+                "Filter IsX(variantTo(PERSON.NAME) = 'x')")));
+    }
+
     @Test
     @DisplayName("a formula calling a function nothing defines compiles, and a query using it is refused")
     void anUnknownFunctionIsRefusedAtUse() {
@@ -99,6 +178,30 @@ class MappingCodeInPlaceTest {
     }
 
     @Test
+    @DisplayName("a refusal lands on its property, at use: a query not reading it answers, one reading it is refused")
+    void aRefusalLandsOnItsProperty() {
+        String[][] shapes = {
+            {"name: plus([w::DB] PERSON.AGE, 1), age: [w::DB] PERSON.AGE",
+                "property 'name' of 'w::Person': expected String, got Integer"},
+            {"name: [w::DB] PERSON.NAME, firm: [w::DB] PERSON.FIRM_ID, age: [w::DB] PERSON.AGE",
+                "property 'firm' of 'w::Person': expected w::Firm, got Integer"},
+            {"name: noSuchFn([w::DB] PERSON.NAME), age: [w::DB] PERSON.AGE",
+                "property 'name' of 'w::Person' is not supported: in function 'w::M$class$w::Person': unknown function"
+                        + " 'noSuchFn'"},
+        };
+        for (String[] shape : shapes) {
+            PureModelContext ctx = (PureModelContext) Compiler.compileModel(person(shape[0]));
+            // the query that does not read the refused property answers
+            Compiler.query(ctx, "|w::Person.all()->project(~[age: p|$p.age])->from(w::M, w::RT)").plan("w::RT");
+            // the one that reads it is refused with the typer's words, the property named
+            String read = shape[1].contains("'firm'") ? "firm: p|$p.firm.legal" : "name: p|$p.name";
+            RuntimeException refused = assertThrows(RuntimeException.class, () -> Compiler.query(ctx,
+                    "|w::Person.all()->project(~[" + read + "])->from(w::M, w::RT)").plan("w::RT"), shape[0]);
+            assertTrue(String.valueOf(refused.getMessage()).contains(shape[1]), shape[0] + " -> " + refused);
+        }
+    }
+
+    @Test
     @DisplayName("valid formulas, columns and joins compile on the compile route")
     void validCodeCompiles() {
         assertEquals(List.of(), compileRoute(person(
@@ -107,16 +210,18 @@ class MappingCodeInPlaceTest {
     }
 
     @Test
-    @DisplayName("a database filter's condition is typed where the store writes it, used by a set or not")
+    @DisplayName("a database filter's condition is typed: in its store when no set reads it, else in the set's function")
     void aFilterIsTypedInPlace() {
         String notBoolean = RELATIONAL.replace("Filter IsX(PERSON.NAME = 'x')", "Filter IsX(PERSON.NAME)");
         List<String> failures = compileRoute(notBoolean);
         assertEquals(1, failures.size(), failures.toString());
         assertTrue(failures.get(0).contains("in function 'w::DB$filter$IsX': expected Boolean, got String"),
                 failures.toString());
-        // the same filter, read by a set: one failure, the filter's own
-        assertEquals(failures, compileRoute(notBoolean.replace("~mainTable [w::DB] PERSON",
-                "~filter [w::DB] IsX ~mainTable [w::DB] PERSON")));
+        // the same filter, read by a set: one failure, where the set's function types it (as when every set's
+        // function was typed)
+        assertEquals(List.of("in function 'w::M$class$w::Person': expected Boolean, got String"),
+                compileRoute(notBoolean.replace("~mainTable [w::DB] PERSON",
+                        "~filter [w::DB] IsX ~mainTable [w::DB] PERSON")));
         // a Boolean filter, used or not, compiles
         assertEquals(List.of(), compileRoute(RELATIONAL));
         assertEquals(List.of(), compileRoute(RELATIONAL.replace("~mainTable [w::DB] PERSON",

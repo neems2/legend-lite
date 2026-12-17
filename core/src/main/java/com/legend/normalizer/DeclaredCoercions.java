@@ -72,7 +72,7 @@ final class DeclaredCoercions {
      * spelling (not shadowed by a user class — {@code m::Number} must never
      * coerce) or the full platform FQN. Suffix-matching is the banned idiom.
      */
-    private static @com.legend.base.Nullable String declaredPlatformKind(String propName,
+    static @com.legend.base.Nullable String declaredPlatformKind(String propName,
             @com.legend.base.Nullable String ownerClassFqn, ModelBuilder model) {
         if (ownerClassFqn == null) {
             return null;

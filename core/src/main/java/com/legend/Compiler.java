@@ -693,7 +693,7 @@ public final class Compiler {
         return new Layer(new NormalizedModel(elements, user.model().imports(),
                 union(user.model().legacySurfaces(), lib == null ? sys.legacySurfaces()
                         : union(lib.model().legacySurfaces(), sys.legacySurfaces())),
-                user.model().expansions()), user.index(), adopted, graphs);
+                user.model().expansions(), user.model().records()), user.index(), adopted, graphs);
     }
 
     private static <V> java.util.Map<String, V> union(
@@ -1022,24 +1022,34 @@ public final class Compiler {
         // graph's other version at a boot name is the graph's, typed here;
         // Phase 3b item 1b — by name, every version at those names was skipped)
         java.util.Set<com.legend.model.FunctionId> bootIds = boot().functionsById().keySet();
-        // the model's own bodies, no mapping expanded, and the code a mapping or a store carries typed where it is
-        // written, as functions no index holds (the normalizer on demand, step 2: the check in place,
-        // normalizer.MappingCodeInPlace): an M2M set's, a relational set's with a formula, a database filter's. A gap
-        // of lite's fails nothing (refused when a query needs it); what a mapping's expansion raises while its pieces
-        // are built is its mapping's failure, as it was. Every failure in name order, the pieces among the model's
-        // functions, as when every mapping's functions were typed
+        // the model's own bodies, no mapping expanded, and the code its mappings and stores carry typed where it is
+        // written, as functions no index holds (the normalizer on demand, step 2b: the check in place,
+        // normalizer.MappingCodeInPlace): each set's whose code the typer can refuse and each association's, as the
+        // mapping's expansion writes them, and each database filter's. Every failure in name order, the pieces among
+        // the model's functions, as when every mapping's functions were typed; a mapping's own failure (its
+        // expansion's model error) at its mapping's name
         java.util.Set<String> fqns = ctx.declaredFunctionFqns();
         java.util.Map<String, com.legend.model.FunctionDefinition> pieces = new java.util.HashMap<>();
+        java.util.Map<String, RuntimeException> mappingFailures = new java.util.HashMap<>();
         ctx.index().ifPresent(index -> {
-            com.legend.normalizer.MappingCodeInPlace.Pieces built = com.legend.normalizer.MappingCodeInPlace.of(index);
-            walls.putAll(built.walls());
+            com.legend.normalizer.MappingCodeInPlace.Pieces built =
+                    com.legend.normalizer.MappingCodeInPlace.of(index, bootFqns()::contains);
+            mappingFailures.putAll(built.walls());
             built.functions().forEach(f -> pieces.put(f.qualifiedName(), f));
         });
         java.util.TreeSet<String> ordered = new java.util.TreeSet<>(fqns);
         ordered.addAll(pieces.keySet());
+        ordered.addAll(mappingFailures.keySet());
         for (String fqn : ordered) {
+            RuntimeException mappingFailure = mappingFailures.get(fqn);
+            if (mappingFailure != null) {
+                walls.put(fqn, mappingFailure);
+            }
             // a piece: its own function, its signature typed here (never indexed); else the model's overloads
             com.legend.model.FunctionDefinition piece = pieces.get(fqn);
+            if (piece == null && !fqns.contains(fqn)) {
+                continue;
+            }
             java.util.List<com.legend.compiler.element.TypedFunction> overloads;
             try {
                 overloads = piece != null ? java.util.List.of(ctx.signatureOf(piece)) : ctx.findFunction(fqn);
@@ -1055,9 +1065,22 @@ public final class Compiler {
                     continue;
                 }
                 try {
-                    specs.compile(tf);
+                    // a set function's property the typer refused stands in its place, refused at use
+                    // (typed.TypedRefusal): the model's error, but a call lite does not know, refused at use alone
+                    for (com.legend.compiler.spec.typed.TypedRefusal refused
+                            : com.legend.compiler.spec.typed.TypedRefusal.in(specs.compile(tf).body())) {
+                        if (!refused.unsupported()) {
+                            walls.put(tf.id().qualified(), refused.error());
+                            break;
+                        }
+                    }
                 } catch (RuntimeException e) {
-                    walls.put(tf.id().qualified(), e);
+                    // a piece's call to a function nothing defines, or what lite cannot type yet, in a mapping's or a
+                    // store's code: refused where a query needs it, never at compile (UnknownFunctionException)
+                    if (piece == null || !(com.legend.error.UnknownFunctionException.in(e)
+                            || e instanceof com.legend.error.NotImplementedException)) {
+                        walls.put(tf.id().qualified(), e);
+                    }
                 }
             }
         }

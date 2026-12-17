@@ -1,11 +1,8 @@
 package com.legend.normalizer;
 
-import com.legend.builtin.DynaFn;
-import com.legend.compiler.BareNames;
 import com.legend.compiler.ModelBuilder;
 import com.legend.compiler.SynthFqn;
 import com.legend.compiler.spec.Calls;
-import com.legend.error.LegendCompileException;
 import com.legend.error.NotImplementedException;
 import com.legend.model.ClassMapping;
 import com.legend.model.DatabaseDefinition;
@@ -24,7 +21,6 @@ import com.legend.protocol.spec.ValueSpecification;
 import com.legend.protocol.spec.Variable;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,30 +28,36 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * THE CHECK IN PLACE's pieces (the normalizer on demand, step 2: {@code docs/designs/2026-12-16-normalizer-on-demand.md},
- * amended 2026-12-17): the code a legacy mapping or a store carries, each piece a function no index holds, for the
- * compile check to type where the code is written. The compile check writes no mapping function; it types:
+ * THE CHECK IN PLACE (the normalizer on demand, step 2b: {@code docs/designs/2026-12-16-normalizer-on-demand.md},
+ * amended 2026-12-17): the code the model's mappings and stores carry, for the compile route to type, each piece a
+ * function no index holds. The compile route expands no mapping. It types:
  * <ul>
- *   <li>an M2M set's class function, and a relational set's with a formula (an {@code Expression} or
- *       {@code EnumeratedExpression} property mapping), as the mapping's expansion writes them: from a run of the
- *       expansion that indexes nothing ({@link MappingExpansion#expand}, a function of the model alone), or the
- *       functions an earlier lookup already indexed;</li>
- *   <li>a database filter's condition over its table's row, {@code tableReference(db, T)->filter(row | cond)}, in
- *       the relational language a set reads it in, translated by the expansion's own translator.</li>
+ *   <li>each mapping's code as its expansion writes it for the check ({@link MappingExpansion#check}): the function
+ *       of every set whose code the typer can refuse ({@link #carriesCode}) and of every association, written by the
+ *       expansion's own synthesis from the mapping's record and never indexed. Every user error a set's function
+ *       types is found: the code it holds the typer can refuse (a formula, a join's condition, a store filter's, an
+ *       enumeration's decoding, a group's keys, a local or an embedded property, an M2M transform) makes the set one
+ *       this types, and a set left out holds none (every property a column of its own table, read as a platform
+ *       primitive: the expansion converts the column to the property's type, and the guard
+ *       {@code MappingCodeInPlaceGuardTest} types every set left out of lite's mapping corpora);</li>
+ *   <li>a database filter's condition over its table's row, {@code tableReference(db, T)->filter(row | cond)}, in the
+ *       relational language a set reads it in, translated by the expansion's own translator, used by a set or not
+ *       (legend-engine refuses a filter that is not Boolean). A filter reading more than one table, a join or a view
+ *       is typed where a set reads it.</li>
  * </ul>
- * A relational set whose formula calls a function nothing defines (no engine dyna function, no native, no function
- * of the model) is not a piece: it may be one legend-engine has and lite lacks, so a query using it is refused, as a
- * gap is (register: relational-mapping-type-at-compile). A set its expansion refuses (a gap) has no function, and is
- * refused when a query needs it. A filter reading more than one table, a join or a view is typed where a set reads
- * it, when a query plans the set.
+ * A property's value the typer refuses is left in its set's function in its place, refused when a query reads it
+ * ({@code typed.TypedRefusal}); the compile route reports it, but a call to a function nothing defines, which may be
+ * one lite lacks (register relational-mapping-type-at-compile). What lite cannot expand or translate yet is no piece:
+ * a gap, refused when a query needs it. The platform's own mappings and stores (the boot layer's) are typed once by
+ * the census, never as a module's.
  */
 public final class MappingCodeInPlace {
 
     private MappingCodeInPlace() {
     }
 
-    /** The pieces, and what a mapping's expansion raised while the pieces were built, by its mapping (the compile
-     *  route reports it as the mapping's failure, as it reported an expansion's before). */
+    /** The pieces, and the model error a mapping's expansion raised writing them, by its mapping (the compile route
+     *  reports it as the mapping's failure, as it reported an expansion's). */
     public record Pieces(List<FunctionDefinition> functions, Map<String, RuntimeException> walls) {
         public Pieces {
             functions = List.copyOf(functions);
@@ -63,41 +65,32 @@ public final class MappingCodeInPlace {
         }
     }
 
-    /** Every piece of {@code model}, mappings in ingest order, then every database's filters. */
-    public static Pieces of(ModelBuilder model) {
+    /** Every piece of {@code model}'s own mappings, in element order, then of its own databases' filters; the
+     *  elements {@code platform} names are the boot layer's, never the module's. */
+    public static Pieces of(ModelBuilder model, java.util.function.Predicate<String> platform) {
         List<FunctionDefinition> out = new ArrayList<>();
         Map<String, RuntimeException> walls = new LinkedHashMap<>();
-        Map<String, MappingExpansion> waiting = new HashMap<>();
-        model.waitingExpansions().forEach(x -> waiting.put(x.mappingFqn(), x));
-        Set<String> modelFunctions = new HashSet<>();
-        model.functionsSoFar().forEach(f -> modelFunctions.add(f.qualifiedName()));
-        model.legacyMappings().forEach(md -> {
-            List<ClassMapping> typed = setsToType(md, model, modelFunctions);
-            if (typed.isEmpty()) {
-                return;
+        for (MappingExpansion x : model.records()) {
+            if (platform.test(x.mappingFqn())) {
+                continue;
             }
-            List<FunctionDefinition> functions = functionsOf(md.qualifiedName(), waiting, model, walls);
-            if (functions == null) {
-                return;
+            MappingExpansion.Checked checked = x.check();
+            out.addAll(checked.functions());
+            if (checked.failure() != null) {
+                walls.put(x.mappingFqn(), checked.failure());
             }
-            Map<String, FunctionDefinition> byName = new HashMap<>();
-            functions.forEach(f -> byName.put(f.qualifiedName(), f));
-            Map<String, Integer> setsPerClass = new HashMap<>();
-            md.classMappings().forEach(cm -> setsPerClass.merge(cm.className(), 1, Integer::sum));
-            for (ClassMapping cm : typed) {
-                FunctionDefinition f = byName.get(SynthFqn.mappingClassSet(md.qualifiedName(), cm.className(),
-                        ResolvedMapping.idOf(cm)));
-                if (f == null && setsPerClass.getOrDefault(cm.className(), 0) == 1) {
-                    f = byName.get(SynthFqn.mappingClass(md.qualifiedName(), cm.className()));
-                }
-                // none: the expansion refused the set (a gap), refused when a query needs it
-                if (f != null) {
-                    out.add(f);
-                }
-            }
-        });
+        }
+        // a filter a set reads is typed in that set's function, where its error is found as it always was; one no
+        // set reads, in its store
+        Set<String> read = filtersSetsRead(model);
         model.databases().forEach(db -> {
+            if (platform.test(db.qualifiedName())) {
+                return;
+            }
             for (DatabaseDefinition.FilterDefinition fd : db.filters()) {
+                if (read.contains(db.qualifiedName() + "." + fd.name())) {
+                    continue;
+                }
                 FunctionDefinition f = filterPiece(db.qualifiedName(), fd, model);
                 if (f != null) {
                     out.add(f);
@@ -107,135 +100,101 @@ public final class MappingCodeInPlace {
         return new Pieces(out, walls);
     }
 
-    /** The sets of {@code md} whose code the compile check types: an M2M set with a {@code ~src} (one without has no
-     *  source to type against, a gap of the expansion's); a relational set with a formula none of whose calls is to a
-     *  function nothing defines, or with a property mapped to what its kind cannot hold (a class-typed property to a
-     *  column, a primitive one to a join with no column at its end: the user's ruling of 2026-12-17, register
-     *  relational-mapping-type-at-compile; the typer's verdict, in its words, on the compile route alone). */
-    private static List<ClassMapping> setsToType(LegacyMappingDefinition md, ModelBuilder model,
-            Set<String> modelFunctions) {
-        List<ClassMapping> out = new ArrayList<>();
-        for (ClassMapping cm : md.classMappings()) {
-            switch (cm) {
-                case ClassMapping.Pure p -> {
-                    if (p.sourceClass() != null) {
-                        out.add(cm);
-                    }
+    /** The filters the model's relational sets read, as {@code db.name}: a set's {@code ~filter}'s, directly or at
+     *  the end of a join chain; a filter named without its database, in each database the set may mean. */
+    private static Set<String> filtersSetsRead(ModelBuilder model) {
+        Set<String> out = new HashSet<>();
+        model.legacyMappings().forEach(md -> {
+            for (ClassMapping cm : md.classMappings()) {
+                if (!(cm instanceof ClassMapping.Relational r) || r.filter() == null) {
+                    continue;
                 }
-                case ClassMapping.Relational r -> {
-                    List<RelationalOperation> formulas = new ArrayList<>();
-                    collectFormulas(r.propertyMappings(), formulas);
-                    boolean formulasTyped = !formulas.isEmpty()
-                            && formulas.stream().noneMatch(op -> callsUnknownFunction(op, modelFunctions));
-                    if (formulasTyped || mapsAKindItCannotHold(r.propertyMappings(), r.className(), model)) {
-                        out.add(cm);
-                    }
+                List<String> databases = new ArrayList<>();
+                if (r.mainTable() != null) {
+                    databases.add(r.mainTable().database());
                 }
-                default -> {
+                com.legend.model.FilterPointer pointer = switch (r.filter()) {
+                    case com.legend.model.FilterMapping.Direct d -> d.filter();
+                    case com.legend.model.FilterMapping.JoinMediated j -> {
+                        if (j.sourceDb() != null) {
+                            databases.add(j.sourceDb());
+                        }
+                        j.joins().forEach(hop -> {
+                            if (hop.databaseName() != null) {
+                                databases.add(hop.databaseName());
+                            }
+                        });
+                        yield j.filter();
+                    }
+                };
+                switch (pointer) {
+                    case com.legend.model.FilterPointer.Cross c -> out.add(c.db() + "." + c.name());
+                    case com.legend.model.FilterPointer.Local l -> databases.forEach(db -> out.add(db + "." + l.name()));
                 }
             }
-        }
+        });
         return out;
     }
 
-    /** The formulas among {@code pms}, an embedded block's own included. */
-    private static void collectFormulas(List<PropertyMapping> pms, List<RelationalOperation> out) {
-        for (PropertyMapping pm : pms) {
-            switch (pm) {
-                case PropertyMapping.Expression e -> out.add(e.expression());
-                case PropertyMapping.EnumeratedExpression e -> out.add(e.expression());
-                case PropertyMapping.Embedded e -> collectFormulas(e.propertyMappings(), out);
-                case PropertyMapping.OtherwiseEmbedded e -> collectFormulas(e.embedded(), out);
-                default -> {
-                }
-            }
-        }
-    }
-
-    /** Whether a property of {@code pms} is mapped to what its kind cannot hold: a class-typed one to a column, a
-     *  primitive or enumeration one to a join with no column at its end; an embedded block's own, under its
-     *  property's class. Kinds as the typer classifies them (TypeClassifier.findType: the m3 Enum metaclass in a value
-     *  position is an enumeration's value, never a class, as the platform's own system-table mappings read it). */
-    static boolean mapsAKindItCannotHold(List<PropertyMapping> pms, String owner, ModelBuilder model) {
-        com.legend.model.ClassDefinition oc = MissProbe.knownMiss(model.knowledge().hierarchyClass(owner));
-        if (oc == null) {
-            return false;
-        }
-        for (PropertyMapping pm : pms) {
-            if (!(model.knowledge().propertyType(oc, pm.propertyName()) instanceof TypeExpression.NameRef nr)) {
-                continue;
-            }
-            boolean classTyped = model.knowledge().hierarchyClass(nr.name()).isPresent()
-                    && !nr.name().equals(com.legend.compiler.spec.InferenceKernel.ENUM_METACLASS_FQN);
-            boolean cannotHold = switch (pm) {
-                case PropertyMapping.Column c -> classTyped;
-                case PropertyMapping.Join j -> !classTyped;
-                case PropertyMapping.Embedded e -> classTyped
-                        && mapsAKindItCannotHold(e.propertyMappings(), nr.name(), model);
-                default -> false;
-            };
-            if (cannotHold) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** Whether {@code op} calls a function nothing defines, as the typer finds none: no engine dyna function of the
-     *  name (the translator's {@link DynaFn} registry), no native at any of the name's tiers, no function of the
-     *  model so named. */
-    static boolean callsUnknownFunction(RelationalOperation op, Set<String> modelFunctions) {
-        return switch (op) {
-            case RelationalOperation.FunctionCall fc -> (DynaFn.of(fc.name()).isEmpty()
-                    && BareNames.catalogTiered(fc.name()).stream().allMatch(tier -> tier.getValue().isEmpty())
-                    && !modelFunctions.contains(fc.name()))
-                    || fc.args().stream().anyMatch(a -> callsUnknownFunction(a, modelFunctions));
-            case RelationalOperation.Comparison c -> callsUnknownFunction(c.left(), modelFunctions)
-                    || callsUnknownFunction(c.right(), modelFunctions);
-            case RelationalOperation.BooleanOp b -> callsUnknownFunction(b.left(), modelFunctions)
-                    || callsUnknownFunction(b.right(), modelFunctions);
-            case RelationalOperation.IsNull n -> callsUnknownFunction(n.operand(), modelFunctions);
-            case RelationalOperation.IsNotNull n -> callsUnknownFunction(n.operand(), modelFunctions);
-            case RelationalOperation.Group g -> callsUnknownFunction(g.inner(), modelFunctions);
-            case RelationalOperation.ArrayLiteral a -> a.elements().stream()
-                    .anyMatch(e -> callsUnknownFunction(e, modelFunctions));
-            case RelationalOperation.Lambda l -> callsUnknownFunction(l.body(), modelFunctions);
-            case RelationalOperation.JoinNavigation j -> j.terminal() != null
-                    && callsUnknownFunction(j.terminal(), modelFunctions);
-            default -> false;
+    /**
+     * Whether {@code cm}'s function holds code the typer can refuse, the check types it. An M2M set's transforms are
+     * the user's Pure, and a set of a relation function reads that relation's columns by name: always. A union's or
+     * an inheritance's function composes its members' functions, each a set the check types or leaves out on its own:
+     * never. A relational set: unless every property is a column of its own table (no view) read as a platform
+     * primitive, and the set has no filter, group, distinct, aggregation, source URL or routing to another set --
+     * then its function reads each column converted to its property's type ({@code DeclaredCoercions}) and holds
+     * nothing the typer can refuse.
+     */
+    static boolean carriesCode(ClassMapping cm, ModelBuilder model) {
+        return switch (cm) {
+            case ClassMapping.Pure p -> true;
+            case ClassMapping.RelationFunction f -> true;
+            case ClassMapping.Union u -> false;
+            case ClassMapping.Inheritance i -> false;
+            case ClassMapping.Relational r -> !columnsAlone(r, model);
         };
     }
 
-    /** {@code mappingFqn}'s functions as its expansion writes them: from a run that indexes nothing while it waits,
-     *  else those an earlier lookup indexed; null where its expansion refused it whole (a gap) or raised (a wall). */
-    private static @com.legend.base.Nullable List<FunctionDefinition> functionsOf(String mappingFqn,
-            Map<String, MappingExpansion> waiting, ModelBuilder model, Map<String, RuntimeException> walls) {
-        MappingExpansion x = waiting.get(mappingFqn);
-        if (x == null) {
-            List<FunctionDefinition> indexed = new ArrayList<>();
-            model.functionsSoFar().forEach(f -> {
-                if (f instanceof FunctionDefinition fd && fd.synthesizedFrom() != null
-                        && fd.synthesizedFrom().hat() == SynthHat.CLASS
-                        && fd.synthesizedFrom().ownerFqn().equals(mappingFqn)) {
-                    indexed.add(fd);
-                }
-            });
-            return indexed;
+    private static boolean columnsAlone(ClassMapping.Relational r, ModelBuilder model) {
+        LegacyMappingDefinition.TableReference main = r.mainTable();
+        if (main == null || r.filter() != null || r.distinct() || !r.groupBy().isEmpty() || r.aggregation() != null
+                || r.sourceUrl() != null || !r.propertyTargetSets().isEmpty()
+                || model.findView(main.database(), MappingNormalizer.canonicalTable(main.table())).isPresent()) {
+            return false;
         }
-        try {
-            return x.expand().functions();
-        } catch (NotImplementedException gap) {
-            // a gap of lite's: the mapping is refused when a query needs it, and fails no compile
-            return null;
-        } catch (LegendCompileException e) {
-            walls.put(mappingFqn, e);
-            return null;
+        String table = MappingNormalizer.canonicalTable(main.table());
+        for (PropertyMapping pm : r.propertyMappings()) {
+            boolean column = switch (pm) {
+                case PropertyMapping.Column c -> c.database().equals(main.database())
+                        && MappingNormalizer.canonicalTable(c.table()).equals(table)
+                        && platformPrimitive(c.propertyName(), r.className(), model);
+                case PropertyMapping.EnumeratedColumn e -> false;
+                case PropertyMapping.EnumeratedExpression e -> false;
+                case PropertyMapping.Join j -> false;
+                case PropertyMapping.JoinTerminalColumn j -> false;
+                case PropertyMapping.Expression e -> false;
+                case PropertyMapping.Embedded e -> false;
+                case PropertyMapping.InlineEmbedded e -> false;
+                case PropertyMapping.OtherwiseEmbedded e -> false;
+                case PropertyMapping.LocalProperty l -> false;
+            };
+            if (!column) {
+                return false;
+            }
         }
+        return true;
+    }
+
+    /** Whether {@code owner}'s {@code property} is declared a platform primitive (not a class, an enumeration or a
+     *  primitive the user declared), as the expansion reads it. */
+    private static boolean platformPrimitive(String property, String owner, ModelBuilder model) {
+        String kind = DeclaredCoercions.declaredPlatformKind(property, owner, model);
+        return kind != null && MappingNormalizer.PRIMITIVE_TYPE_NAMES.contains(kind);
     }
 
     /** {@code fd}'s condition over its table's row, {@code tableReference(db, T)->filter(row | cond)}, where it reads
      *  one table of {@code db}'s own, by columns alone; null otherwise (a join, a view, more than one table: typed
-     *  where a set reads it). */
+     *  where a set reads it), and where lite cannot translate it yet (a gap, refused where a set's query needs it). */
     private static @com.legend.base.Nullable FunctionDefinition filterPiece(String dbFqn,
             DatabaseDefinition.FilterDefinition fd, ModelBuilder model) {
         Set<String> tables = new HashSet<>();
@@ -249,8 +208,13 @@ public final class MappingCodeInPlace {
         Variable row = new Variable("row");
         Map<String, ValueSpecification> scope = new LinkedHashMap<>();
         scope.put(tables.iterator().next(), row);
-        ValueSpecification cond = RelOpTranslator.translate(fd.condition(), scope, null, row,
-                RelOpTranslator.PipelineView.NONE);
+        ValueSpecification cond;
+        try {
+            cond = RelOpTranslator.translate(fd.condition(), scope, null, row, RelOpTranslator.PipelineView.NONE);
+        } catch (NotImplementedException gap) {
+            // a dyna function lite cannot translate yet: refused where a set's query needs the filter
+            return null;
+        }
         ValueSpecification body = Calls.platform("filter", List.of(
                 Calls.platform("tableReference", List.of(new PackageableElementPtr(dbFqn), new CString(table))),
                 new LambdaFunction(List.of(row), List.of(cond))));

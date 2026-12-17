@@ -204,6 +204,8 @@ public final class PureModelContext implements ModelContext {
         // the mappings whose expansion waits for the first lookup that needs it (the normalizer on demand,
         // docs/designs/2026-12-16-normalizer-on-demand.md): the index runs each at most once
         index.addExpansions(normalized.expansions());
+        // and every mapping's, run or waiting, for the compile route's check in place to read its code from
+        index.addRecords(normalized.records());
         // the pre-Door-1 mapping surfaces ride as an ANALYSIS archive
         // (static lineage #44) — F+ compilation never reads them
         normalized.legacySurfaces().values()

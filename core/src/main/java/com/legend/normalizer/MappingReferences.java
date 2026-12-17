@@ -157,11 +157,6 @@ final class MappingReferences {
                 + "' has non-class type — cannot embed";
     }
 
-    static String m2mUnmappedClass(String property, String owner, String target, String mapping) {
-        return "M2M class-typed property '" + property + "' on '" + owner + "' targets unmapped class '" + target
-                + "'; map '" + target + "' or use Embedded. Mapping=" + mapping;
-    }
-
     static String m2mUndeclaredBinding(String property, String owner, String mapping) {
         return "M2M PropertyBinding '" + property + "' is not declared on class '" + owner + "'; mapping=" + mapping;
     }
@@ -226,7 +221,7 @@ final class MappingReferences {
                     }
                 }
             }
-            case ClassMapping.Pure pcm -> m2m(pcm, md, model, mapped);
+            case ClassMapping.Pure pcm -> m2m(pcm, md, model);
             case ClassMapping.Union u -> union(u, md, model);
             case ClassMapping.Inheritance ih -> inheritance(ih, md, model, mapped);
             case ClassMapping.RelationFunction rf ->
@@ -315,7 +310,7 @@ final class MappingReferences {
 
     /** MappingNormalizer.synthM2M's binding walk, up to the first binding it cannot expand yet (a local colliding
      *  with a declared property, an explosion, an enumeration transformer); no {@code ~src} expands nothing. */
-    private static void m2m(ClassMapping.Pure pcm, ResolvedMapping md, ModelBuilder model, Set<String> mapped) {
+    private static void m2m(ClassMapping.Pure pcm, ResolvedMapping md, ModelBuilder model) {
         if (pcm.sourceClass() == null) {
             return;
         }
@@ -336,11 +331,11 @@ final class MappingReferences {
             if (undeclared != null) {
                 throw refused(undeclared);
             }
-            String target = MappingNormalizer.m2mTargetClass(pb, tgt, model);
-            if (target != null && !mapped.contains(target)) {
-                throw refused(m2mUnmappedClass(pb.propertyName(),
-                        java.util.Objects.requireNonNull(tgt).qualifiedName(), target, md.qualifiedName()));
-            }
+            // a class-typed property whose class no set maps is no name to check: the value passes through as
+            // written, and the typer checks its type against the property's where the set's code is typed (the
+            // check in place, step 2b: the source's object of the property's own class passes, as legend-engine
+            // passes it; a value of another type is refused there, as legend-engine refuses it -- register
+            // m2m-passthrough-refused-at-build)
         }
     }
 

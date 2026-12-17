@@ -46,4 +46,23 @@ public interface MappingExpansion {
             functions = List.copyOf(functions);
         }
     }
+
+    /**
+     * The mapping's code for the compile route to type (the check in place, the normalizer on demand's step 2b,
+     * {@code docs/designs/2026-12-16-normalizer-on-demand.md}): the functions {@link #expand} writes for the sets whose
+     * code the typer can refuse, and for the associations, written as it writes them, for the check alone -- never
+     * indexed, and expanding nothing. A set whose every property is a column of its own table read as a platform
+     * primitive is left out: its function holds no code the typer can refuse ({@code normalizer.MappingCodeInPlace}),
+     * as a union's or an inheritance's, which compose their members, checked as sets of their own. A set or an
+     * association lite cannot expand yet is left out too: a gap, refused when a query needs it.
+     */
+    Checked check();
+
+    /** What the check reads: the functions to type, and the model error writing them raised, if one did (the
+     *  expansion's first, as a strict build's expansion raises it). */
+    record Checked(List<FunctionDefinition> functions, @com.legend.base.Nullable RuntimeException failure) {
+        public Checked {
+            functions = List.copyOf(functions);
+        }
+    }
 }

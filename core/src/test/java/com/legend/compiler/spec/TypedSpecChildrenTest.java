@@ -445,6 +445,11 @@ class TypedSpecChildrenTest {
                     (com.legend.compiler.element.TypedFunction) dummy(com.legend.compiler.element.TypedFunction.class,
                             null), 1);
         }
+        if (type == RuntimeException.class) {
+            // TypedRefusal.error (the normalizer on demand, step 2b, 2026-12-17): the typer's refusal of a mapping's
+            // property, raised where a query reads it -- a value, not a typed child
+            return new com.legend.error.TypeInferenceException("refused");
+        }
         throw new IllegalStateException("TypedSpecChildrenTest needs a dummy rule for "
                 + type.getName() + " — add one when introducing new node component types");
     }

@@ -9,6 +9,7 @@ import com.legend.compiler.element.ModelContext;
 import com.legend.compiler.element.TypedFunction;
 import com.legend.compiler.element.TypedParameter;
 import com.legend.compiler.spec.typed.TypedLet;
+import com.legend.compiler.spec.typed.TypedRefusal;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedUserCall;
 import com.legend.protocol.spec.ValueSpecification;
@@ -141,6 +142,13 @@ public final class SpecCompiler {
         // inside a function's and a mapping's code, the edition program's step 4, 2026-11-26): the function's compile
         // error, raised here, once its body is typed whole -- never where the comparison is typed
         CrossTypeComparisons.refuse(cf.body());
+        // a set function's refused properties (typed.TypedRefusal, left where they are, at use): each error in the
+        // function's frame, the words its whole body's error had
+        List<TypedSpec> framed = TypedRefusal.reframed(cf.body(), e -> e instanceof TypeInferenceException tie
+                ? new TypeInferenceException(frameOf(fn), tie) : e);
+        if (framed != cf.body()) {
+            cf = new CompiledFunction(fn, framed);
+        }
         memo.put(fn, cf);
         return cf;
     }
@@ -245,7 +253,7 @@ public final class SpecCompiler {
         // generated-FQN convention; '$' cannot appear in user pure
         // identifiers) constructs partial instances by design
         if (fn.qualifiedName().contains("$class$")) {
-            scope = scope.withLenientNew();
+            scope = scope.withSetFunction();
         }
         // a property's default value: legend-pure checks a default's type and multiplicity alone (PropertyValidator),
         // never its new instances' required properties (NewValidator), and the engine checks none -- the engine's own

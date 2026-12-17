@@ -123,6 +123,14 @@ final class OurResolutions {
                 CompiledFunction compiled;
                 try {
                     compiled = specs.compile(fn);
+                    // a set function's property the typer refused stands in its place, refused at use (the normalizer
+                    // on demand, step 2b, 2026-12-17): its body is typed but for that property, so it fails here as
+                    // it failed whole before
+                    List<com.legend.compiler.spec.typed.TypedRefusal> refused =
+                            com.legend.compiler.spec.typed.TypedRefusal.in(compiled.body());
+                    if (!refused.isEmpty()) {
+                        throw refused.get(0).error();
+                    }
                 } catch (RuntimeException | StackOverflowError e) {
                     String id = idOf(fn).isEmpty() ? fqn : idOf(fn);
                     failed.add(id);
