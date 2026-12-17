@@ -1,9 +1,9 @@
 # The ledger's least sure rows (2026-12-17)
 
-`ledger.tsv` beside this file: 481 rows, the staged index of `claude/deephaven-3-browser` against `origin/main`
-(1fa8e0fbf). `also` on an added file is my extension: one new file serving two packages, or holding a questioned thing.
-Outside the 481: the landing plan (`docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md`) and this folder are untracked, so they
-have no row yet; fifteen files had unstaged edits when this was written, and the ledger reads the index alone.
+`ledger.tsv` beside this file: one row for each of the 485 files `claude/deephaven-3-browser` has and `main`
+(1fa8e0fbf) has not, as of the merge of 2026-12-17; `check.py` fails on a file with no row. `also` names a second
+package a file serves, or a questioned thing it holds (on an added file too). Modified files were assigned by reading
+their differences; most added files by their path, header comment and imports.
 
 ## Rows that could go another way
 

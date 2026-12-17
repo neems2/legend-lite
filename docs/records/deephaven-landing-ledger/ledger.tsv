@@ -340,6 +340,7 @@ depot-server/src/main/java/com/legend/depot/ArtifactSource.java	M	1	p1-depot		re
 docs/AUDITS.md	M	docs	docs		an index row for the single-user audit
 docs/DATACUBE_ENGINE_AND_DEEPHAVEN_PLAN_2026_11_17.md	A	docs	docs		
 docs/DEEPHAVEN_END_TO_END_PLAN_2026_12_10.md	A	docs	docs		
+docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md	A	docs	docs		the landing plan of record
 docs/DEEPHAVEN_PLAN_2026_10_22.md	A	docs	docs		
 docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md	A	docs	docs		
 docs/DEEPHAVEN_SINGLE_USER_AUDIT_2026_10_24.md	A	docs	docs		
@@ -362,6 +363,9 @@ docs/dialect-capability/functions.md	M	generated	generated		regenerated: the Dee
 docs/dialect-capability/matrix.tsv	M	generated	generated		regenerated: the Deephaven column (p2-dialect) and ema's rows (p1-ema)
 docs/records/deephaven-handoff-2026-12-17.md	A	docs	docs		
 docs/records/deephaven-landing-inventory-2026-12-10.md	A	docs	docs		
+docs/records/deephaven-landing-ledger/UNSURE.md	A	docs	docs		the ledger's least sure rows
+docs/records/deephaven-landing-ledger/check.py	A	docs	docs		the ledger's check: a file of the difference with no row fails
+docs/records/deephaven-landing-ledger/ledger.tsv	A	docs	docs		this ledger
 docs/register/S48.md	M	2	p2-dialect	p1-connections	the row gains the Deephaven type and PreSharedKey
 docs/register/batch-milestoned-columns.md	A	1	p1-ingest		
 docs/register/batch-milestoned-digest.md	A	1	p1-ingest		

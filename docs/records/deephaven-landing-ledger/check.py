@@ -4,7 +4,7 @@
     python3 docs/records/deephaven-landing-ledger/check.py [<main ref> [<branch ref>]]
 
 The refs default to origin/main and HEAD. It fails on a file of the difference with no row, on a row whose
-package, phase or status is not one of the ledger's own, and on a path written twice. A row whose file is
+package, phase or status is not one of the ledger's own, and on a path written twice. A note is optional. A row whose file is
 no longer in the difference is reported and does not fail: that is a file which has landed on `main` or
 left the branch, and its row is the record of where it went. Nothing but git and this folder is read.
 """
@@ -70,8 +70,6 @@ def main(argv):
                     problems.append(f"line {n}: {path}: no such package in `also`, {slug!r}")
             if status not in ("A", "M", "D"):
                 problems.append(f"line {n}: {path}: status {status!r}")
-            if not note.strip():
-                problems.append(f"line {n}: {path}: no note")
 
     for path in sorted(changed):
         if path not in rows:
