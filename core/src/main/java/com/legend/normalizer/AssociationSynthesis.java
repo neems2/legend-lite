@@ -60,9 +60,8 @@ final class AssociationSynthesis {
         // top-level normalization injects — hoisting an included owner
         // set into this definition when needed (the hoisted copy shadows
         // the included one for this mapping's synthesis).
-        List<LegacyMappingDefinition> closure = new ArrayList<>();
-        closure.add(md);
-        closure.addAll(MappingClosures.of(model).closure(md.qualifiedName()).mappings());
+        // the closure the record checks first (MappingReferences.viewInputs): one walk for both
+        List<LegacyMappingDefinition> closure = pp.closure();
         List<AssociationMapping.Relational> rels = new ArrayList<>();
         for (LegacyMappingDefinition m : closure) {
             for (AssociationMapping am : m.associationMappings()) {
@@ -728,8 +727,10 @@ final class AssociationSynthesis {
                                     .OtherwiseEmbedded)) {
                         continue;
                     }
-                    ClassDefinition owner =
-                            model.knowledge().hierarchyClass(rcm.className()).orElseThrow(() -> new IllegalStateException("F7.8: class unresolved at AssociationSynthesis#1 (this default NEVER fired on the corpus census; a miss here is a real model gap): " + rcm.className()));
+                    // the record refuses an embedded block's unknown owner class first (MappingReferences.viewInputs)
+                    ClassDefinition owner = model.knowledge().hierarchyClass(rcm.className()).orElseThrow(() ->
+                            MappingReferences.missedByRecord(MappingReferences.embeddedUnknownOwner(
+                                    pm.propertyName(), rcm.className(), m.qualifiedName())));
                     TypeExpression pt = owner == null ? null
                             : model.knowledge().propertyType(owner, pm.propertyName());
                     if (pt instanceof TypeExpression.NameRef nr

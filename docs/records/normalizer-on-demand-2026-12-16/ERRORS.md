@@ -115,12 +115,14 @@ by per-end injection", which is a bug, not a model error.
   - `ModelBuilder.viewMainTable`: a join condition naming a malformed view, in a tolerant build. A strict build stops at
     the view's lift first.
   - A walled view's error, rethrown by `LiftedViews.body` when a set reads the view, in a tolerant build.
-- A bug assertion a user's text reaches, kept an internal error as the census rules for the F7.8 assertions:
-  `AssociationSynthesis#1` (`injectMultiHopAssociationPMs`), an included mapping's association mapping naming an
-  association the model lacks. A strict build rejects the included mapping's own error first ("Can't find
-  association"): the record runs once every mapping is pre-passed. A module build walls the included mapping, then
-  fails on the including one, as on `main`: now in the record, which reads the expansion's view, not in the
-  expansion.
+- The expansion's view's two assertions a user's text reached, both `AssociationSynthesis#1`, now the record's
+  refusals (PR #330, the user's follow-up to PR #323, and its audit): the view's injection reads the association
+  mappings of the include closure, asserting each relational one's association exists, and, anchoring an
+  association's end, the class of every relational set of the closure with an embedded block. Each is its own
+  mapping's error ("Can't find association", "Embedded PM ... but owner class unknown"), and the record refuses it,
+  in those words, before the injection runs (`MappingReferences.viewInputs`, over the closure the injection reads).
+  A strict build rejects an include's own error first, as before; a module build walls the including mapping, where
+  the assertion failed the whole build, as on `main`.
 
 ## The answers this predicts will move in step 1
 
