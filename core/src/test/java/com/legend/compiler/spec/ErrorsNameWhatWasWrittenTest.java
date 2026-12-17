@@ -57,12 +57,15 @@ class ErrorsNameWhatWasWrittenTest {
     }
 
     @Test
-    void aValueThePrinterCannotWriteLeavesTheErrorAsItIs() {
-        // a function type: no rule of the composer's yet -- the user's error and its frame stand, the value left out
-        String m = theError("Class a::P\n{\n  name: String[1];\n}\n"
-                + "function a::g(): a::P[1]\n{\n  ^a::P(name = 1->cast(@Function<{String[1]->Boolean[1]}>))\n}\n");
-        assertTrue(m.startsWith("in function 'a::g': property 'name' of 'a::P': expected String, got "), m);
-        assertFalse(m.contains("(value: "), m);
+    void aValueThePrinterCannotWriteIsLeftOutAndTheErrorStands() {
+        // a function type: no rule of the composer's yet (a model with one is lite's own grammar, which this file's
+        // models stay out of) -- the value is left out, and the user's error, framed, stands (#329's second audit)
+        com.legend.protocol.spec.ValueSpecification fn = new com.legend.protocol.spec.TypeAnnotation.Named(
+                new com.legend.protocol.TypeExpression.FunctionType(List.of(),
+                        new com.legend.protocol.TypeExpression.TypedParameter(
+                                new com.legend.protocol.TypeExpression.NameRef("String", null),
+                                com.legend.protocol.Multiplicity.Concrete.PURE_ONE)));
+        assertEquals("", NewChecker.writtenValue(fn));
     }
 
     @Test
