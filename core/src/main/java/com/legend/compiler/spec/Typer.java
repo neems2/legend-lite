@@ -106,6 +106,23 @@ final class Typer {
     /** The legacy TDS desugars, tried before the core dispatch (plan W1.6: moved out whole). */
     private final TdsDesugars desugars;
 
+    /** Each table's facts, read from the store once per type-checker, by the database and the name the reference
+     *  resolved to ({@link TableReferenceChecker}; the typer's hotspots design, 2026-12-16, approach 4): a table read
+     *  in many places is looked up once. Bound to this checker's model, as {@code SpecCompiler}'s memo is. */
+    private final java.util.Map<List<String>, TableReferenceChecker.TableFacts> tableFacts = new java.util.HashMap<>();
+
+    /** The facts of the table {@code name} of {@code db}, read once ({@link #tableFacts}). */
+    java.util.Optional<TableReferenceChecker.TableFacts> tableFacts(String db, String name) {
+        List<String> key = List.of(db, name);
+        TableReferenceChecker.TableFacts known = tableFacts.get(key);
+        if (known != null) {
+            return java.util.Optional.of(known);
+        }
+        java.util.Optional<TableReferenceChecker.TableFacts> read = TableReferenceChecker.TableFacts.read(ctx, db, name);
+        read.ifPresent(f -> tableFacts.put(key, f));
+        return read;
+    }
+
     /** The overload machinery: the generic application rule and candidate ranking (plan W1.6: moved out whole). */
     private final Overloads overloads;
     /** The arguments of the generic calls being inlined, each by its own node, as their calls typed them. */
