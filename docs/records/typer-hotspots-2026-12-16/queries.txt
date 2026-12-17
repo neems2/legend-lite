@@ -1,0 +1,6 @@
+|1
+|core_party::LegalEntity.all()->project(~[entityId: x|$x.entityId, legalName: x|$x.legalName])
+|core_party::LegalEntity.all()->filter(x|$x.isActive && $x.legalName->startsWith('A'))->project(~[entityId: x|$x.entityId, legalName: x|$x.legalName, dissolved: x|$x.isDissolved()])
+|core_party::EntityIdentifier.all()->filter(i|$i.scheme.isGlobal && $i.identifiedEntity.isActive)->project(~[id: i|$i.identifierValue, scheme: i|$i.scheme.schemeName, entity: i|$i.identifiedEntity.legalName])->filter(r|$r.scheme != 'LEI')->sort(~id->ascending())->limit(100)
+|core_party::LegalEntity.all()->project(~[cat: x|$x.entityCategory, active: x|$x.isActive])->groupBy(~cat, ~n:x|$x.active:y|$y->count())->sort(~n->descending())
+|core_party::LegalEntity.all()->graphFetch(#{core_party::LegalEntity{entityId,legalName,identifiers{identifierValue,schemeCode}}}#)->serialize(#{core_party::LegalEntity{entityId,legalName,identifiers{identifierValue,schemeCode}}}#)
