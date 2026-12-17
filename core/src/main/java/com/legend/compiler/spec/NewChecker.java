@@ -24,14 +24,15 @@ final class NewChecker {
     }
 
     /** The value an error names, as Pure text (the typer's hotspots design, 2026-12-16: until then its Java records'
-     *  text, {@code AppliedFunction[function=...]}), at most 400 characters; nothing where Pure's grammar has no text
-     *  for a node of it ({@code PureComposer} refuses a new-instance cast and a bare multiplicity or wildcard), the
-     *  property and its class already naming the place. */
+     *  text, {@code AppliedFunction[function=...]}), at most 400 characters; left out where Pure's grammar has no text
+     *  for a node of it ({@link com.legend.protocol.PureComposer.NoText}: a node upstream writes none for, a literal
+     *  never written), the property and its class already naming the place. A gap of the composer is never left out:
+     *  it is refused, to be fixed there. */
     static String writtenValue(com.legend.protocol.spec.ValueSpecification value) {
         String v;
         try {
             v = com.legend.protocol.PureComposer.valueSpecification(value, com.legend.protocol.PureComposer.Style.STANDARD);
-        } catch (IllegalArgumentException noText) {
+        } catch (com.legend.protocol.PureComposer.NoText noText) {
             return "";
         }
         return " (value: " + (v.length() > 400 ? v.substring(0, 400) : v) + ")";
