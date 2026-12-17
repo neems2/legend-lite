@@ -1,4 +1,5 @@
 path	status	phase	package	also	note
+.github/workflows/gates-run.yml	M	2	p2-lanes		the `deephaven` lane's row in the workflow's lane table
 MODULE.bazel	M	2	p2-lanes	p2-wire	the embedded Deephaven 43.1 server fetch and the pinned protocol jar
 compatibility/test-runner/BUILD.bazel	M	2	p2-lanes		the stress_deephaven binary
 compatibility/test-runner/src/test/java/com/legend/PlanTypesAreDataTest.java	M	1	p1-connections	p2-dialect	PreSharedKey's vault reference and the Deephaven spec's host as plan data
@@ -469,10 +470,12 @@ spec/src/test/java/com/legend/generators/CatalogUpstreamDiffTest.java	M	1	p1-ema
 spec/src/test/resources/com/legend/generators/ratchets.tsv	M	generated	generated	p1-ema	spec's measurements: one more intrinsic (ema)
 testing/src/main/java/com/legend/testing/EmbeddedDeephaven.java	A	2	p2-lanes		
 tools/browser/pinned-chromium.mjs	M	3	p3-lanes		launchServer, for the Deephaven desk lane
+tools/ci/BUILD.bazel	M	2	p2-lanes		the `deephaven` lane among the lanes the shard map's test reads
 tools/ci/shards-linux-arm.json	M	generated	generated		regenerated for the branch's new test targets
 tools/ci/shards-macos.json	M	generated	generated		regenerated for the branch's new test targets
 tools/ci/shards-windows.json	M	generated	generated		regenerated for the branch's new test targets
 tools/ci/shards.json	M	generated	generated		regenerated for the branch's new test targets
+tools/ci/shards.py	M	2	p2-lanes		the `deephaven` lane kept whole: one job, the server fetched once a run
 tools/deephaven/BUILD.bazel	A	2	p2-lanes		
 tools/deephaven/deephaven.bzl	A	2	p2-lanes		
 tools/deephaven/extensions.bzl	A	2	p2-lanes		
