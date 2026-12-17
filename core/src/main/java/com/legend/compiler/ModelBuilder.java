@@ -53,8 +53,13 @@ import java.util.stream.Stream;
  * Phase E reads it and writes nothing into it (its products ride the
  * compiled mapping); at the E&rarr;F gate {@link #add(List)} indexes
  * those products and the boot layer's prepared elements. After the gate
- * the instance is read-only and safe to share across threads (the two
- * lazy indexes rebuild on first read after a batch).
+ * a lookup may still write: {@link #findMapping}, a lifted function's
+ * lookup and every listing run a legacy mapping's waiting expansion and
+ * index its products (the normalizer on demand, 2026-12-16), and the two
+ * lazy indexes rebuild on first read after a batch. So an instance is
+ * shared across threads only once expanded whole ({@link #expandAll}, as
+ * the boot and library layers are when built) or under a lock (a held
+ * model's, {@code HeldModels.with}): the fourth audit of PR #323, S1.
  *
  * <h2>Storage layout</h2>
  * Matches engine: every {@link PackageableElement} kind gets its own
