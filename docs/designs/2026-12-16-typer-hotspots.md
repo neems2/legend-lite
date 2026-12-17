@@ -94,6 +94,9 @@ Where that time goes:
      names. It gets a frame for each body the compile route types that is no mapping's: `IN_DERIVED_PROPERTY`
      (property, class), `IN_CONSTRAINT` (constraint, class), `IN_CONSTRAINT_MESSAGE` (constraint, owner), `IN_VIEW`
      (view, store) and `IN_SERVICE_QUERY` (service).
+   - Two errors raised while a query is typed still name a lifted function: the inline path (`[inlined via
+     a::C$prop$d/1]`) and an argument's error in a qualified property's call (`in call to 'a::C$prop$q', argument
+     2`). PR 5 words them from `synthesizedFrom` too.
    - A mapping's functions keep their names until the normalizer's step 2 checks mapping code in place. This program
      adds that code's frames the same way, in PR 5, timed with step 2 (told to the normalizer session, 2026-12-16):
      `IN_PROPERTY_MAPPING` (mapping, set, property), `IN_JOIN` (store, join) and `IN_FILTER` (store, filter).
@@ -149,7 +152,7 @@ Where that time goes:
 | A model's function tables | built at its first typed call over the catalog and every model function | the catalog's once per process; the model's own rows over it, eagerly or when a call asks (pending the user's ruling on approach 3) |
 | A table's facts | read at every `tableReference` | once per table per typer |
 | A compile error's Java stack | captured at every throw | none; compiler bugs keep theirs |
-| An error in a derived property, a constraint or its message, a view, a service's query | names the synthesized function | names what was written and its owner |
+| A body's own error in a derived property, a constraint or its message, a view, a service's query | names the synthesized function | names what was written and its owner (PR 1; a query's inline path and call arguments, PR 5) |
 | A value in an error | Java record text | Pure text |
 
 **Answers move only in error text.** The frames and values of the compile errors change. Each test whose expected text
@@ -173,10 +176,10 @@ changes comes to you in the PR.
   - for approach 3, a one-off run over the corpus models and the benchmark model, recorded: every function's row from
     the layered table equals the whole table's, before the whole-table build is deleted.
 - **Guards:**
-  - PR 1: no compile error's message contains a synthesized name (`$prop$`, `$constraint$`, `$constraintMsg$`,
+  - PR 1: no body's compile error contains a synthesized name (`$prop$`, `$constraint$`, `$constraintMsg$`,
     `$view$`, `$query`) or a record dump (`AppliedFunction[`), over a probe model of each kind, and a compile error has
     no stack trace (`ErrorsNameWhatWasWrittenTest`);
-  - PR 5 adds `$class$` and `$assoc$`, with their frames.
+  - PR 5 adds `$class$` and `$assoc$`, with their frames, and a query's inline path and call arguments.
 - **Timings:** the routes and the typer's kinds, on the JVM (one process each, alternating, with `-Xlog:gc`) and in wasm
   (paired in one Node process). The expected results:
   - on the body typing in wasm, about 148 ms falls to about 100 ms;
@@ -192,4 +195,4 @@ PR's head, so PRs 1 and 2 merge `main` once it has landed. Five PRs:
 2. a table's facts (approach 4), now;
 3. the joins' placement, after #323 lands;
 4. the tables and the trims (approach 3 and 5), after #323 lands and the user rules on them, measured then;
-5. the mapping code's frames, with the normalizer's step 2.
+5. the mapping code's frames, with the normalizer's step 2, and a query's inline path and call arguments.
