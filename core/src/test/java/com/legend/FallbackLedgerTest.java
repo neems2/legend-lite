@@ -58,10 +58,6 @@ class FallbackLedgerTest {
             Map.entry("ImplicitInheritance.java", 1),
             Map.entry("JoinChainEmission.java", 4),
             Map.entry("M2mRouteGuards.java", 1),
-            // 2026-12-17, the normalizer on demand, step 2b (the check in place): a set whose class the record
-            // refused has no property kinds to check (MappingCodeInPlace.mapsAKindItCannotHold); the record's refusal
-            // is the answer
-            Map.entry("MappingCodeInPlace.java", 1),
             Map.entry("MappingNormalizer.java", 9),
             // 2026-12-16, PR #323, the normalizer on demand: the mapping's record walks the sets as the expansion does
             // (MappingReferences), and where the expansion's walk takes a miss as its answer -- a class the target or

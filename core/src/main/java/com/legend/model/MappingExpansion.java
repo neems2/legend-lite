@@ -65,7 +65,7 @@ public interface MappingExpansion {
             @com.legend.base.Nullable RuntimeException failure) {
         public Checked {
             functions = List.copyOf(functions);
-            typedFilters = java.util.Set.copyOf(typedFilters);
+            typedFilters = java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(typedFilters));
         }
     }
 }

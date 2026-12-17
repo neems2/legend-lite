@@ -50,7 +50,10 @@ class ShadowWalkerCensusTest {
             // KIND: the coercion seam still asks the declared platform kind and the
             // physical kind of a column through these two walkers (audit 2026-09-15 P5-1)
             Map.entry("pureKindOf", 1),
-            Map.entry("declaredPlatformKind", 3)));
+            // 3 -> 4 (2026-12-17, the normalizer on demand, step 2b, PR #334): the check in place asks the declared
+            // platform kind the coercion seam converts a column to (MappingCodeInPlace.platformPrimitive), so it leaves
+            // out of the typing exactly the columns the expansion converts -- the one rule, never a copy of it
+            Map.entry("declaredPlatformKind", 4)));
 
     @Test
     void shadowWalkerCallSitesArePinned() throws IOException {

@@ -144,10 +144,9 @@ public final class MappingCodeInPlace {
             return false;
         }
         String table = MappingNormalizer.canonicalTable(main.table());
-        com.legend.model.ClassDefinition owner = model.knowledge().hierarchyClass(r.className()).orElse(null);
-        if (owner == null) {
-            return false;
-        }
+        // a set the record accepted maps a class the model has
+        com.legend.model.ClassDefinition owner = model.knowledge().hierarchyClass(r.className())
+                .orElseThrow(() -> MissProbe.neverFired("MappingCodeInPlace#1"));
         if (r.filter() != null && !(r.filter() instanceof com.legend.model.FilterMapping.Direct d
                 && tablesFilter(filterDb(d.filter(), main.database()), d.filter().name(), table, model))) {
             return false;
@@ -246,9 +245,11 @@ public final class MappingCodeInPlace {
 
     /** Whether {@code db}'s filter {@code name} reads {@code table} alone, by columns (its store piece types it). */
     private static boolean tablesFilter(String db, String name, String table, ModelBuilder model) {
-        DatabaseDefinition.FilterDefinition fd = model.findFilter(db, name).orElse(null);
+        // a filter a set reads the record found (MappingReferences refuses a direct ~filter the database lacks)
+        DatabaseDefinition.FilterDefinition fd = model.findFilter(db, name)
+                .orElseThrow(() -> MissProbe.neverFired("MappingCodeInPlace#2"));
         Set<String> tables = new HashSet<>();
-        return fd != null && columnsOnly(fd.condition(), tables) && tables.size() == 1
+        return columnsOnly(fd.condition(), tables) && tables.size() == 1
                 && MappingNormalizer.canonicalTable(tables.iterator().next()).equals(table);
     }
 
@@ -265,9 +266,9 @@ public final class MappingCodeInPlace {
 
     /** {@code owner}'s {@code property}'s declared type's name, or null. */
     private static @com.legend.base.Nullable String propertyType(String property, String owner, ModelBuilder model) {
-        com.legend.model.ClassDefinition oc = model.knowledge().hierarchyClass(owner).orElse(null);
-        TypeExpression type = oc == null ? null : model.knowledge().propertyType(oc, property);
-        return type instanceof TypeExpression.NameRef nr ? nr.name() : null;
+        com.legend.model.ClassDefinition oc = model.knowledge().hierarchyClass(owner)
+                .orElseThrow(() -> MissProbe.neverFired("MappingCodeInPlace#3"));
+        return model.knowledge().propertyType(oc, property) instanceof TypeExpression.NameRef nr ? nr.name() : null;
     }
 
     private static boolean view(String db, String table, ModelBuilder model) {
@@ -291,7 +292,7 @@ public final class MappingCodeInPlace {
      *  primitive the user declared), as the expansion reads it. */
     private static boolean platformPrimitive(com.legend.model.ClassDefinition owner, String property,
             ModelBuilder model) {
-        String kind = DeclaredCoercions.declaredPlatformKind(owner, property, model);
+        String kind = DeclaredCoercions.declaredPlatformKind(property, owner.qualifiedName(), model);
         return kind != null && MappingNormalizer.PRIMITIVE_TYPE_NAMES.contains(kind);
     }
 

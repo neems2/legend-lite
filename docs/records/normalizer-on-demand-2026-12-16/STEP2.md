@@ -21,7 +21,10 @@
    answer as it did, an unknown `~src` included), a store filter's condition (Boolean, as legend-engine refuses one
    that is not), and the relational shapes below: the five lite knows are wrong stay compile errors; a function lite
    does not know is refused at use; a refusal at use lands on its property. Typed in place, an M2M passthrough compiles
-   (register: m2m-passthrough-refused-at-build).
+   (register: m2m-passthrough-refused-at-build). As built (PR #334, the design's amendment of 2026-12-17, pending the
+   user's word): a set's function is typed when it holds code beyond its joins' conditions and its table's filter,
+   else its join chains from its table and its filter in its store; a property the typer refuses stands in its set's
+   function, refused where a query reads it (`typed.TypedRefusal`).
 3. **Fidelity:** the differences the one-name probes and PR #332's audits found against legend-engine (an enumeration
    mapping of an undeclared enumeration, which legend-engine refuses and lite lets through; a union naming a member set
    no mapping has, which legend-engine refuses with "Can't find class mapping 'p1' in mapping 'w::M'" and lite drops; an

@@ -193,3 +193,27 @@ or a failure: the five lite knows are wrong (an Integer, Boolean or mixed-type f
 class-typed property mapped to a column, a primitive property mapped to a join) stay compile errors, checked in place;
 a function lite does not know is refused at use, as not supported, since it may be one lite lacks; a refusal at use
 lands on its property, so a query not using it answers (register: relational-mapping-type-at-compile).
+
+**2026-12-17, the check in place as built (PR #334, after its first audit). Pending the user's word.** The approach's
+point 2 types "each relational expression against its table's row" and "each join against its two tables", and
+"writes no mapping function". PR #334's first build typed a chosen subset of the mappings' code, and lost errors typing
+every set's function found (its first audit, M3 to M5). Rebuilt and measured:
+- **A set's function is typed only when it holds code the typer can refuse beyond its joins' conditions and its
+  table's filter**: a formula, a group, a local or an embedded property, an M2M transform, a view as its table, a
+  filter read through a join, a property mapped to a value of another kind. The function is written by the
+  expansion's own synthesis from the record, for the check alone, and never indexed.
+- **Every other set has each of its join chains typed from its table**, written by the set's own first-pass emission,
+  once per chain and table; **its table's filter is typed once, in its store.** Nothing else in such a set can the
+  typer refuse: columns read as platform primitives, an enumeration decoded by its own enumeration's mapping,
+  navigations to a class.
+- **Why per set, not per expression:** on the benchmark model, typing the 893 class functions with every join's and
+  filter's condition removed took as long as typing them whole (66 to 71 ms both): the cost is per set, not in the
+  copies. A check per expression would need a second translation of each expression's context (join slots, groups,
+  embedded blocks), which is how the first build lost errors.
+- **Kept from drifting by** a guard over the stress corpus (`MappingCodeInPlaceGuardTest`: each function the check
+  types is the expansion's own, record for record; the function of every set typed by its chains alone types clean),
+  and by the first audit's cases, each answering as typing every set's function did.
+- **What moves, beyond the ruling:** an error in a join's condition, read by a set typed by its chains, is named at the
+  join chain (`<db>$join$<table>@<join>`), once per table it is read from, not in each set's function; a filter's at
+  the filter, once. A filter no set reads that is not Boolean is refused (legend-engine refuses it). A join no set and
+  no association reads is not typed, as before.

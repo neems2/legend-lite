@@ -72,19 +72,14 @@ final class DeclaredCoercions {
      * spelling (not shadowed by a user class — {@code m::Number} must never
      * coerce) or the full platform FQN. Suffix-matching is the banned idiom.
      */
-    private static @com.legend.base.Nullable String declaredPlatformKind(String propName,
+    static @com.legend.base.Nullable String declaredPlatformKind(String propName,
             @com.legend.base.Nullable String ownerClassFqn, ModelBuilder model) {
         if (ownerClassFqn == null) {
             return null;
         }
         ClassDefinition owner = MissProbe.knownMiss(model.knowledge().hierarchyClass(ownerClassFqn));
-        return owner == null ? null : declaredPlatformKind(owner, propName, model);
-    }
-
-    /** {@link #declaredPlatformKind(String, String, ModelBuilder)} of {@code owner}'s property, its class at hand. */
-    static @com.legend.base.Nullable String declaredPlatformKind(ClassDefinition owner, String propName,
-            ModelBuilder model) {
-        TypeExpression t = model.knowledge().propertyType(owner, propName);
+        TypeExpression t = owner == null ? null
+                : model.knowledge().propertyType(owner, propName);
         String name = t instanceof TypeExpression.NameRef nr ? nr.name() : null;
         if (name == null) {
             return null;
