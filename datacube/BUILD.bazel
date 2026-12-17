@@ -3789,6 +3789,9 @@ browser_test(
 # every price re-quoted ten times a second, turned into a flat grid of every position read by a window -- the rows on
 # screen, followed by a viewport. Checks the book's size, the rows' order, a tick re-run with nothing sent and its time
 # on screen, and a scroll half way down; says each one's time. Manual, beside the cube's test.
+# In the `deephaven` lane (//gates:deephaven, 2026-12-17) it judges every answer and SAYS a tick's time on screen; the
+# time's budget is judged by the measurement below, by hand, on a machine doing nothing else (the lane's first run in
+# CI: every answer right, a tick drawn in 36 to 73 ms on a shared runner against the 15 ms budget).
 browser_test(
     name = "deephaven_flat_test",
     size = "medium",
@@ -3799,6 +3802,19 @@ browser_test(
     ],
     entry_point = "test/deephaven/flat.mjs",
     env = _DEEPHAVEN_DEMO_ENV,
+)
+
+# A MEASUREMENT, by hand (//gates:heavy_dispatch): the same page, its tick's budget judged.
+browser_test(
+    name = "deephaven_flat_measure",
+    size = "medium",
+    tags = ["manual"],
+    data = _DEEPHAVEN_DEMO_DATA + [
+        "test/deephaven/flat.mjs",
+        ":node_modules/playwright",
+    ],
+    entry_point = "test/deephaven/flat.mjs",
+    env = _DEEPHAVEN_DEMO_ENV | {"TICK_BUDGET": "judged"},
 )
 
 # THE NETWORK BENCHMARK (docs/DEEPHAVEN_PLAN_2026_10_22.md N1): the cube page over a link with a round trip of its own

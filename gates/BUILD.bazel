@@ -852,6 +852,9 @@ test_suite(
         # the live rows with nothing sent; it survives a Deephaven restart
         "//datacube:deephaven_cube_test",
         "//datacube:deephaven_first_bench",
+        # the flat grid's tick budget, judged (2026-12-17: the lane's deephaven_flat_test says the time, a shared CI
+        # runner's frame being several times a quiet machine's)
+        "//datacube:deephaven_flat_measure",
         "//datacube:deephaven_network_bench",
         "//datacube:deephaven_record",
         "//datacube:deephaven_session_bench",
@@ -1195,6 +1198,9 @@ test_suite(
         "//datacube:deephaven_board_test",
         "//datacube:deephaven_cube_test",
         "//datacube:deephaven_first_bench",
+        # the flat grid's tick budget, judged (2026-12-17: the lane's deephaven_flat_test says the time, a shared CI
+        # runner's frame being several times a quiet machine's)
+        "//datacube:deephaven_flat_measure",
         "//datacube:deephaven_network_bench",
         "//datacube:deephaven_record",
         "//datacube:deephaven_session_bench",
