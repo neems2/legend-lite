@@ -466,6 +466,7 @@ sdlc-server/src/main/java/com/legend/sdlc/page/SdlcPage.java	M	1	p1-depot		relea
 sdlc-server/src/main/java/com/legend/sdlc/server/SdlcServer.java	M	1	p1-depot		released versions (D5)
 sdlc-server/src/test/java/com/legend/sdlc/ReleasedVersionsTest.java	A	1	p1-depot		released versions (D5)
 spec/src/test/java/com/legend/generators/CatalogUpstreamDiffTest.java	M	1	p1-ema		
+spec/src/test/resources/com/legend/generators/ratchets.tsv	M	generated	generated	p1-ema	spec's measurements: one more intrinsic (ema)
 testing/src/main/java/com/legend/testing/EmbeddedDeephaven.java	A	2	p2-lanes		
 tools/browser/pinned-chromium.mjs	M	3	p3-lanes		launchServer, for the Deephaven desk lane
 tools/ci/shards-linux-arm.json	M	generated	generated		regenerated for the branch's new test targets
@@ -481,6 +482,8 @@ tools/deps/core-layers.txt	M	2	p2-wire	p2-plan-node	the deephaven_wire layer, an
 tools/deps/layer-alone.test.ts	M	3	p3-live		a COMPUTED_DOORS row for the JS library's run-time import
 tools/guards/BUILD.bazel	M	1	p1-ingest		-Xss16m for PlannedSqlTest: a guard's stack fix found at a merge, not a feature
 tools/guards/PlannedSqlTest.java	M	1	p1-ingest	p1-market,p1-live-tab,p1-depot,p2-driver,p3-lanes	census rows for every new sender and fetch
+tools/teavm/BUILD.bazel	M	2	p2-dialect	p1-ingest	the TeaVM compiler's heap, 2 GB to 3 GB: the planner with the branch's planning in it needs about 2 GB live (measured 2026-12-17)
+tools/teavm/defs.bzl	M	2	p2-dialect	p1-ingest	the same heap, as Bazel's scheduler counts it
 wasm/src/main/java/planner/Boundary.java	M	1	p1-ingest	p2-driver,p4-load,p1-deployment	ingestPlans, and deephaven(op): topics, plan, holds, validate
 wasm/src/main/java/planner/HostOperationsJson.java	M	1	p1-ingest		a comment
 wasm/src/main/java/planner/TabExports.java	M	1	p1-ingest	p2-driver	two exports: ingestPlansOrError and deephavenOrError

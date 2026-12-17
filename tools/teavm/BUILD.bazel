@@ -4,13 +4,18 @@ load("//tools/guards:defs.bzl", "guards_package")
 
 # TeaVM as a build action (defs.bzl, teavm_wasm). The compiler's jars come from
 # @maven_teavm, build tooling that runs here and nowhere else.
-# HEAP: compiling //wasm:planner peaks at 889 MB live (-Xlog:gc, macOS arm64, 2026-10-04); 2 GB is its heap
+# HEAP: compiling //wasm:planner peaks at 889 MB live (-Xlog:gc, macOS arm64, 2026-10-04); 2 GB was its heap
 # here and its scheduling memory in defs.bzl (_teavm_memory), the same on every machine (Bazel workplan
 # P1-22: it ran under the global --host_jvmopt=-Xmx3g before; the JVM default is a quarter of the RAM).
+# 2 GB -> 3 GB (2026-12-17, main 1fa8e0fb merged into the Deephaven branch, PR #204): the planner of the two together
+# needs about 2 GB live at its peak, so at 2 GB the compile ran out or did not from run to run -- CI's product job and
+# one of two runs by hand ended in java.lang.OutOfMemoryError in TeaVM's dependency analysis (2,036 MB live after a
+# full collection), the other run and the session's own build completed. Measured by hand on Linux x86-64 (-Xlog:gc):
+# 2,300 MB completes with two full collections, 2,600 MB and 3 GB with one, 4 GB with none; about a minute at each.
 legend_java_binary(
     name = "compile",
     srcs = ["TeaVmCompile.java"],
-    jvm_flags = ["-Xmx2g"],
+    jvm_flags = ["-Xmx3g"],
     main_class = "com.legend.tools.teavm.TeaVmCompile",
     visibility = ["//visibility:public"],
     deps = [
