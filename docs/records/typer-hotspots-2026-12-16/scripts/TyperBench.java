@@ -6,7 +6,7 @@ import java.nio.file.Path;
 import java.util.*;
 
 /** SCRATCH (typer hotspots, 2026-12-16): the typer's cost by kind, per node, its worst functions, its JFR, and the
- *  query typing of the lambda routes. Never committed.
+ *  query typing of the lambda routes. A scratch target's source: no target of the repository builds it.
  *  kinds <pmcd> <reps> <edition>; worst <pmcd> <edition> <n>; prof <pmcd> <reps> <out.jfr> <edition> <kind regex>;
  *  query <pmcd> <reps> <queries file>; qprof <pmcd> <reps> <out.jfr> <queries file>; errors <pmcd> <edition>. */
 public final class TyperBench {

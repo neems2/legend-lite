@@ -5,6 +5,10 @@ includes PR #322's reader.
 
 ## Method
 
+This record leans on the normalizer program's record, `../normalizer-on-demand-2026-12-16/`, for its model, its
+`NormBench.java`, `routes.mjs` and its scratch targets. That record lands with PR #323; until then it is on that PR's
+branch, `claude/normalizer-on-demand`.
+
 - **The model:** the benchmark model of `../normalizer-on-demand-2026-12-16/` (3,158,582 bytes, SHA-1
   `6bcb0b9a93658cac240c848c3e23b8ff5451b42d`) and its PMCD.
 - **The scratch targets:** the normalizer record's README gives them. This record adds one target:
@@ -142,3 +146,17 @@ native or user catalog (unported platform function, or a misspelling)".
 
 The record dump comes from `NewChecker`. Its message "property 'p' of 'C': … (value: " is followed by
 `String.valueOf(key.value())`.
+
+## Numbers derived from the measurements (estimates)
+
+The design states these. Each is worked out from the measurements above; none was timed on its own.
+
+| Number | How it is derived |
+|---|---|
+| a stack costs 0.5% of the typing on the JVM | JFR over the staying kinds: `TypeInferenceException.<init>` 0.5% inclusive (measured) |
+| about 7.5 µs a table reference on the JVM | 18.4% of the association functions' typing (JFR; median 37 ms) over their 910 references |
+| 1,114 joins, 225 filters, 734 tables | the normalizer record's census of the benchmark model |
+| about 2,450 references in the step-2 checks | 2 × 1,114 joins + 225 filters |
+| about 18 ms on the JVM, about 70 ms in wasm | 2,450 × 7.5 µs; wasm at the kinds' ratio of about 4 |
+| four to five lookups by id on each native call | read from `Typer.doorsOwn`: `PureOnlyTexts.admit`, `PlanHandles.admit`, `Comparisons.readByADoor`, then `EditionRules.comparisonFunction` or `calledFunction`, and `typedFunction` |
+| about 148 ms falls to about 95 ms | 148 ms less the stacks' 33 ms (measured: 135 to 99 ms) and most of the tables' 15 ms |
