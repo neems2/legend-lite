@@ -369,6 +369,7 @@ docs/records/deephaven-43-reader-2026-12-17/README.md	A	docs	docs		spike 1's num
 docs/records/deephaven-43-reader-2026-12-17/make-fixtures.py	A	docs	docs		a hand tool: a recorded answer's values as pyarrow reads them
 docs/records/deephaven-corpus-2026-12-17/README.md	A	docs	docs		phase 1's first measurement: what the branch's corpus moves from main, and three ways to land it
 docs/records/deephaven-corpus-2026-12-17/compare.py	A	docs	docs		a hand tool: the generated services of two revisions compared, a service at a time
+docs/records/deephaven-corpus-2026-12-17/neutral-switches.patch	A	docs	docs		the three switches of the proof that the branch's generator writes main's files over main's sources
 docs/records/deephaven-corpus-2026-12-17/tables.py	A	docs	docs		a hand tool: the seeded rows of two revisions compared, a table at a time
 docs/records/deephaven-handoff-2026-12-17.md	A	docs	docs		
 docs/records/deephaven-landing-inventory-2026-12-10.md	A	docs	docs		

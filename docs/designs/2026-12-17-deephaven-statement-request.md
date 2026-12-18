@@ -1,6 +1,8 @@
 # A Deephaven statement in the plan: its request beside its text (2026-12-17)
 
-**Signed off:** Not yet signed off.
+**Signed off:** the user, 2026-12-17: "2 okay" (having asked "do we even need the description one at all? Shouldn't
+what is really run be similar to SQL?", and been offered the text alone, the bytes alone, or both as designed here:
+both).
 
 Spike 2 of the Deephaven landing plan's phase 0 (`docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md`).
 

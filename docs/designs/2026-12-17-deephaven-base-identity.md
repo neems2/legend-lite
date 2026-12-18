@@ -1,6 +1,7 @@
 # A grid's base on Deephaven: one identity for every grid over it (2026-12-17)
 
-**Signed off:** Not yet signed off.
+**Signed off:** Not yet signed off. (The user, 2026-12-17: "3 okay", to its staying unsigned until phase 5; it is
+brought back to them before that phase's build starts.)
 
 Spike 3 of the Deephaven landing plan's phase 0 (`docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md`, phase 5: shared
 datasets). **It is a design and a gate, not a measurement:** see "What phase 0 did not measure".

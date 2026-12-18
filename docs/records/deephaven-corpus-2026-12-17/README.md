@@ -79,3 +79,27 @@ new files, so no existing answer moves." Three ways to land the trader corpus, f
 Recommended: 1. The rule that an answer's move comes to the user exists so that a product regression cannot hide
 behind a changed expectation; landing the corpus alone, after the product, with the generator shown neutral on
 `main`'s sources, gives that without rebuilding the generator or the desk.
+
+**Ruled:** the user, 2026-12-17: "5 okay", to 1. The landing plan's ruling 3 is amended to say so.
+
+## The first proof, run: the generator on `main`'s sources (2026-12-17)
+
+The branch's whole `scripts/corpus/` laid over a checkout of `main` at `1fa8e0fbf` (with the `ema` slice, which
+touches neither the generator nor the stress files), then `bazel test //core:update_stress_corpus_tests`, which
+regenerates `main`'s 22 generated stress files and the layout and compares each with the committed one.
+
+| the branch's generator, over `main`'s sources | of 23 files, the same byte for byte |
+|---|---|
+| as it is | none: it stops ("tape.py: a MARKET_QUOTE row names ['ASK_SIZE', 'BID_SIZE'] unlike the ring's rows"), the market's hand-written day needing the desk's columns |
+| the market's day and the trader services switched off | 21; `93-testdata.pure` and `94-fanout-services.pure` differ |
+| and the deep roots' count back at 400 (the branch: 418) | **23** |
+
+The three switches are `neutral-switches.patch` (four lines; never committed to the generator). Each is one of the
+desk's own additions: its day (`tape.py`), its services (`features.py`), and the count of roots that get deep
+variants, raised 400 to 418 on the branch because the desk's joins gave eighteen roots more reach (`deepstack.py`).
+
+**What it shows:** with the desk's additions taken out, the branch's generator writes `main`'s files exactly. Every
+answer that moves on the branch moves because of what the desk adds to the corpus (tables, joins, a day, services, and
+the raised count), none because the generator's logic changed. **What it corrects:** way 1 above promised the proof
+with no switch; the generator as the branch has it does not run on `main`'s sources, and with the count at 418 two
+files differ. The corpus pull request carries this table and the patch.

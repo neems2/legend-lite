@@ -1,6 +1,8 @@
 # Reading a Deephaven answer: lite's own loader (2026-12-17)
 
-**Signed off:** Not yet signed off.
+**Signed off:** the user, 2026-12-17: "1 okay" (to lite's own reader of an ordinary answer with its one stated
+shortcut, and to the pinned test server moving from 42.7 to 43.1 when it lands; a live read stays Deephaven's own
+library, loaded from the server the user brings).
 
 Spike 1 of the Deephaven landing plan's phase 0 (`docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md`). The numbers, and how to
 make them again, are in `docs/records/deephaven-43-reader-2026-12-17/`.

@@ -56,6 +56,13 @@ must plan the identical step).
 3. **The corpus keeps `main`'s generated files.** The trader services and the desk's sources are added as new files,
    so no existing answer moves. Whether that builds is the first thing phase 1 proves; if it does not, it comes back
    to the user before any answer moves.
+   - **Amended 2026-12-17, the measurement in:** it does not build that way. The desk's three tables and nine joins
+     change how the generator deals its rows, and 1,546 of `main`'s 5,522 expected answers differ
+     (`docs/records/deephaven-corpus-2026-12-17/`). Offered three ways, the user: "5 okay", to the first: **the corpus
+     lands as the branch has it, alone and last**, in one pull request that changes no product file and carries the
+     proof that the branch's generator, run over `main`'s sources with the desk's own additions switched off, writes
+     `main`'s files byte for byte (run 2026-12-17: 23 of 23 files, with three switches, the record's last section).
+     Until then every package lands green against `main`'s corpus unchanged.
 4. **The reader.**
    - **Ordinary reads are lite's own**, over Deephaven's Apache 2.0 protocol only, in every runtime.
    - **Live reads use Deephaven's own JS library for now**, loaded at run time from the server the user brings, never
