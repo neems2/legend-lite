@@ -44,7 +44,9 @@ function append(el: Node, children: readonly Child[]): void {
   for (const c of children) {
     if (c === null || c === undefined || c === false) continue;
     if (isChildren(c)) append(el, c);
-    else el.appendChild(typeof c === 'string' || typeof c === 'number' ? document.createTextNode(String(c)) : c as Node);
+    else if (typeof c === 'string') el.appendChild(document.createTextNode(c));
+    else if (typeof c === 'number') el.appendChild(document.createTextNode(String(c)));
+    else el.appendChild(c);
   }
 }
 
