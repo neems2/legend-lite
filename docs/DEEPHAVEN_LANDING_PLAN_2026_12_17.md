@@ -142,10 +142,24 @@ The rows the ledger was least sure of are `docs/records/deephaven-landing-ledger
   guards found. Before the user: whether a piece of the plan that the tab alone reads counts as used
   (`EdgeOnlyDataTest`), and whether the tab's text engines should refuse a plan with a request at 136 bytes of every
   page's download.
-- **Phase 1's first package, `ema`,** is ready on `claude/beautiful-dirac-kiz6it` with its measurements
-  (`docs/records/ema-forms-2026-12-17/`), waiting on the user's word for the exact `ema` as it is.
-- **Not started:** phase 1's other packages on `main` (they wait on the user's leave to push branches and open draft
-  pull requests), phases 3 to 5.
+- **Phase 1 is built** (2026-12-18), on `claude/beautiful-dirac-kiz6it` (draft PR 335): a stack of eight packages cut
+  from the branch onto `main`, nothing of Deephaven's in it. Oldest first: `ema` (with its measurements,
+  `docs/records/ema-forms-2026-12-17/`); the designs its code cites; the lakehouse's connections; the lakehouse; the
+  tab's machinery; the compiler's key widened through a join, with its own test; the stress corpus; the market demo.
+  Every package's commit is `gates green` but the lakehouse's alone (half of the ingest plans' door: the door lands
+  whole, with its browser client). The trading desk runs in the tab on it (`//datacube:verify_live_desk_test`: ten
+  tabs drawn and ticking, nothing asked of the network).
+- **What phase 1 found.** The corpus lands before the market demo, whose model reads the corpus's trading model:
+  ruling 5's "alone and last" becomes "alone, last but one". The compiler's fix was inside the tab's package on the
+  branch and is its own package: without it 1,046 of the corpus's services are refused, and it changes no answer of
+  `main`'s corpus (5,696 pass and 379 fail either way). The corpus answers on `main`'s product as on the branch,
+  service for service (5,809 pass, 381 fail); its two new failures (`TF_TradeScalars`, `TF_PrintScalars`) join
+  `main`'s own substring bucket (`docs/records/deephaven-corpus-2026-12-17/README.md`).
+- **Before the user, for phase 1 to land:** the exact `ema` as it is; the page's download budgets (the grid page
+  440,700 to 451,700, the engine page 426,250 to 435,250, a notebook's cube 454,600 to 464,300, provisional in the
+  stack); leave to push one branch a landing unit; the two CodeQL alerts at `query/src/ui/dom.ts` (PR 204 has them
+  too); the corpus before the market demo.
+- **Not started:** phase 2's packages on `main` (the statement's request is built on the branch), phases 3 to 5.
 
 ## 7. Where the work comes back to the user
 
