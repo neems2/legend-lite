@@ -214,6 +214,23 @@ class DeephavenDialectTest {
         assertThrows(com.legend.error.NotImplementedException.class, planned::planned);
     }
 
+    /** A plan parameter is refused by name where the dialect meets it: a plan's values are not sent to a Deephaven
+     *  server (docs/DEEPHAVEN_PLAN_2026_10_22.md DH5, unbuilt). Until 2026-12-18 the dialect wrote it as a column of a
+     *  parameters table no sender uploaded, and the wire refused that table: the unused half, removed (the landing
+     *  plan's section 6). */
+    @Test
+    void aPlanParameterIsRefusedByName() {
+        String deephaven = MODEL.replace("type: DuckDB;\n  specification: DuckDB { };\n  auth: Test;",
+                "type: Deephaven;\n  specification: Deephaven { host: 'localhost'; port: 8443; useTls: true; };\n"
+                        + "  auth: PreSharedKey { keyVaultReference: 'deephaven.psk'; };");
+        assertTrue(deephaven.contains("type: Deephaven;"), deephaven);
+        DialectCapability refused = assertThrows(DialectCapability.class, () -> Compiler.query(
+                Compiler.compileModel(deephaven), "{n: Integer[1] | #>{risk::Ref.trades}#->filter(x | $x.qty > $n)}")
+                .plan("risk::RT"));
+        assertTrue(refused.getMessage().contains("parameter 'n' reached Deephaven: a plan's values are not sent"),
+                refused.getMessage());
+    }
+
     /** No statement of a database that is sent text carries a request, and its target no session requests: the same
      *  query on DuckDB (the statement-request design's proof: one rule, both ways). */
     @Test

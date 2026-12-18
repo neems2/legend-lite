@@ -7,7 +7,6 @@ import com.legend.json.Json;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,13 +24,9 @@ public final class DeephavenWire {
     private DeephavenWire() {
     }
 
-    /** The ticket bytes a plan's parameters table is written as (the dialect's own marker): a sender uploads the
-     *  values and replaces it, which no sender does yet. */
-    private static final String PARAMETERS = "legend/parameters";
-
     /** {@code plan}, a Deephaven plan's JSON (its batch of operations), as the request that runs it, its last
-     *  operation's result exported as {@code exportId} in the sending session. A plan that already exports a result,
-     *  or reads parameters (whose upload is not built yet), is refused by name. */
+     *  operation's result exported as {@code exportId} in the sending session. A plan that already exports a result
+     *  is refused by name. */
     public static byte[] batch(String plan, int exportId) {
         Json.Obj request = Json.parseObject(plan);
         List<Json.Node> ops = new ArrayList<>(request.getArr("ops").items());
@@ -50,7 +45,7 @@ public final class DeephavenWire {
         fields.put("ops", new Json.Arr(ops));
         // the store's declarations are the sender's to check the answer by (DH16), never the server's to read
         fields.remove("declared");
-        return ProtoWire.write("BatchTableRequest", new Json.Obj(fields), DeephavenWire::refuseParameters);
+        return ProtoWire.write("BatchTableRequest", new Json.Obj(fields));
     }
 
     /**
@@ -96,8 +91,8 @@ public final class DeephavenWire {
      * a later plan can read it too. Only what the result needs is sent: an operation kept alive cuts the walk there.
      * The same table twice in one plan is sent once. {@code supplied}: the tables the session supplies itself, a
      * table's name to the export that is it (a grid's base, B1) -- a plan reading one by its name ({@code s/<name>})
-     * reads that export, the ticket the sending step fills (DH22). A plan that names a result of its own, or reads
-     * parameters, is refused by name as {@link #batch} refuses it.
+     * reads that export, the ticket the sending step fills (DH22). A plan that names a result of its own is refused
+     * by name as {@link #batch} refuses it.
      */
     public static Send send(String plan, Map<String, Integer> alive, Map<String, Integer> supplied,
             int nextExportId) {
@@ -163,7 +158,7 @@ public final class DeephavenWire {
         }
         LinkedHashMap<String, Json.Node> request = new LinkedHashMap<>();
         request.put("ops", new Json.Arr(ops));
-        byte[] bytes = ProtoWire.write("BatchTableRequest", new Json.Obj(request), DeephavenWire::refuseParameters);
+        byte[] bytes = ProtoWire.write("BatchTableRequest", new Json.Obj(request));
         return new Send(bytes, List.copyOf(exports), exports.get(exports.size() - 1).exportId());
     }
 
@@ -240,7 +235,7 @@ public final class DeephavenWire {
     public static byte[] doGet(int exportId) {
         LinkedHashMap<String, Json.Node> fields = new LinkedHashMap<>();
         fields.put("ticket", new Json.Str(Base64.getEncoder().encodeToString(exportTicket(exportId))));
-        return ProtoWire.write("Ticket", new Json.Obj(fields), b -> b);
+        return ProtoWire.write("Ticket", new Json.Obj(fields));
     }
 
     /** A plan's operations, each one's key, and the store's tables they read, by the place of the operation that reads
@@ -337,14 +332,14 @@ public final class DeephavenWire {
         LinkedHashMap<String, Json.Node> fields = new LinkedHashMap<>();
         fields.put("sourceId", ticket(exportTicket(exportId)));
         fields.put("resultId", ticket(sharedTicket(name)));
-        return ProtoWire.write("PublishRequest", new Json.Obj(fields), b -> b);
+        return ProtoWire.write("PublishRequest", new Json.Obj(fields));
     }
 
     /** The request that releases the export {@code exportId}, and with it any name it was published under. */
     public static byte[] releaseExport(int exportId) {
         LinkedHashMap<String, Json.Node> fields = new LinkedHashMap<>();
         fields.put("id", ticket(exportTicket(exportId)));
-        return ProtoWire.write("ReleaseRequest", new Json.Obj(fields), b -> b);
+        return ProtoWire.write("ReleaseRequest", new Json.Obj(fields));
     }
 
     /** What the server answered for one operation of a batch: the export it made (0 when it named none), whether it
@@ -470,14 +465,5 @@ public final class DeephavenWire {
         LinkedHashMap<String, Json.Node> t = new LinkedHashMap<>();
         t.put("ticket", new Json.Str(Base64.getEncoder().encodeToString(bytes)));
         return new Json.Obj(t);
-    }
-
-    static byte[] refuseParameters(byte[] ticket) {
-        if (Arrays.equals(ticket, PARAMETERS.getBytes(StandardCharsets.UTF_8))) {
-            throw new UnsupportedOperationException("a Deephaven plan with parameters is not sent yet: its values"
-                    + " are uploaded as a one-row table first, which no sender builds yet"
-                    + " (docs/DEEPHAVEN_PLAN_2026_10_22.md DH5)");
-        }
-        return ticket;
     }
 }

@@ -34,10 +34,10 @@ final class ProtoWire {
     private static final int LENGTH = 2;
     private static final int FIXED32 = 5;
 
-    /** {@code value}, a {@code type} in its JSON form, as protobuf's bytes; each ticket's bytes pass {@code ticket}. */
-    static byte[] write(String type, Json.Obj value, UnaryOperator<byte[]> ticket) {
+    /** {@code value}, a {@code type} in its JSON form, as protobuf's bytes. */
+    static byte[] write(String type, Json.Obj value) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        message(out, DeephavenMessages.message(type), value, ticket);
+        message(out, DeephavenMessages.message(type), value);
         return out.toByteArray();
     }
 
@@ -92,7 +92,7 @@ final class ProtoWire {
         }
     }
 
-    private static void message(ByteArrayOutputStream out, Message m, Json.Obj value, UnaryOperator<byte[]> ticket) {
+    private static void message(ByteArrayOutputStream out, Message m, Json.Obj value) {
         known(m, value);
         for (Field f : m.fields().values()) {
             Json.Node v = value.fields().get(f.json());
@@ -104,17 +104,16 @@ final class ProtoWire {
                     throw kind(m, f, v);
                 }
                 for (Json.Node item : items.items()) {
-                    one(out, m, f, item, true, ticket);
+                    one(out, m, f, item, true);
                 }
             } else {
-                one(out, m, f, v, f.card() == Card.PRESENT, ticket);
+                one(out, m, f, v, f.card() == Card.PRESENT);
             }
         }
     }
 
     /** One value of {@code f}; {@code always}: written even at its type's default (a oneof's member, an element). */
-    private static void one(ByteArrayOutputStream out, Message m, Field f, Json.Node v, boolean always,
-            UnaryOperator<byte[]> ticket) {
+    private static void one(ByteArrayOutputStream out, Message m, Field f, Json.Node v, boolean always) {
         if (f.card() == Card.REPEATED && f.kind() != DeephavenMessages.Kind.MESSAGE
                 && f.kind() != DeephavenMessages.Kind.STRING && f.kind() != DeephavenMessages.Kind.BYTES) {
             // proto3 packs a repeated number into one length-delimited run; no such field is in the table
@@ -127,7 +126,7 @@ final class ProtoWire {
                     throw kind(m, f, v);
                 }
                 ByteArrayOutputStream inner = new ByteArrayOutputStream();
-                message(inner, DeephavenMessages.message(typeOf(f)), obj, ticket);
+                message(inner, DeephavenMessages.message(typeOf(f)), obj);
                 delimited(out, f.number(), inner.toByteArray());
             }
             case STRING -> {
@@ -138,9 +137,6 @@ final class ProtoWire {
             }
             case BYTES -> {
                 byte[] b = Base64.getDecoder().decode(string(m, f, v));
-                if (m.name().equals("Ticket")) {
-                    b = ticket.apply(b);
-                }
                 if (always || b.length > 0) {
                     delimited(out, f.number(), b);
                 }

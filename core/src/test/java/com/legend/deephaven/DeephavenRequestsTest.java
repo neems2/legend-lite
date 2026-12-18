@@ -67,8 +67,7 @@ class DeephavenRequestsTest {
         ops.set(2, DeephavenWire.exported((Json.Obj) ops.get(2), 8));
         LinkedHashMap<String, Json.Node> fields = new LinkedHashMap<>();
         fields.put("ops", new Json.Arr(ops));
-        assertArrayEquals(ProtoWire.write("BatchTableRequest", new Json.Obj(fields), DeephavenWire::refuseParameters),
-                sent);
+        assertArrayEquals(ProtoWire.write("BatchTableRequest", new Json.Obj(fields)), sent);
     }
 
     /** A statement that is one read of a store's table: the read is the result, exported once, last, and declared. */

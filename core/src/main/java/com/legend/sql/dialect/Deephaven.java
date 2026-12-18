@@ -33,9 +33,8 @@ import java.util.Set;
  *       plain formula is the answer;</li>
  *   <li>every function ({@link #call}) and every aggregate ({@link DeephavenBatch}): a spelling, or a refusal by name
  *       -- never a fallback;</li>
- *   <li>a plan parameter as a column of the one-row parameters table the connector uploads ({@code __p<i>}, the
- *       statement's i-th placeholder), joined into the operation that reads it: no value is written into formula
- *       text (DH5);</li>
+ *   <li>a plan parameter refused by name ({@link #placeholder}): no value is written into formula text, and no
+ *       sender uploads a plan's values to a server yet (DH5, unbuilt);</li>
  *   <li>a string literal in the formula language's backticks; a string it cannot carry as written (a backtick, a
  *       backslash, a control character) refused by name until measured.</li>
  * </ul>
@@ -50,9 +49,6 @@ public final class Deephaven extends AnsiSqlRenderer {
     /** No native list, no correlated explosion, no JSON carrier, no full join: each refused by name where met. */
     /** No lists, no JSON, no FULL join; its own as-of join (aj and raj, K7). */
     public static final CarrierStrategies.Caps CAPS = new CarrierStrategies.Caps(false, false, false, false, true);
-
-    /** A parameter's column in the parameters table, by its place among the statement's placeholders. */
-    static final String PARAMETER = "__p";
 
     public Deephaven() {
         super(LEXICON);
@@ -270,14 +266,14 @@ public final class Deephaven extends AnsiSqlRenderer {
         return found;
     }
 
-    /** A plan parameter: its column in the parameters table, by its place among the statement's placeholders. */
+    /** A plan parameter is refused by name: its value would be uploaded to the server as a table first, which no
+     *  sender builds (docs/DEEPHAVEN_PLAN_2026_10_22.md DH5), and no value is written into formula text. (Until
+     *  2026-12-18 it was written as a column of a parameters table that the wire then refused: the half nothing ran,
+     *  removed by the landing plan's section 6.) */
     @Override
     protected SqlWriter placeholder(SqlWriter writer, SqlExpr.PlanParam p) {
-        if (p.type() instanceof TypeFact.Typed t && t.type() instanceof SqlType.Array) {
-            throw new DialectCapability("list parameter '" + p.name() + "' reached Deephaven: a list is bound as a"
-                    + " column of the parameters table only as one value, not shaped yet");
-        }
-        return writer.bind(PARAMETER + writer.bound(), scalarBind(p));
+        throw new DialectCapability("parameter '" + p.name() + "' reached Deephaven: a plan's values are not sent to"
+                + " a Deephaven server yet (docs/DEEPHAVEN_PLAN_2026_10_22.md DH5)");
     }
 
     /** A string in the formula language's backticks; what it cannot carry as written refused by name. */

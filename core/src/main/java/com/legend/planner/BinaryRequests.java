@@ -31,7 +31,7 @@ final class BinaryRequests {
         if (!dialect.writesTableOperations()) {
             return null;
         }
-        // a batch of table operations binds no parameter (a Deephaven plan's are refused, DH5)
+        // a batch of table operations binds no parameter (the dialect refuses a plan's by name, DH5)
         if (!rendered.binds().isEmpty() || !rendered.regions().isEmpty()) {
             throw new IllegalStateException("a batch of table operations binds no parameter and holds no region");
         }

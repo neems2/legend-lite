@@ -96,6 +96,10 @@ evidence there goes against the default.
 - **Parameters on Deephaven** are half-built: the dialect has the code and the planner refuses every parameterised
   plan. Default: finished in phase 2 if the desk's screens need them; otherwise the unused half is removed. No dead
   half lands.
+  - **Settled 2026-12-18: removed on the branch.** No screen of the desk and no service of the corpus on a real
+    server needed one (each parameterised plan was refused and the lanes passed). The dialect now refuses a plan
+    parameter by name where it meets it (`DeephavenDialectTest.aPlanParameterIsRefusedByName`); the parameters
+    table, its join and the wire's refusal of that table are gone. The branch's real-server lanes are the proof.
 - **The old risk demo's server script** calls Deephaven's internal classes. Default: dropped if the market demo
   replaced it.
 - **DuckDB's shared-subtrees pass** conflicts with the lean SQL design `main` signed since

@@ -35,9 +35,7 @@ import java.util.Map;
  *       last ascending and first descending, Deephaven's first and last;</li>
  *   <li>an equi-join's right keys that may be null are filtered first: SQL matches no null key, Deephaven matches
  *       nulls to each other; a LEFT join is a natural join that refuses a duplicate right key (a to-one join, DH20),
- *       an INNER join Deephaven's many-to-many join;</li>
- *   <li>a query with parameters joins the one-row parameters table into each select that reads one
- *       ({@link DeephavenJson#PARAMETERS_TICKET}).</li>
+ *       an INNER join Deephaven's many-to-many join.</li>
  * </ul>
  * What has no shape yet is refused by name: a right, full or lateral join, an outer join's residual, a window, a CTE,
  * a literal relation, an offset with no limit.
@@ -323,10 +321,6 @@ final class DeephavenBatch {
         int cur = source(s.from(), scope);
         dialect.pushScope(scope);
         try {
-            boolean parameters = readsParameters(s);
-            if (parameters) {
-                cur = joinParameters(cur);
-            }
             if (s.where() != null) {
                 cur = filter(cur, s.where());
             }
@@ -334,10 +328,6 @@ final class DeephavenBatch {
                     || s.projections().stream().anyMatch(p -> SqlAgg.aggregatesSelect(p.expr()));
             if (grouped) {
                 cur = group(s, cur, scope);
-                // a group keeps its keys and aggregates only: what reads a parameter after it reads it again
-                if (parameters) {
-                    cur = joinParameters(cur);
-                }
             }
             if (s.having() != null) {
                 if (!grouped) {
@@ -354,12 +344,6 @@ final class DeephavenBatch {
         } finally {
             dialect.popScope();
         }
-    }
-
-    /** Every row with the parameters table's one row beside it: a natural join on no column. */
-    private int joinParameters(int cur) {
-        return simple("naturalJoin", "\"leftId\": " + DeephavenJson.offset(cur) + ", \"rightId\": "
-                + DeephavenJson.parametersTable() + ", \"columnsToMatch\": [], \"columnsToAdd\": []");
     }
 
     /** The select's outputs, distinct, sorted and limited, its helper columns dropped. */
@@ -1968,46 +1952,6 @@ final class DeephavenBatch {
             return null;
         }
         return new String[] {ln, rn, Deephaven.nullable(r) ? "nullable" : null};
-    }
-
-    // ==================================================================
-    // Parameters
-    // ==================================================================
-
-    /** Whether the select's own expressions (not its sources') read a plan parameter. */
-    private static boolean readsParameters(SqlSelect s) {
-        List<SqlExpr> own = new ArrayList<>();
-        for (SqlSelect.Projection p : s.projections()) {
-            own.add(p.expr());
-        }
-        if (s.where() != null) {
-            own.add(s.where());
-        }
-        own.addAll(s.groupBy());
-        if (s.having() != null) {
-            own.add(s.having());
-        }
-        for (SqlSelect.SortKey k : s.orderBy()) {
-            own.add(k.expr());
-        }
-        for (SqlExpr e : own) {
-            if (readsParameter(e)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean readsParameter(SqlExpr e) {
-        if (e instanceof SqlExpr.PlanParam) {
-            return true;
-        }
-        for (SqlExpr c : e.children()) {
-            if (readsParameter(c)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     // ==================================================================

@@ -23,10 +23,6 @@ final class DeephavenJson {
     /** The scope-ticket prefix a server's named table is fetched by ({@code s/<name>}). */
     private static final String SCOPE = "s/";
 
-    /** The ticket the connector puts the plan's parameters table in place of (DH5): a one-row table of the bound values,
-     *  column {@code __p<i>} the statement's i-th placeholder, uploaded typed and never written into formula text. */
-    static final String PARAMETERS_TICKET = "legend/parameters";
-
     /** A Deephaven name: what a column or a table may be called (letters, digits, {@code _} and {@code $}, not a
      *  digit first). */
     private static final Pattern NAME = Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]*");
@@ -93,11 +89,6 @@ final class DeephavenJson {
     /** A table reference to the server's table {@code name} (its scope ticket, in the protocol's base64 bytes). */
     static String scopeTable(String name) {
         return ticket(SCOPE + name);
-    }
-
-    /** The table reference the connector replaces by the uploaded parameters table. */
-    static String parametersTable() {
-        return ticket(PARAMETERS_TICKET);
     }
 
     private static String ticket(String bytes) {

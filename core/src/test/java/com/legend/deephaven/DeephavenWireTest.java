@@ -132,7 +132,7 @@ class DeephavenWireTest {
         fields.put("resultId", new Json.Obj(reference));
         fields.put("success", new Json.Bool(true));
         fields.put("schemaHeader", new Json.Str(java.util.Base64.getEncoder().encodeToString(schema)));
-        return ProtoWire.write("ExportedTableCreationResponse", new Json.Obj(fields), b -> b);
+        return ProtoWire.write("ExportedTableCreationResponse", new Json.Obj(fields));
     }
 
     /** DH16, decided strict (the user, 2026-10-29): the target writes each store table a plan reads as its store
@@ -244,7 +244,7 @@ class DeephavenWireTest {
             String plan = Compiler.query(ctx, query).plan("risk::RT").sql();
             byte[] bytes = DeephavenWire.batch(plan, 3);
             Json.Obj read = ProtoWire.read("BatchTableRequest", bytes);
-            assertArrayEquals(bytes, ProtoWire.write("BatchTableRequest", read, b -> b), query);
+            assertArrayEquals(bytes, ProtoWire.write("BatchTableRequest", read), query);
             assertTrue(Json.toCompact(read).contains("\"resultId\""), query);
         }
     }
@@ -420,17 +420,11 @@ class DeephavenWireTest {
         IllegalArgumentException named = assertThrows(IllegalArgumentException.class, () -> DeephavenWire.batch(
                 "{\"ops\": [{\"emptyTable\": {\"size\": \"1\", \"resultId\": {\"ticket\": \"ZQEAAAA=\"}}}]}", 1));
         assertTrue(named.getMessage().contains("names no result of its own"), named.getMessage());
-        String parameters = java.util.Base64.getEncoder().encodeToString(
-                "legend/parameters".getBytes(StandardCharsets.UTF_8));
-        UnsupportedOperationException params = assertThrows(UnsupportedOperationException.class,
-                () -> DeephavenWire.batch("{\"ops\": [{\"view\": {\"sourceId\": {\"ticket\": {\"ticket\": \""
-                        + parameters + "\"}}, \"columnSpecs\": [\"a = __p0\"]}}]}", 1));
-        assertTrue(params.getMessage().contains("with parameters is not sent yet"), params.getMessage());
         IllegalArgumentException kind = assertThrows(IllegalArgumentException.class,
-                () -> ProtoWire.write("SortDescriptor", Json.parseObject("{\"columnName\": 3}"), b -> b));
+                () -> ProtoWire.write("SortDescriptor", Json.parseObject("{\"columnName\": 3}")));
         assertTrue(kind.getMessage().contains("SortDescriptor.columnName is a STRING"), kind.getMessage());
         IllegalArgumentException value = assertThrows(IllegalArgumentException.class, () -> ProtoWire.write(
-                "SortDescriptor", Json.parseObject("{\"direction\": \"SIDEWAYS\"}"), b -> b));
+                "SortDescriptor", Json.parseObject("{\"direction\": \"SIDEWAYS\"}")));
         assertTrue(value.getMessage().contains("has no value 'SIDEWAYS'"), value.getMessage());
         IllegalArgumentException forward = assertThrows(IllegalArgumentException.class, () -> DeephavenWire.keys(
                 "{\"ops\": [{\"emptyTable\": {\"size\": \"1\"}}, {\"dropColumns\": {\"sourceId\": {\"batchOffset\": 1},"
@@ -448,6 +442,6 @@ class DeephavenWireTest {
     }
 
     private static String hex(String type, String json) {
-        return HEX.formatHex(ProtoWire.write(type, Json.parseObject(json), b -> b));
+        return HEX.formatHex(ProtoWire.write(type, Json.parseObject(json)));
     }
 }

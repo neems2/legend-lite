@@ -116,7 +116,7 @@ public final class DeephavenRequests {
         }
         LinkedHashMap<String, Json.Node> fields = new LinkedHashMap<>();
         fields.put("ops", new Json.Arr(written));
-        byte[] bytes = ProtoWire.write("BatchTableRequest", new Json.Obj(fields), DeephavenWire::refuseParameters);
+        byte[] bytes = ProtoWire.write("BatchTableRequest", new Json.Obj(fields));
         byte[] zeroed = bytes.clone();
         List<Export> exports = new ArrayList<>();
         for (int i = 0; i < exported.size(); i++) {
