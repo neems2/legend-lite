@@ -573,8 +573,12 @@ function startup(bundle = join(DEMO, 'bundle.js'), outputs: ReadonlyMap<string, 
  *  440,700 -> 450,700 (2026-12-18, the tab's machinery of the Deephaven line, with nothing of Deephaven's: live tables
  *  in the tab's DuckDB and the grids and charts that follow them, Run on, the released versions, the model's home and
  *  the ingest plans' client; provisional on the draft stack of phase 1, docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md: it awaits the user's word before it lands on main, as the same bytes did on the Deephaven line, whose note of 2026-12-10 read "this total awaits the user's word"). Measured 450,547 on
- *  Linux. */
-const BUDGET = 450_700;
+ *  Linux.
+ *  450,700 -> 451,700 (2026-12-18, the market demo, phase 1's last package: the page's boot offers the trading desk
+ *  where it plans in the tab -- the planner's class named at the start, the desk's chunk asked beside DuckDB's;
+ *  provisional as the note above, awaiting the user's word; the Deephaven line's own total was 452,100). Measured
+ *  451,555 on Linux. */
+const BUDGET = 451_700;
 
 /** The engine page's (demo/engine.html: DataCube on Python's engine, which runs its queries) startup download,
  *  gzipped: no DuckDB-WASM and no compiler. Set 2026-10-08 at its first measure (288,876 bytes) and the app's headroom
