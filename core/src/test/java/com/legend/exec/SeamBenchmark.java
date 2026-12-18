@@ -94,9 +94,11 @@ final class SeamBenchmark {
         // shutdownImmediately), so on H2 it runs on a database of its own and every later path keeps its own (heavy
         // failures D2, 2026-12-10, docs/records/heavy-failures-2026-12-10/D2-root-cause.md)
         // (its connection opened and set up before the path's clock starts: only the query is measured)
+        // Where the path runs out of memory as a bare OutOfMemoryError, its own database is let go at once, before
+        // the harness allocates: the run was seen to end on a second OutOfMemoryError there (2026-12-18, `letGo`)
         try (TextDatabase.Opened whole = wholeTextOn.open()) {
             measure(db, "5 csv whole text in one value", rows, false,
-                    () -> wholeText(whole.connection(), csvWhole, rows));
+                    () -> wholeText(whole.connection(), csvWhole, rows), whole::letGo);
         }
     }
 
@@ -441,19 +443,68 @@ final class SeamBenchmark {
     /** Where the whole text (path 5) runs: the measured connection itself, or a database of its own opened for that
      *  path alone, before its clock starts, and closed after it (heavy failures D2, 2026-12-10: H2 shuts its database
      *  down when the path runs out of memory, as it is designed to under the small heap). A setting up or a closing
-     *  that fails fails the test: it is the harness's, never path 5's outcome. */
+     *  that fails fails the test: it is the harness's, never path 5's outcome -- but for the closing of a database of
+     *  its own that the path has just run out of memory on ({@link Opened#letGo}, 2026-12-18): that one is the
+     *  path's. */
     interface TextDatabase {
         /** The connection path 5 runs on, opened and set up before the path's clock starts. */
         Opened open() throws Exception;
 
-        /** A connection path 5 runs on, and whether closing it closes the connection (one of its own). */
-        record Opened(Connection connection, boolean owned) implements AutoCloseable {
+        /** A connection path 5 runs on, whether closing it closes the connection (one of its own), and which of a
+         *  closing's errors say its database had already shut itself down ({@link AlreadyShut}). */
+        record Opened(Connection connection, boolean owned, AlreadyShut alreadyShut) implements AutoCloseable {
             @Override
             public void close() throws SQLException {
                 if (owned) {
                     connection.close();
                 }
             }
+
+            /**
+             * PATH 5 RAN OUT OF MEMORY ON THIS CONNECTION, AS A BARE {@code OutOfMemoryError} (2026-12-18,
+             * docs/records/heavy-failures-2026-12-10/D2-root-cause.md, section 7). Where H2 turns the error into its
+             * own "Out of memory" it shuts the database down and the heap comes back (heavy failures D2). Where the
+             * error comes through bare, the target was seen to fail two ways, on `main` 8b137f6e and in a pull
+             * request's heavy run: a second OutOfMemoryError outside every catch, before path 5's line is printed,
+             * on which JUnit ends the whole run (the launcher's exit 4); or the closing after the path meets a
+             * database H2 has shut down ("The database has been closed", 90098). The reading: the database the
+             * path ran on still holds the heap until it is closed. So a database of the path's own is let go at
+             * once, before the harness allocates: closed, a closing that itself runs out tried again after a
+             * collection, and the closing of a database that had already shut itself down (which error says so
+             * is its owner's to say: {@link AlreadyShut}) taken as what it is, path 5's outcome, which the caller
+             * has recorded. Any other error of the closing is the harness's and fails the test, as before. A
+             * connection that is the measured one itself ({@link TextDatabase#same}) is left alone.
+             */
+            void letGo() {
+                if (!owned) {
+                    return;
+                }
+                for (int attempt = 1;; attempt++) {
+                    try {
+                        connection.close();
+                        return;
+                    } catch (OutOfMemoryError again) {
+                        if (attempt == LET_GO_ATTEMPTS) {
+                            throw again;
+                        }
+                        System.gc();
+                    } catch (SQLException closing) {
+                        if (alreadyShut.says(closing)) {
+                            return;
+                        }
+                        throw new IllegalStateException("letting go of path 5's own database", closing);
+                    }
+                }
+            }
+        }
+
+        /** How many times a closing that itself runs out of memory is tried, a collection between. */
+        int LET_GO_ATTEMPTS = 3;
+
+        /** Whether a closing's error says the database had already shut itself down, as one does that has run out
+         *  of memory. The database's own to say: the test named for it hands it in, and the harness names none. */
+        interface AlreadyShut {
+            boolean says(SQLException closing);
         }
 
         /** A connection's setting up before path 5 runs on it. */
@@ -462,16 +513,18 @@ final class SeamBenchmark {
         }
 
         static TextDatabase same(Connection c) {
-            return () -> new Opened(c, false);
+            return () -> new Opened(c, false, closing -> false);
         }
 
-        /** A connection of its own from {@code connect}, set up by {@code setUp}; closed if the setting up throws. */
-        static TextDatabase apart(java.util.concurrent.Callable<Connection> connect, SetUp setUp) {
+        /** A connection of its own from {@code connect}, set up by {@code setUp}; closed if the setting up throws.
+         *  {@code alreadyShut}: which of its closing's errors say the database had already shut itself down. */
+        static TextDatabase apart(java.util.concurrent.Callable<Connection> connect, SetUp setUp,
+                AlreadyShut alreadyShut) {
             return () -> {
                 Connection own = connect.call();
                 try {
                     setUp.on(own);
-                    return new Opened(own, true);
+                    return new Opened(own, true, alreadyShut);
                 } catch (Exception | Error e) {
                     try {
                         own.close();
@@ -494,6 +547,16 @@ final class SeamBenchmark {
 
     private static void measure(String db, String name, long expected, boolean mustDrain, Path path)
             throws Exception {
+        measure(db, name, expected, mustDrain, path, HOLDS_NOTHING);
+    }
+
+    /** A path that holds nothing the harness must let go of where it runs out of memory. */
+    private static final Runnable HOLDS_NOTHING = () -> { };
+
+    /** {@code onOutOfMemory} runs where the path ends in a bare OutOfMemoryError, before anything here allocates:
+     *  it lets go of what the path still holds (path 5's own database, {@link TextDatabase.Opened#letGo}). */
+    private static void measure(String db, String name, long expected, boolean mustDrain, Path path,
+            Runnable onOutOfMemory) throws Exception {
         System.gc();
         for (MemoryPoolMXBean pool : ManagementFactory.getMemoryPoolMXBeans()) {
             if (pool.getType() == MemoryType.HEAP) {
@@ -514,6 +577,7 @@ final class SeamBenchmark {
             outcome = d.rows() == expected ? "drained" : "ROWS MISMATCH " + d.rows();
         } catch (OutOfMemoryError e) {
             outcome = "OutOfMemoryError";
+            onOutOfMemory.run();
         } catch (Exception e) {
             outcome = e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()).lines().findFirst().orElse("");
         }
