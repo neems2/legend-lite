@@ -40,6 +40,8 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs | 
 /** Whether a child is a list of children (Array.isArray narrows to a mutable unknown[]: json-unknown.ts). */
 const isChildren = (c: Child): c is readonly Child[] => Array.isArray(c);
 
+/** Children go in by ParentNode.append, which takes text as text. (An appendChild behind a type test reads, to a
+ *  scanner that does not follow the test, as a string handed to the page as HTML: CodeQL's two alerts, 2026-12-18.) */
 function append(el: ParentNode, children: readonly Child[]): void {
   for (const c of children) {
     if (c === null || c === undefined || c === false) continue;
