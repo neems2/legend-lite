@@ -100,3 +100,54 @@ It adds no kind of node, no second plan format and no second runner. The alterna
 Tier 2 (`core/`, the plan's records, a guard's lists). It is phase 2's first package, before the dialect and the wire:
 the plan's records and JSON, then the planner, then the tab, in one pull request so that no commit of `main` holds a
 plan one side cannot read.
+
+## As built on the branch (2026-12-18)
+
+Built as designed, on `claude/deephaven-3-browser`. What the design did not say, and three things it did not foresee:
+
+**Names.** No steps remain, so `DeephavenSteps` is `DeephavenRequests` and `deephaven-steps.ts` is
+`deephaven-requests.ts`. The plan's records are `ExecutionPlan.Request` and `ExecutionPlan.SessionRequests`; the
+planner copies the wire's records into them in `planner.BinaryRequests` (the wire's layer reaches no plan type). In the
+tab the record is `plan-request.ts`.
+
+**The publish request carries the length and the prefix of the name published.** The tab repeated two of Java's
+constants for them; now it reads the plan.
+
+**Found by `SystemArchitectureTest`:** the session's three requests were one static value, which held byte arrays.
+They are written afresh for each target.
+
+**Found by `RaiseReadBackTest`:** a target has one constructor, so that nothing of it is defaulted (invariant 4). The
+session requests are its seventh thing said; every place that makes a target says them, none for a database sent
+text. The test's pinned list of what a target says moved with a dated note.
+
+**Registered in `JavaEvalLedgerTest`:** `planner.BinaryRequests`, the one planner class that reaches the wire, with its
+dated note: rendered text in, bytes out, no row and no value.
+
+**Found by `EdgeOnlyDataTest`, and before the user.** That guard asks, of every piece of the plan's data, a Java
+reader in the product. The request's 21 pieces are read by the tab's session, which is TypeScript: Java has no
+Deephaven session. While the same data rode inside the statement's text the guard saw one string. The 21 are listed in
+the guard as pending the user's word, with a dated note. The choices: rule a piece the tab alone reads as used
+(recommended, until the Java session reads them); or teach the guard to measure the tab's readers.
+
+**Found by the page's download budgets, and before the user.** The grid page's budget had 53 bytes of room. So:
+
+- A plan carries its request **unread** (`CarriedRequest`). The session that sends it reads it, pairing and shape,
+  where it sends it (`deephaven-requests.ts planRequest`), in the code a page fetches with its first Deephaven session.
+  A page that opens none pays 29 bytes, gzipped, for carrying it. No budget moved.
+- **The tab's engines that send text do not refuse a plan that carries a request.** That refusal was written and
+  measured at 136 bytes of every page's download, and taken out. What stands in its place: the tab runs a plan on the
+  engine of the connection it was planned for; the text of such a statement is JSON, which a SQL database refuses; the
+  Deephaven session refuses, by name, a plan with no request; the plan runner refuses, by name, a plan of another
+  database's type; Java and Python refuse by name, as designed. This is short of the proof's second line ("no other
+  statement has one ... where the tab reads it"), which holds where the planner makes a statement and where Java reads
+  one (`ExecutionPlan.Sql`'s own check). The choice: leave it so (recommended), or raise the three budgets by about
+  150 bytes and put the refusal back.
+
+**Run, 2026-12-18:** `DeephavenRequestsTest`, `DeephavenWireTest`, `DeephavenDialectTest` (a statement's text and its
+request held equal; its raise sites declared; a database sent text has no request), `PlanJsonTest` (20),
+`PlanVersionsAgreeTest`, the three guard suites (`//core:guardrails`, `//test-runner:guardrails`,
+`//compatibility/test-runner:guardrails`), the tab's session, held, runner and typecheck tests, the layering tests,
+the bundle budgets, Python's plan tests; the core's exec, planner, model, server and architecture suites,
+`//core:census`, `//core:guardrails_edge`, `//test-runner:all` and `//wasm:all` (35 suites, all passing); and the seven
+real-server lanes on Deephaven 43.1 (`//gates:deephaven`: the corpus, the desk, the door, the feed, the flat page, the
+market and the session), 7 of 7.

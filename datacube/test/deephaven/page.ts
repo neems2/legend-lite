@@ -11,6 +11,7 @@ import { LiveClient, type Followed, type FollowedRows } from '../../../engine-cl
 import { deephavenApi } from '../../../engine-client/src/doors/deephaven-api.ts';
 import { followedTable } from '../../../engine-client/src/deephaven-rows.ts';
 import { pureType, type Plan } from '../../../engine-client/src/relation-type.ts';
+import { carriedRequest } from '../../../engine-client/src/plan-request.ts';
 import { openServerLog } from '../../demo/deephaven/server-log.ts';
 // @ts-ignore the module's runtime, served beside the page from //wasm:planner
 import { load } from './wasm-gc-module-runtime.js';
@@ -467,18 +468,21 @@ try {
   };
   /** A query's text planned by the module, as lite's API v1 plans one (query/parse, then query/plan): its answer's
    *  statement and columns, as DataCube's planner reads a grid's plan (lite-planner.ts readPlan); a refusal thrown. */
-  const planText = (model: string, text: string, runtime: string): { sql: string; columns: Plan['columns'] } => {
+  const planText = (model: string, text: string, runtime: string): { sql: string; columns: Plan['columns']; request: Plan['request'] } => {
     const ok = (answer: string): string => {
       if (!answer.startsWith('OK\n')) throw new Error(`the planner refused it: ${answer.replace(/\n/g, ' | ')}`);
       return answer.slice(3);
     };
     const query = (JSON.parse(ok(exports.queryParseOrError(JSON.stringify({ text })))) as { query: unknown }).query;
     const root = (JSON.parse(ok(exports.queryPlanOrError(JSON.stringify({ model, query, runtime })))) as {
-      plan: { root?: { _type?: string; sql?: { statement: string }; columns?: { name: string; type: string }[] } } }).plan.root;
+      plan: { root?: { _type?: string; sql?: { statement: string; request?: unknown; target?: { requests?: unknown } };
+        columns?: { name: string; type: string }[] } } }).plan.root;
     if (root?._type !== 'tdsResult' || root.sql === undefined || root.columns === undefined) {
       throw new Error(`the plan is not one statement: ${String(root?._type)}`);
     }
-    return { sql: root.sql.statement, columns: root.columns.map((c) => ({ name: c.name, type: pureType(c.type) })) };
+    // the statement's request and its target's session requests, as a plan's reader reads them (plan-request.ts)
+    return { sql: root.sql.statement, columns: root.columns.map((c) => ({ name: c.name, type: pureType(c.type) })),
+      request: carriedRequest(root.sql.request, root.sql.target?.requests) };
   };
 
   // the data, through the console of the test's server, as a person would seed it (never a deployment's)
@@ -494,16 +498,15 @@ try {
   const session = await DeephavenSession.open(server);
   const planned = (query: string): Plan => {
     const body = planText(model, query, 'risk::RT');
-    return { sql: unplanned(body.sql), columns: body.columns };
+    return { sql: unplanned(body.sql), columns: body.columns, ...(body.request !== undefined ? { request: body.request } : {}) };
   };
-  const planOf = (query: string): string => planned(query).sql;
   const live = await LiveClient.open(server, (why) => { verdict.setupError ??= `the live reader ended: ${why}`; },
     deephavenApi(server.url));
   /** A query's result kept alive and published, and its rows as the live reader first hands them over, each row as
    *  `read` takes them. */
   const answer = async (query: string, read: (rows: FollowedRows) => unknown[][] = byRow,
-    sql = planOf(query)): Promise<unknown[][]> => {
-    const kept = await session.keepAlive(sql);
+    plan = planned(query)): Promise<unknown[][]> => {
+    const kept = await session.keepAlive(plan);
     try {
       const name = await session.publishKept(kept.exportId);
       return await new Promise<unknown[][]>((resolve, reject) => {
@@ -555,7 +558,7 @@ try {
       const got = await answer(k.query, (rows) => {
         const table = followedTable(rows, plan, 0, 0);
         return Array.from({ length: table.rowCount }, (_, r) => table.columns.map((c) => c.values[r]));
-      }, plan.sql);
+      }, plan);
       return JSON.stringify(got) === JSON.stringify(k.rows) ? null
         : `expected ${JSON.stringify(k.rows)}\n   got ${JSON.stringify(got)}`;
     });
@@ -624,7 +627,7 @@ try {
     return failed.length === 0 ? null : failed.join('\n');
   });
   await check('a grouping over a ticking table ticks', async () => {
-    const kept = await session.keepAlive(planOf(
+    const kept = await session.keepAlive(planned(
       "#>{risk::Ref.ticks}#->groupBy(~[sym], ~[total:x|$x.px:y|$y->sum()])->sort(~sym->ascending())"));
     const seen: string[] = [];
     const followed = await live.follow(await session.publishKept(kept.exportId),
@@ -639,14 +642,14 @@ try {
   await check('a refused plan names the server\'s own reason', async () => {
     try {
       // a table the model declares and the server does not hold: planned as any read is, refused by the server
-      let absent: string;
+      let absent: ReturnType<typeof planText>;
       try {
         absent = planText(model.replace('  Table ticks (sym VARCHAR(8), px DOUBLE)',
-          '  Table ticks (sym VARCHAR(8), px DOUBLE)\n  Table nosuch (x INTEGER)'), '#>{risk::Ref.nosuch}#', 'risk::RT').sql;
+          '  Table ticks (sym VARCHAR(8), px DOUBLE)\n  Table nosuch (x INTEGER)'), '#>{risk::Ref.nosuch}#', 'risk::RT');
       } catch (e) {
         return `the planner refused the absent table's read: ${String(e)}`;
       }
-      await session.keepAlive(unplanned(absent));
+      await session.keepAlive(absent);
       return 'a plan reading a table the server does not have was accepted';
     } catch (e) {
       return /DeephavenRefused/.test(String(e)) ? null : `refused otherwise: ${String(e)}`;

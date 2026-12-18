@@ -226,7 +226,7 @@ export class DeephavenEngine implements QueryEngine {
     const session = this.#session;
     let kept: KeptResult;
     try {
-      kept = await session.keepAlive(plan.sql);
+      kept = await session.keepAlive(plan);
     } catch (e) {
       // never a following left behind that no one makes: the next read follows it again
       if (this.#whole.get(plan.sql) === f) this.#whole.delete(plan.sql);
@@ -296,7 +296,7 @@ export class DeephavenEngine implements QueryEngine {
    */
   async holds(tables: readonly HeldTable[]): Promise<void> {
     const session = this.#session;
-    await checkHeld(tables, (sql) => session.keepAlive(sql));
+    await checkHeld(tables, (table) => session.keepAlive(table));
   }
 
   #liveClient(): Promise<LiveClient> {
@@ -413,7 +413,7 @@ export class DeephavenReader implements QueryEngine {
     // the rows asked for as soon as the result's export is named: the server answers once it has made it (G1)
     let reading: Promise<Uint8Array> | null = null;
     try {
-      kept = await session.keepAlive(plan.sql, (exportId) => {
+      kept = await session.keepAlive(plan, (exportId) => {
         if (signal?.aborted) return;
         reading = session.rows(exportId);
         reading.catch(() => { /* a refused batch is said by keepAlive */ });
@@ -622,7 +622,7 @@ export class DeephavenReader implements QueryEngine {
     let kept: KeptResult;
     try {
       // published as soon as it is named, while the server makes it: the window's rows a round trip sooner (N1)
-      kept = await session.keepAlive(plan.sql, (exportId) => {
+      kept = await session.keepAlive(plan, (exportId) => {
         session.publishKept(exportId).catch(() => { /* asked again below, and said there */ });
       });
     } catch (e) {

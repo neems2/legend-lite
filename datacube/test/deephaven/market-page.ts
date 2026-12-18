@@ -112,7 +112,7 @@ try {
   /** A query's rows as DataCube's engine reads them, its first snapshot; `each` sees every snapshot for `ms` more. */
   const rows = async (query: string, ms = 0, each?: (rows: unknown[][]) => void): Promise<unknown[][]> => {
     const plan = planned(query);
-    const kept = await session.keepAlive(plan.sql);
+    const kept = await session.keepAlive(plan);
     try {
       const name = await session.publishKept(kept.exportId);
       const read = (r: FollowedRows): unknown[][] => {
@@ -157,7 +157,7 @@ try {
     if (JSON.stringify(tables.map((t) => t.table)) !== JSON.stringify(landed)) {
       return `the runtime's server must hold ${tables.map((t) => t.table).join(', ')}; the deployment lands ${landed.join(', ')}`;
     }
-    await checkHeld(tables, (sql) => session.keepAlive(sql));
+    await checkHeld(tables, (table) => session.keepAlive(table));
     // a deployment to this server of a table its start never landed (the server was installed with the desk's alone),
     // and a runtime that reads it: the server's refusal of it named
     const absent = heldTablesOf(exports.deephavenOrError('holds', JSON.stringify({ model: model + NOT_LANDED,
@@ -165,7 +165,7 @@ try {
     if (JSON.stringify(absent.map((t) => [t.deployment, t.table])) !== '[["check::Lands","NOT_LANDED"]]') {
       return `a runtime reading a table no install landed must hold it: ${JSON.stringify(absent)}`;
     }
-    const refused = await checkHeld(absent, (sql) => session.keepAlive(sql)).then(() => null, (e: unknown) => e);
+    const refused = await checkHeld(absent, (table) => session.keepAlive(table)).then(() => null, (e: unknown) => e);
     return refused instanceof DeephavenNotHeld && refused.missing[0]?.table === 'NOT_LANDED'
       && refused.message.includes('NOT_LANDED (check::Lands)') ? null : `a table no install landed: ${String(refused)}`;
   });

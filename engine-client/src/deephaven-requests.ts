@@ -1,79 +1,28 @@
-// A DEEPHAVEN PLAN'S STEPS, AS A RUNTIME READS THEM (docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md §4; the planner's side is
-// core's com.legend.deephaven.DeephavenSteps). The planner wrote every byte a session sends: each step's request, and
-// the session's own requests, each with the places listed where the session's numbers go -- an export's id, four bytes
-// at a fixed place, so filling one moves nothing. This fills those places and reads the server's answers; it encodes
-// nothing, plans nothing, and reads no step's readable form (a person's and an error message's alone).
+// A DEEPHAVEN STATEMENT'S REQUEST, AS A SESSION FILLS AND READS IT (docs/designs/2026-12-17-deephaven-statement-request.md;
+// docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md §4; the planner's side is core's com.legend.deephaven.DeephavenRequests). The
+// planner wrote every byte a session sends -- a statement's request, and the session's own requests (plan-request.ts:
+// the plan's records) -- each with the places listed where the session's numbers go: an export's id, four bytes at a
+// fixed place, so filling one moves nothing. This fills those places and reads the server's answers; it encodes
+// nothing, plans nothing, and never reads a statement's text. (Until 2026-12-18 deephaven-steps.ts: it also read the
+// document of steps a Deephaven statement's text then was.)
 
 import { deephavenFields } from './deephaven-ipc.ts';
+import type { CarriedRequest, DeclaredTable, PlanRequest, SessionRequests, StatementRequest } from './plan-request.ts';
 
-/** The format a step plan names first: a plan of another is refused by name. */
-export const STEPS_FORMAT = 'legend-deephaven-steps';
-
-/** A store's table as its store declares it, read by a step's operation (DH16): each column's name in the made table,
- *  its name on the server, the Java type the server must hold it as, and the type its store declares. */
-export interface DeclaredTable {
-  readonly table: string;
-  readonly columns: readonly { readonly name: string; readonly column: string; readonly type: string; readonly declared: string }[];
-}
-
-/** A table a step exports: the place its id is written, its operation, and the store's table it reads, if one. */
-export interface StepExport {
-  readonly at: number;
-  readonly op: number;
-  readonly declared?: DeclaredTable;
-}
-
-/** One step: its request's bytes (base64), the tables it exports (the last its result), its operations' count, and the
- *  name a session holds its result by. */
-export interface Step {
-  readonly identity: string;
-  readonly kept: boolean;
-  readonly request: string;
-  readonly exports: readonly StepExport[];
-  readonly operations: number;
-  /** Where it reads the table of a step before it: that step's place in the plan, and the place its export's id is
-   *  written. */
-  readonly reads?: readonly { readonly step: number; readonly at: number }[];
-  readonly readable: string;
-}
-
-/** A request of the session's own, its bytes and the place an export's id is written. */
-export interface SessionRequest {
-  readonly request: string;
-  readonly export: number;
-}
-
-/** The session's own requests, as the plan declares them: release an export, the ticket a row read names, and
- *  publish an export under a shared name (its `name` the place of the name's characters). */
-export interface SessionRequests {
-  readonly release: SessionRequest;
-  readonly fetch: { readonly ticket: string; readonly export: number };
-  readonly publish: SessionRequest & { readonly name: number };
-}
-
-/** A Deephaven plan: its steps, in order, and the session's requests. */
-export interface StepPlan {
-  readonly steps: readonly Step[];
-  readonly requests: SessionRequests;
-}
-
-/** What a published name begins with, and how many characters follow (DeephavenSteps.NAME_PREFIX, NAME_LENGTH). */
-export const NAME_PREFIX = 'legend-';
-export const NAME_LENGTH = 24;
-
-/** `text`, a Deephaven plan's statement, as its steps; anything else refused by name. */
-export function stepPlan(text: string): StepPlan {
-  let doc: unknown;
-  try {
-    doc = JSON.parse(text);
-  } catch {
-    throw new Error('a Deephaven plan is its steps, as the planner writes them; this is no JSON');
+/**
+ * `carried`, read: a statement's request and its target's session requests, or undefined where the statement carries
+ * neither. One without the other, or one that is not the planner's shape, is refused by name -- `what` names the
+ * statement. The planner's own records hold every place inside its bytes (core's ExecutionPlan.Request), and a session
+ * checks each place it writes (`filled`): this reads the shape, not the bytes.
+ */
+export function planRequest(carried: CarriedRequest | undefined, what: string): PlanRequest | undefined {
+  const r = (carried?.request ?? undefined) as Partial<StatementRequest> | undefined;
+  const s = (carried?.requests ?? undefined) as Partial<SessionRequests> | undefined;
+  if (r === undefined && s === undefined) return undefined;
+  if (typeof r?.bytes !== 'string' || !Array.isArray(r.exports) || r.exports.length === 0 || !s?.release || !s.fetch || !s.publish) {
+    throw new Error(`${what} carries its request and its target's session requests, both as the planner writes them, or neither`);
   }
-  const d = doc as { format?: unknown; steps?: unknown; requests?: unknown };
-  if (d.format !== STEPS_FORMAT || !Array.isArray(d.steps) || d.steps.length === 0 || typeof d.requests !== 'object') {
-    throw new Error(`a Deephaven plan is its steps (${STEPS_FORMAT}), as the planner writes them`);
-  }
-  return d as StepPlan;
+  return { statement: r as StatementRequest, session: s as SessionRequests };
 }
 
 /** `bytes` (base64) with each `at` place holding its id: a little-endian 32-bit number, as the planner placed it. */
@@ -87,12 +36,17 @@ export function filled(base64: string, places: readonly { readonly at: number; r
   return bytes;
 }
 
-/** The publish request for `exportId` under `NAME_PREFIX + name`, `name` the plan's NAME_LENGTH characters. */
+/** The publish request for `exportId` under `requests.publish.namePrefix + name`, `name` the characters the plan
+ *  leaves a place for (`nameLength` of them). */
 export function publishRequest(requests: SessionRequests, exportId: number, name: string): Uint8Array {
-  if (!/^[0-9a-z]+$/.test(name) || name.length !== NAME_LENGTH) {
-    throw new Error(`a published name's characters are ${NAME_LENGTH} of [0-9a-z], not '${name}'`);
+  const { nameLength } = requests.publish;
+  if (!/^[0-9a-z]+$/.test(name) || name.length !== nameLength) {
+    throw new Error(`a published name's characters are ${nameLength} of [0-9a-z], not '${name}'`);
   }
-  const bytes = filled(requests.publish.request, [{ at: requests.publish.export, id: exportId }]);
+  const bytes = filled(requests.publish.bytes, [{ at: requests.publish.export, id: exportId }]);
+  if (requests.publish.name + nameLength > bytes.length) {
+    throw new Error(`the published name's place at ${requests.publish.name} is outside the plan's ${bytes.length} bytes`);
+  }
   bytes.set(new TextEncoder().encode(name), requests.publish.name);
   return bytes;
 }
@@ -128,19 +82,19 @@ export function created(message: Uint8Array): Created {
   return { exportId, success, errorInfo, columns };
 }
 
-/** A batch's whole answer read against its step (DH16): why it failed (null when every table was made as declared),
- *  and each export's columns by its id. The server answers once for EVERY operation of the batch, an operation it
+/** A request's whole answer read against it (DH16): why it failed (null when every table was made as declared), and
+ *  each export's columns by its id. The server answers once for EVERY operation of the batch, an operation it
  *  exported naming its export and one it did not naming none (measured on 42.7, 2026-11-17): every answer is read for
- *  its success, the exported ones matched to the step's exports by their ids. */
-export function made(answers: readonly Uint8Array[], step: Step, ids: readonly number[]): {
+ *  its success, the exported ones matched to the request's exports by their ids. */
+export function made(answers: readonly Uint8Array[], request: StatementRequest, ids: readonly number[]): {
   readonly refused: string | null;
   readonly mismatch: string | null;
   readonly columns: ReadonlyMap<number, readonly MadeColumn[]>;
 } {
-  let refused: string | null = answers.length === step.operations ? null
-    : `the server answered ${answers.length} of the step's ${step.operations} operations`;
+  let refused: string | null = answers.length === request.answers ? null
+    : `the server answered ${answers.length} of the statement's ${request.answers} operations`;
   let mismatch: string | null = null;
-  const byId = new Map(ids.map((id, i) => [id, step.exports[i]!]));
+  const byId = new Map(ids.map((id, i) => [id, request.exports[i]!]));
   const columns = new Map<number, readonly MadeColumn[]>();
   for (const answer of answers) {
     const c = created(answer);
@@ -148,12 +102,12 @@ export function made(answers: readonly Uint8Array[], step: Step, ids: readonly n
       refused ??= c.errorInfo;
       continue;
     }
-    // an operation the step does not export: made, and read for nothing more
+    // an operation the statement does not export: made, and read for nothing more
     if (c.exportId === 0) continue;
     columns.set(c.exportId, c.columns);
     const e = byId.get(c.exportId);
     if (e === undefined) {
-      refused ??= `the server answered for export ${c.exportId}, which the step did not make`;
+      refused ??= `the server answered for export ${c.exportId}, which the statement did not make`;
       continue;
     }
     if (e.declared !== undefined) mismatch ??= mismatchOf(e.declared, c.columns);

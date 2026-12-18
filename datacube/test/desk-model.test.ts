@@ -13,6 +13,8 @@ import { DESK_MODEL, IN_TAB, ON_DEEPHAVEN } from '../demo/deephaven/market/model
 import * as screens from '../demo/deephaven/market/screens.ts';
 import { engineOf, runtimeConnections } from '../src/runtime-connections.ts';
 import { plannerFor } from './catalog-builder.ts';
+import { planRequest } from '../../engine-client/src/deephaven-requests.ts';
+import type { PlanRequest } from '../../engine-client/src/plan-request.ts';
 
 const corpus = readFileSync(runfileFromEnv('TRADING_MODEL'), 'utf8');
 const desk = readFileSync(runfileFromEnv('MARKET_PURE'), 'utf8');
@@ -29,23 +31,18 @@ const texts: readonly (readonly [string, string])[] = Object.entries(screens as 
 /** Every source the screens name: a call of one of the desk's model's functions. */
 const sources = texts.filter(([, text]) => text.startsWith('market::screens::'));
 
-/** A Deephaven plan's steps (docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md §4): each kept or not, and its operations as the
- *  dialect wrote them (its readable form, a person's and a test's: no runtime reads it). */
-function stepsOf(sql: string): readonly { readonly kept: boolean; readonly ops: readonly Record<string, Record<string, unknown>>[] }[] {
-  const plan = JSON.parse(sql) as { format: string; steps: { kept: boolean; readable: string }[] };
-  assert.equal(plan.format, 'legend-deephaven-steps');
-  return plan.steps.map((s) => ({ kept: s.kept, ops: (JSON.parse(s.readable) as { ops: Record<string, Record<string, unknown>>[] }).ops }));
-}
-
-/** A source's plan: its operations, as the Deephaven target writes them, and its steps. */
+/** A source's plan: its operations as the Deephaven target writes them -- its statement's text, the readable form
+ *  (docs/designs/2026-12-17-deephaven-statement-request.md: a person's and a test's; no session reads it) -- and the
+ *  request a session sends for it. */
 async function opsOf(text: string): Promise<{
   readonly ops: readonly Record<string, Record<string, unknown>>[];
   readonly columns: number;
-  readonly steps: ReturnType<typeof stepsOf>;
+  readonly request: PlanRequest | undefined;
 }> {
   const plan = await planner.plan(await planner.parse(`|${text}`));
-  const steps = stepsOf(plan.sql);
-  return { ops: steps.flatMap((s) => s.ops), columns: plan.columns.length, steps };
+  const ops = (JSON.parse(plan.sql) as { ops: Record<string, Record<string, unknown>>[] }).ops;
+  // the request read as the session reads it (plan-request.ts)
+  return { ops, columns: plan.columns.length, request: planRequest(plan.request, text) };
 }
 
 describe('the trading desk\'s model', () => {
@@ -68,12 +65,15 @@ describe('the trading desk\'s model', () => {
   });
 
   for (const [name, text] of sources) {
-    it(`${name}, ${text}, plans on the market's Deephaven runtime as a step the server keeps`, async () => {
-      const { ops, columns, steps } = await opsOf(text);
+    it(`${name}, ${text}, plans on the market's Deephaven runtime as one statement the server is sent as its request`, async () => {
+      const { ops, columns, request } = await opsOf(text);
       assert.ok(ops.length > 0 && columns > 0, `${text}: ${ops.length} operations, ${columns} columns`);
-      // its table kept on the server while it is read (the design's §6: every table kept is a step of the plan; until
-      // 2026-11-17 a base's stored form, which the runtime that took no planner deleted)
-      assert.deepEqual(steps.map((s) => s.kept), [true], `${text}: its steps' kept flags`);
+      // its statement's request, an answer an operation, its result the last export: the table the session keeps on
+      // the server while it is read, by the request's identity
+      assert.ok(request !== undefined, `${text}: its plan carries no request`);
+      assert.equal(request.statement.answers, ops.length, `${text}: an answer an operation`);
+      assert.equal(request.statement.exports.at(-1)!.op, ops.length - 1, `${text}: its result is its last operation`);
+      assert.match(request.statement.identity, /^[0-9a-f]{64}$/);
     });
 
     it(`${name} plans in the tab too: the same query, DuckDB's SQL, the same columns`, async () => {

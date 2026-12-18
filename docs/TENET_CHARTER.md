@@ -304,9 +304,10 @@ wins.
   other duties are bookkeeping that decides no answer: its session's handles, the tables it holds, waiting for a table
   another send is making, and the session's keep (a cache bound: letting a table go changes when the server works,
   never what an answer is). It is given no planner, encodes no request, and reads no type to plan with. Code: the
-  planner writes each step's bytes and the session's requests (`com.legend.deephaven.DeephavenSteps`); the browser's
-  runtime fills, sends and checks them (`engine-client/src/deephaven-steps.ts`, `deephaven.ts`), witnessed byte for
-  byte by `engine-client/test/deephaven-session.test.ts` (2026-11-17).
+  planner writes each statement's request and the session's requests (`com.legend.deephaven.DeephavenRequests`, into
+  the plan's `ExecutionPlan.Request` and `SessionRequests`: `docs/designs/2026-12-17-deephaven-statement-request.md`);
+  the browser's runtime fills, sends and checks them (`engine-client/src/deephaven-requests.ts`, `deephaven.ts`),
+  witnessed byte for byte by `engine-client/test/deephaven-session.test.ts` (2026-11-17; the names since 2026-12-18).
 - **A4 — The guards' text matches the code.** `JavaEvalLedgerTest`'s javadoc names classes that are gone, and says the
   decode cluster computes nothing, which was false for five sites on 2026-11-07. AGENTS.md invariant 3 described the
   type hole until 2026-11-09, when the hole was deleted (P4) and the text corrected. Both are corrected as the code

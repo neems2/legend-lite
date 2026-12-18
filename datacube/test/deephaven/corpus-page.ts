@@ -8,12 +8,16 @@
 import { DeephavenSession, type DeephavenServer } from '../../../engine-client/src/deephaven.ts';
 import { byPosition, deephavenRows } from '../../../engine-client/src/deephaven-rows.ts';
 import { relationColumns, type Plan } from '../../../engine-client/src/relation-type.ts';
+import { carriedRequest } from '../../../engine-client/src/plan-request.ts';
 // @ts-ignore the module's runtime, served beside the page from //wasm:planner
 import { unplanned } from '../../../engine-client/test/unplanned.ts';
 
 interface Case {
   readonly id: string;
   readonly sql?: string;
+  /** the statement as a session sends it, and its target's session requests, as the plan's JSON writes them */
+  readonly request?: unknown;
+  readonly requests?: unknown;
   readonly type?: unknown;
   /** the model's enumerations among its columns' types: each read as its names' text */
   readonly enumerations?: readonly string[];
@@ -53,9 +57,11 @@ try {
     let release: (() => void) | undefined;
     try {
       // a column of a type the tab reads no value of is refused here, as the tab refuses it: the case's answer
-      const plan: Plan = { sql: unplanned(c.sql!), columns: relationColumns(c.type as never, new Set(c.enumerations ?? [])) };
+      const request = carriedRequest(c.request, c.requests);
+      const plan: Plan = { sql: unplanned(c.sql!), columns: relationColumns(c.type as never, new Set(c.enumerations ?? [])),
+        ...(request !== undefined ? { request } : {}) };
       const rows = await withTimeout((async () => {
-        const kept = await session.keepAlive(plan.sql);
+        const kept = await session.keepAlive(plan);
         release = () => kept.release();
         return byPosition(deephavenRows(await session.rows(kept.exportId), 0, 0), plan);
       })(), PLAN_MS, c.id);

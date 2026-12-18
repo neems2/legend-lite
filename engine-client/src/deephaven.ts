@@ -1,14 +1,17 @@
 // THE TAB'S DEEPHAVEN SESSION (docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md §7.1; DH21, DH23): a plan the planner wrote, sent
-// straight to a Deephaven server -- no server of legend-lite's in between -- the tables its steps make kept by the
+// straight to a Deephaven server -- no server of legend-lite's in between -- the table its statement makes kept by the
 // session for the next plan to read, its rows read back as Arrow, and a result published for the live reader to follow
-// (deephaven-live.ts). Every request is one the plan declares (deephaven-steps.ts: a step's bytes, or the session's own
-// requests): this writes its session's export ids into the places the plan lists, sends, reads the answers and checks
-// them against the declared tables (DH16). It is given no planner, so it can ask none; it encodes nothing. It chooses
+// (deephaven-live.ts). Every request is one the plan declares (plan-request.ts: a statement's request, and its target's
+// session requests): this writes its session's export ids into the places the plan lists, sends, reads the answers and
+// checks them against the declared tables (DH16). It never reads a statement's text, and it has no loop: one statement,
+// one request (docs/designs/2026-12-17-deephaven-statement-request.md). It is given no planner, so it can ask none; it
+// encodes nothing. It chooses
 // only when: a table let go when nothing reads it (the keep, a cache bound), and how the caller takes the rows (fetch
 // once, or follow live). Over Deephaven's browser protocol -- gRPC-web: each message a 5-byte frame, the status in a
 // trailer frame, over HTTP/2, which a browser speaks only over HTTPS. Every send is a run's (run-frame.ts inRun).
 
-import { made as readAnswer, filled, publishRequest, stepPlan, NAME_LENGTH, NAME_PREFIX, type SessionRequests, type Step } from './deephaven-steps.ts';
+import { made as readAnswer, filled, planRequest, publishRequest } from './deephaven-requests.ts';
+import type { CarriedRequest, PlanRequest, SessionRequests, StatementRequest } from './plan-request.ts';
 import { inRun, sending } from './run-frame.ts';
 import { measured, timed } from './timeline.ts';
 
@@ -39,7 +42,7 @@ export class DeephavenRefused extends Error {
 
 /**
  * A plan's result, KEPT ALIVE for its reader (DH23): the export the session reads its rows by, pinned until `release`.
- * Released, it goes IDLE, not away: the session keeps a kept step's table, to be read again by the next plan that
+ * Released, it goes IDLE, not away: the session keeps a statement's table, to be read again by the next plan that
  * names it -- a grid's base by every query over it, a result by the same query asked again -- and lets idle tables go,
  * the least recently used first, past its `keep`.
  */
@@ -107,12 +110,12 @@ export class DeephavenSession {
   private readonly timer: ReturnType<typeof setInterval>;
   private closed = false;
   private readonly keep: number;
-  /** The kept steps' tables, by the identity the planner named each by. */
+  /** The statements' tables the session keeps, by the identity the planner named each by. */
   private readonly tables = new Map<string, Kept>();
-  /** The steps a send of the session's is making now, by identity: another send that reads one waits for it. */
+  /** The tables a send of the session's is making now, by identity: another send that reads one waits for it. */
   private readonly making = new Map<string, Promise<void>>();
   private clock = 0;
-  /** Every step the session has made, by identity, and how many of them it made again after letting them go. */
+  /** Every table the session has made, by identity, and how many of them it made again after letting them go. */
   private readonly made = new Set<string>();
   private madeAgain = 0;
   /** The name each export is published under (`publishKept`), as it is asked: one name an export, for as long as it
@@ -157,48 +160,37 @@ export class DeephavenSession {
   }
 
   /**
-   * `plan`'s result, kept alive (DH23): each of the plan's steps the session does not hold made -- its request sent as
-   * the planner wrote it, the session's ids in the places it lists -- and checked against the store tables it declares
-   * (DH16); a step another send is making now is waited for, not made twice. `onSent` is told the result's export as
-   * soon as its request is written, before the server has made it: a read of it then waits for it on the server, so a
-   * reader asks while it is made (G1).
+   * `plan`'s result, kept alive (DH23): its statement's table, the one the session holds made already under the
+   * request's identity, or made now -- the request sent as the planner wrote it, the session's ids in the places it
+   * lists -- and checked against the store tables it declares (DH16); a table another send is making now is waited
+   * for, not made twice. A plan whose statement carries no request (one planned for a database sent its text) is
+   * refused by name: this session never sends a statement's text. `onSent` is told the result's export as soon as its
+   * request is written, before the server has made it: a read of it then waits for it on the server, so a reader asks
+   * while it is made (G1).
    */
-  keepAlive(plan: string, onSent?: (exportId: number) => void): Promise<KeptResult> {
+  keepAlive(plan: { readonly request?: CarriedRequest | undefined }, onSent?: (exportId: number) => void): Promise<KeptResult> {
     this.open();
-    return inRun('a Deephaven plan', () => this.run(plan, onSent));
+    return inRun('a Deephaven plan', async () => {
+      // the request read here, where it is sent (deephaven-requests.ts): its shape, and its session's requests beside it
+      const request = planRequest(plan.request, "the plan's statement");
+      if (request === undefined) throw new Error("a Deephaven session sends a statement's request, and this plan's statement carries none");
+      return this.run(request, onSent);
+    });
   }
 
-  private async run(planText: string, onSent?: (exportId: number) => void): Promise<KeptResult> {
-    const plan = stepPlan(planText);
-    this.requests ??= plan.requests;
-    const results: number[] = [];
-    const pinned: Kept[] = [];
-    let ops = 0;
-    let sent = 0;
-    try {
-      for (const [i, step] of plan.steps.entries()) {
-        ops += step.operations;
-        const last = i === plan.steps.length - 1;
-        const kept = await this.step(step, results, last ? onSent : undefined);
-        if (kept.sent) sent += step.operations;
-        kept.table.pins++;
-        pinned.push(kept.table);
-        results.push(kept.table.exportId);
-      }
-    } finally {
-      // every step but the result is let go of now; the result stays pinned until its reader lets it go
-      for (const t of pinned.slice(0, -1)) {
-        t.pins--;
-        t.used = ++this.clock;
-      }
-    }
-    const result = pinned[pinned.length - 1]!;
+  private async run(request: PlanRequest, onSent?: (exportId: number) => void): Promise<KeptResult> {
+    this.requests ??= request.session;
+    const statement = request.statement;
+    const made = await this.make(statement, onSent);
+    // pinned until its reader lets it go
+    const result = made.table;
+    result.pins++;
     let released = false;
     this.letGo();
     return {
       exportId: result.exportId,
-      ops,
-      sent,
+      ops: statement.answers,
+      sent: made.sent ? statement.answers : 0,
       columns: result.columns,
       release: () => {
         if (released) return;
@@ -210,34 +202,27 @@ export class DeephavenSession {
     };
   }
 
-  /** One step's table: the one the session keeps under its identity, or made now -- `reads`, the export of each step
-   *  before it, written where the step reads them. */
-  private async step(step: Step, reads: readonly number[], onSent?: (exportId: number) => void): Promise<{
+  /** A statement's table: the one the session keeps under its identity, or made now. */
+  private async make(statement: StatementRequest, onSent?: (exportId: number) => void): Promise<{
     readonly table: Kept;
     readonly sent: boolean;
   }> {
     for (;;) {
-      const making = this.making.get(step.identity);
+      const making = this.making.get(statement.identity);
       if (making === undefined) break;
       await making.catch(() => undefined);
     }
-    const held = this.tables.get(step.identity);
+    const held = this.tables.get(statement.identity);
     if (held !== undefined) {
       onSent?.(held.exportId);
       return { table: held, sent: false };
     }
     let done!: () => void;
     const making = new Promise<void>((resolve) => { done = resolve; });
-    this.making.set(step.identity, making);
+    this.making.set(statement.identity, making);
     try {
-      const ids = step.exports.map(() => this.nextExport++);
-      const places = step.exports.map((e, i) => ({ at: e.at, id: ids[i]! }));
-      for (const r of step.reads ?? []) {
-        const id = reads[r.step];
-        if (id === undefined) throw new Error(`a Deephaven step reads step ${r.step}, which the plan has not made`);
-        places.push({ at: r.at, id });
-      }
-      const request = filled(step.request, places);
+      const ids = statement.exports.map(() => this.nextExport++);
+      const request = filled(statement.bytes, statement.exports.map((e, i) => ({ at: e.at, id: ids[i]! })));
       const result = ids[ids.length - 1]!;
       onSent?.(result);
       let answer: Uint8Array[];
@@ -249,7 +234,7 @@ export class DeephavenSession {
         throw e;
       }
       const reading = performance.now();
-      const read = readAnswer(answer, step, ids);
+      const read = readAnswer(answer, statement, ids);
       measured('created', reading);
       // the store tables' reads exported for their check alone: let go now
       for (const id of ids.slice(0, -1)) this.releaseExport(id);
@@ -259,14 +244,12 @@ export class DeephavenSession {
         throw new DeephavenMismatch(read.mismatch!);
       }
       const table: Kept = { exportId: result, columns: read.columns.get(result) ?? [], pins: 0, used: ++this.clock };
-      if (step.kept) {
-        this.tables.set(step.identity, table);
-        if (this.made.has(step.identity)) this.madeAgain++;
-        this.made.add(step.identity);
-      }
+      this.tables.set(statement.identity, table);
+      if (this.made.has(statement.identity)) this.madeAgain++;
+      this.made.add(statement.identity);
       return { table, sent: true };
     } finally {
-      if (this.making.get(step.identity) === making) this.making.delete(step.identity);
+      if (this.making.get(statement.identity) === making) this.making.delete(statement.identity);
       done();
     }
   }
@@ -295,7 +278,7 @@ export class DeephavenSession {
     this.published.delete(exportId);
     const requests = this.requests;
     if (this.closed || requests === null) return;
-    const request = filled(requests.release.request, [{ at: requests.release.export, id: exportId }]);
+    const request = filled(requests.release.bytes, [{ at: requests.release.export, id: exportId }]);
     inRun('a Deephaven release', () => this.call(RELEASE, request))
       .catch(() => { /* a session that ended released it */ });
   }
@@ -307,7 +290,7 @@ export class DeephavenSession {
     this.open();
     const requests = this.requests;
     if (requests === null) throw new Error('the Deephaven session has run no plan whose rows it could read');
-    const ticket = filled(requests.fetch.ticket, [{ at: requests.fetch.export, id: exportId }]);
+    const ticket = filled(requests.fetch.bytes, [{ at: requests.fetch.export, id: exportId }]);
     return ipcStream(await inRun("a Deephaven result's read", () => timed('doGet', () => this.call(DO_GET, ticket))));
   }
 
@@ -322,8 +305,8 @@ export class DeephavenSession {
     if (asked !== undefined) return asked;
     const requests = this.requests;
     if (requests === null) return Promise.reject(new Error('the Deephaven session has run no plan whose result it could publish'));
-    const chars = randomName(NAME_LENGTH);
-    const name = NAME_PREFIX + chars;
+    const chars = randomName(requests.publish.nameLength);
+    const name = requests.publish.namePrefix + chars;
     const publishing = inRun("a Deephaven result's publish", () => this.call(PUBLISH, publishRequest(requests, exportId, chars)))
       .then(() => name);
     this.published.set(exportId, publishing);

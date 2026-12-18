@@ -130,6 +130,23 @@ is settled where it says, and the ones marked "to the user" are not decided here
 
 The rows the ledger was least sure of are `docs/records/deephaven-landing-ledger/UNSURE.md`.
 
+## 6b. Progress (2026-12-18)
+
+- **Phase 0 is done.** The branch is merged with `main`, its real-server lanes run in CI, the ledger assigns every
+  file, and the three designs are written. The user, 2026-12-17: the reader's and the statement's signed ("1 okay",
+  "2 okay"); the base's stays unsigned until phase 5 ("3 okay").
+- **The test server is Deephaven 43.1** on the branch (the reader's design), and CI's seven real-server lanes pass on
+  it.
+- **The statement's request is built on the branch** (phase 2's first package, `p2-plan-node`): plan JSON version 63,
+  as `docs/designs/2026-12-17-deephaven-statement-request.md` says, its last section what was built and what two
+  guards found. Before the user: whether a piece of the plan that the tab alone reads counts as used
+  (`EdgeOnlyDataTest`), and whether the tab's text engines should refuse a plan with a request at 136 bytes of every
+  page's download.
+- **Phase 1's first package, `ema`,** is ready on `claude/beautiful-dirac-kiz6it` with its measurements
+  (`docs/records/ema-forms-2026-12-17/`), waiting on the user's word for the exact `ema` as it is.
+- **Not started:** phase 1's other packages on `main` (they wait on the user's leave to push branches and open draft
+  pull requests), phases 3 to 5.
+
 ## 7. Where the work comes back to the user
 
 The list of `AGENTS.md` ("Escalate to the user, unmerged") and, for this plan:

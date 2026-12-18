@@ -56,12 +56,12 @@ async function main(): Promise<void> {
   const session = await DeephavenSession.open(server);
   const live = await LiveClient.open(server, () => { /* the run fails on its own */ }, deephavenApi(server.url));
   // the source made and kept alive once, as the cube's first view makes it
-  (await session.keepAlive((await planner.plan(await planner.parse(source('') + SHAPES.level))).sql)).release();
+  (await session.keepAlive(await planner.plan(await planner.parse(source('') + SHAPES.level)))).release();
   let literal = 0;
 
   const doGet = async (plan: Plan): Promise<Omit<Timed, 'shape' | 'source'>> => {
     const t0 = performance.now();
-    const kept = await session.keepAlive(plan.sql);
+    const kept = await session.keepAlive(plan);
     const t1 = performance.now();
     try {
       const stream = await session.rows(kept.exportId);
@@ -76,7 +76,7 @@ async function main(): Promise<void> {
   };
   const subscribe = async (plan: Plan): Promise<Omit<Timed, 'shape' | 'source'>> => {
     const t0 = performance.now();
-    const kept = await session.keepAlive(plan.sql);
+    const kept = await session.keepAlive(plan);
     const t1 = performance.now();
     let followed: Followed | null = null;
     try {

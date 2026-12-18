@@ -1,8 +1,10 @@
-// WHAT A DEEPHAVEN SESSION SENDS IS THE PLAN'S (docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md §9): every request the session
-// sends is one the plan declares, byte for byte, only the places it lists filled with the session's export ids; a
-// kept step the session holds is not sent again; a table held otherwise than its store declares is refused by name
-// (DH16). A capturing stand-in for the server (no Deephaven here: the lanes read a real one), under Node's run frame
-// (frameKept): a send outside a run would be refused by the session's own send.
+// WHAT A DEEPHAVEN SESSION SENDS IS THE PLAN'S (docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md §9;
+// docs/designs/2026-12-17-deephaven-statement-request.md): every request the session sends is one the plan declares --
+// its statement's request, its target's session requests -- byte for byte, only the places it lists filled with the
+// session's export ids; a table the session holds is not made again; a table held otherwise than its store declares is
+// refused by name (DH16); a plan whose statement carries no request is refused by name, its text never sent. A
+// capturing stand-in for the server (no Deephaven here: the lanes read a real one), under Node's run frame (frameKept):
+// a send outside a run would be refused by the session's own send.
 
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
@@ -10,7 +12,8 @@ import { before, describe, it } from 'node:test';
 import { Field, Int32, Schema, Table, Utf8, tableToIPC } from 'apache-arrow';
 
 import { DeephavenMismatch, DeephavenSession } from '../src/deephaven.ts';
-import { filled, stepPlan, type Step } from '../src/deephaven-steps.ts';
+import { filled, planRequest } from '../src/deephaven-requests.ts';
+import { carriedRequest, type CarriedRequest, type PlanRequest, type StatementRequest } from '../src/plan-request.ts';
 import { frameKept } from '../src/run-frame.ts';
 import { loadPlannerModule } from './planner.ts';
 
@@ -95,7 +98,7 @@ function unframed(body: Uint8Array): Uint8Array {
 /** A stand-in server: each request kept by its method; a batch answered as the server answers one, once for every
  *  operation -- an exported one naming its export, as `held` says the server holds each store's column (its
  *  declaration, unless told otherwise), any other naming its place. */
-function server(step: () => Step, held: (name: string, type: string) => string = (_n, t) => t) {
+function server(step: () => StatementRequest, held: (name: string, type: string) => string = (_n, t) => t) {
   const sent: { readonly method: string; readonly message: Uint8Array }[] = [];
   const fetcher = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = String(input);
@@ -106,7 +109,7 @@ function server(step: () => Step, held: (name: string, type: string) => string =
     const s = step();
     const ids = s.exports.map((e) => new DataView(message.buffer, message.byteOffset + e.at, 4).getInt32(0, true));
     const byOp = new Map(s.exports.map((e, i) => [e.op, { e, id: ids[i]! }]));
-    return answer(Array.from({ length: s.operations }, (_x, op) => {
+    return answer(Array.from({ length: s.answers }, (_x, op) => {
       const x = byOp.get(op);
       return x === undefined ? madeAt(op) : made(x.id, x.e.declared?.columns.map((c) => ({ name: c.name,
         type: held(c.column, c.type) })) ?? []);
@@ -116,8 +119,11 @@ function server(step: () => Step, held: (name: string, type: string) => string =
 }
 
 describe('what a Deephaven session sends is the plan\'s', () => {
-  let plan: string;
-  let step: Step;
+  let text: string;
+  /** The request as the plan carries it, unread; and read, as the session reads it. */
+  let carried: CarriedRequest;
+  let request: PlanRequest;
+  let step: StatementRequest;
   before(async () => {
     // the query planned as lite's API v1 plans one (query/parse, then query/plan), its answer's one statement
     const m = await loadPlannerModule() as unknown as {
@@ -128,41 +134,46 @@ describe('what a Deephaven session sends is the plan\'s', () => {
     const query = (JSON.parse(parsed.slice(3)) as { query: unknown }).query;
     const a = m.exports.queryPlanOrError(JSON.stringify({ model: MODEL, query, runtime: 'risk::RT' }));
     assert.ok(a.startsWith('OK\n'), a);
-    const root = (JSON.parse(a.slice(3)) as { plan: { root: { _type: string; sql: { statement: string } } } }).plan.root;
+    const root = (JSON.parse(a.slice(3)) as { plan: { root: { _type: string; sql: { statement: string; request?: unknown;
+      sites?: unknown; target: { requests?: unknown } } } } }).plan.root;
     assert.equal(root._type, 'tdsResult');
-    plan = root.sql.statement;
-    step = stepPlan(plan).steps[0]!;
+    text = root.sql.statement;
+    // the statement's text is the dialect's operations, the readable form: no document of steps, no bytes in it
+    assert.deepEqual(Object.keys(JSON.parse(text) as object), ['ops', 'declared']);
+    carried = carriedRequest(root.sql.request, root.sql.target.requests)!;
+    request = planRequest(carried, "the plan's statement")!;
+    step = request.statement;
   });
 
   it('runs under the run frame here, where a send outside a run is refused', () => {
     assert.equal(frameKept, true);
   });
 
-  it('sends the step\'s bytes with its export ids in the places listed, and nothing else differs', async () => {
+  it('sends the request\'s bytes with its export ids in the places listed, and nothing else differs', async () => {
     const { sent, fetcher } = server(() => step);
     const session = await DeephavenSession.open({ url: 'https://dh', signIn: { type: 'psk', token: 'k' } },
       { fetch: fetcher, refreshMs: 1e9 });
-    const kept = await session.keepAlive(plan);
+    const kept = await session.keepAlive({ request: carried });
     const batches = sent.filter((r) => r.method === BATCH);
     assert.equal(batches.length, 1);
     const ids = step.exports.map((_e, i) => i + 1);
-    assert.deepEqual(batches[0]!.message, filled(step.request, step.exports.map((e, i) => ({ at: e.at, id: ids[i]! }))));
+    assert.deepEqual(batches[0]!.message, filled(step.bytes, step.exports.map((e, i) => ({ at: e.at, id: ids[i]! }))));
     // only the listed places differ from the planner's bytes
-    const planned = Buffer.from(step.request, 'base64');
+    const planned = Buffer.from(step.bytes, 'base64');
     const places = new Set(step.exports.flatMap((e) => [e.at, e.at + 1, e.at + 2, e.at + 3]));
     for (let i = 0; i < planned.length; i++) {
       if (!places.has(i)) assert.equal(batches[0]!.message[i], planned[i], `byte ${i}`);
     }
     // the store's read, exported for its check alone, is let go by the plan's declared release
-    const requests = stepPlan(plan).requests;
+    const requests = request.session;
     const releases = sent.filter((r) => r.method === RELEASE).map((r) => r.message);
-    assert.deepEqual(releases, ids.slice(0, -1).map((id) => filled(requests.release.request,
+    assert.deepEqual(releases, ids.slice(0, -1).map((id) => filled(requests.release.bytes,
       [{ at: requests.release.export, id }])));
     assert.equal(kept.exportId, ids[ids.length - 1]);
-    assert.equal(kept.sent, step.operations);
+    assert.equal(kept.sent, step.answers);
     kept.release();
-    // the same plan again: its kept step read from the session, nothing sent
-    const again = await session.keepAlive(plan);
+    // the same plan again: its table read from the session, nothing sent
+    const again = await session.keepAlive({ request: carried });
     assert.equal(sent.filter((r) => r.method === BATCH).length, 1);
     assert.equal(again.exportId, kept.exportId);
     assert.equal(again.sent, 0);
@@ -175,10 +186,33 @@ describe('what a Deephaven session sends is the plan\'s', () => {
     const { fetcher } = server(() => step, (name, type) => (name === 'id' ? 'int' : type));
     const session = await DeephavenSession.open({ url: 'https://dh', signIn: { type: 'psk', token: 'k' } },
       { fetch: fetcher, refreshMs: 1e9 });
-    await assert.rejects(session.keepAlive(plan), (e: unknown) => e instanceof DeephavenMismatch
+    await assert.rejects(session.keepAlive({ request: carried }), (e: unknown) => e instanceof DeephavenMismatch
       && /the server's table trades is not what its store declares: id is held as int; its store declares INTEGER \(long on Deephaven\)/
         .test(e.message));
     await session.close();
   });
 
+  it('refuses a plan whose statement carries no request, and sends nothing: never the text in its place', async () => {
+    const { sent, fetcher } = server(() => step);
+    const session = await DeephavenSession.open({ url: 'https://dh', signIn: { type: 'psk', token: 'k' } },
+      { fetch: fetcher, refreshMs: 1e9 });
+    const before = sent.length;
+    await assert.rejects(session.keepAlive({}), /sends a statement's request, and this plan's statement carries\s+none/);
+    assert.equal(sent.length, before);
+    await session.close();
+  });
+
+  it('is read whole or not at all: a request without its session\'s requests is refused by name, and so is the other', () => {
+    const sql = { request: step, requests: request.session };
+    assert.deepEqual(planRequest(sql, 'a statement'), request);
+    // a statement that carries neither carries no request: a database sent its text
+    assert.equal(carriedRequest(undefined, undefined), undefined);
+    assert.equal(carriedRequest(null, null), undefined);
+    assert.equal(planRequest(undefined, 'a statement'), undefined);
+    const refused = /a statement carries its request and its target's session requests, both as the planner writes them, or neither/;
+    assert.throws(() => planRequest(carriedRequest(sql.request, undefined), 'a statement'), refused);
+    assert.throws(() => planRequest(carriedRequest(undefined, sql.requests), 'a statement'), refused);
+    assert.throws(() => planRequest(carriedRequest(sql.request, null), 'a statement'), refused);
+    assert.throws(() => planRequest({ request: { ...step, exports: [] }, requests: sql.requests }, 'a statement'), refused);
+  });
 });

@@ -566,16 +566,25 @@ public final class Boundary {
         });
     }
 
-    /** {@code runtime}'s held tables ({@code DeploymentPlanner.onConnect}), each with the plan that reads it on its server:
-     *  {@code {"tables": [{"connection", "deployment", "table", "sql"}]}}. */
+    /** {@code runtime}'s held tables ({@code DeploymentPlanner.onConnect}), each with the statement that reads it on its
+     *  server, as the plan's JSON writes one (v63): its text, the request a session sends for it, and its target's
+     *  session requests -- {@code {"tables": [{"connection", "deployment", "table", "sql", "request", "requests"}]}}. */
     private static String holds(com.legend.compiler.element.ModelContext ctx, String runtime) {
         java.util.List<Object> out = new java.util.ArrayList<>();
         for (com.legend.planner.DeploymentPlanner.Held h : com.legend.planner.DeploymentPlanner.onConnect(ctx, runtime)) {
+            com.legend.executionplan.ExecutionPlan.Sql read = com.legend.Compiler.query(ctx, h.query()).plan(runtime)
+                    .statement();
+            if (read.request() == null || read.target().requests() == null) {
+                throw new IllegalStateException("a held table's read on " + h.connection() + " is sent as its request,"
+                        + " and its plan carries none: a deployment lands on a server that reads table operations");
+            }
             java.util.Map<String, Object> t = new java.util.LinkedHashMap<>();
             t.put("connection", h.connection());
             t.put("deployment", h.deployment());
             t.put("table", h.table());
-            t.put("sql", com.legend.Compiler.query(ctx, h.query()).plan(runtime).sql());
+            t.put("sql", read.statement());
+            t.put("request", com.legend.executionplan.PlanJson.requestJson(read.request()));
+            t.put("requests", com.legend.executionplan.PlanJson.requestsJson(read.target().requests()));
             out.add(t);
         }
         return com.legend.json.Json.toCompact(java.util.Map.of("tables", out));

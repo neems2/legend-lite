@@ -2,10 +2,10 @@ path	status	phase	package	also	note
 .github/workflows/gates-run.yml	M	2	p2-lanes		the `deephaven` lane's row in the workflow's lane table
 MODULE.bazel	M	2	p2-lanes	p2-wire	the embedded Deephaven 43.1 server fetch and the pinned protocol jar
 compatibility/test-runner/BUILD.bazel	M	2	p2-lanes		the stress_deephaven binary
-compatibility/test-runner/src/test/java/com/legend/PlanTypesAreDataTest.java	M	1	p1-connections	p2-dialect	PreSharedKey's vault reference and the Deephaven spec's host as plan data
+compatibility/test-runner/src/test/java/com/legend/PlanTypesAreDataTest.java	M	1	p1-connections	p2-dialect,p2-plan-node	PreSharedKey's vault reference and the Deephaven spec's host as plan data
 compatibility/test-runner/src/test/java/com/legend/PlannerSurfaceTest.java	M	1	p1-ingest	p2-driver	two planner doors pinned together: ingestPlans and deephaven
 compatibility/test-runner/src/test/java/com/legend/SystemOneEditionFinishLineTest.java	M	2	p2-lanes		one allowlist row: the embedded.deephaven.root property
-compatibility/test-runner/src/test/java/com/legend/integration/StressOnDeephaven.java	A	2	p2-lanes		
+compatibility/test-runner/src/test/java/com/legend/integration/StressOnDeephaven.java	A	2	p2-lanes	p2-plan-node	
 compatibility/test-runner/src/test/java/com/legend/server/PureV1ApiTest.java	M	1	p1-connections	p2-dialect	Kafka and Deephaven connections read as lite's own JSON
 compatibility/test-runner/tests.bzl	M	2	p2-lanes		names StressOnDeephaven.java in the runner's source list
 core/BUILD.bazel	M	2	p2-wire	p4-load,p2-plan-node,p1-corpus,p2-lanes	deephaven_wire library and tests; the loader's copy; the planner's dep; stress counts
@@ -22,7 +22,7 @@ core/src/main/java/com/legend/compiler/element/Reducers.java	M	1	p1-ema
 core/src/main/java/com/legend/database/Databases.java	M	2	p2-dialect	p1-connections	the Deephaven arm; Kafka, Files and Simulated refused as query targets
 core/src/main/java/com/legend/deephaven/ArrowSchema.java	A	2	p2-reader		read by DeephavenWire.made to check the table a server made
 core/src/main/java/com/legend/deephaven/DeephavenMessages.java	A	2	p2-wire		
-core/src/main/java/com/legend/deephaven/DeephavenSteps.java	A	2	p2-plan-node	q-parameters	
+core/src/main/java/com/legend/deephaven/DeephavenRequests.java	A	2	p2-plan-node	q-parameters	until 2026-12-18 DeephavenSteps: it writes a statement's request and the session's requests, no document
 core/src/main/java/com/legend/deephaven/DeephavenWire.java	A	2	p2-wire	q-parameters	refuseParameters lives here
 core/src/main/java/com/legend/deephaven/ProtoWire.java	A	2	p2-wire		
 core/src/main/java/com/legend/exec/Connectors.java	M	2	p2-dialect		the Deephaven database type and spec only
@@ -55,7 +55,7 @@ core/src/main/java/com/legend/planner/DataProducts.java	A	1	p1-data-product
 core/src/main/java/com/legend/planner/DeploymentPlanner.java	A	1	p1-deployment	p4-load,q-schedule	validate and keptRows are the tab's; deephaven() and onConnect() import DeephavenLoad
 core/src/main/java/com/legend/planner/IngestPlanner.java	A	1	p1-ingest		
 core/src/main/java/com/legend/planner/IngestTopics.java	A	4	p4-load	q-schedule	column types come from Deephaven.columnJavaType; only the door and the loader read topics
-core/src/main/java/com/legend/planner/PlanMaker.java	M	2	p2-plan-node	q-parameters	table operations go to DeephavenSteps; a parameterised plan is refused
+core/src/main/java/com/legend/planner/PlanMaker.java	M	2	p2-plan-node	q-parameters	a statement of table operations gains its request (BinaryRequests); a parameterised plan is refused
 core/src/main/java/com/legend/protocol/ConnectionEmitters.java	M	1	p1-connections	p2-dialect	lite's own JSON for SQLite, Kafka, Files, Simulated, Deephaven
 core/src/main/java/com/legend/protocol/ConnectionReader.java	M	1	p1-connections		preSharedKey read back
 core/src/main/java/com/legend/protocol/DataProductComposer.java	A	1	p1-data-product		
@@ -104,12 +104,12 @@ core/src/test/java/com/legend/ArchitectureTest.java	M	1	p1-ingest	p4-load,p1-dep
 core/src/test/java/com/legend/CodeShapeGuardrailTest.java	M	2	p2-dialect		DeephavenBatch's counts
 core/src/test/java/com/legend/DialectBoundaryTest.java	M	2	p2-dialect	p1-connections	Databases 15 to 21; the connection grammar 12 to 16
 core/src/test/java/com/legend/FixtureWriteCensusTest.java	M	1	p1-ema	p1-ingest,q-shared-subtrees	rows for EmaTest, DuckDbIngestPlansTest, DuckDbSharedSubtreesTest
-core/src/test/java/com/legend/JavaEvalLedgerTest.java	M	1	p1-ingest	p1-deployment,p1-data-product,p4-load	rows for IngestPlanner, IngestTopics, DeploymentPlanner, DataProducts
+core/src/test/java/com/legend/JavaEvalLedgerTest.java	M	1	p1-ingest	p1-deployment,p1-data-product,p4-load,p2-plan-node	rows for IngestPlanner, IngestTopics, DeploymentPlanner, DataProducts; and BinaryRequests (2026-12-18)
 core/src/test/java/com/legend/PlatformNamesGuardrailTest.java	M	2	p2-dialect	p2-wire	185 to 197: DeephavenBatch, Deephaven, DeephavenWire
 core/src/test/java/com/legend/TestBackendsTest.java	M	2	p2-dialect		
 core/src/test/java/com/legend/builtin/NativeCatalogGovernanceTest.java	M	1	p1-ema		
 core/src/test/java/com/legend/deephaven/DeephavenMessagesTest.java	A	2	p2-wire		
-core/src/test/java/com/legend/deephaven/DeephavenStepsTest.java	A	2	p2-plan-node		
+core/src/test/java/com/legend/deephaven/DeephavenRequestsTest.java	A	2	p2-plan-node		until 2026-12-18 DeephavenStepsTest
 core/src/test/java/com/legend/deephaven/DeephavenWireTest.java	A	2	p2-wire	p2-reader,q-parameters	also tests ArrowSchema and the parameter refusal
 core/src/test/java/com/legend/exec/ConnectorsTest.java	M	1	p1-connections	p2-dialect	
 core/src/test/java/com/legend/integration/AsOfJoinCheckerTest.java	M	1	p1-compiler		tests of #215's fix, which main has; the tests did not go with it
@@ -127,7 +127,7 @@ core/src/test/java/com/legend/planner/DeploymentPlannerTest.java	A	1	p1-deployme
 core/src/test/java/com/legend/planner/DuckDbIngestPlansTest.java	A	1	p1-ingest		
 core/src/test/java/com/legend/planner/IngestTopicsTest.java	A	4	p4-load	q-schedule	
 core/src/test/java/com/legend/sql/dialect/DataDeliveryDeclaredTest.java	M	2	p2-dialect	q-parameters	says DH5, parameters on Deephaven, is unbuilt
-core/src/test/java/com/legend/sql/dialect/DeephavenDialectTest.java	A	2	p2-dialect		
+core/src/test/java/com/legend/sql/dialect/DeephavenDialectTest.java	A	2	p2-dialect	p2-plan-node	
 core/src/test/java/com/legend/sql/dialect/DuckDbSharedSubtreesTest.java	A	question	q-shared-subtrees		
 core/src/test/java/com/legend/sql/dialect/EmaTest.java	A	1	p1-ema		
 core/src/test/java/com/legend/sql/dialect/HostOperationsTest.java	M	1	p1-ingest		
@@ -256,7 +256,7 @@ datacube/src/format-code.ts	M	1	p1-datacube
 datacube/src/grid-presets.ts	M	1	p1-datacube		
 datacube/src/grid/grid.css	M	1	p1-live-tab		
 datacube/src/grid/grid.ts	M	1	p1-live-tab	p3-grids	tick flash; a window's rows
-datacube/src/lite-planner.ts	M	1	p1-ingest	p2-driver	ingestPlans and the deephaven(op) request
+datacube/src/lite-planner.ts	M	1	p1-ingest	p2-driver,p2-plan-node	ingestPlans and the deephaven(op) request
 datacube/src/live-in-tab.ts	A	1	p1-live-tab		
 datacube/src/page-document.ts	M	1	p1-datacube	p1-data-space	grid links; a page's contexts
 datacube/src/page/cube-page.ts	M	1	p1-datacube	p1-live-tab	
@@ -343,7 +343,7 @@ docs/DATACUBE_ENGINE_AND_DEEPHAVEN_PLAN_2026_11_17.md	A	docs	docs
 docs/DEEPHAVEN_END_TO_END_PLAN_2026_12_10.md	A	docs	docs		
 docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md	A	docs	docs		the landing plan of record
 docs/DEEPHAVEN_PLAN_2026_10_22.md	A	docs	docs		
-docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md	A	docs	docs		
+docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md	A	docs	docs	p2-plan-node	
 docs/DEEPHAVEN_SINGLE_USER_AUDIT_2026_10_24.md	A	docs	docs		
 docs/DEEPHAVEN_START_HERE.md	A	docs	docs		
 docs/DEEPHAVEN_TABLES_AND_SOURCES_2026_10_29.md	A	docs	docs		
@@ -356,8 +356,8 @@ docs/ONE_CONNECTION_DESK_2026_10_28.md	A	docs	docs
 docs/OWN_CORPUS_DECISIONS.md	M	1	p1-ingest	p2-dialect,p1-connections,p1-deployment	section 15 is the Deephaven backend, section 16 the Lakehouse; one SQLite line
 docs/PROTON_STUDY_2026_10_26.md	A	docs	docs		
 docs/SEMANTICS_REGISTER.md	M	docs	docs		the note renaming the branch's twelve rows to slugs; lands with the first row
-docs/TENET_CHARTER.md	M	2	p2-plan-node		a ruling amended (2026-11-16) for requests that are not SQL text; names DeephavenSteps
-docs/decisions/the-invariants.md	M	2	p2-plan-node		a ruling amended (2026-11-16) for requests that are not SQL text; names DeephavenSteps
+docs/TENET_CHARTER.md	M	2	p2-plan-node		a ruling amended (2026-11-16) for requests that are not SQL text; names DeephavenRequests
+docs/decisions/the-invariants.md	M	2	p2-plan-node		a ruling amended (2026-11-16) for requests that are not SQL text; names DeephavenRequests
 docs/designs/2026-12-17-deephaven-answer-loader.md	A	docs	docs		spike 1: the design of lite's own loader, not yet signed off
 docs/designs/2026-12-17-deephaven-base-identity.md	A	docs	docs		spike 3: the base's identity, not yet signed off
 docs/designs/2026-12-17-deephaven-statement-request.md	A	docs	docs		spike 2: a statement's request in the plan, not yet signed off
@@ -394,12 +394,12 @@ docs/register/simulated-source-connection.md	A	1	p1-connections
 engine-client/BUILD.bazel	M	2	p2-driver	p2-reader,p2-plan-node,p3-engine,p3-live,p1-live-tab,p1-market	
 engine-client/src/arrow-ipc.ts	M	1	p1-live-tab	p1-market	made columns of instants, truths and days, written for the live tables
 engine-client/src/deephaven-engine.ts	A	3	p3-engine	p3-live,p3-grids,p4-load	the QueryEngine over a session: follow, windows, holds
-engine-client/src/deephaven-held.ts	A	2	p2-driver	p4-load	the check on connect's run side
+engine-client/src/deephaven-held.ts	A	2	p2-driver	p4-load,p2-plan-node	the check on connect's run side
 engine-client/src/deephaven-ipc.ts	A	2	p2-reader		lite's own loader of a Deephaven answer: runs and dictionaries
 engine-client/src/deephaven-live.ts	A	3	p3-live		
 engine-client/src/deephaven-rows.ts	A	2	p2-reader	p3-live	followedTable reads the JS library's rows too
-engine-client/src/deephaven-steps.ts	A	2	p2-plan-node		
-engine-client/src/deephaven.ts	A	2	p2-driver		
+engine-client/src/deephaven-requests.ts	A	2	p2-plan-node		until 2026-12-18 deephaven-steps.ts: the reader of the document went; reads a plan's carried request where a session sends it
+engine-client/src/deephaven.ts	A	2	p2-driver	p2-plan-node	
 engine-client/src/doors/deephaven-api.ts	A	3	p3-live		loads Deephaven's JS library from the user's server (ruling 4)
 engine-client/src/doors/deephaven.ts	A	3	p3-engine	p4-load,p3-live	openDeephaven and checkOnConnect
 engine-client/src/doors/live-duckdb.ts	A	1	p1-live-tab		
@@ -409,10 +409,10 @@ engine-client/src/duckdb.ts	M	1	p1-live-tab	p2-reader	exports decoderFor, which 
 engine-client/src/engine.ts	M	3	p3-grids		ResultWindow and executeWindow
 engine-client/src/legend/planner-answer.ts	M	1	p1-ingest	p2-driver	ingestPlans and the deephaven request side by side
 engine-client/src/legend/planner-protocol.ts	M	1	p1-ingest	p2-driver	ingestPlans and the deephaven request side by side
-engine-client/src/legend/wasm-grammar.ts	M	1	p1-ingest		
+engine-client/src/legend/wasm-grammar.ts	M	1	p1-ingest	p2-plan-node	
 engine-client/src/live.ts	A	1	p1-live-tab	p3-live	the LiveReader shape both engines answer
 engine-client/src/made-columns.ts	A	1	p1-live-tab	p1-market	
-engine-client/src/plan-runner.ts	M	1	p1-ingest		
+engine-client/src/plan-runner.ts	M	1	p1-ingest	p2-plan-node	
 engine-client/src/planner-sources.ts	M	1	p1-ingest		
 engine-client/src/query-engine.ts	M	3	p3-grids		ResultWindow and executeWindow
 engine-client/src/requests.ts	M	1	p1-ingest		
@@ -504,6 +504,47 @@ tools/guards/BUILD.bazel	M	1	p1-ingest		-Xss16m for PlannedSqlTest: a guard's st
 tools/guards/PlannedSqlTest.java	M	1	p1-ingest	p1-market,p1-live-tab,p1-depot,p2-driver,p3-lanes	census rows for every new sender and fetch
 tools/teavm/BUILD.bazel	M	2	p2-dialect	p1-ingest	the TeaVM compiler's heap, 2 GB to 3 GB: the planner with the branch's planning in it needs about 2 GB live (measured 2026-12-17)
 tools/teavm/defs.bzl	M	2	p2-dialect	p1-ingest	the same heap, as Bazel's scheduler counts it
-wasm/src/main/java/planner/Boundary.java	M	1	p1-ingest	p2-driver,p4-load,p1-deployment	ingestPlans, and deephaven(op): topics, plan, holds, validate
+wasm/src/main/java/planner/Boundary.java	M	1	p1-ingest	p2-driver,p4-load,p1-deployment,p2-plan-node	ingestPlans, and deephaven(op): topics, plan, holds, validate
 wasm/src/main/java/planner/HostOperationsJson.java	M	1	p1-ingest		a comment
 wasm/src/main/java/planner/TabExports.java	M	1	p1-ingest	p2-driver	two exports: ingestPlansOrError and deephavenOrError
+core/src/main/java/com/legend/planner/BinaryRequests.java	A	2	p2-plan-node		the planner's attach of a statement's request and a target's session requests (2026-12-18)
+engine-client/src/plan-request.ts	A	2	p2-plan-node		the tab's record of a plan's request, as a plan carries it unread (2026-12-18)
+compatibility/test-runner/src/test/java/com/legend/EdgeOnlyDataTest.java	M	2	p2-plan-node		the request's 21 pieces listed as read by the tab's session alone, pending the user's word
+core/src/main/java/com/legend/executionplan/ExecutionPlan.java	M	2	p2-plan-node		Sql gains request, Target gains requests: the records Request and SessionRequests
+core/src/main/java/com/legend/executionplan/PlanJson.java	M	2	p2-plan-node		plan JSON version 63: a statement's request and its target's requests, written and read
+core/src/main/java/com/legend/plan/QueryPlan.java	M	2	p2-plan-node		a plan whose statement is sent as its request is not text alone
+core/src/main/java/com/legend/planner/LoadPlanner.java	M	2	p2-plan-node		a target given its loads keeps its session requests (Target.withLoads)
+core/src/main/java/com/legend/planner/Targets.java	M	2	p2-plan-node		a target of a database that writes table operations declares its session requests
+engine-client/src/relation-type.ts	M	2	p2-plan-node		Plan gains its optional request
+python/legend_lite/_plans.py	M	2	p2-plan-node		a statement with a request is refused by name, never sent as text
+python/legend_lite/_runs.py	M	2	p2-plan-node		PLAN_VERSION 63
+python/tests/test_planned.py	M	2	p2-plan-node		the refusal of a statement sent as its request
+query/src/backend/cube-planner.ts	M	2	p2-plan-node		carries a plan's request into its Plan
+test-runner/src/test/java/com/legend/executionplan/PlanJsonTest.java	M	2	p2-plan-node		version 63; a request and its target's requests round trip, and come together
+compatibility/test-runner/src/test/java/com/legend/HookRulingTest.java	M	2	p2-plan-node		says its target's session requests: none
+compatibility/test-runner/src/test/java/com/legend/compat/HostJudgeAloneTest.java	M	2	p2-plan-node		says its target's session requests: none
+compatibility/test-runner/src/test/java/com/legend/exec/ExecutionTraceTest.java	M	2	p2-plan-node		says its target's session requests: none
+compatibility/test-runner/src/test/java/com/legend/testplan/TestPlanJsonRoundTripTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/main/java/com/legend/planner/SystemCatalog.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/CatalogTurnFailureTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/DataLoadsTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/DatabaseSettingsH2Test.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/JdbcDecodeCases.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/KeyedExpansionConformanceTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/PlanRunnerDuckDbTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/PlanRunnerH2Test.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/PlanRunnerTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/ProgramRunnerTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/RaiseReadBackTest.java	M	2	p2-plan-node		the target's one constructor pinned with its session requests (2026-12-18)
+core/src/test/java/com/legend/exec/ReportedColumnsTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/RowLoadH2Test.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/SeamBenchmark.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/SessionStatementsOnceH2Test.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/exec/SystemDatabaseTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/planner/PlanMakerTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/result/ArrowWriterDuckDbTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/server/PostgresArmTest.java	M	2	p2-plan-node		says its target's session requests: none
+core/src/test/java/com/legend/testbackend/Fixture.java	M	2	p2-plan-node		says its target's session requests: none
+test-runner/src/test/java/com/legend/exec/PlantedPlanText.java	M	2	p2-plan-node		says its target's session requests: none
+test-runner/src/test/java/com/legend/testexec/TestRunTest.java	M	2	p2-plan-node		says its target's session requests: none
+test-runner/src/test/java/com/legend/testplan/VerdictBatchSplitRungTest.java	M	2	p2-plan-node		says its target's session requests: none

@@ -134,7 +134,7 @@ final class StressOnDeephaven {
                         if (!format.equals("PURE_TDSOBJECT") && !format.equals("RAW")) {
                             throw new Without("serialization format " + format);
                         }
-                        c.put("sql", plan.sql());
+                        sent(c, plan);
                         Object type = com.legend.edge.UpstreamRelationType.of(plan.rootType());
                         c.put("type", type);
                         // the columns of an enumeration of the model, which the tab reads as their names' text
@@ -221,7 +221,7 @@ final class StressOnDeephaven {
                 if (!(com.legend.sql.Json.parse(answer.toString()) instanceof List<?> answered)) {
                     throw new IllegalStateException(query + " answered no rows on the reference: " + answer);
                 }
-                c.put("sql", plan.sql());
+                sent(c, plan);
                 c.put("type", com.legend.edge.UpstreamRelationType.of(plan.rootType()));
                 c.put("enumerations", List.of());
                 c.put("expected", List.of(com.legend.sql.Json.canonical(answered)));
@@ -687,5 +687,17 @@ final class StressOnDeephaven {
                 .replaceAll("expected [^,()]*, got [^,()]*", "expected …, got …")
                 .replaceAll("'[^']*'", "'…'").replaceAll("\"[^\"]*\"", "\"…\"").replaceAll("\\d+", "N");
         return r.length() > 140 ? r.substring(0, 140) : r;
+    }
+    /** {@code plan}'s statement as a Deephaven session is handed it, written into the case {@code c}: its text
+     *  ({@code sql}), the request a session sends for it and its target's session requests, each as the plan's JSON
+     *  writes it (v63; docs/designs/2026-12-17-deephaven-statement-request.md). */
+    private static void sent(Map<String, Object> c, com.legend.plan.QueryPlan plan) {
+        com.legend.executionplan.ExecutionPlan.Sql statement = plan.statement();
+        if (statement.request() == null || statement.target().requests() == null) {
+            throw new IllegalStateException("a Deephaven case's statement carries its request, and this plan's has none");
+        }
+        c.put("sql", statement.statement());
+        c.put("request", com.legend.executionplan.PlanJson.requestJson(statement.request()));
+        c.put("requests", com.legend.executionplan.PlanJson.requestsJson(statement.target().requests()));
     }
 }

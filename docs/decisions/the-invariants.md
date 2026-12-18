@@ -221,4 +221,5 @@ Deephaven branch (`claude/deephaven-3-browser`; in `AGENTS.md`'s invariant 3 the
 2026-12-10, moved here at main's merge into the branch the same day): **every request a runtime sends is one the plan
 declares; the runtime chooses only when** (a table's drop; its rows fetched once or followed live). Its session's ids
 are written into the places the plan lists, as a `?` is bound; it is given no planner, encodes no request and reads no
-type to plan with (`DeephavenSteps`; witnessed byte for byte by `engine-client/test/deephaven-session.test.ts`).
+type to plan with (`DeephavenRequests`, until 2026-12-18 `DeephavenSteps`; witnessed byte for byte by
+`engine-client/test/deephaven-session.test.ts`).

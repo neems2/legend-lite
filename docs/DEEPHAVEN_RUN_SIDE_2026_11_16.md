@@ -329,6 +329,12 @@ What the code does where it differs from the text above, each for a reason, and 
   own (`deephaven.ts keepAlive`). That is a second plan format inside the first and a second runner, against §2. The
   work that deepened it (a kept `let` as steps inside the document) is parked, uncompiled, on
   `claude/deephaven-kept-let-wip`, and is not built on until §10.3 is answered.
+- **The drift corrected (2026-12-18,** `docs/designs/2026-12-17-deephaven-statement-request.md`, signed by the user
+  2026-12-17**):** the steps document is gone, and with it the session's loop over steps. A Deephaven statement's text
+  is the dialect's own, the table operations written readably; the bytes a session sends are the statement's `request`
+  beside it, and the session's three requests are its target's `requests` (plan JSON version 63;
+  `com.legend.deephaven.DeephavenRequests`, `engine-client/src/deephaven-requests.ts`). The two bullets below say what
+  stood until then.
 - **The plan's statement** on a Deephaven target is the steps document (`com.legend.deephaven.DeephavenSteps`,
   format `legend-deephaven-steps`): v0 writes one kept step a plan, the query's whole batch, and the session's three
   requests. A step exports each operation that reads a store's table (checked against its declaration, DH16, then let

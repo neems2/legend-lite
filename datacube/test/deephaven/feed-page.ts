@@ -54,7 +54,7 @@ try {
   /** A query's rows as DataCube's engine reads them: its first snapshot. */
   const rows = async (query: string): Promise<unknown[][]> => {
     const plan = planned(query);
-    const kept = await session.keepAlive(plan.sql);
+    const kept = await session.keepAlive(plan);
     try {
       const name = await session.publishKept(kept.exportId);
       let first: unknown[][] | null = null;
