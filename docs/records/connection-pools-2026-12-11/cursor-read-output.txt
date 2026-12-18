@@ -1,0 +1,14 @@
+# The cursor-read probe (2026-12-14): PooledCursorRead.java.txt, its output as printed. 6 runs on one held connection,
+# then another client's ALTER TABLE t ALTER COLUMN v TYPE <type> USING v::<type>, then runs 7 and 8.
+== projection, v int->bigint
+  runs 1-6 answered
+  after ALTER, run 7: FAILED 0A000 ERROR: cached plan must not change result type
+  run 8: answered 10 20 30
+== max(v), v int->bigint
+  runs 1-6 answered
+  after ALTER, run 7: FAILED 0A000 ERROR: cached plan must not change result type
+  run 8: answered 30
+== count(v), v int->text
+  runs 1-6 answered
+  after ALTER, run 7: answered 3
+  run 8: answered 3
