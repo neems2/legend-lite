@@ -40,13 +40,11 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs | 
 /** Whether a child is a list of children (Array.isArray narrows to a mutable unknown[]: json-unknown.ts). */
 const isChildren = (c: Child): c is readonly Child[] => Array.isArray(c);
 
-function append(el: Node, children: readonly Child[]): void {
+function append(el: ParentNode, children: readonly Child[]): void {
   for (const c of children) {
     if (c === null || c === undefined || c === false) continue;
     if (isChildren(c)) append(el, c);
-    else if (typeof c === 'string') el.appendChild(document.createTextNode(c));
-    else if (typeof c === 'number') el.appendChild(document.createTextNode(String(c)));
-    else el.appendChild(c);
+    else el.append(typeof c === 'number' ? String(c) : c);
   }
 }
 
