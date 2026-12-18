@@ -56,3 +56,21 @@ passed; the flat grid's test failed only its 15 ms tick budget (36 to 73 ms on t
 The job's tests took 857 s, the desk 541 s and the corpus 448 s of it. Since then the budget is judged by a by-hand
 measurement (`//datacube:deephaven_flat_measure`) and said, not judged, in the lane; and the desk and the corpus each
 run in a job of their own.
+
+## The pin moved on the branch (2026-12-18)
+
+The reader's design signed ("1 okay", with this move), the branch's test server is 43.1
+(`tools/deephaven/deephaven.bzl`), as the user ruled for the branch on 2026-12-11 (D7) and as was undone that day for
+want of this reader. The lanes' seven tests passed on 43.1 with the final loader the day before (the table above).
+
+The by-hand lanes of the old risk demo, run on both servers with nothing else changed:
+
+| | 42.7 | 43.1 |
+|---|---|---|
+| `//datacube:deephaven_cube_test` | 16 checks pass, 6 fail | the same 16 and the same 6 |
+| `//datacube:deephaven_board_test` | 19 pass, 4 fail | the same 19 and the same 4, in two runs of three |
+
+Every failure is a check of the grid's shared base ("0 bases made", "the grids read 0 bases"): the branch makes no
+base today, which is phase 5's build (the landing plan's §6a, item 6), not the server's version. One of three runs of
+the board on 43.1 failed a fifth check, "after the restart, ticking: 0 sent, 1 fetched" (a read that landed inside the
+three quiet seconds after the server came back); the other two passed it.

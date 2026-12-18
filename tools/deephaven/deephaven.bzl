@@ -11,9 +11,13 @@ filegroup is testonly), fetched by the build and not carried by anything it ship
 JVM options the server is built with) are kept. The jars are Java's, so one repository serves every platform.
 """
 
-VERSION = "42.7"
+# 42.7 -> 43.1 (2026-12-18): the release whose protocol definitions are Apache 2.0 (@deephaven_proto_jar), ruled by the
+# user 2026-12-11 (D7, docs/DEEPHAVEN_END_TO_END_PLAN_2026_12_10.md) and undone that day because 43 writes run-end
+# encoded columns no Arrow JavaScript release reads; lite's own loader reads them since 2026-12-17
+# (docs/designs/2026-12-17-deephaven-answer-loader.md, signed off with this move).
+VERSION = "43.1"
 
-SHA256 = "31c8d4d8fc2bbfae00b90f4aab3111fb321019bd512b991262fc70b86f750d37"
+SHA256 = "855299f35e07921933723d4b147bd7c18b1f2dbca7237717b9da16655dbb8628"
 
 def _embedded_deephaven_impl(rctx):
     name = "server-jetty-" + VERSION
