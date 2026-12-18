@@ -540,6 +540,14 @@ public class LegendHttpServer {
             return whole.open(contentType, headers);
         }
 
+        /** {@inheritDoc} The held text's own writer ({@link LiteV1Api.Buffered#openText}): the text kept as the route
+         *  writes it, whole however the route left the writer (the serving path's step 5; until it was handed on here,
+         *  2026-12-16, a text body the route never flushed was lost in the default's encoder). */
+        @Override
+        public java.io.Writer openText(String contentType, java.util.Map<String, String> headers) {
+            return whole.openText(contentType, headers);
+        }
+
         /** {@code routed} with the body held here, as {@link LiteV1Api.Buffered#answer} answers it. */
         LiteV1Api.Answer answer(LiteV1Api.Answer routed) {
             return whole.answer(routed);
@@ -558,6 +566,9 @@ public class LegendHttpServer {
 
         private final Exchange exchange;
         private @com.legend.base.Nullable Body body;
+        /** The text writer {@link #openText} handed out, flushed by {@link #finish} before the body ends (the serving
+         *  path's step 5: a route that never flushed it would otherwise end its answer short). */
+        private java.io.@com.legend.base.Nullable Writer text;
 
         Streamed(Exchange exchange) {
             this.exchange = exchange;
@@ -589,6 +600,13 @@ public class LegendHttpServer {
             return body;
         }
 
+        @Override
+        public java.io.Writer openText(String contentType, java.util.Map<String, String> headers) {
+            java.io.Writer w = new java.io.OutputStreamWriter(open(contentType, headers), StandardCharsets.UTF_8);
+            text = w;
+            return w;
+        }
+
         boolean opened() {
             return body != null;
         }
@@ -603,9 +621,15 @@ public class LegendHttpServer {
             return committed();
         }
 
-        /** The body ended: what is held sent with its length, or the chunked body's last chunk. */
+        /** The body ended: a text writer's last characters flushed into it, then what is held sent with its length,
+         *  or the chunked body's last chunk. */
         void finish() throws IOException {
-            java.util.Objects.requireNonNull(body, "no body was opened").finish();
+            Body b = java.util.Objects.requireNonNull(body, "no body was opened");
+            java.io.Writer w = text;
+            if (w != null) {
+                w.flush();
+            }
+            b.finish();
         }
     }
 
@@ -708,7 +732,8 @@ public class LegendHttpServer {
                 body = new String(in.readAllBytes(), StandardCharsets.UTF_8);
             }
             String path = exchange.path();
-            // a streamed answer (query/run's Arrow) written to the response as the run makes it
+            // a streamed answer (query/run's, in Arrow and, since the serving path's step 5, in JSON) written to the
+            // response as the run makes it
             LiteV1Api.Response response = Streamed.of(exchange);
             // the request's run under the control its transport stops it by (the serving path's step 3), asked of
             // its response when the run starts, after the body was read above: as legend-engine's door asks it (D29).
