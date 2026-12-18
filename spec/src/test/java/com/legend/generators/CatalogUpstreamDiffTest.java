@@ -338,7 +338,11 @@ class CatalogUpstreamDiffTest {
     // 186 -> 187 (2026-12-12, PR #268, the audit of item E, register: zero-divisor-and-log-domain; the user's "yes check
     // add"): meta::legend::lite::logAsTheDatabase, legend-engine's log as its edition rows name it (the database's own
     // answer inside a store query, as sqrtAsTheDatabase's) -- compiler-own, upstream declares no such function
-    private static final int NOT_UPSTREAM_MAX = 187;
+    // 187 -> 188 (2026-12-17, main 1fa8e0fb merged into the Deephaven branch, PR #204, measured): main's 187
+    // (logAsTheDatabase, above) and the branch's meta::legend::lite::ema (register: ema-moving-average, 2026-10-25, the
+    // user's trader screens), an exponential moving average over an ordered window -- upstream has none, a window's
+    // average over a frame its only moving average; on the branch since 2026-11-14
+    private static final int NOT_UPSTREAM_MAX = 188;
     private static final int MISSING_MAX = 191;
     private static final int UNREADABLE_MAX = 16;
 

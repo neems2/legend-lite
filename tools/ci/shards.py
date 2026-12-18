@@ -64,7 +64,10 @@ C_LANES = {"browser", "checks", "corpora", "datacube", "ui"}
 # Its tests packed into the late shards
 # instead measured 9.5 min against 9.7, within a run's noise, for two more jobs at the peak: the user, 2026-12-08,
 # "revert the warehouse split"
-WHOLE_LANES = {"warehouse": False}
+WHOLE_LANES = {"warehouse": False, "deephaven": True}
+# (deephaven, 2026-12-17, the Deephaven landing plan's ruling 2: the real-server tests in jobs of their own -- the
+# lane's and its two parts', below -- so the pinned server, a 270 MB download, is fetched by three jobs a run and not by
+# every shard; it reaches no native image, so it builds no C)
 # A WHOLE LANE'S PARTS (CI where Bazel judges, PR 6, 2026-12-11; the user, 2026-12-11: "Let's do the PR to bring PR
 # under 10 min"): lane -> {a job's key: the packages whose tests it runs}, each a job of its own beside the lane's,
 # which keeps the rest and its extra steps (gates-run.yml: its images where no build stage built them, its launch check,
@@ -72,7 +75,16 @@ WHOLE_LANES = {"warehouse": False}
 # minutes, runs 48734590961 and 48737832037), its 19 tests run after the build stage for 218 to 238 s, about 560 s of
 # test time on a four-test runner, 214 of them DataCube's eight. Not the tests packed into the late shards, which the
 # user reverted on 2026-12-08 (above): the lane's own two jobs, one more at the peak
-WHOLE_LANE_PARTS = {"warehouse": {"warehouse_datacube": ("//datacube:",)}}
+# The Deephaven lane's two longest tests, each a job of its own (2026-12-17: the lane's first run in CI, its seven tests
+# in one job, four at a time on one runner, took 857 s -- the desk 541 s, the corpus 448 s -- so the lane ended six
+# minutes after every other job; a part is named by its test's label, a prefix as a package's is).
+WHOLE_LANE_PARTS = {
+    "warehouse": {"warehouse_datacube": ("//datacube:",)},
+    "deephaven": {
+        "deephaven_corpus": ("//datacube:deephaven_corpus_test",),
+        "deephaven_desk": ("//datacube:deephaven_desk_test",),
+    },
+}
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))

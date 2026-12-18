@@ -48,6 +48,8 @@ _LANES = [
     # the browser harnesses and the workflows' linter (CI where Bazel judges, PR 5, 2026-12-11): in datacube, ui and
     # checks until then
     "browser",
+    # Deephaven's real server (the Deephaven landing plan's ruling 2, 2026-12-17): a lane and a job of its own
+    "deephaven",
 ]
 
 [genquery(

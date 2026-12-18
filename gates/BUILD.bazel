@@ -553,6 +553,9 @@ test_suite(
         "//datacube:verify_flow_test",
         "//datacube:verify_join_test",
         "//datacube:verify_layout_test",
+        # the trading desk on DataCube's static site, the market in the tab's own DuckDB (the Deephaven branch's; in
+        # //datacube:browser there until main's PR 5 listed this lane's tests by name, 2026-12-11)
+        "//datacube:verify_live_desk_test",
         "//datacube:verify_page_test",
         "//datacube:verify_remote_test",
         "//datacube:verify_upload_test",
@@ -583,6 +586,9 @@ test_suite(
         # the SDLC's compile check is lite's own (2026-11-26)
         "//sdlc-server:core_grammar_test",
         "//sdlc-server:git_repository_test",
+        # the versions a site releases (docs/ONE_CONNECTION_DESK_2026_10_28.md D5): found in no lane by CI's lane guard on
+        # PR #204 (2026-12-10, main 8348b1f9 merged into the Deephaven branch)
+        "//sdlc-server:released_versions_test",
     ],
 )
 
@@ -692,6 +698,35 @@ test_suite(
     ],
 )
 
+# DEEPHAVEN'S REAL SERVER (docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md ruling 2; the user, 2026-12-17, to "real-server
+# lanes run in CI": "Yes on 1-2-3"): the tests that start the pinned Deephaven Community server (tools/deephaven: test
+# input only, fetched by Bazel) and drive it from a real browser page, with no server of lite's between. A lane of its
+# own and a job of its own (tools/ci/shards.py WHOLE_LANES), so the server is fetched once a run. Linux x86-64 only, as
+# `browser` is. On the Deephaven branch's pull request (#204) until the dialect lands on main (the plan's phase 2).
+# Not here: the board and cube tests, which count a grid's base and fail until the shared base is built (phase 5), and
+# the benches and hand tools; //gates:heavy holds them.
+test_suite(
+    name = "deephaven",
+    tags = ["manual"],
+    tests = [
+        # the stress corpus on the server against the oracle, held to its floor, and the desk's 23 screens each
+        # answering what DuckDB answers
+        "//datacube:deephaven_corpus_test",
+        # the trading desk in DataCube on the desk's deployment: every tab's grids and charts, ticking
+        "//datacube:deephaven_desk_test",
+        # the server's tables made at its start by the program the planner writes from the model, each typed as its
+        # store declares it
+        "//datacube:deephaven_door_test",
+        # the market demo's feed and market pages on the desk's deployment
+        "//datacube:deephaven_feed_test",
+        # a flat grid of 100,000 ticking positions read by a window
+        "//datacube:deephaven_flat_test",
+        "//datacube:deephaven_market_test",
+        # the tab's planner, sender and readers against the server (docs/DEEPHAVEN_PLAN_2026_10_22.md L3b)
+        "//datacube:deephaven_test",
+    ],
+)
+
 # EVERY LANE: what the product job's guard compares the repository's tests against (not `all`: that name is also
 # Bazel's wildcard for a package). Manual since 2026-12-10 (the heavy correctness lanes above say why): it is queried
 # and named, never matched by //...
@@ -706,6 +741,7 @@ test_suite(
         ":corpus_duckdb",
         ":corpus_h2",
         ":datacube",
+        ":deephaven",
         ":edge_net",
         ":parser_equivalence",
         ":pct_channel_b",
@@ -804,6 +840,29 @@ test_suite(
         # #TS at scale (docs/TS_DECISIONS_2026_11_07.md item 7, 2026-11-07): manual, its numbers printed
         "//core:ts_scale_measure",
         "//core:ts_scale_measure_postgres",
+        # the Deephaven server's benches and hand tools, and the two lanes that count a grid's base (2026-12-10, main
+        # 8348b1f9 merged into the Deephaven branch, found in no lane by CI's lane guard on PR #204): each needs the
+        # pinned Deephaven server (a 270 MB download); by hand. The other seven real-server tests left this list for
+        # the `deephaven` lane above (2026-12-17). The board and cube tests stay: they fail on their base checks until
+        # the shared base is built (docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md phase 5; docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md
+        # section 10.2, "the checks that count bases fail by design until it lands"), and a PR's lane holds no known red
+        "//datacube:deephaven_board_test",
+        # DataCube's own app on Deephaven (DH23, DH24, 2026-10-23; the plain D0 page it replaced went with its test): a
+        # regroup, a pivot and a filter send only their own operations, the source's kept alive; a tick re-runs it from
+        # the live rows with nothing sent; it survives a Deephaven restart
+        "//datacube:deephaven_cube_test",
+        "//datacube:deephaven_first_bench",
+        # the flat grid's tick budget, judged (2026-12-17: the lane's deephaven_flat_test says the time, a shared CI
+        # runner's frame being several times a quiet machine's)
+        "//datacube:deephaven_flat_measure",
+        "//datacube:deephaven_network_bench",
+        "//datacube:deephaven_record",
+        "//datacube:deephaven_session_bench",
+        "//datacube:deephaven_tick_bench",
+        "//datacube:deephaven_tree_bench",
+        "//datacube:deephaven_walkthrough",
+        # the market simulator's measure on the Deephaven server (2026-12-10, the same lane guard, PR #204): by hand
+        "//datacube:market_measure",
         # the DataCube model design's measurement (docs/DATACUBE_MODEL_DESIGN_2026_10_10.md §11, 2026-10-10): manual
         "//datacube:model_scale_measure",
         # the timeseries SQL's measurement (docs/DATACUBE_TIMESERIES_DESIGN_2026_10_25.md, the SQL's size, 2026-10-30):
@@ -1133,6 +1192,22 @@ test_suite(
         "//core:iq_corpus_test",
         "//core:pg_regress_corpus_test",
         "//core:product_raise_probe",
+        # the Deephaven server's benches and hand tools, and its board and cube tests (2026-12-10, main 8348b1f9 merged
+        # into the Deephaven branch; the seven the user ruled into CI left for the `deephaven` lane, 2026-12-17): by
+        # hand
+        "//datacube:deephaven_board_test",
+        "//datacube:deephaven_cube_test",
+        "//datacube:deephaven_first_bench",
+        # the flat grid's tick budget, judged (2026-12-17: the lane's deephaven_flat_test says the time, a shared CI
+        # runner's frame being several times a quiet machine's)
+        "//datacube:deephaven_flat_measure",
+        "//datacube:deephaven_network_bench",
+        "//datacube:deephaven_record",
+        "//datacube:deephaven_session_bench",
+        "//datacube:deephaven_tick_bench",
+        "//datacube:deephaven_tree_bench",
+        "//datacube:deephaven_walkthrough",
+        "//datacube:market_measure",
         "//scripts/corpus:engine_stress",
         # the shrink-only check, here because heavy_dispatch lists every manual member of //gates:heavy by hand (the CI
         # clean sheet, 2026-12-07, phase 1b); it runs in //gates:local and gate.yml's shrink-only job, never dispatched

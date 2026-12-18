@@ -130,8 +130,13 @@ class FixtureWriteCensusTest {
      *  own notes say on its branch: eleven literal INSERTs, the #TS tests' seeds (10) and the IQ parity corpus's
      *  (1), each a typed fixture load on the test's session (testbackend.Fixture.load, the product's own row load);
      *  SqliteIsoCheckTest's one bound row, exec's own bind on the test's session (testbackend.Fixture.write); and
-     *  FrameQuotedColumnTest's two statements, sent through its session's fixture (testbackend.Fixture.executeAll)). */
-    private static final int CEILING = 949;
+     *  FrameQuotedColumnTest's two statements, sent through its session's fixture (testbackend.Fixture.executeAll)).
+     *  949 -> 956 (2026-12-17, main 1fa8e0fb merged into the Deephaven branch, PR #204, measured by the census's run on
+     *  the merged tree): main's 949 and the branch's seven, there since 2026-12-11 under the branch's 960 (main's 953
+     *  then) -- a session's own table of prints the EMA and the shared subtrees read (EmaTest 4,
+     *  DuckDbSharedSubtreesTest 2) and the ingest plans' test, whose one write is the host's part: the batch it holds,
+     *  made the relation the land plan attaches (DuckDbIngestPlansTest 1). */
+    private static final int CEILING = 956;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
     private static final Map<String, Integer> PINNED = Map.ofEntries(
@@ -288,6 +293,10 @@ class FixtureWriteCensusTest {
             Map.entry("core/src/test/java/com/legend/sql/dialect/H2KeywordsTest.java", 4),
             Map.entry("core/src/test/java/com/legend/sql/dialect/H2SplitPartTest.java", 2),
             Map.entry("core/src/test/java/com/legend/sql/dialect/HostOperationsTest.java", 3),
+            // 2026-11-14 (main's #77-#98 merged into the Deephaven branch; the ceiling's note): the branch's own
+            Map.entry("core/src/test/java/com/legend/sql/dialect/EmaTest.java", 4),
+            Map.entry("core/src/test/java/com/legend/sql/dialect/DuckDbSharedSubtreesTest.java", 2),
+            Map.entry("core/src/test/java/com/legend/planner/DuckDbIngestPlansTest.java", 1),
             Map.entry("core/src/test/java/com/legend/sql/dialect/SqlWriterTest.java", 2),
             Map.entry("core/src/test/java/com/legend/sql/dialect/TempTableAsTest.java", 2),
             Map.entry("core/src/test/java/com/legend/testbackend/PostgresBackend.java", 2),
