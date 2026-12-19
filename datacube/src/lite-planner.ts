@@ -152,7 +152,8 @@ export interface TsNode {
  * audit's M3), its raise sites declared (declared-raises.ts). A plan a grid cannot run as its one statement is refused
  * by name, as the planner's text plan refused it (QueryPlan, beyondItsText): a program of steps, a value the program
  * wrote, a pivot whose keys are read first, a statement on the system catalog, a file: source's path. A statement its
- * database reads as a binary protocol (Deephaven's) carries its request, read here beside its text.
+ * database reads as a binary protocol (Deephaven's) carries its request, carried here unread beside its text: the
+ * session that sends it reads it (relation-type.ts Plan.request).
  */
 export function gridPlan(answer: string, subject: Lambda | string): Plan {
   const plan = (JSON.parse(answer) as { plan?: unknown }).plan as {
@@ -645,6 +646,15 @@ export class LitePlanner implements Planner, TableModels, ModelWriter {
 
   async #writeModel(action: 'createClass' | 'createAssociation' | 'createDataSpace', body: string): Promise<ModelAnswer> {
     return JSON.parse(decode(await this.#call({ kind: ACTIONS[action], request: body }), body)) as ModelAnswer;
+  }
+
+  /**
+   * One Deephaven planning operation (docs/DEEPHAVEN_RUN_SIDE_2026_11_16.md §8: topics, plan, holds, validate),
+   * answered by this planner's module as the module tags it. Planning alone: what a Deephaven session sends is its
+   * runtime's, from the plans (engine-client's deephaven.ts), never asked here.
+   */
+  deephaven(op: string, args: Readonly<Record<string, unknown>>): Promise<string> {
+    return this.#call({ kind: 'deephaven', op, args: JSON.stringify(args) });
   }
 
   /** Where this planner's queries are planned from: its model, and the runtime they run on. */
