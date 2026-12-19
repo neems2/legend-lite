@@ -1998,7 +1998,10 @@ final class Scalars {
         // LIST of strings — list containment, not substring search (the
         // to-one gate; audit: ['x','y']->contains('x') hit strpos).
         for (com.legend.model.FunctionId f : Pure.AT_COLLECTION_UNIQUE_VALUE_ONLY) {
-            RULES.put(f, (n, args) -> EqDistinct.uniqueValueOnly(args));
+            // a TO-ONE value is its own only value (5->uniqueValueOnly() is 5; none, the default): until 2026-12-19 the
+            // list's form read it as a list, a database error on DuckDB and none on SQLite (PR #364's audit, S1)
+            RULES.put(f, (n, args) -> !isToOne(n.args().get(0)) ? EqDistinct.uniqueValueOnly(args)
+                    : args.size() == 2 ? SqlExpr.Call.of(SqlFn.COALESCE, args.get(0), args.get(1)) : args.get(0));
         }
         StringPredicates.register(RULES);   // isAlphaNumeric (character-class predicates)
         for (com.legend.model.FunctionId f : com.legend.model.FunctionId.all(Pure.AT_COLLECTION_CONTAINS, Pure.AT_STRING_CONTAINS)) {

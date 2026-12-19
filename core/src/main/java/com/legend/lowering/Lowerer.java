@@ -2062,6 +2062,12 @@ public final class Lowerer {
         SqlSelect base = Fold.groupByFolds(src) ? src : isolate(src);
         return foldOrIsolate(base, "aggregate", b -> {
             AggCols ac = aggCols(b, a.aggs(), null, outputsOf(a.info()));
+            // an aggregate is one row; columns that each read none of the rows (a reducer over values that read no
+            // row, y|'a'->joinStrings(): Pure's function of those values, overReducers) aggregate no select, so their
+            // row is a select of their values alone, of no source (until 2026-12-19 one row per source row)
+            if (ac.ps().stream().noneMatch(p -> SqlAgg.aggregatesSelect(p.expr()))) {
+                return SqlSelect.starOf(new SqlSource.Dual()).withProjections(ac.ps());
+            }
             return ac.base().withProjections(ac.ps());
         });
     }
@@ -2104,9 +2110,10 @@ public final class Lowerer {
             throw Windows.unordered();
         }
         if (!(e instanceof SqlAgg.Reducer r)) {
-            throw new IllegalStateException("aggregate '" + a.name()
-                    + "' composes multiple reducers (wavg) — PIVOT USING"
-                    + " takes exactly one");
+            // a composition of reducers (wavg, $y->sum() + 1), or a value that reads none of the rows ('a'->joinStrings())
+            throw new ModelException(LegendCompileException.Phase.LOWER, "a pivot's aggregate '" + a.name()
+                    + "' is one reducer over its group's values ($y->sum()): PIVOT USING takes exactly one, and this"
+                    + " one composes several or reads none of the rows");
         }
         return r;
     }
@@ -2146,34 +2153,18 @@ public final class Lowerer {
                     a.order()));
             return CastPolicy.castByPolicy(inner, rc.source().info().type(), rc.target(), rc.wire());
         }
-        // A CONDITION OVER REDUCERS (y|if($y->count() < 21, |[], |$y->average()): a figure given once its window holds
-        // enough values, the DataCube timeseries library's ramp, 2026-10-26) -- each reducer the aggregate it is
-        if (reduceBody instanceof TypedIf) {
-            return overReducers(base, a, reduceBody);
-        }
-        if (!(reduceBody instanceof TypedNativeCall call)) {
-            throw new IllegalStateException("aggregate reduce must be a native reducer call, got "
-                    + reduceBody.getClass().getSimpleName());
-        }
-        // A SCALAR around the reducer — y|$y->average()->round(), or the
-        // reducer inside an arithmetic run (y|$y->sum() * 2 = times([sum(y), 2]))
-        SqlExpr around = aroundReducer(base, a, call);
-        if (around != null) {
-            return around;
-        }
-        // A SCALAR OVER SEVERAL REDUCERS, no condition (y|$y->max()->toOne() - $y->min()->toOne(): a range, the DataCube
-        // timeseries library's overPeriod, 2026-10-27) -- each reducer the aggregate it is, the arithmetic around them
-        // the scalar's, as under a condition
-        if (Aggregates.reducerOrNull(call.callee()) == null || overALiteral(call)) {
+        // A REDUCER OVER ITS OWN VALUES is the SQL aggregate, below (overItsOwnValues: the one place a reducer call is
+        // classified, by its values). Every other body is composed by overReducers, each reducer over its own values
+        // the aggregate it is and the rest the scalar's: a scalar around a reducer (y|$y->average()->round(),
+        // y|$y->sum() + 1), over several (y|$y->max()->toOne() - $y->min()->toOne(), the DataCube timeseries
+        // library's overPeriod, 2026-10-27), a condition over them (y|if($y->count() < 21, |[], |$y->average()), its
+        // ramp, 2026-10-26), and a reducer over values that read no row (y|'a'->joinStrings(), y|[$y->sum()]->plus())
+        if (!(reduceBody instanceof TypedNativeCall call && overItsOwnValues(a, call))) {
             return overReducers(base, a, reduceBody);
         }
         SqlAgg.Fn fn = Aggregates.reducerFor(call.callee());
         if (fn == SqlAgg.Fn.EMA) {
-            // ema's two arguments, each by its place, before the loop below, which reads a reducer's arguments by their
-            // kind and not their place: so each spelling the first two reviews of PR #337 found slipped past it in its
-            // own way (a constant in the values' place read as the alpha and the alpha after it dropped; a computed
-            // alpha, a sort before the fold), and each was refused where it surfaced, in four places. Its third round
-            // states both arguments here, once
+            // ema's two arguments, its window's own values and a constant alpha (the design's rule, in one place)
             requireEmaArguments(call.args(), a);
         }
         TypedSpec mapBody = aggSelectorBody(a);
@@ -2187,9 +2178,8 @@ public final class Lowerer {
                     o.ascending(), Sorts.nullsOf(new TypedSort.TypedSortKey("", o.ascending(),
                             o.nullOrder()), false), null));
         }
-        // Reducer EXTRA arguments (joinStrings('_') carries its separator;
-        // percentile carries p [+ ascending, continuous]), each read by its
-        // role: reducerArguments
+        // the reducer's later arguments (joinStrings('_') carries its separator; percentile carries p [+ ascending,
+        // continuous]), each read by its place: reducerArguments
         ReducerArguments arguments = reducerArguments(call, a, base);
         List<SqlExpr> extra = arguments.extra();
         TypedCast valueCast = arguments.valueCast();
@@ -2542,58 +2532,55 @@ public final class Lowerer {
         };
     }
 
-    /** Whether {@code call} is a reducer over a collection LITERAL, which is the scalar function over the literal's
-     *  values, not an aggregate: {@code $y->sum() + 1.0} is {@code plus([sum($y), 1.0])}, the parser's spelling of
-     *  {@code +}, and {@code plus} is also the sum reducer. A reducer's own values are a variable, never a literal
-     *  (until 2026-12-19 such a call was taken for the sum of a list, an internal error: PR #337's third review). */
-    private static boolean overALiteral(TypedNativeCall call) {
-        return call.args().size() == 1 && call.args().get(0) instanceof TypedCollection;
+    /**
+     * Whether {@code call} is a REDUCER OVER ITS OWN VALUES, the SQL aggregate: a reducer whose first argument, its
+     * values, is the group's or the window's own ({@link #ownValues}). The one place a reducer call is classified, by
+     * its values (2026-12-19; until then its arguments were read by their kind, each spelling met in its own place: a
+     * reducer over a literal, {@code $y->sum() + 1}, which is {@code plus([sum($y), 1])}, the parser's spelling of
+     * {@code +}, was taken for the sum of a list; an {@code if} over literals in the values' place for the separator:
+     * PR #337's rounds, PRs #362 to #364). Every later argument is then read by its place in the reducer's signature
+     * ({@link #reducerArguments}). A reducer over any other values is no aggregate: over values that read no row (a
+     * literal, a value the database computes once, a query's parameter: {@code 'a'->joinStrings()},
+     * {@code [$y->sum()]->plus()}, {@code $y->sum()->max(100)}) it is Pure's function over those values, the scalar's
+     * ({@link #overReducers}); over an expression of its own values ({@code $y->map(x|$x + 1)->sum()}) it is refused by
+     * name. An {@code ema} is always over its window's own values: whatever stands in their place is refused by
+     * {@link #requireEmaArguments}.
+     */
+    private static boolean overItsOwnValues(TypedAggCol a, TypedNativeCall call) {
+        SqlAgg.Fn fn = Aggregates.reducerOrNull(call.callee());
+        return fn != null && !call.args().isEmpty() && (fn == SqlAgg.Fn.EMA || ownValues(a, call.args().get(0)));
     }
 
-    /** The scalar-around-the-reducer shape: the ONE reducer among the
-     *  operands (direct, or inside an arithmetic run) lowers as the
-     *  aggregate, the rest as literals (no row scope), the scalar's rule
-     *  applies around it; null for any other shape. */
-    private @com.legend.base.Nullable SqlExpr aroundReducer(SqlSelect base, TypedAggCol a,
-            TypedNativeCall call) {
-        if (call.args().isEmpty() || Aggregates.reducerOrNull(call.callee()) != null && !overALiteral(call)) {
-            return null;
-        }
-        List<TypedNativeCall> reducers = new ArrayList<>();
-        for (TypedSpec arg : call.args()) {
-            for (TypedSpec e : arg instanceof TypedCollection run ? run.elements() : List.of(arg)) {
-                if (e instanceof TypedNativeCall rc && Aggregates.reducerOrNull(rc.callee()) != null) {
-                    reducers.add(rc);
-                }
-            }
-        }
-        if (reducers.size() != 1) {
-            return null;
-        }
-        TypedNativeCall reducer = reducers.get(0);
-        SqlExpr inner = aggValue(base, new TypedAggCol(a.name(), a.map(),
-                new TypedLambda(a.reduce().parameters(),
-                        List.of(reducer), a.reduce().info()),
-                a.order()));
-        java.util.function.Function<TypedSpec, SqlExpr> operand =
-                e -> e == reducer ? inner : scalar(e, noScope());
-        List<SqlExpr> wrapped = new ArrayList<>();
-        for (TypedSpec arg : call.args()) {
-            wrapped.add(arg instanceof TypedCollection run ? listLiteral(run, operand) : operand.apply(arg));
-        }
-        return written(call, wrapped);
+    /** Whether {@code values} are the group's or the window's own: the reduce's parameter, bare, made distinct
+     *  ({@code $y->distinct()->count()}) or cast ({@code $y->cast(@Integer)->plus()}). */
+    private static boolean ownValues(TypedAggCol a, TypedSpec values) {
+        TypedSpec distinct = distinctOf(values);
+        TypedSpec read = values instanceof TypedCast c ? c.source() : distinct != null ? distinct : values;
+        return read instanceof TypedVariable v && a.reduce().parameters().contains(v.name());
     }
 
-    /** A reduce body of SEVERAL REDUCERS under a condition, or one reducer under a cast: each reducer of the reduce's
-     *  collection lowers as the aggregate it is (one reducer's agg column, {@link #aggValue}), the condition, its arms,
-     *  the casts and the arithmetic around them by the scalar's rule -- one CASE, which {@link Windows#windowize}
-     *  windows reducer by reducer. A read of the collection other than a reducer's is the scalar rule's error (no row
-     *  scope). */
+    /** What {@code values} makes distinct ({@code $y->distinct()}), or null. */
+    private static @com.legend.base.Nullable TypedSpec distinctOf(TypedSpec values) {
+        return values instanceof TypedNativeCall d && d.args().size() == 1
+                && Pure.AT_COLLECTION_DISTINCT.contains(d.callee().id()) ? d.args().get(0) : null;
+    }
+
+    /** A reduce body that is no reducer over its own values ({@link #overItsOwnValues}), composed: each reducer over
+     *  the reduce's collection lowers as the aggregate it is (one reducer's agg column, {@link #aggValue}); a value
+     *  that reads none of it as Pure's function over its values ({@link #overNoRow}); the condition, its arms, the
+     *  casts and the arithmetic around the reducers by the scalar's rule -- one CASE, which {@link Windows#windowize}
+     *  windows reducer by reducer. A one-element list is its element ({@code [$y->sum()]->plus()}: until 2026-12-19 a
+     *  list of one sum, under an Integer's type, PR #363's audit), as the scalar's channel reads it. A read of the
+     *  collection other than a reducer's is refused by name ({@link #valuesOutsideAReducer}). */
     private SqlExpr overReducers(SqlSelect base, TypedAggCol a, TypedSpec e) {
+        if (e instanceof TypedNativeCall c && overItsOwnValues(a, c)) {
+            return aggValue(base, new TypedAggCol(a.name(), a.map(),
+                    new TypedLambda(a.reduce().parameters(), List.of(c), a.reduce().info()), a.order()));
+        }
+        if (!readsTheCollection(a, e)) {
+            return overNoRow(e);
+        }
         return switch (e) {
-            case TypedNativeCall c when Aggregates.reducerOrNull(c.callee()) != null && !overALiteral(c) ->
-                    aggValue(base, new TypedAggCol(a.name(), a.map(),
-                            new TypedLambda(a.reduce().parameters(), List.of(c), a.reduce().info()), a.order()));
             case TypedIf i -> {
                 TypedSpec thenB = PureSql.thunkBody(i.thenBranch());
                 TypedSpec elseB = i.elseBranch().map(PureSql::thunkBody).orElse(null);
@@ -2602,23 +2589,88 @@ public final class Lowerer {
                         overReducers(base, a, thenB), elseB == null ? new SqlExpr.NullLit() : overReducers(base, a, elseB)));
             }
             case TypedNativeCall c -> {
-                List<SqlExpr> args = new ArrayList<>();
-                for (TypedSpec arg : c.args()) {
-                    args.add(arg instanceof TypedCollection run && !run.elements().isEmpty()
-                            ? listLiteral(run, x -> overReducers(base, a, x)) : overReducers(base, a, arg));
+                if (c.args().stream().anyMatch(x -> x instanceof TypedVariable && readsTheCollection(a, x))) {
+                    throw valuesOutsideAReducer(c);   // a function of the collection itself: $y->sort(), $y->toOne()
                 }
-                yield written(c, args);
+                yield written(c, c.args().stream().map(x -> overReducers(base, a, x)).toList());
             }
+            case TypedCollection c -> ValueCollections.c1Singleton(c) ? overReducers(base, a, c.elements().get(0))
+                    : listLiteral(c, x -> overReducers(base, a, x));
             // a cast over a reducer's value, as a rounded statistic writes it (corr and the covariances are
             // Number[0..1], and round with a scale takes Float[1]: $y->corr()->toOne()->cast(@Float)->round(6)), its
-            // policy applied around what it casts -- the scalar channel's cast; without this arm the cast fell to the
-            // scalar rule, which has no row scope for the reducer under it (2026-12-10, a general fix the Deephaven
-            // line's trader screens found). Only a cast over the reduce's collection: one that reads no row keeps the
-            // scalar rule below, with its whole dispatch (a variant's get, a string's +), which this walk has not
-            // (2026-12-11, the PR's re-audit)
-            case TypedCast c when readsTheCollection(a, c.source()) -> cast(c, overReducers(base, a, c.source()));
-            default -> scalar(e, noScope());
+            // policy applied around what it casts -- the scalar channel's cast (2026-12-10, a general fix the Deephaven
+            // line's trader screens found); one that reads no row is the scalar's, above, with its whole dispatch (a
+            // variant's get, a string's +), which this walk has not (2026-12-11, the PR's re-audit)
+            case TypedCast c -> cast(c, overReducers(base, a, c.source()));
+            default -> throw valuesOutsideAReducer(e);
         };
+    }
+
+    /**
+     * A value in a reduce body that reads none of the reduce's collection -- a reducer over a literal, a value the
+     * database computes once or a query's parameter ({@code 'a'->joinStrings()}, {@code 5->max()},
+     * {@code $s->joinStrings()}), or a constant beside a reducer -- as Pure's function over its values: the scalar's
+     * rule, the database computing it once for every row (2026-12-19; until then such a reducer was taken for the
+     * aggregate of the group's values, its own argument read as an option: {@code if(1 < 2, |'a', |'b')->joinStrings()}
+     * joined the group's values with {@code a}, PR #364's audit). A reducer the scalar's rules leave to the aggregation
+     * ({@code [1, 2, 3]->count()}), or whose rule over one value is a SQL aggregate ({@code 5->stdDevSample()}, which
+     * would reduce the group's rows), has no spelling here: refused by name, never another reduction's answer.
+     */
+    private SqlExpr overNoRow(TypedSpec e) {
+        // a reducer the scalar's rules leave to the aggregation (no rule: count)
+        TypedNativeCall unwritten = reducerIn(e, c -> !Scalars.ruleKeys().contains(c.callee().id()));
+        if (unwritten != null) {
+            if (Aggregates.reducerOrNull(unwritten.callee()) == SqlAgg.Fn.EMA) {
+                throw emaValuesNotTheWindows();
+            }
+            throw reducerOverNoRow(unwritten, "the aggregation computes it, and here there is none to compute it");
+        }
+        SqlExpr value = scalar(e, noScope());
+        if (SqlAgg.aggregatesSelect(value)) {
+            TypedNativeCall reducer = reducerIn(e, c -> true);
+            throw reducerOverNoRow(reducer == null ? e : reducer,
+                    "its SQL is an aggregate, which would reduce the group's or the window's rows");
+        }
+        return value;
+    }
+
+    /** The first reducer call in {@code e} that {@code which} holds of, or null. */
+    private static @com.legend.base.Nullable TypedNativeCall reducerIn(TypedSpec e,
+            java.util.function.Predicate<TypedNativeCall> which) {
+        if (e instanceof TypedNativeCall c && Aggregates.reducerOrNull(c.callee()) != null && which.test(c)) {
+            return c;
+        }
+        for (TypedSpec child : e.children()) {
+            TypedNativeCall found = reducerIn(child, which);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    /** The refusal of a reducer over values that read no row which has no spelling in an aggregate: {@code why}. */
+    private static ModelException reducerOverNoRow(TypedSpec reducer, String why) {
+        return new ModelException(LegendCompileException.Phase.LOWER, (reducer instanceof TypedNativeCall c
+                ? c.callee().qualifiedName() : "this value") + " over values that read none of the group's or the"
+                + " window's rows (a literal, a value computed once, a query's parameter) has no spelling in an aggregate"
+                + " yet: " + why);
+    }
+
+    /** The refusal of a reduce body that reads its collection other than through a reducer over it: an expression of the
+     *  values before the reducer ({@code $y->map(x|$x + 1)->sum()}, {@code $y->take(2)->sum()},
+     *  {@code $y->sort()->joinStrings()}), a function of the collection itself ({@code $y->toOne()}), a list that holds
+     *  it. An internal error each until 2026-12-19. */
+    private static ModelException valuesOutsideAReducer(TypedSpec e) {
+        String read = e instanceof TypedVariable ? "themselves, outside a reducer (a list that holds them, or the"
+                + " collection as it is)" : "an expression over them (" + (e instanceof TypedNativeCall c
+                        ? c.callee().qualifiedName().substring(c.callee().qualifiedName().lastIndexOf(':') + 1) + "()"
+                        : e.getClass().getSimpleName().replaceFirst("^Typed", "").toLowerCase(java.util.Locale.ROOT))
+                + ")";
+        return new ModelException(LegendCompileException.Phase.LOWER, "an aggregate reads its group's or its window's"
+                + " values through a reducer over them ($y->sum(), $y->distinct()->count(), $y->cast(@Float)->average());"
+                + " here they are read by " + read + ", which has no spelling yet: a change to each value belongs in the"
+                + " map (x|...), before the reducer");
     }
 
     /** Whether {@code e} reads the reduce's collection: one of {@code a}'s reduce parameters. */
@@ -3602,7 +3654,7 @@ public final class Lowerer {
             List<OutputCol> contract = outputsOf(w.info());
             List<SqlSelect.Projection> ps = new ArrayList<>(starProjections(b));
             for (TypedFuncCol c : w.columns()) {
-                SqlExpr e = windowScalar(LambdaBinding.last(c.fn()), b, over);
+                SqlExpr e = windowScalar(LambdaBinding.last(c.fn()), b, over.readBy(c.fn().parameters()));
                 ps.add(new SqlSelect.Projection(e, c.name(),
                         Fold.named(contract, c.name())));
             }
@@ -3653,8 +3705,15 @@ public final class Lowerer {
         return List.of(new SqlSelect.Projection(star, null, null));
     }
 
+    /** A window's partition, order and frame, and the names a column's lambda gives its own partition, frame and row
+     *  ({@code {p,w,r|...}}): the only values a window function's own places take ({@link #trailingIntArgs}). */
     private record Over(List<SqlExpr> partitionBy, List<SqlSelect.SortKey> orderBy,
-                        SqlExpr.WindowCall.@com.legend.base.Nullable Frame frame) {
+                        SqlExpr.WindowCall.@com.legend.base.Nullable Frame frame, List<String> own) {
+
+        /** This window as a column whose lambda names its own partition, frame and row {@code names} reads it. */
+        Over readBy(List<String> names) {
+            return new Over(partitionBy, orderBy, frame, names);
+        }
     }
 
     /** Partition/order/frame of an over(...) — DESC→NULLS FIRST, ASC→NULLS LAST (master's pin). */
@@ -3675,7 +3734,7 @@ public final class Lowerer {
         // a bound the database computes (a parameter, arithmetic over one) lowered as any scalar: it reads no row
         ColumnResolver none = scopedResolver(base, null);
         return new Over(parts, keys, over.frame().map(f -> Windows.sqlFrame(f, v -> scalar(refusingFail(v), none)))
-                .orElse(null));
+                .orElse(null), List.of());
     }
 
     /** A window's partition or order key: a computed value that may raise ({@link SqlExpr#raisesNothing}) is never
@@ -3727,7 +3786,7 @@ public final class Lowerer {
                 // an ALIAS whose defining expression must substitute (a raw
                 // FROM-qualified ref binds to nothing).
                 args.add(resolveOrThrow(base, p.property()));
-                trailingIntArgs(call, args, base);
+                trailingIntArgs(call, args, base, over.own());
                 return new SqlExpr.WindowCall(new SqlAgg.ValueFn(fn.sqlName(), args),
                         over.partitionBy(), over.orderBy(), fn.readsFrame() ? over.frame() : null);
             }
@@ -3791,7 +3850,7 @@ public final class Lowerer {
                             + "' needs a property access naming its column");
                 }
                 List<SqlExpr> args = new ArrayList<>();
-                trailingIntArgs(call, args, base);
+                trailingIntArgs(call, args, base, over.own());
                 // a ranking reads the partition, never a frame (WindowFn.readsFrame)
                 return new SqlExpr.WindowCall(new SqlAgg.RankingFn(fn.sqlName(), args),
                         over.partitionBy(), over.orderBy(), null);
@@ -3868,62 +3927,65 @@ public final class Lowerer {
     }
 
     /**
-     * A reducer's arguments, each read by its ROLE. The reducer's own parameter is its collection: bare, its
-     * {@code distinct()} (DISTINCT inside the SQL aggregate) or its cast (the values cast before reducing). A literal, a
-     * value that reads no row, or a query's parameter (query scope, {@code letBindings}: every binder of the body is
-     * renamed apart from it, {@link #withQueryLets}; a query's let is substituted before the lowering, by G½) is a
-     * constant the database takes once for every row; a Boolean literal is a flag that chooses the SQL aggregate
-     * ({@code Aggregates.aggFlavor}). Anything else is unsupported and LOUD. Until 2026-12-19 any variable was taken for
-     * the collection, so a query's parameter in a constant's place was dropped: {@code joinStrings($s)} joined with
-     * nothing, {@code percentile($p, true, true)} lost its p (the same reading was the root cause of ema's review
-     * rounds, PR #337).
+     * A reducer's arguments, each read by its PLACE in the reducer's signature (2026-12-19; until then each was read by
+     * its kind, so a value of another place's kind was read as that place's: a query's parameter as the reducer's own
+     * collection and dropped, {@code joinStrings($s)} joining with nothing; a Boolean in a default's place as a flag).
+     * The first is its values, the group's or the window's own ({@link #overItsOwnValues}): bare, made distinct
+     * (DISTINCT inside the SQL aggregate) or cast (the values cast before reducing). A later one in a Boolean place is a
+     * flag that chooses the SQL aggregate ({@code Aggregates.aggFlavor}: variance's isBiasCorrected, percentile's
+     * ascending and continuous), written as {@code true} or {@code false}; in any other place it is a constant the
+     * database takes once for every row ({@code extra}: joinStrings' separator, percentile's p, uniqueValueOnly's
+     * default, ema's alpha): a value that reads no row ({@link #constantArgument}), or a query's parameter (query scope,
+     * {@code letBindings}: every binder of the body is renamed apart from it, {@link #withQueryLets}; a query's let is
+     * substituted before the lowering, by G½), bound there. Anything else is refused by name.
      */
     private ReducerArguments reducerArguments(TypedNativeCall call, TypedAggCol a, SqlSelect base) {
-        List<String> own = a.reduce().parameters();
+        TypedSpec values = call.args().get(0);
+        TypedCast valueCast = values instanceof TypedCast c ? c : null;
+        boolean distinctValues = distinctOf(values) != null;
+        List<com.legend.compiler.element.TypedParameter> places = call.callee().parameters();
         List<SqlExpr> extra = new ArrayList<>();
         List<Boolean> flags = new ArrayList<>();
-        TypedCast valueCast = null;
-        boolean distinctValues = false;
-        for (TypedSpec argSpec : call.args()) {
-            if (argSpec instanceof TypedNativeCall dn
-                    && dn.callee().qualifiedName().equals("meta::pure::functions::collection::distinct")
-                    && dn.args().size() == 1
-                    && dn.args().get(0) instanceof TypedVariable dv && own.contains(dv.name())) {
-                // y|$y->distinct()->count(): DISTINCT inside the SQL aggregate (engine: count(distinct(col)))
-                distinctValues = true;
-            } else if (argSpec instanceof TypedCBoolean b) {
-                flags.add(b.value());
-            } else if (constantArgument(argSpec)) {
-                extra.add(scalar(argSpec, (v, name) -> resolveOrThrow(base, name)));
-            } else if (argSpec instanceof TypedVariable qv && letBindings.containsKey(qv.name())) {
-                if (qv.info().type() == Type.Primitive.BOOLEAN) {
-                    throw reducerFlagNotWritten(call, qv);
+        for (int i = 1; i < call.args().size(); i++) {
+            TypedSpec argument = call.args().get(i);
+            if (places.get(i).type() == Type.Primitive.BOOLEAN) {
+                if (!(argument instanceof TypedCBoolean flag)) {
+                    throw reducerFlagNotWritten(call, places.get(i).name(), argument);
                 }
-                extra.add(scalar(argSpec, (v, name) -> resolveOrThrow(base, name)));
-            } else if (argSpec instanceof TypedCast vc
-                    && vc.source() instanceof TypedVariable cv && own.contains(cv.name())) {
-                // $x->cast(@T)->plus(): the grouped VALUES cast before reducing -- a value-cast on the aggregated
-                // expression
-                valueCast = vc;
-            } else if (!(argSpec instanceof TypedVariable ov && own.contains(ov.name()))) {
-                throw new IllegalStateException("aggregate reducer argument of kind "
-                        + argSpec.getClass().getSimpleName()
-                        + (argSpec instanceof TypedVariable ov2 ? " ($" + ov2.name() + ", neither the reducer's own"
-                                + " values nor a query's parameter)" : "")
-                        + " is not supported (a constant or a query's parameter only)");
+                flags.add(flag.value());
+            } else if (constantArgument(argument) || queryParameter(argument)) {
+                extra.add(scalar(argument, (v, name) -> resolveOrThrow(base, name)));
+            } else {
+                throw argumentNotConstant(call, places.get(i).name());
             }
         }
         return new ReducerArguments(extra, flags, valueCast, distinctValues);
     }
 
-    /** A reducer's Boolean argument given by a query's parameter: it chooses the SQL aggregate when the query is
-     *  planned ({@code Aggregates.aggFlavor}), where no parameter's value is read, so it is refused by name (2026-12-19:
-     *  until then it was dropped, and the aggregate took its default flavor). */
-    private static com.legend.error.ModelException reducerFlagNotWritten(TypedNativeCall call, TypedVariable flag) {
-        return new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.LOWER,
-                call.callee().qualifiedName() + "'s Boolean argument $" + flag.name() + " chooses its SQL aggregate"
-                        + " when the query is planned: write it as true or false (a query parameter's value is not"
-                        + " read there)");
+    /** Whether {@code argument} is a query's parameter as it is (query scope: {@code letBindings}). */
+    private boolean queryParameter(TypedSpec argument) {
+        return argument instanceof TypedVariable v && letBindings.containsKey(v.name());
+    }
+
+    /** A reducer's Boolean argument that is no literal: it chooses the SQL aggregate when the query is planned
+     *  ({@code Aggregates.aggFlavor}), where no parameter's value is read and no expression is computed, so it is
+     *  refused by name (2026-12-19: until then a parameter was dropped, and the aggregate took its default flavor). */
+    private static ModelException reducerFlagNotWritten(TypedNativeCall call, String place, TypedSpec flag) {
+        return new ModelException(LegendCompileException.Phase.LOWER, call.callee().qualifiedName() + "'s Boolean"
+                + " argument " + (flag instanceof TypedVariable v ? "$" + v.name() : place) + " chooses its SQL"
+                + " aggregate when the query is planned: write it as true or false ("
+                + (flag instanceof TypedVariable ? "a query parameter's value is not read there"
+                        : "an expression is not computed there") + ")");
+    }
+
+    /** A reducer's or a window function's argument in a constant's place that is no constant: an expression over the
+     *  rows, or over a query's parameter (which is bound as it is, never computed before the statement), refused by
+     *  name -- an internal error, or dropped, until 2026-12-19. */
+    private static ModelException argumentNotConstant(TypedNativeCall call, String place) {
+        return new ModelException(LegendCompileException.Phase.LOWER, call.callee().qualifiedName() + "'s " + place
+                + " is a constant the database takes once: a literal, a value that reads no row (2.0 / 11.0, an if over"
+                + " literals) or a query's parameter as it is ($n); an expression over the rows or over a query's"
+                + " parameter has no spelling there yet");
     }
 
     /** The refusal of an {@code ema} whose alpha is no constant: one text, wherever the alpha's spelling is met. */
@@ -3941,10 +4003,9 @@ public final class Lowerer {
                         + " place has no window to fold, so it is refused");
     }
 
-    /** ema's two arguments, each checked by its place (its third review round's root cause: the reducer loop reads
-     *  arguments by kind, not place). The rule is the design's, written there once (docs/designs/2026-12-11-ema.md,
-     *  "What it will not do"): the window's own values first, bare or cast, with no order of the reducer's own; then
-     *  a constant alpha ({@link #constantArgument}). */
+    /** ema's two arguments, each checked by its place, with ema's own refusals. The rule is the design's, written there
+     *  once (docs/designs/2026-12-11-ema.md, "What it will not do"): the window's own values first, bare or cast, with
+     *  no order of the reducer's own; then a constant alpha ({@link #constantArgument}). */
     private static void requireEmaArguments(List<TypedSpec> args, TypedAggCol a) {
         List<String> parameters = a.reduce().parameters();
         String own = parameters.isEmpty() ? null : parameters.get(0);
@@ -3962,24 +4023,15 @@ public final class Lowerer {
         }
     }
 
-    /** A reducer's argument that is a constant, riding after the values (joinStrings('_')'s separator, percentile's
-     *  p, ema's alpha): a literal; a negated number literal (uniqueValueOnly(-1): Pure spells -1 as minus(1), the
-     *  same literal channel); or a value the database computes once, reading no row (a library word's parameter made
-     *  into one, 90 / 100: the frame offset's rule, docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md C1), an
-     *  {@code if} among them (until 2026-12-19 an {@code if} was one only under arithmetic or inside a function:
-     *  written as the argument itself, ema refused it and percentile threw; PR #337's fourth review, S1). */
-    private static boolean constantArgument(TypedSpec argSpec) {
-        return argSpec instanceof TypedCString
-                || argSpec instanceof TypedCInteger
-                || argSpec instanceof TypedCFloat
-                || argSpec instanceof TypedCDecimal
-                || argSpec instanceof TypedNativeCall neg
-                        && neg.args().size() == 1
-                        && com.legend.builtin.Pure.AT_MATH_MINUS.contains(neg.callee().id())
-                        && (neg.args().get(0) instanceof TypedCInteger
-                                || neg.args().get(0) instanceof TypedCFloat
-                                || neg.args().get(0) instanceof TypedCDecimal)
-                || (argSpec instanceof TypedNativeCall || argSpec instanceof TypedIf) && rowFree(argSpec);
+    /** A reducer's or a window function's argument that is a constant: a value that reads no row, which the database
+     *  computes once for every row ({@link #rowFree}) -- a literal (joinStrings('_')'s separator, percentile's p, ema's
+     *  alpha), a negated number literal (uniqueValueOnly(-1): Pure spells -1 as minus(1)), arithmetic or a function
+     *  over literals (a library word's parameter made into one, 90 / 100: the frame offset's rule,
+     *  docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md C1), an {@code if} over them, a cast of one, a one-element
+     *  list of one ({@code [0.5]}). Until 2026-12-19 an {@code if}, a cast and a list were refused written as the
+     *  argument itself, constants only under arithmetic or inside a function (PR #337's fourth review, S1 and S2). */
+    private static boolean constantArgument(TypedSpec argument) {
+        return rowFree(argument);
     }
 
     /** The refusal of an {@code ema} over an expression of its window's values (made distinct, sorted, mapped): one
@@ -4004,28 +4056,31 @@ public final class Lowerer {
     }
 
     /**
-     * Literal Integer args (ntile n, lag/lead offset) ride along; a query's
-     * parameter rides along as any constant does; the other variable refs are
-     * the window params; a value that reads no row (a library word's
-     * parameter, arithmetic over one: the frame offset's rule,
-     * docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md C1, S1d) lowered as
-     * any scalar, the database's to compute; anything else is LOUD, never
-     * dropped.
+     * A window function's arguments after its column, each read by its PLACE in its signature (2026-12-19; until then by
+     * its kind, so any variable was taken for one of the window's own and dropped, and an {@code if} over literals was
+     * an internal error): the window's own partition, frame and row ({@code $p}, {@code $w}, {@code $r}: {@code own},
+     * the names the column's lambda gives them) its call reads itself; an Integer place (ntile's count, lag's and lead's offset, nth's) a constant the database takes once -- an
+     * integer literal, a value that reads no row ({@link #constantArgument}, lowered as any scalar: a library word's
+     * parameter, the frame offset's rule, docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md C1, S1d) or a query's
+     * parameter (query scope: the window's own p, w and r are renamed apart from it), bound there. Anything else is
+     * refused by name, never dropped.
      */
-    private void trailingIntArgs(TypedNativeCall call, List<SqlExpr> args, SqlSelect base) {
-        for (TypedSpec a : call.args()) {
-            if (a instanceof TypedCInteger c) {
+    private void trailingIntArgs(TypedNativeCall call, List<SqlExpr> args, SqlSelect base, List<String> own) {
+        List<com.legend.compiler.element.TypedParameter> places = call.callee().parameters();
+        for (int i = 0; i < call.args().size(); i++) {
+            TypedSpec a = call.args().get(i);
+            if (places.get(i).type() != Type.Primitive.INTEGER) {
+                if (!(a instanceof TypedVariable v && own.contains(v.name()))) {
+                    throw new ModelException(LegendCompileException.Phase.LOWER, call.callee().qualifiedName() + "'s "
+                            + places.get(i).name() + " is the window's own, its {p,w,r|...} as they are: any other"
+                            + " value in its place has no spelling");
+                }
+            } else if (a instanceof TypedCInteger c) {
                 args.add(new SqlExpr.IntLit(c.value().longValue()));
-            } else if (a instanceof TypedNativeCall && rowFree(a)) {
+            } else if (constantArgument(a) || queryParameter(a)) {
                 args.add(scalar(refusingFail(a), scopedResolver(base, null)));
-            } else if (a instanceof TypedVariable qv && letBindings.containsKey(qv.name())) {
-                // a query's parameter (query scope: the window's own p, w and r are renamed apart from it) is a
-                // constant, as a literal is: lag($p, $r, $n) lags n rows. Until 2026-12-19 it was taken for one of the
-                // window's own and dropped, so lag lagged one row and ntile was given no count
-                args.add(scalar(a, scopedResolver(base, null)));
-            } else if (!(a instanceof TypedVariable)) {
-                throw new IllegalStateException("window function argument of kind "
-                        + a.getClass().getSimpleName() + " is not supported (literals only)");
+            } else {
+                throw argumentNotConstant(call, places.get(i).name());
             }
         }
     }

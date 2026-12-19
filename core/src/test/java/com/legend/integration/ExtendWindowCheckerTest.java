@@ -1,5 +1,8 @@
 package com.legend.integration;
 
+import com.legend.error.ModelException;
+import com.legend.sql.DialectCapability;
+import com.legend.testbackend.StorelessRuntime;
 import com.legend.testing.Lean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -8,6 +11,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -76,6 +80,25 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
         }
         throw new AssertionError("Column '" + name + "' not found in " +
                 result.columns().stream().map(c -> c.name()).toList());
+    }
+
+    /** The column {@code name}'s cells as whole numbers, none as null. */
+    private List<Integer> ints(Lean.Result result, String name) {
+        int i = colIdx(result, name);
+        return result.rows().stream().map(row -> row.get(i) == null ? null : ((Number) row.get(i)).intValue()).toList();
+    }
+
+    /** The column {@code name}'s cells as doubles, none as null. */
+    private List<Double> doubles(Lean.Result result, String name) {
+        int i = colIdx(result, name);
+        return result.rows().stream().map(row -> row.get(i) == null ? null : ((Number) row.get(i)).doubleValue())
+                .toList();
+    }
+
+    /** The column {@code name}'s cells as text. */
+    private List<String> texts(Lean.Result result, String name) {
+        int i = colIdx(result, name);
+        return result.rows().stream().map(row -> String.valueOf(row.get(i))).toList();
     }
 
     // ========================================================================
@@ -1615,7 +1638,7 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
         }
 
         @Test
-        @DisplayName("percentile — its p an if over literals, a constant as 0.5 is (an internal error until 2026-12-19)")
+        @DisplayName("percentile — its p an if over literals, a constant, as 0.5 is (an internal error until 2026-12-19)")
         void testPercentileChosenByAnIf() {
             var r = executeRelation(NUMS +
                     "->extend(~p50:c|$c.v:y|$y->percentile(if(1 < 2, |0.5, |0.9)))");
@@ -1737,6 +1760,16 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
             assertEquals(java.util.Arrays.asList(60, null), r.rows().stream()
                     .map(row -> row.get(s) == null ? null : ((Number) row.get(s)).intValue()).toList());
         }
+    }
+
+    /**
+     * A SCALAR AROUND REDUCERS (2026-12-19, PRs #362 to #364): a reduce body that is no reducer over the group's or the
+     * window's own values is composed, each reducer over them the aggregate it is, and Pure's function around it --
+     * arithmetic, a two-argument extreme, a one-element list -- the scalar's.
+     */
+    @Nested
+    @DisplayName("A scalar around reducers: each reducer over its own values the aggregate it is, the rest Pure's function")
+    class ScalarsAroundReducers {
 
         @Test
         @DisplayName("a scalar over several reducers, no condition: a group's range, its most less its least")
@@ -1748,7 +1781,8 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         /** {@code +} is {@code plus} over a list literal, and {@code plus} is also the sum reducer: until 2026-12-19
          *  {@code $y->sum() + 1} was taken for the sum of the list {@code [sum($y), 1]}, an internal error (PR #337's
-         *  third review). A reducer over a list literal is the scalar function over the list's values. */
+         *  third review). A reducer over values that are not the group's own is Pure's function over them: the sum of
+         *  the group's sum and one. */
         @Test
         @DisplayName("a reducer plus a constant: the group's sum, and one")
         void aReducerPlusAConstant() {
@@ -1778,5 +1812,385 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
             assertEquals(java.util.List.of(10.5, 15.5, 20.5, 100.5, 150.5), r.rows().stream()
                     .map(row -> ((Number) row.get(m)).doubleValue()).toList());
         }
+
+        /** A one-element list is its element: {@code [$y->sum()]->plus()} is the group's sum. Until 2026-12-19 it was
+         *  a list of one sum under an Integer's type, or a database's error or 0.0 under average's (PR #363's audit,
+         *  M1). */
+        @Test
+        @DisplayName("a reducer over a one-element list of a reducer: that reducer's value, in a group and in a window")
+        void aOneElementListOfAReducerIsItsElement() {
+            String grouped = NUMS + "->groupBy(~p, ~s:x|$x.v:y|%s)->sort(~p->ascending())";
+            assertEquals(List.of(60, 300), ints(executeRelation(grouped.formatted("[$y->sum()]->plus()")), "s"));
+            assertEquals(List.of(30, 200), ints(executeRelation(grouped.formatted("[$y->max()->toOne()]->max()")), "s"));
+            assertEquals(List.of(60.0, 300.0), doubles(executeRelation(grouped.formatted("[$y->sum()]->average()")), "s"));
+            var running = executeRelation(NUMS + "->extend(over(~p, ~o->ascending(), unbounded()->rows(0)),"
+                    + " ~s:{p,w,r|$r.v}:y|[$y->sum()]->plus())->sort([~p->ascending(), ~o->ascending()])");
+            assertEquals(List.of(10, 30, 60, 100, 300), ints(running, "s"));
+        }
+
+        /** {@code max} and {@code min} of two values share the extremes' names, which are reducers: until 2026-12-19
+         *  {@code $y->sum()->max(100)} was an internal error (PR #363's audit, S1). */
+        @Test
+        @DisplayName("the larger or the smaller of a reducer and a constant: the two-argument extremes around the reducer")
+        void theTwoArgumentExtremesAroundAReducer() {
+            String grouped = NUMS + "->groupBy(~p, ~s:x|$x.v:y|%s)->sort(~p->ascending())";
+            assertEquals(List.of(100, 300), ints(executeRelation(grouped.formatted("$y->sum()->max(100)")), "s"));
+            assertEquals(List.of(60, 100), ints(executeRelation(grouped.formatted("$y->sum()->min(100)")), "s"));
+            var running = executeRelation(NUMS + "->extend(over(~p, ~o->ascending(), unbounded()->rows(0)),"
+                    + " ~s:{p,w,r|$r.v}:y|$y->sum()->max(100))->sort([~p->ascending(), ~o->ascending()])");
+            assertEquals(List.of(100, 100, 100, 100, 300), ints(running, "s"));
+        }
+    }
+
+    /**
+     * A REDUCER OVER VALUES THAT READ NONE OF THE ROWS (2026-12-19, PR #364's audit, M1 and S1): a literal, a value the
+     * database computes once or a query's parameter in the values' place is Pure's function over those values, the
+     * same for every group or row. Until then such a reducer was taken for the aggregate of the group's values, its
+     * own values read as an option: {@code 'a'->joinStrings()} joined the group's values with {@code a},
+     * {@code 5->uniqueValueOnly()} answered the group's own value, SQLite's {@code 5->max()} the group's largest.
+     */
+    @Nested
+    @DisplayName("A reducer over values that read none of the rows: Pure's function over them, for every group or row")
+    class ReducersOverValuesThatReadNoRow {
+
+        private Lean.Result grouped(String reduce) {
+            return executeRelation(NUMS + "->groupBy(~p, ~s:x|$x.v:y|" + reduce + ")->sort(~p->ascending())");
+        }
+
+        @Test
+        @DisplayName("a constant joined: the constant, written alone, in a list or chosen by an if, in a group and in a window")
+        void aConstantJoined() {
+            for (String values : List.of("'a'", "['a']", "if(1 < 2, |'a', |'b')")) {
+                var grouped = executeRelation(NUMS + "->groupBy(~p, ~s:x|$x.v->toString():y|" + values
+                        + "->joinStrings())->sort(~p->ascending())");
+                assertEquals(List.of("a", "a"), texts(grouped, "s"), values);
+                var windowed = executeRelation(NUMS + "->extend(over(~p, ~o->ascending(), unbounded()->rows(0)),"
+                        + " ~s:{p,w,r|$r.v->toString()}:y|" + values + "->joinStrings())->sort([~p->ascending(), ~o->ascending()])");
+                assertEquals(List.of("a", "a", "a", "a", "a"), texts(windowed, "s"), values);
+            }
+            var computed = executeRelation(NUMS + "->groupBy(~p, ~s:x|$x.v->toString():y|('a' + 'b')->joinStrings())"
+                    + "->sort(~p->ascending())");
+            assertEquals(List.of("ab", "ab"), texts(computed, "s"));
+            var listed = executeRelation(NUMS + "->groupBy(~p, ~s:x|$x.v->toString():y|['a', 'b']->joinStrings('-'))"
+                    + "->sort(~p->ascending())");
+            assertEquals(List.of("a-b", "a-b"), texts(listed, "s"));
+        }
+
+        @Test
+        @DisplayName("a constant's only value: the constant, never the group's own")
+        void aConstantsOnlyValue() {
+            for (String reduce : List.of("5->uniqueValueOnly()", "if(1 < 2, |5, |6)->uniqueValueOnly()", "[5]->uniqueValueOnly(7)")) {
+                var r = executeRelation(NUMS + "->groupBy(~p, ~s:x|$x.p:y|" + reduce + ")->sort(~p->ascending())");
+                assertEquals(List.of(5, 5), ints(r, "s"), reduce);
+            }
+        }
+
+        @Test
+        @DisplayName("a constant's extremes, mean, sum and first: the constant's, never the group's")
+        void aConstantsExtremesAndMean() {
+            assertEquals(List.of(5, 5), ints(grouped("5->max()"), "s"));
+            assertEquals(List.of(5, 5), ints(grouped("if(1 < 2, |5, |6)->max()"), "s"));
+            assertEquals(List.of(500, 500), ints(grouped("if(1 < 2, |500, |6)->min()"), "s"));
+            assertEquals(List.of(5.0, 5.0), doubles(grouped("5->average()"), "s"));
+            assertEquals(List.of(6, 6), ints(grouped("[1, 2, 3]->sum()"), "s"));
+            assertEquals(List.of(5, 5), ints(grouped("5->first()"), "s"));
+        }
+
+        /** The hash of a constant is the hash it has outside an aggregate, the same for every group (until 2026-12-19
+         *  each group's values hashed). H2 writes no signed 64-bit hash, in an aggregate or outside one: refused there
+         *  by name. */
+        @Test
+        @DisplayName("a constant's hash: its hash outside an aggregate, the same for every group")
+        void aConstantsHash() {
+            for (String values : List.of("5", "if(1 < 2, |5, |6)")) {
+                if ("h2".equals(backend().name())) {
+                    assertThrows(DialectCapability.class, () -> grouped(values + "->hashCode()"), values);
+                    continue;
+                }
+                String outside = String.valueOf(executeRelation("|5->hashCode()").rows().get(0).get(0));
+                assertEquals(List.of(outside, outside), texts(grouped(values + "->hashCode()"), "s"), values);
+            }
+        }
+
+        /** An aggregate whose every column reads none of the rows is one row, of no source: until 2026-12-19 it was
+         *  one row for each row of its source, and none for none. */
+        @Test
+        @DisplayName("an aggregate of values that read none of the rows: one row, even over no rows")
+        void anAggregateOfValuesThatReadNoRowIsOneRow() {
+            assertEquals(List.of(6), ints(executeRelation(NUMS + "->aggregate(~s:x|$x.v:y|[1, 2, 3]->sum())"), "s"));
+            assertEquals(List.of("a"), texts(executeRelation(NUMS
+                    + "->aggregate(~s:x|$x.v->toString():y|'a'->joinStrings())"), "s"));
+            assertEquals(List.of("a"), texts(executeRelation(NUMS
+                    + "->filter(r|$r.p > 5)->aggregate(~s:x|$x.v->toString():y|'a'->joinStrings())"), "s"));
+            var beside = executeRelation(NUMS + "->aggregate(~[s:x|$x.v:y|$y->sum(), t:x|$x.v:y|[1, 2, 3]->sum()])");
+            assertEquals(List.of(360), ints(beside, "s"));
+            assertEquals(List.of(6), ints(beside, "t"));
+        }
+
+        /** A query's parameter in the values' place is Pure's function over its value: until 2026-12-19
+         *  {@code $s->joinStrings()} joined the group's values with {@code s}. Each query written whole, so the parser
+         *  equivalence corpus reads it. */
+        @Test
+        @DisplayName("a query's parameter reduced: Pure's function over its value, in a group and in an aggregate")
+        void aQueryParametersValueReduced() {
+            String grouped = """
+                    {s: String[1] | #TDS
+                        p, v
+                        0, 10
+                        0, 20
+                        1, 100
+                    #->groupBy(~p, ~j: x | $x.v->toString() : y | $s->joinStrings())->sort(~p->ascending())}
+                    """;
+            assertEquals(List.of("0|q", "1|q"), rows(service(grouped, Map.of("s", "q"))));
+            String whole = """
+                    {s: String[1] | #TDS
+                        p, v
+                        0, 10
+                        1, 100
+                    #->aggregate(~j: x | $x.v->toString() : y | $s->joinStrings())}
+                    """;
+            assertEquals(List.of("q"), rows(service(whole, Map.of("s", "q"))));
+        }
+
+        /** What has no spelling yet is refused by name, never another reduction's answer: a reducer the aggregation
+         *  alone computes (count: until 2026-12-19 a database's error or an internal one), one whose SQL over one value
+         *  is an aggregate (stdDevSample, which would reduce the group's rows), and a pivot's cell that reads no row. */
+        @Test
+        @DisplayName("refused by name: count or a statistic over values that read no row, and a pivot of a constant")
+        void refusedByName() {
+            for (String reduce : List.of("5->count()", "[1, 2, 3]->count()", "5->stdDevSample()")) {
+                ModelException refused = assertThrows(ModelException.class, () -> grouped(reduce), reduce);
+                assertTrue(refused.getMessage().contains("over values that read none of the group's or the window's"
+                        + " rows"), refused.getMessage());
+            }
+            ModelException pivoted = assertThrows(ModelException.class, () -> executeRelation(NUMS
+                    + "->select(~[p, v])->pivot(~p, ~s:x|$x.v->toString():y|'a'->joinStrings())"));
+            assertTrue(pivoted.getMessage().contains("a pivot's aggregate 's' is one reducer over its group's values"),
+                    pivoted.getMessage());
+        }
+    }
+
+    /**
+     * A REDUCER'S AND A WINDOW FUNCTION'S ARGUMENTS, EACH READ BY ITS PLACE in the signature (2026-12-19, PRs #362 to
+     * #364). The first is the values, the group's or the window's own; a later one in a Boolean place is a flag, a
+     * literal; in any other place a constant: a value that reads no row, or a query's parameter, bound there. Until then
+     * each was read by its kind: a Boolean in a default's place was taken for a flag, a list or a query's parameter for
+     * the values.
+     */
+    @Nested
+    @DisplayName("A reducer's and a window function's arguments: each read by its place in the signature")
+    class ArgumentsByPlace {
+
+        @Test
+        @DisplayName("a Boolean in a default's place is a value, not a flag: uniqueValueOnly(false) over Booleans")
+        void aBooleanDefaultIsAValue() {
+            var r = executeRelation(NUMS + "->groupBy(~p, ~s:x|$x.v > 15:y|$y->uniqueValueOnly(false))->sort(~p->ascending())");
+            // p 0: false, true, true (no only value: the default); p 1: true, true
+            assertEquals(List.of("false", "true"), texts(r, "s"));
+        }
+
+        @Test
+        @DisplayName("a constant written as a one-element list: its element")
+        void aConstantAsAOneElementList() {
+            var median = executeRelation(NUMS + "->groupBy(~p, ~s:x|$x.v:y|$y->percentile([0.5]))->sort(~p->ascending())");
+            assertEquals(List.of(20.0, 150.0), doubles(median, "s"));
+            var joined = executeRelation(NUMS + "->groupBy(~p, ~s:x|$x.v->toString():y|$y->joinStrings(['-']))"
+                    + "->sort(~p->ascending())");
+            assertEquals(List.of("10-20-30", "100-200"), texts(joined, "s"));
+        }
+
+        @Test
+        @DisplayName("a window function's offset or count chosen by an if over literals, or computed: the constant it is")
+        void aWindowFunctionsConstantComputed() {
+            for (String offset : List.of("if(1 < 2, |2, |1)", "1 + 1")) {
+                var lagged = executeRelation(NUMS + "->extend(over(~p, ~o->ascending()), ~prev:{p,w,r|$p->lag($r, "
+                        + offset + ").v})->sort([~p->ascending(), ~o->ascending()])");
+                assertEquals(java.util.Arrays.asList(null, null, 10, null, null), ints(lagged, "prev"), offset);
+            }
+            var tiled = executeRelation(NUMS + "->extend(over(~p, ~o->ascending()), ~t:{p,w,r|$p->ntile($r, if(1 < 2, |2, |1))})"
+                    + "->sort([~p->ascending(), ~o->ascending()])");
+            assertEquals(List.of(1, 1, 2, 1, 2), ints(tiled, "t"));
+        }
+
+        /**
+         * A query's parameter in a reducer's or a window function's constant place is bound there, on every database
+         * (PR #362's audit, M1: H2 reads a separator written {@code CAST(? AS VARCHAR)} when it prepares the statement,
+         * before a value is bound, so {@code joinStrings($s)} joined with nothing there; and nit 4: ntile, lead and nth
+         * failed in the database until 2026-12-19). A group with a NULL cell joins its other values, as the literal
+         * does. Each query written whole, so the parser equivalence corpus reads it.
+         */
+        @Test
+        @DisplayName("a query's parameter in a constant place: bound there, on every database")
+        void aQueryParameterInAConstantPlaceIsBoundThere() {
+            String joined = """
+                    {s: String[1] | #TDS
+                        grp, code
+                        A, x
+                        A, x
+                        B, y
+                        C, x
+                        C,
+                        C, z
+                    #->groupBy(~[grp], ~[codes: x | $x.code : y | $y->joinStrings($s)])->sort(~grp->ascending())}
+                    """;
+            assertEquals(List.of("A|x-x", "B|y", "C|x-z"), rows(service(joined, Map.of("s", "-"))));
+            String bracketed = """
+                    {a: String[1], s: String[1], b: String[1] | #TDS
+                        grp, code
+                        A, x
+                        A, x
+                        B, y
+                    #->groupBy(~[grp], ~[codes: x | $x.code : y | $y->joinStrings($a, $s, $b)])->sort(~grp->ascending())}
+                    """;
+            assertEquals(List.of("A|[x-x]", "B|[y]"), rows(service(bracketed, Map.of("a", "[", "s", "-", "b", "]"))));
+            String windowed = """
+                    {s: String[1] | #TDS
+                        grp, code
+                        A, x
+                        A, x
+                        B, y
+                    #->extend(over(~grp), ~codes: {p, w, r | $r.code} : y | $y->joinStrings($s))->select(~[grp, codes])
+                    ->distinct()->sort(~grp->ascending())}
+                    """;
+            assertEquals(List.of("A|x-x", "B|y"), rows(service(windowed, Map.of("s", "-"))));
+            String only = """
+                    {d: Integer[1] | #TDS
+                        p, v
+                        0, 10
+                        0, 20
+                        1, 100
+                    #->groupBy(~p, ~u: x | $x.v : y | $y->uniqueValueOnly($d))->sort(~p->ascending())}
+                    """;
+            assertEquals(List.of("0|7", "1|100"), rows(service(only, Map.of("d", 7L))));
+            String tiled = """
+                    {n: Integer[1] | #TDS
+                        p, o, v
+                        0, 1, 10
+                        0, 2, 20
+                        0, 3, 30
+                        1, 1, 100
+                    #->extend(over(~p, ~o->ascending()), ~t: {p, w, r | $p->ntile($r, $n)})->sort([~p->ascending(), ~o->ascending()])}
+                    """;
+            assertEquals(List.of("0|1|10|1", "0|2|20|1", "0|3|30|2", "1|1|100|1"), rows(service(tiled, Map.of("n", 2L))));
+            String led = """
+                    {n: Integer[1] | #TDS
+                        p, o, v
+                        0, 1, 10
+                        0, 2, 20
+                        0, 3, 30
+                        1, 1, 100
+                    #->extend(over(~p, ~o->ascending()), ~nx: {p, w, r | $p->lead($r, $n).v})->sort([~p->ascending(), ~o->ascending()])}
+                    """;
+            assertEquals(List.of("0|1|10|30", "0|2|20|null", "0|3|30|null", "1|1|100|null"),
+                    rows(service(led, Map.of("n", 2L))));
+            String nth = """
+                    {n: Integer[1] | #TDS
+                        p, o, v
+                        0, 1, 10
+                        0, 2, 20
+                        0, 3, 30
+                        1, 1, 100
+                    #->extend(over(~p, ~o->ascending(), unbounded()->rows(unbounded())), ~nt: {p, w, r | $p->nth($w, $r, $n).v})
+                    ->sort([~p->ascending(), ~o->ascending()])}
+                    """;
+            assertEquals(List.of("0|1|10|20", "0|2|20|20", "0|3|30|20", "1|1|100|null"), rows(service(nth, Map.of("n", 2L))));
+        }
+
+        /** A reducer's Boolean argument chooses its SQL aggregate when the query is planned, where no parameter's value
+         *  is read and no expression is computed: refused by name (PR #362's audit, nit 4: percentile's two flags; the
+         *  parameter's case for variance is LowererLetScopeTest's). Until 2026-12-19 a parameter was dropped and the
+         *  aggregate took its default flavor; a flag computed by an if was read as a constant. */
+        @Test
+        @DisplayName("a reducer's flag given by a query's parameter or computed: refused by name")
+        void aFlagThatIsNoLiteralIsRefusedByName() {
+            String ascending = """
+                    {q: Float[1], asc: Boolean[1] | #TDS
+                        p, v
+                        0, 10
+                        0, 20
+                    #->groupBy(~p, ~s: x | $x.v : y | $y->percentile($q, $asc, true))}
+                    """;
+            String continuous = """
+                    {q: Float[1], cont: Boolean[1] | #TDS
+                        p, v
+                        0, 10
+                        0, 20
+                    #->groupBy(~p, ~s: x | $x.v : y | $y->percentile($q, true, $cont))}
+                    """;
+            Map<String, Map<String, ?>> flags = Map.of(ascending, Map.of("q", 0.5, "asc", true),
+                    continuous, Map.of("q", 0.5, "cont", true));
+            flags.forEach((query, values) -> {
+                ModelException refused = assertThrows(ModelException.class, () -> service(query, values), query);
+                assertTrue(refused.getMessage().contains("percentile's Boolean argument $")
+                        && refused.getMessage().contains("(a query parameter's value is not read there)"), refused.getMessage());
+            });
+            for (String reduce : List.of("$y->variance(if(1 < 2, |true, |false))", "$y->percentile(0.5, if(1 < 2, |true, |false), true)",
+                    "$y->percentile(0.5, true, if(1 < 2, |true, |false))")) {
+                ModelException refused = assertThrows(ModelException.class, () -> executeRelation(NUMS
+                        + "->groupBy(~p, ~s:x|$x.v:y|" + reduce + ")"), reduce);
+                assertTrue(refused.getMessage().contains("chooses its SQL aggregate when the query is planned: write it as"
+                        + " true or false (an expression is not computed there)"), refused.getMessage());
+            }
+        }
+
+        /** A constant's place takes a value that reads no row, or a query's parameter as it is: an expression over the
+         *  group's values or over a parameter has no spelling there yet, refused by name. */
+        @Test
+        @DisplayName("an expression over the rows or over a query's parameter in a constant's place: refused by name")
+        void anArgumentThatIsNoConstantIsRefusedByName() {
+            ModelException rows = assertThrows(ModelException.class, () -> executeRelation(NUMS
+                    + "->groupBy(~p, ~s:x|$x.v->toString():y|$y->joinStrings($y->first()->toOne()))"));
+            assertTrue(rows.getMessage().contains("joinStrings's separator is a constant the database takes once"),
+                    rows.getMessage());
+            String separator = """
+                    {s: String[1] | #TDS
+                        p, v
+                        0, 10
+                    #->groupBy(~p, ~j: x | $x.v->toString() : y | $y->joinStrings($s + '-'))}
+                    """;
+            ModelException computed = assertThrows(ModelException.class, () -> service(separator, Map.of("s", "q")));
+            assertTrue(computed.getMessage().contains("joinStrings's separator is a constant the database takes once"),
+                    computed.getMessage());
+            String offset = """
+                    {n: Integer[1] | #TDS
+                        p, o, v
+                        0, 1, 10
+                    #->extend(over(~p, ~o->ascending()), ~pv: {p, w, r | $p->lag($r, $n + 1).v})}
+                    """;
+            ModelException shifted = assertThrows(ModelException.class, () -> service(offset, Map.of("n", 1L)));
+            assertTrue(shifted.getMessage().contains("lag's offset is a constant the database takes once"),
+                    shifted.getMessage());
+        }
+
+        /** The group's values are read through a reducer over them, bare, made distinct or cast: an expression over them
+         *  before the reducer, or the values outside one, has no spelling yet, refused by name (an internal error each
+         *  until 2026-12-19). */
+        @Test
+        @DisplayName("an expression over the group's values before its reducer, or the values outside one: refused by name")
+        void anExpressionOverTheValuesIsRefusedByName() {
+            for (String reduce : List.of("$y->map(x|$x + 1)->sum()", "$y->take(2)->sum()", "$y->distinct()->cast(@Integer)->plus()")) {
+                ModelException refused = assertThrows(ModelException.class, () -> executeRelation(NUMS
+                        + "->groupBy(~p, ~s:x|$x.v:y|" + reduce + ")"), reduce);
+                assertTrue(refused.getMessage().contains("here they are read by an expression over them"), refused.getMessage());
+            }
+            ModelException sorted = assertThrows(ModelException.class, () -> executeRelation(NUMS
+                    + "->groupBy(~p, ~s:x|$x.v->toString():y|$y->sort()->joinStrings())"));
+            assertTrue(sorted.getMessage().contains("an expression over them (sort())"), sorted.getMessage());
+            ModelException single = assertThrows(ModelException.class, () -> executeRelation(NUMS
+                    + "->filter(r|$r.o == 1)->groupBy(~p, ~s:x|$x.v:y|$y->toOne())"));
+            assertTrue(single.getMessage().contains("an expression over them (toOne())"), single.getMessage());
+        }
+    }
+
+    private static final String STORELESS = StorelessRuntime.with("", com.legend.database.Databases.PLATFORM);
+
+    /** {@code query}, a function of the query's parameters, run with {@code values} on the lane's database. */
+    private static Lean.Result service(String query, Map<String, ?> values) {
+        return Lean.service(STORELESS, query.strip(), StorelessRuntime.RUNTIME, values);
+    }
+
+    /** A relation's rows, each its cells joined by "|". */
+    private static List<String> rows(Lean.Result r) {
+        return r.rows().stream().map(row -> String.join("|", row.stream().map(String::valueOf).toList())).toList();
     }
 }

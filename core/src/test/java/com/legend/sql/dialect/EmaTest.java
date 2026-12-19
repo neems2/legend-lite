@@ -212,6 +212,49 @@ class EmaTest {
                 """.strip()));
     }
 
+    /** An alpha that reads no row is a constant in any spelling: a one-element list, a cast of one (PR #364's audit,
+     *  S2: each refused until 2026-12-19, though it reads no row, as the design's rule has it). Each query written
+     *  whole, so the parser equivalence corpus reads it. */
+    @Test
+    void anAlphaThatReadsNoRowFoldsInAnySpelling() throws Exception {
+        String listed = """
+                |#>{local::DB.t}#->filter(r|$r.sym == 'A')->extend(over(~sym, ~seq->ascending(), rows(unbounded(), 0)),
+                    ~[e:{p,w,r|$r.px}:y|$y->ema([0.5])])->select(~[seq, e])->sort([~seq->ascending()])
+                """;
+        String cast = """
+                |#>{local::DB.t}#->filter(r|$r.sym == 'A')->extend(over(~sym, ~seq->ascending(), rows(unbounded(), 0)),
+                    ~[e:{p,w,r|$r.px}:y|$y->ema((1.0 / 2.0)->cast(@Float))])->select(~[seq, e])->sort([~seq->ascending()])
+                """;
+        for (String query : List.of(listed, cast)) {
+            assertEquals(List.of("1|10.0", "2|11.0", "3|11.0", "4|9.5"), run(query.strip()), query);
+        }
+    }
+
+    /** An EMA is one reducer over its window's own values, and Pure's arithmetic around it the scalar's: the fold and
+     *  a constant, two folds added (PR #363's audit, nit 3: answered since that PR, pinned here). A group's values
+     *  have no order, so a fold under arithmetic is refused there by name as it is alone; so is the fold of a
+     *  constant, which has no window to fold. */
+    @Test
+    void anEmaUnderArithmeticIsTheFoldWithTheScalarAroundIt() throws Exception {
+        // A: ema(0.5) is 10, 11, 11 (the null skipped), 9.5; ema(0.25) is 10, 10.5, 10.5, 9.875: each exact in binary
+        assertEquals(List.of("1|11.0|20.0", "2|12.0|21.5", "3|12.0|21.5", "4|10.5|19.375"), run("""
+                |#>{local::DB.t}#->filter(r|$r.sym == 'A')->extend(over(~sym, ~seq->ascending(), rows(unbounded(), 0)),
+                    ~[plusOne:{p,w,r|$r.px}:y|$y->ema(0.5)->toOne() + 1.0,
+                      both:{p,w,r|$r.px}:y|$y->ema(0.5)->toOne() + $y->ema(0.25)->toOne()])
+                    ->select(~[seq, plusOne, both])->sort([~seq->ascending()])
+                """.strip()));
+        ModelException grouped = assertThrows(ModelException.class, () -> run("""
+                |#>{local::DB.t}#->groupBy(~[sym], ~[e:x|$x.px:y|$y->ema(0.5)->toOne() + 1.0])
+                """.strip()));
+        assertTrue(grouped.getMessage().contains("ema folds its values in their order, and these have none"),
+                grouped.getMessage());
+        ModelException constant = assertThrows(ModelException.class, () -> run("""
+                |#>{local::DB.t}#->extend(over(~sym, ~seq->ascending(), rows(unbounded(), 0)),
+                    ~[e:{p,w,r|$r.px}:y|5.0->ema(0.5)->toOne() + 1.0])
+                """.strip()));
+        assertTrue(constant.getMessage().contains("ema folds its window's own values"), constant.getMessage());
+    }
+
     /** The window's order is the fold's: distinct() before ema would fold values that have none, and was dropped
      *  silently (PR #244's re-audit, M2: 10, 20, 10, 2 answered the plain fold's 12.5 and 7.25). Refused by name, as
      *  is any other expression over the window's values before the fold (PR #337's third round: its values are
