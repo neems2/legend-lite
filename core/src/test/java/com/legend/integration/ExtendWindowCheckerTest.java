@@ -1840,6 +1840,60 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
                     + " ~s:{p,w,r|$r.v}:y|$y->sum()->max(100))->sort([~p->ascending(), ~o->ascending()])");
             assertEquals(List.of(100, 100, 100, 100, 300), ints(running, "s"));
         }
+
+        /** A list of several reducers' values is Pure's list of them, and a function over it Pure's function over that
+         *  list; over a window each reducer in the list is the window's. SQLite reads a list in a subquery of its own:
+         *  a list holding the group's aggregate is bound there first, where SQLite computes it per group, and one
+         *  holding a window's value is refused by name (bound, SQLite computes the window over one row). H2 writes no
+         *  list reduction, and refuses it by name. On main until 2026-12-19 a reduction over such a list was an
+         *  internal error ("literals only"), and a membership over a window left its reducer bare (the window's walk
+         *  took a membership for a leaf); on PR #362 before its third round, SQLite refused the group's aggregate in a
+         *  list (its second audit, SF2). */
+        @Test
+        @DisplayName("a function over a list of reducers: Pure's function over their values, or refused by name")
+        void aFunctionOverAListOfReducers() {
+            String grouped = NUMS + "->groupBy(~p, ~s:x|$x.v:y|%s)->sort(~p->ascending())";
+            String windowed = NUMS + "->extend(over(~p), ~s:{p,w,r|$r.v}:y|%s)"
+                    + "->sort([~p->ascending(), ~o->ascending()])";
+            String max = "[$y->sum(), 100]->max()";
+            String median = "[$y->sum(), 100]->median()";
+            String contains = "[$y->sum(), 100]->contains(300)";
+            String joined = "[$y->sum()->toString(), 'a']->joinStrings(',')";
+            // a membership in a list of reducers and a join of their texts, on every database: over a window the
+            // reducer was left bare until PR #362's third round (main's windowed membership: one row on SQLite, a
+            // binder error on DuckDB)
+            assertEquals(List.of("false", "true"), texts(executeRelation(grouped.formatted(contains)), "s"));
+            assertEquals(List.of("false", "false", "false", "true", "true"),
+                    texts(executeRelation(windowed.formatted(contains)), "s"));
+            assertEquals(List.of("60,a", "300,a"), texts(executeRelation(grouped.formatted(joined)), "s"));
+            assertEquals(List.of("60,a", "60,a", "60,a", "300,a", "300,a"),
+                    texts(executeRelation(windowed.formatted(joined)), "s"));
+            if ("h2".equals(backend().name())) {
+                for (String q : List.of(grouped.formatted(max), windowed.formatted(max), windowed.formatted(median))) {
+                    var e = assertThrows(DialectCapability.class, () -> executeRelation(q), q);
+                    assertTrue(e.getMessage().contains("without a list encoding"), e.getMessage());
+                }
+                return;
+            }
+            assertEquals(List.of(100, 300), ints(executeRelation(grouped.formatted(max)), "s"));
+            assertEquals(List.of(80.0, 200.0), doubles(executeRelation(grouped.formatted(median)), "s"));
+            assertEquals(List.of(10, 100), ints(executeRelation(grouped.formatted(
+                    "[$y->max()->toOne(), $y->min()->toOne()]->min()")), "s"));
+            assertEquals(List.of(30.5, 150.5), doubles(executeRelation(grouped.formatted("[$y->sum(), 1]->average()")),
+                    "s"));
+            if ("sqlite".equals(backend().name())) {
+                for (String reduce : List.of(max, median)) {
+                    var e = assertThrows(DialectCapability.class, () -> executeRelation(windowed.formatted(reduce)),
+                            reduce);
+                    assertTrue(e.getMessage().contains("a list holding a window's value reached SQLite"),
+                            e.getMessage());
+                }
+                return;
+            }
+            assertEquals(List.of(100, 100, 100, 300, 300), ints(executeRelation(windowed.formatted(max)), "s"));
+            assertEquals(List.of(80.0, 80.0, 80.0, 200.0, 200.0), doubles(executeRelation(windowed.formatted(median)),
+                    "s"));
+        }
     }
 
     /**
