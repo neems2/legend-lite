@@ -2570,7 +2570,9 @@ public final class Lowerer {
      *  that reads none of it as Pure's function over its values ({@link #overNoRow}); the condition, its arms, the
      *  casts and the arithmetic around the reducers by the scalar's rule -- one CASE, which {@link Windows#windowize}
      *  windows reducer by reducer. A one-element list is its element ({@code [$y->sum()]->plus()}: until 2026-12-19 a
-     *  list of one sum, under an Integer's type, PR #363's audit), as the scalar's channel reads it. A read of the
+     *  list of one sum, under an Integer's type, PR #363's audit), as the scalar's channel reads it. A list of two or
+     *  more values that holds a reducer's value, read as a list, is refused by name here, on every database
+     *  ({@link #listOfReducers}); the arithmetic the parser writes over a list is no such read. A read of the
      *  collection other than a reducer's is refused by name ({@link #valuesOutsideAReducer}). */
     private SqlExpr overReducers(SqlSelect base, TypedAggCol a, TypedSpec e) {
         if (e instanceof TypedNativeCall c && overItsOwnValues(a, c)) {
@@ -2592,8 +2594,15 @@ public final class Lowerer {
                 if (c.args().stream().anyMatch(x -> x instanceof TypedVariable && readsTheCollection(a, x))) {
                     throw valuesOutsideAReducer(c);   // a function of the collection itself: $y->sort(), $y->toOne()
                 }
+                for (TypedSpec x : c.args()) {
+                    if (x instanceof TypedCollection list && isListOfReducers(a, list)) {
+                        throw listOfReducers(a, c, list);   // [$y->sum(), 100]->max(): refused, naming its reader
+                    }
+                }
                 yield written(c, c.args().stream().map(x -> overReducers(base, a, x)).toList());
             }
+            // a list of reducers' values reached through an if's branch or a cast, its reader above them
+            case TypedCollection c when isListOfReducers(a, c) -> throw listOfReducers(a, null, c);
             case TypedCollection c -> ValueCollections.c1Singleton(c) ? overReducers(base, a, c.elements().get(0))
                     : listLiteral(c, x -> overReducers(base, a, x));
             // a cast over a reducer's value, as a rounded statistic writes it (corr and the covariances are
@@ -2602,8 +2611,73 @@ public final class Lowerer {
             // line's trader screens found); one that reads no row is the scalar's, above, with its whole dispatch (a
             // variant's get, a string's +), which this walk has not (2026-12-11, the PR's re-audit)
             case TypedCast c -> cast(c, overReducers(base, a, c.source()));
-            default -> throw valuesOutsideAReducer(e);
+            // a form of its own (slice, fold, map) is no composition; over a list of reducers' values, that list's
+            // refusal names what reads it (until 2026-12-19 it named the form as a read of the values, PR #362's fourth
+            // audit, nit 1)
+            default -> {
+                ListRead read = listRead(a, e);
+                throw read != null ? listOfReducers(a, read.reader(), read.list()) : valuesOutsideAReducer(e);
+            }
         };
+    }
+
+    /**
+     * Whether {@code list} is a list of two or more values that holds a reducer's value (an aggregate over the group's
+     * values, or a window function over the window's), read as a list. An operator run is no such read: the arithmetic
+     * the parser writes over a list ({@code $y->sum() + 1} is {@code plus([sum($y), 1])}; a string's {@code +},
+     * {@code -} and {@code *} likewise, while {@code /} is pairwise, with no list), the same call however it is spelled,
+     * whose rule writes the operator chain ({@link TypedCollection#operatorRun}, {@code NativeFn.OperatorRun}). A
+     * one-element list is its element.
+     */
+    private static boolean isListOfReducers(TypedAggCol a, TypedCollection list) {
+        return list.elements().size() >= 2 && !list.operatorRun()
+                && list.elements().stream().anyMatch(x -> reducerIn(x, c -> overItsOwnValues(a, c)) != null);
+    }
+
+    /** A list of reducers' values ({@link #isListOfReducers}) and what reads it. */
+    private record ListRead(TypedSpec reader, TypedCollection list) {
+    }
+
+    /** The first list of reducers' values in {@code e}, with the node that reads it, or null. */
+    private static @com.legend.base.Nullable ListRead listRead(TypedAggCol a, TypedSpec e) {
+        for (TypedSpec k : e.children()) {
+            if (k instanceof TypedCollection list && isListOfReducers(a, list)) {
+                return new ListRead(e, list);
+            }
+            ListRead deeper = listRead(a, k);
+            if (deeper != null) {
+                return deeper;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The refusal of a list of two or more values that holds a reducer's value, read as a list ({@link
+     * #isListOfReducers}): by {@code reader}, a function or a form of its own, when it is known. Some databases
+     * compute a list read as a list in a query of their own (Postgres's {@code unnest((SELECT ARRAY[...]))}, SQLite's
+     * {@code json_each}), where an aggregate that reads no column ({@code COUNT(*)}, {@code SUM(1)}) and a window are
+     * computed over that query's one row: {@code [$y->count(), 0]->max()} answered 1 for every group, a wrong answer
+     * with no warning (PR #362's third and fourth audits, M1 each). Refused on every database, the user's ruling
+     * (2026-12-19, "Approved"), until a design computes each reducer a level below the function around it; the way
+     * round, a column of its own for each total, is the levels' rule, which keeps a select's aggregate and window out of
+     * a dialect's query of its own ({@code SelectMerge}). An internal error on main until 2026-12-19.
+     */
+    private static ModelException listOfReducers(TypedAggCol a, @com.legend.base.Nullable TypedSpec reader,
+            TypedCollection list) {
+        TypedNativeCall reducer = Objects.requireNonNull(reducerIn(list, c -> overItsOwnValues(a, c)),
+                "a list of reducers' values holds a reducer over its own values");
+        return new ModelException(LegendCompileException.Phase.LOWER, "a list of " + list.elements().size()
+                + " values that holds a reducer's value (" + readerName(reducer) + "), read as a list"
+                + (reader == null ? "" : " by " + readerName(reader)) + ", is not supported yet: compute each total"
+                + " in a column of its own first (for example with extend, or a second groupBy), then combine them");
+    }
+
+    /** What reads in {@code e}, as a refusal names it: a function by its name ({@code max()}), a form of its own by
+     *  its kind ({@code slice}). */
+    private static String readerName(TypedSpec e) {
+        return e instanceof TypedNativeCall c ? MixedEncoding.simpleName(c.callee().qualifiedName()) + "()"
+                : e.getClass().getSimpleName().replaceFirst("^Typed", "").toLowerCase(java.util.Locale.ROOT);
     }
 
     /**
@@ -2663,10 +2737,7 @@ public final class Lowerer {
      *  it. An internal error each until 2026-12-19. */
     private static ModelException valuesOutsideAReducer(TypedSpec e) {
         String read = e instanceof TypedVariable ? "themselves, outside a reducer (a list that holds them, or the"
-                + " collection as it is)" : "an expression over them (" + (e instanceof TypedNativeCall c
-                        ? MixedEncoding.simpleName(c.callee().qualifiedName()) + "()"
-                        : e.getClass().getSimpleName().replaceFirst("^Typed", "").toLowerCase(java.util.Locale.ROOT))
-                + ")";
+                + " collection as it is)" : "an expression over them (" + readerName(e) + ")";
         return new ModelException(LegendCompileException.Phase.LOWER, "an aggregate reads its group's or its window's"
                 + " values through a reducer over them ($y->sum(), $y->distinct()->count(), $y->cast(@Float)->average());"
                 + " here they are read by " + read + ", which has no spelling yet: a change to each value belongs in the"

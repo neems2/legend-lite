@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 import java.util.List;
 import java.util.Map;
@@ -99,6 +100,16 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
     private List<String> texts(Lean.Result result, String name) {
         int i = colIdx(result, name);
         return result.rows().stream().map(row -> String.valueOf(row.get(i))).toList();
+    }
+
+    /** {@code query} refused by name on the lane's database: a list of two or more values that holds a reducer's
+     *  value, read as a list by {@code reader} (the user's ruling, 2026-12-19: {@link ListsOfReducersReadAsAList}). */
+    private void refusedAsAList(String query, String reader) {
+        ModelException refused = assertThrows(ModelException.class, () -> executeRelation(query), query);
+        assertTrue(refused.getMessage().contains(" values that holds a reducer's value (")
+                && refused.getMessage().contains("), read as a list by " + reader + ", is not supported yet: compute"
+                        + " each total in a column of its own first (for example with extend, or a second groupBy),"
+                        + " then combine them"), refused.getMessage());
     }
 
     // ========================================================================
@@ -1765,7 +1776,8 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
     /**
      * A SCALAR AROUND REDUCERS (2026-12-19, PRs #362 to #364): a reduce body that is no reducer over the group's or the
      * window's own values is composed, each reducer over them the aggregate it is, and Pure's function around it --
-     * arithmetic, a two-argument extreme, a one-element list -- the scalar's.
+     * arithmetic, a two-argument extreme, a one-element list -- the scalar's. A list of two or more values that holds a
+     * reducer's value, read as a list, is refused by name on every database ({@link ListsOfReducersReadAsAList}).
      */
     @Nested
     @DisplayName("A scalar around reducers: each reducer over its own values the aggregate it is, the rest Pure's function")
@@ -1841,102 +1853,51 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
             assertEquals(List.of(100, 100, 100, 100, 300), ints(running, "s"));
         }
 
-        /** A list of several reducers' values is Pure's list of them, and a function over it Pure's function over that
-         *  list; over a window each reducer in the list is the window's. SQLite reads a list in a subquery of its own:
-         *  a list holding the group's aggregate is bound there first, where SQLite computes it per group when it reads
-         *  a column, and one holding a window's value is refused by name (bound, SQLite computes the window over one
-         *  row; an aggregate that reads no column likewise, {@link #anAggregateThatReadsNoColumnInAList}). H2 writes no
-         *  list reduction, and refuses it by name. On main until 2026-12-19 a reduction over such a list was an
-         *  internal error ("literals only"), and a membership over a window left its reducer bare (the window's walk
-         *  took a membership for a leaf); on PR #362 before its third round, SQLite raised its own error over the
-         *  group's aggregate in a list, "misuse of aggregate function" (its second audit, SF2). */
+        /** A list of several reducers' values read as a list by a function, in a group and over a window: refused by
+         *  name on every database (the user's ruling, 2026-12-19: {@link ListsOfReducersReadAsAList}). Until then this
+         *  test read Pure's function over their values: a membership and a join of their texts on every database; max,
+         *  median, the smaller of a maximum and a minimum and an average in a group on DuckDB and SQLite, and over a
+         *  window on DuckDB alone; SQLite refused a list holding a window's value by name, and H2 every list
+         *  reduction. On Postgres, which no lane here runs, the same lists were computed in a query of their own: over
+         *  a window {@code [$y->sum(), 100]->max()} answered 100 and 200 for the second partition's rows, where 300 is
+         *  right for each (PR #362's fourth audit, M1). On main until 2026-12-19 a reduction over such a list was an
+         *  internal error ("literals only"). */
         @Test
-        @DisplayName("a function over a list of reducers: Pure's function over their values, or refused by name")
+        @DisplayName("a function over a list of reducers, in a group or over a window: refused by name on every database")
         void aFunctionOverAListOfReducers() {
             String grouped = NUMS + "->groupBy(~p, ~s:x|$x.v:y|%s)->sort(~p->ascending())";
             String windowed = NUMS + "->extend(over(~p), ~s:{p,w,r|$r.v}:y|%s)"
                     + "->sort([~p->ascending(), ~o->ascending()])";
-            String max = "[$y->sum(), 100]->max()";
-            String median = "[$y->sum(), 100]->median()";
-            String contains = "[$y->sum(), 100]->contains(300)";
-            String joined = "[$y->sum()->toString(), 'a']->joinStrings(',')";
-            // a membership in a list of reducers and a join of their texts, on every database: over a window the
-            // reducer was left bare until PR #362's third round (main's windowed membership: one row on SQLite, a
-            // binder error on DuckDB)
-            assertEquals(List.of("false", "true"), texts(executeRelation(grouped.formatted(contains)), "s"));
-            assertEquals(List.of("false", "false", "false", "true", "true"),
-                    texts(executeRelation(windowed.formatted(contains)), "s"));
-            assertEquals(List.of("60,a", "300,a"), texts(executeRelation(grouped.formatted(joined)), "s"));
-            assertEquals(List.of("60,a", "60,a", "60,a", "300,a", "300,a"),
-                    texts(executeRelation(windowed.formatted(joined)), "s"));
-            if ("h2".equals(backend().name())) {
-                for (String q : List.of(grouped.formatted(max), windowed.formatted(max), windowed.formatted(median))) {
-                    var e = assertThrows(DialectCapability.class, () -> executeRelation(q), q);
-                    assertTrue(e.getMessage().contains("without a list encoding"), e.getMessage());
-                }
-                return;
-            }
-            assertEquals(List.of(100, 300), ints(executeRelation(grouped.formatted(max)), "s"));
-            assertEquals(List.of(80.0, 200.0), doubles(executeRelation(grouped.formatted(median)), "s"));
-            assertEquals(List.of(10, 100), ints(executeRelation(grouped.formatted(
-                    "[$y->max()->toOne(), $y->min()->toOne()]->min()")), "s"));
-            assertEquals(List.of(30.5, 150.5), doubles(executeRelation(grouped.formatted("[$y->sum(), 1]->average()")),
-                    "s"));
-            if ("sqlite".equals(backend().name())) {
-                for (String reduce : List.of(max, median)) {
-                    var e = assertThrows(DialectCapability.class, () -> executeRelation(windowed.formatted(reduce)),
-                            reduce);
-                    assertTrue(e.getMessage().contains("a list holding a window's value reached SQLite"),
-                            e.getMessage());
-                }
-                return;
-            }
-            assertEquals(List.of(100, 100, 100, 300, 300), ints(executeRelation(windowed.formatted(max)), "s"));
-            assertEquals(List.of(80.0, 80.0, 80.0, 200.0, 200.0), doubles(executeRelation(windowed.formatted(median)),
-                    "s"));
+            Map<String, String> readers = Map.of("[$y->sum(), 100]->max()", "max()",
+                    "[$y->sum(), 100]->median()", "median()",
+                    "[$y->sum(), 100]->contains(300)", "contains()",
+                    "[$y->sum()->toString(), 'a']->joinStrings(',')", "joinStrings()",
+                    "[$y->max()->toOne(), $y->min()->toOne()]->min()", "min()",
+                    "[$y->sum(), 1]->average()", "average()");
+            readers.forEach((reduce, reader) -> {
+                refusedAsAList(grouped.formatted(reduce), reader);
+                refusedAsAList(windowed.formatted(reduce), reader);
+            });
         }
 
         /** An aggregate that reads no column, a count of the rows ({@code COUNT(*)}) or a sum over a constant ({@code
-         *  SUM(1)}), in a list a function reduces: SQLite gives such an aggregate to the query it is written in, and it
-         *  reads a list in a subquery of its own, where the aggregate would be computed over one row: 1 for every
-         *  group, and an aggregate of no group at all one row for each source row (PR #362's third audit, M1, measured
-         *  on its third round). Refused there by name; the same count of a column is the group's. */
+         *  SUM(1)}), in a list a function reduces: a database that reads the list in a query of its own computes such an
+         *  aggregate over that query's one row, 1 for every group, and an aggregate of no group at all one row for each
+         *  source row (PR #362's third audit, M1, on SQLite; its fourth, M1, on Postgres). Refused by name on every
+         *  database, as is every list of reducers' values read as a list, the count of a column among them (the user's
+         *  ruling, 2026-12-19). Until then DuckDB answered each (3, 2 for each group, 5 for the aggregate), SQLite the
+         *  count of a column alone, and H2 none. */
         @Test
-        @DisplayName("an aggregate that reads no column, in a list: the group's on DuckDB, refused on SQLite and H2")
+        @DisplayName("an aggregate that reads no column, in a list, or a column's count: refused by name on every database")
         void anAggregateThatReadsNoColumnInAList() {
             String grouped = NUMS + "->groupBy(~p, ~s:%s:y|%s)->sort(~p->ascending())";
-            List<String> noColumn = List.of(grouped.formatted("x|$x", "[$y->count(), 0]->max()"),
-                    grouped.formatted("x|1", "[$y->sum(), 0]->max()"),
-                    grouped.formatted("x|$x", "[$y->count(), 0]->sort()->at(1)"),
-                    NUMS + "->aggregate(~s:x|$x:y|[$y->count(), 0]->max())");
-            // a count of a column reads it, and is the group's on every database that writes the list
-            if (!"h2".equals(backend().name())) {
-                String counted = grouped.formatted("x|$x.v", "[$y->count(), 0]->max()");
-                assertEquals(List.of(3, 2), ints(executeRelation(counted), "s"));
-                String all = NUMS + "->aggregate(~s:x|$x.v:y|[$y->count(), 0]->max())";
-                assertEquals(List.of(5), ints(executeRelation(all), "s"));
-            }
-            switch (backend().name()) {
-                case "sqlite" -> {
-                    for (String q : noColumn) {
-                        var e = assertThrows(DialectCapability.class, () -> executeRelation(q), q);
-                        assertTrue(e.getMessage().contains("a list holding an aggregate that reads no column"),
-                                e.getMessage());
-                    }
-                }
-                case "h2" -> {
-                    for (String q : noColumn) {
-                        var e = assertThrows(DialectCapability.class, () -> executeRelation(q), q);
-                        assertTrue(e.getMessage().contains("without a list encoding"), e.getMessage());
-                    }
-                }
-                default -> {
-                    assertEquals(List.of(3, 2), ints(executeRelation(noColumn.get(0)), "s"));
-                    assertEquals(List.of(3, 2), ints(executeRelation(noColumn.get(1)), "s"));
-                    assertEquals(List.of(3, 2), ints(executeRelation(noColumn.get(2)), "s"));
-                    assertEquals(List.of(5), ints(executeRelation(noColumn.get(3)), "s"));
-                }
-            }
+            refusedAsAList(grouped.formatted("x|$x", "[$y->count(), 0]->max()"), "max()");
+            refusedAsAList(grouped.formatted("x|1", "[$y->sum(), 0]->max()"), "max()");
+            refusedAsAList(grouped.formatted("x|$x", "[$y->count(), 0]->sort()->at(1)"), "sort()");
+            refusedAsAList(NUMS + "->aggregate(~s:x|$x:y|[$y->count(), 0]->max())", "max()");
+            // a count of a column reads it, and is refused the same: the line is the list, whatever its reducer reads
+            refusedAsAList(grouped.formatted("x|$x.v", "[$y->count(), 0]->max()"), "max()");
+            refusedAsAList(NUMS + "->aggregate(~s:x|$x.v:y|[$y->count(), 0]->max())", "max()");
         }
 
         /** A hash of a reducer's value: SQLite digests the value in a subquery of its own, where an aggregate that
@@ -1982,42 +1943,189 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
                     valuesHashed.get(1)), perRow);
         }
 
-        /** A list function that reads its list again inside its lambda: removeDuplicates keeps each value's first place
-         *  by its position in the list, written again in the lambda's body ({@code EqForm.firstOfEach}). Over a window
-         *  that copy's reducer is the window's too: until 2026-12-19 the window's walk took a lambda for a leaf and
-         *  left it bare, a binder error on DuckDB ("must appear in the GROUP BY clause": PR #362's third audit, S1).
-         *  SQLite refuses a list holding a window's value by name, and H2 writes no list function. */
+        /** A list computed from a reducer's value (a split of its text) holds no reducer's value as an element: the
+         *  user's ruling of 2026-12-19 does not reach it. SQLite reads such a list in a subquery of its own, where an
+         *  aggregate that reads a column is bound and computed per group, and one that reads none, and a window, would
+         *  be computed over that subquery's one row (measured 2026-12-19 with its check switched off: 1, 1 for a split
+         *  of a constant's join, where 3, 2 is right; each row's own value for a split of a window's sum): refused
+         *  there by name. H2 writes no list function, and refuses it by name. */
         @Test
-        @DisplayName("over a window, a list's reducer read again in a lambda: the window's, wherever the window is")
+        @DisplayName("a list computed from a reducer's value: the group's or the window's, or refused by name where it would read one row")
+        void aListComputedFromAReducersValue() {
+            String counted = NUMS + "->groupBy(~p, ~s:x|$x.v->toString():y|$y->joinStrings(',')->split(',')->size())"
+                    + "->sort(~p->ascending())";
+            String constant = NUMS + "->groupBy(~p, ~s:x|'a':y|$y->joinStrings(',')->split(',')->size())"
+                    + "->sort(~p->ascending())";
+            String windowed = NUMS + "->extend(over(~p), ~s:{p,w,r|$r.v}:y|$y->sum()->toString()->split('1')->size())"
+                    + "->sort([~p->ascending(), ~o->ascending()])";
+            switch (backend().name()) {
+                case "h2" -> {
+                    for (String q : List.of(counted, constant, windowed)) {
+                        var e = assertThrows(DialectCapability.class, () -> executeRelation(q), q);
+                        assertTrue(e.getMessage().contains("without a list encoding"), e.getMessage());
+                    }
+                }
+                case "sqlite" -> {
+                    assertEquals(List.of(3, 2), ints(executeRelation(counted), "s"));
+                    var noColumn = assertThrows(DialectCapability.class, () -> executeRelation(constant));
+                    assertTrue(noColumn.getMessage().contains("a list holding an aggregate that reads no column"),
+                            noColumn.getMessage());
+                    var window = assertThrows(DialectCapability.class, () -> executeRelation(windowed));
+                    assertTrue(window.getMessage().contains("a list holding a window's value reached SQLite"),
+                            window.getMessage());
+                }
+                default -> {
+                    assertEquals(List.of(3, 2), ints(executeRelation(counted), "s"));
+                    assertEquals(List.of(3, 2), ints(executeRelation(constant), "s"));
+                    // the partition's sum, 60 or 300, has no 1: one piece on every row
+                    assertEquals(List.of(1, 1, 1, 1, 1), ints(executeRelation(windowed), "s"));
+                }
+            }
+        }
+
+        /** A list function that reads its list again inside its lambda (removeDuplicates and distinct keep each value's
+         *  first place by its position in the list, written again in the lambda's body, {@code EqForm.firstOfEach}):
+         *  over a window, a list of reducers' values is refused by name on every database, as in a group (the user's
+         *  ruling, 2026-12-19: {@link ListsOfReducersReadAsAList}), over a partition, a running frame or the whole
+         *  relation. Until then DuckDB answered each (the window's walk enters the lambda's body, where it had left that
+         *  copy's reducer bare, a binder error: PR #362's third audit, S1), SQLite refused a list holding a window's
+         *  value by name, and H2 every list function. */
+        @Test
+        @DisplayName("over a window, a list of reducers read again in a lambda: refused by name on every database")
         void aWindowedReducerReadAgainInALambda() {
             String windowed = NUMS + "->extend(over(~p), ~s:{p,w,r|$r.v}:y|%s)"
                     + "->sort([~p->ascending(), ~o->ascending()])";
             String running = NUMS + "->extend(over(~p, ~o->ascending(), unbounded()->rows(0)), ~s:{p,w,r|$r.v}:y|%s)"
                     + "->sort([~p->ascending(), ~o->ascending()])";
             String whole = NUMS + "->extend(~s:c|$c.v:y|%s)->sort([~p->ascending(), ~o->ascending()])";
-            List<String> qs = List.of(windowed.formatted("[$y->sum(), 300]->removeDuplicates()->size()"),
-                    windowed.formatted("[$y->sum(), 100]->distinct()->size()"),
-                    windowed.formatted("[$y->sum(), 300]->removeDuplicates()->at(0)"),
-                    windowed.formatted("[$y->sum(), 300]->removeDuplicates()->contains(60)"),
-                    windowed.formatted("[$y->sum(), $y->sum()]->removeDuplicates()->size()"),
-                    running.formatted("[$y->sum(), 30]->removeDuplicates()->size()"),
-                    whole.formatted("[$y->sum(), 100]->distinct()->size()"));
-            if (!"duckdb".equals(backend().name())) {
-                for (String q : qs) {
-                    var e = assertThrows(DialectCapability.class, () -> executeRelation(q), q);
-                    assertTrue(e.getMessage().contains("a list holding a window's value reached SQLite")
-                            || e.getMessage().contains("without a list encoding"), e.getMessage());
+            refusedAsAList(windowed.formatted("[$y->sum(), 300]->removeDuplicates()->size()"), "removeDuplicates()");
+            refusedAsAList(windowed.formatted("[$y->sum(), 100]->distinct()->size()"), "distinct()");
+            refusedAsAList(windowed.formatted("[$y->sum(), 300]->removeDuplicates()->at(0)"), "removeDuplicates()");
+            refusedAsAList(windowed.formatted("[$y->sum(), 300]->removeDuplicates()->contains(60)"),
+                    "removeDuplicates()");
+            refusedAsAList(windowed.formatted("[$y->sum(), $y->sum()]->removeDuplicates()->size()"), "removeDuplicates()");
+            refusedAsAList(running.formatted("[$y->sum(), 30]->removeDuplicates()->size()"), "removeDuplicates()");
+            refusedAsAList(whole.formatted("[$y->sum(), 100]->distinct()->size()"), "distinct()");
+        }
+    }
+
+    /**
+     * A LIST OF REDUCERS' VALUES READ AS A LIST (the user's ruling, 2026-12-19, "Approved": option A of PR #362's fourth
+     * audit): a list of two or more values that holds a reducer's value, read by a function as a list, is refused by
+     * name on every database, until a design computes each reducer a level below the function around it. Some databases
+     * compute a list read as a list in a query of their own (Postgres's {@code unnest}, SQLite's {@code json_each}),
+     * where a count of the rows or a window is computed over that query's one row: a wrong answer with no warning (PR
+     * #362's third and fourth audits, M1 each). The refusal names the list, its reducer, the function that reads it and
+     * the way round. What reads no list keeps its answer: the arithmetic the parser writes over a list ({@code $y->sum()
+     * + 1} is {@code plus([sum($y), 1])}), a one-element list, the two-argument extremes, a list holding no reducer's
+     * value.
+     */
+    @Nested
+    @DisplayName("A list of reducers' values read as a list: refused by name on every database, the way round named")
+    class ListsOfReducersReadAsAList {
+
+        /** Two functions of a user's over Integers: the largest, and the larger of a total and a floor. */
+        private static final String FUNCTIONS = """
+
+                ###Pure
+                function test::reducers::largest(values: Integer[*]): Integer[1]
+                {
+                  $values->max()->toOne()
                 }
-                return;
+                function test::reducers::atLeast(total: Integer[1], floor: Integer[1]): Integer[1]
+                {
+                  [$total, $floor]->max()->toOne()
+                }
+                """;
+
+        private final String grouped = NUMS + "->groupBy(~p, ~s:x|$x.v:y|%s)->sort(~p->ascending())";
+        private final String windowed = NUMS + "->extend(over(~p), ~s:{p,w,r|$r.v}:y|%s)"
+                + "->sort([~p->ascending(), ~o->ascending()])";
+
+        /** {@code query} refused by its list of {@code size} values, holding {@code reducer}'s value, read as a list by
+         *  {@code reader}: the refusal word for word. */
+        private void refused(String query, int size, String reducer, String reader) {
+            refused(() -> executeRelation(query), query, size, reducer, reader);
+        }
+
+        private void refused(Executable run, String query, int size, String reducer, String reader) {
+            ModelException refused = assertThrows(ModelException.class, run, query);
+            assertEquals("a list of " + size + " values that holds a reducer's value (" + reducer + "), read as a list by "
+                    + reader + ", is not supported yet: compute each total in a column of its own first (for example"
+                    + " with extend, or a second groupBy), then combine them", refused.getMessage(), query);
+        }
+
+        @Test
+        @DisplayName("max: refused in a group, over a window and in an aggregate, whatever the reducer reads")
+        void max() {
+            refused(grouped.formatted("[$y->sum(), 100]->max()"), 2, "sum()", "max()");
+            refused(windowed.formatted("[$y->sum(), 100]->max()"), 2, "sum()", "max()");
+            refused(NUMS + "->groupBy(~p, ~s:x|$x:y|[$y->count(), 0]->max())", 2, "count()", "max()");
+            refused(NUMS + "->aggregate(~s:x|$x.v:y|[$y->count(), 0]->max())", 2, "count()", "max()");
+        }
+
+        @Test
+        @DisplayName("median: refused in a group and over a window")
+        void median() {
+            refused(grouped.formatted("[$y->sum(), 100]->median()"), 2, "sum()", "median()");
+            refused(windowed.formatted("[$y->sum(), 100]->median()"), 2, "sum()", "median()");
+        }
+
+        @Test
+        @DisplayName("contains: a membership in a list of reducers' values, refused in a group and over a window")
+        void contains() {
+            refused(grouped.formatted("[$y->sum(), 100]->contains(300)"), 2, "sum()", "contains()");
+            refused(windowed.formatted("[$y->max()->toOne(), $y->min()->toOne()]->contains(10)"), 2, "max()",
+                    "contains()");
+        }
+
+        @Test
+        @DisplayName("removeDuplicates, then size: refused in a group and over a window")
+        void removeDuplicatesThenSize() {
+            refused(grouped.formatted("[$y->sum(), 300]->removeDuplicates()->size()"), 2, "sum()", "removeDuplicates()");
+            refused(windowed.formatted("[$y->sum(), 300]->removeDuplicates()->size()"), 2, "sum()", "removeDuplicates()");
+        }
+
+        @Test
+        @DisplayName("joinStrings: a join of a reducer's text and a constant, refused in a group and over a window")
+        void joinStrings() {
+            refused(grouped.formatted("[$y->sum()->toString(), 'a']->joinStrings(',')"), 2, "sum()", "joinStrings()");
+            refused(windowed.formatted("[$y->sum()->toString(), 'a', 'b']->joinStrings(',')"), 3, "sum()",
+                    "joinStrings()");
+        }
+
+        /** A user's function is inlined before the lowering (G½): its list is refused, named by the function that
+         *  reads it in the body, whether the caller writes the list or the function does. */
+        @Test
+        @DisplayName("a user's function over the list, or one that writes it: refused, named by what reads the list")
+        void aUsersFunction() {
+            for (String reduce : List.of("[$y->sum(), 100]->test::reducers::largest()",
+                    "$y->sum()->test::reducers::atLeast(100)")) {
+                String query = grouped.formatted(reduce);
+                refused(() -> Lean.run(getCompletePureModelWithRuntime() + FUNCTIONS, query, "test::TestRuntime",
+                        connection), query, 2, "sum()", "max()");
             }
-            assertEquals(List.of(2, 2, 2, 1, 1), ints(executeRelation(qs.get(0)), "s"));
-            assertEquals(List.of(2, 2, 2, 2, 2), ints(executeRelation(qs.get(1)), "s"));
-            assertEquals(List.of(60, 60, 60, 300, 300), ints(executeRelation(qs.get(2)), "s"));
-            assertEquals(List.of("true", "true", "true", "false", "false"), texts(executeRelation(qs.get(3)), "s"));
-            assertEquals(List.of(1, 1, 1, 1, 1), ints(executeRelation(qs.get(4)), "s"));
-            // a running sum: 10, 30, 60 in the first partition (30 is the constant's), 100, 300 in the second
-            assertEquals(List.of(2, 1, 2, 2, 2), ints(executeRelation(qs.get(5)), "s"));
-            assertEquals(List.of(2, 2, 2, 2, 2), ints(executeRelation(qs.get(6)), "s"));
+        }
+
+        /** The line the ruling draws: arithmetic is no read of a list, however it is spelled, and a list that holds no
+         *  reducer's value is the scalar's. Each answered on every database. */
+        @Test
+        @DisplayName("what reads no list keeps its answer: arithmetic however spelled, a list holding no reducer's value")
+        void whatReadsNoListKeepsItsAnswer() {
+            // $y->sum() + 1 is plus([sum($y), 1]): the same call, written either way
+            assertEquals(List.of(61, 301), ints(executeRelation(grouped.formatted("[$y->sum(), 1]->plus()")), "s"));
+            assertEquals(List.of(61.5, 301.5), doubles(executeRelation(grouped.formatted("[$y->sum(), 1.5]->plus()")),
+                    "s"));
+            assertEquals(List.of(120, 600), ints(executeRelation(grouped.formatted("$y->sum() * 2")), "s"));
+            assertEquals(List.of(20.0, 150.0), doubles(executeRelation(grouped.formatted("$y->sum() / $y->count()")),
+                    "s"));
+            assertEquals(List.of("102030!", "100200!"), texts(executeRelation(NUMS
+                    + "->groupBy(~p, ~s:x|$x.v->toString():y|$y->joinStrings() + '!')->sort(~p->ascending())"), "s"));
+            // a list that holds no reducer's value, the reducer's value the needle
+            assertEquals(List.of("true", "false"), texts(executeRelation(grouped.formatted("$y->sum()->in([60, 70])")),
+                    "s"));
+            assertEquals(List.of("true", "true", "true", "false", "false"),
+                    texts(executeRelation(windowed.formatted("$y->sum()->in([60, 70])")), "s"));
         }
     }
 

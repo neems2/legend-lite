@@ -992,11 +992,12 @@ public class SQLite extends AnsiSqlRenderer {
     /** {@code (SELECT <element> AS e, key AS o [, key + 1 AS i] FROM json_each(xs)) AS e__t}: each element bound to
      *  {@code e} as its type reads, its 0-based position to {@code o}, its 1-based one to {@code i} (DuckDB's index
      *  parameter) when named. A correlated derived table inside a scalar subquery, measured; json_each of NULL is
-     *  no rows. A list holding the enclosing select's aggregate ({@code [$y->sum(), 100]->max()} in a group) is bound
-     *  first, in a one-row derived table json_each reads beside it: inside json_each's argument here SQLite refuses the
-     *  aggregate ("misuse of aggregate function"). Bound, an aggregate that reads a column is the enclosing select's,
-     *  computed per group, with a GROUP BY or without; one that reads none, and a window, are refused
-     *  ({@link #computedInTheEnclosingSelect}). */
+     *  no rows. A list holding the enclosing select's aggregate ({@code $y->joinStrings(',')->split(',')} in a group, a
+     *  list computed from a reducer's value: a list written with one, read as a list, is refused in the lowering since
+     *  2026-12-19) is bound first, in a one-row derived table json_each reads beside it: inside json_each's argument
+     *  here SQLite refuses the aggregate ("misuse of aggregate function"). Bound, an aggregate that reads a column is
+     *  the enclosing select's, computed per group, with a GROUP BY or without; one that reads none, and a window, are
+     *  refused ({@link #computedInTheEnclosingSelect}). */
     private SqlWriter.Piece elements(SqlExpr xs, String e, String o, @com.legend.base.Nullable String i) {
         computedInTheEnclosingSelect(xs, "a list holding", "reads a list in a subquery of its own");
         String read = elementRead(listElement(xs));
@@ -1025,7 +1026,12 @@ public class SQLite extends AnsiSqlRenderer {
      *  shipped, 2026-12-19: PR #362's second audit, SF2, and its third, M1 and S3). A list a membership reads as its
      *  literal elements is no query, and holds either as any expression does. The rule the dialect's levels keep
      *  ({@link SelectMerge}'s queried values) does not reach these: the lowering writes a reducer and Pure's function
-     *  around it in one select (a follow-up computes the reducer a level below). */
+     *  around it in one select (a follow-up computes the reducer a level below). A list of two or more values that
+     *  holds a reducer's value, read as a list, is refused before it reaches here, on every database (the lowering,
+     *  2026-12-19, the user's ruling); a list computed from a reducer's value (a split of its text, a range to its
+     *  count), a list holding a window function's value in the window's own lambda, and a hash still reach here. With
+     *  this check switched off (measured 2026-12-19, PR #362's option A), a split of the group's join of a constant
+     *  answered 1, 1 where 3, 2 is right, and a split of a window's sum each row's own value. */
     private static void computedInTheEnclosingSelect(SqlExpr x, String what, String where) {
         if (x instanceof SqlExpr.WindowCall) {
             throw new DialectCapability(what + " a window's value reached SQLite, which " + where
