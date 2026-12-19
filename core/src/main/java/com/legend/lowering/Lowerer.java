@@ -3941,14 +3941,10 @@ public final class Lowerer {
                         + " place has no window to fold, so it is refused");
     }
 
-    /** ema's two arguments, each by its place (its third review round's root cause: the reducer loop reads arguments
-     *  by kind, not place); the design's "What it will not do" states this rule, the one place it is written. First
-     *  the window's own values: the reduce lambda's parameter, bare or cast (a cast is every reducer's value cast,
-     *  CastPolicy's: a widening one asserts, a narrowing one converts each value); in their place a value that reads
-     *  none of the window's (a constant, a query's parameter) is refused, and so is any other expression over them
-     *  (distinct(), a sort, a map), as is an order of the reducer's own -- the window's order is the fold's. Then the
-     *  alpha: a constant ({@link #constantArgument}: a literal, or a value reading no row, ema(2.0 / 11.0)); anything
-     *  else, a query's parameter or an expression over one included, is refused. */
+    /** ema's two arguments, each checked by its place (its third review round's root cause: the reducer loop reads
+     *  arguments by kind, not place). The rule is the design's, written there once (docs/designs/2026-12-11-ema.md,
+     *  "What it will not do"): the window's own values first, bare or cast, with no order of the reducer's own; then
+     *  a constant alpha ({@link #constantArgument}). */
     private static void requireEmaArguments(List<TypedSpec> args, TypedAggCol a) {
         List<String> parameters = a.reduce().parameters();
         String own = parameters.isEmpty() ? null : parameters.get(0);
@@ -3969,7 +3965,9 @@ public final class Lowerer {
     /** A reducer's argument that is a constant, riding after the values (joinStrings('_')'s separator, percentile's
      *  p, ema's alpha): a literal; a negated number literal (uniqueValueOnly(-1): Pure spells -1 as minus(1), the
      *  same literal channel); or a value the database computes once, reading no row (a library word's parameter made
-     *  into one, 90 / 100: the frame offset's rule, docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md C1). */
+     *  into one, 90 / 100: the frame offset's rule, docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md C1), an
+     *  {@code if} among them (until 2026-12-19 an {@code if} was one only under arithmetic or inside a function:
+     *  written as the argument itself, ema refused it and percentile threw; PR #337's fourth review, S1). */
     private static boolean constantArgument(TypedSpec argSpec) {
         return argSpec instanceof TypedCString
                 || argSpec instanceof TypedCInteger
@@ -3981,7 +3979,7 @@ public final class Lowerer {
                         && (neg.args().get(0) instanceof TypedCInteger
                                 || neg.args().get(0) instanceof TypedCFloat
                                 || neg.args().get(0) instanceof TypedCDecimal)
-                || argSpec instanceof TypedNativeCall && rowFree(argSpec);
+                || (argSpec instanceof TypedNativeCall || argSpec instanceof TypedIf) && rowFree(argSpec);
     }
 
     /** The refusal of an {@code ema} over an expression of its window's values (made distinct, sorted, mapped): one

@@ -1615,6 +1615,17 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
         }
 
         @Test
+        @DisplayName("percentile — its p an if over literals, a constant as 0.5 is (an internal error until 2026-12-19)")
+        void testPercentileChosenByAnIf() {
+            var r = executeRelation(NUMS +
+                    "->extend(~p50:c|$c.v:y|$y->percentile(if(1 < 2, |0.5, |0.9)))");
+            assertEquals(5, r.rowCount());
+            double p50 = ((Number) r.rows().get(0).get(colIdx(r, "p50"))).doubleValue();
+            // 50th percentile of [10,20,30,100,200] = 30, as testPercentile's
+            assertEquals(30.0, p50, 0.01);
+        }
+
+        @Test
         @DisplayName("percentile-continuous — continuous 50th percentile (no-window)")
         void testPercentileContinuous() {
             var r = executeRelation(NUMS +
