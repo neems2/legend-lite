@@ -398,10 +398,8 @@ final class MappingReferences {
             String fqn = next.qualifiedName();
             names.add(fqn.substring(fqn.lastIndexOf(':') + 1));
             for (String sup : com.legend.compiler.KnowledgeLayer.superClassFqns(next)) {
-                ClassDefinition superClass = MissProbe.knownMiss(model.knowledge().hierarchyClass(sup));
-                if (superClass != null) {
-                    work.add(superClass);
-                }
+                // a supertype the model does not have is refused where the class is checked, before any mapping
+                model.knowledge().hierarchyClass(sup).ifPresent(work::add);
             }
         }
         names.add("Any");
