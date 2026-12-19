@@ -2164,7 +2164,7 @@ public final class Lowerer {
         // A SCALAR OVER SEVERAL REDUCERS, no condition (y|$y->max()->toOne() - $y->min()->toOne(): a range, the DataCube
         // timeseries library's overPeriod, 2026-10-27) -- each reducer the aggregate it is, the arithmetic around them
         // the scalar's, as under a condition
-        if (Aggregates.reducerOrNull(call.callee()) == null) {
+        if (Aggregates.reducerOrNull(call.callee()) == null || overALiteral(call)) {
             return overReducers(base, a, reduceBody);
         }
         SqlAgg.Fn fn = Aggregates.reducerFor(call.callee());
@@ -2542,13 +2542,21 @@ public final class Lowerer {
         };
     }
 
+    /** Whether {@code call} is a reducer over a collection LITERAL, which is the scalar function over the literal's
+     *  values, not an aggregate: {@code $y->sum() + 1.0} is {@code plus([sum($y), 1.0])}, the parser's spelling of
+     *  {@code +}, and {@code plus} is also the sum reducer. A reducer's own values are a variable, never a literal
+     *  (until 2026-12-19 such a call was taken for the sum of a list, an internal error: PR #337's third review). */
+    private static boolean overALiteral(TypedNativeCall call) {
+        return call.args().size() == 1 && call.args().get(0) instanceof TypedCollection;
+    }
+
     /** The scalar-around-the-reducer shape: the ONE reducer among the
      *  operands (direct, or inside an arithmetic run) lowers as the
      *  aggregate, the rest as literals (no row scope), the scalar's rule
      *  applies around it; null for any other shape. */
     private @com.legend.base.Nullable SqlExpr aroundReducer(SqlSelect base, TypedAggCol a,
             TypedNativeCall call) {
-        if (Aggregates.reducerOrNull(call.callee()) != null || call.args().isEmpty()) {
+        if (call.args().isEmpty() || Aggregates.reducerOrNull(call.callee()) != null && !overALiteral(call)) {
             return null;
         }
         List<TypedNativeCall> reducers = new ArrayList<>();
@@ -2583,9 +2591,9 @@ public final class Lowerer {
      *  scope). */
     private SqlExpr overReducers(SqlSelect base, TypedAggCol a, TypedSpec e) {
         return switch (e) {
-            case TypedNativeCall c when Aggregates.reducerOrNull(c.callee()) != null -> aggValue(base,
-                    new TypedAggCol(a.name(), a.map(), new TypedLambda(a.reduce().parameters(), List.of(c), a.reduce().info()),
-                            a.order()));
+            case TypedNativeCall c when Aggregates.reducerOrNull(c.callee()) != null && !overALiteral(c) ->
+                    aggValue(base, new TypedAggCol(a.name(), a.map(),
+                            new TypedLambda(a.reduce().parameters(), List.of(c), a.reduce().info()), a.order()));
             case TypedIf i -> {
                 TypedSpec thenB = PureSql.thunkBody(i.thenBranch());
                 TypedSpec elseB = i.elseBranch().map(PureSql::thunkBody).orElse(null);

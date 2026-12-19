@@ -1734,5 +1734,38 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
             int s = colIdx(r, "s");
             assertEquals(java.util.List.of(20, 100), r.rows().stream().map(row -> ((Number) row.get(s)).intValue()).toList());
         }
+
+        /** {@code +} is {@code plus} over a list literal, and {@code plus} is also the sum reducer: until 2026-12-19
+         *  {@code $y->sum() + 1} was taken for the sum of the list {@code [sum($y), 1]}, an internal error (PR #337's
+         *  third review). A reducer over a list literal is the scalar function over the list's values. */
+        @Test
+        @DisplayName("a reducer plus a constant: the group's sum, and one")
+        void aReducerPlusAConstant() {
+            var r = executeRelation(NUMS + "->groupBy(~p, ~s:x|$x.v:y|$y->sum() + 1)->sort(~p->ascending())");
+            int s = colIdx(r, "s");
+            assertEquals(java.util.List.of(61, 301), r.rows().stream().map(row -> ((Number) row.get(s)).intValue()).toList());
+        }
+
+        @Test
+        @DisplayName("two reducers added: a group's most and its least")
+        void twoReducersAdded() {
+            var r = executeRelation(NUMS + "->groupBy(~p, ~s:x|$x.v:y|$y->max()->toOne() + $y->min()->toOne())->sort(~p->ascending())");
+            int s = colIdx(r, "s");
+            assertEquals(java.util.List.of(40, 300), r.rows().stream().map(row -> ((Number) row.get(s)).intValue()).toList());
+        }
+
+        @Test
+        @DisplayName("windowed: a running sum plus a constant, and an average plus a Float")
+        void aWindowedReducerPlusAConstant() {
+            var r = executeRelation(NUMS + "->extend(over(~p, ~o->ascending(), unbounded()->rows(0)),"
+                    + " ~[s:{p,w,r|$r.v}:y|$y->sum() + 1, m:{p,w,r|$r.v}:y|$y->average()->toOne() + 0.5])"
+                    + "->sort([~p->ascending(), ~o->ascending()])");
+            int s = colIdx(r, "s");
+            int m = colIdx(r, "m");
+            assertEquals(java.util.List.of(11, 31, 61, 101, 301), r.rows().stream()
+                    .map(row -> ((Number) row.get(s)).intValue()).toList());
+            assertEquals(java.util.List.of(10.5, 15.5, 20.5, 100.5, 150.5), r.rows().stream()
+                    .map(row -> ((Number) row.get(m)).doubleValue()).toList());
+        }
     }
 }
