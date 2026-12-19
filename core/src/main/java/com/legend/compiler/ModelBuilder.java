@@ -608,8 +608,10 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
         legacySetsById = null;
         // R2: within one MappingDefinition a class maps EITHER once, or
         // through multiple set-ID'd ClassMappings of which exactly ONE
-        // carries the root marker (* picks the .all() set). Anything else —
-        // duplicate set IDs, zero roots, two roots — is the R2 error.
+        // carries the root marker (* picks the .all() set). Duplicate set IDs
+        // and two roots are refused here; no root at all is refused when the
+        // mapping's record is checked (MappingValidation.run, over the sets
+        // as written).
         java.util.Map<String, java.util.List<ClassMapping>> byClass = new java.util.LinkedHashMap<>();
         for (ClassMapping cm : md.classMappings()) {
             byClass.computeIfAbsent(cm.className(), k -> new java.util.ArrayList<>()).add(cm);
@@ -628,15 +630,25 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
             boolean idsDistinct = e.getValue().stream()
                     .allMatch(cm -> cm instanceof ClassMapping.Union && cm.setId() == null
                             || setIds.add(com.legend.model.SetId.of(cm)));
-            if (roots != 1 || !idsDistinct) {
-                // ZERO roots with distinct set IDs is the UNION shape: the
-                // root lives in an Operation class mapping (a roadmap
-                // family the parser skips). The model must still LOAD —
-                // other classes in it are queryable; fetching THIS class
-                // stays loud at resolution (multi-set wall). Duplicate set
-                // IDs / two roots remain build errors.
-                if (roots == 0 && idsDistinct) {
-                    continue;
+            // two roots, or two sets of one id: the index below cannot hold the mapping, so it is refused here, in
+            // every build. Where the root count is wrong the sentence is upstream's (legend-engine's
+            // MappingCompilerExtension counts the roots before it looks at the ids; legend-pure's MappingValidator;
+            // lite's own words until 2026-12-19). Several sets of distinct ids and NO root load here, and are the
+            // mapping's own error when its record is checked (MappingValidation.run: a module build walls that
+            // mapping alone)
+            if (roots > 1 || !idsDistinct) {
+                if (roots != 1) {
+                    // the sentence's numbers are the mapping's, of the sets as written (a merge Operation beside
+                    // two starred sets is three sets to upstream), never this index's
+                    long written = md.writtenSets().stream()
+                            .filter(w -> w.className().equals(e.getKey())).count();
+                    long writtenRoots = md.writtenSets().stream()
+                            .filter(w -> w.root() && w.className().equals(e.getKey())).count();
+                    throw new com.legend.error.ModelException(
+                            com.legend.error.LegendCompileException.Phase.NORMALIZE,
+                            com.legend.error.CompileKind.CLASS_MAPPING_ROOTS,
+                            java.util.List.of(e.getKey(), String.valueOf(written), String.valueOf(writtenRoots)),
+                            md.qualifiedName());
                 }
                 throw new com.legend.error.ModelException(
                               com.legend.error.LegendCompileException.Phase.NORMALIZE,
