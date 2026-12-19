@@ -150,12 +150,15 @@ final class Windows {
      *
      * <p>The walk is the one structural contract, {@link SqlExpr#children()} and {@link SqlExpr#withChildren}, so a
      * reducer is reached in every carrier that can hold one: a list's elements, a membership's needle and list, a
-     * list's reduction, a compacted list, a checked value. Until 2026-12-19 the walk kept its own list of carriers
-     * and took a membership, a list's reduction, a compacted list and a checked value for leaves, "no reducer can hide
-     * below": once a reducer's value could stand in a list (PR #362), {@code [$y->sum(), 100]->contains(300)} over a
-     * window left its sum bare, one row on SQLite and a binder error on DuckDB (PR #362's third round). What it does
-     * not enter: a subquery, which owns its scope (the contract does not descend into one); a call already windowed,
-     * which keeps its spec; a lambda, whose body is over its own parameters.
+     * list's reduction, a compacted list, a checked value, a lambda's body. Until 2026-12-19 the walk kept its own list
+     * of carriers and took a membership, a list's reduction, a compacted list and a checked value for leaves, "no
+     * reducer can hide below": {@code [$y->sum(), 100]->contains(300)} over a window left its sum bare, one row on
+     * SQLite and a binder error on DuckDB, on main as on PR #362 (its third round). A lambda's body was a leaf too,
+     * "over its own parameters", but a list function may read its list again there: removeDuplicates keeps each
+     * value's first place by its position in the list ({@code EqForm.firstOfEach}), and that copy's sum was left bare,
+     * a binder error on DuckDB (PR #362's third audit, S1). A reducer in a lambda's body reads the select's rows, as
+     * every reducer does, and is the window's. What the walk does not enter: a subquery, which owns its scope (the
+     * contract does not descend into one); a call already windowed, which keeps its spec.
      */
     static SqlExpr windowize(SqlExpr e, List<SqlExpr> partitionBy,
             List<SqlSelect.SortKey> orderBy,
@@ -166,7 +169,7 @@ final class Windows {
             }
             return new SqlExpr.WindowCall(r, partitionBy, orderBy, frame);
         }
-        if (e instanceof SqlExpr.WindowCall || e instanceof SqlExpr.Lambda) {
+        if (e instanceof SqlExpr.WindowCall) {
             return e;
         }
         // Ordered-set / array aggregates are not expressible as OVER()

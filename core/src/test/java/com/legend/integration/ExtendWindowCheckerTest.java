@@ -1843,12 +1843,13 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
 
         /** A list of several reducers' values is Pure's list of them, and a function over it Pure's function over that
          *  list; over a window each reducer in the list is the window's. SQLite reads a list in a subquery of its own:
-         *  a list holding the group's aggregate is bound there first, where SQLite computes it per group, and one
-         *  holding a window's value is refused by name (bound, SQLite computes the window over one row). H2 writes no
+         *  a list holding the group's aggregate is bound there first, where SQLite computes it per group when it reads
+         *  a column, and one holding a window's value is refused by name (bound, SQLite computes the window over one
+         *  row; an aggregate that reads no column likewise, {@link #anAggregateThatReadsNoColumnInAList}). H2 writes no
          *  list reduction, and refuses it by name. On main until 2026-12-19 a reduction over such a list was an
          *  internal error ("literals only"), and a membership over a window left its reducer bare (the window's walk
-         *  took a membership for a leaf); on PR #362 before its third round, SQLite refused the group's aggregate in a
-         *  list (its second audit, SF2). */
+         *  took a membership for a leaf); on PR #362 before its third round, SQLite raised its own error over the
+         *  group's aggregate in a list, "misuse of aggregate function" (its second audit, SF2). */
         @Test
         @DisplayName("a function over a list of reducers: Pure's function over their values, or refused by name")
         void aFunctionOverAListOfReducers() {
@@ -1893,6 +1894,130 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
             assertEquals(List.of(100, 100, 100, 300, 300), ints(executeRelation(windowed.formatted(max)), "s"));
             assertEquals(List.of(80.0, 80.0, 80.0, 200.0, 200.0), doubles(executeRelation(windowed.formatted(median)),
                     "s"));
+        }
+
+        /** An aggregate that reads no column, a count of the rows ({@code COUNT(*)}) or a sum over a constant ({@code
+         *  SUM(1)}), in a list a function reduces: SQLite gives such an aggregate to the query it is written in, and it
+         *  reads a list in a subquery of its own, where the aggregate would be computed over one row: 1 for every
+         *  group, and an aggregate of no group at all one row for each source row (PR #362's third audit, M1, measured
+         *  on its third round). Refused there by name; the same count of a column is the group's. */
+        @Test
+        @DisplayName("an aggregate that reads no column, in a list: the group's on DuckDB, refused on SQLite and H2")
+        void anAggregateThatReadsNoColumnInAList() {
+            String grouped = NUMS + "->groupBy(~p, ~s:%s:y|%s)->sort(~p->ascending())";
+            List<String> noColumn = List.of(grouped.formatted("x|$x", "[$y->count(), 0]->max()"),
+                    grouped.formatted("x|1", "[$y->sum(), 0]->max()"),
+                    grouped.formatted("x|$x", "[$y->count(), 0]->sort()->at(1)"),
+                    NUMS + "->aggregate(~s:x|$x:y|[$y->count(), 0]->max())");
+            // a count of a column reads it, and is the group's on every database that writes the list
+            if (!"h2".equals(backend().name())) {
+                String counted = grouped.formatted("x|$x.v", "[$y->count(), 0]->max()");
+                assertEquals(List.of(3, 2), ints(executeRelation(counted), "s"));
+                String all = NUMS + "->aggregate(~s:x|$x.v:y|[$y->count(), 0]->max())";
+                assertEquals(List.of(5), ints(executeRelation(all), "s"));
+            }
+            switch (backend().name()) {
+                case "sqlite" -> {
+                    for (String q : noColumn) {
+                        var e = assertThrows(DialectCapability.class, () -> executeRelation(q), q);
+                        assertTrue(e.getMessage().contains("a list holding an aggregate that reads no column"),
+                                e.getMessage());
+                    }
+                }
+                case "h2" -> {
+                    for (String q : noColumn) {
+                        var e = assertThrows(DialectCapability.class, () -> executeRelation(q), q);
+                        assertTrue(e.getMessage().contains("without a list encoding"), e.getMessage());
+                    }
+                }
+                default -> {
+                    assertEquals(List.of(3, 2), ints(executeRelation(noColumn.get(0)), "s"));
+                    assertEquals(List.of(3, 2), ints(executeRelation(noColumn.get(1)), "s"));
+                    assertEquals(List.of(3, 2), ints(executeRelation(noColumn.get(2)), "s"));
+                    assertEquals(List.of(5), ints(executeRelation(noColumn.get(3)), "s"));
+                }
+            }
+        }
+
+        /** A hash of a reducer's value: SQLite digests the value in a subquery of its own, where an aggregate that
+         *  reads no column, and a window, would be computed over one row (each group's count hashed as 1, each row's
+         *  own value hashed for its partition's: PR #362's third audit, M1's measure and S3). Refused there by name; a
+         *  hash of a column's aggregate in a group is the group's. H2 writes no signed 64-bit hash, and refuses it by
+         *  name. */
+        @Test
+        @DisplayName("a hash of a reducer: the group's or the window's, or refused by name where it would read one row")
+        void aHashOfAReducer() {
+            String grouped = NUMS + "->groupBy(~p, ~s:%s:y|%s)->sort(~p->ascending())";
+            String windowed = NUMS + "->extend(over(~p), ~s:{p,w,r|$r.v}:y|$y->hashCode())"
+                    + "->sort([~p->ascending(), ~o->ascending()])";
+            List<String> noColumnOrWindow = List.of(grouped.formatted("x|$x", "$y->count()->hashCode()"),
+                    grouped.formatted("x|1", "$y->hashCode()"), windowed);
+            if ("h2".equals(backend().name())) {
+                for (String q : noColumnOrWindow) {
+                    var e = assertThrows(DialectCapability.class, () -> executeRelation(q), q);
+                    assertTrue(e.getMessage().contains("hashCode reached a dialect without a spelling"),
+                            e.getMessage());
+                }
+                return;
+            }
+            String countHashed = grouped.formatted("x|$x.v", "$y->count()->hashCode()");
+            List<String> countsHashed = texts(executeRelation(countHashed), "s");
+            List<String> valuesHashed = texts(executeRelation(grouped.formatted("x|$x.v", "$y->hashCode()")), "s");
+            assertEquals(2, countsHashed.stream().distinct().count(), countsHashed.toString());
+            assertEquals(2, valuesHashed.stream().distinct().count(), valuesHashed.toString());
+            if ("sqlite".equals(backend().name())) {
+                for (String q : noColumnOrWindow) {
+                    var e = assertThrows(DialectCapability.class, () -> executeRelation(q), q);
+                    assertTrue(e.getMessage().contains("a hash of an aggregate that reads no column")
+                            || e.getMessage().contains("a hash of a window's value"), e.getMessage());
+                }
+                return;
+            }
+            // a count of the rows is the count of a column here: the same hash
+            assertEquals(countsHashed, texts(executeRelation(noColumnOrWindow.get(0)), "s"));
+            assertEquals(2, texts(executeRelation(noColumnOrWindow.get(1)), "s").stream().distinct().count());
+            // each row of a partition: its partition's hash, the group's
+            List<String> perRow = texts(executeRelation(windowed), "s");
+            assertEquals(List.of(valuesHashed.get(0), valuesHashed.get(0), valuesHashed.get(0), valuesHashed.get(1),
+                    valuesHashed.get(1)), perRow);
+        }
+
+        /** A list function that reads its list again inside its lambda: removeDuplicates keeps each value's first place
+         *  by its position in the list, written again in the lambda's body ({@code EqForm.firstOfEach}). Over a window
+         *  that copy's reducer is the window's too: until 2026-12-19 the window's walk took a lambda for a leaf and
+         *  left it bare, a binder error on DuckDB ("must appear in the GROUP BY clause": PR #362's third audit, S1).
+         *  SQLite refuses a list holding a window's value by name, and H2 writes no list function. */
+        @Test
+        @DisplayName("over a window, a list's reducer read again in a lambda: the window's, wherever the window is")
+        void aWindowedReducerReadAgainInALambda() {
+            String windowed = NUMS + "->extend(over(~p), ~s:{p,w,r|$r.v}:y|%s)"
+                    + "->sort([~p->ascending(), ~o->ascending()])";
+            String running = NUMS + "->extend(over(~p, ~o->ascending(), unbounded()->rows(0)), ~s:{p,w,r|$r.v}:y|%s)"
+                    + "->sort([~p->ascending(), ~o->ascending()])";
+            String whole = NUMS + "->extend(~s:c|$c.v:y|%s)->sort([~p->ascending(), ~o->ascending()])";
+            List<String> qs = List.of(windowed.formatted("[$y->sum(), 300]->removeDuplicates()->size()"),
+                    windowed.formatted("[$y->sum(), 100]->distinct()->size()"),
+                    windowed.formatted("[$y->sum(), 300]->removeDuplicates()->at(0)"),
+                    windowed.formatted("[$y->sum(), 300]->removeDuplicates()->contains(60)"),
+                    windowed.formatted("[$y->sum(), $y->sum()]->removeDuplicates()->size()"),
+                    running.formatted("[$y->sum(), 30]->removeDuplicates()->size()"),
+                    whole.formatted("[$y->sum(), 100]->distinct()->size()"));
+            if (!"duckdb".equals(backend().name())) {
+                for (String q : qs) {
+                    var e = assertThrows(DialectCapability.class, () -> executeRelation(q), q);
+                    assertTrue(e.getMessage().contains("a list holding a window's value reached SQLite")
+                            || e.getMessage().contains("without a list encoding"), e.getMessage());
+                }
+                return;
+            }
+            assertEquals(List.of(2, 2, 2, 1, 1), ints(executeRelation(qs.get(0)), "s"));
+            assertEquals(List.of(2, 2, 2, 2, 2), ints(executeRelation(qs.get(1)), "s"));
+            assertEquals(List.of(60, 60, 60, 300, 300), ints(executeRelation(qs.get(2)), "s"));
+            assertEquals(List.of("true", "true", "true", "false", "false"), texts(executeRelation(qs.get(3)), "s"));
+            assertEquals(List.of(1, 1, 1, 1, 1), ints(executeRelation(qs.get(4)), "s"));
+            // a running sum: 10, 30, 60 in the first partition (30 is the constant's), 100, 300 in the second
+            assertEquals(List.of(2, 1, 2, 2, 2), ints(executeRelation(qs.get(5)), "s"));
+            assertEquals(List.of(2, 2, 2, 2, 2), ints(executeRelation(qs.get(6)), "s"));
         }
     }
 

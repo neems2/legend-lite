@@ -994,11 +994,11 @@ public class SQLite extends AnsiSqlRenderer {
      *  parameter) when named. A correlated derived table inside a scalar subquery, measured; json_each of NULL is
      *  no rows. A list holding the enclosing select's aggregate ({@code [$y->sum(), 100]->max()} in a group) is bound
      *  first, in a one-row derived table json_each reads beside it: inside json_each's argument here SQLite refuses the
-     *  aggregate ("misuse of aggregate function"), and bound it computes it in the enclosing select, per group, with a
-     *  GROUP BY or without (measured on 3.53.1, the driver shipped, 2026-12-19: PR #362's second audit, SF2). A list
-     *  holding a window's value is refused ({@link #readsNoWindow}). */
+     *  aggregate ("misuse of aggregate function"). Bound, an aggregate that reads a column is the enclosing select's,
+     *  computed per group, with a GROUP BY or without; one that reads none, and a window, are refused
+     *  ({@link #computedInTheEnclosingSelect}). */
     private SqlWriter.Piece elements(SqlExpr xs, String e, String o, @com.legend.base.Nullable String i) {
-        readsNoWindow(xs);
+        computedInTheEnclosingSelect(xs, "a list holding", "reads a list in a subquery of its own");
         String read = elementRead(listElement(xs));
         String bound = SqlAgg.aggregatesSelect(xs) ? param(e + "__b") : null;
         return w -> {
@@ -1016,25 +1016,39 @@ public class SQLite extends AnsiSqlRenderer {
         };
     }
 
-    /** A list read in a subquery here holds no window's value: inside json_each's argument SQLite refuses it ("misuse
-     *  of window function"), and bound in a derived table beside it ({@link #unlessNull}) SQLite computes the window
-     *  over that table's one row, each row's own value for its partition's (measured on 3.53.1, 2026-12-19: PR #362's
-     *  second audit, SF2). Refused by name. A list a membership reads as its literal elements is no subquery, and
-     *  holds a window's value as any expression does. */
-    private static void readsNoWindow(SqlExpr xs) {
-        if (windowed(xs)) {
-            throw new DialectCapability("a list holding a window's value reached SQLite, which reads a list in a"
-                    + " subquery of its own, where the window would be computed over one row");
+    /** A value of the enclosing select that SQLite reads in a query of its own (a list read over json_each or bound
+     *  once, a hash's digest) is one it computes in the enclosing select, or it is refused by name. SQLite gives an
+     *  aggregate to the innermost select whose column it reads: one that reads a column there is the enclosing
+     *  select's, computed per group, with a GROUP BY or without; one that reads none ({@code COUNT(*)} for a count of
+     *  the rows, {@code SUM(1)} for a sum over a constant) is the query's own, computed over its one row; and a window
+     *  is computed over that row too, each row's own value in place of its partition's (measured on 3.53.1, the driver
+     *  shipped, 2026-12-19: PR #362's second audit, SF2, and its third, M1 and S3). A list a membership reads as its
+     *  literal elements is no query, and holds either as any expression does. The rule the dialect's levels keep
+     *  ({@link SelectMerge}'s queried values) does not reach these: the lowering writes a reducer and Pure's function
+     *  around it in one select (a follow-up computes the reducer a level below). */
+    private static void computedInTheEnclosingSelect(SqlExpr x, String what, String where) {
+        if (x instanceof SqlExpr.WindowCall) {
+            throw new DialectCapability(what + " a window's value reached SQLite, which " + where
+                    + ", where the window would be computed over one row");
+        }
+        if ((x instanceof SqlAgg.Reducer || x instanceof SqlExpr.OrderedListAgg || x instanceof SqlExpr.JsonArrayAgg)
+                && !readsAColumn(x)) {
+            throw new DialectCapability(what + " an aggregate that reads no column (a count of the rows, a reducer"
+                    + " over a constant) reached SQLite, which " + where + ", where the aggregate would be computed"
+                    + " over one row");
+        }
+        for (SqlExpr k : x.children()) {
+            computedInTheEnclosingSelect(k, what, where);
         }
     }
 
-    /** Whether {@code e} holds a window call. */
-    private static boolean windowed(SqlExpr e) {
-        if (e instanceof SqlExpr.WindowCall) {
-            return true;
+    /** Whether {@code e} reads a table's column: a qualified one (a lambda's parameter is unqualified). */
+    private static boolean readsAColumn(SqlExpr e) {
+        if (e instanceof SqlExpr.Column c) {
+            return c.table() != null;
         }
         for (SqlExpr k : e.children()) {
-            if (windowed(k)) {
+            if (readsAColumn(k)) {
                 return true;
             }
         }
@@ -1047,11 +1061,12 @@ public class SQLite extends AnsiSqlRenderer {
      *  elements doubled the statement at every level (PCT round 21, 2026-11-05: exists::testExistsInSelect's verdict
      *  statement, the database judge's canon over a firm's employees, 264K characters here and past SQLite's limit on
      *  the lane, where DuckDB's list_transform writes it once in 4.7K). A nested binding shadows this one only inside
-     *  its own subquery, which reads its own list. A list holding a window's value is refused ({@link #readsNoWindow}):
-     *  bound here, the window would be computed over this table's one row; one holding the enclosing select's
-     *  aggregate is bound as any other, and computed in the enclosing select (measured, {@link #elements}). */
+     *  its own subquery, which reads its own list. A list holding the enclosing select's aggregate is bound as any
+     *  other, and computed in the enclosing select when the aggregate reads a column; one holding an aggregate that
+     *  reads none, or a window's value, is refused ({@link #computedInTheEnclosingSelect}): bound here, either would be
+     *  computed over this table's one row. */
     private SqlWriter.Piece unlessNull(SqlExpr xs, java.util.function.Function<SqlExpr, SqlWriter.Piece> body) {
-        readsNoWindow(xs);
+        computedInTheEnclosingSelect(xs, "a list holding", "reads a list in a subquery of its own");
         SqlExpr bound = xs.type() instanceof com.legend.sql.TypeFact.Typed t
                 ? SqlExpr.Column.of(BOUND_LIST, BOUND_VALUE, t.type(), t.nullable(),
                         com.legend.sql.OutputCol.Origin.DERIVED)
@@ -2985,6 +3000,9 @@ public class SQLite extends AnsiSqlRenderer {
      *  the MD5 written in SQLite's SQL ({@link SqliteDigests}). */
     @Override
     protected SqlWriter hashSigned(SqlWriter writer, List<SqlExpr> a) {
+        for (SqlExpr x : a) {
+            computedInTheEnclosingSelect(x, "a hash of", "digests it in a subquery of its own");
+        }
         SqlWriter.Piece digest = SqliteDigests.md5(w -> w.append("json_array(")
                 .join(a, ", ", (v, x) -> v.append("CAST(").expr(x, 0).append(" AS TEXT)")).append(")"));
         StringBuilder bits = new StringBuilder();
