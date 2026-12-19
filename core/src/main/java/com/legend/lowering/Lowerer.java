@@ -2664,7 +2664,7 @@ public final class Lowerer {
     private static ModelException valuesOutsideAReducer(TypedSpec e) {
         String read = e instanceof TypedVariable ? "themselves, outside a reducer (a list that holds them, or the"
                 + " collection as it is)" : "an expression over them (" + (e instanceof TypedNativeCall c
-                        ? c.callee().qualifiedName().substring(c.callee().qualifiedName().lastIndexOf(':') + 1) + "()"
+                        ? MixedEncoding.simpleName(c.callee().qualifiedName()) + "()"
                         : e.getClass().getSimpleName().replaceFirst("^Typed", "").toLowerCase(java.util.Locale.ROOT))
                 + ")";
         return new ModelException(LegendCompileException.Phase.LOWER, "an aggregate reads its group's or its window's"
