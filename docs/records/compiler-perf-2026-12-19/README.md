@@ -124,6 +124,24 @@ So in wasm the readers are the largest part (about 33 ms over the walk; 14 on th
    450 ms), the first compile took 622 and 658 ms and the first lambdaReturnType 410 and 474 ms; six such rounds first
    (about 600 ms), 565 to 580 and 374 to 395 ms.
 
+3. **Three local fixes, measured after the list was drawn, none worth a change alone:**
+   - the parser's loops on locals, the string table keeping each string's hash beside it, and `finishString` copying
+     each run of plain characters at once: on the JVM the scan read 18.6 and 22.6 ms before, 19.0 and 18.2 after, the
+     whole read 35.5 and 40.7 before, 38.7 and 35.7 after, the text route's 3 MB string 17.3 and 17.6 ms before, 19.4
+     and 17.8 after, and the text route 187 ms before, 186 after (4 processes each): no change. In Chromium the scan
+     read 29.4 and 30.6 ms before, 27.3 and 27.1 after (8% faster), the whole read 76.8 and 76.9 before, 75.2 and 74.7
+     after (2%); the routes, 16 pairs: compile 1.031 (faster in 12), text 1.004, the others 0.998 to 1.027. Both
+     compilers already keep the fields in registers, and the JDK's per-character append is tight;
+   - TeaVM's builder appending a string's range at once: `String.join` reaches `insert` a character at a time, 24 ms a
+     run of jsonToGrammar's profile, and 12 ms after; the route 1.027 by the pairs (faster in 10 of 16);
+   - the per-request work that does not scale with the model: a one-class model compiles in 4 ms on the JVM and its
+     lambdas type in 1 ms, so at most 3% of the benchmark model's compile. Of it, the declaration and implementation
+     tables over the platform's functions, rebuilt for each model (`PureModelContext.declarations`), are 3.5% of the
+     compile route on the JVM.
+
+   Summed over Chromium's compile profile: TeaVM's dispatch thunks (`@caller`) are 5.7% of the samples, the lambdas'
+   own bodies 4.9%, `java.util` 20.8%, strings and builders 9.7%, the collector 12.9%.
+
 ## The ranked list
 
 Each change is exact: the same answers, the same refusals. Sizes are the profiles' upper bounds unless measured.
@@ -131,9 +149,9 @@ Each change is exact: the same answers, the same refusals. Sizes are the profile
 | # | Change | Where | Lane | Size |
 |---|---|---|---|---|
 | 1 | Warm the engine module at load, in its worker, with one small request | `engine-client` (the host) | the user's word: a new mechanism | the first request 45 to 55% faster (measured) |
-| 2 | The JSON read: the readers' per-object costs; the string table seeded with the readers' keys, so a switch on a key matches by identity; the scanner's loops on locals | `json/`, `core/.../protocol/` | this program | 4 of 5 routes read the PMCD: up to 20 to 30 ms of their 76 to 90 in wasm, 10 to 15 of 43 on the JVM |
-| 3 | `finishString` appending each run of plain characters at once | `json/` | this program | the text route up to 5.5% in wasm, 8% on the JVM |
-| 4 | The string builder's `append(CharSequence)` of a string at once (TeaVM's class, beside lite's 2026-12-15 fixes); the composers' builders sized | `third_party/teavm_classlib/`, `core/.../protocol/*Composer` | this program | jsonToGrammar up to 10 to 15% in wasm |
+| 2 | The JSON read's reader layer: the readers' per-object costs (a `Fields`, a list copied, a lambda), the string table seeded with the readers' keys so a switch matches by identity | `json/`, `core/.../protocol/` | this program | the layer is 33 ms of the read's 76 in wasm, 14 of 45 on the JVM; the scanner's own loops measured 2% (spike 3) |
+| 3 | jsonToGrammar's composers writing into one builder, not joins of joins (each character copied once per level today) | `core/.../protocol/*Composer` | this program | the copies and the builders' growth are 18% of the route in wasm; the class library's own fix measured 3% (spike 3) |
+| 4 | The platform's part of the declaration and implementation tables built once a process, as the boot layer is | `compiler/element/PureModelContext`, `platform/` | this program | 3.5% of compile and of a lambda that calls a function (JVM) |
 | 5 | The typer's own costs: ids spelled once, fewer copies and streams, the named hot spots | `core/.../compiler/spec/` (not `checkEveryBody`), `model/SignatureMangle` | this program | the checks are 24% of compile and 63% of `model/check` in wasm: a tenth to a fifth of that |
 | 6 | The class library where lite's code leans on it: immutable lists iterated without dispatch (TeaVM's class); in the core, fewer string-keyed lookups and copies at the sites the profiles name | `third_party/teavm_classlib/`, the sites | this program | it is 31% of compile in wasm and 42% on the JVM: a few percent a site |
 | 7 | Name resolution and the door: fewer rebuilt copies of the model | `compiler/NameResolver`; the door's `FromProtocol` is the fidelity session's | shared | together 44 ms in wasm, 15 on the JVM |
