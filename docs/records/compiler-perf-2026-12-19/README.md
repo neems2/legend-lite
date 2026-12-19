@@ -1,0 +1,161 @@
+# Compiler pipeline performance: the homework (2026-12-19)
+
+The brief (the user, 2026-12-19, through the fidelity session): look at the compiler pipeline's performance, clean sheet,
+built for speed; make the parser, normalizer and typer fast before any caching; measure Studio's five routes on the JVM
+and in Chromium, and compare both hosts again after every change. Node was dropped as a measure on 2026-12-19 (the
+user: "Should we care about node at all?"): nothing shipped runs the engine module in Node, and Node 22's V8 (12.4) is
+about three and a half years older than Chromium 158's.
+
+## The answer
+
+- **Section 2's numbers reproduce** within noise (below).
+- **No phase dominates.** The compile route's time splits into the JSON read, the normalizer, the body checks, phase F and
+  name resolution, each 6 to 30%. Inside each phase the profiles are flat too: on the compile route no function's own
+  time is over 9% (the JSON parser's `parseString` takes 12 to 15% of lambdaReturnType and jsonToGrammar).
+- **In the browser every phase is 2 to 3 times the JVM's**, and on top of that the collector takes 13 to 15% and the
+  JavaScript string's copy into the module 4 to 8%. That is systemic, not one phase: allocation, and virtual calls
+  through TeaVM's dispatch thunks (`X::m@caller`: a cast and a call). The class library is not the gap itself: its own
+  time is 31% of the compile route in Chromium and 42% on the JVM (hash maps 9% and 16%), so lite's code leans on
+  string-keyed maps and strings on both hosts.
+- **What a user feels most is the first request on a fresh page:** 3 to 3.5 times a warm one (compile 1,044 to
+  1,230 ms against about 360; lambdaReturnType 866 to 1,068 against about 265). It is V8's lazy compilation and
+  tier-up, not lite's code. One small request at load (a 42 KB model, about 450 ms in the background) halves it.
+- **Measured and not taken:** Binaryen's `wasm-opt` (no gain open-world; closed-world breaks the module), and scanning a
+  `char[]` copy of the text (the copy costs what it saves).
+
+## The numbers reproduced (`main` at `ba622783`)
+
+The model, the PMCD and the lambdas are the brief's, byte for byte (`make-model.sh`, SHA-1 `6bcb0b9a…`; with `orElse`
+rewritten, 3,167,604 characters; the PMCD 9,615,087). Every route answers 200 on both hosts.
+
+| Route | JVM (8 processes of 60, warm medians) | Chromium 158 (20 pairs, both medians) | Node 22 (20 pairs) |
+|---|---|---|---|
+| compile, JSON | 118 to 127 ms (median 123) | 322, 323 ms | 431, 437 ms |
+| compile, text | 175 to 184 ms (median 178) | 385, 393 ms | 512, 521 ms |
+| jsonToGrammar | | 194, 206 ms | 263, 264 ms |
+| lambdaReturnType | | 238, 253 ms | 325, 330 ms |
+| lambdaRelationType | | 240, 243 ms | 339, 341 ms |
+| lite's `model/check` (every relational set typed) | 381 ms (one process of 30) | 915 to 940 ms | |
+
+legend-engine's row was not measured again: it does not move with lite's changes.
+
+## Where the time goes
+
+**The phases**, milliseconds a run (NormBench's and WasmBench's `phases`, the warm half's mean; the read as the routes
+read today, through the cursor over the text):
+
+| Phase | JVM | wasm in Chromium | wasm / JVM | JVM allocates |
+|---|---|---|---|---|
+| reading the PMCD into records (`ModelReader.read`) | 42.8 | 89.8 | 2.1 | 22.1 MB |
+| records to the model (the door) | 6.4 | 19.5 | 3.0 | 5.9 MB |
+| name resolution | 8.2 | 24.7 | 3.0 | 5.8 MB |
+| the index (`ModelBuilder.from`) | 1.4 | 1.5 | | 0.9 MB |
+| the normalizer (E: the mappings' records and checks) | 25.7 | 69.7 | 2.7 | 26.1 MB |
+| phase F (`PureModelContext.from`; its integrity check) | about 9.7 | about 22 | 2.3 | about 13 MB |
+| the body checks, legend-engine's edition | about 23.4 | about 73 | 3.1 | about 25 MB |
+| the JS string copied into the module | | about 14 | | |
+
+**The routes' profiles in Chromium** (shares of the busy samples; the collector cannot be given to a phase):
+
+| Phase | compile | text | lambdaReturnType | jsonToGrammar | `model/check` |
+|---|---|---|---|---|---|
+| reading the JSON | 21.8% | 6.3% | 28.1% | 35.6% | |
+| parsing the text (the door) | | 22.6% | | | 9.2% |
+| records to the model | 3.6% | 6.1% | 4.7% | | 2.1% |
+| name resolution | 5.6% | 5.3% | 7.4% | | 2.0% |
+| the normalizer (E) | 17.4% | 15.7% | 24.2% | | 6.3% |
+| phase F | 9.9% | 9.4% | 14.6% | | 3.8% |
+| the body checks | 23.6% | 20.9% | | | 63.4% |
+| printing the text | | | | 41.0% | |
+| the JS string in | 4.4% | 1.4% | 5.4% | 8.0% | |
+| the garbage collector | 13.0% | 11.5% | 14.7% | 13.7% | 9.0% |
+
+The JVM's (JFR, inclusive): compile is 32% reading, 22% normalizing (the mapping pre-pass 17%), 23% checking bodies,
+12% phase F (the integrity check 10%), 7% resolving names, 5% the door; lambdaReturnType is 41% reading.
+
+**Inside the JSON read** (`scan`, milliseconds a run):
+
+| | JVM | wasm in Chromium |
+|---|---|---|
+| a bare scan, nothing kept | 25.5 | 29.9 |
+| every key and string read through the table | 31.2 | 43.4 |
+| the records (the whole read) | 45.6 | 76.1 |
+| a plain `charAt` loop over the text | 9.8 to 10.7 | 25.7 |
+| `toCharArray`, then a loop over the array | 8.3 + 3.8 | 14.1 + 14.6 |
+
+So in wasm the readers are the largest part (about 33 ms over the walk; 14 on the JVM); the scanner is near what a
+`charAt` loop costs; a `char[]` loop is 1.75 times faster than `charAt` there, but copying the array costs a pass.
+
+**Hot spots named by the profiles** (Chromium, the compile route unless said):
+- the text route's `Json$Parser.finishString`: the request's 3 MB `code` string, escaped, appended one character at a
+  time: 5.5% of the text route in Chromium, 6.7% self (8.0% inclusive) on the JVM;
+- jsonToGrammar's `String.join`, which reaches TeaVM's `AbstractStringBuilder.insert` a character at a time
+  (`append(CharSequence)` is not among the appends lite's class library fixed on 2026-12-15): 9.6% of the route, and
+  the builders' growth (`Arrays.copyOf`, `ensureCapacity`) 5.5%;
+- `String.equals`: 4.7%. Its callers are the hash maps' lookups and the readers' switches on a key, whose `case`
+  literal is never the parser's instance of the key, so each match compares every character;
+- `SignatureMangle` (`segment`, `mangle`): 2.2%, a function's id spelled anew by each table keyed by it (the index,
+  the integrity check, the declaration and implementation tables, the function compiler);
+- the class library's own time: hash maps and sets 8.6%, `String` 8.2%, lists and their iterators 3.8% (`size` and
+  `get` through dispatch thunks), streams 2.6%, `List.copyOf` 1.6%; 31% in all. On the JVM it is 42%, the hash maps 16%,
+  spread over many callers (none over 2%: `put`, the index's `SymbolTable.resolveId`, sets' `add` in the walks);
+- the typer (lite's `model/check`): flat, its largest own costs `String.equals` 2.0%, `InferenceKernel.resolve` 1.4%,
+  `RelationType.firstRepeatedName` 1.3%, `TdsLegacy.matches` and `NativeFn.Member.matches` 1.3%.
+
+## The spikes
+
+1. **Binaryen 132's `wasm-opt`** on the production module (`version_132`, its Linux release, SHA-256
+   `195ddc94…`). Open world, `-O2`: the module 10,179,980 to 9,086,813 bytes, every answer the same (nine questions,
+   three of them refusals), and no faster in 12 pairs in Chromium (the pairs' median ratios 0.95 to 1.07 by route).
+   Closed world (`--closed-world -O2`): every route traps (`unreachable`) in the export's wrapper; closed world assumes
+   no module object comes back in from JavaScript, and TeaVM hands Java objects to JavaScript as `externref` and takes
+   them back. Not taken.
+2. **The first request on a fresh page** (production module, three fresh pages a route, six runs each):
+
+   | Route | first request | then | module load |
+   |---|---|---|---|
+   | compile, JSON | 1,044 to 1,230 ms | 332 to 436 ms | 147 to 200 ms |
+   | compile, text | 1,097 to 1,208 ms | 379 to 503 ms | |
+   | jsonToGrammar | 335 to 378 ms | 193 to 233 ms | |
+   | lambdaReturnType | 866 to 1,068 ms | 252 to 345 ms | |
+   | lambdaRelationType | 872 to 1,037 ms | 250 to 351 ms | |
+
+   With one compile, lambdaReturnType and jsonToGrammar of a 42 KB model first (core-types and core-party; about
+   450 ms), the first compile took 622 and 658 ms and the first lambdaReturnType 410 and 474 ms; six such rounds first
+   (about 600 ms), 565 to 580 and 374 to 395 ms.
+
+## The ranked list
+
+Each change is exact: the same answers, the same refusals. Sizes are the profiles' upper bounds unless measured.
+
+| # | Change | Where | Lane | Size |
+|---|---|---|---|---|
+| 1 | Warm the engine module at load, in its worker, with one small request | `engine-client` (the host) | the user's word: a new mechanism | the first request 45 to 55% faster (measured) |
+| 2 | The JSON read: the readers' per-object costs; the string table seeded with the readers' keys, so a switch on a key matches by identity; the scanner's loops on locals | `json/`, `core/.../protocol/` | this program | 4 of 5 routes read the PMCD: up to 20 to 30 ms of their 76 to 90 in wasm, 10 to 15 of 43 on the JVM |
+| 3 | `finishString` appending each run of plain characters at once | `json/` | this program | the text route up to 5.5% in wasm, 8% on the JVM |
+| 4 | The string builder's `append(CharSequence)` of a string at once (TeaVM's class, beside lite's 2026-12-15 fixes); the composers' builders sized | `third_party/teavm_classlib/`, `core/.../protocol/*Composer` | this program | jsonToGrammar up to 10 to 15% in wasm |
+| 5 | The typer's own costs: ids spelled once, fewer copies and streams, the named hot spots | `core/.../compiler/spec/` (not `checkEveryBody`), `model/SignatureMangle` | this program | the checks are 24% of compile and 63% of `model/check` in wasm: a tenth to a fifth of that |
+| 6 | The class library where lite's code leans on it: immutable lists iterated without dispatch (TeaVM's class); in the core, fewer string-keyed lookups and copies at the sites the profiles name | `third_party/teavm_classlib/`, the sites | this program | it is 31% of compile in wasm and 42% on the JVM: a few percent a site |
+| 7 | Name resolution and the door: fewer rebuilt copies of the model | `compiler/NameResolver`; the door's `FromProtocol` is the fidelity session's | shared | together 44 ms in wasm, 15 on the JVM |
+| 8 | The normalizer's mapping pre-pass (records, references, validation) and phase F's integrity check | `normalizer/`, `compiler/element/ModelIntegrity` | the fidelity session's | 70 and 22 ms in wasm; 26 and 10 on the JVM |
+
+Every allocation saved counts more in the browser, where the collector is an eighth of the time.
+
+## Method
+
+- **Where:** a 4-core, 15 GB shared cloud container; Bazel shut down before timing. Runs vary by 20 to 40%: compare
+  medians and the pairs' ratios.
+- **The JVM:** the scratch deploy jar (`NormBench`) on the build's JDK (Zulu 25.0.4), `-Xmx6g`; routes as
+  `route <model.pure> <model.pmcd.json> <rel-lambda.json> compile|text 60` in alternating processes; profiles by
+  `profile ... 40 <out.jfr>` with `-XX:FlightRecorderOptions:stackdepth=2048`, read by `JfrSelf.java`,
+  `JfrCallers.java` and the 2026-12-16 record's `JfrTree.java` and `JfrIncl.java`; exact allocation by the thread's
+  counter (`alloc`, `phases`). JFR's allocation samples were not used: their weights clustered on the parser
+  (92 samples of about 26 MB each), where the thread's counter gives the read 22 MB a run.
+- **Chromium:** Playwright's Chromium 158; `chrome-paired.mjs` (two modules in one tab, both answers compared on every
+  pair), `chrome-profile.mjs` (the CPU profiler around N requests, on a module built with TeaVM's names kept:
+  `tools/teavm/TeaVmCompile.java`'s `setObfuscated(false)`, never committed), `phases.mjs` (a profile by phase),
+  `chrome-cold.mjs` (fresh pages), `chrome-wbench.mjs` (WasmBench's exports), `answers.mjs` (nine questions to two
+  modules, the answers compared whole).
+- **The scratch targets:** `scripts/scratch-targets.patch` adds them to `wasm/BUILD.bazel` (with `NormBench.java` in
+  `wasm/scratch_normbench/` and `WasmBench.java` in `wasm/scratch_normbench_wasm/`); applied for a build, then taken out.
+  Never committed.
