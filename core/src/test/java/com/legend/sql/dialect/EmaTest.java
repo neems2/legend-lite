@@ -136,9 +136,8 @@ class EmaTest {
         assertTrue(pivoted.getMessage().contains("these have none"), pivoted.getMessage());
     }
 
-    /** What ema has no spelling for yet is refused by name: a list (an ordered window's values only) and an alpha a
-     *  query's parameter gives (a constant only: a literal, or a value of literals that reads no row). PR #244's
-     *  audit, S1 and S2: an internal exception each until then. */
+    /** What ema has no spelling for yet is refused by name: a list, and an alpha that is no constant (the design's
+     *  rule, "What it will not do"). PR #244's audit, S1 and S2: an internal exception each until then. */
     @Test
     void aListOrAParameterAlphaIsRefusedByName() {
         ModelException list = assertThrows(ModelException.class, () -> run("|[1.0, 2.0, 3.0]->ema(0.5)"));
@@ -149,9 +148,9 @@ class EmaTest {
                         + " ~seq->ascending(), rows(unbounded(), 0)), ~[e:{p,w,r|$r.px}:y|$y->ema($a)])}")
                 .plan("local::RT"));
         assertTrue(parameter.getMessage().contains("ema's alpha is a constant Float"), parameter.getMessage());
-        // a parameter inside arithmetic (an EMA of a span of n), a function of one, and an if: the same refusal (PR
-        // #337's audit, M2: an internal exception each until then); each query written whole, so the parser
-        // equivalence corpus reads it (PR #337's second audit, M1)
+        // a parameter inside arithmetic (an EMA of a span of n), a function of one, and an if over one: the same
+        // refusal (PR #337's audit, M2: an internal exception each until then); each query written whole, so the
+        // parser equivalence corpus reads it (PR #337's second audit, M1)
         String span = """
                 {n:Integer[1]|#>{local::DB.t}#->extend(over(~sym, ~seq->ascending(), rows(unbounded(), 0)),
                     ~[e:{p,w,r|$r.px}:y|$y->ema(2.0 / ($n + 1))])}
@@ -165,8 +164,8 @@ class EmaTest {
                     ~[e:{p,w,r|$r.px}:y|$y->ema($a->toOne())])}
                 """;
         String chosen = """
-                |#>{local::DB.t}#->extend(over(~sym, ~seq->ascending(), rows(unbounded(), 0)),
-                    ~[e:{p,w,r|$r.px}:y|$y->ema(if(1 < 2, |0.5, |0.1))])
+                {a:Float[1]|#>{local::DB.t}#->extend(over(~sym, ~seq->ascending(), rows(unbounded(), 0)),
+                    ~[e:{p,w,r|$r.px}:y|$y->ema(if($a > 0.5, |0.5, |0.1))])}
                 """;
         for (String query : List.of(span, complement, toOne, chosen)) {
             ModelException computed = assertThrows(ModelException.class, () -> com.legend.Compiler.query(
@@ -199,19 +198,67 @@ class EmaTest {
     }
 
     /** A constant alpha need not be written as one literal: ema(2.0 / (n + 1)), the usual EMA of a span of n, reads
-     *  no row (PR #244's re-audit, S1: refused for a while as if a parameter gave it). */
+     *  no row (PR #244's re-audit, S1: refused for a while as if a parameter gave it), nor does an if over literals
+     *  (PR #337's fourth review, S1: refused when written as the alpha itself, folded under arithmetic). */
     @Test
     void aComputedConstantAlphaFolds() throws Exception {
         assertEquals(List.of("1|10.0", "2|11.0", "3|11.0", "4|9.5"),
                 run("|#>{local::DB.t}#->filter(r|$r.sym == 'A')->extend(over(~sym, ~seq->ascending(),"
                         + " rows(unbounded(), 0)), ~[e:{p,w,r|$r.px}:y|$y->ema(1.0 / 2.0)])->select(~[seq, e])"
                         + "->sort([~seq->ascending()])"));
+        assertEquals(List.of("1|10.0", "2|11.0", "3|11.0", "4|9.5"), run("""
+                |#>{local::DB.t}#->filter(r|$r.sym == 'A')->extend(over(~sym, ~seq->ascending(), rows(unbounded(), 0)),
+                    ~[e:{p,w,r|$r.px}:y|$y->ema(if(1 < 2, |0.5, |0.1))])->select(~[seq, e])->sort([~seq->ascending()])
+                """.strip()));
+    }
+
+    /** An alpha that reads no row is a constant in any spelling: a one-element list, a cast of one (PR #364's audit,
+     *  S2: each refused until 2026-12-19, though it reads no row, as the design's rule has it). Each query written
+     *  whole, so the parser equivalence corpus reads it. */
+    @Test
+    void anAlphaThatReadsNoRowFoldsInAnySpelling() throws Exception {
+        String listed = """
+                |#>{local::DB.t}#->filter(r|$r.sym == 'A')->extend(over(~sym, ~seq->ascending(), rows(unbounded(), 0)),
+                    ~[e:{p,w,r|$r.px}:y|$y->ema([0.5])])->select(~[seq, e])->sort([~seq->ascending()])
+                """;
+        String cast = """
+                |#>{local::DB.t}#->filter(r|$r.sym == 'A')->extend(over(~sym, ~seq->ascending(), rows(unbounded(), 0)),
+                    ~[e:{p,w,r|$r.px}:y|$y->ema((1.0 / 2.0)->cast(@Float))])->select(~[seq, e])->sort([~seq->ascending()])
+                """;
+        for (String query : List.of(listed, cast)) {
+            assertEquals(List.of("1|10.0", "2|11.0", "3|11.0", "4|9.5"), run(query.strip()), query);
+        }
+    }
+
+    /** An EMA is one reducer over its window's own values, and Pure's arithmetic around it the scalar's: the fold and
+     *  a constant, two folds added (PR #363's audit, nit 3: answered since that PR, pinned here). A group's values
+     *  have no order, so a fold under arithmetic is refused there by name as it is alone; so is the fold of a
+     *  constant, which has no window to fold. */
+    @Test
+    void anEmaUnderArithmeticIsTheFoldWithTheScalarAroundIt() throws Exception {
+        // A: ema(0.5) is 10, 11, 11 (the null skipped), 9.5; ema(0.25) is 10, 10.5, 10.5, 9.875: each exact in binary
+        assertEquals(List.of("1|11.0|20.0", "2|12.0|21.5", "3|12.0|21.5", "4|10.5|19.375"), run("""
+                |#>{local::DB.t}#->filter(r|$r.sym == 'A')->extend(over(~sym, ~seq->ascending(), rows(unbounded(), 0)),
+                    ~[plusOne:{p,w,r|$r.px}:y|$y->ema(0.5)->toOne() + 1.0,
+                      both:{p,w,r|$r.px}:y|$y->ema(0.5)->toOne() + $y->ema(0.25)->toOne()])
+                    ->select(~[seq, plusOne, both])->sort([~seq->ascending()])
+                """.strip()));
+        ModelException grouped = assertThrows(ModelException.class, () -> run("""
+                |#>{local::DB.t}#->groupBy(~[sym], ~[e:x|$x.px:y|$y->ema(0.5)->toOne() + 1.0])
+                """.strip()));
+        assertTrue(grouped.getMessage().contains("ema folds its values in their order, and these have none"),
+                grouped.getMessage());
+        ModelException constant = assertThrows(ModelException.class, () -> run("""
+                |#>{local::DB.t}#->extend(over(~sym, ~seq->ascending(), rows(unbounded(), 0)),
+                    ~[e:{p,w,r|$r.px}:y|5.0->ema(0.5)->toOne() + 1.0])
+                """.strip()));
+        assertTrue(constant.getMessage().contains("ema folds its window's own values"), constant.getMessage());
     }
 
     /** The window's order is the fold's: distinct() before ema would fold values that have none, and was dropped
      *  silently (PR #244's re-audit, M2: 10, 20, 10, 2 answered the plain fold's 12.5 and 7.25). Refused by name, as
      *  is any other expression over the window's values before the fold (PR #337's third round: its values are
-     *  checked by their place, the window's own, bare or cast). */
+     *  checked by their place, the design's rule). */
     @Test
     void aDistinctEmaIsRefusedByName() {
         ModelException distinct = assertThrows(ModelException.class, () -> run("|#>{local::DB.t}#->extend(over(~sym,"

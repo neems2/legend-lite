@@ -219,6 +219,23 @@ public final class Lean {
         return Result.of(plan.answerShape(), sink.columns, out.toString());
     }
 
+    /** {@link #service(String, String, String)} with the query's parameter {@code values}, bound at run to the plan's
+     *  declared parameters as lite's execute route binds them ({@code Execution.runOnProjectDatabases}'s values). */
+    public static Result service(String model, String query, @com.legend.base.Nullable String runtime,
+            java.util.Map<String, ?> values) {
+        StringWriter out = new StringWriter();
+        Capturing sink = new Capturing(out);
+        ExecutionPlan plan;
+        try {
+            plan = Execution.runOnProjectDatabases(
+                    com.legend.Compiler.query(com.legend.Compiler.compileModel(LaneFloor.model(model)), query), runtime,
+                    null, values, new com.legend.result.Output.Rows(sink), new com.legend.base.RunControl());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return Result.of(plan.answerShape(), sink.columns, out.toString());
+    }
+
     /** {@code query} over {@code model} on {@code runtime}, on the caller's connection {@code c}, the runtime's
      *  DECLARED test data established on it first, as the engine-shaped API establishes a connection on every
      *  acquisition ({@code ConnectionResolver.RUNNER}: {@code com.legend.exec.ProductRun.Establish.DECLARED_SETUP}); a test of the
