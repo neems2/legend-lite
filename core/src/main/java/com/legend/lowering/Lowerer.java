@@ -2188,41 +2188,15 @@ public final class Lowerer {
                             o.nullOrder()), false), null));
         }
         // Reducer EXTRA arguments (joinStrings('_') carries its separator;
-        // percentile carries p [+ ascending, continuous]): literal args ride
-        // along after the value; variable refs are the reducer's own
-        // collection params; anything ELSE is unsupported and must be LOUD.
-        List<SqlExpr> extra = new ArrayList<>();
-        List<Boolean> flags = new ArrayList<>();
-        TypedCast valueCast = null;
-        boolean distinctValues = false;
-        boolean descending = false;
-        for (TypedSpec argSpec : call.args()) {
-            if (argSpec instanceof TypedNativeCall dn
-                    && dn.callee().qualifiedName().equals(
-                            "meta::pure::functions::collection::distinct")
-                    && dn.args().size() == 1
-                    && dn.args().get(0) instanceof TypedVariable) {
-                // y|$y->distinct()->count(): DISTINCT inside the SQL
-                // aggregate (engine: count(distinct(col)))
-                distinctValues = true;
-            } else if (argSpec instanceof TypedCBoolean b) {
-                flags.add(b.value());
-            } else if (constantArgument(argSpec)) {
-                extra.add(scalar(argSpec, (v, name) -> resolveOrThrow(base, name)));
-            } else if (argSpec instanceof TypedCast vc
-                    && vc.source() instanceof TypedVariable) {
-                // $x->cast(@T)->plus(): the grouped VALUES cast before
-                // reducing — a value-cast on the aggregated expression.
-                valueCast = vc;
-            } else if (!(argSpec instanceof TypedVariable)) {
-                throw new IllegalStateException("aggregate reducer argument of kind "
-                        + argSpec.getClass().getSimpleName()
-                        + " is not supported (literals only)");
-            }
-        }
-        Aggregates.AggFlavor flavor = Aggregates.aggFlavor(fn, flags, extra.size());
+        // percentile carries p [+ ascending, continuous]), each read by its
+        // role: reducerArguments
+        ReducerArguments arguments = reducerArguments(call, a, base);
+        List<SqlExpr> extra = arguments.extra();
+        TypedCast valueCast = arguments.valueCast();
+        boolean distinctValues = arguments.distinctValues();
+        Aggregates.AggFlavor flavor = Aggregates.aggFlavor(fn, arguments.flags(), extra.size());
         fn = flavor.fn();
-        descending = flavor.descending();
+        boolean descending = flavor.descending();
         // BI-VARIATE map: rowMapper(value, key) decomposes into the SQL
         // aggregate's two arguments — CORR(a, b), ARG_MAX(v, k), ...
         if (mapBody instanceof TypedNativeCall rm
@@ -3879,6 +3853,71 @@ public final class Lowerer {
         return spec;
     }
 
+    /** A reducer's arguments, read by {@link #reducerArguments}: its constants after its values ({@code extra}), its
+     *  Boolean flags, a cast of its values, and whether it reduces their distinct values. */
+    private record ReducerArguments(List<SqlExpr> extra, List<Boolean> flags,
+            @com.legend.base.Nullable TypedCast valueCast, boolean distinctValues) {
+    }
+
+    /**
+     * A reducer's arguments, each read by its ROLE. The reducer's own parameter is its collection: bare, its
+     * {@code distinct()} (DISTINCT inside the SQL aggregate) or its cast (the values cast before reducing). A literal, a
+     * value that reads no row, or a query's parameter (query scope, {@code letBindings}: every binder of the body is
+     * renamed apart from it, {@link #withQueryLets}; a query's let is substituted before the lowering, by G½) is a
+     * constant the database takes once for every row; a Boolean literal is a flag that chooses the SQL aggregate
+     * ({@code Aggregates.aggFlavor}). Anything else is unsupported and LOUD. Until 2026-12-19 any variable was taken for
+     * the collection, so a query's parameter in a constant's place was dropped: {@code joinStrings($s)} joined with
+     * nothing, {@code percentile($p, true, true)} lost its p (the same reading was the root cause of ema's review
+     * rounds, PR #337).
+     */
+    private ReducerArguments reducerArguments(TypedNativeCall call, TypedAggCol a, SqlSelect base) {
+        List<String> own = a.reduce().parameters();
+        List<SqlExpr> extra = new ArrayList<>();
+        List<Boolean> flags = new ArrayList<>();
+        TypedCast valueCast = null;
+        boolean distinctValues = false;
+        for (TypedSpec argSpec : call.args()) {
+            if (argSpec instanceof TypedNativeCall dn
+                    && dn.callee().qualifiedName().equals("meta::pure::functions::collection::distinct")
+                    && dn.args().size() == 1
+                    && dn.args().get(0) instanceof TypedVariable dv && own.contains(dv.name())) {
+                // y|$y->distinct()->count(): DISTINCT inside the SQL aggregate (engine: count(distinct(col)))
+                distinctValues = true;
+            } else if (argSpec instanceof TypedCBoolean b) {
+                flags.add(b.value());
+            } else if (constantArgument(argSpec)) {
+                extra.add(scalar(argSpec, (v, name) -> resolveOrThrow(base, name)));
+            } else if (argSpec instanceof TypedVariable qv && letBindings.containsKey(qv.name())) {
+                if (qv.info().type() == Type.Primitive.BOOLEAN) {
+                    throw reducerFlagNotWritten(call, qv);
+                }
+                extra.add(scalar(argSpec, (v, name) -> resolveOrThrow(base, name)));
+            } else if (argSpec instanceof TypedCast vc
+                    && vc.source() instanceof TypedVariable cv && own.contains(cv.name())) {
+                // $x->cast(@T)->plus(): the grouped VALUES cast before reducing -- a value-cast on the aggregated
+                // expression
+                valueCast = vc;
+            } else if (!(argSpec instanceof TypedVariable ov && own.contains(ov.name()))) {
+                throw new IllegalStateException("aggregate reducer argument of kind "
+                        + argSpec.getClass().getSimpleName()
+                        + (argSpec instanceof TypedVariable ov2 ? " ($" + ov2.name() + ", neither the reducer's own"
+                                + " values nor a query's parameter)" : "")
+                        + " is not supported (a constant or a query's parameter only)");
+            }
+        }
+        return new ReducerArguments(extra, flags, valueCast, distinctValues);
+    }
+
+    /** A reducer's Boolean argument given by a query's parameter: it chooses the SQL aggregate when the query is
+     *  planned ({@code Aggregates.aggFlavor}), where no parameter's value is read, so it is refused by name (2026-12-19:
+     *  until then it was dropped, and the aggregate took its default flavor). */
+    private static com.legend.error.ModelException reducerFlagNotWritten(TypedNativeCall call, TypedVariable flag) {
+        return new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.LOWER,
+                call.callee().qualifiedName() + "'s Boolean argument $" + flag.name() + " chooses its SQL aggregate"
+                        + " when the query is planned: write it as true or false (a query parameter's value is not"
+                        + " read there)");
+    }
+
     /** The refusal of an {@code ema} whose alpha is no constant: one text, wherever the alpha's spelling is met. */
     private static com.legend.error.ModelException emaAlphaNotConstant() {
         return new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.LOWER,
@@ -3969,8 +4008,9 @@ public final class Lowerer {
     }
 
     /**
-     * Literal Integer args (ntile n, lag/lead offset) ride along; variable
-     * refs are the window params; a value that reads no row (a library word's
+     * Literal Integer args (ntile n, lag/lead offset) ride along; a query's
+     * parameter rides along as any constant does; the other variable refs are
+     * the window params; a value that reads no row (a library word's
      * parameter, arithmetic over one: the frame offset's rule,
      * docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md C1, S1d) lowered as
      * any scalar, the database's to compute; anything else is LOUD, never
@@ -3982,6 +4022,11 @@ public final class Lowerer {
                 args.add(new SqlExpr.IntLit(c.value().longValue()));
             } else if (a instanceof TypedNativeCall && rowFree(a)) {
                 args.add(scalar(refusingFail(a), scopedResolver(base, null)));
+            } else if (a instanceof TypedVariable qv && letBindings.containsKey(qv.name())) {
+                // a query's parameter (query scope: the window's own p, w and r are renamed apart from it) is a
+                // constant, as a literal is: lag($p, $r, $n) lags n rows. Until 2026-12-19 it was taken for one of the
+                // window's own and dropped, so lag lagged one row and ntile was given no count
+                args.add(scalar(a, scopedResolver(base, null)));
             } else if (!(a instanceof TypedVariable)) {
                 throw new IllegalStateException("window function argument of kind "
                         + a.getClass().getSimpleName() + " is not supported (literals only)");
