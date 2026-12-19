@@ -357,6 +357,9 @@ final class MappingValidation {
         if (cd == null) return;
         boolean shaped = rcm.sourceUrl() == null;
         for (PropertyMapping pm : rcm.propertyMappings()) {
+            if (shaped) {
+                MappingReferences.firstJoinUntyped(pm, md.qualifiedName());
+            }
             if (pm instanceof PropertyMapping.LocalProperty) continue;
             com.legend.protocol.TypeExpression type = model.knowledge().propertyType(cd, pm.propertyName());
             if (type == null) {
