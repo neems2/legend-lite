@@ -599,8 +599,12 @@ function startup(bundle = join(DEMO, 'bundle.js'), outputs: ReadonlyMap<string, 
  *  before the page's lens (cube.ts, runner.ts `letBased`), and a query over a mapping its `from` on its last statement
  *  (LitePlanner); the user, 2026-12-19, "Yes, get it done", approving "the three start pages' limits go up by at most
  *  150 bytes each").
- *  Measured 452,237 on Linux, 452,131 before. */
-const BUDGET = 452_300;
+ *  Measured 452,237 on Linux, 452,131 before.
+ *  452,300 -> 452,400 (2026-12-20, the engine page's incident that day, run 50626755971: Linux arm64 measured that page
+ *  13 bytes more than Linux x86-64, and this page had 20 bytes of room on x86-64, so a few bytes of shared growth would
+ *  pass every PR and fail the arm64 nightly).
+ *  Measured 452,280 on Linux x86-64 (main 4e5c2a683b); it passed on Linux arm64 at c33b814fab. */
+const BUDGET = 452_400;
 
 /** THE TRADING DESK's offer (demo/market-sim/local-host.ts, with deephaven/market/desk.ts and model.ts), a chunk of its
  *  own that the grid page fetches beside DuckDB's start (demo/boot.ts), outside BUDGET, which walks the page's static
@@ -863,9 +867,9 @@ const DESK_OFFER_BUDGET = 3_000;
  *  (LitePlanner); the user, 2026-12-19, "Yes, get it done", approving "the three start pages' limits go up by at most
  *  150 bytes each").
  *  Measured 435,294 on Linux, 435,205 before.
- *  435,350 -> 435,450 (2026-12-20, the nightly of 12:44 UTC on main c33b814fab, red on Linux arm64 alone: the engine
- *  page measured 435,359 there and 435,346 on Linux x86-64, 13 bytes more on arm64 for the same tree, so every PR
- *  passed while the nightly failed; the user, 2026-12-19: "Bump the download limits if needed").
+ *  435,350 -> 435,450 (2026-12-20, main's nightly of 12:44 UTC, run 50626755971, job linux-arm-early / shard-05, red on
+ *  Linux arm64 alone: the engine page measured 435,359 there and 435,346 on Linux x86-64, 13 bytes more on arm64 for
+ *  the same tree. PRs measure Linux x86-64 only, so a raise leaves room for arm64).
  *  Measured 435,346 on Linux x86-64 (main 4e5c2a683b) and 435,359 on Linux arm64 (c33b814fab). */
 const ENGINE_BUDGET = 435_450;
 
@@ -1415,8 +1419,12 @@ const EXAMPLE_BUDGET = 4_000;
  *  before the page's lens (cube.ts, runner.ts `letBased`), and a query over a mapping its `from` on its last statement
  *  (LitePlanner); the user, 2026-12-19, "Yes, get it done", approving "the three start pages' limits go up by at most
  *  150 bytes each").
- *  Measured 464,332 on Linux, 464,267 before. */
-const WIDGET_BUDGET = 464_400;
+ *  Measured 464,332 on Linux, 464,267 before.
+ *  464,400 -> 464,500 (2026-12-20, the engine page's incident that day, run 50626755971: Linux arm64 measured that page
+ *  13 bytes more than Linux x86-64, and this module had 7 bytes of room on x86-64, so a few bytes of shared growth
+ *  would pass every PR and fail the arm64 nightly).
+ *  Measured 464,393 on Linux x86-64 (main 4e5c2a683b); it passed on Linux arm64 at c33b814fab. */
+const WIDGET_BUDGET = 464_500;
 const LOADER_BUDGET = 10_000;
 
 describe('the page loads ECharts only when a chart draws', () => {
