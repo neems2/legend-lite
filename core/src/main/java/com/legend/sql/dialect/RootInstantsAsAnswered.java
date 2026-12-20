@@ -21,9 +21,11 @@ import java.util.Map;
  * EACH DATE-TIME THE STATEMENT ANSWERS, HELD AS ITS DATABASE ANSWERS ONE (PROPOSED 2026-12-20, awaiting the owner's
  * ruling: docs/designs/2026-12-20-any-database-through-adbc.md, "A date past 2262"). A root column whose slot is a
  * date-time is marked {@link SqlExpr.Reason#ANSWER}, which its dialect writes as the type its answers carry, behind a
- * refusal by name of a value with a digit of a second past it ({@code RaiseKind.ANSWER_FRACTION_NOT_KEPT}: S181,
- * refused, never cut): Snowflake's {@code CAST(CASE WHEN MOD(DATE_PART(NANOSECOND, x), 1000) <> 0 THEN <raise>
- * ELSE x END AS TIMESTAMP_NTZ(6))}. Every other dialect refuses the mark by name; none but Snowflake runs this pass.
+ * refusal by name of a value its database holds zoned or as a date ({@code RaiseKind.ANSWER_DATE_TIME_NOT_NAIVE}: never
+ * shifted between zones) and of a value with a digit of a second past it ({@code RaiseKind.ANSWER_FRACTION_NOT_KEPT}:
+ * S181, refused, never cut): Snowflake's {@code CAST(CASE WHEN NOT IS_TIMESTAMP_NTZ(TO_VARIANT(x)) THEN <raise>
+ * WHEN MOD(DATE_PART(NANOSECOND, CAST(x AS TIMESTAMP_NTZ)), 1000) <> 0 THEN <raise> ELSE x END
+ * AS TIMESTAMP_NTZ(6))}. Every other dialect refuses the mark by name; none but Snowflake runs this pass.
  *
  * <p>Snowflake's, of six: its {@code TIMESTAMP_NTZ} is of nine digits unless it says otherwise, and its ADBC driver
  * reads one as a 64-bit count of nanoseconds, none past 2262-04-11 -- {@code 9999-12-31}, what an open row of a history

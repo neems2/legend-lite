@@ -61,6 +61,10 @@ public enum RaiseKind {
      *  (S181: refused, never cut), where its dialect holds the answer's date-times to them (Snowflake's microsecond,
      *  RootInstantsAsAnswered, PROPOSED 2026-12-20: its ADBC driver reads no nanosecond past 2262). */
     ANSWER_FRACTION_NOT_KEPT,
+    /** A date-time in a column of the answer that its database holds with a time zone, or as a date, where its dialect
+     *  holds the answer's date-times as naive ones (Snowflake's, RootInstantsAsAnswered, the user's choice of
+     *  2026-12-20: "Refuse zoned, as before"): refused, never shifted between zones. */
+    ANSWER_DATE_TIME_NOT_NAIVE,
     /** A date-time an assert compares that the database holds no instant for (S181 and S399; the user's rule of
      *  2026-11-22: a date-time is compared at every digit it carries where the database holds it, refused where it
      *  cannot -- never cut, never rounded): its text has a nonzero digit of a second past the ones the database reads,

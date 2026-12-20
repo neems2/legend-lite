@@ -133,7 +133,9 @@ one shared database, its transaction rolled back as it is given back, and a dead
    gains no year over a microsecond one. So Snowflake's dialect holds each date-time the statement answers to the
    microsecond, behind a refusal by name of a value with a digit past it (`RootInstantsAsAnswered`, a root pass beside
    `RootNumericTypes`; the cast's reason `ANSWER`; the raise `ANSWER_FRACTION_NOT_KEPT`, S181's "refused, never cut"):
-   `CAST(CASE WHEN MOD(DATE_PART(NANOSECOND, x), 1000) <> 0 THEN <raise> ELSE x END AS TIMESTAMP_NTZ(6))`, on the
+   `CAST(CASE WHEN NOT IS_TIMESTAMP_NTZ(TO_VARIANT(x)) THEN <raise> WHEN MOD(DATE_PART(NANOSECOND, CAST(x AS
+   TIMESTAMP_NTZ)), 1000) <> 0 THEN <raise> ELSE x END AS TIMESTAMP_NTZ(6))` (a value held zoned or as a date refused
+   first, `ANSWER_DATE_TIME_NOT_NAIVE`, below), on the
    query a statement answers alone (`answerPasses`, a hook beside the passes: an `INSERT ... SELECT`, a `MERGE`'s source
    and a `CREATE TABLE ... AS` keep every digit, a table made six-digit would cut a later write with no signal). A column of six digits
    is a count of microseconds, every year Snowflake holds, and a column of any scale reaches the driver as six, which it
@@ -145,34 +147,34 @@ one shared database, its transaction rolled back as it is given back, and a dead
    - **Answers on Snowflake, both drivers:** a date-time a query answers with a digit past the microsecond is refused,
      where JDBC's read answered it. A new difference from legend-engine, which reads Snowflake's at nine digits: a register
      row once ruled. Not measured: the Snowflake lanes (`run-cloud`), whose PCT and corpus answers may hold such digits.
-   - **A zoned column under a date-time slot, open (measured on the account, 2026-12-20):** a store column declared
-     `Timestamp` that Snowflake holds as `TIMESTAMP_TZ` or `TIMESTAMP_LTZ` was refused by name on both drivers (its type
-     read from the answer's schema). The cast to `TIMESTAMP_NTZ(6)` makes it a wall-clock time first, and no refusal:
-     `2024-01-02 10:30:00.123456 +05:00` held as `TIMESTAMP_TZ` is answered `2024-01-02T10:30:00.123456` by both drivers,
-     its offset dropped (the instant held is 05:30 UTC); the same instant as `TIMESTAMP_LTZ` is answered at the session's
-     time zone, `05:30:00.123456` on this account, whose sessions are at UTC (lite pins none). Lite's own tables are
-     `TIMESTAMP_NTZ`, and raw SQL's columns are typed by its probe first, so it is a person's own table declared
-     `Timestamp`; it is a wrong answer where there was a refusal, to be closed before this lands.
-   - **A DATE under a date-time slot (measured):** `DATE_PART(NANOSECOND, <DATE>)` does not compile on Snowflake
-     (`invalid value [NANOSECOND] for parameter 'DATE_PART date/time part'`, both drivers), so such a column fails its
-     statement, to be closed with the zoned one. Not met in the measured queries: every guarded value in channel A's
+   - **A zoned column under a date-time slot: refused, as before** (the user's choice, 2026-12-20: "Refuse zoned, as
+     before"). A store column declared `Timestamp` that Snowflake holds as `TIMESTAMP_TZ` or `TIMESTAMP_LTZ` was refused
+     by its type; the cast to `TIMESTAMP_NTZ(6)` alone would make it a wall-clock time (measured on the account:
+     `10:30:00.123456 +05:00` as `TIMESTAMP_TZ` answered `10:30:00.123456` by both drivers, its offset dropped, the instant
+     held being 05:30 UTC; as `TIMESTAMP_LTZ`, at the session's zone, UTC on that account, which lite pins nowhere). The
+     plan knows no store column's physical type, so the value's is read row by row (`TO_VARIANT` keeps it): one held zoned
+     is refused by name, `ANSWER_DATE_TIME_NOT_NAIVE`, never shifted between zones.
+   - **A DATE under a date-time slot: refused with it.** `DATE_PART(NANOSECOND, <DATE>)` does not compile on Snowflake
+     (measured, both drivers), so the nanoseconds are read through a cast to `TIMESTAMP_NTZ`; a date is no naive
+     date-time and is refused as a zoned one is. Not met in the measured queries: every guarded value in channel A's
      Snowflake SQL is a `TIMESTAMP_NTZ` expression (a literal, `DATEADD`, `ARRAY_MAX`, `CONVERT_TIMEZONE`'s, a window's
      `LEAD`).
    - **No driver setting changed:** the driver stays on `nanoseconds_error_on_overflow`, a column's cast doing the work,
      so a nine-digit column the pass does not reach (a person's statement, a zoned one) is refused past 2262, not cut.
    - **The refusal names no column:** its words name the database and the six digits (a raise names its site's operands,
      which a root pass writing after the labels would have to carry).
-   - **Its SQL:** one guard and two casts a date-time column at the root, on Snowflake alone (`SnowflakeDialectTest`), the
-     value written twice: the product-SQL baseline's Snowflake repeats and the cast-and-case census's Snowflake `answer`
-     casts are re-pinned up, dated 2026-12-20, a rise for the ruling (the lean program is shrink-only; Snowflake's SQL
-     +4.0% on channel A, +1.0% on core, in the date functions). The comparison is written in the render arm's text, as
-     DuckDB's judge cast writes its own, so the equality census counts none (it counted the MIR form once; no pin moved).
+   - **Its SQL:** two refusals and three casts a date-time column at the root, on Snowflake alone (`SnowflakeDialectTest`),
+     the value written three times and its type read row by row: the product-SQL baseline's Snowflake repeats and the
+     cast-and-case census's Snowflake `answer` casts are re-pinned up, dated 2026-12-20, a rise for the ruling (the lean
+     program is shrink-only; Snowflake's SQL +7.5% on channel A over main's, +1.9% on core, in the date functions and the
+     history windows). The comparison is written in the render arm's text, as DuckDB's judge cast writes its own, so the
+     equality census counts none (it counted the MIR form once; no pin moved).
    - **The live test** (`aDateTimeAPlanAnswersIsHeldToTheMicrosecond`) runs the dialect's statement with its raise sites
-     through both drivers, over two temporary tables each session makes: `9999-12-31`, 1600, a `TIMESTAMP_NTZ(4)`, a NULL
-     and 5,000 rows read alike; a nanosecond, every row's or one row's among 5,000, refused alike as
-     `ANSWER_FRACTION_NOT_KEPT`; a bound date-time,
-     written and bound twice, read alike at six digits and refused alike at nine. Run on the account, 2026-12-20: the
-     class's 12 tests green on both drivers.
+     through both drivers, over three temporary tables each session makes: `9999-12-31`, 1600, a `TIMESTAMP_NTZ(4)`, a
+     NULL and 5,000 rows read alike; a nanosecond, every row's or one row's among 5,000, refused alike as
+     `ANSWER_FRACTION_NOT_KEPT`; a `TIMESTAMP_TZ`, a `TIMESTAMP_LTZ` and a `DATE` refused alike as
+     `ANSWER_DATE_TIME_NOT_NAIVE`; a bound date-time, written and bound three times, read alike at six digits and refused
+     alike at nine.
 3. **A Decimal parameter: refused by name, the driver's to mend.** No cast in the plan keeps it: the plan does not know a
    parameter's scale, and `DECFLOAT`, which takes any, answers `1.50` as `1.5` and comes back as a struct no slot reads
    (measured). A text bound to a bare marker changes the value's type. The driver's binding (`binding.go`) has no case

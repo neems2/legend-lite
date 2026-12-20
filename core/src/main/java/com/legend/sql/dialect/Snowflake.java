@@ -1424,11 +1424,20 @@ public class Snowflake extends AnsiSqlRenderer {
         if (c.reason() == SqlExpr.Reason.ANSWER && target == SqlType.Scalar.TIMESTAMP) {
             // the answer's date-time (RootInstantsAsAnswered): of six digits, which its ADBC driver reads as a 64-bit
             // count of microseconds in every year Snowflake holds (a nine-digit one is a count of nanoseconds, none
-            // past 2262; a scale other than 0, 3, 6 or 9 its driver reads wrong), and JDBC's as it reads any. A value
-            // with a digit past the sixth is refused by name, never cut (S181): its nanoseconds past a whole microsecond,
-            // the value written once more (the cast alone would cut them, measured). NULL is not refused. The raise is
-            // typed as the date-time, as a branch of the CASE (raiseAs), and the CASE cast to six digits after it
-            return writer.append("CAST(CASE WHEN MOD(DATE_PART(NANOSECOND, ").expr(v, 0).append("), 1000) <> 0 THEN ")
+            // past 2262; a scale other than 0, 3, 6 or 9 its driver reads wrong), and JDBC's as it reads any. Refused by
+            // name, each a branch of the CASE (a value its first refusal; NULL neither):
+            // - a value Snowflake holds zoned or as a date: the cast would make a TIMESTAMP_TZ its wall clock (its
+            //   offset dropped) and a TIMESTAMP_LTZ the session zone's, measured 2026-12-20, where the column's zoned
+            //   type was refused (the user's choice, 2026-12-20: "Refuse zoned, as before"); its type is the value's,
+            //   read row by row (TO_VARIANT keeps it), the plan knowing none of a store's columns;
+            // - a digit past the sixth, never cut (S181): its nanoseconds past a whole microsecond, read through a cast
+            //   to a date-time (a DATE's NANOSECOND does not compile, measured), the cast alone cutting them.
+            // Each raise is typed as the date-time (raiseAs), and the CASE cast to six digits after them
+            return writer.append("CAST(CASE WHEN NOT IS_TIMESTAMP_NTZ(TO_VARIANT(").expr(v, 0).append(")) THEN ")
+                    .piece(w -> raiseAs(w, SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(
+                            com.legend.sql.RaiseKind.ANSWER_DATE_TIME_NOT_NAIVE,
+                            List.of(new SqlExpr.StringLit(product())))), SqlType.Scalar.TIMESTAMP))
+                    .append(" WHEN MOD(DATE_PART(NANOSECOND, CAST(").expr(v, 0).append(" AS TIMESTAMP_NTZ)), 1000) <> 0 THEN ")
                     .piece(w -> raiseAs(w, SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(
                             com.legend.sql.RaiseKind.ANSWER_FRACTION_NOT_KEPT, List.of(new SqlExpr.StringLit(product()),
                                     new SqlExpr.IntLit(6)))), SqlType.Scalar.TIMESTAMP))

@@ -428,26 +428,32 @@ final class SnowflakeAdbcTest {
     /** A date-time a plan answers, held to the microsecond by its dialect (RootInstantsAsAnswered, PROPOSED
      *  2026-12-20), read from a table each session makes for itself: every year Snowflake holds, a scale its driver reads
      *  wrong, a NULL and 5,000 rows past one chunk read by both drivers alike; a value with a digit past the sixth, every
-     *  row's or one row's among thousands, refused by both by name, never cut; a bound date-time, written and bound twice,
-     *  read alike at six digits and refused alike at nine. */
+     *  row's or one row's among thousands, refused by both by name, never cut; a value held zoned or as a date refused
+     *  by both by name, never shifted; a bound date-time, written and bound three times, read alike at six digits and
+     *  refused alike at nine. */
     @Test
     void aDateTimeAPlanAnswersIsHeldToTheMicrosecond() throws Exception {
         List<ExecutionPlan.Column> at = List.of(JdbcDecodeCases.opt("x", "DateTime", "TIMESTAMP"));
         String numbered = " FROM (SELECT ROW_NUMBER() OVER (ORDER BY SEQ4()) AS n FROM TABLE(GENERATOR(ROWCOUNT => 5000)))";
         try (Sessions.Session adbc = adbc()) {
+            // each session's own (a temporary table is its session's), of the types a store's columns are that no model's
+            // data makes: a scale of 4, a zoned date-time and a date under a date-time slot
             for (Sessions.Session s : List.of(jdbc, adbc)) {
-                on(s).execute("CREATE OR REPLACE TEMPORARY TABLE LITE_ADBC_HELD(K INT, X9 TIMESTAMP_NTZ(9),"
-                        + " X4 TIMESTAMP_NTZ(4))");
-                on(s).execute("INSERT INTO LITE_ADBC_HELD VALUES (1, '9999-12-31 00:00:00', NULL),"
-                        + " (2, '9999-12-31 23:59:59.999999', NULL), (3, '1600-01-01 12:00:00.123456', NULL),"
-                        + " (4, NULL, '2024-01-02 10:30:00.1234')");
-                on(s).execute("INSERT INTO LITE_ADBC_HELD SELECT 100 + n,"
-                        + " DATEADD(microsecond, n * 7, '9999-12-30 00:00:00'::TIMESTAMP_NTZ(9)),"
-                        + " DATEADD(microsecond, n * 100, '2024-01-02 10:30:00.1234'::TIMESTAMP_NTZ(9))" + numbered);
-                on(s).execute("CREATE OR REPLACE TEMPORARY TABLE LITE_ADBC_CUT(K INT, A TIMESTAMP_NTZ(9),"
-                        + " B TIMESTAMP_NTZ(9))");
-                on(s).execute("INSERT INTO LITE_ADBC_CUT SELECT n, '2024-01-02 10:30:00.123456789'::TIMESTAMP_NTZ(9),"
-                        + " DATEADD(nanosecond, IFF(n = 4321, 1, 0), '9999-12-30 00:00:00'::TIMESTAMP_NTZ(9))" + numbered);
+                on(s).execute("CREATE OR REPLACE TEMPORARY TABLE LITE_ADBC_HELD AS"
+                        + " SELECT 1 AS K, '9999-12-31 00:00:00'::TIMESTAMP_NTZ(9) AS X9, NULL::TIMESTAMP_NTZ(4) AS X4"
+                        + " UNION ALL SELECT 2, '9999-12-31 23:59:59.999999'::TIMESTAMP_NTZ(9), NULL::TIMESTAMP_NTZ(4)"
+                        + " UNION ALL SELECT 3, '1600-01-01 12:00:00.123456'::TIMESTAMP_NTZ(9), NULL::TIMESTAMP_NTZ(4)"
+                        + " UNION ALL SELECT 4, NULL::TIMESTAMP_NTZ(9), '2024-01-02 10:30:00.1234'::TIMESTAMP_NTZ(4)"
+                        + " UNION ALL SELECT 100 + n, DATEADD(microsecond, n * 7, '9999-12-30 00:00:00'::TIMESTAMP_NTZ(9)),"
+                        + " DATEADD(microsecond, n * 100, '2024-01-02 10:30:00.1234'::TIMESTAMP_NTZ(9))::TIMESTAMP_NTZ(4)"
+                        + numbered);
+                on(s).execute("CREATE OR REPLACE TEMPORARY TABLE LITE_ADBC_CUT AS SELECT n AS K,"
+                        + " '2024-01-02 10:30:00.123456789'::TIMESTAMP_NTZ(9) AS A, DATEADD(nanosecond, IFF(n = 4321, 1, 0),"
+                        + " '9999-12-30 00:00:00'::TIMESTAMP_NTZ(9)) AS B" + numbered);
+                on(s).execute("CREATE OR REPLACE TEMPORARY TABLE LITE_ADBC_ZONED AS SELECT 1 AS K,"
+                        + " '2024-01-02 10:30:00.123456 +05:00'::TIMESTAMP_TZ(9) AS TZ,"
+                        + " '2024-01-02 10:30:00.123456 +05:00'::TIMESTAMP_TZ(9)::TIMESTAMP_LTZ(9) AS LTZ,"
+                        + " '2024-01-02'::DATE AS D");
             }
             for (String column : List.of("X9", "X4")) {
                 PlannedSql statement = answered("LITE_ADBC_HELD", column);
@@ -462,7 +468,16 @@ final class SnowflakeAdbcTest {
                             () -> rows(s, statement, List.of(), List.of(), at))), column);
                 }
             }
-            // a bound date-time, written twice and bound twice
+            // held zoned or as a date: refused, never made a wall clock (a TIMESTAMP_TZ's offset dropped, a
+            // TIMESTAMP_LTZ's at the session's zone, measured 2026-12-20, before this refusal)
+            for (String column : List.of("TZ", "LTZ", "D")) {
+                PlannedSql statement = answered("LITE_ADBC_ZONED", column);
+                for (Sessions.Session s : List.of(jdbc, adbc)) {
+                    assertEquals(com.legend.sql.RaiseKind.ANSWER_DATE_TIME_NOT_NAIVE, kindOf(assertThrows(Exception.class,
+                            () -> rows(s, statement, List.of(), List.of(), at))), column);
+                }
+            }
+            // a bound date-time, written three times and bound three times
             com.legend.sql.OutputCol x = new com.legend.sql.OutputCol("x", SqlType.Scalar.TIMESTAMP, true);
             com.legend.sql.dialect.RenderedStatement bound = new com.legend.sql.dialect.Snowflake().renderStatement(
                     new com.legend.sql.SqlSelect(List.of(new com.legend.sql.SqlSelect.Projection(
@@ -474,7 +489,7 @@ final class SnowflakeAdbcTest {
             PlannedSql statement = PlannedSql.fromPlan(bound.sql(), com.legend.planner.PlanMaker.sites(bound.sites()));
             List<ExecutionPlan.Slot> slots = java.util.Collections.nCopies(bound.binds().size(),
                     new ExecutionPlan.Slot("d", new ExecutionPlan.Binding.One("TIMESTAMP", new ExecutionPlan.AsText())));
-            assertEquals(2, slots.size(), bound.sql());
+            assertEquals(3, slots.size(), bound.sql());
             List<PlanParameters.Checked> held = java.util.Collections.nCopies(slots.size(),
                     new PlanParameters.One(java.time.LocalDateTime.of(9999, 12, 31, 1, 2, 3, 123456000)));
             assertEquals(rows(jdbc, statement, slots, held, at), rows(adbc, statement, slots, held, at));
@@ -503,7 +518,7 @@ final class SnowflakeAdbcTest {
                                 com.legend.sql.SqlExpr.Column.of("t", "k", SqlType.Scalar.INTEGER, true,
                                         com.legend.sql.OutputCol.Origin.PHYSICAL), true, null, null)),
                         null, null, List.of(x)));
-        assertTrue(r.sql().contains("MOD(DATE_PART(NANOSECOND, \"t\".\"" + column + "\"), 1000)"), r.sql());
+        assertTrue(r.sql().contains("NOT IS_TIMESTAMP_NTZ(TO_VARIANT(\"t\".\"" + column + "\"))"), r.sql());
         return PlannedSql.fromPlan(r.sql(), com.legend.planner.PlanMaker.sites(r.sites()));
     }
 

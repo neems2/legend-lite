@@ -144,8 +144,11 @@ class FixtureWriteCensusTest {
      *  rolled-back row (AdbcConnectorDuckDbTest, 5), a write that fails leaving nothing (DuckDbStreamedFailureTest, 1),
      *  a temporary table rolled back with its request on PostgreSQL (PostgresAdbcTest, 1). 961 -> 963 (2026-12-20,
      *  the same design, Snowflake's driver): a connection given back with a transaction open, whose row is rolled back
-     *  and whose temporary table is not (SnowflakeAdbcTest, 2). */
-    private static final int CEILING = 963;
+     *  and whose temporary table is not (SnowflakeAdbcTest, 2). 963 -> 966 (2026-12-20, the same design, Snowflake's
+     *  date-times answered to the microsecond, the user's choice): three temporary tables of the types a store's columns
+     *  are that no model's data makes, a TIMESTAMP_NTZ(4), a TIMESTAMP_TZ, a TIMESTAMP_LTZ and a DATE under a date-time
+     *  slot (SnowflakeAdbcTest, 2 -> 5). */
+    private static final int CEILING = 966;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
     private static final Map<String, Integer> PINNED = Map.ofEntries(
@@ -191,7 +194,8 @@ class FixtureWriteCensusTest {
             Map.entry("core/src/test/java/com/legend/exec/AdbcConnectorDuckDbTest.java", 5),
             Map.entry("core/src/test/java/com/legend/exec/DuckDbStreamedFailureTest.java", 1),
             Map.entry("core/src/test/java/com/legend/exec/PostgresAdbcTest.java", 1),
-            Map.entry("core/src/test/java/com/legend/exec/SnowflakeAdbcTest.java", 2),
+            // 2 -> 5 (2026-12-20, Snowflake's date-times answered to the microsecond: the ceiling's note)
+            Map.entry("core/src/test/java/com/legend/exec/SnowflakeAdbcTest.java", 5),
             // 2026-12-13, the serving path's step 6 (PR #276): a pooled connection shown released after a request left
             // a temporary table with a row, on a database of the test's own (the ceiling's note)
             // 3 -> 4 (2026-12-13, the pool rebuilt: the CEILING's note)

@@ -166,9 +166,11 @@ class SnowflakeDialectTest {
         String sql = new Snowflake().render(new SqlSelect(List.of(new SqlSelect.Projection(ts, "ts", cols.get(0)),
                 new SqlSelect.Projection(n, "n", cols.get(1))), false, t, null, List.of(), null, null, List.of(), null,
                 null, cols));
-        assertTrue(sql.contains("CAST(CASE WHEN MOD(DATE_PART(NANOSECOND, \"t\".\"TS\"), 1000) <> 0 THEN "), sql);
+        assertTrue(sql.contains("CAST(CASE WHEN NOT IS_TIMESTAMP_NTZ(TO_VARIANT(\"t\".\"TS\")) THEN "), sql);
+        assertTrue(sql.contains(" WHEN MOD(DATE_PART(NANOSECOND, CAST(\"t\".\"TS\" AS TIMESTAMP_NTZ)), 1000) <> 0 THEN "),
+                sql);
         assertTrue(sql.contains(" ELSE \"t\".\"TS\" END AS TIMESTAMP_NTZ(6)) AS \"ts\""), sql);
-        assertTrue(sql.contains(" THEN CAST(CHR(31) || ('\u001cLG#1') || CHR(31) AS TIMESTAMP_NTZ) ELSE "), sql);
+        assertTrue(sql.contains(" THEN CAST(CHR(31) || ('\u001cLG#2') || CHR(31) AS TIMESTAMP_NTZ) ELSE "), sql);
         assertFalse(sql.contains("CAST(\"t\".\"N\""), sql);
         // a star at the root, spelled
         String star = new Snowflake().render(new SqlSelect(List.of(new SqlSelect.Projection(new SqlExpr.Star(null),
@@ -182,15 +184,16 @@ class SnowflakeDialectTest {
                 cols.get(0))), false, new SqlSource.Subselect(inner, "s", null), null, List.of(), null, null, List.of(),
                 null, null, List.of(cols.get(0))));
         assertEquals(1, nested.split("DATE_PART", -1).length - 1, nested);
-        // a bound date-time, written and bound twice, its raise one site
+        // a bound date-time, written and bound three times, its raises two sites
         OutputCol x = new OutputCol("x", SqlType.Scalar.TIMESTAMP, true);
         SqlExpr.PlanParam d = new SqlExpr.PlanParam("d", SqlExpr.PlanParam.ValueType.DATETIME, false,
                 new com.legend.sql.TypeFact.Typed(SqlType.Scalar.TIMESTAMP, true), com.legend.sql.DeclaredKind.DATE_TIME);
         RenderedStatement bound = new Snowflake().renderStatement(new SqlSelect(List.of(new SqlSelect.Projection(d, "x",
                 x)), false, new SqlSource.Dual(), null, List.of(), null, null, List.of(), null, null, List.of(x)));
-        assertEquals(2, bound.binds().size(), bound.sql());
-        assertEquals(1, bound.sites().size(), bound.sql());
-        assertEquals(com.legend.sql.RaiseKind.ANSWER_FRACTION_NOT_KEPT, bound.sites().get(0).kind());
+        assertEquals(3, bound.binds().size(), bound.sql());
+        assertEquals(List.of(com.legend.sql.RaiseKind.ANSWER_DATE_TIME_NOT_NAIVE,
+                com.legend.sql.RaiseKind.ANSWER_FRACTION_NOT_KEPT),
+                bound.sites().stream().map(RaiseSite::kind).toList(), bound.sql());
     }
 
     /**
