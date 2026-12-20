@@ -1,0 +1,72 @@
+# PROBE (never merged): a fast Windows loop for a scratch branch. A push to a branch that carries this file runs the
+# targets listed in .github/windows-dev-targets on one Windows runner: no plan, no lanes, no product build. The remote
+# cache serves what CI built. The setup is gates-run.yml's lanes': line endings, the Bazel binary, Eastern time (as the
+# warehouse and datacube lanes), BuildBuddy read (nothing uploaded).
+name: windows dev loop
+on:
+  push:
+    branches: ['claude/duckdb-2-windows-probe', 'claude/duckdb-2-bundle-probe']
+permissions:
+  contents: read
+concurrency:
+  group: windows-dev-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: windows-2022
+    timeout-minutes: 80
+    defaults:
+      run:
+        shell: bash
+    env:
+      MSYS2_ARG_CONV_EXCL: "//"
+    steps:
+      - name: line endings and long paths
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+          git config --global core.longpaths true
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: the Bazel binary's folder
+        run: echo "BAZELISK_HOME=$(cygpath -m "$HOME")/.cache/bazelisk" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/bazelisk
+          key: bazelisk-windows=${{ hashFiles('.bazelversion') }}
+      - name: Eastern time, as the gate's warehouse and datacube lanes
+        shell: pwsh
+        run: |
+          tzutil /s "Eastern Standard Time"
+          tzutil /g
+      - name: the remote cache (BuildBuddy), read only
+        env:
+          BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -n "$BUILDBUDDY_API_KEY" ]; then
+            printf 'common --config=remote\ncommon --remote_header=x-buildbuddy-api-key=%s\ncommon --bes_header=x-buildbuddy-api-key=%s\n' \
+              "$BUILDBUDDY_API_KEY" "$BUILDBUDDY_API_KEY" >> "$HOME/.bazelrc"
+            printf 'common --experimental_remote_downloader=grpcs://remote.buildbuddy.io\ncommon --experimental_remote_downloader_local_fallback\n' >> "$HOME/.bazelrc"
+          else
+            echo 'common --config=cache_read' >> "$HOME/.bazelrc"
+          fi
+      - name: bazel test the branch's targets
+        timeout-minutes: 70
+        run: |
+          set -euo pipefail
+          mapfile -t targets < <(grep -v '^#' .github/windows-dev-targets | grep .)
+          echo "targets: ${targets[*]}"
+          bazel test --config=ci --repository_cache="$HOME/.cache/bazel-repo" --flaky_test_attempts=1 \
+            --test_output=errors "${targets[@]}"
+      - name: test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-dev-testlogs
+          path: |
+            bazel-testlogs/**/test.log
+            bazel-testlogs/**/test.xml
+            bazel-testlogs/**/test.outputs/**
+          if-no-files-found: ignore
