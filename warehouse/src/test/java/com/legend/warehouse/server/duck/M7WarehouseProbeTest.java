@@ -7,7 +7,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
@@ -49,25 +51,29 @@ class M7WarehouseProbeTest {
         }
         say("cdb " + cdb);
 
-        // 1. the suite under cdb: every C++ throw and guard page logged with the thread's limits, the crash dumped
-        if (cdb != null) {
-            Path script = work.resolve("m7.cdb");
-            String eh = "sxd -c2 \"" + DUMP + "\" eh";
-            Files.writeString(script, String.join("\n",
-                    ".symfix",
-                    "sxi av", "sxi ii", "sxi dz", "sxe -c \"gh\" ch",
-                    "sxe -c \".echo M7 GP; " + LIMITS + "; .printf \\\"addr=%p\\\\n\\\", @$exr_param1; kn 10; gn\" gp",
-                    "sxe -c \".echo M7 SOV; " + LIMITS + "; kn 10; gn\" sov",
-                    eh,
-                    "sxe -c \"" + DUMP + "\" c0000028",
-                    "sxe -c \"" + DUMP + "\" c0000409",
-                    "g", ""));
-            say("script:\n" + Files.readString(script));
-            List<String> cmd = new ArrayList<>(List.of(cdb.toString(), "-G", "-hd", "-cf", script.toString(), java));
-            cmd.addAll(child(jvm, cp, SUITE));
-            run("suite under cdb", cmd, 900, true);
+        // the crash's classes without the one that loads DuckDB's own JDBC driver first, then all of them (the
+        // control), then without each other class
+        List<String> order = new ArrayList<>(List.of("WarehouseJdbcTest"));
+        Map<String, List<String>> cases = new LinkedHashMap<>();
+        List<String> noJdbc = new ArrayList<>(BEFORE);
+        noJdbc.remove("WarehouseJdbcTest");
+        noJdbc.add(CRASH);
+        cases.put("all but WarehouseJdbcTest", noJdbc);
+        cases.put("all but WarehouseJdbcTest, again", noJdbc);
+        List<String> all = new ArrayList<>(BEFORE);
+        all.add(CRASH);
+        cases.put("all (control)", all);
+        for (String b : BEFORE) {
+            if (order.contains(b)) continue;
+            List<String> without = new ArrayList<>(BEFORE);
+            without.remove(b);
+            without.add(CRASH);
+            cases.put("all but " + b, without);
         }
-
+        for (var e : cases.entrySet()) {
+            List<String> select = e.getValue().stream().map(c -> "--select-class=" + P + c).toList();
+            run(e.getKey(), javaCmd(java, jvm, List.of(), cp, select), 300, false);
+        }
         fail("M7 probe (never merged): the results are printed above");
     }
 
