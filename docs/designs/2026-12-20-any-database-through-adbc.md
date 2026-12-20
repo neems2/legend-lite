@@ -174,7 +174,8 @@ one shared database, its transaction rolled back as it is given back, and a dead
      NULL and 5,000 rows read alike; a nanosecond, every row's or one row's among 5,000, refused alike as
      `ANSWER_FRACTION_NOT_KEPT`; a `TIMESTAMP_TZ`, a `TIMESTAMP_LTZ` and a `DATE` refused alike as
      `ANSWER_DATE_TIME_NOT_NAIVE`; a bound date-time, written and bound three times, read alike at six digits and refused
-     alike at nine.
+     alike at nine. Run on the account, 2026-12-20 (at e9255b5902): the class's 11 tests green on both
+     drivers.
 3. **A Decimal parameter: refused by name, the driver's to mend.** No cast in the plan keeps it: the plan does not know a
    parameter's scale, and `DECFLOAT`, which takes any, answers `1.50` as `1.5` and comes back as a struct no slot reads
    (measured). A text bound to a bare marker changes the value's type. The driver's binding (`binding.go`) has no case
