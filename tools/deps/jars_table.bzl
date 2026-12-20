@@ -27,9 +27,14 @@ JARS = {
     # batteries read the DuckDB file legend-engine seeded (its own 1.3.0) with lite's 1.5.6, and seed lite's own file
     # from the same statements, so both sides answer from the same rows (H7). Test tooling only: every target there is
     # testonly.
+    # 2.0.1.0 since 2026-12-20, the follow-up D28's ruling asks for (docs/records/serving-path-2026-12-11/PLAN.md, the
+    # user, 2026-12-13: "we can wait but we should also explore upgrade as followup"; the probe #272 measured it, and
+    # #400 first wrote DuckDB's lambdas as DuckDB 2 reads them). 2.0's jar carries four native libraries, each named by
+    # its platform (libduckdb_java.so_macos_arm64, no longer one osx_universal), and none for Intel macOS, which
+    # //duckdb:library does not support since (the user, 2026-12-20: "We don't care about Intel mac").
     "duckdb_jdbc": struct(
-        coordinate = "org.duckdb:duckdb_jdbc:1.5.6.0",
-        sha256 = "04ae3375d7c40dc88dc9bf0014b82ba5e66715564584af4e3abea39c7ba144d3",
+        coordinate = "org.duckdb:duckdb_jdbc:2.0.1.0",
+        sha256 = "3f55cea5cac918c8b4f0519be019f2323fffbdc482dfcd5f73f54189ba9ad5ce",
         users = ["core", "spec", "tools/engine-runner"],
     ),
     # THE WAREHOUSE's DuckDB (docs/WAREHOUSE_W1_DESIGN_2026_09_26.md): 1.5.x for chunked fetching and host functions.
