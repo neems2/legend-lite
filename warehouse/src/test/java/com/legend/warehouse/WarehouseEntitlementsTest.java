@@ -133,6 +133,9 @@ class WarehouseEntitlementsTest {
                 "SELECT current_setting('threads')",
                 "SELECT sleep_ms(1)",
                 "SELECT nextval('seq')",
+                // DuckDB 2.0.1's: a sequence set, and a table's index read by its name (2026-12-20, #405)
+                "SELECT setval('seq', 1000)",
+                "SELECT index_key({'table': 'secret'}, 'k')",
                 "GRANT SELECT ON secret TO carol",
                 "CREATE ROLE mine",
                 "GRANT analysts TO dave",

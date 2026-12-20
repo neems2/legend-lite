@@ -321,6 +321,19 @@ describe("the tab's DuckDB starts alongside the planner's asks", () => {
     assert.deepEqual(order, ['asked hostOperations(DuckDB)', 'instantiate begun', 'asked sessionSetup(DuckDB)',
       "connected the database in the tab's DuckDB started with 1+1+1"]);
   });
+
+  it('a setup without one of its operations is refused, and nothing connects', async () => {
+    const statement = unplanned("SET TimeZone = 'UTC'");
+    let connected = false;
+    await assert.rejects(openedInTab(
+      async () => 'the database',
+      'https://site/vendor/duckdb-extensions',
+      // the database's setup answered, the extension folder's not
+      { hostOperations: async () => [[statement]], sessionSetup: async () => [statement] },
+      async () => { connected = true; return 'the tab'; },
+    ), /the tab's DuckDB setup lacks an operation/);
+    assert.equal(connected, false);
+  });
 });
 
 // THE PAGES' TWO DOORS, WITNESSED (2026-11-15, the C5-T review's S2, as openedInTab is above): a project's Data rows

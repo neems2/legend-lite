@@ -90,12 +90,16 @@ class PostgresCatalogTest {
 
     @Test
     void aStatementIsOneLiteralTaggedWithItsId() {
-        assertEquals("SELECT * FROM postgres_query('attached', '/* wh:" + ID + " */ SELECT 1 AS a\n/**/')",
+        // a subquery of the server's own SELECT: Postgres parses one SELECT, whatever the client sent (#405)
+        assertEquals("SELECT * FROM postgres_query('attached', '/* wh:" + ID
+                + " */ SELECT * FROM (SELECT 1 AS a\n) AS q')",
                 Postgres.query("SELECT 1 AS a", ID));
         // quotes are doubled: the client's text never leaves the literal
-        assertEquals("SELECT * FROM postgres_query('attached', '/* wh:" + ID + " */ SELECT ''it''''s'') --\n/**/')",
+        assertEquals("SELECT * FROM postgres_query('attached', '/* wh:" + ID
+                + " */ SELECT * FROM (SELECT ''it''''s'') --\n) AS q')",
                 Postgres.query("SELECT 'it''s') --", ID));
-        assertEquals("SELECT * FROM postgres_query('attached', '/* wh:" + ID + " */ SELECT 1\n/**/')",
+        assertEquals("SELECT * FROM postgres_query('attached', '/* wh:" + ID
+                + " */ SELECT * FROM (SELECT 1\n) AS q')",
                 Postgres.query("SELECT 1 \n\t ", ID));
     }
 

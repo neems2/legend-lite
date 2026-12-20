@@ -76,8 +76,14 @@ final class ServerFolderDuckDbTest {
         assertTrue(Files.isRegularFile(library), "DuckDB's library is beside the jar under its platform's name: "
                 + library);
         Path launcher = Path.of(System.getProperty("java.home"), "bin", "java");
-        // port 0: any free port, which the server says as it starts; no flag and no property names the library
-        ProcessBuilder command = new ProcessBuilder(launcher.toString(), "-jar", jar.toString(), "0");
+        // port 0: any free port, which the server says as it starts; no flag and no property names the library. On
+        // Windows the flags a user starts it with there (README.md, "Run the Server"): it starts only with them
+        java.util.List<String> started = new java.util.ArrayList<>(java.util.List.of(launcher.toString()));
+        if (System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT).startsWith("windows")) {
+            started.addAll(com.legend.server.jetty.WindowsStacks.FLAGS);
+        }
+        started.addAll(java.util.List.of("-jar", jar.toString(), "0"));
+        ProcessBuilder command = new ProcessBuilder(started);
         command.redirectErrorStream(true);
         Process server = command.start();
         StringBuilder said = new StringBuilder();

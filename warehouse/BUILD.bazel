@@ -148,6 +148,9 @@ legend_java_library(
             "src/test/java/com/legend/warehouse/server/duck/ReachabilityMetadata.java",
         ],
     ),
+    # DuckDB's own functions as the last review admitted them for readers (ReaderFunctionsTest, 2026-12-20)
+    resource_strip_prefix = "warehouse/src/test/resources",
+    resources = ["src/test/resources/com/legend/warehouse/server/duckdb-functions.txt"],
     deps = [
         ":client",
         ":server_lib",

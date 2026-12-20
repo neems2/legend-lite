@@ -27,7 +27,9 @@ LEGEND_JAVACOPTS = [
 # thread deeper than the stale record is a corrupt stack to Windows (0xC0000028), and the process ends. Pretouched, a
 # thread's stack is committed when it starts, page by page through the guard page, so Windows' record is its true end.
 # It covers the threads the JVM starts: not the launcher's main thread, nor a thread DuckDB starts and calls Java on (the
-# warehouse's identity function). Elsewhere no stack grows through a guard page this way.
+# warehouse's identity function). Elsewhere no stack grows through a guard page this way. Core's shipped server, which
+# `java -jar` starts with no flags of its own, refuses to start on Windows without them (com.legend.server.jetty's
+# WindowsStacks, which names them).
 WINDOWS_STACK_FLAGS = select({
     "@platforms//os:windows": [
         "-XX:+UnlockDiagnosticVMOptions",

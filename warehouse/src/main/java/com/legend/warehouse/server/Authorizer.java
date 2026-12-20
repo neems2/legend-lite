@@ -26,8 +26,9 @@ import java.util.Set;
  *   <li>a table function: granted, or a harmless generator ({@code range}, {@code generate_series},
  *       {@code unnest}); {@code query} and {@code query_table} never (they reach a table named only
  *       in a string, which no parse shows);</li>
- *   <li>a function call: one of DuckDB's own, but for a few with side effects or that read the
- *       server's settings; anything else (a deployed macro) must be granted;</li>
+ *   <li>a function call: one of DuckDB's own, but for those {@link #DENIED_FUNCTIONS} names;
+ *       anything else (a deployed macro) must be granted. DuckDB's own functions are reviewed whenever
+ *       DuckDB changes: ReaderFunctionsTest holds the list a review admitted, and fails on any other;</li>
  *   <li>only structural pieces this check knows: anything else ({@code SHOW}, a new kind in a later
  *       DuckDB) is denied, never passed.</li>
  * </ul>
@@ -46,8 +47,15 @@ final class Authorizer {
 
     private static final Set<String> GENERATORS = Set.of("range", "generate_series", "unnest");
     private static final Set<String> NEVER = Set.of("query", "query_table");
-    private static final Set<String> DENIED_FUNCTIONS = Set.of(
-            "sleep_ms", "pg_sleep", "nextval", "currval", "setseed", "current_setting", "write_log");
+    /**
+     * DuckDB's own functions a reader may not call, though they need no grant: those with an effect beyond the
+     * reader's own statement (a sequence's value, the random seed, a pause, the log) and those that read what the
+     * reader was not granted, named in their arguments (a setting, a table's index). DuckDB 2.0.1 added
+     * {@code setval} and {@code index_key} (2026-12-20, #405); ReaderFunctionsTest holds the review.
+     */
+    static final Set<String> DENIED_FUNCTIONS = Set.of(
+            "sleep_ms", "pg_sleep", "nextval", "currval", "setval", "setseed", "current_setting", "write_log",
+            "index_key");
     /**
      * The kinds (a {@code "type"} outside an expression) a reader's SELECT may contain: query nodes,
      * table references, modifiers, sort directions and type details. Anything else is denied.
