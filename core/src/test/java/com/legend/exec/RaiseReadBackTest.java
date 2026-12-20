@@ -35,6 +35,53 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class RaiseReadBackTest {
 
+    /** A statement that fails on a connection its driver reports closed after it is a connection's failure
+     *  (CONNECTION_ERROR), whatever code the driver gave it, and on one the driver keeps open the database's own: the
+     *  driver's word ({@code Sessions.closedAfter}), read once the raise was looked for, on each path a failed
+     *  statement takes -- a plan's statement, the settings' read-back, the transaction bracket's commit -- and a driver
+     *  that cannot say has lost it, its failure kept beside the statement's (2026-12-20: until then each was the
+     *  database's, the caller's query blamed; PgJDBC on PostgreSQL's FATAL 57P01: ServerPoolPostgresTest). */
+    @Test
+    void aFailureOnAConnectionItsDriverReportsClosedIsAConnectionError() throws SQLException {
+        try (var run = com.legend.base.RunScope.enter()) {
+            try (Connection open = TestBackends.of(DatabaseType.H2).open()) {
+                var own = assertThrows(com.legend.error.DataError.class, () -> new JdbcStatements(open,
+                        new SessionState()).execute(com.legend.testbackend.Unplanned.sql("SELECT * FROM NO_SUCH_TABLE")));
+                assertEquals(com.legend.error.ErrorKind.DATABASE_ERROR, own.kind(), own.getMessage());
+            }
+            Connection closed = TestBackends.of(DatabaseType.H2).open();
+            closed.close();
+            var statement = assertThrows(com.legend.error.DataError.class, () -> new JdbcStatements(closed,
+                    new SessionState()).execute(com.legend.testbackend.Unplanned.sql("SELECT 1")));
+            assertEquals(com.legend.error.ErrorKind.CONNECTION_ERROR, statement.kind(), statement.getMessage());
+            var settings = assertThrows(com.legend.error.DataError.class, () -> JdbcStatements.verifySettings(closed,
+                    java.util.Objects.requireNonNull(TestBackends.settings(DatabaseType.H2))));
+            assertEquals(com.legend.error.ErrorKind.CONNECTION_ERROR, settings.kind(), settings.getMessage());
+        }
+        Connection committing = TestBackends.of(DatabaseType.H2).open();
+        var commit = assertThrows(com.legend.error.DataError.class, () -> Sessions.inTransaction(committing,
+                new SessionState(), () -> {
+                    try {
+                        committing.close();   // the session lost inside the bracket: its commit fails
+                    } catch (SQLException e) {
+                        throw new IllegalStateException(e);
+                    }
+                    return null;
+                }));
+        assertEquals(com.legend.error.ErrorKind.CONNECTION_ERROR, commit.kind(), commit.getMessage());
+        var unsure = new SQLException("ERROR: relation \"t\" does not exist", "42P01");
+        assertTrue(Sessions.closedAfter(unanswering(), unsure), "a driver that cannot say has lost its connection");
+        assertEquals(1, unsure.getSuppressed().length, "its failure to say, kept beside the statement's");
+    }
+
+    /** A connection whose {@code isClosed} fails, as a driver's may for a database access error. */
+    private static Connection unanswering() {
+        return (Connection) java.lang.reflect.Proxy.newProxyInstance(RaiseReadBackTest.class.getClassLoader(),
+                new Class<?>[] {Connection.class}, (proxy, method, args) -> {
+                    throw new SQLException("unreadable: " + method.getName(), "08003");
+                });
+    }
+
     private static final ExecutionPlan.RaiseReadBack MARIADB =
             new ExecutionPlan.RaiseReadBack("SELECT @legend_raise", "SET @legend_raise = NULL");
 

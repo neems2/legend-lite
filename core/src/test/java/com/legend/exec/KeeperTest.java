@@ -406,7 +406,7 @@ class KeeperTest {
     void aCloseFailingUncheckedStopsNeitherTheSweepNorItsThread() throws Exception {
         String url = poolUrl("unchecked-sweep");
         AtomicInteger closes = new AtomicInteger();
-        Keeper.Opener opener = () -> closeFailing(com.legend.testbackend.TestBackends.byDriver().open(), closes);
+        Keeper.Opener opener = () -> failing(com.legend.testbackend.TestBackends.byDriver().open(), "close", closes);
         Keeper.Borrowed one = Keeper.borrow(url, "", List.of(), opener);
         Keeper.Borrowed two = Keeper.borrow(url, "", List.of(), opener);
         one.giveBack(true);
@@ -447,7 +447,7 @@ class KeeperTest {
         Keeper.Opener opener = () -> {
             java.sql.Connection real = com.legend.testbackend.TestBackends.byDriver().open();
             reals.add(real);
-            return closeFailing(real, closes);
+            return failing(real, "close", closes);
         };
         Keeper.Borrowed closing = Keeper.borrow(url, "", List.of(), opener);
         assertThrows(IllegalStateException.class, () -> closing.giveBack(false));
@@ -461,20 +461,39 @@ class KeeperTest {
         assertEquals(2, closes.get());
     }
 
-    /** {@code real}, whose close closes it and then fails unchecked, counted in {@code closes}: a driver's bug. */
-    private static java.sql.Connection closeFailing(java.sql.Connection real, AtomicInteger closes) {
+    /** An idle connection whose alive check fails unchecked (a driver's bug in {@code isValid}) is closed as its place
+     *  is freed: no connection outlives its place, so the pool's count holds (2026-12-20, the audit of PR #410, S3). */
+    @Test
+    void anIdleConnectionWhoseAliveCheckFailsUncheckedIsClosedWithItsPlace() throws Exception {
+        String url = poolUrl("unchecked-alive");
+        AtomicInteger closes = new AtomicInteger();
+        Keeper.Opener opener = () -> failing(com.legend.testbackend.TestBackends.byDriver().open(), "isValid", closes);
+        Keeper.Borrowed idled = Keeper.borrow(url, "", List.of(), opener);
+        idled.giveBack(true);
+        Thread.sleep(600);   // past the half second a connection just given back is lent unasked
+        assertThrows(IllegalStateException.class, () -> Keeper.borrow(url, "", List.of(), opener));
+        assertEquals(0, Keeper.pooled(url), "its place freed");
+        assertEquals(1, closes.get(), "and the connection closed with it");
+    }
+
+    /** {@code real}, whose method {@code failing} runs and then fails unchecked (a driver's bug: a close closes, an
+     *  alive check checks), its closes counted in {@code closes}. */
+    private static java.sql.Connection failing(java.sql.Connection real, String failing, AtomicInteger closes) {
         return (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(KeeperTest.class.getClassLoader(),
                 new Class<?>[] {java.sql.Connection.class}, (proxy, method, args) -> {
-                    if (method.getName().equals("close")) {
-                        real.close();
-                        closes.incrementAndGet();
-                        throw new IllegalStateException("a driver's close failing unchecked");
-                    }
+                    Object answer;
                     try {
-                        return method.invoke(real, args);
+                        answer = method.invoke(real, args);
                     } catch (java.lang.reflect.InvocationTargetException e) {
                         throw e.getCause();
                     }
+                    if (method.getName().equals("close")) {
+                        closes.incrementAndGet();
+                    }
+                    if (method.getName().equals(failing)) {
+                        throw new IllegalStateException("a driver's " + failing + " failing unchecked");
+                    }
+                    return answer;
                 });
     }
 

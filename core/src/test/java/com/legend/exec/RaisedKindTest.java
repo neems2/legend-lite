@@ -124,8 +124,9 @@ class RaisedKindTest {
     /** A connection lost is CONNECTION_ERROR by its SQLSTATE where the driver raises its plain SQLException for it
      *  (PgJDBC's 08006 and 08003), and by the driver's word where the database ended the session with a code of its own
      *  (PostgreSQL's FATAL 57P01): the driver reports its connection closed after it. A failure on a connection the
-     *  driver keeps open is the database's own, whatever its code; a driver that cannot say has lost it (2026-12-20:
-     *  until then each was DATABASE_ERROR, the caller's query blamed). */
+     *  driver keeps open is the database's own, whatever its code (2026-12-20: until then each was DATABASE_ERROR, the
+     *  caller's query blamed). The driver's word as a driver gives it: RaiseReadBackTest, on H2, and
+     *  ServerPoolPostgresTest, on PgJDBC. */
     @Test
     void aConnectionLostIsAConnectionErrorByItsCodeOrByTheDriversWord() {
         var io = RaisedErrors.dataErrorOf(
@@ -135,29 +136,10 @@ class RaisedKindTest {
         assertEquals(ErrorKind.CONNECTION_ERROR, RaisedErrors.dataErrorOf(
                 new java.sql.SQLException("This connection has been closed.", "08003")).kind());
         var fatal = new java.sql.SQLException("FATAL: terminating connection due to administrator command", "57P01");
-        assertEquals(ErrorKind.CONNECTION_ERROR,
-                RaisedErrors.dataErrorOf(fatal, Sessions.closedAfter(connection(() -> true), fatal)).kind());
-        assertEquals(ErrorKind.DATABASE_ERROR,
-                RaisedErrors.dataErrorOf(fatal, Sessions.closedAfter(connection(() -> false), fatal)).kind());
+        assertEquals(ErrorKind.CONNECTION_ERROR, RaisedErrors.dataErrorOf(fatal, true).kind());
+        assertEquals(ErrorKind.DATABASE_ERROR, RaisedErrors.dataErrorOf(fatal, false).kind());
         assertEquals(ErrorKind.DATABASE_ERROR, RaisedErrors.dataErrorOf(
                 new java.sql.SQLException("ERROR: canceling statement due to user request", "57014")).kind());
-        var unsure = new java.sql.SQLException("ERROR: relation \"t\" does not exist", "42P01");
-        assertEquals(ErrorKind.CONNECTION_ERROR, RaisedErrors.dataErrorOf(unsure, Sessions.closedAfter(
-                connection(() -> {
-                    throw new java.sql.SQLException("unreadable", "HY000");
-                }), unsure)).kind());
-        assertEquals(1, unsure.getSuppressed().length, "the driver's failure to say, kept beside the statement's");
-    }
-
-    /** A connection that answers {@code isClosed} by {@code closed}, and nothing else. */
-    private static java.sql.Connection connection(java.util.concurrent.Callable<Boolean> closed) {
-        return (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(RaisedKindTest.class.getClassLoader(),
-                new Class<?>[] {java.sql.Connection.class}, (proxy, method, args) -> {
-                    if (method.getName().equals("isClosed")) {
-                        return closed.call();
-                    }
-                    throw new UnsupportedOperationException(method.getName());
-                });
     }
 
     @Test

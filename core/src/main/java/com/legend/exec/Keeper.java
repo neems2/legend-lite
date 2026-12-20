@@ -901,7 +901,11 @@ final class Keeper {
                         + limits.connections() + ")");
         Idled idle = taken.idle();
         // the place is the request's from here: freed on every way out but a connection lent, so a failure of any kind
-        // (an open's, or an alive check's or a close's that fails unchecked) never keeps it taken (2026-12-20)
+        // (an open's, or an alive check's or a close's that fails unchecked) never keeps it taken; and an idle
+        // connection taken, not lent and not yet closed (its alive check failed unchecked) is closed with it, so no
+        // connection outlives its place and the pool's count holds (2026-12-20; the audit of PR #410, S3). A close that
+        // fails unchecked there replaces the alive check's failure in flight: two of a driver's bugs at once
+        Connection unclosed = idle == null ? null : idle.pooled().connection();
         boolean lent = false;
         try {
             if (idle != null) {
@@ -911,7 +915,8 @@ final class Keeper {
                     lent = true;
                     return new Borrowed(pool, p);
                 }
-                // dead or past its lifetime: closed, and another opened in its place, which is this request's still
+                // dead or past its lifetime: closed, once, and another opened in its place, which is this request's still
+                unclosed = null;
                 closeQuietly(p.connection());
             }
             Connection made = opener.open();
@@ -919,7 +924,11 @@ final class Keeper {
             return new Borrowed(pool, new Pooled(made, System.nanoTime(), limits.lifetime().toNanos()));
         } finally {
             if (!lent) {
-                pool.lost();
+                if (unclosed != null) {
+                    pool.closed(unclosed);
+                } else {
+                    pool.lost();
+                }
             }
         }
     }
