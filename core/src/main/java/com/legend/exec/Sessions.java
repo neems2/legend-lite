@@ -183,8 +183,8 @@ public final class Sessions {
     }
 
     /**
-     * A session read through a library of its database's own, never a JDBC driver (DuckDB's C library, the serving
-     * path's step 8, D16: {@code DuckDbSessions}, its database's own file): it has no JDBC connection --
+     * A session read through a library of its database's own, never a JDBC driver (a database's ADBC driver,
+     * {@code AdbcSessions}, 2026-12-20): it has no JDBC connection --
      * {@link #connection()} refuses by name -- and every act on it is its statements' or its own. Exec reaches such a
      * database through this class alone, naming none.
      */

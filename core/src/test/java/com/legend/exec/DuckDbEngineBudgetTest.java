@@ -3,7 +3,6 @@
 
 package com.legend.exec;
 
-import com.legend.duckdb.DuckDatabase;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.Test;
@@ -30,10 +29,8 @@ class DuckDbEngineBudgetTest {
 
     /** The memory DuckDB says it takes where it is opened with {@code limit} (null: its own default). */
     private static String memoryOf(@com.legend.base.Nullable String limit) throws Exception {
-        DuckDbSessions.library();
-        try (DuckDatabase d = DuckDatabase.memory(limit == null ? java.util.Map.of()
-                : java.util.Map.of("memory_limit", limit));
-                Sessions.Session s = DuckDbSessions.owned(d.connect())) {
+        try (Sessions.Session s = AdbcSessions.alone(DuckDbConnector.database(limit == null ? java.util.Map.of()
+                : java.util.Map.of("memory_limit", limit)), DuckDbRoute.INSTANCE, null)) {
             return setting(s, "memory_limit");
         }
     }

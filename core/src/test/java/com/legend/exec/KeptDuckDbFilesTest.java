@@ -3,8 +3,6 @@
 
 package com.legend.exec;
 
-import com.legend.duckdb.DuckDatabase;
-import com.legend.duckdb.DuckException;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.AfterEach;
@@ -53,7 +51,7 @@ class KeptDuckDbFilesTest {
         return f;
     }
 
-    /** The file by its path: DuckDB is read through its C library, by no JDBC URL (the serving path's phase 6). */
+    /** The file by its path: DuckDB is read through ADBC, by no JDBC URL. */
     private static Sessions.Opening.Url url(Path f) {
         return new Sessions.Opening.Url(f.toString());
     }
@@ -82,11 +80,10 @@ class KeptDuckDbFilesTest {
 
     /** Whether an opening in no mode of the kept file's (DuckDB's default) is refused: the file is held. */
     private static boolean held(Path f) {
-        DuckDbSessions.library();
-        try (DuckDatabase d = DuckDatabase.file(f.toString(), java.util.Map.of())) {
+        try (Sessions.Session s = DuckDbTestSessions.file(f.toString())) {
             return false;
-        } catch (DuckException refused) {
-            assertTrue(String.valueOf(refused.getMessage()).contains("different configuration"), refused.getMessage());
+        } catch (com.legend.error.DataError refused) {
+            assertTrue(String.valueOf(refused.getMessage()).contains("is open in this process"), refused.getMessage());
             return true;
         }
     }

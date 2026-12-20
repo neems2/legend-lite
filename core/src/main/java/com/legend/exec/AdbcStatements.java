@@ -3,12 +3,13 @@
 
 package com.legend.exec;
 
-import com.legend.duckdb.Duck;
-import com.legend.duckdb.DuckChunk;
-import com.legend.duckdb.DuckConnection;
-import com.legend.duckdb.DuckException;
-import com.legend.duckdb.DuckResult;
-import com.legend.duckdb.DuckStatement;
+import com.legend.adbc.AdbcConnection;
+import com.legend.adbc.AdbcException;
+import com.legend.adbc.AdbcResult;
+import com.legend.adbc.AdbcStatement;
+import com.legend.adbc.ArrowChunk;
+import com.legend.adbc.ArrowField;
+import com.legend.adbc.ArrowValue;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.executionplan.PlannedSql;
 
@@ -21,17 +22,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A DuckDB session's {@link Statements}, read through DuckDB's C library ({@code //duckdb}; the serving path's phase
- * 6, ruling D16: docs/records/serving-path-2026-12-14/PLAN.md 6.2): {@link JdbcStatements}' acts, rule for rule, over
- * the binding's connection -- the statement prepared, each slot bound as the slot says, and its rows read into the
- * batch by the plan's columns ({@link DuckDbDecode}) -- with two differences the binding makes: a query's rows are
- * STREAMED, a chunk at a time as DuckDB produces them, so an answer is never held whole (DuckDB's JDBC driver built it
- * whole in native memory), and a failure DuckDB meets after the first chunk ends the read with it; and a stop
- * interrupts the connection ({@code duckdb_interrupt}), DuckDB's cancel.
+ * THE STATEMENTS OF A SESSION READ THROUGH ADBC, for any database (2026-12-20): {@link JdbcStatements}' acts, rule for
+ * rule, over an ADBC connection ({@code //adbc}) -- each slot bound as the slot says, as an Arrow value, and the rows read
+ * into the batch by the plan's columns ({@link ArrowDecode}) -- with two differences the route makes: a query's rows are
+ * STREAMED, a chunk at a time as the driver hands them, so an answer is held no larger than the driver's chunk, and a
+ * failure the database meets after the first chunk ends the read with it; and a stop cancels the statement. What one
+ * database adds is its {@link AdbcRoute}: no class here names one.
  */
-final class DuckDbStatements implements Statements {
+final class AdbcStatements implements Statements {
 
-    private final DuckConnection c;
+    private final AdbcConnection c;
+    private final AdbcRoute route;
     /** The session's state (its memo of the session statements run, cleared by a rollback: D66), the owning
      *  session's. */
     private final SessionState state;
@@ -40,8 +41,9 @@ final class DuckDbStatements implements Statements {
     /** The connector of the target's database, known once {@link #check} has checked it; null before. */
     private @com.legend.base.Nullable DatabaseConnector declared;
 
-    DuckDbStatements(DuckConnection c, SessionState state) {
+    AdbcStatements(AdbcConnection c, AdbcRoute route, SessionState state) {
         this.c = c;
+        this.route = route;
         this.state = state;
     }
 
@@ -52,18 +54,18 @@ final class DuckDbStatements implements Statements {
         state.refuseIfRaiseHeld();
     }
 
-    /** A failed statement's error, a token it raised read through {@code sites} (DuckDB holds no raise in its session:
-     *  its errors carry their text), the turn rolled back first where one is open. */
-    private com.legend.error.DataError failed(DuckException e, List<ExecutionPlan.Site> sites) {
+    /** A failed statement's error, a token it raised read through {@code sites}, the turn rolled back first where
+     *  one is open. */
+    private com.legend.error.DataError failed(AdbcException e, List<ExecutionPlan.Site> sites) {
         return turned(RaisedErrors.dataError(String.valueOf(e.getMessage()), e, sites));
     }
 
-    private com.legend.error.DataError failed(DuckException e) {
+    private com.legend.error.DataError failed(AdbcException e) {
         return failed(e, List.of());
     }
 
-    /** {@code failure}, the turn rolled back first: DuckDB aborts a transaction on a failed statement and refuses
-     *  every statement after it until a rollback ({@code JdbcStatements.turned}'s rule). */
+    /** {@code failure}, the turn rolled back first where the database aborts a transaction on a failed
+     *  statement and refuses every statement after it until a rollback ({@code JdbcStatements.turned}'s rule). */
     private com.legend.error.DataError turned(com.legend.error.DataError failure) {
         if (state.inTurn()) {
             if (declared == null) {
@@ -74,7 +76,7 @@ final class DuckDbStatements implements Statements {
                 state.rolledBack();
                 try {
                     c.rollback();
-                } catch (DuckException rollback) {
+                } catch (AdbcException rollback) {
                     failure.addSuppressed(rollback);
                 }
             }
@@ -84,7 +86,7 @@ final class DuckDbStatements implements Statements {
 
     /** {@code failure}, a statement binding a {@code data:} payload, told under the payload's label
      *  ({@code JdbcStatements.naming}'s rule). */
-    private static com.legend.error.DataError naming(DuckException e, com.legend.error.DataError failure,
+    private static com.legend.error.DataError naming(AdbcException e, com.legend.error.DataError failure,
             List<ExecutionPlan.Slot> slots) {
         if (failure.getCause() instanceof RaisedErrors.Raised) {
             return failure;
@@ -111,13 +113,12 @@ final class DuckDbStatements implements Statements {
     @Override
     public void check(ExecutionPlan.Target target) {
         act();   // THE WALL's rule 3, per act
-        Sessions.checkProduct(DuckDbConnector.INSTANCE.jdbcProduct(), target.database().type());
+        Sessions.checkProduct(route.connector().jdbcProduct(), target.database().type());
         declared = Connectors.of(target.database().type());
         driver = declared.decoding();
-        // DuckDB's errors carry their raise's text: a target that declares a read-back of one is a planner defect
         if (target.raiseReadBack() != null) {
-            throw new IllegalStateException("a DuckDB target declares an error read-back: its errors carry their"
-                    + " text, and none is read back");
+            throw new com.legend.error.NotImplementedException("a target on " + target.database().type() + " declares an"
+                    + " error read-back, which its route through ADBC does not read");
         }
         ExecutionPlan.DatabaseSettings settings = target.settings();
         if (declared.takesSettings() != (settings != null)) {
@@ -127,7 +128,8 @@ final class DuckDbStatements implements Statements {
                     + ": never run on other semantics");
         }
         if (settings != null && !settings.theDatabasesOwn() && !state.holdsSettings(settings)) {
-            throw new IllegalStateException("a DuckDB target declares settings to read back: DuckDB takes none");
+            throw new com.legend.error.NotImplementedException("a target on " + target.database().type() + " declares"
+                    + " settings to read back, which its route through ADBC does not read");
         }
     }
 
@@ -135,8 +137,18 @@ final class DuckDbStatements implements Statements {
     public boolean execute(PlannedSql statement) {
         act();
         try {
-            return send(statement, Bind.NOTHING, Send.EXECUTE, r -> r.answersRows());
-        } catch (DuckException e) {
+            return send(statement, List.of(), st -> {
+                try (AdbcResult answer = st.query()) {
+                    // read to its end: a database runs no further than it is read, and a failure may come there
+                    com.legend.base.RunControl control = com.legend.base.RunScope.control();
+                    for (ArrowChunk next; (next = answer.next()) != null; ) {
+                        next.close();
+                        control.check();
+                    }
+                    return route.answersRows(answer.fields());
+                }
+            });
+        } catch (AdbcException e) {
             throw failed(e, statement.sites());
         }
     }
@@ -146,8 +158,8 @@ final class DuckDbStatements implements Statements {
             throws IOException {
         act();
         try {
-            return send(statement, st -> bindAll(st, slots, values), Send.EXECUTE, DuckResult::rowsChanged);
-        } catch (DuckException e) {
+            return send(statement, bound(slots, values), route::change);
+        } catch (AdbcException e) {
             throw naming(e, failed(e, statement.sites()), slots);
         }
     }
@@ -156,14 +168,12 @@ final class DuckDbStatements implements Statements {
     public List<Reported> columns(PlannedSql statement) {
         act();
         try {
-            return send(statement, Bind.NOTHING, Send.EXECUTE, r -> {
-                List<Reported> out = new ArrayList<>();
-                for (DuckResult.Column column : rowsOf(r).columns()) {
-                    out.add(DuckDbDecode.reported(column));
+            return send(statement, List.of(), st -> {
+                try (AdbcResult answer = rowsOf(st)) {
+                    return answer.fields().stream().map(route::reported).toList();
                 }
-                return out;
             });
-        } catch (DuckException e) {
+        } catch (AdbcException e) {
             throw failed(e, statement.sites());
         }
     }
@@ -172,8 +182,8 @@ final class DuckDbStatements implements Statements {
     public List<Reported> describe(PlannedSql statement) {
         act();
         try {
-            return this.<List<Reported>, RuntimeException>send(statement, Bind.NOTHING, Send.DESCRIBE, null);
-        } catch (DuckException e) {
+            return send(statement, List.of(), st -> st.describe().stream().map(route::reported).toList());
+        } catch (AdbcException e) {
             throw failed(e, statement.sites());
         }
     }
@@ -183,12 +193,14 @@ final class DuckDbStatements implements Statements {
         act();
         try {
             com.legend.diagnostics.Census.inc(com.legend.diagnostics.Census.Key.SQL_ROUND_TRIPS);
-            send(statement, st -> {
-                if (st.parameterCount() == 1) {
-                    st.bindText(1, path);
+            send(statement, List.of(), st -> {
+                if (st.parameters().size() == 1) {
+                    st.bind(List.of(text(path)));
                 }
-            }, Send.EXECUTE, DuckResult::answersRows);
-        } catch (DuckException e) {
+                com.legend.base.RunScope.control().check();
+                return st.update();
+            });
+        } catch (AdbcException e) {
             throw failed(e, statement.sites());
         }
     }
@@ -202,13 +214,13 @@ final class DuckDbStatements implements Statements {
     /** {@code work} in one transaction of {@code c} ({@code Sessions.inTransaction}'s rule): auto-commit off, the
      *  work's statements committed together, rolled back on any failure, auto-commit restored either way; a
      *  transaction the caller holds (auto-commit off) joined, neither committed nor rolled back here. */
-    static <T> T inTransaction(DuckConnection c, SessionState state, java.util.function.Supplier<T> work) {
+    static <T> T inTransaction(AdbcConnection c, SessionState state, java.util.function.Supplier<T> work) {
         if (!c.autoCommit()) {
             return work.get();
         }
         try {
             c.setAutoCommit(false);
-        } catch (DuckException e) {
+        } catch (AdbcException e) {
             throw RaisedErrors.dataError(String.valueOf(e.getMessage()), e, List.of());
         }
         T out;
@@ -219,7 +231,7 @@ final class DuckDbStatements implements Statements {
         } catch (RuntimeException | Error failure) {
             unwind(c, state, failure);
             throw failure;
-        } catch (DuckException e) {
+        } catch (AdbcException e) {
             com.legend.error.DataError failure = RaisedErrors.dataError(String.valueOf(e.getMessage()), e, List.of());
             unwind(c, state, failure);
             throw failure;
@@ -228,7 +240,7 @@ final class DuckDbStatements implements Statements {
         }
         try {
             c.setAutoCommit(true);
-        } catch (DuckException e) {
+        } catch (AdbcException e) {
             throw RaisedErrors.dataError(String.valueOf(e.getMessage()), e, List.of());
         }
         return out;
@@ -236,16 +248,16 @@ final class DuckDbStatements implements Statements {
 
     /** The transaction rolled back and auto-commit restored after {@code failure}, a failure of either suppressed
      *  into it. */
-    private static void unwind(DuckConnection c, SessionState state, Throwable failure) {
+    private static void unwind(AdbcConnection c, SessionState state, Throwable failure) {
         state.rolledBack();
         try {
             c.rollback();
-        } catch (DuckException e) {
+        } catch (AdbcException e) {
             failure.addSuppressed(e);
         }
         try {
             c.setAutoCommit(true);
-        } catch (DuckException e) {
+        } catch (AdbcException e) {
             failure.addSuppressed(e);
         }
     }
@@ -261,26 +273,27 @@ final class DuckDbStatements implements Statements {
             Rows rows) throws IOException {
         act();
         try {
-            send(statement, st -> bindAll(st, slots, values), Send.STREAM, r -> {
-                DuckResult answer = rowsOf(r);
-                com.legend.base.RunControl control = com.legend.base.RunScope.control();
-                for (DuckChunk next; (next = answer.next()) != null; ) {
-                    try (DuckChunk chunk = next) {
-                        DuckDbDecode.Node first = new DuckDbDecode.Node(chunk.vector(0), answer.columns().get(0).type());
-                        for (int row = 0; row < chunk.size(); row++) {
-                            control.check();   // a stopped run reads no further row (the serving path's step 3)
-                            rows.row(DuckDbDecode.text(first, row));
+            send(statement, bound(slots, values), st -> {
+                try (AdbcResult answer = rowsOf(st)) {
+                    com.legend.base.RunControl control = com.legend.base.RunScope.control();
+                    for (ArrowChunk next; (next = answer.next()) != null; ) {
+                        try (ArrowChunk chunk = next) {
+                            ArrowDecode.Node first = new ArrowDecode.Node(chunk.column(0), route);
+                            for (int row = 0; row < chunk.size(); row++) {
+                                control.check();   // a stopped run reads no further row (the serving path's step 3)
+                                rows.row(ArrowDecode.text(first, row));
+                            }
                         }
                     }
                 }
                 return Boolean.TRUE;
             });
-        } catch (DuckException e) {
+        } catch (AdbcException e) {
             throw naming(e, failed(e, statement.sites()), slots);
         }
     }
 
-    /** {@inheritDoc} Each chunk's rows read into a batch by the plan's columns ({@link DuckDbDecode.Reader}: a
+    /** {@inheritDoc} Each chunk's rows read into a batch by the plan's columns ({@link ArrowDecode.Reader}: a
      *  column's vector copied whole into its buffer), the i-th column from the i-th result column; a statement
      *  answering another number of columns than the plan declares is refused by name before a row is read. */
     @Override
@@ -302,7 +315,7 @@ final class DuckDbStatements implements Statements {
                 read = new ArrayList<>(columns.size());
                 int at = 0;   // the physical column (a tagged column answers its slots beside it)
                 for (ExecutionPlan.Column col : columns) {
-                    read.add(WireTypes.decodedAs(col, DuckDbDecode.reported(answered.get(at))));
+                    read.add(WireTypes.decodedAs(col, route.reported(answered.get(at))));
                     at += com.legend.result.RowDecode.physicalColumns(List.of(col));
                 }
             }
@@ -317,8 +330,8 @@ final class DuckDbStatements implements Statements {
             throws IOException {
         typed(statement, slots, values, capacity, batches, answered -> {
             List<ExecutionPlan.Column> reported = new ArrayList<>();
-            for (DuckResult.Column column : answered) {
-                reported.add(WireTypes.column(DuckDbDecode.reported(column)));
+            for (ArrowField column : answered) {
+                reported.add(WireTypes.column(route.reported(column)));
             }
             columns.columns(reported);
             return new Read(reported, reported);
@@ -331,11 +344,11 @@ final class DuckDbStatements implements Statements {
     /** A typed read's columns, decided from the columns the statement answers, once it has. */
     @FunctionalInterface
     private interface Columns {
-        Read of(List<DuckResult.Column> answered) throws IOException;
+        Read of(List<ArrowField> answered) throws IOException;
     }
 
     /** The one typed read ({@code JdbcStatements.typed}'s rule): the statement sent, its columns decided by
-     *  {@code columns}, then every chunk DuckDB hands read into batches of up to {@code capacity} rows, each handed
+     *  {@code columns}, then every chunk the driver hands read into batches of up to {@code capacity} rows, each handed
      *  on before the next chunk is asked for; an answer of no rows is one batch of none, which says how its columns
      *  are held (a timestamp column's unit: ruling D20). */
     private void typed(PlannedSql statement, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
@@ -346,24 +359,26 @@ final class DuckDbStatements implements Statements {
             throw new IllegalArgumentException("a batch holds at least one row: capacity " + capacity);
         }
         try {
-            send(statement, st -> bindAll(st, slots, values), Send.STREAM, r -> {
-                DuckResult answer = rowsOf(r);
-                List<DuckResult.Column> answered = answer.columns();
-                Read read = columns.of(answered);
-                DuckDbDecode.Reader reader = new DuckDbDecode.Reader(read.held(), read.decodedBy(), answered, driver);
-                com.legend.base.RunControl control = com.legend.base.RunScope.control();
-                long handed = 0;
-                for (DuckChunk next; (next = answer.next()) != null; ) {
-                    try (DuckChunk chunk = next) {
-                        handed += reader.batches(chunk, capacity, batches, control);
+            send(statement, bound(slots, values), st -> {
+                try (AdbcResult answer = rowsOf(st)) {
+                    List<ArrowField> answered = answer.fields();
+                    Read read = columns.of(answered);
+                    ArrowDecode.Reader reader = new ArrowDecode.Reader(read.held(), read.decodedBy(), answered, driver,
+                            route);
+                    com.legend.base.RunControl control = com.legend.base.RunScope.control();
+                    long handed = 0;
+                    for (ArrowChunk next; (next = answer.next()) != null; ) {
+                        try (ArrowChunk chunk = next) {
+                            handed += reader.batches(chunk, capacity, batches, control);
+                        }
                     }
-                }
-                if (handed == 0) {
-                    batches.batch(reader.empty());
+                    if (handed == 0) {
+                        batches.batch(reader.empty());
+                    }
                 }
                 return Boolean.TRUE;
             });
-        } catch (DuckException e) {
+        } catch (AdbcException e) {
             throw naming(e, failed(e, statement.sites()), slots);
         }
     }
@@ -378,7 +393,8 @@ final class DuckDbStatements implements Statements {
         return d;
     }
 
-    /** {@inheritDoc} DuckDB's own transaction (DuckDB keeps no other isolation: a snapshot is its transaction's):
+    /** {@inheritDoc} The database's own transaction, the one isolation this route asks for so far (a plan for a
+     *  database whose snapshot is another's level is refused by name):
      *  auto-commit off for the work, committed after it, rolled back if it fails, auto-commit set back. A
      *  transaction a caller holds is joined as it is, and is the snapshot then. */
     @Override
@@ -389,12 +405,12 @@ final class DuckDbStatements implements Statements {
             return;
         }
         if (snapshot != ExecutionPlan.Keyed.Snapshot.TRANSACTION) {
-            throw new IllegalStateException("a DuckDB snapshot at " + snapshot + ": DuckDB's snapshot is its"
-                    + " transaction's (TRANSACTION), and a plan for it asks no other");
+            throw new com.legend.error.NotImplementedException("a snapshot at " + snapshot + " on "
+                    + route.connector().type() + ": its route through ADBC sets no isolation level");
         }
         try {
             c.setAutoCommit(false);
-        } catch (DuckException e) {
+        } catch (AdbcException e) {
             throw failed(e);
         }
         state.ownTransactionBegan();
@@ -405,22 +421,22 @@ final class DuckDbStatements implements Statements {
             } catch (IOException | RuntimeException | Error e) {
                 try {
                     restore(true);
-                } catch (DuckException restore) {
+                } catch (AdbcException restore) {
                     e.addSuppressed(restore);
                 }
                 throw e;
-            } catch (DuckException e) {
+            } catch (AdbcException e) {
                 RuntimeException failure = failed(e);
                 try {
                     restore(true);
-                } catch (DuckException restore) {
+                } catch (AdbcException restore) {
                     failure.addSuppressed(restore);
                 }
                 throw failure;
             }
             try {
                 restore(false);
-            } catch (DuckException e) {
+            } catch (AdbcException e) {
                 throw failed(e);
             }
         } finally {
@@ -429,7 +445,7 @@ final class DuckDbStatements implements Statements {
     }
 
     /** The connection set back after a snapshot: rolled back first when the work failed, auto-commit on again. */
-    private void restore(boolean rollback) throws DuckException {
+    private void restore(boolean rollback) throws AdbcException {
         if (rollback) {
             state.rolledBack();
             c.rollback();
@@ -437,76 +453,59 @@ final class DuckDbStatements implements Statements {
         c.setAutoCommit(true);
     }
 
-    /** How {@link #send} runs a statement: its answer whole (a count, whether it answered rows), streamed a chunk at
-     *  a time (a query's rows), or only described (prepared, never run). */
-    private enum Send { EXECUTE, STREAM, DESCRIBE }
-
-    /** A prepared statement's slots bound: binds only, nothing sent. */
+    /** What an act does with its statement, its text set and its parameters bound. */
     @FunctionalInterface
-    private interface Bind {
-        void bind(DuckStatement st) throws DuckException;
-
-        /** Binds nothing. */
-        Bind NOTHING = st -> { };
-    }
-
-    /** What an act reads of a statement's answer while it is open. */
-    @FunctionalInterface
-    private interface Answer<T, X extends Exception> {
-        T of(DuckResult answer) throws DuckException, X;
+    private interface Act<T, X extends Exception> {
+        T of(AdbcStatement st) throws AdbcException, X;
     }
 
     /**
-     * THE ONE PLACE A DUCKDB SESSION IS SENT A STATEMENT ({@code JdbcStatements.send}'s rule): the plan's statement as
-     * the plan holds it ({@link PlannedSql}), prepared (a script's statements before its last run as it is prepared,
-     * as DuckDB's JDBC driver ran one), bound by {@code bind}, run as {@code how} says and its answer read by
-     * {@code answer} while it is open. Watched by the run's control while it is open: a stop interrupts the connection,
-     * which only signals DuckDB, and nothing else; a stopped run sends nothing further, and a stop that came while the
-     * statement was prepared and bound is read just before it runs. A description ({@link Send#DESCRIBE}) answers the
-     * prepared statement's columns, {@code answer} unread.
+     * THE ONE PLACE A SESSION THROUGH ADBC IS SENT A STATEMENT ({@code JdbcStatements.send}'s rule): the plan's statement as
+     * the plan holds it ({@link PlannedSql}), its parameters bound, run and its answer read by {@code act} while it is
+     * open. Watched by the run's control while it is: a stop cancels the statement, which only signals the driver, and
+     * nothing else; a stopped run sends nothing further, and a stop that came while the statement was prepared and
+     * bound is read just before it runs.
      */
-    @SuppressWarnings("unchecked")
-    private <T, X extends Exception> T send(PlannedSql statement, Bind bind, Send how,
-            @com.legend.base.Nullable Answer<T, X> answer) throws DuckException, X {
+    private <T, X extends Exception> T send(PlannedSql statement, List<ArrowValue> values, Act<T, X> act)
+            throws AdbcException, X {
         com.legend.base.RunControl control = com.legend.base.RunScope.control();
-        try (var watched = control.watch(c::interrupt); DuckStatement st = c.prepare(statement.text())) {
-            if (how == Send.DESCRIBE) {
-                List<Reported> out = new ArrayList<>();
-                for (DuckResult.Column column : st.columns()) {
-                    out.add(DuckDbDecode.reported(column));
-                }
-                return (T) out;
+        try (AdbcStatement st = c.statement(); var watched = control.watch(st::cancel)) {
+            st.sql(statement.text());
+            if (!values.isEmpty()) {
+                st.bind(values);
             }
-            bind.bind(st);
             control.check();   // a stop that came while the statement was prepared and bound: it is not run
-            try (DuckResult result = how == Send.STREAM ? st.stream() : st.execute()) {
-                return java.util.Objects.requireNonNull(answer).of(result);
-            }
+            return act.of(st);
         }
     }
 
     /** A query's answer; a statement that answered no rows is refused by name, as JDBC's {@code executeQuery}
      *  refuses it. */
-    private static DuckResult rowsOf(DuckResult r) throws DuckException {
-        if (!r.answersRows()) {
-            throw new DuckException(0, "the statement answered no rows, and a query's rows were asked for");
+    private AdbcResult rowsOf(AdbcStatement st) throws AdbcException {
+        AdbcResult answer = st.query();
+        if (!route.answersRows(answer.fields())) {
+            answer.close();
+            throw new com.legend.error.DataError("the statement answered no rows, and a query's rows were asked for");
         }
-        return r;
+        return answer;
     }
 
-    /** Every slot bound to its value, in order. */
-    private void bindAll(DuckStatement st, List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values)
-            throws DuckException {
+    /** Every slot's value as Arrow binds it, in order. */
+    private static List<ArrowValue> bound(List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values) {
+        List<ArrowValue> out = new ArrayList<>(slots.size());
         for (int i = 0; i < slots.size(); i++) {
-            bind(st, i + 1, slots.get(i), values.get(i));
+            out.add(bound(i + 1, slots.get(i), values.get(i)));
         }
+        return out;
     }
 
-    /** Slot {@code index} bound to its parameter's checked value, as the slot says ({@code JdbcStatements.bind}'s
-     *  rules, each value bound as DuckDB's JDBC driver's {@code setObject} bound it). */
-    private void bind(DuckStatement st, int index, ExecutionPlan.Slot slot, PlanParameters.Checked value)
-            throws DuckException {
-        switch (slot.binding()) {
+    private static ArrowValue text(String text) {
+        return new ArrowValue.One(ArrowValue.Type.TEXT, text);
+    }
+
+    /** Slot {@code index}'s parameter's checked value, as the slot says ({@code JdbcStatements.bind}'s rules). */
+    private static ArrowValue bound(int index, ExecutionPlan.Slot slot, PlanParameters.Checked value) {
+        return switch (slot.binding()) {
             case ExecutionPlan.Binding.Array array -> {
                 List<Object> items = switch (value) {
                     case PlanParameters.Many many -> many.values();
@@ -524,105 +523,94 @@ final class DuckDbStatements implements Statements {
                         }
                     }
                 }
-                bindList(st, index, slot, array.elementSqlType(), items);
+                yield list(slot, array.elementSqlType(), items);
             }
-            case ExecutionPlan.Binding.One one -> {
-                switch (value) {
-                    case PlanParameters.One v -> {
-                        ExecutionPlan.AsText asText = one.asText();
-                        if (asText != null && v.value() instanceof LocalDateTime t) {
-                            st.bindText(index, PlanRunner.dateTimeText(t));
-                        } else if (asText != null && v.value() instanceof LocalDate d) {
-                            st.bindText(index, d.toString());
-                        } else if (asText != null) {
-                            throw new IllegalStateException("slot " + index + " of '" + slot.parameter() + "' binds a"
-                                    + " date or a date-time as its text, given a " + v.value().getClass().getSimpleName());
-                        } else {
-                            bindOne(st, index, slot, v.value());
-                        }
+            case ExecutionPlan.Binding.One one -> switch (value) {
+                case PlanParameters.One v -> {
+                    ExecutionPlan.AsText asText = one.asText();
+                    if (asText == null) {
+                        yield one(index, slot, v.value());
                     }
-                    case PlanParameters.None none -> {
-                        JdbcStatements.nullType(one, slot);   // the plan's null type checked, as every session does
-                        st.bindNull(index);
-                    }
-                    case PlanParameters.Many many -> throw new IllegalStateException("slot " + index + " binds one"
-                            + " value of '" + slot.parameter() + "', given a list");
+                    yield text(switch (v.value()) {
+                        case LocalDateTime t -> PlanRunner.dateTimeText(t);
+                        case LocalDate d -> d.toString();
+                        default -> throw new IllegalStateException("slot " + index + " of '" + slot.parameter()
+                                + "' binds a date or a date-time as its text, given a "
+                                + v.value().getClass().getSimpleName());
+                    });
                 }
-            }
-            case ExecutionPlan.Binding.Key key -> {
-                if (!(value instanceof PlanParameters.One one && one.value() instanceof String text)) {
-                    throw new IllegalStateException("slot " + index + " binds a key's cell given no key's text");
+                case PlanParameters.None none -> {
+                    JdbcStatements.nullType(one, slot);   // the plan's null type checked, as every session does
+                    yield new ArrowValue.None();
                 }
-                st.bindText(index, text);
-            }
-            case ExecutionPlan.Binding.Payload payload -> {
-                if (!(value instanceof PlanParameters.One one && one.value() instanceof String text)) {
-                    throw new IllegalStateException("slot " + index + " binds the payload " + payload.digest()
-                            + " given no text");
-                }
-                st.bindText(index, text);
-            }
-            case ExecutionPlan.Binding.Source src -> {
-                if (!(value instanceof PlanParameters.One one && one.value() instanceof String path)) {
-                    throw new IllegalStateException("slot " + index + " reads the source '" + src.location()
-                            + "' given no admitted path");
-                }
-                st.bindText(index, path);
-            }
-        }
+                case PlanParameters.Many many -> throw new IllegalStateException("slot " + index + " binds one"
+                        + " value of '" + slot.parameter() + "', given a list");
+            };
+            case ExecutionPlan.Binding.Key key -> text(textOf(value, () -> "slot " + index + " binds a key's cell given"
+                    + " no key's text"));
+            case ExecutionPlan.Binding.Payload payload -> text(textOf(value, () -> "slot " + index
+                    + " binds the payload " + payload.digest() + " given no text"));
+            case ExecutionPlan.Binding.Source src -> text(textOf(value, () -> "slot " + index + " reads the source '"
+                    + src.location() + "' given no admitted path"));
+        };
     }
 
-    /** One value, of the kinds a plan's parameter carries ({@link PlanParameters}): an Integer a BIGINT, a Float a
-     *  DOUBLE, a Decimal the DECIMAL of its own digits, a Boolean, a String a VARCHAR, a date a DATE and a date-time a
-     *  TIMESTAMP (to the microsecond, DuckDB's). Anything else is refused by name. */
-    private static void bindOne(DuckStatement st, int index, ExecutionPlan.Slot slot, Object v) throws DuckException {
-        switch (v) {
-            case Long l -> st.bindLong(index, l);
-            case Double d -> st.bindDouble(index, d);
-            case BigDecimal d -> st.bindDecimal(index, d);
-            case Boolean b -> st.bindBoolean(index, b);
-            case String s -> st.bindText(index, s);
-            case LocalDate d -> st.bindDate(index, Math.toIntExact(d.toEpochDay()));
-            case LocalDateTime t -> st.bindTimestamp(index, micros(t));
+    private static String textOf(PlanParameters.Checked value, java.util.function.Supplier<String> refusal) {
+        if (value instanceof PlanParameters.One one && one.value() instanceof String text) {
+            return text;
+        }
+        throw new IllegalStateException(refusal.get());
+    }
+
+    /** One value, of the kinds a plan's parameter carries ({@link PlanParameters}), as the Arrow type of its kind: an
+     *  Integer 64 bits, a Float a double, a Decimal its own digits, a date its days and a date-time its microseconds.
+     *  Anything else is refused by name. */
+    private static ArrowValue one(int index, ExecutionPlan.Slot slot, Object v) {
+        return switch (v) {
+            case Long l -> new ArrowValue.One(ArrowValue.Type.INT64, l);
+            case Double d -> new ArrowValue.One(ArrowValue.Type.FLOAT64, d);
+            case BigDecimal d -> new ArrowValue.One(ArrowValue.Type.DECIMAL, d);
+            case Boolean b -> new ArrowValue.One(ArrowValue.Type.BOOLEAN, b);
+            case String s -> text(s);
+            case LocalDate d -> new ArrowValue.One(ArrowValue.Type.DATE, Math.toIntExact(d.toEpochDay()));
+            case LocalDateTime t -> new ArrowValue.One(ArrowValue.Type.TIMESTAMP, micros(t));
             default -> throw new IllegalStateException("slot " + index + " of '" + slot.parameter() + "' is given a "
                     + v.getClass().getSimpleName() + ", which no plan's parameter carries");
-        }
+        };
     }
 
-    /** A list's elements bound as one LIST of the element type the plan names ({@code elementSqlType}, the SQL
-     *  vocabulary's scalar), each as its kind is held: an integer's a BIGINT, a text's a VARCHAR, a date's a DATE, a
-     *  date-time's a TIMESTAMP. An element type no plan binds a list of on DuckDB is refused by name. */
-    private static void bindList(DuckStatement st, int index, ExecutionPlan.Slot slot, String elementSqlType,
-            List<Object> items) throws DuckException {
-        int element = switch (elementSqlType) {
-            case "BIGINT", "INTEGER", "HUGEINT" -> Duck.BIGINT;
-            case "DOUBLE" -> Duck.DOUBLE;
-            case "BOOLEAN" -> Duck.BOOLEAN;
-            case "VARCHAR", "JSON" -> Duck.VARCHAR;
-            case "DATE" -> Duck.DATE;
-            case "TIMESTAMP" -> Duck.TIMESTAMP;
+    /** A list's elements as one list of the element type the plan names ({@code elementSqlType}, the SQL vocabulary's
+     *  scalar). An element type no plan binds a list of is refused by name. */
+    private static ArrowValue list(ExecutionPlan.Slot slot, String elementSqlType, List<Object> items) {
+        ArrowValue.Type element = switch (elementSqlType) {
+            case "BIGINT", "INTEGER", "HUGEINT" -> ArrowValue.Type.INT64;
+            case "DOUBLE" -> ArrowValue.Type.FLOAT64;
+            case "BOOLEAN" -> ArrowValue.Type.BOOLEAN;
+            case "VARCHAR", "JSON" -> ArrowValue.Type.TEXT;
+            case "DATE" -> ArrowValue.Type.DATE;
+            case "TIMESTAMP" -> ArrowValue.Type.TIMESTAMP;
             default -> throw new IllegalStateException("the list parameter '" + slot.parameter() + "' is a list of "
-                    + elementSqlType + ", which DuckDB's session binds no list of");
+                    + elementSqlType + ", which a session through ADBC binds no list of");
         };
         List<Object> held = new ArrayList<>(items.size());
         for (Object item : items) {
             held.add(switch (item) {
-                case Long l when element == Duck.BIGINT -> l;
-                case Double d when element == Duck.DOUBLE -> d;
-                case Boolean b when element == Duck.BOOLEAN -> b;
-                case String s when element == Duck.VARCHAR -> s;
-                case LocalDate d when element == Duck.DATE -> Math.toIntExact(d.toEpochDay());
-                case LocalDateTime t when element == Duck.TIMESTAMP -> micros(t);
-                case LocalDate d when element == Duck.TIMESTAMP -> micros(d.atStartOfDay());
+                case Long l when element == ArrowValue.Type.INT64 -> l;
+                case Double d when element == ArrowValue.Type.FLOAT64 -> d;
+                case Boolean b when element == ArrowValue.Type.BOOLEAN -> b;
+                case String s when element == ArrowValue.Type.TEXT -> s;
+                case LocalDate d when element == ArrowValue.Type.DATE -> Math.toIntExact(d.toEpochDay());
+                case LocalDateTime t when element == ArrowValue.Type.TIMESTAMP -> micros(t);
+                case LocalDate d when element == ArrowValue.Type.TIMESTAMP -> micros(d.atStartOfDay());
                 default -> throw new IllegalStateException("the list parameter '" + slot.parameter() + "' of "
                         + elementSqlType + " holds a " + item.getClass().getSimpleName()
                         + ", which is not bound as one");
             });
         }
-        st.bindList(index, element, held);
+        return new ArrowValue.Many(element, held);
     }
 
-    /** A date-time's microseconds since 1970-01-01 00:00, a finer digit cut (DuckDB keeps six). */
+    /** A date-time's microseconds since 1970-01-01 00:00, a finer digit cut. */
     private static long micros(LocalDateTime t) {
         long seconds = t.toEpochSecond(ZoneOffset.UTC);
         return Math.addExact(Math.multiplyExact(seconds, 1_000_000L), t.getNano() / 1_000L);

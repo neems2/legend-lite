@@ -42,7 +42,9 @@ public record ArrowField(String name, String format, Kind kind, int width, int p
         NULL, BOOLEAN, INTEGER, UNSIGNED, FLOAT, DECIMAL, TEXT, BINARY, FIXED_BINARY, DATE, DATE_MILLIS, TIME,
         TIMESTAMP, DURATION, INTERVAL_MONTHS, INTERVAL_DAYS_MILLIS, INTERVAL_MONTHS_DAYS_NANOS, LIST, FIXED_LIST,
         STRUCT, MAP,
-        /** A type this binding reads no cell of (a union, a run-end-encoded column, a view): named, never guessed. */
+        /** A union: named, no cell of it read. */
+        UNION,
+        /** Any other type this binding reads no cell of (a run-end-encoded column, a view): named, never guessed. */
         OTHER
     }
 
@@ -156,6 +158,8 @@ public record ArrowField(String name, String format, Kind kind, int width, int p
                 } else if (format.startsWith("+w:")) {
                     kind = Kind.FIXED_LIST;
                     width = Integer.parseInt(format.substring(3));
+                } else if (format.startsWith("+u")) {
+                    kind = Kind.UNION;
                 }
             }
         }

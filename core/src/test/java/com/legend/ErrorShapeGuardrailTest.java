@@ -75,8 +75,9 @@ class ErrorShapeGuardrailTest {
             // 0 -> 2 (2026-12-14, the serving path's step 8, PR #276): JdbcStatements' shape, twice, in its twin over
             // DuckDB's C library -- a script's own transaction (inTransaction) and a keyed plan's snapshot each roll back
             // whatever the work's failure, a failed rollback suppressed on it, and rethrow it as it is; a narrowed list
-            // would leave a shared session in an open transaction
-            Map.entry("DuckDbStatements.java", 2),
+            // would leave a shared session in an open transaction. Renamed 2026-12-20: every database's read through
+            // ADBC (AdbcStatements), DuckDB's own twin deleted
+            Map.entry("AdbcStatements.java", 2),
             // 4 = the derived/implicit-child PROBE-AND-FALLBACK set
             // (reviewed): navHeadRelation's assoc probe, hopJoin's
             // assoc-vs-slot probe, inlineDerivedCalls' compilable-callee

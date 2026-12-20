@@ -23,8 +23,9 @@ import java.util.regex.Pattern;
  *   <li>a <b>connector</b> (a database's sessions, {@code exec/*Connector.java}, the dialect program's Phase 5,
  *       2026-10-16): the same, by its class's name and its parent's ({@code MySqlConnector} names MariaDB), in its
  *       code and in its strings too (its URLs, its product name); {@code DatabaseConnector}, the interface, names
- *       none; and its halves beside it named for its database ({@code DuckDbSessions}, {@code DuckDbStatements},
- *       {@code DuckDbDecode}: DuckDB read through its C library, the serving path's step 8, 2026-12-14);</li>
+ *       none; and what it adds beside it, named for its database ({@code DuckDbRoute}: what DuckDB adds to the one
+ *       route through ADBC, 2026-12-20; that route's own classes, {@code Adbc*} and {@code ArrowDecode}, are named
+ *       for no database and name none);</li>
  *   <li>a <b>test backend</b> (a database as the tests run on it, {@code testbackend/*Backend.java} in core's tests,
  *       the program's Phase 6, 2026-10-16): the same as a connector; {@code TestBackend} and the shared bases
  *       ({@code InProcessBackend}, {@code ServerBackend}, {@code CloudBackend}) name none;</li>
@@ -268,9 +269,9 @@ final class DatabaseOwners {
             return new Owner(Kind.CONNECTOR, ownAndParent(rel, source));
         }
         // 2026-12-14 (the serving path's step 8): a connector's halves beside it, named for its database -- DuckDB's
-        // sessions, statements and decode, read through its C library (DuckDbSessions, DuckDbStatements, DuckDbDecode),
-        // as MongoDB's are in its own source set -- own that database as the connector does; a file named for none
-        // (JdbcStatements, Sessions) is no owner
+        // sessions, statements and decode then, its route through ADBC since 2026-12-20 (DuckDbRoute), as MongoDB's are
+        // in its own source set -- own that database as the connector does; a file named for none (JdbcStatements,
+        // AdbcStatements, ArrowDecode, Sessions) is no owner
         if (CONNECTOR_PART.matcher(rel).matches() && !named(className(rel)).isEmpty()) {
             return new Owner(Kind.CONNECTOR, ownAndParent(rel, source));
         }
@@ -303,7 +304,7 @@ final class DatabaseOwners {
     /** A connector's half beside it, {@code exec/<Db>Sessions.java}, {@code <Db>Statements.java}, {@code
      *  <Db>Decode.java} (2026-12-14, the serving path's step 8). */
     private static final Pattern CONNECTOR_PART = Pattern.compile(Pattern.quote(MAIN)
-            + "exec/\\w+(Sessions|Statements|Decode)\\.java");
+            + "exec/\\w+(Sessions|Statements|Decode|Route)\\.java");   // Route: 2026-12-20, DuckDbRoute
 
     /** A test backend, {@code testbackend/<Db>Backend.java}, or the interface and bases they extend. */
     private static final Pattern BACKEND = Pattern.compile(Pattern.quote(TEST) + "testbackend/\\w+Backend\\.java");

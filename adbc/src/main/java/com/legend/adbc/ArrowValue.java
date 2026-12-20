@@ -20,6 +20,10 @@ public sealed interface ArrowValue {
         }
     }
 
+    /** A null of no kind: the database gives it the type its place asks for. */
+    record None() implements ArrowValue {
+    }
+
     /** A list of values of one kind, a null among them null. */
     record Many(Type element, List<? extends @Nullable Object> values) implements ArrowValue {
         public Many {

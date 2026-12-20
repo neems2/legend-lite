@@ -51,13 +51,13 @@ final class JdbcDecode {
     }
 
     /** A JSON cell's text as a session that reads its database itself hands it (DuckDB's, through its C library:
-     *  {@code DuckDbDecode}): the carrier its JDBC driver's own node object was ({@link DriverCells}), read where that
+     *  {@code ArrowDecode}): the carrier its JDBC driver's own node object was ({@link DriverCells}), read where that
      *  was -- a JSON slot's text, a Variant's, a structure's under a class -- and refused where that was refused (a
      *  text slot reads the database's text, never this). */
     record JsonText(String text) {
     }
 
-    /** A list's elements as a session that reads its database itself hands them (DuckDB's: {@code DuckDbDecode}),
+    /** A list's elements as a session that reads its database itself hands them (one read through ADBC: {@code ArrowDecode}),
      *  each the object its JDBC driver's array held: read where a driver's {@link java.sql.Array} is. */
     record Items(List<Object> items) {
     }
@@ -458,7 +458,7 @@ final class JdbcDecode {
     }
 
     /** {@link #decode(Object, ExecutionPlan.Column, DatabaseConnector.Decoding)} with {@code c}'s slot kind
-     *  {@code kind} already read (a reader's: this class's, and {@code DuckDbDecode}'s). */
+     *  {@code kind} already read (a reader's: this class's, and {@code ArrowDecode}'s). */
     static @com.legend.base.Nullable Object decode(@com.legend.base.Nullable Object v, ExecutionPlan.Column c,
             Kind kind, DatabaseConnector.Decoding driver) throws SQLException {
         if (v == null) {

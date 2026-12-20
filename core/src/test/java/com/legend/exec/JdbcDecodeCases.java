@@ -53,7 +53,7 @@ final class JdbcDecodeCases {
 
     /** {@link #rows(Connection, com.legend.model.ConnectionDefinition.DatabaseType, String, List)} on a session's own
      *  statements: the read the product makes on it, whichever library reads its database (the serving path's
-     *  phase 6, 2026-12-15: DuckDB's sessions are its C library's). */
+     *  phase 6, 2026-12-15: DuckDB's sessions are read through no JDBC driver). */
     static List<List<Object>> rows(Sessions.Session session, com.legend.model.ConnectionDefinition.DatabaseType type,
             String sql, List<ExecutionPlan.Column> columns) throws Exception {
         return rows(session::statements, type, sql, columns, 3);

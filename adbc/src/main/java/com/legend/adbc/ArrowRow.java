@@ -41,6 +41,10 @@ record ArrowRow(MemorySegment schema, MemorySegment array) {
                     schemas.add(schema(arena, format(one.type(), cell), List.of()));
                     arrays.add(column(arena, one.type(), cell));
                 }
+                case ArrowValue.None none -> {
+                    schemas.add(schema(arena, "n", List.of()));
+                    arrays.add(array(arena, 1, 1, List.of(), List.of()));
+                }
                 case ArrowValue.Many many -> {
                     schemas.add(schema(arena, "+l", List.of(schema(arena, format(many.element(), many.values()),
                             List.of()))));

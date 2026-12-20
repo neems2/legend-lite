@@ -3,10 +3,9 @@
 
 package com.legend.testbackend;
 
-import com.legend.duckdb.DuckConnection;
-import com.legend.duckdb.DuckDatabase;
-import com.legend.duckdb.DuckException;
-import com.legend.exec.DuckDbSessions;
+import com.legend.adbc.AdbcConnection;
+import com.legend.adbc.AdbcDatabase;
+import com.legend.adbc.AdbcException;
 import com.legend.exec.DuckDbTestSessions;
 import com.legend.exec.Sessions;
 import com.legend.model.ConnectionDefinition.DatabaseType;
@@ -21,8 +20,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * DuckDB's sessions: a private in-memory instance each, the platform's own engine ({@code Databases.PLATFORM}), READ
- * THROUGH ITS C LIBRARY AS THE PRODUCT READS IT (the serving path's phase 6, 2026-12-15): every session a test holds
- * ({@link #openSession}, a workspace, a file's, a bare engine's) is the binding's connection, with no JDBC connection
+ * THROUGH ADBC AS THE PRODUCT READS IT (2026-12-20): every session a test holds
+ * ({@link #openSession}, a workspace, a file's, a bare engine's) is an ADBC connection, with no JDBC connection
  * beneath it, and what the tests' helpers do on one -- record, count, hold a case's transaction -- is done on the
  * session ({@link #ownSessions}). Its corpus workspaces are catalogs of one long-lived in-memory instance
  * (session-topology ruling 2026-08-14; {@link DuckDbWorkspaces} is the same design over JDBC, the warehouse's).
@@ -41,14 +40,14 @@ final class DuckDbBackend extends InProcessBackend {
 
     /** The workspaces' instance, opened on first use and kept for the JVM, and its root connection: the one the
      *  workspaces' catalogs are attached and detached over. */
-    private @com.legend.base.Nullable DuckDatabase workspaces;
-    private @com.legend.base.Nullable DuckConnection root;
+    private @com.legend.base.Nullable AdbcDatabase workspaces;
+    private @com.legend.base.Nullable AdbcConnection root;
     private final AtomicInteger ids = new AtomicInteger();
     private final Set<String> live = new java.util.LinkedHashSet<>();
 
     /** A bare engine's database by its first connection, so a second session can be opened on it ({@link #again});
      *  the entry clears with the connection. */
-    private final Map<DuckConnection, DuckDatabase> bare = java.util.Collections.synchronizedMap(new WeakHashMap<>());
+    private final Map<AdbcConnection, AdbcDatabase> bare = java.util.Collections.synchronizedMap(new WeakHashMap<>());
 
     private DuckDbBackend() {
     }
@@ -62,7 +61,7 @@ final class DuckDbBackend extends InProcessBackend {
     }
 
     /** {@inheritDoc} DuckDB's in memory, by its JDBC driver (its connector opens none: the product's is a session
-     *  through its C library, {@link #openSession}). */
+     *  through ADBC, {@link #openSession}). */
     @Override
     Connection openPrivate(com.legend.executionplan.DatabaseType t,
             com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings)
@@ -73,7 +72,7 @@ final class DuckDbBackend extends InProcessBackend {
         return DriverManager.getConnection("jdbc:duckdb:");
     }
 
-    // ------------------------------------------------------------------ the product's sessions, through the C library
+    // ------------------------------------------------------------------ the product's sessions, through ADBC
 
     @Override
     public Sessions.Session openSession() {
@@ -101,25 +100,12 @@ final class DuckDbBackend extends InProcessBackend {
     }
 
     /** {@inheritDoc} A private in-memory instance whose session carries {@code folder}
-     *  ({@code DuckDbSessions.owned}), the dialect's session statements run on it as {@link #openSession()} runs
+     *  ({@code DuckDbTestSessions.owned}), the dialect's session statements run on it as {@link #openSession()} runs
      *  them. */
     @Override
     public Sessions.Session openSession(Sessions.FileFolder folder) {
-        DuckDbSessions.library();
-        DuckConnection c;
-        try {
-            DuckDatabase database = DuckDatabase.memory(Map.of());
-            try {
-                c = database.connect();
-            } catch (DuckException e) {
-                database.close();
-                throw e;
-            }
-            c.whenClosed(database::close);
-        } catch (DuckException e) {
-            throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
-        }
-        Sessions.Session session = DuckDbSessions.owned(c, folder);
+        Sessions.Session session = alone(folder);
+        AdbcConnection c = DuckDbTestSessions.connectionOf(session);
         try {
             com.legend.executionplan.ExecutionPlan.Target target = com.legend.planner.Targets.of(
                     new com.legend.executionplan.ExecutionPlan.Database.Platform(
@@ -137,23 +123,44 @@ final class DuckDbBackend extends InProcessBackend {
     }
 
     /** {@code sql}, the backend's own statement, sent on {@code c} and counted as the session's. */
-    private static void send(DuckConnection c, String sql) {
+    private static void send(AdbcConnection c, String sql) {
         com.legend.exec.StatementOrigin.count(com.legend.exec.StatementOrigin.SESSION);
         try {
-            c.run(sql);
-        } catch (DuckException e) {
+            DuckDbTestSessions.run(c, sql);
+        } catch (AdbcException e) {
             throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
         }
     }
 
     /** A DuckDB database in {@code file}, as the session a test holds: the Arrow scorecard's generated relation. The
-     *  file's engine is the process's one for it (the binding's instance cache), which the product's own sessions on
+     *  file's engine is the process's one for it (the connector's own), which the product's own sessions on
      *  the file share. */
     static Sessions.Session fileSession(java.nio.file.Path file) {
-        DuckDbSessions.library();
-        try (DuckDatabase database = DuckDatabase.file(file.toString(), Map.of())) {
-            return TestSessions.opened(DuckDbSessions.owned(database.connect()), DatabaseType.DuckDB);
-        } catch (DuckException e) {
+        return TestSessions.opened(DuckDbTestSessions.file(file.toString()), DatabaseType.DuckDB);
+    }
+
+    /** A session on an in-memory database of its own, closed with it; a load's file read from {@code folder} alone,
+     *  where one is given. */
+    private Sessions.Session alone(Sessions.@com.legend.base.Nullable FileFolder folder) {
+        AdbcDatabase database = DuckDbTestSessions.memory(Map.of());
+        try {
+            AdbcConnection c = connect(database);
+            bare.put(c, database);
+            return DuckDbTestSessions.owned(c, database::close, folder);
+        } catch (RuntimeException e) {
+            try {
+                database.close();
+            } catch (AdbcException close) {
+                e.addSuppressed(close);
+            }
+            throw e;
+        }
+    }
+
+    private static AdbcConnection connect(AdbcDatabase database) {
+        try {
+            return database.connect();
+        } catch (AdbcException e) {
             throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
         }
     }
@@ -161,37 +168,17 @@ final class DuckDbBackend extends InProcessBackend {
     /** A private in-memory instance AS THE ENGINE COMES: its own defaults, none of the product's settings and no
      *  session setup ({@code TestBackends.bare}). */
     Sessions.Session bare() {
-        DuckDbSessions.library();
-        try {
-            DuckDatabase database = DuckDatabase.memory(Map.of());
-            DuckConnection c;
-            try {
-                c = database.connect();
-            } catch (DuckException e) {
-                database.close();
-                throw e;
-            }
-            // the opening is let go with its first connection: a second one made meanwhile keeps the engine
-            c.whenClosed(database::close);
-            bare.put(c, database);
-            return TestSessions.opened(DuckDbSessions.owned(c), DatabaseType.DuckDB);
-        } catch (DuckException e) {
-            throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
-        }
+        return TestSessions.opened(alone(null), DatabaseType.DuckDB);
     }
 
     /** Another session on the bare instance {@code session} is on ({@link #bare}), while that one is open: a second
      *  connection to one in-memory database, with no variable of the first's. */
     Sessions.Session again(Sessions.Session session) {
-        DuckDatabase database = bare.get(DuckDbTestSessions.connectionOf(session));
+        AdbcDatabase database = bare.get(DuckDbTestSessions.connectionOf(session));
         if (database == null) {
             throw new IllegalStateException("not a bare DuckDB session of this backend's: no second session on it");
         }
-        try {
-            return TestSessions.opened(DuckDbSessions.owned(database.connect()), DatabaseType.DuckDB);
-        } catch (DuckException e) {
-            throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
-        }
+        return TestSessions.opened(DuckDbTestSessions.owned(connect(database), null, null), DatabaseType.DuckDB);
     }
 
     @Override
@@ -221,11 +208,11 @@ final class DuckDbBackend extends InProcessBackend {
 
     // ------------------------------------------------------------------ the corpus's workspaces
 
-    /** {@inheritDoc} Refused: a DuckDB workspace is a session through its C library ({@link #openWorkspaceSession}),
+    /** {@inheritDoc} Refused: a DuckDB workspace is a session through ADBC ({@link #openWorkspaceSession}),
      *  never a JDBC connection. */
     @Override
     public Connection openWorkspace() throws SQLException {
-        throw new SQLException("a DuckDB workspace is a session read through its C library (openWorkspaceSession),"
+        throw new SQLException("a DuckDB workspace is a session read through ADBC (openWorkspaceSession),"
                 + " never a JDBC connection");
     }
 
@@ -234,33 +221,33 @@ final class DuckDbBackend extends InProcessBackend {
      *  connection and detaches the catalog. A leaked workspace trips the ceiling on the next open. */
     @Override
     public synchronized Sessions.Session openWorkspaceSession() {
-        DuckConnection r = root();
+        AdbcConnection r = root();
         if (live.size() >= LEAK_CEILING) {
             throw new IllegalStateException("workspace leak: " + live.size() + " catalogs still attached " + live
                     + " -- a session was not closed (DETACH rides close())");
         }
         String ws = "__ws_" + ids.getAndIncrement();
         send(r, "ATTACH ':memory:' AS " + ws);
-        DuckConnection c;
+        AdbcConnection c;
         try {
-            c = java.util.Objects.requireNonNull(workspaces).connect();
-        } catch (DuckException e) {
+            c = connect(java.util.Objects.requireNonNull(workspaces));
+        } catch (RuntimeException e) {
             detach(ws);
-            throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
+            throw e;
         }
         live.add(ws);
-        // the workspace's teardown rides the connection's close, as every call site's close discipline expects
-        c.whenClosed(() -> detach(ws));
+        // the workspace's teardown rides the session's close, as every call site's close discipline expects
+        Sessions.Session session = DuckDbTestSessions.owned(c, () -> detach(ws), null);
         try {
             send(c, "USE " + ws);
             // (harness WARMUP of the dialect's own session contract: the DECISION lives in the dialect's session
             // initialisation (B6); this pre-applies it to pooled workspaces before any execute)
             send(c, "SET TimeZone='UTC'");
         } catch (RuntimeException e) {
-            c.close();
+            session.close();
             throw e;
         }
-        return TestSessions.opened(DuckDbSessions.owned(c), type());
+        return TestSessions.opened(session, type());
     }
 
     /** {@inheritDoc} DuckDB's database is the same under every style: its one workspace. */
@@ -269,17 +256,12 @@ final class DuckDbBackend extends InProcessBackend {
         return openWorkspaceSession();
     }
 
-    private DuckConnection root() {
-        DuckConnection r = root;
+    private AdbcConnection root() {
+        AdbcConnection r = root;
         if (r == null) {
-            DuckDbSessions.library();
-            try {
-                DuckDatabase database = DuckDatabase.memory(Map.of());
-                r = database.connect();
-                workspaces = database;
-            } catch (DuckException e) {
-                throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
-            }
+                AdbcDatabase database = DuckDbTestSessions.memory(Map.of());
+            r = connect(database);
+            workspaces = database;
             // threads is global: set once, on the root
             send(r, "SET threads=1");
             root = r;
@@ -291,13 +273,13 @@ final class DuckDbBackend extends InProcessBackend {
         long t0 = System.nanoTime();
         try {
             com.legend.exec.StatementOrigin.count(com.legend.exec.StatementOrigin.SESSION);
-            root().run("DETACH " + ws);
+            DuckDbTestSessions.run(root(), "DETACH " + ws);
             long dt = System.nanoTime() - t0;
             WorkspaceCensus.closed(dt);
             if (com.legend.diagnostics.Diagnostics.on("detach-trace") && dt > 20_000_000L) {
                 System.out.println("[ws-detach] " + dt / 1_000_000L + "ms " + ws);
             }
-        } catch (DuckException | RuntimeException e) {
+        } catch (AdbcException | RuntimeException e) {
             // a failed DETACH must not mask the test's own outcome, but it may not vanish either: the ceiling above
             // turns a leak into a loud failure within a few sessions
         } finally {
@@ -381,27 +363,12 @@ final class DuckDbBackend extends InProcessBackend {
 
         @Override
         public java.util.List<java.util.List<String>> refereeTexts(Sessions.Session session, String sql) {
-            java.util.List<java.util.List<String>> rows = new java.util.ArrayList<>();
-            try (com.legend.duckdb.DuckStatement asked = DuckDbTestSessions.connectionOf(session)
-                    .prepare("SELECT CAST(COLUMNS(*) AS VARCHAR) FROM (" + sql + ") AS texts");
-                    com.legend.duckdb.DuckResult answer = asked.execute()) {
-                int width = answer.columns().size();
-                for (com.legend.duckdb.DuckChunk next = answer.next(); next != null; next = answer.next()) {
-                    try (com.legend.duckdb.DuckChunk chunk = next) {
-                        for (int r = 0; r < chunk.size(); r++) {
-                            java.util.List<String> row = new java.util.ArrayList<>(width);
-                            for (int c = 0; c < width; c++) {
-                                com.legend.duckdb.DuckVector cells = chunk.vector(c);
-                                row.add(cells.valid(r) ? cells.getString(r) : null);
-                            }
-                            rows.add(java.util.Collections.unmodifiableList(row));
-                        }
-                    }
-                }
-            } catch (DuckException e) {
+            try {
+                return DuckDbTestSessions.run(DuckDbTestSessions.connectionOf(session),
+                        "SELECT CAST(COLUMNS(*) AS VARCHAR) FROM (" + sql + ") AS texts");
+            } catch (AdbcException e) {
                 throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
             }
-            return java.util.Collections.unmodifiableList(rows);
         }
     };
 }

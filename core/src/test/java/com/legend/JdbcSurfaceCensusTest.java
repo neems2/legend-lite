@@ -213,8 +213,8 @@ class JdbcSurfaceCensusTest {
                     Act.OPENS, Act.TRANSACTS, Act.CLOSES),
             row("core/src/main/java/com/legend/exec/Keeper.java",
                     "a database file kept open across requests (2026-12-13, the serving path's D27, ruled that day;"
-                    + " PR #276): the file's holder, which its connector makes (DuckDB's through its C library since"
-                    + " step 8, 2026-12-14: Holder), and each session beside it opened from it, the holder closed when"
+                    + " PR #276): the file's holder, which its connector makes (DuckDB's through ADBC since"
+                    + " 2026-12-20: Holder), and each session beside it opened from it, the holder closed when"
                     + " idle, past the most kept or when a test lets it go, a session closed with its lease; and the"
                     + " pool of a server database's JDBC connections (PR #276): each opened by its connector, asked"
                     + " whether still valid when lent, closed past its lifetime or when idle. It sends nothing. Renamed"
@@ -233,9 +233,9 @@ class JdbcSurfaceCensusTest {
                     + " driver's Connection (the raise recovery went to the plan with C2, 2026-11-12: the dialect"
                     + " declares it, the target carries it); each connector opens"),
             row("core/src/main/java/com/legend/exec/DuckDbConnector.java",
-                    "the in-process database's private instance and a kept file's holder, through DuckDB's C library"
-                    + " (the serving path's step 8, 2026-12-14: never its JDBC driver), and that library loaded once"
-                    + " from the file the server names; java.sql only for the connector contract's JDBC opener, which"
+                    "the in-process database's private instance and a kept file's holder, through DuckDB's ADBC"
+                    + " driver (2026-12-20; its C interface since the serving path's step 8, 2026-12-14: never its JDBC"
+                    + " driver), and that driver's library loaded once from the file the server names; java.sql only for the connector contract's JDBC opener, which"
                     + " it refuses by name",
                     Act.OPENS, Act.LOADS),
             row("core/src/main/java/com/legend/exec/H2Connector.java",
@@ -278,10 +278,10 @@ class JdbcSurfaceCensusTest {
                     "Postgres's json and jsonb cells, a PGobject's text (the plan path program's step 9, 2026-10-19;"
                     + " DriverCells)",
                     Act.DECODES),
-            row("core/src/main/java/com/legend/exec/DuckDbDecode.java",
-                    "DuckDB's cells read from its C library's vectors by the plan's columns, one carrier conversion"
-                    + " each (the serving path's step 8, 2026-12-14; JdbcDecode's reads, held equal by"
-                    + " JdbcDecodeDuckDbTest): java.sql only for the type numbers WireTypes keys a column by, the"
+            row("core/src/main/java/com/legend/exec/ArrowDecode.java",
+                    "the cells of a database read through ADBC, from its driver's Arrow vectors by the plan's columns,"
+                    + " one carrier conversion each (2026-12-20; DuckDB's alone, DuckDbDecode, since the serving path's"
+                    + " step 8; JdbcDecode's reads, held equal by JdbcDecodeDuckDbTest): java.sql only for the type numbers WireTypes keys a column by, the"
                     + " SQLException a decode fails with as JdbcDecode's does, and a timestamp's text as"
                     + " java.sql.Timestamp writes it",
                     Act.DECODES),

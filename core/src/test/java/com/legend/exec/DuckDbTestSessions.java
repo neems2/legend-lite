@@ -3,8 +3,12 @@
 
 package com.legend.exec;
 
-import com.legend.duckdb.DuckConnection;
-import com.legend.duckdb.DuckException;
+import com.legend.adbc.AdbcConnection;
+import com.legend.adbc.AdbcDatabase;
+import com.legend.adbc.AdbcException;
+import com.legend.adbc.AdbcResult;
+import com.legend.adbc.AdbcStatement;
+import com.legend.adbc.ArrowChunk;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.executionplan.PlannedSql;
 
@@ -12,8 +16,8 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * THE TEST SIDE OF A DUCKDB SESSION (the serving path's phase 6, 2026-12-15): DuckDB's sessions are the binding's
- * connections, read through its C library ({@link DuckDbSessions}), so a test's session on DuckDB has no JDBC
+ * THE TEST SIDE OF A DUCKDB SESSION (the serving path's phase 6, 2026-12-15; through ADBC since 2026-12-20): DuckDB's
+ * sessions are ADBC connections ({@link AdbcSessions}), so a test's session on DuckDB has no JDBC
  * connection beneath it, and what the tests' backend did on one -- record the statements a run sends, count the rows
  * it fetches, hold a case's own transaction -- is done here on the session itself: a watched session is a session of
  * its own over the same DuckDB connection whose statements tell a {@link Watch} what they are sent and what they
@@ -25,6 +29,59 @@ public final class DuckDbTestSessions {
     private DuckDbTestSessions() {
     }
 
+    /** A DuckDB database in memory, opened as the connector opens one, with {@code settings}. */
+    public static AdbcDatabase memory(java.util.Map<String, String> settings) {
+        return DuckDbConnector.database(settings);
+    }
+
+    /** A session on {@code connection}, which it closes, and then {@code beneath} (null: nothing); its database reads a
+     *  load's file from {@code folder} alone, where one is given. */
+    public static Sessions.Session owned(AdbcConnection connection, @com.legend.base.Nullable Beneath beneath,
+            Sessions.@com.legend.base.Nullable FileFolder folder) {
+        return AdbcSessions.owned(connection, beneath == null ? null : beneath::close, DuckDbRoute.INSTANCE, folder);
+    }
+
+    /** What a harness lets go after a session's connection: its database, or a workspace's catalog. */
+    @FunctionalInterface
+    public interface Beneath {
+        void close() throws AdbcException;
+    }
+
+    /** A session on the file {@code path}, in no mode asked for (DuckDB's default), on the process's one engine on it;
+     *  its holder let go with it. Refused where the file is open in a mode. */
+    public static Sessions.Session file(String path) {
+        Keeper.Holder holder = DuckDbConnector.Files.open(path, "AUTOMATIC");
+        try {
+            return owned(java.util.Objects.requireNonNull(AdbcSessions.adbcOf(holder.connect())), holder::close, null);
+        } catch (RuntimeException e) {
+            holder.close();
+            throw e;
+        }
+    }
+
+    /** {@code sql}, a harness's own statement, run on {@code c}; its rows' texts ({@code CAST(... AS VARCHAR)}'s, or a
+     *  text column's) where it answers text. */
+    public static List<List<String>> run(AdbcConnection c, String sql) throws AdbcException {
+        List<List<String>> rows = new java.util.ArrayList<>();
+        try (AdbcStatement st = c.statement()) {
+            st.sql(sql);
+            try (AdbcResult answer = st.query()) {
+                for (ArrowChunk next; (next = answer.next()) != null; ) {
+                    try (ArrowChunk chunk = next) {
+                        for (int r = 0; r < chunk.size(); r++) {
+                            List<String> row = new java.util.ArrayList<>();
+                            for (int i = 0; i < answer.fields().size(); i++) {
+                                row.add(ArrowDecode.text(new ArrowDecode.Node(chunk.column(i), DuckDbRoute.INSTANCE), r));
+                            }
+                            rows.add(java.util.Collections.unmodifiableList(row));
+                        }
+                    }
+                }
+            }
+        }
+        return java.util.Collections.unmodifiableList(rows);
+    }
+
     /** What a watched session tells: each statement's text as it is sent (once an execution, in order; a statement
      *  only described is not sent), and the rows each read hands on. */
     public interface Watch {
@@ -33,24 +90,24 @@ public final class DuckDbTestSessions {
         void fetched(int rows);
     }
 
-    /** Whether {@code session} (or what it views) is a DuckDB session read through DuckDB's C library. */
+    /** Whether {@code session} (or what it views) is a DuckDB session read through ADBC. */
     public static boolean isOne(Sessions.Session session) {
         return duck(session) != null;
     }
 
     /** The binding's connection beneath {@code session}: the tests' backend sends its own statements on it (a
      *  workspace's catalog, the session's setup); refused by name for any other session. */
-    public static DuckConnection connectionOf(Sessions.Session session) {
-        DuckConnection c = duck(session);
+    public static AdbcConnection connectionOf(Sessions.Session session) {
+        AdbcConnection c = duck(session);
         if (c == null) {
-            throw new IllegalStateException("not a DuckDB session read through its C library");
+            throw new IllegalStateException("not a DuckDB session read through ADBC");
         }
         return c;
     }
 
-    private static @com.legend.base.Nullable DuckConnection duck(Sessions.Session session) {
+    private static @com.legend.base.Nullable AdbcConnection duck(Sessions.Session session) {
         Sessions.Session root = Sessions.root(session);
-        return root instanceof Watching w ? w.c : DuckDbSessions.duckOf(root);
+        return root instanceof Watching w ? w.c : AdbcSessions.adbcOf(root);
     }
 
     /** A session of its own (its own state) over {@code session}'s DuckDB connection, whose statements tell
@@ -58,7 +115,7 @@ public final class DuckDbTestSessions {
     public static Sessions.Session watching(Sessions.Session session, Watch watch, boolean owning) {
         Sessions.Session root = Sessions.root(session);
         if (!(root instanceof Sessions.Library library) || duck(root) == null) {
-            throw new IllegalStateException("not a DuckDB session read through its C library");
+            throw new IllegalStateException("not a DuckDB session read through ADBC");
         }
         return new Watching(library, java.util.Objects.requireNonNull(duck(root)), watch, owning);
     }
@@ -68,7 +125,7 @@ public final class DuckDbTestSessions {
     public static void begin(Sessions.Session session) {
         try {
             connectionOf(session).setAutoCommit(false);
-        } catch (DuckException e) {
+        } catch (AdbcException e) {
             throw new IllegalStateException("the case's transaction could not begin", e);
         }
     }
@@ -76,10 +133,10 @@ public final class DuckDbTestSessions {
     /** The case's transaction rolled back and ended: the session commits each statement again. */
     public static void rollback(Sessions.Session session) {
         try {
-            DuckConnection c = connectionOf(session);
+            AdbcConnection c = connectionOf(session);
             c.rollback();
             c.setAutoCommit(true);
-        } catch (DuckException e) {
+        } catch (AdbcException e) {
             throw new IllegalStateException("the case's transaction could not be rolled back", e);
         }
     }
@@ -87,10 +144,10 @@ public final class DuckDbTestSessions {
     /** The case's transaction committed and ended: the session commits each statement again. */
     public static void commit(Sessions.Session session) {
         try {
-            DuckConnection c = connectionOf(session);
+            AdbcConnection c = connectionOf(session);
             c.commit();
             c.setAutoCommit(true);
-        } catch (DuckException e) {
+        } catch (AdbcException e) {
             throw new IllegalStateException("the case's transaction could not be committed", e);
         }
     }
@@ -103,12 +160,12 @@ public final class DuckDbTestSessions {
     /** A session over a DuckDB connection another session owns, its statements watched. */
     private static final class Watching extends Sessions.Library {
         private final Sessions.Library inner;
-        private final DuckConnection c;
+        private final AdbcConnection c;
         private final Watch watch;
         private final boolean owning;
         private final SessionState state = new SessionState();
 
-        Watching(Sessions.Library inner, DuckConnection c, Watch watch, boolean owning) {
+        Watching(Sessions.Library inner, AdbcConnection c, Watch watch, boolean owning) {
             this.inner = inner;
             this.c = c;
             this.watch = watch;

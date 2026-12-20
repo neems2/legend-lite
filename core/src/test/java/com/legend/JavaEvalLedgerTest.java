@@ -601,8 +601,13 @@ class JavaEvalLedgerTest {
                     // halves for it -- DuckDbSessions a session over the binding opened and closed, DuckDbStatements a
                     // plan's text prepared, bound, run and its rows streamed (JdbcStatements' shape), DuckDbDecode a
                     // chunk's vectors read into the plan's typed cells by its columns (JdbcDecode's carriage, counted in
-                    // WriterCarriageGuardTest's register). No value is computed or compared: the database executes
-                    "DuckDbSessions.java", "DuckDbStatements.java", "DuckDbDecode.java",
+                    // WriterCarriageGuardTest's register). No value is computed or compared: the database executes.
+                    // 2026-12-20 (DuckDB read through ADBC, the one C interface of every database's driver): the three
+                    // files are every database's now, under the same rule -- AdbcSessions, AdbcStatements and
+                    // ArrowDecode -- and what one database adds is its route (AdbcRoute, the interface; DuckDbRoute,
+                    // DuckDB's: its type names and the cells Arrow has no type for, carriage again)
+                    "AdbcSessions.java", "AdbcStatements.java", "ArrowDecode.java", "AdbcRoute.java",
+                    "DuckDbRoute.java",
                     // ExecutionResult.java renamed TypedSide.java 2026-10-29 (the result boundary program's track D: the
                     // judges' collected side, its old-door role gone); Executor.java left 2026-10-27: deleted (phase 5)
                     // leg 3.4 (2026-09-20): the body's DEFERRED verdict

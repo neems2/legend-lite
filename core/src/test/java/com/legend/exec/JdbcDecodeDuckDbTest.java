@@ -457,7 +457,7 @@ class JdbcDecodeDuckDbTest {
 
     private static final String ANY = "meta::pure::metamodel::type::Any";
 
-    /** Every kind of column DuckDB 1.5.6 answers (its C library's type ids, each at least once), with the values
+    /** Every kind of column DuckDB 1.5.6 answers (its type ids, each at least once), with the values
      *  at each kind's ends. */
     private static final List<Kind> KINDS = List.of(
             new Kind("true", "Boolean", "BOOLEAN"), new Kind("NULL", "Integer", "INTEGER"),
@@ -549,6 +549,10 @@ class JdbcDecodeDuckDbTest {
     private static final String NOT_READ = "REFUSED NotImplementedException: DuckDB's %s cell is not read: cast it in"
             + " the SQL to a type the plan reads";
 
+    /** A column DuckDB's ADBC driver gives no Arrow type, refused before a row is read. */
+    private static final String NO_ARROW = "REFUSED DataError: the driver does not describe its answer: a column is of a"
+            + " type it does not give as Arrow (errno 1, and the driver gives no reason)";
+
     /**
      * WHERE THE PRODUCT'S READ DOES NOT ANSWER WHAT DUCKDB'S JDBC DRIVER'S READ ANSWERED, each by name: the column
      * and the way it is declared, and what the product's read answers there. Every one is a refusal by name of what
@@ -578,17 +582,23 @@ class JdbcDecodeDuckDbTest {
                     + " read: cast it in the SQL to a type the plan reads"),
             Map.entry("union_value(n := 1) as Float", "REFUSED NotImplementedException: DuckDB's UNION cell is not"
                     + " read: cast it in the SQL to a type the plan reads"),
-            Map.entry("1::VARIANT as text", NOT_READ.formatted("VARIANT")),
-            Map.entry("1::VARIANT as Integer", NOT_READ.formatted("VARIANT")),
-            Map.entry("1::VARIANT as Float", NOT_READ.formatted("VARIANT")),
+            // (2026-12-20, DuckDB read through ADBC: Arrow names no boolean here, where the JDBC driver's type code was
+            // BIT, the wire table's Boolean, and the cell then refused as none)
+            Map.entry("'101'::BIT as Any", "REFUSED NotImplementedException: a raw grid's column 'v' of the database's"
+                    + " type BIT: no Pure type is named for it (WireTypes)"),
+            // (2026-12-20, DuckDB read through ADBC: its driver gives a VARIANT column no Arrow type and no reason, so
+            // the statement is refused before its type is known; the product's SQL ends a stored Variant in to_json)
+            Map.entry("1::VARIANT as itself", NO_ARROW), Map.entry("1::VARIANT as Any", NO_ARROW),
+            Map.entry("1::VARIANT as text", NO_ARROW), Map.entry("1::VARIANT as Integer", NO_ARROW),
+            Map.entry("1::VARIANT as Float", NO_ARROW),
             Map.entry("'POINT(0 0)'::GEOMETRY as text", NOT_READ.formatted("GEOMETRY")),
             Map.entry("'POINT(0 0)'::GEOMETRY as Integer", NOT_READ.formatted("GEOMETRY")),
             Map.entry("'POINT(0 0)'::GEOMETRY as Float", NOT_READ.formatted("GEOMETRY")));
 
     /**
      * THE PRODUCT'S READ ANSWERS WHAT DUCKDB'S JDBC DRIVER'S READ ANSWERED (the serving path's phase 6, 2026-12-15:
-     * DuckDB's sessions are its C library's, read by {@code DuckDbDecode}; the audit of PR #316, M5, asked for this
-     * test). Every kind of column DuckDB answers ({@link #KINDS}), declared each way a plan declares one
+     * DuckDB's sessions were its C library's then; they are read through its ADBC driver, by {@code ArrowDecode},
+     * since 2026-12-20; the audit of PR #316, M5, asked for this test). Every kind of column DuckDB answers ({@link #KINDS}), declared each way a plan declares one
      * ({@link #declared}), is read through DuckDB's JDBC driver ({@code JdbcDecode}) and through the product's
      * session: the same cell of the same Java class, or the same refusal in the same words, but where
      * {@link #DIFFERENCES} names what the product's read answers instead.

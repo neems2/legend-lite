@@ -95,6 +95,7 @@ final class Adbc {
     static final int CONNECTION_ROLLBACK = 17;
     static final int STATEMENT_BIND = 18;
     static final int STATEMENT_EXECUTE_QUERY = 20;
+    static final int STATEMENT_GET_PARAMETER_SCHEMA = 22;
     static final int STATEMENT_NEW = 23;
     static final int STATEMENT_PREPARE = 24;
     static final int STATEMENT_RELEASE = 25;
@@ -167,8 +168,9 @@ final class Adbc {
 
     /** A stream's {@code get_schema} or {@code get_next} (its pointer at {@code callback}) writing {@code out}: a
      *  failure is the stream's own last error. A statement cancelled mid-stream ends here, where the interface
-     *  answers an errno and no status: {@code cancelled} says whether the caller cancelled it. */
-    static void pull(MemorySegment stream, long callback, MemorySegment out, BooleanSupplier cancelled)
+     *  answers an errno and no status: {@code cancelled} says whether the caller cancelled it. {@code unsaid} is what
+     *  failed, for a stream that gives no reason. */
+    static void pull(MemorySegment stream, long callback, MemorySegment out, String unsaid, BooleanSupplier cancelled)
             throws AdbcException {
         try {
             int errno = (int) CALL_NEXT.invokeExact(stream.get(ADDRESS, callback), stream, out);
@@ -178,7 +180,7 @@ final class Adbc {
             String message = text((MemorySegment) CALL_LAST_ERROR.invokeExact(
                     stream.get(ADDRESS, STREAM_GET_LAST_ERROR), stream));
             throw new AdbcException(cancelled.getAsBoolean() ? STATUS_CANCELLED : 0, null, message == null || message.isEmpty()
-                    ? "the driver's stream failed with errno " + errno : message);
+                    ? unsaid + " (errno " + errno + ", and the driver gives no reason)" : message);
         } catch (AdbcException e) {
             throw e;
         } catch (Throwable t) {

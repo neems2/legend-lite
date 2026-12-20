@@ -114,6 +114,10 @@ class CodeShapeGuardrailTest {
             // guard (Wait.change, Wait.read, Wait.until's ready), as a turn's holder is; one Kept a kept database, one
             // Pool a server database (reported by the nested classes' outer name)
             "Keeper.loans", "Keeper.idleSince", "Keeper.open",
+            // 2026-12-20, DuckDB read through ADBC: how many hold the process's one engine on a file, which ends with the
+            // last of them (DuckDB's own instance cache counted them until then); read and written only under the lock of
+            // the files open
+            "DuckDbConnector.holders",
             // 2026-11-12, C2 (D4): the error read-back the plan's target declared when it last checked the session, a
             // session's fact as its checked driver is -- what the seam sends after a statement, or a bracket's commit,
             // fails on it (the charter's A3(c))
@@ -122,8 +126,9 @@ class CodeShapeGuardrailTest {
             // check as the driver's decoding is, whose facts (a transaction taken, an error aborting it) a run acts on
             "JdbcStatements.declared",
             // 2026-12-14, the serving path's step 8 (PR #276): the same two facts in JdbcStatements' twin over DuckDB's
-            // C library, learned at check as they are there
-            "DuckDbStatements.driver", "DuckDbStatements.declared",
+            // C library, learned at check as they are there; since 2026-12-20 that twin is every database's read
+            // through ADBC
+            "AdbcStatements.driver", "AdbcStatements.declared",
             "Lowerer.dbTimeZone",
             // 2026-11-08, the plan-as-data design's step 3 (docs/PLAN_AS_DATA_2026_11_07.md 2.8): the open program's end, set once when the program ends (its reads refused after it), and the
             // test run's handing of the program's reader to the judges, once at the first callback

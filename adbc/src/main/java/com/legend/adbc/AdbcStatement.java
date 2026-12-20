@@ -63,6 +63,12 @@ public final class AdbcStatement implements AutoCloseable {
         Adbc.check("StatementPrepare", this::cancelled, e -> (int) driver.statementPrepare.invokeExact(handle, e));
     }
 
+    /** The parameters its text takes, as the database types them. */
+    public List<ArrowField> parameters() throws AdbcException {
+        return schema("StatementGetParameterSchema",
+                (schema, e) -> (int) driver.statementGetParameterSchema.invokeExact(handle, schema, e));
+    }
+
     /** One value a parameter, in order, as one Arrow row ({@link ArrowValue}). */
     public void bind(List<ArrowValue> values) throws AdbcException {
         ArrowRow row = ArrowRow.of(arena, values);
@@ -90,9 +96,18 @@ public final class AdbcStatement implements AutoCloseable {
 
     /** The columns it would answer, asked of the database without running it ({@code StatementExecuteSchema}). */
     public List<ArrowField> describe() throws AdbcException {
+        return schema("StatementExecuteSchema",
+                (schema, e) -> (int) driver.statementExecuteSchema.invokeExact(handle, schema, e));
+    }
+
+    /** A call that writes a schema. */
+    private interface Describe {
+        int of(MemorySegment schema, MemorySegment error) throws Throwable;
+    }
+
+    private List<ArrowField> schema(String what, Describe call) throws AdbcException {
         MemorySegment schema = arena.allocate(Adbc.SCHEMA_BYTES, 8);
-        Adbc.check("StatementExecuteSchema", this::cancelled,
-                e -> (int) driver.statementExecuteSchema.invokeExact(handle, schema, e));
+        Adbc.check(what, this::cancelled, e -> call.of(schema, e));
         try {
             return ArrowField.of(schema).children();
         } finally {

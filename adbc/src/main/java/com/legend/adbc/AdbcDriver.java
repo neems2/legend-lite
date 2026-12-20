@@ -39,6 +39,7 @@ public final class AdbcDriver {
     final MethodHandle statementBind;
     final MethodHandle statementExecuteQuery;
     final MethodHandle statementExecuteSchema;
+    final MethodHandle statementGetParameterSchema;
     final MethodHandle statementCancel;
     final MethodHandle statementRelease;
 
@@ -63,6 +64,8 @@ public final class AdbcDriver {
                 Adbc.THREE);
         this.statementExecuteSchema = function(table, Adbc.STATEMENT_EXECUTE_SCHEMA, "StatementExecuteSchema",
                 Adbc.TWO);
+        this.statementGetParameterSchema = function(table, Adbc.STATEMENT_GET_PARAMETER_SCHEMA,
+                "StatementGetParameterSchema", Adbc.TWO);
         this.statementCancel = function(table, Adbc.STATEMENT_CANCEL, "StatementCancel", Adbc.ONE);
         this.statementRelease = function(table, Adbc.STATEMENT_RELEASE, "StatementRelease", Adbc.ONE);
     }
