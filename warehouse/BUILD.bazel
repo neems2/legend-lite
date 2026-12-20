@@ -232,8 +232,8 @@ junit_test(
     ],
     # the live Postgres test is :postgres_live's alone (it needs a DSN): left out by selection, not by a skip
     select = [
-        "--select-package=com.legend.warehouse",
-        "--exclude-classname=.*\\.WarehousePostgresLiveTest",
+        # PROBE (never merged): the M7 probe alone
+        "--select-class=com.legend.warehouse.server.duck.M7WarehouseProbeTest",
     ],
     runtime_deps = [":tests_lib"],
 )

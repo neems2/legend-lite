@@ -114,7 +114,7 @@ public final class Database implements AutoCloseable {
         return "'" + s.replace("'", "''") + "'";
     }
 
-    private MemorySegment rawConnect() throws DuckException {
+    MemorySegment rawConnect() throws DuckException {   // PROBE: package-private for M7WarehouseProbe
         try (Arena a = Arena.ofConfined()) {
             MemorySegment out = a.allocate(ADDRESS);
             int state;
