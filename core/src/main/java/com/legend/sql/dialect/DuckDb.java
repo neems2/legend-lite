@@ -1009,8 +1009,7 @@ public class DuckDb extends AnsiSqlRenderer {
                     + " two maps, a read of another query) stands inside a list's function, where DuckDB runs no"
                     + " sub-query: write it outside the function");
         }
-        return writer.append(l.params().size() == 1 ? l.params().get(0) : "(" + String.join(", ", l.params()) + ")")
-                .append(" -> ").expr(l.body(), 0);
+        return writer.append("lambda ").append(String.join(", ", l.params())).append(": ").expr(l.body(), 0);
     }
 
     private static boolean holdsASubquery(SqlExpr body) {
