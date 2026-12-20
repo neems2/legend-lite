@@ -231,6 +231,14 @@ public class Snowflake extends AnsiSqlRenderer {
      * session that can connect to snowflake" -- rendered here, its answers checked on the account). Last, a window
      * of a ROWS frame past Snowflake's 1000 rows as a RANGE frame over its rows' numbers (LongRowsFramesAsRanges).
      */
+    /** Each date-time a statement answers, held to the microsecond, a value with a digit past it refused by name
+     *  (RootInstantsAsAnswered, PROPOSED 2026-12-20, awaiting the owner's ruling): its ADBC driver reads a nine-digit
+     *  one as a 64-bit count of nanoseconds, none past 2262. An answer's alone: a write's query keeps every digit. */
+    @Override
+    protected List<com.legend.sql.SqlRewriter> answerPasses() {
+        return List.of(new RootInstantsAsAnswered());
+    }
+
     @Override
     protected List<com.legend.sql.SqlRewriter> passes() {
         // the fold (D8's shape, 2026-12-05): a star's exclusion expanded into its columns, each spelled as the store
@@ -1413,6 +1421,19 @@ public class Snowflake extends AnsiSqlRenderer {
         }
         SqlType target = c.target();
         SqlExpr v = c.value();
+        if (c.reason() == SqlExpr.Reason.ANSWER && target == SqlType.Scalar.TIMESTAMP) {
+            // the answer's date-time (RootInstantsAsAnswered): of six digits, which its ADBC driver reads as a 64-bit
+            // count of microseconds in every year Snowflake holds (a nine-digit one is a count of nanoseconds, none
+            // past 2262; a scale other than 0, 3, 6 or 9 its driver reads wrong), and JDBC's as it reads any. A value
+            // with a digit past the sixth is refused by name, never cut (S181): its nanoseconds past a whole microsecond,
+            // the value written once more (the cast alone would cut them, measured). NULL is not refused. The raise is
+            // typed as the date-time, as a branch of the CASE (raiseAs), and the CASE cast to six digits after it
+            return writer.append("CAST(CASE WHEN MOD(DATE_PART(NANOSECOND, ").expr(v, 0).append("), 1000) <> 0 THEN ")
+                    .piece(w -> raiseAs(w, SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(
+                            com.legend.sql.RaiseKind.ANSWER_FRACTION_NOT_KEPT, List.of(new SqlExpr.StringLit(product()),
+                                    new SqlExpr.IntLit(6)))), SqlType.Scalar.TIMESTAMP))
+                    .append(" ELSE ").expr(v, 0).append(" END AS TIMESTAMP_NTZ(6))");
+        }
         if (target == SqlType.Scalar.TEMPORAL_TEXT || target == SqlType.Scalar.DECIMAL_TEXT) {
             return super.variantAwareCast(writer, c);
         }

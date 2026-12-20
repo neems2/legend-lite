@@ -118,6 +118,10 @@ public enum ErrorKind implements ErrorCode {
     /** [the second, the digits kept]: lite's own (S181), a date()'s fractional second. */
     SECOND_FRACTION_NOT_KEPT(Form.of(2, "the second %1$s has more than %2$s fraction digits, which a date()'s fractional"
             + " second keeps: refused, never cut (S181)")),
+    /** [the database, the digits its answers carry]: lite's own (S181), a date-time a query answers (PROPOSED
+     *  2026-12-20, docs/designs/2026-12-20-any-database-through-adbc.md). */
+    ANSWER_FRACTION_NOT_KEPT(Form.of(2, "a date-time the query answers has more fraction digits than %1$s answers"
+            + " carry (%2$s): refused, never cut (S181)")),
     /** [the database, the digits it reads], or [the database, the first day, the last day] it holds to the
      *  nanosecond: lite's own (S181, S399), a date-time an assert compares. */
     JUDGED_INSTANT_NOT_HELD(Form.of(2, "a date-time an assert compares has more fraction digits than %1$s reads in it"

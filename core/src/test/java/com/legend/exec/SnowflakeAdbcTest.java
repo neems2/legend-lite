@@ -425,6 +425,38 @@ final class SnowflakeAdbcTest {
         }
     }
 
+    /** A date-time a plan answers, held to the microsecond by its dialect (RootInstantsAsAnswered, PROPOSED
+     *  2026-12-20): every year Snowflake holds is read by both drivers alike, and a value with a digit past the sixth
+     *  is refused by name by both, never cut. */
+    @Test
+    void aDateTimeAPlanAnswersIsHeldToTheMicrosecond() throws Exception {
+        List<ExecutionPlan.Column> at = List.of(JdbcDecodeCases.opt("x", "DateTime", "TIMESTAMP"));
+        try (Sessions.Session adbc = adbc()) {
+            for (String held : List.of("9999-12-31 00:00:00", "9999-12-31 23:59:59.999999", "1600-01-01 12:00:00.123456",
+                    "2024-01-02 10:30:00.123456")) {
+                String sql = answered(held);
+                assertTrue(sql.contains(" AS TIMESTAMP_NTZ(6))"), sql);
+                assertEquals(rows(jdbc, sql, at, 3), rows(adbc, sql, at, 3), held);
+            }
+            String sql = answered("2024-01-02 10:30:00.123456789");
+            List<RuntimeException> refused = new ArrayList<>();
+            for (Sessions.Session s : List.of(jdbc, adbc)) {
+                refused.add(assertThrows(RuntimeException.class, () -> rows(s, sql, at, 3)));
+            }
+            assertEquals(refused.get(0).getClass(), refused.get(1).getClass());
+            assertEquals(refused.get(0).getMessage(), refused.get(1).getMessage());
+            assertTrue(!String.valueOf(refused.get(1).getMessage()).contains("overflows"), refused.get(1).getMessage());
+        }
+    }
+
+    /** The statement Snowflake's dialect writes for a plan that answers the date-time {@code iso} as its one column. */
+    private static String answered(String iso) {
+        com.legend.sql.OutputCol x = new com.legend.sql.OutputCol("x", SqlType.Scalar.TIMESTAMP, false);
+        return new com.legend.sql.dialect.Snowflake().render(new com.legend.sql.SqlSelect(List.of(
+                new com.legend.sql.SqlSelect.Projection(new com.legend.sql.SqlExpr.TimestampLit(iso), "x", x)), false,
+                new com.legend.sql.SqlSource.Dual(), null, List.of(), null, null, List.of(), null, null, List.of(x)));
+    }
+
     /** Each value a plan binds, as today's session sends it; the kinds the driver binds none of, refused by name. */
     @Test
     void itsParametersAreBound() throws Exception {

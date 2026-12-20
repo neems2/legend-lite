@@ -125,22 +125,38 @@ one shared database, its transaction rolled back as it is given back, and a dead
 
 1. **Who holds its credential**: the product opens no cloud connection by either driver. The design of 2026-12-14 leaves it
    to one of its own, with who is asking. The test is the host that holds one.
-2. **A date past 2262 in a column of nanoseconds** (PROPOSED, awaiting a ruling). `9999-12-31` is what an open row of a
-   history table holds (lite writes `%latest` as `9999-12-31T00:00:00.0000`, legend-engine's sentinel), and `TIMESTAMP_NTZ`,
-   what lite's own tables make, is of nine digits. JDBC's read answers it in JSON and CSV; Arrow refuses it in either read
-   (S125: nanoseconds, an instant after 2261 refused by name); this route refuses the whole answer. No setting of the driver
-   keeps both: its microsecond one cuts the digits past a microsecond, which S181 forbids, its default wraps. No timestamp a
-   plan can cast to keeps both either: nine digits overflow, six cut. What does, measured: the column read as its text
-   (`TO_VARCHAR(x, '...FF9')`) or as its count of nanoseconds (`DATE_PART(EPOCH_NANOSECOND, x)`, a `NUMBER(38,0)`), one
-   native function a value, each cell then a carrier as JDBC's read makes it. It amends D20 (the unit the column's own) and
-   the SQL of every Snowflake read, JDBC's too, so it waits for the ruling.
+2. **A date past 2262 in a column of nanoseconds: built, PROPOSED, awaiting the owner's ruling** (the user chose it,
+   2026-12-20: "µs, refuse lost digits"). `9999-12-31` is what an open row of a history table holds (lite writes `%latest`
+   as `9999-12-31T00:00:00.0000`, legend-engine's sentinel), and `TIMESTAMP_NTZ`, what lite's own tables make, is of nine
+   digits, which the driver reads as a 64-bit count of nanoseconds: none past 2262. No driver setting keeps both the year
+   and the digits (its microsecond one cuts digits 7 to 9 with no signal, its default wraps), and a millisecond unit
+   gains no year over a microsecond one. So Snowflake's dialect holds each date-time the statement answers to the
+   microsecond, behind a refusal by name of a value with a digit past it (`RootInstantsAsAnswered`, a root pass beside
+   `RootNumericTypes`; the cast's reason `ANSWER`; the raise `ANSWER_FRACTION_NOT_KEPT`, S181's "refused, never cut"):
+   `CAST(CASE WHEN MOD(DATE_PART(NANOSECOND, x), 1000) <> 0 THEN <raise> ELSE x END AS TIMESTAMP_NTZ(6))`, on the
+   query a statement answers alone (`answerPasses`, a hook beside the passes: an `INSERT ... SELECT`, a `MERGE`'s source
+   and a `CREATE TABLE ... AS` keep every digit, a table made six-digit would cut a later write with no signal). A column of six digits
+   is a count of microseconds, every year Snowflake holds, and a column of any scale reaches the driver as six, which it
+   reads right (item 4's wrong values, for what a plan answers). Only the root: a date-time inside the statement keeps
+   every digit. What it moves, for the ruling:
+   - **D20** (the unit the column's own): Snowflake's answers are microseconds. Through ADBC the batch and Arrow's output
+     are `timestamp[us]`; through JDBC the cells are carriers and Arrow's output stays `timestamp[ns]` (S125), until
+     Snowflake's JDBC connector names the unit (`timestampUnit`), which needs its driver's `java.time` read measured.
+   - **Answers on Snowflake, both drivers:** a date-time a query answers with a digit past the microsecond is refused,
+     where JDBC's read answered it. A new difference from legend-engine, which reads Snowflake's at nine digits: a register
+     row once ruled. Not measured: the Snowflake lanes (`run-cloud`), whose PCT and corpus answers may hold such digits.
+   - Its SQL: one guard and two casts a date-time column at the root, on Snowflake alone (`SnowflakeDialectTest`), the
+     value written twice: the product-SQL baseline's Snowflake repeats and the cast-and-case census's Snowflake `answer`
+     casts are re-pinned up, dated 2026-12-20, a rise for the ruling (the lean program is shrink-only); the
+     live test (`aDateTimeAPlanAnswersIsHeldToTheMicrosecond`) reads `9999-12-31` and 1600 through both drivers alike and
+     a nanosecond refused alike, not yet run on the account.
 3. **A Decimal parameter: refused by name, the driver's to mend.** No cast in the plan keeps it: the plan does not know a
    parameter's scale, and `DECFLOAT`, which takes any, answers `1.50` as `1.5` and comes back as a struct no slot reads
    (measured). A text bound to a bare marker changes the value's type. The driver's binding (`binding.go`) has no case
    for a decimal; JDBC's driver binds one as `FIXED` with its text, which gosnowflake offers.
-4. **A time or a date-time of a scale other than 0, 3, 6 or 9: refused by name, the driver's to mend.** The plan cannot
-   cast it right: a store's column says `TIMESTAMP` and no scale, and planning reads no database. The driver's unit is the
-   scale divided by three (`getArrowTimeUnit`), its count left unscaled.
+4. **A time or a date-time of a scale other than 0, 3, 6 or 9: the driver's to mend.** Its unit is the scale divided
+   by three (`getArrowTimeUnit`), its count left unscaled. A date-time a plan answers reaches it as six digits (2 above);
+   one a statement of a person's own reads (a star over raw SQL), and a time, is refused by name.
 5. ~~A pool closed as the server stops~~: done, as the process ends (above).
 6. **Its library**, pinned for each platform and shipped.
 
@@ -151,7 +167,8 @@ replaced it on 2026-12-12, and no conformer class was built. Its check is `Arrow
 against the slot's, read whole or each cell its carrier, a type of the database's own refused by name), its labels the
 writer's (`legend.type`, `legend.multiplicity`, `legend.slot`, `legend.precision`), its unit D20's. Row 8's cast was never
 built. By its own rule it converts nothing, so it covers none of the driver's wrong values; a cast in the plan covers only
-what the plan knows of a column, which is no scale, and of a date past 2262 only by giving up the timestamp (2 above).
+what the plan knows of a column, which is no scale: a cast to one type whatever the scale, behind a guard, is what 2 above
+builds.
 
 ## PostgreSQL on the product path: what is left
 
