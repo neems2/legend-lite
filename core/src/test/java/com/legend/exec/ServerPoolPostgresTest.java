@@ -269,6 +269,35 @@ class ServerPoolPostgresTest {
         assertEquals(1, Keeper.pooled(url), "the dead one closed, one open");
     }
 
+    /** A statement on a connection the server killed is a connection's failure (CONNECTION_ERROR, answered as the
+     *  environment's, never the caller's query): PgJDBC raises PostgreSQL's FATAL 57P01 as a plain {@code PSQLException}
+     *  and reports the connection closed after it (2026-12-20: until then DATABASE_ERROR). Given back, it is closed and
+     *  its place freed. */
+    @Test
+    void aStatementOnAConnectionTheServerKilledIsAConnectionError() throws Exception {
+        String url = database();
+        try (Sessions.Session b = borrow(url)) {
+            int killed = backend(b.connection());
+            try (Connection admin = DriverManager.getConnection(EmbeddedPostgres.shared().jdbcUrl("postgres"));
+                    Statement st = admin.createStatement()) {
+                st.execute("SELECT pg_terminate_backend(" + killed + ")");
+                // the backend gone, so the statement below meets its FATAL, never a session still serving
+                for (int tries = 0; !"0".equals(one(admin, "SELECT count(*) FROM pg_stat_activity WHERE pid = "
+                        + killed)); tries++) {
+                    assertTrue(tries < 100, "the killed backend still listed after 5 s");
+                    Thread.sleep(50);
+                }
+            }
+            try (var run = com.legend.base.RunScope.enter()) {
+                var lost = assertThrows(com.legend.error.DataError.class, () -> new JdbcStatements(b.connection(),
+                        new SessionState()).execute(com.legend.testbackend.Unplanned.sql("SELECT 1")));
+                assertEquals(com.legend.error.ErrorKind.CONNECTION_ERROR, lost.kind(), lost.getMessage());
+                assertEquals("57P01", lost.sqlState());
+            }
+        }
+        assertEquals(0, Keeper.pooled(url), "closed as it was given back, its place freed");
+    }
+
     @Test
     void aFullPoolAnswersBusyAfterItsWait() throws SQLException {
         Keeper.limits(new Keeper.Limits(was.idle(), was.most(), 1, was.lifetime()));

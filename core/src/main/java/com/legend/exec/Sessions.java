@@ -578,6 +578,22 @@ public final class Sessions {
         }
     }
 
+    /** Whether the driver reports {@code c} closed after {@code failure} on it (2026-12-20): JDBC's {@code isClosed},
+     *  read where the driver keeps it, no round trip (never {@code isValid}, which asks the database and waits on a
+     *  network gone quiet). A driver closes its connection where the database ended the session, whatever code it
+     *  raised for that (PgJDBC on PostgreSQL's FATAL 57P01), so the failure is a connection's
+     *  ({@link RaisedErrors#dataErrorOf(SQLException, boolean)}); one that cannot say has lost it, as
+     *  {@link #closed(Session)} reads it (its {@code isClosed} throws only for a database access error), its failure
+     *  kept beside {@code failure}. */
+    static boolean closedAfter(Connection c, SQLException failure) {
+        try {
+            return c.isClosed();
+        } catch (SQLException unreadable) {
+            failure.addSuppressed(unreadable);
+            return true;
+        }
+    }
+
     /** The product name the driver of {@code session} reports: the handle a refusal names. */
     static String product(Session session) {
         Session root = root(session);
@@ -678,7 +694,8 @@ public final class Sessions {
             unwind(session, state, failure);
             throw failure;
         } catch (SQLException e) {
-            com.legend.error.DataError failure = RaisedErrors.dataError(e, java.util.List.of(), () -> JdbcStatements.held(session, state, e));
+            com.legend.error.DataError failure = RaisedErrors.dataError(e, java.util.List.of(),
+                    () -> JdbcStatements.held(session, state, e), () -> closedAfter(session, e));
             unwind(session, state, failure);
             throw failure;
         } finally {

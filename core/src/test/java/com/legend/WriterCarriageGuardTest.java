@@ -345,8 +345,13 @@ class WriterCarriageGuardTest {
                     Map.entry("Integer.valueOf", 1),
                     Map.entry("scale", 1),
                     Map.entry("setScale", 1))),
-            // a raised error's planned position (line:column) read from the sentinel-delimited message the plan wrote
-            Map.entry("RaisedErrors.java", Map.of("Integer.parseInt", 2)),
+            // a raised error's planned position (line:column) read from the sentinel-delimited message the plan wrote;
+            // startsWith 0 -> 1 (2026-12-20, the pool hazards' classification fix): a database failure's SQLSTATE class
+            // read to name the error's kind, class 08 (the standard's "connection exception") CONNECTION_ERROR -- the
+            // decision lost() already made by JDBC's exception types, which this scan does not see, extended to a driver
+            // that raises its plain SQLException for one (PgJDBC's 08006, 08003). No value a program produces; the
+            // database's own code, never its message text
+            Map.entry("RaisedErrors.java", Map.of("Integer.parseInt", 2, "startsWith(\"\")", 1)),
             // a list parameter's date-time finer than its database keeps refused, never cut (S181)
             Map.entry("JdbcStatements.java", Map.of("getNano", 1)),
             // a date-time parameter finer than milliseconds refused (S181) (Integer.parseInt x1 GONE 2026-11-12: the

@@ -219,36 +219,80 @@ final class Keeper {
     }
 
     /** Closes everything kept that no one has used for {@link Limits#idle}, then what is past {@link Limits#most}: the
-     *  sweep's work, and a test's way to run it now. */
+     *  sweep's work, and a test's way to run it now. Each step is taken whatever a step before it threw (a driver's
+     *  close failing unchecked), and the first failure is thrown once every step was taken, the later ones suppressed
+     *  on it (2026-12-20: until then one failure left everything after it open). */
     static void sweep() {
         long idleNanos = LIMITS.get().idle().toNanos();
+        RuntimeException failed = null;
         for (Idle i : idle()) {
-            i.close().test(idleNanos);
+            failed = attempted(() -> i.close().test(idleNanos), failed);
         }
-        capped();
+        failed = attempted(Keeper::capped, failed);
         // what is kept outside the count (a server database's pooled connections: a connection is no engine)
         for (Kind kind : KINDS) {
-            kind.swept(idleNanos);
+            failed = attempted(() -> kind.swept(idleNanos), failed);
+        }
+        if (failed != null) {
+            throw failed;
         }
     }
 
-    /** Starts the sweep's one daemon thread at the first thing kept: every {@link #SWEEP}, {@link #sweep}. The thread
-     *  is the keeper's own and serves no request: its sleep between sweeps is the one blocking call of this class
-     *  ({@code OneWaitGuardTest}'s row). */
+    /** {@code step} taken, and the failures met so far: {@code failed}, with {@code step}'s added -- the first met, each
+     *  later one suppressed on it. The keeper's one broad catch (ErrorShapeGuardrailTest's row, 2026-12-20; the shape
+     *  of SystemDatabase.endTurns): a step of the sweep's is taken whatever the one before it threw, and no failure is
+     *  dropped. */
+    private static @Nullable RuntimeException attempted(Runnable step, @Nullable RuntimeException failed) {
+        RuntimeException met = null;
+        try {
+            step.run();
+        } catch (RuntimeException e) {
+            met = e;
+        }
+        if (met == null) {
+            return failed;
+        }
+        if (failed == null) {
+            return met;
+        }
+        failed.addSuppressed(met);
+        return failed;
+    }
+
+    /** One round of the sweep's thread: {@link #sweep}, and a failure of it handed to the thread's uncaught-exception
+     *  handler -- the report the JVM makes of a thread that dies of it, so the product writes no log of its own (the
+     *  stderr census is frozen) -- after which the thread goes on to its next round. Until 2026-12-20 the failure
+     *  ended the thread, and as it is started once ({@link #SWEEPING}), nothing kept was closed idle again for the
+     *  process's life. A holder or a database whose close failed is dropped as one that closed, and the next request
+     *  that needs it opens it anew. */
+    static void sweepRound() {
+        RuntimeException failed = attempted(Keeper::sweep, null);
+        if (failed != null) {
+            Thread self = Thread.currentThread();
+            self.getUncaughtExceptionHandler().uncaughtException(self, failed);
+        }
+    }
+
+    /** Starts the sweep's one daemon thread at the first thing kept: every {@link #SWEEP}, {@link #sweepRound}. The
+     *  thread is the keeper's own and serves no request: its sleep between sweeps is the one blocking call of this
+     *  class ({@code OneWaitGuardTest}'s row). Where it ends after all (interrupted, or an {@code Error}), the next
+     *  thing kept starts it again. */
     private static void sweeping() {
         if (SWEEPING.getAndSet(true)) {
             return;
         }
         Thread.ofPlatform().daemon().name("legend-lite keeper").start(() -> {
-            for (;;) {
-                try {
-                    Thread.sleep(SWEEP);
-                } catch (InterruptedException e) {
-                    return;
+            try {
+                for (;;) {
+                    try {
+                        Thread.sleep(SWEEP);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                    sweepRound();
                 }
-                // a holder or a database that failed to close is dropped as one that closed: the product writes no log
-                // of its own (the stderr census is frozen), and the next request that needs it opens it anew
-                sweep();
+            } finally {
+                SWEEPING.set(false);
             }
         });
     }
@@ -762,6 +806,16 @@ final class Keeper {
         void lost() {
             waits.change(() -> --open);
         }
+
+        /** {@code c}, a connection of this pool's, closed and its place freed, whatever its close threw: a driver's
+         *  close failing unchecked never keeps a place taken for the process's life (2026-12-20). */
+        void closed(Connection c) {
+            try {
+                closeQuietly(c);
+            } finally {
+                lost();
+            }
+        }
     }
 
     /** A pooled connection: when it was opened and how long it may serve ({@link Limits#lifetime} as it stood then),
@@ -812,8 +866,7 @@ final class Keeper {
                 });
                 return;
             }
-            closeQuietly(pooled.connection());
-            pool.lost();
+            pool.closed(pooled.connection());
         }
     }
 
@@ -847,22 +900,25 @@ final class Keeper {
                 "every connection of the database this request reads is in other requests' use ("
                         + limits.connections() + ")");
         Idled idle = taken.idle();
-        if (idle != null) {
-            long now = System.nanoTime();
-            Pooled p = idle.pooled();
-            if (!p.expired(now) && (now - idle.since() < ALIVE_WITHOUT_CHECK || alive(p.connection()))) {
-                return new Borrowed(pool, p);
-            }
-            // dead or past its lifetime: closed, and another opened in its place, which is this request's still
-            closeQuietly(p.connection());
-        }
-        boolean opened = false;
+        // the place is the request's from here: freed on every way out but a connection lent, so a failure of any kind
+        // (an open's, or an alive check's or a close's that fails unchecked) never keeps it taken (2026-12-20)
+        boolean lent = false;
         try {
+            if (idle != null) {
+                long now = System.nanoTime();
+                Pooled p = idle.pooled();
+                if (!p.expired(now) && (now - idle.since() < ALIVE_WITHOUT_CHECK || alive(p.connection()))) {
+                    lent = true;
+                    return new Borrowed(pool, p);
+                }
+                // dead or past its lifetime: closed, and another opened in its place, which is this request's still
+                closeQuietly(p.connection());
+            }
             Connection made = opener.open();
-            opened = true;
+            lent = true;
             return new Borrowed(pool, new Pooled(made, System.nanoTime(), limits.lifetime().toNanos()));
         } finally {
-            if (!opened) {
+            if (!lent) {
                 pool.lost();
             }
         }
@@ -900,9 +956,12 @@ final class Keeper {
             // none: a pool's idle connections are closed by swept, outside the count
         }
 
-        /** Closes every pooled connection idle for {@code idleNanos} or longer, or past its lifetime. */
+        /** Closes every pooled connection idle for {@code idleNanos} or longer, or past its lifetime: each closed and
+         *  its place freed whatever another's close threw, the first failure thrown once all were
+         *  ({@link #attempted}). */
         @Override
         public void swept(long idleNanos) {
+            RuntimeException failed = null;
             for (Pool pool : POOLS.values()) {
                 long now = System.nanoTime();
                 List<Connection> closing = pool.waits.change(() -> {
@@ -919,9 +978,11 @@ final class Keeper {
                 });
                 // outside the guard: a close may wait on the network
                 for (Connection c : closing) {
-                    closeQuietly(c);
-                    pool.lost();
+                    failed = attempted(() -> pool.closed(c), failed);
                 }
+            }
+            if (failed != null) {
+                throw failed;
             }
         }
     }

@@ -397,6 +397,87 @@ class KeeperTest {
         assertEquals(0, Keeper.pooled(url));
     }
 
+    /** A pooled connection whose close fails unchecked (a driver's bug) stops neither the sweep nor its thread: every
+     *  idle connection is closed and its place freed whatever another's close threw, the first failure thrown once all
+     *  were, the second suppressed on it; the sweep's round hands it to its thread's uncaught-exception handler and
+     *  returns (2026-12-20: until then the failure ended the sweep's thread, started once, for the process's life, and
+     *  the places of the connections after it stayed taken). */
+    @Test
+    void aCloseFailingUncheckedStopsNeitherTheSweepNorItsThread() throws Exception {
+        String url = poolUrl("unchecked-sweep");
+        AtomicInteger closes = new AtomicInteger();
+        Keeper.Opener opener = () -> closeFailing(com.legend.testbackend.TestBackends.byDriver().open(), closes);
+        Keeper.Borrowed one = Keeper.borrow(url, "", List.of(), opener);
+        Keeper.Borrowed two = Keeper.borrow(url, "", List.of(), opener);
+        one.giveBack(true);
+        two.giveBack(true);
+        assertEquals(2, Keeper.pooled(url));
+        Keeper.Limits was = Keeper.limits(new Keeper.Limits(Duration.ZERO, Keeper.Limits.DEFAULT.most(),
+                Keeper.Limits.DEFAULT.connections(), Keeper.Limits.DEFAULT.lifetime()));
+        List<Throwable> reported = new java.util.concurrent.CopyOnWriteArrayList<>();
+        java.util.concurrent.atomic.AtomicBoolean wentOn = new java.util.concurrent.atomic.AtomicBoolean();
+        try {
+            Thread round = new Thread(() -> {
+                Keeper.sweepRound();
+                wentOn.set(true);
+            }, "a sweep's round");
+            round.setUncaughtExceptionHandler((t, e) -> reported.add(e));
+            round.start();
+            round.join(Duration.ofSeconds(30).toMillis());
+            assertFalse(round.isAlive());
+        } finally {
+            Keeper.limits(was);
+        }
+        assertTrue(wentOn.get(), "the round returned: its thread goes on");
+        assertEquals(1, reported.size(), String.valueOf(reported));
+        Throwable failed = assertInstanceOf(IllegalStateException.class, reported.get(0));
+        assertEquals(1, failed.getSuppressed().length, "the other close's failure, kept beside the first");
+        assertEquals(2, closes.get(), "each closed");
+        assertEquals(0, Keeper.pooled(url), "each place freed");
+    }
+
+    /** A connection given back to be closed, or found dead where it idled, frees its place whatever its close threw:
+     *  the failure is the request's, and no place stays taken (2026-12-20: until then it stayed taken for the
+     *  process's life, and a pool lost one place a failure). */
+    @Test
+    void aPlaceIsFreedWhateverItsConnectionsCloseThrew() throws Exception {
+        String url = poolUrl("unchecked-place");
+        AtomicInteger closes = new AtomicInteger();
+        List<java.sql.Connection> reals = new java.util.concurrent.CopyOnWriteArrayList<>();
+        Keeper.Opener opener = () -> {
+            java.sql.Connection real = com.legend.testbackend.TestBackends.byDriver().open();
+            reals.add(real);
+            return closeFailing(real, closes);
+        };
+        Keeper.Borrowed closing = Keeper.borrow(url, "", List.of(), opener);
+        assertThrows(IllegalStateException.class, () -> closing.giveBack(false));
+        assertEquals(0, Keeper.pooled(url), "given back to be closed: its place freed");
+        Keeper.Borrowed idled = Keeper.borrow(url, "", List.of(), opener);
+        idled.giveBack(true);
+        reals.get(reals.size() - 1).close();   // behind the pool's back: found dead when next asked
+        Thread.sleep(600);                      // past the half second a connection just given back is lent unasked
+        assertThrows(IllegalStateException.class, () -> Keeper.borrow(url, "", List.of(), opener));
+        assertEquals(0, Keeper.pooled(url), "found dead: its place freed");
+        assertEquals(2, closes.get());
+    }
+
+    /** {@code real}, whose close closes it and then fails unchecked, counted in {@code closes}: a driver's bug. */
+    private static java.sql.Connection closeFailing(java.sql.Connection real, AtomicInteger closes) {
+        return (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(KeeperTest.class.getClassLoader(),
+                new Class<?>[] {java.sql.Connection.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("close")) {
+                        real.close();
+                        closes.incrementAndGet();
+                        throw new IllegalStateException("a driver's close failing unchecked");
+                    }
+                    try {
+                        return method.invoke(real, args);
+                    } catch (java.lang.reflect.InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                });
+    }
+
     /** While every place of a pool is taken, the requests that wait are served in the order they asked, each as a
      *  connection comes back (none names a wait before busy, so each waits its turn); one whose door named such a
      *  wait is refused past it and gives its place up. */
