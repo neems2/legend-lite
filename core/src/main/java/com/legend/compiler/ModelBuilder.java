@@ -762,7 +762,55 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
         }
     }
 
+    // SPIKE (never committed): each function's place in the order the builder met it, so a view can answer as of a
+    // moment (the declaration table's snapshot: the functions met before a model's first typed call)
+    private final java.util.IdentityHashMap<Function, Integer> metAt = new java.util.IdentityHashMap<>();
+    private int met;
+
+    /** SPIKE: how many functions the builder has met so far. */
+    public int functionsMet() {
+        return met;
+    }
+
+    /** SPIKE: the functions with exactly this id met before {@code before}, in the order met; expanding nothing. */
+    public List<Function> functionsWithIdMetBefore(String qualifiedId, int before) {
+        return metBefore(functionsById.get(qualifiedId), before);
+    }
+
+    /** SPIKE: the overloads at {@code fqn} met before {@code before}, in the order met; expanding nothing. */
+    public List<Function> functionsAtMetBefore(String fqn, int before) {
+        int id = symbols.resolveId(fqn);
+        return metBefore(id == SymbolTable.UNRESOLVED ? null : idGet(functions, id), before);
+    }
+
+    /** SPIKE: {@link #functionsSoFar}, only the functions met before {@code before}. */
+    public List<Function> functionsSoFarMetBefore(int before) {
+        List<Function> out = new ArrayList<>();
+        functionsSoFar().forEach(f -> {
+            Integer at = metAt.get(f);
+            if (at != null && at < before) {
+                out.add(f);
+            }
+        });
+        return out;
+    }
+
+    private List<Function> metBefore(@com.legend.base.Nullable List<Function> hit, int before) {
+        if (hit == null || hit.isEmpty()) {
+            return List.of();
+        }
+        List<Function> out = new ArrayList<>(hit.size());
+        for (Function f : hit) {
+            Integer at = metAt.get(f);
+            if (at != null && at < before) {
+                out.add(f);
+            }
+        }
+        return out;
+    }
+
     private void appendFunction(Function fn) {
+        metAt.putIfAbsent(fn, met++);
         int id = intern(fn.qualifiedName());
         ensureCapacity(functions, id);
         List<Function> overloads = functions.get(id);
@@ -771,7 +819,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
             functions.set(id, overloads);
         }
         overloads.add(fn);
-        functionsById.computeIfAbsent(com.legend.model.SignatureMangle.mangle(fn),
+        functionsById.computeIfAbsent(com.legend.model.FunctionId.of(fn).qualified(),
                 k -> new ArrayList<>(1)).add(fn);
     }
 

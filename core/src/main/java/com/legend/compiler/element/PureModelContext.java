@@ -705,8 +705,36 @@ public final class PureModelContext implements ModelContext {
         if (d == null) {
             // the declarations indexed so far, expanding nothing: a mapping's realizing function, which nothing
             // registers a rule for, is a body whether or not it has a row (ImplementationTable.rowOf, the inliner)
-            d = com.legend.platform.DeclarationTable.of(java.util.stream.Stream.concat(
-                    com.legend.builtin.Pure.all().stream(), model.functionsSoFar()).toList());
+            // SPIKE (never committed): the same table, each answer computed when asked, as of now
+            final int before = model.functionsMet();
+            d = com.legend.platform.DeclarationTable.view(new com.legend.platform.DeclarationTable.Source() {
+                @Override
+                public com.legend.model.@com.legend.base.Nullable Function catalogById(String qualifiedId) {
+                    return com.legend.builtin.Pure.nativeFunctionById(qualifiedId);
+                }
+
+                @Override
+                public List<? extends com.legend.model.Function> catalogAt(String fqn) {
+                    return fqn.contains("::") ? com.legend.builtin.Pure.nativeFunctionsAt(fqn) : List.of();
+                }
+
+                @Override
+                public List<com.legend.model.Function> modelWithId(String qualifiedId) {
+                    return model.functionsWithIdMetBefore(qualifiedId, before);
+                }
+
+                @Override
+                public List<com.legend.model.Function> modelAt(String fqn) {
+                    return model.functionsAtMetBefore(fqn, before);
+                }
+
+                @Override
+                public List<com.legend.model.Function> all() {
+                    List<com.legend.model.Function> all = new ArrayList<>(com.legend.builtin.Pure.all());
+                    all.addAll(model.functionsSoFarMetBefore(before));
+                    return all;
+                }
+            });
             declarations = d;
         }
         return d;
@@ -719,7 +747,7 @@ public final class PureModelContext implements ModelContext {
         }
         com.legend.platform.ImplementationTable t = implementations;
         if (t == null) {
-            t = com.legend.platform.ImplementationTable.build(declarations(), registrations);
+            t = com.legend.platform.ImplementationTable.view(declarations(), registrations);
             implementations = t;
         }
         return t;

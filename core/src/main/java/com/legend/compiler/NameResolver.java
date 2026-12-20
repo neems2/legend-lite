@@ -395,7 +395,7 @@ public final class NameResolver {
         for (PackageableElement el : elements) {
             known.add(el.qualifiedName());
             if (el instanceof com.legend.model.Function f) {
-                known.add(com.legend.model.SignatureMangle.mangle(f));
+                known.add(com.legend.model.FunctionId.of(f).qualified());
                 functions.add(el.qualifiedName());
             }
         }

@@ -23,7 +23,22 @@ public record FunctionId(String qualified) implements Comparable<FunctionId> {
 
     /** The id of {@code declaration}. */
     public static FunctionId of(Function declaration) {
-        return new FunctionId(SignatureMangle.mangle(declaration));
+        // SPIKE (never committed): a declaration's id spelled once, kept by the declaration's identity
+        java.util.IdentityHashMap<Function, FunctionId> memo = Memo.IDS;
+        FunctionId id = memo.get(declaration);
+        if (id == null) {
+            if (memo.size() > 400_000) {
+                memo.clear();
+            }
+            id = new FunctionId(SignatureMangle.mangle(declaration));
+            memo.put(declaration, id);
+        }
+        return id;
+    }
+
+    /** SPIKE: the ids spelled so far. */
+    private static final class Memo {
+        static final java.util.IdentityHashMap<Function, FunctionId> IDS = new java.util.IdentityHashMap<>(16384);
     }
 
     /** The identities of {@code declarations}, in order — computed ONCE where a

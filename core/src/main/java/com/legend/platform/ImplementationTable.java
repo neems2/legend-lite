@@ -46,10 +46,10 @@ import java.util.Set;
  */
 public final class ImplementationTable {
 
-    private final Map<FunctionId, Implementation> rows;
-    private final List<String> dangling;
-    private final List<String> conflicts;
-    private final List<String> memberWalls;
+    private Map<FunctionId, Implementation> rows;
+    private List<String> dangling;
+    private List<String> conflicts;
+    private List<String> memberWalls;
 
     private ImplementationTable(Map<FunctionId, Implementation> rows, List<String> dangling,
             List<String> conflicts, List<String> memberWalls) {
@@ -57,6 +57,173 @@ public final class ImplementationTable {
         this.dangling = List.copyOf(dangling);
         this.conflicts = List.copyOf(conflicts);
         this.memberWalls = List.copyOf(memberWalls);
+        this.view = null;
+        this.registrations = null;
+    }
+
+    // ---- SPIKE (never committed): a model's rows computed when asked, from the registrations' rules derived once ----
+
+    private final @com.legend.base.Nullable DeclarationTable view;
+    private final @com.legend.base.Nullable Registrations registrations;
+    private final Map<FunctionId, java.util.Optional<Implementation>> got = new java.util.HashMap<>();
+    private @com.legend.base.Nullable Set<String> viewCatalogFqns;
+
+    private boolean materialized;
+
+    private ImplementationTable(DeclarationTable view, Registrations registrations) {
+        this.view = view;
+        this.registrations = registrations;
+        this.rows = Map.of();
+        this.dangling = List.of();
+        this.conflicts = List.of();
+        this.memberWalls = List.of();
+    }
+
+    /** SPIKE: the table over {@code declarations}, each row computed when asked. */
+    public static ImplementationTable view(DeclarationTable declarations, Registrations registrations) {
+        return new ImplementationTable(declarations, registrations);
+    }
+
+    private void materialize() {
+        if (view != null && !materialized) {
+            materialized = true;
+            ImplementationTable whole = build(java.util.Objects.requireNonNull(view),
+                    java.util.Objects.requireNonNull(registrations));
+            rows = whole.rows;
+            dangling = whole.dangling;
+            conflicts = whole.conflicts;
+            memberWalls = whole.memberWalls;
+        }
+    }
+
+    /** The registrations' rules, by id and by name, derived once a registrations value. */
+    private static final class Rules {
+        final Map<FunctionId, Set<Implementation.Position>> positions = new java.util.HashMap<>();
+        final Map<FunctionId, Set<Class<? extends NativeFn.Member>>> families = new java.util.HashMap<>();
+        final Map<String, CoreFn> forms = new java.util.HashMap<>();
+        final Map<String, Implementation.Refused> walledNatives = new java.util.HashMap<>();
+        final Map<String, Implementation.Refused> walledBodies = new java.util.HashMap<>();
+        final Map<String, Implementation.Refused> subsumed = new java.util.HashMap<>();
+        final Map<FunctionId, Implementation.Refused> refusedVersions = new java.util.HashMap<>();
+        final Set<String> catalogFqns = new java.util.HashSet<>();
+        final Registrations from;
+
+        Rules(Registrations r) {
+            from = r;
+            for (var e : r.loweringKeys().entrySet()) {
+                for (FunctionId id : e.getValue()) {
+                    positions.computeIfAbsent(id, k -> EnumSet.noneOf(Implementation.Position.class)).add(e.getKey());
+                }
+            }
+            for (var family : r.families().entrySet()) {
+                for (NativeFunctionDefinition o : family.getValue()) {
+                    families.computeIfAbsent(FunctionId.of(o), k -> new LinkedHashSet<>()).add(family.getKey());
+                }
+            }
+            for (var e : r.forms().entrySet()) {
+                for (String fqn : e.getValue()) {
+                    forms.put(fqn, e.getKey());
+                }
+            }
+            for (var e : r.walledNatives().entrySet()) {
+                walledNatives.put(e.getKey(), new Implementation.Refused(Implementation.Reason.CANNOT_IMPLEMENT, e.getValue()));
+            }
+            for (var wall : r.walledBodies().entrySet()) {
+                Implementation.Reason reason = switch (wall.getValue().kind()) {
+                    case ENGINE_MACHINERY -> Implementation.Reason.ENGINE_MACHINERY;
+                    case CANNOT_IMPLEMENT -> Implementation.Reason.CANNOT_IMPLEMENT;
+                };
+                walledBodies.put(wall.getKey(), new Implementation.Refused(reason, wall.getValue().why()));
+            }
+            for (String fqn : r.subsumed()) {
+                subsumed.put(fqn, new Implementation.Refused(Implementation.Reason.MOOT,
+                        "subsumed: its value is never needed on this platform"));
+            }
+            for (var e : r.refusedVersions().entrySet()) {
+                Implementation.Reason reason = switch (e.getValue().kind()) {
+                    case ENGINE_MACHINERY -> Implementation.Reason.ENGINE_MACHINERY;
+                    case CANNOT_IMPLEMENT -> Implementation.Reason.CANNOT_IMPLEMENT;
+                };
+                refusedVersions.put(e.getKey(), new Implementation.Refused(reason, e.getValue().why()));
+            }
+            for (NativeFunctionDefinition n : r.catalog()) {
+                catalogFqns.add(n.qualifiedName());
+            }
+        }
+    }
+
+    private static final java.util.IdentityHashMap<Registrations, Rules> RULES = new java.util.IdentityHashMap<>();
+
+    private static synchronized Rules rules(Registrations r) {
+        return RULES.computeIfAbsent(r, Rules::new);
+    }
+
+    /** the row of the declared {@code id}, as {@link #build}'s loop decides it */
+    private Implementation rowNow(FunctionId id, Function decl) {
+        Rules rules = rules(java.util.Objects.requireNonNull(registrations));
+        DeclarationTable declarations = java.util.Objects.requireNonNull(view);
+        Set<Implementation.Position> ps = rules.positions.getOrDefault(id, Set.of());
+        Set<Class<? extends NativeFn.Member>> fs = rules.families.get(id);
+        if (decl instanceof FunctionDefinition fd && fd.synthesizedFrom() != null
+                && fd.synthesizedFrom().hat() == com.legend.model.SynthHat.PROP) {
+            ClassMember member = new ClassMember(fd.synthesizedFrom().ownerFqn(), fd.synthesizedFrom().memberName());
+            for (var family : rules.from.members().entrySet()) {
+                if (family.getValue().contains(member)) {
+                    if (fs == null || !(fs instanceof LinkedHashSet<?>) || rules.families.get(id) == fs) {
+                        fs = fs == null ? new LinkedHashSet<>() : new LinkedHashSet<>(fs);
+                    }
+                    fs.add(family.getKey());
+                }
+            }
+        }
+        if (fs == null) {
+            fs = Set.of();
+        }
+        String fqn = decl.qualifiedName();
+        CoreFn form = rules.forms.get(fqn);
+        Implementation.Refused refusal = rules.refusedVersions.get(id);
+        if (refusal == null) {
+            refusal = rules.subsumed.get(fqn);
+        }
+        if (refusal == null) {
+            refusal = rules.walledBodies.get(fqn);
+        }
+        if (refusal == null) {
+            refusal = rules.walledNatives.get(fqn);
+        }
+        boolean implemented = !ps.isEmpty() || !fs.isEmpty();
+        boolean ownPure = rules.from.platformPure().contains(id);
+        boolean decidedBody = rules.from.upstreamBodies().containsKey(id) && decl instanceof FunctionDefinition;
+        if (form != null) {
+            return new Implementation.Form(form, ps, fs);
+        } else if (refusal != null) {
+            return refusal;
+        } else if (ownPure) {
+            return new Implementation.PlatformPure();
+        } else if (implemented) {
+            return new Implementation.Intrinsic(ps, fs);
+        } else if (decidedBody) {
+            return new Implementation.Body();
+        } else if (decl instanceof FunctionDefinition fd2) {
+            Set<String> catalogFqns = viewCatalogFqns;
+            if (catalogFqns == null) {
+                catalogFqns = new java.util.HashSet<>(rules.catalogFqns);
+                for (FunctionId pid : rules.from.platformPure()) {
+                    Function f = declarations.get(pid);
+                    if (f != null) {
+                        catalogFqns.add(f.qualifiedName());
+                    }
+                }
+                viewCatalogFqns = catalogFqns;
+            }
+            return catalogFqns.contains(fd2.qualifiedName())
+                    ? new Implementation.Refused(Implementation.Reason.NO_ROW,
+                            "the version " + id.qualified() + " of a function the platform declares has no row"
+                                    + " of its own (upstream's body is the spec, not this platform's implementation)")
+                    : new Implementation.Body();
+        } else {
+            return new Implementation.Unimplemented();
+        }
     }
 
     /** The table over {@code declarations}, from {@code registrations}. */
@@ -257,6 +424,15 @@ public final class ImplementationTable {
 
     /** The implementation of the declaration {@code id}, or null if the table does not declare it. */
     public @com.legend.base.Nullable Implementation of(FunctionId id) {
+        if (view != null && !materialized) {
+            java.util.Optional<Implementation> row = got.get(id);
+            if (row == null) {
+                Function decl = view.get(id);
+                row = java.util.Optional.ofNullable(decl == null ? null : rowNow(id, decl));
+                got.put(id, row);
+            }
+            return row.orElse(null);
+        }
         return rows.get(id);
     }
 
@@ -280,21 +456,25 @@ public final class ImplementationTable {
 
     /** Every row, in declaration order. */
     public Map<FunctionId, Implementation> rows() {
+        materialize();
         return rows;
     }
 
     /** Registrations naming nothing the table declares. */
     public List<String> dangling() {
+        materialize();
         return dangling;
     }
 
     /** Registrations that cannot both hold. */
     public List<String> conflicts() {
+        materialize();
         return conflicts;
     }
 
     /** Walled class-member bodies (lifted derived properties, constraints): walls that are not function rows. */
     public List<String> memberWalls() {
+        materialize();
         return memberWalls;
     }
 }
