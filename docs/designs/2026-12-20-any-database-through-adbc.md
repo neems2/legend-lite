@@ -67,6 +67,9 @@ one shared database, its transaction rolled back as it is given back, and a dead
   most eight times, in a transaction that is always rolled back; inside a transaction it fails by name, as before. Such an
   interrupt is known by its text, since DuckDB's driver gives it no status of its own (`DuckDbStreamedFailureTest`, which
   fails without the rule).
+- **No driver says whether a statement was a query.** DuckDB's answers a change as a column named `Count`, which a query
+  may name its own column too. A query is one because its plan says so; only a statement run for its effect is told by its
+  answer's shape, for the test runner's ledger (`DuckDbAnsweredRowsTest`).
 - **DuckDB's driver reads the rest of an open answer into memory** when another statement is sent on its connection, or the
   connection is released. The binding refuses the first by name and closes the answer before the second.
 - **DuckDB's ADBC driver opens a file anew each time it is asked**, and two engines on one file in one process are not kept

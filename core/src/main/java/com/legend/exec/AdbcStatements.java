@@ -157,22 +157,29 @@ final class AdbcStatements implements Statements {
     public boolean execute(PlannedSql statement) {
         act();
         try {
-            return route.answersRows(send(statement, List.of(), AdbcStatements::readToItsEnd));
+            Ended ended = send(statement, List.of(), AdbcStatements::readToItsEnd);
+            return route.answeredRows(ended.fields(), ended.rows());
         } catch (AdbcException e) {
             throw failed(e, statement.sites());
         }
     }
 
+    /** What a statement read to its end answered: its columns, and how many rows of them. */
+    private record Ended(List<ArrowField> fields, long rows) {
+    }
+
     /** A statement run and read to its end, its rows dropped (a database runs no further than it is read, and a failure
-     *  may come there): the columns it answered. */
-    private static List<ArrowField> readToItsEnd(AdbcStatement st) throws AdbcException {
+     *  may come there). */
+    private static Ended readToItsEnd(AdbcStatement st) throws AdbcException {
         try (AdbcResult answer = st.query()) {
             com.legend.base.RunControl control = com.legend.base.RunScope.control();
+            long rows = 0;
             for (ArrowChunk next; (next = answer.next()) != null; ) {
+                rows += next.size();
                 next.close();
                 control.check();
             }
-            return answer.fields();
+            return new Ended(answer.fields(), rows);
         }
     }
 
@@ -577,11 +584,13 @@ final class AdbcStatements implements Statements {
         }
     }
 
-    /** A query's answer; a statement that answered no rows is refused by name, as JDBC's {@code executeQuery}
-     *  refuses it. */
+    /** A query's answer; one of no column at all is refused by name, as JDBC's {@code executeQuery} refuses it. That the
+     *  statement is a query its plan says: no driver does, and what one answers a change with (DuckDB's, a column named
+     *  {@code Count}) is a shape a query may answer too, so it is never read for that here (the DuckDB corpus's
+     *  {@code testExecuteInDbToTDS}, {@code select 1 as "Count"}, refused so for a day, 2026-12-20). */
     private AdbcResult rowsOf(AdbcStatement st) throws AdbcException {
         AdbcResult answer = st.query();
-        if (!route.answersRows(answer.fields())) {
+        if (answer.fields().isEmpty()) {
             answer.close();
             throw new com.legend.error.DataError("the statement answered no rows, and a query's rows were asked for");
         }

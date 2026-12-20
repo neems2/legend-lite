@@ -38,9 +38,10 @@ interface AdbcRoute {
         Object read(ArrowVector vector, int row);
     }
 
-    /** Whether a statement that answered {@code fields} answered rows: no driver says it apart, and some answer a
-     *  change as a row of its count. */
-    default boolean answersRows(List<ArrowField> fields) {
+    /** Whether a statement run for its effect, which answered {@code fields} and {@code rows} rows of them, answered rows
+     *  of its own ({@link Statements#execute}): no driver says it apart, and some answer a change as a row of its count.
+     *  Never asked of a query: that a statement is one its plan says. */
+    default boolean answeredRows(List<ArrowField> fields, long rows) {
         return !fields.isEmpty();
     }
 

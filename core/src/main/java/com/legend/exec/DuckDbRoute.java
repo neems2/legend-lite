@@ -159,16 +159,22 @@ final class DuckDbRoute implements AdbcRoute {
         };
     }
 
-    /** {@inheritDoc} DuckDB's driver answers a change, and a statement of no answer, as a column of its own. */
+    /** {@inheritDoc} DuckDB's driver answers a change as the one row of its {@code Count} (a CREATE TABLE as that column of
+     *  no row), and a statement of no answer as a column {@code Success} of no row. A query of one of those very shapes is
+     *  then told as a change: what this route cannot tell apart, and of a statement run for its effect alone. */
     @Override
-    public boolean answersRows(List<ArrowField> fields) {
-        return !fields.isEmpty() && !counts(fields) && !(fields.size() == 1 && fields.get(0).name().equals("Success")
-                && fields.get(0).kind() == ArrowField.Kind.BOOLEAN);
+    public boolean answeredRows(List<ArrowField> fields, long rows) {
+        if (fields.isEmpty() || rows <= 1 && counts(fields)) {
+            return false;
+        }
+        ArrowField first = fields.get(0);
+        return !(rows == 0 && fields.size() == 1 && first.name().equals("Success")
+                && first.kind() == ArrowField.Kind.BOOLEAN);
     }
 
     private static boolean counts(List<ArrowField> fields) {
         return fields.size() == 1 && fields.get(0).name().equals("Count")
-                && fields.get(0).kind() == ArrowField.Kind.INTEGER;
+                && fields.get(0).kind() == ArrowField.Kind.INTEGER && fields.get(0).width() == 64;
     }
 
     /** {@inheritDoc} Read from the row DuckDB answers a change with: its driver's own count says "unknown" for a change
