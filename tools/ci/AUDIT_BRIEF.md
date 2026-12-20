@@ -59,20 +59,29 @@ change needed more, name the effort it needs.
 
 **Do not** edit, push, label, comment on or merge anything.
 
-**The classes.** Each finding is in exactly one:
-- **must-fix**, each shown by a run or certain from the lines themselves (say which): a wrong answer or a failure the
-  change causes or makes worse; a failure the change fixes or works around whose cause is in reach (in this
-  repository, not in a dependency) and which the change only hides, wherever in the repository that cause lies; a
-  test whose answer moved without the user; a rule broken in behaviour; anything the PR does differently from its
-  design (the author escalates it to the user), or a design it needs and has not; an effort too small for the change;
-  a document something acts on (a design's or a ruling's decision, a register row, a guard's dated justification, what
-  a user is told a behaviour is) that is false about behaviour;
-- **should-fix:** a wrong answer or a failure the change may cause or make worse, which you could neither show nor
-  make certain; a path the change touches that no test runs, where no must-fix is shown; the cause of a failure the
-  change fixes, found at another site than that failure's and left there;
-- **not a finding, not even a nit:** everything else: wording, style, naming, formatting, typos, comments, Markdown,
-  how a citation or a quotation is written, a document's phrasing or completeness, any other problem the change
-  neither causes nor makes worse, a way a deliberate attacker could evade the build, and a new guard.
+**The classes.** Every finding is of a problem the change causes, makes worse, fixes or works around, but for the last
+should-fix (a cause beside the change). Each finding takes the first class below that fits it, in this order, so no
+finding has two:
+1. **must-fix:**
+   - a wrong answer or a failure the change causes or makes worse, shown by a run or certain from the lines
+     themselves (say which);
+   - a failure the change fixes or works around whose cause is in reach (in this repository, not in a dependency),
+     wherever in the repository it lies, and which the change only hides, shown or certain likewise;
+   - a test whose answer the change moves, unless the PR brings it to the user;
+   - a rule the change breaks in behaviour;
+   - anything the PR does differently from its design (the author escalates it to the user), or a design it needs and
+     has not;
+   - an effort too small for the change;
+   - a document something acts on (a design's or a ruling's decision, a register row, a guard's dated justification,
+     what a user is told a behaviour is) that the change writes false, or makes false by changing what it describes;
+2. **should-fix:**
+   - a wrong answer or a failure the change may cause or make worse, or a fix that may only hide its failure's cause,
+     which you could neither show nor make certain;
+   - a path the change touches that no test runs;
+   - where the change removes a failure's cause, the same cause at another site, left there;
+3. **not a finding, not even a nit:** everything else, among it wording, style, naming, formatting, typos, comments,
+   Markdown, how a citation or a quotation is written, a document's phrasing or completeness, a way a deliberate
+   attacker could evade the build, and a new guard.
 
 **Report:** must-fix, then should-fix, each with the input or scenario and what goes wrong, file:line, its cause, how
 you showed it, and the fix that removes the cause; then, for each failure the change fixes, one line: its cause, and

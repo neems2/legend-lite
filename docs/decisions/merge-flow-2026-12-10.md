@@ -233,11 +233,12 @@ answers (the inputs, databases, platforms, doors and editions the tests skip); f
 race, data lost, an error swallowed); and, for every failure the change fixes or works around, its cause, wherever it
 lies, and whether the change removes it or only hides what a test saw (a special case, a retry, a fallback, a weaker
 assertion, a skipped test, an expected value rewritten to match, a moved pin, a switched-off setting). The auditor runs
-what it can (a focused test, a probe of its own) before it argues. Wording, style, comments, Markdown and a document's
-phrasing are not findings, and the report has no nits.
+what it can (a focused test, a probe of its own) before it argues.
 
-**The classes are said once.** Which finding is a must-fix, which a should-fix and which none is said in one place, the
-brief's classes. The brief's other sections and this amendment point there and never restate it.
+**The classes are said once, and ordered.** Which finding is a must-fix, which a should-fix and which none is said in
+one place, the brief's classes: an ordered list, each finding in the first class that fits it, so that no input has
+two. The brief's other sections and this amendment point there and never restate it; where an earlier amendment names
+a finding's class (that of 2026-12-12, for an effort too little), the brief's list carries it and governs.
 
 The rest of the merge flow stands: the design question, the tier, the effort, the re-audit, the record line and
 `tools/ci/audit_gate.py`, which reads that line alone.
@@ -249,4 +250,6 @@ that day). On 2026-12-20 the second audit of the DuckDB 2.0.1 upgrade (#405) fou
 comment and the design. It was the user who asked whether session state had gone into the plan again; the fix of that
 cause moved the setting to where each database opens, and every pin went back to `main`'s. The classes are said once
 because the first two audits of this amendment (#409) each found one common input given two classes, by two statements
-of them in different places, and the verdict then turned on which the auditor read.
+of them in different places, and the verdict then turned on which the auditor read; they are ordered because the third
+found that stating them once was not enough while two of them could hold together, and that the rule scoping every
+class to the change had been lost in the gathering.
