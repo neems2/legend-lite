@@ -41,8 +41,19 @@ public final class DuckDatabase implements AutoCloseable {
      * still opened, read and written, and stays in it). Kept for now, as the user ruled ("storage format is fine for
      * now as short term", 2026-12-20; docs/designs/2026-12-20-duckdb-2.md); Python's host opens its files alike
      * ({@code legend_lite._planned.connect}). Core and the warehouse's server open every database here.
+     *
+     * <p>Two: DuckDB 2.0.1's {@code projection_pullup} optimizer off ({@code disabled_optimizers}). It answers wrongly:
+     * a query joining two LEFT joins, each kept by an EXISTS, then comparing the two sides' ids, loses rows (the Cypher
+     * lanes' variable-length paths, measured 2026-12-20; {@code DuckRoundTripTest.projectionPullupIsOff} holds the
+     * smallest such query). Off as the user ruled ("Use the flag for cypher since that is a bug", 2026-12-20), and set
+     * as the database opens, never by a plan ("Yes on setting", 2026-12-20): DuckDB holds it for the whole database
+     * (a {@code SET} of it on one connection is every connection's, measured), so it is the database's, as the file
+     * format is. Python's host opens its databases alike, and the browser's tab sets it once as it makes its own
+     * (docs/designs/2026-12-20-duckdb-2.md, J).
      */
-    static final Map<String, String> FIXED_SETTINGS = Map.of("storage_compatibility_version", "v0.10.2");
+    static final Map<String, String> FIXED_SETTINGS = Map.of(
+            "storage_compatibility_version", "v0.10.2",
+            "disabled_optimizers", "projection_pullup");
 
     /** A private database in memory, gone when it is closed and its last connection with it. */
     public static DuckDatabase memory(Map<String, String> settings) throws DuckException {

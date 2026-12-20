@@ -38,10 +38,14 @@ export async function openedInTab<D, T>(
   connect: (database: D, setup: TabSetup) => Promise<T>,
 ): Promise<T> {
   const asked = (async (): Promise<TabSetup> => {
-    const extensions = (await planner.hostOperations(DuckDbEngine.databaseType, [
+    const [database, extensions] = await planner.hostOperations(DuckDbEngine.databaseType, [
+      { op: 'databaseSetup' },
       { op: 'extensionRepository', url: repository },
-    ])).flat();
-    return { extensions, session: await planner.sessionSetup(DuckDbEngine.databaseType) };
+    ]);
+    if (database === undefined || extensions === undefined) {
+      throw new Error("the planner answered the tab's DuckDB's setup without one of its two operations");
+    }
+    return { database, extensions, session: await planner.sessionSetup(DuckDbEngine.databaseType) };
   })();
   const [database, setup] = await Promise.all([instantiate(), asked]);
   return inRun("the tab's DuckDB started", () => connect(database, setup));

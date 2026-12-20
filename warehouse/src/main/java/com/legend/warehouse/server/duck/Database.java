@@ -40,23 +40,14 @@ public final class Database implements AutoCloseable {
 
     /**
      * Opens the database at {@code file} (created if absent), or an in-memory one for null, as the binding opens every
-     * database ({@code Duck.openDatabase}: its file format), with the one optimizer legend-lite's DuckDB dialect
-     * switches off ({@link #DISABLED_OPTIMIZERS}).
+     * database ({@code Duck.openDatabase}, with the binding's own settings: DuckDB 1's file format and DuckDB 2.0.1's
+     * {@code projection_pullup} optimizer off, {@code DuckDatabase.FIXED_SETTINGS}). An owner's SQL may still SET
+     * either, as it may any setting: the warehouse locks no configuration.
      */
     public static Database open(@Nullable Path file) throws DuckException {
         Duck d = Duck.api();
-        return new Database(d, d.openDatabase(file == null ? null : file.toString(),
-                Map.of("disabled_optimizers", DISABLED_OPTIMIZERS)));
+        return new Database(d, d.openDatabase(file == null ? null : file.toString(), Map.of()));
     }
-
-    /**
-     * The optimizer legend-lite's DuckDB dialect switches off ({@code DuckDb.sessionSetup}; the warehouse does not
-     * reach core, as {@link #SESSION_SETUP} mirrors its zone): DuckDB 2.0.1's projection_pullup loses the rows of a
-     * query lite writes (the user, 2026-12-20: "Use the flag for cypher since that is a bug";
-     * docs/designs/2026-12-20-duckdb-2.md). DuckDB holds it for the whole database, not a session, so it is set as the
-     * database opens.
-     */
-    static final String DISABLED_OPTIMIZERS = "projection_pullup";
 
     /**
      * The session every connection starts in: the platform's naive-UTC temporal contract, the same

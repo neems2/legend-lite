@@ -423,6 +423,15 @@ public sealed interface HostOperation {
     record Platform() implements HostOperation {
     }
 
+    /**
+     * What a database a host makes for itself runs once, as it is made, before anything is asked of it: the settings
+     * the database holds for every connection of it, which no plan carries (the user, 2026-12-20: set on the database
+     * as it opens, never in a plan). A host that opens its database with settings ({@code DuckDatabase.FIXED_SETTINGS},
+     * Python's {@code connect}) needs none of it; the tab, whose DuckDB-WASM opens with none of DuckDB's own, runs it.
+     */
+    record DatabaseSetup() implements HostOperation {
+    }
+
     /** An Iceberg table's manifest lists, one row each, column {@code path}. */
     record IcebergManifestLists(String url) implements HostOperation {
     }

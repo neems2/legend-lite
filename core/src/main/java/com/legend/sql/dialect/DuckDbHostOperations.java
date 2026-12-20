@@ -131,6 +131,11 @@ final class DuckDbHostOperations implements HostOperations {
                     + databaseIs(e.database()) + " AND lower(schema_name) = lower(" + literal(e.schema()) + ")");
             case HostOperation.CurrentDatabase c -> List.of("SELECT current_database() AS name");
             case HostOperation.Platform p -> List.of("PRAGMA platform");
+            // DuckDB 2.0.1's projection_pullup off: it loses rows of a query lite writes (the Cypher lanes'; the user,
+            // 2026-12-20: "Use the flag for cypher since that is a bug"). DuckDB holds it for the whole database, so
+            // one statement on one connection is every connection's (measured, DuckDB-WASM 1.33.1-dev136.0); the Java
+            // binding and Python's host open their databases with it (DuckDatabase.FIXED_SETTINGS)
+            case HostOperation.DatabaseSetup s -> List.of("SET disabled_optimizers = " + literal("projection_pullup"));
             case HostOperation.IcebergManifestLists l -> List.of(
                     "SELECT manifest_list AS path FROM iceberg_snapshots(" + literal(l.url()) + ")");
             case HostOperation.IcebergManifests m -> List.of("SELECT DISTINCT manifest_path AS path FROM read_avro(["

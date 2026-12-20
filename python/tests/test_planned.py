@@ -56,6 +56,21 @@ class FileFormatTest(unittest.TestCase):
         self.assertEqual(header[8:12], b"DUCK")
         self.assertEqual(int.from_bytes(header[12:20], "little"), 64)
 
+    def test_the_optimizer_that_loses_rows_is_off_for_the_whole_database(self):
+        # connect opens a database as the Java binding opens one (DuckDatabase.FIXED_SETTINGS; its twin is
+        # DuckRoundTripTest.projectionPullupIsOff): DuckDB 2.0.1's projection_pullup off, and a cursor, a session of
+        # its own, has it off too
+        con = connect()
+        try:
+            with in_run("a test's run"):
+                for each in (con, con.cursor()):
+                    self.assertEqual(
+                        send(each, from_plan("SELECT current_setting('disabled_optimizers')")).fetchall(),
+                        [("projection_pullup",)],
+                    )
+        finally:
+            con.close()
+
 
 class OneSendTest(unittest.TestCase):
     def test_a_plans_statement_is_sent(self):

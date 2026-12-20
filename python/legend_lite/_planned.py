@@ -478,14 +478,17 @@ def connect(path: str | None = None) -> Database:
     """A database of the host's own (duckdb-python's, in memory unless ``path``), held as a :class:`Database`, opened
     as the Java binding opens one (``DuckDatabase.FIXED_SETTINGS``): a new file, its own or one it attaches, is written
     in DuckDB 1's storage format (version 64, which legend-engine's DuckDB and a user's DuckDB 1 read; DuckDB 2.0.1's
-    own, 69, no DuckDB 1 opens). Kept for now, as the user ruled (2026-12-20: "storage format is fine for now as short
-    term"; docs/designs/2026-12-20-duckdb-2.md)."""
+    own, 69, no DuckDB 1 opens), kept for now as the user ruled (2026-12-20: "storage format is fine for now as short
+    term"); and DuckDB 2.0.1's ``projection_pullup`` optimizer is off, which loses rows of a query lite writes (the
+    user, 2026-12-20: "Use the flag for cypher since that is a bug"), set as the database opens: DuckDB holds it for
+    the whole database (docs/designs/2026-12-20-duckdb-2.md, J). A connection a person hands :class:`Frames` keeps
+    the settings they opened it with."""
     import duckdb
 
     return Database(duckdb.connect(":memory:" if path is None else path, config=FIXED_SETTINGS))
 
 
-FIXED_SETTINGS = {"storage_compatibility_version": "v0.10.2"}
+FIXED_SETTINGS = {"storage_compatibility_version": "v0.10.2", "disabled_optimizers": "projection_pullup"}
 """The settings every database :func:`connect` opens carries: the Java binding's (``DuckDatabase.FIXED_SETTINGS``)."""
 
 

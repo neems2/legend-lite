@@ -21,19 +21,11 @@ class PlanMakerDuckDbTest {
 
     private static final DatabaseType DUCKDB = DatabaseType.DuckDB;
 
-    /** DuckDB's session ({@code DuckDb.sessionSetup}): UTC, and DuckDB 2.0.1's {@code projection_pullup} off. */
-    private static final List<String> SESSION =
-            List.of("SET TimeZone='UTC'", "SET disabled_optimizers='projection_pullup'");
-
-    /** A test plan's own: the session, single-threaded. */
-    private static final List<String> SINGLE_THREADED =
-            List.of("SET TimeZone='UTC'", "SET disabled_optimizers='projection_pullup'", "SET threads TO 1");
-
     @Test
     void theTargetIsWhole_itsDatabaseSessionAndSetup() {
         ExecutionPlan.Target duck = target(plan(DUCKDB, "|#>{s::DB.T}#->select(~[ID, NAME, PRICE])"
                 + "->sort(~ID->ascending())", com.legend.testcases.PlanCases.Written.JSON));
-        assertEquals(SESSION, duck.session());
+        assertEquals(List.of("SET TimeZone='UTC'"), duck.session());
         // the rows are statements in a content blob, each cell its column's typed literal (A2, 2026-11-10: until then
         // DuckDB's bulk loader took them as text)
         ExecutionPlan.Load load = duck.loads().get(0);
@@ -50,8 +42,8 @@ class PlanMakerDuckDbTest {
     void aTestPlansSessionRunsSingleThreaded_aProductPlansDoesNot() {
         var dialect = com.legend.database.Databases.dialect(DUCKDB);
         var database = new ExecutionPlan.Database.Platform(ConnectionPlans.type(DUCKDB), null);
-        assertEquals(SINGLE_THREADED, Targets.repeatable(database, dialect).session());
-        assertEquals(SESSION, Targets.of(database, dialect).session());
+        assertEquals(List.of("SET TimeZone='UTC'", "SET threads TO 1"), Targets.repeatable(database, dialect).session());
+        assertEquals(List.of("SET TimeZone='UTC'"), Targets.of(database, dialect).session());
     }
 
     /** A database a connection DECLARES is the user's and runs as it is: a file DuckDB's test target writes no
@@ -67,8 +59,8 @@ class PlanMakerDuckDbTest {
         var memory = new ExecutionPlan.Database.Declared(new com.legend.executionplan.Connection("t::Memory", null, type,
                 new com.legend.executionplan.ConnectionSpecification.InMemory(),
                 new com.legend.executionplan.AuthenticationSpec.NoAuth(), null), null);
-        assertEquals(SESSION, Targets.repeatable(file, dialect).session());
-        assertEquals(SINGLE_THREADED, Targets.repeatable(memory, dialect).session());
+        assertEquals(List.of("SET TimeZone='UTC'"), Targets.repeatable(file, dialect).session());
+        assertEquals(List.of("SET TimeZone='UTC'", "SET threads TO 1"), Targets.repeatable(memory, dialect).session());
     }
 
     /** DuckDB binds a parameter typed by its value bare, as the database types the value (H2 casts it to a type hole:
