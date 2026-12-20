@@ -53,12 +53,14 @@ CI, a focused test, a probe of your own that you never commit.
 7. **Does it keep the project's hard rules in what the code does?** For example: the database computes values, no
    fallbacks, planning and execution stay separate. A rule is broken by behaviour, never by wording.
 
-**Grade each finding by one question: would merging this as it is hurt someone?** That is: a wrong answer; a crash,
-a hang, a leak or a real slowdown; lost data; a security hole a user can reach; a rule the change breaks; something the
-rules give to the user that the PR does not bring to them; a failure hidden while its cause in this repository stays;
-a document something acts on (a design's or a ruling's decision, a register row, a guard's dated justification, what a
-user is told a behaviour is) made false by the change. Every finding is of a problem the change causes, makes worse,
-fixes or works around, but for the same cause at another site; it takes the first grade below that fits.
+**Grade each finding by one question: would merging this as it is hurt someone?** That is: a wrong answer, or a failure
+the change causes or makes worse (a crash, a hang, a race, a leak, a real slowdown, data lost or corrupted, an error
+swallowed, a test or the build failing on any platform); a security hole a user can reach; a rule the change breaks;
+something the rules give to the user that the PR does not bring to them; a failure hidden while its cause in this
+repository stays; a document something acts on (a design's or a ruling's decision, a register row, a guard's dated
+justification, what a user is told a behaviour is) made false by the change. Every finding is of a problem the change
+causes, makes worse, fixes or works around, but for the same cause at another site; it takes the first grade below that
+fits.
 - **must-fix:** yes, shown by a run or certain from the lines (say which). An effort too small for the change is one
   too: name the effort it needs.
 - **should-fix:** it might, but you could neither show it nor make it certain; a path the change touches that no test
