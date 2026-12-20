@@ -992,12 +992,13 @@ public class SQLite extends AnsiSqlRenderer {
     /** {@code (SELECT <element> AS e, key AS o [, key + 1 AS i] FROM json_each(xs)) AS e__t}: each element bound to
      *  {@code e} as its type reads, its 0-based position to {@code o}, its 1-based one to {@code i} (DuckDB's index
      *  parameter) when named. A correlated derived table inside a scalar subquery, measured; json_each of NULL is
-     *  no rows. A list holding the enclosing select's aggregate ({@code $y->joinStrings(',')->split(',')} in a group, a
-     *  list computed from a reducer's value; a list of two or more values written with one, read as a list, is refused
-     *  in the lowering, the user's ruling of 2026-12-19, "option A") is bound first, in a one-row derived table
-     *  json_each reads beside it: inside json_each's argument here SQLite refuses the aggregate ("misuse of aggregate
+     *  no rows. A list holding the enclosing select's aggregate is bound first, in a one-row derived table json_each
+     *  reads beside it: inside json_each's argument here SQLite refuses the aggregate ("misuse of aggregate
      *  function"). Bound, an aggregate that reads a column is the enclosing select's, computed per group, with a GROUP
-     *  BY or without; one that reads none, and a window, are refused ({@link #computedInTheEnclosingSelect}). */
+     *  BY or without; one that reads none, and a window, are refused ({@link #computedInTheEnclosingSelect}). A list
+     *  that holds a reducer's value, however it is built ({@code $y->joinStrings(',')->split(',')} in a group, measured
+     *  here until then), is refused before it reaches here, in the lowering (the user's rulings of 2026-12-19, "option
+     *  A", and 2026-12-20, "Yes go ahead with the broad rule for 362"). */
     private SqlWriter.Piece elements(SqlExpr xs, String e, String o, @com.legend.base.Nullable String i) {
         computedInTheEnclosingSelect(xs, "a list holding", "reads a list in a subquery of its own");
         String read = elementRead(listElement(xs));
@@ -1025,21 +1026,21 @@ public class SQLite extends AnsiSqlRenderer {
      *  partition's (measured on 3.53.1, the driver shipped, 2026-12-19: PR #362's second audit, SF2, and its third, M1
      *  and S3). The rule the dialect's levels keep ({@link SelectMerge}'s queried values) does not reach these: the
      *  lowering writes a reducer and Pure's function around it in one select (a follow-up computes the reducer a level
-     *  below). A list of two or more values that holds a reducer's value, read as a list, is refused before it reaches
-     *  here, on every database (the lowering; the user's ruling of 2026-12-19, "option A").
+     *  below). A list that holds a reducer's value, however it is built, is refused before it reaches here, on every
+     *  database (the lowering; the user's rulings of 2026-12-19, "option A", and 2026-12-20, the broad rule).
      *
      *  <p>Checked, exactly: a list read over json_each or bound once ({@link #elements}, {@link #unlessNull}), a hash
      *  ({@link #hashSigned}), and the operands of a digest (md5, sha1, sha256), a base64 encoding and decoding, a text
-     *  distance and similarity (levenshtein, jaro-winkler), a regular expression's match (matches, a full match), and
-     *  a Float parsed from text ({@link #inAQueryOfItsOwn}; PR #362's fifth round, 2026-12-20: each measured before,
+     *  distance and similarity (levenshtein, jaro-winkler), a regular expression's match (matches, a full match), and a
+     *  Float parsed from text ({@link #inAQueryOfItsOwn}; PR #362's fifth round, 2026-12-20: each measured before,
      *  where a reducer over a constant or a window gave one row's value, and after, refused by name; one that reads a
-     *  column answers as before). With this check switched off (measured 2026-12-19), a split of the group's join of a
-     *  constant answered 1, 1 where 3, 2 is right, and a split of a window's sum each row's own value. NOT checked:
-     *  every other spelling that reads an operand in a query of its own, among them a regular expression's extract and
-     *  replace, a date's or a time's parse, a fold's and a list reduction's walks, and a list's product: a follow-up
-     *  (measured 2026-12-20: a replace over a join of a constant, and a date parsed from a count of the rows, answered
-     *  one row's value for every group; PR #362's body lists them). A list a membership reads as its literal elements
-     *  is no query, and holds either as any expression does. */
+     *  column answers as before). With this check switched off (measured 2026-12-19, before the lowering refused those
+     *  lists), a split of the group's join of a constant answered 1, 1 where 3, 2 is right, and a split of a window's
+     *  sum each row's own value. NOT checked: every other spelling that reads an operand in a query of its own, among
+     *  them a regular expression's extract and replace, a date's or a time's parse, a fold's and a list reduction's
+     *  walks, and a list's product: a follow-up (measured 2026-12-20: a replace over a join of a constant, and a date
+     *  parsed from a count of the rows, answered one row's value for every group; PR #362's body lists them). A list a
+     *  membership reads as its literal elements is no query, and holds either as any expression does. */
     private static void computedInTheEnclosingSelect(SqlExpr x, String what, String where) {
         if (x instanceof SqlExpr.WindowCall) {
             throw new DialectCapability(what + " a window's value reached SQLite, which " + where

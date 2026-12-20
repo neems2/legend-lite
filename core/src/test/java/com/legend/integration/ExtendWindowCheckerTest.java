@@ -102,12 +102,12 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
         return result.rows().stream().map(row -> String.valueOf(row.get(i))).toList();
     }
 
-    /** {@code query} refused by name on the lane's database: a list of two or more values that holds a reducer's
-     *  value, read as a list by {@code reader} (the user's ruling of 2026-12-19, "option A":
-     *  {@link ListsOfReducersReadAsAList}). */
+    /** {@code query} refused by name on the lane's database: a list that holds a reducer's value, however it is
+     *  built, read as a list by {@code reader} (the user's rulings of 2026-12-19, "option A", and of 2026-12-20, the
+     *  broad rule: {@link ListsOfReducersReadAsAList}). */
     private void refusedAsAList(String query, String reader) {
         ModelException refused = assertThrows(ModelException.class, () -> executeRelation(query), query);
-        assertTrue(refused.getMessage().contains(" values that holds a reducer's value (")
+        assertTrue(refused.getMessage().startsWith("a list that holds a reducer's value (")
                 && refused.getMessage().contains("), read as a list by " + reader + ", is not supported yet: compute"
                         + " each total in a column of its own first (for example with extend, or a second groupBy),"
                         + " then combine them"), refused.getMessage());
@@ -1777,8 +1777,8 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
     /**
      * A SCALAR AROUND REDUCERS (2026-12-19, PRs #362 to #364): a reduce body that is no reducer over the group's or the
      * window's own values is composed, each reducer over them the aggregate it is, and Pure's function around it --
-     * arithmetic, a two-argument extreme, a one-element list -- the scalar's. A list of two or more values that holds a
-     * reducer's value, read as a list, is refused by name on every database ({@link ListsOfReducersReadAsAList}).
+     * arithmetic, a two-argument extreme, a one-element list -- the scalar's. A list that holds a reducer's value,
+     * however it is built, is refused by name on every database ({@link ListsOfReducersReadAsAList}).
      */
     @Nested
     @DisplayName("A scalar around reducers: each reducer over its own values the aggregate it is, the rest Pure's function")
@@ -1862,8 +1862,8 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
          *  reduction. On Postgres, which no lane here runs, the same lists were computed in a query of their own: over
          *  a window {@code [$y->sum(), 100]->max()} answered 100 and 200 for the second partition's rows, where 300 is
          *  right for each (PR #362's fourth audit, M1); refused there too, pinned on the embedded Postgres by
-         *  {@code ListsOfReducersPostgresTest}. On main until 2026-12-19 a reduction over such a list was an internal
-         *  error ("literals only"). */
+         *  {@code ListsOfReducersPostgresTest}. On main, before this PR, a reduction over such a list was an internal
+         *  error ("literals only"), while a membership in it answered (the fifth audit, S1). */
         @Test
         @DisplayName("a function over a list of reducers, in a group or over a window: refused by name on every database")
         void aFunctionOverAListOfReducers() {
@@ -1886,16 +1886,17 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
          *  SUM(1)}), in a list a function reduces: a database that reads the list in a query of its own computes such an
          *  aggregate over that query's one row, 1 for every group, and an aggregate of no group at all one row for each
          *  source row (PR #362's third audit, M1, on SQLite; its fourth, M1, on Postgres). Refused by name on every
-         *  database, as is every list of reducers' values read as a list, the count of a column among them (the user's
-         *  ruling, 2026-12-19). Until then DuckDB answered each (3, 2 for each group, 5 for the aggregate), SQLite the
-         *  count of a column alone, and H2 none. */
+         *  database, as is every list that holds a reducer's value, the count of a column among them (the user's
+         *  rulings, 2026-12-19 and 2026-12-20). Until then DuckDB answered each (3, 2 for each group, 5 for the
+         *  aggregate), SQLite the count of a column alone, and H2 none. A sort's pick is named by its outer reader,
+         *  {@code at}: the refusal names the function that reads the list, the outermost where two do. */
         @Test
         @DisplayName("an aggregate that reads no column, in a list, or a column's count: refused by name on every database")
         void anAggregateThatReadsNoColumnInAList() {
             String grouped = NUMS + "->groupBy(~p, ~s:%s:y|%s)->sort(~p->ascending())";
             refusedAsAList(grouped.formatted("x|$x", "[$y->count(), 0]->max()"), "max()");
             refusedAsAList(grouped.formatted("x|1", "[$y->sum(), 0]->max()"), "max()");
-            refusedAsAList(grouped.formatted("x|$x", "[$y->count(), 0]->sort()->at(1)"), "sort()");
+            refusedAsAList(grouped.formatted("x|$x", "[$y->count(), 0]->sort()->at(1)"), "at()");
             refusedAsAList(NUMS + "->aggregate(~s:x|$x:y|[$y->count(), 0]->max())", "max()");
             // a count of a column reads it, and is refused the same: the line is the list, whatever its reducer reads
             refusedAsAList(grouped.formatted("x|$x.v", "[$y->count(), 0]->max()"), "max()");
@@ -1945,44 +1946,24 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
                     valuesHashed.get(1)), perRow);
         }
 
-        /** A list computed from a reducer's value (a split of its text) holds no reducer's value as an element: the
-         *  user's ruling of 2026-12-19 does not reach it. SQLite reads such a list in a subquery of its own, where an
-         *  aggregate that reads a column is bound and computed per group, and one that reads none, and a window, would
-         *  be computed over that subquery's one row (measured 2026-12-19 with its check switched off: 1, 1 for a split
-         *  of a constant's join, where 3, 2 is right; each row's own value for a split of a window's sum): refused
-         *  there by name. H2 writes no list function, and refuses it by name. */
+        /** A list computed from a reducer's value (a split of its text): refused by name on every database, as is every
+         *  list that holds a reducer's value, however it is built (the user's ruling of 2026-12-20, "Yes go ahead with
+         *  the broad rule for 362": {@link ListsOfReducersReadAsAList}), whatever its reducer reads. Until then DuckDB
+         *  answered each (3, 2 for a group's split, one piece on each row for a window's); SQLite answered the split of
+         *  a column's join and refused by name the split of a constant's join and of a window's sum, which it would
+         *  compute over one row (measured 2026-12-19 with its check switched off: 1, 1 where 3, 2 is right, and each
+         *  row's own value); H2 refused each, writing no list function; and Postgres answered the split of a
+         *  constant's join joined again {@code a, a} where {@code a-a-a, a-a} is right (PR #362's fifth audit, M2). On
+         *  main, before this PR, a reduction over the split was an internal error ("literals only"). */
         @Test
-        @DisplayName("a list computed from a reducer's value: the group's or the window's, or refused by name where it would read one row")
+        @DisplayName("a list computed from a reducer's value: refused by name on every database")
         void aListComputedFromAReducersValue() {
-            String counted = NUMS + "->groupBy(~p, ~s:x|$x.v->toString():y|$y->joinStrings(',')->split(',')->size())"
-                    + "->sort(~p->ascending())";
-            String constant = NUMS + "->groupBy(~p, ~s:x|'a':y|$y->joinStrings(',')->split(',')->size())"
-                    + "->sort(~p->ascending())";
-            String windowed = NUMS + "->extend(over(~p), ~s:{p,w,r|$r.v}:y|$y->sum()->toString()->split('1')->size())"
-                    + "->sort([~p->ascending(), ~o->ascending()])";
-            switch (backend().name()) {
-                case "h2" -> {
-                    for (String q : List.of(counted, constant, windowed)) {
-                        var e = assertThrows(DialectCapability.class, () -> executeRelation(q), q);
-                        assertTrue(e.getMessage().contains("without a list encoding"), e.getMessage());
-                    }
-                }
-                case "sqlite" -> {
-                    assertEquals(List.of(3, 2), ints(executeRelation(counted), "s"));
-                    var noColumn = assertThrows(DialectCapability.class, () -> executeRelation(constant));
-                    assertTrue(noColumn.getMessage().contains("a list holding an aggregate that reads no column"),
-                            noColumn.getMessage());
-                    var window = assertThrows(DialectCapability.class, () -> executeRelation(windowed));
-                    assertTrue(window.getMessage().contains("a list holding a window's value reached SQLite"),
-                            window.getMessage());
-                }
-                default -> {
-                    assertEquals(List.of(3, 2), ints(executeRelation(counted), "s"));
-                    assertEquals(List.of(3, 2), ints(executeRelation(constant), "s"));
-                    // the partition's sum, 60 or 300, has no 1: one piece on every row
-                    assertEquals(List.of(1, 1, 1, 1, 1), ints(executeRelation(windowed), "s"));
-                }
-            }
+            refusedAsAList(NUMS + "->groupBy(~p, ~s:x|$x.v->toString():y|$y->joinStrings(',')->split(',')->size())"
+                    + "->sort(~p->ascending())", "size()");
+            refusedAsAList(NUMS + "->groupBy(~p, ~s:x|'a':y|$y->joinStrings(',')->split(',')->size())"
+                    + "->sort(~p->ascending())", "size()");
+            refusedAsAList(NUMS + "->extend(over(~p), ~s:{p,w,r|$r.v}:y|$y->sum()->toString()->split('1')->size())"
+                    + "->sort([~p->ascending(), ~o->ascending()])", "size()");
         }
 
         /** A reducer's value under a spelling SQLite writes as a query of its own, which reads its operand there: a
@@ -2099,10 +2080,12 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
         /** A list function that reads its list again inside its lambda (removeDuplicates and distinct keep each value's
          *  first place by its position in the list, written again in the lambda's body, {@code EqForm.firstOfEach}):
          *  over a window, a list of reducers' values is refused by name on every database, as in a group (the user's
-         *  ruling, 2026-12-19: {@link ListsOfReducersReadAsAList}), over a partition, a running frame or the whole
-         *  relation. Until then DuckDB answered each (the window's walk enters the lambda's body, where it had left that
-         *  copy's reducer bare, a binder error: PR #362's third audit, S1), SQLite refused a list holding a window's
-         *  value by name, and H2 every list function. */
+         *  rulings, 2026-12-19 and 2026-12-20: {@link ListsOfReducersReadAsAList}), over a partition, a running frame
+         *  or the whole relation. Until then DuckDB answered each (the window's walk enters the lambda's body, where it
+         *  had left that copy's reducer bare, a binder error: PR #362's third audit, S1), SQLite refused a list holding
+         *  a window's value by name, and H2 every list function. The refusal names the outermost function that reads
+         *  such a list: since 2026-12-20, when a list built by a function is refused as a literal is, the function
+         *  after removeDuplicates or distinct, which reads the list they build. */
         @Test
         @DisplayName("over a window, a list of reducers read again in a lambda: refused by name on every database")
         void aWindowedReducerReadAgainInALambda() {
@@ -2111,31 +2094,33 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
             String running = NUMS + "->extend(over(~p, ~o->ascending(), unbounded()->rows(0)), ~s:{p,w,r|$r.v}:y|%s)"
                     + "->sort([~p->ascending(), ~o->ascending()])";
             String whole = NUMS + "->extend(~s:c|$c.v:y|%s)->sort([~p->ascending(), ~o->ascending()])";
-            refusedAsAList(windowed.formatted("[$y->sum(), 300]->removeDuplicates()->size()"), "removeDuplicates()");
-            refusedAsAList(windowed.formatted("[$y->sum(), 100]->distinct()->size()"), "distinct()");
-            refusedAsAList(windowed.formatted("[$y->sum(), 300]->removeDuplicates()->at(0)"), "removeDuplicates()");
-            refusedAsAList(windowed.formatted("[$y->sum(), 300]->removeDuplicates()->contains(60)"),
-                    "removeDuplicates()");
-            refusedAsAList(windowed.formatted("[$y->sum(), $y->sum()]->removeDuplicates()->size()"), "removeDuplicates()");
-            refusedAsAList(running.formatted("[$y->sum(), 30]->removeDuplicates()->size()"), "removeDuplicates()");
-            refusedAsAList(whole.formatted("[$y->sum(), 100]->distinct()->size()"), "distinct()");
+            refusedAsAList(windowed.formatted("[$y->sum(), 300]->removeDuplicates()->size()"), "size()");
+            refusedAsAList(windowed.formatted("[$y->sum(), 100]->distinct()->size()"), "size()");
+            refusedAsAList(windowed.formatted("[$y->sum(), 300]->removeDuplicates()->at(0)"), "at()");
+            refusedAsAList(windowed.formatted("[$y->sum(), 300]->removeDuplicates()->contains(60)"), "contains()");
+            refusedAsAList(windowed.formatted("[$y->sum(), $y->sum()]->removeDuplicates()->size()"), "size()");
+            refusedAsAList(running.formatted("[$y->sum(), 30]->removeDuplicates()->size()"), "size()");
+            refusedAsAList(whole.formatted("[$y->sum(), 100]->distinct()->size()"), "size()");
         }
     }
 
     /**
-     * A LIST OF REDUCERS' VALUES READ AS A LIST (the user's ruling of 2026-12-19, "option A", the first of the three
-     * choices PR #362's fourth audit put; register row {@code lists-of-reducers-refused}): a list of two or more values
-     * that holds a reducer's value, read by a function as a list, is refused by name on every database, until a design
-     * computes each reducer a level below the function around it. Some databases
-     * compute a list read as a list in a query of their own (Postgres's {@code unnest}, SQLite's {@code json_each}),
-     * where a count of the rows or a window is computed over that query's one row: a wrong answer with no warning (PR
-     * #362's third and fourth audits, M1 each). The refusal names the list, its reducer, the function that reads it and
-     * the way round. What reads no list keeps its answer: the arithmetic the parser writes over a list ({@code $y->sum()
-     * + 1} is {@code plus([sum($y), 1])}), a one-element list, the two-argument extremes, a list holding no reducer's
-     * value.
+     * A LIST THAT HOLDS A REDUCER'S VALUE (the user's rulings of 2026-12-19, "option A", the first of the three choices
+     * PR #362's fourth audit put, and of 2026-12-20, "Yes go ahead with the broad rule for 362"; register row
+     * {@code lists-of-reducers-refused}): no list that holds a reducer's value goes to the database, however it is
+     * built (a literal, {@code concatenate}, {@code add}, {@code split}, {@code toOneMany}, an {@code if} or a cast
+     * that yields one), on every database, refused by name when the query is planned, until a design computes each
+     * reducer a level below the function around it. Some databases compute a list read as a list in a query of their
+     * own (Postgres's {@code unnest}, SQLite's {@code json_each}), where a count of the rows or a window is computed
+     * over that query's one row: a wrong answer with no warning (PR #362's third and fourth audits, M1 each, for a
+     * literal; its fifth, M2, for a list a function builds). The refusal names its reducer, the function that reads the
+     * list (the outermost, where two do) and the way round; for an extreme of numbers or dates, the two-argument form
+     * beside it. What reads no list keeps its answer: the arithmetic the parser writes over a list
+     * ({@code $y->sum() + 1} is {@code plus([sum($y), 1])}), a one-element list, a reducer's value that a list function
+     * reads, the two-argument extremes, a list holding no reducer's value.
      */
     @Nested
-    @DisplayName("A list of reducers' values read as a list: refused by name on every database, the way round named")
+    @DisplayName("A list that holds a reducer's value, however built: refused by name, the way round named")
     class ListsOfReducersReadAsAList {
 
         /** Two functions of a user's over Integers: the largest, and the larger of a total and a floor. */
@@ -2156,63 +2141,70 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
         private final String windowed = NUMS + "->extend(over(~p), ~s:{p,w,r|$r.v}:y|%s)"
                 + "->sort([~p->ascending(), ~o->ascending()])";
 
-        /** {@code query} refused by its list of {@code size} values, holding {@code reducer}'s value, read as a list by
-         *  {@code reader}: the refusal word for word. */
-        private void refused(String query, int size, String reducer, String reader) {
-            refused(() -> executeRelation(query), query, size, reducer, reader);
+        /** {@code query} refused by its list, holding {@code reducer}'s value, read as a list by {@code reader}: the
+         *  refusal word for word, an extreme of numbers ({@code max()}, {@code min()}) naming its two-argument form. */
+        private void refused(String query, String reducer, String reader) {
+            refused(() -> executeRelation(query), query, reducer, reader);
         }
 
-        private void refused(Executable run, String query, int size, String reducer, String reader) {
+        private void refused(Executable run, String query, String reducer, String reader) {
+            String extreme = reader.equals("max()") || reader.equals("min()") ? reader.substring(0, 3) : null;
+            refused(run, query, reducer, reader, extreme == null ? "" : "; or, for two values, use the two-argument "
+                    + extreme + "(), which reads no list ($y->count()->" + extreme + "(0))");
+        }
+
+        private void refused(Executable run, String query, String reducer, String reader, String extremes) {
             ModelException refused = assertThrows(ModelException.class, run, query);
-            assertEquals("a list of " + size + " values that holds a reducer's value (" + reducer + "), read as a list by "
-                    + reader + ", is not supported yet: compute each total in a column of its own first (for example"
-                    + " with extend, or a second groupBy), then combine them", refused.getMessage(), query);
+            assertEquals("a list that holds a reducer's value (" + reducer + "), read as a list by " + reader
+                    + ", is not supported yet: compute each total in a column of its own first (for example with"
+                    + " extend, or a second groupBy), then combine them" + extremes, refused.getMessage(), query);
         }
 
         @Test
         @DisplayName("max: refused in a group, over a window and in an aggregate, whatever the reducer reads")
         void max() {
-            refused(grouped.formatted("[$y->sum(), 100]->max()"), 2, "sum()", "max()");
-            refused(windowed.formatted("[$y->sum(), 100]->max()"), 2, "sum()", "max()");
-            refused(NUMS + "->groupBy(~p, ~s:x|$x:y|[$y->count(), 0]->max())", 2, "count()", "max()");
-            refused(NUMS + "->aggregate(~s:x|$x.v:y|[$y->count(), 0]->max())", 2, "count()", "max()");
+            refused(grouped.formatted("[$y->sum(), 100]->max()"), "sum()", "max()");
+            refused(windowed.formatted("[$y->sum(), 100]->max()"), "sum()", "max()");
+            refused(NUMS + "->groupBy(~p, ~s:x|$x:y|[$y->count(), 0]->max())", "count()", "max()");
+            refused(NUMS + "->aggregate(~s:x|$x.v:y|[$y->count(), 0]->max())", "count()", "max()");
         }
 
         @Test
         @DisplayName("median: refused in a group and over a window")
         void median() {
-            refused(grouped.formatted("[$y->sum(), 100]->median()"), 2, "sum()", "median()");
-            refused(windowed.formatted("[$y->sum(), 100]->median()"), 2, "sum()", "median()");
+            refused(grouped.formatted("[$y->sum(), 100]->median()"), "sum()", "median()");
+            refused(windowed.formatted("[$y->sum(), 100]->median()"), "sum()", "median()");
         }
 
         @Test
         @DisplayName("contains: a membership in a list of reducers' values, refused in a group and over a window")
         void contains() {
-            refused(grouped.formatted("[$y->sum(), 100]->contains(300)"), 2, "sum()", "contains()");
-            refused(windowed.formatted("[$y->max()->toOne(), $y->min()->toOne()]->contains(10)"), 2, "max()",
+            refused(grouped.formatted("[$y->sum(), 100]->contains(300)"), "sum()", "contains()");
+            refused(windowed.formatted("[$y->max()->toOne(), $y->min()->toOne()]->contains(10)"), "max()",
                     "contains()");
         }
 
         @Test
-        @DisplayName("removeDuplicates, then size: refused in a group and over a window")
+        @DisplayName("removeDuplicates, then size: refused in a group and over a window, named by size")
         void removeDuplicatesThenSize() {
-            refused(grouped.formatted("[$y->sum(), 300]->removeDuplicates()->size()"), 2, "sum()", "removeDuplicates()");
-            refused(windowed.formatted("[$y->sum(), 300]->removeDuplicates()->size()"), 2, "sum()", "removeDuplicates()");
+            refused(grouped.formatted("[$y->sum(), 300]->removeDuplicates()->size()"), "sum()", "size()");
+            refused(windowed.formatted("[$y->sum(), 300]->removeDuplicates()->size()"), "sum()", "size()");
         }
 
         @Test
         @DisplayName("joinStrings: a join of a reducer's text and a constant, refused in a group and over a window")
         void joinStrings() {
-            refused(grouped.formatted("[$y->sum()->toString(), 'a']->joinStrings(',')"), 2, "sum()", "joinStrings()");
-            refused(windowed.formatted("[$y->sum()->toString(), 'a', 'b']->joinStrings(',')"), 3, "sum()",
+            refused(grouped.formatted("[$y->sum()->toString(), 'a']->joinStrings(',')"), "sum()", "joinStrings()");
+            refused(windowed.formatted("[$y->sum()->toString(), 'a', 'b']->joinStrings(',')"), "sum()",
                     "joinStrings()");
         }
 
         /** A form of its own over a reducer's value: a fold from a count names the reducer and the fold (until
          *  2026-12-20 it was refused as a read of the group's values themselves, which it is not: PR #362's fourth
-         *  audit, nit 1); a slice of a list of reducers' values is refused as every list of them, named by the slice. */
+         *  audit, nit 1); a fold over a list of reducers' values, written or built, is refused as every such list,
+         *  named by the fold; a slice of one is named by the function that reads the slice. */
         @Test
-        @DisplayName("a fold from a reducer's value, a slice of a list of them: refused by name, naming the reducer")
+        @DisplayName("a fold from a reducer's value, a fold or a slice of a list of them: refused by name")
         void aFormOverAReducersValue() {
             String counted = NUMS + "->groupBy(~p, ~s:x|$x:y|%s)->sort(~p->ascending())";
             String fold = counted.formatted("[1, 2]->fold({e: Integer[1], a: Integer[1]| $a + $e}, $y->count())");
@@ -2220,7 +2212,11 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
             assertEquals("a reducer's value (count()), read by fold, is not supported yet: compute each total in a"
                     + " column of its own first (for example with extend, or a second groupBy), then combine them",
                     refused.getMessage());
-            refused(counted.formatted("[$y->count(), 0, 5]->slice(0, 2)->at(0)"), 3, "count()", "slice");
+            refused(counted.formatted("[$y->count(), 0, 5]->fold({e: Integer[1], a: Integer[1]| $a + $e}, 0)"),
+                    "count()", "fold");
+            refused(counted.formatted("$y->count()->concatenate(0)->fold({e: Integer[1], a: Integer[1]| $a + $e}, 0)"),
+                    "count()", "fold");
+            refused(counted.formatted("[$y->count(), 0, 5]->slice(0, 2)->at(0)"), "count()", "at()");
         }
 
         /** isDistinct over a list of reducers' values: SQLite raised its own "misuse of aggregate" (and "of window
@@ -2228,9 +2224,9 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
         @Test
         @DisplayName("isDistinct over a list of reducers' values: refused by name in a group and over a window")
         void isDistinct() {
-            refused(NUMS + "->groupBy(~p, ~s:x|$x:y|[$y->count(), 3]->isDistinct())->sort(~p->ascending())", 2,
+            refused(NUMS + "->groupBy(~p, ~s:x|$x:y|[$y->count(), 3]->isDistinct())->sort(~p->ascending())",
                     "count()", "isDistinct()");
-            refused(windowed.formatted("[$y->sum(), 60]->isDistinct()"), 2, "sum()", "isDistinct()");
+            refused(windowed.formatted("[$y->sum(), 60]->isDistinct()"), "sum()", "isDistinct()");
         }
 
         /** A user's function is inlined before the lowering (G½): its list is refused, named by the function that
@@ -2242,8 +2238,37 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
                     "$y->sum()->test::reducers::atLeast(100)")) {
                 String query = grouped.formatted(reduce);
                 refused(() -> Lean.run(getCompletePureModelWithRuntime() + FUNCTIONS, query, "test::TestRuntime",
-                        connection), query, 2, "sum()", "max()");
+                        connection), query, "sum()", "max()");
             }
+        }
+
+        /** A list a function builds from a reducer's value is refused as a literal is (the user's ruling of
+         *  2026-12-20, "Yes go ahead with the broad rule for 362"): until then it reached the database, where Postgres
+         *  answered {@code $y->count()->concatenate(0)->max()} 1, 1 where 3, 2 is right (PR #362's fifth audit, M2; its
+         *  table is {@code ListsOfReducers.REFUSED}'s, on every database and on the embedded Postgres). An {@code if}
+         *  or a cast that yields such a list is one too, named by what reads it. Only an extreme of numbers or dates
+         *  has a two-argument form: the smaller of two counts names it, the larger of two texts does not. A list a
+         *  {@code map} or a {@code range} builds, or a {@code let} binds, is one too. */
+        @Test
+        @DisplayName("a list built from a reducer's value, under an if or a cast too: refused, named by what reads it")
+        void aListBuiltFromAReducersValue() {
+            refused(grouped.formatted("$y->sum()->concatenate(100)->max()"), "sum()", "max()");
+            refused(windowed.formatted("$y->sum()->concatenate(100)->max()"), "sum()", "max()");
+            refused(grouped.formatted("[0, 1]->add($y->count())->min()"), "count()", "min()");
+            refused(grouped.formatted("$y->sum()->toOneMany()->median()"), "sum()", "median()");
+            refused(grouped.formatted("$y->sum()->toString()->split('0')->size()"), "sum()", "size()");
+            refused(grouped.formatted("if($y->count() > 2, |$y->count()->concatenate(0), |[1, 2])->max()"), "count()",
+                    "max()");
+            refused(grouped.formatted("$y->count()->concatenate(0)->cast(@Number)->max()"), "count()", "max()");
+            refused(grouped.formatted("[1, 2]->map(i|$i + $y->count())->max()"), "count()", "max()");
+            refused(grouped.formatted("range($y->count())->size()"), "count()", "size()");
+            // a list a let binds: the let's value substituted where it is read before the lowering (G½)
+            refused(NUMS + "->groupBy(~p, ~s:x|$x:{y|let c = $y->count(); [$c, 0]->max();})", "count()", "max()");
+            refused(NUMS + "->groupBy(~p, ~s:x|$x:{y|let l = $y->count()->concatenate(0); $l->contains(3);})",
+                    "count()", "contains()");
+            String texts = NUMS + "->groupBy(~p, ~s:x|$x.v->toString():y|%s)->sort(~p->ascending())";
+            refused(() -> executeRelation(texts.formatted("[$y->joinStrings(), 'a']->max()")),
+                    texts.formatted("[$y->joinStrings(), 'a']->max()"), "joinStrings()", "max()", "");
         }
 
         /** The line the ruling draws: arithmetic is no read of a list, however it is spelled, and a list that holds no

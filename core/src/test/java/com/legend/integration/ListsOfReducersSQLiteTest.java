@@ -10,8 +10,8 @@ import org.junit.jupiter.api.Test;
 import java.util.Map;
 
 /** {@link ListsOfReducers}' shapes on SQLite, whose list operations are correlated subqueries over
- *  {@code json_each}: each list of reducers' values refused by name, as on every database; the way round, its total
- *  a column of the level below, and what reads no list answered. */
+ *  {@code json_each}: each list that holds a reducer's value refused by name, as on every database; the way round, its
+ *  total a column of the level below, and what reads no list answered. */
 class ListsOfReducersSQLiteTest {
 
     @Test

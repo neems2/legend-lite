@@ -2573,10 +2573,11 @@ public final class Lowerer {
      *  that reads none of it as Pure's function over its values ({@link #overNoRow}); the condition, its arms, the
      *  casts and the arithmetic around the reducers by the scalar's rule -- one CASE, which {@link Windows#windowize}
      *  windows reducer by reducer. A one-element list is its element ({@code [$y->sum()]->plus()}: until 2026-12-19 a
-     *  list of one sum, under an Integer's type, PR #363's audit), as the scalar's channel reads it. A list of two or
-     *  more values that holds a reducer's value, read as a list, is refused by name here, on every database
-     *  ({@link #listOfReducers}); the arithmetic the parser writes over a list is no such read. A read of the
-     *  collection other than a reducer's is refused by name ({@link #valuesOutsideAReducer}). */
+     *  list of one sum, under an Integer's type, PR #363's audit), as the scalar's channel reads it. A list that holds
+     *  a reducer's value, however it is built, is refused by name here, on every database ({@link #isListOfReducers},
+     *  {@link #listOfReducers}): named by the function whose argument it is, or by the form of its own that holds it;
+     *  the arithmetic the parser writes over a list is no such list. A read of the collection other than a reducer's
+     *  is refused by name ({@link #valuesOutsideAReducer}). */
     private SqlExpr overReducers(SqlSelect base, TypedAggCol a, TypedSpec e) {
         if (e instanceof TypedNativeCall c && overItsOwnValues(a, c)) {
             return aggValue(base, new TypedAggCol(a.name(), a.map(),
@@ -2584,6 +2585,12 @@ public final class Lowerer {
         }
         if (!readsTheCollection(a, e)) {
             return overNoRow(e);
+        }
+        if (isListOfReducers(a, e)) {
+            // a list of reducers' values that no function reads, should the walk reach one: refused all the same,
+            // never written (a function's argument is refused below, named by the function, before the walk reaches
+            // it; a reduce body that is a list, to-many, the type-checker refuses before the lowering)
+            throw listOfReducers(a, null, e);
         }
         return switch (e) {
             case TypedIf i -> {
@@ -2598,14 +2605,14 @@ public final class Lowerer {
                     throw valuesOutsideAReducer(c);   // a function of the collection itself: $y->sort(), $y->toOne()
                 }
                 for (TypedSpec x : c.args()) {
-                    if (x instanceof TypedCollection list && isListOfReducers(a, list)) {
-                        throw listOfReducers(a, c, list);   // [$y->sum(), 100]->max(): refused, naming its reader
+                    if (isListOfReducers(a, x)) {
+                        // [$y->sum(), 100]->max(), $y->count()->concatenate(0)->max(), an if or a cast that yields
+                        // such a list: refused, named by the function that reads it
+                        throw listOfReducers(a, c, x);
                     }
                 }
                 yield written(c, c.args().stream().map(x -> overReducers(base, a, x)).toList());
             }
-            // a list of reducers' values reached through an if's branch or a cast, its reader above them
-            case TypedCollection c when isListOfReducers(a, c) -> throw listOfReducers(a, null, c);
             case TypedCollection c -> ValueCollections.c1Singleton(c) ? overReducers(base, a, c.elements().get(0))
                     : listLiteral(c, x -> overReducers(base, a, x));
             // a cast over a reducer's value, as a rounded statistic writes it (corr and the covariances are
@@ -2614,10 +2621,11 @@ public final class Lowerer {
             // line's trader screens found); one that reads no row is the scalar's, above, with its whole dispatch (a
             // variant's get, a string's +), which this walk has not (2026-12-11, the PR's re-audit)
             case TypedCast c -> cast(c, overReducers(base, a, c.source()));
-            // a form of its own (slice, fold, map) is no composition: over a list of reducers' values, that list's
-            // refusal names what reads it; over a reducer's value alone ([1, 2]->fold(..., $y->count())), the form's
-            // refusal names the reducer (until 2026-12-20 each named the form as a read of the values, which it is
-            // not, PR #362's fourth audit, nit 1); a form that reads the values themselves, their read
+            // a form of its own (slice, fold, map) is no composition: over a list of reducers' values, literal or
+            // built, that list's refusal names what reads it; over a reducer's value alone ([1, 2]->fold(...,
+            // $y->count())), the form's refusal names the reducer (until 2026-12-20 each named the form as a read of
+            // the values, which it is not, PR #362's fourth audit, nit 1); a form that reads the values themselves,
+            // their read
             default -> {
                 ListRead read = listRead(a, e);
                 if (read != null) {
@@ -2652,27 +2660,34 @@ public final class Lowerer {
     }
 
     /**
-     * Whether {@code list} is a list of two or more values that holds a reducer's value (an aggregate over the group's
-     * values, or a window function over the window's), read as a list. An operator run is no such read: the arithmetic
-     * the parser writes over a list ({@code $y->sum() + 1} is {@code plus([sum($y), 1])}; a string's {@code +},
-     * {@code -} and {@code *} likewise, while {@code /} is pairwise, with no list), the same call however it is spelled,
-     * whose rule writes the operator chain ({@link TypedCollection#operatorRun}, {@code NativeFn.OperatorRun}). A
-     * one-element list is its element.
+     * Whether {@code value} is a list that holds a reducer's value (an aggregate over the group's values, or a window
+     * function over the window's), however it is built: a list literal ({@code [$y->count(), 0]}), or the value of a
+     * function or a form that yields a list from a reducer's value ({@code $y->count()->concatenate(0)},
+     * {@code [0, 1]->add($y->count())}, {@code $y->joinStrings(',')->split(',')}, {@code $y->count()->toOneMany()}).
+     * One structural test, for a literal and a built list alike (the user's ruling of 2026-12-20, "Yes go ahead with
+     * the broad rule for 362": until then a literal alone was refused, and a built list reached the database, which
+     * Postgres answered wrong, PR #362's fifth audit, M2): the value is to-many by its multiplicity, read off the typed
+     * tree and never inferred (AGENTS.md invariant 2), is no operator run, and holds a reducer over its own values
+     * ({@link #overItsOwnValues}). An operator run is the arithmetic the parser writes over a list
+     * ({@code $y->sum() + 1} is {@code plus([sum($y), 1])}; a string's {@code +}, {@code -} and {@code *} likewise,
+     * while {@code /} is pairwise, with no list), the same call however it is spelled, whose rule writes the operator
+     * chain ({@link TypedCollection#operatorRun}, {@code NativeFn.OperatorRun}). A one-element list is to-one, its
+     * element, and so is a reducer's value that a list function reads ({@code $y->count()->max()}).
      */
-    private static boolean isListOfReducers(TypedAggCol a, TypedCollection list) {
-        return list.elements().size() >= 2 && !list.operatorRun()
-                && list.elements().stream().anyMatch(x -> reducerIn(x, c -> overItsOwnValues(a, c)) != null);
+    private static boolean isListOfReducers(TypedAggCol a, TypedSpec value) {
+        return Stamps.isMany(value) && !(value instanceof TypedCollection run && run.operatorRun())
+                && reducerIn(value, c -> overItsOwnValues(a, c)) != null;
     }
 
     /** A list of reducers' values ({@link #isListOfReducers}) and what reads it. */
-    private record ListRead(TypedSpec reader, TypedCollection list) {
+    private record ListRead(TypedSpec reader, TypedSpec list) {
     }
 
     /** The first list of reducers' values in {@code e}, with the node that reads it, or null. */
     private static @com.legend.base.Nullable ListRead listRead(TypedAggCol a, TypedSpec e) {
         for (TypedSpec k : e.children()) {
-            if (k instanceof TypedCollection list && isListOfReducers(a, list)) {
-                return new ListRead(e, list);
+            if (isListOfReducers(a, k)) {
+                return new ListRead(e, k);
             }
             ListRead deeper = listRead(a, k);
             if (deeper != null) {
@@ -2683,25 +2698,44 @@ public final class Lowerer {
     }
 
     /**
-     * The refusal of a list of two or more values that holds a reducer's value, read as a list ({@link
-     * #isListOfReducers}): by {@code reader}, a function or a form of its own, when it is known. Some databases
-     * compute a list read as a list in a query of their own (Postgres's {@code unnest((SELECT ARRAY[...]))}, SQLite's
+     * The refusal of a list that holds a reducer's value, however it is built ({@link #isListOfReducers}): named by
+     * {@code reader}, the function or the form of its own that reads it, when one does, and by the reducer; for an
+     * extreme of numbers or dates, which has a two-argument form, that form beside the way round
+     * ({@code $y->count()->max(0)}, which reads no list: PR #362's fifth audit, nit 1). Some databases compute a list
+     * read as a list in a query of their own (Postgres's {@code unnest((SELECT ARRAY[...]))}, SQLite's
      * {@code json_each}), where an aggregate that reads no column ({@code COUNT(*)}, {@code SUM(1)}) and a window are
-     * computed over that query's one row: {@code [$y->count(), 0]->max()} answered 1 for every group, a wrong answer
-     * with no warning (PR #362's third and fourth audits, M1 each). Refused on every database, the user's ruling of
-     * 2026-12-19, "option A" (register row {@code lists-of-reducers-refused}), until a design computes each reducer a
-     * level below the function around it; the way round, a column of its own for each total, is the levels' rule, which
-     * keeps a select's aggregate and window out of a dialect's query of its own ({@code SelectMerge}). An internal
-     * error on main until 2026-12-19.
+     * computed over that query's one row: Postgres answered 1 for every group for {@code [$y->count(), 0]->max()} and
+     * for {@code $y->count()->concatenate(0)->max()}, wrong answers with no warning (PR #362's fourth audit, M1, and
+     * its fifth, M2). Refused on every database by the user's rulings of 2026-12-19, "option A" (a literal), and of
+     * 2026-12-20, "Yes go ahead with the broad rule for 362" (a list however it is built; register row
+     * {@code lists-of-reducers-refused}), until a design computes each reducer a level below the function around it;
+     * the way round, a column of its own for each total, is the levels' rule, which keeps a select's aggregate and
+     * window out of a dialect's query of its own ({@code SelectMerge}). Before this refusal (main until PR #362) a
+     * reduction over such a list ({@code max}, {@code median}, {@code joinStrings}) was an internal error ("literals
+     * only"), while a membership in a literal one ({@code contains}, {@code in}) answered right, and its
+     * {@code sort()->at()} right where its reducer reads a column and wrong on SQLite and Postgres where it reads none:
+     * each refused since, by those rulings (the fifth audit, S1).
      */
     private static ModelException listOfReducers(TypedAggCol a, @com.legend.base.Nullable TypedSpec reader,
-            TypedCollection list) {
+            TypedSpec list) {
         TypedNativeCall reducer = Objects.requireNonNull(reducerIn(list, c -> overItsOwnValues(a, c)),
                 "a list of reducers' values holds a reducer over its own values");
-        return new ModelException(LegendCompileException.Phase.LOWER, "a list of " + list.elements().size()
-                + " values that holds a reducer's value (" + readerName(reducer) + "), read as a list"
-                + (reader == null ? "" : " by " + readerName(reader)) + ", is not supported yet: compute each total"
-                + " in a column of its own first (for example with extend, or a second groupBy), then combine them");
+        String extreme = twoValueExtreme(reader);
+        return new ModelException(LegendCompileException.Phase.LOWER, "a list that holds a reducer's value ("
+                + readerName(reducer) + ")" + (reader == null ? "" : ", read as a list by " + readerName(reader) + ",")
+                + " is not supported yet: compute each total in a column of its own first (for example with extend,"
+                + " or a second groupBy), then combine them" + (extreme == null ? "" : "; or, for two values, use the"
+                        + " two-argument " + extreme + "(), which reads no list ($y->count()->" + extreme + "(0))"));
+    }
+
+    /** The name of {@code reader} where it is an extreme of a list of numbers or of dates ({@code max}, {@code min}),
+     *  which has a two-argument form that takes two values and reads no list ({@code $y->count()->max(0)}); else
+     *  null. */
+    private static @com.legend.base.Nullable String twoValueExtreme(@com.legend.base.Nullable TypedSpec reader) {
+        return reader instanceof TypedNativeCall r && r.args().size() == 1
+                && (Pure.AT_MATH_MAX.contains(r.callee().id()) || Pure.AT_MATH_MIN.contains(r.callee().id())
+                        || Pure.AT_DATE_MAX.contains(r.callee().id()) || Pure.AT_DATE_MIN.contains(r.callee().id()))
+                ? MixedEncoding.simpleName(r.callee().qualifiedName()) : null;
     }
 
     /** What reads in {@code e}, as a refusal names it: a function by its name ({@code max()}), a form of its own by

@@ -9,9 +9,9 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 
-/** {@link ListsOfReducers}' shapes on DuckDB, whose list operations are functions: each list of reducers' values
- *  refused by name, as on every database (it answered each before the ruling); the way round and what reads no list
- *  answered. */
+/** {@link ListsOfReducers}' shapes on DuckDB, whose list operations are functions: each list that holds a reducer's
+ *  value refused by name, as on every database (it answered each before the rulings); the way round and what reads no
+ *  list answered. */
 class ListsOfReducersDuckDbTest {
 
     @Test

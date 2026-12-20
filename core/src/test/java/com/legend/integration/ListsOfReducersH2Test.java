@@ -10,9 +10,9 @@ import org.junit.jupiter.api.Test;
 import java.util.HashMap;
 import java.util.Map;
 
-/** {@link ListsOfReducers}' shapes on H2, which writes no list reduction: each list of reducers' values refused by
- *  name, as on every database; the way round refused by name where it reduces a list, and answered where it is a
- *  membership in a literal list; what reads no list answered. */
+/** {@link ListsOfReducers}' shapes on H2, which writes no list reduction: each list that holds a reducer's value
+ *  refused by name, as on every database; the way round refused by name where it reduces a list, and answered where it
+ *  is a membership in a literal list; what reads no list answered. */
 class ListsOfReducersH2Test {
 
     @Test
