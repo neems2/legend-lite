@@ -1,0 +1,35 @@
+# ADBC'S C INTERFACE THROUGH java.lang.foreign (2026-12-20, the user's decision of that day: databases are read through
+# ADBC, the boundary a Rust engine would share). One binding for every database: a driver is a shared library and its
+# entry point, its answer an Arrow C stream. It names no database. No JDBC, no JNI, no Arrow library; downcalls, each
+# handle called by invokeExact, and one callback of its own (an Arrow structure's release: ArrowRow), held so by
+# AdbcBindingRulesTest. It reaches //base alone.
+load("//tools/java:defs.bzl", "legend_java_library")
+load("//tools/junit:defs.bzl", "junit_test")
+load("//tools/guards:defs.bzl", "guards_package")
+
+legend_java_library(
+    name = "adbc",
+    srcs = glob(["src/main/java/com/legend/adbc/*.java"]),
+    visibility = ["//visibility:public"],
+    deps = ["//base"],
+)
+
+# the binding's own rules, and a round trip through a driver: DuckDB's, whose library carries an ADBC entry point
+junit_test(
+    name = "adbc_test",
+    size = "small",
+    memory_mb = 512,
+    srcs = glob(["src/test/java/com/legend/adbc/*.java"]),
+    data = [":adbc"],
+    jvm_flags = ["-Dadbc.binding.jar=$(rlocationpath :adbc)"],
+    select = ["--select-package=com.legend.adbc"],
+    deps = [
+        ":adbc",
+        "//base",
+        "//testing",
+        "@maven_test//:com_tngtech_archunit_archunit",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+guards_package()
