@@ -5,7 +5,7 @@
 name: windows dev loop
 on:
   push:
-    branches: ['claude/duckdb-2-windows-probe', 'claude/duckdb-2-bundle-probe']
+    branches: ['claude/duckdb-2-windows-probe*']
 permissions:
   contents: read
 concurrency:

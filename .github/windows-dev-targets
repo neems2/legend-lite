@@ -1,2 +1,3 @@
 # PROBE (never merged): what windows-dev.yml tests on a push
+--runs_per_test=3
 //warehouse:tests
