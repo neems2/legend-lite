@@ -35,6 +35,7 @@ final class Adbc {
     static final int VERSION = 1_001_000;
 
     static final int STATUS_NOT_IMPLEMENTED = 2;
+    static final int STATUS_NOT_FOUND = 3;
     static final int STATUS_CANCELLED = 11;
 
     /** {@code AdbcDatabase}, {@code AdbcConnection}, {@code AdbcStatement}: the driver's data and the driver. */
@@ -83,6 +84,7 @@ final class Adbc {
 
     /** The slots of {@code struct AdbcDriver} 1.1.0, a pointer each, and those this binding calls by their place in it. */
     static final int DRIVER_SLOTS = 58;
+    static final int ERROR_FROM_ARRAY_STREAM = 31;
     static final int DATABASE_INIT = 3;
     static final int DATABASE_NEW = 4;
     static final int DATABASE_SET_OPTION = 5;
@@ -92,6 +94,7 @@ final class Adbc {
     static final int CONNECTION_NEW = 13;
     static final int CONNECTION_SET_OPTION = 14;
     static final int CONNECTION_RELEASE = 16;
+    static final int CONNECTION_GET_OPTION = 40;
     static final int CONNECTION_ROLLBACK = 17;
     static final int STATEMENT_BIND = 18;
     static final int STATEMENT_EXECUTE_QUERY = 20;
@@ -108,6 +111,8 @@ final class Adbc {
     static final FunctionDescriptor ONE = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS);
     static final FunctionDescriptor TWO = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
     static final FunctionDescriptor THREE = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS);
+    static final FunctionDescriptor FOUR = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS);
+    static final FunctionDescriptor STREAM_ERROR = FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS);
     static final FunctionDescriptor INIT = FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, ADDRESS);
     private static final FunctionDescriptor RELEASE = FunctionDescriptor.ofVoid(ADDRESS);
     private static final FunctionDescriptor LAST_ERROR = FunctionDescriptor.of(ADDRESS, ADDRESS);
@@ -140,16 +145,22 @@ final class Adbc {
                 return;
             }
             String message = text(error.get(ADDRESS, 0));
-            byte[] state = new byte[5];
-            MemorySegment.copy(error, JAVA_BYTE, ERROR_SQLSTATE, state, 0, state.length);
+            String state = sqlState(error);
             release(error, ERROR_RELEASE);
-            throw new AdbcException(cancelled.getAsBoolean() ? STATUS_CANCELLED : status, state[0] == 0 ? null : new String(state, StandardCharsets.US_ASCII),
-                    message == null || message.isEmpty() ? what + " failed with ADBC status " + status : message);
+            throw new AdbcException(status, state, message == null || message.isEmpty()
+                    ? what + " failed with ADBC status " + status : message, cancelled.getAsBoolean());
         } catch (AdbcException e) {
             throw e;
         } catch (Throwable t) {
             throw fail(t);
         }
+    }
+
+    /** The SQLSTATE {@code error} holds; null where the driver gave none. */
+    private static @Nullable String sqlState(MemorySegment error) {
+        byte[] state = new byte[5];
+        MemorySegment.copy(error, JAVA_BYTE, ERROR_SQLSTATE, state, 0, state.length);
+        return state[0] == 0 ? null : new String(state, StandardCharsets.US_ASCII);
     }
 
     /** A structure's {@code release} at {@code offset} called, where it is set: a structure released already, or never
@@ -169,9 +180,10 @@ final class Adbc {
     /** A stream's {@code get_schema} or {@code get_next} (its pointer at {@code callback}) writing {@code out}: a
      *  failure is the stream's own last error. A statement cancelled mid-stream ends here, where the interface
      *  answers an errno and no status: {@code cancelled} says whether the caller cancelled it. {@code unsaid} is what
-     *  failed, for a stream that gives no reason. */
-    static void pull(MemorySegment stream, long callback, MemorySegment out, String unsaid, BooleanSupplier cancelled)
-            throws AdbcException {
+     *  failed, for a stream that gives no reason. {@code reason} is its driver's {@code ErrorFromArrayStream}, where it
+     *  has one: the failure's ADBC status and SQLSTATE, which the stream's own callbacks have no place for. */
+    static void pull(MemorySegment stream, long callback, MemorySegment out, String unsaid,
+            @Nullable MethodHandle reason, BooleanSupplier cancelled) throws AdbcException {
         try {
             int errno = (int) CALL_NEXT.invokeExact(stream.get(ADDRESS, callback), stream, out);
             if (errno == 0) {
@@ -179,8 +191,20 @@ final class Adbc {
             }
             String message = text((MemorySegment) CALL_LAST_ERROR.invokeExact(
                     stream.get(ADDRESS, STREAM_GET_LAST_ERROR), stream));
-            throw new AdbcException(cancelled.getAsBoolean() ? STATUS_CANCELLED : 0, null, message == null || message.isEmpty()
-                    ? unsaid + " (errno " + errno + ", and the driver gives no reason)" : message);
+            int status = 0;
+            String state = null;
+            if (reason != null) {
+                try (Arena a = Arena.ofConfined()) {
+                    MemorySegment said = a.allocate(JAVA_INT);
+                    MemorySegment error = (MemorySegment) reason.invokeExact(stream, said);
+                    if (!error.equals(MemorySegment.NULL)) {
+                        status = said.get(JAVA_INT, 0);
+                        state = sqlState(error.reinterpret(ERROR_BYTES));
+                    }
+                }
+            }
+            throw new AdbcException(status, state, message == null || message.isEmpty()
+                    ? unsaid + " (errno " + errno + ", and the driver gives no reason)" : message, cancelled.getAsBoolean());
         } catch (AdbcException e) {
             throw e;
         } catch (Throwable t) {

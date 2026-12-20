@@ -54,6 +54,12 @@ interface AdbcRoute {
         return changed;
     }
 
+    /** Whether {@code failure}, of a statement no caller cancelled, is an interrupt the database raised of itself in place
+     *  of the failure the statement met: that failure is then asked for again ({@link AdbcStatements}). */
+    default boolean interruptedItself(AdbcException failure) {
+        return false;
+    }
+
     /** The SQL vocabulary's type of a column, null where it names none ({@link WireTypes}' table, by what Arrow says
      *  a column is in place of JDBC's type code). */
     default @com.legend.base.Nullable SqlType sqlType(ArrowField field) {

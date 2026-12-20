@@ -6,8 +6,6 @@ package com.legend.exec;
 import com.legend.base.Nullable;
 import com.legend.base.RunControl;
 
-import java.sql.Connection;
-import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -302,8 +300,8 @@ final class Keeper {
     }
 
     /** A kept file's holder (D27): the file opened in one mode by its connector ({@link DatabaseConnector#keepFile}),
-     *  through its database's own library (the serving path's phase 6, 2026-12-15: DuckDB's, through its C library;
-     *  until then a JDBC connection the driver's properties opened). Each session on the file is a session of its own
+     *  through its database's ADBC driver (2026-12-20, DuckDB's; until the serving path's phase 6, 2026-12-15, a JDBC
+     *  connection the driver's properties opened). Each session on the file is a session of its own
      *  beside it ({@link #connect}), sharing its engine; closing the holder lets the file go. A failure of either is a
      *  {@link com.legend.error.DataError}. */
     interface Holder {
@@ -736,19 +734,16 @@ final class Keeper {
     }
 
     /** How a pool opens a connection: the borrowing session's, which sets it up as it opens it (the keeper sends no
-     *  statement). A failure leaves no connection open. */
+     *  statement), however its database is read ({@link Link}: JDBC's, or one through ADBC since 2026-12-20). A failure
+     *  leaves no connection open. */
     @FunctionalInterface
     interface Opener {
-        Connection open() throws SQLException;
+        Link open();
     }
 
     /** How long a connection given back is lent again without asking whether it is alive (HikariCP's
      *  {@code aliveBypassWindowMs}: 500 ms): one just used is, and the ask costs a round trip. */
     private static final long ALIVE_WITHOUT_CHECK = TimeUnit.MILLISECONDS.toNanos(500);
-
-    /** How long the ask whether a connection is alive waits for its answer, in seconds (JDBC's {@code isValid} counts in
-     *  whole seconds): one that has not answered by then is dead, as on a network gone quiet. */
-    private static final int ALIVE_CHECK_SECONDS = 1;
 
     /** One server database's pool: its connections idle, the most recently given back first (so the fewest are kept
      *  warm, and the sweep closes the others), and how many places are taken, by connections lent, idle and being
@@ -766,7 +761,7 @@ final class Keeper {
 
     /** A pooled connection: when it was opened and how long it may serve ({@link Limits#lifetime} as it stood then),
      *  in nanoseconds. */
-    private record Pooled(Connection connection, long born, long lifetime) {
+    private record Pooled(Link link, long born, long lifetime) {
         boolean expired(long now) {
             return now - born >= lifetime;
         }
@@ -794,8 +789,8 @@ final class Keeper {
             this.pooled = pooled;
         }
 
-        Connection connection() {
-            return pooled.connection();
+        Link link() {
+            return pooled.link();
         }
 
         /** The connection given back: kept idle for the next request where it is {@code reusable} (its transaction
@@ -812,7 +807,7 @@ final class Keeper {
                 });
                 return;
             }
-            closeQuietly(pooled.connection());
+            closeQuietly(pooled.link());
             pool.lost();
         }
     }
@@ -828,7 +823,7 @@ final class Keeper {
      * {@link #ALIVE_WITHOUT_CHECK} and not alive, is closed, and the request opens one in its place. A connection is
      * opened by {@code opener}, outside the pool's guard.
      */
-    static Borrowed borrow(String url, String identity, List<String> opening, Opener opener) throws SQLException {
+    static Borrowed borrow(String url, String identity, List<String> opening, Opener opener) {
         Pool pool = POOLS.computeIfAbsent(new PoolKey(url, identity, opening), k -> new Pool());
         sweeping();
         Limits limits = LIMITS.get();
@@ -850,15 +845,15 @@ final class Keeper {
         if (idle != null) {
             long now = System.nanoTime();
             Pooled p = idle.pooled();
-            if (!p.expired(now) && (now - idle.since() < ALIVE_WITHOUT_CHECK || alive(p.connection()))) {
+            if (!p.expired(now) && (now - idle.since() < ALIVE_WITHOUT_CHECK || p.link().alive())) {
                 return new Borrowed(pool, p);
             }
             // dead or past its lifetime: closed, and another opened in its place, which is this request's still
-            closeQuietly(p.connection());
+            closeQuietly(p.link());
         }
         boolean opened = false;
         try {
-            Connection made = opener.open();
+            Link made = opener.open();
             opened = true;
             return new Borrowed(pool, new Pooled(made, System.nanoTime(), limits.lifetime().toNanos()));
         } finally {
@@ -868,20 +863,11 @@ final class Keeper {
         }
     }
 
-    /** Whether {@code c} answers that it is alive within {@link #ALIVE_CHECK_SECONDS}; a failure of the ask is no. */
-    private static boolean alive(Connection c) {
+    /** {@code link} closed, its close's failure dropped as one that closed. */
+    private static void closeQuietly(Link link) {
         try {
-            return c.isValid(ALIVE_CHECK_SECONDS);
-        } catch (SQLException e) {
-            return false;
-        }
-    }
-
-    /** {@code c} closed, its close's failure dropped as one that closed. */
-    private static void closeQuietly(Connection c) {
-        try {
-            c.close();
-        } catch (SQLException e) {
+            link.close();
+        } catch (com.legend.error.DataError e) {
             // dropped: the connection is forgotten either way
         }
     }
@@ -905,21 +891,21 @@ final class Keeper {
         public void swept(long idleNanos) {
             for (Pool pool : POOLS.values()) {
                 long now = System.nanoTime();
-                List<Connection> closing = pool.waits.change(() -> {
-                    List<Connection> gone = new ArrayList<>();
+                List<Link> closing = pool.waits.change(() -> {
+                    List<Link> gone = new ArrayList<>();
                     var each = pool.idle.iterator();
                     while (each.hasNext()) {
                         Idled i = each.next();
                         if (now - i.since() >= idleNanos || i.pooled().expired(now)) {
                             each.remove();
-                            gone.add(i.pooled().connection());
+                            gone.add(i.pooled().link());
                         }
                     }
                     return gone;
                 });
                 // outside the guard: a close may wait on the network
-                for (Connection c : closing) {
-                    closeQuietly(c);
+                for (Link link : closing) {
+                    closeQuietly(link);
                     pool.lost();
                 }
             }

@@ -300,6 +300,37 @@ class AdbcRoundTripTest {
     }
 
     @Test
+    void oneAnswerAtATimeOnAConnection_andItsCloseLetsAnOpenOneGo() throws Exception {
+        try (AdbcDatabase database = driver.open(Map.of()); AdbcConnection c = database.connect();
+                AdbcStatement st = c.statement(); AdbcStatement other = c.statement()) {
+            st.sql("SELECT i FROM range(10000000) t(i)");
+            AdbcResult open = st.query();
+            assertTrue(open.next() != null);
+            assertThrows(IllegalStateException.class, () -> other.sql("SELECT 1"));
+            assertThrows(IllegalStateException.class, () -> c.setAutoCommit(false));
+            open.close();
+            other.sql("SELECT 1");
+            c.setAutoCommit(false);
+            c.rollback();
+            AdbcResult left = st.query();
+            assertTrue(left.next() != null);
+            c.close();
+            assertEquals(null, left.next(), "let go with its connection");
+        }
+    }
+
+    @Test
+    void theCurrentSchemaIsAskedOfTheDatabase() throws Exception {
+        connected(c -> {
+            assertEquals("main", c.currentSchema());
+            String longer = "s".repeat(700);   // past the first room given it
+            update(c, "CREATE SCHEMA " + longer);
+            update(c, "SET schema = '" + longer + "'");
+            assertEquals(longer, c.currentSchema());
+        });
+    }
+
+    @Test
     void columnsDescribedWithoutARun() throws Exception {
         connected(c -> {
             try (AdbcStatement st = c.statement()) {
@@ -326,7 +357,12 @@ class AdbcRoundTripTest {
                 st.sql("SELECT CASE WHEN i = 200000 THEN error('late') ELSE i END FROM range(300000) t(i)");
                 try (AdbcResult r = st.query()) {
                     AdbcException late = assertThrows(AdbcException.class, () -> rows(r));
-                    assertTrue(String.valueOf(late.getMessage()).contains("late"), late.getMessage());
+                    // (DuckDB now and then answers the interrupt that failure raised for its other threads in its
+                    // place: core's route runs the statement again for it)
+                    assertTrue(List.of("INTERRUPT Error: Interrupted!", "Invalid Input Error: late")
+                            .contains(String.valueOf(late.getMessage())), late.getMessage());
+                    assertFalse(late.cancelled());
+                    assertTrue(late.status() != 0, "a failure after the first chunk has its status too");
                 }
             }
             assertEquals(List.of(List.of(1L)), rows(c, "SELECT 1::BIGINT"));

@@ -608,6 +608,11 @@ class JavaEvalLedgerTest {
                     // DuckDB's: its type names and the cells Arrow has no type for, carriage again)
                     "AdbcSessions.java", "AdbcStatements.java", "ArrowDecode.java", "AdbcRoute.java",
                     "DuckDbRoute.java",
+                    // the same day, a server database read through its ADBC driver: Link a pooled connection however its
+                    // database is read (JDBC's or ADBC's), AdbcConnector what a new database's connector says,
+                    // AdbcDatabases each database open once in the process and closed with its last connection. They
+                    // open, close and count; nothing is evaluated, produced or compared
+                    "Link.java", "AdbcConnector.java", "AdbcDatabases.java",
                     // ExecutionResult.java renamed TypedSide.java 2026-10-29 (the result boundary program's track D: the
                     // judges' collected side, its old-door role gone); Executor.java left 2026-10-27: deleted (phase 5)
                     // leg 3.4 (2026-09-20): the body's DEFERRED verdict

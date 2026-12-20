@@ -211,19 +211,8 @@ class JdbcSurfaceCensusTest {
                     + " nothing. CHECKS left 2026-11-05: no plan names a server version (one H2), so no session's"
                     + " version is read; a handed session's database is its connector's product read",
                     Act.OPENS, Act.TRANSACTS, Act.CLOSES),
-            row("core/src/main/java/com/legend/exec/Keeper.java",
-                    "a database file kept open across requests (2026-12-13, the serving path's D27, ruled that day;"
-                    + " PR #276): the file's holder, which its connector makes (DuckDB's through ADBC since"
-                    + " 2026-12-20: Holder), and each session beside it opened from it, the holder closed when"
-                    + " idle, past the most kept or when a test lets it go, a session closed with its lease; and the"
-                    + " pool of a server database's JDBC connections (PR #276): each opened by its connector, asked"
-                    + " whether still valid when lent, closed past its lifetime or when idle. It sends nothing. Renamed"
-                    + " from KeptFiles.java 2026-12-13 (PR #276, step 6, D35: one keeper for files and in-memory"
-                    + " databases; its in-memory half opens nothing, its owners' makers do). Since layer 4 of the"
-                    + " serving path (2026-12-15) it also keeps a server database's pooled connections: each opened"
-                    + " by the opener its caller hands it, asked whether it is alive (isValid) when taken, and"
-                    + " closed when dead, idle, past its lifetime or spoiled",
-                    Act.OPENS, Act.CLOSES),
+            // Keeper.java's row, deleted 2026-12-20 (a pool keeps a Link, JDBC's or ADBC's): it names no JDBC type, and
+            // a pooled JDBC connection is opened, asked whether it is alive and closed by Sessions' JdbcLink
             row("core/src/main/java/com/legend/exec/Connectors.java",
                     "which database a session is on, the driver's product name (the dialect program's Phase 5,"
                     + " 2026-10-16); the connectors found by ServiceLoader",
@@ -235,9 +224,10 @@ class JdbcSurfaceCensusTest {
             row("core/src/main/java/com/legend/exec/DuckDbConnector.java",
                     "the in-process database's private instance and a kept file's holder, through DuckDB's ADBC"
                     + " driver (2026-12-20; its C interface since the serving path's step 8, 2026-12-14: never its JDBC"
-                    + " driver), and that driver's library loaded once from the file the server names; java.sql only for the connector contract's JDBC opener, which"
-                    + " it refuses by name",
-                    Act.OPENS, Act.LOADS),
+                    + " driver), each file's one engine in the process held through AdbcDatabases, which loads the driver"
+                    + " (LOADS left with it, CLOSES came: a hold let go, 2026-12-20); java.sql only for the connector"
+                    + " contract's JDBC opener, which it refuses by name",
+                    Act.OPENS, Act.CLOSES),
             row("core/src/main/java/com/legend/exec/H2Connector.java",
                     "the private instance and the named in-memory databases (DriverManager)", Act.OPENS),
             row("core/src/main/java/com/legend/exec/SqliteConnector.java",

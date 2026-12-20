@@ -71,124 +71,72 @@ final class DuckDbConnector implements DatabaseConnector {
      *  open it. DuckDB refuses a second opening of a file in a mode other than the first's (HOMEWORK.md 23). */
     @Override
     public Keeper.Holder keepFile(String path, boolean writable) {
-        return Files.open(path, writable ? "READ_WRITE" : "READ_ONLY");
+        return file(path, writable ? "READ_WRITE" : "READ_ONLY");
     }
 
     /**
-     * THE PROCESS'S ONE ENGINE ON EACH FILE. DuckDB's ADBC driver opens a file anew each time it is asked, and two
-     * engines on one file in one process are not kept apart by DuckDB's lock on it, which is the process's: so an
-     * opening of a file open already shares its engine, however either path is spelled, and one in another mode is
-     * refused, as DuckDB's own instance cache refused it. The engine ends with its last holder.
+     * {@code path}'s engine in {@code mode}, held: THE PROCESS'S ONE ENGINE ON THE FILE ({@link AdbcDatabases}). DuckDB's
+     * ADBC driver opens a file anew each time it is asked, and two engines on one file in one process are not kept
+     * apart by DuckDB's lock on it, which is the process's: so an opening of a file open already shares its engine,
+     * however either path is spelled, and one in another mode is refused, as DuckDB's own instance cache refused it.
      */
-    static final class Files implements Keeper.Holder {
-        private static final java.util.Map<java.nio.file.Path, Files> OPEN = new java.util.HashMap<>();
-
-        private final java.nio.file.Path file;
-        private final String mode;
-        private final com.legend.adbc.AdbcDatabase database;
-        private int holders;
-
-        private Files(java.nio.file.Path file, String mode, com.legend.adbc.AdbcDatabase database) {
-            this.file = file;
-            this.mode = mode;
-            this.database = database;
-        }
-
-        /** {@code path}'s engine in {@code mode}, a holder more on it. */
-        static Keeper.Holder open(String path, String mode) {
-            synchronized (OPEN) {
-                java.nio.file.Path file = real(java.nio.file.Path.of(path));
-                Files held = OPEN.get(file);
-                if (held != null && !held.mode.equals(mode)) {
-                    throw new com.legend.error.DataError("DuckDB's file " + path + " is open in this process "
-                            + held.mode + ", and is asked for " + mode + ": one file is open in one mode");
-                }
-                if (held == null) {
-                    held = new Files(file, mode, database(java.util.Map.of("path", path, "access_mode", mode)));
-                    OPEN.put(file, held);
-                }
-                held.holders++;
-                return held;
+    static Keeper.Holder file(String path, String mode) {
+        AdbcDatabases.Hold hold = AdbcDatabases.hold(driver(), real(java.nio.file.Path.of(path)), "DuckDB's file " + path,
+                options(java.util.Map.of("path", path, "access_mode", mode)));
+        return new Keeper.Holder() {
+            @Override
+            public Sessions.Session connect() {
+                return AdbcSessions.owned(hold.connect(), null, DuckDbRoute.INSTANCE, null);
             }
-        }
 
-        /** The file itself, whichever way its path is written: a file not made yet is its folder's. */
-        private static java.nio.file.Path real(java.nio.file.Path path) {
+            @Override
+            public void close() {
+                hold.close();
+            }
+        };
+    }
+
+    /** The file itself, whichever way its path is written: a file not made yet is its folder's. */
+    private static java.nio.file.Path real(java.nio.file.Path path) {
+        try {
+            return path.toRealPath();
+        } catch (java.io.IOException notThere) {
+            java.nio.file.Path whole = path.toAbsolutePath().normalize();
+            java.nio.file.Path folder = whole.getParent();
+            java.nio.file.Path name = whole.getFileName();
             try {
-                return path.toRealPath();
-            } catch (java.io.IOException notThere) {
-                java.nio.file.Path whole = path.toAbsolutePath().normalize();
-                java.nio.file.Path folder = whole.getParent();
-                java.nio.file.Path name = whole.getFileName();
-                try {
-                    return folder == null || name == null ? whole : folder.toRealPath().resolve(name);
-                } catch (java.io.IOException noFolder) {
-                    return whole;   // the opening refuses it
-                }
-            }
-        }
-
-        @Override
-        public Sessions.Session connect() {
-            return AdbcSessions.on(database, DuckDbRoute.INSTANCE);
-        }
-
-        @Override
-        public void close() {
-            synchronized (OPEN) {
-                if (--holders > 0) {
-                    return;
-                }
-                OPEN.remove(file, this);
-                try {
-                    database.close();
-                } catch (com.legend.adbc.AdbcException | IllegalStateException e) {
-                    throw new com.legend.error.DataError("DuckDB's database file did not close: " + e.getMessage(), e);
-                }
+                return folder == null || name == null ? whole : folder.toRealPath().resolve(name);
+            } catch (java.io.IOException noFolder) {
+                return whole;   // the opening refuses it
             }
         }
     }
 
     /** A DuckDB database opened with {@code settings} (its {@code path}, else one in memory, and DuckDB's own
-     *  settings), every type of a column kept what it is ({@link DuckDbRoute#LOSSLESS}). */
+     *  settings), its opener's alone. */
     static com.legend.adbc.AdbcDatabase database(java.util.Map<String, String> settings) {
-        java.util.Map<String, String> options = new java.util.LinkedHashMap<>(settings);
-        options.put(DuckDbRoute.LOSSLESS, "true");
-        try {
-            return driver().open(options);
-        } catch (com.legend.adbc.AdbcException e) {
-            throw AdbcSessions.connectionError(e);
-        }
+        return AdbcDatabases.opened(driver(), options(settings));
     }
 
-    /** Each library file loaded, as the driver it is: one a process, in the end. */
-    private static final java.util.Map<java.nio.file.Path, com.legend.adbc.AdbcDriver> DRIVERS = new java.util.HashMap<>();
+    /** {@code settings}, and every type of a column kept what it is ({@link DuckDbRoute#LOSSLESS}). */
+    private static java.util.Map<String, String> options(java.util.Map<String, String> settings) {
+        java.util.Map<String, String> options = new java.util.LinkedHashMap<>(settings);
+        options.put(DuckDbRoute.LOSSLESS, "true");
+        return options;
+    }
 
     /** DuckDB's library as the ADBC driver it is, loaded once a process: the file {@value #LIBRARY} names, else the one
      *  beside this class's jar under its platform's name (D18: the server's jar ships with it beside it); refused by
      *  name where there is neither (a product reads DuckDB through no other library). */
-    private static synchronized com.legend.adbc.AdbcDriver driver() {
-        String file = System.getProperty(LIBRARY);
-        java.nio.file.Path path = file == null || file.strip().isEmpty()
-                ? besideTheJar()
-                : java.nio.file.Path.of(file).toAbsolutePath();   // a relative name, against the working folder
+    private static com.legend.adbc.AdbcDriver driver() {
+        java.nio.file.Path named = AdbcDatabases.named(LIBRARY);
+        java.nio.file.Path path = named != null ? named : besideTheJar();
         if (path == null) {
             throw new com.legend.error.NotImplementedException("DuckDB's library is not given: put " + libraryName()
                     + " (the native library DuckDB's JDBC jar carries) beside the server's jar, or name it with"
                     + " --duckdb-library FILE (-D" + LIBRARY + "=FILE)");
         }
-        com.legend.adbc.AdbcDriver loaded = DRIVERS.get(path);
-        if (loaded != null) {
-            return loaded;
-        }
-        try {
-            loaded = com.legend.adbc.AdbcDriver.load(path, DuckDbRoute.ENTRY_POINT);
-        } catch (com.legend.adbc.AdbcException | IllegalArgumentException e) {
-            throw new com.legend.error.NotImplementedException("DuckDB's library " + path + " is not loaded: "
-                    + e.getMessage());
-        }
-        DRIVERS.put(path, loaded);
-        return loaded;
+        return AdbcDatabases.driver("DuckDB", path, DuckDbRoute.ENTRY_POINT);
     }
 
     /** The name DuckDB's JDBC jar gives its library on this platform (//duckdb:library's file). */

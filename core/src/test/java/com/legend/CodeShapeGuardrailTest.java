@@ -114,10 +114,6 @@ class CodeShapeGuardrailTest {
             // guard (Wait.change, Wait.read, Wait.until's ready), as a turn's holder is; one Kept a kept database, one
             // Pool a server database (reported by the nested classes' outer name)
             "Keeper.loans", "Keeper.idleSince", "Keeper.open",
-            // 2026-12-20, DuckDB read through ADBC: how many hold the process's one engine on a file, which ends with the
-            // last of them (DuckDB's own instance cache counted them until then); read and written only under the lock of
-            // the files open
-            "DuckDbConnector.holders",
             // 2026-11-12, C2 (D4): the error read-back the plan's target declared when it last checked the session, a
             // session's fact as its checked driver is -- what the seam sends after a statement, or a bracket's commit,
             // fails on it (the charter's A3(c))

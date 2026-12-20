@@ -339,28 +339,41 @@ class KeeperTest {
         return "KeeperTest's pool " + name + " " + System.nanoTime();
     }
 
+    /** A connection the pool keeps, by its driver. */
+    private static Link opened() {
+        try {
+            return Sessions.jdbc(com.legend.testbackend.TestBackends.byDriver().open());
+        } catch (java.sql.SQLException e) {
+            throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
+        }
+    }
+
+    private static java.sql.Connection connection(Keeper.Borrowed borrowed) {
+        return borrowed.link().lent().connection();
+    }
+
     /** A pool is its database's URL, the identity its connections open as and their setup: a connection opened as
      *  one identity is never lent to another (the end-to-end design's database contract, "who is asking"), each is
      *  lent its own again, and a different setup is a different pool too. */
     @Test
     void aConnectionOfOneIdentityIsNeverLentToAnother() throws Exception {
         String url = poolUrl("identity");
-        Keeper.Opener opener = () -> com.legend.testbackend.TestBackends.byDriver().open();
+        Keeper.Opener opener = KeeperTest::opened;
         Keeper.Borrowed alice = Keeper.borrow(url, "alice", List.of(), opener);
-        java.sql.Connection alices = alice.connection();
+        java.sql.Connection alices = connection(alice);
         alice.giveBack(true);
         Keeper.Borrowed bob = Keeper.borrow(url, "bob", List.of(), opener);
         try {
-            assertNotSame(alices, bob.connection(), "bob is not lent the connection alice's request opened");
+            assertNotSame(alices, connection(bob), "bob is not lent the connection alice's request opened");
             assertEquals(2, Keeper.pooled(url), "a pool an identity");
             Keeper.Borrowed again = Keeper.borrow(url, "alice", List.of(), opener);
             try {
-                assertSame(alices, again.connection(), "alice is lent her own again");
+                assertSame(alices, connection(again), "alice is lent her own again");
                 // (a setup any database takes: the pool's stand-in is whichever in-process database is read by its
                 // JDBC driver, TestBackends.byDriver, since the serving path's phase 6, 2026-12-15)
                 Keeper.Borrowed other = Keeper.borrow(url, "alice", List.of("SELECT 1"), opener);
                 try {
-                    assertNotSame(alices, other.connection());
+                    assertNotSame(alices, connection(other));
                     assertEquals(3, Keeper.pooled(url), "and a pool a setup");
                 } finally {
                     other.giveBack(false);
@@ -380,16 +393,16 @@ class KeeperTest {
     @Test
     void aDeadIdleConnectionIsReplacedInItsPlace() throws Exception {
         String url = poolUrl("dead");
-        Keeper.Opener opener = () -> com.legend.testbackend.TestBackends.byDriver().open();
+        Keeper.Opener opener = KeeperTest::opened;
         Keeper.Borrowed first = Keeper.borrow(url, "", List.of(), opener);
-        java.sql.Connection dead = first.connection();
+        java.sql.Connection dead = connection(first);
         first.giveBack(true);
         dead.close();              // behind the pool's back: a database restarted, a connection killed
         Thread.sleep(600);         // past the half second a connection just given back is lent unasked
         Keeper.Borrowed next = Keeper.borrow(url, "", List.of(), opener);
         try {
-            assertNotSame(dead, next.connection());
-            assertFalse(next.connection().isClosed());
+            assertNotSame(dead, connection(next));
+            assertFalse(connection(next).isClosed());
             assertEquals(1, Keeper.pooled(url), "the dead one's place is the new one's");
         } finally {
             next.giveBack(false);
@@ -403,7 +416,7 @@ class KeeperTest {
     @Test
     void aFullPoolServesItsWaitersInTheOrderTheyAsked_andRefusesOnePastTheBusyWait() throws Exception {
         String url = poolUrl("full");
-        Keeper.Opener opener = () -> com.legend.testbackend.TestBackends.byDriver().open();
+        Keeper.Opener opener = KeeperTest::opened;
         Keeper.Limits was = Keeper.limits(new Keeper.Limits(Keeper.Limits.DEFAULT.idle(), Keeper.Limits.DEFAULT.most(),
                 1, Keeper.Limits.DEFAULT.lifetime()));
         try {

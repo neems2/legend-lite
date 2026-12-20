@@ -208,12 +208,23 @@ public final class RaisedErrors {
      *  platform's typed error: its raise unwrapped, a site's token read through {@code sites} (the statement's), else
      *  the text (or the message). */
     public static com.legend.error.DataError dataError(String message, Throwable cause, List<ExecutionPlan.Site> sites) {
+        return dataError(message, null, false, cause, sites);
+    }
+
+    /** An ADBC driver's failure, told as {@link #dataError(String, Throwable, List)} tells one: the database's own keeps
+     *  its SQLSTATE, and a connection lost is a connection's. */
+    static com.legend.error.DataError dataError(com.legend.adbc.AdbcException e, List<ExecutionPlan.Site> sites) {
+        return dataError(String.valueOf(e.getMessage()), e.sqlState(), e.connectionLost(), e, sites);
+    }
+
+    private static com.legend.error.DataError dataError(String message, @com.legend.base.Nullable String sqlState,
+            boolean connectionLost, Throwable cause, List<ExecutionPlan.Site> sites) {
         String text = unwrap(message);
         ExecutionPlan.Site site = text == null ? null : siteOf(text, sites);
         if (text != null && site != null) {
             // unwrapped as a statement's failure is, so the envelope's position (its [line:col]) is read too (the BE
             // audit 4's M3, 2026-11-21: a Raised built from the stripped text had none, so MongoDB's had no where)
-            return dataErrorOf(unwrapped(new java.sql.SQLException(message, cause), sites));
+            return dataErrorOf(unwrapped(new java.sql.SQLException(message, sqlState, cause), sites));
         }
         if (text != null && !text.equals(message)) {
             // lite's envelope, no site: a user's fail
@@ -221,7 +232,9 @@ public final class RaisedErrors {
         }
         // no envelope: the database's own failure, its message verbatim (a document store's: no SQLSTATE)
         String own = String.valueOf(message);
-        return com.legend.error.DataError.database(com.legend.error.ErrorKind.DATABASE_ERROR, null, own, own, cause);
+        return com.legend.error.DataError.database(connectionLost
+                ? com.legend.error.ErrorKind.CONNECTION_ERROR : com.legend.error.ErrorKind.DATABASE_ERROR, sqlState, own,
+                own, cause);
     }
 
     /** {@code un} as the platform's typed error: a site's raise by its kind and its planned words (phase D's Phase 2;

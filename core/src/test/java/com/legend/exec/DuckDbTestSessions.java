@@ -50,7 +50,7 @@ public final class DuckDbTestSessions {
     /** A session on the file {@code path}, in no mode asked for (DuckDB's default), on the process's one engine on it;
      *  its holder let go with it. Refused where the file is open in a mode. */
     public static Sessions.Session file(String path) {
-        Keeper.Holder holder = DuckDbConnector.Files.open(path, "AUTOMATIC");
+        Keeper.Holder holder = DuckDbConnector.file(path, "AUTOMATIC");
         try {
             return owned(java.util.Objects.requireNonNull(AdbcSessions.adbcOf(holder.connect())), holder::close, null);
         } catch (RuntimeException e) {

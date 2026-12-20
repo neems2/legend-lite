@@ -13,11 +13,18 @@ public final class AdbcException extends Exception {
 
     private final int status;
     private final @Nullable String sqlState;
+    private final boolean cancelled;
 
     AdbcException(int status, @Nullable String sqlState, String message) {
+        this(status, sqlState, message, false);
+    }
+
+    /** {@code cancelled}: whether the caller cancelled what failed. */
+    AdbcException(int status, @Nullable String sqlState, String message, boolean cancelled) {
         super(message);
-        this.status = status;
+        this.status = cancelled ? Adbc.STATUS_CANCELLED : status;
         this.sqlState = sqlState;
+        this.cancelled = cancelled;
     }
 
     /** ADBC's status ({@code ADBC_STATUS_*}): the same for every driver. */
@@ -30,8 +37,18 @@ public final class AdbcException extends Exception {
         return sqlState;
     }
 
+    /** Whether it is the connection that failed: SQLSTATE's class 08, a connection exception. */
+    public boolean connectionLost() {
+        return sqlState != null && sqlState.startsWith("08");
+    }
+
     /** Whether the statement ended because it was cancelled ({@link AdbcStatement#cancel}). */
     public boolean cancelled() {
-        return status == Adbc.STATUS_CANCELLED;
+        return cancelled;
+    }
+
+    /** Whether the driver has no such thing as it was asked for: a function or an option it does not offer. */
+    public boolean notOffered() {
+        return status == Adbc.STATUS_NOT_IMPLEMENTED || status == Adbc.STATUS_NOT_FOUND;
     }
 }

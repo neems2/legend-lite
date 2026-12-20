@@ -47,6 +47,26 @@ final class AdbcStatements implements Statements {
         this.state = state;
     }
 
+    /** A pooled connection's setup, as it is opened ({@code JdbcStatements.setUp}'s rule): exactly its target's session
+     *  statements, each its own, in the run on this thread, or in a run of their own where none runs. */
+    static void setUp(AdbcConnection c, AdbcRoute route, List<PlannedSql> opening) {
+        if (com.legend.base.RunScope.running()) {
+            setUpNow(c, route, opening);
+        } else {
+            try (var run = com.legend.base.RunScope.enter()) {
+                setUpNow(c, route, opening);
+            }
+        }
+    }
+
+    private static void setUpNow(AdbcConnection c, AdbcRoute route, List<PlannedSql> opening) {
+        AdbcStatements statements = new AdbcStatements(c, route, new SessionState());
+        for (PlannedSql statement : opening) {
+            StatementOrigin.sent(StatementOrigin.SESSION, statement.text());
+            statements.execute(statement);
+        }
+    }
+
     /** One act of this session's: a run's (THE WALL's rule 3), on a session that holds no raise its reset failed to
      *  clear ({@link SessionState#refuseIfRaiseHeld}). */
     private void act() {
@@ -57,7 +77,7 @@ final class AdbcStatements implements Statements {
     /** A failed statement's error, a token it raised read through {@code sites}, the turn rolled back first where
      *  one is open. */
     private com.legend.error.DataError failed(AdbcException e, List<ExecutionPlan.Site> sites) {
-        return turned(RaisedErrors.dataError(String.valueOf(e.getMessage()), e, sites));
+        return turned(RaisedErrors.dataError(e, sites));
     }
 
     private com.legend.error.DataError failed(AdbcException e) {
@@ -137,19 +157,22 @@ final class AdbcStatements implements Statements {
     public boolean execute(PlannedSql statement) {
         act();
         try {
-            return send(statement, List.of(), st -> {
-                try (AdbcResult answer = st.query()) {
-                    // read to its end: a database runs no further than it is read, and a failure may come there
-                    com.legend.base.RunControl control = com.legend.base.RunScope.control();
-                    for (ArrowChunk next; (next = answer.next()) != null; ) {
-                        next.close();
-                        control.check();
-                    }
-                    return route.answersRows(answer.fields());
-                }
-            });
+            return route.answersRows(send(statement, List.of(), AdbcStatements::readToItsEnd));
         } catch (AdbcException e) {
             throw failed(e, statement.sites());
+        }
+    }
+
+    /** A statement run and read to its end, its rows dropped (a database runs no further than it is read, and a failure
+     *  may come there): the columns it answered. */
+    private static List<ArrowField> readToItsEnd(AdbcStatement st) throws AdbcException {
+        try (AdbcResult answer = st.query()) {
+            com.legend.base.RunControl control = com.legend.base.RunScope.control();
+            for (ArrowChunk next; (next = answer.next()) != null; ) {
+                next.close();
+                control.check();
+            }
+            return answer.fields();
         }
     }
 
@@ -193,13 +216,11 @@ final class AdbcStatements implements Statements {
         act();
         try {
             com.legend.diagnostics.Census.inc(com.legend.diagnostics.Census.Key.SQL_ROUND_TRIPS);
-            send(statement, List.of(), st -> {
+            send(statement, st -> {
                 if (st.parameters().size() == 1) {
                     st.bind(List.of(text(path)));
                 }
-                com.legend.base.RunScope.control().check();
-                return st.update();
-            });
+            }, AdbcStatements::readToItsEnd);
         } catch (AdbcException e) {
             throw failed(e, statement.sites());
         }
@@ -221,7 +242,7 @@ final class AdbcStatements implements Statements {
         try {
             c.setAutoCommit(false);
         } catch (AdbcException e) {
-            throw RaisedErrors.dataError(String.valueOf(e.getMessage()), e, List.of());
+            throw RaisedErrors.dataError(e, List.of());
         }
         T out;
         state.ownTransactionBegan();
@@ -232,7 +253,7 @@ final class AdbcStatements implements Statements {
             unwind(c, state, failure);
             throw failure;
         } catch (AdbcException e) {
-            com.legend.error.DataError failure = RaisedErrors.dataError(String.valueOf(e.getMessage()), e, List.of());
+            com.legend.error.DataError failure = RaisedErrors.dataError(e, List.of());
             unwind(c, state, failure);
             throw failure;
         } finally {
@@ -241,7 +262,7 @@ final class AdbcStatements implements Statements {
         try {
             c.setAutoCommit(true);
         } catch (AdbcException e) {
-            throw RaisedErrors.dataError(String.valueOf(e.getMessage()), e, List.of());
+            throw RaisedErrors.dataError(e, List.of());
         }
         return out;
     }
@@ -459,6 +480,12 @@ final class AdbcStatements implements Statements {
         T of(AdbcStatement st) throws AdbcException, X;
     }
 
+    /** A statement's parameters bound: binds only, nothing run. */
+    @FunctionalInterface
+    private interface Bind {
+        void bind(AdbcStatement st) throws AdbcException;
+    }
+
     /**
      * THE ONE PLACE A SESSION THROUGH ADBC IS SENT A STATEMENT ({@code JdbcStatements.send}'s rule): the plan's statement as
      * the plan holds it ({@link PlannedSql}), its parameters bound, run and its answer read by {@code act} while it is
@@ -466,16 +493,87 @@ final class AdbcStatements implements Statements {
      * nothing else; a stopped run sends nothing further, and a stop that came while the statement was prepared and
      * bound is read just before it runs.
      */
-    private <T, X extends Exception> T send(PlannedSql statement, List<ArrowValue> values, Act<T, X> act)
-            throws AdbcException, X {
+    private <T, X extends Exception> T send(PlannedSql statement, Bind bind, Act<T, X> act) throws AdbcException, X {
         com.legend.base.RunControl control = com.legend.base.RunScope.control();
         try (AdbcStatement st = c.statement(); var watched = control.watch(st::cancel)) {
             st.sql(statement.text());
+            bind.bind(st);
+            control.check();   // a stop that came while the statement was prepared and bound: it is not run
+            try {
+                return act.of(st);
+            } catch (AdbcException e) {
+                throw route.interruptedItself(e) ? failureBehind(st, bind, e) : e;
+            }
+        }
+    }
+
+    private <T, X extends Exception> T send(PlannedSql statement, List<ArrowValue> values, Act<T, X> act)
+            throws AdbcException, X {
+        return send(statement, st -> {
             if (!values.isEmpty()) {
                 st.bind(values);
             }
-            control.check();   // a stop that came while the statement was prepared and bound: it is not run
-            return act.of(st);
+        }, act);
+    }
+
+    /** How often a statement is run again for the failure it met, at most: each may be ended as the first was. */
+    private static final int RERUNS = 8;
+
+    /**
+     * The failure {@code st} met where its database answered {@code interrupt} in its place
+     * ({@link AdbcRoute#interruptedItself}): the same prepared statement bound and run again for it (a script's last,
+     * never those before it), its rows dropped, in a transaction of its own that is always rolled back, so one that
+     * writes leaves nothing twice. Inside a transaction, which the failure ended, and where every run again answers or is
+     * ended as the first was, the statement fails by name without the database's message.
+     */
+    private AdbcException failureBehind(AdbcStatement st, Bind bind, AdbcException interrupt) {
+        AdbcException met = null;
+        if (c.autoCommit()) {
+            try {
+                c.setAutoCommit(false);
+                for (int again = 0; met == null && again < RERUNS; again++) {
+                    bind.bind(st);
+                    try {
+                        readToItsEnd(st);
+                        break;   // it answers this time: what failed the first run is not known
+                    } catch (AdbcException e) {
+                        if (route.interruptedItself(e)) {
+                            c.rollback();
+                        } else {
+                            met = e;
+                        }
+                    }
+                }
+            } catch (AdbcException bracket) {
+                interrupt.addSuppressed(bracket);
+            } finally {
+                undone(met == null ? interrupt : met);
+            }
+        }
+        if (met != null) {
+            return met;
+        }
+        String unnamed = route.connector().type() + " ended the statement because a part of it failed on another thread,"
+                + " and its streamed answer holds no message for that failure, only: " + interrupt.getMessage();
+        throw turned(com.legend.error.DataError.database(com.legend.error.ErrorKind.DATABASE_ERROR, null, unnamed,
+                unnamed, interrupt));
+    }
+
+    /** The transaction of a run again rolled back and auto-commit set on, a failure of either suppressed into
+     *  {@code failure}. */
+    private void undone(AdbcException failure) {
+        if (c.autoCommit()) {
+            return;
+        }
+        try {
+            c.rollback();
+        } catch (AdbcException e) {
+            failure.addSuppressed(e);
+        }
+        try {
+            c.setAutoCommit(true);
+        } catch (AdbcException e) {
+            failure.addSuppressed(e);
         }
     }
 

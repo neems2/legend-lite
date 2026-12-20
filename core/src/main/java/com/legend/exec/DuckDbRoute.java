@@ -34,6 +34,21 @@ final class DuckDbRoute implements AdbcRoute {
     private DuckDbRoute() {
     }
 
+    /** What DuckDB says of a statement that was interrupted, by a caller or by itself. Read as its text, the one thing
+     *  that tells it: its driver gives an interrupt the status of any failure (it compares the text without the prefix;
+     *  1.5.6). {@code DuckDbStreamedFailureTest} holds it to what a cancelled statement answers. */
+    static final String INTERRUPTED = "INTERRUPT Error: Interrupted!";
+
+    /** {@inheritDoc} DuckDB does (1.5.5 and 1.5.6): a part of a streamed statement fails on another thread, and the answer
+     *  hands on the interrupt that failure raised for the statement's other parts in place of the failure (the interrupt
+     *  check of {@code SimpleBufferedData::ExecuteTaskInternal} reads the flag {@code Executor::PushError} sets for a
+     *  worker's failure, and throws before the failure is asked for). Measured through its C interface 2026-12-15, 68 of
+     *  1,500 streamed runs under load, and through its ADBC driver 2026-12-20, 133 of 3,000. */
+    @Override
+    public boolean interruptedItself(com.legend.adbc.AdbcException failure) {
+        return !failure.cancelled() && INTERRUPTED.equals(failure.getMessage());
+    }
+
     @Override
     public DatabaseConnector connector() {
         return DuckDbConnector.INSTANCE;

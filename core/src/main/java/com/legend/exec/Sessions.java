@@ -206,8 +206,8 @@ public final class Sessions {
         abstract void turn(boolean begin);
     }
 
-    /** The session {@code session} is or views, and for one opened on first use or on a kept file, the session
-     *  beneath (opened now, for one opened on first use: asked inside a run). */
+    /** The session {@code session} is or views, and for one opened on first use, on a kept file or from a pool, the
+     *  session beneath (opened now, for one opened on first use: asked inside a run). */
     static Session root(Session session) {
         Session s = session;
         while (true) {
@@ -219,6 +219,8 @@ public final class Sessions {
                 s = r.joined;
             } else if (s instanceof OnKeptFile k) {
                 s = k.session;
+            } else if (s instanceof OnPooled p) {
+                s = p.session;
             } else if (s instanceof Lazy l) {
                 s = l.opened();
             } else {
@@ -820,16 +822,10 @@ public final class Sessions {
             session.state().settingsHeld(settings);
             return session;
         }
-        try {
-            if (connector.pooled()) {
-                Session session = pooled(url.url(), connector, opening);
-                session.state().settingsHeld(settings);
-                return session;
-            }
-            return opened(DriverManager.getConnection(url.url(), connector.serverAccess()), settings);
-        } catch (SQLException e) {
-            throw RaisedErrors.connectionError(e);
-        }
+        Session session = connector.pooled() ? pooled(url.url(), connector, opening)
+                : connector.connect(url.url()).owned();
+        session.state().settingsHeld(settings);
+        return session;
     }
 
     /** Closes the holder of every kept database file ({@link Keeper}) no session uses, now, so the files are free
@@ -880,7 +876,7 @@ public final class Sessions {
      *  one the pool opens is set up by them as it is opened, outside any transaction, so they hold for its life and
      *  are not sent on it again ({@link SessionState#openedWith}). */
     static Session pooled(String url, DatabaseConnector connector,
-            java.util.List<com.legend.executionplan.PlannedSql> opening) throws SQLException {
+            java.util.List<com.legend.executionplan.PlannedSql> opening) {
         java.util.List<String> texts = opening.stream().map(com.legend.executionplan.PlannedSql::text).toList();
         Session session = new OnPooled(Keeper.borrow(url, connector.identity(), texts,
                 () -> openedForPool(url, connector, opening)));
@@ -888,14 +884,14 @@ public final class Sessions {
         return session;
     }
 
-    /** A connection to {@code url} opened with {@code connector}'s properties ({@link DatabaseConnector#serverAccess})
-     *  and set up by {@code opening} as it is opened ({@link JdbcStatements#setUp}), or closed where that failed. */
-    private static Connection openedForPool(String url, DatabaseConnector connector,
-            java.util.List<com.legend.executionplan.PlannedSql> opening) throws SQLException {
-        Connection made = DriverManager.getConnection(url, connector.serverAccess());
+    /** A connection to {@code url} opened by {@code connector} ({@link DatabaseConnector#connect}) and set up by
+     *  {@code opening} as it is opened ({@link Link#setUp}), or closed where that failed. */
+    private static Link openedForPool(String url, DatabaseConnector connector,
+            java.util.List<com.legend.executionplan.PlannedSql> opening) {
+        Link made = connector.connect(url);
         boolean setUp = false;
         try {
-            JdbcStatements.setUp(made, opening);
+            made.setUp(opening);
             setUp = true;
             return made;
         } finally {
@@ -906,31 +902,105 @@ public final class Sessions {
     }
 
     /** {@code made}, whose setup failed, closed; the setup's failure is the one thrown, a close's dropped. */
-    private static void closeAfterFailure(Connection made) {
+    private static void closeAfterFailure(Link made) {
         try {
             made.close();
-        } catch (SQLException e) {
+        } catch (com.legend.error.DataError e) {
             // the setup's failure is thrown on; a connection that will not close is the driver's to drop
+        }
+    }
+
+    /** A connection to {@code url} by its JDBC driver, opened with {@code access}. */
+    static Link jdbc(String url, java.util.Properties access) {
+        try {
+            return jdbc(DriverManager.getConnection(url, access));
+        } catch (SQLException e) {
+            throw RaisedErrors.connectionError(e);
+        }
+    }
+
+    /** {@code connection}, JDBC's, as a pool keeps one. */
+    static Link jdbc(Connection connection) {
+        return new JdbcLink(connection);
+    }
+
+    /** A JDBC connection as a pool keeps one. */
+    private record JdbcLink(Connection connection) implements Link {
+
+        /** How long the ask whether a connection is alive waits for its answer, in seconds (JDBC's {@code isValid}
+         *  counts in whole seconds): one that has not answered by then is dead, as on a network gone quiet. */
+        private static final int ALIVE_CHECK_SECONDS = 1;
+
+        @Override
+        public Session lent() {
+            return new Jdbc(connection, false, null);
+        }
+
+        @Override
+        public Session owned() {
+            return Sessions.owned(connection);
+        }
+
+        @Override
+        public void setUp(java.util.List<com.legend.executionplan.PlannedSql> opening) {
+            try {
+                JdbcStatements.setUp(connection, opening);
+            } catch (SQLException e) {
+                throw RaisedErrors.connectionError(e);
+            }
+        }
+
+        /** {@inheritDoc} A failure of the ask is no. */
+        @Override
+        public boolean alive() {
+            try {
+                return connection.isValid(ALIVE_CHECK_SECONDS);
+            } catch (SQLException e) {
+                return false;
+            }
+        }
+
+        @Override
+        public void endTransaction() {
+            try {
+                JdbcStatements.endTransaction(connection);
+            } catch (SQLException e) {
+                throw RaisedErrors.connectionError(e);
+            }
+        }
+
+        @Override
+        public void close() {
+            try {
+                connection.close();
+            } catch (SQLException e) {
+                throw RaisedErrors.connectionError(e);
+            }
         }
     }
 
     /** A session on a server database's pooled connection (the serving path's step 6, pooling; {@link Keeper#borrow}):
      *  its state its own, as a fresh session's, and the connection given back when the session closes: its open
-     *  transaction rolled back ({@link JdbcStatements#endTransaction}), and nothing else sent, since a request leaves
+     *  transaction rolled back ({@link Link#endTransaction}), and nothing else sent, since a request leaves
      *  nothing on it but its transaction; closed instead where that failed, or where a program sent SQL of its own on
      *  it ({@link SessionState#sentProgramsOwnSql}). */
     private static final class OnPooled extends Session {
         private final Keeper.Borrowed borrowed;
-        private final Jdbc session;
+        private final Session session;
 
         OnPooled(Keeper.Borrowed borrowed) {
             this.borrowed = borrowed;
-            this.session = new Jdbc(borrowed.connection(), false, null);
+            this.session = borrowed.link().lent();
         }
 
         @Override
         Connection connection() {
             return session.connection();
+        }
+
+        @Override
+        Statements statementsWith(SessionState state) {
+            return session.statementsWith(state);
         }
 
         @Override
@@ -949,9 +1019,9 @@ public final class Sessions {
         public void close() {
             boolean ended = false;
             try {
-                JdbcStatements.endTransaction(borrowed.connection());
+                borrowed.link().endTransaction();
                 ended = true;
-            } catch (SQLException e) {
+            } catch (com.legend.error.DataError e) {
                 // not as it was lent: never lent again (dropped, as a close's failure is: the product writes no log of
                 // its own, and the next request opens another)
             } finally {

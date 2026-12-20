@@ -138,8 +138,12 @@ class FixtureWriteCensusTest {
      *  signed by the user 2026-12-18, docs/designs/2026-12-11-ema.md): EmaTest's four, two DuckDB sessions' own tables
      *  of prints the EMA's window folds (each a CREATE and an INSERT): the second's 3,000 rows generated in DuckDB from
      *  range(), a NaN, an infinity and 1e30 among them, which no model's data can say; the first's six rows written
-     *  beside the query that reads them. */
-    private static final int CEILING = 954;
+     *  beside the query that reads them. 954 -> 961 (2026-12-20, every database through its ADBC driver,
+     *  docs/designs/2026-12-20-any-database-through-adbc.md): what a session through a driver leaves on its database, or
+     *  does not, which is a connection's state and no model's data: the tables two pooled connections share and a
+     *  rolled-back row (AdbcConnectorDuckDbTest, 5), a write that fails leaving nothing (DuckDbStreamedFailureTest, 1),
+     *  a temporary table rolled back with its request on PostgreSQL (PostgresAdbcTest, 1). */
+    private static final int CEILING = 961;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
     private static final Map<String, Integer> PINNED = Map.ofEntries(
@@ -180,6 +184,11 @@ class FixtureWriteCensusTest {
             // its own with a table in it (one CREATE) and a write through a session that writes (one INSERT), which no
             // model's data can say
             Map.entry("core/src/test/java/com/legend/exec/KeptDuckDbFilesTest.java", 2),
+            // 2026-12-20, every database through its ADBC driver: what a session leaves on its database (the ceiling's
+            // note)
+            Map.entry("core/src/test/java/com/legend/exec/AdbcConnectorDuckDbTest.java", 5),
+            Map.entry("core/src/test/java/com/legend/exec/DuckDbStreamedFailureTest.java", 1),
+            Map.entry("core/src/test/java/com/legend/exec/PostgresAdbcTest.java", 1),
             // 2026-12-13, the serving path's step 6 (PR #276): a pooled connection shown released after a request left
             // a temporary table with a row, on a database of the test's own (the ceiling's note)
             // 3 -> 4 (2026-12-13, the pool rebuilt: the CEILING's note)

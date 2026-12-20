@@ -720,6 +720,8 @@ legend_java_library(
             # a server database's pool on Postgres is :server_pool_postgres_test's alone (the serving path's step 6,
             # pooling, 2026-12-13): the embedded Postgres in its runfiles
             "src/test/java/com/legend/exec/ServerPoolPostgresTest.java",
+            # PostgreSQL through its ADBC driver is :postgres_adbc_test's alone (2026-12-20): a driver given by hand
+            "src/test/java/com/legend/exec/PostgresAdbcTest.java",
             # the legend-engine door's test-data route on Postgres is :pure_meaning_postgres_test's alone (A3, 2026-11-20)
             "src/test/java/com/legend/edge/PureMeaningPostgresTest.java",
             "src/test/java/com/legend/integration/SqlParityTest.java",
@@ -1671,6 +1673,40 @@ junit_test(
     deps = [
         ":core",
         ":test_backends",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+    visibility = ["//gates:__pkg__"],
+)
+
+# POSTGRESQL THROUGH ITS ADBC DRIVER (2026-12-20, docs/designs/2026-12-20-any-database-through-adbc.md): the one route of
+# every database read through ADBC, over another vendor's driver and a real server, each cell held against its JDBC
+# driver's. By hand, the driver's library given: no build rule brings it yet.
+#   bazel test //core:postgres_adbc_test --test_env=ADBC_POSTGRES=/path/to/libadbc_driver_postgresql.so
+junit_test(
+    name = "postgres_adbc_test",
+    memory_mb = 768,
+    size = "medium",
+    srcs = [
+        "src/test/java/com/legend/exec/JdbcDecodeCases.java",
+        "src/test/java/com/legend/exec/PostgresAdbcTest.java",
+    ],
+    data = [
+        "@embedded_postgres//:pg/PG_ROOT",
+        "@embedded_postgres//:postgres",
+    ],
+    jvm_flags = [
+        "-Dembedded.postgres.root=$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
+        "--enable-native-access=ALL-UNNAMED",
+    ],
+    select = ["--select-class=com.legend.exec.PostgresAdbcTest"],
+    runtime_deps = [":drivers"],
+    tags = ["manual"],
+    target_compatible_with = EMBEDDED_POSTGRES_COMPATIBLE,
+    deps = [
+        ":core",
+        ":test_backends",
+        "//adbc",
+        "//testing",
         "@maven_test//:org_junit_jupiter_junit_jupiter_api",
     ],
     visibility = ["//gates:__pkg__"],

@@ -3,6 +3,7 @@
 
 package com.legend.adbc;
 
+import com.legend.base.Nullable;
 import static java.lang.foreign.ValueLayout.ADDRESS;
 
 import java.lang.foreign.Arena;
@@ -28,6 +29,7 @@ public final class AdbcDriver {
     final MethodHandle databaseRelease;
     final MethodHandle connectionNew;
     final MethodHandle connectionSetOption;
+    final MethodHandle connectionGetOption;
     final MethodHandle connectionInit;
     final MethodHandle connectionRelease;
     final MethodHandle connectionCommit;
@@ -42,6 +44,8 @@ public final class AdbcDriver {
     final MethodHandle statementGetParameterSchema;
     final MethodHandle statementCancel;
     final MethodHandle statementRelease;
+    /** Null where the driver has none (it is ADBC 1.1.0's, and optional). */
+    final @Nullable MethodHandle errorFromArrayStream;
 
     private AdbcDriver(String name, MemorySegment table) throws AdbcException {
         this.name = name;
@@ -51,6 +55,7 @@ public final class AdbcDriver {
         this.databaseRelease = function(table, Adbc.DATABASE_RELEASE, "DatabaseRelease", Adbc.ONE);
         this.connectionNew = function(table, Adbc.CONNECTION_NEW, "ConnectionNew", Adbc.ONE);
         this.connectionSetOption = function(table, Adbc.CONNECTION_SET_OPTION, "ConnectionSetOption", Adbc.THREE);
+        this.connectionGetOption = function(table, Adbc.CONNECTION_GET_OPTION, "ConnectionGetOption", Adbc.FOUR);
         this.connectionInit = function(table, Adbc.CONNECTION_INIT, "ConnectionInit", Adbc.TWO);
         this.connectionRelease = function(table, Adbc.CONNECTION_RELEASE, "ConnectionRelease", Adbc.ONE);
         this.connectionCommit = function(table, Adbc.CONNECTION_COMMIT, "ConnectionCommit", Adbc.ONE);
@@ -68,6 +73,9 @@ public final class AdbcDriver {
                 "StatementGetParameterSchema", Adbc.TWO);
         this.statementCancel = function(table, Adbc.STATEMENT_CANCEL, "StatementCancel", Adbc.ONE);
         this.statementRelease = function(table, Adbc.STATEMENT_RELEASE, "StatementRelease", Adbc.ONE);
+        MemorySegment streamError = table.getAtIndex(ADDRESS, Adbc.ERROR_FROM_ARRAY_STREAM);
+        this.errorFromArrayStream = streamError.equals(MemorySegment.NULL) ? null
+                : Adbc.LINKER.downcallHandle(streamError, Adbc.STREAM_ERROR);
     }
 
     /** The driver in {@code library}, its table filled by {@code entryPoint}; one that does not speak ADBC 1.1.0, or

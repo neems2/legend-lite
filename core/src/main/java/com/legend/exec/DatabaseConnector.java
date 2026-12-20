@@ -43,7 +43,7 @@ public interface DatabaseConnector {
     }
 
     /** {@link #openPrivate}'s instance as a session, owned: closing it closes the instance. A database read through a
-     *  library of its own gives its own session (DuckDB's, through its C library: {@code DuckDbConnector}). */
+     *  library of its own gives its own session (DuckDB's, through its ADBC driver: {@code DuckDbConnector}). */
     default Sessions.Session privateSession(com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) throws SQLException {
         return Sessions.owned(openPrivate(settings));
     }
@@ -170,6 +170,13 @@ public interface DatabaseConnector {
      *  open. None, by default: the driver's own. */
     default java.util.Properties serverAccess() {
         return new java.util.Properties();
+    }
+
+    /** A connection to the SERVER database {@code url} reaches, opened for one session or for a pool ({@link
+     *  #pooled}): by its JDBC driver with {@link #serverAccess}, unless the connector reads its database another way
+     *  ({@link AdbcConnector}: through its ADBC driver). */
+    default Link connect(String url) {
+        return Sessions.jdbc(url, serverAccess());
     }
 
     /** Who a connection to a SERVER database this connector opens by URL opens as (the serving path's end-to-end

@@ -38,7 +38,7 @@ public final class AdbcResult implements AutoCloseable {
         try {
             // (DuckDB 1.5.6 drops its reason here: a VARIANT column, which its driver does not write as Arrow)
             Adbc.pull(stream, Adbc.STREAM_GET_SCHEMA, schema, "the driver does not describe its answer: a column is of a"
-                    + " type it does not give as Arrow", statement::cancelled);
+                    + " type it does not give as Arrow", statement.reason(), statement::cancelled);
             List<ArrowField> columns = ArrowField.of(schema).children();
             read = true;
             return columns;
@@ -64,7 +64,7 @@ public final class AdbcResult implements AutoCloseable {
             throw new IllegalStateException("the chunk before is still open");
         }
         array.set(ADDRESS, Adbc.ARRAY_RELEASE, MemorySegment.NULL);
-        Adbc.pull(stream, Adbc.STREAM_GET_NEXT, array, "the driver's answer ended in a failure", statement::cancelled);
+        Adbc.pull(stream, Adbc.STREAM_GET_NEXT, array, "the driver's answer ended in a failure", statement.reason(), statement::cancelled);
         if (array.get(ADDRESS, Adbc.ARRAY_RELEASE).equals(MemorySegment.NULL)) {
             return null;   // the stream's end
         }
@@ -80,6 +80,7 @@ public final class AdbcResult implements AutoCloseable {
             return;
         }
         closed = true;
+        statement.answered(this);
         if (open != null) {
             open.close();
         }

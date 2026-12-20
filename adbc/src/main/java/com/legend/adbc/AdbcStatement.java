@@ -3,6 +3,8 @@
 
 package com.legend.adbc;
 
+import com.legend.base.Nullable;
+import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 import java.lang.foreign.Arena;
@@ -17,6 +19,8 @@ public final class AdbcStatement implements AutoCloseable {
 
     private final AdbcDriver driver;
     /** The statement's own memory, its reading thread's: its handle, its stream, and the parameters it was bound. */
+    /** The connection it is sent on. */
+    private final AdbcConnection on;
     private final Arena arena = Arena.ofConfined();
     private final MemorySegment handle = arena.allocate(Adbc.HANDLE_BYTES, 8);
     /** The handle by its address alone, which a cancelling thread may pass on where it may not read it. */
@@ -25,12 +29,13 @@ public final class AdbcStatement implements AutoCloseable {
     private boolean closed;
     private volatile boolean cancelled;
 
-    private AdbcStatement(AdbcDriver driver) {
+    private AdbcStatement(AdbcDriver driver, AdbcConnection on) {
         this.driver = driver;
+        this.on = on;
     }
 
-    static AdbcStatement open(AdbcDriver driver, MemorySegment connection) throws AdbcException {
-        AdbcStatement st = new AdbcStatement(driver);
+    static AdbcStatement open(AdbcDriver driver, AdbcConnection on, MemorySegment connection) throws AdbcException {
+        AdbcStatement st = new AdbcStatement(driver, on);
         boolean opened = false;
         try {
             MemorySegment handle = st.handle;
@@ -54,6 +59,7 @@ public final class AdbcStatement implements AutoCloseable {
     /** Its text, exactly as given. A driver may read it here (DuckDB's prepares it, and runs a script's statements
      *  before the last). */
     public void sql(String text) throws AdbcException {
+        on.free();
         MemorySegment sql = Adbc.cString(arena, "a statement's text", text);
         Adbc.check("StatementSetSqlQuery", this::cancelled, e -> (int) driver.statementSetSqlQuery.invokeExact(handle, sql, e));
     }
@@ -79,15 +85,21 @@ public final class AdbcStatement implements AutoCloseable {
 
     /** Run, its rows a stream the driver fills as it is read; the caller's to close before this statement. */
     public AdbcResult query() throws AdbcException {
+        on.free();
         MemorySegment stream = arena.allocate(Adbc.STREAM_BYTES, 8);
         Adbc.check("StatementExecuteQuery", this::cancelled,
                 e -> (int) driver.statementExecuteQuery.invokeExact(handle, stream, MemorySegment.NULL, e));
-        return new AdbcResult(arena, stream, this);
+        AdbcResult answer = new AdbcResult(arena, stream, this);
+        if (!answer.fields().isEmpty()) {
+            on.answering(answer);
+        }
+        return answer;
     }
 
     /** Run for the change it makes, its rows not asked for: the count of rows the database says it changed, or -1
      *  where it says none (ADBC's "unknown": DuckDB's driver says it for a change of no row too). */
     public long update() throws AdbcException {
+        on.free();
         MemorySegment rows = arena.allocate(JAVA_LONG);
         Adbc.check("StatementExecuteQuery", this::cancelled,
                 e -> (int) driver.statementExecuteQuery.invokeExact(handle, MemorySegment.NULL, rows, e));
@@ -96,6 +108,7 @@ public final class AdbcStatement implements AutoCloseable {
 
     /** The columns it would answer, asked of the database without running it ({@code StatementExecuteSchema}). */
     public List<ArrowField> describe() throws AdbcException {
+        on.free();
         return schema("StatementExecuteSchema",
                 (schema, e) -> (int) driver.statementExecuteSchema.invokeExact(handle, schema, e));
     }
@@ -129,6 +142,16 @@ public final class AdbcStatement implements AutoCloseable {
 
     boolean cancelled() {
         return cancelled;
+    }
+
+    /** {@code answer} of it is closed. */
+    void answered(AdbcResult answer) {
+        on.answered(answer);
+    }
+
+    /** Its driver's way to say why a stream of its failed, where it has one. */
+    @Nullable MethodHandle reason() {
+        return driver.errorFromArrayStream;
     }
 
     /** Released ({@code StatementRelease}), once: a cancel under way ends first, and none comes after. */

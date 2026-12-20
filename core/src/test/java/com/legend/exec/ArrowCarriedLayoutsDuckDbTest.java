@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Test;
  * reflection: the binding offers no write), and the read must answer what the rewritten chunk says and nothing else.
  * (Lists that stand apart, that test's other case, are not a layout Arrow has: its lists stand one after another.)
  */
-final class ArrowCarriedLayoutsTest {
+final class ArrowCarriedLayoutsDuckDbTest {
 
     /** A vector's null mask. */
     private static MemorySegment validity(ArrowVector v) throws Exception {
