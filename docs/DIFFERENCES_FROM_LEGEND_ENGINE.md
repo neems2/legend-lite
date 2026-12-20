@@ -33,7 +33,11 @@ you need legend-engine's answer.
     over the arguments as given, and its own position function;
   - `substr`, and `substring` under legend-engine's corrected option, are sent as the database's SUBSTRING over
     `start + 1` and `end - start`, as legend-engine's processSubstr writes them;
-  - so out of range the answer is the database's too, cut short as legend-engine's is (`'FX'->substr(1, 3)` is `'X'`);
+  - so out of range the answer is the database's too, cut short as legend-engine's is (`'FX'->substr(1, 3)` is `'X'`),
+    but for a start further before the text than the text is long: DuckDB 2 counts the length from that start, where
+    legend-engine's DuckDB 1.3 first moved it to the text's first character for a stored column of ASCII text alone
+    (the SQL `substr(desk, -7, 2)` of `Credit` is `C` on lite, `Cr` on legend-engine:
+    `docs/register/duckdb-2-substr-start-before-the-text.md`);
   - on any other database such a request is refused by name until legend-engine's answer is checked there;
   - a host-side `let`, which legend-engine computes before the query, keeps Pure's meaning;
   - an M2M chain's transforms, a `~func` mapping and a graph fetch tree's qualified property are refused by name: the

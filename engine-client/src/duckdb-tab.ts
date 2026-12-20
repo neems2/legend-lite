@@ -72,7 +72,7 @@ export interface TabSetup {
 }
 
 /** A file of the vendor folder `vendor` names, as an absolute URL: the worker resolves its module against its own
- *  location, not the page's (DuckDB's worker script, `duckdb-browser-eh.worker.js`, is started by the door from here). */
+ *  location, not the page's (DuckDB's worker script, `duckdb-browser-base.worker.js`, is started by the door from here). */
 export function vendorAsset(vendor: string, f: string): string {
   return new URL(f, new URL(vendor, globalThis.location.href)).href;
 }
@@ -99,7 +99,7 @@ export async function duckDbRunsHere(): Promise<void> {
 }
 
 /**
- * DuckDB in this tab instantiated in `worker` from `module` (duckdb-eh.wasm's URL) -- both the door's, from the vendor
+ * DuckDB in this tab instantiated in `worker` from `module` (duckdb-base.wasm's URL) -- both the door's, from the vendor
  * folder (a door's wiring: the run side takes the started worker and the module's address and loads no module of its
  * own, 2026-11-15, the C5-T fold-in and its review's B3): its download and its instantiate, which send no statement --
  * so the start's door begins it at once, alongside the planner's asks, and the slower of the two sets the page's floor

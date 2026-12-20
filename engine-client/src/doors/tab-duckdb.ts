@@ -14,7 +14,7 @@ import type { SynthesizeRequest } from '../requests.ts';
 import { inRun } from '../run-frame.ts';
 
 /**
- * DuckDB in this tab from `vendor` (the folder of duckdb-eh.wasm and its worker), set up as `planner` answers. Its
+ * DuckDB in this tab from `vendor` (the folder of duckdb-base.wasm and its worker), set up as `planner` answers. Its
  * worker is started here, from the deployment's vendor folder, once the browser is known to run it: a door's wiring,
  * the run side taking the started worker and loading no module (2026-11-15, the C5-T fold-in: until then
  * duckdb-tab.ts started it, one of the run layer's two named vendor loads; //tools/deps:layers_alone).
@@ -22,7 +22,7 @@ import { inRun } from '../run-frame.ts';
 export function openDuckDbInTab(vendor: string, planner: TabDuckDbPlanner): Promise<DuckDbInTab> {
   return openedInTab(async () => {
     await duckDbRunsHere();
-    return instantiateDuckDbInTab(new Worker(vendorAsset(vendor, 'duckdb-browser-eh.worker.js')), vendorAsset(vendor, 'duckdb-eh.wasm'));
+    return instantiateDuckDbInTab(new Worker(vendorAsset(vendor, 'duckdb-browser-base.worker.js')), vendorAsset(vendor, 'duckdb-base.wasm'));
   }, extensionRepository(vendor), planner, connectDuckDbInTab);
 }
 

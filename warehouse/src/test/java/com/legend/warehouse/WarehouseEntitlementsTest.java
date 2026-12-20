@@ -197,7 +197,7 @@ class WarehouseEntitlementsTest {
                 "SELECT * FROM (VALUES (1)) v(a) POSITIONAL JOIN (VALUES (2)) w(b)",
                 "SELECT * FROM (SELECT 1 AS a, 2 AS b) UNPIVOT (v FOR k IN (a, b))",
                 "SELECT DATE '2020-01-01' + INTERVAL 1 DAY, CASE WHEN 1 = 1 THEN 1 END, 'a' LIKE 'b', 1 IN (1, 2),"
-                        + " list_transform([1], x -> x + 1), MAP {'a': 1}, TRY_CAST('1' AS INTEGER)",
+                        + " list_transform([1], lambda x: x + 1), MAP {'a': 1}, TRY_CAST('1' AS INTEGER)",
                 "SELECT unnest([1, 2]), generate_series(1, 2)",
                 "SELECT a.id FROM sales.v_orders a JOIN sales.v_orders b USING (id) WHERE a.id IN"
                         + " (SELECT id FROM sales.v_orders) INTERSECT SELECT id FROM sales.v_orders",

@@ -53,10 +53,9 @@ final class DuckDbStatements implements Statements {
     }
 
     /** A failed statement's error, a token it raised read through {@code sites} (DuckDB holds no raise in its session:
-     *  its errors carry their text), the turn rolled back first where one is open. DuckDB's own failure is its words
-     *  without its quotation of the statement ({@link DuckException#words}), which is the plan's SQL. */
+     *  its errors carry their text), the turn rolled back first where one is open. */
     private com.legend.error.DataError failed(DuckException e, List<ExecutionPlan.Site> sites) {
-        return turned(RaisedErrors.dataError(e.words(), e, sites));
+        return turned(RaisedErrors.dataError(String.valueOf(e.getMessage()), e, sites));
     }
 
     private com.legend.error.DataError failed(DuckException e) {

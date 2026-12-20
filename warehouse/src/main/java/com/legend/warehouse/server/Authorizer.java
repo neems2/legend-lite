@@ -55,7 +55,10 @@ final class Authorizer {
     private static final Set<String> STRUCTURE = Set.of(
             "SELECT_NODE", "SET_OPERATION_NODE", "RECURSIVE_CTE_NODE", "CTE_NODE",
             "BASE_TABLE", "JOIN", "SUBQUERY", "TABLE_FUNCTION", "EMPTY", "EXPRESSION_LIST", "PIVOT",
-            "ORDER_MODIFIER", "LIMIT_MODIFIER", "LIMIT_PERCENT_MODIFIER", "DISTINCT_MODIFIER",
+            // a LIMIT n% is LEGACY_LIMIT_PERCENT_MODIFIER: DuckDB 2.0.1's name for 1.5's LIMIT_PERCENT_MODIFIER, which it
+            // writes because the database keeps DuckDB 1's storage format (DuckDatabase.FIXED_SETTINGS; measured
+            // 2026-12-20: without that setting it writes a LIMIT_MODIFIER whose limit_type is PERCENTAGE)
+            "ORDER_MODIFIER", "LIMIT_MODIFIER", "LEGACY_LIMIT_PERCENT_MODIFIER", "DISTINCT_MODIFIER",
             // an ORDER BY's direction (in a window, an aggregate, a query)
             "ORDER_DEFAULT", "ASCENDING", "DESCENDING",
             // a type's details (a CAST's DECIMAL(p, s), LIST, STRUCT, ENUM, ...): DuckDB's ExtraTypeInfoType

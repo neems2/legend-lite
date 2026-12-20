@@ -1617,8 +1617,8 @@ DuckDb	DuckDB	call	STRPTIME	spelled	strptime		0
 DuckDb	DuckDB	call	PARSE_DATE	emulated	castAs: TIMESTAMP		4
 DuckDb	DuckDB	call	LIST_REVERSE	spelled	list_reverse	via DuckDb.listCall	4
 DuckDb	DuckDB	call	TYPEOF	spelled	typeof	via DuckDb.listCall	0
-DuckDb	DuckDB	call	ROUND_HALF_UP	emulated	roundAsDuckDbOne		1
-DuckDb	DuckDB	call	ROUND_RAW	emulated	roundAsDuckDbOne		0
+DuckDb	DuckDB	call	ROUND_HALF_UP	spelled	ROUND		1
+DuckDb	DuckDB	call	ROUND_RAW	emulated	asGiven: ROUND, DECIMAL		0
 DuckDb	DuckDB	call	DECIMAL_RAW	emulated	asGiven: ROUND, DECIMAL		0
 DuckDb	DuckDB	call	ERROR	emulated	raiseEnvelope: error		70
 DuckDb	DuckDB	call	TO_VARIANT	emulated	variantConstruct		8

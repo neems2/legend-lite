@@ -43,7 +43,7 @@ input).
 | Trino ([functions](functions.md#trino), [aggregates](aggregates.md#trino)) | Trino | 86 | 129 | 6 | 18 | 49 |
 | BigQuery ([functions](functions.md#bigquery), [aggregates](aggregates.md#bigquery)) | BigQuery | 73 | 135 | 13 | 18 | 46 |
 | Databricks ([functions](functions.md#databricks), [aggregates](aggregates.md#databricks)) | Databricks | 100 | 113 | 8 | 18 | 47 |
-| DuckDb ([functions](functions.md#duckdb), [aggregates](aggregates.md#duckdb)) | DuckDB | 148 | 72 | 0 | 19 | 55 |
+| DuckDb ([functions](functions.md#duckdb), [aggregates](aggregates.md#duckdb)) | DuckDB | 149 | 71 | 0 | 19 | 55 |
 | ClickHouse ([functions](functions.md#clickhouse), [aggregates](aggregates.md#clickhouse)) | ClickHouse | 68 | 145 | 8 | 18 | 47 |
 | SQLite ([functions](functions.md#sqlite), [aggregates](aggregates.md#sqlite)) | SQLite | 60 | 153 | 8 | 18 | 49 |
 | MariaDb ([functions](functions.md#mariadb), [aggregates](aggregates.md#mariadb)) | MariaDB | 56 | 156 | 9 | 18 | 48 |
@@ -236,7 +236,7 @@ input).
 | `PARSE_DATE` | E | E | E | E | E | E | E | E | E | E | E | E· | R |
 | `LIST_REVERSE` | R | E | S | S | S | S | S | S | E | E | E | E· | R |
 | `TYPEOF` | R | R | E· | S· | R | S· | S· | E· | R | R | R | E· | R |
-| `ROUND_HALF_UP` | S | E | E | E | E | S | E | E | E | E | E | E· | R |
+| `ROUND_HALF_UP` | S | E | E | E | E | S | S | E | E | E | E | E· | R |
 | `ROUND_RAW` | E· | E· | E· | E· | E· | E· | E· | E· | E· | E· | E· | R | R |
 | `DECIMAL_RAW` | E· | E· | E· | E· | E· | E· | E· | E· | E· | E· | E· | R | R |
 | `ERROR` | E | E | E | E | E | E | E | E | E | E | E | E· | E· |

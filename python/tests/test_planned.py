@@ -4,6 +4,7 @@ other text by name, before the database sees it. Its TypeScript twin is engine-c
 guard pinning where the type is made is tools/guards/PlannedSqlTest.java."""
 
 import json
+import tempfile
 import unittest
 from pathlib import Path
 from typing import ClassVar
@@ -21,6 +22,7 @@ from legend_lite._planned import (
     _keyed_text,
     across_the_bridge,
     all_from_plan,
+    connect,
     from_plan,
     plan_from_answer,
     send,
@@ -40,6 +42,19 @@ class _Recording:
     def execute(self, sql, params=None):
         self.sent.append(sql)
         return self
+
+
+class FileFormatTest(unittest.TestCase):
+    def test_a_new_file_is_written_in_the_format_duckdb_1_reads(self):
+        # connect opens a database as the Java binding opens one (DuckDatabase.FIXED_SETTINGS; its twin is
+        # DuckRoundTripTest.aNewFileIsOneDuckDbOneOpens): a new file's header names storage version 64, which DuckDB 1
+        # reads, where DuckDB 2.0.1's own would name one no DuckDB 1 opens
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "lite.duckdb"
+            connect(str(path)).close()
+            header = path.read_bytes()[:20]
+        self.assertEqual(header[8:12], b"DUCK")
+        self.assertEqual(int.from_bytes(header[12:20], "little"), 64)
 
 
 class OneSendTest(unittest.TestCase):

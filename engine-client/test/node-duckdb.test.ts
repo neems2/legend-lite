@@ -40,7 +40,7 @@ describe('DuckDB in a Node test', () => {
     other.open('GET', 'http://127.0.0.1:9/rows.csv');
     assert.throws(() => other.send(), /DuckDB in Node makes no request: http:\/\/127\.0\.0\.1:9\/rows\.csv/);
     const unpinned = new Stand();
-    unpinned.open('GET', 'https://extensions.duckdb.org/v1.5.4/wasm_eh/spatial.duckdb_extension.wasm');
+    unpinned.open('GET', 'https://extensions.duckdb.org/v2.0.1/wasm_eh/spatial.duckdb_extension.wasm');
     unpinned.send();
     assert.equal(unpinned.status, 404);
   });

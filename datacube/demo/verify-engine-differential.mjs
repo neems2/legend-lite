@@ -99,13 +99,9 @@ async function localPlane(rows) {
   const dist = path.dirname(engineClientRequire.resolve('@duckdb/duckdb-wasm/blocking'));
   const db = await duckdb.createDuckDB(
     {
-      mvp: {
-        mainModule: path.join(dist, 'duckdb-mvp.wasm'),
-        mainWorker: path.join(dist, 'duckdb-node-mvp.worker.cjs'),
-      },
-      eh: {
-        mainModule: path.join(dist, 'duckdb-eh.wasm'),
-        mainWorker: path.join(dist, 'duckdb-node-eh.worker.cjs'),
+      base: {
+        mainModule: path.join(dist, 'duckdb-base.wasm'),
+        mainWorker: path.join(dist, 'duckdb-node-base.worker.cjs'),
       },
     },
     new duckdb.VoidLogger(),

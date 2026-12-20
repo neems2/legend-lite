@@ -78,6 +78,9 @@ final class TypeNames {
                     }
                     yield sb.append(')').toString();
                 }
+                // a bare NULL's type since DuckDB 2 (1.5 typed it INTEGER), as DuckDB's 2.0.1 driver names it, quoted
+                // (measured 2026-12-20): not a type the API carries, so a column of it is refused by this name
+                case Duck.SQLNULL -> "\"NULL\"";
                 default -> "TYPE" + id;
             };
         } catch (Throwable t) {

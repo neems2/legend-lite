@@ -418,6 +418,10 @@ class WarehouseServerTest {
                 "SELECT union_value(k := 1) AS u"))).error();
         assertEquals(ErrorCode.UNSUPPORTED_TYPE, e.code());
         assertTrue(e.message().contains("'u'") && e.message().contains("UNION"), e.message());
+        // nor is DuckDB 2's type of a bare NULL (DuckDB 1.5 typed one INTEGER), named as DuckDB's driver names it
+        ApiError n = ((SqlApiBinding.Failed) run(t, StatementRequest.of("SELECT NULL AS n"))).error();
+        assertEquals(ErrorCode.UNSUPPORTED_TYPE, n.code());
+        assertEquals("column 'n' has type \"NULL\", which the API does not carry yet", n.message());
     }
 
     @Test

@@ -205,4 +205,16 @@ class PostgresCatalogTest {
             assertEquals("2025", ((com.legend.json.Json.Str) rows.get(0).get(1)).value(), "the instant's UTC year");
         }
     }
+
+    @Test
+    void everyWarehouseDatabaseRunsWithoutTheOptimizerLiteSwitchesOff() throws Exception {
+        DuckLibrary.load(Runfile.property("warehouse.duckdb.library"));
+        try (Database db = Database.open(null);
+             com.legend.warehouse.server.duck.Conn c = db.connect("alice");
+             com.legend.warehouse.server.duck.Result r = c.execute("SELECT current_setting('disabled_optimizers')")) {
+            List<List<com.legend.json.Json.Node>> rows = com.legend.warehouse.server.duck.Collect.json(r, 1);
+            assertEquals("projection_pullup", ((com.legend.json.Json.Str) rows.get(0).get(0)).value(),
+                    "the setting DuckDb.sessionSetup makes, which a warehouse reader cannot send");
+        }
+    }
 }

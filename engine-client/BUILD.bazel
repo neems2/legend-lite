@@ -805,10 +805,10 @@ _DUCKDB_EXTENSIONS = [
     "parquet",
 ]
 
-# The DuckDB version this DuckDB-WASM asks a repository for (package.json's @duckdb/duckdb-wasm 1.33.1-dev57.0 is
-# DuckDB v1.5.4): MODULE.bazel's URLs spell it too, and move with it (a .bzl file cannot be loaded there). A stale one
-# fails loudly: the tab asks for another folder, and ICU's load fails every page's start.
-_DUCKDB_VERSION = "v1.5.4"
+# The DuckDB version this DuckDB-WASM asks a repository for (package.json's @duckdb/duckdb-wasm 1.33.1-dev136.0 is
+# DuckDB v2.0.1, since 2026-12-20): MODULE.bazel's URLs spell it too, and move with it (a .bzl file cannot be loaded
+# there). A stale one fails loudly: the tab asks for another folder, and ICU's load fails every page's start.
+_DUCKDB_VERSION = "v2.0.1"
 
 # one per extension, for the one browser build the apps ship -- DuckDB's with WebAssembly exception handling (wasm_eh;
 # duckdb-tab.ts refuses a browser without it) -- where DuckDB-WASM asks for it

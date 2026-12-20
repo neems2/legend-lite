@@ -225,10 +225,18 @@ public class DuckDb extends AnsiSqlRenderer {
      * driver funnels zone-less TIMESTAMPs through the session zone —
      * a UTC session + local JVM shifted every wall time; witnessed
      * 2026-01-07T00:00 read back as 01-06T19:00). The FACT lives here;
-     * execution stays in the exec funnel (F1.3). */
+     * execution stays in the exec funnel (F1.3).
+     * <p>And DuckDB 2.0.1's {@code projection_pullup} optimizer is off: it answers lite's SQL wrongly, a query joining
+     * two LEFT joins, each kept by an EXISTS, then comparing the two sides, losing rows (the Cypher lanes'
+     * variable-length paths, measured 2026-12-20; {@code DuckDbSessionSetupTest} holds the smallest such query). A
+     * DuckDB bug, set aside as the user ruled ("Use the flag for cypher since that is a bug", 2026-12-20;
+     * docs/designs/2026-12-20-duckdb-2.md). It is a database's own setting (DuckDB scopes it GLOBAL, as its
+     * TimeZone), and it is here, in the plan's session, because every host that runs lite's SQL on DuckDB runs this
+     * list: the server, Python's Frames and the browser's tab, which has no other way to set it. It goes when DuckDB
+     * answers that query right with the optimizer on. */
     @Override
     public java.util.List<String> sessionSetup() {
-        return java.util.List.of("SET TimeZone='UTC'");
+        return java.util.List.of("SET TimeZone='UTC'", "SET disabled_optimizers='projection_pullup'");
     }
 
     /** A test plan's session runs single-threaded (G10, the compatibility owner's ruling of 2026-11-19): with its
@@ -619,12 +627,10 @@ public class DuckDb extends AnsiSqlRenderer {
             case SAME_IN_ORDER, SAME_IN_ANY_ORDER -> sameLists(writer, c, "list_sort");
             // parseDate(text): the ISO text as a timestamp
             case PARSE_DATE -> castAs(writer, c.args().get(0), "TIMESTAMP");
-            // Pure's divide-with-scale is HALF_UP: ROUND, half away from zero, as DuckDB 1 rounds (roundAsDuckDbOne)
-            case ROUND_HALF_UP -> roundAsDuckDbOne(writer, c.args());
-            // the database's own ROUND over the arguments as given (legend-engine's roundOfTheDatabase, L4): DuckDB
-            // 1's, as legend-engine's pin (DuckDB 1.3) rounds (roundAsDuckDbOne)
-            case ROUND_RAW -> roundAsDuckDbOne(writer, c.args());
-            case DECIMAL_RAW -> asGiven(writer, c, "ROUND", "DECIMAL");
+            // Pure's divide-with-scale is HALF_UP: plain ROUND (half away from zero)
+            case ROUND_HALF_UP -> writer.function("ROUND", c.args());
+            // the database's own ROUND over the arguments as given (legend-engine's roundOfTheDatabase, L4)
+            case ROUND_RAW, DECIMAL_RAW -> asGiven(writer, c, "ROUND", "DECIMAL");
             case ERROR -> raiseEnvelope(writer, c.args(), "error");
             case DECIMAL_TO_TEXT -> writer.expr(varcharCast(c.args().get(0)), parentPrec);
             case BOOL_TO_TEXT -> castAs(writer, c.args().get(0), "VARCHAR");
@@ -976,14 +982,14 @@ public class DuckDb extends AnsiSqlRenderer {
      *  frame's values as a list, folded in its order -- {@code list_reduce} starts at the first, then
      *  {@code alpha * v + (1 - alpha) * acc}, a null skipped (the fold so far kept), a NaN carried as arithmetic
      *  carries it; a frame of no rows, or of nulls only, is null. The values as doubles: a fold's accumulator is
-     *  its list's element type (measured 1.4.4, and 1.5.6, the pin, 2026-12-18: a fold of [1, 2] by halves answers the
-     *  INTEGER 2). The frame is the query's own, whole: every row folds every value its frame holds. Every other window
-     *  call as the base writes it.
+     *  its list's element type (measured 1.4.4, and 1.5.6, the pin then, 2026-12-18: a fold of [1, 2] by halves
+     *  answers the INTEGER 2). The frame is the query's own, whole: every row folds every value its frame holds. Every
+     *  other window call as the base writes it.
      *
      *  <p>Its cost is the frame's: a running frame (from the partition's start) folds each row's whole history, so a
      *  partition of n rows costs about n^2 / 2 steps and as many values held -- measured 2026-12-11, DuckDB 1.5.6 (the
-     *  pin): 25,000 prints over 100 names (the largest 3,944) 0.21 s; one name's 4,000 prints 0.25 s, 10,000 1.1 s,
-     *  20,000 5.1 s, 40,000 DuckDB's own "Out of Memory Error" under a 3 GB limit. A bounded frame
+     *  pin then): 25,000 prints over 100 names (the largest 3,944) 0.21 s; one name's 4,000 prints 0.25 s, 10,000
+     *  1.1 s, 20,000 5.1 s, 40,000 DuckDB's own "Out of Memory Error" under a 3 GB limit. A bounded frame
      *  ({@code rows(-421, 0)}: the last 422 values) costs its length a row (one name's 100,000 prints 0.72 s), and
      *  means what it says (register: ema-moving-average). */
     @Override
@@ -1270,42 +1276,12 @@ public class DuckDb extends AnsiSqlRenderer {
                     .append(" % " + twice + " <> 0 THEN ").piece(rounded).append(" - sign(").piece(x).append(") * "
                             + u + " ELSE ").piece(rounded).append(" END)");
         }
-        // ROUND_EVEN always takes its places (a macro of two arguments before DuckDB 2): a bare round(x) is 0 places.
-        // Of a double to places it rounds the double's exact binary value since DuckDB 2, where DuckDB 1 rounded its
-        // product with 10^s: a value within one binary digit of a half moves (measured 2026-12-20, 9,217 of 1.2
-        // million doubles to 2 places; none to 0 places). Neither is Pure's round(Float, s), half up from the
-        // double's shortest text (F47 of docs/records/edge-follow-ups-2026-11-18.md), and DuckDB 2's is no farther
-        // from it (58,125 of those doubles differ from Pure's, against DuckDB 1's 59,642), so it is taken as it is.
+        // ROUND_EVEN takes its places (DuckDB 1's was a 2-argument macro), so a bare round(x) is to 0 places. Since
+        // 2.0.1 it rounds a double's exact binary value (2.675 to 2 places is 2.67, DuckDB 1's 2.68): the database's
+        // own answer, register duckdb-2-round-of-a-double
         return a.size() == 1
                 ? writer.append("ROUND_EVEN(").expr(a.get(0), 0).append(", 0)")
                 : writer.function("ROUND_EVEN", a);
-    }
-
-    /** ROUND, half away from zero, as DuckDB 1 rounds: {@code ROUND_HALF_UP}, and {@code ROUND_RAW} (legend-engine's
-     *  answer, whose pin is DuckDB 1.3). A double to places is its product with {@code 10^s} rounded to a whole number,
-     *  then divided back: DuckDB 1's own arithmetic ({@code std::round(x * pow(10, s)) / pow(10, s)}), equal to the
-     *  ROUND of DuckDB 1.3.0 and 1.5.6 on 1.2 million doubles to 2 and to 5 places (measured 2026-12-20; DuckDB 2's
-     *  ROUND differs from it on 8,451 and 795 of them), and so to the ROUND of a DuckDB 1 runtime running the same plan
-     *  (Python's, the browser's). DuckDB 2 rounds the double's exact binary value instead, so a value whose product
-     *  lands on a half moved: {@code -3.1415d->divide(0.1d, 2)} is -31.42 on DuckDB 1 and in Pure, -31.41 on DuckDB
-     *  2.0.1 (PCT's testDecimalDivide). DuckDB 1's is also the nearer to Pure's half up of the decimal: of 1.2 million
-     *  doubles to 2 places, 2,190 differ from it, against DuckDB 2's 7,717. One answer is not DuckDB 1's: where the
-     *  product overflows (a double beyond {@code 10^(308 - s)}), DuckDB 1 answered the double itself and this answers
-     *  an infinity. No Decimal's quotient reaches it (a Decimal's scale is at most 38), and a guard would write the
-     *  value three times (register: duckdb-2-round-of-a-double). A literal scale of 0 or below, one operand, and a
-     *  value of any other type are the database's ROUND, which DuckDB 2 left as it was (the same measurement: at a
-     *  negative scale the two differ only for an infinity or a NaN, which DuckDB 1 rounded to 0). */
-    private static SqlWriter roundAsDuckDbOne(SqlWriter writer, List<SqlExpr> a) {
-        boolean placesOfADouble = a.size() == 2
-                && a.get(0).type() instanceof com.legend.sql.TypeFact.Typed t
-                && t.type() == com.legend.sql.SqlType.Scalar.DOUBLE
-                && !(a.get(1) instanceof SqlExpr.IntLit n && n.value() <= 0);
-        if (!placesOfADouble) {
-            return writer.function("ROUND", a);
-        }
-        SqlWriter.Piece scale = w -> w.append("POWER(10, ").expr(a.get(1), 0).append(")");
-        return writer.append("(ROUND(").expr(a.get(0), 6).append(" * ").piece(scale).append(") / ").piece(scale)
-                .append(")");
     }
 
     @Override

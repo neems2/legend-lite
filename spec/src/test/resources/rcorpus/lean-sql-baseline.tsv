@@ -269,7 +269,7 @@ corpus	DuckDB	meta::relational::tests::query::function::log	2	1101	19042	2	0	0
 corpus	DuckDB	meta::relational::tests::query::function::mod	1	606	9857	1	0	0
 corpus	DuckDB	meta::relational::tests::query::function::pow	1	555	9641	1	0	0
 corpus	DuckDB	meta::relational::tests::query::function::rem	1	563	9689	1	0	0
-corpus	DuckDB	meta::relational::tests::query::function::round	2	804	13307	1	88	0
+corpus	DuckDB	meta::relational::tests::query::function::round	2	746	13249	1	54	0
 corpus	DuckDB	meta::relational::tests::query::function::sign	1	567	9538	1	0	0
 corpus	DuckDB	meta::relational::tests::query::function::sin	1	554	9529	1	0	0
 corpus	DuckDB	meta::relational::tests::query::function::sqrt	1	551	9521	1	0	0

@@ -21,11 +21,11 @@ import java.lang.invoke.MethodHandle;
 import java.nio.file.Path;
 
 /**
- * DuckDB's C API (duckdb.h, v1.5.5 and v1.5.6), called through Java's Foreign Function &amp;
- * Memory API: no JDBC, no reflection, no library beyond DuckDB's own
- * (docs/WAREHOUSE_FFM_HOMEWORK_2026_09_26.md). Every signature was read from
- * that header. The warehouse's binding until the serving path's step 8 (8c, PR #276): the one binding of the
- * repository since, the warehouse's server and core's DuckDB sessions both on it, in a module that reaches neither.
+ * DuckDB's C API (duckdb.h, read at v1.5.5 and v1.5.6; DuckDB 2.0.1's library since 2026-12-20), called through Java's
+ * Foreign Function &amp; Memory API: no JDBC, no reflection, no library beyond DuckDB's own
+ * (docs/WAREHOUSE_FFM_HOMEWORK_2026_09_26.md). Every signature was read from that header. The warehouse's binding
+ * until the serving path's step 8 (8c, PR #276): the one binding of the repository since, the warehouse's server and
+ * core's DuckDB sessions both on it, in a module that reaches neither.
  *
  * <p>In a native image a call costs ~2.3 us (on the JVM ~8 ns), so callers make
  * few of them: a whole 2,048-row chunk becomes Arrow buffers in one call.
@@ -445,7 +445,18 @@ public final class Duck {
         decimalInternalType = fn("duckdb_decimal_internal_type");
     }
 
-    /** DuckDB's version, as its drivers report it ("v1.5.5"). */
+    /**
+     * A database's handle for a caller that holds its own (the warehouse's server: its
+     * {@code warehouse.server.duck.Database}), opened as {@link DuckDatabase} opens every database: the binding's own
+     * settings ({@code DuckDatabase.FIXED_SETTINGS}) first, then {@code settings}; the file {@code path}, or a private
+     * one in memory for null, never through the instance cache. The caller closes it ({@link #close}).
+     */
+    public MemorySegment openDatabase(@Nullable String path, java.util.Map<String, String> settings)
+            throws DuckException {
+        return DuckDatabase.opened(path, settings, false);
+    }
+
+    /** DuckDB's version, as its drivers report it ("v2.0.1"). */
     public String version() {
         try {
             String v = text((MemorySegment) libraryVersion.invokeExact());
