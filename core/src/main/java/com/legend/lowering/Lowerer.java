@@ -2614,14 +2614,41 @@ public final class Lowerer {
             // line's trader screens found); one that reads no row is the scalar's, above, with its whole dispatch (a
             // variant's get, a string's +), which this walk has not (2026-12-11, the PR's re-audit)
             case TypedCast c -> cast(c, overReducers(base, a, c.source()));
-            // a form of its own (slice, fold, map) is no composition; over a list of reducers' values, that list's
-            // refusal names what reads it (until 2026-12-19 it named the form as a read of the values, PR #362's fourth
-            // audit, nit 1)
+            // a form of its own (slice, fold, map) is no composition: over a list of reducers' values, that list's
+            // refusal names what reads it; over a reducer's value alone ([1, 2]->fold(..., $y->count())), the form's
+            // refusal names the reducer (until 2026-12-20 each named the form as a read of the values, which it is
+            // not, PR #362's fourth audit, nit 1); a form that reads the values themselves, their read
             default -> {
                 ListRead read = listRead(a, e);
-                throw read != null ? listOfReducers(a, read.reader(), read.list()) : valuesOutsideAReducer(e);
+                if (read != null) {
+                    throw listOfReducers(a, read.reader(), read.list());
+                }
+                throw readsOnlyThroughReducers(a, e) ? reducerReadByAForm(a, e) : valuesOutsideAReducer(e);
             }
         };
+    }
+
+    /** Whether {@code e} reads the reduce's collection only through reducers over its own values ({@link
+     *  #overItsOwnValues}): every read of it lies inside such a reducer. */
+    private static boolean readsOnlyThroughReducers(TypedAggCol a, TypedSpec e) {
+        if (e instanceof TypedNativeCall c && overItsOwnValues(a, c)) {
+            return true;
+        }
+        if (e instanceof TypedVariable && readsTheCollection(a, e)) {
+            return false;
+        }
+        return e.children().stream().allMatch(k -> !readsTheCollection(a, k) || readsOnlyThroughReducers(a, k));
+    }
+
+    /** The refusal of a form of its own ({@code fold}, {@code slice}, {@code map}) that reads a reducer's value, the
+     *  group's or the window's values read only through the reducer ({@code [1, 2]->fold({e, a| $a + $e},
+     *  $y->count())}): named by the reducer and the form, with the way round of {@link #listOfReducers}. */
+    private static ModelException reducerReadByAForm(TypedAggCol a, TypedSpec form) {
+        TypedNativeCall reducer = Objects.requireNonNull(reducerIn(form, c -> overItsOwnValues(a, c)),
+                "a form that reads the values only through reducers holds one");
+        return new ModelException(LegendCompileException.Phase.LOWER, "a reducer's value (" + readerName(reducer)
+                + "), read by " + readerName(form) + ", is not supported yet: compute each total in a column of its own"
+                + " first (for example with extend, or a second groupBy), then combine them");
     }
 
     /**
@@ -2661,10 +2688,11 @@ public final class Lowerer {
      * compute a list read as a list in a query of their own (Postgres's {@code unnest((SELECT ARRAY[...]))}, SQLite's
      * {@code json_each}), where an aggregate that reads no column ({@code COUNT(*)}, {@code SUM(1)}) and a window are
      * computed over that query's one row: {@code [$y->count(), 0]->max()} answered 1 for every group, a wrong answer
-     * with no warning (PR #362's third and fourth audits, M1 each). Refused on every database, the user's ruling
-     * (2026-12-19, "Approved"), until a design computes each reducer a level below the function around it; the way
-     * round, a column of its own for each total, is the levels' rule, which keeps a select's aggregate and window out of
-     * a dialect's query of its own ({@code SelectMerge}). An internal error on main until 2026-12-19.
+     * with no warning (PR #362's third and fourth audits, M1 each). Refused on every database, the user's ruling of
+     * 2026-12-19, "option A" (register row {@code lists-of-reducers-refused}), until a design computes each reducer a
+     * level below the function around it; the way round, a column of its own for each total, is the levels' rule, which
+     * keeps a select's aggregate and window out of a dialect's query of its own ({@code SelectMerge}). An internal
+     * error on main until 2026-12-19.
      */
     private static ModelException listOfReducers(TypedAggCol a, @com.legend.base.Nullable TypedSpec reader,
             TypedCollection list) {

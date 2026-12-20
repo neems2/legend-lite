@@ -773,8 +773,10 @@ legend_java_library(
             # embedded ClickHouse in its runfiles
             "src/test/java/com/legend/integration/ClickHouseLambdaRaiseServerTest.java",
             # a window's column read through a list operation on Postgres is :window_read_through_a_list_postgres_test's
-            # (the H11 record's P1, 2026-11-19)
+            # (the H11 record's P1, 2026-11-19), and so is a list of reducers' values read as a list (PR #362,
+            # 2026-12-20)
             "src/test/java/com/legend/integration/WindowReadThroughAListPostgresTest.java",
+            "src/test/java/com/legend/integration/ListsOfReducersPostgresTest.java",
             # the least and greatest instance on Postgres is :instance_extreme_postgres_test's (2026-12-07): it needs
             # the embedded Postgres in its runfiles
             "src/test/java/com/legend/sql/dialect/InstanceExtremePostgresTest.java",
@@ -2847,12 +2849,16 @@ junit_test(
 # A WINDOW'S COLUMN READ THROUGH A LIST OPERATION (the compatibility program's H11 record, §8 P1, 2026-11-19): on the
 # embedded Postgres 16, where a list operation is a query over unnest, each window computed over its partition before
 # the list operation reads it -- PCT's rows; the same shapes run on DuckDB, H2 and SQLite by the integration tests named
-# for each (WindowReadThroughAListDuckDbTest, ...SQLiteTest, ...H2Test)
+# for each (WindowReadThroughAListDuckDbTest, ...SQLiteTest, ...H2Test). Beside it, the same rule's other side (PR #362,
+# 2026-12-20): a list of reducers' values read as a list, refused by name, and the way round the refusal names, each
+# total in a column of its own, answered (ListsOfReducersPostgresTest; on the in-process databases,
+# ListsOfReducersDuckDbTest, ...SQLiteTest, ...H2Test)
 junit_test(
     name = "window_read_through_a_list_postgres_test",
     memory_mb = 768,
     size = "medium",
     srcs = [
+        "src/test/java/com/legend/integration/ListsOfReducersPostgresTest.java",
         "src/test/java/com/legend/integration/WindowReadThroughAListPostgresTest.java",
     ],
     data = [
@@ -2860,7 +2866,10 @@ junit_test(
         "@embedded_postgres//:postgres",
     ],
     jvm_flags = ["-Dembedded.postgres.root=$(rlocationpath @embedded_postgres//:pg/PG_ROOT)"],
-    select = ["--select-class=com.legend.integration.WindowReadThroughAListPostgresTest"],
+    select = [
+        "--select-class=com.legend.integration.WindowReadThroughAListPostgresTest",
+        "--select-class=com.legend.integration.ListsOfReducersPostgresTest",
+    ],
     runtime_deps = [":drivers"],
     target_compatible_with = EMBEDDED_POSTGRES_COMPATIBLE,
     deps = [

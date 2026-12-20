@@ -993,11 +993,11 @@ public class SQLite extends AnsiSqlRenderer {
      *  {@code e} as its type reads, its 0-based position to {@code o}, its 1-based one to {@code i} (DuckDB's index
      *  parameter) when named. A correlated derived table inside a scalar subquery, measured; json_each of NULL is
      *  no rows. A list holding the enclosing select's aggregate ({@code $y->joinStrings(',')->split(',')} in a group, a
-     *  list computed from a reducer's value: a list written with one, read as a list, is refused in the lowering since
-     *  2026-12-19) is bound first, in a one-row derived table json_each reads beside it: inside json_each's argument
-     *  here SQLite refuses the aggregate ("misuse of aggregate function"). Bound, an aggregate that reads a column is
-     *  the enclosing select's, computed per group, with a GROUP BY or without; one that reads none, and a window, are
-     *  refused ({@link #computedInTheEnclosingSelect}). */
+     *  list computed from a reducer's value; a list of two or more values written with one, read as a list, is refused
+     *  in the lowering, the user's ruling of 2026-12-19, "option A") is bound first, in a one-row derived table
+     *  json_each reads beside it: inside json_each's argument here SQLite refuses the aggregate ("misuse of aggregate
+     *  function"). Bound, an aggregate that reads a column is the enclosing select's, computed per group, with a GROUP
+     *  BY or without; one that reads none, and a window, are refused ({@link #computedInTheEnclosingSelect}). */
     private SqlWriter.Piece elements(SqlExpr xs, String e, String o, @com.legend.base.Nullable String i) {
         computedInTheEnclosingSelect(xs, "a list holding", "reads a list in a subquery of its own");
         String read = elementRead(listElement(xs));
@@ -1017,21 +1017,29 @@ public class SQLite extends AnsiSqlRenderer {
         };
     }
 
-    /** A value of the enclosing select that SQLite reads in a query of its own (a list read over json_each or bound
-     *  once, a hash's digest) is one it computes in the enclosing select, or it is refused by name. SQLite gives an
-     *  aggregate to the innermost select whose column it reads: one that reads a column there is the enclosing
-     *  select's, computed per group, with a GROUP BY or without; one that reads none ({@code COUNT(*)} for a count of
-     *  the rows, {@code SUM(1)} for a sum over a constant) is the query's own, computed over its one row; and a window
-     *  is computed over that row too, each row's own value in place of its partition's (measured on 3.53.1, the driver
-     *  shipped, 2026-12-19: PR #362's second audit, SF2, and its third, M1 and S3). A list a membership reads as its
-     *  literal elements is no query, and holds either as any expression does. The rule the dialect's levels keep
-     *  ({@link SelectMerge}'s queried values) does not reach these: the lowering writes a reducer and Pure's function
-     *  around it in one select (a follow-up computes the reducer a level below). A list of two or more values that
-     *  holds a reducer's value, read as a list, is refused before it reaches here, on every database (the lowering,
-     *  2026-12-19, the user's ruling); a list computed from a reducer's value (a split of its text, a range to its
-     *  count), a list holding a window function's value in the window's own lambda, and a hash still reach here. With
-     *  this check switched off (measured 2026-12-19, PR #362's option A), a split of the group's join of a constant
-     *  answered 1, 1 where 3, 2 is right, and a split of a window's sum each row's own value. */
+    /** A value of the enclosing select that SQLite reads in a query of its own, checked: computed in the enclosing
+     *  select, or refused by name. SQLite gives an aggregate to the innermost select whose column it reads: one that
+     *  reads a column there is the enclosing select's, computed per group, with a GROUP BY or without; one that reads
+     *  none ({@code COUNT(*)} for a count of the rows, {@code SUM(1)} for a sum over a constant) is the query's own,
+     *  computed over its one row; and a window is computed over that row too, each row's own value in place of its
+     *  partition's (measured on 3.53.1, the driver shipped, 2026-12-19: PR #362's second audit, SF2, and its third, M1
+     *  and S3). The rule the dialect's levels keep ({@link SelectMerge}'s queried values) does not reach these: the
+     *  lowering writes a reducer and Pure's function around it in one select (a follow-up computes the reducer a level
+     *  below). A list of two or more values that holds a reducer's value, read as a list, is refused before it reaches
+     *  here, on every database (the lowering; the user's ruling of 2026-12-19, "option A").
+     *
+     *  <p>Checked, exactly: a list read over json_each or bound once ({@link #elements}, {@link #unlessNull}), a hash
+     *  ({@link #hashSigned}), and the operands of a digest (md5, sha1, sha256), a base64 encoding and decoding, a text
+     *  distance and similarity (levenshtein, jaro-winkler), a regular expression's match (matches, a full match), and
+     *  a Float parsed from text ({@link #inAQueryOfItsOwn}; PR #362's fifth round, 2026-12-20: each measured before,
+     *  where a reducer over a constant or a window gave one row's value, and after, refused by name; one that reads a
+     *  column answers as before). With this check switched off (measured 2026-12-19), a split of the group's join of a
+     *  constant answered 1, 1 where 3, 2 is right, and a split of a window's sum each row's own value. NOT checked:
+     *  every other spelling that reads an operand in a query of its own, among them a regular expression's extract and
+     *  replace, a date's or a time's parse, a fold's and a list reduction's walks, and a list's product: a follow-up
+     *  (measured 2026-12-20: a replace over a join of a constant, and a date parsed from a count of the rows, answered
+     *  one row's value for every group; PR #362's body lists them). A list a membership reads as its literal elements
+     *  is no query, and holds either as any expression does. */
     private static void computedInTheEnclosingSelect(SqlExpr x, String what, String where) {
         if (x instanceof SqlExpr.WindowCall) {
             throw new DialectCapability(what + " a window's value reached SQLite, which " + where
@@ -1046,6 +1054,13 @@ public class SQLite extends AnsiSqlRenderer {
         for (SqlExpr k : x.children()) {
             computedInTheEnclosingSelect(k, what, where);
         }
+    }
+
+    /** {@code x}, an operand a spelling reads in a query of its own (its walk, its digest, its parse), checked as a
+     *  list's elements are ({@link #computedInTheEnclosingSelect}). */
+    private static SqlExpr inAQueryOfItsOwn(SqlExpr x, String what) {
+        computedInTheEnclosingSelect(x, what, "reads it in a query of its own");
+        return x;
     }
 
     /** Whether {@code e} reads a table's column: a qualified one (a lambda's parameter is unqualified). */
@@ -1486,6 +1501,7 @@ public class SQLite extends AnsiSqlRenderer {
         // (S138) and an infinity is SQLite's own, as DuckDB and H2 read them. Prototyped against the grammar: the
         // table and 30,000 fuzzed strings, no mismatch (Phase 8).
         if (target == SqlType.Scalar.DOUBLE && c.reason() == SqlExpr.Reason.USER && typeOf(v) == SqlType.Scalar.VARCHAR) {
+            inAQueryOfItsOwn(v, "a Float parsed from");
             SqlExpr t = SqlExpr.Column.derived(null, "__pf_t");
             return writer.append("(SELECT CASE WHEN __pf_t IS NULL THEN NULL WHEN __pf_t IN ('NaN', '+NaN', '-NaN') THEN ")
                     .piece(raise(raiseArgs(new SqlExpr.RaiseText(com.legend.sql.RaiseKind.PARSED_NAN_NOT_HELD,
@@ -1900,14 +1916,19 @@ public class SQLite extends AnsiSqlRenderer {
             case REGEXP_EXTRACT -> writer.piece(regexpExtract(a));
             case REGEXP_EXTRACT_ALL -> writer.piece(regexpExtractAll(a));
             case REGEXP_REPLACE -> writer.piece(regexpReplace(a));
-            case ENCODE_BASE64 -> writer.piece(base64Encoded(a.get(0)));
-            case DECODE_BASE64 -> writer.piece(base64Decoded(a.get(0)));
+            // base64, a digest, a text distance: each a walk in a query of its own, which reads its operands there
+            // (computedInTheEnclosingSelect)
+            case ENCODE_BASE64 -> writer.piece(base64Encoded(inAQueryOfItsOwn(a.get(0), "a base64 encoding of")));
+            case DECODE_BASE64 -> writer.piece(base64Decoded(inAQueryOfItsOwn(a.get(0), "a base64 decoding of")));
             // SQLite has no digest function: each is written in its SQL (SqliteDigests)
-            case MD5 -> writer.piece(SqliteDigests.md5(w -> w.expr(a.get(0), 0)));
-            case SHA1 -> writer.piece(SqliteDigests.sha1(w -> w.expr(a.get(0), 0)));
-            case SHA256 -> writer.piece(SqliteDigests.sha256(w -> w.expr(a.get(0), 0)));
-            case LEVENSHTEIN -> writer.piece(levenshtein(a.get(0), a.get(1)));
-            case JARO_WINKLER -> writer.piece(jaroWinkler(a.get(0), a.get(1)));
+            case MD5 -> writer.piece(SqliteDigests.md5(w -> w.expr(inAQueryOfItsOwn(a.get(0), "a digest of"), 0)));
+            case SHA1 -> writer.piece(SqliteDigests.sha1(w -> w.expr(inAQueryOfItsOwn(a.get(0), "a digest of"), 0)));
+            case SHA256 -> writer.piece(SqliteDigests.sha256(w -> w.expr(inAQueryOfItsOwn(a.get(0), "a digest of"),
+                    0)));
+            case LEVENSHTEIN -> writer.piece(levenshtein(inAQueryOfItsOwn(a.get(0), "a text distance over"),
+                    inAQueryOfItsOwn(a.get(1), "a text distance over")));
+            case JARO_WINKLER -> writer.piece(jaroWinkler(inAQueryOfItsOwn(a.get(0), "a text similarity over"),
+                    inAQueryOfItsOwn(a.get(1), "a text similarity over")));
             // random() is a signed 64-bit integer: its low 53 bits over 2^53, every value a double exactly, in
             // [0, 1) (shifted by 2^63 as a REAL and scaled, a draw within 1024 of the top rounded to 1.0: measured,
             // the independent review, 2026-10-18)
@@ -2021,7 +2042,8 @@ public class SQLite extends AnsiSqlRenderer {
             throw wall(c.fn(), "a pattern that is not a literal, or options beside it (SQLite matches a literal"
                     + " pattern only, as a table its query walks)");
         }
-        return writer.piece(SqliteRegex.matches(w -> w.expr(a.get(0), 0), pattern.value(),
+        SqlExpr text = inAQueryOfItsOwn(a.get(0), "a regular expression's match of");
+        return writer.piece(SqliteRegex.matches(w -> w.expr(text, 0), pattern.value(),
                 c.fn() == SqlFn.REGEXP_FULL_MATCH));
     }
 
