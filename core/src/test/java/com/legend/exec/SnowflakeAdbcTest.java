@@ -426,35 +426,100 @@ final class SnowflakeAdbcTest {
     }
 
     /** A date-time a plan answers, held to the microsecond by its dialect (RootInstantsAsAnswered, PROPOSED
-     *  2026-12-20): every year Snowflake holds is read by both drivers alike, and a value with a digit past the sixth
-     *  is refused by name by both, never cut. */
+     *  2026-12-20), read from a table each session makes for itself: every year Snowflake holds, a scale its driver reads
+     *  wrong, a NULL and 5,000 rows past one chunk read by both drivers alike; a value with a digit past the sixth, every
+     *  row's or one row's among thousands, refused by both by name, never cut; a bound date-time, written and bound twice,
+     *  read alike at six digits and refused alike at nine. */
     @Test
     void aDateTimeAPlanAnswersIsHeldToTheMicrosecond() throws Exception {
         List<ExecutionPlan.Column> at = List.of(JdbcDecodeCases.opt("x", "DateTime", "TIMESTAMP"));
+        String numbered = " FROM (SELECT ROW_NUMBER() OVER (ORDER BY SEQ4()) AS n FROM TABLE(GENERATOR(ROWCOUNT => 5000)))";
         try (Sessions.Session adbc = adbc()) {
-            for (String held : List.of("9999-12-31 00:00:00", "9999-12-31 23:59:59.999999", "1600-01-01 12:00:00.123456",
-                    "2024-01-02 10:30:00.123456")) {
-                String sql = answered(held);
-                assertTrue(sql.contains(" AS TIMESTAMP_NTZ(6))"), sql);
-                assertEquals(rows(jdbc, sql, at, 3), rows(adbc, sql, at, 3), held);
-            }
-            String sql = answered("2024-01-02 10:30:00.123456789");
-            List<RuntimeException> refused = new ArrayList<>();
             for (Sessions.Session s : List.of(jdbc, adbc)) {
-                refused.add(assertThrows(RuntimeException.class, () -> rows(s, sql, at, 3)));
+                on(s).execute("CREATE OR REPLACE TEMPORARY TABLE LITE_ADBC_HELD(K INT, X9 TIMESTAMP_NTZ(9),"
+                        + " X4 TIMESTAMP_NTZ(4))");
+                on(s).execute("INSERT INTO LITE_ADBC_HELD VALUES (1, '9999-12-31 00:00:00', NULL),"
+                        + " (2, '9999-12-31 23:59:59.999999', NULL), (3, '1600-01-01 12:00:00.123456', NULL),"
+                        + " (4, NULL, '2024-01-02 10:30:00.1234')");
+                on(s).execute("INSERT INTO LITE_ADBC_HELD SELECT 100 + n,"
+                        + " DATEADD(microsecond, n * 7, '9999-12-30 00:00:00'::TIMESTAMP_NTZ(9)),"
+                        + " DATEADD(microsecond, n * 100, '2024-01-02 10:30:00.1234'::TIMESTAMP_NTZ(9))" + numbered);
+                on(s).execute("CREATE OR REPLACE TEMPORARY TABLE LITE_ADBC_CUT(K INT, A TIMESTAMP_NTZ(9),"
+                        + " B TIMESTAMP_NTZ(9))");
+                on(s).execute("INSERT INTO LITE_ADBC_CUT SELECT n, '2024-01-02 10:30:00.123456789'::TIMESTAMP_NTZ(9),"
+                        + " DATEADD(nanosecond, IFF(n = 4321, 1, 0), '9999-12-30 00:00:00'::TIMESTAMP_NTZ(9))" + numbered);
             }
-            assertEquals(refused.get(0).getClass(), refused.get(1).getClass());
-            assertEquals(refused.get(0).getMessage(), refused.get(1).getMessage());
-            assertTrue(!String.valueOf(refused.get(1).getMessage()).contains("overflows"), refused.get(1).getMessage());
+            for (String column : List.of("X9", "X4")) {
+                PlannedSql statement = answered("LITE_ADBC_HELD", column);
+                List<List<Object>> read = rows(jdbc, statement, List.of(), List.of(), at);
+                assertEquals(5004, read.size(), column);
+                assertEquals(read, rows(adbc, statement, List.of(), List.of(), at), column);
+            }
+            for (String column : List.of("A", "B")) {
+                PlannedSql statement = answered("LITE_ADBC_CUT", column);
+                for (Sessions.Session s : List.of(jdbc, adbc)) {
+                    assertEquals(com.legend.sql.RaiseKind.ANSWER_FRACTION_NOT_KEPT, kindOf(assertThrows(Exception.class,
+                            () -> rows(s, statement, List.of(), List.of(), at))), column);
+                }
+            }
+            // a bound date-time, written twice and bound twice
+            com.legend.sql.OutputCol x = new com.legend.sql.OutputCol("x", SqlType.Scalar.TIMESTAMP, true);
+            com.legend.sql.dialect.RenderedStatement bound = new com.legend.sql.dialect.Snowflake().renderStatement(
+                    new com.legend.sql.SqlSelect(List.of(new com.legend.sql.SqlSelect.Projection(
+                            new com.legend.sql.SqlExpr.PlanParam("d", com.legend.sql.SqlExpr.PlanParam.ValueType.DATETIME,
+                                    false, new com.legend.sql.TypeFact.Typed(SqlType.Scalar.TIMESTAMP, true),
+                                    com.legend.sql.DeclaredKind.DATE_TIME), "x", x)), false,
+                            new com.legend.sql.SqlSource.Dual(), null, List.of(), null, null, List.of(), null, null,
+                            List.of(x)));
+            PlannedSql statement = PlannedSql.fromPlan(bound.sql(), com.legend.planner.PlanMaker.sites(bound.sites()));
+            List<ExecutionPlan.Slot> slots = java.util.Collections.nCopies(bound.binds().size(),
+                    new ExecutionPlan.Slot("d", new ExecutionPlan.Binding.One("TIMESTAMP", new ExecutionPlan.AsText())));
+            assertEquals(2, slots.size(), bound.sql());
+            List<PlanParameters.Checked> held = java.util.Collections.nCopies(slots.size(),
+                    new PlanParameters.One(java.time.LocalDateTime.of(9999, 12, 31, 1, 2, 3, 123456000)));
+            assertEquals(rows(jdbc, statement, slots, held, at), rows(adbc, statement, slots, held, at));
+            List<PlanParameters.Checked> cut = java.util.Collections.nCopies(slots.size(),
+                    new PlanParameters.One(java.time.LocalDateTime.of(9999, 12, 31, 1, 2, 3, 123456789)));
+            for (Sessions.Session s : List.of(jdbc, adbc)) {
+                assertEquals(com.legend.sql.RaiseKind.ANSWER_FRACTION_NOT_KEPT, kindOf(assertThrows(Exception.class,
+                        () -> rows(s, statement, slots, cut, at))));
+            }
         }
     }
 
-    /** The statement Snowflake's dialect writes for a plan that answers the date-time {@code iso} as its one column. */
-    private static String answered(String iso) {
-        com.legend.sql.OutputCol x = new com.legend.sql.OutputCol("x", SqlType.Scalar.TIMESTAMP, false);
-        return new com.legend.sql.dialect.Snowflake().render(new com.legend.sql.SqlSelect(List.of(
-                new com.legend.sql.SqlSelect.Projection(new com.legend.sql.SqlExpr.TimestampLit(iso), "x", x)), false,
-                new com.legend.sql.SqlSource.Dual(), null, List.of(), null, null, List.of(), null, null, List.of(x)));
+    /** The statement Snowflake's dialect writes for a plan that answers {@code table}'s date-time {@code column} in
+     *  its {@code K}'s order, with the raise sites it wrote. */
+    private static PlannedSql answered(String table, String column) {
+        com.legend.sql.OutputCol k = new com.legend.sql.OutputCol("k", SqlType.Scalar.INTEGER, true);
+        com.legend.sql.OutputCol c = new com.legend.sql.OutputCol(column.toLowerCase(Locale.ROOT), SqlType.Scalar.TIMESTAMP,
+                true);
+        com.legend.sql.OutputCol x = new com.legend.sql.OutputCol("x", SqlType.Scalar.TIMESTAMP, true);
+        com.legend.sql.SqlSource t = new com.legend.sql.SqlSource.Table(table.toLowerCase(Locale.ROOT), "t", List.of(k, c),
+                false, Map.of(), com.legend.sql.NameQuoting.BARE);
+        com.legend.sql.dialect.RenderedStatement r = new com.legend.sql.dialect.Snowflake().renderStatement(
+                new com.legend.sql.SqlSelect(List.of(new com.legend.sql.SqlSelect.Projection(com.legend.sql.SqlExpr.Column.of(
+                        "t", c.name(), SqlType.Scalar.TIMESTAMP, true, com.legend.sql.OutputCol.Origin.PHYSICAL), "x", x)),
+                        false, t, null, List.of(), null, null, List.of(new com.legend.sql.SqlSelect.SortKey(
+                                com.legend.sql.SqlExpr.Column.of("t", "k", SqlType.Scalar.INTEGER, true,
+                                        com.legend.sql.OutputCol.Origin.PHYSICAL), true, null, null)),
+                        null, null, List.of(x)));
+        assertTrue(r.sql().contains("MOD(DATE_PART(NANOSECOND, \"t\".\"" + column + "\"), 1000)"), r.sql());
+        return PlannedSql.fromPlan(r.sql(), com.legend.planner.PlanMaker.sites(r.sites()));
+    }
+
+    private static List<List<Object>> rows(Sessions.Session s, PlannedSql statement, List<ExecutionPlan.Slot> slots,
+            List<PlanParameters.Checked> values, List<ExecutionPlan.Column> columns) throws Exception {
+        return JdbcDecodeCases.rows(s, SNOWFLAKE, statement, slots, values, columns, 1000);
+    }
+
+    /** The kind of the plan's raise site {@code failure} carries, wherever in its causes. */
+    private static com.legend.sql.RaiseKind kindOf(Throwable failure) {
+        for (Throwable c = failure; c != null; c = c.getCause()) {
+            if (c instanceof ExecutionPlan.RaisedAtSite r && r.site() != null) {
+                return r.site().kind();
+            }
+        }
+        throw new AssertionError("no raise site: " + failure, failure);
     }
 
     /** Each value a plan binds, as today's session sends it; the kinds the driver binds none of, refused by name. */

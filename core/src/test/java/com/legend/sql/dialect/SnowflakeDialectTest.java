@@ -182,6 +182,15 @@ class SnowflakeDialectTest {
                 cols.get(0))), false, new SqlSource.Subselect(inner, "s", null), null, List.of(), null, null, List.of(),
                 null, null, List.of(cols.get(0))));
         assertEquals(1, nested.split("DATE_PART", -1).length - 1, nested);
+        // a bound date-time, written and bound twice, its raise one site
+        OutputCol x = new OutputCol("x", SqlType.Scalar.TIMESTAMP, true);
+        SqlExpr.PlanParam d = new SqlExpr.PlanParam("d", SqlExpr.PlanParam.ValueType.DATETIME, false,
+                new com.legend.sql.TypeFact.Typed(SqlType.Scalar.TIMESTAMP, true), com.legend.sql.DeclaredKind.DATE_TIME);
+        RenderedStatement bound = new Snowflake().renderStatement(new SqlSelect(List.of(new SqlSelect.Projection(d, "x",
+                x)), false, new SqlSource.Dual(), null, List.of(), null, null, List.of(), null, null, List.of(x)));
+        assertEquals(2, bound.binds().size(), bound.sql());
+        assertEquals(1, bound.sites().size(), bound.sql());
+        assertEquals(com.legend.sql.RaiseKind.ANSWER_FRACTION_NOT_KEPT, bound.sites().get(0).kind());
     }
 
     /**
