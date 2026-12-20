@@ -145,16 +145,19 @@ one shared database, its transaction rolled back as it is given back, and a dead
    - **Answers on Snowflake, both drivers:** a date-time a query answers with a digit past the microsecond is refused,
      where JDBC's read answered it. A new difference from legend-engine, which reads Snowflake's at nine digits: a register
      row once ruled. Not measured: the Snowflake lanes (`run-cloud`), whose PCT and corpus answers may hold such digits.
-   - **A zoned column under a date-time slot, open:** a store column declared `Timestamp` that Snowflake holds as
-     `TIMESTAMP_TZ` or `TIMESTAMP_LTZ` was refused by name on both drivers (its type read from the answer's schema). The
-     cast to `TIMESTAMP_NTZ(6)` makes it a wall-clock time first: a `TIMESTAMP_TZ`'s offset dropped, a `TIMESTAMP_LTZ` at
-     the session's time zone (Snowflake's documented conversions; lite pins no session time zone), an instant other than
-     the one held, and no refusal. Lite's own tables are `TIMESTAMP_NTZ`, and raw SQL's columns are typed by its probe
-     first, so it is a person's own table declared `Timestamp`; it is a wrong answer where there was a refusal, to be
-     closed before this lands (measured on the account, then refused or converted at UTC).
-   - **A DATE under a date-time slot:** not met in the measured queries (every guarded value is a `TIMESTAMP_NTZ`
-     expression: a literal, `DATEADD`, `ARRAY_MAX`, `CONVERT_TIMEZONE`'s, a window's `LEAD`); whether Snowflake takes
-     `DATE_PART(NANOSECOND, <DATE>)` is not measured.
+   - **A zoned column under a date-time slot, open (measured on the account, 2026-12-20):** a store column declared
+     `Timestamp` that Snowflake holds as `TIMESTAMP_TZ` or `TIMESTAMP_LTZ` was refused by name on both drivers (its type
+     read from the answer's schema). The cast to `TIMESTAMP_NTZ(6)` makes it a wall-clock time first, and no refusal:
+     `2024-01-02 10:30:00.123456 +05:00` held as `TIMESTAMP_TZ` is answered `2024-01-02T10:30:00.123456` by both drivers,
+     its offset dropped (the instant held is 05:30 UTC); the same instant as `TIMESTAMP_LTZ` is answered at the session's
+     time zone, `05:30:00.123456` on this account, whose sessions are at UTC (lite pins none). Lite's own tables are
+     `TIMESTAMP_NTZ`, and raw SQL's columns are typed by its probe first, so it is a person's own table declared
+     `Timestamp`; it is a wrong answer where there was a refusal, to be closed before this lands.
+   - **A DATE under a date-time slot (measured):** `DATE_PART(NANOSECOND, <DATE>)` does not compile on Snowflake
+     (`invalid value [NANOSECOND] for parameter 'DATE_PART date/time part'`, both drivers), so such a column fails its
+     statement, to be closed with the zoned one. Not met in the measured queries: every guarded value in channel A's
+     Snowflake SQL is a `TIMESTAMP_NTZ` expression (a literal, `DATEADD`, `ARRAY_MAX`, `CONVERT_TIMEZONE`'s, a window's
+     `LEAD`).
    - **No driver setting changed:** the driver stays on `nanoseconds_error_on_overflow`, a column's cast doing the work,
      so a nine-digit column the pass does not reach (a person's statement, a zoned one) is refused past 2262, not cut.
    - **The refusal names no column:** its words name the database and the six digits (a raise names its site's operands,
@@ -168,7 +171,8 @@ one shared database, its transaction rolled back as it is given back, and a dead
      through both drivers, over two temporary tables each session makes: `9999-12-31`, 1600, a `TIMESTAMP_NTZ(4)`, a NULL
      and 5,000 rows read alike; a nanosecond, every row's or one row's among 5,000, refused alike as
      `ANSWER_FRACTION_NOT_KEPT`; a bound date-time,
-     written and bound twice, read alike at six digits and refused alike at nine. Not yet run on the account.
+     written and bound twice, read alike at six digits and refused alike at nine. Run on the account, 2026-12-20: the
+     class's 12 tests green on both drivers.
 3. **A Decimal parameter: refused by name, the driver's to mend.** No cast in the plan keeps it: the plan does not know a
    parameter's scale, and `DECFLOAT`, which takes any, answers `1.50` as `1.5` and comes back as a struct no slot reads
    (measured). A text bound to a bare marker changes the value's type. The driver's binding (`binding.go`) has no case
