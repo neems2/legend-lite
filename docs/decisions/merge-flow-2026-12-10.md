@@ -270,9 +270,12 @@ with the record line exactly as it is.
 it is for, what the problem is, what a right fix must do and how it would do it. Then it answers the user's seven
 questions, each in a line or a few: is the approach right; are the answers right; what else can it break; cause or
 symptom; is it proven; did any behaviour change without the user deciding it; does it keep the project's hard rules in
-what the code does. It grades each finding by the one question and gives the evidence for it. The grading is said
-once, in the brief, and governs; this amendment does not restate it, and where an earlier amendment names a finding's
-grade (that of 2026-12-12, for an effort too little), the brief's grading carries it.
+what the code does. Question 6 asks for what the rules give to the user (section 2, `AGENTS.md`'s escalations), no
+more. It grades each finding by the one question and gives the evidence for it. The grading is said once, in the
+brief, and governs: its scope (a problem the change causes, makes worse, fixes or works around, but for the same cause
+at another site) and its order (the first grade that fits) are those of the first amendment of this day; this
+amendment does not restate it, and where an earlier amendment names a finding's grade (that of 2026-12-12, for an
+effort too little), the brief's grading carries it.
 
 **What it replaces.** Of the first amendment of this day (an audit hunts wrong answers and root causes, not wording),
 the brief's list of what to hunt becomes questions 2 to 5 and 7, and its ordered classes the one grading question; what
