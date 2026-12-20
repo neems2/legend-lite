@@ -674,6 +674,10 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 
 ## Gaps lite has today (not differences by design)
 
+- **A cut before a to-many property mapped by a join** (a class property such as `items: [DB]@OrderItem`, not an
+  association) still counts the joined rows: `Order.all()->sortBy(o|$o.id)->take(1)->project(~[id:x|$x.id,
+  item:x|$x.items.name])` gives one row where Pure gives one for each of the order's items (register
+  `class-cut-before-project`). Its fix is the pull request after #393 (the user, 2026-12-20).
 - **H2 functions lite does not write yet** are refused by name, never answered wrongly: `greatest`, `least`, `mode`,
   max and min of dates, the bit operations, splitting a string into rows, cube root, reverse, and list positions
   (`at`, `toOne` over a list).
@@ -980,3 +984,14 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   form (`"sourceValues": ["4", 4]`, no `_type` on each value) it compiles it; its code marks that as a check still to
   write. legend-pure refuses it however it is written, and lite follows legend-pure.
 - **What to do:** give the enumeration mapping source values of one kind.
+
+### 44. A cut before a to-many projection counts objects, as Pure does (the old Deephaven branch's fix, carried to `main` by PR #393, 2026-12-20; register `class-cut-before-project`, ruled by the user, 2026-12-11: "yes add the row")
+- **You write** a class query cut by position, then projected through a to-many property:
+  `Person.all()->sortBy(p|$p.name)->take(1)->project(~[name:x|$x.name, city:x|$x.addresses.city])`.
+- **legend-engine** raises ("Cannot cast a collection of size 0 to multiplicity [1]"), for `take` and `slice`, with
+  `~[...]` and the legacy `project` (measured through the engine runner by PR #214's audit, on the same 4.145.0 pin).
+- **lite answers Pure's meaning** where the to-many is an association, a milestoned one included: the cut counts
+  people, then each person's rows follow: the first person's two addresses, two rows. Before PR #393 lite counted
+  the joined rows (one row). Where the to-many is a property mapped by a join, lite still counts rows: a gap, listed
+  under the gaps above.
+- **What to do:** nothing, where you want Pure's answer; a query written this way does not run on legend-engine.
