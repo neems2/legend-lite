@@ -221,3 +221,70 @@ first form of this amendment kept, for each stacked PR, the head of each PR belo
 asked for the whole diff only when one of them changed; its four audits failed on that bookkeeping (a fix or a merge
 below that the record missed could land unread). The whole diff before landing reads all of it, at the cost of a quick
 audit when nothing changed.
+
+## Amended (2026-12-20): an audit hunts wrong answers and root causes, not wording
+
+**Signed off:** the user, 2026-12-20: "We need to fix our audit instructions and template to focus lot lot less on
+wording and doc changes/fixes, and lot more on correctness and root cause - can we do that before we send this for
+review".
+
+**What an audit looks for.** The brief (`tools/ci/AUDIT_BRIEF.md`) sends the auditor to the code and the tests: wrong
+answers (the inputs, databases, platforms, doors and editions the tests skip); failures (a crash, a hang, a leak, a
+race, data lost, an error swallowed); and, for every failure the change fixes or works around, its cause, wherever it
+lies, and whether the change removes it or only hides what a test saw (a special case, a retry, a fallback, a weaker
+assertion, a skipped test, an expected value rewritten to match, a moved pin, a switched-off setting). The auditor runs
+what it can (a focused test, a probe of its own) before it argues.
+
+**The classes are said once, and ordered.** Which finding is a must-fix, which a should-fix and which none is said in
+one place, the brief's classes: an ordered list, each finding in the first class that fits it, so that no input has
+two. The brief's other sections and this amendment point there and never restate it; where an earlier amendment names
+a finding's class (that of 2026-12-12, for an effort too little), the brief's list carries it and governs.
+
+The rest of the merge flow stands: the design question, the tier, the effort, the re-audit, the record line and
+`tools/ci/audit_gate.py`, which reads that line alone.
+
+**Why.** The brief asked for "a doc that says something false" and allowed five nits, and rounds went there: on
+2026-12-11 the four rounds of #223 went on wording fixes, merges of `main` and a recorded approval (the amendment of
+that day). On 2026-12-20 the second audit of the DuckDB 2.0.1 upgrade (#405) found every DuckDB plan carrying
+`SET disabled_optimizers='projection_pullup'` and the size pins it raised, and proposed re-pinning them and correcting a
+comment and the design. It was the user who asked whether session state had gone into the plan again; the fix of that
+cause moved the setting to where each database opens, and every pin went back to `main`'s. The classes are said once
+because the first two audits of this amendment (#409) each found one common input given two classes, by two statements
+of them in different places, and the verdict then turned on which the auditor read; they are ordered because the third
+found that stating them once was not enough while two of them could hold together, and that the rule scoping every
+class to the change had been lost in the gathering.
+
+## Amended (2026-12-20): an audit answers seven questions, its own view first
+
+**Signed off:** the user, 2026-12-20, first: "For the audit instructions and template, take a step back and think
+through how an expert would structure it - let's start with a very basic outline of what you think the most important
+things are to check in an audit let's just look at those together in plain English first here"; then, of the outline
+of seven questions put to them: "Yes, should we replace the whole audit template and instructions with these
+questions? Or what is the best way to get best audit"; then "Yes do the audit change", of the answer as it was put to
+them: the seven questions replace the brief's list of what to hunt, its design question and its classes; the auditor
+forms its own view first; every finding comes with evidence; one grading question, "would merging this as it is hurt
+someone?", and no nits; it answers every question, even when the answer is "fine"; a short practical part stays, last,
+with the record line exactly as it is.
+
+**What an audit is.** The brief (`tools/ci/AUDIT_BRIEF.md`) has the auditor write, before it reads how the PR does what
+it is for, what the problem is, what a right fix must do and how it would do it. Then it answers the user's seven
+questions, each in a line or a few: is the approach right; are the answers right; what else can it break; cause or
+symptom; is it proven; did any behaviour change without the user deciding it; does it keep the project's hard rules in
+what the code does. Question 6 asks for what the rules give to the user (section 2, `AGENTS.md`'s escalations), no
+more. It grades each finding by the one question and gives the evidence for it. The grading is said once, in the
+brief, and governs: its scope (a problem the change causes, makes worse, fixes or works around, but for the same cause
+at another site) and its order (the first grade that fits) are those of the first amendment of this day; this
+amendment does not restate it, and where an earlier amendment names a finding's grade (that of 2026-12-12, for an
+effort too little), the brief's grading carries it.
+
+**What it replaces.** Of the first amendment of this day (an audit hunts wrong answers and root causes, not wording),
+the brief's list of what to hunt becomes questions 2 to 5 and 7, and its ordered classes the one grading question; what
+it sent the auditor to look for stands. The rest of the merge flow stands too: the design question (question 6 asks it
+now), the tier, the effort, the re-audit, the record line and `tools/ci/audit_gate.py`, which reads that line alone.
+
+**Why.** An auditor spends its attention where the brief spends its words, and the brief spent most of them sorting
+findings into classes: three of the four audits of #409 failed on how its classes were stated. The question an expert
+asks first, whether the approach is right, was not asked at all; on the DuckDB 2.0.1 upgrade (#405) it was the user,
+not an audit, who asked whether session state had gone into the plan again, after the second audit had proposed
+re-pinning the size pins that the setting's statement raised. An auditor that writes its own way before it reads the
+author's can tell the two apart; one that reads the author's first tends to agree with it.
