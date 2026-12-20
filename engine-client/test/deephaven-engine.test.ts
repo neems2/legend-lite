@@ -2,22 +2,25 @@
 // plan's rows read from the server and typed by the plan; a view followed -- its result published by the plan's
 // declared request and opened by that name with Deephaven's JS library -- and then answered from its live rows, with
 // nothing sent; a change said to the grid that follows it, and to no other; a window followed by a viewport; a server
-// that forgot the session, or closed the live connection, said as the live side's end; and signing in again. A
-// capturing stand-in for the server (deephaven-stand-in.ts) and a stand-in for the library, which holds only what the
-// live reader names of it (deephaven-live.ts `DhModule`): no Deephaven and no copy of its library here -- the
-// real-server lanes read both.
+// that forgot the session, or closed the live connection, said as the live side's end; and signing in again. Since
+// phase 5's second unit (docs/designs/2026-12-18-deephaven-landing-phase-5.md): a plan of steps run whole, its base made
+// once for every grid over it and counted, and a grid not shown warmed. A capturing stand-in for the server
+// (deephaven-stand-in.ts) and a stand-in for the library, which holds only what the live reader names of it
+// (deephaven-live.ts `DhModule`): no Deephaven and no copy of its library here -- the real-server lanes read both.
 
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
 
-import { Int64, Table, Utf8, tableToIPC, vectorFromArray } from 'apache-arrow';
+import { Bool, Int64, Table, Utf8, tableToIPC, vectorFromArray } from 'apache-arrow';
 
 import { DeephavenEngine, type LiveEvent } from '../src/deephaven-engine.ts';
 import type { DhModule } from '../src/deephaven-live.ts';
 import { deephavenApi } from '../src/doors/deephaven-api.ts';
 import { QueryError } from '../src/engine.ts';
 import { pureType, type Plan } from '../src/relation-type.ts';
-import { BATCH, DO_GET, plannedRead, PUBLISH, publishOf, server, ticketOf, type PlannedRead } from './deephaven-stand-in.ts';
+import {
+  BATCH, DO_GET, plannedOverBase, plannedRead, PUBLISH, publishOf, server, ticketOf, type PlannedRead,
+} from './deephaven-stand-in.ts';
 import { unplanned } from './unplanned.ts';
 
 const SERVER = { url: 'https://dh', signIn: { type: 'psk', token: 'k' } };
@@ -68,6 +71,13 @@ const SERVED = flightData(tableToIPC(new Table({
   desk: vectorFromArray(['FX', 'FX', 'FX'], new Utf8()),
 }), 'stream'));
 
+/** The rows a read of an answer over the base is answered with: its three columns, a long, a String and a Boolean. */
+const SERVED_OVER_BASE = flightData(tableToIPC(new Table({
+  id: vectorFromArray([1n, 2n], new Int64()),
+  desk: vectorFromArray(['FX', 'FX'], new Utf8()),
+  big: vectorFromArray([true, false], new Bool()),
+}), 'stream'));
+
 /** A listener of the library's: handed an event whose detail is its own to read (a subscription's its rows, a
  *  connection's none), so typed here by what every one of them takes. */
 type Listener = (e: { readonly detail: never }) => void;
@@ -93,17 +103,34 @@ interface Range {
   readonly last: number;
 }
 
+/** A table's own viewport, as the stand-in library opened it: its rows, how many columns, and how many times its
+ *  handle closed it. */
+interface OwnViewport {
+  readonly first: number;
+  readonly last: number;
+  readonly columns: number;
+  closes: number;
+}
+
+/** A table the stand-in library opened: the size it says, and its own viewport (null until asked). */
+type OpenedTable = Listened & {
+  size: number;
+  readonly viewport: OwnViewport | null;
+};
+
 /** A subscription the stand-in library made: the published name it follows, its viewport's rows (null: every row),
- *  and whether it was closed. */
+ *  the table it is of, and whether it was closed. */
 class Subscription extends Listened {
   closed = false;
   readonly name: string;
   range: Range | null;
+  readonly table: OpenedTable;
 
-  constructor(name: string, range: Range | null) {
+  constructor(name: string, range: Range | null, table: OpenedTable) {
     super();
     this.name = name;
     this.range = range;
+    this.table = table;
   }
 
   update(options: { readonly rows: { readonly size: number } }): void {
@@ -128,33 +155,46 @@ function library() {
   const opened: string[] = [];
   const subscriptions: Subscription[] = [];
   const connections: Listened[] = [];
-  const state = { disconnected: 0, size: 0 };
+  /** `fetched`: the size the next fetch reads, where it reads a table mid-cycle (null: the table's). */
+  const state = { disconnected: 0, size: 0, fetched: null as number | null, refused: null as Error | null };
   const columns = [{ name: 'id' }, { name: 'desk' }];
 
-  /** A published table opened by its name. */
+  /** A published table opened by its name: its size as its fetch read it, then as its own viewport's updates set it
+   *  (`viewport`: null until asked). */
   class Shared extends Listened {
     readonly columns = columns;
     readonly name: string;
+    size: number;
+    viewport: OwnViewport | null = null;
 
     constructor(name: string) {
       super();
       this.name = name;
-    }
-
-    get size(): number {
-      return state.size;
+      this.size = state.fetched ?? state.size;
+      state.fetched = null;
     }
 
     createSubscription(): Subscription {
-      const s = new Subscription(this.name, null);
+      const s = new Subscription(this.name, null, this);
       subscriptions.push(s);
       return s;
     }
 
     createViewportSubscription(options: { readonly rows: { readonly size: number } }): Subscription {
-      const s = new Subscription(this.name, options.rows as Range);
+      const s = new Subscription(this.name, options.rows as Range, this);
       subscriptions.push(s);
       return s;
+    }
+
+    setViewport(first: number, last: number, viewed: readonly unknown[]): { close(): void } {
+      const viewport: OwnViewport = { first, last, columns: viewed.length, closes: 0 };
+      this.viewport = viewport;
+      return { close: () => { viewport.closes += 1; } };
+    }
+
+    nextEvent(name: string): Promise<unknown> {
+      if (state.refused !== null) return Promise.reject(state.refused);
+      return new Promise((resolve) => { this.addEventListener(name, resolve); });
     }
 
     close(): void { /* its subscription's close is the one read */ }
@@ -189,14 +229,29 @@ function library() {
     RangeSet: { ofRange: (first: number, last: number): Range => ({ size: last - first + 1, first, last }) },
     IdeConnection: { EVENT_DISCONNECT: DISCONNECT },
   };
-  /** An update of `s`: `rows` (each an id and a desk), a viewport's from `offset` in a table of `total`. */
-  const tick = (s: Subscription, rows: readonly (readonly [bigint, string])[], offset = 0,
-    total = rows.length): void => {
-    state.size = total;
+  /** The rows `s` says (each an id and a desk), a viewport's from `offset`. */
+  const say = (s: Subscription, rows: readonly (readonly [bigint, string])[], offset = 0): void => {
     const handed = rows.map((r) => ({ get: (c: { readonly name: string }) => (c.name === 'id' ? long(r[0]) : r[1]) }));
     s.say('updated', s.range === null ? { rows: handed } : { rows: handed, offset });
   };
-  return { module, signedIn, opened, subscriptions, connections, tick, disconnected: () => state.disconnected };
+  /** An update cycle as `s`'s table's own viewport says it: the table's size, `total`, set, then said. */
+  const sized = (s: Subscription, total: number): void => {
+    state.size = total;
+    s.table.size = total;
+    s.table.say('updated', { rows: [] });
+  };
+  /** An update of `s`: `rows`, a viewport's from `offset` in a table of `total`, the table's own viewport's first. */
+  const tick = (s: Subscription, rows: readonly (readonly [bigint, string])[], offset = 0,
+    total = rows.length): void => {
+    if (s.range !== null) sized(s, total);
+    say(s, rows, offset);
+  };
+  /** The next fetch reads the table mid-cycle: `size` its rows, as such a fetch says. */
+  const fetchedMidCycle = (size: number): void => { state.fetched = size; };
+  /** The library refuses the wait for a table's next update: `e`, as a library that times it out would. */
+  const refuseSize = (e: Error): void => { state.refused = e; };
+  return { module, signedIn, opened, subscriptions, connections, tick, say, sized, fetchedMidCycle, refuseSize,
+    disconnected: () => state.disconnected };
 }
 
 /** Until `met`: the engine's steps are promises of the stand-ins', settled within a few turns of the loop. */
@@ -239,13 +294,13 @@ describe('a Deephaven server as the tab\'s engine', () => {
       assert.equal(count(sent, DO_GET), 1);
       const answers = read.request.answers;
       assert.deepEqual(engine.counts, { queries: 1, planned: answers, sent: answers, fetched: 1, live: 0, following: 0,
-        remade: 0, kept: 1, reconnects: 0 });
+        remade: 0, kept: 1, made: 1, bases: 0, reads: 0, reconnects: 0 });
       // the same plan again, no view followed: its table is the session's (nothing made), its rows read again
       await engine.execute(plan, 2);
       assert.equal(count(sent, BATCH), 1);
       assert.equal(count(sent, DO_GET), 2);
       assert.deepEqual({ ...engine.counts }, { queries: 2, planned: 2 * answers, sent: answers, fetched: 2, live: 0,
-        following: 0, remade: 0, kept: 1, reconnects: 0 });
+        following: 0, remade: 0, kept: 1, made: 1, bases: 0, reads: 0, reconnects: 0 });
       // a Deephaven server runs plans: SQL text is refused by name, and nothing is sent
       const before = sent.length;
       await assert.rejects(engine.run('select 1'), (e: unknown) => e instanceof QueryError
@@ -322,6 +377,41 @@ describe('a Deephaven server as the tab\'s engine', () => {
     assert.equal(lib.disconnected(), 1);
   });
 
+  it('runs a plan of steps whole: a base made once for two grids, counted, and a grid not shown warmed', async () => {
+    const fx = await plannedOverBase('FX');
+    const eq = await plannedOverBase('EQ');
+    const typed = (q: typeof fx): Plan => ({ sql: unplanned(q.text),
+      columns: q.columns.map((c) => ({ name: c.name, type: pureType(c.type) })), request: q.carried, steps: q.steps });
+    // the batches answered in the order the engine sends them: the base, warmed; then each grid's answer
+    const order = [fx.base, fx.request, eq.request];
+    const { sent, fetcher } = server(() => order.shift()!, { rows: SERVED_OVER_BASE });
+    const lib = library();
+    const engine = await DeephavenEngine.open(SERVER, { fetch: fetcher, refreshMs: 1e9, live: lib.module });
+    try {
+      // a grid not shown yet: its first view's base made, its answer neither sent nor read
+      await engine.warm(typed(fx));
+      assert.equal(count(sent, BATCH), 1);
+      assert.equal(count(sent, DO_GET), 0);
+      // two grids over the base: each answer sent alone, reading the base the session holds
+      const [a, b] = [engine.reader(), engine.reader()];
+      assert.deepEqual((await a.execute(typed(fx), 1)).columns.map((c) => c.name), ['id', 'desk', 'big']);
+      await b.execute(typed(eq), 1);
+      assert.equal(count(sent, BATCH), 3);
+      assert.equal(count(sent, DO_GET), 2);
+      const c = engine.counts;
+      assert.deepEqual([c.made, c.bases, c.reads, c.remade, c.queries, c.fetched], [3, 1, 2, 0, 2, 2]);
+      // each query's operations its steps' and its answer's; those sent its answer's alone, the base made ahead
+      assert.equal(c.planned, 2 * fx.base.answers + fx.request.answers + eq.request.answers);
+      assert.equal(c.sent, fx.request.answers + eq.request.answers);
+      // signed in again: the old session's counts kept, the new one's added to them
+      await engine.reconnect();
+      const again = engine.counts;
+      assert.deepEqual([again.made, again.bases, again.reads, again.remade, again.kept], [3, 1, 2, 0, 0]);
+    } finally {
+      await engine.close();
+    }
+  });
+
   it('follows each grid\'s own view, a result two grids read by one subscription', async () => {
     const { fetcher } = server(() => read.request, { rows: SERVED });
     const lib = library();
@@ -388,6 +478,74 @@ describe('a Deephaven server as the tab\'s engine', () => {
       await engine.close();
     }
     assert.equal(lib.subscriptions[0]!.closed, true);
+  });
+
+  it('shows a window\'s first view with the table\'s size as an update cycle left it, not as a fetch mid-cycle read it', async () => {
+    // the board's reopen on Deephaven 43.1 (2026-12-20): the fetch said 65,201 of 100,000 rows, the viewport's first
+    // rows came before the next cycle's size message, and the first view said 65,201
+    const { fetcher } = server(() => read.request, { rows: SERVED });
+    const lib = library();
+    const engine = await DeephavenEngine.open(SERVER, { fetch: fetcher, refreshMs: 1e9, live: lib.module });
+    try {
+      lib.fetchedMidCycle(3);
+      let shown = false;
+      const first = engine.executeWindow(plan, 1, { offset: 0, count: 2 });
+      void first.then(() => { shown = true; }, () => undefined);
+      await until(() => lib.subscriptions.length === 1, 'the window followed with the library');
+      const s = lib.subscriptions[0]!;
+      // the table's own viewport asked, one row and no column: its updates set the size
+      assert.deepEqual(s.table.viewport, { first: 0, last: 0, columns: 0, closes: 0 });
+      assert.equal(s.table.size, 3);
+      // the window's rows before the table's own viewport has said a cycle: held, not shown with the fetch's 3
+      lib.say(s, [[1n, 'FX'], [2n, 'FX']], 0);
+      for (let i = 0; i < 5; i++) await new Promise((resolve) => { setTimeout(resolve, 1); });
+      assert.equal(shown, false);
+      // the cycle said: the first view, its rows and the table's 5; the table's own viewport closed, its one update had
+      lib.sized(s, 5);
+      const window = await first;
+      assert.equal(window.offset, 0);
+      assert.equal(window.total, 5);
+      assert.deepEqual(window.rows.columns[0]!.values, [1, 2]);
+      assert.equal(s.table.viewport!.closes, 1);
+    } finally {
+      await engine.close();
+    }
+  });
+
+  it('refuses a window whose first view the library will not size', async () => {
+    // the wait for the table's own viewport refused (a library that times it out): said, never a view that waits unsaid
+    const { fetcher } = server(() => read.request, { rows: SERVED });
+    const lib = library();
+    const engine = await DeephavenEngine.open(SERVER, { fetch: fetcher, refreshMs: 1e9, live: lib.module });
+    try {
+      lib.refuseSize(new Error('timed out'));
+      await assert.rejects(engine.executeWindow(plan, 1, { offset: 0, count: 2 }),
+        /the Deephaven server said no size of the table .*timed out/);
+      // the table's own viewport closed with the refusal
+      assert.equal(lib.subscriptions[0]!.table.viewport!.closes, 1);
+    } finally {
+      await engine.close();
+    }
+  });
+
+  it('refuses a window whose table fails while its first view waits for the table\'s own viewport', async () => {
+    // the first view waits for the table's own viewport to say a cycle (above): a failure in that wait is said, never a
+    // first view that waits unsaid, and the rows held for it show nothing
+    const { fetcher } = server(() => read.request, { rows: SERVED });
+    const lib = library();
+    const engine = await DeephavenEngine.open(SERVER, { fetch: fetcher, refreshMs: 1e9, live: lib.module });
+    try {
+      const first = engine.executeWindow(plan, 1, { offset: 0, count: 2 });
+      await until(() => lib.subscriptions.length === 1, 'the window followed with the library');
+      const s = lib.subscriptions[0]!;
+      lib.say(s, [[1n, 'FX'], [2n, 'FX']], 0);
+      s.table.say('requestfailed', 'a formula failed');
+      await assert.rejects(first, /the Deephaven server failed the table .*a formula failed/);
+    } finally {
+      await engine.close();
+    }
+    // its first update never came: the table's own viewport closed with the window
+    assert.equal(lib.subscriptions[0]!.table.viewport!.closes, 1);
   });
 
   it('says the live side ended when the server forgot the session or closed the live connection, and signs in again', async () => {

@@ -56,12 +56,16 @@ import java.util.stream.Stream;
  * a lookup may still write: {@link #findMapping}, a lifted function's
  * lookup and the listings of functions and mappings ({@link #functions},
  * {@link #mappings}) run a legacy mapping's waiting expansion and index its
- * products (the normalizer on demand, 2026-12-16), and the two lazy indexes
- * rebuild on first read after a batch. So an instance is shared across
+ * products (the normalizer on demand, 2026-12-16), the two lazy indexes
+ * rebuild on first read after a batch, and a model's function tables' first
+ * question starts the record of the functions the index meets from then on
+ * ({@link #functionsMet}, 2026-12-20), which each later expansion writes
+ * to. So an instance is shared across
  * threads only once nothing waits ({@link #expandAll}; the boot and library
- * layers are built expanded, {@code Compiler.Layer.expanded}) or under a
- * lock (a held model's, {@code HeldModels.with}): the fourth audit of
- * PR #323, S1, and the audits of PR #330.
+ * layers are built expanded, {@code Compiler.Layer.expanded}) and its tables
+ * have taken their moment, or under a lock (a held model's,
+ * {@code HeldModels.with}): the fourth audit of PR #323, S1, the audits of
+ * PR #330, and the second audit of PR #398.
  *
  * <h2>Storage layout</h2>
  * Matches engine: every {@link PackageableElement} kind gets its own
@@ -608,8 +612,10 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
         legacySetsById = null;
         // R2: within one MappingDefinition a class maps EITHER once, or
         // through multiple set-ID'd ClassMappings of which exactly ONE
-        // carries the root marker (* picks the .all() set). Anything else —
-        // duplicate set IDs, zero roots, two roots — is the R2 error.
+        // carries the root marker (* picks the .all() set). Duplicate set IDs
+        // and two roots are refused here; no root at all is refused when the
+        // mapping's record is checked (MappingValidation.run, over the sets
+        // as written).
         java.util.Map<String, java.util.List<ClassMapping>> byClass = new java.util.LinkedHashMap<>();
         for (ClassMapping cm : md.classMappings()) {
             byClass.computeIfAbsent(cm.className(), k -> new java.util.ArrayList<>()).add(cm);
@@ -628,23 +634,16 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
             boolean idsDistinct = e.getValue().stream()
                     .allMatch(cm -> cm instanceof ClassMapping.Union && cm.setId() == null
                             || setIds.add(com.legend.model.SetId.of(cm)));
-            if (roots != 1 || !idsDistinct) {
-                // ZERO roots with distinct set IDs is the UNION shape: the
-                // root lives in an Operation class mapping (a roadmap
-                // family the parser skips). The model must still LOAD —
-                // other classes in it are queryable; fetching THIS class
-                // stays loud at resolution (multi-set wall). Duplicate set
-                // IDs / two roots remain build errors.
-                if (roots == 0 && idsDistinct) {
-                    continue;
-                }
-                throw new com.legend.error.ModelException(
-                              com.legend.error.LegendCompileException.Phase.NORMALIZE,
-                        "MappingDefinition '" + md.qualifiedName() + "' contains multiple "
-                              + "ClassMappings for class '" + e.getKey() + "'. Each "
-                              + "MappingDefinition may map a given class at most once, "
-                              + "or through distinct set IDs with exactly one root "
-                              + "marker (*) naming the .all() set.");
+            // two roots, or two sets of one id: the index below cannot hold the mapping, so it is refused here, in
+            // every build, in upstream's sentence (setsRefusal). Several sets of distinct ids and NO root load
+            // here, and are the mapping's own error when its record is checked (MappingValidation.run: a module
+            // build walls that mapping alone)
+            if (roots > 1 || !idsDistinct) {
+                throw setsRefusal(md, "MappingDefinition '" + md.qualifiedName() + "' contains multiple "
+                        + "ClassMappings for class '" + e.getKey() + "'. Each "
+                        + "MappingDefinition may map a given class at most once, "
+                        + "or through distinct set IDs with exactly one root "
+                        + "marker (*) naming the .all() set.");
             }
         }
         // CROSS-CLASS effective-id collision (engine MappingValidator spans
@@ -658,14 +657,90 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
             String effective = com.legend.model.SetId.of(cm);
             String prev = idOwner.putIfAbsent(effective, cm.className());
             if (prev != null && !prev.equals(cm.className())) {
-                throw new com.legend.error.ModelException(
-                        com.legend.error.LegendCompileException.Phase.NORMALIZE,
-                        "MappingDefinition '" + md.qualifiedName() + "': set id '"
-                                + effective + "' is used by class mappings of both '"
-                                + prev + "' and '" + cm.className()
-                                + "' — duplicated set ids are ambiguous");
+                throw setsRefusal(md, "MappingDefinition '" + md.qualifiedName() + "': set id '"
+                        + effective + "' is used by class mappings of both '"
+                        + prev + "' and '" + cm.className()
+                        + "' — duplicated set ids are ambiguous");
             }
         }
+    }
+
+    /**
+     * Why a mapping this index cannot hold is refused: legend-engine's own sentence for it. The index holds a
+     * working list of a mapping's sets, which is not the list the mapping writes (the reader skips a merge
+     * Operation, another store's class mapping, a relational set that names no database), so what the index
+     * counts is never what the sentence says: upstream's two rules are asked of the sets AS WRITTEN, the root count
+     * ({@link #classMappingRoots}) and then the ids ({@link #idWrittenTwice}).
+     *
+     * <p>That is upstream's order of those two rules alone. A mapping broken in another way too may be refused by
+     * legend-engine for that first: it checks an enumeration mapping's source values before the ids, and this
+     * index is filled before the record's check runs.
+     *
+     * <p>Two roots or an id twice among the sets the index holds are the same among the sets as written wherever a
+     * kept set's star is its written set's, which the text parser guarantees. {@code own}, the index's sentence
+     * from before 2026-12-19, is what is left where neither rule answers: a stored JSON whose AggregationAware set
+     * and its main mapping carry different stars.
+     */
+    private static com.legend.error.ModelException setsRefusal(LegacyMappingDefinition md, String own) {
+        com.legend.error.ModelException roots = classMappingRoots(md);
+        if (roots != null) {
+            return roots;
+        }
+        String id = idWrittenTwice(md);
+        return id != null ? duplicateClassMappingIds(id, md.qualifiedName())
+                : new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.NORMALIZE, own);
+    }
+
+    /**
+     * LEGEND-ENGINE'S RULE of a class's roots, the one implementation of it: a class the mapping maps by several
+     * sets has exactly one root among them ({@code MappingCompilerExtension}, when it first builds the mapping;
+     * legend-pure's {@code MappingValidator}, in nearly the same words). The refusal for the first class written
+     * that breaks it, or null (legend-engine walks the classes in no fixed order, so of two classes that break it
+     * it may name the other). Over the sets AS WRITTEN ({@link LegacyMappingDefinition#writtenSets}), the
+     * mapping's own and no included mapping's: a merge Operation's set is often the root, and the sets lite adds
+     * are not sets of the mapping.
+     */
+    public static com.legend.error.@com.legend.base.Nullable ModelException classMappingRoots(
+            LegacyMappingDefinition md) {
+        java.util.Map<String, int[]> setsAndRoots = new java.util.LinkedHashMap<>();
+        for (LegacyMappingDefinition.WrittenSet set : md.writtenSets()) {
+            int[] count = setsAndRoots.computeIfAbsent(set.className(), k -> new int[2]);
+            count[0]++;
+            if (set.root()) {
+                count[1]++;
+            }
+        }
+        for (java.util.Map.Entry<String, int[]> e : setsAndRoots.entrySet()) {
+            if (e.getValue()[0] > 1 && e.getValue()[1] != 1) {
+                return new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.NORMALIZE,
+                        com.legend.error.CompileKind.CLASS_MAPPING_ROOTS,
+                        java.util.List.of(e.getKey(), String.valueOf(e.getValue()[0]),
+                                String.valueOf(e.getValue()[1])),
+                        md.qualifiedName());
+            }
+        }
+        return null;
+    }
+
+    /** The first id two of the mapping's own sets are written with, or null (the part of legend-engine's
+     *  {@code collectAndValidateClassMappingIds} that needs no included mapping; the whole of it is
+     *  {@code MappingClosures.Closure.duplicateWrittenId}). */
+    private static @com.legend.base.Nullable String idWrittenTwice(LegacyMappingDefinition md) {
+        Set<String> ids = new HashSet<>();
+        for (LegacyMappingDefinition.WrittenSet set : md.writtenSets()) {
+            if (!ids.add(set.id())) {
+                return set.id();
+            }
+        }
+        return null;
+    }
+
+    /** Legend-engine's refusal of a class mapping id taken twice in a mapping's closure, naming the first such id
+     *  ({@code MappingValidator.validateMappingElementIds}): the one place the sentence is made, for upstream's
+     *  rule over the written sets and for the index's own over the sets it holds. */
+    public static com.legend.error.ModelException duplicateClassMappingIds(String id, String mapping) {
+        return new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL,
+                com.legend.error.CompileKind.DUPLICATE_CLASS_MAPPING_IDS, java.util.List.of(id, mapping), mapping);
     }
 
     /** A runtime and its anonymous inline connections. */
@@ -691,6 +766,67 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
         }
     }
 
+    /** The functions this index met after a table first asked it for a moment ({@link #functionsMet}), each with its
+     *  place in that order; null until a table asks. A function not here was met before every moment. The tables
+     *  answered when asked read the functions as of a moment, as a table built whole at that moment would (2026-12-20,
+     *  docs/records/compiler-perf-2026-12-19); recording only the functions met after the first moment (the few a
+     *  mapping's expansion writes) costs a request nothing until a table asks. */
+    private java.util.@com.legend.base.Nullable IdentityHashMap<Function, Integer> metLate;
+
+    /** A moment {@link #functionsMetBefore} and the lookups beside it answer as of: now. The first one asked starts
+     *  the record of the functions met after it. */
+    public int functionsMet() {
+        java.util.IdentityHashMap<Function, Integer> late = metLate;
+        if (late == null) {
+            late = new java.util.IdentityHashMap<>();
+            metLate = late;
+        }
+        return late.size();
+    }
+
+    /** {@link #functionsSoFar()} as of the moment {@code met} ({@link #functionsMet}): the functions met before it,
+     *  expanding nothing. */
+    public List<Function> functionsMetBefore(int met) {
+        List<Function> out = new ArrayList<>();
+        functionsSoFar().forEach(f -> {
+            if (metBefore(f, met)) {
+                out.add(f);
+            }
+        });
+        return out;
+    }
+
+    /** The functions whose engine signature id is exactly {@code qualifiedId}, met before the moment {@code met}, in
+     *  the order met; expanding nothing. */
+    public List<Function> functionsWithId(String qualifiedId, int met) {
+        return metBefore(functionsById.get(qualifiedId), met);
+    }
+
+    /** The overloads at {@code fqn} met before the moment {@code met}, in the order met; expanding nothing. */
+    public List<Function> functionsAt(String fqn, int met) {
+        int id = symbols.resolveId(fqn);
+        return metBefore(id == SymbolTable.UNRESOLVED ? null : idGet(functions, id), met);
+    }
+
+    private boolean metBefore(Function f, int met) {
+        java.util.IdentityHashMap<Function, Integer> late = metLate;
+        Integer at = late == null ? null : late.get(f);
+        return at == null || at < met;
+    }
+
+    private List<Function> metBefore(@com.legend.base.Nullable List<Function> hit, int met) {
+        if (hit == null || hit.isEmpty()) {
+            return List.of();
+        }
+        List<Function> out = new ArrayList<>(hit.size());
+        for (Function f : hit) {
+            if (metBefore(f, met)) {
+                out.add(f);
+            }
+        }
+        return out;
+    }
+
     private void appendFunction(Function fn) {
         int id = intern(fn.qualifiedName());
         ensureCapacity(functions, id);
@@ -699,9 +835,22 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
             overloads = new ArrayList<>(2);
             functions.set(id, overloads);
         }
+        java.util.IdentityHashMap<Function, Integer> late = metLate;
+        if (late != null && !late.containsKey(fn) && !holds(overloads, fn)) {
+            late.put(fn, late.size());   // met after a moment: first met now (a function met again keeps its place)
+        }
         overloads.add(fn);
         functionsById.computeIfAbsent(com.legend.model.SignatureMangle.mangle(fn),
                 k -> new ArrayList<>(1)).add(fn);
+    }
+
+    private static boolean holds(List<Function> overloads, Function fn) {
+        for (Function f : overloads) {
+            if (f == fn) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private int intern(String fqn) {

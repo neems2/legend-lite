@@ -82,10 +82,12 @@ public final class FromProtocol {
             // engine PARSES a wrong-arity association and refuses at
             // COMPILE with this text; lite's parse-time transform is the
             // corresponding seam (it used to crash on ends.get(1) —
-            // inverse-parity sweep 2026-08-11, 2 corpus rows)
-            throw new IllegalStateException(
-                    "Expected 2 properties for an association '"
-                            + a.qualifiedName() + "'");
+            // inverse-parity sweep 2026-08-11, 2 corpus rows). A compile
+            // error since 2026-12-19: as an IllegalStateException it left
+            // legend-engine's routes as a 500 (compile parity's two rows)
+            throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL,
+                    com.legend.error.CompileKind.ASSOCIATION_PROPERTIES, java.util.List.of(a.qualifiedName()),
+                    a.qualifiedName());
         }
         return new AssociationDefinition(a.qualifiedName(), ends.get(0), ends.get(1),
                 a.derivedProperties(), stereotypes(a.stereotypes()), taggedValues(a.taggedValues()));
@@ -340,14 +342,7 @@ public final class FromProtocol {
             case "Distinct" -> new RelationalDataType.Distinct();
             case "Other" -> new RelationalDataType.Other();
             case "SemiStructured" -> new RelationalDataType.SemiStructured();
-            // KNOWN MODEL CONFLATION, carried over unchanged from the legacy
-            // parser (RelationalDataType.java:140): engine's WIRE has a
-            // distinct Json type (RelationalParseTreeWalker.java:492) and our
-            // MODEL does not, so JSON columns land as SemiStructured. The
-            // protocol keeps them apart, so byte parity is unaffected; the
-            // model-side split is a separate leg (PARSER_COMPLETENESS_PLAN
-            // §3.1) and needs arms in all five RelationalDataType switches.
-            case "Json" -> new RelationalDataType.SemiStructured();
+            case "Json" -> new RelationalDataType.Json();
             // a BARE VARCHAR is unbounded, not zero-width — the model's
             // own convention (RelationalDataType.fromName). Engine requires
             // the size (walker:296), so this only covers legend-lite's
