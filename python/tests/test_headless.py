@@ -962,7 +962,7 @@ class Remote(unittest.TestCase):
     def test_a_database_of_the_persons_own_is_left_as_they_keep_it(self):
         import duckdb
 
-        own = duckdb.connect()
+        own = duckdb.connect(config={"disabled_optimizers": "projection_pullup"})
         engine = Engine(ll.Frames(connection=own), headless=datacube._session.headless)
         self.assertFalse(json.loads(engine.answer("GET", "/services.json", "", None).body)["remote"])
         self.assertEqual(

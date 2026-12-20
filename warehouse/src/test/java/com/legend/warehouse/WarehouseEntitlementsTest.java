@@ -136,6 +136,12 @@ class WarehouseEntitlementsTest {
                 // DuckDB 2.0.1's: a sequence set, and a table's index read by its name (2026-12-20, #405)
                 "SELECT setval('seq', 1000)",
                 "SELECT index_key({'table': 'secret'}, 'k')",
+                // DuckDB's own macros over a catalog table function, which the check saw by name alone (on DuckDB 1.5.5
+                // too): any view's text, any constraint's, any type's name, a database's block size (#405's audit 4)
+                "SELECT pg_get_viewdef(0)",
+                "SELECT pg_get_constraintdef(0)",
+                "SELECT format_type(0, 0)",
+                "SELECT get_block_size('memory')",
                 "GRANT SELECT ON secret TO carol",
                 "CREATE ROLE mine",
                 "GRANT analysts TO dave",

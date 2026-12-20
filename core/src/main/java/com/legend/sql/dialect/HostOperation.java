@@ -432,6 +432,14 @@ public sealed interface HostOperation {
     record DatabaseSetup() implements HostOperation {
     }
 
+    /**
+     * Whether what {@link DatabaseSetup} sets holds on a database a host did not make (a connection a person hands
+     * Python's Frames, which it refuses where not: the user, 2026-12-20, "If yes then refuse without setting"): one row,
+     * one column {@code n}, 1 where every setting holds, else 0.
+     */
+    record DatabaseSetupHeld() implements HostOperation {
+    }
+
     /** An Iceberg table's manifest lists, one row each, column {@code path}. */
     record IcebergManifestLists(String url) implements HostOperation {
     }

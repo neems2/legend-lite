@@ -2723,11 +2723,20 @@ _HARNESSES = [
     "verify-wasm-browser",
 ]
 
-# the harnesses that start DuckDB in Node to write a fixture (engine-client's startPlainNodeDuckDb)
-_NODE_DUCKDB_HARNESSES = [
+# the harnesses that start DuckDB in Node: to have DuckDB write a fixture (engine-client's startPlainNodeDuckDb), or to
+# run lite's SQL on a database set up as the tab's (engine-client's test helper startNodeDuckDb, which a harness takes as
+# a test does: #405's audit 4, 2026-12-20; tools/guards/PlannedSqlTest.NODE_OPENS)
+_NODE_DUCKDB_FIXTURE_HARNESSES = [
     "verify-real-data",
     "verify-remote",
 ]
+
+_NODE_DUCKDB_LITE_HARNESSES = [
+    "torture",
+    "verify-engine-differential",
+]
+
+_NODE_DUCKDB_HARNESSES = _NODE_DUCKDB_FIXTURE_HARNESSES + _NODE_DUCKDB_LITE_HARNESSES
 
 # THE MECHANICAL HARNESSES AS TESTS (Bazel workplan P4-02): each against the pinned Chromium, with a result and a
 # timeout; no fixed sleep in any of them (G-11). run-stress is the long one.
@@ -2779,8 +2788,12 @@ _TIMED_BROWSER_TESTS = ["verify-layout"]
         # it imports pinned-chromium.mjs first, a no-op under bazel run
         ["//tools/browser:pinned_chromium"] if h in ["tour", "verify-smoke", "verify-remote", "verify-real-data", "verify-features"] or h in _BROWSER_TESTS else []
     ) + (
-        # DuckDB in Node builds their fixture, its extensions the pinned ones (as node_test gives a test that takes it)
+        # DuckDB in Node builds their fixture or runs lite's SQL, its extensions the pinned ones (as node_test gives a test
+        # that takes it)
         ["//engine-client:duckdb_extensions"] if h in _NODE_DUCKDB_HARNESSES else []
+    ) + (
+        # the database set up as the tab's, by the planner: engine-client's test helper, so the harness is testonly
+        ["//engine-client:node_database"] if h in _NODE_DUCKDB_LITE_HARNESSES else []
     ),
     entry_point = "demo/" + h + ".mjs",
     env = {} if h == "make-sample" else _SITE_ENV | ({"SAVED_QUERIES": "$(rlocationpaths //fixtures/saved-queries:records)"} if h == "verify-features" else {}) | (
@@ -2794,6 +2807,7 @@ _TIMED_BROWSER_TESTS = ["verify-layout"]
     # hand tools, run by a person: manual (2026-10-07, PHASE_8.md Gen-5); CI runs the harnesses as the tests below,
     # and :tools_build_test keeps these compiling
     tags = ["manual"],
+    testonly = h in _NODE_DUCKDB_LITE_HARNESSES,
 ) for h in _HARNESSES]
 
 # THE SMOKE HARNESS AS A TEST (Bazel workplan P1-14, the pilot): against the Chromium Bazel fetched

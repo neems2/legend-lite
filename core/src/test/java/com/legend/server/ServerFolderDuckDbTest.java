@@ -142,4 +142,62 @@ final class ServerFolderDuckDbTest {
             out.close();
         }
     }
+
+    /**
+     * THE SHIPPED SERVER ON WINDOWS (#405's audit 4, S2, 2026-12-20: its refusal was tested only as a method): the same
+     * jar in a JVM that says it runs on Windows ({@code -Dos.name}: of the system, WindowsStacks reads its name alone,
+     * beside HotSpot's switch). Started as {@code java -jar} starts it, it refuses, exit 2, naming the flags; started
+     * with them, it says its port.
+     */
+    @Test
+    void onWindowsTheJarStartsOnlyWithTheStackSwitch() throws Exception {
+        Path jar = com.legend.testing.Runfile.property("core.server.folder.jar").toAbsolutePath();
+        String launcher = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        Process refused = new ProcessBuilder(launcher, "-Dos.name=Windows 11", "-jar", jar.toString(), "0")
+                .redirectErrorStream(true).start();
+        try {
+            Map.Entry<String, Integer> said = untilStarted(refused);
+            assertEquals(-1, said.getValue(), "started without the switch:\n" + said.getKey());
+            assertTrue(refused.waitFor(BOUND.toSeconds(), TimeUnit.SECONDS), said.getKey());
+            assertEquals(2, refused.exitValue(), said.getKey());
+            assertTrue(said.getKey().contains("ERROR: on Windows the server starts only in a JVM that commits each"
+                    + " thread's stack as the thread starts"), said.getKey());
+            assertTrue(said.getKey().contains("Start it as java "
+                    + String.join(" ", com.legend.server.jetty.WindowsStacks.FLAGS) + " -jar"), said.getKey());
+        } finally {
+            stop(refused);
+        }
+        java.util.List<String> switched = new java.util.ArrayList<>(java.util.List.of(launcher, "-Dos.name=Windows 11"));
+        switched.addAll(com.legend.server.jetty.WindowsStacks.FLAGS);
+        switched.addAll(java.util.List.of("-jar", jar.toString(), "0"));
+        Process started = new ProcessBuilder(switched).redirectErrorStream(true).start();
+        try {
+            Map.Entry<String, Integer> said = untilStarted(started);
+            assertTrue(said.getValue() > 0, "the server ended before it started:\n" + said.getKey());
+        } finally {
+            stop(started);
+        }
+    }
+
+    /** What {@code process} says until it says its port or ends: its lines, and the port (-1 where it ended first). */
+    private static Map.Entry<String, Integer> untilStarted(Process process) throws java.io.IOException {
+        StringBuilder said = new StringBuilder();
+        BufferedReader out = process.inputReader(java.nio.charset.StandardCharsets.UTF_8);
+        for (String line = out.readLine(); line != null; line = out.readLine()) {
+            said.append(line).append('\n');
+            Matcher m = STARTED.matcher(line);
+            if (m.find()) {
+                return Map.entry(said.toString(), Integer.parseInt(m.group(1)));
+            }
+        }
+        return Map.entry(said.toString(), -1);
+    }
+
+    private static void stop(Process process) throws InterruptedException {
+        process.destroy();
+        if (!process.waitFor(30, TimeUnit.SECONDS)) {
+            process.destroyForcibly();
+            process.waitFor(30, TimeUnit.SECONDS);
+        }
+    }
 }

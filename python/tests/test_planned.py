@@ -264,6 +264,12 @@ class APlanThePlannerAnsweredTest(unittest.TestCase):
         self.assertIs(type(plan), projects.PlanText)
 
 
+def own_connection():
+    """A database a person opens and hands Frames, with the setting Frames refuses one without (DuckDB 2.0.1's
+    projection_pullup off: the user, 2026-12-20)."""
+    return duckdb.connect(config={"disabled_optimizers": "projection_pullup"})
+
+
 class _Witness:
     """A duckdb-python connection that records every text it is handed and every other act asked of it -- what the
     database itself received, not what a runner said it sent (the unfiltered witness: the C final audit's H8 and H13,
@@ -768,7 +774,7 @@ class RunFrameTest(unittest.TestCase):
         # the next call that finds its session (_current), outside any run, lets the session's frames go
         from legend_lite import datacube
 
-        witness = _RunWitness(duckdb.connect())
+        witness = _RunWitness(own_connection())
         session, key = self._gone_session(witness)
         sent = len(witness.runs)
         with in_run("a test's run"):
@@ -802,7 +808,7 @@ class RunFrameTest(unittest.TestCase):
                 log.append((self.who, current_run(), str(sql)))
                 return super().execute(sql, params)
 
-        session, key = self._gone_session(Logged(duckdb.connect(), "gone"))
+        session, key = self._gone_session(Logged(own_connection(), "gone"))
         running = Database(Logged(duckdb.connect(), "run"))
         del log[:]
         with in_run("a test's run"):
@@ -826,8 +832,8 @@ class RunFrameTest(unittest.TestCase):
 
         from legend_lite import datacube
 
-        first, first_key = self._gone_session(duckdb.connect())
-        second, second_key = self._gone_session(duckdb.connect())
+        first, first_key = self._gone_session(own_connection())
+        second, second_key = self._gone_session(own_connection())
         reported = []
         with (
             mock.patch.object(first.frames, "close", side_effect=duckdb.IOException("the drop failed")),
@@ -1059,7 +1065,7 @@ class C5SplitTest(unittest.TestCase):
         from legend_lite import _reads
         from legend_lite.frames import Frames
 
-        con = duckdb.connect()
+        con = own_connection()
         frames = Frames(con)
         sent = []
         real = _reads.send

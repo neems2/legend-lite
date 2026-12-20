@@ -45,17 +45,26 @@ final class Authorizer {
         }
     }
 
-    private static final Set<String> GENERATORS = Set.of("range", "generate_series", "unnest");
+    /** The table functions a reader calls with no grant: they read nothing but their arguments. */
+    static final Set<String> GENERATORS = Set.of("range", "generate_series", "unnest");
     private static final Set<String> NEVER = Set.of("query", "query_table");
     /**
      * DuckDB's own functions a reader may not call, though they need no grant: those with an effect beyond the
      * reader's own statement (a sequence's value, the random seed, a pause, the log) and those that read what the
      * reader was not granted, named in their arguments (a setting, a table's index). DuckDB 2.0.1 added
      * {@code setval} and {@code index_key} (2026-12-20, #405); ReaderFunctionsTest holds the review.
+     *
+     * <p>Among them, DuckDB's own macros that read a relation: the check sees a macro's name, never its body, so what
+     * its body reads is never checked against the reader's grants. Four read a catalog table function a reader would
+     * need a grant to name, by a number or a name in their arguments: {@code pg_get_viewdef} a view's text
+     * ({@code duckdb_views}), {@code pg_get_constraintdef} a constraint's ({@code duckdb_constraints}),
+     * {@code format_type} a type's name ({@code duckdb_types}) and {@code get_block_size} a database's block size,
+     * so whether it is attached ({@code pragma_database_size}). DuckDB 1.5.5 had all four, admitted until #405's
+     * audit 4 (2026-12-20); ReaderFunctionsTest fails on any macro of DuckDB's that reads a relation and is not here.
      */
     static final Set<String> DENIED_FUNCTIONS = Set.of(
             "sleep_ms", "pg_sleep", "nextval", "currval", "setval", "setseed", "current_setting", "write_log",
-            "index_key");
+            "index_key", "pg_get_viewdef", "pg_get_constraintdef", "format_type", "get_block_size");
     /**
      * The kinds (a {@code "type"} outside an expression) a reader's SELECT may contain: query nodes,
      * table references, modifiers, sort directions and type details. Anything else is denied.
