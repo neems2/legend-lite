@@ -169,8 +169,11 @@ one shared database, its transaction rolled back as it is given back, and a dead
    - **The database judge's statements are answers too** (`DatabaseJudge`, `JudgePlans` render statements as a query
      is): a date-time a judge statement answers at its root is held and refused as any answer's, on Snowflake alone. No
      size pin of the judge's has a Snowflake row.
-   - **Not measured:** whether Snowflake evaluates the guard on rows a `LIMIT` then drops (a projection's order against
-     the limit is the planner's), and the guard's cost on a read of many chunks (`TO_VARIANT` a value a row).
+   - **A limit, and the cost (measured on the account, 2026-12-20, both drivers):** over 5,000 rows with a nanosecond in
+     row 4,321, `ORDER BY K LIMIT 10` answers its 10 rows and `LIMIT 5000` is refused (`ANSWER_FRACTION_NOT_KEPT`): the
+     guard ran on the rows the limit kept, on that plan (a projection's order against a limit is Snowflake's planner's,
+     not a promise). A read of 200,000 rows, after a first warm round: 660-682 ms guarded against 681-792 ms cast only
+     through JDBC, 649 ms against 513-648 ms through ADBC; no cost above the noise at that size.
    - **No driver setting changed:** the driver stays on `nanoseconds_error_on_overflow`, a column's cast doing the work,
      so a nine-digit column the pass does not reach (a person's statement, a zoned one) is refused past 2262, not cut.
    - **The refusal names no column:** its words name the database and the six digits (a raise names its site's operands,
