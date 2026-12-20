@@ -7,9 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
@@ -54,10 +52,7 @@ class M7WarehouseProbeTest {
         // 1. the suite under cdb: every C++ throw and guard page logged with the thread's limits, the crash dumped
         if (cdb != null) {
             Path script = work.resolve("m7.cdb");
-            String eh = "sxe -c \".echo M7 EH; " + LIMITS + "; .if (@$exr_param2 != 0) { .printf \\\"M7 EH type %ma"
-                    + " what %ma\\\\n\\\", @$exr_param3 + dwo(@$exr_param3 + dwo(@$exr_param3 + dwo(@$exr_param2"
-                    + " + 0xc) + 4) + 4) + 0x10, poi(@$exr_param1 + 8) } .else { .echo M7 EH rethrow }; kn 8; gn\""
-                    + " -c2 \"" + DUMP + "\" eh";
+            String eh = "sxd -c2 \"" + DUMP + "\" eh";
             Files.writeString(script, String.join("\n",
                     ".symfix",
                     "sxi av", "sxi ii", "sxi dz", "sxe -c \"gh\" ch",
@@ -73,23 +68,6 @@ class M7WarehouseProbeTest {
             run("suite under cdb", cmd, 900, true);
         }
 
-        // 2. the crash without each earlier class
-        Map<String, List<String>> cases = new LinkedHashMap<>();
-        for (String b : BEFORE) {
-            List<String> without = new ArrayList<>(BEFORE);
-            without.remove(b);
-            without.add(CRASH);
-            cases.put("all but " + b, without);
-        }
-        for (var e : cases.entrySet()) {
-            List<String> select = e.getValue().stream().map(c -> "--select-class=" + P + c).toList();
-            run(e.getKey(), javaCmd(java, jvm, List.of(), cp, select), 300, false);
-        }
-        // 3. the suite with the JIT off, with C1 alone, with bigger thread stacks
-        run("suite -Xint", javaCmd(java, jvm, List.of("-Xint"), cp, SUITE), 900, false);
-        run("suite C1 alone", javaCmd(java, jvm, List.of("-XX:TieredStopAtLevel=1"), cp, SUITE), 600, false);
-        run("suite -Xss4m", javaCmd(java, jvm, List.of("-Xss4m"), cp, SUITE), 600, false);
-        run("suite again", javaCmd(java, jvm, List.of(), cp, SUITE), 600, false);
         fail("M7 probe (never merged): the results are printed above");
     }
 
