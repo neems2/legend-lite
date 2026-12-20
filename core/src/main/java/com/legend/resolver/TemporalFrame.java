@@ -1037,25 +1037,35 @@ final class TemporalFrame {
      * {@code <hopPfx>from <= <navPfx>leaf AND <hopPfx>thru > <navPfx>leaf}
      * (inclusive flag flips per the table block). Identity when no head
      * carries an outer-nav date; LOUD when the frame lacks a needed
-     * column — never a silently dropped window. */
+     * column — never a silently dropped window. Only the heads
+     * {@code heads} accepts: a head whose join folds above a positional
+     * cut (CutBeforeFanOut) is windowed above it, the rest here. */
     Pipelines.Materialized applyOuterNavDateFilters(ClassSource cs,
             Pipelines.Materialized m,
-            Map<String, AssociationJoins.AssocJoin> joinsByChain) {
+            Map<String, AssociationJoins.AssocJoin> joinsByChain,
+            java.util.function.Predicate<String> heads) {
         TypedSpec out = applyOuterNavDateFilters(cs, m.pipeline(),
-                joinsByChain, m.slotPrefixes());
+                joinsByChain, m.slotPrefixes(), heads);
         return out == m.pipeline() ? m
                 : new Pipelines.Materialized(out, m.slotPrefixes(),
                         m.stripped());
     }
 
-    private TypedSpec applyOuterNavDateFilters(ClassSource cs, TypedSpec frame,
+    /** The windows of the heads {@code heads} accepts over {@code frame}, a
+     * frame whose row carries their joins' columns (the joins above a
+     * positional cut, put back over the cut rows). */
+    TypedSpec applyOuterNavDateFilters(ClassSource cs, TypedSpec frame,
             Map<String, AssociationJoins.AssocJoin> joinsByChain,
-            Map<String, String> slotPrefixes) {
+            Map<String, String> slotPrefixes,
+            java.util.function.Predicate<String> heads) {
         TypedSpec out = frame;
         // Every spec'd head, whatever route materialized it (assoc join OR
         // nav slot) — a route not covered here would SILENTLY drop the
         // window, the one unshippable failure mode (loud below instead).
         for (String head : specs.keySet()) {
+            if (!heads.test(head)) {
+                continue;   // windowed on the other side of the cut
+            }
             OuterNavDate odn = outerNavDate(head, cs);
             if (odn == null) {
                 continue;

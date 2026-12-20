@@ -3311,11 +3311,10 @@ public final class StoreResolver {
         Map<String, AssociationJoins.AssocJoin> joinsByChain = assocPlan.joinsByChain();
         // a positional cut counts OBJECTS: the projection's to-many joins
         // no op reads fold above the ops (CutBeforeFanOut, 2026-10-27)
-        List<AssociationJoins.AssocJoin> aboveCut = tree != null
-                || !chainSpecs.isEmpty() ? List.of()
-                : CutBeforeFanOut.joinsAbove(ctx, cs, ops, top, opPaths,
-                        joinsByChain, assocJoins);
+        List<AssociationJoins.AssocJoin> aboveCut = tree != null ? List.of()
+                : CutBeforeFanOut.joinsAbove(ctx, cs, ops, top, opPaths, joinsByChain, assocJoins);
         List<AssociationJoins.AssocJoin> belowCut = CutBeforeFanOut.below(assocJoins, aboveCut);
+        java.util.function.Predicate<String> windowedAbove = CutBeforeFanOut.movedHeads(joinsByChain, aboveCut);
 
         // subType(@Sub) casts dispatch through the SUBTYPE's binding
         // table (same-source inheritance) — registered after
@@ -3351,8 +3350,8 @@ public final class StoreResolver {
         JoinedPipe joined = foldAssociationJoins(cs, m, keyWidenedPipe,
                 belowCut, aggMaterials, aggDemands, chainMids);
         m = joined.m();
-        // form-2 outer-nav dates: windows over the JOINED frame (Leg 2)
-        m = temporal.applyOuterNavDateFilters(cs, m, joinsByChain);
+        // form-2 outer-nav dates: windows over the JOINED frame (Leg 2); a head joined above the cut is windowed there
+        m = temporal.applyOuterNavDateFilters(cs, m, joinsByChain, windowedAbove.negate());
         // the rows the ops cut: every join but those above the cut, which
         // the whole row (the substitutions' schema) carries after them
         final TypedSpec cutRows = m.pipeline();
@@ -3403,7 +3402,9 @@ public final class StoreResolver {
         }
         if (!aboveCut.isEmpty()) {   // the projection's joins over the cut rows, in the order asked
             TypedSortBy order = CutBeforeFanOut.outermostSort(ops);
-            pipeline = CutBeforeFanOut.overTheCut(m.pipeline(), aboveCut.size(), cutRows, pipeline, order,
+            final Map<String, String> slots = m.slotPrefixes();
+            pipeline = CutBeforeFanOut.overTheCut(m.pipeline(), aboveCut.size(), cutRows, pipeline,
+                    over -> temporal.applyOuterNavDateFilters(cs, over, joinsByChain, slots, windowedAbove), order,
                     order == null ? null : substitution(cs, m, assocs, assocEnds, existsSubs, aggReads, inQueryReads,
                             false, fresh, order.key(), context).rewriteLambda(order.key()));
         }

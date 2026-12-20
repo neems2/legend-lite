@@ -22,6 +22,8 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 
 /**
  * A class query CUT by position ({@code take}, {@code drop}, {@code slice},
@@ -42,6 +44,8 @@ import java.util.Set;
  * re-applied above the moved joins, since a join does not keep its input's
  * order. Only the OUTERMOST sort is re-applied: rows that tie on its key
  * may lose an inner sort's order ({@code sortBy(a)->take(n)->sortBy(b)}).
+ * A dated head whose join moves takes its outer-nav date window with it
+ * ({@link #movedHeads}): the window reads the join's columns.
  *
  * <p>Only when it changes an answer: a positional cut in the chain, a
  * projected column of many values, and a to-many hop among the joins it
@@ -139,14 +143,27 @@ final class CutBeforeFanOut {
         return out;
     }
 
-    /** The ops' result with the joins above the cut put back over it ({@link #rebase}), then ordered again by the
-     *  chain's outermost sort, {@code order} (its key {@code key}, substituted), since a join does not keep its input's
-     *  order; none when the chain has no sort. */
+    /** The ops' result with the joins above the cut put back over it ({@link #rebase}), the outer-nav date windows of
+     *  their dated heads applied over them ({@code windows}), then ordered again by the chain's outermost sort,
+     *  {@code order} (its key {@code key}, substituted), since a join does not keep its input's order; none when the
+     *  chain has no sort. */
     static TypedSpec overTheCut(TypedSpec joined, int moved, TypedSpec cut, TypedSpec cutRows,
-            @Nullable TypedSortBy order, @Nullable TypedLambda key) {
-        TypedSpec out = rebase(joined, moved, cut, cutRows);
+            UnaryOperator<TypedSpec> windows, @Nullable TypedSortBy order, @Nullable TypedLambda key) {
+        TypedSpec out = windows.apply(rebase(joined, moved, cut, cutRows));
         return order == null || key == null ? out
                 : new TypedSortBy(out, key, order.ascending(), order.keyAlias(), out.info());
+    }
+
+    /** The dated heads whose joins fold above the cut: their outer-nav date windows read those joins' columns, so they
+     *  apply above it ({@link #overTheCut}), every other head's below. */
+    static Predicate<String> movedHeads(Map<String, AssociationJoins.AssocJoin> joinsByChain,
+            List<AssociationJoins.AssocJoin> above) {
+        Set<AssociationJoins.AssocJoin> moved = identitySet();
+        moved.addAll(above);
+        return head -> {
+            AssociationJoins.AssocJoin aj = joinsByChain.get(head);
+            return aj != null && moved.contains(aj);
+        };
     }
 
     /** The sort that orders the chain's rows: its outermost. */

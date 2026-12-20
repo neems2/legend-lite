@@ -476,6 +476,8 @@ own_corpus.matched:src/test/java/com/legend/resolver/ChainTypeDispatchTest.java	
 
 own_corpus.matched:src/test/java/com/legend/resolver/ClassSourceTest.java	7
 
+own_corpus.matched:src/test/java/com/legend/resolver/CutBeforeFanOutTemporalTest.java	7
+
 own_corpus.matched:src/test/java/com/legend/resolver/JsonSourceFrameArrayTextTest.java	1
 
 own_corpus.matched:src/test/java/com/legend/resolver/NavigationDepthTest.java	13
