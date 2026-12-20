@@ -4,8 +4,8 @@
 // And the bundle a grid loads has a size budget, so growth is a decision, not an accident.
 
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { basename, dirname, join, relative } from 'node:path';
 import { describe, it } from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { runfileFromEnv } from '../../tools/js/runfiles.mts';
@@ -1572,7 +1572,22 @@ describe('the page loads ECharts only when a chart draws', () => {
   });
 
   it(`a grid-only page downloads at most ${BUDGET.toLocaleString()} bytes of script, gzipped`, () => {
+    // PROBE (never merged): the page's startup files and esbuild's record, kept as the test's outputs, to compare a
+    // Windows build with a Linux one byte for byte
+    const out = process.env.TEST_UNDECLARED_OUTPUTS_DIR;
+    const lines: string[] = [];
+    for (const f of [...startup(), join(DEMO, 'bundle-meta.json')]) {
+      const rel = relative(DEMO, f);
+      if (out) {
+        mkdirSync(dirname(join(out, 'grid', rel)), { recursive: true });
+        copyFileSync(f, join(out, 'grid', rel));
+      }
+      const bytes = readFileSync(f);
+      lines.push(`${rel} ${bytes.length} ${gzipSync(bytes).length} cr=${bytes.filter((b) => b === 13).length}`);
+    }
+    console.log(`PROBE grid startup files (${out ?? 'no outputs dir'}):\n${lines.join('\n')}`);
     const size = startup().reduce((sum, f) => sum + gzipSync(readFileSync(f)).length, 0);
+    assert.fail(`PROBE: the grid's script is ${size.toLocaleString()} bytes gzipped`);
     assert.ok(size <= BUDGET, `the grid's script is ${size.toLocaleString()} bytes gzipped, over its budget of ${BUDGET.toLocaleString()}`);
   });
 
