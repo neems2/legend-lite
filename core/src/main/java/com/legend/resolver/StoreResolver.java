@@ -1800,6 +1800,17 @@ public final class StoreResolver {
 
 
 
+    /** The navigation paths the ops after the chain's innermost positional cut read (CutBeforeFanOut): the same
+     *  scan as the chain's, over those ops alone. */
+    private Set<List<String>> postCutPaths(List<TypedSpec> ops, ClassSource cs) {
+        Set<List<String>> out = new LinkedHashSet<>();
+        int cut = CutBeforeFanOut.innermostCut(ops);
+        if (cut > 0) {
+            collectOpDemand(ops.subList(0, cut), cs, out, out, new LinkedHashMap<>());
+        }
+        return out;
+    }
+
     private NavPlan registerNavigations(ClassSource cs,
             Set<List<String>> paths, Set<String> splitChains) {
         // Slot demand (heads whose bindings read join slots).
@@ -3309,12 +3320,6 @@ public final class StoreResolver {
                 navPlan.compositeConds().keySet());
         List<AssociationJoins.AssocJoin> assocJoins = assocPlan.assocJoins();
         Map<String, AssociationJoins.AssocJoin> joinsByChain = assocPlan.joinsByChain();
-        // a positional cut counts OBJECTS: the projection's to-many joins
-        // no op reads fold above the ops (CutBeforeFanOut, 2026-10-27)
-        List<AssociationJoins.AssocJoin> aboveCut = tree != null ? List.of()
-                : CutBeforeFanOut.joinsAbove(ctx, cs, ops, top, opPaths, joinsByChain, assocJoins);
-        List<AssociationJoins.AssocJoin> belowCut = CutBeforeFanOut.below(assocJoins, aboveCut);
-        java.util.function.Predicate<String> windowedAbove = CutBeforeFanOut.movedHeads(joinsByChain, aboveCut);
 
         // subType(@Sub) casts dispatch through the SUBTYPE's binding
         // table (same-source inheritance) — registered after
@@ -3347,11 +3352,20 @@ public final class StoreResolver {
                 ops, tree == null ? terminalLambdas(top) : List.of()), context,
                 assocs, existsSubs, this::nestedScope);
 
+        // a positional cut counts OBJECTS: no join that can fan out stays below it -- the projection's to-many
+        // joins no op reads fold above the ops, any other such join is refused (CutBeforeFanOut, 2026-12-20)
+        Set<String> mappingJoins = new LinkedHashSet<>(demanded);
+        mappingJoins.addAll(demandedNavs);
+        List<AssociationJoins.AssocJoin> aboveCut = tree != null ? List.of()
+                : CutBeforeFanOut.joinsAbove(ctx, cs, ops, top, new CutBeforeFanOut.Demand(opPaths,
+                        postCutPaths(ops, cs0), paths, aggDemands.keySet(), mappingJoins, existsSubs.keySet(),
+                        chainSpecs), joinsByChain, assocJoins);
+        List<AssociationJoins.AssocJoin> belowCut = CutBeforeFanOut.below(assocJoins, aboveCut);
         JoinedPipe joined = foldAssociationJoins(cs, m, keyWidenedPipe,
                 belowCut, aggMaterials, aggDemands, chainMids);
         m = joined.m();
-        // form-2 outer-nav dates: windows over the JOINED frame (Leg 2); a head joined above the cut is windowed there
-        m = temporal.applyOuterNavDateFilters(cs, m, joinsByChain, windowedAbove.negate());
+        // form-2 outer-nav dates: windows over the JOINED frame (Leg 2), below the cut: such a head moves no join
+        m = temporal.applyOuterNavDateFilters(cs, m, joinsByChain);
         // the rows the ops cut: every join but those above the cut, which
         // the whole row (the substitutions' schema) carries after them
         final TypedSpec cutRows = m.pipeline();
@@ -3402,9 +3416,7 @@ public final class StoreResolver {
         }
         if (!aboveCut.isEmpty()) {   // the projection's joins over the cut rows, in the order asked
             TypedSortBy order = CutBeforeFanOut.outermostSort(ops);
-            final Map<String, String> slots = m.slotPrefixes();
-            pipeline = CutBeforeFanOut.overTheCut(m.pipeline(), aboveCut.size(), cutRows, pipeline,
-                    over -> temporal.applyOuterNavDateFilters(cs, over, joinsByChain, slots, windowedAbove), order,
+            pipeline = CutBeforeFanOut.overTheCut(m.pipeline(), aboveCut.size(), cutRows, pipeline, order,
                     order == null ? null : substitution(cs, m, assocs, assocEnds, existsSubs, aggReads, inQueryReads,
                             false, fresh, order.key(), context).rewriteLambda(order.key()));
         }
