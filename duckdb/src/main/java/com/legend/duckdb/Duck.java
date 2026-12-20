@@ -256,38 +256,8 @@ public final class Duck {
     private MethodHandle fn(String name) {
         FunctionDescriptor d = DOWNCALLS.get(name);
         if (d == null) throw new IllegalStateException("Duck.DOWNCALLS has no " + name);
-        MethodHandle h = LINKER.downcallHandle(lib.find(name).orElseThrow(
+        return LINKER.downcallHandle(lib.find(name).orElseThrow(
                 () -> new IllegalStateException("DuckDB's library has no " + name)), d);
-        return probed(name, h);
-    }
-
-    // PROBE (never merged): with -Dprobe.conn=true set at run time, every downcall prints its name before and after
-    public static void probeSay(String s) {
-        if (Boolean.getBoolean("probe.conn")) {
-            System.out.println("[probe] " + Thread.currentThread().getName() + " " + s);
-            System.out.flush();
-        }
-    }
-
-    private static MethodHandle probed(String name, MethodHandle h) {
-        try {
-            java.lang.invoke.MethodHandles.Lookup l = java.lang.invoke.MethodHandles.lookup();
-            MethodHandle say = l.findStatic(Duck.class, "probeSay",
-                    java.lang.invoke.MethodType.methodType(void.class, String.class));
-            MethodHandle before = java.lang.invoke.MethodHandles.insertArguments(say, 0, "-> " + name);
-            MethodHandle after = java.lang.invoke.MethodHandles.insertArguments(say, 0, "<- " + name);
-            MethodHandle out = java.lang.invoke.MethodHandles.foldArguments(h, before);
-            Class<?> r = h.type().returnType();
-            if (r == void.class) {
-                return java.lang.invoke.MethodHandles.filterReturnValue(out, after);
-            }
-            MethodHandle filter = java.lang.invoke.MethodHandles.foldArguments(
-                    java.lang.invoke.MethodHandles.identity(r),
-                    java.lang.invoke.MethodHandles.dropArguments(after, 0, r));
-            return java.lang.invoke.MethodHandles.filterReturnValue(out, filter);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException(e);
-        }
     }
 
     // -- database, connection, query -------------------------------------------------------
