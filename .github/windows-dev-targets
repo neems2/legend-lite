@@ -1,2 +1,4 @@
 # PROBE (never merged): what windows-dev.yml tests on a push
 //warehouse:tests
+//core:core_tests_server
+//core:core_edge_tests
