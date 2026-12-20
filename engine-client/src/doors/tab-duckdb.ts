@@ -43,7 +43,7 @@ export async function openedInTab<D, T>(
       { op: 'extensionRepository', url: repository },
     ]);
     if (database === undefined || extensions === undefined) {
-      throw new Error("the planner answered the tab's DuckDB's setup without one of its two operations");
+      throw new Error("the tab's DuckDB setup lacks an operation");
     }
     return { database, extensions, session: await planner.sessionSetup(DuckDbEngine.databaseType) };
   })();
