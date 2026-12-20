@@ -221,3 +221,31 @@ first form of this amendment kept, for each stacked PR, the head of each PR belo
 asked for the whole diff only when one of them changed; its four audits failed on that bookkeeping (a fix or a merge
 below that the record missed could land unread). The whole diff before landing reads all of it, at the cost of a quick
 audit when nothing changed.
+
+## Amended (2026-12-20): an audit hunts wrong answers and root causes, not wording
+
+**Signed off:** the user, 2026-12-20: "We need to fix our audit instructions and template to focus lot lot less on
+wording and doc changes/fixes, and lot more on correctness and root cause - can we do that before we send this for
+review".
+
+**What an audit looks for.** The brief (`tools/ci/AUDIT_BRIEF.md`) sends the auditor to the code and the tests: wrong
+answers (the inputs, databases, platforms, doors and editions the tests skip), failures (a crash, a hang, a leak, a
+race, data lost, an error swallowed), and, for every failure the change fixes or works around, whether it removes the
+cause or only hides what a test saw. A special case, a retry, a fallback, a weaker assertion, a skipped test, an
+expected value rewritten to match, a moved pin or a switched-off setting is a symptom fix unless the PR shows the cause
+is gone, and a must-fix where the cause is in reach. The auditor runs what it can (a focused test, a probe of its own)
+before it argues.
+
+**What it does not.** Wording, style, naming, comments, Markdown, how a citation or a quotation is written, and a
+document's phrasing or completeness are not findings, and the report has no nits. A document is in scope only where
+something acts on it (a design's or a ruling's decision, a register row, a guard's dated justification, what a user is
+told a behaviour is), and only when it is false about behaviour. The rest of the merge flow stands: the design
+question, the tier, the effort, the re-audit, the record line and `tools/ci/audit_gate.py`, which reads that line
+alone.
+
+**Why.** The brief asked for "a doc that says something false" and allowed five nits, and rounds went there: on
+2026-12-11 the four rounds of #223 went on wording fixes, merges of `main` and a recorded approval (the amendment of
+that day). On 2026-12-20 the second audit of the DuckDB 2.0.1 upgrade (#405) found every DuckDB plan carrying
+`SET disabled_optimizers='projection_pullup'` and the size pins it raised, and proposed re-pinning them and correcting a
+comment and the design. It was the user who asked whether session state had gone into the plan again; the fix of that
+cause moved the setting to where each database opens, and every pin went back to `main`'s.
