@@ -273,9 +273,12 @@ class WarehouseEntitlementsTest {
 
     @Test
     void ownersLoadFromTheImportDirectoryOnly() throws Exception {
+        System.setProperty("probe.conn", "true");
         Path csv = data.resolve("import").resolve("people.csv");
         Files.writeString(csv, "name,age\nann,31\nbo,42\n");
+        System.out.println("[probe] stmt read_csv inside " + csv);
         assertEquals("73", cell(alice, "SELECT sum(age) FROM read_csv('" + csv + "')"));
+        System.out.println("[probe] stmt read_csv inside done");
         Path outside = Files.createTempFile("warehouse-w2-outside", ".csv");
         Files.writeString(outside, "a\n1\n");
         for (String sql : List.of(
@@ -284,11 +287,16 @@ class WarehouseEntitlementsTest {
                 "ATTACH '" + data.resolve("elsewhere.duckdb") + "' AS elsewhere",
                 "INSTALL httpfs",
                 "SET enable_external_access = true")) {
+            System.out.println("[probe] stmt " + sql);
             SqlApiBinding.Step step = runOn(server, alice, StatementRequest.of(sql));
+            System.out.println("[probe] stmt done " + (step instanceof SqlApiBinding.Failed f ? f.error().message() : step));
             assertTrue(step instanceof SqlApiBinding.Failed, sql + " ran for an owner");
         }
         // the grants live in the system database, which no catalog can reach
+        System.out.println("[probe] stmt grants");
         SqlApiBinding.Step step = runOn(server, alice, StatementRequest.of("SELECT * FROM system.main.security_grants"));
+        System.out.println("[probe] stmt grants done");
+        System.clearProperty("probe.conn");
         assertTrue(step instanceof SqlApiBinding.Failed, "an owner read the grants table");
     }
 
