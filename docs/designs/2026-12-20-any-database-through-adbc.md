@@ -156,9 +156,21 @@ one shared database, its transaction rolled back as it is given back, and a dead
      is refused by name, `ANSWER_DATE_TIME_NOT_NAIVE`, never shifted between zones.
    - **A DATE under a date-time slot: refused with it.** `DATE_PART(NANOSECOND, <DATE>)` does not compile on Snowflake
      (measured, both drivers), so the nanoseconds are read through a cast to `TIMESTAMP_NTZ`; a date is no naive
-     date-time and is refused as a zoned one is. Not met in the measured queries: every guarded value in channel A's
-     Snowflake SQL is a `TIMESTAMP_NTZ` expression (a literal, `DATEADD`, `ARRAY_MAX`, `CONVERT_TIMEZONE`'s, a window's
-     `LEAD`).
+     date-time and is refused as a zoned one is.
+   - **What the guard reaches in lite's own SQL** (scanned 2026-12-20, every guarded value of both product-SQL sets,
+     channel A and core, 155 in all): a store column (61), a cast to `TIMESTAMP_NTZ` (61), a CASE over them (14), a
+     three-argument `CONVERT_TIMEZONE` (4, naive out), `MAX`/`MIN` over a column, a bound parameter cast to
+     `TIMESTAMP_NTZ(9)`, and values built on a `TIMESTAMP '...'` literal or `TIMESTAMP_FROM_PARTS` (`DATEADD`,
+     `greatest_ignore_nulls`). `NOW`, `FROM_EPOCH_*` and `DATE_AT_TIME` are written naive; `TIMEZONE` is lowered as a
+     pair whose outer call is naive. None is zoned on an account of Snowflake's default `TIMESTAMP_TYPE_MAPPING`
+     (`TIMESTAMP_NTZ`, the measured account's). Under another mapping a `TIMESTAMP '...'` literal and
+     `TIMESTAMP_FROM_PARTS` take it, and their answers are now refused by name: spelling them `TIMESTAMP_NTZ` is a
+     follow-up.
+   - **The database judge's statements are answers too** (`DatabaseJudge`, `JudgePlans` render statements as a query
+     is): a date-time a judge statement answers at its root is held and refused as any answer's, on Snowflake alone. No
+     size pin of the judge's has a Snowflake row.
+   - **Not measured:** whether Snowflake evaluates the guard on rows a `LIMIT` then drops (a projection's order against
+     the limit is the planner's), and the guard's cost on a read of many chunks (`TO_VARIANT` a value a row).
    - **No driver setting changed:** the driver stays on `nanoseconds_error_on_overflow`, a column's cast doing the work,
      so a nine-digit column the pass does not reach (a person's statement, a zoned one) is refused past 2262, not cut.
    - **The refusal names no column:** its words name the database and the six digits (a raise names its site's operands,
