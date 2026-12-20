@@ -980,3 +980,32 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   form (`"sourceValues": ["4", 4]`, no `_type` on each value) it compiles it; its code marks that as a check still to
   write. legend-pure refuses it however it is written, and lite follows legend-pure.
 - **What to do:** give the enumeration mapping source values of one kind.
+
+### 44. A cut before a to-many projection counts objects, as Pure does, or is refused by name (PR #393, 2026-12-20; register `class-cut-before-project`, ruled by the user, 2026-12-11: "yes add the row", and 2026-12-20: "okay" and "Yes keep the everyday shapes and refuse the rare ones")
+- **You write** a class query cut by position (`take`, `limit`, `first`, `drop` or `slice`), then projected through a
+  to-many property:
+  `Person.all()->sortBy(p|$p.name)->take(1)->project(~[name:x|$x.name, city:x|$x.addresses.city])`.
+- **legend-engine** raises ("Cannot cast a collection of size 0 to multiplicity [1]"), for `take` and `slice`, with
+  `~[...]` and the legacy `project`, whichever way the to-many is mapped (measured through the engine runner by PR
+  #214's audit, on the same 4.145.0 pin).
+- **lite answers Pure's meaning in the everyday shapes:** the cut counts people, then each person's rows follow: the
+  first person's two addresses, two rows; a person with no address, one row with an empty cell; two to-many columns
+  multiply. Before PR #393 lite counted the joined rows (one row). The everyday shapes reach the to-many through
+  associations that no filter or sort reads: one to-many column or two; a filter or sort by `exists`, `isNotEmpty`,
+  `isEmpty` or the size of the to-many; an aggregate beside it (`$x.addresses->size()`); a to-one hop, then a to-many,
+  where no filter or sort reads the hop; a filtered navigation; a to-many of a to-many; a milestoned association dated
+  by the row's own date or by a literal.
+- **lite refuses the rest by name** when the query is compiled, before any SQL runs: a mapping error that names the
+  to-many and the way round. Refused: an aggregate taken for each element of a to-many
+  (`$f.employees->map(e|$e.addresses.city->count())`); a filter or sort that reads a hop on the way to the to-many, or
+  each joined row of it (`filter(p|$p.addresses.city == 'NYC')`); a to-many reached through a property the class
+  mapping maps by a join, a to-many class property mapped by a join, or a model-to-model property over one; a
+  `distinct`; a `groupBy` after the cut; a milestoned property dated by another navigation's value
+  (`$o.product($o.orderDetails.settlementDate->toOne())`). Without a cut, that last property drops an object with no
+  row in its window, where Pure gives the object one row with an empty cell and legend-engine's pinned SQL for a
+  projection keeps it; a to-one property so dated, after a cut, is answered, and the drop comes before the cut counts
+  (register `navigation-dated-window-drops-object`, ruled by the user, 2026-12-20: "Yes know diff").
+- **What to do:** nothing, where lite answers; a query written this way does not run on legend-engine. Where lite
+  refuses, collapse the to-many to one value per object (`$x.addresses->size()`, or
+  `$x.addresses.city->joinStrings(',')`), or cut after the projection (`->project(...)->take(1)`) if a row for each
+  element was meant.
