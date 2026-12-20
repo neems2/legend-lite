@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * THE STATEMENTS OF A SESSION READ THROUGH ADBC, for any database (2026-12-20): {@link JdbcStatements}' acts, rule for
@@ -77,7 +78,7 @@ final class AdbcStatements implements Statements {
     /** A failed statement's error, a token it raised read through {@code sites}, the turn rolled back first where
      *  one is open. */
     private com.legend.error.DataError failed(AdbcException e, List<ExecutionPlan.Site> sites) {
-        return turned(RaisedErrors.dataError(e, sites));
+        return turned(RaisedErrors.dataError(e, route.message(e), sites));
     }
 
     private com.legend.error.DataError failed(AdbcException e) {
@@ -225,7 +226,7 @@ final class AdbcStatements implements Statements {
             com.legend.diagnostics.Census.inc(com.legend.diagnostics.Census.Key.SQL_ROUND_TRIPS);
             send(statement, st -> {
                 if (st.parameters().size() == 1) {
-                    st.bind(List.of(text(path)));
+                    st.bind(List.of(route.bound(text(path))));
                 }
             }, AdbcStatements::readToItsEnd);
         } catch (AdbcException e) {
@@ -313,6 +314,7 @@ final class AdbcStatements implements Statements {
                             }
                         }
                     }
+                    whole(answer);
                 }
                 return Boolean.TRUE;
             });
@@ -400,6 +402,7 @@ final class AdbcStatements implements Statements {
                             handed += reader.batches(chunk, capacity, batches, control);
                         }
                     }
+                    whole(answer);
                     if (handed == 0) {
                         batches.batch(reader.empty());
                     }
@@ -503,6 +506,9 @@ final class AdbcStatements implements Statements {
     private <T, X extends Exception> T send(PlannedSql statement, Bind bind, Act<T, X> act) throws AdbcException, X {
         com.legend.base.RunControl control = com.legend.base.RunScope.control();
         try (AdbcStatement st = c.statement(); var watched = control.watch(st::cancel)) {
+            for (Map.Entry<String, String> option : route.statementOptions().entrySet()) {
+                st.option(option.getKey(), option.getValue());
+            }
             st.sql(statement.text());
             bind.bind(st);
             control.check();   // a stop that came while the statement was prepared and bound: it is not run
@@ -597,11 +603,18 @@ final class AdbcStatements implements Statements {
         return answer;
     }
 
-    /** Every slot's value as Arrow binds it, in order. */
-    private static List<ArrowValue> bound(List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values) {
+    /** A query's answer read to its end had every row its driver counted, where it counts them. */
+    private void whole(AdbcResult answer) throws AdbcException {
+        if (route.countsItsRows()) {
+            answer.whole();
+        }
+    }
+
+    /** Every slot's value as Arrow binds it and its driver takes it ({@link AdbcRoute#bound}), in order. */
+    private List<ArrowValue> bound(List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values) {
         List<ArrowValue> out = new ArrayList<>(slots.size());
         for (int i = 0; i < slots.size(); i++) {
-            out.add(bound(i + 1, slots.get(i), values.get(i)));
+            out.add(route.bound(bound(i + 1, slots.get(i), values.get(i))));
         }
         return out;
     }

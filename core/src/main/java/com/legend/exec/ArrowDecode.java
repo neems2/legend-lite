@@ -87,6 +87,9 @@ final class ArrowDecode {
             TAGGED,
             /** A signed integer of 1, 2, 4 or 8 bytes, or an unsigned one of 1, 2 or 4, as the batch's int64. */
             LONG,
+            /** A DECIMAL of no places under an Integer's slot (Snowflake's every integer is one, of 38 digits): its
+             *  values as the batch's int64, one past 64 bits its exact carrier beside the buffer. */
+            WHOLE,
             DOUBLE, BOOLEAN, TEXT,
             /** A DECIMAL at the column's declared scale: its unscaled integers as the batch's 128-bit ones. */
             DECIMAL,
@@ -242,6 +245,10 @@ final class ArrowDecode {
                     if (type.equals("Integer") && fitsALong(t)) {
                         return new Plan(Fill.LONG, c, kind, part, Batch.Layout.INT64);
                     }
+                    if (type.equals("Integer") && t.kind() == ArrowField.Kind.DECIMAL && t.scale() == 0
+                            && t.width() == 128) {
+                        return new Plan(Fill.WHOLE, c, kind, part, Batch.Layout.INT64);
+                    }
                 }
                 case FLOATING -> {
                     if (type.equals("Float") && t.kind() == ArrowField.Kind.FLOAT && t.width() == 64) {
@@ -268,7 +275,8 @@ final class ArrowDecode {
                     }
                 }
                 case TEMPORAL -> {
-                    Batch.Unit unit = word.equals("TIMESTAMP") && driver.javaTime() ? unitOf(t) : null;
+                    // (whether a JDBC driver answers java.time says nothing here: Arrow answers the count itself)
+                    Batch.Unit unit = word.equals("TIMESTAMP") ? unitOf(t) : null;
                     if (JdbcDecode.Reader.heldAsCells(type) && unit != null) {
                         return new Plan(Fill.TIMESTAMP, c, kind, part, Batch.Layout.timestamp(unit));
                     }
@@ -371,6 +379,11 @@ final class ArrowDecode {
                 case LONG -> {
                     Batch.Whole w = place.as(p.layout());
                     v.longs(from, n, w.values());
+                    nulls(w, v, from, n);
+                }
+                case WHOLE -> {
+                    Batch.Whole w = place.as(p.layout());
+                    whole(w, v, from, n);
                     nulls(w, v, from, n);
                 }
                 case DOUBLE, TIMESTAMP -> {
@@ -551,6 +564,24 @@ final class ArrowDecode {
             int nulls = v.nulls(from, n);
             if (nulls != 0) {
                 v.validity(from, n, w.validity(nulls));
+            }
+        }
+
+        /** A decimal of no places as whole numbers of 64 bits: its low 64 where the high 64 are its sign alone, else its
+         *  exact carrier, as {@link JdbcDecode#decode} reads one. */
+        private static void whole(Batch.Whole w, ArrowVector v, int from, int n) {
+            java.nio.ByteBuffer values = java.nio.ByteBuffer.wrap(w.values()).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            for (int r = 0; r < n; r++) {
+                int row = from + r;
+                if (!v.valid(row)) {
+                    continue;
+                }
+                long low = v.getLower(row);
+                if (v.getUpper(row) == low >> 63) {
+                    values.putLong(r << 3, low);
+                } else {
+                    w.setCellAt(r, decimal(v, row).toBigIntegerExact());
+                }
             }
         }
 

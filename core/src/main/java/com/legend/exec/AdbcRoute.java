@@ -3,13 +3,16 @@
 
 package com.legend.exec;
 
+import com.legend.adbc.AdbcConnection;
 import com.legend.adbc.AdbcException;
 import com.legend.adbc.AdbcStatement;
 import com.legend.adbc.ArrowField;
+import com.legend.adbc.ArrowValue;
 import com.legend.adbc.ArrowVector;
 import com.legend.sql.SqlType;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * WHAT ONE DATABASE ADDS TO THE ROUTE THROUGH ADBC (2026-12-20). A statement is sent and its Arrow read the same way for
@@ -53,6 +56,38 @@ interface AdbcRoute {
             throw new IllegalStateException(connector().type() + "'s driver does not say how many rows a change changed");
         }
         return changed;
+    }
+
+    /** What each statement is told before its text, under ADBC's and the driver's own names for it: nothing by default.
+     *  A driver that reads ahead of its reader without a bound is told one here, so that an answer is held no larger
+     *  than a few of its chunks. */
+    default Map<String, String> statementOptions() {
+        return Map.of();
+    }
+
+    /** A parameter's value as this driver takes one: as it is by default. A driver that binds no value of a kind has the
+     *  same value here as a kind it binds, or has it refused by name; never another value. */
+    default ArrowValue bound(ArrowValue value) {
+        return value;
+    }
+
+    /** {@code connection}, outside a transaction, asked something its database must be reached to answer and any live
+     *  one answers; it fails where the connection is dead. By default its current schema, which every driver sends a
+     *  statement for ({@link AdbcConnection#currentSchema}). */
+    default void ask(AdbcConnection connection) throws AdbcException {
+        connection.currentSchema();
+    }
+
+    /** Whether the count its driver gives as a query runs is how many rows the answer has: then an answer that ends with
+     *  another number fails ({@link com.legend.adbc.AdbcResult#whole}). */
+    default boolean countsItsRows() {
+        return false;
+    }
+
+    /** The database's own words for a statement's {@code failure}: what its driver says, without what the driver itself
+     *  writes round them, where it does. */
+    default String message(AdbcException failure) {
+        return String.valueOf(failure.getMessage());
     }
 
     /** Whether {@code failure}, of a statement no caller cancelled, is an interrupt the database raised of itself in place

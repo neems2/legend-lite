@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.legend.adbc.AdbcConnection;
+import com.legend.adbc.ArrowValue;
 import com.legend.executionplan.DatabaseType;
 import com.legend.executionplan.PlannedSql;
 import com.legend.model.ConnectionDefinition;
@@ -175,6 +176,90 @@ final class AdbcConnectorDuckDbTest {
         try (Sessions.Session s = borrow(url)) {
             assertThrows(com.legend.error.DataError.class, () -> one(s, "SELECT n FROM t"), "a database opened anew");
         }
+    }
+
+    /** DuckDB's route as a driver's that differs would say it: an option each statement is told, the values it takes a
+     *  parameter as, and another question to tell whether a connection is alive. */
+    private static final class Differs implements AdbcRoute {
+        private final Map<String, String> told;
+        private final java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+
+        Differs(Map<String, String> told) {
+            this.told = told;
+        }
+
+        @Override
+        public DatabaseConnector connector() {
+            return DuckDbConnector.INSTANCE;
+        }
+
+        @Override
+        public String typeName(com.legend.adbc.ArrowField field) {
+            return DuckDbRoute.INSTANCE.typeName(field);
+        }
+
+        @Override
+        public Map<String, String> statementOptions() {
+            return told;
+        }
+
+        @Override
+        public ArrowValue bound(ArrowValue value) {
+            return value instanceof ArrowValue.None ? new ArrowValue.One(ArrowValue.Type.TEXT, "none") : value;
+        }
+
+        @Override
+        public boolean countsItsRows() {
+            return true;
+        }
+
+        @Override
+        public void ask(AdbcConnection connection) throws com.legend.adbc.AdbcException {
+            asked.incrementAndGet();
+            connection.currentSchema();
+        }
+    }
+
+    private static Sessions.Session borrow(String url, AdbcRoute route) {
+        return Sessions.open(new Sessions.Opening.Url(url), new StandIn() {
+            @Override
+            public AdbcRoute route() {
+                return route;
+            }
+        }, null, false, OPENING);
+    }
+
+    @Test
+    void whatItsDriverTakesOtherwiseItsRouteSays() throws Exception {
+        Differs route = new Differs(Map.of("adbc.ingest.mode", "adbc.ingest.mode.append"));
+        String url = url("differs");
+        try (Sessions.Session s = borrow(url, route)) {
+            assertEquals(1, route.asked.get(), "asked as it was opened");
+            List<String> answered = new java.util.ArrayList<>();
+            var slot = new com.legend.executionplan.ExecutionPlan.Slot("p",
+                    new com.legend.executionplan.ExecutionPlan.Binding.One("VARCHAR", null));
+            try (var run = com.legend.base.RunScope.enter()) {
+                s.statements().query(PlannedSql.fromPlan("SELECT ? || '/' || ?"), List.of(slot, slot),
+                        List.of(new PlanParameters.None(), new PlanParameters.One("b")), answered::add);
+            }
+            assertEquals(List.of("none/b"), answered, "each value as its driver takes it");
+            // DuckDB counts a change's rows, and answers one row that says how many: an answer short of its count
+            try (var run = com.legend.base.RunScope.enter()) {
+                s.statements().execute(PlannedSql.fromPlan("CREATE OR REPLACE TABLE short_of(n INT)"));
+                PlannedSql three = PlannedSql.fromPlan("INSERT INTO short_of VALUES (1), (2), (3)");
+                assertEquals("the driver counted 3 rows in its answer and gave 1",
+                        assertThrows(com.legend.error.DataError.class, () -> s.statements().query(three, List.of(), List.of(),
+                                row -> { })).getMessage());
+            }
+        }
+        Thread.sleep(600);     // past the half second a connection just given back is lent unasked
+        try (Sessions.Session s = borrow(url, route)) {
+            assertEquals(2, route.asked.get(), "and before an idle one is lent");
+        }
+        com.legend.error.DataError refused = assertThrows(com.legend.error.DataError.class,
+                () -> borrow(url("told"), new Differs(Map.of("adbc.ingest.mode", "sideways"))));
+        assertTrue(String.valueOf(refused.getMessage()).contains("Invalid ingestion mode"), "each statement is told its"
+                + " options, the setup's first: " + refused.getMessage());
     }
 
     /** A library no property names is refused by name, not looked for. */

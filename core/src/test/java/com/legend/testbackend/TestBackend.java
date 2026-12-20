@@ -99,6 +99,15 @@ public interface TestBackend {
         }
     }
 
+    /** {@link #openSystem()} as a session its holder owns ({@link #openSession()}). */
+    default com.legend.exec.Sessions.Session openSystemSession() {
+        try {
+            return sessionOver(openSystem());
+        } catch (SQLException e) {
+            throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
+        }
+    }
+
     /** {@link #openWorkspace()} as a session its holder owns ({@link #openSession()}). */
     default com.legend.exec.Sessions.Session openWorkspaceSession() {
         try {
@@ -116,6 +125,13 @@ public interface TestBackend {
         } catch (SQLException e) {
             throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);
         }
+    }
+
+    /** The options its database's ADBC driver is opened with, the credential among them, as a host that holds one gives
+     *  them ({@code SnowflakeAdbcTest}, 2026-12-20): a secret, never part of a message or a URL. A backend no test
+     *  reaches that way refuses by name. */
+    default java.util.Map<String, String> adbcOptions() {
+        throw new com.legend.error.NotImplementedException(name() + "'s test database is not opened through ADBC");
     }
 
     /** Whether it runs in-process (the platform opens its own private instances of it), or is a server. */

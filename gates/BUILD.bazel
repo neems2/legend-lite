@@ -865,6 +865,9 @@ test_suite(
         # hand at its two heaps, in no per-push lane
         "//core:seam_benchmark",
         "//core:seam_benchmark_small_heap",
+        # Snowflake through its ADBC driver on a real account (2026-12-20): manual, the driver's library given by hand
+        # (-Dlegend.adbc.snowflake) and no build rule's yet; it needs the account (LEGENDLITE_PCT_CLOUD_PROPERTIES)
+        "//core:snowflake_adbc_test",
         "//core:ts_documents_snowflake_test",
         # the exponential average's two forms on Snowflake (docs/designs/2026-12-11-ts-exponential-averages-recursive.md):
         # manual, the account's credentials and its cost
@@ -1226,6 +1229,8 @@ test_suite(
         # PostgreSQL through its ADBC driver, whose library is given by hand (2026-12-20)
         "//core:postgres_adbc_test",
         "//core:product_raise_probe",
+        # Snowflake through its ADBC driver, whose library is given by hand, on a real account (2026-12-20)
+        "//core:snowflake_adbc_test",
         # the Deephaven server's benches and hand tools (phase 5's third unit of
         # docs/designs/2026-12-18-deephaven-landing-phase-5.md, 2026-12-19: the cube's and the board's tests left for the
         # `deephaven` lane once their base checks passed and the user ruled their ticks' budgets): by hand

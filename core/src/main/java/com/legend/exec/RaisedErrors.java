@@ -214,7 +214,13 @@ public final class RaisedErrors {
     /** An ADBC driver's failure, told as {@link #dataError(String, Throwable, List)} tells one: the database's own keeps
      *  its SQLSTATE, and a connection lost is a connection's. */
     static com.legend.error.DataError dataError(com.legend.adbc.AdbcException e, List<ExecutionPlan.Site> sites) {
-        return dataError(String.valueOf(e.getMessage()), e.sqlState(), e.connectionLost(), e, sites);
+        return dataError(e, String.valueOf(e.getMessage()), sites);
+    }
+
+    /** {@code e} told by {@code message}, the database's own words for it ({@link AdbcRoute#message}). */
+    static com.legend.error.DataError dataError(com.legend.adbc.AdbcException e, String message,
+            List<ExecutionPlan.Site> sites) {
+        return dataError(message, e.sqlState(), e.connectionLost(), e, sites);
     }
 
     private static com.legend.error.DataError dataError(String message, @com.legend.base.Nullable String sqlState,

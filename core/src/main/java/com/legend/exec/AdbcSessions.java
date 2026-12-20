@@ -86,25 +86,25 @@ final class AdbcSessions {
         public void setUp(List<PlannedSql> opening) {
             AdbcStatements.setUp(connection, route, opening);
             try {
-                connection.currentSchema();
+                route.ask(connection);
             } catch (AdbcException e) {
                 if (e.notOffered()) {
                     // refused as it is opened: asked of an idle one later, the refusal would read as a dead connection
                     throw new com.legend.error.NotImplementedException("a pool of connections to " + route.connector().type()
-                            + ": its ADBC driver does not answer a connection's current schema, which is how a pooled"
-                            + " one is asked whether it is alive (" + e.getMessage() + ")");
+                            + ": its ADBC driver does not answer what a pooled one is asked to say it is alive ("
+                            + e.getMessage() + ")");
                 }
                 throw connectionError(e);
             }
         }
 
         /** {@inheritDoc} The database's answer to a question its driver sends it
-         *  ({@link AdbcConnection#currentSchema}): a failure is no. How long it waits on a network gone quiet is the
+         *  ({@link AdbcRoute#ask}): a failure is no. How long it waits on a network gone quiet is the
          *  driver's own (an option of its connection's, where it has one). */
         @Override
         public boolean alive() {
             try {
-                connection.currentSchema();
+                route.ask(connection);
                 return true;
             } catch (AdbcException | IllegalStateException e) {
                 return false;

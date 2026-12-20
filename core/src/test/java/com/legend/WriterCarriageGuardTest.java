@@ -306,12 +306,16 @@ class WriterCarriageGuardTest {
             // value, and one to say whether a column's decimals are at the column's own scale, so the batch's buffer holds
             // them, as JdbcDecode's typed fill reads it); a timestamp's count as its seconds and nanoseconds, a date's
             // milliseconds as its day, a place among values as the int it is (Math.floorDiv x2, floorMod, toIntExact); a
-            // tagged column's tag as the int it is (intValue); a decimal of 256 bits from its bytes (new BigInteger x1)
+            // tagged column's tag as the int it is (intValue); a decimal of 256 bits from its bytes (new BigInteger x1).
+            // 2026-12-20 (Snowflake's ADBC driver, docs/designs/2026-12-20-any-database-through-adbc.md): a whole number
+            // answered as a DECIMAL of no places, past 64 bits, as its exact carrier (toBigIntegerExact x1, as JdbcDecode's),
+            // and the type's declared scale read once more, to say that a column is one (scale 4 -> 5)
             Map.entry("ArrowDecode.java", Map.ofEntries(
+                    Map.entry("toBigIntegerExact", 1),
                     Map.entry("BigDecimal.valueOf", 1),
                     Map.entry("new BigDecimal", 2),
                     Map.entry("new BigInteger", 1),
-                    Map.entry("scale", 4),
+                    Map.entry("scale", 5),
                     Map.entry("Math.", 4),
                     Map.entry("intValue", 1))),
             // a parameter bound through ADBC (2026-12-20; through DuckDB's C library since the serving path's step 8,

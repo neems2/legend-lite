@@ -24,7 +24,12 @@ public final class AdbcResult implements AutoCloseable {
     private @Nullable ArrowChunk open;
     private boolean closed;
 
-    AdbcResult(Arena arena, MemorySegment stream, AdbcStatement statement) throws AdbcException {
+    /** The count the driver gave with it ({@link #whole}), and the rows read of it so far. */
+    private final long told;
+    private long read;
+
+    AdbcResult(Arena arena, MemorySegment stream, AdbcStatement statement, long told) throws AdbcException {
+        this.told = told;
         this.stream = stream;
         this.statement = statement;
         this.array = arena.allocate(Adbc.ARRAY_BYTES, 8);
@@ -55,6 +60,15 @@ public final class AdbcResult implements AutoCloseable {
         return fields;
     }
 
+    /** Read to its end, it must have had the rows the driver counted as it ran: one that ended short fails, never
+     *  answers short. For a driver whose count is of a query's rows, as ADBC does not say it is: another's is of the rows
+     *  a change touched. A count of -1 is none. */
+    public void whole() throws AdbcException {
+        if (told >= 0 && told != read) {
+            throw new AdbcException(0, null, "the driver counted " + told + " rows in its answer and gave " + read);
+        }
+    }
+
     /** The next chunk, the caller's to close before it asks for another; null once the answer has ended. */
     public @Nullable ArrowChunk next() throws AdbcException {
         if (closed || fields.isEmpty()) {
@@ -70,6 +84,7 @@ public final class AdbcResult implements AutoCloseable {
         }
         ArrowChunk chunk = new ArrowChunk(array, fields);
         open = chunk;
+        read += chunk.size();
         return chunk;
     }
 

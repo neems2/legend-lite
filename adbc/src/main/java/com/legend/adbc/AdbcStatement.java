@@ -87,9 +87,11 @@ public final class AdbcStatement implements AutoCloseable {
     public AdbcResult query() throws AdbcException {
         on.free();
         MemorySegment stream = arena.allocate(Adbc.STREAM_BYTES, 8);
+        MemorySegment rows = arena.allocate(JAVA_LONG);
+        rows.set(JAVA_LONG, 0, -1);
         Adbc.check("StatementExecuteQuery", this::cancelled,
-                e -> (int) driver.statementExecuteQuery.invokeExact(handle, stream, MemorySegment.NULL, e));
-        AdbcResult answer = new AdbcResult(arena, stream, this);
+                e -> (int) driver.statementExecuteQuery.invokeExact(handle, stream, rows, e));
+        AdbcResult answer = new AdbcResult(arena, stream, this, rows.get(JAVA_LONG, 0));
         if (!answer.fields().isEmpty()) {
             on.answering(answer);
         }

@@ -170,7 +170,10 @@ class JdbcDecodeDuckDbTest {
                 // kinds a cell carries: a list read whole holds their carriers
                 {"StrictDate", "DATE", "DATE", "DATE '2024-01-02' + i::INTEGER"},
                 {"Integer", "HUGEINT", "HUGEINT", "170141183460469231731687303715884105727 - i"},
-                {"Integer", "UBIGINT", "UBIGINT", "18446744073709551615 - i"}};
+                {"Integer", "UBIGINT", "UBIGINT", "18446744073709551615 - i"},
+                // whole numbers held as decimals of no places: in 64 bits, and some past them among the others
+                {"Integer", "BIGINT", "DECIMAL(38,0)", "1000000007 * (5 - i)"},
+                {"Integer", "BIGINT", "DECIMAL(38,0)", "9223372036854775803::DECIMAL(38,0) + i"}};
         for (String[] k : kinds) {
             String item = "(" + k[3] + ")::" + k[2];
             cases.add(Case.of("SELECT CASE WHEN i % 5 = 1 THEN NULL WHEN i % 5 = 2 THEN [] ELSE [" + item + ", NULL, "
@@ -480,6 +483,13 @@ class JdbcDecodeDuckDbTest {
             new Kind("-12.500::DECIMAL(9,3)", "Decimal", "DECIMAL(9,3)"),
             new Kind("-12.500::DECIMAL(18,3)", "Decimal", "DECIMAL(18,3)"),
             new Kind("-12.5000000000::DECIMAL(38,10)", "Decimal", "DECIMAL(38,10)"),
+            // an Integer's slot over a decimal of no places (Snowflake's every integer is one), past 64 bits too
+            new Kind("(-12)::DECIMAL(4,0)", "Integer", "BIGINT"),
+            new Kind("999999999999999999::DECIMAL(18,0)", "Integer", "BIGINT"),
+            new Kind("(-9223372036854775808)::DECIMAL(38,0)", "Integer", "BIGINT"),
+            new Kind("9223372036854775808::DECIMAL(38,0)", "Integer", "HUGEINT"),
+            new Kind("(-99999999999999999999999999999999999999)::DECIMAL(38,0)", "Integer", "HUGEINT"),
+            new Kind("-12.0::DECIMAL(4,1)", "Integer", "BIGINT"),
             new Kind("'café'", "String", "VARCHAR"), new Kind("''", "String", "VARCHAR"),
             new Kind("'ab'::BLOB", "String", "VARCHAR"), new Kind("'\\xAA\\x00'::BLOB", "String", "VARCHAR"),
             new Kind("DATE '2024-01-02'", "StrictDate", "DATE"), new Kind("DATE '0044-03-15'", "StrictDate", "DATE"),

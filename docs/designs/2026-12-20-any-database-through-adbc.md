@@ -44,7 +44,9 @@ A connector chooses its route once, in code: there is no runtime fallback from o
 1. Its driver: a shared library, named by `-Dlegend.adbc.<type>=FILE`, and the entry point it is loaded by.
 2. A connector (`AdbcConnector`): its type, its transaction facts, the options a connection opens with (by default `uri`).
 3. A route (`AdbcRoute`): its words for its types, and the cells its driver answers in a form of its own. PostgreSQL's is
-   one rule: a numeric arrives as text.
+   one rule: a numeric arrives as text. Where its driver differs, one method each: an option every statement is told, a
+   parameter's kind it does not bind, what tells a live connection, the words the driver writes round the database's, and
+   whether it counts an answer's rows.
 4. A dialect, where it has none.
 
 `AdbcConnectorDuckDbTest` holds that this is all: a stand-in server of those lines gets its pool, one setup a connection,
@@ -54,7 +56,8 @@ one shared database, its transaction rolled back as it is given back, and a dead
 |---|---|---|
 | DuckDB | yes | nothing: read through ADBC on this branch |
 | PostgreSQL | yes | proven by hand (`PostgresAdbcTest`), not on the product path: see below |
-| Snowflake, Databricks, BigQuery | yes | the driver pinned, the connector opened, and a source of credentials, which lite has none of (`Sessions.openingFor` refuses a connection whose authentication carries one) |
+| Snowflake | yes | proven by hand on a real account (`SnowflakeAdbcTest`), not on the product path: see below |
+| Databricks, BigQuery | yes | the connector and route, checked on an account as Snowflake's are; then what Snowflake waits for |
 | MariaDB, Trino, ClickHouse, SQL Server | per database | a driver exists for each; the connector and route |
 | SingleStore | no | a dialect first; its vendor publishes a driver |
 | H2, MongoDB | yes | no ADBC driver: H2 stays JDBC's and MongoDB its own client's |
@@ -81,6 +84,47 @@ one shared database, its transaction rolled back as it is given back, and a dead
 - **PostgreSQL's driver reads a whole answer before its first row where the statement binds a parameter**: about 227 MB
   more memory for 1,000,000 rows, in one array.
 
+- **Snowflake's driver answers wrong date-times, and says nothing.** Found on a real account with the driver's 1.11.0:
+  - It gives a time or a date-time the unit of its scale divided by three and hands on the count unscaled.
+    `'2024-01-02 10:30:00.123456789'::TIMESTAMP_NTZ(4)` is answered as `2510-01-14 09:00:01.234`; a scale of 1, 2, 4, 5
+    and 7 is wrong so, a scale of 8 loses two digits, and a `TIMESTAMP_TZ(3)` is a year past 50,000. The route refuses
+    such a cell by name; scales 0, 3, 6 and 9 are right.
+  - By default a `TIMESTAMP_NTZ(9)`, Snowflake's usual column, outside 1677 to 2262 overflows 64 bits of nanoseconds. The
+    connection is opened so that it is refused.
+- **Snowflake's driver can lose an answer's row, and says nothing.** Where the server's answer holds its rows in no form the
+  driver reads, it answers none and never asks the count it was given (`record_reader.go`, "Handle empty batches case
+  early"). Met in one case: a JDBC session's cached one-row answer, its parameter a null bound as a whole number, asked for
+  again through ADBC with the same null. The server has the row, and JDBC reads it. Two rules of the route: every null is
+  bound as a text's, as JDBC's session binds it; and an answer that ends with another number of rows than the driver
+  counted fails by name (`AdbcRoute.countsItsRows`). The driver counts none where a parameter is bound, so there only the
+  first rule stands: of 56 pairs of a bound value and a shape of answer, each cached by JDBC and then read through ADBC, the
+  two that lost a row bound that null. The driver's to mend: it can fail where it has no rows and a count of some.
+- **It sends a key's passphrase to the server.** Given an encrypted private key and its passphrase, it uses the passphrase
+  and then also sends it among the login's session parameters (it has no case for that option, and an option it does not
+  know is a session parameter; read in its source, not seen on the wire). The test decrypts the key itself and gives the
+  driver no passphrase.
+- **It reads an answer ahead of its reader without a bound**: a hundred batches of every chunk. 3,000,000 rows behind a
+  reader that waited took 218 MB more; told to hold one batch a chunk, none.
+- **It binds a Boolean, an integer, a float and a text alone**: a null of no kind is sent as a text's, as JDBC's driver
+  does, and a Decimal is refused by name. Today's JDBC session sends a Decimal as a FLOAT.
+- **A session in no schema cannot say which it is in**, and fails as a dead one does, so the ask for a live connection is
+  the route's: Snowflake's sets auto-commit on as it is, which its driver sends.
+- **Every Snowflake integer is a decimal of 38 digits.** Such a column under an Integer's slot is read into 64 bits whole,
+  for every database, a value past them its exact carrier.
+- **Its driver is a Go library of 51 MB** and stays loaded for the life of the process. Its runtime leaves the JVM's
+  signals to the JVM: null dereferences, full stacks and collections were tried with it loaded.
+
+## Snowflake on the product path: what is left
+
+1. **Who holds its credential**: the product opens no cloud connection by either driver. The design of 2026-12-14 leaves it
+   to one of its own, with who is asking. The test is the host that holds one.
+2. **A date past 2262 in a column of nanoseconds.** `9999-12-31` is what an open row of a history table holds, and
+   `TIMESTAMP_NTZ` is of nine digits unless it says otherwise. JDBC's read answers it in JSON and CSV; this route refuses the
+   whole answer. The driver's other setting reads every year and cuts the digits past a microsecond, which S181 forbids. Two
+   ways keep both: the plan reads such a column as its text, one native function a value, or the driver is mended.
+3. **A Decimal parameter**: the plan writes the cast and binds its text, as it does a date's.
+4. **Its library**, pinned for each platform and shipped.
+
 ## PostgreSQL on the product path: what is left
 
 1. **Its parameter markers.** It takes `$1` where a plan writes `?`. Exec edits no SQL (the charter's A3), so the plan says
@@ -106,9 +150,9 @@ one shared database, its transaction rolled back as it is given back, and a dead
 
 DuckDB: 19 ms by its own C interface, 26 ms through ADBC. So ADBC is chosen for one road to every database, for the heap
 and for a later core in another language, not for speed on DuckDB. No cloud database, no other platform and no wide row was
-measured.
+measured. Snowflake was checked for its answers, its memory behind a slow reader and its stop, not for its speed.
 
 ## What it does not do
 
-No credentials, no cloud database opened, no driver downloaded by the product, no SQL changed, no JDBC connector moved but
+No credentials, no cloud database opened by the product, no driver downloaded by the product, no SQL changed, no JDBC connector moved but
 DuckDB's. `//duckdb` stays, the warehouse's own.
