@@ -2025,14 +2025,14 @@ SQLite	SQLite	call	CHR	spelled	char		9
 SQLite	SQLite	call	UC_FIRST	emulated	firstCharCased: upper		5
 SQLite	SQLite	call	LC_FIRST	emulated	firstCharCased: lower		5
 SQLite	SQLite	call	BINARY_COLLATE	emulated	(… COLLATE BINARY)		0
-SQLite	SQLite	call	ENCODE_BASE64	emulated	base64Encoded		3
-SQLite	SQLite	call	LEVENSHTEIN	emulated	levenshtein		2
+SQLite	SQLite	call	ENCODE_BASE64	emulated	base64Encoded, inAQueryOfItsOwn: …a base64 encoding of		3
+SQLite	SQLite	call	LEVENSHTEIN	emulated	levenshtein, inAQueryOfItsOwn: …a text distance over…a text distance over		2
 SQLite	SQLite	call	GUID	emulated	lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(r...		2
 SQLite	SQLite	call	FORMAT	emulated	format		42
 SQLite	SQLite	call	HASH	emulated	hashSigned		5
-SQLite	SQLite	call	MD5	emulated	md5		1
-SQLite	SQLite	call	SHA1	emulated	sha1		1
-SQLite	SQLite	call	SHA256	emulated	sha256		1
+SQLite	SQLite	call	MD5	emulated	md5, inAQueryOfItsOwn: …a digest of		1
+SQLite	SQLite	call	SHA1	emulated	sha1, inAQueryOfItsOwn: …a digest of		1
+SQLite	SQLite	call	SHA256	emulated	sha256, inAQueryOfItsOwn: …a digest of		1
 SQLite	SQLite	call	RANDOM	emulated	((random() & 9007199254740991) / 9007199254740992.0)		0
 SQLite	SQLite	call	EXTRACT	emulated	extract		24
 SQLite	SQLite	call	TODAY	emulated	date('now')		0
@@ -2060,8 +2060,8 @@ SQLite	SQLite	call	RADIANS	spelled	radians		1
 SQLite	SQLite	call	DEGREES	spelled	degrees		1
 SQLite	SQLite	call	INT_DIVIDE	emulated	intDivide		40
 SQLite	SQLite	call	REPEAT_STR	emulated	replace(hex(zeroblob(max(…, 0))), '00', …)		4
-SQLite	SQLite	call	JARO_WINKLER	emulated	jaroWinkler		2
-SQLite	SQLite	call	DECODE_BASE64	emulated	base64Decoded		4
+SQLite	SQLite	call	JARO_WINKLER	emulated	jaroWinkler, inAQueryOfItsOwn: …a text similarity over…a text similarity over		2
+SQLite	SQLite	call	DECODE_BASE64	emulated	base64Decoded, inAQueryOfItsOwn: …a base64 decoding of		4
 SQLite	SQLite	call	CURRENT_USER_FN	refused	SQLite has no users reached SQLite:		2
 SQLite	SQLite	call	LIST_LENGTH	spelled	json_array_length		27
 SQLite	SQLite	call	LIST_ZIP	emulated	zip	via SQLite.lists	0

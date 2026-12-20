@@ -2005,43 +2005,46 @@ public class ExtendWindowCheckerTest extends AbstractDatabaseTest {
             String hash = "hash(meta::pure::functions::hash::HashType.%s)";
             // each spelling: the constant joined (its group's and its partition's: three times, then twice), what
             // SQLite's refusal names, the answers over the constant's joins, over the column's ('000' and '11'), and
-            // H2's: it answers, refuses by name, or writes a function it has not (a follow-up, not run there)
-            enum OnH2 { ANSWERS, REFUSED, UNWRITTEN }
+            // H2's (the Java database's): it answers, refuses by name, or writes a function it has not (a follow-up,
+            // not run there)
+            enum OnTheJavaDatabase { ANSWERS, REFUSED, UNWRITTEN }
             record Spelling(String call, String letter, String what, List<String> joined, List<String> columns,
-                    OnH2 onH2) {
+                    OnTheJavaDatabase onTheJavaDatabase) {
             }
             List<Spelling> spellings = List.of(
                     new Spelling(hash.formatted("MD5"), "a", "a digest of",
                             List.of("47bce5c74f589f4867dbd57e9ca9f808", "4124bc0a9335c27f086f24ba207a4912"),
                             List.of("c6f057b86584942e415435ffb1fa93d4", "6512bd43d9caa6e02c990b0a82652dca"),
-                            OnH2.ANSWERS),
+                            OnTheJavaDatabase.ANSWERS),
                     new Spelling(hash.formatted("SHA1"), "a", "a digest of",
                             List.of("7e240de74fb1ed08fa08d38063f6a6a91462a815",
                                     "e0c9035898dd52fc65c41454cec9c4d2611bfb37"),
                             List.of("8aefb06c426e07a0a671a1e2488b4858d694a730",
                                     "17ba0791499db908433b80f37c5fbc89b870084b"),
-                            OnH2.ANSWERS),
+                            OnTheJavaDatabase.ANSWERS),
                     new Spelling(hash.formatted("SHA256"), "a", "a digest of",
                             List.of("9834876dcfb05cb167a5c24953eba58c4ac89b1adf57f28f2f9d09af107ee8f0",
                                     "961b6dd3ede3cb8ecbaacbd68de040cd78eb2ed5889130cceb4c49268ea4d506"),
                             List.of("2ac9a6746aca543af8dff39894cfe8173afba21eb01c6fae33d52947222855ef",
-                                    "4fc82b26aecb47d2868c4efbe3581732a3e7cbcc6c2efb32062c08170a05eeb8"), OnH2.ANSWERS),
+                                    "4fc82b26aecb47d2868c4efbe3581732a3e7cbcc6c2efb32062c08170a05eeb8"),
+                            OnTheJavaDatabase.ANSWERS),
                     new Spelling("encodeBase64()", "a", "a base64 encoding of", List.of("YWFh", "YWE="),
-                            List.of("MDAw", "MTE="), OnH2.REFUSED),
+                            List.of("MDAw", "MTE="), OnTheJavaDatabase.REFUSED),
                     new Spelling("encodeBase64()->decodeBase64()", "a", "a base64 decoding of", List.of("aaa", "aa"),
-                            List.of("000", "11"), OnH2.REFUSED),
+                            List.of("000", "11"), OnTheJavaDatabase.REFUSED),
                     new Spelling("levenshteinDistance('aaa')", "a", "a text distance over", List.of("0", "1"),
-                            List.of("3", "3"), OnH2.UNWRITTEN),
+                            List.of("3", "3"), OnTheJavaDatabase.UNWRITTEN),
                     new Spelling("matches('a{3}|0{3}')", "a", "a regular expression's match of",
-                            List.of("true", "false"), List.of("true", "false"), OnH2.ANSWERS),
+                            List.of("true", "false"), List.of("true", "false"), OnTheJavaDatabase.ANSWERS),
                     new Spelling("parseFloat()", "1", "a Float parsed from", List.of("111.0", "11.0"),
-                            List.of("0.0", "11.0"), OnH2.ANSWERS));
+                            List.of("0.0", "11.0"), OnTheJavaDatabase.ANSWERS));
             for (Spelling sp : spellings) {
                 String grouped = constant.formatted(sp.letter(), sp.call());
                 String perRow = windowed.formatted(sp.letter(), sp.call());
                 String columns = column.formatted(sp.call());
-                if ("h2".equals(backend().name()) && sp.onH2() != OnH2.ANSWERS) {
-                    for (String q : sp.onH2() == OnH2.REFUSED ? List.of(grouped, perRow, columns) : List.<String>of()) {
+                if ("h2".equals(backend().name()) && sp.onTheJavaDatabase() != OnTheJavaDatabase.ANSWERS) {
+                    for (String q : sp.onTheJavaDatabase() == OnTheJavaDatabase.REFUSED
+                            ? List.of(grouped, perRow, columns) : List.<String>of()) {
                         var e = assertThrows(DialectCapability.class, () -> executeRelation(q), q);
                         assertTrue(e.getMessage().contains("reached H2, which has no"), e.getMessage());
                     }

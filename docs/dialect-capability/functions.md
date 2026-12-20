@@ -1776,14 +1776,14 @@ Database types planned with it: SQLite.
 | `UC_FIRST` | emulated | `firstCharCased: upper` |  | 5 |
 | `LC_FIRST` | emulated | `firstCharCased: lower` |  | 5 |
 | `BINARY_COLLATE` | emulated | `(… COLLATE BINARY)` |  | 0 |
-| `ENCODE_BASE64` | emulated | `base64Encoded` |  | 3 |
-| `LEVENSHTEIN` | emulated | `levenshtein` |  | 2 |
+| `ENCODE_BASE64` | emulated | `base64Encoded, inAQueryOfItsOwn: …a base64 encoding of` |  | 3 |
+| `LEVENSHTEIN` | emulated | `levenshtein, inAQueryOfItsOwn: …a text distance over…a text distance over` |  | 2 |
 | `GUID` | emulated | `lower(hex(randomblob(4)) \|\| '-' \|\| hex(randomblob(2)) \|\| '-4' \|\| substr(hex(r...` |  | 2 |
 | `FORMAT` | emulated | `format` |  | 42 |
 | `HASH` | emulated | `hashSigned` |  | 5 |
-| `MD5` | emulated | `md5` |  | 1 |
-| `SHA1` | emulated | `sha1` |  | 1 |
-| `SHA256` | emulated | `sha256` |  | 1 |
+| `MD5` | emulated | `md5, inAQueryOfItsOwn: …a digest of` |  | 1 |
+| `SHA1` | emulated | `sha1, inAQueryOfItsOwn: …a digest of` |  | 1 |
+| `SHA256` | emulated | `sha256, inAQueryOfItsOwn: …a digest of` |  | 1 |
 | `RANDOM` | emulated | `((random() & 9007199254740991) / 9007199254740992.0)` |  | 0 |
 | `EXTRACT` | emulated | `extract` |  | 24 |
 | `TODAY` | emulated | `date('now')` |  | 0 |
@@ -1811,8 +1811,8 @@ Database types planned with it: SQLite.
 | `DEGREES` | spelled | `degrees` |  | 1 |
 | `INT_DIVIDE` | emulated | `intDivide` |  | 40 |
 | `REPEAT_STR` | emulated | `replace(hex(zeroblob(max(…, 0))), '00', …)` |  | 4 |
-| `JARO_WINKLER` | emulated | `jaroWinkler` |  | 2 |
-| `DECODE_BASE64` | emulated | `base64Decoded` |  | 4 |
+| `JARO_WINKLER` | emulated | `jaroWinkler, inAQueryOfItsOwn: …a text similarity over…a text similarity over` |  | 2 |
+| `DECODE_BASE64` | emulated | `base64Decoded, inAQueryOfItsOwn: …a base64 decoding of` |  | 4 |
 | `CURRENT_USER_FN` | refused | `SQLite has no users reached SQLite:` |  | 2 |
 | `LIST_LENGTH` | spelled | `json_array_length` |  | 27 |
 | `LIST_ZIP` | emulated | `zip` | `via SQLite.lists` | 0 |
