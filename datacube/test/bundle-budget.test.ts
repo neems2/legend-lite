@@ -862,8 +862,12 @@ const DESK_OFFER_BUDGET = 3_000;
  *  before the page's lens (cube.ts, runner.ts `letBased`), and a query over a mapping its `from` on its last statement
  *  (LitePlanner); the user, 2026-12-19, "Yes, get it done", approving "the three start pages' limits go up by at most
  *  150 bytes each").
- *  Measured 435,294 on Linux, 435,205 before. */
-const ENGINE_BUDGET = 435_350;
+ *  Measured 435,294 on Linux, 435,205 before.
+ *  435,350 -> 435,450 (2026-12-20, the nightly of 12:44 UTC on main c33b814fab, red on Linux arm64 alone: the engine
+ *  page measured 435,359 there and 435,346 on Linux x86-64, 13 bytes more on arm64 for the same tree, so every PR
+ *  passed while the nightly failed; the user, 2026-12-19: "Bump the download limits if needed").
+ *  Measured 435,346 on Linux x86-64 (main 4e5c2a683b) and 435,359 on Linux arm64 (c33b814fab). */
+const ENGINE_BUDGET = 435_450;
 
 /** What a page's first chart fetches beyond its startup, gzipped: ECharts (its chunk) and the drawing (chart-option.ts).
  *  Set 2026-10-14 at its first measure (DataCube charts batch 2, docs/DATACUBE_CHARTS_DESIGN_2026_10_09.md §5: "the
