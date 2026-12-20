@@ -142,6 +142,37 @@ So in wasm the readers are the largest part (about 33 ms over the walk; 14 on th
    Summed over Chromium's compile profile: TeaVM's dispatch thunks (`@caller`) are 5.7% of the samples, the lambdas'
    own bodies 4.9%, `java.util` 20.8%, strings and builders 9.7%, the collector 12.9%.
 
+## Symbols: the function-identity spike (2026-12-20)
+
+The user, 2026-12-19: "How would we expertly fix the complie time / We used to have string interning with a symbol
+table / Do we need to see how hard it would be to get rid of all strings". What strings cost, and a first slice:
+
+- **Today's symbol table** (`compiler/SymbolTable`) interns a name to an id for storage, but every caller looks up by
+  the `String`: a hash map probe, a compare and an unboxing a lookup. The design that had references as interned ids
+  and "no string lookup of model elements downstream of the type-check boundary" (`docs/pipeline-invariants.md` 1.3
+  and 1.4, after rustc's ids) was written for the frozen engine module and was never carried into the core.
+- **What strings cost** (self time, the warm routes): hashing and comparing names 5.7% of the JVM's compile, 6.4% of
+  Chromium's; building and cutting names 3.2% and 2.4%; hash maps and sets, mostly keyed by names, 17.5% and 8.6%. In
+  all 26% of the JVM's compile (33% of lite's `model/check`) and 17% of Chromium's (15%). Time under a lookup by name:
+  20.5% of the JVM's compile, 12.1% of Chromium's (TeaVM inlines some of those frames away).
+- **How much code:** in the layers the compile routes run (protocol readers, model, compiler, normalizer), about 1,950
+  maps and sets keyed by a string, 940 uses of an element's full name, 280 lookups by name and 140 places that build or
+  cut a name with `::`, over about 600 files.
+- **The slice, function identity** (branch `claude/symbols-spike`, never to merge, on `main` `61d172eb`):
+  - a declaration's id spelled once (kept by the declaration's identity): no measurable gain. The JVM's compile 117
+    against 118 ms (one process of 100 each); Chromium within noise;
+  - the declaration and implementation tables, which a model builds whole at its first typed call over its 3,096
+    functions (1,028 the catalog's, 2,068 the model's and the platform's Pure), cost 5.9 ms on the JVM (8.7 ms in a
+    slower hour) and 8.3 to 10.8 ms in Chromium. Answered when asked instead (the registrations' rules derived once a
+    process; each row computed for the functions the typer calls, as of the same moment), they answer as the whole
+    tables do on every one of the benchmark's 3,096 ids and 2,645 names. Route timings agree within the hour's noise
+    (Chromium, 20 pairs: compile 1.034, lite's check 1.050; the JVM's fastest runs of compile 6% faster).
+- **What it says:** at this site the cost was eager work, done whole for every request, not the strings. The next
+  slice is property lookup: `findProperty` looks the class up, scans its properties by `equals`, recurses into each
+  superclass by name, and classifies an association's end again on every call (4.7% of the JVM's compile under
+  `findProperty` and `propertyType`); a class's properties flattened once is the fix, symbols then make its key an
+  identity.
+
 ## The ranked list
 
 Each change is exact: the same answers, the same refusals. Sizes are the profiles' upper bounds unless measured.
