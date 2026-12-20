@@ -85,12 +85,19 @@ public final class AdbcStatement implements AutoCloseable {
 
     /** Run, its rows a stream the driver fills as it is read; the caller's to close before this statement. */
     public AdbcResult query() throws AdbcException {
+        return query(false);
+    }
+
+    /** {@link #query()}, its driver asked for the count it gives with the answer where {@code counted}
+     *  ({@link AdbcResult#whole}). */
+    public AdbcResult query(boolean counted) throws AdbcException {
         on.free();
         MemorySegment stream = arena.allocate(Adbc.STREAM_BYTES, 8);
         MemorySegment rows = arena.allocate(JAVA_LONG);
         rows.set(JAVA_LONG, 0, -1);
+        MemorySegment asked = counted ? rows : MemorySegment.NULL;
         Adbc.check("StatementExecuteQuery", this::cancelled,
-                e -> (int) driver.statementExecuteQuery.invokeExact(handle, stream, rows, e));
+                e -> (int) driver.statementExecuteQuery.invokeExact(handle, stream, asked, e));
         AdbcResult answer = new AdbcResult(arena, stream, this, rows.get(JAVA_LONG, 0));
         if (!answer.fields().isEmpty()) {
             on.answering(answer);

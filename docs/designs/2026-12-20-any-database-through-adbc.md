@@ -96,9 +96,14 @@ one shared database, its transaction rolled back as it is given back, and a dead
   early"). Met in one case: a JDBC session's cached one-row answer, its parameter a null bound as a whole number, asked for
   again through ADBC with the same null. The server has the row, and JDBC reads it. Two rules of the route: every null is
   bound as a text's, as JDBC's session binds it; and an answer that ends with another number of rows than the driver
-  counted fails by name (`AdbcRoute.countsItsRows`). The driver counts none where a parameter is bound, so there only the
-  first rule stands: of 56 pairs of a bound value and a shape of answer, each cached by JDBC and then read through ADBC, the
-  two that lost a row bound that null. The driver's to mend: it can fail where it has no rows and a count of some.
+  counted fails by name (`AdbcRoute.countsItsRows`). The driver counts none where a parameter is bound, so the loss that was
+  met is kept off by the first rule alone, and another of its kind under a bound parameter would not be seen. Of 56 pairs of
+  a bound value and a shape of answer, each cached by JDBC and then read through ADBC, the two that lost a row bound that
+  null. Measured by hand: no test holds it, since a plan binds no such null and today's session sends none. The driver's to
+  mend: it can fail where it has no rows and a count of some.
+- **A pool's connections are not closed as its process ends**, whatever reads them. A server on a socket sees it go;
+  Snowflake's session is a token over HTTP, so each stays on the server, with its temporary tables, until the server finds it
+  idle. The test empties its pool; a server that pools a cloud database has to as it stops.
 - **It sends a key's passphrase to the server.** Given an encrypted private key and its passphrase, it uses the passphrase
   and then also sends it among the login's session parameters (it has no case for that option, and an option it does not
   know is a session parameter; read in its source, not seen on the wire). The test decrypts the key itself and gives the
@@ -123,7 +128,8 @@ one shared database, its transaction rolled back as it is given back, and a dead
    whole answer. The driver's other setting reads every year and cuts the digits past a microsecond, which S181 forbids. Two
    ways keep both: the plan reads such a column as its text, one native function a value, or the driver is mended.
 3. **A Decimal parameter**: the plan writes the cast and binds its text, as it does a date's.
-4. **Its library**, pinned for each platform and shipped.
+4. **A pool closed as the server stops** (above).
+5. **Its library**, pinned for each platform and shipped.
 
 ## PostgreSQL on the product path: what is left
 

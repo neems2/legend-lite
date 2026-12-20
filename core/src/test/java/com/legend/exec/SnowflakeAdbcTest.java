@@ -233,6 +233,10 @@ final class SnowflakeAdbcTest {
     private static final List<PlannedSql> OPENING = PlannedSql.allFromPlan(
             com.legend.database.Databases.dialect(SNOWFLAKE).sessionSetup());
 
+    /** What the pool knows a connection's database by. */
+    private static final String ACCOUNT = "snowflake:the test account";
+    private static final String NOWHERE = "snowflake:the test account, in no schema";
+
     /** Today's session, one for every test: a login of its driver's takes seconds. */
     private static Sessions.Session jdbc;
 
@@ -246,15 +250,22 @@ final class SnowflakeAdbcTest {
         }
     }
 
+    /** The pool's connections closed too, which is their sessions' logout: a process that ends without it leaves each
+     *  on the server, with its temporary tables, until the server finds it idle. */
     @AfterAll
     static void bothAreClosed() {
+        Keeper.Limits was = Keeper.limits();
+        Keeper.limits(new Keeper.Limits(java.time.Duration.ZERO, was.most(), was.connections(), was.lifetime()));
+        Keeper.sweep();
+        Keeper.limits(was);
         if (jdbc != null) {
             jdbc.close();
         }
+        assertEquals(0, Keeper.pooled(ACCOUNT) + Keeper.pooled(NOWHERE), "no session left on the account");
     }
 
     private static Sessions.Session adbc() {
-        return Sessions.pooled("snowflake:the test account", ADBC, OPENING);
+        return Sessions.pooled(ACCOUNT, ADBC, OPENING);
     }
 
     private static Fixture on(Sessions.Session s) {
@@ -427,7 +438,7 @@ final class SnowflakeAdbcTest {
                     new Bound("SELECT (? / 2)::VARCHAR", plain, new PlanParameters.One(1.5)),
                     new Bound("SELECT (NOT ?)::VARCHAR", plain, new PlanParameters.One(true)),
                     new Bound("SELECT COALESCE(?, 7)::VARCHAR", plain, new PlanParameters.None()),
-                    // (JDBC's session first, its answer cached: the row a null bound as a whole number loses)
+                    // (an aggregate's one row, JDBC's answer cached first: where a whole number's null loses it)
                     new Bound("SELECT COUNT(*) || COALESCE(MAX(?), '-') FROM TABLE(GENERATOR(ROWCOUNT => 10))", plain,
                             new PlanParameters.None()),
                     new Bound("SELECT TO_VARCHAR(CAST(? AS TIMESTAMP_NTZ(9)), 'YYYY-MM-DD HH24:MI:SS.FF9')", dated,
@@ -530,11 +541,11 @@ final class SnowflakeAdbcTest {
             }
         };
         String first;
-        try (Sessions.Session s = Sessions.pooled("snowflake:in no schema", nowhere, OPENING)) {
+        try (Sessions.Session s = Sessions.pooled(NOWHERE, nowhere, OPENING)) {
             first = one(s, "SELECT CURRENT_SESSION()");
         }
         Thread.sleep(600);
-        try (Sessions.Session s = Sessions.pooled("snowflake:in no schema", nowhere, OPENING)) {
+        try (Sessions.Session s = Sessions.pooled(NOWHERE, nowhere, OPENING)) {
             assertEquals(first, one(s, "SELECT CURRENT_SESSION()"), "kept, whatever schema it is in");
         }
     }

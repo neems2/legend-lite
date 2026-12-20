@@ -81,6 +81,11 @@ final class AdbcStatements implements Statements {
         return turned(RaisedErrors.dataError(e, route.message(e), sites));
     }
 
+    /** A failure of a transaction's bracket, in the database's own words: no statement's, so no turn is rolled back. */
+    private com.legend.error.DataError told(AdbcException e) {
+        return RaisedErrors.dataError(e, route.message(e), List.of());
+    }
+
     private com.legend.error.DataError failed(AdbcException e) {
         return failed(e, List.of());
     }
@@ -237,20 +242,20 @@ final class AdbcStatements implements Statements {
     @Override
     public <T> T inTransaction(java.util.function.Supplier<T> work) {
         com.legend.base.RunScope.opening("a transaction bracket");   // the owner's act: refused while planning
-        return inTransaction(c, state, work);
+        return bracketed(work);
     }
 
     /** {@code work} in one transaction of {@code c} ({@code Sessions.inTransaction}'s rule): auto-commit off, the
      *  work's statements committed together, rolled back on any failure, auto-commit restored either way; a
      *  transaction the caller holds (auto-commit off) joined, neither committed nor rolled back here. */
-    static <T> T inTransaction(AdbcConnection c, SessionState state, java.util.function.Supplier<T> work) {
+    private <T> T bracketed(java.util.function.Supplier<T> work) {
         if (!c.autoCommit()) {
             return work.get();
         }
         try {
             c.setAutoCommit(false);
         } catch (AdbcException e) {
-            throw RaisedErrors.dataError(e, List.of());
+            throw told(e);
         }
         T out;
         state.ownTransactionBegan();
@@ -261,7 +266,7 @@ final class AdbcStatements implements Statements {
             unwind(c, state, failure);
             throw failure;
         } catch (AdbcException e) {
-            com.legend.error.DataError failure = RaisedErrors.dataError(e, List.of());
+            com.legend.error.DataError failure = told(e);
             unwind(c, state, failure);
             throw failure;
         } finally {
@@ -270,7 +275,7 @@ final class AdbcStatements implements Statements {
         try {
             c.setAutoCommit(true);
         } catch (AdbcException e) {
-            throw RaisedErrors.dataError(e, List.of());
+            throw told(e);
         }
         return out;
     }
@@ -595,7 +600,7 @@ final class AdbcStatements implements Statements {
      *  {@code Count}) is a shape a query may answer too, so it is never read for that here (the DuckDB corpus's
      *  {@code testExecuteInDbToTDS}, {@code select 1 as "Count"}, refused so for a day, 2026-12-20). */
     private AdbcResult rowsOf(AdbcStatement st) throws AdbcException {
-        AdbcResult answer = st.query();
+        AdbcResult answer = st.query(route.countsItsRows());
         if (answer.fields().isEmpty()) {
             answer.close();
             throw new com.legend.error.DataError("the statement answered no rows, and a query's rows were asked for");
