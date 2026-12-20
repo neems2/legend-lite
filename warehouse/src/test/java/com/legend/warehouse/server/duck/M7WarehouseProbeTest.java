@@ -7,9 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
@@ -51,29 +49,21 @@ class M7WarehouseProbeTest {
         }
         say("cdb " + cdb);
 
-        // the crash's classes without the one that loads DuckDB's own JDBC driver first, then all of them (the
-        // control), then without each other class
-        List<String> order = new ArrayList<>(List.of("WarehouseJdbcTest"));
-        Map<String, List<String>> cases = new LinkedHashMap<>();
-        List<String> noJdbc = new ArrayList<>(BEFORE);
-        noJdbc.remove("WarehouseJdbcTest");
-        noJdbc.add(CRASH);
-        cases.put("all but WarehouseJdbcTest", noJdbc);
-        cases.put("all but WarehouseJdbcTest, again", noJdbc);
+        // the suspected cause: compiled Java entered from native code (the identity function's upcalls) bangs the
+        // stack below Windows' guard page; HotSpot then commits the pages itself and the TEB's limit stays behind.
+        // The check: the same runs with every thread's stack touched at its start (the guard page walked down in
+        // order), against controls in the same job
         List<String> all = new ArrayList<>(BEFORE);
         all.add(CRASH);
-        cases.put("all (control)", all);
-        for (String b : BEFORE) {
-            if (order.contains(b)) continue;
-            List<String> without = new ArrayList<>(BEFORE);
-            without.remove(b);
-            without.add(CRASH);
-            cases.put("all but " + b, without);
-        }
-        for (var e : cases.entrySet()) {
-            List<String> select = e.getValue().stream().map(c -> "--select-class=" + P + c).toList();
-            run(e.getKey(), javaCmd(java, jvm, List.of(), cp, select), 300, false);
-        }
+        List<String> select = all.stream().map(c -> "--select-class=" + P + c).toList();
+        List<String> pre = List.of("-XX:+UnlockDiagnosticVMOptions", "-XX:+AlwaysPreTouchStacks");
+        run("all (control)", javaCmd(java, jvm, List.of(), cp, select), 300, false);
+        run("all, stacks pretouched", javaCmd(java, jvm, pre, cp, select), 300, false);
+        run("suite (control)", javaCmd(java, jvm, List.of(), cp, SUITE), 300, false);
+        run("suite, stacks pretouched", javaCmd(java, jvm, pre, cp, SUITE), 300, false);
+        run("all, stacks pretouched, again", javaCmd(java, jvm, pre, cp, select), 300, false);
+        run("all (control), again", javaCmd(java, jvm, List.of(), cp, select), 300, false);
+        run("suite, stacks pretouched, again", javaCmd(java, jvm, pre, cp, SUITE), 300, false);
         fail("M7 probe (never merged): the results are printed above");
     }
 
