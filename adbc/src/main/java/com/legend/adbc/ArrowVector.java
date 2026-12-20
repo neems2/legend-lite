@@ -129,6 +129,12 @@ public final class ArrowVector {
         return out;
     }
 
+    /** Row {@code row} of Arrow's own UUID ({@code arrow.uuid}): sixteen bytes, the first digit's first. */
+    public java.util.UUID getUuid(int row) {
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(getFixed(row));
+        return new java.util.UUID(b.getLong(), b.getLong());
+    }
+
     /** The low 64 bits of a 128-bit cell. */
     public long getLower(int row) {
         return data.get(LE_LONG, (base + row) << 4);

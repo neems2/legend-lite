@@ -2098,6 +2098,13 @@ class SystemArchitectureTest {
             java.util.Map.entry("com.legend.exec.Keeper.SWEEPING", StaticKind.RESOURCE),
             java.util.Map.entry("com.legend.exec.Keeper.KINDS", StaticKind.RESOURCE),
             java.util.Map.entry("com.legend.exec.Keeper.LIMITS", StaticKind.RESOURCE),
+            // 2026-12-20, any database read through ADBC (docs/designs/2026-12-20-any-database-through-adbc.md): the
+            // drivers' libraries, each loaded once a process (a native library is the process's), and the databases open
+            // through them, each once and closed with its last connection -- DuckDB's driver opens a file anew each time,
+            // and two engines on one file in one process are not kept apart by its lock. Until that day the process's
+            // DuckDB files were shared by the engine's own instance cache, held by //duckdb, which this register never saw
+            java.util.Map.entry("com.legend.exec.AdbcDatabases.DRIVERS", StaticKind.RESOURCE),
+            java.util.Map.entry("com.legend.exec.AdbcDatabases.OPEN", StaticKind.RESOURCE),
             // 2026-12-13, PR #276's step 6 (a budget per engine): each in-process database's spill folder numbered, and
             // how many ways their memory is shared (a server's queries at once, set where it starts; none in a test);
             // the keeper numbers them (Keeper.spillFolder), for the one in-process database that spills (the row named

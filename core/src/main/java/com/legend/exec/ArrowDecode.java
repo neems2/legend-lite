@@ -11,7 +11,6 @@ import com.legend.result.Batch;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.nio.ByteBuffer;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -710,7 +709,7 @@ final class ArrowDecode {
             }
             case FIXED_BINARY -> {
                 if ("arrow.uuid".equals(t.extension())) {
-                    yield uuid(v.getFixed(row));
+                    yield v.getUuid(row);
                 }
                 bytesAlone(n);
                 yield new Blob(v.getFixed(row));
@@ -844,12 +843,6 @@ final class ArrowDecode {
     private static LocalDateTime instant(long count, long aSecond, long nanos) {
         return LocalDateTime.ofEpochSecond(Math.floorDiv(count, aSecond), (int) (Math.floorMod(count, aSecond) * nanos),
                 ZoneOffset.UTC);
-    }
-
-    /** Arrow's own UUID: sixteen bytes, the first digit's first. */
-    private static java.util.UUID uuid(byte[] bytes) {
-        ByteBuffer b = ByteBuffer.wrap(bytes);
-        return new java.util.UUID(b.getLong(), b.getLong());
     }
 
     /** 64 bits as the whole number they are unsigned. */

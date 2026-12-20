@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Test;
  * THE ONE ROUTE OVER ANOTHER VENDOR'S DRIVER AND A REAL SERVER (2026-12-20): PostgreSQL read through Apache's ADBC driver
  * by the classes DuckDB is read through, and by nothing of its own but {@link Route} and {@link Adbc}, the whole of what
  * such a database writes. Every cell is held against today's session, through PostgreSQL's JDBC driver. Run by hand,
- * the driver's library named by {@code --test_env=ADBC_POSTGRES=FILE}: no build rule brings it yet.
+ * the driver's library named as the product names it ({@link AdbcConnector#library}): no build rule brings it yet.
  *
  * <p>The product's PostgreSQL stays JDBC's until three things are settled
  * (docs/designs/2026-12-20-any-database-through-adbc.md): this driver takes {@code $1} where a plan writes {@code ?}; it
@@ -130,10 +130,8 @@ final class PostgresAdbcTest {
 
     @BeforeAll
     static void theDriverIsGiven() {
-        String library = System.getenv("ADBC_POSTGRES");
-        assertTrue(library != null && !library.isEmpty(), "name PostgreSQL's ADBC driver's library:"
-                + " --test_env=ADBC_POSTGRES=FILE");
-        System.setProperty(ADBC.library(), library);
+        assertTrue(AdbcDatabases.named(ADBC.library()) != null, "name PostgreSQL's ADBC driver's library: --jvmopt=-D"
+                + ADBC.library() + "=FILE");
         jdbcUrl = EmbeddedPostgres.shared().jdbcUrl("postgres");
         uri = jdbcUrl.substring("jdbc:".length());
     }

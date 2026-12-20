@@ -232,6 +232,8 @@ test_suite(
         "//tools/ci:shards_test",
         # the late shards' wait, decided on planted job lists (the CI clean sheet's landing audit, 2026-12-08)
         "//tools/ci:stage_wait_test",
+        # ADBC's binding stands on //base alone (2026-12-20)
+        "//tools/deps:adbc_closure_test",
         # the apps' own plan-and-run sites, a shrink-only census (the C5-T audit's MUST 2, 2026-11-15)
         "//tools/deps:app_runs_test",
         # every module a browser bundle reads is one it declares, by esbuild's own metafile, every package's bundles
@@ -242,7 +244,6 @@ test_suite(
         # the core's product tests reach no test machinery but a pinned, shrinking set (step 9's S6, 2026-11-30)
         "//tools/deps:core_tests_reach_no_test_machinery_test",
         # DuckDB's binding stands on //base alone (the serving path's step 8, 8c, PR #276)
-        "//tools/deps:adbc_closure_test",
         "//tools/deps:duckdb_closure_test",
         # the product's tests reach no edge (F's census lines A5 and A6, 2026-11-17)
         "//tools/deps:edge_separation_closure_test",
@@ -415,9 +416,10 @@ test_suite(
 test_suite(
     name = "warehouse_jvm",
     tests = [
-        # DuckDB's binding, the warehouse's and core's (the serving path's step 8, 8c, PR #276): its own rules and a
-        # round trip through the library
+        # ADBC's binding, core's (2026-12-20): its own rules and a round trip through DuckDB's library
         "//adbc:adbc_test",
+        # DuckDB's own binding, the warehouse's (the serving path's step 8, 8c, PR #276): its own rules and a round trip
+        # through the library
         "//duckdb:duckdb_test",
         "//warehouse:sqlapi_wasm_build_test",
         "//warehouse:tests",
@@ -853,6 +855,9 @@ test_suite(
         # core/BUILD.bazel's pg_regress_corpus_test): manual, it names a suite kept out of the repository
         # (-Dsql.corpus.regress) and fails without it
         "//core:pg_regress_corpus_test",
+        # PostgreSQL through its ADBC driver (2026-12-20): manual, the driver's library given by hand
+        # (-Dlegend.adbc.postgres) and no build rule's yet
+        "//core:postgres_adbc_test",
         # the product's raise text on each external database (PR #104's fix round, 2026-11-15): manual, external and
         # local, one database a run (LEGENDLITE_PROBE_DATABASE)
         "//core:product_raise_probe",

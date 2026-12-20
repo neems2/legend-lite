@@ -1681,7 +1681,7 @@ junit_test(
 # POSTGRESQL THROUGH ITS ADBC DRIVER (2026-12-20, docs/designs/2026-12-20-any-database-through-adbc.md): the one route of
 # every database read through ADBC, over another vendor's driver and a real server, each cell held against its JDBC
 # driver's. By hand, the driver's library given: no build rule brings it yet.
-#   bazel test //core:postgres_adbc_test --test_env=ADBC_POSTGRES=/path/to/libadbc_driver_postgresql.so
+#   bazel test //core:postgres_adbc_test --jvmopt=-Dlegend.adbc.postgres=/path/to/libadbc_driver_postgresql.so
 junit_test(
     name = "postgres_adbc_test",
     memory_mb = 768,

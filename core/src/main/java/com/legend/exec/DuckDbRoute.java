@@ -86,15 +86,21 @@ final class DuckDbRoute implements AdbcRoute {
                 case 8 -> "TINYINT";
                 case 16 -> "SMALLINT";
                 case 32 -> "INTEGER";
-                default -> "BIGINT";
+                case 64 -> "BIGINT";
+                default -> throw unknown(f);
             };
             case UNSIGNED -> switch (f.width()) {
                 case 8 -> "UTINYINT";
                 case 16 -> "USMALLINT";
                 case 32 -> "UINTEGER";
-                default -> "UBIGINT";
+                case 64 -> "UBIGINT";
+                default -> throw unknown(f);
             };
-            case FLOAT -> f.width() == 64 ? "DOUBLE" : "FLOAT";
+            case FLOAT -> switch (f.width()) {
+                case 32 -> "FLOAT";
+                case 64 -> "DOUBLE";
+                default -> throw unknown(f);
+            };
             case DECIMAL -> "DECIMAL(" + f.precision() + "," + f.scale() + ")";
             case TEXT -> "arrow.json".equals(f.extension()) ? "JSON" : "VARCHAR";
             case BINARY -> "geoarrow.wkb".equals(f.extension()) ? "GEOMETRY" : "BLOB";
@@ -116,8 +122,15 @@ final class DuckDbRoute implements AdbcRoute {
             case MAP -> "MAP(" + typeName(parts.get(0).children().get(0)) + ", "
                     + typeName(parts.get(0).children().get(1)) + ")";
             case UNION -> "UNION";
-            default -> "column of Arrow type '" + f.format() + "'";
+            // none DuckDB answers today: named as Arrow names it, for the refusal of its cells
+            case NULL, DATE_MILLIS, DURATION, INTERVAL_MONTHS, INTERVAL_DAYS_MILLIS, OTHER ->
+                    "column of Arrow type '" + f.format() + "'";
         };
+    }
+
+    private static IllegalStateException unknown(ArrowField f) {
+        return new IllegalStateException("DuckDB answers column '" + f.name() + "' as a " + f.kind() + " of " + f.width()
+                + " bits, which no type of its is");
     }
 
     /** A struct field's name as DuckDB writes it in a type: bare where it is a plain lower-case word, else quoted. */

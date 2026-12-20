@@ -235,13 +235,13 @@
   },
   {
    "key": "shard-05",
-   "title": "shard-05: checks 101, datacube 79, ui 7, pct_duckdb 1",
+   "title": "shard-05: checks 102, datacube 79, ui 7, pct_duckdb 1",
    "stage": "early",
    "noc": false,
    "est_s": 312,
    "waits_for": [],
    "lanes": {
-    "checks": 101,
+    "checks": 102,
     "datacube": 79,
     "ui": 7,
     "pct_duckdb": 1
@@ -409,6 +409,7 @@
     "//tools/browser:proxy_args_test",
     "//tools/census:tools_build_test",
     "//tools/ci:stage_wait_test",
+    "//tools/deps:adbc_closure_test",
     "//tools/deps:app_runs_test",
     "//tools/deps:core_closure_test",
     "//tools/deps:core_layering_test",
@@ -988,6 +989,7 @@
    "lane": "warehouse",
    "noc": false,
    "targets": [
+    "//adbc:adbc_test",
     "//duckdb:duckdb_test",
     "//python:bindings_test",
     "//python:edge_test",
@@ -1207,6 +1209,7 @@
    "//tools/ci:night_test",
    "//tools/ci:shards_test",
    "//tools/ci:stage_wait_test",
+   "//tools/deps:adbc_closure_test",
    "//tools/deps:app_runs_test",
    "//tools/deps:bundle_inputs_test",
    "//tools/deps:core_closure_test",
@@ -1758,6 +1761,7 @@
    "//studio:workspace_test"
   ],
   "warehouse": [
+   "//adbc:adbc_test",
    "//datacube:headless_test",
    "//datacube:jupyterlab_test",
    "//datacube:marimo_test",
@@ -1788,6 +1792,7 @@
   ]
  },
  "unmeasured": [
+  "//adbc:adbc_test",
   "//core:arrow_scorecard_heap_test",
   "//core:arrow_scorecard_test",
   "//core:core_tests_deephaven",
@@ -1810,6 +1815,7 @@
   "//python:ruff_test",
   "//python:ty_test",
   "//sdlc-server:released_versions_test",
+  "//tools/deps:adbc_closure_test",
   "//tools/format:format_test_Python_with_ruff",
   "//tools/guards:classpath_test",
   "//tools/guards:markdown_inputs_test",
