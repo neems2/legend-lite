@@ -228,6 +228,9 @@ class HostOperationsTest {
         assertEquals(List.of("SET custom_extension_repository = 'https://site/vendor/duckdb-extensions'",
                 "SET autoinstall_extension_repository = 'https://site/vendor/duckdb-extensions'"),
                 DUCK.statements(new HostOperation.ExtensionRepository("https://site/vendor/duckdb-extensions")));
+        // the database's own settings, run once as a host makes it (the tab's): DuckDB 2.0.1's projection_pullup off
+        assertEquals(List.of("SET disabled_optimizers = 'projection_pullup'"),
+                DUCK.statements(new HostOperation.DatabaseSetup()));
         // credentials by name (B3, 2026-11-11): every value bound, the statement holding none
         assertEquals("CREATE OR REPLACE TEMPORARY SECRET \"datacube_s3_t\" (TYPE S3, KEY_ID ?, USE_SSL ?, SCOPE ?)",
                 one(new HostOperation.Secret("datacube_s3_t", "s3://b/", List.of("KEY_ID", "USE_SSL"))));

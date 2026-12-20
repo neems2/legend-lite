@@ -250,9 +250,10 @@ class Reading:
         value that does not convert past the first rows it hands over fails here, not at the statement: measured at
         3M rows, 2026-11-14) is the read's failure as one at the statement is -- it aborts the transaction, and the
         read ends there, named by it (the follow-up audit's G3: until then a fetch's failure went unrecorded). Named by
-        what DuckDB raises: DuckDB 1.5.5 now and then answers a worker's conversion failure as its interrupt, a race of
+        what DuckDB raises: DuckDB 1.5.5 now and then answered a worker's conversion failure as its interrupt, a race of
         its own threads (measured 2026-11-14 with no legend-lite code: about 1 in 20 on a cursor or in a transaction),
-        and the read is named by that."""
+        and the read was named by that; 2.0.1 answered the conversion failure itself 200 times in 200 (the same 3M-row
+        read in a transaction, 2026-12-20)."""
         try:
             return result.to_arrow_table()
         except duckdb.TransactionException:

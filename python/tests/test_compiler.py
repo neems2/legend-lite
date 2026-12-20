@@ -504,11 +504,8 @@ class Compiling(unittest.TestCase):
         with self.assertRaises(ll.LegendError):
             ll.HeldModel("###Pure\nClass bad::C { a: Nope[1]; }")
 
-    def test_a_duckdb_session_answers_in_utc_with_the_optimizer_that_loses_rows_off(self):
-        # DuckDB 2.0.1's projection_pullup answers some of lite's queries wrongly (DuckDb.sessionSetup, 2026-12-20)
-        self.assertEqual(
-            ll.session_setup("DuckDB"), ["SET TimeZone='UTC'", "SET disabled_optimizers='projection_pullup'"]
-        )
+    def test_a_duckdb_session_answers_in_utc(self):
+        self.assertEqual(ll.session_setup("DuckDB"), ["SET TimeZone='UTC'"])
 
     def test_the_compiler_needs_no_package_beyond_pythons_own(self):
         # this suite runs with nothing but the bindings on the path: a star import brings no duckdb

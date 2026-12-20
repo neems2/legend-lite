@@ -55,13 +55,6 @@ import java.util.LinkedHashMap;
  * 13202039, grammar 7380073 -> 7382144, relation 21320823 -> 21321012, standard 12165164 -> 12165264, unclassified
  * 1502506 -> 1502601. Statements and discovery unchanged. Put to the user with the PR's two lean-SQL baselines, which
  * rise for the same reason; the user's word: "Yes on duckdb pin size" (the user, 2026-12-20).</li>
- * <li>2026-12-20, #405, D28's follow-up (DuckDB moves to 2.0.1): every DuckDB plan's session carries
- * {@code SET disabled_optimizers='projection_pullup'} beside the zone ({@code DuckDb.sessionSetup}: DuckDB 2.0.1's new
- * optimizer loses rows of a query lite writes, the Cypher lanes; the user, 2026-12-20: "Use the flag for cypher since
- * that is a bug"), about 46 characters a plan. {@code judge.plan}: essential 13202039 -> 13223981, grammar 7382144 ->
- * 7390102, relation 21321012 -> 21342586, standard 12165264 -> 12175430, unclassified 1502601 -> 1506879, as #405's CI
- * measured them on Linux and macOS. Statements, characters and discovery unchanged. Put to the user with the PR's two
- * lean-SQL baselines, which rise for the same reason; pending the user's word.</li>
  * </ul>
  *
  * <pre>

@@ -60,13 +60,18 @@ export interface DuckDbInTab {
 
 /**
  * A TAB'S DUCKDB'S SETUP, as its planner answered it (C5-T, 2026-11-15: the door asks, doors/tab-duckdb.ts; until then
- * this module asked the planner itself, on every connection): run on every connection before it is handed out.
- * `extensions`: where it loads its extensions from -- the site's own (vendor/duckdb-extensions/, beside its DuckDB
- * files: //engine-client:duckdb_extensions, pinned in MODULE.bazel; `extensionRepository`), in the layout DuckDB asks a
- * repository for, never extensions.duckdb.org -- the planner's statements for that host operation (D5). `session`: the
- * session the planner's SQL assumes (Boundary.sessionSetup: a DuckDB session in UTC, which loads ICU), after them.
+ * this module asked the planner itself, on every connection). `database`: what the database runs once, on its first
+ * connection, before anything else -- the settings DuckDB holds for the whole database, every connection's (the
+ * `databaseSetup` host operation: DuckDB 2.0.1's projection_pullup off; the user, 2026-12-20, set on the database as it
+ * opens, never in a plan; DuckDB-WASM's open takes none of DuckDB's own settings). Then, on every connection before it
+ * is handed out: `extensions`, where it loads its extensions from -- the site's own (vendor/duckdb-extensions/, beside
+ * its DuckDB files: //engine-client:duckdb_extensions, pinned in MODULE.bazel; `extensionRepository`), in the layout
+ * DuckDB asks a repository for, never extensions.duckdb.org -- the planner's statements for that host operation (D5);
+ * and `session`, the session the planner's SQL assumes (Boundary.sessionSetup: a DuckDB session in UTC, which loads
+ * ICU), after them.
  */
 export interface TabSetup {
+  readonly database: readonly PlannedSql[];
   readonly extensions: readonly PlannedSql[];
   readonly session: readonly PlannedSql[];
 }
@@ -121,8 +126,14 @@ export async function connectDuckDbInTab(database: TabDatabase, setup: TabSetup)
   // every connection set up alike: a setting of DuckDB's may be a session's, so none is left to the first's -- a remote
   // file's session variable included, replayed from the tab's settings (B3's Q3: a variable is one connection's)
   const settings = new ConnectionSettings();
+  // the database's own setup, on its first connection alone: the database holds it for every connection
+  let databaseSetUp = false;
   const connect = async (options: { readonly whole?: boolean } = {}): Promise<DuckDbEngine> => {
     const connection = new DuckDbEngine((await db.connect()) as unknown as ArrowishConnection, { ...options, settings });
+    if (!databaseSetUp) {
+      for (const statement of setup.database) await connection.run(statement, 0);
+      databaseSetUp = true;
+    }
     for (const statement of setup.extensions) await connection.run(statement, 0);
     await setUpSession(connection, setup.session);
     await settings.replay((sql, params) => connection.exclusive((held) => held.rows(sql, params)));
