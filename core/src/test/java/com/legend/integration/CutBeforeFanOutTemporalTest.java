@@ -1,31 +1,34 @@
 // Copyright 2026 Legend Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-package com.legend.resolver;
+package com.legend.integration;
 
 import com.legend.exec.Sessions;
-import com.legend.testbackend.Fixture;
-import com.legend.testbackend.TestBackends;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
+import com.legend.testing.LaneFloor;
+import com.legend.testing.Lean;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * A positional cut before a projection through a MILESTONED to-many association ({@code $o.product(date)}): the cut
- * counts the orders, and each order's projection gives one row per product in its window (CutBeforeFanOut). With the
- * date read off another navigation ({@code $o.product($o.orderDetails.settlementDate)}) the window is a filter over
- * the joined frame (TemporalFrame#applyOuterNavDateFilters): it applies above the cut, where the product's join is.
- * 2026-12-20: each case gave one row for two, and with the cut moving for dated heads, the navigation-dated case
+ * counts the orders, and each order's projection gives one row per product in its window (resolver/CutBeforeFanOut).
+ * With the date read off another navigation ({@code $o.product($o.orderDetails.settlementDate)}) the window is a filter
+ * over the joined frame (TemporalFrame#applyOuterNavDateFilters): it applies above the cut, where the product's join
+ * is. 2026-12-20: each case gave one row for two, and with the cut moving for dated heads, the navigation-dated case
  * refused ("outer-nav milestoning window column 'product_from_z' is not on the outer frame") until its window moved.
+ * The rows are the connection's declared test data, loaded by the plan.
  */
+@org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class CutBeforeFanOutTemporalTest {
 
+    // order 1 at 2015-03-01: P (its first version) and Q in its window; order 2 at 2015-08-01: R. The text spells the
+    // platform's database, so the reference parser reads it whole; run names the lane's.
     private static final String MODEL = """
             Class c::Order { id: Integer[1]; orderDate: StrictDate[0..1]; orderDetails: c::Detail[*]; }
             Class c::Detail { settlementDate: StrictDate[1]; }
@@ -51,73 +54,57 @@ class CutBeforeFanOutTemporalTest {
                 name: CProdT.name }
               c::OrderProduct : Relational { AssociationMapping ( product: [c::DB]@OP, order: [c::DB]@OP ) }
             )
+            ###Connection
+            RelationalDatabaseConnection c::C
+            {
+              store: c::DB;
+              type: DuckDB;
+              specification: LocalH2 { testDataSetupCSV: 'default\\nCOrderT\\nID,orderDate\\n1,2015-03-01\\n2,2015-08-01\\n-----\\ndefault\\nCDetailT\\nOID,settlementDate\\n1,2015-03-01\\n2,2015-08-01\\n-----\\ndefault\\nCProdT\\nID,OID,name,from_z,thru_z\\n1,1,P,2015-01-01,2015-07-01\\n2,1,P2,2015-07-01,9999-12-31\\n3,1,Q,2015-01-01,9999-12-31\\n4,2,R,2015-01-01,9999-12-31\\n'; };
+              auth: DefaultH2;
+            }
             ###Runtime
-            Runtime c::RT { mappings: [c::M]; }
+            Runtime c::RT { mappings: [ c::M ]; connections: [ c::DB: [ environment: c::C ] ]; }
             """;
 
-    private static Sessions.Session conn;
+    private Sessions.Session connection;
 
-    @BeforeAll
-    static void setUp() {
-        conn = TestBackends.platform().openSession();
-        try (Fixture st = Fixture.on(conn)) {
-            st.execute("CREATE TABLE COrderT (ID INTEGER, orderDate DATE)");
-            st.execute("INSERT INTO COrderT VALUES (1, DATE '2015-03-01'), (2, DATE '2015-08-01')");
-            st.execute("CREATE TABLE CDetailT (OID INTEGER, settlementDate DATE)");
-            st.execute("INSERT INTO CDetailT VALUES (1, DATE '2015-03-01'), (2, DATE '2015-08-01')");
-            st.execute("CREATE TABLE CProdT (ID INTEGER, OID INTEGER, name VARCHAR, from_z DATE, thru_z DATE)");
-            // order 1 at 2015-03-01: P (its first version) and Q; order 2 at 2015-08-01: R
-            st.execute("INSERT INTO CProdT VALUES"
-                    + " (1, 1, 'P', DATE '2015-01-01', DATE '2015-07-01'),"
-                    + " (2, 1, 'P2', DATE '2015-07-01', DATE '9999-12-31'),"
-                    + " (3, 1, 'Q', DATE '2015-01-01', DATE '9999-12-31'),"
-                    + " (4, 2, 'R', DATE '2015-01-01', DATE '9999-12-31')");
+    @BeforeEach
+    void setUp() {
+        connection = LaneFloor.backend().openSession();
+    }
+
+    @AfterEach
+    void tearDown() {
+        if (connection != null && !Sessions.closed(connection)) {
+            connection.close();
         }
     }
 
-    @AfterAll
-    static void tearDown() {
-        conn.close();
-    }
-
+    /** {@code query}'s rows on the lane's database, each "id|name", sorted. */
     private List<String> rows(String query) {
-        String sql = ResolvedSql.of(MODEL, query);
-        List<String> rows = new ArrayList<>();
-        try (Fixture st = Fixture.on(conn); Fixture.Read rs = st.read(sql)) {
-            int n = rs.columns().size();
-            while (rs.next()) {
-                StringBuilder b = new StringBuilder();
-                for (int i = 1; i <= n; i++) {
-                    b.append(i > 1 ? "|" : "").append(rs.value(i));
-                }
-                rows.add(b.toString());
-            }
-        }
-        rows.sort(null);
-        return rows;
+        Lean.Result r = Lean.established(MODEL.replace("type: DuckDB;", "type: " + LaneFloor.backend().type() + ";"),
+                query, "c::RT", connection);
+        return r.rows().stream().map(row -> row.get(0) + "|" + row.get(1)).sorted().toList();
     }
 
     @Test
     @DisplayName("take before a to-many navigation dated by another navigation: the first order's products in its window")
     void takeThenNavDatedToManyProject() {
         assertEquals(List.of("1|P", "1|Q"), rows("c::Order.all()->sortBy(o|$o.id)->take(1)"
-                + "->project([o|$o.id, o|$o.product($o.orderDetails.settlementDate->toOne()).name], ['id', 'name'])"
-                + "->from(c::M, c::RT)"));
+                + "->project([o|$o.id, o|$o.product($o.orderDetails.settlementDate->toOne()).name], ['id', 'name'])"));
     }
 
     @Test
     @DisplayName("take before a to-many navigation dated by the row's own column: the first order's products in its window")
     void takeThenRowDatedToManyProject() {
         assertEquals(List.of("1|P", "1|Q"), rows("c::Order.all()->sortBy(o|$o.id)->take(1)"
-                + "->project([o|$o.id, o|$o.product($o.orderDate->toOne()).name], ['id', 'name'])"
-                + "->from(c::M, c::RT)"));
+                + "->project([o|$o.id, o|$o.product($o.orderDate->toOne()).name], ['id', 'name'])"));
     }
 
     @Test
     @DisplayName("take before a to-many navigation at a literal date: the first order's products at that date")
     void takeThenLiteralDatedToManyProject() {
         assertEquals(List.of("1|P", "1|Q"), rows("c::Order.all()->sortBy(o|$o.id)->take(1)"
-                + "->project([o|$o.id, o|$o.product(%2015-03-01).name], ['id', 'name'])"
-                + "->from(c::M, c::RT)"));
+                + "->project([o|$o.id, o|$o.product(%2015-03-01).name], ['id', 'name'])"));
     }
 }

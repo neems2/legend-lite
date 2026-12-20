@@ -230,6 +230,8 @@ own_corpus.matched:src/test/java/com/legend/integration/ComputedProjectIntegrati
 
 own_corpus.matched:src/test/java/com/legend/integration/CsvJsonColumnTest.java	2
 
+own_corpus.matched:src/test/java/com/legend/integration/CutBeforeFanOutTemporalTest.java	8
+
 own_corpus.matched:src/test/java/com/legend/integration/CypherIslandIntegrationTest.java	2
 
 own_corpus.matched:src/test/java/com/legend/integration/DeclaredQuotedTableH2Test.java	4
@@ -475,8 +477,6 @@ own_corpus.matched:src/test/java/com/legend/rcorpus/LibraryPlatformNamespaceGuar
 own_corpus.matched:src/test/java/com/legend/resolver/ChainTypeDispatchTest.java	7
 
 own_corpus.matched:src/test/java/com/legend/resolver/ClassSourceTest.java	7
-
-own_corpus.matched:src/test/java/com/legend/resolver/CutBeforeFanOutTemporalTest.java	7
 
 own_corpus.matched:src/test/java/com/legend/resolver/JsonSourceFrameArrayTextTest.java	1
 
