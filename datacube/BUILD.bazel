@@ -3249,6 +3249,8 @@ node_test(
         "test/catalog-builder.ts",
         "test/deephaven/door/check.groovy",
         "test/host/node.ts",
+        # the database test/host/node.ts starts, set up as the tab's (2026-12-20)
+        "//engine-client:node_database",
         "test/lite-compiler.ts",
         "//core:deephaven_loader",
         ":deephaven_fixture",
