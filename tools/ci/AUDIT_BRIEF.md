@@ -32,21 +32,24 @@ must-fix those reports name is fixed, or the author has escalated it to the user
    skip: NULL and empty, the boundaries, the other databases and dialects, the other platforms (Windows, macOS, Linux
    arm64, the browser), the other doors and editions, two callers at once.
 2. **Failures.** A crash, a hang, a leak (memory, a native handle, a connection, a thread, a file), a race, data lost
-   or corrupted, an error swallowed, a path no test runs.
+   or corrupted, an error swallowed.
 3. **Root cause or symptom.** For each failure the change fixes or works around, find its cause and say whether the
    change removes it or only hides what a test saw. A special case, a retry, a catch that drops an error, a fallback
    or a default, a weaker assertion, a skipped or deleted test, an expected value rewritten to match, a pin or an
    allowlist moved, a sleep, a setting switched off: each fixes a symptom unless the PR shows the cause is gone, and
-   where the cause is in reach that is a must-fix. Look for the same cause elsewhere, still unfixed.
-4. **Proof.** Does a test fail without the change and pass with it? A test whose answer moves goes to the user
-   (`AGENTS.md`, step 6 of how a session works); one that moved without them is a must-fix.
+   where the cause is in reach that is a must-fix. Look for the same cause elsewhere: left in code the change does not
+   touch, it is a should-fix (a follow-up), and a must-fix only where the PR says it removes that cause.
+4. **Proof.** Does a test fail without the change and pass with it? A path the change touches that no test runs is a
+   should-fix. A test whose answer moves goes to the user (`AGENTS.md`, step 6 of how a session works); one that moved
+   without them is a must-fix.
 5. **The rules, in what the code does:** Java deciding a value, a mode in the core, a fallback, a plan holding what is
    not SQL or data, a wall crossed. A rule is broken by behaviour, never by how a text is worded.
 
 **Not findings, not even nits:** wording, style, naming, formatting, typos, comments, Markdown, how a citation or a
 quotation is written, a document's phrasing or completeness. A document is in scope only where something acts on it
 (a design's or a ruling's decision, a register row, a guard's dated justification, what a user is told a behaviour
-is), and only when it is false about behaviour. A problem the change neither causes nor makes worse is not this PR's.
+is), and only when it is false about behaviour. A problem the change neither causes nor makes worse is not this PR's,
+but for the cause of a failure it fixes, left elsewhere (item 3).
 Do not report ways a deliberate attacker could evade the build, and do not propose new guards.
 
 **Evidence over argument.** Run before you reason: the PR's CI, its labelled runs, a focused test, a probe of your own
@@ -69,8 +72,9 @@ change needed more, that is a must-fix: name the effort it needs.
 **Report:**
 - must-fix: a wrong answer, a failure, a symptom fixed where its cause is in reach, a test's answer moved without the
   user, a rule broken in behaviour, a gap between the PR and its design; should-fix: a real risk you could not show,
-  or a path the change touches that no test runs. Each with the input or scenario and what goes wrong, file:line, its
-  cause, how you showed it (what you ran, or "unproven"), and the fix that removes the cause;
+  a path the change touches that no test runs, or a fixed failure's cause left in code the change does not touch.
+  Each with the input or scenario and what goes wrong, file:line, its cause, how you showed it (what you ran, or
+  "unproven"), and the fix that removes the cause;
 - for each failure the change fixes, one line: its cause, and "root cause" or "symptom", with why;
 - what you ran, one line each, with what it answered;
 - no nits;

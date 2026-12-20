@@ -233,8 +233,9 @@ answers (the inputs, databases, platforms, doors and editions the tests skip), f
 race, data lost, an error swallowed), and, for every failure the change fixes or works around, whether it removes the
 cause or only hides what a test saw. A special case, a retry, a fallback, a weaker assertion, a skipped test, an
 expected value rewritten to match, a moved pin or a switched-off setting is a symptom fix unless the PR shows the cause
-is gone, and a must-fix where the cause is in reach. The auditor runs what it can (a focused test, a probe of its own)
-before it argues.
+is gone, and a must-fix where the cause is in reach. The same cause left in code the change does not touch is a
+should-fix (a follow-up), a must-fix only where the PR says it removes that cause; a path the change touches that no
+test runs is a should-fix. The auditor runs what it can (a focused test, a probe of its own) before it argues.
 
 **What it does not.** Wording, style, naming, comments, Markdown, how a citation or a quotation is written, and a
 document's phrasing or completeness are not findings, and the report has no nits. A document is in scope only where
