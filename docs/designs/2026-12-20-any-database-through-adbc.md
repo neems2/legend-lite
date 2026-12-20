@@ -101,9 +101,11 @@ one shared database, its transaction rolled back as it is given back, and a dead
   a bound value and a shape of answer, each cached by JDBC and then read through ADBC, the two that lost a row bound that
   null. Measured by hand: no test holds it, since a plan binds no such null and today's session sends none. The driver's to
   mend: it can fail where it has no rows and a count of some.
-- **A pool's connections are not closed as its process ends**, whatever reads them. A server on a socket sees it go;
-  Snowflake's session is a token over HTTP, so each stays on the server, with its temporary tables, until the server finds it
-  idle. The test empties its pool; a server that pools a cloud database has to as it stops.
+- **A pool's connections were not closed as its process ended**, whatever reads them. A server on a socket sees it go;
+  Snowflake's session is a token over HTTP, so each stayed on the server, with its temporary tables, until the server found
+  it idle. Now the keeper registers one shutdown hook at its first pool: every idle connection is closed, and one given back
+  after it is closed, not kept. A lent one is never closed under its request (an ADBC connection released under the stream
+  it reads is not safe); a SIGKILL runs no hook (`KeeperTest.atTheEndEveryIdleConnectionIsClosed_aLentOneNever`).
 - **It sends a key's passphrase to the server.** Given an encrypted private key and its passphrase, it uses the passphrase
   and then also sends it among the login's session parameters (it has no case for that option, and an option it does not
   know is a session parameter; read in its source, not seen on the wire). The test decrypts the key itself and gives the
@@ -123,13 +125,33 @@ one shared database, its transaction rolled back as it is given back, and a dead
 
 1. **Who holds its credential**: the product opens no cloud connection by either driver. The design of 2026-12-14 leaves it
    to one of its own, with who is asking. The test is the host that holds one.
-2. **A date past 2262 in a column of nanoseconds.** `9999-12-31` is what an open row of a history table holds, and
-   `TIMESTAMP_NTZ` is of nine digits unless it says otherwise. JDBC's read answers it in JSON and CSV; this route refuses the
-   whole answer. The driver's other setting reads every year and cuts the digits past a microsecond, which S181 forbids. Two
-   ways keep both: the plan reads such a column as its text, one native function a value, or the driver is mended.
-3. **A Decimal parameter**: the plan writes the cast and binds its text, as it does a date's.
-4. **A pool closed as the server stops** (above).
-5. **Its library**, pinned for each platform and shipped.
+2. **A date past 2262 in a column of nanoseconds** (PROPOSED, awaiting a ruling). `9999-12-31` is what an open row of a
+   history table holds (lite writes `%latest` as `9999-12-31T00:00:00.0000`, legend-engine's sentinel), and `TIMESTAMP_NTZ`,
+   what lite's own tables make, is of nine digits. JDBC's read answers it in JSON and CSV; Arrow refuses it in either read
+   (S125: nanoseconds, an instant after 2261 refused by name); this route refuses the whole answer. No setting of the driver
+   keeps both: its microsecond one cuts the digits past a microsecond, which S181 forbids, its default wraps. No timestamp a
+   plan can cast to keeps both either: nine digits overflow, six cut. What does, measured: the column read as its text
+   (`TO_VARCHAR(x, '...FF9')`) or as its count of nanoseconds (`DATE_PART(EPOCH_NANOSECOND, x)`, a `NUMBER(38,0)`), one
+   native function a value, each cell then a carrier as JDBC's read makes it. It amends D20 (the unit the column's own) and
+   the SQL of every Snowflake read, JDBC's too, so it waits for the ruling.
+3. **A Decimal parameter: refused by name, the driver's to mend.** No cast in the plan keeps it: the plan does not know a
+   parameter's scale, and `DECFLOAT`, which takes any, answers `1.50` as `1.5` and comes back as a struct no slot reads
+   (measured). A text bound to a bare marker changes the value's type. The driver's binding (`binding.go`) has no case
+   for a decimal; JDBC's driver binds one as `FIXED` with its text, which gosnowflake offers.
+4. **A time or a date-time of a scale other than 0, 3, 6 or 9: refused by name, the driver's to mend.** The plan cannot
+   cast it right: a store's column says `TIMESTAMP` and no scale, and planning reads no database. The driver's unit is the
+   scale divided by three (`getArrowTimeUnit`), its count left unscaled.
+5. ~~A pool closed as the server stops~~: done, as the process ends (above).
+6. **Its library**, pinned for each platform and shipped.
+
+**What became of the conformer.** The Arrow data path's plan (2026-12-06, its row 6 and phase P3) proposed one check per
+query of the answer's schema against each slot's Arrow type, relabelling and refusing by name, never converting a value, and
+(row 8) a named cast in the plan's last projection where a database's Arrow type differs from the slot's. The serving path
+replaced it on 2026-12-12, and no conformer class was built. Its check is `ArrowDecode`'s plan a column (each Arrow type
+against the slot's, read whole or each cell its carrier, a type of the database's own refused by name), its labels the
+writer's (`legend.type`, `legend.multiplicity`, `legend.slot`, `legend.precision`), its unit D20's. Row 8's cast was never
+built. By its own rule it converts nothing, so it covers none of the driver's wrong values; a cast in the plan covers only
+what the plan knows of a column, which is no scale, and of a date past 2262 only by giving up the timestamp (2 above).
 
 ## PostgreSQL on the product path: what is left
 

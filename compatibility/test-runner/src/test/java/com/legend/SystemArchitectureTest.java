@@ -2114,6 +2114,11 @@ class SystemArchitectureTest {
             // 2026-12-13, PR #276's step 6 (the pool for server databases): each server database's pool of connections,
             // by its URL, its idle ones and how many are open
             java.util.Map.entry("com.legend.exec.Keeper.POOLS", StaticKind.RESOURCE),
+            // 2026-12-20, any database read through ADBC (docs/designs/2026-12-20-any-database-through-adbc.md, the pool
+            // closed as its process ends): whether the pools' shutdown hook is registered, and whether it runs, after which
+            // a connection given back is closed, not kept (a cloud database's session outlived the process until then)
+            java.util.Map.entry("com.legend.exec.Keeper.CLOSE_AT_THE_END", StaticKind.RESOURCE),
+            java.util.Map.entry("com.legend.exec.Keeper.ENDING", StaticKind.RESOURCE),
             java.util.Map.entry("com.legend.base.EngineShare.WAYS", StaticKind.RESOURCE),
             // the boot model compiled once; a bare name's referents and a built call's names over the platform's tables
             java.util.Map.entry("com.legend.Compiler.BOOT", StaticKind.CACHE),

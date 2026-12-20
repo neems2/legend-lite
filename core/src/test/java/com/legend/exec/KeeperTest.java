@@ -388,6 +388,37 @@ class KeeperTest {
         assertTrue(alices.isClosed());
     }
 
+    /** As the process ends ({@link Keeper#closePooled}) every idle connection is closed and its place freed, and one
+     *  lent stays its request's, open, closed only once given back; the pool serves the next request with a
+     *  connection opened anew. */
+    @Test
+    void atTheEndEveryIdleConnectionIsClosed_aLentOneNever() throws Exception {
+        String url = poolUrl("end");
+        Keeper.Opener opener = KeeperTest::opened;
+        Keeper.Borrowed idle = Keeper.borrow(url, "", List.of(), opener);
+        Keeper.Borrowed lent = Keeper.borrow(url, "", List.of(), opener);
+        java.sql.Connection idles = connection(idle);
+        java.sql.Connection lents = connection(lent);
+        idle.giveBack(true);
+        Keeper.closePooled();
+        try {
+            assertTrue(idles.isClosed(), "the idle one is closed");
+            assertFalse(lents.isClosed(), "the lent one is its request's still");
+            assertEquals(1, Keeper.pooled(url), "the idle one's place freed");
+            Keeper.Borrowed after = Keeper.borrow(url, "", List.of(), opener);
+            try {
+                assertNotSame(idles, connection(after));
+                assertFalse(connection(after).isClosed(), "a request after it is served by a connection opened anew");
+            } finally {
+                after.giveBack(false);
+            }
+        } finally {
+            lent.giveBack(false);
+        }
+        assertEquals(0, Keeper.pooled(url));
+        assertTrue(lents.isClosed());
+    }
+
     /** An idle connection found dead is closed, and the request opens one in its place: the place stays the
      *  request's, so it waits for no other and the pool holds one connection still. */
     @Test

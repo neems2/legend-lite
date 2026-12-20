@@ -800,11 +800,15 @@ final class Keeper {
             if (!out.compareAndSet(true, false)) {
                 return;
             }
-            if (reusable && !pooled.expired(System.nanoTime())) {
-                pool.waits.change(() -> {
-                    pool.idle.addFirst(new Idled(pooled, System.nanoTime()));
-                    return pooled;
-                });
+            // kept where the process is not ending: read under the pool's guard, which closePooled takes after it
+            // marks the end, so a connection given back as the process ends is either taken by that close or closed here
+            if (reusable && !pooled.expired(System.nanoTime()) && pool.waits.change(() -> {
+                if (ENDING.get()) {
+                    return false;
+                }
+                pool.idle.addFirst(new Idled(pooled, System.nanoTime()));
+                return true;
+            })) {
                 return;
             }
             closeQuietly(pooled.link());
@@ -826,6 +830,7 @@ final class Keeper {
     static Borrowed borrow(String url, String identity, List<String> opening, Opener opener) {
         Pool pool = POOLS.computeIfAbsent(new PoolKey(url, identity, opening), k -> new Pool());
         sweeping();
+        closedAtTheEnd();
         Limits limits = LIMITS.get();
         RunControl control = control();
         Taken taken = pool.waits.until(() -> {
@@ -886,30 +891,69 @@ final class Keeper {
             // none: a pool's idle connections are closed by swept, outside the count
         }
 
-        /** Closes every pooled connection idle for {@code idleNanos} or longer, or past its lifetime. */
         @Override
         public void swept(long idleNanos) {
-            for (Pool pool : POOLS.values()) {
-                long now = System.nanoTime();
-                List<Link> closing = pool.waits.change(() -> {
-                    List<Link> gone = new ArrayList<>();
-                    var each = pool.idle.iterator();
-                    while (each.hasNext()) {
-                        Idled i = each.next();
-                        if (now - i.since() >= idleNanos || i.pooled().expired(now)) {
-                            each.remove();
-                            gone.add(i.pooled().link());
-                        }
+            closeIdle(idleNanos);
+        }
+    }
+
+    /** Closes every pooled connection idle for {@code idleNanos} or longer, or past its lifetime: the sweep's, and with
+     *  0 every idle one ({@link #closePooled}). */
+    private static void closeIdle(long idleNanos) {
+        for (Pool pool : POOLS.values()) {
+            long now = System.nanoTime();
+            List<Link> closing = pool.waits.change(() -> {
+                List<Link> gone = new ArrayList<>();
+                var each = pool.idle.iterator();
+                while (each.hasNext()) {
+                    Idled i = each.next();
+                    if (now - i.since() >= idleNanos || i.pooled().expired(now)) {
+                        each.remove();
+                        gone.add(i.pooled().link());
                     }
-                    return gone;
-                });
-                // outside the guard: a close may wait on the network
-                for (Link link : closing) {
-                    closeQuietly(link);
-                    pool.lost();
                 }
+                return gone;
+            });
+            // outside the guard: a close may wait on the network
+            for (Link link : closing) {
+                closeQuietly(link);
+                pool.lost();
             }
         }
+    }
+
+    /** Whether the process is ending: its shutdown hooks run ({@link #closedAtTheEnd}). */
+    private static final AtomicBoolean ENDING = new AtomicBoolean();
+
+    /** Whether the end's close is registered: at the first pool. */
+    private static final AtomicBoolean CLOSE_AT_THE_END = new AtomicBoolean();
+
+    /**
+     * At the first pool, the pools' close as the process ends, a shutdown hook of the JVM's: from then on a connection
+     * given back is closed, not kept ({@link Borrowed#giveBack}), and every idle one is closed now
+     * ({@link #closePooled}). A server database's connection is a session its database keeps until it is closed: a
+     * cloud database's outlives the process that opened it, until its idle timeout, counted against the account
+     * meanwhile (Snowflake's, measured 2026-12-20: a connection's close is its session's logout, about a third of a
+     * second). The pools are the process's ({@link #POOLS}), so the hook is too, whoever borrowed: a server or a
+     * library's caller. Nothing waits: a connection lent as the process ends stays its request's (closing it under a
+     * statement it runs is not safe: an ADBC connection released under the stream it reads), and is closed as it is
+     * given back, if the request ends before the process does; a server's transport, stopping in its own hook, ends its
+     * requests. Shutdown hooks run on a normal exit and on SIGINT or SIGTERM, not on SIGKILL.
+     */
+    private static void closedAtTheEnd() {
+        if (CLOSE_AT_THE_END.getAndSet(true)) {
+            return;
+        }
+        Runtime.getRuntime().addShutdownHook(Thread.ofPlatform().name("legend-lite keeper's close").unstarted(() -> {
+            ENDING.set(true);
+            closePooled();
+        }));
+    }
+
+    /** Every pooled connection no request uses, closed now, its place freed: the end's ({@link #closedAtTheEnd}), and a
+     *  test's. Pools stay usable: a request after it opens a connection anew. */
+    static void closePooled() {
+        closeIdle(0L);
     }
 
     /** The URLs of the server databases with a pool: a test's. */
