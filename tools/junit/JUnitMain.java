@@ -251,7 +251,13 @@ public final class JUnitMain {
             }
 
             @Override
+            public void testPlanExecutionFinished(org.junit.platform.launcher.TestPlan plan) {
+                System.err.println("[probe] " + java.time.Instant.now() + " plan finished"); // PROBE, never merged
+            }
+
+            @Override
             public void executionStarted(TestIdentifier id) {
+                System.err.println("[probe] " + java.time.Instant.now() + " start " + id.getUniqueId()); // PROBE
                 if (id.isTest() && bazel.excluded.contains(id.getUniqueIdObject())) {
                     overrun.incrementAndGet();
                 }
@@ -271,6 +277,8 @@ public final class JUnitMain {
             @Override
             public void executionFinished(TestIdentifier id,
                     org.junit.platform.engine.TestExecutionResult result) {
+                System.err.println("[probe] " + java.time.Instant.now() + " finish " + result.getStatus() + " "
+                        + id.getUniqueId()); // PROBE, never merged
                 if (id.isTest()) {
                     System.clearProperty("legend.test.current");
                     System.clearProperty("legend.test.id");
@@ -292,7 +300,9 @@ public final class JUnitMain {
                 }
             }
         };
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> System.err.println("[probe] shutdown hook"))); // PROBE
         launcher.execute(request, summary, legacy, guard);
+        System.err.println("[probe] " + java.time.Instant.now() + " launcher returned"); // PROBE, never merged
         if (OUTCOMES != null) {
             // the edge golden net's outcomes (2026-11-16): one line per test, its id, status and message, sorted
             StringBuilder lines = new StringBuilder();
