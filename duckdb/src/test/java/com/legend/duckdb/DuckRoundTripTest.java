@@ -285,6 +285,29 @@ class DuckRoundTripTest {
         }
     }
 
+    /** A failure's words are DuckDB's message without its quotation of the statement, which DuckDB 2 appends to a
+     *  literal's conversion error too (2026-12-20): one refusal, whichever line of whichever statement held it. */
+    @Test
+    void aFailuresWordsLeaveOutItsQuotationOfTheStatement() throws Exception {
+        try (DuckDatabase db = DuckDatabase.memory(Map.of()); DuckConnection c = db.connect()) {
+            String words = "Conversion Error: date field value out of range: \"33803336-12-17\"";
+            DuckException first = assertThrows(DuckException.class,
+                    () -> c.run("SELECT DATE '33803336-12-17' AS value"));
+            assertTrue(first.getMessage().contains("\nLINE 1: SELECT DATE"), first.getMessage());
+            assertEquals(words, first.words());
+            DuckException third = assertThrows(DuckException.class,
+                    () -> c.run("SELECT *\nFROM (\n    SELECT DATE '33803336-12-17' AS value\n) AS t0"));
+            assertTrue(third.getMessage().contains("\nLINE 3:"), third.getMessage());
+            assertEquals(words, third.words());
+            DuckException catalog = assertThrows(DuckException.class, () -> c.run("SELECT * FROM nowhere"));
+            assertTrue(catalog.getMessage().contains("\nLINE 1:"), catalog.getMessage());
+            assertTrue(catalog.words().startsWith("Catalog Error: Table with name nowhere does not exist!")
+                    && !catalog.words().contains("LINE") && !catalog.words().endsWith("\n"), catalog.words());
+            DuckException none = new DuckException(0, "Invalid Input Error: no quotation\n\nLINE x");
+            assertEquals(none.getMessage(), none.words(), "a message ending in no quotation is whole");
+        }
+    }
+
     @Test
     void anInterruptFromAnotherThreadStopsTheStatement() throws Exception {
         try (DuckDatabase db = DuckDatabase.memory(Map.of("threads", "1")); DuckConnection c = db.connect();
@@ -482,6 +505,41 @@ class DuckRoundTripTest {
                 assertEquals(List.of(List.of(42L)), rows(r));
             }
         }
+    }
+
+    /** The smallest query DuckDB 2.0.1's {@code projection_pullup} optimizer answers wrongly (2026-12-20, from the
+     *  Cypher lanes' variable-length paths): two LEFT joins, each kept by an EXISTS, joined and compared across one
+     *  another. With the optimizer on it answers no row; DuckDB 1.5.6, and 2.0.1 with it off, answer {@code c}. Every
+     *  database the binding opens has it off ({@link DuckDatabase#CORRECTIONS}), and a caller cannot name it. */
+    @Test
+    void projectionPullupIsOff() throws Exception {
+        try (DuckDatabase db = DuckDatabase.memory(Map.of()); DuckConnection c = db.connect()) {
+            c.run("CREATE TABLE n_a (id BIGINT, p_name VARCHAR); INSERT INTO n_a VALUES (1, 'a'), (2, 'b'), (3, 'c');"
+                    + " CREATE TABLE r_t (id BIGINT, src_id BIGINT, dst_id BIGINT);"
+                    + " INSERT INTO r_t VALUES (10, 1, 2), (11, 2, 3)");
+            try (DuckStatement s = c.prepare("SELECT current_setting('disabled_optimizers')");
+                    DuckResult r = s.execute()) {
+                assertEquals(List.of(List.of("projection_pullup")), rows(r));
+            }
+            try (DuckStatement s = c.prepare("SELECT t16.name FROM (SELECT CASE WHEN t8.id IS NOT NULL THEN"
+                    + " concat('E', CAST(t8.id AS VARCHAR)) ELSE NULL END AS e1, CASE WHEN t8.to_id IS NOT NULL THEN"
+                    + " concat('A', CAST(t8.to_id AS VARCHAR)) ELSE NULL END AS n1 FROM n_a AS t5 LEFT OUTER JOIN"
+                    + " (SELECT t6.id AS id, t6.src_id AS src_id, t6.dst_id AS dst_id, t7.id AS to_id FROM r_t AS t6"
+                    + " LEFT OUTER JOIN n_a AS t7 ON t6.dst_id = t7.id) AS t8 ON t8.src_id = t5.id WHERE EXISTS"
+                    + " (SELECT * FROM n_a AS t9 WHERE t8.dst_id = t9.id)) AS t10 JOIN (SELECT CASE WHEN t11.id IS"
+                    + " NOT NULL THEN concat('A', CAST(t11.id AS VARCHAR)) ELSE NULL END AS n2, CASE WHEN t14.id IS"
+                    + " NOT NULL THEN concat('E', CAST(t14.id AS VARCHAR)) ELSE NULL END AS e2, t14.to_p_name AS name"
+                    + " FROM n_a AS t11 LEFT OUTER JOIN (SELECT t12.id AS id, t12.src_id AS src_id, t12.dst_id AS"
+                    + " dst_id, t13.p_name AS to_p_name FROM r_t AS t12 LEFT OUTER JOIN n_a AS t13 ON t12.dst_id ="
+                    + " t13.id) AS t14 ON t14.src_id = t11.id WHERE EXISTS (SELECT * FROM n_a AS t15 WHERE"
+                    + " t14.dst_id = t15.id)) AS t16 ON (t10.n1 IS NOT DISTINCT FROM t16.n2)"
+                    + " WHERE (t10.e1 IS DISTINCT FROM t16.e2)"); DuckResult r = s.execute()) {
+                assertEquals(List.of(List.of("c")), rows(r));
+            }
+        }
+        IllegalArgumentException named = assertThrows(IllegalArgumentException.class,
+                () -> DuckDatabase.memory(Map.of("disabled_optimizers", "")).close());
+        assertTrue(named.getMessage().contains("CORRECTIONS"), named.getMessage());
     }
 
     @Test

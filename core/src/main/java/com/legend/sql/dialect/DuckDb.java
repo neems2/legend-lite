@@ -445,6 +445,9 @@ public class DuckDb extends AnsiSqlRenderer {
         m.put("UHUGEINT", "not yet decided");
         m.put("TIME_NS", "not yet decided");
         m.put("VARIANT", "not yet decided");
+        // DuckDB 2's (2.0.1, 2026-12-20): a zoned timestamp in nanoseconds, and a STRUCT whose fields have no names
+        m.put("TIMESTAMPTZ_NS", "not yet decided");
+        m.put("TUPLE", "not yet decided");
         m.put("NULL", "a column of no type");
         m.put("TYPE", "a type, not a value");
         return java.util.Collections.unmodifiableMap(m);
@@ -463,9 +466,9 @@ public class DuckDb extends AnsiSqlRenderer {
             "like", "limit", "map", "natural", "not", "notnull", "null", "offset", "on", "only", "or", "order",
             "outer", "overlaps", "pivot", "pivot_longer", "pivot_wider", "placing", "positional", "primary",
             "qualify", "references", "returning", "right", "select", "semi", "show", "similar", "some", "struct",
-            "summarize", "symmetric", "table", "tablesample", "then", "to", "trailing", "true", "try_cast", "union",
-            "unique", "unpack", "unpivot", "update", "using", "values", "variadic", "verbose", "when", "where",
-            "window", "with"));
+            "summarize", "symmetric", "table", "tablesample", "then", "to", "trailing", "true", "try_cast", "tuple",
+            "union", "unique", "unpack", "unpivot", "update", "using", "values", "variadic", "verbose", "when",
+            "where", "window", "with"));
 
     public static final CarrierStrategies.Caps CAPS = new CarrierStrategies.Caps(true, true, true, true);
 
@@ -616,10 +619,12 @@ public class DuckDb extends AnsiSqlRenderer {
             case SAME_IN_ORDER, SAME_IN_ANY_ORDER -> sameLists(writer, c, "list_sort");
             // parseDate(text): the ISO text as a timestamp
             case PARSE_DATE -> castAs(writer, c.args().get(0), "TIMESTAMP");
-            // Pure's divide-with-scale is HALF_UP: plain ROUND (half away from zero)
-            case ROUND_HALF_UP -> writer.function("ROUND", c.args());
-            // the database's own ROUND over the arguments as given (legend-engine's roundOfTheDatabase, L4)
-            case ROUND_RAW, DECIMAL_RAW -> asGiven(writer, c, "ROUND", "DECIMAL");
+            // Pure's divide-with-scale is HALF_UP: ROUND, half away from zero, as DuckDB 1 rounds (roundAsDuckDbOne)
+            case ROUND_HALF_UP -> roundAsDuckDbOne(writer, c.args());
+            // the database's own ROUND over the arguments as given (legend-engine's roundOfTheDatabase, L4): DuckDB
+            // 1's, as legend-engine's pin (DuckDB 1.3) rounds (roundAsDuckDbOne)
+            case ROUND_RAW -> roundAsDuckDbOne(writer, c.args());
+            case DECIMAL_RAW -> asGiven(writer, c, "ROUND", "DECIMAL");
             case ERROR -> raiseEnvelope(writer, c.args(), "error");
             case DECIMAL_TO_TEXT -> writer.expr(varcharCast(c.args().get(0)), parentPrec);
             case BOOL_TO_TEXT -> castAs(writer, c.args().get(0), "VARCHAR");
@@ -678,6 +683,10 @@ public class DuckDb extends AnsiSqlRenderer {
             case MAP_KEYS -> writer.function("map_keys", c.args());
             case MAP_VALUES -> writer.function("map_values", c.args());
             case MAP_CONCAT -> writer.function("map_concat", c.args());
+            // a start further before the end than the text is long reaches only SUBSTRING_AS_GIVEN (SubstringClamp
+            // raises on SUBSTRING): DuckDB 2 counts the length from it on every path, where DuckDB 1's ASCII path, for
+            // a stored column of ASCII text alone, moved it to the text's start first (register:
+            // duckdb-2-substr-start-before-the-text)
             case SUBSTRING, SUBSTRING_AS_GIVEN -> writer.function("substr", c.args());
             case STRPOS -> writer.function("strpos", c.args());
             case STARTS_WITH -> writer.function("starts_with", c.args());
@@ -1261,10 +1270,42 @@ public class DuckDb extends AnsiSqlRenderer {
                     .append(" % " + twice + " <> 0 THEN ").piece(rounded).append(" - sign(").piece(x).append(") * "
                             + u + " ELSE ").piece(rounded).append(" END)");
         }
-        // round_even is a 2-arg macro — bare round(x) means precision 0.
+        // ROUND_EVEN always takes its places (a macro of two arguments before DuckDB 2): a bare round(x) is 0 places.
+        // Of a double to places it rounds the double's exact binary value since DuckDB 2, where DuckDB 1 rounded its
+        // product with 10^s: a value within one binary digit of a half moves (measured 2026-12-20, 9,217 of 1.2
+        // million doubles to 2 places; none to 0 places). Neither is Pure's round(Float, s), half up from the
+        // double's shortest text (F47 of docs/records/edge-follow-ups-2026-11-18.md), and DuckDB 2's is no farther
+        // from it (58,125 of those doubles differ from Pure's, against DuckDB 1's 59,642), so it is taken as it is.
         return a.size() == 1
                 ? writer.append("ROUND_EVEN(").expr(a.get(0), 0).append(", 0)")
                 : writer.function("ROUND_EVEN", a);
+    }
+
+    /** ROUND, half away from zero, as DuckDB 1 rounds: {@code ROUND_HALF_UP}, and {@code ROUND_RAW} (legend-engine's
+     *  answer, whose pin is DuckDB 1.3). A double to places is its product with {@code 10^s} rounded to a whole number,
+     *  then divided back: DuckDB 1's own arithmetic ({@code std::round(x * pow(10, s)) / pow(10, s)}), equal to the
+     *  ROUND of DuckDB 1.3.0 and 1.5.6 on 1.2 million doubles to 2 and to 5 places (measured 2026-12-20; DuckDB 2's
+     *  ROUND differs from it on 8,451 and 795 of them), and so to the ROUND of a DuckDB 1 runtime running the same plan
+     *  (Python's, the browser's). DuckDB 2 rounds the double's exact binary value instead, so a value whose product
+     *  lands on a half moved: {@code -3.1415d->divide(0.1d, 2)} is -31.42 on DuckDB 1 and in Pure, -31.41 on DuckDB
+     *  2.0.1 (PCT's testDecimalDivide). DuckDB 1's is also the nearer to Pure's half up of the decimal: of 1.2 million
+     *  doubles to 2 places, 2,190 differ from it, against DuckDB 2's 7,717. One answer is not DuckDB 1's: where the
+     *  product overflows (a double beyond {@code 10^(308 - s)}), DuckDB 1 answered the double itself and this answers
+     *  an infinity. No Decimal's quotient reaches it (a Decimal's scale is at most 38), and a guard would write the
+     *  value three times (register: duckdb-2-round-of-a-double). A literal scale of 0 or below, one operand, and a
+     *  value of any other type are the database's ROUND, which DuckDB 2 left as it was (the same measurement: at a
+     *  negative scale the two differ only for an infinity or a NaN, which DuckDB 1 rounded to 0). */
+    private static SqlWriter roundAsDuckDbOne(SqlWriter writer, List<SqlExpr> a) {
+        boolean placesOfADouble = a.size() == 2
+                && a.get(0).type() instanceof com.legend.sql.TypeFact.Typed t
+                && t.type() == com.legend.sql.SqlType.Scalar.DOUBLE
+                && !(a.get(1) instanceof SqlExpr.IntLit n && n.value() <= 0);
+        if (!placesOfADouble) {
+            return writer.function("ROUND", a);
+        }
+        SqlWriter.Piece scale = w -> w.append("POWER(10, ").expr(a.get(1), 0).append(")");
+        return writer.append("(ROUND(").expr(a.get(0), 6).append(" * ").piece(scale).append(") / ").piece(scale)
+                .append(")");
     }
 
     @Override
@@ -1633,8 +1674,9 @@ public class DuckDb extends AnsiSqlRenderer {
     }
 
     // the probe plan's facts (2026-10-20): measured 2026-10-20: 70,000 columns answered, no limit met; setTransactionIsolation refused, every transaction a snapshot
-    /** None: DuckDB aborts a transaction on a run-time error and has NO savepoint (measured on 1.5.6, the
-     *  test-is-the-product plan's M3a: {@code SAVEPOINT} is a parser error, the JDBC call unsupported), so a fused
+    /** None: DuckDB aborts a transaction on a failing statement and has NO savepoint (measured on 1.5.6, the
+     *  test-is-the-product plan's M3a: {@code SAVEPOINT} is a parser error, the JDBC call unsupported; since 2.0.1 a
+     *  parse or a bind error aborts it too, where 1.5 aborted only at run time, measured 2026-12-20), so a fused
      *  verdict statement it rejects inside a transaction cannot fall back to the verdicts' own wrappers -- a named
      *  limit (M3a counted 0 such rejections in the corpora). */
     @Override

@@ -11,9 +11,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * A DuckDB database: a private one in memory, or a file through the process's one instance cache
  * ({@code duckdb_get_or_create_from_cache}), so every opening of one file in the process shares one engine on it, as
- * DuckDB's JDBC driver's cache did; each opened with its settings ({@code duckdb_set_config}: {@code access_mode},
- * {@code memory_limit}, {@code temp_directory}). A file open while another opening holds it with other settings is
- * DuckDB's own refusal. Closing it lets go of this opening; the engine ends when no opening and no connection holds it.
+ * DuckDB's JDBC driver's cache did; each opened with the binding's corrections ({@link #CORRECTIONS}) and its
+ * caller's settings ({@code duckdb_set_config}: {@code access_mode}, {@code memory_limit}, {@code temp_directory}).
+ * A file open while another opening holds it with other settings is DuckDB's own refusal. Closing it lets go of this
+ * opening; the engine ends when no opening and no connection holds it.
  */
 public final class DuckDatabase implements AutoCloseable {
 
@@ -29,6 +30,17 @@ public final class DuckDatabase implements AutoCloseable {
         this.handle = handle;
         this.name = name;
     }
+
+    /**
+     * The settings every database this binding opens carries before its caller's, which name none of them: DuckDB
+     * 2.0.1's {@code projection_pullup} optimizer off. It answers wrongly: a query joining two LEFT joins, each kept
+     * by an EXISTS, then comparing the two sides' ids, loses rows (the Cypher lanes' variable-length paths, measured
+     * 2026-12-20; {@code DuckRoundTripTest.projectionPullupIsOff} holds the smallest such query). It is new in DuckDB
+     * 2, so DuckDB 1.5 refuses its name; the plan's session statements cannot carry it, since Python's and the
+     * browser's DuckDB 1.5 run the same plans. Every opening goes through here, the instance cache's included, so
+     * no two openings of one file differ by it.
+     */
+    static final Map<String, String> CORRECTIONS = Map.of("disabled_optimizers", "projection_pullup");
 
     /** A private database in memory, gone when it is closed and its last connection with it. */
     public static DuckDatabase memory(Map<String, String> settings) throws DuckException {
@@ -49,8 +61,16 @@ public final class DuckDatabase implements AutoCloseable {
         return c;
     }
 
-    private static DuckDatabase open(@Nullable String path, Map<String, String> settings, boolean cached)
+    private static DuckDatabase open(@Nullable String path, Map<String, String> given, boolean cached)
             throws DuckException {
+        for (String name : CORRECTIONS.keySet()) {
+            if (given.containsKey(name)) {
+                throw new IllegalArgumentException("the setting " + name + " is the binding's own"
+                        + " (DuckDatabase.CORRECTIONS): a caller names none of them");
+            }
+        }
+        Map<String, String> settings = new java.util.LinkedHashMap<>(CORRECTIONS);
+        settings.putAll(given);
         Duck d = Duck.api();
         try (Arena a = Arena.ofConfined()) {
             MemorySegment configOut = a.allocate(ADDRESS);

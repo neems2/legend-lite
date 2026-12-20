@@ -1136,7 +1136,7 @@ channel_a	DuckDB	meta::pure::functions::math::min_Integer_MANY__Integer_$0_1$_	1
 channel_a	DuckDB	meta::pure::functions::math::min_Number_$1_MANY$__Number_1_	3	1321	30067	2	16	0
 channel_a	DuckDB	meta::pure::functions::math::min_Number_1__Number_1__Number_1_	1	348	8110	1	16	0
 channel_a	DuckDB	meta::pure::functions::math::min_Number_MANY__Number_$0_1$_	1	48	1485	0	0	0
-channel_a	DuckDB	meta::pure::functions::math::minus_Decimal_MANY__Decimal_1_	2	131	3957	0	0	0
+channel_a	DuckDB	meta::pure::functions::math::minus_Decimal_MANY__Decimal_1_	2	160	3986	0	0	0
 channel_a	DuckDB	meta::pure::functions::math::minus_Float_MANY__Float_1_	2	56	3092	0	0	0
 channel_a	DuckDB	meta::pure::functions::math::minus_Integer_MANY__Integer_1_	14	337	20374	0	0	0
 channel_a	DuckDB	meta::pure::functions::math::minus_Number_MANY__Number_1_	6	160	9189	0	0	0
@@ -3558,7 +3558,7 @@ core	DuckDB	meta::pure::functions::math::corr_Number_MANY__Number_MANY__Number_$
 core	DuckDB	meta::pure::functions::math::cosh_Number_1__Float_1_	5	125	6379	0	0	0
 core	DuckDB	meta::pure::functions::math::cot_Number_1__Float_1_	2	48	2548	0	0	0
 core	DuckDB	meta::pure::functions::math::covarPopulation_Number_MANY__Number_MANY__Number_$0_1$_	1	206	4971	2	0	0
-core	DuckDB	meta::pure::functions::math::divide_Decimal_1__Decimal_1__Integer_1__Decimal_1_	1	96	1913	0	0	0
+core	DuckDB	meta::pure::functions::math::divide_Decimal_1__Decimal_1__Integer_1__Decimal_1_	1	125	1942	0	0	0
 core	DuckDB	meta::pure::functions::math::divide_Number_1__Number_1__Float_1_	1	56	1423	0	0	0
 core	DuckDB	meta::pure::functions::math::exp_Number_1__Float_1_	2	48	2548	0	0	0
 core	DuckDB	meta::pure::functions::math::floor_Number_1__Integer_1_	1	44	1301	0	0	0

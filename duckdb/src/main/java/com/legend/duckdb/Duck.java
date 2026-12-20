@@ -50,13 +50,14 @@ public final class Duck {
     public static final StructLayout DECIMAL = MemoryLayout.structLayout(JAVA_BYTE, JAVA_BYTE,
             MemoryLayout.paddingLayout(6), JAVA_LONG, JAVA_LONG);
 
-    // duckdb_type (the ids DuckDB reports for a logical type)
-    public static final int BOOLEAN = 1, TINYINT = 2, SMALLINT = 3, INTEGER = 4, BIGINT = 5, UTINYINT = 6, USMALLINT = 7,
-            UINTEGER = 8, UBIGINT = 9, FLOAT = 10, DOUBLE = 11, TIMESTAMP = 12, DATE = 13, TIME = 14, INTERVAL_T = 15,
-            HUGEINT_T = 16, VARCHAR = 17, BLOB = 18, DECIMAL_T = 19, TIMESTAMP_S = 20, TIMESTAMP_MS = 21,
-            TIMESTAMP_NS = 22, ENUM = 23, LIST = 24, STRUCT = 25, MAP = 26, UUID = 27, UNION = 28, BIT = 29,
-            TIME_TZ = 30, TIMESTAMP_TZ = 31, UHUGEINT = 32, ARRAY = 33, BIGNUM = 35, TIME_NS = 39, GEOMETRY = 40,
-            VARIANT = 41;
+    // duckdb_type (the ids DuckDB reports for a logical type); INVALID is a prepared statement's column whose type
+    // DuckDB knows only once the statement runs (a PIVOT's, since DuckDB 2)
+    public static final int INVALID = 0, BOOLEAN = 1, TINYINT = 2, SMALLINT = 3, INTEGER = 4, BIGINT = 5,
+            UTINYINT = 6, USMALLINT = 7, UINTEGER = 8, UBIGINT = 9, FLOAT = 10, DOUBLE = 11, TIMESTAMP = 12, DATE = 13,
+            TIME = 14, INTERVAL_T = 15, HUGEINT_T = 16, VARCHAR = 17, BLOB = 18, DECIMAL_T = 19, TIMESTAMP_S = 20,
+            TIMESTAMP_MS = 21, TIMESTAMP_NS = 22, ENUM = 23, LIST = 24, STRUCT = 25, MAP = 26, UUID = 27, UNION = 28,
+            BIT = 29, TIME_TZ = 30, TIMESTAMP_TZ = 31, UHUGEINT = 32, ARRAY = 33, BIGNUM = 35, SQLNULL = 36,
+            TIME_NS = 39, GEOMETRY = 40, VARIANT = 41, TIMESTAMP_TZ_NS = 42;
 
     // duckdb_result_type
     public static final int RESULT_CHANGED_ROWS = 1, RESULT_NOTHING = 2, RESULT_QUERY = 3;

@@ -162,9 +162,11 @@ public enum SqlFn {
     ROUND_HALF_UP,
     /** ROUND_RAW(x[, places]): the database's OWN ROUND over the arguments as given (the edition program's step
      *  5, 2026-11-26): every relational dialect writes it as its plain ROUND, whatever that database's ROUND does with
-     *  a value exactly halfway (away from zero on DuckDB and H2). It is not {@link #ROUND}, Pure's half to even on
-     *  every database, nor {@link #ROUND_HALF_UP}, half away from zero on every database. Written by one of the
-     *  lowering of legend-engine's {@code roundOfTheDatabase} (a named rule until L4), which its edition alone writes. */
+     *  a value exactly halfway (away from zero on DuckDB and H2); DuckDB's, of a double to places, as DuckDB 1
+     *  rounds, legend-engine's pin (DuckDB 1.3; {@code DuckDb.roundAsDuckDbOne}). It is not {@link #ROUND}, Pure's
+     *  half to even on every database, nor {@link #ROUND_HALF_UP}, half away from zero on every database. Written by
+     *  one of the lowering of legend-engine's {@code roundOfTheDatabase} (a named rule until L4), which its edition
+     *  alone writes. */
     ROUND_RAW,
     /** DECIMAL_RAW(x): the database's OWN cast of a value to its DECIMAL with no precision written (the edition
      *  program's step 5, 2026-11-26): whatever precision and scale that database gives a bare DECIMAL -- three

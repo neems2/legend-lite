@@ -1436,8 +1436,8 @@ Database types planned with it: DuckDB.
 | `PARSE_DATE` | emulated | `castAs: TIMESTAMP` |  | 4 |
 | `LIST_REVERSE` | spelled | `list_reverse` | `via DuckDb.listCall` | 4 |
 | `TYPEOF` | spelled | `typeof` | `via DuckDb.listCall` | 0 |
-| `ROUND_HALF_UP` | spelled | `ROUND` |  | 1 |
-| `ROUND_RAW` | emulated | `asGiven: ROUND, DECIMAL` |  | 0 |
+| `ROUND_HALF_UP` | emulated | `roundAsDuckDbOne` |  | 1 |
+| `ROUND_RAW` | emulated | `roundAsDuckDbOne` |  | 0 |
 | `DECIMAL_RAW` | emulated | `asGiven: ROUND, DECIMAL` |  | 0 |
 | `ERROR` | emulated | `raiseEnvelope: error` |  | 70 |
 | `TO_VARIANT` | emulated | `variantConstruct` |  | 8 |

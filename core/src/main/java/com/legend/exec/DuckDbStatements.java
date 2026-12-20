@@ -53,9 +53,10 @@ final class DuckDbStatements implements Statements {
     }
 
     /** A failed statement's error, a token it raised read through {@code sites} (DuckDB holds no raise in its session:
-     *  its errors carry their text), the turn rolled back first where one is open. */
+     *  its errors carry their text), the turn rolled back first where one is open. DuckDB's own failure is its words
+     *  without its quotation of the statement ({@link DuckException#words}), which is the plan's SQL. */
     private com.legend.error.DataError failed(DuckException e, List<ExecutionPlan.Site> sites) {
-        return turned(RaisedErrors.dataError(String.valueOf(e.getMessage()), e, sites));
+        return turned(RaisedErrors.dataError(e.words(), e, sites));
     }
 
     private com.legend.error.DataError failed(DuckException e) {
@@ -473,6 +474,13 @@ final class DuckDbStatements implements Statements {
             if (how == Send.DESCRIBE) {
                 List<Reported> out = new ArrayList<>();
                 for (DuckResult.Column column : st.columns()) {
+                    if (column.type().id() == com.legend.duckdb.Duck.INVALID) {
+                        // DuckDB 2 types a PIVOT's columns only when it runs it (2.0.1, measured 2026-12-20: prepared,
+                        // a PIVOT answers one column of no type; 1.5 ran its keys while preparing it)
+                        throw new com.legend.error.NotImplementedException("DuckDB names this statement's columns"
+                                + " only when it runs it (a PIVOT's, since DuckDB 2): read them by running it"
+                                + " (Statements.columns), not by describing it");
+                    }
                     out.add(DuckDbDecode.reported(column));
                 }
                 return (T) out;

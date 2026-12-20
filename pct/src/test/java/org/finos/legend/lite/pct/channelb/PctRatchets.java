@@ -55,6 +55,13 @@ import java.util.LinkedHashMap;
  * 13202039, grammar 7380073 -> 7382144, relation 21320823 -> 21321012, standard 12165164 -> 12165264, unclassified
  * 1502506 -> 1502601. Statements and discovery unchanged. Put to the user with the PR's two lean-SQL baselines, which
  * rise for the same reason; the user's word: "Yes on duckdb pin size" (the user, 2026-12-20).</li>
+ * <li>2026-12-20, #405, D28's follow-up (core's DuckDB moved to 2.0.1): DuckDB's dialect writes Pure's
+ * divide-with-scale ({@code ROUND_HALF_UP}) of a double to places as DuckDB 1 rounded it, {@code (ROUND(x * POWER(10,
+ * s)) / POWER(10, s))}, where it wrote {@code ROUND(x, s)}: DuckDB 2 rounds the double's exact value, and
+ * {@code -3.1415d->divide(0.1d, 2)} answered -31.41 for Pure's -31.42 (PCT's testDecimalDivide;
+ * {@code DuckDb.roundAsDuckDbOne}). 29 characters more a call. {@code judge.chars}: grammar 364979 -> 365008 (+29);
+ * {@code judge.plan} by the same amount, 7382144 -> 7382173. Statements and discovery unchanged. Put to the user with
+ * the PR's two lean-SQL baselines, which rise for the same reason; pending the user's word.</li>
  * </ul>
  *
  * <pre>
