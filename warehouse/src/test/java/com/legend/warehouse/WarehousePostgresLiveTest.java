@@ -115,7 +115,17 @@ class WarehousePostgresLiveTest {
         assertFailed(alice, "SELECT * FROM duckdb_tables()", ErrorCode.SQL_BIND, "duckdb_tables");
         // grants are managed from a DuckDB catalog
         assertFailed(alice, "GRANT USAGE ON CATALOG pg TO dave", ErrorCode.BAD_REQUEST, "managed from a DuckDB catalog");
-        assertFailed(alice, "CREATE TABLE wh_t (a int)", ErrorCode.SQL_BIND, "must be a SELECT");
+        // DuckDB 2.0.1's postgres extension runs a statement that answers no columns (1.5.5's refused it as it bound:
+        // "No fields returned by query [...] the query must be a SELECT statement"), in the attach's READ ONLY
+        // transaction: Postgres refuses the write, and a setting ends with the statement (the extension's DISCARD ALL
+        // as the connection goes back to its pool; measured on Postgres 16, 2026-12-20)
+        assertFailed(alice, "CREATE TABLE wh_t (a int)", ErrorCode.SQL_EXECUTE, "read-only transaction");
+        String searchPath = "SELECT current_setting('search_path') AS p";
+        String before = str(rowsOn(server, carol, done(runOn(server, carol,
+                new StatementRequest(searchPath, "pg", 60_000, 30_000, 100)))).get(0).get(0));
+        done(runOn(server, carol, new StatementRequest("SET search_path = wh_nowhere", "pg", 60_000, 30_000, 100)));
+        assertEquals(before, str(rowsOn(server, carol, done(runOn(server, carol,
+                new StatementRequest(searchPath, "pg", 60_000, 30_000, 100)))).get(0).get(0)));
         // a line comment at the end does not swallow DuckDB's closing parenthesis
         assertEquals("1", str(rowsOn(server, carol, done(runOn(server, carol,
                 new StatementRequest("SELECT 1::int8 AS a -- the end", "pg", 60_000, 30_000, 100)))).get(0).get(0)));

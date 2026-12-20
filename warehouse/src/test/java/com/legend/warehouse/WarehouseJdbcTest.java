@@ -179,7 +179,7 @@ class WarehouseJdbcTest {
                 SELECT ['ok'::mood, NULL] a, ['00000000-0000-0000-0000-000000000042'::UUID] b, [1] c,
                        [2] d, [170141183460469231731687303715884105727::HUGEINT] e, ['\\x41\\x00'::BLOB] f,
                        [TIMESTAMPTZ '2024-01-02 03:04:05+00'] g, [-0.0::DOUBLE, 'nan'::DOUBLE] h,
-                       {'firstName': 1, 'a b': 'x', 'select': [1.25::DECIMAL(5,2)]} i, MAP {'k': {'x': NULL::INTEGER}} j,
+                       {'firstName': 1, 'a b': 'x', 'select': [1.25::DECIMAL(5,2)]} i, MAP {'k': {'x': NULL}} j,
                        [[TIME '01:02:03', NULL]] k, {'e': 'ok'::mood, 'u': 18446744073709551615::UBIGINT} l,
                        [TIMESTAMP_NS '2024-01-02 03:04:05.123456789', NULL] m, [DATE '0044-03-15 (BC)'] n""");
     }
@@ -409,10 +409,7 @@ class WarehouseJdbcTest {
 
     @Test
     void eachSetterBindsItsValueThroughTheWarehouse() throws SQLException {
-        // a null bound where nothing types it is DuckDB 2's NULL type, which the API does not carry
-        // (WarehouseServerTest.aStatementRefusedForAnUnsupportedTypeSaysWhich): i and n say theirs
-        String sql = "SELECT ? a, ? b, ? c, ? d, ? e, ? f, ? g, ? h, CAST(? AS VARCHAR) i, ? j, ? k, ? l, ? m,"
-                + " CAST(? AS INTEGER) n";
+        String sql = "SELECT ? a, ? b, ? c, ? d, ? e, ? f, ? g, ? h, ? i, ? j, ? k, ? l, ? m, ? n";
         try (java.sql.PreparedStatement p = remote.prepareStatement(sql)) {
             p.setString(1, "it's");
             p.setLong(2, Long.MAX_VALUE);

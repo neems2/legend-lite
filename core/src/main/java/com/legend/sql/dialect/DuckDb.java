@@ -230,10 +230,11 @@ public class DuckDb extends AnsiSqlRenderer {
      * two LEFT joins, each kept by an EXISTS, then comparing the two sides, losing rows (the Cypher lanes'
      * variable-length paths, measured 2026-12-20; {@code DuckDbSessionSetupTest} holds the smallest such query). A
      * DuckDB bug, set aside as the user ruled ("Use the flag for cypher since that is a bug", 2026-12-20;
-     * docs/designs/2026-12-20-duckdb-2.md). It is a database's own setting (DuckDB scopes it GLOBAL, as its
-     * TimeZone), and it is here, in the plan's session, because every host that runs lite's SQL on DuckDB runs this
-     * list: the server, Python's Frames and the browser's tab, which has no other way to set it. It goes when DuckDB
-     * answers that query right with the optimizer on. */
+     * docs/designs/2026-12-20-duckdb-2.md). DuckDB holds it for the whole database (its scope is GLOBAL; the time zone's
+     * is LOCAL, a connection's own), so this statement turns the optimizer off for every connection of the database it
+     * runs on, and it stays off after the session ends. It is here, in the plan's session, because every host that
+     * runs lite's SQL on DuckDB runs this list: the server, Python's Frames and the browser's tab, which has no other
+     * way to set it. It goes when DuckDB answers that query right with the optimizer on. */
     @Override
     public java.util.List<String> sessionSetup() {
         return java.util.List.of("SET TimeZone='UTC'", "SET disabled_optimizers='projection_pullup'");

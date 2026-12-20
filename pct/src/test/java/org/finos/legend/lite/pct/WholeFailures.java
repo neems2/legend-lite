@@ -52,7 +52,7 @@ public final class WholeFailures {
      *  is a newline, or channel B's flattened one ({@code ⏎}). */
     public static String pinned(String message) {
         return message.strip().replaceAll("(?s); SQL statement:.*?\\[(\\d+-\\d+)]", "; SQL statement: <lite's SQL> [$1]")
-                .replaceAll(DUCKDB_QUOTATION, " <DuckDB's quotation of lite's SQL>")
+                .replaceAll(A_QUOTED_LINE, " <DuckDB's quotation of lite's SQL>")
                 .replaceAll("@_[0-9a-z]+", "@_")
                 .replaceAll("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", "<id>")
                 .replaceAll("[ \\t]*(\\r\\n|\\r|\\n)[ \\t]*", "<NL>")
@@ -61,7 +61,7 @@ public final class WholeFailures {
 
     /** DuckDB's quotation of a statement's line: a blank line, {@code LINE n: } and the line, then carets under the
      *  token on the next ({@code QueryErrorContext::Format}); each break a newline or channel B's {@code ⏎}. */
-    private static final String DUCKDB_QUOTATION =
+    private static final String A_QUOTED_LINE =
             "(?:[ \\t]*(?:\\r\\n|\\r|\\n|⏎)[ \\t]*){2,}LINE \\d+: [^\\r\\n⏎]*[ \\t]*(?:\\r\\n|\\r|\\n|⏎)[ \\t]*\\^+";
 
     /** The lane this run is: the database's name and channel A's harness door's suffix ({@code Harness.PCT_CASES}, the

@@ -418,10 +418,21 @@ class WarehouseServerTest {
                 "SELECT union_value(k := 1) AS u"))).error();
         assertEquals(ErrorCode.UNSUPPORTED_TYPE, e.code());
         assertTrue(e.message().contains("'u'") && e.message().contains("UNION"), e.message());
-        // nor is DuckDB 2's type of a bare NULL (DuckDB 1.5 typed one INTEGER), named as DuckDB's driver names it
-        ApiError n = ((SqlApiBinding.Failed) run(t, StatementRequest.of("SELECT NULL AS n"))).error();
-        assertEquals(ErrorCode.UNSUPPORTED_TYPE, n.code());
-        assertEquals("column 'n' has type \"NULL\", which the API does not carry yet", n.message());
+    }
+
+    @Test
+    void aBareNullIsCarriedWithDuckDbTwosTypeForIt() throws Exception {
+        // DuckDB 2 types a bare NULL "NULL" (DuckDB 1.5 typed one INTEGER): carried as DuckDB's driver carries it, by
+        // its name, every value null, alone and nested (Arrow's Null in an Arrow chunk: WarehouseArrowTest)
+        String t = login("alice", "alice-pw");
+        SqlApiBinding.Done done = (SqlApiBinding.Done) run(t, StatementRequest.of(
+                "SELECT NULL AS n, [NULL] AS l, {'a': NULL} AS s FROM range(2)"));
+        assertEquals(List.of("\"NULL\"", "\"NULL\"[]", "STRUCT(a \"NULL\")"),
+                done.status().result().columns().stream().map(SqlApi.Column::type).toList());
+        List<List<Json.Node>> rows = rows(t, done);
+        assertEquals(2, rows.size());
+        assertEquals("[null,{\"value\":[null],\"text\":\"[NULL]\"},{\"value\":{\"a\":null},\"text\":\"{'a': NULL}\"}]",
+                Json.toCompact(new Json.Arr(rows.get(1))));
     }
 
     @Test

@@ -22,7 +22,12 @@ import java.util.regex.Pattern;
  * Postgres LOGIN ROLE IN THE DSN IS THE DATA SECURITY BOUNDARY: every user of the catalog reads what that
  * role may read. Give it SELECT on what the catalog should show and nothing else; the READ_ONLY attach
  * (DuckDB opens each query in a READ ONLY transaction) and the prepared statement (one statement only)
- * are a second wall, not the first.
+ * are a second wall, not the first. Since DuckDB 2.0.1 the extension also runs a statement that answers
+ * no columns ({@code SET}, {@code DO}, a write: one row, {@code rowcount} -1), where 1.5.5's refused it as
+ * it bound; in that READ ONLY transaction, so Postgres refuses a write, and the extension's
+ * {@code DISCARD ALL} as the connection goes back to its pool ends a setting with its statement (measured
+ * on Postgres 16, 2026-12-20). Nothing it runs could not run in a SELECT ({@code set_config},
+ * {@code pg_notify}).
  *
  * <p>CANCEL: DuckDB's interrupt does not reach Postgres (measured: the query runs to completion). Each
  * statement leads with a comment {@code /* wh:<statementId> *}{@code /}; a cancel or a timeout cancels
