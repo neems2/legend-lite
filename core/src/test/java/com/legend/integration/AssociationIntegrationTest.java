@@ -489,6 +489,16 @@ class AssociationIntegrationTest {
         }
 
         @Test
+        @DisplayName("First before a to-many project counts people, not their addresses")
+        void testFirstThenToManyProject() {
+            // first() is a cut of one object: Alice by name, both her addresses
+            var r = exec(fullModel(),
+                "test::Person.all()->sortBy(p|$p.name)->first()->project(~[name:x|$x.name, city:x|$x.addresses.city])");
+            assertEquals(List.of("Alice", "Alice"), colStr(r, 0));
+            assertEquals(Set.of("NYC", "LA"), new HashSet<>(colStr(r, 1)));
+        }
+
+        @Test
         @DisplayName("An instance compared as a value is refused as that, never as an unmapped property")
         void testInstanceComparedIsRefusedByName() {
             // $a.person.firm is a Firm: comparing it whole needs instance

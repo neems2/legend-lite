@@ -3,10 +3,12 @@
 
 package com.legend.resolver;
 
+import com.legend.base.Nullable;
 import com.legend.compiler.element.ModelContext;
 import com.legend.compiler.spec.typed.TypedDistinct;
 import com.legend.compiler.spec.typed.TypedDrop;
 import com.legend.compiler.spec.typed.TypedJoin;
+import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedLimit;
 import com.legend.compiler.spec.typed.TypedProject;
 import com.legend.compiler.spec.typed.TypedSlice;
@@ -38,7 +40,8 @@ import java.util.Set;
  * a to-many crossing keeps its engine row semantics, one row per matching
  * element). The rows keep the order asked for: the outermost sort is
  * re-applied above the moved joins, since a join does not keep its input's
- * order.
+ * order. Only the OUTERMOST sort is re-applied: rows that tie on its key
+ * may lose an inner sort's order ({@code sortBy(a)->take(n)->sortBy(b)}).
  *
  * <p>Only when it changes an answer: a positional cut in the chain, a
  * projected column of many values, and a to-many hop among the joins it
@@ -140,15 +143,14 @@ final class CutBeforeFanOut {
      *  chain's outermost sort, {@code order} (its key {@code key}, substituted), since a join does not keep its input's
      *  order; none when the chain has no sort. */
     static TypedSpec overTheCut(TypedSpec joined, int moved, TypedSpec cut, TypedSpec cutRows,
-            @com.legend.base.Nullable TypedSortBy order,
-            com.legend.compiler.spec.typed.@com.legend.base.Nullable TypedLambda key) {
+            @Nullable TypedSortBy order, @Nullable TypedLambda key) {
         TypedSpec out = rebase(joined, moved, cut, cutRows);
         return order == null || key == null ? out
                 : new TypedSortBy(out, key, order.ascending(), order.keyAlias(), out.info());
     }
 
     /** The sort that orders the chain's rows: its outermost. */
-    static @com.legend.base.Nullable TypedSortBy outermostSort(
+    static @Nullable TypedSortBy outermostSort(
             List<TypedSpec> ops) {
         for (TypedSpec op : ops) {   // ops run outermost first
             if (op instanceof TypedSortBy sb) {
@@ -171,13 +173,22 @@ final class CutBeforeFanOut {
         });
     }
 
-    /** The chain's last hop is a property of many values. */
+    /** The chain's last hop is a property of many values. Every chain a join
+     * is registered under is a class-typed navigation already resolved, so a
+     * hop that does not resolve here is a resolver bug, never "not to-many". */
     private static boolean isToManyHop(ModelContext ctx, ClassSource cs,
             List<String> chain) {
+        String hop = chain.get(chain.size() - 1);
         String owner = CastNav.classAtHop(ctx, cs, chain, chain.size() - 1);
-        return owner != null && ctx.findProperty(owner,
-                SyntheticHeads.realHead(chain.get(chain.size() - 1)))
-                .map(pr -> pr.multiplicity().isMany()).orElse(false);
+        if (owner == null) {
+            throw new IllegalStateException("resolver bug: the joined chain "
+                    + String.join(".", chain) + " has no class at its hop '"
+                    + hop + "' (from " + cs.classFqn() + ")");
+        }
+        return ctx.findProperty(owner, SyntheticHeads.realHead(hop))
+                .orElseThrow(() -> new IllegalStateException("resolver bug: the"
+                        + " joined hop '" + hop + "' is no property of " + owner))
+                .multiplicity().isMany();
     }
 
     /** A join's target carries a to-many navigation INSIDE it (a hop's own
@@ -187,10 +198,10 @@ final class CutBeforeFanOut {
             Map<String, Substitution.SubNav> subNavs) {
         for (var e : subNavs.entrySet()) {
             var pr = ctx.findProperty(classFqn,
-                    SyntheticHeads.realHead(e.getKey())).orElse(null);
-            if (pr == null) {
-                continue;
-            }
+                    SyntheticHeads.realHead(e.getKey())).orElseThrow(() ->
+                            new IllegalStateException("resolver bug: the joined"
+                                    + " target's navigation '" + e.getKey()
+                                    + "' is no property of " + classFqn));
             if (pr.multiplicity().isMany()
                     || (pr.type() instanceof com.legend.compiler.element.type
                             .Type.ClassType ct
