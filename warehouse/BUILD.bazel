@@ -216,6 +216,8 @@ junit_test(
     name = "tests",
     memory_mb = 768,
     size = "medium",
+    # PROBE (never merged): the M7 probe runs the suite in fifteen JVMs of its own
+    timeout = "eternal",
     data = [
         ":arrow_matches_json",
         ":arrow_matches_json_executable",
