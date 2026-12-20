@@ -12,7 +12,8 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 /**
- * PROBE (never merged): Windows' warehouse crash (M7), round 2. Round 1 found the second chance's exception flags 0x89:
+ * PROBE (never merged): Windows' warehouse crash (M7), round 4: every access violation inside a thread's own
+ * stack logged (who touched below the guard page), and at the crash every thread's stack regions. Round 2: Round 1 found the second chance's exception flags 0x89:
  * EXCEPTION_STACK_INVALID, the dispatcher finding the stack pointer below the TEB's StackLimit. This round logs, at
  * every C++ throw and guard page, the thread's stack pointer against its TEB limits, and at the crash the pages
  * between; then the crash without each earlier class, and the suite with the JIT off, C1 alone and bigger stacks.
@@ -28,9 +29,11 @@ class M7WarehouseProbeTest {
             "--exclude-classname=.*\\.WarehousePostgresLiveTest", "--exclude-classname=.*\\.M7WarehouseProbe.*");
     static final String LIMITS = ".printf \\\"tid=%x rsp=%p limit=%p base=%p dealloc=%p guarantee=%x\\\\n\\\", @$tid,"
             + " @rsp, poi(@$teb+0x10), poi(@$teb+0x8), poi(@$teb+0x1478), dwo(@$teb+0x1748)";
-    static final String DUMP = ".echo M7 DUMP; .lastevent; r; " + LIMITS + "; !vprot @rsp; !vprot poi(@$teb+0x10);"
-            + " !vprot poi(@$teb+0x10)-0x1000; !vprot poi(@$teb+0x10)-0x2000; !vprot poi(@$teb+0x10)-0x3000;"
-            + " !vprot poi(@$teb+0x10)-0x4000; !vprot poi(@$teb+0x1478); !teb; kn 60; .exr -1; q";
+    static final String DUMP = ".echo M7 DUMP; .lastevent; r; " + LIMITS + "; !address -f:Stack; kn 60; .exr -1; q";
+    /** An access violation inside the faulting thread's own stack: logged with the instruction and the frames. */
+    static final String STACK_AV = "sxe -c \".if ((@$exr_param1 >= poi(@$teb+0x1478)) & (@$exr_param1 < poi(@$teb+0x8)))"
+            + " { .echo M7 STACKAV; " + LIMITS + "; .printf \\\"addr=%p rip=%p\\\\n\\\", @$exr_param1, @rip;"
+            + " u @rip L1; kn 14 }; gn\" av";
 
     @Test
     void probe() throws Exception {
@@ -55,7 +58,7 @@ class M7WarehouseProbeTest {
             String eh = "sxd -c2 \"" + DUMP + "\" eh";
             Files.writeString(script, String.join("\n",
                     ".symfix",
-                    "sxi av", "sxi ii", "sxi dz", "sxe -c \"gh\" ch",
+                    STACK_AV, "sxi ii", "sxi dz", "sxe -c \"gh\" ch",
                     "sxe -c \".echo M7 GP; " + LIMITS + "; .printf \\\"addr=%p\\\\n\\\", @$exr_param1; kn 10; gn\" gp",
                     "sxe -c \".echo M7 SOV; " + LIMITS + "; kn 10; gn\" sov",
                     eh,
@@ -131,6 +134,26 @@ class M7WarehouseProbeTest {
             }
         }
         s.append("   last start: ").append(lastStart).append("\n   M7 EH lines: ").append(ehs).append('\n');
+        // every stack access violation, with the test running when it came (the first 80)
+        String during = null;
+        int avs = 0;
+        for (int i = 0; i < lines.size(); i++) {
+            String l = lines.get(i);
+            if (l.contains("[probe]") && l.contains(" start ")) {
+                during = l;
+            }
+            if (l.contains("M7 STACKAV")) {
+                avs++;
+                if (avs <= 80) {
+                    s.append("   AV#").append(avs).append(" during ").append(during).append('\n');
+                    for (String a : lines.subList(i + 1, Math.min(lines.size(), i + 24))) {
+                        if (a.contains("M7 STACKAV") || a.contains("[probe]")) break;
+                        s.append("   av| ").append(a).append('\n');
+                    }
+                }
+            }
+        }
+        s.append("   M7 STACKAV count: ").append(avs).append('\n');
         if (whole) {
             // from the crashing test's start (or 300 lines back) to the end
             int from = Math.max(0, lines.size() - 300);
@@ -139,7 +162,7 @@ class M7WarehouseProbeTest {
                     from = Math.max(0, i - 5);
                 }
             }
-            for (String l : lines.subList(from, Math.min(lines.size(), from + 900))) {
+            for (String l : lines.subList(from, Math.min(lines.size(), from + 4000))) {
                 s.append("   | ").append(l).append('\n');
             }
         } else {
