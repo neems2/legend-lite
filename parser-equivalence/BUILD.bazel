@@ -281,6 +281,9 @@ _LEDGERS = [
     "own-corpus-protocol-diffs",
     "parser-surface-exclusions",
     "protocol-roster",
+    # legend-pure compile parity's known differences (PureCompileParityTest, 2026-12-21): legend-pure's compile tests
+    # asked of lite's legend-pure edition
+    "pure-compile-parity-ledger",
     "refusal-allowlist",
     "version-skew-claims",
 ]
@@ -288,6 +291,7 @@ _LEDGERS = [
 _FILE_DATA = ["//docs:%s.tsv" % l for l in _LEDGERS] + [
     "src/test/resources/corpus-manifest.tsv",
     "src/test/resources/engine-grammar-fixtures.jsonl",
+    "src/test/resources/pure-compile-fixtures.jsonl",
 ]
 
 # the oracle pins (RefereePins, through ProgramPaths): a test's by its runfiles path, an action's by its exec path
@@ -297,6 +301,7 @@ _PINS_ACTION_FLAG = "-Doracle.pins=$(execpath //tools:oracle-pins.env)"
 
 _FILE_FLAGS = [_PINS_TEST_FLAG] + ["-Dledger.%s.rlocation=$(rlocationpath //docs:%s.tsv)" % (l, l) for l in _LEDGERS] + [
     "-Dpe.engine.fixtures.rlocation=$(rlocationpath src/test/resources/engine-grammar-fixtures.jsonl)",
+    "-Dpe.pure.fixtures.rlocation=$(rlocationpath src/test/resources/pure-compile-fixtures.jsonl)",
 ]
 
 
