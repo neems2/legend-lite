@@ -1,0 +1,53 @@
+###Pure
+// legend-engine 4.145.0: an M2M property mapping assigns a Number to an Integer property.
+// Compile: accepted (ClassMappingThirdPassBuilder.checkPureMappingCompatibility allows a supertype).
+// Run: the service test errors for ANY data, even x = 3: the generated plan's Java does not compile:
+//   "incompatible types: java.lang.Number cannot be converted to long  result.setN(src.getX());"
+// legend-pure 5.99.0 refuses the same mapping at compile: "Type Error: 'Number' not a subtype of 'Integer'".
+Class t::S { x: Number[1]; }
+Class t::A { n: Integer[1]; }
+
+###Mapping
+Mapping t::M
+(
+   *t::A: Pure
+   {
+      ~src t::S
+      n: $src.x
+   }
+)
+
+###Connection
+JsonModelConnection t::JsonConn
+{
+   class: t::S;
+   url: 'data:application/json,{"x":3}';
+}
+
+###Runtime
+Runtime t::RT
+{ mappings: [ t::M ]; connections: [ ModelStore: [ json: t::JsonConn ] ]; }
+
+###Service
+Service t::Svc
+{
+   pattern: '/t/primitive-narrowing';
+   documentation: 'A Number source value into an Integer property: compiles, never runs.';
+   execution: Single
+   {
+      query: |t::A.all()->graphFetch(#{ t::A { n } }#)->serialize(#{ t::A { n } }#);
+      mapping: t::M;
+      runtime: t::RT;
+   }
+   testSuites:
+   [
+      whole:
+      {
+         data: [ connections: [ json: ExternalFormat #{ contentType: 'application/json'; data: '{"x":3}'; }# ] ]
+         tests:
+         [
+            t1: { asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '{"n":3}'; }#; }# ] }
+         ]
+      }
+   ]
+}

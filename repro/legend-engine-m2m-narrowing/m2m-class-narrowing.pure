@@ -1,0 +1,61 @@
+###Pure
+// legend-engine 4.145.0: an M2M property mapping hands a value of a superclass (SrcP) to the set of a
+// subclass (SrcE, the source of t::E's mapping).
+// Compile: accepted (ClassMappingThirdPassBuilder.checkPureMappingCompatibility allows a supertype).
+// Run: no error; the result is {"e": null}, though e is declared [1] (required).
+// legend-pure 5.99.0 refuses the same mapping at compile: "Type Error: 't::SrcE' is not 't::SrcP'".
+Class t::SrcP { name: String[1]; }
+Class t::SrcE extends t::SrcP { id: Integer[1]; }
+Class t::Src { p: t::SrcP[1]; }
+Class t::E { id: Integer[1]; }
+Class t::T { e: t::E[1]; }
+
+###Mapping
+Mapping t::M
+(
+   *t::T: Pure
+   {
+      ~src t::Src
+      e: $src.p
+   }
+   *t::E: Pure
+   {
+      ~src t::SrcE
+      id: $src.id
+   }
+)
+
+###Connection
+JsonModelConnection t::JsonConn
+{
+   class: t::Src;
+   url: 'data:application/json,{"p":{"name":"a"}}';
+}
+
+###Runtime
+Runtime t::RT
+{ mappings: [ t::M ]; connections: [ ModelStore: [ json: t::JsonConn ] ]; }
+
+###Service
+Service t::Svc
+{
+   pattern: '/t/class-narrowing';
+   documentation: 'A superclass value handed to a subclass mapping: compiles, then a required property comes back null.';
+   execution: Single
+   {
+      query: |t::T.all()->graphFetch(#{ t::T { e { id } } }#)->serialize(#{ t::T { e { id } } }#);
+      mapping: t::M;
+      runtime: t::RT;
+   }
+   testSuites:
+   [
+      s:
+      {
+         data: [ connections: [ json: ExternalFormat #{ contentType: 'application/json'; data: '{"p":{"name":"a"}}'; }# ] ]
+         tests:
+         [
+            t1: { asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '{"e":{"id":1}}'; }#; }# ] }
+         ]
+      }
+   ]
+}
