@@ -137,10 +137,14 @@ one shared database, its transaction rolled back as it is given back, and a dead
    routes differ past the sixth. `//core:snowflake_adbc_test` on the account with v1.17.0 (macOS arm64, 2026-12-20, at
    `e0ec3c4741`): its 11 tests green. A guard in Snowflake's dialect was built and withdrawn the same day (`e1a6a54019` to
    `403ab3d5b8`): lite's SQL does not change for a driver's limit.
-3. **A Decimal parameter: refused by name, the driver's to mend.** No cast in the plan keeps it: the plan does not know a
-   parameter's scale, and `DECFLOAT`, which takes any, answers `1.50` as `1.5` and comes back as a struct no slot reads
-   (measured). A text bound to a bare marker changes the value's type. The driver's 1.11.0 (`binding.go`) has no case for
-   a decimal; its v1.17.0 has one, by its source, not tried: the route's refusal may go.
+3. **A Decimal parameter: refused by name, the driver's to mend.** Its v1.17.0 takes one, and binds it as a text
+   (`binding.go`, a `sql.NullString`), where JDBC's driver binds a number. Measured on the account (2026-12-20, twelve
+   statements over six values, to 38 digits): beside a number (a column, a constant, `COALESCE`, a `CASE`) the server
+   reads the text exactly and both drivers answer alike. With none beside it they differ: `?` alone is a `VARCHAR`, and
+   `? + ?` is a Float's sum, `2.46913578024691e+19` where JDBC's is `24691357802469135780.246913578024691356`. The route
+   is given a value and not where it stands, so it can bind none. Bound as a Float, one loses its digits everywhere. No
+   cast in the plan keeps it: the plan does not know a parameter's scale, and `DECFLOAT`, which takes any, comes back as a
+   struct no slot reads (measured). What mends it is the driver binding one as `FIXED` with its text, as JDBC's does.
 4. **A time of a scale other than 0, 3, 6 or 9: refused by name, the driver's to mend.** Its unit is the scale divided by
    three, its count left unscaled (`adbc-drivers/snowflake#255`, open), and a `TIME(5)` fails in the driver itself. The
    route refuses each such cell by the scale Snowflake writes in the field's metadata (`scale`). **A date-time of any

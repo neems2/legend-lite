@@ -142,7 +142,8 @@ final class SnowflakeAdbcTest {
 
         /** It binds a Boolean, an integer, a float and a text alone; a date is a text already, by the plan. Every null
          *  is a text's, as today's JDBC session sends one: a whole number's null, where Snowflake answers from the cached
-         *  answer of a JDBC session, loses the row without a word. */
+         *  answer of a JDBC session, loses the row without a word. A Decimal it binds as a text (v1.17.0), where JDBC's
+         *  driver binds a number: exact beside a number, a Float's sum beside another such text, so none is bound. */
         @Override
         public ArrowValue bound(ArrowValue value) {
             return switch (value) {
@@ -150,6 +151,8 @@ final class SnowflakeAdbcTest {
                 case ArrowValue.One one when one.value() == null -> new ArrowValue.One(ArrowValue.Type.TEXT, null);
                 case ArrowValue.One one when one.type() == ArrowValue.Type.TEXT || one.type() == ArrowValue.Type.INT64
                         || one.type() == ArrowValue.Type.FLOAT64 || one.type() == ArrowValue.Type.BOOLEAN -> one;
+                case ArrowValue.One one when one.type() == ArrowValue.Type.DECIMAL -> throw new NotImplementedException(
+                        "a DECIMAL parameter: Snowflake's ADBC driver binds one as a text, not as a number");
                 case ArrowValue.One one -> throw unbound(one.type().toString());
                 case ArrowValue.Many many -> throw unbound("list of " + many.element());
             };
@@ -491,7 +494,7 @@ final class SnowflakeAdbcTest {
                 }
                 assertEquals(answered.get(0), answered.get(1), b.sql());
             }
-            assertEquals("a DECIMAL parameter: Snowflake's ADBC driver binds none",
+            assertEquals("a DECIMAL parameter: Snowflake's ADBC driver binds one as a text, not as a number",
                     assertThrows(NotImplementedException.class, () -> {
                         try (var run = com.legend.base.RunScope.enter()) {
                             adbc.statements().query(PlannedSql.fromPlan("SELECT ?::VARCHAR"), List.of(plain),
