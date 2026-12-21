@@ -4234,17 +4234,23 @@ junit_test(
 junit_test(
     name = "pricing_spike_lr_test",
     memory_mb = 4096,
-    size = "large",
+    size = "enormous",
+    env_inherit = ["LEGENDLITE_PCT_CLOUD_PROPERTIES"],
     jvm_flags = [
         "-Dspike.dir=core/src/test/resources/pricing-spike",
         "-Dembedded.postgres.root=$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
+        "--add-opens=java.base/java.nio=ALL-UNNAMED",
     ],
     data = glob(["src/test/resources/pricing-spike/*.txt", "src/test/resources/pricing-spike/*.sql"]) + [
         "@embedded_postgres//:pg/PG_ROOT",
         "@embedded_postgres//:postgres",
     ],
     select = ["--select-class=com.legend.integration.PricingSpikeLrTest"],
-    runtime_deps = [":drivers"],
+    runtime_deps = [
+        ":drivers",
+        "@databricks_jdbc//jar",
+        "@snowflake_jdbc//jar",
+    ],
     srcs = ["src/test/java/com/legend/integration/PricingSpikeLrTest.java"],
     deps = _TS_EWMA_FORMS_DEPS,
 )
