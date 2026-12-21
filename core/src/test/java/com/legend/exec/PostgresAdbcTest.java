@@ -545,7 +545,7 @@ final class PostgresAdbcTest {
         String own = "SELECT pg_backend_pid() || ' ' || current_setting('transaction_isolation')";
         List<String> lent = new ArrayList<>();
         for (ExecutionPlan.Keyed.Snapshot asked : List.of(ExecutionPlan.Keyed.Snapshot.TRANSACTION,
-                ExecutionPlan.Keyed.Snapshot.REPEATABLE_READ, ExecutionPlan.Keyed.Snapshot.NONE)) {
+                ExecutionPlan.Keyed.Snapshot.REPEATABLE_READ)) {
             try (Sessions.Session s = Sessions.pooled(serializable, ADBC, OPENING); var run = com.legend.base.RunScope.enter()) {
                 Statements st = s.statements();
                 st.check(TARGET);
@@ -555,8 +555,28 @@ final class PostgresAdbcTest {
         }
         assertTrue(lent.get(0).endsWith(" serializable"), lent.toString());
         assertEquals(lent.get(0), lent.get(1), "a transaction at its server's own level leaves it as it was");
-        assertTrue(lent.get(2).endsWith(" serializable"), lent.toString());
-        assertNotEquals(lent.get(1), lent.get(2), "another connection, the level having been set on the one before");
+        // the next one, just opened, and a snapshot the first thing sent on it: at its level, and undone when its work fails
+        // (DuckDB's driver begins no transaction there: the design page)
+        Error planted = new Error("the work's own");
+        try (Sessions.Session s = Sessions.pooled(serializable, ADBC, OPENING); var run = com.legend.base.RunScope.enter()) {
+            Statements st = s.statements();
+            st.check(TARGET);
+            assertEquals(planted, assertThrows(Error.class,
+                    () -> st.inSnapshot(ExecutionPlan.Keyed.Snapshot.REPEATABLE_READ, () -> {
+                        lent.add(alone(st, own));
+                        assertEquals("set", alone(st, "SELECT set_config('lite.first', 'set', false)"));
+                        throw planted;
+                    })));
+            assertEquals("", alone(st, "SELECT coalesce(current_setting('lite.first', true), '')"), "rolled back");
+        }
+        assertTrue(lent.get(2).endsWith(" repeatable read"), lent.toString());
+        assertNotEquals(lent.get(1).split(" ")[0], lent.get(2).split(" ")[0],
+                "another connection, the level having been set on the one before");
+        try (Sessions.Session s = Sessions.pooled(serializable, ADBC, OPENING)) {
+            lent.add(one(s, own));
+        }
+        assertTrue(lent.get(3).endsWith(" serializable"), lent.toString());
+        assertNotEquals(lent.get(2).split(" ")[0], lent.get(3).split(" ")[0], "nor is one whose snapshot failed");
     }
 
     /** The one cell {@code sql} answers, in the run that asks. */

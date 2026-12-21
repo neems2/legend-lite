@@ -81,7 +81,8 @@ one shared database, its transaction rolled back as it is given back, and a dead
 - **DuckDB's driver begins no transaction right after it is asked its schema**, and says nothing: that question's own is left
   open until the next statement, so auto-commit off finds one and begins none, and what follows commits itself. The pool asks it
   of each connection it opens. The product keeps no DuckDB in that pool, only a test's stand-in; a new database's pooled
-  connection should be shown to roll back its first transaction.
+  connection should be shown to roll back its first transaction, as PostgreSQL's is
+  (`PostgresAdbcTest.aConnectionWhoseLevelWasSetIsNotLentAgain`).
 - **PostgreSQL's driver sends nothing when auto-commit changes**, so a pool cannot ask whether a connection is alive that
   way. It asks the current schema, which both drivers tried send to the database. A driver that offers no such answer is
   refused by name as its first pooled connection opens. How long the ask may take is the driver's own: JDBC's was bounded at
