@@ -28,10 +28,7 @@ on:
       - "**/*.md"
       - progress*.txt
   pull_request:
-    # unlabeled too (2026-12-09): removing run-heavy or run-cloud runs again without them. Since 2026-12-21 a label put
-    # on or taken off tests nothing when a green run on the PR's head commit already ran every part the labels now ask
-    # for (the plan's `tests`, tools/ci/pr_plan.py): taking a label off after its green run reports `gates green` in a
-    # minute
+    # unlabeled too (2026-12-09): removing run-heavy or run-cloud runs again without them
     types: [opened, synchronize, reopened, labeled, unlabeled]
     # NO paths-ignore (the merge flow, 2026-12-10, docs/decisions/merge-flow-2026-12-10.md section 6): a PR the gate
     # skipped never got `gates green`, so a documentation PR could only land by the ruleset's bypass. The plan runs
@@ -75,9 +72,8 @@ jobs:
   # (never a fork's PR: it gets no secrets). PRs never read the night (the simple nightly, 2026-12-09:
   # docs/records/ci-clean-sheet-2026-12-07/NIGHTLY-SIMPLE.md): the cache is the one link between them. And whether the
   # run tests anything (the merge flow, 2026-12-10): not a change no test reads, nor a push to main of a commit the
-  # merge queue already tested green, nor a label put on or taken off when a green run on the PR's head commit already
-  # ran what the labels now ask for (2026-12-21: docs/designs/2026-12-21-platforms-like-the-night.md); it reads the
-  # change's files and the runs, so it reads the pull request and the runs.
+  # merge queue already tested green (it reads the change's files and the queue's runs, so it reads the pull request and
+  # the runs).
   plan:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -101,10 +97,6 @@ jobs:
       - id: decide
         env:
           EVENT: ${{ github.event_name }}
-          # a pull request's action (labeled, unlabeled, synchronize, ...) and its head commit: a label event's run
-          # tests nothing when a green run on that commit already ran what the labels ask for
-          ACTION: ${{ github.event.action }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           PLATFORMS: ${{ inputs.platforms }}
           FORK: ${{ github.event.pull_request.head.repo.full_name != '' && github.event.pull_request.head.repo.full_name != github.repository }}
@@ -169,8 +161,10 @@ jobs:
       gates: ${{ inputs.gates }}
 
   # THE OTHER PLATFORMS, AS THE NIGHT RUNS THEM (the label run-platforms, or a dispatch -- the plan job; the user,
-  # 2026-12-21: "After merging let's fix the label so runs platforms like nightly", then "Yes do both CI fixes please":
-  # docs/designs/2026-12-21-platforms-like-the-night.md). Linux arm64's, macOS's and Windows' suite
+  # 2026-12-21: "After merging let's fix the label so runs platforms like nightly":
+  # docs/designs/2026-12-21-platforms-like-the-night.md). Such a run peaks at about 111 jobs at once, beyond the PR's
+  # cap of 50 (2026-12-11), which it is exempt from (the user, 2026-12-21: "Yes I sign off on number of jobs being
+  # exempt"). Linux arm64's, macOS's and Windows' suite
   # (//gates:lanes_every_platform, tools/ci/platform_suites.bzl) in nightly.yml's shape, each platform three jobs: its
   # build stage (`<p>-build`), the shards that read none of it (`<p>-early`) and the shards that do (`<p>`), from its
   # own map (tools/ci/shards-<platform>.json, packed from its measured times), with the PR's cache, never afresh. The

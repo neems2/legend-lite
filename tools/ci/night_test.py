@@ -1009,8 +1009,7 @@ class PrPlanTests(unittest.TestCase):
         got = pr_plan.plan("pull_request", ["run-platforms", "run-heavy", "run-cloud"], "", False, tests=False)
         self.assertFalse(any(got.values()))
 
-    @staticmethod
-    def fake(routes):
+    def fake(self, routes):
         def transport(method, url, headers, body):
             path = url.split("api.github.com/", 1)[1]
             if path not in routes:
@@ -1041,101 +1040,6 @@ class PrPlanTests(unittest.TestCase):
 
     def test_a_read_that_fails_tests_everything(self):
         self.assertTrue(pr_plan.decide_tests(self.fake({}), "pull_request", {"PR": "7"}))
-
-
-class PrPlanLabels(unittest.TestCase):
-    """A label put on or taken off tests nothing when a green run on the PR's head commit already ran what the labels
-    now ask for (2026-12-21: docs/designs/2026-12-21-platforms-like-the-night.md)."""
-
-    RUNS = "repos/o/r/actions/runs?head_sha=h&event=pull_request&status=success&per_page=100"
-    ENV = {"PR": "7", "ACTION": "unlabeled", "HEAD_SHA": "h"}
-    RUN = {"id": 5, "path": pr_plan.GATE, "head_sha": "h", "conclusion": "success", "pull_requests": [{"number": 7}],
-           "html_url": "https://github.com/o/r/actions/runs/5"}
-
-    @staticmethod
-    def jobs(*parts, conclusion="success"):
-        # each caller of each part: its matrix job and a test job, as gates-run.yml names them
-        return [{"name": "%s / %s" % (c, n), "conclusion": conclusion}
-                for p in parts for c in pr_plan.PARTS[p] for n in ("lane matrix", "shard-01: core 3 (x)")]
-
-    def api(self, runs, jobs):
-        routes = {self.RUNS: {"workflow_runs": runs},
-                  # the PR's files: a change a test reads
-                  "repos/o/r/pulls/7/files?per_page=100&page=1": [{"filename": "core/A.java", "status": "modified"}],
-                  "repos/o/r/actions/runs/5/jobs?per_page=50&page=1": {"jobs": jobs}}
-        return PrPlanTests.fake(routes)
-
-    def test_the_parts_the_labels_ask_for(self):
-        ask = lambda labels, fork=False: pr_plan.asked(pr_plan.plan("pull_request", labels, "", fork))
-        self.assertEqual(["linux"], ask([]))
-        self.assertEqual(["linux"], ask(["documentation"]))
-        self.assertEqual(["linux", "macos", "windows", "linux-arm", "heavy", "cloud"],
-                         ask(["run-platforms", "run-heavy", "run-cloud"]))
-        self.assertEqual(["linux"], ask(["run-cloud"], fork=True))  # a fork's PR never runs the cloud
-
-    def test_a_run_ran_a_part_when_each_of_its_callers_ran_a_job_that_succeeded(self):
-        jobs = self.jobs("linux", "macos") + [{"name": "windows", "conclusion": "skipped"}]
-        self.assertTrue(pr_plan.ran(jobs, ["linux"]))
-        self.assertTrue(pr_plan.ran(jobs, ["linux", "macos"]))
-        self.assertFalse(pr_plan.ran(jobs, ["linux", "windows"]))
-        # a run that tested nothing (every caller skipped), or one whose callers ran their matrix jobs alone
-        self.assertFalse(pr_plan.ran([{"name": c, "conclusion": "skipped"} for c in pr_plan.PARTS["linux"]], ["linux"]))
-        matrix_only = [j for j in self.jobs("linux") if j["name"].endswith(" / lane matrix")]
-        self.assertFalse(pr_plan.ran(matrix_only, ["linux"]))
-        # a platform as gate.yml ran it until 2026-12-21: one job a lane, no stage
-        self.assertFalse(pr_plan.ran(self.jobs("linux") + [{"name": "macos / core (macos)", "conclusion": "success"}],
-                                     ["linux", "macos"]))
-
-    def test_taking_a_label_off_after_its_green_run_tests_nothing(self):
-        api = self.api([self.RUN], self.jobs("linux", "macos", "windows", "linux-arm"))
-        with contextlib.redirect_stdout(io.StringIO()) as said:
-            self.assertFalse(pr_plan.decide_tests(api, "pull_request", self.ENV, ["linux"]))
-        self.assertIn("::notice ::nothing to test", said.getvalue())
-        self.assertIn("https://github.com/o/r/actions/runs/5", said.getvalue())
-        # a label no job reads, put on after a green run
-        self.assertFalse(pr_plan.decide_tests(api, "pull_request", dict(self.ENV, ACTION="labeled"), ["linux"]))
-
-    def test_a_label_that_asks_for_more_than_ran_tests(self):
-        api = self.api([self.RUN], self.jobs("linux"))
-        self.assertTrue(pr_plan.decide_tests(api, "pull_request", dict(self.ENV, ACTION="labeled"),
-                                             ["linux", "macos", "windows", "linux-arm"]))
-        self.assertTrue(pr_plan.decide_tests(api, "pull_request", dict(self.ENV, ACTION="labeled"), ["linux", "heavy"]))
-
-    def test_only_a_label_event_and_only_this_prs_green_gates_run_on_its_head(self):
-        jobs = self.jobs("linux")
-        # any other event tests, whatever ran before (a push's head is a new commit; a reopen asks for a run)
-        for action in ("synchronize", "reopened", "opened", None):
-            env = dict(self.ENV, ACTION=action) if action else {k: v for k, v in self.ENV.items() if k != "ACTION"}
-            self.assertTrue(pr_plan.decide_tests(self.api([self.RUN], jobs), "pull_request", env, ["linux"]), action)
-        # another workflow's run, another PR's, a fork's (GitHub lists it no pull request), another commit's, one not
-        # green
-        for other in (dict(self.RUN, path=".github/workflows/audit.yml"), dict(self.RUN, pull_requests=[{"number": 8}]),
-                      dict(self.RUN, pull_requests=[]), dict(self.RUN, head_sha="g"),
-                      dict(self.RUN, conclusion="failure")):
-            self.assertTrue(pr_plan.decide_tests(self.api([other], jobs), "pull_request", self.ENV, ["linux"]), other)
-
-    def test_a_change_no_test_reads_still_tests_nothing_and_a_read_that_fails_tests(self):
-        markdown = [{"filename": "a.md", "status": "modified"}]
-        api = PrPlanTests.fake({"repos/o/r/pulls/7/files?per_page=100&page=1": markdown})
-        self.assertFalse(pr_plan.decide_tests(api, "pull_request", self.ENV, ["linux"]))
-        # the runs answer, the jobs do not
-        api = PrPlanTests.fake({self.RUNS: {"workflow_runs": [self.RUN]},
-                                      "repos/o/r/pulls/7/files?per_page=100&page=1": [{"filename": "core/A.java"}]})
-        with contextlib.redirect_stdout(io.StringIO()) as said:
-            self.assertTrue(pr_plan.decide_tests(api, "pull_request", self.ENV, ["linux"]))
-        self.assertIn("::warning ::", said.getvalue())
-
-    def test_the_parts_name_gate_yml_s_callers(self):
-        # each part's callers are jobs of gate.yml that call gates-run.yml, and `gates green` needs every one
-        with open(os.path.join(HERE, "..", "..", ".github", "workflows", "gate.yml"), encoding="utf-8") as f:
-            jobs = yaml.safe_load(f)["jobs"]
-        for part, callers in pr_plan.PARTS.items():
-            for c in callers:
-                self.assertEqual("./.github/workflows/gates-run.yml", jobs.get(c, {}).get("uses"), (part, c))
-                self.assertIn(c, jobs["green"]["needs"], (part, c))
-        # and every caller of gates-run.yml is in some part
-        self.assertEqual({k for k, j in jobs.items() if j.get("uses") == "./.github/workflows/gates-run.yml"},
-                         {c for callers in pr_plan.PARTS.values() for c in callers})
 
 
 class Caps(unittest.TestCase):
