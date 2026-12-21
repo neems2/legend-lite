@@ -2,10 +2,11 @@
 docs/records/ci-clean-sheet-2026-12-07/NIGHTLY-SIMPLE.md). gate.yml's plan job.
 
     python3 pr_plan.py   (environment: EVENT, LABELS, PLATFORMS, FORK; for `tests`, GITHUB_REPOSITORY, GH_TOKEN, PR,
-                          MG_BASE, MG_HEAD, SHA, REPO_ID; writes to $GITHUB_OUTPUT)
+                          ACTION, HEAD_SHA, MG_BASE, MG_HEAD, SHA, REPO_ID; writes to $GITHUB_OUTPUT)
 
 PRs never read the night: the night and the PRs share only the cache. What joins is asked for:
-- `macos`, `windows`, `linux-arm`: the whole platform, by the label `run-platforms`, or a dispatch's `platforms`;
+- `macos`, `windows`, `linux-arm`: the whole platform, by the label `run-platforms`, or a dispatch's `platforms` (since
+  2026-12-21 gate.yml runs each, on a PR, as the night does: a build stage, early shards, late shards);
 - `heavy`: the nightly's extra lanes (//gates:nightly_extra: the measurements and the scale tests, since CI where Bazel
   judges' PR 5, 2026-12-10, moved the heavy correctness tests -- the server databases, PCT's other lanes, the corpora --
   into the lanes every PR runs), by the label `run-heavy`;
@@ -17,8 +18,12 @@ PRs never read the night: the night and the PRs share only the cache. What joins
   a deleted or renamed one is tested, since a BUILD rule may name it: //python:wheel_test reads
   //:THIRD_PARTY_NOTICES.md),
   so `gates green` reports on a documentation PR in a minute; not for a push to main of a commit the merge queue
-  already tested green, so the queue's run replaces main's instead of adding one. When it is false every other value is
-  false too. A read that fails, or a change too large to list, tests.
+  already tested green, so the queue's run replaces main's instead of adding one; and not for a label put on or taken
+  off a PR when a green run of the gates on the PR's head commit, for this PR, already ran every part the labels now ask
+  for (2026-12-21: docs/designs/2026-12-21-platforms-like-the-night.md; the user: "see if there is way to not rerun
+  again when take label off", then "Yes do both CI fixes please"): a label asks to run more or less, never to test the
+  same commit again, so taking `run-platforms` off after its green run, or putting on a label no job reads, tests
+  nothing. When it is false every other value is false too. A read that fails, or a change too large to list, tests.
 Every value written is `true` or `false`.
 """
 
@@ -32,6 +37,20 @@ import tiers
 
 WHOLE = ("macos", "windows", "linux-arm")
 GATE = ".github/workflows/gate.yml"
+# a pull request's label events (gate.yml's `types`): a request to run more or less, never to test the same commit again
+LABEL_ACTIONS = ("labeled", "unlabeled")
+# THE PARTS A RUN OF THE GATES HOLDS, each by the jobs of gate.yml that call gates-run.yml for it: Linux x86-64 always,
+# the rest as `plan` asks. A run ran a part when each of its callers ran a job that succeeded.
+PARTS = {
+    "linux": ("linux-build", "linux-early", "linux"),
+    "macos": ("macos-build", "macos-early", "macos"),
+    "windows": ("windows-build", "windows-early", "windows"),
+    "linux-arm": ("linux-arm-build", "linux-arm-early", "linux-arm"),
+    "heavy": ("linux-heavy-early", "linux-heavy"),
+    "cloud": ("cloud",),
+}
+# the name of gates-run.yml's matrix job (`<caller> / lane matrix`): it succeeds before any of its caller's tests runs
+MATRIX = " / lane matrix"
 
 
 # Markdown whose text a test reads: an edit to one is tested. The list is tools/ci/tiers.py's (a hand list: a second
@@ -96,13 +115,52 @@ def queue_tested(api, sha, repo_id):
     return any(r.get("path") == GATE and (r.get("head_repository") or {}).get("id") == repo_id for r in runs)
 
 
-def decide_tests(api, event, env):
+def asked(out):
+    """The parts a plan's values ask for: Linux x86-64, and each other part it turns on."""
+    return ["linux"] + [p for p in PARTS if p != "linux" and out.get(p)]
+
+
+def ran(jobs, parts):
+    """Whether a green run's jobs ran every part named: each of the part's callers ran a job, not its matrix job, that
+    succeeded. A caller the run skipped is one job of its own name, never `<caller> / ...`; a platform as gate.yml ran
+    it until 2026-12-21 (one job a lane, no stage) has no `<p>-build` job, so it ran no part of today's."""
+    done = {j["name"].split(" / ", 1)[0] for j in jobs
+            if " / " in j.get("name", "") and not j["name"].endswith(MATRIX) and j.get("conclusion") == "success"}
+    return all(c in done for p in parts for c in PARTS[p])
+
+
+def covering_run(api, env, parts):
+    """A green run of the gates on this pull request's head commit, for this pull request, that ran every part named;
+    None if there is none. A fork's PR finds none: GitHub lists no pull request on a fork's run."""
+    pr = int(env["PR"])
+    sha = env["HEAD_SHA"]
+    runs = api.get("repos/%s/actions/runs?head_sha=%s&event=pull_request&status=success&per_page=100"
+                   % (api.repo, sha))["workflow_runs"]
+    for r in runs:
+        if r.get("path") != GATE or r.get("head_sha") != sha or r.get("conclusion") != "success" \
+                or pr not in [p.get("number") for p in r.get("pull_requests") or []]:
+            continue
+        if ran(api.jobs(r["id"]), parts):
+            return r
+    return None
+
+
+def decide_tests(api, event, env, parts=("linux",)):
+    """`parts`: what the labels ask for (`asked`), read on a label event alone."""
     try:
         if event == "push":
             return tests_needed(event, None, queue_tested(api, env["SHA"], int(env["REPO_ID"])))
-        return tests_needed(event, changed_paths(api, event, env), False)
-    except (gh.ApiError, KeyError, ValueError) as e:
-        print("::warning ::could not tell what the change touches (%s): testing everything" % e)
+        if not tests_needed(event, changed_paths(api, event, env), False):
+            return False
+        if event == "pull_request" and env.get("ACTION") in LABEL_ACTIONS:
+            r = covering_run(api, env, parts)
+            if r:
+                print("::notice ::nothing to test: a label was put on or taken off, and run %s, green on this commit, "
+                      "already ran what the labels ask for (%s)" % (r.get("html_url") or r["id"], ", ".join(parts)))
+                return False
+        return True
+    except (gh.ApiError, KeyError, ValueError, TypeError) as e:
+        print("::warning ::could not tell what the change touches or what ran on it (%s): testing everything" % e)
         return True
 
 
@@ -113,10 +171,11 @@ def main():
     except ValueError:
         labels = []
     event = env.get("EVENT", "")
+    fork = env.get("FORK") == "true"
     tests = True
     if event in ("pull_request", "merge_group", "push"):
-        tests = decide_tests(gh.GitHub.from_env(), event, env)
-    out = plan(event, labels, env.get("PLATFORMS", ""), env.get("FORK") == "true", tests)
+        tests = decide_tests(gh.GitHub.from_env(), event, env, asked(plan(event, labels, "", fork)))
+    out = plan(event, labels, env.get("PLATFORMS", ""), fork, tests)
     with open(env["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
         for k, v in out.items():
             f.write("%s=%s\n" % (k, "true" if v else "false"))
