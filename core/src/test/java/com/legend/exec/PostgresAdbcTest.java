@@ -8,7 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.legend.adbc.AdbcException;
+import com.legend.adbc.AdbcStatement;
 import com.legend.adbc.ArrowField;
+import com.legend.adbc.ArrowValue;
 import com.legend.executionplan.DatabaseType;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.executionplan.PlannedSql;
@@ -16,6 +19,8 @@ import com.legend.model.ConnectionDefinition;
 import com.legend.testbackend.Fixture;
 import com.legend.testing.EmbeddedPostgres;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -55,6 +60,102 @@ final class PostgresAdbcTest {
         @Override
         public Cell own(ArrowField f) {
             return numeric(f) ? (v, row) -> new BigDecimal(v.getString(row)) : null;
+        }
+
+        /** A null as the kind its plan gives it: sent with none, its server is asked for one, which {@code $1 IS NULL}
+         *  does not say ("could not determine data type of parameter $1"). */
+        @Override
+        public ArrowValue bound(ArrowValue value) {
+            return value instanceof ArrowValue.None none ? AdbcRoute.typed(none) : value;
+        }
+
+        /** The server's words, as {@code ERROR: division by zero}, its detail and hint after them: without what its driver
+         *  did ("Failed to prepare query: "), the statement's line that failed, and the whole statement. */
+        @Override
+        public String message(AdbcException failure) {
+            return AdbcRoute.super.message(failure).replaceFirst("(?s)\\s*\\nQuery was: .*$", "")
+                    .replaceFirst("^(?:\\[libpq] )?(?:Failed to [^:]*|Execution error \\[\\w+])(?:: could not begin COPY)?: (?=[A-Z]+: )", "")
+                    .replaceFirst("^([A-Z]+:)  ", "$1 ").replaceFirst("\\nLINE \\d+: [^\\n]*\\n *\\^", "").strip();
+        }
+
+        /** A statement whose command counts no row (a table made or dropped) answers its driver "unknown": its server's
+         *  command tag carries a count for each command that changes rows ({@code PQcmdTuples}), and none for any other. It
+         *  changed none, as its JDBC driver says. */
+        @Override
+        public long change(AdbcStatement statement) throws AdbcException {
+            return Math.max(0, statement.update());
+        }
+
+        /** {@code $1}, {@code $2} in their order: what its server takes, and what its JDBC driver writes for each
+         *  {@code ?} too. A {@code ?} in a string, a quoted name or a comment is no marker; as many are found as the plan
+         *  binds, or the statement is refused. */
+        @Override
+        public String marked(String sql, int parameters) {
+            if (parameters == 0) {
+                return sql;
+            }
+            StringBuilder out = new StringBuilder(sql.length() + 2 * parameters);
+            int found = 0;
+            for (int i = 0; i < sql.length();) {
+                int end = opaque(sql, i);
+                if (end > i) {
+                    out.append(sql, i, end);
+                    i = end;
+                } else if (sql.charAt(i) == '?') {
+                    out.append('$').append(++found);
+                    i++;
+                } else {
+                    out.append(sql.charAt(i++));
+                }
+            }
+            if (found != parameters) {
+                throw new IllegalStateException("the statement marks " + found + " parameters and binds " + parameters);
+            }
+            return out.toString();
+        }
+
+        /** The end of the string, quoted name or comment that starts at {@code at}; {@code at} where none does. */
+        private static int opaque(String sql, int at) {
+            char c = sql.charAt(at);
+            if (c == '\'' || c == '"') {
+                boolean escapes = c == '\'' && at > 0 && (sql.charAt(at - 1) == 'E' || sql.charAt(at - 1) == 'e')
+                        && (at == 1 || !Character.isJavaIdentifierPart(sql.charAt(at - 2)));
+                int i = at + 1;
+                // (a doubled quote ends one run and starts the next: the same characters are passed over)
+                while (i < sql.length() && sql.charAt(i) != c) {
+                    i += escapes && sql.charAt(i) == '\\' ? 2 : 1;
+                }
+                return Math.min(i + 1, sql.length());
+            }
+            if (sql.startsWith("--", at)) {
+                int line = sql.indexOf('\n', at);
+                return line < 0 ? sql.length() : line;
+            }
+            if (sql.startsWith("/*", at)) {
+                int depth = 1;
+                int i = at + 2;
+                while (i < sql.length() && depth > 0) {
+                    if (sql.startsWith("/*", i) || sql.startsWith("*/", i)) {
+                        depth += sql.charAt(i) == '/' ? 1 : -1;
+                        i += 2;
+                    } else {
+                        i++;
+                    }
+                }
+                return i;
+            }
+            if (c == '$' && (at == 0 || !Character.isJavaIdentifierPart(sql.charAt(at - 1)))) {
+                int tag = at + 1;
+                while (tag < sql.length() && sql.charAt(tag) != '$' && Character.isJavaIdentifierPart(sql.charAt(tag))) {
+                    tag++;
+                }
+                if (tag < sql.length() && sql.charAt(tag) == '$') {
+                    String quote = sql.substring(at, tag + 1);
+                    int close = sql.indexOf(quote, tag + 1);
+                    return close < 0 ? sql.length() : close + quote.length();
+                }
+            }
+            return at;
         }
 
         @Override
@@ -124,6 +225,10 @@ final class PostgresAdbcTest {
     private static final List<PlannedSql> OPENING = PlannedSql.allFromPlan(
             com.legend.database.Databases.dialect(POSTGRES).sessionSetup());
 
+    private static final ExecutionPlan.Target TARGET = new ExecutionPlan.Target(new ExecutionPlan.Database.Platform(
+            com.legend.planner.ConnectionPlans.type(POSTGRES), null), List.of(), List.of(), null,
+            com.legend.testbackend.TestBackends.settings(POSTGRES), null);
+
     private static String jdbcUrl;
     /** The server as libpq names it: the JDBC URL's host, port, database and user. */
     private static String uri;
@@ -184,6 +289,156 @@ final class PostgresAdbcTest {
         }
     }
 
+    /** Each kind a plan binds, as today's session sends it: one value, none, a list; a marker told from a {@code ?} in a
+     *  string, a quoted name or a comment. */
+    @Test
+    void itsParametersAreBoundAsItsJdbcDriverBindsThem() throws Exception {
+        java.util.function.Function<String, ExecutionPlan.Slot> one = type -> new ExecutionPlan.Slot("p",
+                new ExecutionPlan.Binding.One(type, null));
+        java.util.function.Function<String, ExecutionPlan.Slot> many = type -> new ExecutionPlan.Slot("p",
+                new ExecutionPlan.Binding.Array(type, null));
+        BigDecimal exact = new BigDecimal("12345678901234567890.123456789012345678");
+        LocalDateTime late = LocalDateTime.of(9999, 12, 31, 1, 2, 3, 123456000);
+        PlanParameters.None none = new PlanParameters.None();
+        String among = "SELECT count(*)::text FROM generate_series(1, 9) AS g(i) WHERE ";
+        record Bound(String sql, int times, ExecutionPlan.Slot slot, PlanParameters.Checked value) { }
+        for (Bound b : List.of(
+                new Bound("SELECT '?' || ? || \"?\" /* ? /* ? */ */ || $q$?$q$ || E'\\'?' FROM (SELECT 'c'::text AS \"?\") x -- ?",
+                        1, one.apply("VARCHAR"), new PlanParameters.One("é'?")),
+                new Bound("SELECT (? + ?)::text", 2, one.apply("BIGINT"), new PlanParameters.One(9_007_199_254_740_993L)),
+                new Bound("SELECT (? / 2)::text", 1, one.apply("DOUBLE"), new PlanParameters.One(1.5)),
+                new Bound("SELECT ?::text", 1, one.apply("DOUBLE"), new PlanParameters.One(Double.NaN)),
+                new Bound("SELECT (NOT ?)::text", 1, one.apply("BOOLEAN"), new PlanParameters.One(true)),
+                new Bound("SELECT (? + ?)::text", 2, one.apply("DECIMAL"), new PlanParameters.One(exact)),
+                new Bound("SELECT ?::text", 1, one.apply("DECIMAL"), new PlanParameters.One(new BigDecimal("-0.000000000000000001"))),
+                new Bound(among + "i::numeric(18,3) > ?", 1, one.apply("DECIMAL"), new PlanParameters.One(new BigDecimal("4.50"))),
+                new Bound("SELECT ?::text", 1, one.apply("DATE"), new PlanParameters.One(LocalDate.of(2024, 1, 2))),
+                new Bound("SELECT ?::text", 1, one.apply("TIMESTAMP"), new PlanParameters.One(late)),
+                new Bound("SELECT CAST(? AS TIMESTAMP)::text", 1, new ExecutionPlan.Slot("p", new ExecutionPlan.Binding.One(
+                        "TIMESTAMP", new ExecutionPlan.AsText())), new PlanParameters.One(late)),
+                new Bound("SELECT CASE WHEN ? IS NULL THEN 'none' END", 1, one.apply("VARCHAR"), none),
+                new Bound("SELECT COALESCE(?, 7)::text", 1, one.apply("BIGINT"), none),
+                new Bound("SELECT COALESCE(?, 7.5)::text", 1, one.apply("DECIMAL"), none),
+                new Bound("SELECT COALESCE(?, 7.5::float8)::text", 1, one.apply("DOUBLE"), none),
+                new Bound("SELECT COALESCE(?, true)::text", 1, one.apply("BOOLEAN"), none),
+                new Bound("SELECT COALESCE(CAST(? AS TIMESTAMP), DATE '2024-01-02')::text", 1, one.apply("TIMESTAMP"), none),
+                new Bound(among + "i = ANY(?)", 1, many.apply("BIGINT"), new PlanParameters.Many(List.of(2L, 3L, 99L))),
+                new Bound(among + "i = ANY(?)", 1, many.apply("BIGINT"), new PlanParameters.Many(List.of())),
+                new Bound(among + "i / 2.0::float8 = ANY(?)", 1, many.apply("DOUBLE"), new PlanParameters.Many(List.of(0.5, 1.0))),
+                new Bound("SELECT array_to_string(?, '|')", 1, many.apply("VARCHAR"), new PlanParameters.Many(List.of("n", "", "é,\"{}"))),
+                new Bound("SELECT (true = ANY(?))::text", 1, many.apply("BOOLEAN"), new PlanParameters.Many(List.of(false, true))),
+                new Bound("SELECT (DATE '2024-01-02' = ANY(?))::text", 1, many.apply("DATE"),
+                        new PlanParameters.Many(List.of(LocalDate.of(2024, 1, 2)))),
+                new Bound("SELECT ('" + late + "'::timestamp = ANY(?))::text", 1, many.apply("TIMESTAMP"),
+                        new PlanParameters.Many(List.of(late))))) {
+            List<String> today = asked(jdbc(), b.sql(), java.util.Collections.nCopies(b.times(), b.slot()),
+                    java.util.Collections.nCopies(b.times(), b.value()));
+            assertEquals(1, today.size(), b.sql());
+            assertEquals(today, asked(adbc(), b.sql(), java.util.Collections.nCopies(b.times(), b.slot()),
+                    java.util.Collections.nCopies(b.times(), b.value())), b.sql());
+        }
+        // its driver writes a decimal without the zeros its scale ends in: the same number, another text
+        for (Sessions.Session s : List.of(jdbc(), adbc())) {
+            boolean adbc = AdbcSessions.adbcOf(s) != null;
+            assertEquals(List.of(adbc ? "1.5" : "1.50"), asked(s, "SELECT ?::text", List.of(one.apply("DECIMAL")),
+                    List.of(new PlanParameters.One(new BigDecimal("1.50")))));
+        }
+        // more places than values is a statement no driver is sent
+        assertThrows(IllegalStateException.class, () -> asked(adbc(), "SELECT (? + ?)::text", List.of(one.apply("BIGINT")),
+                List.of(new PlanParameters.One(1L))));
+    }
+
+    /** What {@code sql} answers on {@code s}, a session checked against its database as the runner checks each. */
+    private static List<String> asked(Sessions.Session s, String sql, List<ExecutionPlan.Slot> slots,
+            List<PlanParameters.Checked> values) throws Exception {
+        List<String> texts = new ArrayList<>();
+        try (s; var run = com.legend.base.RunScope.enter()) {
+            Statements st = s.statements();
+            st.check(TARGET);
+            st.query(PlannedSql.fromPlan(sql), slots, values, texts::add);
+        }
+        return texts;
+    }
+
+    /** Statements of lite's own with every kind of parameter, each planned and run through both drivers. */
+    @Test
+    void aPlanWithParametersAnswersAlike() throws Exception {
+        String t = "#>{e::DB.t}#->";
+        record Case(String query, java.util.Map<String, Object> values, int answers) { }
+        for (Case c : List.of(
+                new Case("{p: Decimal[1]|" + t + "filter(r|$r.amount > $p)->select(~[id, amount])}",
+                        java.util.Map.of("p", new BigDecimal("40.500")), 4),
+                new Case("{p: Decimal[1]|" + t + "extend(~v: r|$r.amount * $p + $p)->select(~[id, v])}",
+                        java.util.Map.of("p", new BigDecimal("0.123456789")), 40),
+                new Case("{p: Decimal[1]|" + t + "extend(~s: r|($r.amount * $p)->toString())->select(~[id, s])}",
+                        java.util.Map.of("p", new BigDecimal("1.25")), 40),
+                new Case("{p: DateTime[1]|" + t + "filter(r|$r.at >= $p)->select(~[id, at])}",
+                        java.util.Map.of("p", LocalDateTime.of(2024, 2, 1, 0, 0, 0, 123456000)), 10),
+                new Case("{p: StrictDate[1]|" + t + "filter(r|$r.day == $p)->select(~[id, day])}",
+                        java.util.Map.of("p", LocalDate.of(2024, 1, 11)), 1),
+                new Case("{p: Integer[*]|" + t + "filter(r|$r.id->in($p))->select(~[id, name])}",
+                        java.util.Map.of("p", List.of(3L, 5L, 99L)), 2),
+                new Case("{p: String[1], q: Float[1]|" + t + "filter(r|($r.name->toOne() != $p) && ($r.price < $q))->select(~[id, price])}",
+                        java.util.Map.of("p", "n1", "q", 1.0), 2),
+                new Case("{p: Boolean[1], n: Integer[1]|" + t + "filter(r|$r.live == $p)->filter(r|$r.id <= $n)->select(~[id, live])}",
+                        java.util.Map.of("p", true, "n", 10L), 5))) {
+            List<List<List<Object>>> answered = answers(c.query(), c.values());
+            assertEquals(c.answers(), answered.get(0).size(), c.query());
+            assertEquals(answered.get(0), answered.get(1), c.query());
+        }
+    }
+
+    /** NOT ALIKE, to be ruled on before a connector takes this route: its driver writes a Decimal's value without the zeros
+     *  its scale ends in (the display scale of a numeric's binary form), so the text of {@code 1.50} is {@code 1.5}. It
+     *  binds no other Arrow type as a numeric, so nothing here can say it. */
+    @Test
+    void aDecimalParametersTrailingZerosAreLost() throws Exception {
+        List<List<List<Object>>> answered = answers("{p: Decimal[1]|#>{e::DB.t}#->filter(r|$r.id == 1)->extend(~d: r|$p)"
+                + "->extend(~s: r|$r.d->toString())->select(~[id, s])}", java.util.Map.of("p", new BigDecimal("1.50")));
+        assertEquals(List.of(List.of(List.of(1L, "1.50")), List.of(List.of(1L, "1.5"))), answered);
+    }
+
+    /** What {@code query}, planned by lite, answers through its JDBC driver and through ADBC, its rows by their id. */
+    private static List<List<List<Object>>> answers(String query, java.util.Map<String, Object> given) throws Exception {
+        var model = com.legend.Compiler.compileModel("""
+                ###Relational
+                Database e::DB ( Table t ( id INTEGER NOT NULL, name VARCHAR(20), amount DECIMAL(18,3) NOT NULL,
+                    price DOUBLE NOT NULL, at TIMESTAMP NOT NULL, day DATE NOT NULL, live BIT NOT NULL ) )
+                ###Connection
+                RelationalDatabaseConnection e::Conn { store: e::DB; type: Postgres;
+                    specification: Static { name: 'postgres'; host: 'h'; port: 5432; }; auth: Test; }
+                ###Runtime
+                Runtime e::RT { mappings: []; connections: [ e::DB: [ c1: e::Conn ] ]; }
+                """);
+        String rows = "(SELECT i AS id, 'n' || i AS name, (i * 1.125)::numeric(18,3) AS amount, i / 4.0::float8 AS price,"
+                + " TIMESTAMP '2024-01-01 00:00:00.123456' + i * INTERVAL '1 day' AS at, DATE '2024-01-01' + i AS day,"
+                + " i % 2 = 0 AS live FROM generate_series(1, 40) AS g(i))";
+        var plan = com.legend.Compiler.query(model, query).plan("e::RT");
+        ExecutionPlan.Sql sql = plan.statement();
+        assertTrue(sql.statement().contains("FROM t AS"), sql.statement());
+        // the table's rows are the statement's own: nothing is made on the server
+        PlannedSql sent = PlannedSql.fromPlan(sql.statement().replace("FROM t AS", "FROM " + rows + " AS"));
+        var checked = PlanParameters.check(plan.plan().parameters(), given);
+        List<PlanParameters.Checked> values = sql.slots().stream().map(slot -> checked.get(slot.parameter())).toList();
+        assertTrue(!values.isEmpty(), query);
+        List<List<List<Object>>> answered = new ArrayList<>();
+        for (Sessions.Session s : List.of(jdbc(), adbc())) {
+            List<List<Object>> read = new ArrayList<>();
+            try (s; var run = com.legend.base.RunScope.enter()) {
+                Statements st = s.statements();
+                st.check(sql.target());
+                st.batches(sent, sql.slots(), values, plan.columns(), 3, batch -> {
+                    for (int r = 0; r < batch.size(); r++) {
+                        read.add(new ArrayList<>(batch.row(r)));
+                    }
+                });
+            }
+            read.sort(java.util.Comparator.comparing(row -> (Long) row.get(0)));
+            answered.add(read);
+        }
+        return answered;
+    }
+
     /** A kept connection, its setup once, a killed one replaced, and the request's transaction ended with it. */
     @Test
     void itsConnectionsArePooledAsAnyServers() throws Exception {
@@ -210,9 +465,33 @@ final class PostgresAdbcTest {
         }
     }
 
+    /** The words and the SQLSTATE its JDBC driver tells, but where in the statement (that driver's {@code Position}). */
+    @Test
+    void aFailureSaysWhatItsServerSaid() {
+        for (String sql : List.of("SELECT n FROM no_such_table", "SELECT 'x'::int::text", "SELECT 1 +",
+                "SELECT (1 / (4 - i))::text FROM generate_series(1, 5) AS g(i)", "SELECT ('a' + 1::text)",
+                "SELECT CAST(CHR(31) || ('LG#1') || CHR(31) AS INTEGER)::text")) {
+            List<com.legend.error.DataError> failed = new ArrayList<>();
+            for (Sessions.Session s : List.of(jdbc(), adbc())) {
+                try (s) {
+                    failed.add(assertThrows(com.legend.error.DataError.class, () -> on(s).texts(sql), sql));
+                }
+            }
+            assertEquals(failed.get(0).getMessage().lines().findFirst(), failed.get(1).getMessage().lines().findFirst());
+            assertEquals(failed.get(0).sqlState(), failed.get(1).sqlState(), sql);
+            assertTrue(!failed.get(1).getMessage().contains("SELECT"), failed.get(1).getMessage());
+        }
+    }
+
     /** A change's count, a failure's own words and SQLSTATE, and a stop that reaches the server. */
     @Test
     void itsFailuresAreItsOwn_andAStopReachesTheServer() throws Exception {
+        for (Sessions.Session s : List.of(jdbc(), adbc())) {
+            try (s; var run = com.legend.base.RunScope.enter()) {
+                // a table dropped is a change that counts no row
+                assertEquals(0, s.statements().update(PlannedSql.fromPlan("DROP TABLE IF EXISTS no_such_table"), List.of(), List.of()));
+            }
+        }
         try (Sessions.Session s = adbc()) {
             com.legend.error.DataError failed = assertThrows(com.legend.error.DataError.class,
                     () -> one(s, "SELECT n FROM no_such_table"));

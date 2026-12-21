@@ -229,7 +229,8 @@ final class AdbcStatements implements Statements {
         act();
         try {
             com.legend.diagnostics.Census.inc(com.legend.diagnostics.Census.Key.SQL_ROUND_TRIPS);
-            send(statement, st -> {
+            // its one parameter is the file's path, where it takes one: its database is asked, and marks it as a plan does
+            send(statement, 0, st -> {
                 if (st.parameters().size() == 1) {
                     st.bind(List.of(route.bound(text(path))));
                 }
@@ -503,18 +504,20 @@ final class AdbcStatements implements Statements {
 
     /**
      * THE ONE PLACE A SESSION THROUGH ADBC IS SENT A STATEMENT ({@code JdbcStatements.send}'s rule): the plan's statement as
-     * the plan holds it ({@link PlannedSql}), its parameters bound, run and its answer read by {@code act} while it is
+     * the plan holds it ({@link PlannedSql}), its {@code parameters} marked as its driver takes them
+     * ({@link AdbcRoute#marked}) and bound, run and its answer read by {@code act} while it is
      * open. Watched by the run's control while it is: a stop cancels the statement, which only signals the driver, and
      * nothing else; a stopped run sends nothing further, and a stop that came while the statement was prepared and
      * bound is read just before it runs.
      */
-    private <T, X extends Exception> T send(PlannedSql statement, Bind bind, Act<T, X> act) throws AdbcException, X {
+    private <T, X extends Exception> T send(PlannedSql statement, int parameters, Bind bind, Act<T, X> act)
+            throws AdbcException, X {
         com.legend.base.RunControl control = com.legend.base.RunScope.control();
         try (AdbcStatement st = c.statement(); var watched = control.watch(st::cancel)) {
             for (Map.Entry<String, String> option : route.statementOptions().entrySet()) {
                 st.option(option.getKey(), option.getValue());
             }
-            st.sql(statement.text());
+            st.sql(route.marked(statement.text(), parameters));
             bind.bind(st);
             control.check();   // a stop that came while the statement was prepared and bound: it is not run
             try {
@@ -527,7 +530,7 @@ final class AdbcStatements implements Statements {
 
     private <T, X extends Exception> T send(PlannedSql statement, List<ArrowValue> values, Act<T, X> act)
             throws AdbcException, X {
-        return send(statement, st -> {
+        return send(statement, values.size(), st -> {
             if (!values.isEmpty()) {
                 st.bind(values);
             }
@@ -666,7 +669,7 @@ final class AdbcStatements implements Statements {
                 }
                 case PlanParameters.None none -> {
                     JdbcStatements.nullType(one, slot);   // the plan's null type checked, as every session does
-                    yield new ArrowValue.None();
+                    yield new ArrowValue.None(one.nullType());
                 }
                 case PlanParameters.Many many -> throw new IllegalStateException("slot " + index + " binds one"
                         + " value of '" + slot.parameter() + "', given a list");

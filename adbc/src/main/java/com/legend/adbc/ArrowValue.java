@@ -20,8 +20,9 @@ public sealed interface ArrowValue {
         }
     }
 
-    /** A null of no kind: the database gives it the type its place asks for. */
-    record None() implements ArrowValue {
+    /** A null of no kind: the database gives it the type its place asks for. {@code planned}: its type's name as its plan
+     *  writes it, for a database that cannot tell one from the place ({@code ? IS NULL}); no driver is sent it unasked. */
+    record None(String planned) implements ArrowValue {
     }
 
     /** A list of values of one kind, a null among them null. */

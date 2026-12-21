@@ -192,13 +192,39 @@ what the plan knows of a column, which is no scale, and of a date past 2262 only
 
 ## PostgreSQL on the product path: what is left
 
-1. **Its parameter markers.** It takes `$1` where a plan writes `?`. Exec edits no SQL (the charter's A3), so the plan says
-   where its markers are, or PostgreSQL's dialect writes `$n` once JDBC no longer reads it. Snowflake, Databricks, BigQuery,
-   the MySQL family and Trino take `?`.
-2. **The bound parameter's memory** (above): upstream's fix, or a limit ruled on.
-3. **A timestamp's unit.** Arrow's is microseconds where JDBC's read fills nanoseconds: an answer's schema moves, which is
+Its connector is still JDBC's. The route is in its hand test (`PostgresAdbcTest`). On 2026-12-20 the connector was switched
+to it once on a developer's machine, with no change kept, and lite's PostgreSQL lanes were run on sessions read through ADBC,
+each told to be one by failing when the library was withheld:
+
+- **Whole:** cypher parity, IQ parity, the SQL island, a to-one relation, a window read through a list, the is-numeric probe.
+- **SQL parity:** no answer of lite's differs. 99 of its checks of a write could not be judged: the trial's referee read by a
+  second connection, which does not see what a case has not committed.
+- **The server's PostgreSQL arm:** one of its five tests moved (2 below).
+- **Nothing learnt:** six lanes open their sessions by JDBC another way (the data loads and the delivery matrix, the instance
+  extremes, the Pure meanings, the store's writes, the `#TS` island). Not run: the pool's own test, 10 of whose tests reach the
+  JDBC connection beneath a session, and `data_source_servers_test`, which runs on Linux alone.
+
+1. **Its parameter markers: settled in the route (PROPOSED).** Its driver takes `$1` where a plan writes `?`, and the
+   route numbers them (`AdbcRoute.marked`), as PostgreSQL's JDBC driver does inside itself: the marker alone, never one in a
+   string, a quoted name or a comment, and a statement that marks more or fewer than its plan binds is refused. The charter's
+   A3 says exec sends a plan's text and does three things more; this would be a fourth, so it is the owner's to rule. The
+   other way is a dialect that writes `$n`, which the JDBC driver does not read. Snowflake, Databricks, BigQuery, the MySQL
+   family and Trino take `?`. Every kind of parameter a plan binds, its nulls and its lists answer as through JDBC, but for 2.
+2. **A Decimal parameter's trailing zeros are lost.** `1.50` arrives as `1.5`: equal in every comparison and sum, but its
+   text is another, in a cell and in `toString()`, where JDBC says `1.50`. The driver writes a numeric's display
+   scale without them (`copy/writer.h`, release 25), and binds no other Arrow type as a numeric. So it is the driver's to
+   fix, or such a value is refused, or the difference is ruled on. Not ruled.
+3. **What the route adds besides:** a null is sent as the kind its plan gives it, since `$1 IS NULL` tells the server none; a
+   change that counts no row (`DROP TABLE`) is 0, where the driver says "unknown"; a failure is told in the server's words,
+   without the driver's own and the whole statement, which it puts around them.
+4. **The bound parameter's memory** (above): upstream's fix, or a limit ruled on.
+5. **A timestamp's unit.** Arrow's is microseconds where JDBC's read fills nanoseconds: an answer's schema moves, which is
    the owner's to rule (D20, register S125).
-4. **Its library**, pinned for each platform and shipped, as DuckDB's is.
+6. **Its library**, pinned for each platform and shipped, as DuckDB's is. Published for every platform lite ships for
+   (`adbc-driver-postgresql` 1.13.0, Apache-2.0, 3.1 to 3.9 MB each). Until it is in the build no lane can run on this
+   route, so the connector is not switched.
+7. **The tests' sessions.** The lanes open theirs by JDBC, not by the connector, so a switch alone would prove one
+   lane, the server's arm. PostgreSQL's test backend has to open them as DuckDB's does (`TestBackend.OwnSessions`).
 
 ## Measured
 

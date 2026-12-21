@@ -65,6 +65,13 @@ interface AdbcRoute {
         return Map.of();
     }
 
+    /** {@code sql}, which binds {@code parameters} values, with each one's place marked as this driver takes it: a plan
+     *  marks one {@code ?}, and by default so does the driver. One that takes a marker of the database's own is given it
+     *  here, as a JDBC driver gives its server one: the marker alone, never another character of the statement. */
+    default String marked(String sql, int parameters) {
+        return sql;
+    }
+
     /** A parameter's value as this driver takes one: as it is by default. A driver that binds no value of a kind has the
      *  same value here as a kind it binds, or has it refused by name; never another value. */
     default ArrowValue bound(ArrowValue value) {
@@ -120,5 +127,21 @@ interface AdbcRoute {
     /** A column as it reports itself. */
     default Statements.Reported reported(ArrowField field) {
         return new Statements.Reported(field.name(), typeName(field), sqlType(field), field.nullable());
+    }
+
+    /** {@code none} as a null of the kind its plan gives it, for a route whose database is told each parameter's type
+     *  ({@link #bound}); a type no parameter's value is bound as is refused by name. */
+    static ArrowValue typed(ArrowValue.None none) {
+        return new ArrowValue.One(switch (none.planned()) {
+            case "BIGINT", "INTEGER" -> ArrowValue.Type.INT64;
+            case "DOUBLE" -> ArrowValue.Type.FLOAT64;
+            case "DECIMAL" -> ArrowValue.Type.DECIMAL;
+            case "BOOLEAN" -> ArrowValue.Type.BOOLEAN;
+            case "VARCHAR" -> ArrowValue.Type.TEXT;
+            case "DATE" -> ArrowValue.Type.DATE;
+            case "TIMESTAMP" -> ArrowValue.Type.TIMESTAMP;
+            default -> throw new com.legend.error.NotImplementedException("a null parameter of type " + none.planned()
+                    + " through ADBC");
+        }, null);
     }
 }
