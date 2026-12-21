@@ -205,7 +205,7 @@ change kept: every lane's sessions read through ADBC, each lane told to be so by
   Decimal without last zeros in the arm's test, all three pass whole: 2 is the one answer that moves.
 - **Not in the try:** the pool's own test, 10 of whose tests reach the JDBC connection beneath a session; the data loads' test,
   which opens no session; `data_source_servers_test`, which runs on Linux alone; and the tools run by hand, the corpus on
-  PostgreSQL among them, whose replay still asks for the JDBC connection beneath its session.
+  PostgreSQL among them.
 
 1. **Its parameter markers: settled in the route (PROPOSED).** Its driver takes `$1` where a plan writes `?`, and the
    route numbers them (`AdbcRoute.marked`), as PostgreSQL's JDBC driver does inside itself: the marker alone, never one in a

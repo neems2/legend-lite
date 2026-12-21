@@ -92,6 +92,16 @@ abstract class ServerBackend implements TestBackend {
         return openSession();
     }
 
+    /** {@inheritDoc} Refused by name where the product reads it through ADBC: no server's load reads a folder so yet. */
+    @Override
+    public final Sessions.Session openSession(Sessions.FileFolder folder) {
+        if (readThroughAdbc()) {
+            throw new com.legend.error.NotImplementedException("the test backend '" + name() + "' opens no session read"
+                    + " through ADBC whose database reads a load's file from a folder");
+        }
+        return TestBackend.super.openSession(folder);
+    }
+
     @Override
     public final Sessions.Session openSystemSession() {
         return readThroughAdbc() ? connected(database(), null) : TestBackend.super.openSystemSession();
