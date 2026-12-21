@@ -165,6 +165,22 @@ one shared database, its transaction rolled back as it is given back, and a dead
    (2026-12-20), Snowflake's cast to `TIMESTAMP_NTZ` drops a `TIMESTAMP_TZ`'s offset (`10:30 +05:00` answered `10:30`,
    the instant held being 05:30 UTC) and reads a `TIMESTAMP_LTZ` at the session's zone, which lite pins nowhere.
 
+**Decimal results: right, arithmetic included.** Measured on the account (2026-12-20, v1.17.0): 30 statements lite plans over
+Decimal columns (`+`, `-`, `*`, `/`, `divide`, `round`, `abs`, `sum`, `average`, `max`, a filter on a product; to 38 digits,
+nulls among them) answer alike through both drivers, each cell, and the four that fail fail in the same words. A constant is
+written in the statement and not bound, so 3 does not reach it. Two limits of a product are the statement's, met by JDBC
+today, and no driver's:
+
+9. **A product of two Decimals of 18 digits or fewer fails past 18 digits: lite's own cast, open.** `SqlTyping.decimalArith`
+   types one as DuckDB does (`DECIMAL(18,3) * DECIMAL(10,2)` is `DECIMAL(18,5)`), and `RootNumericTypes` casts the root to
+   it. DuckDB fails there itself; Snowflake holds the product (`NUMBER(28,5)`) and fails at the cast: `Number out of
+   representable range`, at 10^14, where 9,999,999,899,000.00001 passes. A sum past 10^15 of two `DECIMAL(18,3)` fails so
+   too. Under a `sum` or in a filter no such cast is written, and both answer.
+10. **A product of more than twelve decimals loses the rest with no signal: Snowflake's own rule, open.** It keeps
+   `min(s1 + s2, max(s1, s2, 12))` decimals. `1.1234567891` squared as `DECIMAL(38,10)` is `1.26215515697488187881`; the
+   column lite types `DECIMAL(38,20)` answers `1.26215515697500000000`, and `0.0000000001` squared answers zero. No row of
+   the register says so.
+
 **What became of the conformer.** The Arrow data path's plan (2026-12-06, its row 6 and phase P3) proposed one check per
 query of the answer's schema against each slot's Arrow type, relabelling and refusing by name, never converting a value, and
 (row 8) a named cast in the plan's last projection where a database's Arrow type differs from the slot's. The serving path

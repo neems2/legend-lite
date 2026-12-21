@@ -301,6 +301,85 @@ final class SnowflakeAdbcTest {
         return JdbcDecodeCases.rows(s, SNOWFLAKE, sql, columns, capacity);
     }
 
+    /** A row of the table {@link #decimalMathIsWhatItsJdbcDriverAnswers} plans over, in the statement itself. */
+    private static String row(int k, String a, String b, String w, double f, String n) {
+        return "SELECT " + k + " AS \"K\", '" + a + "'::DECIMAL(18,3) AS \"A\", '" + b + "'::DECIMAL(10,2) AS \"B\", '" + w
+                + "'::DECIMAL(38,10) AS \"W\", " + f + "::DOUBLE AS \"F\", " + (n == null ? "NULL" : "'" + n + "'")
+                + "::DECIMAL(18,3) AS \"N\"";
+    }
+
+    /** What {@code sql} answers, in no order: its rows, or its failure's words. */
+    private static List<String> answered(Sessions.Session s, String sql, List<ExecutionPlan.Column> columns)
+            throws Exception {
+        try {
+            return rows(s, sql, columns, 4096).stream().map(String::valueOf).sorted().toList();
+        } catch (DataError | IllegalStateException e) {
+            return List.of("failed: " + e.getMessage());
+        }
+    }
+
+    /** Arithmetic over Decimal columns, as lite plans it. Two answers here are limits of the statement, the same through
+     *  both drivers (the design page's "Snowflake on the product path", 9 and 10): the large product fails at lite's own
+     *  cast to {@code DECIMAL(18,5)}, and one of more than twelve decimals has lost the rest in Snowflake. */
+    @Test
+    void decimalMathIsWhatItsJdbcDriverAnswers() throws Exception {
+        var model = com.legend.Compiler.compileModel("""
+                ###Relational
+                Database e::DB ( Table T ( K INTEGER NOT NULL, A DECIMAL(18,3) NOT NULL, B DECIMAL(10,2) NOT NULL,
+                    W DECIMAL(38,10) NOT NULL, F DOUBLE NOT NULL, N DECIMAL(18,3) ) )
+                ###Connection
+                RelationalDatabaseConnection e::Conn { store: e::DB; type: Snowflake;
+                    specification: Snowflake { name: 'D'; account: 'acct'; warehouse: 'wh'; region: 'us-east-1'; };
+                    auth: SnowflakePublic { publicUserName: 'u'; privateKeyVaultReference: 'vault/k';
+                        passPhraseVaultReference: 'vault/pp'; }; }
+                ###Runtime
+                Runtime e::RT { mappings: []; connections: [ e::DB: [ c1: e::Conn ] ]; }
+                """);
+        String usual = String.join(" UNION ALL ", row(1, "1234.567", "89.01", "1.1234567891", 1.5, "1.000"),
+                row(1, "-0.001", "0.01", "-2.5000000001", -0.1, null),
+                row(2, "99999999.999", "12345.67", "3.3333333333", 2.5, "2.500"),
+                row(2, "0.250", "4.00", "0.0000000001", 0.0, null));
+        String large = row(1, "100000000.000", "1000000.00", "1", 1.0, "1");
+        String under = row(1, "9999999.999", "999999.99", "1", 1.0, "1");
+        String wide = String.join(" UNION ALL ",
+                row(1, "999999999999999.999", "1", "9999999999999999999999999999.9999999999", 1.0, "1"),
+                row(2, "-999999999999999.999", "1", "-9999999999999999999999999999.9999999999", 1.0, "1"));
+        String zero = row(1, "1.000", "0.00", "1", 1.0, "1");
+        Map<String, List<String>> cases = new LinkedHashMap<>();
+        cases.put(usual, List.of("extend(~V: r|$r.A + $r.B)->select(~[V])", "extend(~V: r|$r.A - $r.B)->select(~[V])",
+                "extend(~V: r|$r.A * $r.B)->select(~[V])", "extend(~V: r|$r.A * 2)->select(~[V])",
+                "extend(~V: r|$r.A * 1.5D)->select(~[V])", "extend(~V: r|$r.A * 1.5)->select(~[V])",
+                "extend(~V: r|$r.A / $r.B)->select(~[V])", "extend(~V: r|$r.A->divide($r.B, 4))->select(~[V])",
+                "extend(~V: r|$r.A->round(1))->select(~[V])", "extend(~V: r|$r.A->abs())->select(~[V])",
+                "extend(~V: r|$r.A * $r.F)->select(~[V])", "extend(~V: r|$r.W * $r.W)->select(~[V])",
+                "extend(~V: r|$r.W * $r.A)->select(~[V])", "groupBy(~[K], ~V: x|$x.A: y|$y->sum())->select(~[V])",
+                "groupBy(~[K], ~V: x|$x.A * $x.B: y|$y->sum())->select(~[V])",
+                "groupBy(~[K], ~V: x|$x.N: y|$y->sum())->select(~[V])",
+                "groupBy(~[K], ~V: x|$x.A: y|$y->average())->select(~[V])",
+                "groupBy(~[K], ~V: x|$x.N: y|$y->max())->select(~[V])",
+                "groupBy(~[K], ~V: x|$x.A: y|$y->stdDevSample())->select(~[V])",
+                "filter(r|$r.A * $r.B > 100.25D)->select(~[A, N])"));
+        cases.put(large, List.of("extend(~V: r|$r.A * $r.B)->select(~[V])",
+                "groupBy(~[K], ~V: x|$x.A * $x.B: y|$y->sum())->select(~[V])",
+                "filter(r|$r.A * $r.B > 100.25D)->select(~[A])"));
+        cases.put(under, List.of("extend(~V: r|$r.A * $r.B)->select(~[V])"));
+        cases.put(wide, List.of("select(~[A, W])", "extend(~V: r|$r.W->abs())->select(~[V])",
+                "extend(~V: r|$r.A + $r.A)->select(~[V])", "groupBy(~[K], ~V: x|$x.W: y|$y->sum())->select(~[V])",
+                "extend(~V: r|$r.W * $r.W)->select(~[V])"));
+        cases.put(zero, List.of("extend(~V: r|$r.A / $r.B)->select(~[V])"));
+        for (Map.Entry<String, List<String>> of : cases.entrySet()) {
+            for (String query : of.getValue()) {
+                var plan = com.legend.Compiler.query(model, "#>{e::DB.T}#->" + query).plan("e::RT");
+                assertTrue(plan.sql().contains("FROM \"T\" AS"), plan.sql());
+                // the table's rows are the statement's own: nothing is made on the account
+                String sql = plan.sql().replace("FROM \"T\" AS", "FROM (" + of.getKey() + ") AS");
+                try (Sessions.Session adbc = adbc()) {
+                    assertEquals(answered(jdbc, sql, plan.columns()), answered(adbc, sql, plan.columns()), sql);
+                }
+            }
+        }
+    }
+
     /** Every kind of column a plan declares, its nulls among its rows. */
     @Test
     void everyCellIsTheOneItsJdbcDriverAnswers() throws Exception {
