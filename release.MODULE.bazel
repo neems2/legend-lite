@@ -101,6 +101,19 @@ _UPSTREAM_ARTIFACTS = [
     "net.javacrumbs.json-unit:json-unit:2.17.0",
     "org.eclipse.collections:eclipse-collections:10.2.0",
     "org.eclipse.collections:eclipse-collections-api:10.2.0",
+    # the LEGEND-PURE COMPILE HARVEST's classpath only (parser-equivalence :pure_harvest_*, run by
+    # :gen_pure_fixtures_<module>, 2026-12-21): legend-pure's published tests-jars of the six modules whose compile
+    # tests lite's grammar reads (m3-core, the mapping, graph, path and TDS DSLs, the relational store; the diagram
+    # DSL publishes none, the compiled runtime's are execution tests), and the eclipse-collections test utilities
+    # their tests import, at the pool's eclipse-collections version. QUARANTINED like the engine's tests-jars above:
+    # nothing but the pure harvest depends on them.
+    "org.finos.legend.pure:legend-pure-m3-core:jar:tests:" + LEGEND_PURE_RELEASE,
+    "org.finos.legend.pure:legend-pure-m2-dsl-mapping-grammar:jar:tests:" + LEGEND_PURE_RELEASE,
+    "org.finos.legend.pure:legend-pure-m2-dsl-graph-grammar:jar:tests:" + LEGEND_PURE_RELEASE,
+    "org.finos.legend.pure:legend-pure-m2-dsl-path-grammar:jar:tests:" + LEGEND_PURE_RELEASE,
+    "org.finos.legend.pure:legend-pure-m2-dsl-tds-grammar:jar:tests:" + LEGEND_PURE_RELEASE,
+    "org.finos.legend.pure:legend-pure-m2-store-relational-grammar:jar:tests:" + LEGEND_PURE_RELEASE,
+    "org.eclipse.collections:eclipse-collections-testutils:10.2.0",
 
     # INV-5: the third-party versions the ENGINE release's own root pom manages
     # (its dependencyManagement; //tools/bump reads them from the release's pom) — listed so `pinned` holds them
