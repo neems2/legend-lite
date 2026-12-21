@@ -225,8 +225,9 @@ sessions read through ADBC, each told to be one by failing when the library was 
    its hash, and `@adbc_drivers//:postgresql` is this platform's library, given to the one test that reads through it:
    `adbc-driver-postgresql` 1.13.0, from PyPI, for macOS, Linux and Windows, each on x86-64 and Arm. Windows on Arm has no
    test, since no embedded PostgreSQL is pinned for it. Each platform's file is fetched and holds the entry point; the test
-   has run on macOS on Arm alone, and first runs on the others in CI. What shipping it asks: the file beside the product's
-   jar, as DuckDB's is, and its notices, since libpq and OpenSSL are linked into it (`THIRD_PARTY_NOTICES.md`).
+   has run on macOS on Arm alone. A pull request runs it on Linux on x86-64; Linux on Arm, macOS and Windows run it in the
+   nightly, or under the label `run-platforms`. What shipping it asks: the file beside the product's jar, as DuckDB's is,
+   and its notices, since libpq and OpenSSL are linked into it (`THIRD_PARTY_NOTICES.md`).
 7. **The tests' sessions.** The lanes open theirs by JDBC, not by the connector, so a switch alone would prove one
    lane, the server's arm. PostgreSQL's test backend has to open them as DuckDB's does (`TestBackend.OwnSessions`).
 
