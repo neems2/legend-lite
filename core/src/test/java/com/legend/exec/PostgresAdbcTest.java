@@ -268,7 +268,11 @@ final class PostgresAdbcTest {
                 new Kind("DATE '1890-01-01' + i", "StrictDate", "DATE"),
                 new Kind("TIMESTAMP '1969-12-31 00:00:00.123456' + i * INTERVAL '1 second'", "DateTime", "TIMESTAMP"),
                 new Kind("('{\"a\": ' || i || '}')::json", "meta::pure::metamodel::variant::Variant", "JSON"),
-                new Kind("('[' || i || ', null]')::jsonb", "meta::pure::metamodel::variant::Variant", "JSON"));
+                new Kind("('[' || i || ', null]')::jsonb", "meta::pure::metamodel::variant::Variant", "JSON"),
+                // a map, as its dialect holds one: its entries, none of them where the map is empty
+                new Kind("CASE WHEN i % 2 = 0 THEN ARRAY[]::jsonb[] ELSE ARRAY[jsonb_build_object('key', 'a', 'value', i),"
+                        + " jsonb_build_object('key', 'b', 'value', NULL)] END", "meta::pure::metamodel::type::Any",
+                        "MAP<VARCHAR, BIGINT>"));
         StringBuilder select = new StringBuilder("SELECT i");
         List<ExecutionPlan.Column> columns = new ArrayList<>(List.of(JdbcDecodeCases.col("i", "Integer", "BIGINT")));
         for (int k = 0; k < kinds.size(); k++) {

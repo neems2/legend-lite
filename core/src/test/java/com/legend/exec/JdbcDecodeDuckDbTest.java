@@ -219,6 +219,10 @@ class JdbcDecodeDuckDbTest {
                 JdbcDecodeCases.col("m", "meta::pure::metamodel::type::Any", "MAP<BIGINT, VARCHAR>")));
         cases.add(Case.of("SELECT MAP {'k': [i, i + 1], 'e': []} AS m FROM range(11) t(i)",
                 JdbcDecodeCases.col("m", "meta::pure::metamodel::type::Any", "MAP<VARCHAR, ARRAY<BIGINT>>")));
+        // a map held as its entries, a list of (key, value) structs
+        cases.add(Case.of("SELECT CASE WHEN i % 4 = 1 THEN NULL WHEN i % 4 = 2 THEN [] ELSE [{'key': 'a', 'value': i},"
+                + " {'key': 'b', 'value': NULL}] END AS m FROM range(11) t(i) ORDER BY i",
+                JdbcDecodeCases.opt("m", "meta::pure::metamodel::type::Any", "MAP<VARCHAR, BIGINT>")));
         // beside columns of other kinds, and no rows at all
         cases.add(Case.of("SELECT i AS k, [i] AS l, 'x' || i AS s, {'name': 'n', 'age': i} AS st, MAP {'a': i} AS m"
                 + " FROM range(11) t(i)",

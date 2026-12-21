@@ -239,8 +239,9 @@ change kept: every lane's sessions read through ADBC, each lane told to be so by
    PostgreSQL is `REPEATABLE READ`: `AdbcStatements.inSnapshot` sets none. Its driver takes one, by ADBC's own option
    (`adbc.connection.transaction.isolation_level`), which it sends as the session's: set before the transaction begins, and
    set back after it, since a pooled connection keeps it. To do.
-9. **A map is refused by name.** PostgreSQL's dialect carries one as its entries, a `jsonb[]`, which the reader takes from a JDBC
-   array and not from Arrow's list (`JdbcDecode.map`). To do.
+9. **A map: read from its entries (2026-12-21).** PostgreSQL's dialect carries one as a `jsonb[]`, which the reader took from a
+   JDBC array alone. It takes a map's entries from any list it reads, and a (key, value) entry from any struct
+   (`JdbcDecode.map`).
 
 ## Databricks on the product path: what is left
 
