@@ -4178,3 +4178,73 @@ legend_java_binary(
         "//json",
     ],
 )
+
+# SPIKE (2026-12-21, pricing spikes, not for main).
+junit_test(
+    name = "pricing_spike_tree_test",
+    memory_mb = 4096,
+    size = "large",
+    jvm_flags = [
+        "-Dspike.dir=core/src/test/resources/pricing-spike",
+        "-Dembedded.postgres.root=$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
+    ],
+    data = glob(["src/test/resources/pricing-spike/*.txt"]) + [
+        "@embedded_postgres//:pg/PG_ROOT",
+        "@embedded_postgres//:postgres",
+    ],
+    select = ["--select-class=com.legend.integration.PricingSpikeTreeTest"],
+    runtime_deps = [":drivers"],
+    srcs = ["src/test/java/com/legend/integration/PricingSpikeTreeTest.java"],
+    deps = _TS_EWMA_FORMS_DEPS,
+)
+junit_test(
+    name = "pricing_spike_hw_test",
+    memory_mb = 4096,
+    size = "large",
+    jvm_flags = [
+        "-Dspike.dir=core/src/test/resources/pricing-spike",
+        "-Dembedded.postgres.root=$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
+    ],
+    data = glob(["src/test/resources/pricing-spike/*.txt"]) + [
+        "@embedded_postgres//:pg/PG_ROOT",
+        "@embedded_postgres//:postgres",
+    ],
+    select = ["--select-class=com.legend.integration.PricingSpikeHwTest"],
+    runtime_deps = [":drivers"],
+    srcs = ["src/test/java/com/legend/integration/PricingSpikeHwTest.java"],
+    deps = _TS_EWMA_FORMS_DEPS,
+)
+junit_test(
+    name = "pricing_spike_mc_test",
+    memory_mb = 4096,
+    size = "large",
+    jvm_flags = [
+        "-Dspike.dir=core/src/test/resources/pricing-spike",
+        "-Dembedded.postgres.root=$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
+    ],
+    data = glob(["src/test/resources/pricing-spike/*.txt"]) + [
+        "@embedded_postgres//:pg/PG_ROOT",
+        "@embedded_postgres//:postgres",
+    ],
+    select = ["--select-class=com.legend.integration.PricingSpikeMcTest"],
+    runtime_deps = [":drivers"],
+    srcs = ["src/test/java/com/legend/integration/PricingSpikeMcTest.java"],
+    deps = _TS_EWMA_FORMS_DEPS,
+)
+junit_test(
+    name = "pricing_spike_lr_test",
+    memory_mb = 4096,
+    size = "large",
+    jvm_flags = [
+        "-Dspike.dir=core/src/test/resources/pricing-spike",
+        "-Dembedded.postgres.root=$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
+    ],
+    data = glob(["src/test/resources/pricing-spike/*.txt", "src/test/resources/pricing-spike/*.sql"]) + [
+        "@embedded_postgres//:pg/PG_ROOT",
+        "@embedded_postgres//:postgres",
+    ],
+    select = ["--select-class=com.legend.integration.PricingSpikeLrTest"],
+    runtime_deps = [":drivers"],
+    srcs = ["src/test/java/com/legend/integration/PricingSpikeLrTest.java"],
+    deps = _TS_EWMA_FORMS_DEPS,
+)
