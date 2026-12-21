@@ -134,7 +134,8 @@ one shared database, its transaction rolled back as it is given back, and a dead
    Snowflake holds. The connection is opened with `max_timestamp_precision=microseconds` (7 below for what it cuts); no SQL
    of lite's changes. Measured on the account with v1.17.0: `9999-12-31 23:59:59.123456789` answered `.123456`, 1600 and
    1969 alike, against Snowflake's own cast to six digits read through JDBC. JDBC's read keeps the nine digits, so the two
-   routes differ past the sixth. A guard in Snowflake's dialect was built and withdrawn the same day (`e1a6a54019` to
+   routes differ past the sixth. `//core:snowflake_adbc_test` on the account with v1.17.0 (macOS arm64, 2026-12-20, at
+   `e0ec3c4741`): its 11 tests green. A guard in Snowflake's dialect was built and withdrawn the same day (`e1a6a54019` to
    `403ab3d5b8`): lite's SQL does not change for a driver's limit.
 3. **A Decimal parameter: refused by name, the driver's to mend.** No cast in the plan keeps it: the plan does not know a
    parameter's scale, and `DECFLOAT`, which takes any, answers `1.50` as `1.5` and comes back as a struct no slot reads
