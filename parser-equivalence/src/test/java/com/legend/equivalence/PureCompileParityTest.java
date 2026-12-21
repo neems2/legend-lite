@@ -66,8 +66,10 @@ final class PureCompileParityTest {
     private static final int MISSING_CHECKS = 400;
 
     /** Models legend-pure compiles and lite refuses, no ruling. Down-only. */
-    // 165 (2026-12-21): the measure's first count
-    private static final int TURNED_AWAY = 165;
+    // 142 (2026-12-21): the measure's first count (23 fewer than the first try's 165: the snapshot's platform rule,
+    // fixed before the measure landed, now holds a declaration after a closing brace or a ";" and an instance whose
+    // parenthesis opens on the next line, PureCompileSnapshot.PLATFORM: they are platform rows)
+    private static final int TURNED_AWAY = 142;
 
     /** Models lite answers with a throw that is no compile error. Down-only. */
     // 0 (2026-12-21): the measure's first count
@@ -77,16 +79,16 @@ final class PureCompileParityTest {
     private static final int RULED = 0;
 
     /** The fewest plain rows judged: a harvest that lost its compile tests fails here, never reads as parity. */
-    // 1,700 (2026-12-21): the first harvest's 1,755 plain rows, less a margin for a bump's small moves
+    // 1,700 (2026-12-21): the first harvest's 1,730 plain rows, less a margin for a bump's small moves
     private static final int JUDGED_FLOOR = 1700;
 
     /** The rows counted apart, by the snapshot's rule (PureCompileSnapshot): exact, moved only by a re-harvest. */
-    // 203 (2026-12-21): the first harvest's; lite answers 117 of them otherwise than legend-pure (116 turned away, 1
+    // 229 (2026-12-21): the first harvest's; lite answers 141 of them otherwise than legend-pure (140 turned away, 1
     // missing check)
-    private static final int PLATFORM_ROWS = 203;
-    // 179 (2026-12-21): the first harvest's; lite answers 52 of them otherwise (39 missing checks, 12 turned away, 1
-    // crash), and 135 of them legend-pure itself answers otherwise when compiled outside its test's repositories
-    private static final int REPOSITORY_ROWS = 179;
+    private static final int PLATFORM_ROWS = 229;
+    // 178 (2026-12-21): the first harvest's; lite answers 51 of them otherwise (39 missing checks, 11 turned away, 1
+    // crash), and 134 of them legend-pure itself answers otherwise when compiled outside its test's repositories
+    private static final int REPOSITORY_ROWS = 178;
 
     private static final String LEDGER = "pure-compile-parity-ledger";
 

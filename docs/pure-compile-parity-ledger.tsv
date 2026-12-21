@@ -72,7 +72,6 @@ pure-fixture#437fd5d56b9e	turned-away	TestAssociationProjectionCompilation#testI
 pure-fixture#89984c315f38	turned-away	TestAssociationProjectionCompilation#testSimpleAssociationProjection	compiles
 pure-fixture#70f201bc7396	turned-away	TestAssociationProjectionCompilation#testSimpleAssociationProjectionWithOrderFlipped	compiles
 pure-fixture#5e5edf7e427d	turned-away	TestClass#testClass	compiles
-pure-fixture#399b24080f46	turned-away	TestClass#testInstance	compiles
 pure-fixture#e3901591499e	missing-check	TestClassPropertyOverride#testInvalidImplicitOverrideViaGeneralization	PureCompilationException: Property conflict on class C: property 'prop' defined on A conflicts with property 'prop' defined on B (fromString.pure:9:7)
 pure-fixture#0f986e84c9c3	missing-check	TestClassPropertyOverride#testOverrideChangingMultiplicity	PureCompilationException: Property conflict on class B: property 'prop' defined on B conflicts with property 'prop' defined on A (fromString.pure:5:7)
 pure-fixture#6b77c6f52d82	missing-check	TestClassPropertyOverride#testOverrideChangingType	PureCompilationException: Property conflict on class B: property 'prop' defined on B conflicts with property 'prop' defined on A (fromString.pure:5:7)
@@ -488,33 +487,12 @@ pure-fixture#e14cf266dbc8	missing-check	TestRelationAccessor#testRelationAccesso
 pure-fixture#69d7f49e1c78	missing-check	TestRelationDatabaseAccessor#testCompileAndDeleteRenameTable	PureCompilationException: The table or view 'PersonTable' can't be found in the schema 'default' in the database 'test::mainDb' (source1.pure:5:5)
 pure-fixture#ebaa69aac41a	missing-check	TestRelationType#testSimpleColumnWithMultiplicityFailing	PureCompilationException: Return type error in function 'test'; found: meta::pure::metamodel::relation::Relation<(name:Integer)>; expected: meta::pure::metamodel::relation::Relation<(name:Number[1])> (fromString.pure:1:10)
 pure-fixture#2988676cadd9	missing-check	TestRelationType#testSimpleColumnWithTypeFailing	PureCompilationException: Return type error in function 'test'; found: meta::pure::metamodel::relation::Relation<(name:Number[1])>; expected: meta::pure::metamodel::relation::Relation<(name:Integer[1])> (fromString.pure:1:10)
-pure-fixture#cfb727d138c4	turned-away	TestRelationTypeInference#testCast	compiles
-pure-fixture#4356347ebc7d	turned-away	TestRelationTypeInference#testColumnFunctionUsingBracketLambdaCollectionInference	compiles
-pure-fixture#7fd188405f96	turned-away	TestRelationTypeInference#testColumnFunctionUsingBracketLambdaRealCollectionInference	compiles
-pure-fixture#b8feab250e39	turned-away	TestRelationTypeInference#testDistinctError	compiles
-pure-fixture#9c93ff2e301e	turned-away	TestRelationTypeInference#testFunctionExpressionInferredTypes	compiles
-pure-fixture#c9d98468aa84	turned-away	TestRelationTypeInference#testRelationTypeInParamsAndCompatibleReturn	compiles
-pure-fixture#53ac6bbe5072	turned-away	TestRelationTypeInference#testRelationTypeInParamsAndReturn	compiles
-pure-fixture#f5fa58e544f4	turned-away	TestRelationTypeInference#testRelationTypeInParamsAnyTypeMatching	compiles
-pure-fixture#a9bffe0a5f8b	turned-away	TestRelationTypeInference#testRelationTypeInParamsCompatibleEqualSubsetMatching	compiles
-pure-fixture#6a7ae7dea030	turned-away	TestRelationTypeInference#testRelationTypeInParamsCompatibleSubsumesTypeMatching	compiles
-pure-fixture#6010fbb5e1e3	turned-away	TestRelationTypeInference#testRelationTypeInParamsEqualsMatching	compiles
-pure-fixture#4fcd64ba3d37	turned-away	TestRelationTypeInference#testRelationTypeInferenceIntegrityWithRename	compiles
 pure-fixture#b15aeb0744c0	missing-check	TestRelationTypeInference#testRelationTypeInferenceIntegrityWithRename	PureCompilationException: The system can't find a match for the function: rename(_:Relation<(value:Integer, str:String)>[1],_:ColSpec<T>[1],_:ColSpec<T>[1]) (1.pure:3:9)
-pure-fixture#31615a537cd3	turned-away	TestRelationTypeInference#testRelationTypeInferenceIntegrityWithSelect	compiles
 pure-fixture#4b3586373211	missing-check	TestRelationTypeInference#testRelationTypeInferenceIntegrityWithSelect	PureCompilationException: The system can't find a match for the function: select(_:Relation<(value:Integer, str:String)>[1],_:ColSpecArray<T>[1]) (1.pure:3:9)
-pure-fixture#aa00f58d68c2	turned-away	TestRelationTypeInference#testRelationTypeUsingSubsetAndAnonymousColumn	compiles
-pure-fixture#8c441704aa72	turned-away	TestRelationTypeInference#testRelationTypeUsingSubsetAndAnonymousColumnAndAssignment	compiles
-pure-fixture#d04698a96307	turned-away	TestRelationTypeInference#testRelationTypeUsingSubsetForInference	compiles
-pure-fixture#510b74fc8c53	turned-away	TestRelationTypeInference#testRelationTypeUsingSubsetForInferenceCollection	compiles
-pure-fixture#6b5c44a40e97	turned-away	TestRelationTypeInference#testRelationTypeUsingUnknwonOneColumn	compiles
-pure-fixture#d9810640c11b	turned-away	TestRelationTypeInference#testTypeEqualityForMatching	compiles
-pure-fixture#7005fb594a3c	turned-away	TestRelationTypeInference#testTypeEqualityForMatchingFail	compiles
 pure-fixture#1d1ef47a5e5f	missing-check	TestRepositoryPackageValidator#testValidPackage1	PureCompilationException: Root is not a valid user-defined package (testSource.pure:1:16)
 pure-fixture#8b854ccb9b85	missing-check	TestRepositoryPackageValidator#testValidPackage2	PureCompilationException: Root is not a valid user-defined package (testSource.pure:1:19)
 pure-fixture#56d42542266e	missing-check	TestRepositoryPackageValidator#testValidPackage3	PureCompilationException: Root is not a valid user-defined package (testSource.pure:1:19)
 pure-fixture#38f958105c6b	missing-check	TestRepositoryPackageValidator#testValidPackage4	PureCompilationException: Root is not a valid user-defined package (testSource.pure:1:22)
-pure-fixture#8ff457896ac0	turned-away	TestResolveClassTypeParameter#testResolveClassTypeWithFunctionTypes	compiles
 pure-fixture#512d03e28475	missing-check	TestReturnInference#testReturnInferenceFail	PureUnmatchedFunctionException: The system can't find a match for the function: eval(_:Function<Any>[1],_:String[1])  No functions, in packages already imported, match the function name.  These functions, in packages not imported, match the function name. Add the package to imports so that the function is in scope.  meta::pure::functions::lang::eval(Function<{->V[m]}>[1]):V[m]  meta::pure::functions::lang::eval(Function<{S[n], T[o], U[p], W[q], X[r], Y[s], Z[t]->V[m]}>[1], S[n], T[o], U[p], W[q], X[r], Y[s], Z[t]):V[m]  meta::pure::functions::lang::eval(Function<{T[n], U[p], W[q], X[r], Y[s], Z[t]->V[m]}>[1], T[n], U[p], W[q], X[r], Y[s], Z[t]):V[m]  meta::pure::functions::lang::eval(Function<{T[n], U[p], W[q], X[r], Y[s]->V[m]}>[1], T[n], U[p], W[q], X[r], Y[s]):V[m]  meta::pure::functions::lang::eval(Function<{T[n], U[p], W[q], X[r]->V[m]}>[1], T[n], U[p], W[q], X[r]):V[m]  meta::pure::functions::lang::eval(Function<{T[n], U[p], W[q]->V[m]}>[1], T[n], U[p], W[q]):V[m]  meta::pure::functions::lang::eval(Function<{T[n], U[p]->V[m]}>[1], T[n], U[p]):V[m]  meta::pure::functions::lang::eval(Function<{T[n]->V[m]}>[1], T[n]):V[m]  (fromString.pure:9:14)
 pure-fixture#4deb928ebcaf	missing-check	TestServiceURL#keyStructure	PureCompilationException: The first part of the URL (/hello) needs to end with '/' (fromString.pure:1:23)
 pure-fixture#41d8060f4ad4	missing-check	TestServiceURL#keyStructureStart	PureCompilationException: The URL needs to start with '/' (hello/) (fromString.pure:1:23)
@@ -549,7 +527,6 @@ pure-fixture#cadb6626c392	missing-check	TestStoreSubstitutionValidator#testInVal
 pure-fixture#7243a64ad045	missing-check	TestStoreSubstitutionValidator#testInValidDoubleStoreSubstitution	PureCompilationException: Store Substitution Error in mapping [a::PersonFirmMapping1] as [a::PersonFirmDatabase5] does not exist in included mapping [a::PersonFirmMapping234] (mapping.pure:6:15)
 pure-fixture#5ba0afa8cc1a	missing-check	TestStoreSubstitutionValidator#testInValidNestedStoreSubstitution	PureCompilationException: Store Substitution Error in mapping [a::PersonFirmMapping1] as [a::PersonFirmDatabase5] does not exist in included mapping [a::PersonFirmMapping234] (mapping.pure:6:15)
 pure-fixture#34549004b3b0	missing-check	TestSubClassMappingIsNotAutoGenerated#testSubClassMappingNotExplicitlyCreated	PureCompilationException: Unable to find source class mapping (id:test_MyPerson) for property 'firm' in Association mapping 'MyPerson_Firm'. Make sure that you have specified a valid Class mapping id as the source id and target id, using the syntax 'property[sourceId, targetId]: ...'. (test.pure:32:10)
-pure-fixture#30b90135c7c3	turned-away	TestTDSDSLCompilation#testDeclarationWithExplicitDecimalType	compiles
 pure-fixture#e2c611915dcc	missing-check	TestTDSDSLCompilation#testDeclarationWithExplicitTypingAndMultiplicityError	PureCompilationException: Return type error in function 'test'; found: meta::pure::metamodel::relation::TDS<(value:Float, other:Number[1], name:String)>; expected: meta::pure::metamodel::relation::TDS<(value:Float[1], other:Number, name:String)> (file.pure:2:10)
 pure-fixture#96537d5e835a	missing-check	TestTDSDSLCompilation#testDeclarationWithExplicitTypingError	PureUnresolvedIdentifierException: Numxber has not been defined! (file.pure:4:9)
 pure-fixture#2d328adaa162	missing-check	TestTDSDSLCompilation#testParsingError	PureCompilationException: Row 2 has too few columns (expected 4) (file.pure:5:9)

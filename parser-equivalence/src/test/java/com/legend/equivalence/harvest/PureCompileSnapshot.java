@@ -51,10 +51,12 @@ import java.util.regex.Pattern;
  *
  * <p>THE CATEGORY, by a stated rule over the model's text and ids, never by lite's answer:
  * <ul>
- *   <li>{@code platform}: a source declares what only legend-pure's platform dialect writes: a line that starts (after
- *       blanks) with {@code native function} or {@code native Class} (a test's own natives, which lite's platform
- *       declares itself), a {@code Primitive} declaration, or a top-level instance ({@code ^pkg::Type name (}, or
- *       {@code @} after the name);</li>
+ *   <li>{@code platform}: a source declares what only legend-pure's platform dialect writes: a declaration that
+ *       starts a line, or follows the end of the one before it on the same line (after a {@code ;} or a closing
+ *       brace, then blanks: legend-pure's tests join their texts without a line break), with {@code native function} or
+ *       {@code native Class} (a test's own natives, which lite's platform declares itself), a {@code Primitive}
+ *       declaration, or a top-level instance ({@code ^pkg::Type name (}, or {@code @} after the name, line breaks
+ *       allowed before either);</li>
  *   <li>{@code repository}: otherwise, a source's id is a path in a code repository ({@code /test/model.pure}): its
  *       verdict may turn on the repositories' visibility rules, which lite's models do not have;</li>
  *   <li>{@code plain}: every other model.</li>
@@ -80,9 +82,13 @@ public final class PureCompileSnapshot
     private static final Pattern UUID = Pattern.compile(
             "[0-9a-f]{8}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{12}");
 
-    /** The platform dialect's declarations, at the start of a line (the category's rule above). */
+    /** The platform dialect's declarations, at the start of a line or after the end of the one before it (the
+     *  category's rule above). The rule first held a line's start alone and an instance's name and parenthesis on
+     *  one line, and 26 models were not platform rows: 25 whose natives, Primitive or instance follow a closing brace
+     *  or a ";" (TestRelationTypeInference's, mostly; 24 counted plain, 1 repository), 1 whose instance opens its
+     *  parenthesis on the next line (both fixed 2026-12-21, before the measure's first count landed). */
     private static final Pattern PLATFORM = Pattern.compile(
-            "(?m)^[ \\t]*(?:native[ \\t]+(?:function|Class)\\b|Primitive[ \\t]+[\\w:]+|\\^[\\w:]+(?:[ \\t]*<[^>\\n]*>)?[ \\t]+\\w+[ \\t]*[@(])");
+            "(?m)(?:^|[;}])[ \\t]*(?:native[ \\t]+(?:function|Class)\\b|Primitive[ \\t]+[\\w:]+|\\^[\\w:]+(?:[ \\t]*<[^>\\n]*>)?[ \\t]+\\w+\\s*[@(])");
 
     private record Row(String key, String origin, String verdict, String exception, String info, String at,
                        List<String[]> sources) {
