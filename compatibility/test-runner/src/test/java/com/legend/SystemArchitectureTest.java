@@ -2424,10 +2424,10 @@ class SystemArchitectureTest {
             "com.legend.error.."};
 
     /** The plan's records that carry statement text: a statement, a target (its session statements), its settings and
-     *  error read-back, a keyed node and its regions, an effect's script, a load and its steps, a test plan's
-     *  savepoint. */
+     *  error read-back, a keyed node, its snapshot (the statement that sets it, since 2026-12-21) and its regions, an
+     *  effect's script, a load and its steps, a test plan's savepoint. */
     static final String TEXT_CARRYING_RECORD = "com\\.legend\\.(executionplan\\.ExecutionPlan\\$(Sql|Target"
-            + "|DatabaseSettings|Setting|RaiseReadBack|Keyed|Region|Effect\\$Script|Load|LoadStep(\\$.*)?)"
+            + "|DatabaseSettings|Setting|RaiseReadBack|Keyed(\\$Snapshot)?|Region|Effect\\$Script|Load|LoadStep(\\$.*)?)"
             + "|testexecutionplan\\.TestPlan\\$Verdicts\\$Savepoint)";
 
     /** The plan's text readers: a plan, or one of its records, made from JSON text. */

@@ -4,6 +4,7 @@
 package com.legend.exec;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -499,15 +500,24 @@ final class PostgresAdbcTest {
         assertEquals(List.of("dropped"), beneath);
     }
 
+    /** A snapshot at {@code level}, set by the statement that sets it for one transaction. */
+    private static ExecutionPlan.Keyed.Snapshot at(ExecutionPlan.Keyed.Snapshot.Level level, String named) {
+        return new ExecutionPlan.Keyed.Snapshot(level, "SET TRANSACTION ISOLATION LEVEL " + named);
+    }
+
+    /** What a dynamic pivot's plan asks here: its dialect's statement ({@code PlanMakerTest} holds that a plan carries it). */
+    private static final ExecutionPlan.Keyed.Snapshot PIVOTS = new ExecutionPlan.Keyed.Snapshot(
+            ExecutionPlan.Keyed.Snapshot.Level.REPEATABLE_READ,
+            com.legend.database.Databases.dialect(POSTGRES).keysSnapshot().statement());
+
     /** A snapshot at a level its plan names (a dynamic pivot's, over its keys and its rows): its transaction is at that
      *  level and sees one state of the data, whatever others commit meanwhile, and the session's next is at its own
      *  again, though the work failed. */
     @Test
     void aSnapshotIsAtItsLevel() throws Exception {
         java.util.Map<ExecutionPlan.Keyed.Snapshot, String> levels = java.util.Map.of(
-                ExecutionPlan.Keyed.Snapshot.TRANSACTION, "read committed",
-                ExecutionPlan.Keyed.Snapshot.REPEATABLE_READ, "repeatable read",
-                ExecutionPlan.Keyed.Snapshot.SERIALIZABLE, "serializable");
+                ExecutionPlan.Keyed.Snapshot.TRANSACTION, "read committed", PIVOTS, "repeatable read",
+                at(ExecutionPlan.Keyed.Snapshot.Level.SERIALIZABLE, "SERIALIZABLE"), "serializable");
         String level = "SELECT current_setting('transaction_isolation')";
         for (var asked : levels.entrySet()) {
             for (Sessions.Session s : List.of(jdbc(), adbc())) {
@@ -537,46 +547,107 @@ final class PostgresAdbcTest {
         }
     }
 
-    /** Its driver sets a level and reads none back, and its default is {@code READ COMMITTED} whatever its server's is: a
-     *  pooled connection a snapshot set one on is closed, so the next request's is as its server opens it. */
+    /** A snapshot leaves its pooled connection as it was lent: the same one, at the level its server's default or its
+     *  caller's own {@code SET} gave it, whether the work ended, failed (as the first thing sent on a connection just
+     *  opened, where DuckDB's driver begins no transaction: the design page), or was never begun, its statement refused. */
     @Test
-    void aConnectionWhoseLevelWasSetIsNotLentAgain() throws Exception {
+    void aSnapshotLeavesItsConnectionAsItWas() throws Exception {
         String serializable = uri + "&options=-c%20default_transaction_isolation%3Dserializable";
         String own = "SELECT pg_backend_pid() || ' ' || current_setting('transaction_isolation')";
+        String set = "SELECT set_config('lite.held', 'set', false)";
+        String held = "SELECT coalesce(current_setting('lite.held', true), '')";
         List<String> lent = new ArrayList<>();
-        for (ExecutionPlan.Keyed.Snapshot asked : List.of(ExecutionPlan.Keyed.Snapshot.TRANSACTION,
-                ExecutionPlan.Keyed.Snapshot.REPEATABLE_READ)) {
-            try (Sessions.Session s = Sessions.pooled(serializable, ADBC, OPENING); var run = com.legend.base.RunScope.enter()) {
-                Statements st = s.statements();
-                st.check(TARGET);
-                lent.add(alone(st, own));
-                st.inSnapshot(asked, () -> alone(st, own));
-            }
-        }
-        assertTrue(lent.get(0).endsWith(" serializable"), lent.toString());
-        assertEquals(lent.get(0), lent.get(1), "a transaction at its server's own level leaves it as it was");
-        // the next one, just opened, and a snapshot the first thing sent on it: at its level, and undone when its work fails
-        // (DuckDB's driver begins no transaction there: the design page)
         Error planted = new Error("the work's own");
         try (Sessions.Session s = Sessions.pooled(serializable, ADBC, OPENING); var run = com.legend.base.RunScope.enter()) {
             Statements st = s.statements();
             st.check(TARGET);
-            assertEquals(planted, assertThrows(Error.class,
-                    () -> st.inSnapshot(ExecutionPlan.Keyed.Snapshot.REPEATABLE_READ, () -> {
-                        lent.add(alone(st, own));
-                        assertEquals("set", alone(st, "SELECT set_config('lite.first', 'set', false)"));
-                        throw planted;
-                    })));
-            assertEquals("", alone(st, "SELECT coalesce(current_setting('lite.first', true), '')"), "rolled back");
+            assertEquals(planted, assertThrows(Error.class, () -> st.inSnapshot(PIVOTS, () -> {
+                assertTrue(alone(st, own).endsWith(" repeatable read"));
+                assertEquals("set", alone(st, set));
+                throw planted;
+            })));
+            assertEquals("", alone(st, held), "rolled back");
+            lent.add(alone(st, own));
         }
-        assertTrue(lent.get(2).endsWith(" repeatable read"), lent.toString());
-        assertNotEquals(lent.get(1).split(" ")[0], lent.get(2).split(" ")[0],
-                "another connection, the level having been set on the one before");
+        try (Sessions.Session s = Sessions.pooled(serializable, ADBC, OPENING); var run = com.legend.base.RunScope.enter()) {
+            Statements st = s.statements();
+            st.check(TARGET);
+            lent.add(alone(st, own));
+            st.inSnapshot(PIVOTS, () -> assertEquals("set", alone(st, set)));
+            assertEquals("set", alone(st, held), "committed");
+            boolean[] ran = {false};
+            assertThrows(com.legend.error.DataError.class, () -> st.inSnapshot(
+                    at(ExecutionPlan.Keyed.Snapshot.Level.REPEATABLE_READ, "NO SUCH"), () -> ran[0] = true));
+            assertFalse(ran[0], "its statement refused: the work never ran outside its snapshot");
+        }
         try (Sessions.Session s = Sessions.pooled(serializable, ADBC, OPENING)) {
             lent.add(one(s, own));
         }
-        assertTrue(lent.get(3).endsWith(" serializable"), lent.toString());
-        assertNotEquals(lent.get(2).split(" ")[0], lent.get(3).split(" ")[0], "nor is one whose snapshot failed");
+        assertTrue(lent.get(0).endsWith(" serializable"), lent.toString());
+        assertEquals(List.of(lent.get(0), lent.get(0), lent.get(0)), lent, "the one connection, its server's own level");
+        try (Sessions.Session s = adbc(); var run = com.legend.base.RunScope.enter()) {
+            Statements st = s.statements();
+            st.check(TARGET);
+            st.execute(PlannedSql.fromPlan("SET default_transaction_isolation = 'serializable'"));
+            st.inSnapshot(PIVOTS, () -> assertTrue(alone(st, own).endsWith(" repeatable read")));
+            assertTrue(alone(st, own).endsWith(" serializable"), "its caller's own, kept");
+        }
+    }
+
+    /** A dynamic pivot as lite plans and runs it: rows another session commits between its two reads are in neither, a new
+     *  city of a year it read no more than a new year (at PostgreSQL's own level the city would answer and the year's rows
+     *  be lost); the next run answers them all. */
+    @Test
+    void aDynamicPivotsTwoReadsSeeOneState() throws Exception {
+        var plan = com.legend.Compiler.query(com.legend.Compiler.compileModel("""
+                ###Relational
+                Database e::DB ( Table trees ( city VARCHAR(20) NOT NULL, year INTEGER NOT NULL, planted INTEGER NOT NULL ) )
+                ###Connection
+                RelationalDatabaseConnection e::Conn { store: e::DB; type: Postgres;
+                    specification: Static { name: 'postgres'; host: 'h'; port: 5432; }; auth: Test; }
+                ###Runtime
+                Runtime e::RT { mappings: []; connections: [ e::DB: [ c1: e::Conn ] ]; }
+                """), "#>{e::DB.trees}#->pivot(~[year], ~['n' : x | $x.planted : y | $y->plus()])->sort(~city->ascending())")
+                .executionPlan("e::RT");
+        try (Sessions.Session another = jdbc()) {
+            on(another).execute("CREATE TABLE trees(city, year, planted) AS VALUES ('NYC'::varchar(20), 2000, 5),"
+                    + " ('NYC', 2011, 3), ('SAN', 2000, 2)");
+            try {
+                List<String> sent = new ArrayList<>();
+                List<String> answered = new ArrayList<>();
+                for (int ask = 0; ask < 2; ask++) {
+                    try (Sessions.Session s = adbc(); Sessions.Session watched = AdbcTestSessions.watching(s,
+                            new AdbcTestSessions.Watch() {
+                                @Override
+                                public void sent(String text) {
+                                    if (!text.startsWith("SELECT")) {
+                                        return;   // the session's own settings
+                                    }
+                                    sent.add(text);
+                                    if (sent.size() == 2) {
+                                        // committed at once, on a connection of its own
+                                        another.statements().execute(com.legend.testbackend.Unplanned.sql(
+                                                "INSERT INTO trees VALUES ('OSL', 2000, 9), ('NYC', 2022, 7)"));
+                                    }
+                                }
+
+                                @Override
+                                public void fetched(int rows) {
+                                }
+                            }, false)) {
+                        java.io.StringWriter out = new java.io.StringWriter();
+                        PlanRunner.stream(plan, java.util.Map.of(), PlanSessions.acquired(watched, plan.answerSql().target()),
+                                new com.legend.result.CsvWriter(out, plan.answerShape()), java.util.UUID.randomUUID());
+                        answered.add(out.toString());
+                    }
+                }
+                assertEquals(4, sent.size(), "the keys and the body, twice: " + sent);
+                assertEquals(List.of("city,2000__|__n,2011__|__n\r\nNYC,5,3\r\nSAN,2,\r\n",
+                        "city,2000__|__n,2011__|__n,2022__|__n\r\nNYC,5,3,7\r\nOSL,9,,\r\nSAN,2,,\r\n"), answered);
+            } finally {
+                on(another).execute("DROP TABLE trees");
+            }
+        }
     }
 
     /** The one cell {@code sql} answers, in the run that asks. */

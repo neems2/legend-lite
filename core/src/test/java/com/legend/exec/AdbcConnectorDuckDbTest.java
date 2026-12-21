@@ -263,22 +263,22 @@ final class AdbcConnectorDuckDbTest {
                 + " options, the setup's first: " + refused.getMessage());
     }
 
-    /** A driver that sets no isolation level: a snapshot at one is refused by name, and the session goes on. */
+    /** A snapshot at a level its plan has no statement for is refused by name, before its transaction opens, and the
+     *  session goes on. */
     @Test
-    void aSnapshotAtALevelItsDriverSetsNoneOfIsRefusedByName() throws Exception {
-        try (Sessions.Session s = borrow(url("level")); var run = com.legend.base.RunScope.enter()) {
-            Statements st = s.statements();
-            // DuckDB's driver leaves a transaction of its own open once asked its schema, as a pooled connection was as it
-            // opened, until its next statement: auto-commit off begins none before that
-            DuckDbTestSessions.run(connection(s), "SELECT 1");
-            boolean[] ran = {false};
-            com.legend.error.NotImplementedException refused = assertThrows(com.legend.error.NotImplementedException.class,
-                    () -> st.inSnapshot(ExecutionPlan.Keyed.Snapshot.REPEATABLE_READ, () -> ran[0] = true));
-            assertTrue(refused.getMessage().startsWith("a snapshot at REPEATABLE_READ on DuckDB"), refused.getMessage());
-            assertTrue(!ran[0] && connection(s).autoCommit(), "nothing ran, and no transaction is left open: "
-                    + List.of(refused.getSuppressed()));
-            st.inSnapshot(ExecutionPlan.Keyed.Snapshot.TRANSACTION, () -> ran[0] = true);
-            assertTrue(ran[0]);
+    void aSnapshotAtALevelNoStatementSetsIsRefusedByName() throws Exception {
+        try (Sessions.Session s = borrow(url("level"))) {
+            try (var run = com.legend.base.RunScope.enter()) {
+                Statements st = s.statements();
+                boolean[] ran = {false};
+                com.legend.error.NotImplementedException refused = assertThrows(
+                        com.legend.error.NotImplementedException.class,
+                        () -> st.inSnapshot(ExecutionPlan.Keyed.Snapshot.REPEATABLE_READ, () -> ran[0] = true));
+                assertTrue(refused.getMessage().startsWith("a snapshot at REPEATABLE_READ on DuckDB"),
+                        refused.getMessage());
+                assertTrue(!ran[0] && connection(s).autoCommit(), "nothing ran, and no transaction was opened");
+            }
+            assertEquals("1", one(s, "SELECT 1"));
         }
     }
 

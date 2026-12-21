@@ -215,6 +215,9 @@ class PlanTypesAreDataTest {
                     "SqlTextAtTheDoor$Judged.golden", "DateFmt$Text.s", "EffectTexts$Statement.text",
                     "ExecutionPlan$DatabaseSettings.readBack", "ExecutionPlan$Effect$Script.abort",
                     "ExecutionPlan$Effect$Script.bracketed", "ExecutionPlan$Effect$Script.statements",
+                    // the statement that sets a keyed result's snapshot (2026-12-21, plan JSON v65 -- a new component:
+                    // docs/designs/2026-12-20-any-database-through-adbc.md, PostgreSQL's item 8)
+                    "ExecutionPlan$Keyed$Snapshot.statement",
                     "ExecutionPlan$LoadStep$Bound.sql", "ExecutionPlan$LoadStep$Delivery$Reads.after",
                     "ExecutionPlan$LoadStep$Delivery$Reads.statements", "ExecutionPlan$LoadStep$Statement.sql",
                     "ExecutionPlan$LoadStep$Stream.count", "ExecutionPlan$LoadStep$Stream.prepare",

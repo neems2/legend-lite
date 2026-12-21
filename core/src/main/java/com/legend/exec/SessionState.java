@@ -173,21 +173,6 @@ public final class SessionState {
         return programsOwnSql.get();
     }
 
-    /** Whether a snapshot set how this session's connection isolates its transactions, where what it was cannot be read
-     *  back to be set again (through ADBC): a pooled one is then closed, not lent again. */
-    private final java.util.concurrent.atomic.AtomicBoolean isolationSet =
-            new java.util.concurrent.atomic.AtomicBoolean();
-
-    /** How the connection isolates its transactions is about to be set. */
-    void setsIsolation() {
-        isolationSet.set(true);
-    }
-
-    /** Whether how the connection isolates its transactions was set. */
-    boolean isolationWasSet() {
-        return isolationSet.get();
-    }
-
     /** Whether {@code statements}, a target's session statements, have still to run on this session: not run since
      *  the connection was opened or last rolled back. */
     public synchronized boolean needsSessionStatements(List<String> statements) {

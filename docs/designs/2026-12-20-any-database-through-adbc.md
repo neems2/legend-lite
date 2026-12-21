@@ -82,7 +82,7 @@ one shared database, its transaction rolled back as it is given back, and a dead
   open until the next statement, so auto-commit off finds one and begins none, and what follows commits itself. The pool asks it
   of each connection it opens. The product keeps no DuckDB in that pool, only a test's stand-in; a new database's pooled
   connection should be shown to roll back its first transaction, as PostgreSQL's is
-  (`PostgresAdbcTest.aConnectionWhoseLevelWasSetIsNotLentAgain`).
+  (`PostgresAdbcTest.aSnapshotLeavesItsConnectionAsItWas`).
 - **PostgreSQL's driver sends nothing when auto-commit changes**, so a pool cannot ask whether a connection is alive that
   way. It asks the current schema, which both drivers tried send to the database. A driver that offers no such answer is
   refused by name as its first pooled connection opens. How long the ask may take is the driver's own: JDBC's was bounded at
@@ -240,15 +240,24 @@ change kept: every lane's sessions read through ADBC, each lane told to be so by
    connector's own (`ServerBackend.connected`), never a pool's, and what a test does on one is every ADBC database's
    (`AdbcTestSessions`, DuckDB's too). PostgreSQL's referee and upstream's fixture stay its JDBC driver's, on a connection
    of their own then. Another server's backend adds how its URL names who connects (`ServerBackend.asLauncher`).
-8. **A snapshot's isolation level: set through ADBC (2026-12-21).** A dynamic pivot reads its keys and then its rows in one
-   snapshot, which on PostgreSQL is `REPEATABLE READ`. `AdbcStatements.inSnapshot` sets it by ADBC's own option, with auto-commit
-   off and before the transaction's first statement; a driver that sets none is refused by name, and a snapshot at the
-   database's own level says nothing to the driver. The driver sends it as the session's, answers no question about what it
-   was, and calls `READ COMMITTED` its default whatever its server's is, where the JDBC driver reads the level and puts it
-   back. So it is set back to that default for the rest of the session, and a pooled connection it was set on is closed, not
-   lent again: a login after each dynamic pivot. A session its caller keeps, on a server whose own default is another, runs
-   its later transactions at `READ COMMITTED`. Reading the level would be a statement of exec's own, which the charter's A3
-   does not allow.
+8. **A snapshot's isolation level: the plan's own statement (2026-12-21; PROPOSED, awaiting the owner's ruling).** A dynamic
+   pivot reads its keys and then its rows in one snapshot, which on PostgreSQL is `REPEATABLE READ`.
+   - **What is sent:** `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ`, first in the pivot's transaction. PostgreSQL ends it
+     with that transaction, committed or rolled back, so the session's own level is never changed and nothing is set back: the
+     pool lends the same connection again, and a level its caller set is kept.
+   - **Who says it:** the dialect, with the kind of snapshot it already says (`SqlDialect.keysSnapshot`). The plan's keyed
+     result carries it (`snapshotStatement`, plan JSON v65), and `AdbcStatements.inSnapshot` sends it if there is one. Exec
+     names no database. The text is the plan's own, sent as written; the charter's A3 does not list it, and is not edited here.
+   - **Another database** says no snapshot (`NONE`), that any transaction is one (`TRANSACTION`), or its own statement. One that
+     sets a level for a session alone is refused by name through ADBC, before anything is sent: H2, MariaDB and MySQL as their
+     dialects stand, all read by JDBC today.
+   - **Proven** by a planned pivot run through ADBC while another session commits a new city and a new year between its two
+     reads: neither is in the answer, and without the statement the city is
+     (`PostgresAdbcTest.aDynamicPivotsTwoReadsSeeOneState`).
+   - **Why not ADBC's option** (`adbc.connection.transaction.isolation_level`), as first built that day: PostgreSQL's driver
+     sets the session's level by it, answers no question about what it was, and calls `READ COMMITTED` its default whatever its
+     server's is. A pooled connection had to be closed after each pivot, and a kept session was left at that level.
+   - **JDBC is as it was:** its driver reads the level, sets the session's and puts it back.
 9. **A map: read from its entries (2026-12-21).** PostgreSQL's dialect carries one as a `jsonb[]`, which the reader took from a
    JDBC array alone. It takes a map's entries from any list it reads, and a (key, value) entry from any struct
    (`JdbcDecode.map`).

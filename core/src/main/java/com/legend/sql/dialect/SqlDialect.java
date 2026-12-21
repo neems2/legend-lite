@@ -357,16 +357,29 @@ public interface SqlDialect {
     }
 
     /** How a dynamic pivot's probe plan's two statements (the keys probe and the body written for its keys) see one
-     *  state of the data (the plan path program's probe plan, 2026-10-20). */
-    enum KeysSnapshot {
-        /** a transaction, the database's own isolation kept: every transaction there is one snapshot */
-        TRANSACTION,
-        /** a transaction at REPEATABLE READ, the isolation that makes its reads one snapshot there */
-        REPEATABLE_READ,
-        /** a transaction at SERIALIZABLE */
-        SERIALIZABLE,
-        /** no transaction across statements: a key written between the two is not the body's (register S110) */
-        NONE
+     *  state of the data (the plan path program's probe plan, 2026-10-20): the transaction they run in, and the
+     *  statement that sets its isolation, sent first in it ({@code statement}, since 2026-12-21; null where the
+     *  transaction needs none, or where this database sets a level for a session alone, which its driver is asked to set
+     *  and set back). It sets that transaction's isolation and no more, so its end leaves the session as it was. */
+    record KeysSnapshot(Level level, @com.legend.base.Nullable String statement) {
+        public KeysSnapshot {
+            java.util.Objects.requireNonNull(level, "level");
+        }
+
+        public enum Level {
+            /** a transaction, the database's own isolation kept: every transaction there is one snapshot */
+            TRANSACTION,
+            /** a transaction at REPEATABLE READ, the isolation that makes its reads one snapshot there */
+            REPEATABLE_READ,
+            /** a transaction at SERIALIZABLE */
+            SERIALIZABLE,
+            /** no transaction across statements: a key written between the two is not the body's (register S110) */
+            NONE
+        }
+
+        public static final KeysSnapshot TRANSACTION = new KeysSnapshot(Level.TRANSACTION, null);
+        public static final KeysSnapshot REPEATABLE_READ = new KeysSnapshot(Level.REPEATABLE_READ, null);
+        public static final KeysSnapshot NONE = new KeysSnapshot(Level.NONE, null);
     }
 
     /** This database's {@link KeysSnapshot}, said by each dialect that runs a dynamic pivot's probe plan; a dialect

@@ -280,9 +280,11 @@ public class Postgres extends AnsiSqlRenderer {
                 "RELEASE SAVEPOINT legend_verdicts");
     }
 
+    /** {@inheritDoc} PostgreSQL: {@code SET TRANSACTION} is the open transaction's alone, and is refused after its first
+     *  read. */
     @Override
     public KeysSnapshot keysSnapshot() {
-        return KeysSnapshot.REPEATABLE_READ;
+        return new KeysSnapshot(KeysSnapshot.Level.REPEATABLE_READ, "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ");
     }
 
     @Override

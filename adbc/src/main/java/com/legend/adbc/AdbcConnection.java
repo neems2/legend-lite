@@ -19,22 +19,6 @@ public final class AdbcConnection implements AutoCloseable {
 
     private static final String AUTOCOMMIT = "adbc.connection.autocommit";
     private static final String CURRENT_SCHEMA = "adbc.connection.db_schema";
-    private static final String ISOLATION = "adbc.connection.transaction.isolation_level";
-
-    /** How a transaction is isolated, by ADBC's name for it. */
-    public enum Isolation {
-        /** The database's or its driver's own: which of the two, ADBC leaves to the driver (PostgreSQL's says
-         *  {@code READ COMMITTED}, whatever its server is set to). */
-        DEFAULT("adbc.connection.transaction.isolation.default"),
-        REPEATABLE_READ("adbc.connection.transaction.isolation.repeatable_read"),
-        SERIALIZABLE("adbc.connection.transaction.isolation.serializable");
-
-        private final String named;
-
-        Isolation(String named) {
-            this.named = named;
-        }
-    }
 
     private final AdbcDriver driver;
     private final Arena arena = Arena.ofShared();
@@ -134,14 +118,6 @@ public final class AdbcConnection implements AutoCloseable {
         free();
         option(AUTOCOMMIT, Boolean.toString(on));
         autoCommit = on;
-    }
-
-    /** The transactions that begin after this are at {@code level}, until it is set again. Set with auto-commit off, as
-     *  ADBC says, and before the first statement of the transaction it is for. No level is read back: ADBC names no way
-     *  a driver must answer one. Refused by a driver that sets none ({@link AdbcException#notOffered}). */
-    public void isolation(Isolation level) throws AdbcException {
-        free();
-        option(ISOLATION, level.named);
     }
 
     public void commit() throws AdbcException {

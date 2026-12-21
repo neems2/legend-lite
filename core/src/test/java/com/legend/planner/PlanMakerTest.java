@@ -533,7 +533,14 @@ class PlanMakerTest {
             assertTrue(plan.root() instanceof ExecutionPlan.Keyed, type + ": a keyed plan");
             // every reference to a per-key column carries the runner's per-key name, never the bare stem (Snowflake
             // read the outer select's as a plain column, measured on its lane 2026-10-21)
-            String body = ((ExecutionPlan.Keyed) plan.root()).body().statement();
+            ExecutionPlan.Keyed keyed = (ExecutionPlan.Keyed) plan.root();
+            // the statement that sets its two reads' isolation, where the database has one of a transaction's own: the
+            // dialect's, in the plan and its JSON (docs/designs/2026-12-20-any-database-through-adbc.md)
+            String sets = Databases.dialect(type).keysSnapshot().statement();
+            assertEquals(sets, keyed.snapshot().statement(), type.name());
+            assertEquals(sets != null, com.legend.executionplan.PlanJson.write(plan)
+                    .contains("\"snapshotStatement\":\"" + sets + "\""), type.name());
+            String body = keyed.body().statement();
             assertTrue(!java.util.regex.Pattern.compile("(?<!_pk_)_u0").matcher(body).find(), type + ": " + body);
             com.legend.testcases.PlanRoundTrip.assertRoundTrips(plan, type + " " + query);
         }
