@@ -230,8 +230,9 @@ each told to be one by failing when the library was withheld:
 ## Databricks on the product path: what is left
 
 Measured on a SQL warehouse (2026-12-20) with `adbc-drivers/databricks` `go/v0.5.0`, which calls itself an early version, each
-case asked through Databricks' JDBC driver too: 110 cases, alike but for the differences below, which the test holds with both
-answers. It passes whole on the account (10 of 10). It reads alone: no statement of it makes or changes a table.
+case asked through Databricks' JDBC driver (3.4.3) too: 110 cases, and it passes whole on the account (10 of 10). A difference
+known is held with both its answers, but for the last two under "Not alike", which it sets apart before it compares. It
+makes and changes no table; it sets its own session's zone, ANSI mode and time limit.
 
 - **Alike:** every cell but a date in a list (below): whole numbers past 64 bits, decimals, floats and a NaN, text, dates,
   date-times from year 1 to 9999, zoned and not, variants, lists, their nulls, and an answer of no row. Eight statements lite
@@ -239,20 +240,25 @@ answers. It passes whole on the account (10 of 10). It reads alone: no statement
   failure's SQLSTATE and the server's words, and lite's own raise. A million rows whole.
 - **Better than JDBC:** it binds a Decimal, exact, with its own digits and scale (`1.50` is `decimal(3,2)`, its text `1.50`), and
   a Boolean. Databricks' JDBC driver refuses both as lite binds them, so a plan with such a parameter fails on it today. A date
-  in a list is a date, where JDBC's is a count of days (`19723`).
-- **A date-time needs no ruling:** Databricks' `TIMESTAMP` comes with the zone `UTC`, which a `DateTime` slot reads as it is,
-  every session's zone being UTC. It keeps microseconds, and the dialect refuses a finer value already (S181).
+  in a list is a date, where the JDBC driver's array holds a count of days (`19723`) and lite's reader hands it on.
+- **Not alike:** a map is reported as a map, which a raw grid refuses by name, where JDBC reports a `VARCHAR`. A column says it
+  holds no null where the server says so, where JDBC says every column may: a raw grid's column is then `[1]`, not `[0..1]`. A
+  failure is told in the server's words alone, where JDBC's puts the statement, its id and a code around them.
+- **A date-time is read by the rule there is:** Databricks' `TIMESTAMP` comes as an instant, its zone `UTC`, and a `DateTime` slot
+  reads its wall clock at UTC. That is JDBC's answer because the session's zone is UTC, which lite's own setup sets; the reader
+  does not check the zone the column names. It keeps microseconds, and the dialect refuses a finer value already (S181).
 - **A stop** ends the statement in its client at once (3.0 s after it was sent, the stop being asked at 3 s) and its connection
   serves the next. That the server stopped too was not seen.
 
 1. **A list parameter is refused by name.** Its driver binds none.
 2. **No transaction.** Its driver refuses auto-commit off, and offers no commit and no rollback. The connector has to say so
-   (`takesTransactions`), as ClickHouse's and BigQuery's do; through JDBC it says yes today.
+   (`takesTransactions`), as ClickHouse's does; through JDBC it says yes today.
 3. **Whether a pooled connection is alive.** The route's question, its current schema, reaches the server (148 ms), but only
    while no schema is given as an option: given one, the driver answers from the option, and a dead connection reads as alive.
 4. **Its telemetry.** Its Go client sends some unless told not to, a flag on Databricks' side deciding, and the driver has no
    option for it: only a connection URI says `enableTelemetry=false`, and that URI holds the token too.
-5. **Describing a statement without running it** is not offered. Nothing in the product asks it; the tests' `Fixture.texts` does.
+5. **Describing a statement without running it** is not in its source, and was not tried. No product code asks it of a session
+   (the warehouse asks its own DuckDB); the tests' `Fixture.texts` does.
 6. **Not measured:** a change and its count, its pool, a killed connection, its memory behind a slow reader.
 7. **Its library**, pinned and shipped for each platform (13 to 16 MB each, Apache-2.0). None is published for macOS on Intel, which
    lite ships for. And, as for Snowflake, who holds its credential.
