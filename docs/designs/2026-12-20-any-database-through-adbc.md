@@ -230,9 +230,8 @@ each told to be one by failing when the library was withheld:
 ## Databricks on the product path: what is left
 
 Measured on a SQL warehouse (2026-12-20) with `adbc-drivers/databricks` `go/v0.5.0`, which calls itself an early version, each
-case asked through Databricks' JDBC driver too. The run read alone: no statement of it made or changed a table. The route was
-corrected after it (the server's own type names, its failures' words) and checked against what that run recorded, not on the
-account again.
+case asked through Databricks' JDBC driver too: 110 cases, alike but for the differences below, which the test holds with both
+answers. It passes whole on the account (10 of 10). It reads alone: no statement of it makes or changes a table.
 
 - **Alike:** every cell but a date in a list (below): whole numbers past 64 bits, decimals, floats and a NaN, text, dates,
   date-times from year 1 to 9999, zoned and not, variants, lists, their nulls, and an answer of no row. Eight statements lite
@@ -274,7 +273,7 @@ account again.
 DuckDB: 19 ms by its own C interface, 26 ms through ADBC. So ADBC is chosen for one road to every database, for the heap
 and for a later core in another language, not for speed on DuckDB. No cloud database, no other platform and no wide row was
 measured. Snowflake was checked for its answers, its memory behind a slow reader and its stop, not for its speed.
-Databricks: a million rows of 72 bytes in 14.4 s through ADBC and 16.2 s through JDBC, once each, from a desk over the internet:
+Databricks: a million rows of 72 bytes in 14.4 and 16.3 s through ADBC, 16.2 and 19.5 s through JDBC, from a desk over the internet:
 the network's time, not a comparison of the two.
 
 ## What it does not do
