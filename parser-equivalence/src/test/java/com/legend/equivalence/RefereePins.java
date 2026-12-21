@@ -47,4 +47,13 @@ public final class RefereePins {
     public static String engineRelease() {
         return PINS.get("LEGEND_ENGINE_RELEASE");
     }
+
+    /** The pinned legend-pure release, e.g. {@code 5.99.0}: the one the engine release's own pom declares. */
+    public static String pureRelease() {
+        String release = PINS.get("LEGEND_PURE_RELEASE");
+        if (release == null) {
+            throw new IllegalStateException("the oracle pins have no LEGEND_PURE_RELEASE");
+        }
+        return release;
+    }
 }
