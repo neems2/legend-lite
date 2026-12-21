@@ -55,7 +55,7 @@ one shared database, its transaction rolled back as it is given back, and a dead
 | Database | Dialect | What is left |
 |---|---|---|
 | DuckDB | yes | nothing: read through ADBC on this branch |
-| PostgreSQL | yes | proven by hand (`PostgresAdbcTest`), not on the product path: see below |
+| PostgreSQL | yes | proven by a test of the lanes (`PostgresAdbcTest`), not on the product path: see below |
 | Snowflake | yes | proven by hand on a real account (`SnowflakeAdbcTest`), not on the product path: see below |
 | Databricks | yes | compared by hand on a real account (`DatabricksAdbcTest`), not on the product path: see below |
 | BigQuery | yes | the connector and route, checked on an account as Snowflake's are; then what Snowflake waits for |
@@ -193,9 +193,9 @@ what the plan knows of a column, which is no scale, and of a date past 2262 only
 
 ## PostgreSQL on the product path: what is left
 
-Its connector is still JDBC's. The route is in its hand test (`PostgresAdbcTest`). On 2026-12-20 the connector was switched
-to it once on a developer's machine, with no change kept, and lite's PostgreSQL lanes were run on sessions read through ADBC,
-each told to be one by failing when the library was withheld:
+Its connector is still JDBC's. The route is in its test (`PostgresAdbcTest`), in the lanes since 2026-12-21. On 2026-12-20
+the connector was switched to it once on a developer's machine, with no change kept, and lite's PostgreSQL lanes were run on
+sessions read through ADBC, each told to be one by failing when the library was withheld:
 
 - **Whole:** cypher parity, IQ parity, the SQL island, a to-one relation, a window read through a list, the is-numeric probe.
 - **SQL parity:** no answer of lite's differs. 99 of its checks of a write could not be judged: the trial's referee read by a
@@ -221,9 +221,12 @@ each told to be one by failing when the library was withheld:
 4. **The bound parameter's memory** (above): upstream's fix, or a limit ruled on.
 5. **A timestamp's unit.** Arrow's is microseconds where JDBC's read fills nanoseconds: an answer's schema moves, which is
    the owner's to rule (D20, register S125).
-6. **Its library**, pinned for each platform and shipped, as DuckDB's is. Published for every platform lite ships for
-   (`adbc-driver-postgresql` 1.13.0, Apache-2.0, 3.1 to 3.9 MB each). Until it is in the build no lane can run on this
-   route, so the connector is not switched.
+6. **Its library: pinned for the tests (2026-12-21), not shipped.** `tools/adbc/drivers.bzl` holds each driver's archive by
+   its hash, and `@adbc_drivers//:postgresql` is this platform's library, given to the one test that reads through it:
+   `adbc-driver-postgresql` 1.13.0, from PyPI, for macOS, Linux and Windows, each on x86-64 and Arm. Windows on Arm has no
+   test, since no embedded PostgreSQL is pinned for it. Each platform's file is fetched and holds the entry point; the test
+   has run on macOS on Arm alone, and first runs on the others in CI. What shipping it asks: the file beside the product's
+   jar, as DuckDB's is, and its notices, since libpq and OpenSSL are linked into it (`THIRD_PARTY_NOTICES.md`).
 7. **The tests' sessions.** The lanes open theirs by JDBC, not by the connector, so a switch alone would prove one
    lane, the server's arm. PostgreSQL's test backend has to open them as DuckDB's does (`TestBackend.OwnSessions`).
 
@@ -284,5 +287,6 @@ the network's time, not a comparison of the two.
 
 ## What it does not do
 
-No credentials, no cloud database opened by the product, no driver downloaded by the product, no SQL changed, no JDBC connector moved but
-DuckDB's. `//duckdb` stays, the warehouse's own.
+No credentials, no cloud database opened by the product, no driver shipped with the product or downloaded by it (the build
+downloads PostgreSQL's for its test), no SQL changed, no JDBC connector moved but DuckDB's. `//duckdb` stays, the
+warehouse's own.

@@ -30,12 +30,13 @@ import org.junit.jupiter.api.Test;
 /**
  * THE ONE ROUTE OVER ANOTHER VENDOR'S DRIVER AND A REAL SERVER (2026-12-20): PostgreSQL read through Apache's ADBC driver
  * by the classes DuckDB is read through, and by nothing of its own but {@link Route} and {@link Adbc}, the whole of what
- * such a database writes. Every cell is held against today's session, through PostgreSQL's JDBC driver. Run by hand,
- * the driver's library named as the product names it ({@link AdbcConnector#library}): no build rule brings it yet.
+ * such a database writes. Every cell is held against today's session, through PostgreSQL's JDBC driver. The driver is
+ * the build's pinned one (tools/adbc, 2026-12-21), named as the product names it ({@link AdbcConnector#library}).
  *
- * <p>The product's PostgreSQL stays JDBC's until three things are settled
+ * <p>The product's PostgreSQL stays JDBC's until four things are settled
  * (docs/designs/2026-12-20-any-database-through-adbc.md): this driver takes {@code $1} where a plan writes {@code ?}; it
- * reads a whole answer before its first row where the statement binds a parameter; and its library has to ship.
+ * binds a Decimal without its last zeros, so its text is {@code 1.5} for {@code 1.50}; it reads a whole answer before its
+ * first row where the statement binds a parameter; and its library has to ship.
  */
 final class PostgresAdbcTest {
 
@@ -235,8 +236,8 @@ final class PostgresAdbcTest {
 
     @BeforeAll
     static void theDriverIsGiven() {
-        assertTrue(AdbcDatabases.named(ADBC.library()) != null, "name PostgreSQL's ADBC driver's library: --jvmopt=-D"
-                + ADBC.library() + "=FILE");
+        assertTrue(AdbcDatabases.named(ADBC.library()) != null, "the target gives PostgreSQL's ADBC driver's library, as -D"
+                + ADBC.library() + ".rlocation (tools/adbc)");
         jdbcUrl = EmbeddedPostgres.shared().jdbcUrl("postgres");
         uri = jdbcUrl.substring("jdbc:".length());
     }

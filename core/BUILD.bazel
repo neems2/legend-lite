@@ -10,6 +10,7 @@ load("@bazel_lib//lib:copy_to_bin.bzl", "copy_to_bin")
 load("@bazel_lib//lib:write_source_files.bzl", "write_source_files")
 load("//tools/junit:defs.bzl", "junit_test")
 load("//tools/clickhouse:defs.bzl", "EMBEDDED_CLICKHOUSE_COMPATIBLE")
+load("//tools/adbc:defs.bzl", "POSTGRESQL_ADBC_COMPATIBLE")
 load("//tools/postgres:defs.bzl", "EMBEDDED_POSTGRES_COMPATIBLE")
 load("//tools/mongodb:defs.bzl", "EMBEDDED_MONGODB_COMPATIBLE")
 load("//tools/java_run:defs.bzl", "java_run")
@@ -720,7 +721,7 @@ legend_java_library(
             # a server database's pool on Postgres is :server_pool_postgres_test's alone (the serving path's step 6,
             # pooling, 2026-12-13): the embedded Postgres in its runfiles
             "src/test/java/com/legend/exec/ServerPoolPostgresTest.java",
-            # PostgreSQL through its ADBC driver is :postgres_adbc_test's alone (2026-12-20): a driver given by hand
+            # PostgreSQL through its ADBC driver is :postgres_adbc_test's alone (2026-12-20): that driver in its runfiles
             "src/test/java/com/legend/exec/PostgresAdbcTest.java",
             # Snowflake through its ADBC driver is :snowflake_adbc_test's alone (2026-12-20): a driver and an account
             # given by hand
@@ -1685,7 +1686,7 @@ junit_test(
 
 # POSTGRESQL THROUGH ITS ADBC DRIVER (2026-12-20, docs/designs/2026-12-20-any-database-through-adbc.md): the one route of
 # every database read through ADBC, over another vendor's driver and a real server, each cell held against its JDBC
-# driver's. By hand, the driver's library given: no build rule brings it yet.
+# driver's. The driver is tools/adbc's pinned one (2026-12-21); another is tried by naming its file:
 #   bazel test //core:postgres_adbc_test --jvmopt=-Dlegend.adbc.postgres=/path/to/libadbc_driver_postgresql.so
 junit_test(
     name = "postgres_adbc_test",
@@ -1696,17 +1697,18 @@ junit_test(
         "src/test/java/com/legend/exec/PostgresAdbcTest.java",
     ],
     data = [
+        "@adbc_drivers//:postgresql",
         "@embedded_postgres//:pg/PG_ROOT",
         "@embedded_postgres//:postgres",
     ],
     jvm_flags = [
+        "-Dlegend.adbc.postgres.rlocation=$(rlocationpath @adbc_drivers//:postgresql)",
         "-Dembedded.postgres.root=$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
         "--enable-native-access=ALL-UNNAMED",
     ],
     select = ["--select-class=com.legend.exec.PostgresAdbcTest"],
     runtime_deps = [":drivers"],
-    tags = ["manual"],
-    target_compatible_with = EMBEDDED_POSTGRES_COMPATIBLE,
+    target_compatible_with = POSTGRESQL_ADBC_COMPATIBLE,
     deps = [
         ":core",
         ":test_backends",

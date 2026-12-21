@@ -140,6 +140,12 @@ use_repo(product_jars, "bigquery_jdbc", "bson", "bson_record_codec", "clickhouse
 embedded_postgres = use_extension("//tools/postgres:extensions.bzl", "embedded_postgres")
 use_repo(embedded_postgres, "embedded_postgres")
 
+# THE ADBC DRIVERS a database is read through where a test reads it through ADBC (tools/adbc/drivers.bzl): each driver's
+# pinned native library, one repository per platform, and the hub @adbc_drivers that selects this platform's. A test
+# input only: nothing the build ships carries one (2026-12-21, docs/designs/2026-12-20-any-database-through-adbc.md).
+adbc_drivers = use_extension("//tools/adbc:extensions.bzl", "adbc_drivers")
+use_repo(adbc_drivers, "adbc_drivers")
+
 # THE MARIADB the MariaDB lanes run on (tools/mariadb/mariadb.bzl): MariaDB's own pinned server tarball, unpacked and
 # trimmed by Bazel -- no Docker -- and the hub @embedded_mariadb (Linux x86_64 only: MariaDB's one bintar platform).
 embedded_mariadb = use_extension("//tools/mariadb:extensions.bzl", "embedded_mariadb")
