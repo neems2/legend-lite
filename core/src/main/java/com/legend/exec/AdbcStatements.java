@@ -430,10 +430,11 @@ final class AdbcStatements implements Statements {
         return d;
     }
 
-    /** {@inheritDoc} The database's own transaction, the one isolation this route asks for so far (a plan for a
-     *  database whose snapshot is another's level is refused by name):
-     *  auto-commit off for the work, committed after it, rolled back if it fails, auto-commit set back. A
-     *  transaction a caller holds is joined as it is, and is the snapshot then. */
+    /** {@inheritDoc} Auto-commit off for the work, at the snapshot's isolation (the database's own kept for
+     *  {@code TRANSACTION}, nothing said of it), committed after it, rolled back if it fails, auto-commit set back. ADBC
+     *  reads no isolation back, so one set is set back to the driver's default, and a pooled connection it was set on is
+     *  closed, not lent again: its server's default may be another ({@link SessionState#isolationWasSet}). A driver that
+     *  sets none is refused by name. A transaction a caller holds is joined as it is, and is the snapshot then. */
     @Override
     public void inSnapshot(ExecutionPlan.Keyed.Snapshot snapshot, Work work) throws IOException {
         act();
@@ -441,15 +442,20 @@ final class AdbcStatements implements Statements {
             work.run();
             return;
         }
-        if (snapshot != ExecutionPlan.Keyed.Snapshot.TRANSACTION) {
-            throw new com.legend.error.NotImplementedException("a snapshot at " + snapshot + " on "
-                    + route.connector().type() + ": its route through ADBC sets no isolation level");
-        }
+        AdbcConnection.@com.legend.base.Nullable Isolation level = switch (snapshot) {
+            case REPEATABLE_READ -> AdbcConnection.Isolation.REPEATABLE_READ;
+            case SERIALIZABLE -> AdbcConnection.Isolation.SERIALIZABLE;
+            case TRANSACTION, NONE -> null;
+        };
         try {
             c.setAutoCommit(false);
         } catch (AdbcException e) {
             throw failed(e);
         }
+        if (level != null) {
+            isolate(level);
+        }
+        boolean isolated = level != null;
         state.ownTransactionBegan();
         try {
             try {
@@ -457,7 +463,7 @@ final class AdbcStatements implements Statements {
                 c.commit();
             } catch (IOException | RuntimeException | Error e) {
                 try {
-                    restore(true);
+                    restore(isolated, true);
                 } catch (AdbcException restore) {
                     e.addSuppressed(restore);
                 }
@@ -465,14 +471,14 @@ final class AdbcStatements implements Statements {
             } catch (AdbcException e) {
                 RuntimeException failure = failed(e);
                 try {
-                    restore(true);
+                    restore(isolated, true);
                 } catch (AdbcException restore) {
                     failure.addSuppressed(restore);
                 }
                 throw failure;
             }
             try {
-                restore(false);
+                restore(isolated, false);
             } catch (AdbcException e) {
                 throw failed(e);
             }
@@ -481,11 +487,35 @@ final class AdbcStatements implements Statements {
         }
     }
 
-    /** The connection set back after a snapshot: rolled back first when the work failed, auto-commit on again. */
-    private void restore(boolean rollback) throws AdbcException {
+    /** The transaction about to begin, at {@code level}; each statement its own again where the driver sets none. */
+    private void isolate(AdbcConnection.Isolation level) {
+        state.setsIsolation();
+        try {
+            c.isolation(level);
+        } catch (AdbcException e) {
+            RuntimeException failure = e.notOffered()
+                    ? new com.legend.error.NotImplementedException("a snapshot at " + level + " on "
+                            + route.connector().type() + ": its ADBC driver sets no isolation level (" + route.message(e)
+                            + ")")
+                    : failed(e);
+            try {
+                restore(false, true);
+            } catch (AdbcException restore) {
+                failure.addSuppressed(restore);
+            }
+            throw failure;
+        }
+    }
+
+    /** The connection set back after a snapshot: rolled back first when the work failed, its isolation its driver's
+     *  default where the snapshot set one ({@code isolated}), auto-commit on again. */
+    private void restore(boolean isolated, boolean rollback) throws AdbcException {
         if (rollback) {
             state.rolledBack();
             c.rollback();
+        }
+        if (isolated) {
+            c.isolation(AdbcConnection.Isolation.DEFAULT);
         }
         c.setAutoCommit(true);
     }

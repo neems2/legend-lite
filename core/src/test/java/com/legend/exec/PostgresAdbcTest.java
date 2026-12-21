@@ -499,6 +499,74 @@ final class PostgresAdbcTest {
         assertEquals(List.of("dropped"), beneath);
     }
 
+    /** A snapshot at a level its plan names (a dynamic pivot's, over its keys and its rows): its transaction is at that
+     *  level and sees one state of the data, whatever others commit meanwhile, and the session's next is at its own
+     *  again, though the work failed. */
+    @Test
+    void aSnapshotIsAtItsLevel() throws Exception {
+        java.util.Map<ExecutionPlan.Keyed.Snapshot, String> levels = java.util.Map.of(
+                ExecutionPlan.Keyed.Snapshot.TRANSACTION, "read committed",
+                ExecutionPlan.Keyed.Snapshot.REPEATABLE_READ, "repeatable read",
+                ExecutionPlan.Keyed.Snapshot.SERIALIZABLE, "serializable");
+        String level = "SELECT current_setting('transaction_isolation')";
+        for (var asked : levels.entrySet()) {
+            for (Sessions.Session s : List.of(jdbc(), adbc())) {
+                try (s; Sessions.Session another = jdbc(); var run = com.legend.base.RunScope.enter()) {
+                    Statements st = s.statements();
+                    st.check(TARGET);
+                    another.statements().check(TARGET);
+                    List<String> seen = new ArrayList<>();
+                    st.inSnapshot(asked.getKey(), () -> {
+                        seen.add(alone(st, level));
+                        seen.add(alone(st, "SELECT pg_current_snapshot()::text"));
+                        alone(another.statements(), "SELECT pg_current_xact_id()::text");   // another's change, committed
+                        seen.add(alone(st, "SELECT pg_current_snapshot()::text"));
+                    });
+                    assertEquals(asked.getValue(), seen.get(0));
+                    assertEquals(asked.getKey() != ExecutionPlan.Keyed.Snapshot.TRANSACTION, seen.get(1).equals(seen.get(2)),
+                            asked.getKey() + " sees " + seen);
+                    assertEquals("read committed", alone(st, level), "its own again");
+                    Error planted = new Error("the work's own");
+                    assertEquals(planted, assertThrows(Error.class, () -> st.inSnapshot(asked.getKey(), () -> {
+                        assertEquals(asked.getValue(), alone(st, level));
+                        throw planted;
+                    })));
+                    assertEquals("read committed", alone(st, level), "its own again, the work failed");
+                }
+            }
+        }
+    }
+
+    /** Its driver sets a level and reads none back, and its default is {@code READ COMMITTED} whatever its server's is: a
+     *  pooled connection a snapshot set one on is closed, so the next request's is as its server opens it. */
+    @Test
+    void aConnectionWhoseLevelWasSetIsNotLentAgain() throws Exception {
+        String serializable = uri + "&options=-c%20default_transaction_isolation%3Dserializable";
+        String own = "SELECT pg_backend_pid() || ' ' || current_setting('transaction_isolation')";
+        List<String> lent = new ArrayList<>();
+        for (ExecutionPlan.Keyed.Snapshot asked : List.of(ExecutionPlan.Keyed.Snapshot.TRANSACTION,
+                ExecutionPlan.Keyed.Snapshot.REPEATABLE_READ, ExecutionPlan.Keyed.Snapshot.NONE)) {
+            try (Sessions.Session s = Sessions.pooled(serializable, ADBC, OPENING); var run = com.legend.base.RunScope.enter()) {
+                Statements st = s.statements();
+                st.check(TARGET);
+                lent.add(alone(st, own));
+                st.inSnapshot(asked, () -> alone(st, own));
+            }
+        }
+        assertTrue(lent.get(0).endsWith(" serializable"), lent.toString());
+        assertEquals(lent.get(0), lent.get(1), "a transaction at its server's own level leaves it as it was");
+        assertTrue(lent.get(2).endsWith(" serializable"), lent.toString());
+        assertNotEquals(lent.get(1), lent.get(2), "another connection, the level having been set on the one before");
+    }
+
+    /** The one cell {@code sql} answers, in the run that asks. */
+    private static String alone(Statements st, String sql) throws java.io.IOException {
+        List<String> texts = new ArrayList<>();
+        st.query(PlannedSql.fromPlan(sql), List.of(), List.of(), texts::add);
+        assertEquals(1, texts.size(), sql);
+        return texts.get(0);
+    }
+
     /** The words and the SQLSTATE its JDBC driver tells, but where in the statement (that driver's {@code Position}). */
     @Test
     void aFailureSaysWhatItsServerSaid() {

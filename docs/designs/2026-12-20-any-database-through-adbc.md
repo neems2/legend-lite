@@ -78,6 +78,10 @@ one shared database, its transaction rolled back as it is given back, and a dead
   connection is released. The binding refuses the first by name and closes the answer before the second.
 - **DuckDB's ADBC driver opens a file anew each time it is asked**, and two engines on one file in one process are not kept
   apart by DuckDB's lock. `AdbcDatabases` shares one engine a file.
+- **DuckDB's driver begins no transaction right after it is asked its schema**, and says nothing: that question's own is left
+  open until the next statement, so auto-commit off finds one and begins none, and what follows commits itself. The pool asks it
+  of each connection it opens. The product keeps no DuckDB in that pool, only a test's stand-in; a new database's pooled
+  connection should be shown to roll back its first transaction.
 - **PostgreSQL's driver sends nothing when auto-commit changes**, so a pool cannot ask whether a connection is alive that
   way. It asks the current schema, which both drivers tried send to the database. A driver that offers no such answer is
   refused by name as its first pooled connection opens. How long the ask may take is the driver's own: JDBC's was bounded at
@@ -197,12 +201,12 @@ Its connector is still JDBC's. The route is in its test (`PostgresAdbcTest`), in
 lanes were made to follow the connector (7 below), and the connector was switched once on a developer's machine, with no
 change kept: every lane's sessions read through ADBC, each lane told to be so by failing when the library was withheld.
 
-- **Whole, 18 of 21:** SQL parity (every check of a write among them), cypher parity, IQ parity, the SQL island, the `#TS`
+- **Whole, 20 of 21:** SQL parity (every check of a write among them), cypher parity, IQ parity, the SQL island, the `#TS`
   island, its replay, its documents and its moving averages, the store's writes, the delivery matrix, the Pure meanings, the
-  instance extremes, a to-one relation, a window read through a list, the is-numeric probe, and three of PCT's five suites.
-- **Three things differ.** A Decimal parameter's last zeros (2 below) stop the server's arm at one of its five tests. PCT's relation
-  suite fails its 10 dynamic pivots (8), its essential suite 6 of a map's functions (9). With a throwaway fix of 8 and 9, and a
-  Decimal without last zeros in the arm's test, all three pass whole: 2 is the one answer that moves.
+  instance extremes, a to-one relation, a window read through a list, the is-numeric probe, and PCT's five suites. Two of
+  these failed at first, PCT's relation suite on its 10 dynamic pivots and its essential suite on 6 of a map's functions: 8 and
+  9 below, both mended that day.
+- **One answer moves:** a Decimal parameter's last zeros (2 below), at one of the five tests of the server's arm.
 - **Not in the try:** the pool's own test, 10 of whose tests reach the JDBC connection beneath a session; the data loads' test,
   which opens no session; `data_source_servers_test`, which runs on Linux alone; and the tools run by hand, the corpus on
   PostgreSQL among them.
@@ -235,10 +239,15 @@ change kept: every lane's sessions read through ADBC, each lane told to be so by
    connector's own (`ServerBackend.connected`), never a pool's, and what a test does on one is every ADBC database's
    (`AdbcTestSessions`, DuckDB's too). PostgreSQL's referee and upstream's fixture stay its JDBC driver's, on a connection
    of their own then. Another server's backend adds how its URL names who connects (`ServerBackend.asLauncher`).
-8. **A snapshot's isolation level is refused by name.** A dynamic pivot reads its keys and then its rows in one snapshot, which on
-   PostgreSQL is `REPEATABLE READ`: `AdbcStatements.inSnapshot` sets none. Its driver takes one, by ADBC's own option
-   (`adbc.connection.transaction.isolation_level`), which it sends as the session's: set before the transaction begins, and
-   set back after it, since a pooled connection keeps it. To do.
+8. **A snapshot's isolation level: set through ADBC (2026-12-21).** A dynamic pivot reads its keys and then its rows in one
+   snapshot, which on PostgreSQL is `REPEATABLE READ`. `AdbcStatements.inSnapshot` sets it by ADBC's own option, with auto-commit
+   off and before the transaction's first statement; a driver that sets none is refused by name, and a snapshot at the
+   database's own level says nothing to the driver. The driver sends it as the session's, answers no question about what it
+   was, and calls `READ COMMITTED` its default whatever its server's is, where the JDBC driver reads the level and puts it
+   back. So it is set back to that default for the rest of the session, and a pooled connection it was set on is closed, not
+   lent again: a login after each dynamic pivot. A session its caller keeps, on a server whose own default is another, runs
+   its later transactions at `READ COMMITTED`. Reading the level would be a statement of exec's own, which the charter's A3
+   does not allow.
 9. **A map: read from its entries (2026-12-21).** PostgreSQL's dialect carries one as a `jsonb[]`, which the reader took from a
    JDBC array alone. It takes a map's entries from any list it reads, and a (key, value) entry from any struct
    (`JdbcDecode.map`).

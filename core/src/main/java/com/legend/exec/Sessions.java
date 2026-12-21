@@ -982,8 +982,9 @@ public final class Sessions {
     /** A session on a server database's pooled connection (the serving path's step 6, pooling; {@link Keeper#borrow}):
      *  its state its own, as a fresh session's, and the connection given back when the session closes: its open
      *  transaction rolled back ({@link Link#endTransaction}), and nothing else sent, since a request leaves
-     *  nothing on it but its transaction; closed instead where that failed, or where a program sent SQL of its own on
-     *  it ({@link SessionState#sentProgramsOwnSql}). */
+     *  nothing on it but its transaction; closed instead where that failed, where a program sent SQL of its own on
+     *  it ({@link SessionState#sentProgramsOwnSql}), or where a snapshot set its isolation and could not read what it was
+     *  ({@link SessionState#isolationWasSet}). */
     private static final class OnPooled extends Session {
         private final Keeper.Borrowed borrowed;
         private final Session session;
@@ -1014,7 +1015,8 @@ public final class Sessions {
         }
 
         /** The connection's transaction ended, then the connection given back to be kept; given back to be closed
-         *  where that failed (a connection gone dead, a database restarted) or a program's own SQL ran on it. */
+         *  where that failed (a connection gone dead, a database restarted), or where it is not as it was lent (a
+         *  program's own SQL ran on it, or its isolation was set). */
         @Override
         public void close() {
             boolean ended = false;
@@ -1025,7 +1027,7 @@ public final class Sessions {
                 // not as it was lent: never lent again (dropped, as a close's failure is: the product writes no log of
                 // its own, and the next request opens another)
             } finally {
-                borrowed.giveBack(ended && !state().sentProgramsOwnSql());
+                borrowed.giveBack(ended && !state().sentProgramsOwnSql() && !state().isolationWasSet());
             }
         }
     }

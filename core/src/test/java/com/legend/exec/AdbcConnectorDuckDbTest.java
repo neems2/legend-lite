@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.legend.adbc.AdbcConnection;
 import com.legend.adbc.ArrowValue;
 import com.legend.executionplan.DatabaseType;
+import com.legend.executionplan.ExecutionPlan;
 import com.legend.executionplan.PlannedSql;
 import com.legend.model.ConnectionDefinition;
 import com.legend.testbackend.Fixture;
@@ -260,6 +261,25 @@ final class AdbcConnectorDuckDbTest {
                 () -> borrow(url("told"), new Differs(Map.of("adbc.ingest.mode", "sideways"))));
         assertTrue(String.valueOf(refused.getMessage()).contains("Invalid ingestion mode"), "each statement is told its"
                 + " options, the setup's first: " + refused.getMessage());
+    }
+
+    /** A driver that sets no isolation level: a snapshot at one is refused by name, and the session goes on. */
+    @Test
+    void aSnapshotAtALevelItsDriverSetsNoneOfIsRefusedByName() throws Exception {
+        try (Sessions.Session s = borrow(url("level")); var run = com.legend.base.RunScope.enter()) {
+            Statements st = s.statements();
+            // DuckDB's driver leaves a transaction of its own open once asked its schema, as a pooled connection was as it
+            // opened, until its next statement: auto-commit off begins none before that
+            DuckDbTestSessions.run(connection(s), "SELECT 1");
+            boolean[] ran = {false};
+            com.legend.error.NotImplementedException refused = assertThrows(com.legend.error.NotImplementedException.class,
+                    () -> st.inSnapshot(ExecutionPlan.Keyed.Snapshot.REPEATABLE_READ, () -> ran[0] = true));
+            assertTrue(refused.getMessage().startsWith("a snapshot at REPEATABLE_READ on DuckDB"), refused.getMessage());
+            assertTrue(!ran[0] && connection(s).autoCommit(), "nothing ran, and no transaction is left open: "
+                    + List.of(refused.getSuppressed()));
+            st.inSnapshot(ExecutionPlan.Keyed.Snapshot.TRANSACTION, () -> ran[0] = true);
+            assertTrue(ran[0]);
+        }
     }
 
     /** A library no property names is refused by name, not looked for. */
