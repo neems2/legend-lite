@@ -193,17 +193,19 @@ what the plan knows of a column, which is no scale, and of a date past 2262 only
 
 ## PostgreSQL on the product path: what is left
 
-Its connector is still JDBC's. The route is in its test (`PostgresAdbcTest`), in the lanes since 2026-12-21. On 2026-12-20
-the connector was switched to it once on a developer's machine, with no change kept, and lite's PostgreSQL lanes were run on
-sessions read through ADBC, each told to be one by failing when the library was withheld:
+Its connector is still JDBC's. The route is in its test (`PostgresAdbcTest`), in the lanes since 2026-12-21. That day its test
+lanes were made to follow the connector (7 below), and the connector was switched once on a developer's machine, with no
+change kept: every lane's sessions read through ADBC, each lane told to be so by failing when the library was withheld.
 
-- **Whole:** cypher parity, IQ parity, the SQL island, a to-one relation, a window read through a list, the is-numeric probe.
-- **SQL parity:** no answer of lite's differs. 99 of its checks of a write could not be judged: the trial's referee read by a
-  second connection, which does not see what a case has not committed.
-- **The server's PostgreSQL arm:** one of its five tests moved (2 below).
-- **Nothing learnt:** six lanes open their sessions by JDBC another way (the data loads and the delivery matrix, the instance
-  extremes, the Pure meanings, the store's writes, the `#TS` island). Not run: the pool's own test, 10 of whose tests reach the
-  JDBC connection beneath a session, and `data_source_servers_test`, which runs on Linux alone.
+- **Whole, 18 of 21:** SQL parity (every check of a write among them), cypher parity, IQ parity, the SQL island, the `#TS`
+  island, its replay, its documents and its moving averages, the store's writes, the delivery matrix, the Pure meanings, the
+  instance extremes, a to-one relation, a window read through a list, the is-numeric probe, and three of PCT's five suites.
+- **Three things differ.** A Decimal parameter's last zeros (2 below) stop the server's arm at one of its five tests. PCT's relation
+  suite fails its 10 dynamic pivots (8), its essential suite 6 of a map's functions (9). With a throwaway fix of 8 and 9, and a
+  Decimal without last zeros in the arm's test, all three pass whole: 2 is the one answer that moves.
+- **Not in the try:** the pool's own test, 10 of whose tests reach the JDBC connection beneath a session; the data loads' test,
+  which opens no session; `data_source_servers_test`, which runs on Linux alone; and the tools run by hand, the corpus on
+  PostgreSQL among them, whose replay still asks for the JDBC connection beneath its session.
 
 1. **Its parameter markers: settled in the route (PROPOSED).** Its driver takes `$1` where a plan writes `?`, and the
    route numbers them (`AdbcRoute.marked`), as PostgreSQL's JDBC driver does inside itself: the marker alone, never one in a
@@ -228,8 +230,17 @@ sessions read through ADBC, each told to be one by failing when the library was 
    has run on macOS on Arm alone. A pull request runs it on Linux on x86-64; Linux on Arm, macOS and Windows run it in the
    nightly, or under the label `run-platforms`. What shipping it asks: the file beside the product's jar, as DuckDB's is,
    and its notices, since libpq and OpenSSL are linked into it (`THIRD_PARTY_NOTICES.md`).
-7. **The tests' sessions.** The lanes open theirs by JDBC, not by the connector, so a switch alone would prove one
-   lane, the server's arm. PostgreSQL's test backend has to open them as DuckDB's does (`TestBackend.OwnSessions`).
+7. **The tests' sessions: they follow the connector (2026-12-21).** A server's test backend asks its connector: read by JDBC, as
+   today, its sessions are over the JDBC connection it opens, as they were; read through ADBC, every session a lane holds is the
+   connector's own (`ServerBackend.connected`), never a pool's, and what a test does on one is every ADBC database's
+   (`AdbcTestSessions`, DuckDB's too). PostgreSQL's referee and upstream's fixture stay its JDBC driver's, on a connection
+   of their own then. Another server's backend adds how its URL names who connects (`ServerBackend.asLauncher`).
+8. **A snapshot's isolation level is refused by name.** A dynamic pivot reads its keys and then its rows in one snapshot, which on
+   PostgreSQL is `REPEATABLE READ`: `AdbcStatements.inSnapshot` sets none. Its driver takes one, by ADBC's own option
+   (`adbc.connection.transaction.isolation_level`), which it sends as the session's: set before the transaction begins, and
+   set back after it, since a pooled connection keeps it. To do.
+9. **A map is refused by name.** PostgreSQL's dialect carries one as its entries, a `jsonb[]`, which the reader takes from a JDBC
+   array and not from Arrow's list (`JdbcDecode.map`). To do.
 
 ## Databricks on the product path: what is left
 

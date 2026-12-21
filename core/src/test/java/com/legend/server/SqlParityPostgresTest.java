@@ -48,9 +48,9 @@ class SqlParityPostgresTest {
         Set<String> names = SqlParity.tableNames(tables);
         EmbeddedPostgres pg = EmbeddedPostgres.shared();
         List<String> problems = new ArrayList<>();
-        try (Sessions.Session admin = TestBackends.of(DatabaseType.Postgres).openSession()) {
-            // Postgres answering for itself, by its own driver, on this session
-            PostgresReferee postgres = PostgresReferee.on(admin);
+        // the second: Postgres answering for itself, by its own driver, on this session's database
+        try (Sessions.Session admin = TestBackends.of(DatabaseType.Postgres).openSession();
+                PostgresReferee postgres = PostgresReferee.on(admin)) {
             PostgresSeed.seed(admin, tables);
             grantToThisAccount(admin, tables);
 
@@ -60,7 +60,7 @@ class SqlParityPostgresTest {
                 if (c.skip() == null && c.check() != null) {
                     // a statement that writes a table, and the query that reads what it wrote, in a transaction
                     // rolled back after
-                    TestSessions.begin(admin);
+                    postgres.begin();
                     try {
                         SqlParity.Answer written = postgres.written(c.sql());
                         live.put(SqlParity.key(c), written);
@@ -68,7 +68,7 @@ class SqlParityPostgresTest {
                             live.put(SqlParity.key(c) + SqlParity.CHECK, postgres.answer(c.check()));
                         }
                     } finally {
-                        TestSessions.rollback(admin);
+                        postgres.rollback();
                     }
                 } else if (c.skip() == null) {
                     live.put(SqlParity.key(c), postgres.answer(c.sql()));

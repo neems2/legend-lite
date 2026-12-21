@@ -21,7 +21,7 @@ import java.util.Locale;
  *
  * <p>It holds JDBC by design, one of the tests' contract's named holders (T, 2026-12-15), beside {@link
  * PostgresReferee}: the fixture is upstream's own, each value bound as upstream's driver binds it, so the answers
- * snapped on it stay Postgres's. A test hands it its session and it binds on the connection beneath.
+ * snapped on it stay Postgres's. A test hands it its session and it binds where {@link PostgresReferee} answers.
  */
 public final class PostgresSeed {
 
@@ -31,7 +31,13 @@ public final class PostgresSeed {
     /** Creates and fills {@code tables} on {@code session}, a session on Postgres, as upstream does. */
     public static void seed(com.legend.exec.Sessions.Session session, List<SqlParity.Table> tables)
             throws SQLException {
-        Connection c = com.legend.testbackend.TestSessions.connectionOf(session);
+        try (com.legend.testbackend.TestSessions.RefereeConnection on =
+                com.legend.testbackend.TestSessions.refereeOn(session)) {
+            seed(on.connection(), tables);
+        }
+    }
+
+    private static void seed(Connection c, List<SqlParity.Table> tables) throws SQLException {
         try (Statement s = c.createStatement()) {
             // upstream's Postgres setup: the digest functions, and the sequence the sequence functions' cases use,
             // fresh (the cases run in corpus order, so their answers are fixed)

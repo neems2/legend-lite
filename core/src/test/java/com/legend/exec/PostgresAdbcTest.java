@@ -17,6 +17,7 @@ import com.legend.executionplan.ExecutionPlan;
 import com.legend.executionplan.PlannedSql;
 import com.legend.model.ConnectionDefinition;
 import com.legend.testbackend.Fixture;
+import com.legend.testbackend.TestSessions;
 import com.legend.testing.EmbeddedPostgres;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -24,6 +25,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -464,6 +466,33 @@ final class PostgresAdbcTest {
         try (Sessions.Session s = adbc()) {
             assertNotEquals(pid, one(s, "SELECT pg_backend_pid()::text"), "a killed one is not lent");
         }
+    }
+
+    /** What a test does on a session it holds, one no pool hands another test: PostgreSQL's lanes open theirs so
+     *  ({@code testbackend.ServerBackend}) once the product reads it through ADBC. */
+    @Test
+    void aTestHoldsASessionOfItsOwn() throws Exception {
+        List<String> beneath = new ArrayList<>();
+        try (Sessions.Session s = TestSessions.opened(AdbcTestSessions.server(ADBC, uri, () -> beneath.add("dropped")),
+                POSTGRES)) {
+            Fixture on = Fixture.on(s);
+            String mark = "SELECT current_setting('lite.mark', true)";
+            TestSessions.begin(s);
+            assertTrue(TestSessions.transactionOpen(s));
+            on.texts("SELECT set_config('lite.mark', 'set', true)");
+            assertEquals(List.of(List.of("set")), on.texts(mark));
+            TestSessions.rollback(s);
+            assertEquals(List.of(List.of("")), on.texts(mark), "rolled back");
+            assertEquals(List.of(List.of("{1,NULL}", "7")), on.texts("SELECT ARRAY[1, NULL], 7"));
+            List<String> sent = new ArrayList<>();
+            Fixture.on(TestSessions.recording(s, sent)).texts("SELECT 'recorded'");
+            assertTrue(sent.contains("SELECT 'recorded'"), sent.toString());
+            AtomicInteger fetched = new AtomicInteger();
+            Fixture.on(TestSessions.countingRows(s, fetched)).texts("SELECT i FROM generate_series(1, 5) AS g(i)");
+            assertEquals(5, fetched.get());
+            assertEquals(List.of(), beneath);
+        }
+        assertEquals(List.of("dropped"), beneath);
     }
 
     /** The words and the SQLSTATE its JDBC driver tells, but where in the statement (that driver's {@code Position}). */

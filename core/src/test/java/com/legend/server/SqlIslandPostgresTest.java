@@ -65,9 +65,10 @@ class SqlIslandPostgresTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     void theRecordedAnswerIsPostgres(String sql, SqlIslandCases.Case c) throws SQLException {
-        try (Sessions.Session pg = TestBackends.of(DatabaseType.Postgres).openSession()) {
-            // Postgres answering for itself, by its own driver
-            PostgresReferee.Objects answered = PostgresReferee.on(pg).objects(c.plain());
+        // the second: Postgres answering for itself, by its own driver
+        try (Sessions.Session pg = TestBackends.of(DatabaseType.Postgres).openSession();
+                PostgresReferee postgres = PostgresReferee.on(pg)) {
+            PostgresReferee.Objects answered = postgres.objects(c.plain());
             List<List<String>> rows = new ArrayList<>();
             for (List<Object> cells : answered.rows()) {
                 List<String> row = new ArrayList<>();

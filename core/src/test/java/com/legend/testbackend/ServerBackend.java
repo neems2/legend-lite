@@ -3,6 +3,7 @@
 
 package com.legend.testbackend;
 
+import com.legend.exec.AdbcTestSessions;
 import com.legend.exec.Sessions;
 import com.legend.model.AuthenticationSpec;
 import com.legend.model.ConnectionDefinition;
@@ -44,12 +45,56 @@ abstract class ServerBackend implements TestBackend {
      * backend opened its launcher's own URL, a second route the declared coordinates were never checked against).
      */
     final Connection openedAsThePlatformOpens(String database, Properties settings) throws SQLException {
+        return DriverManager.getConnection(url(database), settings);
+    }
+
+    /** The URL this database's connector makes from a static datasource on this server. */
+    private String url(String database) {
         ConnectionDefinition declared = new ConnectionDefinition("test::" + name(), null, type(),
                 new ConnectionSpecification.StaticDatasource(HOST, port(), database), new AuthenticationSpec.TestAuth());
         if (!(Sessions.openingFor(com.legend.planner.ConnectionPlans.of(declared)) instanceof Sessions.Opening.Url url)) {
             throw new IllegalStateException(type() + "'s connector opens no URL for a static datasource");
         }
-        return DriverManager.getConnection(url.url(), settings);
+        return url.url();
+    }
+
+    // ------------------------------------------------------------------ the sessions a test holds
+
+    /** Whether the product reads this database through its ADBC driver: every session a test holds is then its connector's
+     *  ({@link #connected}); else it is over the JDBC connection {@link #session} opens (2026-12-21,
+     *  docs/designs/2026-12-20-any-database-through-adbc.md: the connector is asked, so a lane follows it). */
+    final boolean readThroughAdbc() {
+        return AdbcTestSessions.readsThroughAdbc(planType());
+    }
+
+    /** A session on {@code database} as the product's connector opens one through ADBC, as the launcher's user
+     *  ({@link #asLauncher}); closing it closes its connection, then {@code beneath} (null: nothing). */
+    final Sessions.Session connected(String database, AdbcTestSessions.@com.legend.base.Nullable Beneath beneath) {
+        return TestSessions.refereed(TestSessions.opened(AdbcTestSessions.server(planType(), asLauncher(url(database)),
+                beneath), type()), () -> session(database));
+    }
+
+    /** {@code url} as the launcher's user, in the URL's own words: an ADBC driver is told no other way who connects. A
+     *  backend whose database the product reads through ADBC says it; any other is never asked. */
+    String asLauncher(String url) {
+        throw new com.legend.error.NotImplementedException("the test backend '" + name() + "' does not say how its URL"
+                + " names the launcher's user: its database is read through ADBC and nothing opens it so yet");
+    }
+
+    @Override
+    public final Sessions.Session openSession() {
+        return readThroughAdbc() ? connected(database(), null) : TestBackend.super.openSession();
+    }
+
+    /** {@inheritDoc} A server's database is the same under every style. */
+    @Override
+    public final Sessions.Session openSession(com.legend.model.ConnectionData style) {
+        return openSession();
+    }
+
+    @Override
+    public final Sessions.Session openSystemSession() {
+        return readThroughAdbc() ? connected(database(), null) : TestBackend.super.openSystemSession();
     }
 
     /** Its name: what a parameterised test shows. */

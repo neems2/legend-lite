@@ -139,12 +139,6 @@ public final class TestSessions {
         return made;
     }
 
-    /** A host's {@link Sessions.Opener} over a test's own connections: each session it opens OWNS a new connection
-     *  of them ({@link #owning}). */
-    public static Sessions.Opener opening(Connections connections) {
-        return () -> owning(connections.open());
-    }
-
     /** A test's own connections, each one new. */
     @FunctionalInterface
     public interface Connections {
@@ -181,6 +175,36 @@ public final class TestSessions {
                     + " sessions it made (TestSessions.over, TestSessions.owning), not the product's own");
         }
         return c;
+    }
+
+    /** {@code session}, read through ADBC, as one whose database's referee answers on {@code connections}: the same
+     *  database, by its JDBC driver ({@link #refereeOn}). */
+    static Sessions.Session refereed(Sessions.Session session, Connections connections) {
+        BESIDE.put(Sessions.identity(session), connections);
+        return session;
+    }
+
+    /** How a referee reaches the database of each session read through ADBC (the entry clears with the session). */
+    private static final Map<Object, Connections> BESIDE =
+            java.util.Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** Where {@code session}'s database answers for itself, by its JDBC driver: the connection beneath {@code session},
+     *  or, where that is read through ADBC, a new one to the same database, which sees what {@code session} has
+     *  committed and nothing of a transaction open on it. */
+    public static RefereeConnection refereeOn(Sessions.Session session) throws java.sql.SQLException {
+        Connections beside = BESIDE.get(Sessions.identity(session));
+        return beside == null ? new RefereeConnection(connectionOf(session), false)
+                : new RefereeConnection(beside.open(), true);
+    }
+
+    /** A referee's connection ({@link #refereeOn}); closing this closes one of its own, and leaves a session's. */
+    public record RefereeConnection(Connection connection, boolean own) implements AutoCloseable {
+        @Override
+        public void close() throws java.sql.SQLException {
+            if (own) {
+                connection.close();
+            }
+        }
     }
 
     /**

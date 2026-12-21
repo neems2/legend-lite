@@ -80,8 +80,8 @@ public final class SqlStressOnPostgres {
         String island = "#SQL{" + SqlParity.rewrite(sql, names) + "}#";
         long t0 = System.nanoTime();
         SqlParity.Answer answer;
-        try (com.legend.exec.Sessions.Session pg = answering()) {
-            answer = PostgresReferee.on(pg).answer(sql);
+        try (com.legend.exec.Sessions.Session pg = answering(); PostgresReferee postgres = PostgresReferee.on(pg)) {
+            answer = postgres.answer(sql);
         }
         long pgMs = (System.nanoTime() - t0) / 1_000_000;
         String pgSays = answer instanceof SqlParity.Rows r ? r.grid().rows().size() + " rows"

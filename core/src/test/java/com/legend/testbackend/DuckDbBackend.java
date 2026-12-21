@@ -6,6 +6,7 @@ package com.legend.testbackend;
 import com.legend.adbc.AdbcConnection;
 import com.legend.adbc.AdbcDatabase;
 import com.legend.adbc.AdbcException;
+import com.legend.exec.AdbcTestSessions;
 import com.legend.exec.DuckDbTestSessions;
 import com.legend.exec.Sessions;
 import com.legend.model.ConnectionDefinition.DatabaseType;
@@ -90,7 +91,7 @@ final class DuckDbBackend extends InProcessBackend {
         Sessions.Session session = Sessions.openPrivate(t, target.settings());
         try {
             for (String statement : target.session()) {
-                send(DuckDbTestSessions.connectionOf(session), statement);
+                send(AdbcTestSessions.connectionOf(session), statement);
             }
         } catch (RuntimeException e) {
             session.close();
@@ -105,7 +106,7 @@ final class DuckDbBackend extends InProcessBackend {
     @Override
     public Sessions.Session openSession(Sessions.FileFolder folder) {
         Sessions.Session session = alone(folder);
-        AdbcConnection c = DuckDbTestSessions.connectionOf(session);
+        AdbcConnection c = AdbcTestSessions.connectionOf(session);
         try {
             com.legend.executionplan.ExecutionPlan.Target target = com.legend.planner.Targets.of(
                     new com.legend.executionplan.ExecutionPlan.Database.Platform(
@@ -174,7 +175,7 @@ final class DuckDbBackend extends InProcessBackend {
     /** Another session on the bare instance {@code session} is on ({@link #bare}), while that one is open: a second
      *  connection to one in-memory database, with no variable of the first's. */
     Sessions.Session again(Sessions.Session session) {
-        AdbcDatabase database = bare.get(DuckDbTestSessions.connectionOf(session));
+        AdbcDatabase database = bare.get(AdbcTestSessions.connectionOf(session));
         if (database == null) {
             throw new IllegalStateException("not a bare DuckDB session of this backend's: no second session on it");
         }
@@ -294,60 +295,7 @@ final class DuckDbBackend extends InProcessBackend {
         return OWN;
     }
 
-    private static final OwnSessions OWN = new OwnSessions() {
-        @Override
-        public boolean isOne(Sessions.Session session) {
-            return DuckDbTestSessions.isOne(session);
-        }
-
-        @Override
-        public Sessions.Session recording(Sessions.Session session, java.util.List<String> into, boolean owning) {
-            return DuckDbTestSessions.watching(session, new DuckDbTestSessions.Watch() {
-                @Override
-                public void sent(String text) {
-                    into.add(text);
-                }
-
-                @Override
-                public void fetched(int rows) {
-                }
-            }, owning);
-        }
-
-        @Override
-        public Sessions.Session countingRows(Sessions.Session session, AtomicInteger fetched) {
-            return DuckDbTestSessions.watching(session, new DuckDbTestSessions.Watch() {
-                @Override
-                public void sent(String text) {
-                }
-
-                @Override
-                public void fetched(int rows) {
-                    fetched.addAndGet(rows);
-                }
-            }, false);
-        }
-
-        @Override
-        public void begin(Sessions.Session session) {
-            DuckDbTestSessions.begin(session);
-        }
-
-        @Override
-        public void rollback(Sessions.Session session) {
-            DuckDbTestSessions.rollback(session);
-        }
-
-        @Override
-        public void commit(Sessions.Session session) {
-            DuckDbTestSessions.commit(session);
-        }
-
-        @Override
-        public boolean transactionOpen(Sessions.Session session) {
-            return DuckDbTestSessions.transactionOpen(session);
-        }
-
+    private static final OwnSessions OWN = new AdbcActs() {
         /** {@inheritDoc} DuckDB writes a list's, an array's, a struct's, a map's or a union's text by its own cast:
          *  every column of the answer cast to VARCHAR, in the answer's order. */
         @Override
@@ -364,7 +312,7 @@ final class DuckDbBackend extends InProcessBackend {
         @Override
         public java.util.List<java.util.List<String>> refereeTexts(Sessions.Session session, String sql) {
             try {
-                return DuckDbTestSessions.run(DuckDbTestSessions.connectionOf(session),
+                return DuckDbTestSessions.run(AdbcTestSessions.connectionOf(session),
                         "SELECT CAST(COLUMNS(*) AS VARCHAR) FROM (" + sql + ") AS texts");
             } catch (AdbcException e) {
                 throw new com.legend.error.DataError(String.valueOf(e.getMessage()), e);

@@ -796,9 +796,10 @@ legend_java_library(
             "src/test/java/com/legend/testing/LaneFloor.java",
             "src/test/java/com/legend/testing/Collector.java",
             "src/test/java/com/legend/testing/PlanRows.java",
-            # the tests' databases are :test_backends's, and their acts on a DuckDB session (exec's package: the
-            # binding's connection beneath a session is the package's own)
+            # the tests' databases are :test_backends's, and their acts on a session read through ADBC (exec's package:
+            # the binding's connection beneath a session is the package's own)
             "src/test/java/com/legend/testbackend/*.java",
+            "src/test/java/com/legend/exec/AdbcTestSessions.java",
             "src/test/java/com/legend/exec/DuckDbTestSessions.java",
             # the toy section grammar and its test are :toy_grammar's and :section_grammar_registry_test's (P3-04)
             "src/test/java/com/legend/parser/SectionGrammarRegistryTest.java",
@@ -3095,8 +3096,9 @@ legend_java_library(
     nullaway = False,
     testonly = True,
     srcs = glob(["src/test/java/com/legend/testbackend/*.java"]) + [
-        # what the tests' helpers do on a DuckDB session (record, count, a case's transaction), on the binding's
-        # connection: in exec's package, where a session's connection is reached
+        # what the tests' helpers do on a session read through ADBC (record, count, a case's transaction), on the
+        # binding's connection: in exec's package, where a session's connection is reached
+        "src/test/java/com/legend/exec/AdbcTestSessions.java",
         "src/test/java/com/legend/exec/DuckDbTestSessions.java",
     ],
     visibility = [":test_machinery", "//pct:__pkg__", "//spec:__pkg__", "//tools/census:__pkg__"],
