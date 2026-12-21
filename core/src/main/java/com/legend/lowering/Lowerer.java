@@ -845,13 +845,13 @@ public final class Lowerer {
         } else {
             q = lower(root);
         }
-        // J-tail: demand-driven subselect column pruning (engine parity —
-        // isolated composites enumerate only consumed columns)
         if (scalarRootShape(root)) {
             // P1a (E3, ruled 2026-11-12): what the root's FROM-less select writes more than once, computed once
             // under it (LetBinding); the query as it was where nothing repeats
             q = LetBinding.bindRepeats(q);
         }
+        // the lean rules, the last of them the demand-driven pruning of subselect columns (engine parity: isolated
+        // composites enumerate only consumed columns)
         return LeanRules.of(q, tableKeys);
     }
 

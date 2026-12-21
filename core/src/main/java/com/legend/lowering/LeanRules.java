@@ -15,12 +15,15 @@ import java.util.function.UnaryOperator;
  * THE LEAN RULES, IN THE ORDER THEY RUN (docs/designs/2026-12-15-ts-lean-sql-three-homes.md, the simplify stage).
  * Lowering writes each value where its Pure step computes it; these rules then leave out what cannot matter -- a
  * check that can never fire, a guard SQL already makes, a test a condition already answered, a column no one reads.
- * Two kinds, each in one place:
+ * Two kinds, each with its order written here:
  * <ul>
  *   <li>{@link #ofCase} and {@link #ofFlatCase}, of one CASE as its site writes it;</li>
  *   <li>{@link #of}, of a whole statement once it is lowered: a list, each rule reading the statement the one before
  *       left, so its place in the list is part of the rule. The reason for each place is written beside it.</li>
  * </ul>
+ * A rule that makes a CASE another rule's kind calls that rule's half itself, on that CASE alone
+ * ({@code KeyedCounts}' decided arms, {@code NonNegative.roots}' guards), and a test's written rows are pruned without
+ * the list ({@code Lowerer.writtenRows}).
  */
 final class LeanRules {
 
@@ -33,11 +36,12 @@ final class LeanRules {
         List<UnaryOperator<SqlQuery>> rules = List.of(
                 // First: a count of rows a declared key makes one is 1 (the time model's D2). The checks that count
                 // decided are dropped with it and a QUALIFY left with no window is the WHERE it then is, which the
-                // rules below read: a definition is non-negative only once its dead check's arm is gone, and the
-                // answer's filter is read where this leaves it.
+                // rules below read: a definition whose arm raises is not read as non-negative (NonNegative.of), so
+                // one is only once its dead check's arm is gone, and the answer's filter is read where this leaves it.
                 s -> KeyedCounts.fold(s, tableKeys),
                 // A square root's check left out where its operand is non-negative by its definition below, and a
-                // guard that such a check had kept judged again.
+                // guard that such a check had kept judged again. After the first rule, for the reason there; no
+                // order is known to matter between this and the two rules after it, and it runs where it ran.
                 NonNegative::roots,
                 // A value its own condition makes known, read as it is. Before the not-null rule, and not after:
                 // that rule writes a value's conditions into the filter, which this one would lean, and it reads a
