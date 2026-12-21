@@ -133,10 +133,10 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
         }
     }
 
-    /** The query after this dialect's passes and its answer's, its result's columns labeled, written. */
+    /** The query after this dialect's passes, its result's columns labeled, written. */
     private SqlWriter write(SqlQuery query) {
         com.legend.base.RunScope.planning("render a query");
-        return query(newWriter(), labeled(answered(passed(query))), 0);
+        return query(newWriter(), labeled(passed(query)), 0);
     }
 
     /**
@@ -240,25 +240,6 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
             into.add(new SqlSelect.Projection(SqlExpr.Column.of(src.alias(), slot), c.name(), slot));
         }
         return true;
-    }
-
-    /** {@code query}, a statement that answers rows, after this dialect's {@link #answerPasses()}: run on the query a
-     *  statement answers alone, never on one a write reads (an {@code INSERT ... SELECT}, a {@code MERGE}'s source, a
-     *  {@code CREATE TABLE ... AS}), whose columns are what a table holds, not what an answer carries (package-private
-     *  for the cast-and-case census's reader, which counts an answer's nodes). */
-    SqlQuery answered(SqlQuery query) {
-        SqlQuery q = query;
-        for (com.legend.sql.SqlRewriter pass : answerPasses()) {
-            q = pass.rewriteRoot(q);
-        }
-        return q;
-    }
-
-    /** This dialect's passes over the root of a statement that answers rows, after {@link #renderPasses()}: none but
-     *  where its database's answers carry less than it holds (Snowflake's date-times, RootInstantsAsAnswered,
-     *  PROPOSED 2026-12-20). */
-    protected java.util.List<com.legend.sql.SqlRewriter> answerPasses() {
-        return java.util.List.of();
     }
 
     /** The query after this dialect's passes (package-private for the cast-and-case census's test-side reader,
@@ -1814,10 +1795,6 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
      * text-extraction idiom first (DuckDB {@code ->>}). Base: plain CAST.
      */
     protected SqlWriter variantAwareCast(SqlWriter writer, SqlExpr.Cast c) {
-        if (c.reason() == SqlExpr.Reason.ANSWER) {
-            throw new DialectCapability("an answer's date-time held as its database answers one: " + product()
-                    + " holds none so (RootInstantsAsAnswered is Snowflake's)");
-        }
         // The temporal-text marker cast is a LABEL device (§4bZ-V B3):
         // the value is already the precision-faithful text — the cast
         // exists to carry the fact and NEVER renders, on any dialect

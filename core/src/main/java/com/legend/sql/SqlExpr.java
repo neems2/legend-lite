@@ -1072,11 +1072,6 @@ public sealed interface SqlExpr
          *  writes its own text for it ({@code AnsiSqlRenderer.databaseText}). Never the product's: the product's
          *  text of a value is one spelling a type (AGENTS.md, the text rule). */
         DATABASE_TEXT("database_text"),
-        /** A column of the answer as the database answers a date-time, made by its dialect's root pass alone
-         *  (RootInstantsAsAnswered): the type its driver reads every year in (Snowflake's TIMESTAMP_NTZ(6), its ADBC
-         *  driver reading a nine-digit one past 2262 as no 64-bit count), behind a refusal by name of a value with a
-         *  digit past it (S181). Any other dialect refuses it by name. PROPOSED 2026-12-20. */
-        ANSWER("answer"),
         /** A fused verdict row's UNUSED slot (E-5c; 2026-11-15, ClickHouse's round 53): another member's column, held
          *  by this member's row as a placeholder of that column's type and never read. A NULL where the database can
          *  hold one; the type's own default where it cannot (ClickHouse's Map and Tuple). */

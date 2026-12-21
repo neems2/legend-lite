@@ -13,8 +13,8 @@ public final class PassedTrees {
     private PassedTrees() {
     }
 
-    /** {@code query} as {@code dialect} renders it as a statement that answers rows, before its text is written. */
+    /** {@code query} as {@code dialect} renders it, before its text is written. */
     public static SqlQuery passed(SqlDialect dialect, SqlQuery query) {
-        return dialect instanceof AnsiSqlRenderer a ? a.answered(a.passed(query)) : query;
+        return dialect instanceof AnsiSqlRenderer a ? a.passed(query) : query;
     }
 }

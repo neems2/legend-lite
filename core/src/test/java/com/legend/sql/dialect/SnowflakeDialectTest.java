@@ -16,7 +16,6 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -148,52 +147,6 @@ class SnowflakeDialectTest {
                 null, List.of(), null, null, List.of(), null, null, List.of()));
         assertTrue(sql.contains("ROW_NUMBER() OVER (ORDER BY NULL)"), sql);
         assertTrue(sql.contains("TYPEOF(TO_VARIANT(\"t\".\"D\")) = 'DATE'"), sql);
-    }
-
-    /**
-     * Each date-time the statement answers is held to the microsecond, a value with a digit past it refused by name
-     * (RootInstantsAsAnswered, PROPOSED 2026-12-20): Snowflake's ADBC driver reads a nine-digit column as a 64-bit count
-     * of nanoseconds, none past 2262, and a scale other than 0, 3, 6 or 9 wrong. A star at the root is spelled to hold
-     * its date-times; one inside the statement keeps every digit, and a column of another type is as it was.
-     */
-    @Test
-    void eachDateTimeItAnswersIsHeldToTheMicrosecond() {
-        List<OutputCol> cols = List.of(new OutputCol("ts", SqlType.Scalar.TIMESTAMP, true),
-                new OutputCol("n", SqlType.Scalar.BIGINT, true));
-        SqlSource t = new SqlSource.Table("t", "t", cols, false, Map.of(), com.legend.sql.NameQuoting.BARE);
-        SqlExpr ts = SqlExpr.Column.of("t", "ts", SqlType.Scalar.TIMESTAMP, true, OutputCol.Origin.PHYSICAL);
-        SqlExpr n = SqlExpr.Column.of("t", "n", SqlType.Scalar.BIGINT, true, OutputCol.Origin.PHYSICAL);
-        String sql = new Snowflake().render(new SqlSelect(List.of(new SqlSelect.Projection(ts, "ts", cols.get(0)),
-                new SqlSelect.Projection(n, "n", cols.get(1))), false, t, null, List.of(), null, null, List.of(), null,
-                null, cols));
-        assertTrue(sql.contains("CAST(CASE WHEN NOT IS_TIMESTAMP_NTZ(TO_VARIANT(\"t\".\"TS\")) THEN "), sql);
-        assertTrue(sql.contains(" WHEN MOD(DATE_PART(NANOSECOND, CAST(\"t\".\"TS\" AS TIMESTAMP_NTZ)), 1000) <> 0 THEN "),
-                sql);
-        assertTrue(sql.contains(" ELSE \"t\".\"TS\" END AS TIMESTAMP_NTZ(6)) AS \"ts\""), sql);
-        assertTrue(sql.contains(" THEN CAST(CHR(31) || ('\u001cLG#2') || CHR(31) AS TIMESTAMP_NTZ) ELSE "), sql);
-        assertFalse(sql.contains("CAST(\"t\".\"N\""), sql);
-        // a star at the root, spelled
-        String star = new Snowflake().render(new SqlSelect(List.of(new SqlSelect.Projection(new SqlExpr.Star(null),
-                null, null)), false, t, null, List.of(), null, null, List.of(), null, null, cols));
-        assertTrue(star.contains("END AS TIMESTAMP_NTZ(6)) AS \"ts\""), star);
-        // inside the statement, every digit: only the root's column is held
-        SqlSelect inner = new SqlSelect(List.of(new SqlSelect.Projection(ts, "ts", cols.get(0))), false, t, null,
-                List.of(), null, null, List.of(), null, null, List.of(cols.get(0)));
-        SqlExpr outer = SqlExpr.Column.of("s", "ts", SqlType.Scalar.TIMESTAMP, true, OutputCol.Origin.DERIVED);
-        String nested = new Snowflake().render(new SqlSelect(List.of(new SqlSelect.Projection(outer, "ts",
-                cols.get(0))), false, new SqlSource.Subselect(inner, "s", null), null, List.of(), null, null, List.of(),
-                null, null, List.of(cols.get(0))));
-        assertEquals(1, nested.split("DATE_PART", -1).length - 1, nested);
-        // a bound date-time, written and bound three times, its raises two sites
-        OutputCol x = new OutputCol("x", SqlType.Scalar.TIMESTAMP, true);
-        SqlExpr.PlanParam d = new SqlExpr.PlanParam("d", SqlExpr.PlanParam.ValueType.DATETIME, false,
-                new com.legend.sql.TypeFact.Typed(SqlType.Scalar.TIMESTAMP, true), com.legend.sql.DeclaredKind.DATE_TIME);
-        RenderedStatement bound = new Snowflake().renderStatement(new SqlSelect(List.of(new SqlSelect.Projection(d, "x",
-                x)), false, new SqlSource.Dual(), null, List.of(), null, null, List.of(), null, null, List.of(x)));
-        assertEquals(3, bound.binds().size(), bound.sql());
-        assertEquals(List.of(com.legend.sql.RaiseKind.ANSWER_DATE_TIME_NOT_NAIVE,
-                com.legend.sql.RaiseKind.ANSWER_FRACTION_NOT_KEPT),
-                bound.sites().stream().map(RaiseSite::kind).toList(), bound.sql());
     }
 
     /**

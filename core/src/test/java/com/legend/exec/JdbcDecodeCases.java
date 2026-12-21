@@ -48,7 +48,7 @@ final class JdbcDecodeCases {
     static List<List<Object>> rows(Connection c, com.legend.model.ConnectionDefinition.DatabaseType type, String sql,
             List<ExecutionPlan.Column> columns) throws Exception {
         JdbcStatements made = new JdbcStatements(c, new SessionState());
-        return rows(() -> made, type, com.legend.testbackend.Unplanned.sql(sql), List.of(), List.of(), columns, 3);
+        return rows(() -> made, type, sql, columns, 3);
     }
 
     /** {@link #rows(Connection, com.legend.model.ConnectionDefinition.DatabaseType, String, List)} on a session's own
@@ -56,31 +56,20 @@ final class JdbcDecodeCases {
      *  phase 6, 2026-12-15: DuckDB's sessions are read through no JDBC driver). */
     static List<List<Object>> rows(Sessions.Session session, com.legend.model.ConnectionDefinition.DatabaseType type,
             String sql, List<ExecutionPlan.Column> columns) throws Exception {
-        return rows(session::statements, type, com.legend.testbackend.Unplanned.sql(sql), List.of(), List.of(), columns,
-                3);
+        return rows(session::statements, type, sql, columns, 3);
     }
 
     /** {@link #rows(Sessions.Session, com.legend.model.ConnectionDefinition.DatabaseType, String, List)} in batches
      *  of {@code capacity} rows: a capacity the database's own chunk fits in reads each chunk as one batch. */
     static List<List<Object>> rows(Sessions.Session session, com.legend.model.ConnectionDefinition.DatabaseType type,
             String sql, List<ExecutionPlan.Column> columns, int capacity) throws Exception {
-        return rows(session::statements, type, com.legend.testbackend.Unplanned.sql(sql), List.of(), List.of(), columns,
-                capacity);
-    }
-
-    /** A plan's statement (its raise sites with it) read on a session, {@code values} bound at its {@code slots}. */
-    static List<List<Object>> rows(Sessions.Session session, com.legend.model.ConnectionDefinition.DatabaseType type,
-            com.legend.executionplan.PlannedSql statement, List<ExecutionPlan.Slot> slots,
-            List<PlanParameters.Checked> values, List<ExecutionPlan.Column> columns,
-            int capacity) throws Exception {
-        return rows(session::statements, type, statement, slots, values, columns, capacity);
+        return rows(session::statements, type, sql, columns, capacity);
     }
 
     /** The read, on the statements {@code statements} gives inside the run (a session's are a run's alone). */
     private static List<List<Object>> rows(java.util.function.Supplier<Statements> statements,
-            com.legend.model.ConnectionDefinition.DatabaseType type, com.legend.executionplan.PlannedSql statement,
-            List<ExecutionPlan.Slot> slots, List<PlanParameters.Checked> values,
-            List<ExecutionPlan.Column> columns, int capacity) throws Exception {
+            com.legend.model.ConnectionDefinition.DatabaseType type, String sql, List<ExecutionPlan.Column> columns,
+            int capacity) throws Exception {
         List<List<Object>> out = new ArrayList<>();
         // checked against its database first, as the runner checks every session (the timestamp re-read is its fact)
         // the seam's acts are a run's (THE WALL's rule 3, 2026-11-06)
@@ -89,7 +78,7 @@ final class JdbcDecodeCases {
             st.check(new ExecutionPlan.Target(new ExecutionPlan.Database.Platform(com.legend.planner.ConnectionPlans.type(type), null),
                     List.of(), List.of(), null, com.legend.testbackend.TestBackends.settings(type), null));
             // batches of three rows where no capacity is asked, so a read of more crosses a batch's end
-            st.batches(statement, slots, values, columns, capacity, batch -> {
+            st.batches(com.legend.testbackend.Unplanned.sql(sql), List.of(), List.of(), columns, capacity, batch -> {
                 for (int r = 0; r < batch.size(); r++) {
                     List<Object> cells = new ArrayList<>(batch.row(r));
                     for (int i = 0; i < cells.size(); i++) {
