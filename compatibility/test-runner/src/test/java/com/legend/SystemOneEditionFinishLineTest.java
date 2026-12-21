@@ -387,6 +387,11 @@ class SystemOneEditionFinishLineTest extends OneEditionFinishLineTest {
             Map.entry("pe.roster", 1),
             // probe.servers (1) went with FrameOffsetProbeTest (2026-12-07, the CI clean sheet, the user's "9 look okay to
             // delete too")
+            // the legend-pure harvest's dump, set by its own program (PureCompileHarvest) for the recorder it runs
+            // inside legend-pure's test framework (PureCompileRecorder), as fixture.dump is the engine harvest's: the
+            // program's own plumbing, no switch on who is asking (2026-12-21, PR #419: legend-pure's compile tests
+            // asked of lite's legend-pure edition, the program of record's PURE measure)
+            Map.entry("pure.fixture.dump", 1),
             Map.entry("rcorpus.backend", 3),
             Map.entry("rcorpus.committed", 1),
             Map.entry("rcorpus.measured.out", 2),
