@@ -4280,3 +4280,63 @@ junit_test(
     ],
     deps = _TS_EWMA_FORMS_DEPS,
 )
+junit_test(
+    name = "pricing_spike_curve_test",
+    memory_mb = 4096,
+    size = "enormous",
+    env_inherit = ["LEGENDLITE_PCT_CLOUD_PROPERTIES"],
+    jvm_flags = [
+        "-Dspike.dir=core/src/test/resources/pricing-spike",
+        "-Dembedded.postgres.root=$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
+        "-Dembedded.clickhouse.root=$(rlocationpath @embedded_clickhouse//:clickhouse/CLICKHOUSE_ROOT)",
+        "--add-opens=java.base/java.nio=ALL-UNNAMED",
+    ],
+    data = glob(["src/test/resources/pricing-spike/*.txt", "src/test/resources/pricing-spike/*.sql"]) + [
+        "@embedded_postgres//:pg/PG_ROOT",
+        "@embedded_postgres//:postgres",
+        "@embedded_clickhouse//:clickhouse",
+        "@embedded_clickhouse//:clickhouse/CLICKHOUSE_ROOT",
+    ],
+    select = ["--select-class=com.legend.integration.PricingSpikeCurveTest"],
+    runtime_deps = [
+        ":drivers",
+        "@clickhouse_jdbc//jar",
+        "@databricks_jdbc//jar",
+        "@snowflake_jdbc//jar",
+    ],
+    srcs = [
+        "src/test/java/com/legend/integration/PricingSpikeLrTest.java",
+        "src/test/java/com/legend/integration/PricingSpikeCurveTest.java",
+    ],
+    deps = _TS_EWMA_FORMS_DEPS,
+)
+
+junit_test(
+    name = "pricing_spike_targets_test",
+    memory_mb = 6144,
+    size = "enormous",
+    jvm_flags = [
+        "-Dspike.dir=core/src/test/resources/pricing-spike",
+        "-Dembedded.postgres.root=$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
+        "-Dembedded.clickhouse.root=$(rlocationpath @embedded_clickhouse//:clickhouse/CLICKHOUSE_ROOT)",
+        "--add-opens=java.base/java.nio=ALL-UNNAMED",
+    ],
+    data = glob(["src/test/resources/pricing-spike/*.txt", "src/test/resources/pricing-spike/*.sql"]) + [
+        "@embedded_postgres//:pg/PG_ROOT",
+        "@embedded_postgres//:postgres",
+        "@embedded_clickhouse//:clickhouse",
+        "@embedded_clickhouse//:clickhouse/CLICKHOUSE_ROOT",
+    ],
+    select = ["--select-class=com.legend.integration.PricingSpikeTargetsTest"],
+    runtime_deps = [":drivers", "@clickhouse_jdbc//jar"],
+    srcs = [
+        "src/test/java/com/legend/integration/PricingSpikeTreeTest.java",
+        "src/test/java/com/legend/integration/PricingSpikeHwTest.java",
+        "src/test/java/com/legend/integration/PricingSpikeMcTest.java",
+        "src/test/java/com/legend/integration/PricingSpikeLrTest.java",
+        "src/test/java/com/legend/integration/PricingSpikeOptTest.java",
+        "src/test/java/com/legend/integration/PricingSpikeCurveTest.java",
+        "src/test/java/com/legend/integration/PricingSpikeTargetsTest.java",
+    ],
+    deps = _TS_EWMA_FORMS_DEPS,
+)
