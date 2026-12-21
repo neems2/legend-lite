@@ -57,7 +57,8 @@ one shared database, its transaction rolled back as it is given back, and a dead
 | DuckDB | yes | nothing: read through ADBC on this branch |
 | PostgreSQL | yes | proven by hand (`PostgresAdbcTest`), not on the product path: see below |
 | Snowflake | yes | proven by hand on a real account (`SnowflakeAdbcTest`), not on the product path: see below |
-| Databricks, BigQuery | yes | the connector and route, checked on an account as Snowflake's are; then what Snowflake waits for |
+| Databricks | yes | compared by hand on a real account (`DatabricksAdbcTest`), not on the product path: see below |
+| BigQuery | yes | the connector and route, checked on an account as Snowflake's are; then what Snowflake waits for |
 | MariaDB, Trino, ClickHouse, SQL Server | per database | a driver exists for each; the connector and route |
 | SingleStore | no | a dialect first; its vendor publishes a driver |
 | H2, MongoDB | yes | no ADBC driver: H2 stays JDBC's and MongoDB its own client's |
@@ -226,6 +227,37 @@ each told to be one by failing when the library was withheld:
 7. **The tests' sessions.** The lanes open theirs by JDBC, not by the connector, so a switch alone would prove one
    lane, the server's arm. PostgreSQL's test backend has to open them as DuckDB's does (`TestBackend.OwnSessions`).
 
+## Databricks on the product path: what is left
+
+Measured on a SQL warehouse (2026-12-20) with `adbc-drivers/databricks` `go/v0.5.0`, which calls itself an early version, each
+case asked through Databricks' JDBC driver too. The run read alone: no statement of it made or changed a table. The route was
+corrected after it (the server's own type names, its failures' words) and checked against what that run recorded, not on the
+account again.
+
+- **Alike:** every cell but a date in a list (below): whole numbers past 64 bits, decimals, floats and a NaN, text, dates,
+  date-times from year 1 to 9999, zoned and not, variants, lists, their nulls, and an answer of no row. Eight statements lite
+  plans over Decimal columns and dates, with no parameter; a date's, a date-time's, a text's and a number's parameter; each
+  failure's SQLSTATE and the server's words, and lite's own raise. A million rows whole.
+- **Better than JDBC:** it binds a Decimal, exact, with its own digits and scale (`1.50` is `decimal(3,2)`, its text `1.50`), and
+  a Boolean. Databricks' JDBC driver refuses both as lite binds them, so a plan with such a parameter fails on it today. A date
+  in a list is a date, where JDBC's is a count of days (`19723`).
+- **A date-time needs no ruling:** Databricks' `TIMESTAMP` comes with the zone `UTC`, which a `DateTime` slot reads as it is,
+  every session's zone being UTC. It keeps microseconds, and the dialect refuses a finer value already (S181).
+- **A stop** ends the statement in its client at once (3.0 s after it was sent, the stop being asked at 3 s) and its connection
+  serves the next. That the server stopped too was not seen.
+
+1. **A list parameter is refused by name.** Its driver binds none.
+2. **No transaction.** Its driver refuses auto-commit off, and offers no commit and no rollback. The connector has to say so
+   (`takesTransactions`), as ClickHouse's and BigQuery's do; through JDBC it says yes today.
+3. **Whether a pooled connection is alive.** The route's question, its current schema, reaches the server (148 ms), but only
+   while no schema is given as an option: given one, the driver answers from the option, and a dead connection reads as alive.
+4. **Its telemetry.** Its Go client sends some unless told not to, a flag on Databricks' side deciding, and the driver has no
+   option for it: only a connection URI says `enableTelemetry=false`, and that URI holds the token too.
+5. **Describing a statement without running it** is not offered. Nothing in the product asks it; the tests' `Fixture.texts` does.
+6. **Not measured:** a change and its count, its pool, a killed connection, its memory behind a slow reader.
+7. **Its library**, pinned and shipped for each platform (13 to 16 MB each, Apache-2.0). None is published for macOS on Intel, which
+   lite ships for. And, as for Snowflake, who holds its credential.
+
 ## Measured
 
 1,000,000 rows, PostgreSQL 16.15 on the same machine, macOS arm64, Java 25.0.4, by the spike that came before this branch
@@ -242,6 +274,8 @@ each told to be one by failing when the library was withheld:
 DuckDB: 19 ms by its own C interface, 26 ms through ADBC. So ADBC is chosen for one road to every database, for the heap
 and for a later core in another language, not for speed on DuckDB. No cloud database, no other platform and no wide row was
 measured. Snowflake was checked for its answers, its memory behind a slow reader and its stop, not for its speed.
+Databricks: a million rows of 72 bytes in 14.4 s through ADBC and 16.2 s through JDBC, once each, from a desk over the internet:
+the network's time, not a comparison of the two.
 
 ## What it does not do
 
