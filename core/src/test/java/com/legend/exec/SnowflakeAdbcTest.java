@@ -43,7 +43,7 @@ import org.junit.jupiter.api.Test;
  */
 final class SnowflakeAdbcTest {
 
-    /** What Snowflake adds to the one route, each a fact of its driver (1.11.0) measured on an account, 2026-12-20. */
+    /** What Snowflake adds to the one route, each a fact of its driver (v1.17.0) measured on an account, 2026-12-20. */
     static final class Route implements AdbcRoute {
 
         private final DatabaseConnector connector;
@@ -58,10 +58,18 @@ final class SnowflakeAdbcTest {
         }
 
         /** Snowflake's type of a column: the server's own name where its rows come as Arrow, the driver's name for it
-         *  where they come as JSON (an answer of no rows, a change's, a description). */
+         *  where they come as JSON (an answer of no rows, a change's, a description); an array's says JSON alone. */
         private static String type(ArrowField f) {
+            if (json(f)) {
+                return "ARRAY";
+            }
             String named = f.metadata().get("logicalType");
             return String.valueOf(named != null ? named : f.metadata().get("SNOWFLAKE_TYPE")).toUpperCase(Locale.ROOT);
+        }
+
+        /** Whether a column is an array, the one type its driver says is JSON, in place of Snowflake's name for it. */
+        private static boolean json(ArrowField f) {
+            return "arrow.json".equals(f.extension());
         }
 
         /** As its JDBC driver names them. (A geography's column says OBJECT: what it is, nothing here tells.) */
@@ -85,6 +93,8 @@ final class SnowflakeAdbcTest {
         public SqlType sqlType(ArrowField f) {
             return switch (type(f)) {
                 case "FIXED" -> f.scale() == 0 ? SqlType.Scalar.BIGINT : new SqlType.Decimal(f.precision(), f.scale());
+                // (an array its driver says is JSON, and a null of no type one it says is a UUID: a text, as JDBC's says)
+                case "TEXT", "ARRAY" -> SqlType.Scalar.VARCHAR;
                 case "TIMESTAMP_NTZ" -> SqlType.Scalar.TIMESTAMP;
                 case "TIMESTAMP_LTZ", "TIMESTAMP_TZ" -> SqlType.Scalar.TIMESTAMPTZ;
                 case "VECTOR" -> null;
@@ -92,18 +102,22 @@ final class SnowflakeAdbcTest {
             };
         }
 
-        /** A time or a date-time whose count its driver hands on under the wrong unit: the unit is the scale divided by
-         *  three, the count the scale's own, so a {@code TIMESTAMP_NTZ(4)} of 2024 reads as 2510, a digit past the unit
-         *  is dropped, and a {@code TIMESTAMP_TZ(3)}, sent as milliseconds, is read as seconds. Refused by name. */
+        /** A time whose count its driver hands on under the wrong unit: the unit is the scale divided by three, the count
+         *  the scale's own (adbc-drivers/snowflake#255). Refused by name. A date-time's count it scales itself since its
+         *  v1.14.0 (its #196): one before reads a {@code TIMESTAMP_NTZ(4)} of 2024 as 2510, and under microseconds its
+         *  schema does not tell it apart, so the library given is v1.14.0's or a later one's. */
         @Override
         public Cell own(ArrowField f) {
+            if (json(f)) {
+                // an array's text, as its JDBC driver answers one: the slot's rule reads the list from it
+                return (v, row) -> v.getString(row);
+            }
             String scale = f.metadata().get("scale");
-            if (scale == null || f.kind() != ArrowField.Kind.TIME && f.kind() != ArrowField.Kind.TIMESTAMP) {
+            if (scale == null || f.kind() != ArrowField.Kind.TIME) {
                 return null;
             }
             boolean exact = switch (scale) {
-                case "0", "6", "9" -> true;
-                case "3" -> !type(f).equals("TIMESTAMP_TZ");
+                case "0", "3", "6", "9" -> true;
                 default -> false;
             };
             return exact ? null : (v, row) -> {
@@ -152,10 +166,12 @@ final class SnowflakeAdbcTest {
             connection.option("adbc.connection.autocommit", "true");
         }
 
-        /** Without the driver's own name, Snowflake's error number and the SQLSTATE written before its words. */
+        /** Without the driver's own name, Snowflake's error number and the SQLSTATE written before its words, and the
+         *  query's id written after them. */
         @Override
         public String message(AdbcException failure) {
-            return AdbcRoute.super.message(failure).replaceFirst("^\\[Snowflake] \\d{6} \\([^)]*\\): ", "");
+            return AdbcRoute.super.message(failure).replaceFirst("^\\[snowflake] \\d{6} \\([^)]*\\): ", "")
+                    .replaceFirst(" \\(query ID: [0-9a-f-]+\\)$", "");
         }
 
         /** A change answers one row of its counts, and a statement of no answer one row of its {@code status}, never as
@@ -183,11 +199,12 @@ final class SnowflakeAdbcTest {
             return route;
         }
 
-        /** (a far date-time refused, where by itself the driver answers one that overflowed 64 bits of nanoseconds) */
+        /** A date-time in microseconds, which hold every year Snowflake does: a digit past them is cut by the driver, with
+         *  no word (PROPOSED, 2026-12-20: S181, refused and never cut, is the owner's to amend). */
         @Override
         public Map<String, String> options(String url) {
             Map<String, String> options = new LinkedHashMap<>(TestBackends.of(SNOWFLAKE).adbcOptions());
-            options.put("adbc.snowflake.sql.client_option.max_timestamp_precision", "nanoseconds_error_on_overflow");
+            options.put("adbc.snowflake.sql.client_option.max_timestamp_precision", "microseconds");
             options.put("adbc.snowflake.sql.client_option.disable_telemetry", "true");
             return options;
         }
@@ -301,7 +318,9 @@ final class SnowflakeAdbcTest {
                         "DateTime", "TIMESTAMP"),
                 new Kind("DATEADD(day, i, '9980-12-31 23:30:00.123456'::TIMESTAMP_NTZ)::TIMESTAMP_NTZ(6)",
                         "DateTime", "TIMESTAMP"),
-                new Kind("DATEADD(second, i, '1969-12-31 23:30:00.123456789'::TIMESTAMP_NTZ)::TIMESTAMP_NTZ(9)",
+                new Kind("DATEADD(second, i, '1969-12-31 23:30:00.123456'::TIMESTAMP_NTZ)::TIMESTAMP_NTZ(9)",
+                        "DateTime", "TIMESTAMP"),
+                new Kind("DATEADD(day, i, '9980-12-31 23:30:00.123456'::TIMESTAMP_NTZ)::TIMESTAMP_NTZ(9)",
                         "DateTime", "TIMESTAMP"),
                 new Kind("PARSE_JSON('{\"b\": ' || i || ', \"a\": [1.50, null]}')", variant, "JSON"),
                 new Kind("OBJECT_CONSTRUCT('k', i)", variant, "JSON"));
@@ -404,23 +423,40 @@ final class SnowflakeAdbcTest {
         }
     }
 
-    /** A time its driver gives another value for, and a date-time past 64 bits of nanoseconds: refused, not answered. */
+    /** A date-time of every scale and any year, to the microsecond: a digit past it is cut, as Snowflake's own cast to six
+     *  digits cuts one, where JDBC's read keeps it. */
+    @Test
+    void aDateTimeOfAnyScaleIsReadToTheMicrosecond() throws Exception {
+        StringBuilder whole = new StringBuilder("SELECT ");
+        StringBuilder six = new StringBuilder("SELECT ");
+        List<ExecutionPlan.Column> columns = new ArrayList<>();
+        for (int scale = 0; scale <= 9; scale++) {
+            String x = (scale == 0 ? "" : ", ") + "x::TIMESTAMP_NTZ(" + scale + ")";
+            whole.append(x).append(" AS c").append(scale);
+            six.append(x).append("::TIMESTAMP_NTZ(").append(Math.min(scale, 6)).append(") AS c").append(scale);
+            columns.add(JdbcDecodeCases.opt("c" + scale, "DateTime", "TIMESTAMP"));
+        }
+        String from = " FROM (SELECT column1::TIMESTAMP_NTZ(9) AS x FROM VALUES ('2024-01-02 10:30:00.123456789'),"
+                + " ('1969-12-31 23:59:59.987654321'), ('9999-12-31 23:59:59.123456789'),"
+                + " ('1600-01-01 00:00:00.000000001'), (NULL)) ORDER BY x";
+        try (Sessions.Session adbc = adbc()) {
+            List<List<Object>> read = rows(adbc, whole + from, columns, 3);
+            assertEquals(5, read.size());
+            assertEquals(rows(jdbc, six + from, columns, 3), read);
+            assertNotEquals(rows(jdbc, whole + from, columns, 3), read);
+        }
+    }
+
+    /** A time its driver gives another value for: refused, not answered. */
     @Test
     void whatItsDriverGetsWrongIsRefusedByName() throws Exception {
         try (Sessions.Session adbc = adbc()) {
-            List<ExecutionPlan.Column> at = List.of(JdbcDecodeCases.opt("x", "DateTime", "TIMESTAMP"));
-            for (int scale : new int[] {1, 2, 4, 5, 7, 8}) {
+            List<ExecutionPlan.Column> at = List.of(JdbcDecodeCases.opt("x", "StrictTime", "TIME"));
+            for (int scale : new int[] {1, 2, 4, 7, 8}) {
                 String refused = assertThrows(NotImplementedException.class, () -> rows(adbc,
-                        "SELECT '2024-01-02 10:30:00.123456789'::TIMESTAMP_NTZ(" + scale + ") AS x", at, 3)).getMessage();
-                assertEquals("Snowflake's TIMESTAMP_NTZ(" + scale + ") cell is not read: its ADBC driver answers another"
-                        + " value for one; cast it in the SQL to TIMESTAMP_NTZ(9)", refused);
-            }
-            for (String far : List.of("9999-12-31", "1600-01-01")) {
-                String refused = assertThrows(DataError.class,
-                        () -> rows(adbc, "SELECT '" + far + "'::TIMESTAMP_NTZ(9) AS x", at, 3)).getMessage();
-                assertTrue(String.valueOf(refused).contains("overflows when converted to nanoseconds"), refused);
-                String micros = "SELECT '" + far + "'::TIMESTAMP_NTZ(6) AS x";
-                assertEquals(rows(jdbc, micros, at, 3), rows(adbc, micros, at, 3));
+                        "SELECT '10:30:00.123456789'::TIME(" + scale + ") AS x", at, 3)).getMessage();
+                assertEquals("Snowflake's TIME(" + scale + ") cell is not read: its ADBC driver answers another value for"
+                        + " one; cast it in the SQL to TIME(9)", refused);
             }
         }
     }

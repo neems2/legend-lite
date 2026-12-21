@@ -1720,6 +1720,7 @@ junit_test(
 # (no build rule brings it yet), and the account's file named as every cloud lane's is; a run costs money.
 #   LEGENDLITE_PCT_CLOUD_PROPERTIES=/path/to/cloud-pct.properties bazel test //core:snowflake_adbc_test \
 #       --jvmopt=-Dlegend.adbc.snowflake=/path/to/libadbc_driver_snowflake.so
+# The library is adbc-drivers/snowflake's v1.14.0 or later (run with v1.17.0): one before misreads a date-time.
 junit_test(
     name = "snowflake_adbc_test",
     memory_mb = 1024,

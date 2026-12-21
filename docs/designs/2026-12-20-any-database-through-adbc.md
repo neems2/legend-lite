@@ -87,10 +87,12 @@ one shared database, its transaction rolled back as it is given back, and a dead
 - **Snowflake's driver answers wrong date-times, and says nothing.** Found on a real account with the driver's 1.11.0:
   - It gives a time or a date-time the unit of its scale divided by three and hands on the count unscaled.
     `'2024-01-02 10:30:00.123456789'::TIMESTAMP_NTZ(4)` is answered as `2510-01-14 09:00:01.234`; a scale of 1, 2, 4, 5
-    and 7 is wrong so, a scale of 8 loses two digits, and a `TIMESTAMP_TZ(3)` is a year past 50,000. The route refuses
-    such a cell by name; scales 0, 3, 6 and 9 are right.
-  - By default a `TIMESTAMP_NTZ(9)`, Snowflake's usual column, outside 1677 to 2262 overflows 64 bits of nanoseconds. The
-    connection is opened so that it is refused.
+    and 7 is wrong so, a scale of 8 loses two digits, and a `TIMESTAMP_TZ(3)` is a year past 50,000; scales 0, 3, 6 and 9
+    are right.
+  - By default a `TIMESTAMP_NTZ(9)`, Snowflake's usual column, outside 1677 to 2262 overflows 64 bits of nanoseconds.
+  - Its v1.17.0 (its new home, `adbc-drivers/snowflake`; date-times mended from v1.14.0, its #196) reads every scale
+    right, and the route now takes that one, in microseconds (below, items 2, 4 and 7). A time of an odd scale is wrong
+    in it still.
 - **Snowflake's driver can lose an answer's row, and says nothing.** Where the server's answer holds its rows in no form the
   driver reads, it answers none and never asks the count it was given (`record_reader.go`, "Handle empty batches case
   early"). Met in one case: a JDBC session's cached one-row answer, its parameter a null bound as a whole number, asked for
@@ -125,38 +127,33 @@ one shared database, its transaction rolled back as it is given back, and a dead
 
 1. **Who holds its credential**: the product opens no cloud connection by either driver. The design of 2026-12-14 leaves it
    to one of its own, with who is asking. The test is the host that holds one.
-2. **A date past 2262 in a column of nanoseconds: open** (each of items 2, 4, 7 and 8 tracked alone, the user,
-   2026-12-20: "lets track each independently"). `9999-12-31` is what an open row of a
+2. **A date past 2262 in a column of nanoseconds: read, in microseconds; PROPOSED, awaiting the owner's ruling on S181**
+   (the contributor's choice, 2026-12-20, no nanoseconds supported on this route). `9999-12-31` is what an open row of a
    history table holds (lite writes `%latest` as `9999-12-31T00:00:00.0000`, legend-engine's sentinel), and `TIMESTAMP_NTZ`,
-   what lite's own tables make, is of nine digits. JDBC's read answers it in JSON and CSV; Arrow refuses it in either read
-   (S125: nanoseconds, an instant after 2261 refused by name); this route refuses the whole answer (the driver, on
-   `nanoseconds_error_on_overflow`, fails the batch: `StatusInvalidData` from `getArrowTimestampFromTime`). No setting of
-   the driver keeps both: its microsecond one cuts the digits past a microsecond (7 below), its default wraps. No timestamp
-   a plan can cast to keeps both either: nine digits overflow, six cut. What does, measured: the column read as its text
-   (`TO_VARCHAR(x, '...FF9')`) or as its count of nanoseconds (`DATE_PART(EPOCH_NANOSECOND, x)`, a `NUMBER(38,0)`), one
-   native function a value, each cell then a carrier as JDBC's read makes it; each changes lite's SQL. **Not by lite's
-   SQL:** a guard in Snowflake's dialect (each date-time an answer holds cast to `TIMESTAMP_NTZ(6)`, behind refusals by
-   name of a digit past the microsecond and of a zoned value) was built, measured on the account and withdrawn on
-   2026-12-20 (`e1a6a54019` to `403ab3d5b8`; the commit after them restores the code), the user, on lite's SQL changing
-   for it: "nooo that seems wrong". Open, no choice made; a microsecond read of the driver's that refused what it would cut
-   (7) would keep the year and every digit.
+   what lite's own tables make, is of nine digits: 64 bits of nanoseconds end in 2262, of microseconds past every year
+   Snowflake holds. The connection is opened with `max_timestamp_precision=microseconds` (7 below for what it cuts); no SQL
+   of lite's changes. Measured on the account with v1.17.0: `9999-12-31 23:59:59.123456789` answered `.123456`, 1600 and
+   1969 alike, against Snowflake's own cast to six digits read through JDBC. JDBC's read keeps the nine digits, so the two
+   routes differ past the sixth. A guard in Snowflake's dialect was built and withdrawn the same day (`e1a6a54019` to
+   `403ab3d5b8`): lite's SQL does not change for a driver's limit.
 3. **A Decimal parameter: refused by name, the driver's to mend.** No cast in the plan keeps it: the plan does not know a
    parameter's scale, and `DECFLOAT`, which takes any, answers `1.50` as `1.5` and comes back as a struct no slot reads
-   (measured). A text bound to a bare marker changes the value's type. The driver's binding (`binding.go`) has no case
-   for a decimal; JDBC's driver binds one as `FIXED` with its text, which gosnowflake offers.
-4. **A time or a date-time of a scale other than 0, 3, 6 or 9: refused by name, the driver's to mend.** The plan cannot
-   cast it right: a store's column says `TIMESTAMP` and no scale, and planning reads no database. The driver's unit is the
-   scale divided by three (`getArrowTimeUnit`), its count left unscaled, under every setting: a `TIMESTAMP_NTZ(4)` of
-   2024 would read as 2510, a seven or eight-digit one's last digits would be dropped. The route refuses each such cell
-   by the scale Snowflake writes in the field's metadata (`scale`).
+   (measured). A text bound to a bare marker changes the value's type. The driver's 1.11.0 (`binding.go`) has no case for
+   a decimal; its v1.17.0 has one, by its source, not tried: the route's refusal may go.
+4. **A time of a scale other than 0, 3, 6 or 9: refused by name, the driver's to mend.** Its unit is the scale divided by
+   three, its count left unscaled (`adbc-drivers/snowflake#255`, open), and a `TIME(5)` fails in the driver itself. The
+   route refuses each such cell by the scale Snowflake writes in the field's metadata (`scale`). **A date-time of any
+   scale is read right** by the driver's v1.14.0 and later (measured with v1.17.0, scales 0 to 9). An older one is not told
+   apart by its schema under microseconds, and reads a scale of 1, 4 or 7 ten times too far, of 2 or 5 a hundred: **the
+   library shipped (6) is v1.14.0 or later**, which nothing checks yet.
 5. ~~A pool closed as the server stops~~: done, as the process ends (above).
 6. **Its library**, pinned for each platform and shipped.
-7. **The driver's microsecond setting cuts with no signal: open, the driver's to mend.**
-   `adbc.snowflake.sql.client_option.max_timestamp_precision=microseconds` moves a nine-digit column alone to
-   microseconds (`getArrowTimeUnit`: `scale == 9`) and reads each value through `time.UnixMicro(val.UnixMicro())`
-   (`getArrowTimestampFromTime`), dropping digits 7 to 9 with no error, which S181 forbids. Read from the driver's source
-   (1.11.0, `record_reader.go`), not run. Its three settings are `nanoseconds` (wraps), `nanoseconds_error_on_overflow`
-   (refuses past 2262, this route's) and `microseconds` (cuts); none refuses a digit it would cut.
+7. **The microsecond setting cuts digits 7 to 9 with no signal: accepted here, PROPOSED (2).** S181 says refused, never
+   cut, and is the owner's to amend for this route. Nothing on this side sees the cut: the schema says the column's scale,
+   not whether a value has the digits. Snowflake still filters, joins and groups by all nine, so two groups can print
+   alike, and a value read and sent back as a parameter need not equal its own row. Not with the driver's 1.11.0: a
+   nine-digit column sent as one 64-bit count is relabelled there and not divided (`adbc-drivers/snowflake#135`, 2017 read
+   as 49704; from its source). The account sent such columns as the pair each time it was looked at.
 8. **A zoned column under a date-time slot: refused by name, as before; nothing left.** The route reads Snowflake's
    type from each field's metadata (`logicalType`): a `TIMESTAMP_TZ` or `TIMESTAMP_LTZ` is a zoned date-time, which a
    `DateTime` slot refuses, on both drivers. No cast keeps it without choosing a zone: measured on the account
