@@ -207,11 +207,10 @@ change kept: every lane's sessions read through ADBC, each lane told to be so by
   instance extremes, a to-one relation, a window read through a list, the is-numeric probe, and PCT's five suites. Two of
   these failed at first, PCT's relation suite on its 10 dynamic pivots and its essential suite on 6 of a map's functions: 8 and
   9 below, both mended that day.
-- **Two more lanes test JDBC itself**, and are rewritten when the connector is switched: `server_pool_postgres_test` reaches its
-  sessions' JDBC connections, and `postgres_adbc_test` opens its JDBC side through the connector.
 - **One answer moves:** a Decimal parameter's last zeros (2 below), at one of the five tests of the server's arm.
-- **Not in the try:** the pool's own test, 10 of whose tests reach the JDBC connection beneath a session; the data loads' test,
-  which opens no session; `data_source_servers_test`, which runs on Linux alone; and the tools run by hand, the corpus on
+- **Not in the try:** the pool's own test, 10 of whose tests reach the JDBC connection beneath a session, and the ADBC route's,
+  whose JDBC side is opened through the connector, both rewritten when it is switched; the data loads' test, which opens no
+  session; `data_source_servers_test`, which runs on Linux alone; and the tools run by hand, the corpus on
   PostgreSQL among them.
 
 1. **Its parameter markers: settled in the route (PROPOSED).** Its driver takes `$1` where a plan writes `?`, and the
