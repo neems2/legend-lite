@@ -290,7 +290,7 @@
   },
   {
    "key": "shard-03",
-   "title": "shard-03: checks 34, datacube 24, ui 5",
+   "title": "shard-03: checks 34, datacube 24, ui 4",
    "stage": "early",
    "noc": false,
    "est_s": 182,
@@ -298,7 +298,7 @@
    "lanes": {
     "checks": 34,
     "datacube": 24,
-    "ui": 5
+    "ui": 4
    },
    "targets": [
     "//core:census",
@@ -328,7 +328,6 @@
     "//datacube:shell_test",
     "//datacube:timeseries_echarts_test",
     "//datacube:undo_coverage_test",
-    "//engine-client:arrow_ipc_test",
     "//engine-client:deephaven_ipc_test",
     "//engine-client:deephaven_rows_test",
     "//pct:door_parity_pct",
@@ -368,14 +367,14 @@
   },
   {
    "key": "shard-04",
-   "title": "shard-04: checks 36, datacube 22, ui 4",
+   "title": "shard-04: checks 36, datacube 21, ui 4",
    "stage": "early",
    "noc": false,
    "est_s": 182,
    "waits_for": [],
    "lanes": {
     "checks": 36,
-    "datacube": 22,
+    "datacube": 21,
     "ui": 4
    },
    "targets": [
@@ -390,7 +389,6 @@
     "//datacube:columns_selector_dom_test",
     "//datacube:cube_library_test",
     "//datacube:datacube_app_live_test",
-    "//datacube:duckdb_test",
     "//datacube:editor_dom_test",
     "//datacube:export_rich_dom_test",
     "//datacube:filter_editor_dom_test",
@@ -405,7 +403,6 @@
     "//datacube:pivot_panel_dom_test",
     "//datacube:typecheck_test",
     "//engine-client:lite_api_server_test",
-    "//engine-client:node_duckdb_test",
     "//projects:cash-core_test",
     "//projects:collateral-mgmt_test",
     "//projects:core-ratings_test",
@@ -419,6 +416,7 @@
     "//projects:regulatory-capital_test",
     "//python:planned_guard_test",
     "//python:update_generated_0_test",
+    "//query-store:context_test",
     "//query-store:share_test",
     "//query:typecheck_test",
     "//scripts/corpus:changed_test",
@@ -1079,7 +1077,7 @@
   },
   {
    "key": "shard-25",
-   "title": "shard-25: datacube 20, ui 6, checks 3",
+   "title": "shard-25: datacube 23, ui 10, checks 3",
    "stage": "late",
    "noc": false,
    "est_s": 345,
@@ -1087,8 +1085,8 @@
     "product"
    ],
    "lanes": {
-    "datacube": 20,
-    "ui": 6,
+    "datacube": 23,
+    "ui": 10,
     "checks": 3
    },
    "targets": [
@@ -1096,12 +1094,14 @@
     "//datacube:desk_model_test",
     "//datacube:dist_imports_test",
     "//datacube:drill_test",
+    "//datacube:duckdb_test",
     "//datacube:filter_editor_test",
     "//datacube:infer_test",
     "//datacube:kafka_door_test",
     "//datacube:offer_facts_test",
     "//datacube:one_api_gestures_test",
     "//datacube:pivot_total_test",
+    "//datacube:project_sources_test",
     "//datacube:query_test",
     "//datacube:remote_test",
     "//datacube:saved_pages_page_test",
@@ -1110,10 +1110,12 @@
     "//datacube:value_filter_test",
     "//datacube:verify_smoke_test",
     "//datacube:warehouse_session_http_test",
+    "//engine-client:arrow_ipc_test",
     "//engine-client:deephaven_engine_test",
     "//engine-client:deephaven_held_test",
     "//engine-client:deephaven_session_test",
     "//engine-client:duckdb_live_test",
+    "//engine-client:node_duckdb_test",
     "//engine-client:warehouse_corpus_test",
     "//query:build_test",
     "//query:saved_queries_test",
@@ -1674,6 +1676,7 @@
    "//datacube:planner_http_test",
    "//datacube:planner_test",
    "//datacube:portability_test",
+   "//datacube:project_sources_test",
    "//datacube:pure_library_spike_test",
    "//datacube:python_runner_test",
    "//datacube:query_test",
@@ -1887,6 +1890,7 @@
    "//engine-client:update_generated_0_test",
    "//engine-client:update_generated_1_test",
    "//engine-client:warehouse_corpus_test",
+   "//query-store:context_test",
    "//query-store:lite_test",
    "//query-store:share_test",
    "//query-store:wasm_test",
@@ -1950,6 +1954,7 @@
   "//datacube:desk_model_test",
   "//datacube:kafka_door_test",
   "//datacube:market_sim_test",
+  "//datacube:project_sources_test",
   "//datacube:run_on_test",
   "//datacube:runtime_connections_test",
   "//engine-client:deephaven_engine_test",
@@ -1960,6 +1965,7 @@
   "//engine-client:duckdb_live_test",
   "//python:ruff_test",
   "//python:ty_test",
+  "//query-store:context_test",
   "//sdlc-server:released_versions_test",
   "//tools/deps:adbc_closure_test",
   "//tools/format:format_test_Python_with_ruff",

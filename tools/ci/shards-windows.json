@@ -15,14 +15,14 @@
  "shards": [
   {
    "key": "shard-01",
-   "title": "shard-01: checks 104, datacube 78, ui 8, pct_duckdb 1",
+   "title": "shard-01: checks 104, datacube 77, ui 8, pct_duckdb 1",
    "stage": "early",
    "noc": false,
    "est_s": 666,
    "waits_for": [],
    "lanes": {
     "checks": 104,
-    "datacube": 78,
+    "datacube": 77,
     "ui": 8,
     "pct_duckdb": 1
    },
@@ -72,7 +72,6 @@
     "//datacube:cube_round_trip_test",
     "//datacube:cube_state_test",
     "//datacube:dimensions_test",
-    "//datacube:duckdb_test",
     "//datacube:editor_dom_test",
     "//datacube:editors_live_test",
     "//datacube:epoch_test",
@@ -133,7 +132,6 @@
     "//datacube:value_groups_test",
     "//datacube:warehouse_session_test",
     "//datacube:window_test",
-    "//engine-client:arrow_ipc_test",
     "//engine-client:deephaven_ipc_test",
     "//engine-client:deephaven_rows_test",
     "//engine-client:run_frame_test",
@@ -183,6 +181,7 @@
     "//python:run_closure_test",
     "//python:update_generated_0_test",
     "//python:update_generated_1_test",
+    "//query-store:context_test",
     "//query-store:lite_test",
     "//query-store:share_test",
     "//query:run_test",
@@ -220,15 +219,15 @@
   },
   {
    "key": "shard-02",
-   "title": "shard-02: checks 95, datacube 79, ui 7",
+   "title": "shard-02: checks 96, datacube 79, ui 6",
    "stage": "early",
    "noc": false,
    "est_s": 666,
    "waits_for": [],
    "lanes": {
-    "checks": 95,
+    "checks": 96,
     "datacube": 79,
-    "ui": 7
+    "ui": 6
    },
    "targets": [
     "//compatibility/test-runner:door_parity_canary_test",
@@ -340,7 +339,6 @@
     "//datacube:window_dom_test",
     "//docs:update_generated_0_test",
     "//engine-client:lite_api_server_test",
-    "//engine-client:node_duckdb_test",
     "//engine-client:planned_sql_test",
     "//engine-client:update_generated_1_test",
     "//fixtures/saved-queries:update_generated_1_test",
@@ -389,7 +387,6 @@
     "//tools/browser:revision_test",
     "//tools/census:tools_build_test",
     "//tools/ci:stage_wait_test",
-    "//tools/deps:adbc_closure_test",
     "//tools/deps:app_runs_test",
     "//tools/deps:core_closure_test",
     "//tools/deps:core_layering_test",
@@ -411,7 +408,8 @@
     "//tools/iq-oracle:tools_build_test",
     "//tools/junit:tools_build_test",
     "//tools/teavm:data_offsets_test",
-    "//warehouse:update_reachability_metadata_test"
+    "//warehouse:update_reachability_metadata_test",
+    "//tools/deps:adbc_closure_test"
    ]
   },
   {
@@ -534,7 +532,6 @@
     "//core:cypher_parity_test",
     "//core:instance_extreme_postgres_test",
     "//core:iq_parity_postgres_test",
-    "//core:postgres_adbc_test",
     "//core:postgres_arm_test",
     "//core:server_pool_postgres_test",
     "//core:sql_parity_postgres_test",
@@ -551,7 +548,8 @@
     "//spec:spec_tests",
     "//test-runner:runner_tests_integration",
     "//test-runner:runner_tests_resolver",
-    "//tools/metrics:tools_build_test"
+    "//tools/metrics:tools_build_test",
+    "//core:postgres_adbc_test"
    ]
   },
   {
@@ -906,7 +904,7 @@
   },
   {
    "key": "shard-14",
-   "title": "shard-14: datacube 2, checks 1",
+   "title": "shard-14: datacube 4, ui 2, checks 1",
    "stage": "late",
    "noc": false,
    "est_s": 370,
@@ -914,12 +912,17 @@
     "product"
    ],
    "lanes": {
-    "datacube": 2,
+    "datacube": 4,
+    "ui": 2,
     "checks": 1
    },
    "targets": [
     "//datacube:cube_page_shell_test",
+    "//datacube:duckdb_test",
+    "//datacube:project_sources_test",
     "//datacube:verify_smoke_test",
+    "//engine-client:arrow_ipc_test",
+    "//engine-client:node_duckdb_test",
     "//site:tools_build_test"
    ]
   },
@@ -1004,7 +1007,6 @@
    "lane": "warehouse",
    "noc": false,
    "targets": [
-    "//adbc:adbc_test",
     "//duckdb:duckdb_test",
     "//python:bindings_test",
     "//python:edge_test",
@@ -1023,7 +1025,8 @@
     "//warehouse:postgres_live_native",
     "//warehouse:sqlapi_wasm_build_test",
     "//warehouse:tests",
-    "//warehouse:tests_native"
+    "//warehouse:tests_native",
+    "//adbc:adbc_test"
    ],
    "est_s": null,
    "waits_for": [
@@ -1545,6 +1548,7 @@
    "//datacube:planner_http_test",
    "//datacube:planner_test",
    "//datacube:portability_test",
+   "//datacube:project_sources_test",
    "//datacube:pure_library_spike_test",
    "//datacube:python_runner_test",
    "//datacube:query_test",
@@ -1758,6 +1762,7 @@
    "//engine-client:update_generated_0_test",
    "//engine-client:update_generated_1_test",
    "//engine-client:warehouse_corpus_test",
+   "//query-store:context_test",
    "//query-store:lite_test",
    "//query-store:share_test",
    "//query-store:wasm_test",
@@ -1821,6 +1826,7 @@
   "//datacube:desk_model_test",
   "//datacube:kafka_door_test",
   "//datacube:market_sim_test",
+  "//datacube:project_sources_test",
   "//datacube:run_on_test",
   "//datacube:runtime_connections_test",
   "//engine-client:deephaven_engine_test",
@@ -1831,6 +1837,7 @@
   "//engine-client:duckdb_live_test",
   "//python:ruff_test",
   "//python:ty_test",
+  "//query-store:context_test",
   "//sdlc-server:released_versions_test",
   "//tools/deps:adbc_closure_test",
   "//tools/format:format_test_Python_with_ruff",
