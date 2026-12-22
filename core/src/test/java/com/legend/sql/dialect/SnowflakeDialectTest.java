@@ -341,4 +341,45 @@ class SnowflakeDialectTest {
         assertTrue(refused.getMessage().contains("MEDIAN over a ROWS frame of more than 1000 rows"),
                 refused.getMessage());
     }
+
+    /** An exploded range is flattened itself: read at its position, it is built again for each of its elements. */
+    @Test
+    void anExplodedRangeIsFlattenedItself() {
+        SqlExpr range = SqlExpr.Call.of(SqlFn.RANGE_FN, new SqlExpr.IntLit(1), col("t", "n"));
+        for (SqlSource.Join.Kind kind : List.of(SqlSource.Join.Kind.CROSS_LATERAL, SqlSource.Join.Kind.LEFT_LATERAL)) {
+            String sql = exploded(kind, range);
+            assertTrue(sql.contains("CROSS JOIN LATERAL FLATTEN(INPUT => ARRAY_GENERATE_RANGE(1, \"t\".\"N\")"
+                    + (kind == SqlSource.Join.Kind.LEFT_LATERAL ? ", OUTER => TRUE" : "") + ") AS \"u\""), sql);
+            assertTrue(sql.contains("(\"u\".VALUE AS "), sql);
+            assertFalse(sql.contains("INDEX"), sql);
+        }
+    }
+
+    /** Any other list, and lists side by side, are read by position: a FLATTEN drops a NULL element. */
+    @Test
+    void anyOtherExplodedListIsReadByPosition() {
+        SqlExpr range = SqlExpr.Call.of(SqlFn.RANGE_FN, new SqlExpr.IntLit(1), col("t", "n"));
+        SqlExpr list = new SqlExpr.ArrayLit(List.of(col("t", "n"), new SqlExpr.IntLit(2)));
+        for (String sql : List.of(exploded(SqlSource.Join.Kind.CROSS_LATERAL, list),
+                exploded(SqlSource.Join.Kind.CROSS_LATERAL, range, list))) {
+            assertTrue(sql.contains("FLATTEN(INPUT => ARRAY_GENERATE_RANGE(0, "), sql);
+            assertTrue(sql.contains(", \"u\".\"INDEX\")"), sql);
+            assertFalse(sql.contains(".VALUE"), sql);
+        }
+    }
+
+    /** {@code lists} exploded side by side beside each row of a table. */
+    private static String exploded(SqlSource.Join.Kind kind, SqlExpr... lists) {
+        List<SqlSelect.Projection> marker = new java.util.ArrayList<>();
+        List<SqlSelect.Projection> reads = new java.util.ArrayList<>();
+        for (int i = 0; i < lists.length; i++) {
+            marker.add(new SqlSelect.Projection(SqlExpr.Call.of(SqlFn.UNNEST, lists[i]), "e" + i, null));
+            reads.add(new SqlSelect.Projection(SqlExpr.Column.of("u", "e" + i, SqlType.Scalar.BIGINT, true,
+                    OutputCol.Origin.DERIVED), "e" + i, null));
+        }
+        SqlSource u = new SqlSource.Subselect(selectOne(new SqlSource.Dual()).withProjections(marker), "u", null);
+        SqlExpr on = kind == SqlSource.Join.Kind.LEFT_LATERAL ? new SqlExpr.BoolLit(true) : null;
+        return new Snowflake().render(selectOne(new SqlSource.Join(table("t", "n"), u, kind, on))
+                .withProjections(reads));
+    }
 }

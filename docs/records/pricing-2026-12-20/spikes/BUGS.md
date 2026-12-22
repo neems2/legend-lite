@@ -99,6 +99,11 @@ step.
     `GET(list, INDEX)`, which builds the list again for each element; an overnight coupon's 250 days cost 250 x 250.
     - *Fix:* flatten the list itself and read `VALUE` (`scripts/snowflake-flatten-spike.diff`).
     - *Measured:* the staged book went from over 5 minutes to 18 to 25 s.
+    - *BigQuery did the same* (`xs[SAFE_OFFSET(position)]`): a Monte Carlo of 100,000 paths had not finished in 85 s.
+    - *Fixed* on both for a list that is a range, which is what paths, steps, an accrual's days and an option's
+      quadrature are; those 100,000 paths take 1 to 2 s on BigQuery. Any other list is still read by position:
+      Snowflake's FLATTEN of the list itself drops a NULL element.
+    - MariaDB and SQLite read every exploded list by position too. Not fixed.
 11. **A let over a recursion's result, read twice, is written out at each read, and the recursion runs twice.**
     - *Spike's workaround:* spike 5 reads each recursion by name.
 12. **A row-level let, or a function's body, is written out at every read.**

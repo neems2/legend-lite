@@ -99,6 +99,22 @@ final class ExplosionMarkers {
         return s instanceof SqlSource.Subselect sub && sub.inner() instanceof SqlSelect m && isMarker(m) ? m : null;
     }
 
+    /** A marker's lists, by the column each explodes to. */
+    static Map<String, SqlExpr> exploded(SqlSelect marker) {
+        Map<String, SqlExpr> lists = new LinkedHashMap<>();
+        for (SqlSelect.Projection p : marker.projections()) {
+            lists.put(markerColumn(p), ((SqlExpr.Call) p.expr()).args().get(0));
+        }
+        return lists;
+    }
+
+    /** Whether a marker explodes one range. It is exploded itself: read by position, it is built again for each of its
+     *  elements. Not any other list: Snowflake's FLATTEN drops a NULL element, and a range has none. */
+    static boolean oneRange(Map<String, SqlExpr> exploded) {
+        return exploded.size() == 1 && exploded.values().iterator().next() instanceof SqlExpr.Call c
+                && c.fn() == SqlFn.RANGE_FN;
+    }
+
     static boolean isUnnest(SqlExpr e) {
         return e instanceof SqlExpr.Call c && c.fn() == SqlFn.UNNEST && c.args().size() == 1;
     }
