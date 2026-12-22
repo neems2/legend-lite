@@ -86,8 +86,11 @@ sealed interface EvaluatedOn {
         if (!(b instanceof Picked q)) {
             return a;
         }
-        return p.test() == q.test()
-                ? picked(p.test(), either(p.then(), q.then()), either(p.rest(), q.rest()), p.reason())
+        if (p.test() == q.test()) {
+            return picked(p.test(), either(p.then(), q.then()), either(p.rest(), q.rest()), p.reason());
+        }
+        // tests that each pick every row they hold for are the arms of one CASE, none inside another
+        return p.then() == Plain.EVERY ? picked(p.test(), Plain.EVERY, either(p.rest(), q), p.reason())
                 : picked(p.condition(), Plain.EVERY, q, p.reason());
     }
 

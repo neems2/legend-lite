@@ -344,6 +344,11 @@ class OncePerRowTest {
         assertEquals(when(v, B, new SqlExpr.NullLit()), rows(when(v, B, ZERO), v).column(v));
         assertEquals(when(null, when(new SqlExpr.BoolLit(true), B, new SqlExpr.BoolLit(true), positive,
                 new SqlExpr.BoolLit(false)), v), rows(when(v, B, v, positive, ZERO), v).column(v), "in two arms");
+        SqlExpr negative = call(SqlFn.LESS, X, ZERO);
+        SqlExpr yes = new SqlExpr.BoolLit(true);
+        assertEquals(when(null, when(new SqlExpr.BoolLit(false), B, yes, positive, yes, negative, yes), v),
+                rows(call(SqlFn.PLUS, call(SqlFn.PLUS, when(ZERO, B, v), when(ZERO, positive, v)),
+                        when(ZERO, negative, v)), v).column(v), "in three places, each under its own test");
         // the database orders an AND's parts, and may skip a default
         assertEquals(Plain.EVERY, rows(call(SqlFn.AND, call(SqlFn.GREATER, v, ZERO), B), v));
         assertNull(rows(call(SqlFn.AND, B, call(SqlFn.GREATER, v, ZERO)), v).column(v));
