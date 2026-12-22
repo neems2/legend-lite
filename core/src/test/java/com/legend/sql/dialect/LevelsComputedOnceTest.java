@@ -253,7 +253,8 @@ class LevelsComputedOnceTest {
                   FROM "A" AS "a"
                   JOIN "B" AS "b" ON "a"."i" = "b"."i"
                 ) UNPIVOT INCLUDE NULLS ("__o" FOR "__c" IN ("__d")) AS "__j0"
-                JOIN "C" AS "c" ON "c"."k" = "__j0"."__k\"""", sql);
+                JOIN "C" AS "c" ON "c"."k" = "__j0"."__k"
+                """, sql + "\n");
     }
 
     /** Where an outer join pads the level, the key's column is null and its formula need not be. */
