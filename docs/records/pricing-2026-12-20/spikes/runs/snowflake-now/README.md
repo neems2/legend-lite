@@ -9,5 +9,5 @@ in them are the session's own.
 - `profile_compile.py`: how long a statement takes to compile, cut after each of its shared parts.
 - `one_read.py`: the scenarios' last step with 15 reads of a part, and with one.
 - `lists.py`, `lists.sh`, `lists/`: programs over every kind of list, before and after #444, on Snowflake and BigQuery.
-- `sf_rec.py`: what a recursion's step may do with its own rows. `sf_put_file.py`: the American put as a fold.
+- `sf_rec.py`: what a recursion's step may do with its own rows. `sf_put_file.py`: the American put as a fold (`sql/american-put-by-hand.sql`).
 - `sf_variant_null.py`, `sf_short.py`, `sf_zip.py`: NULLs in a stored list, short lists, and `ARRAYS_ZIP` as a wrapping.
