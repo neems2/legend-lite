@@ -208,6 +208,8 @@ own_corpus.matched:src/test/java/com/legend/exec/ContainsOverloadTest.java	3
 
 own_corpus.matched:src/test/java/com/legend/exec/ContentBundleTest.java	4
 
+own_corpus.matched:src/test/java/com/legend/exec/DatabricksAdbcTest.java	3
+
 own_corpus.matched:src/test/java/com/legend/exec/ExecuteFrameTest.java	5
 
 own_corpus.matched:src/test/java/com/legend/exec/ExecuteInDbDuckDbTest.java	6
@@ -226,9 +228,13 @@ own_corpus.matched:src/test/java/com/legend/exec/MongoDbDifferentialTest.java	2
 
 own_corpus.matched:src/test/java/com/legend/exec/PlanDeclaresItsRaisesTest.java	3
 
+own_corpus.matched:src/test/java/com/legend/exec/PostgresAdbcTest.java	6
+
 own_corpus.matched:src/test/java/com/legend/exec/RootComparisonTest.java	1
 
 own_corpus.matched:src/test/java/com/legend/exec/RowLoadH2Test.java	5
+
+own_corpus.matched:src/test/java/com/legend/exec/SnowflakeAdbcTest.java	3
 
 own_corpus.matched:src/test/java/com/legend/exec/StructValueTest.java	5
 
