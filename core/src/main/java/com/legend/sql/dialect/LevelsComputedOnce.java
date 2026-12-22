@@ -206,7 +206,8 @@ final class LevelsComputedOnce extends SqlRewriter {
         // ── a join's keys ──
 
         /** {@code s} with a side of a join one level kept apart, for the first of {@code src}'s inner joins, innermost
-         *  first, whose every key is worked out from several sources; null where none is, or its level must be left. */
+         *  first, whose every key is worked out from several sources; null where none is, or its level must be left. A
+         *  key with a subquery in it is not moved: the subquery may read the join's other side. */
         private @Nullable SqlSelect keyApart(SqlSelect s, SqlSource src, Map<String, LevelColumns> from) {
             if (!(src instanceof SqlSource.Join j)) {
                 return null;
@@ -215,7 +216,8 @@ final class LevelsComputedOnce extends SqlRewriter {
             if (inner == null) {
                 inner = keyApart(s, j.right(), from);
             }
-            List<Key> on = keys(j);
+            List<Key> on = keys(j).stream().filter(k -> !OuterJoinResidualsAsMatches.hasSubquery(k.left())
+                    && !OuterJoinResidualsAsMatches.hasSubquery(k.right())).toList();
             if (inner != null || j.kind() != SqlSource.Join.Kind.INNER
                     || on.stream().anyMatch(k -> !several(k.left(), from) && !several(k.right(), from))) {
                 return inner;
@@ -456,14 +458,11 @@ final class LevelsComputedOnce extends SqlRewriter {
         return !left.isEmpty() && !right.isEmpty() && Collections.disjoint(left, right);
     }
 
-    /** The sources {@code e} reads, into {@code into}: those of its subqueries too, which are of neither side. */
     private static Set<String> tables(SqlExpr e, Set<String> into) {
-        new Reread(x -> {
-            if (x instanceof SqlExpr.Column c) {
-                into.add(c.table() == null ? "" : c.table());
-            }
-            return x;
-        }).of(e);
+        if (e instanceof SqlExpr.Column c) {
+            into.add(c.table() == null ? "" : c.table());
+        }
+        e.children().forEach(c -> tables(c, into));
         return into;
     }
 

@@ -331,6 +331,10 @@ class LevelsComputedOnceTest {
                 List.of(plus(col("u", "x"), col("c", "x"))), false, List.of()), "m")));
         assertEquals(List.of(), once(select(join(tables, C, Kind.INNER, equal(plus(plus(col("a", "x"), col("b", "x")),
                 most), col("c", "k"))), as(col("c", "v"), "v"))));
+        SqlExpr total = new SqlExpr.ScalarSubquery(select(table("U", "u"), as(sum(col("u", "x")), "s")));
+        assertEquals(List.of(), once(select(join(C, level(computed(600), "t1"), Kind.INNER,
+                equal(plus(col("c", "k"), total), col("t1", "k"))), as(squared("t1", "v"), "y"))),
+                "its join's filter still passes the other side");
     }
 
     /** Snowflake: "'R' is an invalid Recursive CTE", a step that reads its own name in a subquery. */
