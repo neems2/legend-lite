@@ -207,6 +207,11 @@ public interface ModelContext extends StoreLookups {
         return Optional.empty();
     }
 
+    /** Why a set of {@code class} in {@code mapping} is realized without {@code property}, where it is. */
+    default Optional<String> mappingPropertyPoison(String mappingFqn, String classFqn, String property) {
+        return Optional.empty();
+    }
+
     /** Normalization-failure reason for an association's join synthesis
      * in {@code mapping}. */
     default Optional<String> mappingAssociationPoison(String mappingFqn, String associationFqn) {

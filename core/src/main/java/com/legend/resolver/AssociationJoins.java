@@ -1209,8 +1209,8 @@ final class AssociationJoins {
                         + cs.mappingFqn() + "'"
                         // a dropped/poisoned property route often lands here
                         // (the assoc fallback) — surface the recorded reason
-                        // (class-keyed, or the per-ASSOCIATION poison)
-                        + ctx.mappingPoison(cs.mappingFqn(), cs.classFqn())
+                        // (the property's, or the per-ASSOCIATION poison)
+                        + ctx.mappingPropertyPoison(cs.mappingFqn(), cs.classFqn(), real)
                                 .or(() -> ctx.mappingAssociationPoison(cs.mappingFqn(),
                                         assoc.qualifiedName()))
                                 .map(r -> " (" + r + ")").orElse(""),

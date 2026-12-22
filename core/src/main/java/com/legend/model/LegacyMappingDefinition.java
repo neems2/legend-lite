@@ -116,6 +116,18 @@ public record LegacyMappingDefinition(
         writtenSets = List.copyOf(Objects.requireNonNull(writtenSets, "Written sets cannot be null"));
     }
 
+    /** The main set of each class this mapping writes sets of, by class: the marked one, or the only one (m3's
+     *  {@code SetImplementation.root}; a mapping that marks none of several, or two, is refused). */
+    public java.util.Map<String, WrittenSet> mainSets() {
+        java.util.Map<String, WrittenSet> out = new java.util.LinkedHashMap<>();
+        for (WrittenSet set : writtenSets) {
+            if (set.root() || !out.containsKey(set.className())) {
+                out.put(set.className(), set);
+            }
+        }
+        return out;
+    }
+
     /** A mapping built by hand (a test's, a rewrite's): every set it holds is a set it writes. */
     public LegacyMappingDefinition(String qualifiedName, List<MappingInclude> includes,
             List<ClassMapping> classMappings, List<AssociationMapping> associationMappings,

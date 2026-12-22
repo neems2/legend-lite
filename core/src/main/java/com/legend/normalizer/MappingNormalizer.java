@@ -414,98 +414,32 @@ public final class MappingNormalizer {
         // the sets it checked (the normalizer on demand: computed once)
         ResolvedMapping md = pp.expansionView();
 
-        // A class mapped through MULTIPLE set IDs synthesizes its ROOT set
-        // only — .all() dispatches to the root; non-root sets await the H5
-        // set-ID dispatch story (ModelBuilder's R2 already guaranteed the
-        // one-root shape).
+        // EVERY set realizes as a function and binds by its id (legacy routes as
+        // composition, §11 leg 1): its class's root also as the class's, and a
+        // union's members too — a route names the member's function, and the
+        // union is those functions stacked
         Map<String, Long> mappingsPerClass = setsPerClass(md);
         List<MappingDefinition.ClassBinding> classBindings =
                 new ArrayList<>(md.classMappings().size());
-        Set<String> unionRooted = new HashSet<>();
-        Set<String> mixedUnionRooted = new HashSet<>();
-        for (ClassMapping cm : md.classMappings()) {
-            if (cm instanceof ClassMapping.Union un) {
-                unionRooted.add(un.className());
-                // MIXED-KIND (route b): resolver arms need PER-SET bindings
-                for (String sid : un.memberSetIds()) {
-                    if (md.set(sid) instanceof ClassMapping.Pure) {
-                        mixedUnionRooted.add(un.className());
-                        break;
-                    }
-                }
+        for (String written : md.raw().mainSets().keySet()) {
+            String notKept = md.rootNotKept(written);
+            if (notKept != null) {
+                ledger.poison(new PoisonKey.ForClass(written), notKept);
             }
         }
         for (ClassMapping cm : md.classMappings()) {
-            if (setDiscriminated(mappingsPerClass, cm)) {
-                boolean unionMember = unionRooted.contains(cm.className());
-                // EVERY non-root set realizes as its own function and binds
-                // by set id (legacy routes as composition, §11 leg 1): a
-                // union member too — a route names the member's function,
-                // and the union is those functions stacked
-                {
-                    if (!unionMember) {
-                        // multi-set class without a UNION root: .all() is
-                        // undefined (poisoned); the SET itself still
-                        // realizes (H5) via the set-discriminated binding.
-                        ledger.poison(new PoisonKey.ForClass(cm.className()),
-                                "class is mapped through multiple set IDs;"
-                                        + " .all() over multi-set mappings"
-                                        + " (implicit union) is a roadmap"
-                                        + " feature");
-                    }
-                    String invalidSet = pp.invalidReason(cm);
-                    if (invalidSet != null) {
-                        ledger.poison(new PoisonKey.ForSet(cm.className(),
-                                ResolvedMapping.idOf(cm)), invalidSet);
-                        continue;
-                    }
-                    try {
-                        FunctionDefinition setFn =
-                                synthesizeClassMapping(md, cm, model, true, ledger);
-                        lifted.add(setFn);
-                        classBindings.add(cm instanceof ClassMapping.Relational rSrc
-                                ? new MappingDefinition.ClassBinding.Relational(
-                                        cm.className(), cm.setId(),
-                                        cm.extendsSetId(), /*root*/ false,
-                                        setFn.qualifiedName(),
-                                        declaredPrimaryKeyColumns(cm),
-                                        declaredKeys.getOrDefault(SetKeyFacts.setKey(rSrc),
-                                                MappingDefinition.ClassBinding.DeclaredKeys.NONE),
-                                        relationalSourceOf(rSrc),
-                            List.of(), propertyPinsOf(rSrc))
-                                : isOperation(cm)
-                                ? new MappingDefinition.ClassBinding.Operation(
-                                        cm.className(), cm.setId(),
-                                        cm.extendsSetId(), /*root*/ false,
-                                        setFn.qualifiedName(),
-                                        declaredPrimaryKeyColumns(cm),
-                                        cm instanceof ClassMapping.Inheritance,
-                                        ledger.operationMembers.getOrDefault(
-                                                ResolvedMapping.idOf(cm), List.of()))
-                                : new MappingDefinition.ClassBinding.Pure(
-                                        cm.className(), cm.setId(),
-                                        cm.extendsSetId(), /*root*/ false,
-                                        setFn.qualifiedName(),
-                                        declaredPrimaryKeyColumns(cm)));
-                    } catch (NotImplementedException | ModelException e) {
-                        // per-SET fault isolation, same line as per-class
-                        if (e instanceof ModelException && !com.legend.error.CompileKind.raisedAtRun(e)) {
-                            ledger.strictErrors.add(e);
-                        }
-                        ledger.poison(new PoisonKey.ForSet(cm.className(),
-                                ResolvedMapping.idOf(cm)), String.valueOf(e.getMessage()));
-                    }
-                }
-                continue;
-            }
+            boolean root = md.isRootOrSole(cm);
+            boolean ofItsSet = setDiscriminated(mappingsPerClass, cm);
+            PoisonKey key = root ? new PoisonKey.ForClass(cm.className())
+                    : new PoisonKey.ForSet(cm.className(), ResolvedMapping.idOf(cm));
             String invalid = pp.invalidReason(cm);
             if (invalid != null) {
-                ledger.poison(new PoisonKey.ForClass(cm.className()), invalid);
+                ledger.poison(key, invalid);
                 continue;
             }
             FunctionDefinition fn;
             try {
-                fn = synthesizeClassMapping(md, cm, model, false, ledger);
+                fn = synthesizeClassMapping(md, cm, model, ofItsSet, ledger);
             } catch (NotImplementedException
                     | ModelException e) {
                 // §6's line (step 6): a USER-model error the engine rejects
@@ -519,40 +453,38 @@ public final class MappingNormalizer {
                 if (e instanceof ModelException && !com.legend.error.CompileKind.raisedAtRun(e)) {
                     ledger.strictErrors.add(e);
                 }
-                // PER-CLASS fault isolation: one class mapping using a
+                // PER-SET fault isolation: one class mapping using a
                 // roadmap feature must not sink the whole mapping. The
-                // binding is withheld; fetching THIS class raises the
+                // binding is withheld; fetching THIS set raises the
                 // recorded reason (loud at use, never silent).
-                // The full message rides on the poison and surfaces via
-                // StoreResolver's 0-binder error.
-                ledger.poison(new PoisonKey.ForClass(cm.className()), String.valueOf(e.getMessage()));
+                ledger.poison(key, String.valueOf(e.getMessage()));
                 continue;
             }
             lifted.add(fn);
-            if (cm instanceof ClassMapping.Relational aggMain
+            if (!ofItsSet && cm instanceof ClassMapping.Relational aggMain
                     && aggMain.aggregation() != null) {
                 AggregateViewLift.lift(md, aggMain, model, lifted, classBindings, declaredKeys, ledger);
             }
             classBindings.add(cm instanceof ClassMapping.Relational rSrc
                     ? new MappingDefinition.ClassBinding.Relational(
                             cm.className(), cm.setId(), cm.extendsSetId(),
-                            cm.root(), fn.qualifiedName(),
+                            root, fn.qualifiedName(),
                             declaredPrimaryKeyColumns(cm),
                             declaredKeys.getOrDefault(SetKeyFacts.setKey(rSrc),
                                     MappingDefinition.ClassBinding.DeclaredKeys.NONE),
                             relationalSourceOf(rSrc),
-                            AggregateViewLift.facts(rSrc), propertyPinsOf(rSrc))
+                            ofItsSet ? List.of() : AggregateViewLift.facts(rSrc), propertyPinsOf(rSrc))
                     : isOperation(cm)
                     ? new MappingDefinition.ClassBinding.Operation(
                             cm.className(), cm.setId(), cm.extendsSetId(),
-                            cm.root(), fn.qualifiedName(),
+                            root, fn.qualifiedName(),
                             declaredPrimaryKeyColumns(cm),
                             cm instanceof ClassMapping.Inheritance,
                             ledger.operationMembers.getOrDefault(
                                     ResolvedMapping.idOf(cm), List.of()))
                     : new MappingDefinition.ClassBinding.Pure(
                             cm.className(), cm.setId(), cm.extendsSetId(),
-                            cm.root(), fn.qualifiedName(),
+                            root, fn.qualifiedName(),
                             declaredPrimaryKeyColumns(cm)));
         }
         // ENGINE ROUTER PARITY (include direction): union/inheritance route
@@ -704,7 +636,10 @@ public final class MappingNormalizer {
             List<FunctionDefinition> lifted) {
         List<MappingDefinition.ClassBinding> classBindings =
                 new ArrayList<>(md.classBindings().size());
+        Map<String, Long> bindingsPerClass = new HashMap<>();
+        md.classBindings().forEach(cb -> bindingsPerClass.merge(cb.classFqn(), 1L, Long::sum));
         for (CleanSheetMappingDefinition.ClassBinding cb : md.classBindings()) {
+            boolean root = cb.root() || java.util.Objects.requireNonNull(bindingsPerClass.get(cb.classFqn())) == 1;
             String fnFqn;
             List<ValueSpecification> srcBody = null;
             if (cb.realization() instanceof Realization.Inline inl) {
@@ -729,7 +664,7 @@ public final class MappingNormalizer {
                 // the body's — not stamped here (grow by witness)
                 classBindings.add(new MappingDefinition.ClassBinding.Relational(
                         cb.classFqn(), cb.setId(), cb.extendsSetId(),
-                        cb.root(), fnFqn, cb.primaryKeyColumns(),
+                        root, fnFqn, cb.primaryKeyColumns(),
                         MappingDefinition.ClassBinding.DeclaredKeys.NONE,
                         inlineRootSource(srcBody, model, md.qualifiedName(),
                                 cb.classFqn(), seen),
@@ -737,7 +672,7 @@ public final class MappingNormalizer {
             } else {
                 classBindings.add(new MappingDefinition.ClassBinding.Pure(
                         cb.classFqn(), cb.setId(), cb.extendsSetId(),
-                        cb.root(), fnFqn, cb.primaryKeyColumns()));
+                        root, fnFqn, cb.primaryKeyColumns()));
             }
         }
         List<MappingDefinition.AssociationBinding> assocBindings =

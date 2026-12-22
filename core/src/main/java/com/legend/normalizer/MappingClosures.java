@@ -127,6 +127,66 @@ final class MappingClosures {
         return updated == null ? md : md.withClassMappings(updated);
     }
 
+    /**
+     * The root set of each class, the engine's {@code rootClassMappingByClass}: over the mappings {@link #add}ed, a
+     * later one's before an earlier one's, each decided by the sets its mapping WRITES
+     * ({@link LegacyMappingDefinition#mainSets}).
+     */
+    static final class Roots {
+        private final Map<String, ClassMapping> sets = new LinkedHashMap<>();
+        /** The classes whose root is written and the model does not keep, each with its id. */
+        private final Map<String, String> notKept = new HashMap<>();
+
+        /** These roots, then {@code md}'s. */
+        Roots with(LegacyMappingDefinition md) {
+            Roots out = new Roots();
+            out.sets.putAll(sets);
+            out.notKept.putAll(notKept);
+            out.add(md);
+            return out;
+        }
+
+        private void add(LegacyMappingDefinition md) {
+            Map<String, List<ClassMapping>> notWritten = new LinkedHashMap<>();
+            Map<String, LegacyMappingDefinition.WrittenSet> mains = md.mainSets();
+            mains.forEach((classFqn, main) -> {
+                sets.remove(classFqn);
+                notKept.put(classFqn, main.id());
+            });
+            for (ClassMapping cm : md.classMappings()) {
+                LegacyMappingDefinition.WrittenSet main = mains.get(cm.className());
+                if (main == null) {
+                    notWritten.computeIfAbsent(cm.className(), k -> new ArrayList<>()).add(cm);
+                } else if (main.id().equals(ResolvedMapping.idOf(cm))) {
+                    sets.put(cm.className(), cm);
+                    notKept.remove(cm.className());
+                }
+            }
+            // a set the mapping holds and does not write: a copy of an include's, whose root stays the class's, or
+            // one lite adds to a class nothing else maps
+            notWritten.forEach((classFqn, held) -> {
+                ClassMapping root = sets.get(classFqn);
+                for (ClassMapping cm : held) {
+                    if (root != null ? ResolvedMapping.idOf(root).equals(ResolvedMapping.idOf(cm))
+                            : !notKept.containsKey(classFqn) && (cm.root() || held.size() == 1)) {
+                        sets.put(classFqn, cm);
+                    }
+                }
+            });
+        }
+
+        /** The kept root of each class. */
+        Map<String, ClassMapping> sets() {
+            return java.util.Collections.unmodifiableMap(sets);
+        }
+
+        /** The id of {@code classFqn}'s root where the model does not keep it (a merge Operation, another store's),
+         *  else null. */
+        @com.legend.base.Nullable String notKept(String classFqn) {
+            return notKept.get(classFqn);
+        }
+    }
+
     /** The included part of one mapping's closure, each fact computed on
      * first ask by the walk it replaced, over surfaces. */
     final class Closure {
@@ -135,7 +195,7 @@ final class MappingClosures {
         private @com.legend.base.Nullable LinkedHashMap<String, ClassMapping> sets;
         private @com.legend.base.Nullable Map<String, ClassMapping.Union> unions;
         private @com.legend.base.Nullable Map<String, ClassMapping.Inheritance> inheritances;
-        private @com.legend.base.Nullable LinkedHashMap<String, ClassMapping> roots;
+        private @com.legend.base.Nullable Roots roots;
         private @com.legend.base.Nullable List<EnumerationMapping> enums;
         private @com.legend.base.Nullable Map<String, List<ClassMapping.Relational>> relationalSets;
         private final Map<String, Map<String, List<PropertyMapping.Join>>> pairEntries = new HashMap<>();
@@ -371,16 +431,15 @@ final class MappingClosures {
         }
 
         /** ROOT class mapping per class through the includes: deeper
-         * includes first, a nearer mapping overrides; the root is the
-         * {@code *} set or the class's sole set in that mapping. */
-        Map<String, ClassMapping> roots() {
-            LinkedHashMap<String, ClassMapping> out = roots;
+         * includes first, a nearer mapping overrides. */
+        Roots roots() {
+            Roots out = roots;
             if (out == null) {
-                out = new LinkedHashMap<>();
+                out = new Roots();
                 Set<String> seen = new HashSet<>();
                 for (MappingInclude inc : includes()) {
                     if (seen.add(inc.mappingPath())) {
-                        LinkedHashMap<String, ClassMapping> o = out;
+                        Roots o = out;
                         surfaceOf(inc.mappingPath()).ifPresent(m -> walkRoots(m, o, seen));
                     }
                 }
@@ -389,29 +448,13 @@ final class MappingClosures {
             return out;
         }
 
-        private void walkRoots(LegacyMappingDefinition md, Map<String, ClassMapping> out,
-                Set<String> seen) {
+        private void walkRoots(LegacyMappingDefinition md, Roots out, Set<String> seen) {
             for (MappingInclude inc : md.includes()) {
                 if (seen.add(inc.mappingPath())) {
                     surfaceOf(inc.mappingPath()).ifPresent(m -> walkRoots(m, out, seen));
                 }
             }
-            ownRoots(md, out);
-        }
-
-        /** The mapping's own root sets: the {@code *} set, or the class's
-         * SOLE set (engine rootClassMappingByClass; corpus mappings often
-         * omit {@code *} on singletons). */
-        static void ownRoots(LegacyMappingDefinition md, Map<String, ClassMapping> out) {
-            Map<String, Integer> setsPerClass = new LinkedHashMap<>();
-            for (ClassMapping cm : md.classMappings()) {
-                setsPerClass.merge(cm.className(), 1, Integer::sum);
-            }
-            for (ClassMapping cm : md.classMappings()) {
-                if (cm.root() || java.util.Objects.requireNonNull(setsPerClass.get(cm.className())) == 1) {
-                    out.put(cm.className(), cm);
-                }
-            }
+            out.add(md);
         }
 
         /** Enumeration mappings through the includes, transitively; a bare

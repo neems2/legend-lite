@@ -576,6 +576,14 @@ public final class PureModelContext implements ModelContext {
     }
 
     @Override
+    public java.util.Optional<String> mappingPropertyPoison(String mappingFqn, String classFqn,
+            String property) {
+        return model.findMapping(mappingFqn)
+                .map(md -> md.facts().poisons().get(
+                        new com.legend.model.PoisonKey.ForProperty(classFqn, property)));
+    }
+
+    @Override
     public java.util.Optional<String> mappingAssociationPoison(String mappingFqn,
             String associationFqn) {
         return model.findMapping(mappingFqn)

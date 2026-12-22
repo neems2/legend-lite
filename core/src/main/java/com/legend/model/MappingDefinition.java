@@ -246,6 +246,9 @@ public record MappingDefinition(
         String classFqn();
         @com.legend.base.Nullable String setId();
         @com.legend.base.Nullable String extendsSetId();
+        /** Whether this is the set a query on its class reads (m3's {@code SetImplementation.root}): the marked set
+         *  of those the mapping WRITES, or the only one. A mapping whose main set is not among its bindings withholds
+         *  the class ({@link PoisonKey.ForClass}): no other binding of the class is marked for it. */
         boolean root();
         String functionFqn();
         List<String> primaryKeyColumns();

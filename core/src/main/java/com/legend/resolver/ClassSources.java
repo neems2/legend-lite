@@ -781,9 +781,9 @@ public final class ClassSources {
             // fault isolation arm — audit 2026-09-15 P1-1: written, never
             // readable before), else the class's
             java.util.Optional<String> reason = setId == null
-                    ? ctx.mappingPoison(mappingFqn, classFqn)
+                    ? withheld(mappingFqn, classFqn)
                     : ctx.mappingSetPoison(mappingFqn, classFqn, setId)
-                            .or(() -> ctx.mappingPoison(mappingFqn, classFqn));
+                            .or(() -> withheld(mappingFqn, classFqn));
             throw new MappingResolutionException("class '" + classFqn
                     + (setId == null ? "" : "' set '" + setId)
                     + "' is not mapped in mapping '" + mappingFqn + "'"
@@ -1482,79 +1482,94 @@ public final class ClassSources {
 
     /** {@code setId} non-null = H5 SET-ID DISPATCH: a route naming a set
      * resolves to THAT set's binding, root-ness irrelevant. Null = the
-     * class-level lookup: the ROOT binding wins among a class's set
-     * bindings (engine .all() = root only); a rootless multi-set class
-     * yields no class-level binding (the normalizer's implicit-union
-     * poison explains the 0-binder error). */
+     * class-level lookup: the class's {@link #rootSet}, null where no
+     * mapping maps the class and where its root is withheld. */
     MappingDefinition.@com.legend.base.Nullable ClassBinding findBinding(MappingDefinition mapping,
                                                        String classFqn,
                                                        @com.legend.base.Nullable String setId,
                                                        LinkedHashSet<String> visited) {
-        List<MappingDefinition.ClassBinding> local = new ArrayList<>();
+        if (setId == null) {
+            RootSet root = rootSet(mapping, classFqn, visited);
+            return root == null ? null : root.binding();
+        }
         for (MappingDefinition.ClassBinding cb : mapping.bindings().ofClass(classFqn)) {
-            if (setId == null || setId.equals(cb.setId())) {
-                local.add(cb);
+            if (setId.equals(cb.setId())) {
+                // a set id is written once across a closure (Phase E, R5)
+                return cb;
             }
-        }
-        if (setId == null && local.size() > 1) {
-            // an AggregationAware main's VIEWS are sets the ROUTER picks by
-            // id (AggregationAwareRouting) — never class-level candidates
-            // (engine: .all() is the main set; a view is a rewrite target)
-            java.util.Set<String> viewIds = new java.util.HashSet<>();
-            for (MappingDefinition.ClassBinding cb : local) {
-                if (cb instanceof MappingDefinition.ClassBinding.Relational rb) {
-                    for (var v : rb.aggregateViews()) {
-                        viewIds.add(v.setId());
-                    }
-                }
-            }
-            if (!viewIds.isEmpty()) {
-                local = local.stream()
-                        .filter(cb -> cb.setId() == null || !viewIds.contains(cb.setId()))
-                        .toList();
-            }
-        }
-        if (setId == null && local.size() > 1) {
-            List<MappingDefinition.ClassBinding> roots = local.stream()
-                    .filter(MappingDefinition.ClassBinding::root).toList();
-            if (roots.size() == 1) {
-                local = roots;
-            } else if (roots.isEmpty()) {
-                local = List.of();   // rootless multi-set: 0-binder + poison
-            } else {
-                throw new MappingResolutionException("class '" + classFqn
-                        + "' has " + roots.size() + " ROOT set bindings in"
-                        + " mapping '" + mapping.qualifiedName() + "'",
-                        classFqn);
-            }
-        }
-        if (local.size() == 1) {
-            // the mapping's own binding beats every include's (the engine's
-            // rootClassMappingByClass: includes' answers first, then own,
-            // the LAST root wins — clean-sheet homework R1); duplicate set
-            // ids across a closure are rejected at Phase E (R5), as the
-            // engine's compiler rejects them
-            return local.get(0);
         }
         visited.add(mapping.qualifiedName());
-        // R1 among the includes: each include answers with its own rule
-        // (own beats its includes'); the LATER include beats the earlier.
-        // A class mapped in two included mappings is legal in the engine;
-        // the old "ambiguously mapped" wall here was ours alone.
         MappingDefinition.ClassBinding last = null;
         for (MappingInclude inc : mapping.includes()) {
             if (visited.contains(inc.mappingPath())) {
                 continue;
             }
-            MappingDefinition inner = ctx.findMapping(inc.mappingPath()).orElseThrow(() ->
-                    new MappingResolutionException("mapping '" + mapping.qualifiedName()
-                            + "' includes unknown mapping '" + inc.mappingPath() + "'"));
-            MappingDefinition.ClassBinding found = findBinding(inner, classFqn, setId, visited);
+            MappingDefinition.ClassBinding found = findBinding(included(mapping, inc), classFqn, setId, visited);
             if (found != null) {
                 last = found;
             }
         }
         return last;
+    }
+
+    /** The root of a class under a mapping: {@code mapping}, itself or included, is the one that maps the class;
+     *  no {@code binding} where it withholds that set. */
+    private record RootSet(MappingDefinition mapping,
+            MappingDefinition.@com.legend.base.Nullable ClassBinding binding) {
+    }
+
+    /** The set a query on {@code classFqn} reads under {@code mapping} (the engine's {@code rootClassMappingByClass}):
+     *  its own root before every include's, the LATER include's before the earlier's (clean-sheet homework R1). A
+     *  root that is withheld is the class's still: no other set of the class, nor an include's, stands in for it.
+     *  Null where none maps the class. */
+    private @com.legend.base.Nullable RootSet rootSet(MappingDefinition mapping, String classFqn,
+            LinkedHashSet<String> visited) {
+        if (ctx.mappingPoison(mapping.qualifiedName(), classFqn).isPresent()) {
+            return new RootSet(mapping, null);
+        }
+        List<MappingDefinition.ClassBinding> roots = mapping.bindings().ofClass(classFqn).stream()
+                .filter(MappingDefinition.ClassBinding::root).toList();
+        if (roots.size() > 1) {
+            throw new MappingResolutionException("class '" + classFqn
+                    + "' has " + roots.size() + " ROOT set bindings in"
+                    + " mapping '" + mapping.qualifiedName() + "'",
+                    classFqn);
+        }
+        if (!roots.isEmpty()) {
+            return new RootSet(mapping, roots.get(0));
+        }
+        visited.add(mapping.qualifiedName());
+        RootSet last = null;
+        for (MappingInclude inc : mapping.includes()) {
+            if (visited.contains(inc.mappingPath())) {
+                continue;
+            }
+            RootSet found = rootSet(included(mapping, inc), classFqn, visited);
+            if (found != null) {
+                last = found;
+            }
+        }
+        return last;
+    }
+
+    private MappingDefinition included(MappingDefinition mapping, MappingInclude inc) {
+        return ctx.findMapping(inc.mappingPath()).orElseThrow(() ->
+                new MappingResolutionException("mapping '" + mapping.qualifiedName()
+                        + "' includes unknown mapping '" + inc.mappingPath() + "'"));
+    }
+
+    /** Why the root of {@code classFqn} under the mapping {@code mappingFqn} is withheld, where it is. */
+    private java.util.Optional<String> withheld(String mappingFqn, String classFqn) {
+        RootSet root = ctx.findMapping(mappingFqn)
+                .map(m -> rootSet(m, classFqn, new LinkedHashSet<>())).orElse(null);
+        return root == null || root.binding() != null ? java.util.Optional.empty()
+                : ctx.mappingPoison(root.mapping().qualifiedName(), classFqn);
+    }
+
+    /** Whether the mapping {@code mappingFqn} maps {@code classFqn}, a root it withholds included: a candidate a
+     *  dispatch never passes over for another mapping. */
+    private boolean maps(String mappingFqn, String classFqn) {
+        return binds(mappingFqn, classFqn) || withheld(mappingFqn, classFqn).isPresent();
     }
 
     /** Per-class dispatch: the runtime candidate that BINDS the class wins. */
@@ -1579,11 +1594,11 @@ public final class ClassSources {
             // binder, loud otherwise; no chain = the explicit mapping's
             // own downstream wall stays.
             if (!chainMappings.isEmpty()
-                    && (!binds(explicitMapping, classFqn)
+                    && (!maps(explicitMapping, classFqn)
                             || explicitMapping.equals(exclude))) {
                 List<String> chainBinders = chainMappings.stream()
                         .distinct()
-                        .filter(m -> !m.equals(exclude) && binds(m, classFqn))
+                        .filter(m -> !m.equals(exclude) && maps(m, classFqn))
                         .toList();
                 if (chainBinders.size() == 1) {
                     return chainBinders.get(0);
@@ -1617,7 +1632,7 @@ public final class ClassSources {
         if (explicitMapping == null && !chainMappings.isEmpty()) {
             List<String> chainBinders = chainMappings.stream()
                     .distinct()
-                    .filter(m -> !m.equals(exclude) && binds(m, classFqn))
+                    .filter(m -> !m.equals(exclude) && maps(m, classFqn))
                     .toList();
             if (chainBinders.size() == 1) {
                 return chainBinders.get(0);
@@ -1642,33 +1657,13 @@ public final class ClassSources {
                         : "unknown runtime '" + runtimeFqn + "'", runtimeFqn));
         List<String> binders = rt.mappings().stream()
                 .distinct()   // a runtime listing a mapping twice is not ambiguity
-                .filter(m -> !m.equals(exclude) && binds(m, classFqn))
+                .filter(m -> !m.equals(exclude) && maps(m, classFqn))
                 .toList();
         if (binders.size() != 1) {
-            // a poisoned class mapping (per-class normalization failure)
-            // explains a ZERO-binder miss — surface the recorded reason,
-            // walking includes (the poisoned set may live in an included
-            // mapping). A 2-binder error is ambiguity, not poisoning.
-            StringBuilder why = new StringBuilder();
-            if (binders.isEmpty()) {
-                java.util.Set<String> seen = new java.util.LinkedHashSet<>();
-                java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>(rt.mappings());
-                while (!queue.isEmpty()) {
-                    String m = queue.poll();
-                    if (!seen.add(m)) {
-                        continue;
-                    }
-                    ctx.mappingPoison(m, classFqn).ifPresent(reason ->
-                            why.append("; '").append(m).append("' failed to normalize "
-                                    + "this class: ").append(reason));
-                    ctx.findMapping(m).ifPresent(def -> def.includes().forEach(inc ->
-                            queue.add(inc.mappingPath())));
-                }
-            }
             throw new MappingResolutionException("runtime '" + runtimeFqn
                     + "' has " + binders.size() + " mappings binding class '"
                     + classFqn + "' (of " + rt.mappings().size()
-                    + " candidates); class-query dispatch needs exactly one" + why,
+                    + " candidates); class-query dispatch needs exactly one",
                     classFqn);
         }
         return binders.get(0);

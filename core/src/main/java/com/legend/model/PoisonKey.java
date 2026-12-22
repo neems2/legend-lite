@@ -12,10 +12,12 @@ package com.legend.model;
  *
  * <ul>
  *   <li>{@link ForClass}: the class's ROOT binding is withheld (a user-model
- *       error the engine rejects, a roadmap gap, a multi-set class without a
- *       union root);</li>
+ *       error the engine rejects, a roadmap gap, a kind of set lite does not
+ *       run): the mapping maps the class, and no query reads it;</li>
  *   <li>{@link ForSet}: ONE non-root set of a multi-set class is withheld —
  *       the per-set fault isolation arm;</li>
+ *   <li>{@link ForProperty}: a class's set is realized without this
+ *       property;</li>
  *   <li>{@link ForAssociation}: the association's join synthesis is withheld
  *       (the class bindings stay queryable).</li>
  * </ul>
@@ -28,6 +30,10 @@ public sealed interface PoisonKey {
 
     record ForSet(String classFqn, String setId) implements PoisonKey {
         @Override public String toString() { return classFqn + "[" + setId + "]"; }
+    }
+
+    record ForProperty(String classFqn, String property) implements PoisonKey {
+        @Override public String toString() { return classFqn + "." + property; }
     }
 
     record ForAssociation(String associationFqn) implements PoisonKey {

@@ -396,7 +396,7 @@ final class UnionSynthesis {
             // collector — the same predicate, never allowed to drift.
             if (poison != null) {
                 p.droppedRoutedProps.add(prop);
-                p.ledger().poison(new com.legend.model.PoisonKey.ForClass(rcm.className()),
+                p.ledger().poison(new com.legend.model.PoisonKey.ForProperty(rcm.className(), prop),
                         "property '" + prop + "' routes to " + poison
                                 + "; the property is dropped from this synthesis");
                 continue;
@@ -678,6 +678,11 @@ final class UnionSynthesis {
                     // prelude's mapping shapes exposed it, 2026-09-04)
                     if (!subtree.contains(c)) {
                         continue;
+                    }
+                    String notKept = md.rootNotKept(c);
+                    if (notKept != null) {
+                        throw new NotImplementedException("the inheritance Operation of '" + base + "' reads '" + c
+                                + "': " + notKept + "; mapping=" + md.qualifiedName());
                     }
                     ClassMapping cm = rootByClass.get(c);
                     if (cm != null) {

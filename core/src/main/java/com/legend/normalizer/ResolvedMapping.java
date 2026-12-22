@@ -56,7 +56,7 @@ final class ResolvedMapping {
      * never a walk of the sets. */
     private final Map<String, List<ClassMapping>> ownByClass;
     private final Map<String, ClassMapping> ownById;
-    private final Map<String, ClassMapping> roots;
+    private final MappingClosures.Roots roots;
     /** The id of every set this mapping and its includes write ({@link #writes}); no construction step moves it. */
     private final Set<String> writtenIds;
 
@@ -88,9 +88,7 @@ final class ResolvedMapping {
         }
         this.ownByClass = byClass;
         this.ownById = byId;
-        Map<String, ClassMapping> rootsByClass = new LinkedHashMap<>(closure.roots());
-        MappingClosures.Closure.ownRoots(md, rootsByClass);
-        this.roots = java.util.Collections.unmodifiableMap(rootsByClass);
+        this.roots = closure.roots().with(md);
     }
 
     private static Set<String> writtenIds(LegacyMappingDefinition md, MappingClosures.Closure closure) {
@@ -183,6 +181,13 @@ final class ResolvedMapping {
         return writtenIds.contains(setId);
     }
 
+    /** Why {@code classFqn} has no root lite reads, where the one written is of a kind the model does not keep (a
+     *  merge Operation, another store's); else null. */
+    @com.legend.base.Nullable String rootNotKept(String classFqn) {
+        String id = roots.notKept(classFqn);
+        return id == null ? null : "its class mapping '" + id + "' is of a kind lite does not run";
+    }
+
     /** This mapping then its includes, depth-first in include order, each once. */
     List<LegacyMappingDefinition> closure() {
         List<LegacyMappingDefinition> out = new ArrayList<>(closure.mappings().size() + 1);
@@ -249,9 +254,9 @@ final class ResolvedMapping {
     }
 
     /** ROOT set per class: the includes' (deeper first), this mapping's own
-     * overriding; the {@code *} set or the class's sole set. */
+     * overriding ({@link MappingClosures.Roots}). */
     Map<String, ClassMapping> roots() {
-        return roots;
+        return roots.sets();
     }
 
     /** Is {@code set} the ROOT (or sole) set of its class — the engine's
@@ -262,7 +267,7 @@ final class ResolvedMapping {
      * unmarked set counted zero). Judged in the OWNING scope: the closure's
      * roots with this mapping's own overriding. */
     boolean isRootOrSole(ClassMapping set) {
-        ClassMapping root = roots.get(set.className());
+        ClassMapping root = roots.sets().get(set.className());
         return root != null && idOf(root).equals(idOf(set));
     }
 

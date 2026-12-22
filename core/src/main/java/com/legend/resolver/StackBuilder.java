@@ -1796,16 +1796,12 @@ final class StackBuilder {
 
     /** The set ids of the LEAF sets a class resolves to under the queried
      * mapping: its root binding's members (operations expanded), or the
-     * root/sole set itself; null when the class has no such binding. */
+     * root itself; null when the class has no such binding. */
     @com.legend.base.Nullable Set<String> leafSetIds(MappingDefinition mapping,
             String classFqn) {
         MappingDefinition.ClassBinding tb = findBinding(mapping, classFqn);
         if (tb == null) {
-            List<MappingDefinition.ClassBinding> own = mapping.bindings().ofClass(classFqn);
-            if (own.size() != 1) {
-                return null;
-            }
-            tb = own.get(0);
+            return null;
         }
         Set<String> out = new LinkedHashSet<>();
         collectLeafSetIds(mapping, tb, out, new LinkedHashSet<>());
