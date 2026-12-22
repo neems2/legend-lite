@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
 /**
@@ -105,6 +106,9 @@ final class LevelsComputedOnce extends SqlRewriter {
 
         /** The recursive ones being defined: Snowflake lets a step read its own name in no subquery. */
         private final Set<String> steps = new HashSet<>();
+
+        /** Those whose rows are in an order. */
+        private final Set<String> sorted = new HashSet<>();
 
         Walk(@Nullable Set<String> left) {
             this.left = left;
@@ -187,6 +191,9 @@ final class LevelsComputedOnce extends SqlRewriter {
                 }
                 Level level = query(c.query());
                 steps.remove(c.name());
+                if (ordered(level.query())) {
+                    sorted.add(c.name());
+                }
                 written.add(new SqlWith.Cte(c.name(), level.query(), c.materialized()));
                 ctes.put(c.name(), read.getOrDefault(c.name(), 0) > 1 ? LevelColumns.own(false) : level.columns());
             }
@@ -241,8 +248,9 @@ final class LevelsComputedOnce extends SqlRewriter {
         }
 
         /** {@code s} over one level kept apart that is {@code side} of {@code j}, its columns {@code keys}, which
-         *  {@code j}'s condition reads, and what else {@code s} reads of it; null where a lateral subquery reads it, or
-         *  a subquery's star, or it reads a recursion's own name. */
+         *  {@code j}'s condition reads, and what else {@code s} reads of it. Null where it must be left: its rows are
+         *  in an order, a lateral subquery or a subquery's star reads it, it reads a recursion's own name, or a query
+         *  beside it has a source of the same name. */
         private @Nullable SqlSelect under(SqlSelect s, SqlSource.Join j, SqlSource side, List<SqlExpr> keys,
                 Map<String, LevelColumns> from) {
             String alias = "__j" + kept.size();
@@ -255,10 +263,17 @@ final class LevelsComputedOnce extends SqlRewriter {
             SqlSelect above = replaced(s, j, new SqlSource.Join(side == j.left() ? place : j.left(),
                     side == j.left() ? j.right() : place, j.kind(), on));
             LevelReads reads = LevelReads.of(above);
+            Set<String> beside = new HashSet<>();
+            eachSource(above, src -> {
+                if (!(src instanceof SqlSource.Join) && !(src instanceof SqlSource.Dual)) {
+                    beside.add(src.alias());
+                }
+            });
             Set<String> inside = new HashSet<>();
             for (SqlSource leaf : Stars.sources(side)) {
                 if (reads.of(leaf.alias()).contains(LevelReads.EVERY) || reads.laterals().contains(leaf.alias())
-                        || leaf instanceof SqlSource.Cte c && steps.contains(c.name())) {
+                        || leaf instanceof SqlSource.Cte c && steps.contains(c.name())
+                        || beside.contains(leaf.alias()) || ordered(leaf)) {
                     return null;
                 }
                 inside.add(leaf.alias());
@@ -356,7 +371,7 @@ final class LevelsComputedOnce extends SqlRewriter {
         /** {@code level} kept apart; null where it must be left. A column nobody reads is not in it: it was never
          *  computed, and could raise. */
         private @Nullable SqlSource apart(SqlSource.Subselect level, LevelReads reads) {
-            if (reads.laterals().contains(level.alias()) || ordered(level.inner())) {
+            if (reads.laterals().contains(level.alias()) || ordered(level)) {
                 return null;
             }
             Set<String> read = reads.of(level.alias());
@@ -364,15 +379,19 @@ final class LevelsComputedOnce extends SqlRewriter {
                     || s.projections().stream().allMatch(p -> p.outputName() instanceof String n
                             && read.contains(LevelReads.key(n))))
                     ? s : LevelsListed.over(level, read, bareLabel);
-            return unpivoted(rows, level.alias());
+            return rows == null ? null : unpivoted(rows, level.alias());
+        }
+
+        private boolean ordered(SqlSource src) {
+            return src instanceof SqlSource.Subselect level && ordered(level.inner())
+                    || src instanceof SqlSource.Cte c && sorted.contains(c.name());
         }
 
         /** Whether {@code q}'s rows are in an order: its own, or one it reads them in. */
-        private static boolean ordered(SqlQuery q) {
+        private boolean ordered(SqlQuery q) {
             return switch (q) {
                 case SqlSelect s -> !s.orderBy().isEmpty() || !s.distinct() && s.groupBy().isEmpty()
-                        && Stars.sources(s.from()).stream()
-                                .anyMatch(l -> l instanceof SqlSource.Subselect level && ordered(level.inner()));
+                        && Stars.sources(s.from()).stream().anyMatch(this::ordered);
                 case SqlUnion u -> false;
                 case SqlWith w -> ordered(w.body());
             };
@@ -437,25 +456,35 @@ final class LevelsComputedOnce extends SqlRewriter {
         return !left.isEmpty() && !right.isEmpty() && Collections.disjoint(left, right);
     }
 
+    /** The sources {@code e} reads, into {@code into}: those of its subqueries too, which are of neither side. */
     private static Set<String> tables(SqlExpr e, Set<String> into) {
-        if (e instanceof SqlExpr.Column c) {
-            into.add(c.table() == null ? "" : c.table());
-        }
-        e.children().forEach(c -> tables(c, into));
+        new Reread(x -> {
+            if (x instanceof SqlExpr.Column c) {
+                into.add(c.table() == null ? "" : c.table());
+            }
+            return x;
+        }).of(e);
         return into;
     }
 
     private static Map<String, Integer> cteReads(SqlQuery q) {
         Map<String, Integer> reads = new HashMap<>();
+        eachSource(q, s -> {
+            if (s instanceof SqlSource.Cte c) {
+                reads.merge(c.name(), 1, Integer::sum);
+            }
+        });
+        return reads;
+    }
+
+    /** Every source in {@code q}, its subqueries' too. */
+    private static void eachSource(SqlQuery q, Consumer<SqlSource> to) {
         new SqlRewriter() {
             @Override
             protected SqlSource source(SqlSource s) {
-                if (s instanceof SqlSource.Cte c) {
-                    reads.merge(c.name(), 1, Integer::sum);
-                }
+                to.accept(s);
                 return s;
             }
         }.rewrite(q);
-        return reads;
     }
 }

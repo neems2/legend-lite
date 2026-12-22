@@ -172,6 +172,24 @@ class LevelsComputedOnceTest {
         assertSame(unsaid, pass().rewriteRoot(unsaid), "a star over a table that does not say its columns");
     }
 
+    /** A pass may write a level's column with no output: the level then says fewer columns than it has. */
+    @Test
+    void aLevelThatSaysSomeOfItsColumnsIsNotWrittenOut() {
+        SqlSelect.Projection z = new SqlSelect.Projection(col("t0", "Z"), null, null);
+        SqlSource partly = level(select(T, z, as(col("t0", "K"), "k")), "t2");
+        SqlSource large = level(computed(600), "t1");
+        SqlSelect star = select(new SqlSource.Join(large, partly, Kind.CROSS, null), as(squared("t1", "v"), "y"),
+                new SqlSelect.Projection(new SqlExpr.Star("t2"), null, null));
+        assertSame(star, pass().rewriteRoot(star));
+        SqlSource above = level(select(partly, new SqlSelect.Projection(new SqlExpr.Star("t2"), null, null)), "t3");
+        SqlSelect lateral = select(new SqlSource.Join(large, above, Kind.CROSS_LATERAL, null),
+                as(squared("t1", "v"), "y"), new SqlSelect.Projection(new SqlExpr.Star("t3"), null, null));
+        assertSame(lateral, pass().rewriteRoot(lateral), "through a star of a subquery that is not entered");
+        SqlQuery with = new SqlWith(List.of(new SqlWith.Cte("W", computed(2), false)),
+                select(T, z, as(greatest(col("t0", "X"), 600), "v")), false);
+        assertEquals(List.of(), once(select(level(with, "t4"), as(squared("t4", "v"), "y"), as(col("t4", "Z"), "z"))));
+    }
+
     @Test
     void aUnionsConstantStandsAboveIt() {
         SqlQuery union = new SqlUnion(List.of(computed(200), computed(200)), true, computed(200).outputs());
@@ -190,6 +208,13 @@ class LevelsComputedOnceTest {
         SqlSelect over = select(sorted, as(greatest(col("t1", "v"), 600), "v"), as(col("t1", "k"), "k"));
         assertEquals(List.of(), once(read(level(over, "t2"))), "in the order it reads its rows in");
         assertEquals(List.of("t2"), once(read(level(over.withGroupBy(List.of(col("t1", "k"))), "t2"))));
+        SqlWith.Cte w = new SqlWith.Cte("W", computed(9).withOrderBy(byK), false);
+        SqlSelect of = select(new SqlSource.Cte("W", "t1", w.query().outputs()), as(greatest(col("t1", "v"), 600), "v"),
+                as(col("t1", "k"), "k"));
+        assertEquals(List.of(), once(new SqlWith(List.of(w), read(level(of, "t2")), false)), "a WITH part's");
+        SqlSelect two = (SqlSelect) ((SqlSource.Subselect) TWO).inner();
+        SqlSource key = level(two.withOrderBy(List.of(SqlSelect.SortKey.asc(col("a", "x")))), "t1");
+        assertEquals(List.of(), joined(join(key, C, Kind.INNER, equal(col("t1", "k"), col("c", "k")))), "a join's key");
     }
 
     /** Snowflake: "Unsupported subquery type cannot be evaluated", a correlated read through an UNPIVOT. */
@@ -283,6 +308,29 @@ class LevelsComputedOnceTest {
         SqlSelect again = select(new SqlSource.Join(one.from(), new SqlSource.Cte("W", "t3", two.outputs()), Kind.CROSS,
                 null), x, as(col("t3", "k"), "k"));
         assertEquals(List.of(), once(new SqlWith(List.of(w), again, false)));
+    }
+
+    @Test
+    void aKeyIsLeftWhereItsSourcesNamesAreGivenAgain() {
+        SqlSource tables = join(table("A", "a"), table("B", "b"), Kind.INNER, equal(col("a", "i"), col("b", "i")));
+        SqlExpr on = equal(plus(col("a", "x"), col("b", "x")), col("c", "k"));
+        SqlSelect.Projection v = as(col("c", "v"), "v");
+        assertEquals(List.of("__j0"), once(select(join(tables, level(select(table("D", "d"), as(col("d", "z"), "k"),
+                as(col("d", "v"), "v")), "c"), Kind.INNER, on), v)));
+        assertEquals(List.of(), once(select(join(tables, level(select(table("D", "a"), as(col("a", "z"), "k"),
+                as(col("a", "v"), "v")), "c"), Kind.INNER, on), v)), "beside it");
+        SqlExpr exists = new SqlExpr.Exists(select(table("D", "b"), as(col("b", "z"), "z")));
+        assertEquals(List.of(), once(select(join(tables, C, Kind.INNER, on), v).withWhere(exists)), "in a subquery");
+    }
+
+    /** A subquery may read the join's other side, which the level does not. */
+    @Test
+    void aKeyWithASubqueryInItIsLeft() {
+        SqlSource tables = join(table("A", "a"), table("B", "b"), Kind.INNER, equal(col("a", "i"), col("b", "i")));
+        SqlExpr most = new SqlExpr.ScalarSubquery(select(table("U", "u"), as(new SqlAgg.Reducer(SqlAgg.Fn.MAX,
+                List.of(plus(col("u", "x"), col("c", "x"))), false, List.of()), "m")));
+        assertEquals(List.of(), once(select(join(tables, C, Kind.INNER, equal(plus(plus(col("a", "x"), col("b", "x")),
+                most), col("c", "k"))), as(col("c", "v"), "v"))));
     }
 
     /** Snowflake: "'R' is an invalid Recursive CTE", a step that reads its own name in a subquery. */

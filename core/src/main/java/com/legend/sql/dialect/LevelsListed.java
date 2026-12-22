@@ -52,11 +52,13 @@ final class LevelsListed {
         return in.unsaid.isEmpty() ? listed : null;
     }
 
-    /** The columns of {@code level}, a listed statement's, that are {@code read}, from a level over it. */
-    static SqlSelect over(SqlSource.Subselect level, Set<String> read, UnaryOperator<String> bareLabel) {
+    /** The columns of {@code level}, a listed statement's, that are {@code read}, from a level over it; null where it
+     *  may have others than it says. */
+    static @Nullable SqlSelect over(SqlSource.Subselect level, Set<String> read, UnaryOperator<String> bareLabel) {
         SqlSelect all = SqlSelect.starOf(level);
         LevelsListed in = new LevelsListed(bareLabel, Map.of(), new ArrayList<>());
-        return all.withProjections(read(all, in.starless(all), read));
+        List<SqlSelect.Projection> ps = in.starless(all);
+        return in.unsaid.isEmpty() ? all.withProjections(read(all, ps, read)) : null;
     }
 
     private SqlQuery query(SqlQuery q, Set<String> read) {
@@ -170,14 +172,7 @@ final class LevelsListed {
                     ExplosionMarkers.markerColumn(p), p.out())));
             return;
         }
-        if (from.outputs().isEmpty() || from.outputs().stream().anyMatch(LevelsListed::perKey) || !switch (from) {
-            case SqlSource.Table t -> true;
-            case SqlSource.Subselect q -> true;
-            case SqlSource.Cte c -> true;
-            case SqlSource.Held h -> true;
-            case SqlSource.Values v -> true;
-            default -> false;
-        }) {
+        if (!says(from)) {
             unsaid.add(from);
         }
         for (OutputCol c : from.outputs()) {
@@ -187,5 +182,28 @@ final class LevelsListed {
                     SqlExpr.Column.of(from.alias(), c.name(), c.type(), nullable, c.origin()), label,
                     new OutputCol(label, c.type(), nullable)));
         }
+    }
+
+    /** Whether {@code from}'s outputs are its columns, every one: a pass may write a level's column with no output
+     *  (StarExceptToColumns). */
+    private static boolean says(SqlSource from) {
+        return !from.outputs().isEmpty() && from.outputs().stream().noneMatch(LevelsListed::perKey) && switch (from) {
+            case SqlSource.Table t -> true;
+            case SqlSource.Cte c -> true;
+            case SqlSource.Held h -> true;
+            case SqlSource.Values v -> true;
+            case SqlSource.Subselect level -> says(level.inner());
+            default -> false;
+        };
+    }
+
+    private static boolean says(SqlQuery q) {
+        return switch (q) {
+            case SqlSelect s -> s.projections().stream().allMatch(p -> p.out() != null
+                    || p.expr() instanceof SqlExpr.Star star && Stars.sources(s.from()).stream().allMatch(l ->
+                            star.table() != null && !star.table().equals(l.alias()) || says(l)));
+            case SqlUnion u -> true;
+            case SqlWith w -> says(w.body());
+        };
     }
 }
