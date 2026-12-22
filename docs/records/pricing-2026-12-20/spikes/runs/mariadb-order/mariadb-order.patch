@@ -1,0 +1,530 @@
+diff --git a/core/src/main/java/com/legend/sql/SqlExpr.java b/core/src/main/java/com/legend/sql/SqlExpr.java
+index 2915004754..d159dacb94 100644
+--- a/core/src/main/java/com/legend/sql/SqlExpr.java
++++ b/core/src/main/java/com/legend/sql/SqlExpr.java
+@@ -125,7 +125,7 @@ public sealed interface SqlExpr
+      *  known (#81's final review, item 14k (5), 2026-11-10: such a cast was counted as raising nothing, so a merge or
+      *  a prune could drop it, an error answered as a value). A cast from a value of a known type that is no text (a
+      *  number to a number, a date to a timestamp) is not one; a cast to text never is. */
+-    private static boolean mayFailToParse(Cast c) {
++    static boolean mayFailToParse(Cast c) {
+         boolean parsed = switch (c.target()) {
+             case SqlType.Scalar s -> switch (s) {
+                 case BOOLEAN, INTEGER, BIGINT, HUGEINT, DOUBLE, DATE, TIMESTAMP, TIMESTAMPTZ, TIME -> true;
+diff --git a/core/src/main/java/com/legend/sql/dialect/InnerFiltersFirst.java b/core/src/main/java/com/legend/sql/dialect/InnerFiltersFirst.java
+new file mode 100644
+index 0000000000..5d22f99a5c
+--- /dev/null
++++ b/core/src/main/java/com/legend/sql/dialect/InnerFiltersFirst.java
+@@ -0,0 +1,307 @@
++// Copyright 2026 Legend Contributors
++// SPDX-License-Identifier: Apache-2.0
++
++package com.legend.sql.dialect;
++
++import com.legend.sql.Conditions;
++import com.legend.sql.OutputCol;
++import com.legend.sql.SqlAgg;
++import com.legend.sql.SqlExpr;
++import com.legend.sql.SqlQuery;
++import com.legend.sql.SqlRewriter;
++import com.legend.sql.SqlSelect;
++import com.legend.sql.SqlSource;
++import com.legend.sql.SqlType;
++import com.legend.sql.SqlWith;
++
++import java.util.ArrayList;
++import java.util.HashMap;
++import java.util.HashSet;
++import java.util.List;
++import java.util.Map;
++import java.util.Set;
++
++/**
++ * A level's filter, tested before the condition of the select that reads it.
++ *
++ * <p>MariaDB writes a derived table, or a part of a WITH, into the select that reads it, and tests that select's WHERE
++ * first, its inner joins' ON next, and the level's own WHERE last. So a reader's condition raises for a row the program
++ * had already filtered out: {@code filter(x != 0)}, then {@code filter(1 / x > 2)}. Where a reader's condition may
++ * raise, each level below answers its filter as a column of its own, and the reader tests those columns first.
++ *
++ * <p>Only a filter that reads one source is handed up. One that reads two is tested where the two meet, and one that
++ * holds a subquery is a join to MariaDB, as to every database: a condition on one table alone comes before either.
++ * A level whose columns the statement does not know, a person's own SQL, is read as it is.
++ */
++final class InnerFiltersFirst extends SqlRewriter {
++
++    /** A filter's column: this and its number. */
++    private static final String PASSED = "__passed";
++
++    /** The parts of a WITH that MariaDB writes into their readers, by name. */
++    private final Map<String, SqlSelect> parts = new HashMap<>();
++
++    /** Of {@link #parts}, those whose filters a reader tests, each answering them. */
++    private final Map<String, SqlSelect> tested = new HashMap<>();
++
++    @Override
++    protected SqlQuery select(SqlSelect s) {
++        SqlExpr where = s.where();
++        if (where == null) {
++            return ownColumns(s);
++        }
++        List<SqlExpr> passed = new ArrayList<>();
++        SqlSource from = filtered(s.from(), raisingReads(where), passed);
++        return ownColumns(passed.isEmpty() ? s : s.withFrom(from).withWhere(first(passed, where)));
++    }
++
++    /** A join's ON, tested after the filters of the sides whose rows it chooses between. */
++    @Override
++    protected SqlSource source(SqlSource s) {
++        if (!(s instanceof SqlSource.Join j) || j.on() == null) {
++            return s;
++        }
++        Set<String> read = raisingReads(j.on());
++        List<SqlExpr> passed = new ArrayList<>();
++        SqlSource left = j.kind().padsRight() ? j.left() : filtered(j.left(), read, passed);
++        SqlSource right = j.kind().padsLeft() ? j.right() : filtered(j.right(), read, passed);
++        return passed.isEmpty() ? s : new SqlSource.Join(left, right, j.kind(), first(passed, j.on()));
++    }
++
++    @Override
++    protected SqlWith.Cte cte(SqlWith.Cte c) {
++        if (c.query() instanceof SqlSelect s && writtenIntoReader(s)) {
++            parts.put(c.name(), s);
++        }
++        return c;
++    }
++
++    @Override
++    protected SqlQuery with(SqlWith w) {
++        SqlQuery out = w;
++        if (w.ctes().stream().anyMatch(c -> tested.containsKey(c.name()))) {
++            List<SqlWith.Cte> ctes = new ArrayList<>();
++            for (SqlWith.Cte c : w.ctes()) {
++                SqlSelect answering = tested.get(c.name());
++                ctes.add(answering == null ? c : new SqlWith.Cte(c.name(), answering, c.materialized()));
++            }
++            // a reader that tests no filter reads the part's star too
++            out = new SqlRewriter() {
++                @Override
++                protected SqlQuery select(SqlSelect s) {
++                    return ownColumns(s);
++                }
++            }.rewrite(w.with(ctes, w.body()));
++        }
++        for (SqlWith.Cte c : w.ctes()) {
++            parts.remove(c.name());
++            tested.remove(c.name());
++        }
++        return out;
++    }
++
++    /**
++     * {@code from}, the filters its rows passed added to {@code passed} in the order the program applied them: those of
++     * the sources named in {@code read}, or of every source where it is null. A side a join fills with NULLs is left
++     * out: such a row passed no filter.
++     */
++    private SqlSource filtered(SqlSource from, @com.legend.base.Nullable Set<String> read, List<SqlExpr> passed) {
++        switch (from) {
++            case SqlSource.Join j -> {
++                SqlSource left = j.kind().padsLeft() ? j.left() : filtered(j.left(), read, passed);
++                SqlSource right = j.kind().padsRight() ? j.right() : filtered(j.right(), read, passed);
++                if (j.kind() == SqlSource.Join.Kind.INNER && j.on() != null) {
++                    addOwn(j.on(), read, passed);
++                }
++                return left == j.left() && right == j.right() ? j
++                        : new SqlSource.Join(left, right, j.kind(), j.on());
++            }
++            case SqlSource.Subselect q when q.inner() instanceof SqlSelect s && writtenIntoReader(s)
++                    && (read == null || read.contains(q.alias())) -> {
++                SqlSelect level = answering(s);
++                filters(level).forEach(f -> passed.add(SqlExpr.Column.of(q.alias(), f)));
++                return level == s ? q : new SqlSource.Subselect(level, q.alias(), q.frameName());
++            }
++            case SqlSource.Cte c when parts.containsKey(c.name()) && !c.outputs().isEmpty()
++                    && (read == null || read.contains(c.alias())) -> {
++                SqlSelect part = tested.get(c.name());
++                if (part == null) {
++                    part = answering(parts.get(c.name()));
++                    if (!filters(part).isEmpty()) {
++                        tested.put(c.name(), part);
++                    }
++                }
++                filters(part).forEach(f -> passed.add(SqlExpr.Column.of(c.alias(), f)));
++                return c;
++            }
++            default -> {
++                return from;
++            }
++        }
++    }
++
++    /** {@code level} with each filter its rows passed as a column after its own; itself where they passed none. */
++    private SqlSelect answering(SqlSelect level) {
++        if (!filters(level).isEmpty() || !declared(level)) {
++            return level;
++        }
++        List<SqlExpr> passed = new ArrayList<>();
++        SqlSource from = filtered(level.from(), null, passed);
++        if (level.where() != null) {
++            addOwn(level.where(), null, passed);
++        }
++        if (passed.isEmpty()) {
++            return level;
++        }
++        SqlSelect own = ownColumns(level.withFrom(from));
++        List<SqlSelect.Projection> columns = new ArrayList<>(written(own));
++        for (int i = 0; i < passed.size(); i++) {
++            OutputCol filter = new OutputCol(PASSED + (i + 1), SqlType.Scalar.BOOLEAN, true);
++            columns.add(new SqlSelect.Projection(passed.get(i), filter.name(), filter));
++        }
++        return own.withProjections(columns);
++    }
++
++    /** Whether the statement declares every column {@code s} answers, so that a star over it can be written out. */
++    private static boolean declared(SqlSelect s) {
++        for (SqlSelect.Projection p : written(s)) {
++            if (!(p.expr() instanceof SqlExpr.Star star)) {
++                if (p.out() == null) {
++                    return false;
++                }
++                continue;
++            }
++            for (SqlSource source : Stars.sources(s.from())) {
++                if ((star.table() == null || star.table().equals(source.alias())) && !declared(source)) {
++                    return false;
++                }
++            }
++        }
++        return true;
++    }
++
++    private static boolean declared(SqlSource source) {
++        return source instanceof SqlSource.Subselect q && q.inner() instanceof SqlSelect s ? declared(s)
++                : !source.outputs().isEmpty();
++    }
++
++    /** The columns {@code level} answers its filters in. */
++    private static List<OutputCol> filters(SqlSelect level) {
++        return level.outputs().stream().filter(InnerFiltersFirst::isFilter).toList();
++    }
++
++    private static boolean isFilter(OutputCol c) {
++        return c.name().startsWith(PASSED);
++    }
++
++    /** Adds the conjuncts of {@code condition} that read one source of {@code read} and nothing else. */
++    private static void addOwn(SqlExpr condition, @com.legend.base.Nullable Set<String> read, List<SqlExpr> passed) {
++        for (SqlExpr c : Conditions.conjunctsAsWritten(condition)) {
++            Reads r = Reads.of(c);
++            if (r.again && r.sources.size() == 1 && (read == null || read.containsAll(r.sources))
++                    && !passed.contains(c)) {
++                passed.add(c);
++            }
++        }
++    }
++
++    private static SqlExpr first(List<SqlExpr> passed, SqlExpr condition) {
++        List<SqlExpr> all = new ArrayList<>(passed);
++        all.add(condition);
++        return Conditions.allOf(all.toArray(SqlExpr[]::new));
++    }
++
++    /** {@code s}, each star over a source that answers its filters written as that source's own columns. */
++    private SqlSelect ownColumns(SqlSelect s) {
++        List<SqlSource> sources = Stars.sources(s.from());
++        if (sources.stream().noneMatch(this::answersFilters)
++                || written(s).stream().noneMatch(p -> p.expr() instanceof SqlExpr.Star)) {
++            return s;
++        }
++        List<SqlSelect.Projection> out = new ArrayList<>();
++        for (SqlSelect.Projection p : written(s)) {
++            if (!(p.expr() instanceof SqlExpr.Star star)) {
++                out.add(p);
++                continue;
++            }
++            for (SqlSource source : sources) {
++                if (star.table() != null && !star.table().equals(source.alias())) {
++                    continue;
++                }
++                if (answersFilters(source)) {
++                    if (!AnsiSqlRenderer.starred(s.from(), source.alias(), source.outputs().stream()
++                            .filter(InnerFiltersFirst::isFilter).map(OutputCol::name).toList(), false, out)) {
++                        throw new IllegalStateException("a star over " + source.alias()
++                                + ", whose columns the statement does not declare, would answer its filters too");
++                    }
++                } else {
++                    out.add(new SqlSelect.Projection(new SqlExpr.Star(source.alias()), null, null));
++                }
++            }
++        }
++        return s.withProjections(out);
++    }
++
++    private boolean answersFilters(SqlSource source) {
++        return source instanceof SqlSource.Cte c && tested.containsKey(c.name())
++                || !(source instanceof SqlSource.Join) && source.outputs().stream().anyMatch(InnerFiltersFirst::isFilter);
++    }
++
++    private static List<SqlSelect.Projection> written(SqlSelect s) {
++        return s.projections().isEmpty()
++                ? List.of(new SqlSelect.Projection(new SqlExpr.Star(null), null, null)) : s.projections();
++    }
++
++    /** Whether MariaDB writes {@code s} into the select that reads it; any other is stored first, its filter with it. */
++    private static boolean writtenIntoReader(SqlSelect s) {
++        return !s.distinct() && s.groupBy().isEmpty() && s.having() == null && s.qualify() == null
++                && s.limit() == null && s.offset() == null
++                && s.projections().stream().noneMatch(p -> SqlAgg.aggregatesSelect(p.expr()) || windowed(p.expr()));
++    }
++
++    private static boolean windowed(SqlExpr e) {
++        return e instanceof SqlExpr.WindowCall || e.children().stream().anyMatch(InnerFiltersFirst::windowed);
++    }
++
++    /** The sources read by the conjuncts of {@code condition} that may raise. */
++    private static Set<String> raisingReads(SqlExpr condition) {
++        Set<String> read = new HashSet<>();
++        for (SqlExpr c : Conditions.conjunctsAsWritten(condition)) {
++            Reads r = Reads.of(c);
++            if (r.raises) {
++                read.addAll(r.sources);
++            }
++        }
++        return read;
++    }
++
++    /** What evaluating an expression reads and does, its subqueries' expressions among them. */
++    private static final class Reads extends SqlRewriter {
++        private final Set<String> sources = new HashSet<>();
++        private boolean raises;
++        /** Whether it may be evaluated a second time: it holds no subquery and draws nothing afresh. */
++        private boolean again = true;
++
++        static Reads of(SqlExpr e) {
++            Reads r = new Reads();
++            r.rewriteExpr(e);
++            return r;
++        }
++
++        @Override
++        protected SqlExpr expr(SqlExpr e) {
++            switch (e) {
++                case SqlExpr.Column c -> sources.add(c.table());
++                case SqlExpr.Cast c -> raises |= SqlExpr.mayFailToParse(c);
++                case SqlExpr.Call c -> again &= !c.fn().drawsAfresh();
++                case SqlExpr.Exists q -> again = false;
++                case SqlExpr.InSubquery q -> again = false;
++                case SqlExpr.Quantified q -> again = false;
++                case SqlExpr.ScalarSubquery q -> again = false;
++                default -> { }
++            }
++            raises |= SqlExpr.raisesItself(e);
++            return e;
++        }
++    }
++}
+diff --git a/core/src/main/java/com/legend/sql/dialect/MariaDb.java b/core/src/main/java/com/legend/sql/dialect/MariaDb.java
+index b3572ed8aa..19b6f268e2 100644
+--- a/core/src/main/java/com/legend/sql/dialect/MariaDb.java
++++ b/core/src/main/java/com/legend/sql/dialect/MariaDb.java
+@@ -347,7 +347,12 @@ public class MariaDb extends AnsiSqlRenderer {
+                 new SubstringClamp(), new ExplosionMarkers.LateralUnnestAsMarker(),
+                 new ExplosionMarkers.SelectListUnnestAsLateral(), new ExplosionMarkers.StarOverExplosionUnwrapped(),
+                 new QualifyToSubselect(true), new WindowAggregatesAsCorrelated(Set.of(SqlAgg.Fn.STRING_AGG)),
+-                new ConstantKeysAsExpressions());
++                new ConstantKeysAsExpressions(), orderOfEvaluation());
++    }
++
++    /** The pass that keeps the order this server evaluates a statement in the program's. */
++    protected com.legend.sql.SqlRewriter orderOfEvaluation() {
++        return new InnerFiltersFirst();
+     }
+ 
+     @Override
+diff --git a/core/src/main/java/com/legend/sql/dialect/MySql.java b/core/src/main/java/com/legend/sql/dialect/MySql.java
+index a412aeba0b..46b221a1ae 100644
+--- a/core/src/main/java/com/legend/sql/dialect/MySql.java
++++ b/core/src/main/java/com/legend/sql/dialect/MySql.java
+@@ -56,14 +56,12 @@ public class MySql extends MariaDb {
+                 + " '$[*]' COLUMNS (legend_ord FOR ORDINALITY)) AS legend_rows");
+     }
+ 
+-    /** MariaDB's passes, then each window call inside an expression computed in a select below
+-     *  ({@link WindowsComputedBelow}: MySQL evaluates a subquery of an expression over a window call on every row,
+-     *  measured, so a guard's raise fired where its CASE did not reach it). */
+-    @Override
+-    protected List<com.legend.sql.SqlRewriter> passes() {
+-        List<com.legend.sql.SqlRewriter> ps = new java.util.ArrayList<>(super.passes());
+-        ps.add(new WindowsComputedBelow());
+-        return List.copyOf(ps);
++    /** Each window call inside an expression computed in a select below: MySQL evaluates a subquery of an expression
++     *  over a window call on every row, so a guard's raise fires where its CASE does not reach it. It tests a level's
++     *  filter before its reader's condition, as MariaDB does not. */
++    @Override
++    protected com.legend.sql.SqlRewriter orderOfEvaluation() {
++        return new WindowsComputedBelow();
+     }
+ 
+     /** Every scalar type's name: MariaDB's (the dialect program's Phase 1, 2026-10-13: an exhaustive
+diff --git a/core/src/test/java/com/legend/exec/DataSourceServersTest.java b/core/src/test/java/com/legend/exec/DataSourceServersTest.java
+index b02fbac631..dbda0826fe 100644
+--- a/core/src/test/java/com/legend/exec/DataSourceServersTest.java
++++ b/core/src/test/java/com/legend/exec/DataSourceServersTest.java
+@@ -290,6 +290,37 @@ class DataSourceServersTest {
+         }
+     }
+ 
++    /** A row an earlier filter dropped never reaches a later condition that would raise for it, whatever stands between
++     *  the two: MariaDB tests the later one first ({@code sql.dialect.InnerFiltersFirst}), MySQL does not. */
++    @Test
++    void anEarlierFilterDropsARowBeforeALaterConditionRaisesForIt() throws Exception {
++        String xs = "#TDS\n id, x\n 1, 10\n 2, 0\n 3, 5\n 4, 2\n#";
++        String ys = "#TDS\n j, y\n 1, 4\n 2, 0\n 3, 1\n 5, 0\n#";
++        String kept = xs + "->filter(r|$r.x != 0)";
++        String divided = "->filter(r|10 / $r.x > 1)";
++        String ids = "->select(~id)->sort(~id->ascending())";
++        Map<String, String> asked = new java.util.LinkedHashMap<>();
++        asked.put(kept + "->join(" + ys + ", JoinKind.INNER, {a,b|$a.id == $b.j})" + divided + ids, "[{\"id\":3}]");
++        asked.put(kept + "->join(" + ys + ", JoinKind.LEFT, {a,b|$a.id == $b.j})" + divided + ids,
++                "[{\"id\":3},{\"id\":4}]");
++        asked.put(kept + "->join(" + ys + ", JoinKind.INNER, {a,b|($a.id == $b.j) && (10 / $a.x > 1)})" + ids,
++                "[{\"id\":3}]");
++        asked.put(xs + "->join(" + ys + ", JoinKind.INNER, {a,b|($a.id == $b.j) && ($a.x != 0)})" + divided + ids,
++                "[{\"id\":3}]");
++        asked.put(kept + "->join(" + ys + "->filter(r|$r.y != 0), JoinKind.INNER, {a,b|$a.id == $b.j})->join(" + ys
++                + "->rename(~j, ~k)->select(~k), JoinKind.LEFT, {a,b|$a.id == $b.k})" + divided
++                + "->filter(r|10 / $r.y > 1)" + ids, "[{\"id\":3}]");
++        asked.put("let t = " + kept + "; $t->filter(r|10 / $r.x > 1)->concatenate($t)" + ids,
++                "[{\"id\":1},{\"id\":3},{\"id\":3},{\"id\":4},{\"id\":4}]");
++        for (DatabaseType type : List.of(DatabaseType.MariaDB, DatabaseType.MySQL)) {
++            for (Map.Entry<String, String> a : asked.entrySet()) {
++                String query = "|" + a.getKey() + "->from(" + StorelessRuntime.RUNTIME + ")"
++                        + (a.getKey().startsWith("let") ? ";" : "");
++                assertEquals(a.getValue(), rows(type, query), type + ": " + query);
++            }
++        }
++    }
++
+     /** {@code type}'s plan of {@code query}, run: no load, its JSON rows. */
+     private static String rows(DatabaseType type, String query) throws Exception {
+         var backend = TestBackends.of(type);
+diff --git a/core/src/test/java/com/legend/sql/dialect/InnerFiltersFirstTest.java b/core/src/test/java/com/legend/sql/dialect/InnerFiltersFirstTest.java
+new file mode 100644
+index 0000000000..b4da5980c8
+--- /dev/null
++++ b/core/src/test/java/com/legend/sql/dialect/InnerFiltersFirstTest.java
+@@ -0,0 +1,113 @@
++// Copyright 2026 Legend Contributors
++// SPDX-License-Identifier: Apache-2.0
++
++package com.legend.sql.dialect;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertFalse;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++import com.legend.Compiler;
++import com.legend.model.ConnectionDefinition.DatabaseType;
++import com.legend.testbackend.StorelessRuntime;
++import java.util.regex.Pattern;
++import org.junit.jupiter.api.Test;
++
++/**
++ * Where MariaDB's SQL tests a filter a second time ({@link InnerFiltersFirst}), and where it does not. The rows each
++ * shape answers are {@code DataSourceServersTest}'s, on the servers.
++ */
++class InnerFiltersFirstTest {
++
++    private static final String XS = "#TDS\n id, x\n 1, 10\n 2, 0\n#";
++    private static final String YS = "#TDS\n j, y\n 1, 4\n 2, 0\n#";
++    private static final String X_IS_NOT_ZERO = "(NOT (\"_tds0\".\"x\" <=> 0))";
++
++    private static String sql(DatabaseType type, String query) {
++        String model = StorelessRuntime.onServer("", type, "localhost", 1, "legend");
++        return Compiler.query(Compiler.compileModel(model), query).plan(StorelessRuntime.RUNTIME).sql()
++                .replaceAll("\\s+", " ");
++    }
++
++    private static String mariaDb(String query) {
++        return sql(DatabaseType.MariaDB, query);
++    }
++
++    private static int count(String text, String sql) {
++        return (int) Pattern.compile(text, Pattern.LITERAL).matcher(sql).results().count();
++    }
++
++    private static String joined(String left, String kind, String right, String condition) {
++        return left + "->join(" + right + ", JoinKind." + kind + ", {a,b|" + condition + "})";
++    }
++
++    @Test
++    void theFilterOfTheSideReadIsAnsweredAsAColumnAndTestedFirst() {
++        String s = mariaDb("|" + joined(XS + "->filter(r|$r.x != 0)", "INNER", YS + "->filter(r|$r.y != 0)",
++                "$a.id == $b.j") + "->filter(r|10 / $r.x > 1)");
++        assertTrue(s.contains("SELECT *, " + X_IS_NOT_ZERO + " AS \"__passed1\""), s);
++        assertTrue(s.contains("WHERE \"t0\".\"__passed1\" AND CASE WHEN \"t0\".\"x\" = 0"), s);
++        // the other side's filter, which the division does not read, stays where it is
++        assertEquals(2, count("__passed", s), s);
++    }
++
++    @Test
++    void aFilterInAnInnerJoinsConditionIsTestedAgainFirst() {
++        String s = mariaDb("|" + joined(XS, "INNER", YS, "($a.id == $b.j) && ($a.x != 0)")
++                + "->filter(r|10 / $r.x > 1)");
++        assertTrue(s.contains("WHERE " + X_IS_NOT_ZERO + " AND CASE WHEN \"_tds0\".\"x\" = 0"), s);
++    }
++
++    @Test
++    void aSideALeftJoinFillsWithNullsIsTestedInItsConditionAlone() {
++        String filtered = YS + "->filter(r|$r.y != 0)";
++        String inCondition = mariaDb("|" + joined(XS, "LEFT", filtered, "($a.id == $b.j) && (10 / $b.y > 1)"));
++        assertTrue(inCondition.contains("ON \"t0\".\"__passed1\" AND \"_tds0\".\"id\" = \"t0\".\"j\""), inCondition);
++        String above = mariaDb("|" + joined(XS, "LEFT", filtered, "$a.id == $b.j")
++                + "->filter(r|$r.y->isEmpty() || (10 / $r.y->toOne() > 1))");
++        assertFalse(above.contains("__passed"), above);
++    }
++
++    @Test
++    void aSharedPartAnswersItsFilterToTheReaderThatTestsItAndItsOwnColumnsToTheOthers() {
++        String s = mariaDb("|let t = " + XS + "->filter(r|$r.x != 0); $t->concatenate($t->filter(r|10 / $r.x > 1))"
++                + "->concatenate($t);");
++        assertEquals(1, count("AS \"__passed1\"", s), s);
++        assertEquals(1, count("\".\"__passed1\" AND CASE", s), s);
++        assertEquals(2, count("__passed", s), s);
++        assertEquals(0, Pattern.compile("SELECT \\*[^)]*FROM __let0").matcher(s).results().count(), s);
++    }
++
++    @Test
++    void aFilterPassesUpThroughEveryLevelBetween() {
++        String s = mariaDb("|" + joined(joined(XS + "->filter(r|$r.x != 0)", "INNER", YS, "$a.id == $b.j")
++                + "->filter(r|$r.y != 3)", "INNER", YS + "->rename(~j, ~k)->select(~k)", "$a.id == $b.k")
++                + "->filter(r|10 / $r.x > 1)");
++        assertTrue(s.contains("\"t0\".\"__passed1\" AS \"__passed1\""), s);
++        assertTrue(s.contains(" AS \"__passed2\""), s);
++        assertTrue(Pattern.compile("WHERE (\"t\\d+\")\\.\"__passed1\" AND \\1\\.\"__passed2\" AND CASE").matcher(s)
++                .find(), s);
++    }
++
++    @Test
++    void nothingIsTestedTwiceWhereNoConditionCanRaise() {
++        String s = mariaDb("|" + joined(XS + "->filter(r|$r.x != 0)", "INNER", YS, "$a.id == $b.j")
++                + "->filter(r|$r.x > 1)");
++        assertFalse(s.contains("__passed"), s);
++    }
++
++    @Test
++    void aRandomDrawIsNotTakenTwice() {
++        String s = mariaDb("|" + joined(XS + "->filter(r|(random() < 2.0) && ($r.x != 0))", "INNER", YS,
++                "$a.id == $b.j") + "->filter(r|10 / $r.x > 1)");
++        assertEquals(1, count("RAND()", s), s);
++        assertEquals(2, count(X_IS_NOT_ZERO, s), s);
++    }
++
++    @Test
++    void mySqlKeepsTheOrderItself() {
++        String s = sql(DatabaseType.MySQL, "|" + joined(XS + "->filter(r|$r.x != 0)", "INNER", YS, "$a.id == $b.j")
++                + "->filter(r|10 / $r.x > 1)");
++        assertFalse(s.contains("__passed"), s);
++    }
++}

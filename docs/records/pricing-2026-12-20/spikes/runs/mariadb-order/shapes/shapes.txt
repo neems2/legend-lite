@@ -1,0 +1,13 @@
+two filters |#TDS{NL}id, x, k{NL}1, 10, 1{NL}2, 0, 1{NL}3, 5, 2{NL}4, 2, 2{NL}#->filter(r|$r.x != 0)->filter(r|10 / $r.x > 1)
+a column between |#TDS{NL}id, x, k{NL}1, 10, 1{NL}2, 0, 1{NL}3, 5, 2{NL}4, 2, 2{NL}#->filter(r|$r.x != 0)->extend(~v:r|10 / $r.x)->filter(r|$r.v > 1)->sort(~id->ascending())
+a limit between |#TDS{NL}id, x, k{NL}1, 10, 1{NL}2, 0, 1{NL}3, 5, 2{NL}4, 2, 2{NL}#->filter(r|$r.x != 0)->sort(~id->ascending())->limit(3)->filter(r|10 / $r.x > 1)
+inner join, both filtered |#TDS{NL}id, x, k{NL}1, 10, 1{NL}2, 0, 1{NL}3, 5, 2{NL}4, 2, 2{NL}#->filter(r|$r.x != 0)->join(#TDS{NL}j, y{NL}1, 4{NL}2, 0{NL}3, 1{NL}5, 0{NL}#->filter(r|$r.y != 0), JoinKind.INNER, {a,b|$a.id == $b.j})->filter(r|10 / $r.x > 1)
+inner join, filter in its condition |#TDS{NL}id, x, k{NL}1, 10, 1{NL}2, 0, 1{NL}3, 5, 2{NL}4, 2, 2{NL}#->join(#TDS{NL}j, y{NL}1, 4{NL}2, 0{NL}3, 1{NL}5, 0{NL}#, JoinKind.INNER, {a,b|($a.id == $b.j) && ($b.y != 0)})->filter(r|10 / $r.y > 1)
+left join, raises on the kept side |#TDS{NL}id, x, k{NL}1, 10, 1{NL}2, 0, 1{NL}3, 5, 2{NL}4, 2, 2{NL}#->filter(r|$r.x != 0)->join(#TDS{NL}j, y{NL}1, 4{NL}2, 0{NL}3, 1{NL}5, 0{NL}#->filter(r|$r.y != 0), JoinKind.LEFT, {a,b|$a.id == $b.j})->filter(r|10 / $r.x > 1)
+left join, its condition raises on the right |#TDS{NL}id, x, k{NL}1, 10, 1{NL}2, 0, 1{NL}3, 5, 2{NL}4, 2, 2{NL}#->filter(r|$r.x != 0)->join(#TDS{NL}j, y{NL}1, 4{NL}2, 0{NL}3, 1{NL}5, 0{NL}#->filter(r|$r.y != 0), JoinKind.LEFT, {a,b|($a.id == $b.j) && (10 / $b.y > 1)})
+inner join, its condition raises |#TDS{NL}id, x, k{NL}1, 10, 1{NL}2, 0, 1{NL}3, 5, 2{NL}4, 2, 2{NL}#->filter(r|$r.x != 0)->join(#TDS{NL}j, y{NL}1, 4{NL}2, 0{NL}3, 1{NL}5, 0{NL}#->filter(r|$r.y != 0), JoinKind.INNER, {a,b|($a.id == $b.j) && (10 / $a.x > 1)})
+grouped |#TDS{NL}id, x, k{NL}1, 10, 1{NL}2, 0, 1{NL}3, 5, 2{NL}4, 2, 2{NL}#->filter(r|$r.x != 0)->filter(r|10 / $r.x > 1)->groupBy(~k, ~n:r|$r.id:i|$i->count())
+no raise |#TDS{NL}id, x, k{NL}1, 10, 1{NL}2, 0, 1{NL}3, 5, 2{NL}4, 2, 2{NL}#->filter(r|$r.x != 0)->extend(~v:r|$r.x * 2)->filter(r|$r.v > 1)
+a random draw below |#TDS{NL}id, x, k{NL}1, 10, 1{NL}2, 0, 1{NL}3, 5, 2{NL}4, 2, 2{NL}#->filter(r|random() < 2.0)->filter(r|$r.x != 0)->extend(~v:r|10 / $r.x)->filter(r|$r.v > 1)
+three levels |#TDS{NL}id, x, k{NL}1, 10, 1{NL}2, 0, 1{NL}3, 5, 2{NL}4, 2, 2{NL}#->filter(r|$r.x != 0)->extend(~v:r|10 / $r.x)->filter(r|$r.v != 5)->extend(~w:r|10 / ($r.v - 5))->filter(r|$r.w > 0)
+a shared part |let t = #TDS{NL}id, x, k{NL}1, 10, 1{NL}2, 0, 1{NL}3, 5, 2{NL}4, 2, 2{NL}#->filter(r|$r.x != 0)->select(~[id, x]); $t->filter(r|10 / $r.x > 1)->concatenate($t);

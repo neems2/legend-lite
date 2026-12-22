@@ -1,0 +1,1 @@
+SELECT "A"."V" AS "v" FROM (SELECT "t"."L_ORDERKEY" AS "O", "t"."P" * 2 AS "V", 1 AS "__d" FROM LINEITEM AS "t") UNPIVOT ("__o" FOR "__c" IN ("__d")) AS "A" LEFT JOIN ORDERS AS "B" ON "A"."O" = "B"."O_ORDERKEY"

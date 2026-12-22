@@ -1,0 +1,1 @@
+SELECT "A"."W" AS "w" FROM (SELECT "L"."O" AS "O", "L"."V" + 1 AS "W" FROM (SELECT "t"."L_ORDERKEY" AS "O", "t"."P" * 2 AS "V", 1 AS "__d" FROM LINEITEM AS "t") UNPIVOT ("__o" FOR "__c" IN ("__d")) AS "L") AS "A" INNER JOIN ORDERS AS "B" ON ("A"."O" = "B"."O_ORDERKEY") AND ("B"."C" = 370)

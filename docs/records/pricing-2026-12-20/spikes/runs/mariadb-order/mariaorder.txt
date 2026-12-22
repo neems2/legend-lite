@@ -1,0 +1,18 @@
+###Pure
+function t::heavy(x: Float[1]): Float[1]
+{
+  let a = 100.0 / $x;
+  let b = ($a * $a + $a) / ($a + 1.0) + sqrt(abs($a)) * exp(0.0 - abs($a));
+  let c = ($b * $b + $a) / (abs($b) + 1.0) + sqrt(abs($b)) * exp(0.0 - abs($b));
+  $c * $c + $c + $b + $a;
+}
+==== 1 a filter, a join, a filter that divides
+|#>{store::HR.EMP}#->filter(r|$r.bonus->isNotEmpty() && ($r.bonus != 0.0D))->join(#>{store::HR.EMP}#->select(~[ID, salary])->rename(~ID, ~I2)->rename(~salary, ~s2), JoinKind.INNER, {a,b|$a.ID == $b.I2})->filter(r|$r.s2->isNotEmpty() && ($r.s2->toOne() / $r.bonus->toOne()->toFloat() > 1.0))->select(~[ID, bonus])->sort(~ID->ascending())
+==== 2 a filter, a heavy column, a filter on it
+|#>{store::HR.EMP}#->filter(r|$r.bonus->isNotEmpty() && ($r.bonus != 0.0D))->extend(~v: r|t::heavy($r.bonus->toOne()->toFloat()))->filter(r|($r.v > 0.5) && ($r.v < 1000000.0))->select(~[ID, v])->sort(~ID->ascending())
+==== 3 a filter, a window, a filter that divides
+|#>{store::HR.EMP}#->filter(r|$r.bonus->isNotEmpty() && ($r.bonus != 0.0D))->filter(r|100.0 / $r.bonus->toOne()->toFloat() > 1.0)->select(~[ID, bonus])->sort(~ID->ascending())
+==== 4 a filter, a select, a join, no second filter, a dividing column
+|#>{store::HR.EMP}#->filter(r|$r.bonus->isNotEmpty() && ($r.bonus != 0.0D))->join(#>{store::HR.EMP}#->select(~[ID, salary])->rename(~ID, ~I2)->rename(~salary, ~s2), JoinKind.INNER, {a,b|$a.ID == $b.I2})->extend(~q: r|100.0 / $r.bonus->toOne()->toFloat())->select(~[ID, q])->sort(~ID->ascending())
+==== 5 a filter, a left join, a filter that divides
+|#>{store::HR.EMP}#->filter(r|$r.bonus->isNotEmpty() && ($r.bonus != 0.0D))->join(#>{store::HR.EMP}#->select(~[ID, salary])->rename(~ID, ~I2)->rename(~salary, ~s2), JoinKind.LEFT, {a,b|$a.ID == $b.I2})->filter(r|100.0 / $r.bonus->toOne()->toFloat() > 1.0)->select(~[ID, bonus])->sort(~ID->ascending())

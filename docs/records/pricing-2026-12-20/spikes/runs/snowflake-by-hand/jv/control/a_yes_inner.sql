@@ -1,0 +1,1 @@
+SELECT SUM("A"."V") AS "s", COUNT(*) AS "n" FROM (SELECT "t"."L_ORDERKEY" AS "O", "t"."P" * 2 AS "V", 1 AS "__d" FROM LINEITEM AS "t") UNPIVOT ("__o" FOR "__c" IN ("__d")) AS "A" INNER JOIN ORDERS AS "B" ON "A"."O" = "B"."O_ORDERKEY" WHERE "B"."C" = 370
