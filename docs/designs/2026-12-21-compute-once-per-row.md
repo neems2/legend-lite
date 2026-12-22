@@ -128,7 +128,9 @@ design widens what counts as a copy. It adds no MIR construct and uses the fold'
   - `erf` of a computed argument: planned and answered on H2 and SQLite (step 2, after #107 lands).
 - **Size:** the product SQL size baseline (G3) moves down only, re-pinned with each step's date.
 - **The spikes, measured:**
-  - step 1: Monte Carlo's function form against its columns form, in characters and time;
+  - step 1: Monte Carlo's function form against its columns form, in characters and time
+    (`docs/records/pricing-2026-12-20/compute-once-step-1.md`, with an option book, the cloud databases and random
+    programs);
   - step 2: the options without the `distinct()`;
   - step 3: spike 5's bootstrap.
 

@@ -1,8 +1,9 @@
 # Lite bugs and gaps the pricing spikes found (2026-12-21)
 
 The user, 2026-12-21: "We should definitely fix all of these bugs … Let's write down list of bugs so we don't lose
-them". None is fixed yet. Each is to be fixed in lite as a product change, with its own tests; the spike's workaround
-is named only to say how the spike got past it. Evidence is in this folder's README and scripts.
+them". Each is to be fixed in lite as a product change, with its own tests; the spike's workaround is named only to say
+how the spike got past it. Evidence is in this folder's README and scripts. Fixed so far: 12, but for a recursion's
+step.
 
 ## Wrong answers
 
@@ -80,13 +81,25 @@ is named only to say how the spike got past it. Evidence is in this folder's REA
     - `erf` costs about 5,500 characters a call, which Snowflake pays for in compiling.
     - Spike 5's fastest SQL needs it first: the function and its derivative both read each Newton step's
       exponentials (README, "How fast DuckDB can go").
-    - *Fix:* the design "compute a value once per row" below.
+    - *Fixed* outside a recursion's step by step 1 of `docs/designs/2026-12-21-compute-once-per-row.md`; step 3 is
+      the recursion's.
 13. **A once-used let inside a recursive step is recomputed every round.** The Hull-White tree's first form took 38 s.
 14. **DuckDB misjudges sizes lite leaves it to guess.** These are not DuckDB bugs, but lite's SQL meets them.
     - It estimates `UNNEST(range(...))` at one row. Lookups that shared a calendar-name key were joined to each other
       first, filling 26 GB of temporary space. One integer key per lookup fixed it.
     - It cannot size a common table expression. Spike 5 joined 8 million discount factors to 2.3 million quotes on
       the quote set alone, making 184 million rows twice. Storing the lets as tables fixed it.
+16. **Snowflake compiles a formula at its written-out size, however short its SQL.** It writes a subquery's columns back
+    into what reads them, through every level (`EXPLAIN` shows one expression again and again).
+    - *Measured (2026-12-22):* an option book of 852,623 characters took 39 s to compile and 0.3 s to run; the same
+      book with each value computed once, 11,404 characters, took 32 s and 0.4 s. A Monte Carlo Asian option of 7,762
+      characters took 340 s to compile.
+    - *What makes it so large:* mostly lite's own checks (a division by zero, a root's and a log's domain). Each reads
+      its operand a second time, one inside the other. Without them the option book compiles in 2.4 s.
+    - *Fix:* one `UNPIVOT` of a constant beside a level's columns, which Snowflake does not write back through. The book
+      compiles in 0.35 s and the Asian option in 0.6 s, checks kept, answers the same (`../snowflake-compile.md`). Not
+      built yet: it needs its design.
+    - *Not fixed by it:* spike 5's bootstrap, still over 90 s. That one waits for "stored lets" below.
 
 ## To check
 
