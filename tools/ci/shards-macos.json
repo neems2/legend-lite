@@ -29,13 +29,13 @@
   },
   {
    "key": "shard-02",
-   "title": "shard-02: checks 130, datacube 111, ui 6, pct_duckdb 1",
+   "title": "shard-02: checks 132, datacube 111, ui 6, pct_duckdb 1",
    "stage": "early",
    "noc": false,
    "est_s": 182,
    "waits_for": [],
    "lanes": {
-    "checks": 130,
+    "checks": 132,
     "datacube": 111,
     "ui": 6,
     "pct_duckdb": 1
@@ -242,9 +242,11 @@
     "//projects:legal-netting_test",
     "//projects:limit-core_test",
     "//projects:margin-calc_test",
+    "//projects:market-data_test",
     "//projects:ops-control_test",
     "//projects:pnl-attribution_test",
     "//projects:position-keeping_test",
+    "//projects:pricing_test",
     "//projects:product-core_test",
     "//projects:regulatory-extract_test",
     "//projects:risk-core_test",
@@ -266,7 +268,6 @@
     "//spec:update_ratchets_test",
     "//tools/bump:bump_test",
     "//tools/ci:stage_wait_test",
-    "//tools/deps:adbc_closure_test",
     "//tools/deps:core_closure_test",
     "//tools/deps:core_layering_test",
     "//tools/deps:core_tests_reach_no_test_machinery_test",
@@ -285,7 +286,8 @@
     "//tools/iq-oracle:tools_build_test",
     "//tools/js:lock_matches_package_json_test",
     "//tools/neo4j-oracle:tools_build_test",
-    "//warehouse:update_reachability_metadata_test"
+    "//warehouse:update_reachability_metadata_test",
+    "//tools/deps:adbc_closure_test"
    ]
   },
   {
@@ -457,13 +459,13 @@
   },
   {
    "key": "shard-06",
-   "title": "shard-06: core 40, pct_channel_b 4, sdlc 4, pct_duckdb 2, edge_net 1, parser_equivalence 1",
+   "title": "shard-06: core 42, pct_channel_b 4, sdlc 4, pct_duckdb 2, edge_net 1, parser_equivalence 1",
    "stage": "early",
    "noc": true,
    "est_s": 156,
    "waits_for": [],
    "lanes": {
-    "core": 40,
+    "core": 42,
     "pct_channel_b": 4,
     "sdlc": 4,
     "pct_duckdb": 2,
@@ -484,6 +486,8 @@
     "//core:core_tests_testdatagen",
     "//core:core_tests_testing",
     "//core:data_loads_postgres_test",
+    "//core:history_loads_postgres_test",
+    "//core:history_loads_test",
     "//core:instance_extreme_postgres_test",
     "//core:is_numeric_probe_test",
     "//core:keyed_expansion_conformance_test",
@@ -673,7 +677,6 @@
     "//core:core_tests_model",
     "//core:core_tests_protocol",
     "//core:cypher_parity_postgres_test",
-    "//core:postgres_adbc_test",
     "//core:postgres_arm_test",
     "//core:server_pool_postgres_test",
     "//pct:pct_channel_b_essential",
@@ -683,7 +686,8 @@
     "//pct:pct_h2_essential",
     "//pct:pct_h2_grammar",
     "//pct:pct_h2_standard",
-    "//test-runner:runner_tests_root"
+    "//test-runner:runner_tests_root",
+    "//core:postgres_adbc_test"
    ]
   },
   {
@@ -1135,7 +1139,6 @@
    "lane": "warehouse",
    "noc": false,
    "targets": [
-    "//adbc:adbc_test",
     "//duckdb:duckdb_test",
     "//python:bindings_test",
     "//python:edge_test",
@@ -1154,7 +1157,8 @@
     "//warehouse:postgres_live_native",
     "//warehouse:sqlapi_wasm_build_test",
     "//warehouse:tests",
-    "//warehouse:tests_native"
+    "//warehouse:tests_native",
+    "//adbc:adbc_test"
    ],
    "est_s": null,
    "waits_for": [
@@ -1301,11 +1305,13 @@
    "//projects:limit-core_test",
    "//projects:liquidity-view_test",
    "//projects:margin-calc_test",
+   "//projects:market-data_test",
    "//projects:ops-control_test",
    "//projects:order-core_test",
    "//projects:order-execution_test",
    "//projects:pnl-attribution_test",
    "//projects:position-keeping_test",
+   "//projects:pricing_test",
    "//projects:product-catalogue_test",
    "//projects:product-core_test",
    "//projects:product-pricing_test",
@@ -1448,6 +1454,8 @@
    "//core:cypher_parity_test",
    "//core:data_loads_postgres_test",
    "//core:deephaven_messages_test",
+   "//core:history_loads_postgres_test",
+   "//core:history_loads_test",
    "//core:instance_extreme_postgres_test",
    "//core:iq_parity_postgres_test",
    "//core:iq_parity_test",
@@ -1946,6 +1954,8 @@
   "//core:arrow_scorecard_test",
   "//core:core_tests_deephaven",
   "//core:deephaven_messages_test",
+  "//core:history_loads_postgres_test",
+  "//core:history_loads_test",
   "//core:postgres_adbc_test",
   "//core:ts_ewma_forms_postgres_test",
   "//core:ts_ewma_forms_test",
@@ -1963,6 +1973,8 @@
   "//engine-client:deephaven_rows_test",
   "//engine-client:deephaven_session_test",
   "//engine-client:duckdb_live_test",
+  "//projects:market-data_test",
+  "//projects:pricing_test",
   "//python:ruff_test",
   "//python:ty_test",
   "//query-store:context_test",
