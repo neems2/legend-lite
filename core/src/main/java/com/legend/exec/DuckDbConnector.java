@@ -157,19 +157,20 @@ final class DuckDbConnector implements DatabaseConnector {
         return AdbcDatabases.driver("DuckDB", path, DuckDbRoute.ENTRY_POINT);
     }
 
-    /** A Linux machine's chip as Java names it, and as DuckDB's library's name does. */
-    private static final java.util.Map<String, String> LINUX_CHIPS = java.util.Map.of("aarch64", "arm64",
+    /** A chip as Java names it, and as DuckDB's library's name does. */
+    private static final java.util.Map<String, String> CHIPS = java.util.Map.of("aarch64", "arm64",
             "arm64", "arm64", "amd64", "amd64", "x86_64", "amd64");
 
     /** The name DuckDB's JDBC jar gives its library on this platform (//duckdb:library's file). */
     private static String libraryName() {
         String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
         String arch = System.getProperty("os.arch", "").toLowerCase(java.util.Locale.ROOT);
-        if (os.contains("mac")) {
-            return "libduckdb_java.so_osx_universal";
+        if (os.contains("mac") && "arm64".equals(CHIPS.get(arch))) {
+            // DuckDB's jar carries none for Intel macOS
+            return "libduckdb_java.so_macos_arm64";
         }
         if (os.contains("linux")) {
-            String chip = LINUX_CHIPS.get(arch);
+            String chip = CHIPS.get(arch);
             if (chip != null) {
                 return "libduckdb_java.so_linux_" + chip;
             }
