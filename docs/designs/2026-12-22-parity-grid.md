@@ -56,8 +56,10 @@ One list a lane, one session a lane. A lane takes its next group from its list a
 | 4. How a class is mapped | the 11 wrong answers above, joins with a written type and `array_to_string` (16), then the grid's rows | 27 | the normalizer's relational half, `resolver` |
 | 5. Functions and values | the 57 wrong answers, and 47 refusals in small groups | 104 | `builtin`, `lowering`, `sql` |
 
-Lanes 1 and 2 share no code with the open pull requests and can start at once. Lanes 3 and 4 change what PR #426 and the
-two parked branches change, so they start when those have landed.
+Lanes 1 and 2 share one file with the open pull requests (`TestKinds.java`, with #433 and #438) and can start at once.
+Lanes 3 and 4 change what PR #426 and the two parked branches (`claude/class-read-from-its-own-main-mapping`,
+`claude/a-set-that-extends-another`) change, so they start when those have landed. Lane 5 needs a third session, not a
+wait.
 
 ## First, so that lanes do not collide
 
