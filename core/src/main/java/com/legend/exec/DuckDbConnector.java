@@ -118,9 +118,31 @@ final class DuckDbConnector implements DatabaseConnector {
         return AdbcDatabases.opened(driver(), options(settings));
     }
 
-    /** {@code settings}, and every type of a column kept what it is ({@link DuckDbRoute#LOSSLESS}). */
+    /**
+     * The settings every DuckDB database lite opens carries before its opener's, which name none of them: the same two
+     * as the binding's ({@code com.legend.duckdb.DuckDatabase.FIXED_SETTINGS}) and Python's host's
+     * ({@code legend_lite._planned.FIXED_SETTINGS}), ruled by the user on 2026-12-20 (docs/designs/2026-12-20-duckdb-2.md).
+     * A new file is written as DuckDB 1.5.6 wrote one ({@code storage_compatibility_version} {@code v0.10.2}), which a
+     * DuckDB 1 still opens; and DuckDB 2.0.1's {@code projection_pullup} optimizer is off, which loses rows of a query
+     * lite writes (the Cypher lanes'). DuckDB's ADBC driver hands each database option but its {@code path} to
+     * {@code duckdb_set_config}, as the binding sets them, so both are the database's from its opening (merged from
+     * {@code main} into the ADBC route, 2026-12-22).
+     */
+    static final java.util.Map<String, String> FIXED_SETTINGS = java.util.Map.of(
+            "storage_compatibility_version", "v0.10.2",
+            "disabled_optimizers", "projection_pullup");
+
+    /** The database's fixed settings ({@link #FIXED_SETTINGS}), {@code settings}, and every type of a column kept what
+     *  it is ({@link DuckDbRoute#LOSSLESS}). */
     private static java.util.Map<String, String> options(java.util.Map<String, String> settings) {
-        java.util.Map<String, String> options = new java.util.LinkedHashMap<>(settings);
+        for (String name : FIXED_SETTINGS.keySet()) {
+            if (settings.containsKey(name)) {
+                throw new IllegalArgumentException("the setting " + name + " is every DuckDB database's"
+                        + " (DuckDbConnector.FIXED_SETTINGS): an opener names none of them");
+            }
+        }
+        java.util.Map<String, String> options = new java.util.LinkedHashMap<>(FIXED_SETTINGS);
+        options.putAll(settings);
         options.put(DuckDbRoute.LOSSLESS, "true");
         return options;
     }

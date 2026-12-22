@@ -223,6 +223,45 @@ class KeptDuckDbFilesTest {
         assertFalse(Files.exists(missing), "a read makes no file (it did when a read opened the file read-write)");
     }
 
+    /** The smallest query DuckDB 2.0.1's {@code projection_pullup} answers wrongly (main's
+     *  {@code DuckRoundTripTest.PULLUP_LOSES_ROWS}): with it off, one row, {@code c}; with it on, none. */
+    private static final String PULLUP_LOSES_ROWS = "WITH n_a(id, p_name) AS (VALUES (1::BIGINT, 'a'), (2, 'b'),"
+            + " (3, 'c')), r_t(id, src_id, dst_id) AS (VALUES (10::BIGINT, 1::BIGINT, 2::BIGINT), (11, 2, 3))"
+            + " SELECT t16.name FROM (SELECT CASE WHEN t8.id IS NOT NULL THEN concat('E', CAST(t8.id AS VARCHAR))"
+            + " ELSE NULL END AS e1, CASE WHEN t8.to_id IS NOT NULL THEN concat('A', CAST(t8.to_id AS VARCHAR)) ELSE"
+            + " NULL END AS n1 FROM n_a AS t5 LEFT OUTER JOIN (SELECT t6.id AS id, t6.src_id AS src_id, t6.dst_id AS"
+            + " dst_id, t7.id AS to_id FROM r_t AS t6 LEFT OUTER JOIN n_a AS t7 ON t6.dst_id = t7.id) AS t8 ON"
+            + " t8.src_id = t5.id WHERE EXISTS (SELECT * FROM n_a AS t9 WHERE t8.dst_id = t9.id)) AS t10 JOIN (SELECT"
+            + " CASE WHEN t11.id IS NOT NULL THEN concat('A', CAST(t11.id AS VARCHAR)) ELSE NULL END AS n2, CASE WHEN"
+            + " t14.id IS NOT NULL THEN concat('E', CAST(t14.id AS VARCHAR)) ELSE NULL END AS e2, t14.to_p_name AS"
+            + " name FROM n_a AS t11 LEFT OUTER JOIN (SELECT t12.id AS id, t12.src_id AS src_id, t12.dst_id AS dst_id,"
+            + " t13.p_name AS to_p_name FROM r_t AS t12 LEFT OUTER JOIN n_a AS t13 ON t12.dst_id = t13.id) AS t14 ON"
+            + " t14.src_id = t11.id WHERE EXISTS (SELECT * FROM n_a AS t15 WHERE t14.dst_id = t15.id)) AS t16 ON"
+            + " (t10.n1 IS NOT DISTINCT FROM t16.n2) WHERE (t10.e1 IS DISTINCT FROM t16.e2)";
+
+    /** Every DuckDB database the ADBC route opens, a kept file's and one in memory, carries DuckDB 2's two fixed
+     *  settings from its opening ({@code DuckDbConnector.FIXED_SETTINGS}, merged from main 2026-12-22): its new files in
+     *  DuckDB 1.5.6's format, and {@code projection_pullup} off, so the query it loses rows of answers whole; and an
+     *  opener that names either is refused by name. */
+    @Test
+    void everyDatabaseOpensWithDuckDbTwosFixedSettings() throws Exception {
+        Path f = file("settings.duckdb");
+        try (Sessions.Session s = reading(f)) {
+            assertEquals(List.of(List.of("projection_pullup")),
+                    on(s).texts("SELECT current_setting('disabled_optimizers')"));
+            assertEquals(List.of(List.of("v0.10.2")),
+                    on(s).texts("SELECT current_setting('storage_compatibility_version')"));
+            assertEquals(List.of(List.of("c")), on(s).texts(PULLUP_LOSES_ROWS));
+        }
+        try (com.legend.adbc.AdbcDatabase db = DuckDbTestSessions.memory(java.util.Map.of());
+                com.legend.adbc.AdbcConnection c = db.connect()) {
+            assertEquals(List.of(List.of("c")), DuckDbTestSessions.run(c, PULLUP_LOSES_ROWS));
+        }
+        IllegalArgumentException named = assertThrows(IllegalArgumentException.class,
+                () -> DuckDbTestSessions.memory(java.util.Map.of("disabled_optimizers", "")).close());
+        assertTrue(named.getMessage().contains("FIXED_SETTINGS"), named.getMessage());
+    }
+
     /** Overlapping short reads on one file each answer, the file held throughout. HOMEWORK.md 15 (c) saw about 1 to 5
      *  in 100 refused through the server when the file was opened once a request; the driver alone never refused
      *  (probes/AttachRace.java), so this asks the keeper's own counting under overlap, not that refusal. */
