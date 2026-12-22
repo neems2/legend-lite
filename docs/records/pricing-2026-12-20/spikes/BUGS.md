@@ -97,9 +97,19 @@ step.
     - *What makes it so large:* mostly lite's own checks (a division by zero, a root's and a log's domain). Each reads
       its operand a second time, one inside the other. Without them the option book compiles in 2.4 s.
     - *Fix:* one `UNPIVOT` of a constant beside a level's columns, which Snowflake does not write back through. The book
-      compiles in 0.35 s and the Asian option in 0.6 s, checks kept, answers the same (`../snowflake-compile.md`). Not
-      built yet: it needs its design.
-    - *Not fixed by it:* spike 5's bootstrap, still over 90 s. That one waits for "stored lets" below.
+      compiles in 0.35 s and the Asian option in 0.6 s, checks kept, answers the same (`../snowflake-compile.md`).
+      Built in #429.
+    - *Not fixed by it:* the joins (17) and the curves (18).
+17. **Snowflake multiplies two tables when a join's key is worked out from both.** The payment date's lookup (a business
+    day from one table plus a lag from another) made it join two calendars first, 500 million rows. With 11 legs in the
+    book it picked a better order by itself; with 63 it did not, in six of the seven rates, options and risk statements.
+    - *Fix, by hand:* the key made a plain column of a level Snowflake cannot see through. All seven statements then
+      run in 0.5 to 2.0 s, and 100,002 swaps in 11 s (`../snowflake-by-hand.md`). Not built.
+18. **Inside a recursion, Snowflake writes a shared part out again at every read.** Spike 5's bootstrap comes to 107
+    million characters and does not compile. Its quote deltas have no recursion, but square a matrix again and again,
+    seven parts deep, most reading the ones before twice: 357 million.
+    - *Fix, by hand:* both written with folds, in one statement each, with nothing stored: 12 to 23 s of compiling and
+      1 to 2 s of running (`../snowflake-by-hand.md`). That is a change to the Pure program, not to lite.
 
 ## To check
 

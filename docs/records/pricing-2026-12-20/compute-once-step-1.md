@@ -29,10 +29,14 @@ there.
   still running when it was stopped at 347 s. The cause was not looked into.
 - **The other spikes** (trees, linear rates, options with `erf`, exact deltas) are written the same to the byte: their
   columns were made by hand. The curve bootstrap is 5% shorter, its recursion's step untouched.
-- **The curve bootstrap** finishes compiling on Snowflake in neither form (stopped at 90 s; the spikes saw 735 s).
+- **The curve bootstrap** finishes compiling on Snowflake in neither form (stopped at 90 s; the spikes saw 735 s). It
+  needs another program there: `snowflake-by-hand.md`.
 - **Random programs** of nested lets, functions, CASEs, raises, filters, groups, windows and joins, off and on: 450 on
   DuckDB, Postgres, H2 and SQLite, and 100 on each of Snowflake, Databricks and BigQuery. No answer differed, and none
   that answered raised. Databricks and BigQuery refused nine as lite wrote them before (a subquery reading an outer
   column; a group key's copy not taken for the key) and answer them now.
+- **A second set, other seeds:** 1,150 more on DuckDB, 375 on Postgres, 450 each on H2 and SQLite. No answer differed.
+  One program on H2 raises where it answered before: an AND whose first part raises, the case the design names. SQLite
+  answers two that were too long for it before.
 - **The time series tests:** 679 statements planned for each of Snowflake, Databricks and BigQuery, off and on, none
   run: none changes.

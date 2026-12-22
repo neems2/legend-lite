@@ -14,8 +14,9 @@ compile and then 1s to run query. Can we look at some of the tips and tricks we 
 
   One row in, one row out. The real columns pass beside it and are not touched. No setting, no stored table, no change
   of type. If Snowflake one day sees through it, the answers stay and only the speed goes.
-- **It is not built.** It is a new mechanism, so it needs its design first. The numbers here come from lite's own SQL,
+- **It is built in #429**, with the rule at the end of this page. The numbers here are from before that: lite's own SQL,
   rewritten by a script.
+- **The joins and the curves needed more than this:** `snowflake-by-hand.md`.
 
 ## What it is worth
 
@@ -34,7 +35,7 @@ Compile time on Snowflake, best of two or three. The answers are the same and ev
 
 The Asian option's long form never finished on Snowflake, so its answer is compared with DuckDB's: the same to 14
 digits. The rates statements do not finish running there in either form, for a join that has nothing to do with
-compiling (`spikes/README.md`).
+compiling (`snowflake-by-hand.md`).
 
 | Time series: the gallery's 215 statements, as main writes them today | Today | With the `UNPIVOT` |
 |---|---|---|
@@ -98,15 +99,16 @@ table (#240) and turned `FLATTEN` down, because every value goes through a `VARI
 |---|---|
 | Make a check once, or leave it out (#250, #264, #289) | Lite's checks are most of the size. With every check out the European option compiles in 1.65 s, the option book in 2.4 s and the Asian in 38.5 s. The `UNPIVOT` does better and keeps them |
 | Write a shared value as a CTE read twice (#250) | Works, but reads the rows twice |
-| Store a level as a table (#240, parked) | Not needed for formulas. The curve bootstrap still wants it |
-| Write a loop as a recursion | The curve bootstrap's Newton loop: step 3 of the compute-once design |
+| Store a level as a table (#240, parked) | Not needed, for the formulas or for the curves (`snowflake-by-hand.md`) |
+| Write a loop as a recursion | The reverse for the curves: a recursion writes out again what it reads, and a fold does not (`snowflake-by-hand.md`) |
 | The answer's filter on plain columns (#285), declared keys (#291) | Do not arise in the formulas |
 
-## The rule this points to
+## The rule, as #429 builds it
 
-On Snowflake alone, in its dialect: a level with a column of 60 nodes or more, written out, that the level above reads
-more than once is written with the `UNPIVOT`, holding only the columns that are read. Limits of 20, 60, 150 and 400
-nodes were tried on the gallery: 20 and 60 did best, and 60 writes fewer of them.
+On Snowflake alone, in its dialect. In a statement whose levels add 300 nodes or more by being written into their
+readers, each level that adds 100 or more is written with the `UNPIVOT`, holding only the columns that are read. Over the
+gallery that is 61 statements of 215, and their compiling goes from 48.2 to 23.3 s. The first limit tried here, a column
+of 60 nodes read more than once, changed 102 statements for about the same gain.
 
 ## How it was measured
 
