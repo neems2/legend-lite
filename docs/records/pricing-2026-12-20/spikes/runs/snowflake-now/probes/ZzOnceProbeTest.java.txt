@@ -1,0 +1,97 @@
+package com.legend.lowering;
+
+import com.legend.Compiler;
+import com.legend.compiler.element.ModelContext;
+import com.legend.exec.Sessions;
+import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.testbackend.Fixture;
+import com.legend.testbackend.TestBackend;
+import com.legend.testbackend.TestBackends;
+import com.legend.testcases.SqlIslandCases;
+import com.legend.testing.Lean;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+
+/** PROBE, never committed. */
+class ZzOnceProbeTest {
+    @Test
+    void probe() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("probe.file") != null);
+        String text = Files.readString(Path.of(System.getProperty("probe.file")));
+        String[] parts = text.split("(?m)^====.*$");
+        for (String lane : System.getProperty("probe.lanes", "DuckDB").split(",")) {
+            TestBackend b = TestBackends.of(DatabaseType.valueOf(lane));
+            String model = SqlIslandCases.model(b.connectionBody()) + parts[0];
+            ModelContext ctx = Compiler.compileModel(model);
+            try (Sessions.Session session = java.util.Set.of("Snowflake", "Databricks", "BigQuery").contains(lane) ? b.openWorkspaceSession() : b.openSession(); Fixture s = Fixture.on(session, DatabaseType.valueOf(lane))) {
+                // probe: the session the dialect's spellings assume
+                if (lane.equals("MySQL") || lane.equals("MariaDB")) {
+                    for (String setting : b.dialect().sessionSetup()) {
+                        s.execute(setting);
+                    }
+                }
+                String table = SqlIslandCases.table(b).replaceFirst(";\\s*$", "");
+                s.execute(lane.equals("Trino") ? table.replaceFirst(", PRIMARY KEY\\([^)]*\\)", "") : table);
+                String table2 = System.getProperty("probe.rows") == null ? SqlIslandCases.ROWS : Files.readString(Path.of(System.getProperty("probe.rows"))).trim();
+                s.execute("INSERT INTO EMP VALUES " + (lane.equals("SQLite") ? table2.replace("DATE '", "'") : table2));
+                for (int i = 1; i < parts.length; i++) {
+                    String q = parts[i].trim();
+                    System.out.println("#### " + lane + " " + i + ": " + q);
+                    if (q.startsWith("SQL:")) {
+                        long q0 = System.nanoTime();
+                        try (Fixture.Read rs = s.read(q.substring(4))) {
+                            System.out.println("-- raw " + q.length() + " chars in " + (System.nanoTime() - q0) / 1000000 + " ms");
+                            int n = rs.columns().size();
+                            while (rs.next()) {
+                                StringBuilder row = new StringBuilder();
+                                for (int c = 1; c <= n; c++) {
+                                    row.append(rs.value(c)).append(c < n ? " | " : "");
+                                }
+                                System.out.println(row);
+                            }
+                        } catch (Throwable t) {
+                            System.out.println("RUN: " + String.valueOf(t).lines().findFirst().orElse(""));
+                        }
+                        continue;
+                    }
+                    String[] rows = new String[2];
+                    for (int on = Boolean.getBoolean("probe.onlyOn") ? 1 : 0; on < 2; on++) {
+                        System.setProperty("once.off", on == 0 ? "true" : "false");
+                        try {
+                            String sql = "";
+                            long best = Long.MAX_VALUE;
+                            for (int k = 0; k < 2; k++) {
+                                long t0 = System.nanoTime();
+                                sql = Compiler.query(ctx, q).executionPlan(SqlIslandCases.RUNTIME).answerSql().statement();
+                                best = Math.min(best, System.nanoTime() - t0);
+                            }
+                            System.out.println("-- " + (on == 0 ? "off" : "on") + ": planned in " + best / 100000 / 10.0 + " ms, " + sql.length() + " chars");
+                            if ((on == 1 || Boolean.getBoolean("probe.both")) && !Boolean.getBoolean("probe.quiet")) {
+                                System.out.println(sql);
+                            }
+                        } catch (Throwable t) {
+                            System.out.println("-- PLAN: " + String.valueOf(t).lines().findFirst().orElse(""));
+                        }
+                        long r0 = System.nanoTime();
+                        try {
+                            rows[on] = String.valueOf(Lean.run(model, q, SqlIslandCases.RUNTIME, session).rows());
+                        } catch (Throwable t) {
+                            rows[on] = "RUN: " + String.valueOf(t).lines().findFirst().orElse("");
+                        }
+                        System.out.println("-- ran in " + (System.nanoTime() - r0) / 1000000 + " ms");
+                    }
+                    System.out.println((rows[0] == null || rows[0].equals(rows[1]) ? "SAME " : "DIFFERENT off: " + rows[0] + "\n          on: ") + rows[1]);
+                }
+            }
+        }
+    }
+
+    /** Channel A's queries planned for Snowflake: which put a level apart, and what the rule says of the others. */
+    @Test
+    void lean() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("probe.lean") != null);
+        com.legend.leansql.LeanSqlBaseline.measure(java.util.Map.of("channel_a", Path.of(System.getProperty("probe.lean"))),
+                type -> type == DatabaseType.Snowflake);
+    }
+}

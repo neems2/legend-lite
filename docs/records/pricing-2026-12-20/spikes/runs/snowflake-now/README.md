@@ -11,3 +11,5 @@ in them are the session's own.
 - `lists.py`, `lists.sh`, `lists/`: programs over every kind of list, before and after #444, on Snowflake and BigQuery.
 - `sf_rec.py`: what a recursion's step may do with its own rows. `sf_put_file.py`: the American put as a fold (`sql/american-put-by-hand.sql`).
 - `sf_variant_null.py`, `sf_short.py`, `sf_zip.py`: NULLs in a stored list, short lists, and `ARRAYS_ZIP` as a wrapping.
+- `probes/`: the throwaway tests that had lite write the SQL (`ZzOnceSpikeTest` plans a folder of Pure programs for one
+  database; `ZzOnceFuzzTest` the random programs behind #423 and #429). They compile against `main` as of #429.

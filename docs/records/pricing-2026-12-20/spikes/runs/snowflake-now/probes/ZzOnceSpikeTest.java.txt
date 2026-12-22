@@ -1,0 +1,367 @@
+package com.legend.integration;
+
+import com.legend.Compiler;
+import com.legend.exec.Sessions;
+import com.legend.executionplan.ExecutionPlan;
+import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.testbackend.Fixture;
+import com.legend.testbackend.TestBackend;
+import com.legend.testbackend.TestBackends;
+import com.legend.testcases.PlanCases;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** PROBE, never committed: the pricing spikes' queries with the once-per-row rule off and on. */
+class ZzOnceSpikeTest {
+
+    record Spike(String name, String model, java.util.concurrent.Callable<String> query) {
+    }
+
+    static List<Spike> spikes(String body) throws Exception {
+        String lrKnots = PricingSpikeLrTest.firstKnots;
+        String tree = PricingSpikeTargetsTest.runtime(PricingSpikeTargetsTest.field(PricingSpikeTreeTest.class, "STORE"), body);
+        String hw = PricingSpikeTargetsTest.runtime(PricingSpikeTargetsTest.field(PricingSpikeHwTest.class, "STORE"), body);
+        String mc = PricingSpikeTargetsTest.runtime(PricingSpikeTargetsTest.field(PricingSpikeMcTest.class, "MODEL"), body);
+        String lr = PricingSpikeTargetsTest.runtime(PricingSpikeLrTest.STORE, body);
+        String opt = PricingSpikeOptTest.model(body);
+        String curve = PricingSpikeCurveTest.model(body);
+        int paths = Integer.getInteger("spike.paths", 100000);
+        List<Spike> out = new ArrayList<>();
+        out.add(new Spike("tree CRR 100", tree, () -> PricingSpikeTreeTest.crr(100, false)));
+        out.add(new Spike("tree CRR 100 counted", tree, () -> PricingSpikeTreeTest.crr(100, true)));
+        out.add(new Spike("tree Hull-White 60", hw, () -> PricingSpikeHwTest.hw(60)));
+        out.add(new Spike("tree Hull-White 60 fast", hw, () -> PricingSpikeHwTest.hwFast(60)));
+        out.add(new Spike("MC european function", mc, () -> PricingSpikeMcTest.european(paths, false)));
+        out.add(new Spike("MC european columns", mc, () -> PricingSpikeMcTest.european(paths, true)));
+        out.add(new Spike("MC asian function", mc, () -> PricingSpikeMcTest.asian(paths, false)));
+        out.add(new Spike("MC asian columns", mc, () -> PricingSpikeMcTest.asian(paths, true)));
+        out.add(new Spike("rates coupons", lr, () -> knots(lrKnots, PricingSpikeLrTest::couponsQuery)));
+        out.add(new Spike("rates NPVs", lr, () -> knots(lrKnots, PricingSpikeLrTest::npvQuery)));
+        out.add(new Spike("risk scenarios", lr, () -> knots(lrKnots, PricingSpikeLrTest::riskQuery)));
+        out.add(new Spike("risk exact deltas", lr, () -> knots(lrKnots, PricingSpikeLrTest::deltaQuery)));
+        out.add(new Spike("options FX", opt, () -> knots(lrKnots, PricingSpikeOptTest::npvQuery)));
+        out.add(new Spike("options caplets", opt, () -> knots(lrKnots, PricingSpikeOptTest::capletQuery)));
+        out.add(new Spike("options swaptions", opt, () -> knots(lrKnots, PricingSpikeOptTest::swaptionQuery)));
+        out.add(new Spike("curves bootstrap", curve, () -> knots(PricingSpikeCurveTest.FIRST_KNOTS, PricingSpikeCurveTest::bootQuery)));
+        out.add(new Spike("curves quote deltas", curve, () -> knots(PricingSpikeCurveTest.FIRST_KNOTS, PricingSpikeCurveTest::qdeltaQuery)));
+        return out;
+    }
+
+    static String knots(String first, java.util.concurrent.Callable<String> q) throws Exception {
+        String was = PricingSpikeLrTest.firstKnots;
+        PricingSpikeLrTest.firstKnots = first;
+        try {
+            return q.call();
+        } finally {
+            PricingSpikeLrTest.firstKnots = was;
+        }
+    }
+
+    @Test
+    void count() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("spike.count") != null);
+        for (String lane : System.getProperty("spike.count").split(",")) {
+            TestBackend b = TestBackends.of(DatabaseType.valueOf(lane));
+            for (Spike s : spikes(b.connectionBody())) {
+                String[] sql = new String[2];
+                String[] why = new String[2];
+                long[] ms = new long[2];
+                for (int k = 0; k < 2; k++) {
+                    System.setProperty("once.off", k == 0 ? "true" : "false");
+                    long t0 = System.nanoTime();
+                    try {
+                        sql[k] = statements(Compiler.query(Compiler.compileModel(s.model()), s.query().call()).executionPlan("e::RT"));
+                    } catch (Throwable t) {
+                        why[k] = t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage()).lines().findFirst().orElse("");
+                    }
+                    ms[k] = (System.nanoTime() - t0) / 1000000;
+                }
+                String what = sql[0] == null || sql[1] == null ? "REFUSED " + why[0] + (java.util.Objects.equals(why[0], why[1]) ? "" : " / " + why[1])
+                        : sql[0].equals(sql[1]) ? "same, " + sql[0].length() + " chars"
+                        : "CHANGED " + sql[0].length() + " -> " + sql[1].length() + " chars; planned in " + ms[0] + " -> " + ms[1] + " ms";
+                System.out.println("COUNT " + lane + " | " + s.name() + " | " + (what.length() > 260 ? what.substring(0, 260) : what));
+            }
+        }
+    }
+
+    private static String horner(String var, String... c) {
+        String acc = c[0];
+        for (int k = 1; k < c.length; k++) {
+            acc = "((" + acc + " * $" + var + ") + " + c[k] + ")";
+        }
+        return acc;
+    }
+
+    /** A book of European options priced as a quant writes it: functions of functions, a let for each working value
+     *  (Black-Scholes, West's cumulative normal), the price and four Greeks. */
+    static String optionFunctions() {
+        String num = horner("a", "0.0352624965998911", "0.700383064443688", "6.37396220353165", "33.912866078383",
+                "112.079291497871", "221.213596169931", "220.206867912376");
+        String den = horner("a", "0.0883883476483184", "1.75566716318264", "16.064177579207", "86.7807322029461",
+                "296.564248779674", "637.333633378831", "793.826512519948", "440.413735824752");
+        String args = "s: Float[1], k: Float[1], v: Float[1], t: Float[1], r: Float[1], q: Float[1], cp: Float[1]";
+        String lets = "  let sd = $v * sqrt($t);\n"
+                + "  let d1 = (log($s / $k) + ((($r - $q) + (0.5 * ($v * $v))) * $t)) / $sd;\n"
+                + "  let d2 = $d1 - $sd;\n";
+        return "###Pure\n"
+                + "function e::npdf(x: Float[1]): Float[1]\n{\n  exp(0.0 - (($x * $x) / 2.0)) / 2.5066282746310002;\n}\n"
+                + "function e::cnd(x: Float[1]): Float[1]\n{\n  let a = abs($x);\n  let e = exp(0.0 - (($a * $a) / 2.0));\n"
+                + "  let c = if($a < 7.07106781186547, |($e * " + num + ") / " + den + ",\n"
+                + "    |$e / (($a + (1.0 / ($a + (2.0 / ($a + (3.0 / ($a + (4.0 / ($a + 0.65)))))))) * 2.506628274631)));\n"
+                + "  if($x <= 0.0, |$c, |1.0 - $c);\n}\n"
+                + "function e::price(" + args + "): Float[1]\n{\n" + lets
+                + "  $cp * ((($s * exp(0.0 - ($q * $t))) * e::cnd($cp * $d1)) - (($k * exp(0.0 - ($r * $t))) * e::cnd($cp * $d2)));\n}\n"
+                + "function e::delta(" + args + "): Float[1]\n{\n" + lets
+                + "  $cp * (exp(0.0 - ($q * $t)) * e::cnd($cp * $d1));\n}\n"
+                + "function e::gamma(" + args + "): Float[1]\n{\n" + lets
+                + "  (exp(0.0 - ($q * $t)) * e::npdf($d1)) / ($s * $sd);\n}\n"
+                + "function e::vega(" + args + "): Float[1]\n{\n" + lets
+                + "  (($s * exp(0.0 - ($q * $t))) * e::npdf($d1)) * sqrt($t);\n}\n"
+                + "function e::theta(" + args + "): Float[1]\n{\n" + lets
+                + "  ((0.0 - ((($s * exp(0.0 - ($q * $t))) * e::npdf($d1)) * ($v / (2.0 * sqrt($t)))))"
+                + " - ($cp * (($r * ($k * exp(0.0 - ($r * $t)))) * e::cnd($cp * $d2))))"
+                + " + ($cp * (($q * ($s * exp(0.0 - ($q * $t)))) * e::cnd($cp * $d1)));\n}\n";
+    }
+
+    static String optionBook(int n) {
+        String at = "(100.0, $x.k, $x.v, $x.t, 0.05, 0.02, $x.cp)";
+        return String.join("\n",
+                "{|#>{e::DB.one}#->lateral(t|range(0, " + n + ")->flatten(~n))",
+                "  ->project(~[n:x|$x.n->toOne()])",
+                "  ->extend(~[b:x|mod($x.n, 7), k:x|50.0 + mod($x.n, 101)->toFloat(), v:x|0.1 + (mod($x.n, 37)->toFloat() / 100.0),"
+                        + " t:x|0.1 + (mod($x.n, 53)->toFloat() / 10.0), cp:x|if(mod($x.n, 2) == 0, |1.0, |0.0 - 1.0)])",
+                "  ->extend(~[price:x|e::price" + at + ", delta:x|e::delta" + at + ", gamma:x|e::gamma" + at + ", vega:x|e::vega" + at
+                        + ", theta:x|e::theta" + at + "])",
+                "  ->groupBy(~[b], ~[price:x|$x.price:y|$y->plus(), delta:x|$x.delta:y|$y->plus(), gamma:x|$x.gamma:y|$y->plus(),"
+                        + " vega:x|$x.vega:y|$y->plus(), theta:x|$x.theta:y|$y->plus()])",
+                "  ->sort(~b->ascending());}");
+    }
+
+    @Test
+    void dumpAll() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("spike.dumpall") != null);
+        java.nio.file.Path dir = java.nio.file.Path.of(System.getProperty("spike.dumpall"));
+        java.nio.file.Files.createDirectories(dir);
+        DatabaseType type = DatabaseType.valueOf(System.getProperty("spike.dumplane", "Snowflake"));
+        StringBuilder setup = new StringBuilder();
+        for (String d : PricingSpikeLrTest.DDL) {
+            setup.append(PricingSpikeLrTest.ddl(d, type)).append(";\n");
+        }
+        setup.append(java.nio.file.Files.readString(PricingSpikeLrTest.dir().resolve("lr_data.sql")));
+        setup.append("\nINSERT INTO days SELECT ROW_NUMBER() OVER (ORDER BY SEQ4()) - 1 FROM TABLE(GENERATOR(ROWCOUNT => 10000));\n");
+        for (String d : PricingSpikeCurveTest.CURVE_DDL) {
+            setup.append(PricingSpikeLrTest.ddl(d, type)).append(";\n");
+        }
+        setup.append(java.nio.file.Files.readString(PricingSpikeLrTest.dir().resolve("curve_data.sql")));
+        java.nio.file.Files.writeString(dir.resolve("setup.sql"), setup.toString());
+        TestBackend b = TestBackends.of(type);
+        for (Spike s : spikes(b.connectionBody())) {
+            long t0 = System.nanoTime();
+            try {
+                String sql = statements(Compiler.query(Compiler.compileModel(s.model()), s.query().call()).executionPlan("e::RT"));
+                java.nio.file.Files.writeString(dir.resolve(s.name().replace(' ', '-') + ".sql"), sql);
+                System.out.println("DUMPALL " + s.name() + " " + sql.length() + " chars, " + (System.nanoTime() - t0) / 1_000_000 + " ms");
+            } catch (Throwable e) {
+                System.out.println("DUMPALL " + s.name() + " REFUSED " + String.valueOf(e).lines().findFirst().orElse(""));
+            }
+        }
+    }
+
+    /** Plans each Pure program of the folder spike.pure for one database, into spike.pureout. */
+    @Test
+    void dumpPure() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("spike.pure") != null);
+        java.nio.file.Path out = java.nio.file.Path.of(System.getProperty("spike.pureout"));
+        java.nio.file.Files.createDirectories(out);
+        TestBackend b = TestBackends.of(DatabaseType.valueOf(System.getProperty("spike.dumplane", "Snowflake")));
+        List<java.nio.file.Path> files;
+        try (var s = java.nio.file.Files.list(java.nio.file.Path.of(System.getProperty("spike.pure")))) {
+            files = s.filter(p -> p.toString().endsWith(".pure")).sorted().toList();
+        }
+        for (java.nio.file.Path p : files) {
+            String text = java.nio.file.Files.readString(p);
+            String head = text.lines().findFirst().orElseThrow();
+            String store = head.contains("own store") ? java.nio.file.Files.readString(p.resolveSibling("store.txt"))
+                    : head.contains("trees") ? PricingSpikeTargetsTest.field(PricingSpikeHwTest.class, "STORE")
+                    : head.contains("paths") ? PricingSpikeTargetsTest.field(PricingSpikeMcTest.class, "MODEL")
+                    : head.contains("rates") ? PricingSpikeLrTest.STORE : PricingSpikeOptTest.store();
+            String name = p.getFileName().toString().replace(".pure", "");
+            long t0 = System.nanoTime();
+            try {
+                String sql = statements(Compiler.query(Compiler.compileModel(PricingSpikeTargetsTest.runtime(store, b.connectionBody())),
+                        text.substring(head.length()).replace("@CALENDARS@", PricingSpikeLrTest.libCal())
+                                .replace("@CURVES@", PricingSpikeLrTest.libCurve())).executionPlan("e::RT"));
+                java.nio.file.Files.writeString(out.resolve(name + ".sql"), sql);
+                System.out.println("PURE " + name + " " + sql.length() + " chars, " + (System.nanoTime() - t0) / 1_000_000 + " ms");
+            } catch (Throwable e) {
+                System.out.println("PURE " + name + " REFUSED " + String.valueOf(e).lines().limit(2).toList());
+            }
+        }
+    }
+
+    @Test
+    void dump() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("spike.dump") != null);
+        java.nio.file.Path dir = java.nio.file.Path.of(System.getProperty("spike.dump"));
+        java.nio.file.Files.createDirectories(dir);
+        int paths = Integer.getInteger("spike.paths", 100000);
+        for (String lane : System.getProperty("spike.lanes", "Snowflake").split(",")) {
+            TestBackend b = TestBackends.of(DatabaseType.valueOf(lane));
+            List<Spike> all = new ArrayList<>(spikes(b.connectionBody()).stream().filter(s -> s.name().startsWith("MC")).toList());
+            all.add(new Spike("option book", PricingSpikeTargetsTest.runtime(
+                    PricingSpikeTargetsTest.field(PricingSpikeMcTest.class, "MODEL") + optionFunctions(), b.connectionBody()), () -> optionBook(paths)));
+            for (Spike s : all) {
+                for (int k = 0; k < 2; k++) {
+                    System.setProperty("once.off", k == 0 ? "true" : "false");
+                    String sql = statements(Compiler.query(Compiler.compileModel(s.model()), s.query().call()).executionPlan("e::RT"));
+                    java.nio.file.Files.writeString(dir.resolve(lane + "." + s.name().replace(' ', '-') + (k == 0 ? ".off.sql" : ".on.sql")), sql);
+                }
+            }
+            System.out.println("DUMPED " + lane);
+        }
+    }
+
+    static double worst(List<List<Double>> a, List<List<Double>> b) {
+        double w = 0;
+        for (int i = 0; i < a.size(); i++) {
+            for (int c = 0; c < a.get(i).size(); c++) {
+                double x = a.get(i).get(c);
+                double y = b.get(i).get(c);
+                w = Math.max(w, x == y ? 0 : Math.abs(x - y) / Math.max(Math.abs(x), Math.abs(y)));
+            }
+        }
+        return w;
+    }
+
+    static List<List<Double>> read(Fixture f, String sql) {
+        List<List<Double>> out = new ArrayList<>();
+        try (Fixture.Read r = f.read(sql)) {
+            int n = r.columns().size();
+            while (r.next()) {
+                List<Double> row = new ArrayList<>();
+                for (int c = 1; c <= n; c++) {
+                    row.add(((Number) r.value(c)).doubleValue());
+                }
+                out.add(row);
+            }
+        }
+        return out;
+    }
+
+    /** The scaled book's plan on DuckDB, as run: every operator's rows. */
+    @Test
+    void explainBook() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("spike.explain") != null);
+        TestBackend duck = TestBackends.platform();
+        PricingSpikeLrTest.Plans p = PricingSpikeLrTest.plans(duck);
+        try (Sessions.Session c = duck.openSession(); Fixture f = Fixture.on(c, duck.type())) {
+            PricingSpikeLrTest.setUp(f, duck.type());
+            PricingSpikeLrTest.setCurves(f, "LINEAR_ZERO", "FLAT_FWD");
+            PricingSpikeLrTest.book(f, duck.type(), Integer.getInteger("spike.copies", 14286), 1, 0);
+            String sql = p.npv().answerSql().statement();
+            java.nio.file.Files.writeString(java.nio.file.Path.of(System.getProperty("spike.explain") + ".sql"), sql);
+            try (Fixture.Read r = f.read("EXPLAIN (ANALYZE, FORMAT json) " + sql)) {
+                java.nio.file.Files.writeString(java.nio.file.Path.of(System.getProperty("spike.explain")), String.valueOf(r.rows().get(0).get(1)));
+            }
+        }
+    }
+
+    @Test
+    void offAndOn() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("spike.run") != null);
+        DatabaseType type = DatabaseType.valueOf(System.getProperty("spike.run"));
+        int rounds = Integer.getInteger("spike.rounds", 2);
+        String only = System.getProperty("spike.only", "");
+        TestBackend b = TestBackends.of(type);
+        List<Spike> all = new ArrayList<>(spikes(b.connectionBody()).stream().filter(s -> s.name().startsWith("MC")).toList());
+        int paths = Integer.getInteger("spike.paths", 100000);
+        all.add(new Spike("option book", PricingSpikeTargetsTest.runtime(
+                PricingSpikeTargetsTest.field(PricingSpikeMcTest.class, "MODEL") + optionFunctions(), b.connectionBody()), () -> optionBook(paths)));
+        boolean snow = type == DatabaseType.Snowflake;
+        boolean bricks = type == DatabaseType.Databricks;
+        boolean big = type == DatabaseType.BigQuery;
+        String schema = bricks ? "lite_once_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12) : null;
+        try (Sessions.Session session = snow ? b.openWorkspaceSession() : big ? b.openSystemSession() : b.openSession();
+                Fixture f = Fixture.on(session, type)) {
+            try {
+                if (bricks) {
+                    f.execute("CREATE SCHEMA " + schema);
+                    f.execute("USE SCHEMA " + schema);
+                    f.execute("SET use_cached_result = false");
+                }
+                if (snow) {
+                    f.execute("ALTER SESSION SET USE_CACHED_RESULT = FALSE");
+                    f.execute("ALTER SESSION SET QUERY_TAG = 'lite once-per-row check'");
+                    f.execute("ALTER SESSION SET STATEMENT_TIMEOUT_IN_SECONDS = " + Integer.getInteger("spike.limit", 120));
+                }
+                f.execute(big ? "CREATE TEMP TABLE one (x INT64 NOT NULL)" : bricks ? "CREATE TABLE one (`x` INTEGER NOT NULL)"
+                        : "CREATE TABLE one (\"x\" INTEGER NOT NULL)");
+                f.execute("INSERT INTO one VALUES (1)");
+                for (Spike s : all) {
+                    if (!s.name().contains(only)) {
+                        continue;
+                    }
+                    String[] sql = new String[2];
+                    for (int k = 0; k < 2; k++) {
+                        System.setProperty("once.off", k == 0 ? "true" : "false");
+                        sql[k] = statements(Compiler.query(Compiler.compileModel(s.model()), s.query().call()).executionPlan("e::RT"));
+                    }
+                    if (System.getProperty("spike.sql") != null) {
+                        System.out.println("SQL OFF\n" + sql[0] + "\nSQL ON\n" + sql[1]);
+                    }
+                    List<List<Double>>[] answers = new List[2];
+                    double[] best = {Double.MAX_VALUE, Double.MAX_VALUE};
+                    StringBuilder server = new StringBuilder();
+                    String[] refused = new String[2];
+                    for (int round = 0; round < rounds; round++) {
+                        for (int k : new int[] {1, 0}) {
+                            if (refused[k] != null || k == 0 && Boolean.getBoolean("spike.onlyon")) {
+                                continue;
+                            }
+                            long t0 = System.nanoTime();
+                            try {
+                                List<List<Double>> rows = read(f, sql[k]);
+                                best[k] = Math.min(best[k], (System.nanoTime() - t0) / 1e6);
+                                answers[k] = rows;
+                            } catch (Throwable t) {
+                                String said = String.valueOf(t);
+                                int at = said.indexOf("Error Message:");
+                                refused[k] = (at < 0 ? said.lines().findFirst().orElse("") + " ... " + said.substring(Math.max(0, said.length() - 300))
+                                        : said.substring(at)).replace('\n', ' ');
+                                continue;
+                            }
+                            if (snow) {
+                                try (Fixture.Read r = f.read("SELECT compilation_time, execution_time FROM TABLE("
+                                        + "INFORMATION_SCHEMA.QUERY_HISTORY_BY_SESSION(RESULT_LIMIT => 20)) WHERE query_type = 'SELECT'"
+                                        + " AND query_text NOT LIKE '%QUERY_HISTORY%' ORDER BY start_time DESC LIMIT 1")) {
+                                    server.append(k == 0 ? " off" : " on").append(" compiled ").append(r.rows().get(0).get(0)).append(" ran ")
+                                            .append(r.rows().get(0).get(1)).append(';');
+                                }
+                            }
+                        }
+                    }
+                    System.out.printf(Locale.ROOT, "RUN %s | %s | %d rows | SQL %d -> %d chars | best of %d: %.0f -> %.0f ms | %s%s%n", type, s.name(),
+                            paths, sql[0].length(), sql[1].length(), rounds, best[0], best[1],
+                            answers[0] == null || answers[1] == null ? "REFUSED off: " + refused[0] + " / on: " + refused[1]
+                                    + (answers[1] == null ? "" : ", new form first " + answers[1].get(0))
+                                    : answers[0].size() + " rows, largest relative difference " + String.format(Locale.ROOT, "%.1e",
+                                            worst(answers[0], answers[1])) + ", first " + answers[1].get(0),
+                            server);
+                }
+            } finally {
+                if (schema != null) {
+                    f.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+                }
+            }
+        }
+    }
+
+    static String statements(ExecutionPlan plan) {
+        return plan.answerSql().statement();
+    }
+}

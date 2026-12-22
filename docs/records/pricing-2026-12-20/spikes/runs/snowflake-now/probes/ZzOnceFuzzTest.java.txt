@@ -1,0 +1,610 @@
+package com.legend.lowering;
+
+import com.legend.Compiler;
+import com.legend.compiler.element.ModelContext;
+import com.legend.exec.Sessions;
+import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.testbackend.Fixture;
+import com.legend.testbackend.TestBackend;
+import com.legend.testbackend.TestBackends;
+import com.legend.testcases.SqlIslandCases;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+
+/** PROBE, never committed: random programs, the rule off and on, the same answers. */
+class ZzOnceFuzzTest {
+
+    private static final class Gen {
+        final Random r;
+        final List<String> vars = new ArrayList<>(List.of("$x", "$y"));
+        final List<String> bools = new ArrayList<>();
+        final List<String> texts = new ArrayList<>(List.of("$k"));
+        final List<String> ints = new ArrayList<>(List.of("$n"));
+        final boolean wide = !Boolean.getBoolean("fuzz.plain");
+        int some;
+        int depth;
+
+        Gen(Random r) {
+            this.r = r;
+        }
+
+        String leaf() {
+            if (some > 0 && r.nextInt(3) == 0) {
+                return "$s->toOne()";
+            }
+            if (r.nextInt(4) == 0) {
+                return List.of("0.0", "1.0", "0.5", "2.0", "10.0", "3.25", "100.0").get(r.nextInt(7));
+            }
+            return vars.get(vars.size() > 2 && r.nextInt(4) > 0 ? 2 + r.nextInt(vars.size() - 2) : r.nextInt(vars.size()));
+        }
+
+        String num(int d) {
+            if (d <= 0 || r.nextInt(9) == 0) {
+                return leaf();
+            }
+            if (wide && r.nextInt(6) == 0) {
+                switch (r.nextInt(8)) {
+                    case 0, 1:
+                        return integer(d - 1) + "->toFloat()";
+                    case 2, 3:
+                        return text(d - 1) + "->length()->toFloat()";
+                    case 4: {
+                        if (depth > 0) {
+                            return leaf();
+                        }
+                        depth++;
+                        vars.add("$q");
+                        String in = num(d - 1);
+                        vars.remove("$q");
+                        depth--;
+                        return "[" + num(d - 2) + ", " + leaf() + "]->map(q|" + in + ")->sum()";
+                    }
+                    case 5:
+                        return "[" + num(d - 2) + ", " + num(d - 2) + ", " + leaf() + "]->max()->toOne()";
+                    case 6:
+                        return "max(" + num(d - 1) + ", " + leaf() + ")";
+                    default:
+                        return "pow(" + num(d - 1) + ", 2.0)->toFloat()";
+                }
+            }
+            switch (r.nextInt(16)) {
+                case 0, 1:
+                    return "(" + num(d - 1) + " + " + num(d - 1) + ")";
+                case 2:
+                    return "(" + num(d - 1) + " - " + num(d - 1) + ")";
+                case 3, 4:
+                    return "(" + num(d - 1) + " * " + num(d - 1) + ")";
+                case 5:
+                    return "(" + num(d - 1) + " / " + (r.nextInt(5) > 0 ? "(abs(" + num(d - 2) + ") + 1.0)" : num(d - 1)) + ")";
+                case 6:
+                    return r.nextInt(5) > 0 ? "log(abs(" + num(d - 2) + ") + 0.5)" : "log(" + num(d - 1) + ")";
+                case 7:
+                    return r.nextInt(5) > 0 ? "sqrt(abs(" + num(d - 1) + "))" : "sqrt(" + num(d - 1) + ")";
+                case 8:
+                    return "exp(0.0 - abs(" + num(d - 1) + "))";
+                case 9:
+                    return "abs(" + num(d - 1) + ")";
+                case 10, 11:
+                    return "if(" + cond(d - 1) + ", |" + num(d - 1) + ", |" + num(d - 1) + ")";
+                case 12: {
+                    String none = num(d - 1);
+                    some++;
+                    String there = num(d - 1);
+                    some--;
+                    return r.nextBoolean() ? "if($s->isEmpty(), |" + none + ", |" + there + ")"
+                            : "if($s->isNotEmpty(), |" + there + ", |" + none + ")";
+                }
+                case 13: {
+                    String v = leaf();
+                    return "if(" + v + " > 0.0, |log(" + v + ") * " + num(d - 1) + ", |" + num(d - 1) + ")";
+                }
+                case 14: {
+                    String v = leaf();
+                    return "if(" + v + " == 0.0, |" + leaf() + ", |" + num(d - 1) + " / " + v + ")";
+                }
+                default:
+                    return "if(" + cond(d - 2) + ", |" + num(d - 1) + ", |if(" + cond(d - 2) + ", |" + num(d - 1) + ", |"
+                            + num(d - 1) + "))";
+            }
+        }
+
+        String integer(int d) {
+            if (d <= 0 || r.nextInt(5) == 0) {
+                return r.nextInt(4) == 0 ? String.valueOf(1 + r.nextInt(9)) : ints.get(r.nextInt(ints.size()));
+            }
+            switch (r.nextInt(8)) {
+                case 0, 1:
+                    return "(" + integer(d - 1) + " + " + integer(d - 1) + ")";
+                case 2:
+                    return "(" + integer(d - 1) + " * " + integer(d - 1) + ")";
+                case 3:
+                    return "(" + integer(d - 1) + " - " + integer(d - 1) + ")";
+                case 4:
+                    return "mod(" + integer(d - 1) + ", " + (r.nextInt(3) > 0 ? String.valueOf(2 + r.nextInt(5)) : integer(d - 1)) + ")";
+                case 5:
+                    return "floor(" + num(d - 1) + ")";
+                default:
+                    return "if(" + cond(d - 1) + ", |" + integer(d - 1) + ", |" + integer(d - 1) + ")";
+            }
+        }
+
+        String text(int d) {
+            if (d <= 0 || r.nextInt(5) == 0) {
+                return r.nextInt(5) == 0 ? "'" + List.of("a", "bc", "eng").get(r.nextInt(3)) + "'" : texts.get(r.nextInt(texts.size()));
+            }
+            switch (r.nextInt(6)) {
+                case 0, 1:
+                    return "(" + text(d - 1) + " + " + text(d - 1) + ")";
+                case 2:
+                    return text(d - 1) + "->toUpper()";
+                case 3:
+                    return text(d - 1) + "->substring(0, 2)";
+                default:
+                    return "if(" + cond(d - 1) + ", |" + text(d - 1) + ", |" + text(d - 1) + ")";
+            }
+        }
+
+        String cond(int d) {
+            if (wide && !bools.isEmpty() && r.nextInt(3) == 0) {
+                return bools.get(r.nextInt(bools.size()));
+            }
+            if (wide && r.nextInt(8) == 0) {
+                return r.nextBoolean() ? "(" + text(d - 1) + " == " + text(0) + ")" : "(" + integer(d - 1) + " > " + integer(0) + ")";
+            }
+            switch (d <= 0 ? r.nextInt(4) : r.nextInt(9)) {
+                case 0:
+                    return "($k == '" + List.of("eng", "ops", "none").get(r.nextInt(3)) + "')";
+                case 1:
+                    return "(" + leaf() + " > " + leaf() + ")";
+                case 2:
+                    return "(" + num(Math.max(d, 1)) + " > " + leaf() + ")";
+                case 3:
+                    return "$s->isEmpty()";
+                case 4, 5:
+                    return "(" + cond(d - 1) + " && " + cond(d - 1) + ")";
+                case 6:
+                    return "(" + cond(d - 1) + " || " + cond(d - 1) + ")";
+                case 7:
+                    return "!" + cond(d - 1);
+                default:
+                    return "(" + num(d) + " <= " + num(d) + ")";
+            }
+        }
+
+        String function(String name) {
+            vars.subList(2, vars.size()).clear();
+            bools.clear();
+            texts.subList(1, texts.size()).clear();
+            ints.subList(1, ints.size()).clear();
+            StringBuilder sb = new StringBuilder("function " + name
+                    + "(x: Float[1], y: Float[1], s: Float[0..1], k: String[1], n: Integer[1]): Float[1]\n{\n");
+            int lets = 1 + r.nextInt(4);
+            for (int i = 0; i < lets; i++) {
+                if (wide && r.nextInt(2) == 0) {
+                    switch (r.nextInt(4)) {
+                        case 0:
+                            sb.append("  let t").append(i).append(" = ").append(text(3)).append(";\n");
+                            texts.add("$t" + i);
+                            break;
+                        case 1:
+                            sb.append("  let n").append(i).append(" = ").append(integer(3)).append(";\n");
+                            ints.add("$n" + i);
+                            break;
+                        default:
+                            sb.append("  let b").append(i).append(" = ").append(cond(3)).append(";\n");
+                            bools.add("$b" + i);
+                    }
+                }
+                sb.append("  let v").append(i).append(" = ").append(num(3)).append(";\n");
+                vars.add("$v" + i);
+            }
+            String body = num(4);
+            return sb.append("  ").append(body).append(" + ").append(leaf()).append(";\n}\n").toString();
+        }
+    }
+
+    private static final String CALL = "($r.age->toOne()->toFloat(), $r.ID->toOne()->toFloat() - 20.0, $r.salary, "
+            + "if($r.dept->isEmpty(), |'none', |$r.dept->toOne()), $r.ID->toOne())";
+
+    private static final String CLASSES = """
+            ###Relational
+            Database t::DB
+            (
+                include store::HR
+                Join Colleagues([store::HR]EMP.dept = {target}.dept)
+            )
+            ###Pure
+            Class t::Emp
+            {
+                id: Integer[1];
+                age: Integer[0..1];
+                salary: Float[0..1];
+                dept: String[0..1];
+            }
+            Association t::Colleagues
+            {
+                colleagues: t::Emp[*];
+                colleagueOf: t::Emp[*];
+            }
+            ###Mapping
+            Mapping t::M
+            (
+                t::Emp: Relational
+                {
+                    ~mainTable [store::HR]EMP
+                    id: [store::HR]EMP."ID",
+                    age: [store::HR]EMP.age,
+                    salary: [store::HR]EMP.salary,
+                    dept: [store::HR]EMP.dept
+                }
+                t::Colleagues: Relational
+                {
+                    AssociationMapping
+                    (
+                        colleagues: [t::DB]@Colleagues,
+                        colleagueOf: [t::DB]@Colleagues
+                    )
+                }
+            )
+            ###Connection
+            RelationalDatabaseConnection t::Conn
+            {
+                %s
+            }
+            ###Runtime
+            Runtime t::RT
+            {
+                mappings: [ t::M ];
+                connections: [ t::DB: [ environment: t::Conn ] ];
+            }
+            """;
+
+    private static String call(String f, String e) {
+        return f + "($" + e + ".age->toOne()->toFloat(), $" + e + ".id->toFloat() - 20.0, $" + e + ".salary, if($" + e
+                + ".dept->isEmpty(), |'none', |$" + e + ".dept->toOne()), $" + e + ".id)";
+    }
+
+    private static String classes(Random r, String f, String g) {
+        String all = "|t::Emp.all()->filter(e|$e.age->isNotEmpty())";
+        switch (r.nextInt(6)) {
+            case 0:
+                return all + "->project(~[id: e|$e.id, v: e|" + call(f, "e") + "])->sort(~id->ascending())";
+            case 1:
+                return all + "->filter(e|" + call(f, "e") + " > 0.5)->project(~[id: e|$e.id, v: e|" + call(g, "e")
+                        + "])->sort(~id->ascending())";
+            case 2:
+                return all + "->filter(e|$e.colleagues->filter(c|$c.age->isNotEmpty())->exists(c|" + call(f, "c") + " > "
+                        + call(g, "e") + "))->project(~[id: e|$e.id])->sort(~id->ascending())";
+            case 3:
+                return all + "->project(~[id: e|$e.id, n: e|$e.colleagues->filter(c|$c.age->isNotEmpty() && (" + call(f, "c")
+                        + " > 0.25))->size()])->sort(~id->ascending())";
+            case 4:
+                return all + "->project(~[id: e|$e.id, m: e|$e.colleagues->filter(c|$c.age->isNotEmpty())->map(c|"
+                        + call(f, "c") + ")->max()])->sort(~id->ascending())";
+            default:
+                return all + "->filter(e|$e.dept->isNotEmpty() && (" + call(f, "e") + " + " + call(g, "e")
+                        + " > 0.0))->project(~[id: e|$e.id, k: e|$e.colleagues.id->max()])->sort(~id->ascending())";
+        }
+    }
+
+    private static final String THREE = "#>{store::HR.EMP}#->select(~[ID, age, salary])->rename(~ID, ~I3)->rename(~age, ~a3)->rename(~salary, ~s3)";
+
+    /** Joins whose key comes from two joined tables, or from one, on either side, under an outer join, grouped. */
+    private static String joins(Random r, String f, String g) {
+        String rows = "#>{store::HR.EMP}#->filter(r|$r.age->isNotEmpty())";
+        String fv = f + CALL;
+        String gv = g + CALL;
+        String pair = List.of("$a.ID == $b.I2", "$a.ID == ($b.I2 + 1)", "($a.ID + 3) == $b.I2").get(r.nextInt(3));
+        String two = rows + "->extend(~v: r|" + fv + ")->select(~[ID, age, v])->join(" + rows + "->extend(~w: r|" + gv
+                + ")->select(~[ID, dept, w])->rename(~ID, ~I2), JoinKind.INNER, {a,b|" + pair + "})";
+        String key = List.of("$r.ID + $r.I2", "($r.ID * 2) - $r.I2", "if($r.v > $r.w, |$r.ID, |$r.I2)", "$r.I2 - 2", "$r.ID + $r.age->toOne()",
+                "$r.age->toOne() - $r.I2").get(r.nextInt(6));
+        String keyed = two + "->extend(~k: r|" + key + ")";
+        String z = List.of("$r.v * $r.v + $r.w", "if($r.v > $r.w, |$r.v / 2.0, |$r.w * $r.w)", "$r.w - $r.v").get(r.nextInt(3));
+        String kind = "JoinKind." + List.of("INNER", "INNER", "INNER", "LEFT", "FULL").get(r.nextInt(5));
+        String ends = "->extend(~z: r|" + z + ")->select(~[ID, I2, k, a3, z])->sort([~ID->ascending(), ~I2->ascending(), ~a3->ascending(), ~k->ascending()])";
+        String matched = keyed + "->join(" + THREE + ", JoinKind.INNER, {a,b|$a.k == $b.I3})";
+        switch (r.nextInt(9)) {
+            case 0:
+                return "|" + keyed + "->join(" + THREE + ", " + kind + ", {a,b|$a.k == $b.I3})" + (kind.endsWith("INNER") ? ends
+                        : "->select(~[ID, I2, k, a3, v, w])->sort([~ID->ascending(), ~I2->ascending(), ~a3->ascending(), ~k->ascending()])");
+            case 1:
+                return "|" + two + "->join(" + THREE + ", JoinKind.INNER, {a,b|(" + key.replace("$r.", "$a.") + ") == $b.I3})"
+                        + ends.replace("~k", "~I3").replace(" k,", " I3,");
+            case 2:
+                return "|" + THREE + "->join(" + keyed + ", JoinKind.INNER, {a,b|$a.I3 == $b.k})" + ends;
+            case 3:
+                return "|#>{store::HR.EMP}#->select(~[ID])->rename(~ID, ~I4)->join(" + matched
+                        + "->select(~[ID, k, a3, v, w]), JoinKind.LEFT, {a,b|$a.I4 == $b.k})->sort([~I4->ascending(), ~ID->ascending(), ~a3->ascending()])";
+            case 4:
+                return "|" + matched + "->groupBy(~[k], ~[m: r|" + z + " : y|$y->max(), n: r|$r.ID : y|$y->count()])->sort(~k->ascending())";
+            case 5:
+                return "|" + keyed + "->join(" + THREE + ", JoinKind.INNER, {a,b|($a.k == $b.I3) && ($a.age == $b.a3)})" + ends;
+            case 6:
+                return "|" + keyed + "->groupBy(~[k], ~[m: r|" + z + " : y|$y->max()])->join(" + THREE
+                        + ", JoinKind." + (r.nextBoolean() ? "INNER" : "LEFT") + ", {a,b|$a.k == $b.I3})->sort(~k->ascending())";
+            case 7:
+                return "|" + keyed + "->extend(over(~dept, [~v->descending(), ~ID->ascending(), ~I2->ascending()]), ~t:{p,w,r|$p->rowNumber($r)})->join("
+                        + THREE + ", JoinKind.INNER, {a,b|$a.k == $b.I3})->select(~[ID, I2, t, a3, v, w])"
+                        + "->sort([~ID->ascending(), ~I2->ascending(), ~a3->ascending()])";
+            default:
+                return "|" + matched + "->extend(~k2: r|$r.k + $r.a3->toOne())->join(#>{store::HR.EMP}#->select(~[ID, dept])->rename(~ID, ~I5)"
+                        + "->rename(~dept, ~d5), JoinKind.INNER, {a,b|($a.k2 - $a.a3->toOne()) == $b.I5})->filter(r|$r.a3->isNotEmpty())"
+                        + "->extend(~z: r|" + z + ")->select(~[ID, I2, k2, d5, z])->sort([~ID->ascending(), ~I2->ascending(), ~k2->ascending()])";
+        }
+    }
+
+    private static String query(Random r, String f, String g) {
+        if (r.nextInt(100) < Integer.getInteger("fuzz.joins", 0)) {
+            return joins(r, f, g);
+        }
+        String base = "|#>{store::HR.EMP}#->filter(r|$r.age->isNotEmpty())";
+        String fv = f + CALL;
+        String gv = g + CALL;
+        String cheap = List.of("$r.age > 12", "$r.ID < 40", "$r.dept->isNotEmpty()", "$r.salary->isNotEmpty()", "$r.dept == 'eng'",
+                "$r.age > 1").get(r.nextInt(6));
+        switch (r.nextInt(23)) {
+            case 19:
+                return base + "->filter(r|(" + fv + " > 0.5) && (" + cheap + "))->select(~[ID, age])->sort(~ID->ascending())";
+            case 20:
+                return base + "->filter(r|" + fv + " > -5.0)->filter(r|" + cheap + ")->extend(~v: r|" + fv
+                        + ")->select(~[ID, v])->sort(~ID->ascending())";
+            case 21:
+                return base + "->filter(r|" + fv + " > -5.0)->filter(r|" + gv + " > -5.0)->filter(r|" + cheap + ")->extend(~v: r|" + gv
+                        + ")->select(~[ID, v])->sort(~ID->ascending())";
+            case 22:
+                return base + "->extend(~v: r|" + fv + ")->filter(r|($r.v > 0.0) && (" + cheap + "))->groupBy(~[dept], ~[m: r|$r.v : y|$y->max()])"
+                        + "->sort(~dept->ascending())";
+            case 16:
+                return base + "->extend(~v: r|" + fv + ")->extend(over(~dept, ~ID->ascending()), ~[t:{p,w,r|$r.v}:y|$y->plus(),"
+                        + " u:{p,w,r|" + gv + "}:y|$y->min()])->select(~[ID, v, t, u])->sort(~ID->ascending())";
+            case 17:
+                return base + "->extend(~v: r|" + fv + ")->extend(over(~dept, [~v->descending(), ~ID->ascending()]),"
+                        + " ~t:{p,w,r|$p->rank($w, $r)})->filter(r|$r.t < 4)->select(~[ID, v, t])->sort(~ID->ascending())";
+            case 18:
+                return base + "->extend(over(~dept, ~ID->ascending()), ~t:{p,w,r|$p->lag($r).age})->filter(r|$r.t->isNotEmpty())"
+                        + "->extend(~v: r|" + fv.replace("$r.age", "$r.t") + ")->select(~[ID, v, t])->sort(~ID->ascending())";
+            case 13:
+                return base + "->extend(~v: r|" + fv + ")->groupBy(~[v], ~[m: r|" + fv + " : y|$y->max(), c: r|" + gv
+                        + " : y|$y->min()])->sort(~v->ascending())";
+            case 14:
+                return base + "->extend(~[v: r|" + fv + ", d: r|if(" + fv + " > 0.0, |$r.dept, |'low')])->groupBy(~[d], ~[m: r|$r.v"
+                        + " : y|$y->max(), c: r|" + fv + " : y|$y->min()])->sort(~d->ascending())";
+            case 15:
+                return base + "->extend(~v: r|" + fv + ")->sort([~v->descending(), ~ID->ascending()])->select(~[ID])->limit(9)";
+            case 0, 1:
+                return base + "->extend(~v: r|" + fv + ")->select(~[ID, v])->sort(~ID->ascending())";
+            case 2:
+                return base + "->filter(r|" + fv + " > 1.0)->select(~[ID, age])->sort(~ID->ascending())";
+            case 3:
+                return base + "->filter(r|" + fv + " > 1.0)->extend(~v: r|" + fv + ")->select(~[ID, v])->sort(~ID->ascending())";
+            case 4:
+                return base + "->groupBy(~[dept], ~[n: r|" + fv + " : y|$y->max(), m: r|" + gv
+                        + " : y|$y->min(), c: r|$r.ID : y|$y->count()])->sort(~dept->ascending())";
+            case 5:
+                return base + "->extend(~v: r|" + fv + ")->groupBy(~[v], ~[c: r|$r.ID : y|$y->count()])->sort(~v->ascending())";
+            case 6:
+                return base + "->extend(~[v: r|" + fv + ", w: r|" + gv + "])->select(~[ID, v, w])->sort(~ID->ascending())";
+            case 7:
+                return base + "->extend(~v: r|" + fv + ")->filter(r|$r.v > 0.5)->sort([~v->ascending(), ~ID->ascending()])->select(~[ID, v])";
+            case 8:
+                return base + "->extend(~v: r|" + fv + ")->join(#>{store::HR.EMP}#->filter(r|$r.age->isNotEmpty())->extend(~w: r|"
+                        + gv + ")->select(~[ID, w])->rename(~ID, ~I2), JoinKind.INNER, {a,b|$a.ID == $b.I2})"
+                        + "->select(~[ID, v, w])->sort(~ID->ascending())";
+            case 9:
+                return base + "->extend(~v: r|" + fv + ")->extend(over(~dept), ~t:{p,w,r|$r.v}:y|$y->max())"
+                        + "->select(~[ID, v, t])->sort(~ID->ascending())";
+            case 10:
+                return base + "->extend(~v: r|" + fv + ")->select(~[v])->distinct()->sort(~v->ascending())->limit(7)";
+            case 11:
+                return base + "->filter(r|$r.dept->isNotEmpty() && (" + fv + " > 0.0))->filter(r|" + gv
+                        + " > -1.0)->select(~[ID])->sort(~ID->ascending())";
+            default:
+                return "|let t = #>{store::HR.EMP}#->filter(r|$r.age->isNotEmpty())->extend(~v: r|" + fv
+                        + ")->select(~[ID, v]); $t->join($t->rename(~ID, ~I2)->rename(~v, ~v2), JoinKind.LEFT,"
+                        + " {a,b|$a.v == $b.v2})->sort([~ID->ascending(), ~I2->ascending()]);";
+        }
+    }
+
+    private static String run(Fixture s, String sql) {
+        StringBuilder out = new StringBuilder();
+        try (Fixture.Read rs = s.read(sql)) {
+            int n = rs.columns().size();
+            while (rs.next()) {
+                for (int c = 1; c <= n; c++) {
+                    out.append(rs.value(c)).append(c < n ? "|" : "\n");
+                }
+            }
+            return out.toString();
+        } catch (Throwable t) {
+            String said = String.valueOf(t);
+            StringBuilder causes = new StringBuilder();
+            for (Throwable c = t; c != null; c = c.getCause()) {
+                String m = (c instanceof com.legend.error.DataError d && d.databaseMessage() != null ? d.databaseMessage() + " / " : "")
+                        + String.valueOf(c.getMessage()).replace('\n', ' ');
+                causes.append(" >> ").append(m.length() > 900 ? m.substring(0, 300) + " ... " + m.substring(m.length() - 500) : m);
+            }
+            if (said.contains("BigQuery")) {
+                return "RAISED " + said.lines().findFirst().orElse("") + "\nWHY" + causes;
+            }
+            int why = Math.max(said.indexOf("Error Message:"), said.lastIndexOf("SQLSTATE"));
+            return "RAISED " + said.lines().findFirst().orElse("") + (why < 0 ? "" : "\nWHY " + said.substring(
+                    said.indexOf("Error Message:") >= 0 ? said.indexOf("Error Message:") : Math.max(0, why - 200)).lines().limit(6)
+                    .collect(java.util.stream.Collectors.joining(" / ")));
+        }
+    }
+
+    @Test
+    void fuzz() throws Exception {
+        Assumptions.assumeTrue(System.getProperty("fuzz.seed") != null);
+        int n = Integer.getInteger("fuzz.n", 200);
+        for (String lane : System.getProperty("probe.lanes", "DuckDB").split(",")) {
+            TestBackend b = TestBackends.of(DatabaseType.valueOf(lane));
+            Random r = new Random(Long.getLong("fuzz.seed"));
+            StringBuilder fns = new StringBuilder("###Pure\n");
+            Gen gen = new Gen(r);
+            List<String> bodies = new ArrayList<>();
+            for (int i = 0; i < 2 * n; i++) {
+                bodies.add(gen.function("t::f" + i));
+                fns.append(bodies.get(i));
+            }
+            ModelContext ctx = Compiler.compileModel(SqlIslandCases.model(b.connectionBody()) + fns
+                    + CLASSES.formatted(b.connectionBody().replace("store::HR", "t::DB")));
+            StringBuilder rows = new StringBuilder(SqlIslandCases.ROWS);
+            List<String> salaries = List.of("NULL", "0.0", "-3.5", "0.5", "12.25", "100.0", "7.0");
+            for (int id = 7; id < 60; id++) {
+                rows.append(",(").append(id).append(",'A','B',").append(List.of("'eng'", "'ops'", "NULL").get(r.nextInt(3)))
+                        .append(',').append(salaries.get(r.nextInt(7))).append(",1.00,")
+                        .append(r.nextInt(6) == 0 ? "NULL" : String.valueOf(r.nextInt(70) - 3)).append(",DATE '2020-01-15')");
+            }
+            if (Boolean.getBoolean("fuzz.rows")) {
+                System.out.println("TABLE " + SqlIslandCases.table(b).replace('\n', ' '));
+                System.out.println("ROWS " + rows);
+            }
+            int same = 0;
+            int raised = 0;
+            int differs = 0;
+            int fewer = 0;
+            int more = 0;
+            int changed = 0;
+            int refused = 0;
+            long off = 0;
+            long on = 0;
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            long[] planned = new long[2];
+            boolean planOnly = Boolean.getBoolean("fuzz.planonly");
+            boolean snow = lane.equals("Snowflake");
+            boolean bricks = lane.equals("Databricks");
+            boolean big = lane.equals("BigQuery");
+            String schema = bricks ? "lite_fuzz_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12) : null;
+            long[] ran = new long[2];
+            int[] shown = new int[1];
+            try (Sessions.Session session = planOnly ? null : snow ? b.openWorkspaceSession() : big ? b.openSystemSession() : b.openSession();
+                    Fixture s = planOnly ? null : Fixture.on(session, DatabaseType.valueOf(lane))) {
+              try {
+                if (!planOnly) {
+                    if (bricks) {
+                        s.execute("CREATE SCHEMA " + schema);
+                        s.execute("USE SCHEMA " + schema);
+                        s.execute("SET use_cached_result = false");
+                    }
+                    if (snow) {
+                        s.execute("ALTER SESSION SET USE_CACHED_RESULT = FALSE");
+                        s.execute("ALTER SESSION SET QUERY_TAG = 'lite once-per-row check'");
+                    }
+                    // probe: the session the dialect's spellings assume
+                    if (lane.equals("MySQL") || lane.equals("MariaDB")) {
+                        for (String setting : b.dialect().sessionSetup()) {
+                            s.execute(setting);
+                        }
+                    }
+                    String table = SqlIslandCases.table(b).replaceFirst(";\\s*$", "");
+                    if (lane.equals("Trino")) {
+                        table = table.replaceFirst(", PRIMARY KEY\\([^)]*\\)", "");
+                    }
+                    s.execute(big ? table.replaceFirst("(?i)CREATE TABLE", "CREATE TEMP TABLE")
+                            : bricks ? table.replaceFirst(", PRIMARY KEY\\([^)]*\\)", "") : table);
+                    s.execute("INSERT INTO EMP VALUES " + (lane.equals("SQLite") ? rows.toString().replace("DATE '", "'") : rows));
+                }
+                for (int i = 0; i < n; i++) {
+                    boolean ofClass = r.nextInt(3) == 0;
+                    String q = ofClass ? classes(r, "t::f" + 2 * i, "t::f" + (2 * i + 1))
+                            : query(r, "t::f" + 2 * i, "t::f" + (2 * i + 1));
+                    String runtime = ofClass ? "t::RT" : SqlIslandCases.RUNTIME;
+                    String[] sql = new String[2];
+                    String[] answer = new String[2];
+                    for (int k = 0; k < 2; k++) {
+                        if (Boolean.getBoolean("fuzz.innerpass")) {
+                            System.setProperty("once.off", "false");
+                            System.setProperty("inner.off", k == 0 ? "true" : "false");
+                        } else if (System.getProperty("fuzz.unpivot") != null) {
+                            System.setProperty("once.off", System.getProperty("fuzz.onceoff", "true"));
+                            System.setProperty("zz.off", k == 0 ? "true" : "false");
+                            System.setProperty("zz.added", System.getProperty("fuzz.unpivot"));
+                            System.setProperty("zz.statement", System.getProperty("fuzz.unpivot"));
+                        } else {
+                            System.setProperty("once.off", k == 0 ? "true" : "false");
+                        }
+                        try {
+                            long t0 = System.nanoTime();
+                            sql[k] = Compiler.query(ctx, q).executionPlan(runtime).answerSql().statement();
+                            planned[k] += System.nanoTime() - t0;
+                        } catch (Throwable t) {
+                            sql[k] = null;
+                            answer[k] = "PLAN " + String.valueOf(t).lines().findFirst().orElse("");
+                        }
+                    }
+                    if (sql[0] == null || sql[1] == null) {
+                        refused++;
+                        if (sql[0] != null || sql[1] != null) {
+                            System.out.println("ONLY ONE PLANS " + lane + " " + i + " " + answer[0] + " / " + answer[1] + "\n" + q + "\n"
+                                    + bodies.get(2 * i) + bodies.get(2 * i + 1));
+                        } else if (refused == 1) {
+                            System.out.println("both refused: " + answer[0] + "\n" + q);
+                        }
+                        continue;
+                    }
+                    digest.update(sql[1].getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    off += sql[0].length();
+                    on += sql[1].length();
+                    if (System.getProperty("fuzz.only") != null && List.of(System.getProperty("fuzz.only").split(",")).contains(String.valueOf(i))) {
+                        String a = run(s, sql[1]);
+                        System.out.println("RUN " + lane + " " + i + " " + a.substring(0, Math.min(700, a.length())));
+                    }
+                    if (sql[0].equals(sql[1])) {
+                        same++;
+                        continue;
+                    }
+                    changed++;
+                    if (System.getProperty("fuzz.only") != null
+                            && !List.of(System.getProperty("fuzz.only").split(",")).contains(String.valueOf(i))) {
+                        continue;
+                    }
+                    if (planOnly) {
+                        if (shown[0]++ < Integer.getInteger("fuzz.show", 0)) {
+                            System.out.println("SHOW " + lane + " " + i + "\n" + q + "\nOFF " + sql[0] + "\nON " + sql[1]);
+                        }
+                        continue;
+                    }
+                    for (int k = 0; k < 2; k++) {
+                        long t0 = System.nanoTime();
+                        answer[k] = run(s, sql[k]);
+                        ran[k] += System.nanoTime() - t0;
+                    }
+                    boolean r0 = answer[0].startsWith("RAISED");
+                    boolean r1 = answer[1].startsWith("RAISED");
+                    if (r0 && r1) {
+                        raised++;
+                        if (!answer[1].contains("LG#") && !answer[1].contains("chr(31)") && raised < 4) {
+                            System.out.println("both raise: " + answer[0] + "\n            " + answer[1]);
+                        }
+                    } else if (r0) {
+                        fewer++;
+                        if (fewer <= 9) {
+                            System.out.println("NO LONGER RAISES " + lane + " " + i + "\n" + q + "\n" + answer[0]);
+                        }
+                    } else if (!answer[0].equals(answer[1])) {
+                        differs++;
+                        more += r1 ? 1 : 0;
+                        if (differs <= 4) {
+                            System.out.println("DIFFERS " + lane + " " + i + "\n" + q + "\n" + bodies.get(2 * i) + bodies.get(2 * i + 1)
+                                    + "OFF " + sql[0] + "\nON " + sql[1] + "\nOFF ROWS\n" + answer[0] + "\nON ROWS\n" + answer[1]);
+                        }
+                    }
+                }
+              } finally {
+                if (schema != null && !planOnly) {
+                    s.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+                }
+              }
+            }
+            System.out.println("FUZZ " + lane + " seed " + Long.getLong("fuzz.seed") + ": " + n + " programs, " + refused
+                    + " refused both ways, " + same + " unchanged, " + changed + " changed, of them " + raised + " raise both ways and "
+                    + differs + " DIFFER (" + more + " answered and now raise), " + fewer + " no longer raise; chars " + off + " -> " + on + "; planning " + planned[0] / 1000000 + " -> "
+                    + planned[1] / 1000000 + " ms; running " + ran[0] / 1000000 + " -> " + ran[1] / 1000000 + " ms; sql " + java.util.HexFormat.of().formatHex(digest.digest()).substring(0, 16));
+        }
+    }
+}
