@@ -128,8 +128,9 @@ final class DuckDbConnector implements DatabaseConnector {
             "storage_compatibility_version", "v0.10.2",
             "disabled_optimizers", "projection_pullup");
 
-    /** The database's fixed settings ({@link #FIXED_SETTINGS}), {@code settings}, and every type of a column kept what
-     *  it is ({@link DuckDbRoute#LOSSLESS}). */
+    /** The database's fixed settings ({@link #FIXED_SETTINGS}), {@code settings}, and what its Arrow is read under:
+     *  every type of a column kept what it is ({@link DuckDbRoute#LOSSLESS}), a chunk of any size of text
+     *  ({@link DuckDbRoute#LARGE_BUFFERS}). */
     private static java.util.Map<String, String> options(java.util.Map<String, String> settings) {
         for (String name : FIXED_SETTINGS.keySet()) {
             if (settings.containsKey(name)) {
@@ -140,6 +141,7 @@ final class DuckDbConnector implements DatabaseConnector {
         java.util.Map<String, String> options = new java.util.LinkedHashMap<>(FIXED_SETTINGS);
         options.putAll(settings);
         options.put(DuckDbRoute.LOSSLESS, "true");
+        options.put(DuckDbRoute.LARGE_BUFFERS, "true");
         return options;
     }
 

@@ -55,6 +55,24 @@ final class ArrowCarriedLayoutsDuckDbTest {
         return out;
     }
 
+    /** With 32-bit places DuckDB refuses a chunk of more than 2 GiB of one column's text, a size no test here makes: the
+     *  places' width is what says it will not. */
+    @Test
+    void aTextABlobAndAListHave64BitPlaces() throws Exception {
+        try (AdbcDatabase db = DuckDbConnector.database(Map.of()); AdbcConnection c = db.connect();
+                AdbcStatement s = c.statement()) {
+            s.sql("SELECT 'a' AS t, 'b'::BLOB AS b, ['c', 'd'] AS l");
+            try (AdbcResult r = s.query(); ArrowChunk chunk = r.next()) {
+                assertNotNull(chunk);
+                assertEquals(List.of("U", "Z", "+L"), r.fields().stream().map(f -> f.format()).toList());
+                assertEquals("a", chunk.column(0).getString(0));
+                assertEquals("b", chunk.column(1).getString(0));
+                assertEquals(2, chunk.column(2).elements(0));
+                assertEquals("d", chunk.column(2).child(0).getString(1));
+            }
+        }
+    }
+
     @Test
     void aNullStructOverAFieldThatIsNotNullIsReadNull() throws Exception {
         List<ExecutionPlan.Column> columns = List.of(

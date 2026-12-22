@@ -31,6 +31,9 @@ final class DuckDbRoute implements AdbcRoute {
     static final String ENTRY_POINT = "duckdb_adbc_init";
     /** DuckDB's setting under which a column Arrow has no type for is answered as its own bytes, named. */
     static final String LOSSLESS = "arrow_lossless_conversion";
+    /** DuckDB's setting under which a chunk's texts, blobs and lists have 64-bit places: with 32 it refuses a chunk of
+     *  more than 2 GiB of one column's text. */
+    static final String LARGE_BUFFERS = "arrow_large_buffer_size";
 
     private DuckDbRoute() {
     }
