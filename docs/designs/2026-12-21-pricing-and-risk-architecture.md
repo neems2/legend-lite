@@ -232,7 +232,7 @@ factor on the discount curve; τ is a year fraction.
 | known amount | A·P<sub>d</sub>(pay) | 1 |
 | fixed coupon | N·K·τ·P<sub>d</sub>(pay) | 1 |
 | term-rate coupon | N·τ·(F + s)·P<sub>d</sub>(pay); F is the projection curve's forward over the index period, or its fixing once known | 1 |
-| overnight compounded coupon | N·(C − 1 + s·τ)·P<sub>d</sub>(pay); version 1's design gives C | 1 |
+| overnight compounded coupon | N·τ·(R + s)·P<sub>d</sub>(pay); R is the compounded rate, which version 1's design defines | 1 |
 | FRA settlement | N·τ·(F − K)/(1 + τ·F)·P<sub>d</sub>(start) | 1 |
 | amount in another currency | A·P<sub>f</sub>(pay) on the foreign currency's discount curve, times the spot FX rate | 2 |
 | futures rate | a forward plus a convexity adjustment | 2 |
