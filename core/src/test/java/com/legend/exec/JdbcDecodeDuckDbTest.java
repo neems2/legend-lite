@@ -513,6 +513,8 @@ class JdbcDecodeDuckDbTest {
             new Kind("INTERVAL '1' DAY", "String", "VARCHAR"),
             new Kind("INTERVAL (-14) MONTH", "String", "VARCHAR"),
             new Kind("INTERVAL (-90) MINUTE", "String", "VARCHAR"),
+            // two timestamps' difference is days and a time of one day, so it never wraps
+            new Kind("TIMESTAMP '9999-12-31 23:00:00' - TIMESTAMP '0001-01-01 00:30:00'", "String", "VARCHAR"),
             // the last whole hour 64 bits of nanoseconds hold, and times past them each way
             new Kind("INTERVAL 2562047 HOUR", "String", "VARCHAR"),
             new Kind("INTERVAL 3000000 HOUR", "String", "VARCHAR"),
