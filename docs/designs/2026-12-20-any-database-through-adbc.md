@@ -247,7 +247,7 @@ change kept: every lane's sessions read through ADBC, each lane told to be so by
      with that transaction, committed or rolled back, so the session's own level is never changed and nothing is set back: the
      pool lends the same connection again, and a level its caller set is kept.
    - **Who says it:** the dialect, with the kind of snapshot it already says (`SqlDialect.keysSnapshot`). The plan's keyed
-     result carries it (`snapshotStatement`, plan JSON v65), and `AdbcStatements.inSnapshot` sends it if there is one. Exec
+     result carries it (`snapshotStatement`, plan JSON v66), and `AdbcStatements.inSnapshot` sends it if there is one. Exec
      names no database. The text is the plan's own, sent as written; the charter's A3 does not list it, and is not edited here.
    - **Another database** says no snapshot (`NONE`), that any transaction is one (`TRANSACTION`), or its own statement. One that
      sets a level for a session alone is refused by name through ADBC, before anything is sent: H2, MariaDB and MySQL as their
