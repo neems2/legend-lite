@@ -19,23 +19,23 @@ public final class Env {
 
     private final Map<String, ExprType> vars;
     private final Map<String, com.legend.protocol.spec.ValueSpecification> exprAliases;
-    private final boolean lenientNew;
+    private final Typer.RuleOf constructors;
     /** The refusals of a relational set's function, as the typer writes each ({@link #withSetFunction}); null in
      *  any other body. */
     private final java.util.@com.legend.base.Nullable List<com.legend.compiler.spec.typed.TypedRefusal> setFunction;
 
     private Env(Map<String, ExprType> vars,
             Map<String, com.legend.protocol.spec.ValueSpecification> exprAliases,
-            boolean lenientNew,
+            Typer.RuleOf constructors,
             java.util.@com.legend.base.Nullable List<com.legend.compiler.spec.typed.TypedRefusal> setFunction) {
         this.vars = vars;
         this.exprAliases = exprAliases;
-        this.lenientNew = lenientNew;
+        this.constructors = constructors;
         this.setFunction = setFunction;
     }
 
     public static Env empty() {
-        return new Env(Map.of(), Map.of(), false, null);
+        return new Env(Map.of(), Map.of(), Typer.RuleOf.LEGEND_PURE, null);
     }
 
     /** The names of the variables in scope (IQ island, 2026-10-14, review 5's m1: an #IQ{...}# island matches a host
@@ -60,9 +60,9 @@ public final class Env {
             Map<String, com.legend.protocol.spec.ValueSpecification> nextAliases =
                     new LinkedHashMap<>(exprAliases);
             nextAliases.remove(name);
-            return new Env(next, nextAliases, lenientNew, setFunction);
+            return new Env(next, nextAliases, constructors, setFunction);
         }
-        return new Env(next, exprAliases, lenientNew, setFunction);
+        return new Env(next, exprAliases, constructors, setFunction);
     }
 
     /** A {@code let} binding with its SYNTACTIC value alongside the type —
@@ -78,7 +78,7 @@ public final class Env {
         Map<String, com.legend.protocol.spec.ValueSpecification> nextAliases =
                 new LinkedHashMap<>(exprAliases);
         nextAliases.put(name, expr);
-        return new Env(next, nextAliases, lenientNew, setFunction);
+        return new Env(next, nextAliases, constructors, setFunction);
     }
 
     /** The let-bound SYNTAX for {@code name}, empty when the name is not a
@@ -106,7 +106,7 @@ public final class Env {
         Map<String, com.legend.protocol.spec.ValueSpecification> nextAliases =
                 new LinkedHashMap<>(exprAliases);
         nextAliases.put(name, expr);
-        return new Env(next, nextAliases, lenientNew, setFunction);
+        return new Env(next, nextAliases, constructors, setFunction);
     }
 
     /** Resolve {@code v} through the let-alias channel TRANSITIVELY: while
@@ -161,11 +161,22 @@ public final class Env {
      * {@code $class$}-marked synth functions; user-written ^new is
      * always validated. */
     public Env withLenientNew() {
-        return new Env(vars, exprAliases, true, setFunction);
+        return new Env(vars, exprAliases, Typer.RuleOf.BOTH_UPSTREAMS, setFunction);
     }
 
     public boolean lenientNew() {
-        return lenientNew;
+        return constructors != Typer.RuleOf.LEGEND_PURE;
+    }
+
+    /** The code of a property's default value, whose constructors neither upstream compiler checks. */
+    Env inADefault() {
+        return new Env(vars, exprAliases, Typer.RuleOf.LITE, setFunction);
+    }
+
+    /** Whose rules the values of a constructor in this code are held to: legend-pure's in the user's own; both
+     *  upstreams' in a mapping's, its lines' values; neither's in a default. */
+    Typer.RuleOf constructorRule() {
+        return constructors;
     }
 
     /** A RELATIONAL SET'S FUNCTION ({@code $class$}-marked and written in the relational language, the
@@ -177,7 +188,8 @@ public final class Env {
      *  this function's, each added as the typer writes it ({@link #refused}), so its compile knows whether its body
      *  holds any without walking it. */
     public Env withSetFunction(java.util.List<com.legend.compiler.spec.typed.TypedRefusal> refusals) {
-        return new Env(vars, exprAliases, true, java.util.Objects.requireNonNull(refusals, "refusals"));
+        return new Env(vars, exprAliases, Typer.RuleOf.BOTH_UPSTREAMS,
+                java.util.Objects.requireNonNull(refusals, "refusals"));
     }
 
     public boolean setFunction() {

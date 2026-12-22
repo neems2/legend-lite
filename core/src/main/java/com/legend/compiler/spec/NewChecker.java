@@ -76,15 +76,16 @@ final class NewChecker {
                 new ExprType(st, Multiplicity.Bounded.ONE), com.legend.compiler.spec.typed.Evaluation.of(ni));
     }
 
-    /** Every STORED required property of the class hierarchy must be
-     * supplied — real pure's NewValidator:132 compile rejection.
+    /** The STORED required properties of the class hierarchy {@code ni}
+     * does not supply — real pure's NewValidator:132 compile rejection.
      * Association-injected properties are structurally absent from
      * {@code properties()} (resolved from the association index —
      * pure's own Association skip); a multiplicity admitting 0 is
      * optional; the AllVersions ctor key supplies its base; the
      * generated-source escape ({@link Env#lenientNew}) exempts
      * mapping-synth ctors exactly as pure exempts generated sources. */
-    private static void requireAllRequired(Typer t, NewInstance ni) {
+    private static Map<String, Property> missingRequired(Typer t, NewInstance ni) {
+        Map<String, Property> missing = new LinkedHashMap<>();
         java.util.Set<String> supplied = new java.util.HashSet<>();
         ni.properties().forEach(kb -> {
             String k = kb.key();
@@ -110,14 +111,12 @@ final class NewChecker {
                         && !s.hasDefault()
                         && s.multiplicity() instanceof Multiplicity.Bounded b
                         && b.lower() >= 1) {
-                    throw new TypeInferenceException(
-                            "Missing value(s) for required property '"
-                            + s.name() + "' which has a multiplicity of "
-                            + b.text() + " for type " + ni.className());
+                    missing.putIfAbsent(s.name(), s);
                 }
             }
             walk.addAll(tc.get().superClassFqns());
         }
+        return missing;
     }
 
     /** A property's refusal in a relational set function's constructor: written in the property's place, typed as
@@ -136,8 +135,15 @@ final class NewChecker {
             return json;
         }
         if (t.model().findClass(ni.className()).isEmpty()) {
-            throw new TypeInferenceException("unknown class '" + ni.className() + "' in ^" + ni.className() + "(…)");
+            TypeInferenceException unknown = new TypeInferenceException(
+                    "unknown class '" + ni.className() + "' in ^" + ni.className() + "(…)");
+            if (t.model().findEnum(ni.className()).isEmpty()) {
+                throw unknown;
+            }
+            return t.broken(Typer.RuleOf.LEGEND_PURE, "", ni.className(), unknown,
+                    ExprType.one(new Type.EnumType(ni.className())));
         }
+        Typer.RuleOf rule = env.constructorRule();
         Map<String, TypedSpec> properties = new LinkedHashMap<>();
         ni.properties().forEach(kb -> {
             String name = kb.key();
@@ -163,11 +169,27 @@ final class NewChecker {
             // a temporal class's GENERATED date (businessDate, processingDate, milestoning): real pure adds it to the
             // class, so a constructor may set it (^Classification(businessDate=$bd), legend-engine's
             // TestMilestonedPropertyUsageInFunctionExpresions); the one registry, Temporal.generatedMember
-            Property prop = declared.or(() -> generated(t, ni.className(), name)).orElseThrow(() ->
-                    new TypeInferenceException("class '" + ni.className() + "' has no property '" + name + "'"));
+            Property prop = declared.or(() -> generated(t, ni.className(), name)).orElse(null);
+            if (prop == null) {
+                properties.put(name, t.broken(rule, name, ni.className(),
+                        new TypeInferenceException("class '" + ni.className() + "' has no property '" + name + "'"),
+                        new ExprType(new Type.ClassType(com.legend.compiler.element.type.PlatformTypes.ANY),
+                                Multiplicity.Bounded.ZERO_MANY)));
+                // the value's own errors are every edition's
+                t.synthRecordField(key.value(), env);
+                return;
+            }
             TypedSpec value;
             try {
-                value = conforming(t, ni, name, prop, key, env);
+                value = t.synthRecordField(key.value(), env);
+                TypeInferenceException mismatch = mismatch(t, ni, name, prop, key.value(), value);
+                if (mismatch != null) {
+                    if (env.setFunction()) {
+                        throw mismatch;
+                    }
+                    value = t.broken(rule, name, ni.className(), mismatch,
+                            new ExprType(prop.type(), prop.multiplicity()));
+                }
             } catch (TypeInferenceException | com.legend.error.NotImplementedException refused) {
                 // a RELATIONAL SET FUNCTION's constructor (Env#setFunction): the value the typer refuses is left in
                 // its place as a refusal, typed as the property is declared -- the refusal lands on its property, at
@@ -208,7 +230,11 @@ final class NewChecker {
         // — pure's own Association skip); a multiplicity admitting 0
         // is optional. The AllVersions ctor key supplies its base.
         if (!env.lenientNew()) {
-            requireAllRequired(t, ni);
+            missingRequired(t, ni).forEach((name, missing) -> properties.put(name, t.broken(rule, name,
+                    ni.className(), new TypeInferenceException("Missing value(s) for required property '" + name
+                            + "' which has a multiplicity of " + ((Multiplicity.Bounded) missing.multiplicity()).text()
+                            + " for type " + ni.className()),
+                    new ExprType(missing.type(), missing.multiplicity()))));
         }
         // DECLARED DEFAULTS (real pure's constructor: an unspelled property
         // with a declared default value takes it — FunctionCall.distinct =
@@ -229,7 +255,10 @@ final class NewChecker {
             for (Property p : tc.get().properties()) {
                 if (p instanceof Property.Stored s && s.defaultValue() != null
                         && !properties.containsKey(s.name())) {
-                    properties.put(s.name(), t.synth(s.defaultValue(), env));
+                    TypedSpec value = t.synth(s.defaultValue(), env);
+                    TypeInferenceException mismatch = mismatch(t, ni, s.name(), s, s.defaultValue(), value);
+                    properties.put(s.name(), mismatch == null ? value : t.broken(ruleOfADefault(value.info()),
+                            s.name(), ni.className(), mismatch, new ExprType(s.type(), s.multiplicity())));
                 }
             }
             dwalk.addAll(tc.get().superClassFqns());
@@ -278,8 +307,6 @@ final class NewChecker {
                 new ExprType(new Type.ClassType(ni.className()), Multiplicity.Bounded.ONE), com.legend.compiler.spec.typed.Evaluation.of(ni));
     }
 
-    /** The value of {@code name}, typed and checked against its declared property {@code prop}: its type must conform
-     *  and its multiplicity fit (engine {@code NewValidator}). */
     /** A temporal class's generated member {@code name}, as a property a constructor sets; empty for any other. */
     private static java.util.Optional<Property> generated(Typer t, String classFqn, String name) {
         ExprType member = com.legend.compiler.element.Temporal.generatedMember(t.model(), classFqn, name);
@@ -287,14 +314,15 @@ final class NewChecker {
                 : java.util.Optional.of(new Property.Stored(name, member.type(), member.multiplicity(), false, false));
     }
 
-    private static TypedSpec conforming(Typer t, NewInstance ni, String name, Property prop,
-            com.legend.protocol.spec.KeyExpression key, Env env) {
-        TypedSpec value = t.synthRecordField(key.value(), env);
+    /** Why {@code value} cannot be {@code name}'s, or null where it can: its type must conform to its declared property
+     *  {@code prop}'s, and its multiplicity fit (legend-pure's {@code NewValidator}). */
+    private static @com.legend.base.Nullable TypeInferenceException mismatch(Typer t, NewInstance ni, String name,
+            Property prop, com.legend.protocol.spec.ValueSpecification written, TypedSpec value) {
         try {
             t.kernel().unify(prop.type(), value.info().type(), new Bindings());   // value must conform
         } catch (TypeInferenceException e) {
-            String v = String.valueOf(key.value());
-            throw new TypeInferenceException("property '" + name + "' of '"
+            String v = String.valueOf(written);
+            return new TypeInferenceException("property '" + name + "' of '"
                     + ni.className() + "': " + e.getMessage()
                     + " (value: " + (v.length() > 400 ? v.substring(0, 400) : v)
                     + ")");
@@ -316,12 +344,19 @@ final class NewChecker {
             boolean highOk = declared.upper() == null
                     || (actual.upper() != null && actual.upper() <= declared.upper());
             if (!lowOk || !highOk) {
-                throw new TypeInferenceException("property '" + name + "' of '"
+                return new TypeInferenceException("property '" + name + "' of '"
                         + ni.className() + "' declares multiplicity " + declared
                         + " but the value has " + actual);
             }
         }
-        return value;
+        return null;
+    }
+
+    /** Whose rule a default value that does not fit its property breaks: legend-pure's; an empty one's, neither
+     *  upstream's. */
+    static Typer.RuleOf ruleOfADefault(ExprType value) {
+        boolean empty = value.multiplicity() instanceof Multiplicity.Bounded b && b.upper() != null && b.upper() == 0;
+        return empty ? Typer.RuleOf.LITE : Typer.RuleOf.LEGEND_PURE;
     }
 
     /** The property a copy key names — a DOTTED key walks the navigation

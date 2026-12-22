@@ -251,16 +251,15 @@ final class Typer {
     /** A typer of lite's own edition, with its comparison setting ({@link LiteCrossTypeRule}). */
     Typer(ModelContext ctx, InferenceKernel kernel) {
         this(ctx, kernel, com.legend.compiler.spec.edition.Editions.all(com.legend.compiler.spec.edition.Edition.LITE),
-                LiteCrossTypeRule.INSTANCE, () -> {
-                    throw new IllegalStateException("an M2M set's function typed by no spec compiler");
-                });
+                LiteCrossTypeRule.INSTANCE, () -> com.legend.compiler.spec.edition.EditionRules.UpstreamRules.BOTH);
     }
 
     /** A typer of {@code edition}'s code, comparing across types by {@code crossTypes}: the edition's own setting
      *  ({@code EditionRules.crossTypes}), or one that checks nothing for a reading that is no compile check. */
     Typer(ModelContext ctx, InferenceKernel kernel, com.legend.compiler.spec.edition.Editions editions,
-            CrossTypeRule crossTypes, java.util.function.BooleanSupplier m2mEngineRules) {
-        this.m2mEngineRules = java.util.Objects.requireNonNull(m2mEngineRules);
+            CrossTypeRule crossTypes,
+            java.util.function.Supplier<com.legend.compiler.spec.edition.EditionRules.UpstreamRules> upstreamRules) {
+        this.upstreamRules = java.util.Objects.requireNonNull(upstreamRules);
         this.ctx = ctx;
         this.kernel = kernel;
         this.editions = java.util.Objects.requireNonNull(editions);
@@ -272,12 +271,39 @@ final class Typer {
         this.overloads = new Overloads(this, ctx, kernel);
     }
 
-    /** Whether the edition being typed holds legend-engine's own M2M checks (a union's members), else legend-pure's
-     *  (a value handed on to another set is of that set's source class): the compile check's own reading of the
-     *  edition's mapping rules ({@code SpecCompiler.mappingChecks}), handed to the typer by the compiler that owns it,
-     *  so a value an M2M line hands on is checked where it is typed (the one pass,
-     *  docs/records/m2m-one-pass-2026-12-21.md). */
-    private final java.util.function.BooleanSupplier m2mEngineRules;
+    /** Whose own rules the edition being typed holds: the compile check's own reading of the edition's rules
+     *  ({@code SpecCompiler.mappingChecks}), handed to the typer by the compiler that owns it. */
+    private final java.util.function.Supplier<com.legend.compiler.spec.edition.EditionRules.UpstreamRules> upstreamRules;
+
+    /** Whose compiler checks a rule the type-checker holds of an expression. */
+    enum RuleOf {
+        /** Both upstreams': every edition's compile error. */
+        BOTH_UPSTREAMS,
+        /** legend-pure's alone: legend-engine compiles the code that breaks it. */
+        LEGEND_PURE,
+        /** Neither's: both compile the code, and only lite's edition refuses it at compile. */
+        LITE
+    }
+
+    /**
+     * An expression that breaks {@code rule}: the refusal thrown where the edition's compile holds the rule. Where it
+     * does not the code compiles: the refusal stands in the expression's place, typed {@code declared} as the edition's
+     * upstream types it, and the first query that reads it is refused (docs/decisions/check-what-is-asked.md).
+     */
+    TypedSpec broken(RuleOf rule, String member, String owner, TypeInferenceException refusal, ExprType declared) {
+        boolean thrown = switch (rule) {
+            case BOTH_UPSTREAMS -> true;
+            case LEGEND_PURE ->
+                    upstreamRules.get() != com.legend.compiler.spec.edition.EditionRules.UpstreamRules.LEGEND_ENGINES;
+            case LITE -> upstreamRules.get() == com.legend.compiler.spec.edition.EditionRules.UpstreamRules.BOTH;
+        };
+        if (thrown) {
+            throw refusal;
+        }
+        return new com.legend.compiler.spec.typed.TypedRefusal(member, owner,
+                comparedIn == null ? refusal : new TypeInferenceException(new com.legend.error.ErrorRecord.Frame(
+                        com.legend.error.FrameKind.IN_FUNCTION, List.of(comparedIn)), refusal), declared);
+    }
 
     /** Type under {@code fn}'s type-parameter frame: its parameters resolve
      * as type VARIABLES in annotations and are RIGID in the kernel. */
@@ -889,7 +915,8 @@ final class Typer {
                 }
                 if (nc.handoff() != null) {
                     // a value an M2M line hands on to another set, checked here, where it is typed: the one pass
-                    M2mChecks.handedOn(nc.handoff(), src.info().type(), m2mEngineRules.getAsBoolean(), ctx);
+                    M2mChecks.handedOn(nc.handoff(), src.info().type(), upstreamRules.get()
+                            != com.legend.compiler.spec.edition.EditionRules.UpstreamRules.LEGEND_PURES, ctx);
                 }
                 yield new com.legend.compiler.spec.typed.TypedNewInstanceCast(fqn, src,
                         new ExprType(new Type.ClassType(fqn),
@@ -1004,14 +1031,14 @@ final class Typer {
             String simple = sep < 0 ? af.function() : af.function().substring(sep + 2);
             Property.Derived d = rcls == null ? null
                     : qualifiedProperty(rcls, simple, af.parameters().size() - 1).orElse(null);
-            if (d != null && rt.multiplicity() instanceof Multiplicity.Bounded rb && !rb.isMany()) {
+            if (rcls != null && d != null && rt.multiplicity() instanceof Multiplicity.Bounded rb && !rb.isMany()) {
                 java.util.List<ValueSpecification> qargs = new ArrayList<>(af.parameters());
                 if (rb.lower() != 1) {
                     qargs.set(0, Calls.exact(com.legend.builtin.Pure.Lite.TRUST_ONE,
                             List.of(qargs.get(0))));
                 }
                 com.legend.builtin.DecisionProbe.lifted(af.propertyCall() ? "qp-var:dot" : "qp-var:call", simple, d.bodyFunctionFqn(), ctx.findFunction(d.bodyFunctionFqn()).size());
-                return applyGeneric(Calls.exact(d.bodyFunctionFqn(), qargs), env);
+                return qualifiedCall(d, rcls, qargs, env);
             }
         }
         Optional<CoreFn> core = com.legend.compiler.ResolvedNames.form(af);
@@ -1075,7 +1102,7 @@ final class Typer {
             // lifted FQN, and the call picks among its signatures like any function
             Property.Derived d = classFqn == null ? null
                     : qualifiedProperty(classFqn, qname, af.parameters().size() - 1).orElse(null);
-            if (d != null) {
+            if (classFqn != null && d != null) {
                 // AUTO-MAP: a qualifier call on a MANY receiver applies per
                 // element (engine qualified-property auto-map:
                 // $o.product($bd).qualifier() over a [*] milestoned read)
@@ -1104,8 +1131,7 @@ final class Typer {
                             List.of(qargs.get(0))));
                 }
                 com.legend.builtin.DecisionProbe.lifted(af.propertyCall() ? "qp-arity:dot" : "qp-arity:call", qname, d.bodyFunctionFqn(), ctx.findFunction(d.bodyFunctionFqn()).size());
-                return applyGeneric(Calls.exact(d.bodyFunctionFqn(),
-                        qargs), env);
+                return qualifiedCall(d, classFqn, qargs, env);
             }
             // MILESTONED property functions (real pure GENERATES these on
             // ends targeting a temporal class): prop(date) — point access;
@@ -1156,14 +1182,58 @@ final class Typer {
                 // PARK-14, decided 2026-10-09 (the user): refused as legend-pure refuses it,
                 // not a recorded leniency. The getAll family (`Person.all($x)`, the parser's
                 // property-form call on a class pointer) keeps the generic path's own error.
-                throw new TypeInferenceException("no qualified property '" + qname + "' with "
-                        + (af.parameters().size() - 1) + " argument(s) on '"
-                        + (classFqn != null ? classFqn : recv.info().type().typeName())
+                String owner = classFqn != null ? classFqn : recv.info().type().typeName();
+                TypeInferenceException none = new TypeInferenceException("no qualified property '" + qname + "' with "
+                        + (af.parameters().size() - 1) + " argument(s) on '" + owner
                         + "' (a dot call with arguments is a qualified-property call; a function"
                         + " is called with ->)");
+                Property named = classFqn == null ? null : propertyNamed(classFqn, qname);
+                if (named == null) {
+                    throw none;
+                }
+                // legend-engine finds a property by its name, whatever the call hands it
+                boolean one = recv.info().multiplicity() instanceof Multiplicity.Bounded rb && !rb.isMany();
+                return withArgumentsTyped(broken(RuleOf.LEGEND_PURE, qname, owner, none, new ExprType(named.type(),
+                        one ? named.multiplicity() : Multiplicity.Bounded.ZERO_MANY)), af.parameters(), env);
             }
         }
         return applyGeneric(af, env);
+    }
+
+    /** The call of the qualified property {@code d} of the class {@code owner}: its lifted function's, the receiver
+     *  first in {@code qargs}. legend-pure matches the arguments against the property's parameters; legend-engine
+     *  compiles the call whatever they are. */
+    private TypedSpec qualifiedCall(Property.Derived d, String owner, List<ValueSpecification> qargs, Env env) {
+        try {
+            return applyGeneric(Calls.exact(d.bodyFunctionFqn(), qargs), env);
+        } catch (TypeInferenceException refused) {
+            return withArgumentsTyped(broken(RuleOf.LEGEND_PURE, d.name(), owner, refused,
+                    new ExprType(d.type(), d.multiplicity())), qargs, env);
+        }
+    }
+
+    /** {@code held}, the call of a property its arguments do not fit, once each argument is typed: an argument's own
+     *  error is every edition's. */
+    private TypedSpec withArgumentsTyped(TypedSpec held, List<ValueSpecification> args, Env env) {
+        args.subList(1, args.size()).forEach(arg -> synth(arg, env));
+        return held;
+    }
+
+    /** The property named {@code name} of the class {@code classFqn}, stored or derived with any parameters; null for
+     *  none. */
+    private @com.legend.base.Nullable Property propertyNamed(String classFqn, String name) {
+        Property stored = ctx.findProperty(classFqn, name).orElse(null);
+        if (stored != null) {
+            return stored;
+        }
+        for (String owner : kernel.linearizer().linearization(classFqn)) {
+            for (Property p : ctx.findClass(owner).map(c -> c.properties()).orElse(List.of())) {
+                if (p.name().equals(name)) {
+                    return p;
+                }
+            }
+        }
+        return null;
     }
 
     /** {@code restrict(['c1', 'c2'])} and {@code restrictDistinct}: the legacy TDS column-subset select, typed as the

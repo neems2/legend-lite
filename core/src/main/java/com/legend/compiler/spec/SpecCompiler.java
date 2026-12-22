@@ -79,10 +79,9 @@ public final class SpecCompiler {
 
     private SpecCompiler(ModelContext ctx, com.legend.compiler.spec.edition.Editions editions, CrossTypeRule crossTypes) {
         this.ctx = ctx;
-        // the edition's M2M rules, read where the compile check reads them, for the typer to check a handed-on value
+        // whose own rules the edition holds, read where the compile check reads them
         this.typer = new Typer(ctx, new InferenceKernel(ctx), editions, java.util.Objects.requireNonNull(crossTypes),
-                () -> mappingChecks().upstreamRules()
-                        != com.legend.compiler.spec.edition.EditionRules.UpstreamRules.LEGEND_PURES);
+                () -> mappingChecks().upstreamRules());
     }
 
     // (unchecked(ModelContext), a compiler for a reading that is no compile check -- lite's functions with
@@ -313,7 +312,7 @@ public final class SpecCompiler {
         // State.debug = ^DebugContext() compiles in both (2026-10-21, the independent audit)
         if (fn.definition() instanceof com.legend.model.FunctionDefinition fd && fd.synthesizedFrom() != null
                 && fd.synthesizedFrom().hat() == com.legend.model.SynthHat.DEFAULT) {
-            scope = scope.withLenientNew();
+            scope = scope.inADefault();
         }
         for (TypedParameter p : fn.parameters()) {
             scope = scope.with(p.name(), new ExprType(p.type(), p.multiplicity()));
@@ -358,10 +357,11 @@ public final class SpecCompiler {
                 try {
                     typer.requireConforms(stmt.info(), declaredReturn);
                 } catch (TypeInferenceException e) {
-                    throw new TypeInferenceException("declares return type "
-                            + simpleName(declaredReturn.type().typeName())
-                            + " but body returns " + simpleName(stmt.info().type().typeName())
-                            + " (" + e.getMessage() + ")");
+                    stmt = typer.broken(ruleOfTheReturn(fn, stmt.info(), declaredReturn), fn.qualifiedName(), "",
+                            new TypeInferenceException("declares return type "
+                                    + simpleName(declaredReturn.type().typeName())
+                                    + " but body returns " + simpleName(stmt.info().type().typeName())
+                                    + " (" + e.getMessage() + ")"), declaredReturn);
                 }
             }
             typed.add(stmt);
@@ -379,6 +379,18 @@ public final class SpecCompiler {
             }
         }
         return new CompiledFunction(fn, typed);
+    }
+
+    /** Whose rule {@code fn}'s body breaks, its value ({@code actual}) not the {@code declared} one: both upstreams' for
+     *  a function; for a property's default value and for how many Booleans a constraint gives, legend-pure's. */
+    private static Typer.RuleOf ruleOfTheReturn(TypedFunction fn, ExprType actual, ExprType declared) {
+        com.legend.model.SynthHat hat = fn.definition() instanceof com.legend.model.FunctionDefinition fd
+                && fd.synthesizedFrom() != null ? fd.synthesizedFrom().hat() : null;
+        if (hat == com.legend.model.SynthHat.DEFAULT) {
+            return NewChecker.ruleOfADefault(actual);
+        }
+        return hat == com.legend.model.SynthHat.CONSTRAINT && actual.type().equals(declared.type())
+                ? Typer.RuleOf.LEGEND_PURE : Typer.RuleOf.BOTH_UPSTREAMS;
     }
 
     /**
