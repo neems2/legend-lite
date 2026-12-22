@@ -12,14 +12,13 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The NAME_RESOLUTION_BUG.md contract, pinned failing-before /
  * passing-after: a reference resolves through the referring element's
- * OWN import scope — explicit imports, wildcard imports, and the
- * implicit own-package import — with the platform prelude as a
- * FALLBACK tier. There is NO global-scan leniency: an element the
+ * OWN import scope — with the platform prelude as a FALLBACK tier. There is NO global-scan leniency: an element the
  * file never made visible is unresolvable, exactly like real Pure.
  */
 class NameResolutionContractTest {
@@ -75,16 +74,18 @@ class NameResolutionContractTest {
                 "the file's own wildcard import chooses among same-named stores");
     }
 
-    /** Real pure's implicit same-package import (§2.4b): a sibling in
-     * the element's OWN package is visible bare, no import needed. */
+    /** An element's own package is no import of its section: legend-pure and legend-engine both refuse a sibling's
+     * simple name without one. */
     @Test
-    @DisplayName("own-package sibling resolves bare without any import")
-    void ownPackageSiblingResolves() {
+    @DisplayName("a sibling of the element's own package is named through an import, as any element is")
+    void ownPackageSiblingNeedsAnImport() {
         String src = "\n###Relational\nDatabase app::DB ( Table T (ID INTEGER, N VARCHAR(50)) )\n"
                 + "\n###Pure\nClass app::P { n: String[1]; }\n"
                 + "\n###Mapping\nMapping app::M ( *app::P: Relational "
                 + "{ ~mainTable [DB] T n: T.N } )";
-        var ctx = Compiler.compileModel(src);
+        var refused = assertThrows(com.legend.error.ModelException.class, () -> Compiler.compileModel(src));
+        assertTrue(String.valueOf(refused.getMessage()).contains("Can't find database 'DB'"), refused.getMessage());
+        var ctx = Compiler.compileModel(src.replace("###Mapping\n", "###Mapping\nimport app::*;\n"));
         var md = ctx.findLegacyMapping("app::M").orElseThrow();
         var cm = (com.legend.model.ClassMapping.Relational)
                 md.classMappings().get(0);
@@ -116,14 +117,12 @@ class NameResolutionContractTest {
                         + " meta::relational::metamodel::relation::View");
     }
 
-    /** OWN PACKAGE is a tier BELOW imports, never a peer: the corpus's
-     * testUnionPartial.pure resolves bare 'Address' to the IMPORTED
-     * simple::Address in an import-bearing section even though a
-     * same-package partial::Address exists (the engine compiles both
-     * spellings; a peer-level own package read as a fake ambiguity). */
+    /** The corpus's testUnionPartial.pure resolves bare 'Address' to the
+     * IMPORTED simple::Address in an import-bearing section even though a
+     * same-package partial::Address exists. */
     @Test
-    @DisplayName("an import match wins over a same-package sibling (no ambiguity)")
-    void importBeatsOwnPackage() {
+    @DisplayName("an imported element beside a same-package sibling of its name is no ambiguity")
+    void theImportedElementBesideASiblingOfItsName() {
         String src = "Class ext::Address { name: String[1]; }\n"
                 + "Class app::Address { name: String[1]; }\n"
                 + "\n###Relational\nDatabase app::DB ( Table T (NAME VARCHAR(50)) )\n";
@@ -137,7 +136,7 @@ class NameResolutionContractTest {
         var cm = (com.legend.model.ClassMapping.Relational)
                 md.classMappings().get(0);
         assertEquals("ext::Address", cm.className(),
-                "the import claims the name; own package stays the fallback");
+                "the import claims the name");
     }
 
     /** CALL position has NO user/prelude tiering (real pure): a user

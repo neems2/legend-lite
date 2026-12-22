@@ -1267,8 +1267,7 @@ class NameResolverTest {
     @Test
     void emptyImportScopeReturnsSameInstanceForUnresolvableNames() {
         // 'Person' from a DIFFERENT package with no import is genuinely
-        // unresolvable (own-package no longer applies \u2014 other::Sub's own
-        // package holds no Person)
+        // unresolvable
         var cd = simpleClass("other::Sub",
                 List.of(nameRef("Person")), List.of());
         var model = new ParsedModel(List.of(cd), EMPTY);
@@ -1278,17 +1277,16 @@ class NameResolverTest {
     }
 
     @Test
-    void ownPackageSiblingResolvesWithoutImports() {
-        // real pure's implicit same-package import: model::Sub sees
-        // model::Person bare (NAME_RESOLUTION_BUG.md \u00a72.4b)
+    void ownPackageSiblingIsNotSeenWithoutAnImport() {
+        // upstream's rule: a bare name is an import's or the platform's
         var cd = simpleClass("model::Sub",
                 List.of(nameRef("Person")), List.of());
         var model = new ParsedModel(List.of(cd), EMPTY);
         var r = NameResolver.resolve(model, FQNS);
         var rcd = (ClassDefinition) r.elements().get(0);
-        assertEquals("model::Person",
+        assertEquals("Person",
                 ((TypeExpression.NameRef) rcd.superClasses().get(0)).name(),
-                "own-package sibling qualifies bare");
+                "a sibling of the element's own package stays as written");
     }
 
     // =================================================================

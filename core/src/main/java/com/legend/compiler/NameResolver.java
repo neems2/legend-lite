@@ -214,9 +214,7 @@ public final class NameResolver {
             boolean preludeOn) {
         // SECTION-scoped resolution (real pure): each element resolves in
         // ITS OWN section's imports when recorded; the union scope is the
-        // fallback (single-source models, synthesized elements). The
-        // element's OWN PACKAGE is always visible bare (real pure's
-        // implicit same-package import — §2.4b of the resolution audit).
+        // fallback (single-source models, synthesized elements).
         List<PackageableElement> resolved = new ArrayList<>(model.elements().size());
         boolean changed = false;
         // the profiles a stereotype's or tag's name may mean: the model's and the platform's
@@ -230,11 +228,8 @@ public final class NameResolver {
         for (PackageableElement el : model.elements()) {
             String elementKey = ParsedModel.keyOf(el);
             ImportScope own = model.elementImports().get(elementKey);
-            String fqn0 = el.qualifiedName();
-            int cut0 = fqn0.lastIndexOf("::");
-            String ownPkg = cut0 > 0 ? fqn0.substring(0, cut0) : null;
             Scope scope = new Scope(own == null ? model.imports() : own,
-                    universe, Set.of(), ownPkg, preludeOn, profiles);
+                    universe, Set.of(), preludeOn, profiles);
             PackageableElement r;
             try {
                 r = resolveElement(el, scope);
@@ -344,7 +339,7 @@ public final class NameResolver {
     }
 
     /** CALL position (real pure): the candidates are every function the name
-     *  denotes across the file's wildcards, its own package and the WHOLE core
+     *  denotes across the file's wildcards and the WHOLE core
      *  import group — a function name in several core packages (collection::map,
      *  relation::map) is every one of them, the signature picks; a type name
      *  keeps the group's first-match rule. A qualified name is itself. */
@@ -357,32 +352,14 @@ public final class NameResolver {
         return out.isEmpty() ? resolveNameMulti(name, scope, "call") : out;
     }
 
-    /** The call tiers' matches for a bare name (the wildcards, the own package, the core import group over the
+    /** The call tiers' matches for a bare name (the wildcards, the core import group over the
      *  scope's universe), EMPTY when none: what {@link #resolveCallCandidates} falls back from, and what the pointer
      *  arm asks for a signature id's base. A qualified spelling matches no tier. */
     private static List<String> callTierMatches(String name, Scope scope) {
         List<String> out = new ArrayList<>(2);
         NameUniverse known = scope.knownFqns();
         known.addSpelled(out, scope.imports().wildcards(), name);
-        int afterWildcards = out.size();
-        String ownPackage = scope.ownPackage();
-        if (ownPackage != null) {
-            String own = known.spelled(ownPackage, name);
-            if (own != null && !out.contains(own)) {
-                out.add(own);
-            }
-        }
-        int afterOwn = out.size();
         known.addCore(out, name);
-        if (afterOwn > afterWildcards && com.legend.builtin.DecisionProbe.INSTALLED != null) {
-            // step 3 probe (2026-09-27): a call candidate the element's OWN package
-            // supplied — the reference has no such tier (FEM:167-168); "alone" when
-            // neither the wildcards nor the core group named anything
-            com.legend.builtin.DecisionProbe.resolverTier("call", name, out.get(afterWildcards),
-                    "own-package", out.size() == 1 ? "alone"
-                            : "with:" + String.join(",", out.subList(0, afterWildcards))
-                                    + "|" + String.join(",", out.subList(afterOwn, out.size())));
-        }
         return out;
     }
 
@@ -656,7 +633,7 @@ public final class NameResolver {
                         continue;
                     }
                 }
-                // the probe records what the tier ADDS: an FQN the resolver's own tiers (imports, own package,
+                // the probe records what the tier ADDS: an FQN the resolver's own tiers (imports,
                 // core group) already put on the node is theirs, not this one's
                 if (!matches.contains(nfq) && com.legend.builtin.DecisionProbe.INSTALLED != null) {
                     com.legend.builtin.DecisionProbe.bareTier(name, nfq, tier.getKey().tier(), "resolver-added");
@@ -681,7 +658,7 @@ public final class NameResolver {
     }
 
     /** A BUILT call's names (L7 "resolve once", step 3; {@code com.legend.compiler.spec.Calls}): what the resolver
-     *  decides for the bare {@code name} at {@code arity} under the prelude alone (no imports, no own package: the
+     *  decides for the bare {@code name} at {@code arity} under the prelude alone (no imports: the
      *  sectionless-query scope), so a call the typer, a desugar or the normalizer builds is the same call the parser
      *  and the resolver would have made of the same spelling. One table per process, filled on demand: its inputs
      *  are the platform's static tables. */
@@ -836,36 +813,18 @@ public final class NameResolver {
                     ? List.of("meta::pure::metamodel::type::" + name) : List.of(name);
         }
         // PRECEDENCE (real pure; NAME_RESOLUTION_BUG.md remediation):
-        // 1. the file's wildcards + the element's OWN package (implicit
-        //    same-package import) over the declared+platform universe
+        // 1. the file's wildcards over the declared+platform universe
         // 2. the platform prelude — a FALLBACK, shadowed by anything the
         //    user made visible (this tier subsumes the retired
         //    mapping-set-target special case)
         // (the old explicit-type-import tier died with the specific-import
         // invention — both references are wildcard-only)
         // DISTINCT candidates: a package listed twice (harness-built
-        // scopes, own-package duplicating an explicit import) is ONE
-        // referent, never an ambiguity
+        // scopes) is ONE referent, never an ambiguity
         List<String> matches = new ArrayList<>(0);
         NameUniverse known = scope.knownFqns();
         known.addSpelled(matches, scope.imports().wildcards(), name);
         if (!matches.isEmpty()) return matches;
-        // OWN PACKAGE is a tier BELOW imports, never a peer: the corpus's
-        // own testUnionPartial.pure resolves bare 'Address' to the
-        // IMPORTED simple::Address in an import-bearing section and to
-        // the same-package partial::Address in an import-less one — the
-        // engine compiles both, so an import match must never turn
-        // same-package visibility into a fake ambiguity
-        String ownPackage = scope.ownPackage();
-        if (ownPackage != null) {
-            String candidate = known.spelled(ownPackage, name);
-            if (candidate != null) {
-                // step 3 probe (2026-09-27): served by the own-package tier alone
-                // (the wildcards found nothing above) — no such tier in the reference
-                com.legend.builtin.DecisionProbe.resolverTier(position, name, candidate, "own-package", "alone");
-                return List.of(candidate);
-            }
-        }
         // CORE IMPORTS: real pure resolves every file against the
         // `system::imports::coreImport` group (legend-pure m3.pure:175 —
         // the m3 packages, meta::pure::functions::*, router/service/tds/
@@ -896,7 +855,7 @@ public final class NameResolver {
         }
         // NO FALLBACK TIER (USER RULING 2026-09-08, PRELUDE_MODULE_HOMEWORK
         // §9.12 / §6a item 2: "bare names must fail like pure/engine"): a
-        // bare name is its section's imports, its own package, or the core
+        // bare name is its section's imports, or the core
         // import group — or it is unresolved and fails downstream exactly as
         // the engine's `Can't find type`. The platform-prelude fallback that
         // stood here (a simple-name index over every catalog and module
@@ -1969,7 +1928,7 @@ public final class NameResolver {
 
     /**
      * A stereotype's or tag's PROFILE name: resolved among profiles first, through the same tiers (the section's
-     * imports, the element's own package, the core-import group) -- as legend-engine resolves it, with a
+     * imports, the core-import group) -- as legend-engine resolves it, with a
      * profile-typed lookup ({@code CompileContext.resolveProfile}), so {@code functionType} is the profile
      * {@code meta::pure::profiles::functionType}, never the function {@code meta::pure::functions::meta::functionType}
      * that the core group lists first. A name no profile has resolves as any name does, and the integrity pass then
@@ -1981,10 +1940,6 @@ public final class NameResolver {
         }
         NameUniverse profiles = scope.profileFqns();
         String hit = profiles.firstSpelled(scope.imports().wildcards(), name);
-        String ownPackage = scope.ownPackage();
-        if (hit == null && ownPackage != null) {
-            hit = profiles.spelled(ownPackage, name);
-        }
         if (hit == null) {
             hit = profiles.firstCore(name);
         }
@@ -2432,7 +2387,6 @@ public final class NameResolver {
             ImportScope imports,
             NameUniverse knownFqns,
             Set<String> typeParams,
-            @com.legend.base.Nullable String ownPackage,
             boolean prelude,
             /** the profiles a stereotype's or tag's name may mean (an element scope's; none in a query's) */
             NameUniverse profileFqns) {
@@ -2443,19 +2397,19 @@ public final class NameResolver {
             Objects.requireNonNull(typeParams, "typeParams");
         }
 
-        /** Empty type-param scope, no own package, NO prelude — the raw
+        /** Empty type-param scope, NO prelude — the raw
          * {@code resolve(model, knownFqns)} entry's contract (bare
          * primitives pass through for the downstream primitive
          * machinery; prelude fires only at the prelude-aware entries). */
         public static Scope of(ImportScope imports, Set<String> knownFqns) {
-            return new Scope(imports, NameUniverse.of(knownFqns), Set.of(), null, false, NameUniverse.EMPTY);
+            return new Scope(imports, NameUniverse.of(knownFqns), Set.of(), false, NameUniverse.EMPTY);
         }
 
         /** Prelude-aware scope — the {@code resolve(ParsedModel)} and
          * query entries (the old withPrelude wiring, as a fallback tier) — over a universe that says which of its
          * names are functions (the overload over a plain set of names is gone: PR #352's second audit, S1). */
         public static Scope preludeOf(ImportScope imports, NameUniverse knownFqns) {
-            return new Scope(imports, knownFqns, Set.of(), null, true, NameUniverse.EMPTY);
+            return new Scope(imports, knownFqns, Set.of(), true, NameUniverse.EMPTY);
         }
 
         /**
@@ -2468,7 +2422,7 @@ public final class NameResolver {
             if (params == null || params.isEmpty()) return this;
             HashSet<String> merged = new HashSet<>(typeParams);
             merged.addAll(params);
-            return new Scope(imports, knownFqns, java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(merged)), ownPackage,
+            return new Scope(imports, knownFqns, java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(merged)),
                     prelude, profileFqns);
         }
     }

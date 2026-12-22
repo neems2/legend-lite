@@ -29,14 +29,14 @@ class AmbiguousOverloadMessageTest {
                 function a::f(): Integer[1] { 1 }
                 function b::f(): String[1] { 's' }
                 ###Pure
+                import a::*;
                 import b::*;
                 function a::g(): Any[1] { f() }
                 """);
         Map<String, String> walls = Compiler.compileAllBodies(ctx);
         String wall = walls.get("a::g__Any_1_");
         assertTrue(wall != null, "a::g's body is walled: " + walls);
-        // the name is as the resolver left it (the import's b::f; the caller's own package adds a::f as a
-        // candidate, the parked W2.3b difference); both candidates, each with its empty parameter list
+        // both candidates, each with its empty parameter list
         assertTrue(wall.contains("ambiguous overload of '"), wall);
         assertTrue(wall.contains("a::f:module():Integer[1]") && wall.contains("b::f:module():String[1]"), wall);
         assertEquals(1, walls.size(), walls.toString());

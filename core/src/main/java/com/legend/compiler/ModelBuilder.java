@@ -217,6 +217,10 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     /** The elements a section carries by kind and name ({@link com.legend.model.GenericSectionElementDefinition}):
      *  each one's kind, by path (a runtime component's binding is one of kind Binding). */
     private final Map<String, String> sectionElementKinds = new java.util.HashMap<>();
+    /** The kinds of {@link #sectionElementKinds} that are stores. */
+    private static final java.util.Set<String> STORE_KINDS = java.util.Set.of("ServiceStore", "Deephaven");
+    /** The elements of an extension's section, whose kind the core does not read. */
+    private final java.util.Set<String> opaqueElements = new java.util.HashSet<>();
     /** The relational mappers ({@code ###QueryPostProcessor}), in registration order: checked by the model's
      *  integrity pass, applied by nothing yet. */
     private final Map<String, com.legend.model.RelationalMapperDefinition>
@@ -478,6 +482,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
                                 ge.fields().getOrDefault(com.legend.model.ModelFromProtocol.BINDING_EXCLUDES, "")});
                     }
                 }
+                case com.legend.model.OpaqueElementDefinition oe -> opaqueElements.add(oe.qualifiedName());
                 case FunctionDefinition fd -> appendFunction(fd);
                 case NativeFunctionDefinition nfd -> appendFunction(nfd);
                 default -> { /* phase 2 or phase 3b */ }
@@ -1410,6 +1415,13 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     /** Whether {@code fqn} names a persistence. */
     public boolean isPersistence(String fqn) {
         return persistences.containsKey(fqn);
+    }
+
+    /** Whether {@code fqn} names a store: a database, or a store of another section (an extension's element may be one:
+     *  the core reads its section, not its kind). */
+    public boolean isStore(String fqn) {
+        return findDatabase(fqn).isPresent() || STORE_KINDS.contains(sectionElementKinds.getOrDefault(fqn, ""))
+                || opaqueElements.contains(fqn);
     }
 
     /** Whether {@code fqn} names a binding ({@code ###ExternalFormat}). */

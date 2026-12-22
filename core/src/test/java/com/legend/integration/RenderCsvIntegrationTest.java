@@ -56,6 +56,7 @@ class RenderCsvIntegrationTest extends AbstractDatabaseTest {
             Database test::DB ( Table T_PERSON ( ID INTEGER PRIMARY KEY,
                 NAME VARCHAR(50), NICK VARCHAR(50), DOB DATE ) )
             ###Mapping
+            import test::*;
             Mapping test::M ( test::Person: Relational { ~mainTable [DB] T_PERSON
                 id: [DB] T_PERSON.ID, name: [DB] T_PERSON.NAME,
                 nick: [DB] T_PERSON.NICK, dob: [DB] T_PERSON.DOB } )

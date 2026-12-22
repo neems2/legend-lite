@@ -1207,22 +1207,12 @@ final class ModelIntegrity {
         }
     }
 
-    /** A named store exists: the model store, a database, or another store element, which the core knows no kind of
-     *  ({@code null}: none written). */
+    /** A named store exists: the model store, a database, or another store element ({@code null}: none written). */
     private static void requireStore(@com.legend.base.Nullable String store, ModelBuilder model) {
-        if (store != null && !"ModelStore".equals(store) && model.findDatabase(store).isEmpty()
-                && (!model.hasElement(store) || declaredAsNoStore(store, model))) {
+        if (store != null && !"ModelStore".equals(store) && !model.isStore(store)) {
             throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL,
                     com.legend.error.CompileKind.MISSING_STORE, List.of(store));
         }
-    }
-
-    /** Whether the model declares {@code path} as an element of a kind that is no store. */
-    private static boolean declaredAsNoStore(String path, ModelBuilder model) {
-        return model.findClass(path).isPresent() || model.findEnum(path).isPresent()
-                || model.findAssociation(path).isPresent() || !model.findFunction(path).isEmpty()
-                || model.findProfile(path).isPresent() || model.findRuntime(path).isPresent()
-                || model.findConnection(path).isPresent() || model.hasMapping(path);
     }
 
     /** Every FQN registered more than once in {@code model}'s shared element
