@@ -201,7 +201,10 @@ public final class PeRatchets {
             "own_corpus.rejected:src/test/java/com/legend/normalizer/BothUpstreamsRulesByEditionTest.java 0 -> 3, a new"
                     + " test file (2026-12-22, the rules legend-pure and legend-engine both hold): three pieces of the"
                     + " models it builds, no model by itself, which the reference parser cannot read; its other pieces"
-                    + " match (36)");
+                    + " match (36)",
+            "own_corpus.rejected:src/test/java/com/legend/normalizer/PureOnlyRulesByEditionTest.java 0 -> 1, a new"
+                    + " test file (2026-12-22, the rules legend-pure's compiler alone holds of an expression): one piece"
+                    + " of the models it builds, no model by itself; its other pieces match (20)");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {
