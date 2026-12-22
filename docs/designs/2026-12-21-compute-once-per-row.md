@@ -1,7 +1,8 @@
 # A value a row reads more than once, computed once (2026-12-21)
 
 **Signed off:** the user, 2026-12-22: "Yes to all" (to "does the #423 design look right to you, so I can start
-building step 1?"). What step 1 then had to do differently is listed under "Changed since the sign-off".
+building step 1?"). What step 1 then had to do differently is listed under "Changed since the sign-off", and accepted
+there.
 
 ## The problem
 
@@ -136,7 +137,10 @@ design widens what counts as a copy. It adds no MIR construct and uses the fold'
 
 ## Changed since the sign-off
 
-What the user signed off is this page at 1f2ac28f7c. Building step 1 changed six things in it:
+What the user signed off is this page at 1f2ac28f7c. Building step 1 changed six things in it. The user asked what they
+are and what accepting them costs, and then, 2026-12-22: "Yes do both, let's keep pushing" (to "shall I run #423's
+cloud tests and the random programs on ClickHouse, MySQL, MariaDB and Trino, get its one review, and merge #423 into
+main?").
 
 1. **Where the rule runs.** It was to run after each pass of the lowering. It runs once, after them all: a value counted
    earlier may lose its copies to a later rule, and a column made earlier stops a later fold.
@@ -151,6 +155,10 @@ What the user signed off is this page at 1f2ac28f7c. Building step 1 changed six
    in its own order. It raises now where the first part is large enough to become a column, as Pure and the other
    databases do.
 6. **A limit stated:** a deep chain of lets is still written out before it is put together.
+
+No answer moved in those programs at the rule's own setting. They did find a bug `main` already has on MariaDB, which
+tests a later filter before an earlier one (`BUGS.md` 22). This rule writes more levels, so it can meet that bug more
+often: one program of 225 did, with the budget cut to a fifth. Its fix is for a PR of its own.
 
 ## Tier and landing
 

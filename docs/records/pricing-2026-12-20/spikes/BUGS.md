@@ -80,6 +80,19 @@ step.
     - *Why:* 1's cause. The literal is a DECIMAL there and the step a DOUBLE, so lite gives the fold no type.
     - *Fix:* 1's.
 
+22. **MariaDB raises for a row an earlier filter dropped.** `filter(x != 0)`, a join, then `filter(10 / x > 1)` stops
+    with a division by zero. MariaDB writes a derived table, or a part of a WITH, into the select that reads it, and
+    tests that select's condition first. An inner or a left join between the two filters is enough. MySQL keeps the
+    order.
+    - *Fix:* on MariaDB alone, each level answers its filter as a column, and a condition that can raise tests that
+      column first. Tried over 1,500 random programs: 290 statements change, 8 answer that raised, none differs, and
+      the SQL grows about 1%. A PR of its own.
+23. **MySQL raises on every division by a grouped value.** `groupBy(~k, ~s: r | $r.x : x | $x->sum())->filter(r |
+    10 / $r.s > 0)` stops even where no sum is 0, and so does the division as a column. MySQL evaluates the raise of an
+    expression over an aggregate whatever its test says.
+    - *Fix:* the aggregate computed in a level of its own, over which MySQL reads the test (measured by hand). It is
+      what `WindowsComputedBelow` does for a window.
+
 ## Slow
 
 10. **Snowflake's flatten of one list is quadratic.** Lite flattens the list's positions and reads each element with

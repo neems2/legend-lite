@@ -90,8 +90,10 @@ table (#240) and turned `FLATTEN` down, because every value goes through a `VARI
 - **A value read only under a test is computed on every row**, so its check can raise on a row the test leaves out.
   DuckDB does that already. #423 writes its own columns with their tests inside, so they are safe. A column a program
   writes itself (`extend`) would raise on Snowflake where it answered before. As Pure and DuckDB do.
-- **Filters still reach the table.** A filter on a plain column goes below the `UNPIVOT`, and so does a join's, with
-  the same partitions read.
+- **A plain filter still reaches the table, a join's does not.** A filter on a column goes below the `UNPIVOT`, and so
+  do a limit and a sort's, with the same partitions read. But Snowflake also filters a large table by the few keys a
+  join will match, and that filter stops at the `UNPIVOT`: with 60 million rows, 109 left the scan without it and all
+  60 million with it.
 
 ## The time series lessons, applied here
 

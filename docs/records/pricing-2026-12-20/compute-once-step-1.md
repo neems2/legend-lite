@@ -38,5 +38,10 @@ there.
 - **A second set, other seeds:** 1,150 more on DuckDB, 375 on Postgres, 450 each on H2 and SQLite. No answer differed.
   One program on H2 raises where it answered before: an AND whose first part raises, the case the design names. SQLite
   answers two that were too long for it before.
+- **Four more databases:** 675 programs on ClickHouse, 675 on MySQL, 1,125 on MariaDB and 165 on Trino.
+  - No answer differed at the rule's own setting. One MariaDB program raises where it answered, with the budget cut to a
+    fifth: a bug `main` has there without this rule (`spikes/BUGS.md` 22).
+  - ClickHouse answers 29 whose longer SQL it refused, and Trino 10.
+  - The programs ran 3 to 6 times faster, all together.
 - **The time series tests:** 679 statements planned for each of Snowflake, Databricks and BigQuery, off and on, none
   run: none changes.
