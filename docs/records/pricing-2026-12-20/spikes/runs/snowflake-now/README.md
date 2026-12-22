@@ -15,3 +15,6 @@ in them are the session's own.
 - `probes/`: the throwaway tests that had lite write the SQL (`ZzOnceSpikeTest` plans a folder of Pure programs for one
   database; `ZzOnceFuzzTest` the random programs behind #423 and #429). They compile against `main` as of #429.
 - `results.txt`: what the other scripts printed.
+
+`heldout.py`: the better programs with the "computed once" rule and without it. `split_duck.py`, then `split_snow.py`: a book priced again from its dates and
+amounts kept in tables. Their numbers are the last part of `results.txt`.

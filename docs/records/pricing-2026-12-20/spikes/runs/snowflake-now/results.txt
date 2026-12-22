@@ -90,3 +90,21 @@ scenarios  whole      2428 chars,  1 joins, reads 13                     compile
 ## better_snow.py big, the 89 scenarios as totals
 
 total_scenarios rows 1 / 1, other cells that differ 0, largest relative difference 8.7e-14 | Snowflake compile 26.2 s, run 16.5 s | DuckDB here 2.96 s
+
+== 2026-12-22, 18:33 to 18:55 UTC: is the "computed once" rule fitted to its own tests? (Small warehouse)
+heldout.py, the better programs (written for DuckDB after the rule's limits were set), 100,002 swaps; compile + run, s:
+  program     without the rule                with it
+  swaps       stopped at 150                  7.5 + 6.8
+  deltas      stopped at 150                  25.3 + 9.6
+  scenarios   stopped at 150                  34.0 + 19.8
+  asian       stopped at 150                  3.6 + 8.6
+  european    7.6 + 0.7                       0.4 + 0.6
+The rule's first limit (nodes a level must add), trials of the morning, total compile time, s:
+  89 time series statements: off 55.6; 60 27.5; 100 27.5; 150 30.8; an earlier form at 300 29.1
+  120 time series statements: off 53.8; 30 28.7; 60 28.5; 100 29.6
+  10 pricing statements: 30 39.4; 60 42.5; 100 40.0.  11 pricing statements: 60 47.2; 100 44.3; 150 50.4
+Everyday statements: core/src/test/resources/lean-sql/baseline.tsv holds 2,323 Snowflake statements in 317 groups; #429 changed one group (mode, 2 statements).
+split_snow.py, 100,004 trades priced again after the curves move, dates and amounts kept in tables (by hand), equal to DuckDB's to 1.4e-14:
+  compile 4.9 4.7 3.6 (no walls), 6.4 3.7 5.0 (walls); run 1.2 1.0 0.9, 1.0 0.9 1.0.  DuckDB, 4 threads: 0.15.
+  With 360.0E0 left as Snowflake reads it (a fixed-point number) the answers are 3.3e-5 off: write DOUBLE.
+Where the swaps' run of 6.8 s goes: 67% in 55 joins, 5% flatten, 4% table scans.
