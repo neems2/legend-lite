@@ -63,13 +63,16 @@ final class PureCompileParityTest {
     /** Models legend-pure refuses and lite compiles, no ruling. Down-only. */
     // 400 (2026-12-21): the measure's first count, the harvest of legend-pure 5.99.0's compile tests (the PURE edition's
     // measure, the user's program: lite's legend-pure edition holds every compile check legend-pure holds)
-    private static final int MISSING_CHECKS = 400;
+    // 373 (2026-12-22): main merged with legend-engine's checks (PR #407): 33 leave, and 6 come that lite's own gaps hid
+    // (a milestoned property with no date, a body no longer refused for a gap)
+    private static final int MISSING_CHECKS = 373;
 
     /** Models legend-pure compiles and lite refuses, no ruling. Down-only. */
     // 142 (2026-12-21): the measure's first count (23 fewer than the first try's 165: the snapshot's platform rule,
     // fixed before the measure landed, now holds a declaration after a closing brace or a ";" and an instance whose
     // parenthesis opens on the next line, PureCompileSnapshot.PLATFORM: they are platform rows)
-    private static final int TURNED_AWAY = 142;
+    // 135 (2026-12-22): the same merge: 8 leave, 1 comes (an aggregation-aware mapping whose function is deleted)
+    private static final int TURNED_AWAY = 135;
 
     /** Models lite answers with a throw that is no compile error. Down-only. */
     // 0 (2026-12-21): the measure's first count
