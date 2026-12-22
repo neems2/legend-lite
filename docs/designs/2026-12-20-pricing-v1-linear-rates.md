@@ -95,9 +95,10 @@ matched the QuantLib-checked hand-written SQL to rounding. On DuckDB 1.5.6, lite
 - **Its scenario table** (today `RSK_STRESS_SCENARIO`) takes #108's `PR_SCENARIO` columns: the base market
   (`MARKET_ID`), the valuation date and the valuation time (`VALUATION_TS`).
 - **A scenario-set table**: a set's scenarios, and the base scenario its P&L is measured from.
-- **`RSK_SCENARIO_SHOCK` gains the pillar it moves.** Version 1 applies a shock to a rates factor's pillar, on its zero
-  rate: an absolute shift in basis points (`ABSOLUTE`, `BP`) or a relative one in percent (`RELATIVE`, `PCT`). Any other
-  shock on a factor version 1 prices is refused (`INVALID_SHOCK`).
+- **`RSK_SCENARIO_SHOCK` gains the pillar it moves,** in its key, so a scenario can move several pillars of one curve.
+  Version 1 applies a shock to a rates factor's pillar, on its zero rate: an absolute shift in basis points
+  (`ABSOLUTE`, `BP`) or a relative one in percent (`RELATIVE`, `PCT`). Any other shock on a factor version 1 prices is
+  refused (`INVALID_SHOCK`).
 - **A rates factor's `CURVE_NAME` is the curve's `CURVE_ID`.** Risk-core already treats a rates factor as a whole curve,
   with its points and sensitivities by tenor (`TENOR_CODE`), so a pillar is its tenor code.
 
@@ -188,9 +189,11 @@ projection curve.
 - **A term-rate coupon** is N·τ·(F + s)·P<sub>d</sub>(pay). Here
   F = (P<sub>p</sub>(s′)/P<sub>p</sub>(e′) − 1)/τ<sub>obs</sub> over the index's period (s′, e′), with
   τ<sub>obs</sub> its year fraction by the index's day count; or the fixing, once known.
-- **An overnight compounded coupon** is N·(C − 1 + s·τ)·P<sub>d</sub>(pay):
-  - For a future period, C = P<sub>p</sub>(s′)/P<sub>p</sub>(e′) over its observation period: the accrual period, or
-    the shifted period under an observation shift.
+- **An overnight compounded coupon** is N·((C − 1)·τ/τ<sub>C</sub> + s·τ)·P<sub>d</sub>(pay). C is the growth over the
+  days that weight it: the shifted period's under an observation shift, else the accrual period's. τ<sub>C</sub> is
+  that period's year fraction by the index's day count, so (C − 1)/τ<sub>C</sub> is the compounded rate, and τ accrues
+  it. The ratio is 1 where the two periods have the same number of days and the coupon's day count is its index's.
+  - For a future period, C = P<sub>p</sub>(s′)/P<sub>p</sub>(e′) over that period.
   - For a period under way, C = exp(Σ ln(1 + r<sub>i</sub>δ<sub>i</sub>)) over its known fixings, times
     P<sub>p</sub>(v)/P<sub>p</sub>(e′), where v is the first date not yet fixed.
   - With a lookback and no shift, or with a lockout, C = Π (1 + r<sub>i</sub>δ<sub>i</sub>) over every day, each
@@ -308,7 +311,8 @@ Six are added, and each names the row that asked:
   - each primitive (known amounts, fixed, term-rate and overnight coupons, FRAs), and deposits;
   - each day count, each business-day convention with and without the end-of-month rule, and a joint calendar;
   - stubs: short and long, at the front and at the back;
-  - each overnight variant: a lookback with and without a shift, a lockout, and a payment lag;
+  - each overnight variant: a lookback with and without a shift, a lockout, and a payment lag. One shifted coupon's
+    two periods differ in days, and one coupon's day count is not its index's;
   - seasoned coupons with fixings, a corrected fixing, and the valuation date's fixing both published and not;
   - each interpolation, both rules after the last knot, and knots holding zero rates and discount factors;
   - two CSAs and two curve models; a trade priced on its own CSA, and one on its entities'.

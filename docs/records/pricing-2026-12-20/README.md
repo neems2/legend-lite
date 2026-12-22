@@ -5,7 +5,7 @@ The brief (the user, 2026-12-20): look at dunstanm's open pricing and risk PRs (
 Deephaven work learned about SQL that is fast and exact. dunstanm cares more about bringing the functionality than about
 the PRs' implementation. This record holds that view, its measurements and the scripts that took them. It is the
 public copy of a page first written for the user. The design for version 1 that follows from it is
-`docs/designs/2026-12-20-pricing-v1-linear-rates.md`, which is not yet signed off.
+`docs/designs/2026-12-20-pricing-v1-linear-rates.md` (signed off 2026-12-21).
 
 ## The answer
 

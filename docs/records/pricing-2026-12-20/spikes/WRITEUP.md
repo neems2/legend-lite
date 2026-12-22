@@ -419,6 +419,9 @@ the market's conventions exactly. A payment one day off is a wrong price. This s
   - *fixed;*
   - *term-rate,* fixed two business days before the period, with the forward on the index's own dates;
   - *overnight,* compounded daily, plain, with a 2-day lookback, or with a 2-day lockout.
+    - Not tried: an observation shift. The book has a `shift` column, always 0, and the spike's Pure never reads it.
+    - Nor a coupon whose day count is not its index's. Both need the ratio version 1's page gives; without it a coupon
+      is up to 7e-4 of its notional off (`scripts/overnight_ref.py`: with it, within 2e-15 of QuantLib).
 - **Products:** 7 swaps, an FRA and a deposit, in EUR and USD.
 - **Four curve set-ups:** linear zero rates or log-linear discount factors, each with a flat forward or a flat zero
   rate after the last knot.
