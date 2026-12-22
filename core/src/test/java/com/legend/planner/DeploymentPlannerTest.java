@@ -193,6 +193,68 @@ class DeploymentPlannerTest {
         }
     }
 
+    /** An access point read inside another's function ({@code #P{product.accessPoint}#}, docs/designs/
+     *  2026-12-18-querying-data-products.md) reads what that one's function reads: a table an ingest makes is landed,
+     *  one no ingest makes is named, as when the read is written directly; an access point the model lacks is named. */
+    @Test
+    void aDeployedDataProductLandsWhatItReadsThroughAnotherAccessPoint() {
+        com.legend.compiler.element.ModelContext ctx = Compiler.compileModel(STORES + OTHER + PRODUCT.replace(
+                "LH(|#>{t::DB.TRADES}#)", "LH(|#P{t::Other.trades}#)") + deploysTheProduct());
+        assertEquals(List.of(), DeploymentPlanner.validate(ctx, "t::InTabDeployment"));
+        assertEquals(500L, DeploymentPlanner.keptRows(ctx, "t::InTabDeployment",
+                ctx.findIngest("t::Feed").orElseThrow(), "TRADES"));
+        List<String> named = DeploymentPlanner.validate(Compiler.compileModel(STORES + OTHER + PRODUCT.replace(
+                "LH(|#>{t::DB.TRADES}#)", "LH(|#P{t::Other.sec}#)") + deploysTheProduct()), "t::InTabDeployment");
+        assertTrue(named.stream().anyMatch(p -> p.contains("data product t::Product reads the table SECURITY of t::Ref,"
+                + " which no ingest makes")), named.toString());
+        List<String> missing = DeploymentPlanner.validate(Compiler.compileModel(STORES + OTHER + PRODUCT.replace(
+                "LH(|#>{t::DB.TRADES}#)", "LH(|#P{t::Other.nope}#)") + deploysTheProduct()), "t::InTabDeployment");
+        assertTrue(missing.stream().anyMatch(p -> p.contains("data product t::Product reads #P{t::Other.nope}#,"
+                + " refused: the data product t::Other has no access point 'nope'")), missing.toString());
+        // one read with values lands what the function reads; another read of it with too few is named beside it
+        com.legend.compiler.element.ModelContext given = Compiler.compileModel(STORES + OTHER + PRODUCT.replace(
+                "LH(|#>{t::DB.TRADES}#)", "LH(|#P{t::Other.above(1.5)}#)") + deploysTheProduct());
+        assertEquals(List.of(), DeploymentPlanner.validate(given, "t::InTabDeployment"));
+        assertEquals(500L, DeploymentPlanner.keptRows(given, "t::InTabDeployment",
+                given.findIngest("t::Feed").orElseThrow(), "TRADES"));
+        List<String> few = DeploymentPlanner.validate(Compiler.compileModel(STORES + OTHER + PRODUCT.replace(
+                "LH(|#>{t::DB.TRADES}#)", "LH(|#P{t::Other.above(1.5)}#->concatenate(#P{t::Other.above}#))")
+                + deploysTheProduct()), "t::InTabDeployment");
+        assertTrue(few.stream().anyMatch(p -> p.contains("data product t::Product reads #P{t::Other.above}#, refused:"
+                + " the access point t::Other.above takes 1 value (px), and it is read with no values")),
+                few.toString());
+    }
+
+    /** An access point that names the ingest itself ({@code #I{ingest.DATASET}#}) reads that dataset, as one that reads
+     *  its table through a store does. */
+    @Test
+    void aDeployedDataProductLandsTheDatasetsItReadsByName() {
+        com.legend.compiler.element.ModelContext ctx = Compiler.compileModel(STORES + PRODUCT.replace(
+                "LH(|#>{t::DB.TRADES}#)", "LH(|#I{t::Feed.TRADES}#)") + deploysTheProduct());
+        assertEquals(List.of(), DeploymentPlanner.validate(ctx, "t::InTabDeployment"));
+        assertEquals(500L, DeploymentPlanner.keptRows(ctx, "t::InTabDeployment",
+                ctx.findIngest("t::Feed").orElseThrow(), "TRADES"));
+        List<String> missing = DeploymentPlanner.validate(Compiler.compileModel(STORES + PRODUCT.replace(
+                "LH(|#>{t::DB.TRADES}#)", "LH(|#I{t::Feed.NOPE}#)") + deploysTheProduct()), "t::InTabDeployment");
+        assertTrue(missing.stream().anyMatch(p -> p.contains("the table NOPE of t::Feed, which no ingest makes")),
+                missing.toString());
+    }
+
+    /** A product the deployment does not deploy, whose access points another's functions read. */
+    private static final String OTHER = """
+            ###DataProduct
+            DataProduct t::Other
+            {
+              accessPoints: [
+                g [
+                  trades: LH(|#>{t::DB.TRADES}#),
+                  above: LH(px: Float[1]|#>{t::DB.TRADES}#->filter(t|$t.PX > $px)),
+                  sec: LH(|#>{t::Ref.SECURITY}#)
+                ]
+              ]
+            }
+            """;
+
     /** A function of the model that reads a table no ingest makes: an access point that calls it reads that table. */
     private static final String SECURITIES = """
             ###Pure
@@ -214,6 +276,22 @@ class DeploymentPlannerTest {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> DeploymentPlanner.keptRows(ctx,
                 "t::InTabDeployment", ctx.findIngest("t::Feed").orElseThrow(), "TRADES"));
         assertTrue(e.getMessage().contains(message), e.getMessage());
+    }
+
+    /** A partitioned dataset compiles, and a deployment that would land it is refused by name, on a tab and on a server;
+     *  one that does not land it is not. */
+    @Test
+    void aPartitionedDatasetIsRefusedWhereItWouldLand() {
+        String stores = STORES.replace("pk=[ ID ] writeMode=AppendOnly;",
+                "pk=[ ID ] writeMode=AppendOnly ingestPartitionColumns=[ DAY ];");
+        String refusal = "'s ingest t::Feed's dataset TRADES is partitioned by [DAY] (ingestPartitionColumns), and lite"
+                + " lands no dataset by partition yet";
+        com.legend.compiler.element.ModelContext ctx = Compiler.compileModel(stores + DEPLOYMENT + ON_DEEPHAVEN);
+        for (String deployment : List.of("t::InTabDeployment", "t::OnDeephaven")) {
+            assertEquals(List.of("the deployment " + deployment + refusal), DeploymentPlanner.validate(ctx, deployment));
+        }
+        assertEquals(List.of(), DeploymentPlanner.validate(Compiler.compileModel(stores + PRODUCT.replace(
+                "t::DB.TRADES", "t::DB.NEWS") + deploysTheProduct()), "t::InTabDeployment"));
     }
 
     /** A source is read by its specification and a target by its type: a connection written with one kind's type and
