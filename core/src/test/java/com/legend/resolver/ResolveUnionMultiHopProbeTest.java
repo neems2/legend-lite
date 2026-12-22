@@ -50,17 +50,17 @@ class ResolveUnionMultiHopProbeTest {
             Mapping m::M (
               *m::Order : Operation { %s(s1, s2) }
               m::Order[s1] : Relational { ~mainTable [m::DB] O1
-                oid: O1.ID,
+                oid: [m::DB]O1.ID,
                 product[s1, prod]: [m::DB] @O1P }
               m::Order[s2] : Relational { ~mainTable [m::DB] O2
-                oid: O2.ID,
+                oid: [m::DB]O2.ID,
                 product[s2, prod]: [m::DB] @O2P }
               *m::Product[prod] : Relational { ~mainTable [m::DB] PT
-                pname: PT.PNAME,
+                pname: [m::DB]PT.PNAME,
                 classification: [m::DB] @PC }
               *m::Classification : Relational { ~mainTable [m::DB] CT
-                description: CT.DESCRIPTION,
-                ctype: CT.CTYPE }
+                description: [m::DB]CT.DESCRIPTION,
+                ctype: [m::DB]CT.CTYPE }
             )
             ###Runtime
             Runtime m::RT { mappings: [m::M]; }

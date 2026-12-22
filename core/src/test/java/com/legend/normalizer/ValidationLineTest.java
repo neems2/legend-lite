@@ -29,7 +29,7 @@ class ValidationLineTest {
             Database w::DB ( Table PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(100), AGE INTEGER) )
             ###Mapping
             Mapping w::M (
-              *w::Person : Relational { ~mainTable [w::DB] PERSON name: PERSON.NAME, age: PERSON.AGE }
+              *w::Person : Relational { ~mainTable [w::DB] PERSON name: [w::DB]PERSON.NAME, age: [w::DB]PERSON.AGE }
             )
             """;
 
@@ -43,8 +43,8 @@ class ValidationLineTest {
             )
             ###Mapping
             Mapping w::M (
-              *w::Person : Relational { ~mainTable [w::DB] PERSON name: PERSON.NAME, firm: [w::DB] @Nonexistent }
-              *w::Firm : Relational { ~mainTable [w::DB] FIRM legalName: FIRM.LEGAL_NAME }
+              *w::Person : Relational { ~mainTable [w::DB] PERSON name: [w::DB]PERSON.NAME, firm: [w::DB] @Nonexistent }
+              *w::Firm : Relational { ~mainTable [w::DB] FIRM legalName: [w::DB]FIRM.LEGAL_NAME }
             )
             """;
 

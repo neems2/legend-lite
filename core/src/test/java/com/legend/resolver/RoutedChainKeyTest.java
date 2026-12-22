@@ -48,9 +48,9 @@ class RoutedChainKeyTest {
             Mapping u::M (
               *u::B : Operation { %s(b1, b2) }
               u::A[a0] : Relational { ~mainTable [u::DB] srcT
-                pk: srcT.pk, b[b1]: [u::DB]@A_B1, b[b2]: [u::DB]@A_M > @M_B2 }
-              u::B[b1] : Relational { ~mainTable [u::DB] bT1 pk: bT1.pk }
-              u::B[b2] : Relational { ~mainTable [u::DB] bT2 pk: bT2.pk }
+                pk: [u::DB]srcT.pk, b[b1]: [u::DB]@A_B1, b[b2]: [u::DB]@A_M > @M_B2 }
+              u::B[b1] : Relational { ~mainTable [u::DB] bT1 pk: [u::DB]bT1.pk }
+              u::B[b2] : Relational { ~mainTable [u::DB] bT2 pk: [u::DB]bT2.pk }
             )
             ###Runtime
             Runtime u::RT { mappings: [u::M]; }

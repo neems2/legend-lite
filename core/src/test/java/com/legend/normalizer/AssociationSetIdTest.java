@@ -37,9 +37,9 @@ class AssociationSetIdTest {
             )
             ###Mapping
             Mapping my::M (
-              *model::A[a]: Relational { ~mainTable [db::DB] TA id: TA.ID }
-              *model::B[b1]: Relational { ~mainTable [db::DB] TB1 bid: TB1.ID }
-              model::B[b2]: Relational { ~mainTable [db::DB] TB2 bid: TB2.ID }
+              *model::A[a]: Relational { ~mainTable [db::DB] TA id: [db::DB]TA.ID }
+              *model::B[b1]: Relational { ~mainTable [db::DB] TB1 bid: [db::DB]TB1.ID }
+              model::B[b2]: Relational { ~mainTable [db::DB] TB2 bid: [db::DB]TB2.ID }
               model::AB: Relational {
                 AssociationMapping ( b[a, b2]: [db::DB]@AB2 )
               }

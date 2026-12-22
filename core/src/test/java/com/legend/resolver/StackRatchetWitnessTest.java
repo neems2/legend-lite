@@ -74,24 +74,24 @@ class StackRatchetWitnessTest {
             )
             ###Mapping
             Mapping w::RootBesideMember (
-              *w::Thing[t0] : Relational { ~mainTable [w::DB] T0 name: T0.NAME }
-              w::Thing[t1] : Relational { ~mainTable [w::DB] T1 name: T1.NAME }
-              *w::Owner : Relational { ~mainTable [w::DB] O id: O.ID,
+              *w::Thing[t0] : Relational { ~mainTable [w::DB] T0 name: [w::DB]T0.NAME }
+              w::Thing[t1] : Relational { ~mainTable [w::DB] T1 name: [w::DB]T1.NAME }
+              *w::Owner : Relational { ~mainTable [w::DB] O id: [w::DB]O.ID,
                 things[t0]: [w::DB]@O_T0,
                 things[t1]: [w::DB]@O_T1 }
             )
             Mapping w::SubclassPin (
               *w::Address : Operation { %s(s, c) }
-              w::Address[s] : Relational { ~filter [w::DB] street ~mainTable [w::DB] ADDR id: ADDR.ID, coordinate[c1]: [w::DB]@A_C1 }
-              w::Address[c] : Relational { ~filter [w::DB] city ~mainTable [w::DB] ADDR id: ADDR.ID, coordinate[c2]: [w::DB]@A_C2 }
-              *w::Coordinate[c1] : Relational { ~mainTable [w::DB] C1 x: C1.X }
-              *w::SubCoordinate[c2] : Relational { ~mainTable [w::DB] C2 x: C2.X, y: C2.Y }
+              w::Address[s] : Relational { ~filter [w::DB] street ~mainTable [w::DB] ADDR id: [w::DB]ADDR.ID, coordinate[c1]: [w::DB]@A_C1 }
+              w::Address[c] : Relational { ~filter [w::DB] city ~mainTable [w::DB] ADDR id: [w::DB]ADDR.ID, coordinate[c2]: [w::DB]@A_C2 }
+              *w::Coordinate[c1] : Relational { ~mainTable [w::DB] C1 x: [w::DB]C1.X }
+              *w::SubCoordinate[c2] : Relational { ~mainTable [w::DB] C2 x: [w::DB]C2.X, y: [w::DB]C2.Y }
             )
             Mapping w::Firms (
               *w::Firm : Operation { %s(f1, f2) }
-              w::Firm[f1] : Relational { ~mainTable [w::DB] F1 id: F1.ID, employees: [w::DB]@F1_E }
-              w::Firm[f2] : Relational { ~mainTable [w::DB] F2 id: F2.ID, employees: [w::DB]@F2_E }
-              *w::Emp : Relational { ~mainTable [w::DB] E last: E.LAST, city: E.CITY, altCity: E.ALT }
+              w::Firm[f1] : Relational { ~mainTable [w::DB] F1 id: [w::DB]F1.ID, employees: [w::DB]@F1_E }
+              w::Firm[f2] : Relational { ~mainTable [w::DB] F2 id: [w::DB]F2.ID, employees: [w::DB]@F2_E }
+              *w::Emp : Relational { ~mainTable [w::DB] E last: [w::DB]E.LAST, city: [w::DB]E.CITY, altCity: [w::DB]E.ALT }
             )
             ###Runtime
             Runtime w::RT { mappings: [w::Firms]; }

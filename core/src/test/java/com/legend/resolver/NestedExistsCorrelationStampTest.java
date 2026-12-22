@@ -51,9 +51,9 @@ class NestedExistsCorrelationStampTest {
             )
             ###Mapping
             Mapping m::M (
-              *m::Firm: Relational { ~mainTable [s::DB] F legal: F.LEGAL }
-              *m::Person: Relational { ~mainTable [s::DB] P name: P.NAME }
-              *m::Car: Relational { ~mainTable [s::DB] C make: C.MAKE }
+              *m::Firm: Relational { ~mainTable [s::DB] F legal: [s::DB]F.LEGAL }
+              *m::Person: Relational { ~mainTable [s::DB] P name: [s::DB]P.NAME }
+              *m::Car: Relational { ~mainTable [s::DB] C make: [s::DB]C.MAKE }
               m::Emp: Relational { AssociationMapping ( employer: [s::DB] @PF, staff: [s::DB] @PF ) }
               m::Own: Relational { AssociationMapping ( owner: [s::DB] @PC, cars: [s::DB] @PC ) }
             )

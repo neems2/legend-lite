@@ -31,7 +31,8 @@ class BothUpstreamsRulesByEditionTest {
             """;
     private static final String STORES = """
             ###Relational
-            Database m::DB ( Table PT ( ID INTEGER PRIMARY KEY, NAME VARCHAR(20), X VARCHAR(5) ) )
+            Database m::DB ( Table PT ( ID INTEGER PRIMARY KEY, NAME VARCHAR(20), X VARCHAR(5) )
+              Table FT ( ID INTEGER PRIMARY KEY, PID INTEGER, NAME VARCHAR(20) ) Join PF ( PT.ID = FT.PID ) )
             ###Relational
             Database m::DB2 ( include m::DB )
             """;
@@ -177,6 +178,33 @@ class BothUpstreamsRulesByEditionTest {
         refused("'String' is not in the class hierarchy of 'm::E'", local("m::E[1]", "$src.sname"));
         refused("'StrictDate' is not in the class hierarchy of 'DateTime'", local("DateTime[1]", "$src.day"));
         refused("Multiplicity error: [1] doesn't subsume [*]", local("String[1]", "$src.snames"));
+    }
+
+    private static String lines(String body) {
+        return mapping("*m::P[p]: Relational { " + body + " } m::F[f]: Relational { name: [m::DB]FT.NAME }");
+    }
+
+    @Test
+    @DisplayName("a relational line names the database of each table and join it reads, whatever its main table names")
+    void aLineNamesItsDatabase() {
+        String main = "~mainTable [m::DB]PT ";
+        String association = "Association m::Owning { owner: m::P[0..1]; parts: m::F[*]; }\n";
+        compiles(lines(main + "name: [m::DB]PT.NAME, f: [m::DB]@PF"), lines("name: concat([m::DB]PT.NAME, [m::DB]PT.X)"),
+                lines(main + "name: [m::DB]@PF | FT.NAME"), lines(main + "scope([m::DB]PT) ( name: NAME )"),
+                lines(main + "scope([m::DB]) ( name: PT.NAME, f: @PF )"),
+                lines("~primaryKey ( [m::DB]PT.NAME ) " + main + "name: [m::DB]PT.NAME"),
+                association + lines(main + "name: [m::DB]PT.NAME } m::Owning: Relational { AssociationMapping"
+                        + " ( parts[p, f]: [m::DB]@PF, owner[f, p]: [m::DB]@PF )"));
+        refused("a column reference requires a database — [DB] before PT.NAME", lines("name: PT.NAME"),
+                lines(main + "name: PT.NAME"), lines(main + "name: concat(PT.NAME, 'a')"),
+                lines("~groupBy ( PT.NAME ) " + main + "name: [m::DB]PT.NAME"),
+                lines("~primaryKey ( PT.NAME ) " + main + "name: [m::DB]PT.NAME"));
+        refused("a column reference requires a database — [DB] before PT.X",
+                lines(main + "name: concat([m::DB]PT.NAME, PT.X)"), lines(main + "name: [m::DB]PT.NAME, f ( name: PT.X )"));
+        refused("a join navigation requires a database — [DB] before @PF", lines(main + "name: [m::DB]PT.NAME, f: @PF"),
+                lines(main + "name: @PF | FT.NAME"),
+                association + lines(main + "name: [m::DB]PT.NAME } m::Owning: Relational { AssociationMapping"
+                        + " ( parts[p, f]: @PF, owner[f, p]: @PF )"));
     }
 
     @Test

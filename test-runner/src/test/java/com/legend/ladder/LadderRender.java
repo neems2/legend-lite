@@ -107,9 +107,9 @@ public final class LadderRender {
             ###Mapping
             Mapping l::M (
               *l::Thing : Relational { ~mainTable [l::DB] T
-                id: T.ID,
-                name: T.NAME,
-                amount: T.AMOUNT }
+                id: [l::DB]T.ID,
+                name: [l::DB]T.NAME,
+                amount: [l::DB]T.AMOUNT }
             )
             ###Connection
             RelationalDatabaseConnection l::DBDuckDB { store: l::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }

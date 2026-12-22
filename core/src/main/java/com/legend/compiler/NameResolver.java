@@ -1072,7 +1072,7 @@ public final class NameResolver {
             return md;
         }
         return new LegacyMappingDefinition(md.qualifiedName(), includes, classMappings,
-                assocMappings, enumMappings, written, tests);
+                assocMappings, enumMappings, written, tests, md.unnamedDatabase());
     }
 
     /**

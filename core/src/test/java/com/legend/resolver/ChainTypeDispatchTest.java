@@ -43,9 +43,9 @@ class ChainTypeDispatchTest {
             ###Mapping
             Mapping rt::M (
               *rt::Vehicle : Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
-              rt::Car[car] : Relational { ~mainTable [rt::DB] CAR id: CAR.ID, name: CAR.NAME, engineType: CAR.ENGINE }
-              rt::Bicycle[bike] : Relational { ~mainTable [rt::DB] BIKE id: BIKE.ID, name: BIKE.NAME, gears: BIKE.GEARS }
-              *rt::Owner : Relational { ~mainTable [rt::DB] OWNER name: OWNER.NAME, vehicle[car]: [rt::DB]@OC, vehicle[bike]: [rt::DB]@OB }
+              rt::Car[car] : Relational { ~mainTable [rt::DB] CAR id: [rt::DB]CAR.ID, name: [rt::DB]CAR.NAME, engineType: [rt::DB]CAR.ENGINE }
+              rt::Bicycle[bike] : Relational { ~mainTable [rt::DB] BIKE id: [rt::DB]BIKE.ID, name: [rt::DB]BIKE.NAME, gears: [rt::DB]BIKE.GEARS }
+              *rt::Owner : Relational { ~mainTable [rt::DB] OWNER name: [rt::DB]OWNER.NAME, vehicle[car]: [rt::DB]@OC, vehicle[bike]: [rt::DB]@OB }
             )
             ###Runtime
             Runtime rt::RT { mappings: [rt::M]; }

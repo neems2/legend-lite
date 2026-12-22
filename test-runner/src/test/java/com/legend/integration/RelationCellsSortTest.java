@@ -36,7 +36,7 @@ class RelationCellsSortTest {
             Database s::DB ( Table T (ID INTEGER PRIMARY KEY, D DATE) )
             ###Mapping
             Mapping m::M (
-              m::Trade: Relational { ~mainTable [s::DB] T id: T.ID, date: T.D }
+              m::Trade: Relational { ~mainTable [s::DB] T id: [s::DB]T.ID, date: [s::DB]T.D }
             )
             ###Connection
             RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }

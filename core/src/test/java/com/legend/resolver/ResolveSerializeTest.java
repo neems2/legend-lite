@@ -38,8 +38,8 @@ class ResolveSerializeTest {
             ###Mapping
             Mapping m::M (
               *m::Person: Relational { ~mainTable [s::DB] P
-                name: P.NAME, age: P.AGE }
-              *m::Firm: Relational { ~mainTable [s::DB] F legal: F.LEGAL }
+                name: [s::DB]P.NAME, age: [s::DB]P.AGE }
+              *m::Firm: Relational { ~mainTable [s::DB] F legal: [s::DB]F.LEGAL }
               m::Emp: Relational { AssociationMapping ( employer: [s::DB] @PF, staff: [s::DB] @PF ) }
             )
             ###Connection

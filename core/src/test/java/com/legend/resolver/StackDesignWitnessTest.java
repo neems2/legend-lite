@@ -87,47 +87,47 @@ class StackDesignWitnessTest {
             ###Mapping
             Mapping w::Mixed (
               *w::Person : Operation { %s(rel, m2m) }
-              w::Person[rel] : Relational { ~mainTable [w::DB] R name: R.NAME }
-              *w::RawPerson : Relational { ~mainTable [w::DB] R2 n: R2.N }
+              w::Person[rel] : Relational { ~mainTable [w::DB] R name: [w::DB]R.NAME }
+              *w::RawPerson : Relational { ~mainTable [w::DB] R2 n: [w::DB]R2.N }
               w::Person[m2m] : Pure { ~src w::RawPerson name: $src.n }
             )
             Mapping w::IntoFunc (
               *w::Thing : Operation { %s(t1, t2) }
-              w::Thing[t1] : Relational { ~mainTable [w::DB] T1 id: T1.ID, name: T1.NAME }
+              w::Thing[t1] : Relational { ~mainTable [w::DB] T1 id: [w::DB]T1.ID, name: [w::DB]T1.NAME }
               w::Thing[t2] : Relation { ~func w::thingsFn():Relation<Any>[1] id: ID, name: NAME }
-              *w::Owner : Relational { ~mainTable [w::DB] O id: O.ID,
+              *w::Owner : Relational { ~mainTable [w::DB] O id: [w::DB]O.ID,
                 things[t1]: [w::DB]@O_T1,
                 things[t2]: [w::DB]@O_T2 }
             )
             Mapping w::Subclass (
               *w::Address : Operation { %s(s, c) }
-              w::Address[s] : Relational { ~filter [w::DB] street ~mainTable [w::DB] ADDR id: ADDR.ID, coordinate[c1]: [w::DB]@A_C1 }
-              w::Address[c] : Relational { ~filter [w::DB] city ~mainTable [w::DB] ADDR id: ADDR.ID, coordinate[c2]: [w::DB]@A_C2 }
+              w::Address[s] : Relational { ~filter [w::DB] street ~mainTable [w::DB] ADDR id: [w::DB]ADDR.ID, coordinate[c1]: [w::DB]@A_C1 }
+              w::Address[c] : Relational { ~filter [w::DB] city ~mainTable [w::DB] ADDR id: [w::DB]ADDR.ID, coordinate[c2]: [w::DB]@A_C2 }
               *w::Coordinate : Operation { %s(c1, c2) }
-              w::Coordinate[c1] : Relational { ~mainTable [w::DB] C1 x: C1.X }
-              w::SubCoordinate[c2] : Relational { ~mainTable [w::DB] C2 x: C2.X, y: C2.Y }
+              w::Coordinate[c1] : Relational { ~mainTable [w::DB] C1 x: [w::DB]C1.X }
+              w::SubCoordinate[c2] : Relational { ~mainTable [w::DB] C2 x: [w::DB]C2.X, y: [w::DB]C2.Y }
             )
             Mapping w::OneTable (
               *w::Emp : Operation { %s(pa, pb) }
-              w::Emp[pa] : Relational { ~filter [w::DB] kindA ~mainTable [w::DB] PT last: PT.LAST }
-              w::Emp[pb] : Relational { ~filter [w::DB] kindB ~mainTable [w::DB] PT last: PT.LAST }
-              *w::Firm : Relational { ~mainTable [w::DB] F id: F.ID,
+              w::Emp[pa] : Relational { ~filter [w::DB] kindA ~mainTable [w::DB] PT last: [w::DB]PT.LAST }
+              w::Emp[pb] : Relational { ~filter [w::DB] kindB ~mainTable [w::DB] PT last: [w::DB]PT.LAST }
+              *w::Firm : Relational { ~mainTable [w::DB] F id: [w::DB]F.ID,
                 employees[pa]: [w::DB]@F_PT,
                 employees[pb]: [w::DB]@F_PT }
             )
             Mapping w::OutsidePin (
               *w::Emp : Operation { %s(pa, pb) }
-              w::Emp[pa] : Relational { ~filter [w::DB] kindA ~mainTable [w::DB] PT last: PT.LAST }
-              w::Emp[pb] : Relational { ~filter [w::DB] kindB ~mainTable [w::DB] PT last: PT.LAST }
-              w::Emp[px] : Relational { ~filter [w::DB] kindX ~mainTable [w::DB] PT last: PT.LAST }
-              *w::Firm : Relational { ~mainTable [w::DB] F id: F.ID,
+              w::Emp[pa] : Relational { ~filter [w::DB] kindA ~mainTable [w::DB] PT last: [w::DB]PT.LAST }
+              w::Emp[pb] : Relational { ~filter [w::DB] kindB ~mainTable [w::DB] PT last: [w::DB]PT.LAST }
+              w::Emp[px] : Relational { ~filter [w::DB] kindX ~mainTable [w::DB] PT last: [w::DB]PT.LAST }
+              *w::Firm : Relational { ~mainTable [w::DB] F id: [w::DB]F.ID,
                 employees[px]: [w::DB]@F_PT }
             )
             Mapping w::SameTable (
               *w::Vehicle : Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
-              w::Car[car] : Relational { ~mainTable [w::DB] V name: V.NAME, mechanic( name: V.CAR_MECH ) }
-              w::Bicycle[bike] : Relational { ~mainTable [w::DB] V name: V.NAME, mechanic( name: V.BIKE_MECH ) }
-              *w::Garage : Relational { ~mainTable [w::DB] G id: G.ID,
+              w::Car[car] : Relational { ~mainTable [w::DB] V name: [w::DB]V.NAME, mechanic( name: [w::DB]V.CAR_MECH ) }
+              w::Bicycle[bike] : Relational { ~mainTable [w::DB] V name: [w::DB]V.NAME, mechanic( name: [w::DB]V.BIKE_MECH ) }
+              *w::Garage : Relational { ~mainTable [w::DB] G id: [w::DB]G.ID,
                 vehicles[car]: [w::DB]@G_V,
                 vehicles[bike]: [w::DB]@G_V }
             )

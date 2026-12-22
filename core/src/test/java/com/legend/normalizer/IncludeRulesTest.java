@@ -44,8 +44,8 @@ class IncludeRulesTest {
     void laterIncludeWins() {
         String model = CLASSES + """
                 ###Mapping
-                Mapping w::A ( *w::Person[a] : Relational { ~mainTable [w::DB] PERSON_A name: PERSON_A.NAME } )
-                Mapping w::B ( *w::Person[b] : Relational { ~mainTable [w::DB] PERSON_B name: PERSON_B.NAME } )
+                Mapping w::A ( *w::Person[a] : Relational { ~mainTable [w::DB] PERSON_A name: [w::DB]PERSON_A.NAME } )
+                Mapping w::B ( *w::Person[b] : Relational { ~mainTable [w::DB] PERSON_B name: [w::DB]PERSON_B.NAME } )
                 Mapping w::AB ( include w::A include w::B )
                 Mapping w::BA ( include w::B include w::A )
                 ###Runtime
@@ -63,10 +63,10 @@ class IncludeRulesTest {
     void ownBeatsIncludesAndOpsAreLastWins() {
         String model = CLASSES + """
                 ###Mapping
-                Mapping w::A ( *w::Person[a] : Relational { ~mainTable [w::DB] PERSON_A name: PERSON_A.NAME } )
-                Mapping w::B ( *w::Person[b] : Relational { ~mainTable [w::DB] PERSON_B name: PERSON_B.NAME } )
+                Mapping w::A ( *w::Person[a] : Relational { ~mainTable [w::DB] PERSON_A name: [w::DB]PERSON_A.NAME } )
+                Mapping w::B ( *w::Person[b] : Relational { ~mainTable [w::DB] PERSON_B name: [w::DB]PERSON_B.NAME } )
                 Mapping w::Own ( include w::A include w::B
-                  *w::Person[own] : Relational { ~mainTable [w::DB] PERSON_C name: PERSON_C.NAME } )
+                  *w::Person[own] : Relational { ~mainTable [w::DB] PERSON_C name: [w::DB]PERSON_C.NAME } )
                 ###Runtime
                 Runtime w::Rt { mappings: [w::Own]; connections: [ w::DB: [ c: #{ RelationalDatabaseConnection { type: DuckDB; specification: LocalH2 {}; auth: DefaultH2; } }# ] ]; }
                 """;
@@ -76,9 +76,9 @@ class IncludeRulesTest {
         String ops = CLASSES + """
                 ###Mapping
                 Mapping w::U1 ( *w::Person[u1] : Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(u1a) }
-                  w::Person[u1a] : Relational { ~mainTable [w::DB] PERSON_A name: PERSON_A.NAME } )
+                  w::Person[u1a] : Relational { ~mainTable [w::DB] PERSON_A name: [w::DB]PERSON_A.NAME } )
                 Mapping w::U2 ( *w::Person[u2] : Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(u2b) }
-                  w::Person[u2b] : Relational { ~mainTable [w::DB] PERSON_B name: PERSON_B.NAME } )
+                  w::Person[u2b] : Relational { ~mainTable [w::DB] PERSON_B name: [w::DB]PERSON_B.NAME } )
                 Mapping w::Top ( include w::U1 include w::U2 )
                 """;
         ParsedModel resolved = NameResolver.resolve(com.legend.testing.Own.model(ops));
@@ -93,8 +93,8 @@ class IncludeRulesTest {
     void duplicateIdsAndIncludesAreRejected() {
         String dupId = CLASSES + """
                 ###Mapping
-                Mapping w::A ( *w::Person[p] : Relational { ~mainTable [w::DB] PERSON_A name: PERSON_A.NAME } )
-                Mapping w::B ( *w::Person[p] : Relational { ~mainTable [w::DB] PERSON_B name: PERSON_B.NAME } )
+                Mapping w::A ( *w::Person[p] : Relational { ~mainTable [w::DB] PERSON_A name: [w::DB]PERSON_A.NAME } )
+                Mapping w::B ( *w::Person[p] : Relational { ~mainTable [w::DB] PERSON_B name: [w::DB]PERSON_B.NAME } )
                 Mapping w::AB ( include w::A include w::B )
                 """;
         ModelException e = assertThrows(ModelException.class, () -> Compiler.compileModel(dupId));
@@ -109,7 +109,7 @@ class IncludeRulesTest {
 
         String dupInclude = CLASSES + """
                 ###Mapping
-                Mapping w::A ( *w::Person[a] : Relational { ~mainTable [w::DB] PERSON_A name: PERSON_A.NAME } )
+                Mapping w::A ( *w::Person[a] : Relational { ~mainTable [w::DB] PERSON_A name: [w::DB]PERSON_A.NAME } )
                 Mapping w::AA ( include w::A include w::A )
                 """;
         ModelException e2 = assertThrows(ModelException.class, () -> Compiler.compileModel(dupInclude));
@@ -124,7 +124,7 @@ class IncludeRulesTest {
         // against the ordered names (once) and named an empty cycle: an index error, not a refusal
         String dupMapping = CLASSES + """
                 ###Mapping
-                Mapping w::A ( *w::Person[a] : Relational { ~mainTable [w::DB] PERSON_A name: PERSON_A.NAME } )
+                Mapping w::A ( *w::Person[a] : Relational { ~mainTable [w::DB] PERSON_A name: [w::DB]PERSON_A.NAME } )
                 Mapping w::M ( include mapping w::A )
                 Mapping w::M ( include mapping w::A )
                 """;
@@ -139,7 +139,7 @@ class IncludeRulesTest {
         // order), not as a cycle
         String selfInclude = CLASSES + """
                 ###Mapping
-                Mapping w::A ( *w::Person[a] : Relational { ~mainTable [w::DB] PERSON_A name: PERSON_A.NAME } )
+                Mapping w::A ( *w::Person[a] : Relational { ~mainTable [w::DB] PERSON_A name: [w::DB]PERSON_A.NAME } )
                 Mapping w::M ( include mapping w::A )
                 Mapping w::M ( include mapping w::M )
                 """;
@@ -151,7 +151,7 @@ class IncludeRulesTest {
                 ###Pure
                 Class w::M { id: Integer[1]; }
                 ###Mapping
-                Mapping w::A ( *w::Person[a] : Relational { ~mainTable [w::DB] PERSON_A name: PERSON_A.NAME } )
+                Mapping w::A ( *w::Person[a] : Relational { ~mainTable [w::DB] PERSON_A name: [w::DB]PERSON_A.NAME } )
                 Mapping w::M ( include mapping w::A )
                 """;
         ModelException e3 = assertThrows(ModelException.class, () -> Compiler.compileModel(crossKind));
@@ -178,7 +178,7 @@ class IncludeRulesTest {
                 ###Pure
                 Class w::Name { n: String[1]; }
                 ###Mapping
-                Mapping w::A ( *w::Person[a] : Relational { ~mainTable [w::DB] PERSON_A name: PERSON_A.NAME } )
+                Mapping w::A ( *w::Person[a] : Relational { ~mainTable [w::DB] PERSON_A name: [w::DB]PERSON_A.NAME } )
                 """ + cleanSheet;
         Map<String, String> collisions = Map.of(
                 "a clean-sheet mapping twice", names + cleanSheet,
@@ -198,7 +198,7 @@ class IncludeRulesTest {
     void everyKindIsADuplicateElement() {
         String base = CLASSES + """
                 ###Mapping
-                Mapping w::A ( *w::Person[a] : Relational { ~mainTable [w::DB] PERSON_A name: PERSON_A.NAME } )
+                Mapping w::A ( *w::Person[a] : Relational { ~mainTable [w::DB] PERSON_A name: [w::DB]PERSON_A.NAME } )
                 ###Connection
                 RelationalDatabaseConnection w::Conn { store: w::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
                 ###Runtime
@@ -241,7 +241,7 @@ class IncludeRulesTest {
     void anIncludedDataSpaceIsRefusedAfterADuplicateAndWalledInAModule() {
         String noDefault = CLASSES + """
                 ###Mapping
-                Mapping w::A ( *w::Person[a] : Relational { ~mainTable [w::DB] PERSON_A name: PERSON_A.NAME } )
+                Mapping w::A ( *w::Person[a] : Relational { ~mainTable [w::DB] PERSON_A name: [w::DB]PERSON_A.NAME } )
                 Mapping w::M ( include dataspace w::Ds )
                 ###Runtime
                 Runtime w::R { mappings: [w::A]; }

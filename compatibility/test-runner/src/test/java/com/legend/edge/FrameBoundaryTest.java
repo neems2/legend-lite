@@ -42,7 +42,7 @@ class FrameBoundaryTest {
             ###Relational
             Database s::DB ( Table T ( ID INTEGER PRIMARY KEY, NAME VARCHAR(32) ) )
             ###Mapping
-            Mapping m::M ( m::P: Relational { ~mainTable [s::DB] T id: T.ID, name: T.NAME } )
+            Mapping m::M ( m::P: Relational { ~mainTable [s::DB] T id: [s::DB]T.ID, name: [s::DB]T.NAME } )
             ###Connection
             RelationalDatabaseConnection s::C { store: s::DB; type: %s; specification: LocalH2 {
                 testDataSetupSqls: ['CREATE TABLE T (ID INTEGER PRIMARY KEY, NAME VARCHAR(32))',

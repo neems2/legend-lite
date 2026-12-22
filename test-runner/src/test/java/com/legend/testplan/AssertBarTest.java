@@ -518,8 +518,8 @@ class AssertBarTest {
             ###Relational
             Database p::DB ( Table T (ID INTEGER PRIMARY KEY, D INTEGER) Table U (ID INTEGER PRIMARY KEY, E DECIMAL(10,2)) )
             ###Mapping
-            Mapping p::M ( p::P: Relational { ~mainTable [p::DB] T id: T.ID, d: T.D }
-                p::Q: Relational { ~mainTable [p::DB] U id: U.ID, e: U.E } )
+            Mapping p::M ( p::P: Relational { ~mainTable [p::DB] T id: [p::DB]T.ID, d: [p::DB]T.D }
+                p::Q: Relational { ~mainTable [p::DB] U id: [p::DB]U.ID, e: [p::DB]U.E } )
             ###Connection
             RelationalDatabaseConnection p::C { store: p::DB; type: %s;
                 specification: LocalH2 { testDataSetupCSV: 'default\\nT\\nID,D\\n1,1\\n-----\\ndefault\\nU\\nID,E\\n1,1.50\\n2,-2.00\\n'; };
@@ -1534,8 +1534,8 @@ class AssertBarTest {
             Database p::DB ( Table TA (ID INTEGER PRIMARY KEY) Table TB (ID INTEGER PRIMARY KEY, AID INTEGER)
                 Join AB(TA.ID = TB.AID) )
             ###Mapping
-            Mapping p::M ( p::A: Relational { ~mainTable [p::DB] TA id: TA.ID, bs: [p::DB]@AB }
-                p::B: Relational { ~mainTable [p::DB] TB id: TB.ID } )
+            Mapping p::M ( p::A: Relational { ~mainTable [p::DB] TA id: [p::DB]TA.ID, bs: [p::DB]@AB }
+                p::B: Relational { ~mainTable [p::DB] TB id: [p::DB]TB.ID } )
             ###Connection
             RelationalDatabaseConnection p::C { store: p::DB; type: %s;
                 specification: LocalH2 { testDataSetupCSV: 'default\\nTA\\nID\\n1\\n2\\n-----\\ndefault\\nTB\\nID,AID\\n1,1\\n2,1\\n3,1\\n'; };

@@ -38,14 +38,14 @@ class MappingClosuresTest {
             Database w::DB2 ( include w::DB )
             ###Mapping
             Mapping w::Deep (
-              *w::Firm[deepFirm] : Relational { ~mainTable [w::DB] FIRM legalName: FIRM.LEGAL_NAME }
+              *w::Firm[deepFirm] : Relational { ~mainTable [w::DB] FIRM legalName: [w::DB]FIRM.LEGAL_NAME }
               w::Kind : EnumerationMapping { A: ['a'], B: ['b'] }
             )
             Mapping w::First ( include w::Deep
-              *w::Person[firstPerson] : Relational { ~mainTable [w::DB] PERSON name: PERSON.NAME }
+              *w::Person[firstPerson] : Relational { ~mainTable [w::DB] PERSON name: [w::DB]PERSON.NAME }
             )
             Mapping w::Second (
-              *w::Person[firstPerson] : Relational { ~mainTable [w::DB] PERSON name: PERSON.NAME }
+              *w::Person[firstPerson] : Relational { ~mainTable [w::DB] PERSON name: [w::DB]PERSON.NAME }
             )
             Mapping w::Top ( include w::First include w::Second[w::DB->w::DB2] )
             ###Runtime

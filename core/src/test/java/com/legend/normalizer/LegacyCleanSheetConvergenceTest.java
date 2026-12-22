@@ -172,7 +172,7 @@ class LegacyCleanSheetConvergenceTest {
               + "\n###Relational\nDatabase db::DB ( Table T_PERSON (ID INTEGER, NAME VARCHAR(50)) ) ";
         String legacy = shared
               + "\n###Mapping\nMapping my::M ( "
-              + "  *model::Person: Relational { ~mainTable [db::DB] T_PERSON name: T_PERSON.NAME } "
+              + "  *model::Person: Relational { ~mainTable [db::DB] T_PERSON name: [db::DB]T_PERSON.NAME } "
               + ")";
         String clean = shared
               + "\n###Mapping\nMapping my::M ( "
@@ -205,8 +205,8 @@ class LegacyCleanSheetConvergenceTest {
         // class mappings AND the association are written in one surface each.
         String legacy = model
               + "\n###Mapping\nMapping my::M ( "
-              + "  *model::Firm:   Relational { ~mainTable [db::DB] T_FIRM   id: T_FIRM.ID } "
-              + "  *model::Person: Relational { ~mainTable [db::DB] T_PERSON firmId: T_PERSON.FIRM_ID } "
+              + "  *model::Firm:   Relational { ~mainTable [db::DB] T_FIRM   id: [db::DB]T_FIRM.ID } "
+              + "  *model::Person: Relational { ~mainTable [db::DB] T_PERSON firmId: [db::DB]T_PERSON.FIRM_ID } "
               + "  model::Person_Firm: Relational { AssociationMapping ( firm: [db::DB] @Person_Firm ) } "
               + ")";
         String clean = model

@@ -49,9 +49,9 @@ class RuntimeTypeDispatchTest {
             Mapping rt::M (
               *rt::Vehicle : Operation { %s() }
               rt::Car : Relational { ~mainTable [rt::DB] CAR
-                id: CAR.ID, name: CAR.NAME, engineType: CAR.ENGINE }
+                id: [rt::DB]CAR.ID, name: [rt::DB]CAR.NAME, engineType: [rt::DB]CAR.ENGINE }
               rt::Bicycle : Relational { ~mainTable [rt::DB] BIKE
-                id: BIKE.ID, name: BIKE.NAME, gears: BIKE.GEARS }
+                id: [rt::DB]BIKE.ID, name: [rt::DB]BIKE.NAME, gears: [rt::DB]BIKE.GEARS }
             )
             ###Runtime
             Runtime rt::RT { mappings: [rt::M]; }

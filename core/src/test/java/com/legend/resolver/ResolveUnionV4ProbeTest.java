@@ -69,13 +69,13 @@ class ResolveUnionV4ProbeTest {
             )
             ###Mapping
             Mapping v::CM (
-              *v::X[x0] : Relational { ~mainTable [v::DB] xT0 pk: xT0.pk }
-              *v::Y[y0] : Relational { ~mainTable [v::DB] yT0 pk: yT0.pk }
-              v::Y[y1] : Relational { ~mainTable [v::DB] yT1 pk: yT1.pk }
-              v::Y[y2] : Relational { ~mainTable [v::DB] yT2 pk: yT2.pk }
-              *v::Z[z0] : Relational { ~mainTable [v::DB] zT0 pk: zT0.pk }
-              v::Z[z1] : Relational { ~mainTable [v::DB] zT1 pk: zT1.pk }
-              v::Z[z2] : Relational { ~mainTable [v::DB] zT2 pk: zT2.pk }
+              *v::X[x0] : Relational { ~mainTable [v::DB] xT0 pk: [v::DB]xT0.pk }
+              *v::Y[y0] : Relational { ~mainTable [v::DB] yT0 pk: [v::DB]yT0.pk }
+              v::Y[y1] : Relational { ~mainTable [v::DB] yT1 pk: [v::DB]yT1.pk }
+              v::Y[y2] : Relational { ~mainTable [v::DB] yT2 pk: [v::DB]yT2.pk }
+              *v::Z[z0] : Relational { ~mainTable [v::DB] zT0 pk: [v::DB]zT0.pk }
+              v::Z[z1] : Relational { ~mainTable [v::DB] zT1 pk: [v::DB]zT1.pk }
+              v::Z[z2] : Relational { ~mainTable [v::DB] zT2 pk: [v::DB]zT2.pk }
             )
             Mapping v::AM (
               include v::CM
@@ -172,9 +172,9 @@ class ResolveUnionV4ProbeTest {
             ###Mapping
             Mapping v::M (
               *v::Y : Operation { %s(y0, y1) }
-              v::X[x0] : Relational { ~mainTable [v::DB] xT0 pk: xT0.pk }
-              v::Y[y0] : Relational { ~mainTable [v::DB] yT0 pk: yT0.pk }
-              v::Y[y1] : Relational { ~mainTable [v::DB] yT1 pk: yT1.pk }
+              v::X[x0] : Relational { ~mainTable [v::DB] xT0 pk: [v::DB]xT0.pk }
+              v::Y[y0] : Relational { ~mainTable [v::DB] yT0 pk: [v::DB]yT0.pk }
+              v::Y[y1] : Relational { ~mainTable [v::DB] yT1 pk: [v::DB]yT1.pk }
               v::XY : Relational { AssociationMapping (
                 y[x0, y0] : [v::DB] @X0_Y0,
                 y[x0, y1] : [v::DB] @X0_A > @A_Y1,

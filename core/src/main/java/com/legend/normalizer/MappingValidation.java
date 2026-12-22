@@ -67,6 +67,10 @@ final class MappingValidation {
         // walls the whole mapping through the pre-pass's own catch, exactly
         // as the engine rejects the mapping.
         MappingClosures.Closure closure = MappingClosures.of(model).closure(md.qualifiedName());
+        if (md.unnamedDatabase() != null) {
+            throw new ModelException(LegendCompileException.Phase.MODEL, com.legend.error.CompileKind.UNNAMED_DATABASE,
+                    List.of(md.unnamedDatabase().what(), md.unnamedDatabase().written()), md.qualifiedName());
+        }
         // a class the mapping maps by several sets has exactly one root among them, counted over the sets AS
         // WRITTEN (ModelBuilder.classMappingRoots, the rule's one implementation: the builder asks it too, where
         // its index cannot hold the mapping). No root at all loaded until 2026-12-19, and the class was refused

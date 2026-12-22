@@ -39,10 +39,10 @@ class ResolveNestedTemporalFrameTest {
             )
             ###Mapping
             Mapping q::M (
-              *q::A : Relational { ~mainTable [q::DB] AT id: AT.ID,
+              *q::A : Relational { ~mainTable [q::DB] AT id: [q::DB]AT.ID,
                 p: [q::DB]@AP }
-              *q::B : Relational { ~mainTable [q::DB] BT id: BT.ID }
-              *q::P : Relational { ~mainTable [q::DB] PT name: PT.name }
+              *q::B : Relational { ~mainTable [q::DB] BT id: [q::DB]BT.ID }
+              *q::P : Relational { ~mainTable [q::DB] PT name: [q::DB]PT.name }
             )
             ###Runtime
             Runtime q::RT { mappings: [q::M]; }

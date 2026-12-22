@@ -42,11 +42,11 @@ class ResolveUnionSelfJoinProbeTest {
             Mapping u::M (
               *u::Person : Operation { %s(set1, set2) }
               u::Person[set1] : Relational { ~mainTable [u::DB] P1
-                lastName: P1.lastName_s1,
+                lastName: [u::DB]P1.lastName_s1,
                 manager[set1]: [u::DB] @person_person_join,
                 manager[set2]: [u::DB] @person_person2_join }
               u::Person[set2] : Relational { ~mainTable [u::DB] P2
-                lastName: P2.lastName_s2,
+                lastName: [u::DB]P2.lastName_s2,
                 manager[set1]: [u::DB] @person2_person_join,
                 manager[set2]: [u::DB] @person2_person2_join }
             )

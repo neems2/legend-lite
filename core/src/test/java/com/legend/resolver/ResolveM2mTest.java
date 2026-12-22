@@ -42,7 +42,7 @@ class ResolveM2mTest {
             ###Mapping
             Mapping m::M (
               *m::RawPerson: Relational { ~mainTable [s::DB] R
-                firstName: R.FIRST, lastName: R.LAST, age: R.AGE }
+                firstName: [s::DB]R.FIRST, lastName: [s::DB]R.LAST, age: [s::DB]R.AGE }
               *m::Person: Pure { ~src m::RawPerson
                 fullName: $src.firstName + ' ' + $src.lastName,
                 age: $src.age }
@@ -155,8 +155,8 @@ class ResolveM2mTest {
                   Table B (NAME VARCHAR(50))
                 )
                 ###Mapping
-                Mapping m::BaseA ( *m::Raw: Relational { ~mainTable [s::DB] A name: A.NAME } )
-                Mapping m::BaseB ( *m::Raw: Relational { ~mainTable [s::DB] B name: B.NAME } )
+                Mapping m::BaseA ( *m::Raw: Relational { ~mainTable [s::DB] A name: [s::DB]A.NAME } )
+                Mapping m::BaseB ( *m::Raw: Relational { ~mainTable [s::DB] B name: [s::DB]B.NAME } )
                 Mapping m::M2M ( *m::Person: Pure { ~src m::Raw label: $src.name } )
                 ###Connection
                 RelationalDatabaseConnection s::DBDuckDB { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }

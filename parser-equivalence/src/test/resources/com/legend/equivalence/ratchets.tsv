@@ -271,7 +271,7 @@ own_corpus.matched:src/test/java/com/legend/integration/GetCheckerTest.java	3
 
 own_corpus.matched:src/test/java/com/legend/integration/GraphFetchCheckedIntegrationTest.java	18
 
-own_corpus.matched:src/test/java/com/legend/integration/IncludeDataSpaceTest.java	17
+own_corpus.matched:src/test/java/com/legend/integration/IncludeDataSpaceTest.java	18
 
 own_corpus.matched:src/test/java/com/legend/integration/InheritanceIntegrationTest.java	7
 
@@ -391,7 +391,7 @@ own_corpus.matched:src/test/java/com/legend/normalizer/AssociationSetIdTest.java
 
 own_corpus.matched:src/test/java/com/legend/normalizer/AssociationViewJoinTest.java	7
 
-own_corpus.matched:src/test/java/com/legend/normalizer/BothUpstreamsRulesByEditionTest.java	36
+own_corpus.matched:src/test/java/com/legend/normalizer/BothUpstreamsRulesByEditionTest.java	37
 
 own_corpus.matched:src/test/java/com/legend/normalizer/CompileCheckGateByEditionTest.java	35
 
@@ -439,7 +439,7 @@ own_corpus.matched:src/test/java/com/legend/parser/CleanSheetProtocolShapeTest.j
 
 own_corpus.matched:src/test/java/com/legend/parser/DocumentationTest.java	16
 
-own_corpus.matched:src/test/java/com/legend/parser/ElementParserTest.java	143
+own_corpus.matched:src/test/java/com/legend/parser/ElementParserTest.java	145
 
 own_corpus.matched:src/test/java/com/legend/parser/SectionGrammarRegistryTest.java	1
 
@@ -905,7 +905,7 @@ own_corpus.rejected:src/test/java/com/legend/parser/DeephavenConnectionTest.java
 
 own_corpus.rejected:src/test/java/com/legend/parser/DocumentationTest.java	3
 
-own_corpus.rejected:src/test/java/com/legend/parser/ElementParserTest.java	61
+own_corpus.rejected:src/test/java/com/legend/parser/ElementParserTest.java	60
 
 own_corpus.rejected:src/test/java/com/legend/parser/IngestAccessorTest.java	1
 

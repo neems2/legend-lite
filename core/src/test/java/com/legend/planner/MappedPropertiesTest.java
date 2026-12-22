@@ -36,7 +36,7 @@ class MappedPropertiesTest {
             Mapping t::Desks
             (
               *t::Desk[desk] extends [named]: Relational { head: [t::DB] DESKS.HEAD, site ( city: [t::DB] DESKS.CITY ) }
-              t::Desk[named]: Relational { ~mainTable [t::DB] DESKS name: DESKS.NAME }
+              t::Desk[named]: Relational { ~mainTable [t::DB] DESKS name: [t::DB]DESKS.NAME }
             )
             Mapping t::Union
             (
@@ -44,8 +44,8 @@ class MappedPropertiesTest {
               {
                 meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(desks, firms)
               }
-              t::Party[desks]: Relational { ~mainTable [t::DB] DESKS name: DESKS.NAME }
-              t::Party[firms]: Relational { ~mainTable [t::DB] FIRMS name: FIRMS.NAME }
+              t::Party[desks]: Relational { ~mainTable [t::DB] DESKS name: [t::DB]DESKS.NAME }
+              t::Party[firms]: Relational { ~mainTable [t::DB] FIRMS name: [t::DB]FIRMS.NAME }
             )
             Mapping t::Labels
             (

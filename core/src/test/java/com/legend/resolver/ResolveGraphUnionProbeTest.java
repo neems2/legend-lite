@@ -60,23 +60,23 @@ class ResolveGraphUnionProbeTest {
               *g::Person : Operation { %s(p1, p2) }
               *g::Address : Operation { %s(a1, a2) }
               g::Firm[f1] : Relational { ~mainTable [g::DB] F1
-                legalName: F1.LEGAL,
+                legalName: [g::DB]F1.LEGAL,
                 employees[p1]: [g::DB] @F1_P1,
                 employees[p2]: [g::DB] @F1_P2 }
               g::Firm[f2] : Relational { ~mainTable [g::DB] F2
-                legalName: F2.LEGAL,
+                legalName: [g::DB]F2.LEGAL,
                 employees[p1]: [g::DB] @F2_P1,
                 employees[p2]: [g::DB] @F2_P2 }
               g::Person[p1] : Relational { ~mainTable [g::DB] P1
-                lastName: P1.NAME,
+                lastName: [g::DB]P1.NAME,
                 address[a1]: [g::DB] @P1_A1,
                 address[a2]: [g::DB] @P1_A2 }
               g::Person[p2] : Relational { ~mainTable [g::DB] P2
-                lastName: P2.NAME,
+                lastName: [g::DB]P2.NAME,
                 address[a1]: [g::DB] @P2_A1,
                 address[a2]: [g::DB] @P2_A2 }
-              g::Address[a1] : Relational { ~mainTable [g::DB] A1 name: A1.NAME }
-              g::Address[a2] : Relational { ~mainTable [g::DB] A2 name: A2.NAME }
+              g::Address[a1] : Relational { ~mainTable [g::DB] A1 name: [g::DB]A1.NAME }
+              g::Address[a2] : Relational { ~mainTable [g::DB] A2 name: [g::DB]A2.NAME }
             )
             ###Connection
             RelationalDatabaseConnection g::DBDuckDB { store: g::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
@@ -126,13 +126,13 @@ class ResolveGraphUnionProbeTest {
             Mapping g::M2 (
               *g::Firm : Operation { %s(f1, f2) }
               g::Firm[f1] : Relational { ~mainTable [g::DB] F1
-                legalName: F1.LEGAL,
+                legalName: [g::DB]F1.LEGAL,
                 employees[p1]: [g::DB] @F1_P1 }
               g::Firm[f2] : Relational { ~mainTable [g::DB] F2
-                legalName: F2.LEGAL,
+                legalName: [g::DB]F2.LEGAL,
                 employees[p1]: [g::DB] @F2_P1 }
               g::Person[p1] : Relational { ~mainTable [g::DB] P1
-                lastName: P1.NAME }
+                lastName: [g::DB]P1.NAME }
             )
             ###Connection
             RelationalDatabaseConnection g::DBDuckDB { store: g::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
@@ -159,17 +159,17 @@ class ResolveGraphUnionProbeTest {
               *g::Product : Operation { %s(p1, p2) }
               // corpus SameStoreMapping uses special_union at BOTH roots
               g::Trade[t1] : Relational { ~mainTable [g::DB3] T1
-                tradeId: T1.tradeId,
+                tradeId: [g::DB3]T1.tradeId,
                 product[p1]: [g::DB3] @trade_product }
               g::Trade[t2] : Relational { ~mainTable [g::DB3] T2
-                tradeId: T2.tradeId,
+                tradeId: [g::DB3]T2.tradeId,
                 product[p2]: [g::DB3] @trade2_product2 }
               g::Product[p1] : Relational { ~mainTable [g::DB3] PR1
-                productId: PR1.productId,
-                productName: PR1.NAME }
+                productId: [g::DB3]PR1.productId,
+                productName: [g::DB3]PR1.NAME }
               g::Product[p2] : Relational { ~mainTable [g::DB3] PR2
-                productId: PR2.productId,
-                productName: PR2.NAME }
+                productId: [g::DB3]PR2.productId,
+                productName: [g::DB3]PR2.NAME }
             )
             ###Connection
             RelationalDatabaseConnection g::DB3DuckDB { store: g::DB3; type: DuckDB; specification: DuckDB { }; auth: Test; }
@@ -188,8 +188,8 @@ class ResolveGraphUnionProbeTest {
             ###Mapping
             Mapping g::M4 (
               g::EPerson[p] : Relational { ~mainTable [g::DB4] PT
-                firstName: PT.FN,
-                firm ( legalName: PT.FL,
+                firstName: [g::DB4]PT.FN,
+                firm ( legalName: [g::DB4]PT.FL,
                        employees: [g::DB4] @firmEmployees ) }
             )
             ###Connection
@@ -218,17 +218,17 @@ class ResolveGraphUnionProbeTest {
               *g::MOrder : Operation { %s(o1, o2) }
               *g::MProduct : Operation { %s(p1, p2) }
               g::MOrder[o1] : Relational { ~mainTable [g::DB5] OT1
-                oid: OT1.oid,
+                oid: [g::DB5]OT1.oid,
                 product[p1]: [g::DB5] @O1_P1,
                 product[p2]: [g::DB5] @O1_P2 }
               g::MOrder[o2] : Relational { ~mainTable [g::DB5] OT2
-                oid: OT2.oid,
+                oid: [g::DB5]OT2.oid,
                 product[p1]: [g::DB5] @O2_P1,
                 product[p2]: [g::DB5] @O2_P2 }
               g::MProduct[p1] : Relational { ~mainTable [g::DB5] PT1
-                pname: PT1.pname }
+                pname: [g::DB5]PT1.pname }
               g::MProduct[p2] : Relational { ~mainTable [g::DB5] PT2
-                pname: PT2.pname }
+                pname: [g::DB5]PT2.pname }
             )
             ###Connection
             RelationalDatabaseConnection g::DB5DuckDB { store: g::DB5; type: DuckDB; specification: DuckDB { }; auth: Test; }
@@ -252,14 +252,14 @@ class ResolveGraphUnionProbeTest {
             Mapping g::M7 (
               *g::NOrder : Operation { %s(no1, no2) }
               g::NOrder[no1] : Relational { ~mainTable [g::DB7] NOT1
-                oid: NOT1.oid }
+                oid: [g::DB7]NOT1.oid }
               g::NOrder[no2] : Relational { ~mainTable [g::DB7] NOT2
-                oid: NOT2.oid,
+                oid: [g::DB7]NOT2.oid,
                 product[np2]: [g::DB7] @N_OP }
               *g::NProduct[np1] : Relational { ~mainTable [g::DB7] NPT1
-                pname: NPT1.pname }
+                pname: [g::DB7]NPT1.pname }
               g::NProduct[np2] : Relational { ~mainTable [g::DB7] NPT2
-                pname: NPT2.pname }
+                pname: [g::DB7]NPT2.pname }
             )
             ###Connection
             RelationalDatabaseConnection g::DB7DuckDB { store: g::DB7; type: DuckDB; specification: DuckDB { }; auth: Test; }
@@ -307,10 +307,10 @@ class ResolveGraphUnionProbeTest {
             ###Mapping
             Mapping g::M6 (
               g::TOrder[o] : Relational { ~mainTable [g::DB6] TOT
-                oid: TOT.oid,
+                oid: [g::DB6]TOT.oid,
                 product: [g::DB6] @O_P }
               g::TProduct[p] : Relational { ~mainTable [g::DB6] TPT
-                pname: TPT.pname }
+                pname: [g::DB6]TPT.pname }
             )
             ###Connection
             RelationalDatabaseConnection g::DB6DuckDB { store: g::DB6; type: DuckDB; specification: DuckDB { }; auth: Test; }

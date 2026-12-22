@@ -46,8 +46,8 @@ class FrameQuotedColumnTest {
             ###Mapping
             Mapping l::M (
               *l::Thing : Relational { ~mainTable [l::DB] T
-                id: T.ID,
-                name: T."name" }
+                id: [l::DB]T.ID,
+                name: [l::DB]T."name" }
             )
             ###Connection
             RelationalDatabaseConnection l::Conn { store: l::DB; CONNECTION }

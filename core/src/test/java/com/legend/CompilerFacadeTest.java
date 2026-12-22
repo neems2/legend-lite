@@ -80,7 +80,7 @@ class CompilerFacadeTest {
                 ###Mapping
                 Mapping test::M (
                   *test::Person: Relational { ~mainTable [test::DB] T_PERSON
-                    name: T_PERSON.NAME, age: T_PERSON.AGE }
+                    name: [test::DB]T_PERSON.NAME, age: [test::DB]T_PERSON.AGE }
                 )
                 ###Connection
                 RelationalDatabaseConnection test::DBDuckDB { store: test::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
@@ -103,7 +103,7 @@ class CompilerFacadeTest {
                 ###Mapping
                 Mapping test::M (
                   *test::Person: Relational { ~mainTable [test::DB] T_PERSON
-                    name: T_PERSON.NAME, age: T_PERSON.AGE }
+                    name: [test::DB]T_PERSON.NAME, age: [test::DB]T_PERSON.AGE }
                 )
                 ###Connection
                 RelationalDatabaseConnection test::Conn {

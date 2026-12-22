@@ -112,7 +112,7 @@ class ComparisonProvenanceTest {
             Database s::DB ( Table T (NAME VARCHAR(50), AGE INTEGER) )
             ###Mapping
             Mapping m::M ( *m::Person: Relational { ~mainTable [s::DB] T
-              name: T.NAME, age: T.AGE } )
+              name: [s::DB]T.NAME, age: [s::DB]T.AGE } )
             ###Runtime
             Runtime m::RT { mappings: [m::M]; }
             """;

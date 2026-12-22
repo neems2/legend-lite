@@ -53,15 +53,15 @@ class ResolveUnionChainTest {
               *u::B : Operation { %s(b1, b2) }
               *u::C : Operation { %s(c1, c2) }
               u::A[a1] : Relational { ~mainTable [u::DB] aT1
-                pk: aT1.pk, b[b1]: [u::DB]@A1B1 }
+                pk: [u::DB]aT1.pk, b[b1]: [u::DB]@A1B1 }
               u::A[a2] : Relational { ~mainTable [u::DB] aT2
-                pk: aT2.pk, b[b2]: [u::DB]@A2B2 }
+                pk: [u::DB]aT2.pk, b[b2]: [u::DB]@A2B2 }
               u::B[b1] : Relational { ~mainTable [u::DB] bT1
-                pk: bT1.pk, c[c1]: [u::DB]@B1C1 }
+                pk: [u::DB]bT1.pk, c[c1]: [u::DB]@B1C1 }
               u::B[b2] : Relational { ~mainTable [u::DB] bT2
-                pk: bT2.pk, c[c2]: [u::DB]@B2C2 }
-              u::C[c1] : Relational { ~mainTable [u::DB] cT1 pk: cT1.pk }
-              u::C[c2] : Relational { ~mainTable [u::DB] cT2 pk: cT2.pk }
+                pk: [u::DB]bT2.pk, c[c2]: [u::DB]@B2C2 }
+              u::C[c1] : Relational { ~mainTable [u::DB] cT1 pk: [u::DB]cT1.pk }
+              u::C[c2] : Relational { ~mainTable [u::DB] cT2 pk: [u::DB]cT2.pk }
             )
             ###Runtime
             Runtime u::RT { mappings: [u::M]; }

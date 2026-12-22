@@ -50,7 +50,7 @@ class TaggedListProgramTest {
             ###Relational
             Database t::DB ( Table P (ID INTEGER PRIMARY KEY, NAME VARCHAR(200), AGE INTEGER) )
             ###Mapping
-            Mapping t::M ( *t::Person : Relational { ~mainTable [t::DB] P name: P.NAME, age: P.AGE } )
+            Mapping t::M ( *t::Person : Relational { ~mainTable [t::DB] P name: [t::DB]P.NAME, age: [t::DB]P.AGE } )
             ###Connection
             RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
             ###Runtime

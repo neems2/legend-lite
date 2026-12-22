@@ -99,12 +99,12 @@ class PlanStyleFacetsTest {
             {person + db + "###Mapping\nMapping m::Base ( )\nMapping m::M ( include m::Base[s::NoDb -> s::DB] )\n",
                 com.legend.error.CompileKind.MISSING_STORE,
                 "The store 's::NoDb' can't be found."},
-            {person + db + "###Mapping\nMapping m::A ( *m::P[p] : Relational { ~mainTable [s::DB] T id: T.ID } )\n"
-                    + "Mapping m::B ( *m::P[p] : Relational { ~mainTable [s::DB] U id: U.ID } )\n"
+            {person + db + "###Mapping\nMapping m::A ( *m::P[p] : Relational { ~mainTable [s::DB] T id: [s::DB]T.ID } )\n"
+                    + "Mapping m::B ( *m::P[p] : Relational { ~mainTable [s::DB] U id: [s::DB]U.ID } )\n"
                     + "Mapping m::AB ( include m::A include m::B )\n",
                 com.legend.error.CompileKind.DUPLICATE_CLASS_MAPPING_IDS,
                 "Duplicated class mappings found with ID 'p' in mapping 'm::AB'"},
-            {person + db + "###Mapping\nMapping m::A ( *m::P[p] : Relational { ~mainTable [s::DB] T id: T.ID } )\n"
+            {person + db + "###Mapping\nMapping m::A ( *m::P[p] : Relational { ~mainTable [s::DB] T id: [s::DB]T.ID } )\n"
                     + "Mapping m::AA ( include m::A include m::A )\n",
                 com.legend.error.CompileKind.DUPLICATE_MAPPING_INCLUDE,
                 "Duplicated mapping include 'm::A' in mapping 'm::AA'"},

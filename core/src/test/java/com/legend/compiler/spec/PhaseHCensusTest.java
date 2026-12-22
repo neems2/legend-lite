@@ -38,7 +38,7 @@ public class PhaseHCensusTest {
             Database s::DB ( Table T (NAME VARCHAR(50), AGE INTEGER) )
             ###Mapping
             Mapping m::M ( *m::Person: Relational { ~mainTable [s::DB] T
-              name: T.NAME, age: T.AGE } )
+              name: [s::DB]T.NAME, age: [s::DB]T.AGE } )
             """);
         FIXTURES_MUTABLE.put("A2 join chain property", """
             Class m::Person { name: String[1]; firmName: String[1]; }
@@ -49,7 +49,7 @@ public class PhaseHCensusTest {
               Join PF (P.FID = F.ID) )
             ###Mapping
             Mapping m::M ( *m::Person: Relational { ~mainTable [s::DB] P
-              name: P.NAME, firmName: @PF | F.LEGAL } )
+              name: [s::DB]P.NAME, firmName: [s::DB]@PF | F.LEGAL } )
             """);
         FIXTURES_MUTABLE.put("A3 dynafunction", """
             Class m::P { full: String[1]; up: String[1]; digest: String[1]; }
@@ -57,7 +57,7 @@ public class PhaseHCensusTest {
             Database s::DB ( Table T (A VARCHAR(10), B VARCHAR(10)) )
             ###Mapping
             Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] T
-              full: concat(T.A, ' ', T.B), up: toUpper(T.A), digest: md5(T.B) } )
+              full: concat([s::DB]T.A, ' ', [s::DB]T.B), up: toUpper([s::DB]T.A), digest: md5([s::DB]T.B) } )
             """);
         FIXTURES_MUTABLE.put("A5 enum mapping", """
             Enum m::Status { ACTIVE, INACTIVE }
@@ -68,7 +68,7 @@ public class PhaseHCensusTest {
             Mapping m::M (
               m::Status: EnumerationMapping StatusM { ACTIVE: 'A', INACTIVE: 'I' }
               *m::P: Relational { ~mainTable [s::DB] T
-                status: EnumerationMapping StatusM: T.CODE } )
+                status: EnumerationMapping StatusM: [s::DB]T.CODE } )
             """);
         FIXTURES_MUTABLE.put("A6 embedded", """
             Class m::P { name: String[1]; addr: m::Addr[1]; }
@@ -77,7 +77,7 @@ public class PhaseHCensusTest {
             Database s::DB ( Table T (NAME VARCHAR(50), CITY VARCHAR(50)) )
             ###Mapping
             Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] T
-              name: T.NAME, addr( city: T.CITY ) } )
+              name: [s::DB]T.NAME, addr( city: [s::DB]T.CITY ) } )
             """);
         FIXTURES_MUTABLE.put("B2 mapping filter", """
             Class m::P { name: String[1]; }
@@ -86,7 +86,7 @@ public class PhaseHCensusTest {
               Filter ActiveF ( T.ACTIVE = 1 ) )
             ###Mapping
             Mapping m::M ( *m::P: Relational { ~filter [s::DB] ActiveF
-              ~mainTable [s::DB] T name: T.NAME } )
+              ~mainTable [s::DB] T name: [s::DB]T.NAME } )
             """);
         FIXTURES_MUTABLE.put("B4+B5 distinct groupBy", """
             Class m::P { name: String[1]; total: Integer[1]; }
@@ -94,7 +94,7 @@ public class PhaseHCensusTest {
             Database s::DB ( Table T (NAME VARCHAR(50), AMT INTEGER) )
             ###Mapping
             Mapping m::M ( *m::P: Relational { ~distinct
-              ~mainTable [s::DB] T name: T.NAME, total: T.AMT } )
+              ~mainTable [s::DB] T name: [s::DB]T.NAME, total: [s::DB]T.AMT } )
             """);
         FIXTURES_MUTABLE.put("B5 groupBy agg", """
             Class m::P { name: String[1]; total: Integer[1]; }
@@ -102,7 +102,7 @@ public class PhaseHCensusTest {
             Database s::DB ( Table T (NAME VARCHAR(50), AMT INTEGER) )
             ###Mapping
             Mapping m::M ( *m::P: Relational { ~groupBy([s::DB] T.NAME)
-              ~mainTable [s::DB] T name: T.NAME, total: sum(T.AMT) } )
+              ~mainTable [s::DB] T name: [s::DB]T.NAME, total: sum([s::DB]T.AMT) } )
             """);
         FIXTURES_MUTABLE.put("A7 class-typed join PM (legacyNavigate)", """
             Class m::P { name: String[1]; firm: m::F[1]; }
@@ -114,8 +114,8 @@ public class PhaseHCensusTest {
               Join PF (P.FID = F.ID) )
             ###Mapping
             Mapping m::M (
-              *m::P: Relational { ~mainTable [s::DB] P name: P.NAME, firm: [s::DB] @PF }
-              *m::F: Relational { ~mainTable [s::DB] F legal: F.LEGAL } )
+              *m::P: Relational { ~mainTable [s::DB] P name: [s::DB]P.NAME, firm: [s::DB] @PF }
+              *m::F: Relational { ~mainTable [s::DB] F legal: [s::DB]F.LEGAL } )
             """);
         FIXTURES_MUTABLE.put("C association", """
             Class m::Person { name: String[1]; }
@@ -128,8 +128,8 @@ public class PhaseHCensusTest {
               Join PF (P.FID = F.ID) )
             ###Mapping
             Mapping m::M (
-              *m::Person: Relational { ~mainTable [s::DB] P name: P.NAME }
-              *m::Firm: Relational { ~mainTable [s::DB] F legal: F.LEGAL }
+              *m::Person: Relational { ~mainTable [s::DB] P name: [s::DB]P.NAME }
+              *m::Firm: Relational { ~mainTable [s::DB] F legal: [s::DB]F.LEGAL }
               m::Emp: Relational { AssociationMapping (
                 employer: [s::DB] @PF, staff: [s::DB] @PF ) } )
             """);
@@ -141,7 +141,7 @@ public class PhaseHCensusTest {
               View V ( ~filter ActiveF vname: T.NAME ) )
             ###Mapping
             Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] V
-              name: V.vname } )
+              name: [s::DB]V.vname } )
             """);
         FIXTURES_MUTABLE.put("derived property", """
             Class m::P { first: String[1]; last: String[1];
@@ -150,7 +150,7 @@ public class PhaseHCensusTest {
             Database s::DB ( Table T (F VARCHAR(20), L VARCHAR(20)) )
             ###Mapping
             Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] T
-              first: T.F, last: T.L } )
+              first: [s::DB]T.F, last: [s::DB]T.L } )
             """);
     }
 

@@ -34,9 +34,9 @@ class NumberFamiliesTest {
             ###Relational
             Database p::DB ( Table PARTY (ID INTEGER PRIMARY KEY, AMOUNT DECIMAL(10, 2), RATIO DOUBLE) )
             ###Mapping
-            Mapping p::M ( p::Party: Relational { ~mainTable [p::DB] PARTY id: PARTY.ID, amount: PARTY.AMOUNT,
-                ratio: PARTY.RATIO }
-              p::Loose: Relational { ~mainTable [p::DB] PARTY n: PARTY.ID, k: PARTY.AMOUNT, m: PARTY.RATIO } )
+            Mapping p::M ( p::Party: Relational { ~mainTable [p::DB] PARTY id: [p::DB]PARTY.ID, amount: [p::DB]PARTY.AMOUNT,
+                ratio: [p::DB]PARTY.RATIO }
+              p::Loose: Relational { ~mainTable [p::DB] PARTY n: [p::DB]PARTY.ID, k: [p::DB]PARTY.AMOUNT, m: [p::DB]PARTY.RATIO } )
             ###Connection
             RelationalDatabaseConnection p::C { store: p::DB; type: %s;
                 specification: LocalH2 {

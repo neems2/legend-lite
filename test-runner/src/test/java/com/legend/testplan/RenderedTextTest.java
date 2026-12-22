@@ -30,7 +30,7 @@ class RenderedTextTest {
             Database r::DB ( Table PT (NAME VARCHAR(20)) )
             ###Mapping
             Mapping r::M (
-              *r::P: Relational { ~mainTable [r::DB] PT name: PT.NAME }
+              *r::P: Relational { ~mainTable [r::DB] PT name: [r::DB]PT.NAME }
             )
             ###Connection
             RelationalDatabaseConnection r::C { store: r::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }

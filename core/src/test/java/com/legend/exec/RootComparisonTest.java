@@ -31,7 +31,7 @@ class RootComparisonTest {
             ###Relational
             Database p::DB ( Table PARTY (ID INTEGER PRIMARY KEY, NAME VARCHAR(64)) )
             ###Mapping
-            Mapping p::M ( p::Party: Relational { ~mainTable [p::DB] PARTY id: PARTY.ID, name: PARTY.NAME } )
+            Mapping p::M ( p::Party: Relational { ~mainTable [p::DB] PARTY id: [p::DB]PARTY.ID, name: [p::DB]PARTY.NAME } )
             ###Connection
             RelationalDatabaseConnection p::C { store: p::DB; type: %s;
                 specification: LocalH2 {

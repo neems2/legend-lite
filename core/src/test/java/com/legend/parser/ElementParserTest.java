@@ -2090,7 +2090,7 @@ final class ElementParserTest {
         // Relational kind tag — the §5.1 rule must NOT misread it as clean-sheet.
         var parsed = com.legend.testing.Platform.model(
                 "\n###Mapping\nMapping my::M ( "
-              + "  *model::Person: Relational { ~mainTable [db::DB] PERSON firstName: PERSON.FIRST_NAME } "
+              + "  *model::Person: Relational { ~mainTable [db::DB] PERSON firstName: [db::DB]PERSON.FIRST_NAME } "
               + ")").elements().get(0);
         assertInstanceOf(LegacyMappingDefinition.class, parsed,
                 "a legacy DSL body must still produce the legacy surface tree");
@@ -2103,7 +2103,7 @@ final class ElementParserTest {
                 com.legend.parser.ParseException.class,
                 () -> com.legend.testing.Platform.model(
                         "Mapping my::M ( "
-                      + "  *model::Person: Relational { ~mainTable [db::DB] PERSON firstName: PERSON.FIRST_NAME } "
+                      + "  *model::Person: Relational { ~mainTable [db::DB] PERSON firstName: [db::DB]PERSON.FIRST_NAME } "
                       + "  *model::Firm:   Relational { acme::funcs::firmMapping } "
                       + ")"));
         assertTrue(String.valueOf(ex.getMessage()).contains(
@@ -2119,7 +2119,7 @@ final class ElementParserTest {
                 () -> com.legend.testing.Platform.model(
                         "Mapping my::M ( "
                       + "  *model::Firm:   Relational { acme::funcs::firmMapping } "
-                      + "  *model::Person: Relational { ~mainTable [db::DB] PERSON firstName: PERSON.FIRST_NAME } "
+                      + "  *model::Person: Relational { ~mainTable [db::DB] PERSON firstName: [db::DB]PERSON.FIRST_NAME } "
                       + ")"));
         assertTrue(String.valueOf(ex.getMessage()).contains(
                         "Mapping 'my::M' mixes legacy DSL bodies with function-form bindings"),
@@ -2363,7 +2363,7 @@ final class ElementParserTest {
         var cm = firstRelationalClassMapping(
                 "\n###Mapping\nMapping my::M ( *model::Person: Relational { "
                 + "~mainTable [db::DB] PERSON "
-                + "firstName: PERSON.FIRST_NAME "
+                + "firstName: [db::DB]PERSON.FIRST_NAME "
                 + "} )");
         var col = (PropertyMapping.Column) cm.propertyMappings().get(0);
         assertEquals("firstName", col.propertyName());
@@ -2415,7 +2415,7 @@ final class ElementParserTest {
         var cm = firstRelationalClassMapping(
                 "\n###Mapping\nMapping my::M ( *model::Person: Relational { "
                 + "~mainTable [db::DB] PERSON "
-                + "status: EnumerationMapping StatusMapping : PERSON.STATUS "
+                + "status: EnumerationMapping StatusMapping : [db::DB]PERSON.STATUS "
                 + "} )");
         var enumCol = (PropertyMapping.EnumeratedColumn) cm.propertyMappings().get(0);
         assertEquals("StatusMapping", enumCol.enumMappingId());
@@ -2428,7 +2428,7 @@ final class ElementParserTest {
         var cm = firstRelationalClassMapping(
                 "\n###Mapping\nMapping my::M ( *model::Person: Relational { "
                 + "~mainTable [db::DB] PERSON "
-                + "firm: @Person_Firm "
+                + "firm: [db::DB]@Person_Firm "
                 + "} )");
         var j = (PropertyMapping.Join) cm.propertyMappings().get(0);
         assertEquals("db::DB", j.database());
@@ -2441,7 +2441,7 @@ final class ElementParserTest {
         var cm = firstRelationalClassMapping(
                 "\n###Mapping\nMapping my::M ( *model::Person: Relational { "
                 + "~mainTable [db::DB] PERSON "
-                + "cityName: @Person_Address > @Address_City | CITY.NAME "
+                + "cityName: [db::DB]@Person_Address > @Address_City | CITY.NAME "
                 + "} )");
         var jt = (PropertyMapping.JoinTerminalColumn) cm.propertyMappings().get(0);
         assertEquals(2, jt.joins().size());
@@ -2462,7 +2462,7 @@ final class ElementParserTest {
         var cm = firstRelationalClassMapping(
                 "\n###Mapping\nMapping my::M ( *model::Person: Relational { "
                 + "~mainTable [db::DB] PERSON "
-                + "fullName: concat(PERSON.FIRST_NAME, PERSON.LAST_NAME) "
+                + "fullName: concat([db::DB]PERSON.FIRST_NAME, [db::DB]PERSON.LAST_NAME) "
                 + "} )");
         var expr = (PropertyMapping.Expression) cm.propertyMappings().get(0);
         var fn = (FunctionCall) expr.expression();
@@ -2477,7 +2477,7 @@ final class ElementParserTest {
         var cm = firstRelationalClassMapping(
                 "\n###Mapping\nMapping my::M ( *model::Person: Relational { "
                 + "~mainTable [db::DB] PERSON "
-                + "fullName: concat(PERSON.FIRST_NAME, ' ', PERSON.LAST_NAME) "
+                + "fullName: concat([db::DB]PERSON.FIRST_NAME, ' ', [db::DB]PERSON.LAST_NAME) "
                 + "} )");
         var expr = (PropertyMapping.Expression) cm.propertyMappings().get(0);
         var fn = (FunctionCall) expr.expression();
@@ -2587,7 +2587,7 @@ final class ElementParserTest {
         var cm = firstRelationalClassMapping(
                 "\n###Mapping\nMapping my::M ( *model::Person: Relational { "
                 + "~mainTable [db::DB] PERSON "
-                + "flag: case(in(PERSON.KIND, ['a', 'b']), 'x', 'y') "
+                + "flag: case(in([db::DB]PERSON.KIND, ['a', 'b']), 'x', 'y') "
                 + "} )");
         var expr = (PropertyMapping.Expression) cm.propertyMappings().get(0);
         var fn = (FunctionCall) expr.expression();
@@ -2597,19 +2597,20 @@ final class ElementParserTest {
     }
 
     @Test
-    void mappingMissingMainTableSkipsTheClassMapping() {
-        // The PRE-~mainTable legend-pure shape: dotted refs with NO database
-        // anywhere. Engine's parser accepts it (the store is inferred at
-        // compile); lite's database-inference leg is unbuilt, so since
-        // 2026-08-09 the class mapping is SKIPPED (carried on protocol)
-        // instead of refusing the file — a query against the class still
-        // fails loudly at resolution.
-        ParsedModel m = com.legend.testing.Platform.model(
-                "\n###Mapping\nMapping my::M ( *model::Person: Relational { firstName: PERSON.FIRST_NAME } )");
-        var md = assertInstanceOf(com.legend.model.LegacyMappingDefinition.class,
-                m.elements().get(0));
-        assertEquals(0, md.classMappings().size(),
-                "the db-less class mapping is skipped, not silently kept");
+    void aLineWithNoDatabaseLeavesItsSetOut() {
+        // both upstream parsers read such a line and both compilers refuse it: the set is left out of the model, and
+        // the mapping's record says which line, for the mapping's check
+        LegacyMappingDefinition column = assertInstanceOf(LegacyMappingDefinition.class,
+                com.legend.testing.Platform.model("\n###Mapping\nMapping my::M ( *model::Person: Relational"
+                        + " { firstName: PERSON.FIRST_NAME } )").elements().get(0));
+        assertEquals(List.of(), column.classMappings());
+        assertEquals(new LegacyMappingDefinition.UnnamedDatabase("column reference", "PERSON.FIRST_NAME"),
+                column.unnamedDatabase());
+        LegacyMappingDefinition join = assertInstanceOf(LegacyMappingDefinition.class,
+                com.legend.testing.Platform.model("\n###Mapping\nMapping my::M ( *model::Person: Relational"
+                        + " { ~mainTable [db::DB]PERSON firm: @Person_Firm } )").elements().get(0));
+        assertEquals(new LegacyMappingDefinition.UnnamedDatabase("join navigation", "@Person_Firm"),
+                join.unnamedDatabase());
     }
 
     @Test
@@ -2801,20 +2802,19 @@ final class ElementParserTest {
 
     @Test
     void associationMappingPropertyJoinRequiresDb() {
-        // Plain @J without [db::DB] and no main table → must error.
-        ParseException e = assertThrows(ParseException.class, () ->
-                com.legend.testing.Platform.model(
-                        "Mapping my::M ( my::A: Relational { AssociationMapping ( "
-                        + "firm: @SomeJoin ) } )"));
-        assertTrue(String.valueOf(e.getMessage()).toLowerCase(java.util.Locale.ROOT).contains("requires a database"),
-                () -> "expected db-required error, got: " + e.getMessage());
+        LegacyMappingDefinition md = assertInstanceOf(LegacyMappingDefinition.class,
+                com.legend.testing.Platform.model("\n###Mapping\nMapping my::M ( my::A: Relational"
+                        + " { AssociationMapping ( firm: @SomeJoin ) } )").elements().get(0));
+        assertEquals(List.of(), md.associationMappings());
+        assertEquals(new LegacyMappingDefinition.UnnamedDatabase("join navigation", "@SomeJoin"),
+                md.unnamedDatabase());
     }
 
     @Test
     void mappingMixesClassAndAssociationMappings() {
         LegacyMappingDefinition md = (LegacyMappingDefinition) com.legend.testing.Platform.model(
                 "\n###Mapping\nMapping my::M ( "
-                + "*model::Person: Relational { ~mainTable [db::DB] PERSON  name: PERSON.NAME } "
+                + "*model::Person: Relational { ~mainTable [db::DB] PERSON  name: [db::DB]PERSON.NAME } "
                 + "my::Person_Firm: Relational { AssociationMapping ( firm: [db::DB] @P_F ) } "
                 + ")").elements().get(0);
         assertEquals(1, md.classMappings().size());
@@ -2981,7 +2981,7 @@ final class ElementParserTest {
         LegacyMappingDefinition md = (LegacyMappingDefinition) com.legend.testing.Platform.model(
                 "\n###Mapping\nMapping my::M ( "
                 + "*model::Order: Relational { ~mainTable [db::DB] ORDERS "
-                + "  status: EnumerationMapping StatusMap : ORDERS.STATUS } "
+                + "  status: EnumerationMapping StatusMap : [db::DB]ORDERS.STATUS } "
                 + "model::OrderStatus: EnumerationMapping StatusMap { "
                 + "  PENDING: 'P', SHIPPED: 'S' } "
                 + ")").elements().get(0);
@@ -3218,7 +3218,7 @@ final class ElementParserTest {
         LegacyMappingDefinition md = (LegacyMappingDefinition) com.legend.testing.Platform.model(
                 "\n###Mapping\nMapping my::M ( "
                 + "*model::Person: Pure { ~src model::RawPerson  name: $src.name } "
-                + "*model::Firm: Relational { ~mainTable [db::DB] FIRMS  legalName: FIRMS.NAME } "
+                + "*model::Firm: Relational { ~mainTable [db::DB] FIRMS  legalName: [db::DB]FIRMS.NAME } "
                 + ")").elements().get(0);
         assertEquals(2, md.classMappings().size());
         assertInstanceOf(ClassMapping.Pure.class, md.classMappings().get(0));
@@ -3241,10 +3241,10 @@ final class ElementParserTest {
                 "\n###Mapping\nMapping my::M ( "
                 + "*model::Person: Relational { "
                 + "~mainTable [db::DB] T_PERSON "
-                + "name: T_PERSON.NAME, "
+                + "name: [db::DB]T_PERSON.NAME, "
                 + "firm ( "
-                + "  legalName: T_PERSON.FIRM_NAME, "
-                + "  employeeCount: T_PERSON.FIRM_COUNT "
+                + "  legalName: [db::DB]T_PERSON.FIRM_NAME, "
+                + "  employeeCount: [db::DB]T_PERSON.FIRM_COUNT "
                 + ") "
                 + "} )");
         assertEquals(2, cm.propertyMappings().size());
@@ -3264,10 +3264,10 @@ final class ElementParserTest {
                 + "*model::Person: Relational { "
                 + "~mainTable [db::DB] T_PERSON "
                 + "address ( "
-                + "  street: T_PERSON.STREET, "
+                + "  street: [db::DB]T_PERSON.STREET, "
                 + "  city ( "
-                + "    name: T_PERSON.CITY_NAME, "
-                + "    zip: T_PERSON.CITY_ZIP "
+                + "    name: [db::DB]T_PERSON.CITY_NAME, "
+                + "    zip: [db::DB]T_PERSON.CITY_ZIP "
                 + "  ) "
                 + ") "
                 + "} )");
@@ -3284,7 +3284,7 @@ final class ElementParserTest {
                 "\n###Mapping\nMapping my::M ( "
                 + "*model::Person: Relational { "
                 + "~mainTable [db::DB] T_PERSON "
-                + "name: T_PERSON.NAME, "
+                + "name: [db::DB]T_PERSON.NAME, "
                 + "firm() Inline[firm_set1] "
                 + "} )");
         var firm = (PropertyMapping.InlineEmbedded) cm.propertyMappings().get(1);
@@ -3298,9 +3298,9 @@ final class ElementParserTest {
                 "\n###Mapping\nMapping my::M ( "
                 + "*model::Person: Relational { "
                 + "~mainTable [db::DB] T_PERSON "
-                + "name: T_PERSON.NAME, "
+                + "name: [db::DB]T_PERSON.NAME, "
                 + "firm ( "
-                + "  legalName: T_PERSON.FIRM_NAME "
+                + "  legalName: [db::DB]T_PERSON.FIRM_NAME "
                 + ") Otherwise ([firm_set1]: [db::DB] @Person_Firm) "
                 + "} )");
         var firm = (PropertyMapping.OtherwiseEmbedded) cm.propertyMappings().get(1);
@@ -3320,7 +3320,7 @@ final class ElementParserTest {
                 "\n###Mapping\nMapping my::M ( "
                 + "*model::Person: Relational { "
                 + "~mainTable [db::DB] T_PERSON "
-                + "name: T_PERSON.NAME, "
+                + "name: [db::DB]T_PERSON.NAME, "
                 + "+localProp: String[1]: [db::DB] T_PERSON.EXTRA "
                 + "} )");
         assertEquals(2, cm.propertyMappings().size());
@@ -3341,7 +3341,7 @@ final class ElementParserTest {
                 "\n###Mapping\nMapping my::M ( "
                 + "*model::Person: Relational { "
                 + "~mainTable [db::DB] T_PERSON "
-                + "+tags: String[*]: T_PERSON.TAGS "
+                + "+tags: String[*]: [db::DB]T_PERSON.TAGS "
                 + "} )");
         var local = (PropertyMapping.LocalProperty) cm.propertyMappings().get(0);
         assertEquals(Multiplicity.zeroMany(), local.multiplicity(),
@@ -3354,7 +3354,7 @@ final class ElementParserTest {
                 "\n###Mapping\nMapping my::M ( "
                 + "*model::Person: Relational { "
                 + "~mainTable [db::DB] T_PERSON "
-                + "+computed: String[1]: concat(T_PERSON.A, ' ', T_PERSON.B) "
+                + "+computed: String[1]: concat([db::DB]T_PERSON.A, ' ', [db::DB]T_PERSON.B) "
                 + "} )");
         var local = (PropertyMapping.LocalProperty) cm.propertyMappings().get(0);
         assertInstanceOf(PropertyMapping.Expression.class, local.body());
@@ -3367,7 +3367,7 @@ final class ElementParserTest {
                         "\n###Mapping\nMapping my::M ( "
                         + "*model::P: Relational { "
                         + "~mainTable [db::DB] T "
-                        + "firm ( legalName: T.NAME, ) "
+                        + "firm ( legalName: [db::DB]T.NAME, ) "
                         + "} )"));
         assertTrue(String.valueOf(ex.getMessage()).contains("trailing comma"));
     }
@@ -3378,10 +3378,10 @@ final class ElementParserTest {
                 "\n###Mapping\nMapping my::M ( "
                 + "*model::Person: Relational { "
                 + "~mainTable [db::DB] T_PERSON "
-                + "name: T_PERSON.NAME, "
-                + "firm ( legalName: T_PERSON.FIRM_NAME ), "
+                + "name: [db::DB]T_PERSON.NAME, "
+                + "firm ( legalName: [db::DB]T_PERSON.FIRM_NAME ), "
                 + "broker() Inline[broker_set], "
-                + "+localTag: String[1]: T_PERSON.TAG "
+                + "+localTag: String[1]: [db::DB]T_PERSON.TAG "
                 + "} )");
         assertEquals(4, cm.propertyMappings().size());
         assertInstanceOf(PropertyMapping.Column.class,         cm.propertyMappings().get(0));
@@ -3411,7 +3411,7 @@ final class ElementParserTest {
     void mappingWithoutTestSuitesHasNone() {
         com.legend.protocol.Protocol.PMapping m = mappingIn(
                 "\n###Mapping\nMapping my::M ( "
-                + "*model::P: Relational { ~mainTable [db::DB] T  x: T.X } "
+                + "*model::P: Relational { ~mainTable [db::DB] T  x: [db::DB]T.X } "
                 + ")");
         assertTrue(m.testSuites().isEmpty());
     }
@@ -3439,7 +3439,7 @@ final class ElementParserTest {
     void mappingTestSuitesParsedOntoTheRecord() {
         com.legend.protocol.Protocol.PMapping m = mappingRecord(
                 "Mapping my::M ( "
-                + "*model::P: Relational { ~mainTable [db::DB] T  x: T.X } "
+                + "*model::P: Relational { ~mainTable [db::DB] T  x: [db::DB]T.X } "
                 + PERSON_SUITE
                 + ")");
         assertEquals(1, m.testSuites().size());
@@ -3455,7 +3455,7 @@ final class ElementParserTest {
         // class mapping goes before it, not after.
         com.legend.protocol.Protocol.PMapping m = mappingRecord(
                 "Mapping my::M ( "
-                + "*model::P: Relational { ~mainTable [db::DB] T  x: T.X } "
+                + "*model::P: Relational { ~mainTable [db::DB] T  x: [db::DB]T.X } "
                 + PERSON_SUITE
                 + ")");
         assertEquals(1, m.classMappings().size());
@@ -3467,9 +3467,9 @@ final class ElementParserTest {
         ParseException e = assertThrows(ParseException.class, () ->
                 com.legend.testing.Platform.model(
                         "Mapping my::M ( "
-                        + "*model::P: Relational { ~mainTable [db::DB] T  x: T.X } "
+                        + "*model::P: Relational { ~mainTable [db::DB] T  x: [db::DB]T.X } "
                         + PERSON_SUITE
-                        + "*model::Q: Relational { ~mainTable [db::DB] T  y: T.Y } "
+                        + "*model::Q: Relational { ~mainTable [db::DB] T  y: [db::DB]T.Y } "
                         + ")"));
         assertTrue(String.valueOf(e.getMessage()).contains("out of order"),
                 () -> "expected an ordering error, got: " + e.getMessage());
@@ -3480,7 +3480,7 @@ final class ElementParserTest {
         ParseException e = assertThrows(ParseException.class, () ->
                 com.legend.testing.Platform.model(
                         "Mapping my::M ( "
-                        + "*model::P: Relational { ~mainTable [db::DB] T  x: T.X } "
+                        + "*model::P: Relational { ~mainTable [db::DB] T  x: [db::DB]T.X } "
                         + PERSON_SUITE
                         + PERSON_SUITE
                         + ")"));
@@ -3492,8 +3492,8 @@ final class ElementParserTest {
     void mappingTwoClassMappingsWithCommonMainTable() {
         LegacyMappingDefinition md = (LegacyMappingDefinition) com.legend.testing.Platform.model(
                 "\n###Mapping\nMapping my::M ( "
-                + "*model::Person: Relational { ~mainTable [db::DB] PERSON  name: PERSON.NAME } "
-                + "*model::Firm: Relational { ~mainTable [db::DB] FIRM  legalName: FIRM.LEGAL_NAME } "
+                + "*model::Person: Relational { ~mainTable [db::DB] PERSON  name: [db::DB]PERSON.NAME } "
+                + "*model::Firm: Relational { ~mainTable [db::DB] FIRM  legalName: [db::DB]FIRM.LEGAL_NAME } "
                 + ")").elements().get(0);
         assertEquals(2, md.classMappings().size());
         var first = (ClassMapping.Relational) md.classMappings().get(0);

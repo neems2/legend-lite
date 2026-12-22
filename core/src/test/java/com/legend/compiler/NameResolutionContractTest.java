@@ -38,7 +38,7 @@ class NameResolutionContractTest {
         String f2 = "import pkg::A::*;\n"
                 + "Class model::Person { name: String[1]; }\n"
                 + "\n###Mapping\nimport pkg::A::*;\nMapping my::M ( *model::Person: Relational "
-                + "{ ~mainTable [myDB] T name: T.NAME } )";
+                + "{ ~mainTable [myDB] T name: [myDB]T.NAME } )";
         com.legend.error.ModelException refused = org.junit.jupiter.api.Assertions.assertThrows(
                 com.legend.error.ModelException.class, () -> Compiler.compileModel(List.of(
                         new Compiler.ModelSource("f1.pure", f1),
@@ -61,7 +61,7 @@ class NameResolutionContractTest {
         String f3 = "import pkgA::*;\n"
                 + "Class model::P { n: String[1]; }\n"
                 + "\n###Mapping\nimport pkgA::*;\nMapping my::M ( *model::P: Relational "
-                + "{ ~mainTable [myDB] T_A n: T_A.N } )";
+                + "{ ~mainTable [myDB] T_A n: [myDB]T_A.N } )";
         var ctx = Compiler.compileModel(List.of(
                 new Compiler.ModelSource("f1.pure", f1),
                 new Compiler.ModelSource("f2.pure", f2),
@@ -82,7 +82,7 @@ class NameResolutionContractTest {
         String src = "\n###Relational\nDatabase app::DB ( Table T (ID INTEGER, N VARCHAR(50)) )\n"
                 + "\n###Pure\nClass app::P { n: String[1]; }\n"
                 + "\n###Mapping\nMapping app::M ( *app::P: Relational "
-                + "{ ~mainTable [DB] T n: T.N } )";
+                + "{ ~mainTable [DB] T n: [DB]T.N } )";
         var refused = assertThrows(com.legend.error.ModelException.class, () -> Compiler.compileModel(src));
         assertTrue(String.valueOf(refused.getMessage()).contains("Can't find database 'DB'"), refused.getMessage());
         var ctx = Compiler.compileModel(src.replace("###Mapping\n", "###Mapping\nimport app::*;\n"));

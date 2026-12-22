@@ -57,7 +57,7 @@ final class ModelOrchestratorTest {
             Mapping my::M (
               *my::Person: Relational {
                 ~mainTable [my::DB] T_PERSON
-                name: T_PERSON.NAME
+                name: [my::DB]T_PERSON.NAME
               }
             )
             """;

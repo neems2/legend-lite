@@ -35,7 +35,7 @@ class NullSemanticsTest {
             Database s::DB ( Table A (NAME VARCHAR(50), STREET VARCHAR(50), N INTEGER) )
             ###Mapping
             Mapping m::M ( *m::A: Relational { ~mainTable [s::DB] A
-                name: A.NAME, street: A.STREET, n: A.N } )
+                name: [s::DB]A.NAME, street: [s::DB]A.STREET, n: [s::DB]A.N } )
             ###Connection
             RelationalDatabaseConnection s::DBDuckDB { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
             ###Runtime

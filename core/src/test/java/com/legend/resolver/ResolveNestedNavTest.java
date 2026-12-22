@@ -52,13 +52,13 @@ class ResolveNestedNavTest {
             ###Mapping
             Mapping n::M (
               *n::A : Relational { ~mainTable [n::DB] TA
-                aname: TA.aname, b: [n::DB]@AB, bt: [n::DB]@ABT }
+                aname: [n::DB]TA.aname, b: [n::DB]@AB, bt: [n::DB]@ABT }
               *n::B : Relational { ~mainTable [n::DB] TB
-                bname: TB.bname, c: [n::DB]@BC, backA: [n::DB]@AB }
+                bname: [n::DB]TB.bname, c: [n::DB]@BC, backA: [n::DB]@AB }
               *n::C : Relational { ~mainTable [n::DB] TC
-                cname: TC.C_NAME, backB: [n::DB]@BC }
+                cname: [n::DB]TC.C_NAME, backB: [n::DB]@BC }
               *n::BT : Relational { ~mainTable [n::DB] TBT
-                btname: TBT.btname, tc: [n::DB]@BTTC }
+                btname: [n::DB]TBT.btname, tc: [n::DB]@BTTC }
             )
             ###Pure
             Association n::AB_A { b: n::B[0..1]; backA: n::A[*]; }

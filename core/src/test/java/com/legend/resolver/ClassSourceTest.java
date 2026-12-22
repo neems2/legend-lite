@@ -95,7 +95,7 @@ class ClassSourceTest {
             Database s::DB ( Table T (NAME VARCHAR(50), AGE INTEGER) )
             ###Mapping
             Mapping m::M ( *m::Person: Relational { ~mainTable [s::DB] T
-              name: T.NAME, age: T.AGE } )
+              name: [s::DB]T.NAME, age: [s::DB]T.AGE } )
             """);
         ClassSource cs = c.sources().get("m::M", "m::Person", null);
         assertEquals("m::M", cs.mappingFqn());
@@ -121,7 +121,7 @@ class ClassSourceTest {
             ###Relational
             Database s::DB ( Table T (NAME VARCHAR(50)) )
             ###Mapping
-            Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] T name: T.NAME } )
+            Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] T name: [s::DB]T.NAME } )
             """);
         assertSame(c.sources().get("m::M", "m::P", null), c.sources().get("m::M", "m::P", null));
     }
@@ -135,7 +135,7 @@ class ClassSourceTest {
             ###Relational
             Database s::DB ( Table T (NAME VARCHAR(50)) )
             ###Mapping
-            Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] T name: T.NAME } )
+            Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] T name: [s::DB]T.NAME } )
             """);
         MappingResolutionException e = assertThrows(MappingResolutionException.class,
                 () -> c.sources().get("m::M", "m::Q", null));
@@ -151,7 +151,7 @@ class ClassSourceTest {
             ###Relational
             Database s::DB ( Table T (NAME VARCHAR(50)) )
             ###Mapping
-            Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] T name: T.NAME } )
+            Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] T name: [s::DB]T.NAME } )
             """);
         assertThrows(MappingResolutionException.class,
                 () -> c.sources().get("m::NOPE", "m::P", null));
@@ -167,7 +167,7 @@ class ClassSourceTest {
               Filter ActiveF ( T.ACTIVE = 1 ) )
             ###Mapping
             Mapping m::M ( *m::P: Relational { ~filter [s::DB] ActiveF
-              ~mainTable [s::DB] T name: T.NAME } )
+              ~mainTable [s::DB] T name: [s::DB]T.NAME } )
             """);
         ClassSource cs = c.sources().get("m::M", "m::P", null);
         assertTrue(cs.pipeline() instanceof com.legend.compiler.spec.typed.TypedFilter,

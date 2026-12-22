@@ -48,7 +48,7 @@ class RunTimeComparisonTest {
             ###Relational
             Database p::DB ( Table PARTY (ID INTEGER PRIMARY KEY, RATIO DOUBLE) )
             ###Mapping
-            Mapping p::M ( p::Party: Relational { ~mainTable [p::DB] PARTY id: PARTY.ID, ratio: PARTY.RATIO } )
+            Mapping p::M ( p::Party: Relational { ~mainTable [p::DB] PARTY id: [p::DB]PARTY.ID, ratio: [p::DB]PARTY.RATIO } )
             ###Connection
             RelationalDatabaseConnection p::C { store: p::DB; type: %s;
                 specification: LocalH2 {

@@ -38,7 +38,7 @@ class ExecuteFrameTest {
             ###Mapping
             Mapping m::M (
               *m::Person: Relational { ~mainTable [s::DB] T
-                name: T.NAME, age: T.AGE }
+                name: [s::DB]T.NAME, age: [s::DB]T.AGE }
             )
             ###Connection
             RelationalDatabaseConnection s::DBDuckDB { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }

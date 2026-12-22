@@ -47,8 +47,8 @@ class OneIndexTest {
             ###Mapping
             Mapping w::M (
               *w::Person : Relational { ~mainTable [w::DB] PERSON
-                name: PERSON.NAME, firm: [w::DB] @PersonFirm }
-              *w::Firm : Relational { ~mainTable [w::DB] FIRM legalName: FIRM.LEGAL_NAME }
+                name: [w::DB]PERSON.NAME, firm: [w::DB] @PersonFirm }
+              *w::Firm : Relational { ~mainTable [w::DB] FIRM legalName: [w::DB]FIRM.LEGAL_NAME }
             )
             ###Runtime
             Runtime w::RT { mappings: [w::M]; }
@@ -200,9 +200,9 @@ class OneIndexTest {
                 )
                 ###Mapping
                 Mapping w::M3 (
-                  *w::Person[r] : Relational { ~mainTable [w::DB] PERSON name: PERSON.NAME }
-                  w::Person[a] : Relational { ~mainTable [w::DB] PERSON name: PERSON.NAME }
-                  w::Person[b] : Relational { ~mainTable [w::DB] PERSON name: PERSON.NAME, nope: PERSON.NAME }
+                  *w::Person[r] : Relational { ~mainTable [w::DB] PERSON name: [w::DB]PERSON.NAME }
+                  w::Person[a] : Relational { ~mainTable [w::DB] PERSON name: [w::DB]PERSON.NAME }
+                  w::Person[b] : Relational { ~mainTable [w::DB] PERSON name: [w::DB]PERSON.NAME, nope: [w::DB]PERSON.NAME }
                 )
                 """))).model()).context();
         MappingDefinition md = ctx.findMapping("w::M3").orElseThrow();
@@ -237,9 +237,9 @@ class OneIndexTest {
                 ###Mapping
                 Mapping w::M (
                   *w::Vehicle : Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(car, bike) }
-                  w::Car[car] : Relational { ~mainTable [w::DB] CAR plate: CAR.PLATE, doors: CAR.DOORS }
-                  w::Bike[bike] : Relational { ~mainTable [w::DB] BIKE plate: BIKE.PLATE, gears: BIKE.GEARS }
-                  *w::Owner : Relational { ~mainTable [w::DB] OWNER name: OWNER.NAME, car[car]: [w::DB] @OwnerCar }
+                  w::Car[car] : Relational { ~mainTable [w::DB] CAR plate: [w::DB]CAR.PLATE, doors: [w::DB]CAR.DOORS }
+                  w::Bike[bike] : Relational { ~mainTable [w::DB] BIKE plate: [w::DB]BIKE.PLATE, gears: [w::DB]BIKE.GEARS }
+                  *w::Owner : Relational { ~mainTable [w::DB] OWNER name: [w::DB]OWNER.NAME, car[car]: [w::DB] @OwnerCar }
                 )
                 """);
         MappingDefinition md = ctx.findMapping("w::M").orElseThrow();

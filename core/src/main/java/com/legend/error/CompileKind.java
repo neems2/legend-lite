@@ -307,6 +307,10 @@ public enum CompileKind implements ErrorCode {
      *  mapping's id, the mapping. legend-engine's protocol then has no operation, and its compiler fails on that;
      *  legend-pure compiles any function of the model's own there, so a rule of legend-engine's edition and lite's. */
     UNKNOWN_MAPPING_OPERATION("Unknown operation of class mapping '%1$s' in mapping '%2$s'", Raised.COMPILING),
+    /** A column or a join of a mapping's line with no database: legend-pure's RelationalGraphBuilder ("The system can't
+     *  figure out which database to use."), legend-engine's HelperRelationalBuilder.resolveDatabase, each when the
+     *  mapping compiles. */
+    UNNAMED_DATABASE("a %1$s requires a database — [DB] before %2$s", Raised.COMPILING),
     /** A class that names one supertype twice: the supertype, the class (legend-engine's ClassCompilerExtension at
      *  the pin; legend-pure compiles such a class, so a rule of legend-engine's edition and lite's). */
     DUPLICATED_SUPER_TYPE("Duplicated super type '%1$s' in class '%2$s'", Raised.COMPILING),

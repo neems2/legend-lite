@@ -52,6 +52,8 @@ import java.util.Objects;
  *                             model's working list, which is not
  *                             that list: the reader skips sets (a merge Operation, another store's class mapping, a
  *                             relational set that names no database) and lite adds its own (a JSON source's)
+ * @param unnamedDatabase      the first column or join the mapping writes with no database, whose set or association
+ *                             the reader leaves out; null where every one names its own
  */
 public record LegacyMappingDefinition(
         String qualifiedName,
@@ -60,15 +62,25 @@ public record LegacyMappingDefinition(
         List<AssociationMapping> associationMappings,
         List<EnumerationMapping> enumerationMappings,
         List<WrittenSet> writtenSets,
-        MappingTests tests)
+        MappingTests tests,
+        @com.legend.base.Nullable UnnamedDatabase unnamedDatabase)
         implements PackageableElement {
+
+    /** A column ({@code PERSON.NAME}) or a join ({@code @Person_Firm}) a line writes with no database: {@code what}
+     *  it is and how it is {@code written}. */
+    public record UnnamedDatabase(String what, String written) {
+        public UnnamedDatabase {
+            Objects.requireNonNull(what, "what");
+            Objects.requireNonNull(written, "written");
+        }
+    }
 
     /** A mapping as it writes its sets, with no test. */
     public LegacyMappingDefinition(String qualifiedName, List<MappingInclude> includes, List<ClassMapping> classMappings,
             List<AssociationMapping> associationMappings, List<EnumerationMapping> enumerationMappings,
             List<WrittenSet> writtenSets) {
         this(qualifiedName, includes, classMappings, associationMappings, enumerationMappings, writtenSets,
-                MappingTests.NONE);
+                MappingTests.NONE, null);
     }
 
     /**
@@ -145,7 +157,13 @@ public record LegacyMappingDefinition(
         Objects.requireNonNull(newClassMappings, "classMappings");
         return new LegacyMappingDefinition(
                 qualifiedName, includes, List.copyOf(newClassMappings),
-                associationMappings, enumerationMappings, writtenSets, tests);
+                associationMappings, enumerationMappings, writtenSets, tests, unnamedDatabase);
+    }
+
+    /** This mapping with {@code newIncludes} in its includes' place. */
+    public LegacyMappingDefinition withIncludes(List<MappingInclude> newIncludes) {
+        return new LegacyMappingDefinition(qualifiedName, newIncludes, classMappings, associationMappings,
+                enumerationMappings, writtenSets, tests, unnamedDatabase);
     }
 
 

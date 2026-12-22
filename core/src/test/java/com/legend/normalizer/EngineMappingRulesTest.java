@@ -181,10 +181,9 @@ class EngineMappingRulesTest {
     }
 
     @Test
-    @DisplayName("a relational set that names no database is a set of its class, and its root where starred")
+    @DisplayName("a set the reader keeps out of the model is a set of its class, and its root where starred")
     void aSetTheReaderSkipsIsCounted() {
-        // legend-pure's shape from before ~mainTable (dotted references and no database), which the reader skips
-        // (ElementParserTest.mappingMissingMainTableSkipsTheClassMapping): beside a second, unstarred set of the
+        // an operation of a function lite does not know, which the reader skips: beside a second, unstarred set of the
         // class it is two sets and one root, and the mapping is read; unstarred, two sets and no root
         String model = """
                 Class model::Person { firstName: String[1]; }
@@ -192,12 +191,12 @@ class EngineMappingRulesTest {
                 ###Mapping
                 Mapping my::M
                 (
-                  *model::Person: Relational { firstName: PERSON.FIRST_NAME }
+                  *model::Person: Operation { my::operation(other) }
                   model::Person[other]: Pure { ~src model::Src firstName: $src.firstName }
                 )
                 """;
         assertNotNull(Compiler.compileModel(model));
-        ModelException e = refused(with(model, "  *model::Person: Relational", "  model::Person: Relational"));
+        ModelException e = refused(with(model, "  *model::Person: Operation", "  model::Person: Operation"));
         assertEquals(CompileKind.CLASS_MAPPING_ROOTS, e.kind(), e.getMessage());
         assertTrue(e.getMessage().contains("'model::Person' is mapped by 2 set implementations and has 0 roots."),
                 e.getMessage());

@@ -32,10 +32,9 @@ import java.util.Map;
  * <p><b>Databases are threaded, never nulled.</b> Unlike a Database body —
  * where {@code RelOpFromProtocol} nulls a self-reference to match what the
  * source wrote — {@link PropertyMapping.Column#database()} and friends are
- * documented as ALWAYS populated, from the explicit {@code [DB]} bracket or
- * the enclosing class mapping's main table. So the operation transform runs
- * with a {@code null} enclosing database (nothing is elided) and the db is
- * read back off the node, with the main table as the fallback.
+ * documented as ALWAYS populated, from the explicit {@code [DB]} bracket. So the
+ * operation transform runs with a {@code null} enclosing database (nothing is
+ * elided) and the db is read back off the node.
  *
  * <p>Everything not yet ported refuses LOUDLY through
  * {@link UnsupportedMappingShape}. A silent gap here would be invisible until
@@ -193,17 +192,26 @@ public final class MappingFromProtocol {
         // the head of every class mapping as written, kept below or not: the rules about a mapping's sets read these
         // (LegacyMappingDefinition.writtenSets, 2026-12-19)
         List<LegacyMappingDefinition.WrittenSet> written = new ArrayList<>();
+        LegacyMappingDefinition.UnnamedDatabase unnamed = null;
         for (Protocol.PClassMapping cm : m.classMappings()) {
             written.add(writtenSet(cm));
-            ClassMapping built = classMapping(cm);
-            if (built != null) {
-                classMappings.add(built);
+            try {
+                ClassMapping built = classMapping(cm);
+                if (built != null) {
+                    classMappings.add(built);
+                }
+            } catch (NoDatabase leftOut) {
+                unnamed = unnamed == null ? leftOut.unnamed : unnamed;
             }
         }
 
         List<AssociationMapping> associations = new ArrayList<>();
         for (Protocol.PAssociationMapping am : m.associationMappings()) {
-            associations.add(associationMapping(am));
+            try {
+                associations.add(associationMapping(am));
+            } catch (NoDatabase leftOut) {
+                unnamed = unnamed == null ? leftOut.unnamed : unnamed;
+            }
         }
 
         List<EnumerationMapping> enums = new ArrayList<>();
@@ -214,7 +222,7 @@ public final class MappingFromProtocol {
         return new LegacyMappingDefinition(m.qualifiedName(), includes,
                 classMappings, associations, enums, written,
                 new LegacyMappingDefinition.MappingTests(m.testSuites() == null ? List.of() : m.testSuites(),
-                        m.tests() == null ? List.of() : m.tests()));
+                        m.tests() == null ? List.of() : m.tests()), unnamed);
     }
 
     /** The head of a class mapping as written: its class, its id, its star, whatever its kind. */
@@ -619,17 +627,7 @@ public final class MappingFromProtocol {
         return vs.get(0);
     }
 
-    private static @com.legend.base.Nullable ClassMapping relational(
-            Protocol.PClassMappingRel rel) {
-        try {
-            return relationalInner(rel);
-        } catch (MissingDatabase md) {
-            // database inference (legend-pure) is unbuilt — skip, carried
-            return null;
-        }
-    }
-
-    private static ClassMapping relationalInner(Protocol.PClassMappingRel rel) {
+    private static ClassMapping relational(Protocol.PClassMappingRel rel) {
         LegacyMappingDefinition.TableReference mainTable = rel.mainTable() == null
                 ? null
                 : new LegacyMappingDefinition.TableReference(
@@ -641,10 +639,12 @@ public final class MappingFromProtocol {
 
         List<RelationalOperation> groupBy = new ArrayList<>();
         for (Protocol.PRelOp op : rel.groupBy()) {
+            requireDatabases(op);
             groupBy.add(RelOpFromProtocol.op(op, null));
         }
         List<RelationalOperation> primaryKey = new ArrayList<>();
         for (Protocol.PRelOp op : rel.primaryKey()) {
+            requireDatabases(op);
             primaryKey.add(RelOpFromProtocol.op(op, null));
         }
 
@@ -716,6 +716,7 @@ public final class MappingFromProtocol {
             }
             List<RelationalOperation> pk = new ArrayList<>();
             for (Protocol.PRelOp op : emb.primaryKey()) {
+                requireDatabases(op);
                 pk.add(RelOpFromProtocol.op(op, null));
             }
             return new PropertyMapping.Embedded(emb.property(), subs, pk);
@@ -790,14 +791,12 @@ public final class MappingFromProtocol {
         // them — `concat(personTable.FIRSTNAME, ...)` keeps a null
         // databaseName on the inner ColumnRef even though the wire
         // resolved it.
+        requireDatabases(rawOp);
         String db = firstNonNull(protocolDb(rawOp), mainDb);
         RelationalOperation op = RelOpFromProtocol.op(rawOp, db);
 
         if (op instanceof RelationalOperation.JoinNavigation jn) {
-            String navDb = require(firstNonNull(db, jn.databaseName(), chainDb(jn)),
-                    "a join navigation requires a database — either a"
-                            + " ~mainTable directive or an explicit [DB]"
-                            + " qualifier");
+            String navDb = require(db, "a join navigation requires a join");
             if (jn.terminal() == null) {
                 if (enumMappingId != null) {
                     throw new UnsupportedMappingShape("EnumerationMapping on a"
@@ -810,9 +809,7 @@ public final class MappingFromProtocol {
                     jn.chain(), jn.terminal(), enumMappingId, enumMappingId != null, binding);
         }
         if (op instanceof RelationalOperation.ColumnRef cr) {
-            String colDb = require(db, "a column reference requires a database"
-                    + " — either a ~mainTable directive or an explicit [DB]"
-                    + " qualifier");
+            String colDb = java.util.Objects.requireNonNull(db);
             return enumMappingId == null
                     ? new PropertyMapping.Column(property, colDb, cr.table(), cr.column(), binding)
                     : new PropertyMapping.EnumeratedColumn(property, enumMappingId,
@@ -821,12 +818,6 @@ public final class MappingFromProtocol {
         return enumMappingId == null
                 ? new PropertyMapping.Expression(property, op, binding)
                 : new PropertyMapping.EnumeratedExpression(property, enumMappingId, op);
-    }
-
-    /** A nav's own db may be absent while its FIRST hop carries one. */
-    private static @com.legend.base.Nullable String chainDb(
-            RelationalOperation.JoinNavigation jn) {
-        return jn.chain().isEmpty() ? null : jn.chain().get(0).databaseName();
     }
 
     @SafeVarargs
@@ -845,28 +836,53 @@ public final class MappingFromProtocol {
         return s == null || s.isEmpty() ? null : s;
     }
 
-    /** Refusals name the missing SOURCE DIRECTIVE, not the missing wire
-     *  field: "the wire carries no column database" tells a user nothing,
-     *  "requires a ~mainTable directive or an explicit [DB] qualifier" tells
-     *  them what to type. The legacy parser's messages set that bar. */
+    /** Refusals name what the source leaves out, not the missing wire field. */
     private static String require(@com.legend.base.Nullable String v, String what) {
         if (v == null) {
-            throw what.contains("requires a database")
-                    ? new MissingDatabase(what)
-                    : new UnsupportedMappingShape(what);
+            throw new UnsupportedMappingShape(what);
         }
         return v;
     }
 
-    /** The PRE-{@code ~mainTable} legend-pure shape: dotted column refs
-     *  with NO database anywhere — legend-pure infers the store at compile;
-     *  lite's database-inference leg is unbuilt, so the class mapping is
-     *  SKIPPED (carried on protocol) rather than refusing the file. */
-    static final class MissingDatabase extends UnsupportedMappingShape {
+    /** Every table and join {@code op} names, it names in a database: both upstream compilers refuse a mapping's line
+     *  that writes none, whatever database its main table or its other columns name. */
+    private static void requireDatabases(Protocol.PRelOp op) {
+        switch (op) {
+            case Protocol.PColumnRef column -> {
+                if (column.table().database() == null) {
+                    throw new NoDatabase("column reference", tableName(column.table()) + "." + column.column());
+                }
+            }
+            case Protocol.PElemtWithJoins joined -> {
+                for (Protocol.PJoinPtr join : joined.joins()) {
+                    if (join.db() == null) {
+                        throw new NoDatabase("join navigation", "@" + join.name());
+                    }
+                }
+                if (joined.relationalElement() != null) {
+                    requireDatabases(joined.relationalElement());
+                }
+            }
+            case Protocol.PDynaFunc call -> call.parameters().forEach(MappingFromProtocol::requireDatabases);
+            case Protocol.PRelLiteralList list -> list.values().forEach(MappingFromProtocol::requireDatabases);
+            case Protocol.PRelLambda lambda -> requireDatabases(lambda.body());
+            case Protocol.PRelLiteral literal -> {
+            }
+            case Protocol.PLambdaParam parameter -> {
+            }
+        }
+    }
+
+    /** A set or an association with a line that names no database: left out of the model, its mapping's record says
+     *  which line ({@link LegacyMappingDefinition#unnamedDatabase}) and the mapping's check refuses it. */
+    private static final class NoDatabase extends RuntimeException {
         private static final long serialVersionUID = 1L;
 
-        MissingDatabase(String message) {
-            super(message);
+        private final transient LegacyMappingDefinition.UnnamedDatabase unnamed;
+
+        NoDatabase(String what, String written) {
+            super(written, null, false, false);
+            this.unnamed = new LegacyMappingDefinition.UnnamedDatabase(what, written);
         }
     }
 }

@@ -49,11 +49,11 @@ class ResolveTemporalContextTest {
             ###Mapping
             Mapping t::M (
               *t::Order : Relational { ~mainTable [t::DB] OrderT
-                id: OrderT.ID, mid: [t::DB]@OM }
+                id: [t::DB]OrderT.ID, mid: [t::DB]@OM }
               *t::Mid : Relational { ~mainTable [t::DB] MidT
-                mname: MidT.mname, descr: @MD | DescT.descr, subq: [t::DB]@MS }
+                mname: [t::DB]MidT.mname, descr: [t::DB]@MD | DescT.descr, subq: [t::DB]@MS }
               *t::Sub : Relational { ~mainTable [t::DB] SubT
-                sname: SubT.sname }
+                sname: [t::DB]SubT.sname }
             )
             ###Runtime
             Runtime t::RT { mappings: [t::M]; }
@@ -80,9 +80,9 @@ class ResolveTemporalContextTest {
             ###Mapping
             Mapping x::M (
               *x::Order : Relational { ~mainTable [x::DB] OrderT
-                id: OrderT.ID, product: [x::DB]@OP }
+                id: [x::DB]OrderT.ID, product: [x::DB]@OP }
               *x::Product : Relational { ~mainTable [x::DB] ProdT
-                name: ProdT.name, descr: @PD | DescT.descr }
+                name: [x::DB]ProdT.name, descr: [x::DB]@PD | DescT.descr }
             )
             ###Runtime
             Runtime x::RT { mappings: [x::M]; }
@@ -104,9 +104,9 @@ class ResolveTemporalContextTest {
             ###Mapping
             Mapping b::M (
               *b::Order : Relational { ~mainTable [b::DB] OrderT
-                id: OrderT.ID, orderDate: OrderT.odate, product: [b::DB]@OP }
+                id: [b::DB]OrderT.ID, orderDate: [b::DB]OrderT.odate, product: [b::DB]@OP }
               *b::Product : Relational { ~mainTable [b::DB] ProdT
-                name: ProdT.name }
+                name: [b::DB]ProdT.name }
             )
             ###Runtime
             Runtime b::RT { mappings: [b::M]; }
@@ -226,9 +226,9 @@ class ResolveTemporalContextTest {
             ###Mapping
             Mapping m::M (
               *m::Acct : Relational { ~mainTable [m::DB] AcctT
-                id: AcctT.ID, ref: @AM > @MR }
+                id: [m::DB]AcctT.ID, ref: [m::DB]@AM > @MR }
               *m::Ref : Relational { ~mainTable [m::DB] RefT
-                rname: RefT.rname }
+                rname: [m::DB]RefT.rname }
             )
             ###Runtime
             Runtime m::RT { mappings: [m::M]; }
@@ -266,9 +266,9 @@ class ResolveTemporalContextTest {
             ###Mapping
             Mapping f::M (
               *f::Firm : Relational { ~mainTable [f::DB] FirmT
-                legal: FirmT.LEGAL }
+                legal: [f::DB]FirmT.LEGAL }
               *f::Person : Relational { ~mainTable [f::DB] PersonT
-                firstName: PersonT.FIRST, lastName: PersonT.LAST }
+                firstName: [f::DB]PersonT.FIRST, lastName: [f::DB]PersonT.LAST }
               f::Employment : Relational { AssociationMapping (
                 employer: [f::DB]@FP, employees: [f::DB]@FP ) }
             )

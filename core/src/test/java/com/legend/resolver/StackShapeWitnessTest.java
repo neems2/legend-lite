@@ -64,41 +64,41 @@ class StackShapeWitnessTest {
             ###Mapping
             Mapping w::Products (
               *w::Product : Operation { %s(p1, p2) }
-              w::Product[p1] : Relational { ~mainTable [w::DB] P1 id: P1.ID, name: P1.name }
-              w::Product[p2] : Relational { ~mainTable [w::DB] P2 id: P2.ID, name: P2.name }
-              *w::Thing[q1] : Relational { ~mainTable [w::DB] Q1 id: Q1.ID, name: Q1.name }
-              w::Thing[q2] : Relational { ~mainTable [w::DB] Q2 id: Q2.ID, name: Q2.name }
+              w::Product[p1] : Relational { ~mainTable [w::DB] P1 id: [w::DB]P1.ID, name: [w::DB]P1.name }
+              w::Product[p2] : Relational { ~mainTable [w::DB] P2 id: [w::DB]P2.ID, name: [w::DB]P2.name }
+              *w::Thing[q1] : Relational { ~mainTable [w::DB] Q1 id: [w::DB]Q1.ID, name: [w::DB]Q1.name }
+              w::Thing[q2] : Relational { ~mainTable [w::DB] Q2 id: [w::DB]Q2.ID, name: [w::DB]Q2.name }
             )
             Mapping w::NonModeledKey (
               include w::Products
               *w::Order : Operation { %s(o1, o2) }
-              w::Order[o1] : Relational { ~mainTable [w::DB] O1 id: O1.ID, product[p1]: [w::DB]@O1P1k }
-              w::Order[o2] : Relational { ~mainTable [w::DB] O2 id: O2.ID, product[p2]: [w::DB]@O2P2k }
+              w::Order[o1] : Relational { ~mainTable [w::DB] O1 id: [w::DB]O1.ID, product[p1]: [w::DB]@O1P1k }
+              w::Order[o2] : Relational { ~mainTable [w::DB] O2 id: [w::DB]O2.ID, product[p2]: [w::DB]@O2P2k }
             )
             Mapping w::ModeledKeyThreeArms (
               include w::Products
               *w::Order : Operation { %s(o1, o2, o3) }
-              w::Order[o1] : Relational { ~mainTable [w::DB] O1 id: O1.ID, product[p1]: [w::DB]@O1P1 }
-              w::Order[o2] : Relational { ~mainTable [w::DB] O2 id: O2.ID, product[p2]: [w::DB]@O2P2 }
-              w::Order[o3] : Relational { ~mainTable [w::DB] O3 id: O3.ID, product[p2]: [w::DB]@O3P2 }
+              w::Order[o1] : Relational { ~mainTable [w::DB] O1 id: [w::DB]O1.ID, product[p1]: [w::DB]@O1P1 }
+              w::Order[o2] : Relational { ~mainTable [w::DB] O2 id: [w::DB]O2.ID, product[p2]: [w::DB]@O2P2 }
+              w::Order[o3] : Relational { ~mainTable [w::DB] O3 id: [w::DB]O3.ID, product[p2]: [w::DB]@O3P2 }
             )
             Mapping w::ArmWithoutRoute (
               include w::Products
               *w::Order : Operation { %s(o1, o3) }
-              w::Order[o1] : Relational { ~mainTable [w::DB] O1 id: O1.ID, product[p1]: [w::DB]@O1P1 }
-              w::Order[o3] : Relational { ~mainTable [w::DB] O3 id: O3.ID }
+              w::Order[o1] : Relational { ~mainTable [w::DB] O1 id: [w::DB]O1.ID, product[p1]: [w::DB]@O1P1 }
+              w::Order[o3] : Relational { ~mainTable [w::DB] O3 id: [w::DB]O3.ID }
             )
             Mapping w::PlainTwoPins (
               include w::Products
               *w::Order : Operation { %s(o1, o2) }
-              w::Order[o1] : Relational { ~mainTable [w::DB] O1 id: O1.ID, thing[q1]: [w::DB]@O1Q1 }
-              w::Order[o2] : Relational { ~mainTable [w::DB] O2 id: O2.ID, thing[q2]: [w::DB]@O2Q2 }
+              w::Order[o1] : Relational { ~mainTable [w::DB] O1 id: [w::DB]O1.ID, thing[q1]: [w::DB]@O1Q1 }
+              w::Order[o2] : Relational { ~mainTable [w::DB] O2 id: [w::DB]O2.ID, thing[q2]: [w::DB]@O2Q2 }
             )
             Mapping w::PlainOneNonRootPin (
               include w::Products
               *w::Order : Operation { %s(o1, o2) }
-              w::Order[o1] : Relational { ~mainTable [w::DB] O1 id: O1.ID, thing[q2]: [w::DB]@O1Q2 }
-              w::Order[o2] : Relational { ~mainTable [w::DB] O2 id: O2.ID, thing[q2]: [w::DB]@O2Q2 }
+              w::Order[o1] : Relational { ~mainTable [w::DB] O1 id: [w::DB]O1.ID, thing[q2]: [w::DB]@O1Q2 }
+              w::Order[o2] : Relational { ~mainTable [w::DB] O2 id: [w::DB]O2.ID, thing[q2]: [w::DB]@O2Q2 }
             )
             ###Runtime
             Runtime w::RT { mappings: [w::Products]; }

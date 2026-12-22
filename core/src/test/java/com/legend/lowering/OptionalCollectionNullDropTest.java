@@ -39,7 +39,7 @@ class OptionalCollectionNullDropTest {
             Database s::DB ( Table P (ID INTEGER, NICK VARCHAR(50)) )
             ###Mapping
             Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] P
-                id: P.ID, nick: P.NICK } )
+                id: [s::DB]P.ID, nick: [s::DB]P.NICK } )
             ###Connection
             RelationalDatabaseConnection s::DBDuckDB { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
             ###Runtime

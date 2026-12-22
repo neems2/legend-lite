@@ -801,7 +801,7 @@ class RelationalMappingIntegrationTest {
                     Mapping model::M (
                         model::P: Relational {
                             ~mainTable [store::DB] PEOPLE
-                            fullName: concat(PEOPLE.FIRST, ' ', PEOPLE.LAST),
+                            fullName: concat([store::DB]PEOPLE.FIRST, ' ', [store::DB]PEOPLE.LAST),
                             lastName: [store::DB] PEOPLE.LAST,
                             salary: [store::DB] PEOPLE.SALARY
                         }
@@ -836,7 +836,7 @@ class RelationalMappingIntegrationTest {
                     Mapping model::M (
                         model::I: Relational {
                             ~mainTable [store::DB] ITEMS
-                            categoryLower: toLower(ITEMS.CATEGORY),
+                            categoryLower: toLower([store::DB]ITEMS.CATEGORY),
                             price: [store::DB] ITEMS.PRICE
                         }
                     )
@@ -874,7 +874,7 @@ class RelationalMappingIntegrationTest {
                     Mapping model::M (
                         model::Ord: Relational {
                             ~mainTable [store::DB] ORDERS
-                            custName: @OrdCust | [store::DB] CUSTOMERS.NAME,
+                            custName: [store::DB]@OrdCust | [store::DB] CUSTOMERS.NAME,
                             amount: [store::DB] ORDERS.AMOUNT
                         }
                     )
@@ -2349,7 +2349,7 @@ class RelationalMappingIntegrationTest {
                         test::Employee: Relational {
                             ~mainTable [store::DB] EMPLOYEES
                             name: [store::DB] EMPLOYEES.NAME,
-                            managerName: @EmpMgr | [store::DB] EMPLOYEES.NAME
+                            managerName: [store::DB]@EmpMgr | [store::DB] EMPLOYEES.NAME
                         }
                     
                         test::EmpMgr: Relational { AssociationMapping ( emp: [store::DB]@EmpMgr, manager: [store::DB]@EmpMgr ) }
@@ -2575,7 +2575,7 @@ class RelationalMappingIntegrationTest {
                         test::Order: Relational {
                             ~mainTable [store::DB] ORDERS
                             qty: [store::DB] ORDERS.QTY,
-                            price: @OrderPrice | [store::DB] PRICES.PRICE
+                            price: [store::DB]@OrderPrice | [store::DB] PRICES.PRICE
                         }
                     
                         test::OrderPrice: Relational { AssociationMapping ( order: [store::DB]@OrderPrice, priceInfo: [store::DB]@OrderPrice ) }
@@ -2618,7 +2618,7 @@ class RelationalMappingIntegrationTest {
                         test::Item: Relational {
                             ~mainTable [store::DB] CODES
                             code: [store::DB] CODES.CODE,
-                            label: @CodeLabel | [store::DB] LABELS.LABEL
+                            label: [store::DB]@CodeLabel | [store::DB] LABELS.LABEL
                         }
                     )
                     """, "store::DB", "test::M");
@@ -5394,7 +5394,7 @@ class RelationalMappingIntegrationTest {
                         test::Firm: Relational {
                             ~mainTable [store::DB] T_FIRM
                             legalName: [store::DB] T_FIRM.LEGAL_NAME,
-                            country: @FirmCountry | [store::DB] T_COUNTRY.NAME
+                            country: [store::DB]@FirmCountry | [store::DB] T_COUNTRY.NAME
                         }
                         test::PersonFirm: Relational { AssociationMapping (
                             firm: [store::DB]@PersonFirm,
@@ -5448,7 +5448,7 @@ class RelationalMappingIntegrationTest {
                         test::Firm: Relational {
                             ~mainTable [store::DB] T_FIRM
                             legalName: [store::DB] T_FIRM.LEGAL_NAME,
-                            country: @FirmCountry | [store::DB] T_COUNTRY.NAME
+                            country: [store::DB]@FirmCountry | [store::DB] T_COUNTRY.NAME
                         }
                         test::PersonFirm: Relational { AssociationMapping (
                             firm: [store::DB]@PersonFirm,
@@ -5497,7 +5497,7 @@ class RelationalMappingIntegrationTest {
                         test::Firm: Relational {
                             ~mainTable [store::DB] T_FIRM
                             legalName: [store::DB] T_FIRM.LEGAL_NAME,
-                            country: @FirmCountry | [store::DB] T_COUNTRY.NAME
+                            country: [store::DB]@FirmCountry | [store::DB] T_COUNTRY.NAME
                         }
                         test::PersonFirm: Relational { AssociationMapping (
                             firm: [store::DB]@PersonFirm,
@@ -5572,7 +5572,7 @@ class RelationalMappingIntegrationTest {
                         test::Employee: Relational {
                             ~mainTable [store::DB] EMPLOYEES
                             name: [store::DB] EMPLOYEES.NAME,
-                            managerName: @EmpMgr | [store::DB] EMPLOYEES.NAME
+                            managerName: [store::DB]@EmpMgr | [store::DB] EMPLOYEES.NAME
                         }
                     )
                     """, "store::DB", "test::M");
@@ -5608,7 +5608,7 @@ class RelationalMappingIntegrationTest {
                         test::Sale: Relational {
                             ~mainTable [store::DB] SALES
                             qty: [store::DB] SALES.QTY,
-                            productName: @SaleProduct | [store::DB] PRODUCTS.NAME
+                            productName: [store::DB]@SaleProduct | [store::DB] PRODUCTS.NAME
                         }
                     )
                     """, "store::DB", "test::M");
@@ -5653,9 +5653,9 @@ class RelationalMappingIntegrationTest {
                     Mapping test::M (
                         test::Order: Relational {
                             ~mainTable [store::DB] ORDERS
-                            summary: concat(@OrdCust | [store::DB] CUSTOMERS.NAME, ' bought ', @OrdProd | [store::DB] PRODUCTS.NAME),
-                            custName: @OrdCust | [store::DB] CUSTOMERS.NAME,
-                            prodName: @OrdProd | [store::DB] PRODUCTS.NAME
+                            summary: concat([store::DB]@OrdCust | [store::DB] CUSTOMERS.NAME, ' bought ', [store::DB]@OrdProd | [store::DB] PRODUCTS.NAME),
+                            custName: [store::DB]@OrdCust | [store::DB] CUSTOMERS.NAME,
+                            prodName: [store::DB]@OrdProd | [store::DB] PRODUCTS.NAME
                         }
                     )
                     """, "store::DB", "test::M");

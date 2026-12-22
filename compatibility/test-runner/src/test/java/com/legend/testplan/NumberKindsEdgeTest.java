@@ -72,7 +72,7 @@ class NumberKindsEdgeTest {
             ###Relational
             Database p::DB ( Table T (ID INTEGER PRIMARY KEY, D INTEGER) )
             ###Mapping
-            Mapping p::M ( p::P: Relational { ~mainTable [p::DB] T id: T.ID, d: T.D } )
+            Mapping p::M ( p::P: Relational { ~mainTable [p::DB] T id: [p::DB]T.ID, d: [p::DB]T.D } )
             ###Connection
             RelationalDatabaseConnection p::C { store: p::DB; type: %s;
                 specification: LocalH2 { testDataSetupCSV: 'default\\nT\\nID,D\\n1,1\\n'; }; auth: DefaultH2; }
