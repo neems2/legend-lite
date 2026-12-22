@@ -1,0 +1,6 @@
+the two calendar tables, made in 2.7 s
+deltas     as lite writes it          compile  21.8 s, run   7.5 s   (1133856,)
+deltas     the calendars in a table   compile  16.8 s, run   7.7 s   (1133856,)
+deltas     as lite writes it          compile  41.9 s, run   7.5 s   (1133856,)
+deltas     the calendars in a table   compile  11.2 s, run   7.5 s   (1133856,)
+dropped LITE_PROBE_6E73C0F88B93

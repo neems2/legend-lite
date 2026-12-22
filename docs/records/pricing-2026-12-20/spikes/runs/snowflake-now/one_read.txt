@@ -1,0 +1,4 @@
+15 reads             compile 29.9, 25.3, 30.7   3649 rows, largest difference 0.0e+00
+one read, UNPIVOT    compile 17.2, 17.7, 29.2   3649 rows, largest difference 2.4e-15
+one read, a list     compile 20.9, 18.6, 15.9   3649 rows, largest difference 4.7e-15
+dropped LITE_PROBE_E01A8E81502B

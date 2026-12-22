@@ -1,0 +1,92 @@
+## sf_short.py: half a million elements in stored arrays, by position, each in a list of its own, and plain
+
+ 250000 rows of    2: by position 0.50 s, in a list of its own 0.73 s, plain 0.20 s
+ 100000 rows of    5: by position 0.35 s, in a list of its own 0.66 s, plain 0.16 s
+  50000 rows of   10: by position 0.41 s, in a list of its own 0.58 s, plain 0.16 s
+  25000 rows of   20: by position 0.30 s, in a list of its own 0.64 s, plain 0.14 s
+  10000 rows of   50: by position 0.40 s, in a list of its own 0.59 s, plain 0.14 s
+   5000 rows of  100: by position 0.47 s, in a list of its own 0.59 s, plain 0.14 s
+    500 rows of 1000: by position 1.86 s, in a list of its own 0.63 s, plain 0.15 s
+
+## better_snow.py par: the better programs over the small book, five statements at once
+
+european        rows 1 / 1, other cells that differ 0, largest relative difference 9.7e-15 | Snowflake compile 0.4 s, run 0.7 s | DuckDB here 0.05 s
+puts_rows       after 0 s: 001100 (42601): SQL compilation error: '__WALK0' is an invalid Recursive CTE
+swaptions_rows  after 0 s: 001100 (42601): SQL compilation error: '__WALK0' is an invalid Recursive CTE
+swaps           rows 41 / 41, other cells that differ 0, largest relative difference 3.9e-14 | Snowflake compile 8.1 s, run 1.4 s | DuckDB here 0.17 s
+asian           rows 1 / 1, other cells that differ 0, largest relative difference 1.9e-15 | Snowflake compile 3.6 s, run 9.1 s | DuckDB here 0.51 s
+deltas          rows 389 / 389, other cells that differ 0, largest relative difference 8e-13 | Snowflake compile 18.7 s, run 1.6 s | DuckDB here 0.23 s
+scenarios       rows 3649 / 3649, other cells that differ 0, largest relative difference 4.5e-13 | Snowflake compile 28.5 s, run 2.6 s | DuckDB here 0.54 s
+dropped my schemas
+
+## sf_rec.py: what a recursion's step may do with its own rows
+
+filter in the step's own WHERE               ok   (5, 35.0) 0.1 s
+filter in a derived table                    NO   001100 (42601): SQL compilation error: 'W' is an invalid Recursive CTE
+a derived table, no filter                   NO   001100 (42601): SQL compilation error: 'W' is an invalid Recursive CTE
+window in the step, own WHERE                NO   001123 (42601): SQL compilation error: Window functions are not allowed in a CTEs recursive term.
+window in a derived table, WHERE outside     NO   001100 (42601): SQL compilation error: 'W' is an invalid Recursive CTE
+window in a derived table, WHERE inside      NO   001100 (42601): SQL compilation error: 'W' is an invalid Recursive CTE
+window read twice through a lateral column   NO   001123 (42601): SQL compilation error: Window functions are not allowed in a CTEs recursive term.
+joined to a one-row table on the cap         NO   001123 (42601): SQL compilation error: Window functions are not allowed in a CTEs recursive term.
+joined rows, grouped                         NO   001092 (42601): SQL compilation error: Aggregate functions are not allowed in a CTEs recursive term.
+
+## the American put as a fold, first form
+
+DuckDB 1.42 s for 100 trades
+one step a round       1 trades: after 0 s 000904 (42000): SQL compilation error: error line 2 at position 121 invalid identifier 'S'
+one step a round      10 trades: after 0 s 000904 (42000): SQL compilation error: error line 2 at position 121 invalid identifier 'S'
+
+## the American put as a fold, the form in sql/american-put-by-hand.sql
+
+DuckDB 1.33 s for 100 trades
+pairs of [value, price]   1 trades: compile 0.1 s, run 10.2 s, largest relative difference 9.1e-14
+pairs of [value, price]  10 trades: compile 0.2 s, run 23.3 s, largest relative difference 9.1e-14
+
+## the same with typed arrays, and a fold of 500,000 plain steps
+
+DuckDB 1.11 s for 100 trades
+typed arrays           1 trades: compile 0.2 s, run 15.3 s, largest relative difference 9.1e-14
+a plain step count     1 trades: compile 0.3 s, run 1.6 s, largest relative difference 4.7e+04
+
+## better_snow.py big: over 100,002 swaps
+
+swaps           rows 100004 / 100004, other cells that differ 0, largest relative difference 1.3e-14 | Snowflake compile 7.0 s, run 7.2 s | DuckDB here 0.50 s
+european        rows 1 / 1, other cells that differ 0, largest relative difference 9.7e-15 | Snowflake compile 0.3 s, run 0.7 s | DuckDB here 0.07 s
+asian           rows 1 / 1, other cells that differ 0, largest relative difference 1.9e-15 | Snowflake compile 5.8 s, run 8.7 s | DuckDB here 0.70 s
+deltas          rows 1133856 / 1133856, other cells that differ 0, largest relative difference 1.8e-10 | Snowflake compile 23.5 s, run 8.0 s | DuckDB here 1.36 s
+dropped my schemas
+
+## profile_compile.py: the swaps and the scenarios, cut after each shared part
+
+swaps      __let0      852 chars,  2 joins, reads                        compile   0.3 s
+swaps      __let1       95 chars,  0 joins, reads 0                      compile   0.3 s
+swaps      __let2     1619 chars,  3 joins, reads 0,1                    compile   0.6 s
+swaps      __let3     7894 chars,  6 joins, reads 2                      compile   1.6 s
+swaps      __let4     1389 chars,  1 joins, reads 2                      compile   1.0 s
+swaps      __let5     1987 chars,  1 joins, reads                        compile   0.5 s
+swaps      __let6     2215 chars,  2 joins, reads 5                      compile   0.6 s
+swaps      __let7     1882 chars,  3 joins, reads 1,2,3,6                compile   1.7 s
+swaps      __let8      544 chars,  2 joins, reads                        compile   0.7 s
+swaps      __let9     6525 chars,  7 joins, reads 2,3,4,7,8              compile   3.3 s
+swaps      __let10    6721 chars,  7 joins, reads 1,2,3,6,8              compile   2.8 s
+swaps      whole     25748 chars, 32 joins, reads 1,2,3,4,6,7,8,9,10     compile  11.6 s
+scenarios  __let0      852 chars,  2 joins, reads                        compile   0.1 s
+scenarios  __let1       95 chars,  0 joins, reads 0                      compile   0.2 s
+scenarios  __let2     1619 chars,  3 joins, reads 0,1                    compile   0.3 s
+scenarios  __let3     7894 chars,  6 joins, reads 2                      compile   1.1 s
+scenarios  __let4     1389 chars,  1 joins, reads 2                      compile   0.5 s
+scenarios  __let5     2132 chars,  0 joins, reads                        compile   0.3 s
+scenarios  __let6       59 chars,  0 joins, reads 5                      compile   0.2 s
+scenarios  __let7     3596 chars,  2 joins, reads 5                      compile   0.4 s
+scenarios  __let8    17342 chars,  2 joins, reads 7                      compile   1.0 s
+scenarios  __let9     2780 chars,  4 joins, reads 1,2,3,6,8              compile   2.0 s
+scenarios  __let10     544 chars,  2 joins, reads                        compile   0.5 s
+scenarios  __let11    6705 chars,  7 joins, reads 2,3,4,6,10             compile   3.5 s
+scenarios  __let12   19043 chars,  8 joins, reads 1,2,3,6,8,10           compile   8.1 s
+scenarios  __let13   89788 chars, 36 joins, reads 1,2,3,4,6,8,9,10,11,12 compile  18.6 s
+scenarios  whole      2428 chars,  1 joins, reads 13                     compile  25.5 s
+
+## better_snow.py big, the 89 scenarios as totals
+
+total_scenarios rows 1 / 1, other cells that differ 0, largest relative difference 8.7e-14 | Snowflake compile 26.2 s, run 16.5 s | DuckDB here 2.96 s
