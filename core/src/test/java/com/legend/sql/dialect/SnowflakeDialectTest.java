@@ -342,30 +342,44 @@ class SnowflakeDialectTest {
                 refused.getMessage());
     }
 
-    /** An exploded range is flattened itself: read at its position, it is built again for each of its elements. */
+    /** An exploded list is flattened itself: read at its position, it is built again for each of its elements. */
     @Test
-    void anExplodedRangeIsFlattenedItself() {
+    void anExplodedListThatHoldsNoNullIsFlattenedItself() {
         SqlExpr range = SqlExpr.Call.of(SqlFn.RANGE_FN, new SqlExpr.IntLit(1), col("t", "n"));
+        SqlExpr checked = new SqlExpr.Case(List.of(new SqlExpr.Case.When(new SqlExpr.BoolLit(false), SqlExpr.Call.of(
+                SqlFn.ERROR, new SqlExpr.StringLit("refused")))), range, SqlExpr.Reason.RAISE);
+        Map<SqlExpr, String> written = Map.of(range, "ARRAY_GENERATE_RANGE(1, \"t\".\"N\")",
+                checked, " ELSE ARRAY_GENERATE_RANGE(1, \"t\".\"N\") END",
+                new SqlExpr.CompactList(SqlExpr.Call.of(SqlFn.LIST_TAIL, range)), "ARRAY_COMPACT(");
         for (SqlSource.Join.Kind kind : List.of(SqlSource.Join.Kind.CROSS_LATERAL, SqlSource.Join.Kind.LEFT_LATERAL)) {
-            String sql = exploded(kind, range);
-            assertTrue(sql.contains("CROSS JOIN LATERAL FLATTEN(INPUT => ARRAY_GENERATE_RANGE(1, \"t\".\"N\")"
-                    + (kind == SqlSource.Join.Kind.LEFT_LATERAL ? ", OUTER => TRUE" : "") + ") AS \"u\""), sql);
-            assertTrue(sql.contains("(\"u\".VALUE AS "), sql);
-            assertFalse(sql.contains("INDEX"), sql);
+            written.forEach((list, text) -> {
+                String sql = exploded(kind, list);
+                assertTrue(sql.contains(text), sql);
+                assertTrue(sql.endsWith((kind == SqlSource.Join.Kind.LEFT_LATERAL ? ", OUTER => TRUE" : "")
+                        + ") AS \"u\""), sql);
+                assertTrue(sql.contains("(\"u\".VALUE AS "), sql);
+                assertFalse(sql.contains("INDEX") || sql.contains("TRANSFORM"), sql);
+            });
         }
     }
 
-    /** Any other list, and lists side by side, are read by position: a FLATTEN drops a NULL element. */
+    /** A FLATTEN drops a NULL element: where a list may hold one, each element is flattened in a list of its own. */
     @Test
-    void anyOtherExplodedListIsReadByPosition() {
+    void anExplodedListThatMayHoldANullIsFlattenedElementByElement() {
+        String sql = exploded(SqlSource.Join.Kind.LEFT_LATERAL,
+                new SqlExpr.ArrayLit(List.of(col("t", "n"), new SqlExpr.IntLit(2))));
+        assertTrue(sql.contains("(GET(\"u\".VALUE, 0) AS "), sql);
+        assertTrue(sql.contains("FLATTEN(INPUT => TRANSFORM(ARRAY_CONSTRUCT(\"t\".\"N\", 2), \"x\" VARIANT -> "
+                + "ARRAY_CONSTRUCT(\"x\")), OUTER => TRUE) AS \"u\""), sql);
+    }
+
+    @Test
+    void listsExplodedSideBySideAreReadByPosition() {
         SqlExpr range = SqlExpr.Call.of(SqlFn.RANGE_FN, new SqlExpr.IntLit(1), col("t", "n"));
-        SqlExpr list = new SqlExpr.ArrayLit(List.of(col("t", "n"), new SqlExpr.IntLit(2)));
-        for (String sql : List.of(exploded(SqlSource.Join.Kind.CROSS_LATERAL, list),
-                exploded(SqlSource.Join.Kind.CROSS_LATERAL, range, list))) {
-            assertTrue(sql.contains("FLATTEN(INPUT => ARRAY_GENERATE_RANGE(0, "), sql);
-            assertTrue(sql.contains(", \"u\".\"INDEX\")"), sql);
-            assertFalse(sql.contains(".VALUE"), sql);
-        }
+        String sql = exploded(SqlSource.Join.Kind.CROSS_LATERAL, range, SqlExpr.Call.of(SqlFn.LIST_TAIL, range));
+        assertTrue(sql.contains("FLATTEN(INPUT => ARRAY_GENERATE_RANGE(0, GREATEST_IGNORE_NULLS("), sql);
+        assertTrue(sql.contains("(GET(ARRAY_GENERATE_RANGE(1, \"t\".\"N\"), \"u\".\"INDEX\") AS "), sql);
+        assertFalse(sql.contains(".VALUE"), sql);
     }
 
     /** {@code lists} exploded side by side beside each row of a table. */

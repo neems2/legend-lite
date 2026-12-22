@@ -112,38 +112,41 @@ class BigQueryDialectTest {
         assertFalse(sql.contains("SAFE_OFFSET"), sql);
     }
 
-    /** A range turned into rows is unnested itself: read by position, it is built again for each of its elements. */
+    /** An exploded list is unnested itself: read by position, it is built again for each of its elements. */
     @Test
-    void anExplodedRangeIsUnnestedItself() {
+    void anExplodedListIsUnnestedItself() {
         SqlExpr range = SqlExpr.Call.of(SqlFn.RANGE_FN, new SqlExpr.IntLit(1), X);
-        for (SqlSource.Join.Kind kind : List.of(SqlSource.Join.Kind.CROSS_LATERAL, SqlSource.Join.Kind.LEFT_LATERAL)) {
-            String sql = exploded(kind, range);
-            assertTrue(sql.startsWith("SELECT `u` AS `e0`\n"), sql);
-            assertTrue(sql.contains(kind == SqlSource.Join.Kind.LEFT_LATERAL ? "LEFT JOIN UNNEST((CASE WHEN"
-                    : "CROSS JOIN UNNEST((CASE WHEN"), sql);
-            assertTrue(sql.endsWith(kind == SqlSource.Join.Kind.LEFT_LATERAL ? " AS `u` ON TRUE" : " AS `u`"), sql);
-            assertFalse(sql.contains("SAFE_OFFSET"), sql);
+        for (SqlExpr list : List.of(range, SqlExpr.Call.of(SqlFn.LIST_TAIL, range))) {
+            String cross = exploded(SqlSource.Join.Kind.CROSS_LATERAL, list);
+            String left = exploded(SqlSource.Join.Kind.LEFT_LATERAL, list);
+            assertTrue(cross.contains("CROSS JOIN UNNEST(") && cross.endsWith(" AS `u`"), cross);
+            assertTrue(left.contains("LEFT JOIN UNNEST(") && left.endsWith(" AS `u` ON TRUE"), left);
+            for (String sql : List.of(cross, left)) {
+                assertTrue(sql.startsWith("SELECT `u` AS `e0`\n"), sql);
+                assertFalse(sql.contains("SAFE_OFFSET") || sql.contains("ARRAY_LENGTH"), sql);
+            }
         }
     }
 
-    /** Alone, a range's rows are in its order, which is not its values' where it counts down. */
+    /** Alone, a list's rows are in its order, which is not its values' where a range counts down. */
     @Test
-    void aRangeAloneIsInItsOwnOrder() {
+    void anExplodedListAloneIsInItsOwnOrder() {
         SqlExpr down = SqlExpr.Call.of(SqlFn.RANGE_FN, new SqlExpr.IntLit(5), new SqlExpr.IntLit(1),
                 new SqlExpr.IntLit(-2));
         String sql = new BigQuery().render(marker(down));
-        assertTrue(sql.startsWith("SELECT `__u0`.`e0` AS `e0`\n"), sql);
-        assertTrue(sql.contains(" AS `e0` WITH OFFSET AS `__o`) AS `__u0`\nORDER BY `__u0`.`__p`"), sql);
+        assertTrue(sql.startsWith("SELECT `__e0`.`e0` AS `e0`\n"), sql);
+        assertTrue(sql.contains(" AS `e0` WITH OFFSET AS `__o`) AS `__e0`\nORDER BY `__e0`.`__p`"), sql);
         assertFalse(sql.contains("SAFE_OFFSET"), sql);
     }
 
-    /** Any other list, and lists side by side, are read by position. */
+    /** Lists side by side are read by position, and so is a list of structs, whose fields would be in scope. */
     @Test
-    void anyOtherExplodedListIsReadByPosition() {
+    void structsAndListsSideBySideAreReadByPosition() {
         SqlExpr range = SqlExpr.Call.of(SqlFn.RANGE_FN, new SqlExpr.IntLit(1), X);
-        SqlExpr list = SqlExpr.Call.of(SqlFn.LIST_TAIL, range);
-        for (String sql : List.of(exploded(SqlSource.Join.Kind.CROSS_LATERAL, list),
-                exploded(SqlSource.Join.Kind.CROSS_LATERAL, range, list))) {
+        SqlExpr structs = SqlExpr.Call.of(SqlFn.LIST_TAIL, new SqlExpr.ArrayLit(List.of(new SqlExpr.StructLit(List.of(
+                new SqlExpr.StructLit.Field("e0", new SqlExpr.IntLit(1), SqlType.Scalar.BIGINT))))));
+        for (String sql : List.of(exploded(SqlSource.Join.Kind.CROSS_LATERAL, structs),
+                exploded(SqlSource.Join.Kind.CROSS_LATERAL, range, range))) {
             assertTrue(sql.contains("UNNEST(GENERATE_ARRAY(0, "), sql);
             assertTrue(sql.contains("[SAFE_OFFSET(`u`)] AS `e0`"), sql);
         }

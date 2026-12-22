@@ -21,9 +21,9 @@ import java.util.Map;
 /**
  * EXPLOSION MARKERS (2026-10-11, docs/CLOUD_BACKENDS_PCT_2026_10_11.md): for a database with no set-returning
  * projection (Snowflake, BigQuery), every list explosion becomes a MARKER -- a FROM-less select whose projections are
- * each one list's {@code UNNEST} -- placed in a FROM, where the dialect writes it over the positions of its longest
- * list (Snowflake a {@code FLATTEN}, BigQuery an {@code UNNEST(GENERATE_ARRAY(..))}) and reads each exploded column as
- * its list's element at the position. These passes place the markers; the predicates name them.
+ * each one list's {@code UNNEST} -- placed in a FROM, where the dialect writes it over its one list, or over the
+ * positions of its longest (Snowflake a {@code FLATTEN}, BigQuery an {@code UNNEST(GENERATE_ARRAY(..))}), and reads
+ * each exploded column as its list's element at the position. These passes place the markers; the predicates name them.
  */
 final class ExplosionMarkers {
 
@@ -108,11 +108,11 @@ final class ExplosionMarkers {
         return lists;
     }
 
-    /** Whether a marker explodes one range. It is exploded itself: read by position, it is built again for each of its
-     *  elements. Not any other list: Snowflake's FLATTEN drops a NULL element, and a range has none. */
-    static boolean oneRange(Map<String, SqlExpr> exploded) {
-        return exploded.size() == 1 && exploded.values().iterator().next() instanceof SqlExpr.Call c
-                && c.fn() == SqlFn.RANGE_FN;
+    /** The one list a marker explodes, to be exploded itself: read by position, it is built again for each of its
+     *  elements. Null where the lists are several, side by side, or the NULL list. */
+    static @com.legend.base.Nullable SqlExpr oneList(Map<String, SqlExpr> exploded) {
+        SqlExpr first = exploded.values().iterator().next();
+        return exploded.size() == 1 && !nullList(first) ? first : null;
     }
 
     static boolean isUnnest(SqlExpr e) {

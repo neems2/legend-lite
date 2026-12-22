@@ -23,7 +23,7 @@ import static com.legend.sql.dialect.ExplosionMarkers.isUnnest;
 import static com.legend.sql.dialect.ExplosionMarkers.markerColumn;
 import static com.legend.sql.dialect.ExplosionMarkers.nullList;
 import static com.legend.sql.dialect.ExplosionMarkers.nullOverNullList;
-import static com.legend.sql.dialect.ExplosionMarkers.oneRange;
+import static com.legend.sql.dialect.ExplosionMarkers.oneList;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -331,8 +331,8 @@ public class BigQuery extends AnsiSqlRenderer {
      */
     @Override
     protected SqlWriter select(SqlWriter writer, SqlSelect s, int depth) {
-        if (isMarker(s) && oneRange(exploded(s))) {
-            return select(writer, rangeInOrder(s, "__u" + depth), depth);
+        if (isMarker(s) && unnestedItself(exploded(s)) != null) {
+            return select(writer, elementsInOrder(s, "__e" + depth), depth);
         }
         if (isMarker(s)) {
             String alias = "__u" + depth;
@@ -371,16 +371,27 @@ public class BigQuery extends AnsiSqlRenderer {
         }
     }
 
-    /** A select that only explodes a range: its elements, in its order (it may count down). */
-    private static SqlSelect rangeInOrder(SqlSelect marker, String alias) {
+    /** A select that only explodes one list: its elements, in its order. */
+    private static SqlSelect elementsInOrder(SqlSelect marker, String alias) {
         SqlSelect.Projection p = marker.projections().get(0);
+        SqlExpr list = ((SqlExpr.Call) p.expr()).args().get(0);
         String element = markerColumn(p);
-        SqlSource elements = new SqlSource.ListElements(((SqlExpr.Call) p.expr()).args().get(0), alias,
-                new com.legend.sql.OutputCol(element, SqlType.Scalar.BIGINT, false),
+        SqlSource elements = new SqlSource.ListElements(list, alias,
+                new com.legend.sql.OutputCol(element, java.util.Objects.requireNonNull(listElement(list)), true),
                 new com.legend.sql.OutputCol("__p", SqlType.Scalar.BIGINT, false));
-        return new SqlSelect(List.of(new SqlSelect.Projection(SqlExpr.Column.of(alias, element, SqlType.Scalar.BIGINT,
-                false, com.legend.sql.OutputCol.Origin.DERIVED), element, p.out())), false, elements, null, List.of(),
-                null, null, List.of(SqlSelect.SortKey.asc(SqlExpr.Column.derived(alias, "__p"))), null, null, List.of());
+        SqlType slot = marker.outputs().size() == 1 ? marker.outputs().get(0).type()
+                : p.out() != null ? p.out().type() : null;
+        return new SqlSelect(List.of(new SqlSelect.Projection(explodedRead(alias, p, slot), element, p.out())), false,
+                elements, null, List.of(), null, null,
+                List.of(SqlSelect.SortKey.asc(SqlExpr.Column.derived(alias, "__p"))), null, null, List.of());
+    }
+
+    /** The one list a marker explodes, where it is unnested itself, or null. A list of scalars only: a struct's fields
+     *  are in scope beside it, and one of its own name hides it. */
+    private static @com.legend.base.Nullable SqlExpr unnestedItself(Map<String, SqlExpr> exploded) {
+        SqlExpr list = oneList(exploded);
+        SqlType element = list == null ? null : listElement(list);
+        return element instanceof SqlType.Scalar || element instanceof SqlType.Decimal ? list : null;
     }
 
     /** Per select being written, each MODE in it (a grouped reducer, or a window call) and the column counting its
@@ -640,10 +651,10 @@ public class BigQuery extends AnsiSqlRenderer {
         return null;
     }
 
-    /** A range's own element, else {@code xs[SAFE_OFFSET(position)]}; a NULL list's element is its type's NULL (a bare
-     *  NULL is an INT64 here). */
+    /** The element of a list unnested itself, else {@code xs[SAFE_OFFSET(position)]}; a NULL list's element is its
+     *  type's NULL (a bare NULL is an INT64 here). */
     private SqlWriter.Piece element(SqlExpr.Column c, Map<String, SqlExpr> cols, String marker) {
-        if (oneRange(cols)) {
+        if (unnestedItself(cols) != null) {
             return w -> w.append(aliasIdent(marker));
         }
         SqlExpr xs = java.util.Objects.requireNonNull(cols.get(c.name()), "list");
@@ -654,7 +665,7 @@ public class BigQuery extends AnsiSqlRenderer {
         return w -> w.expr(xs, 0).append("[SAFE_OFFSET(").append(aliasIdent(marker)).append(")]");
     }
 
-    /** A marker's one range unnested, or its positions: {@code UNNEST(GENERATE_ARRAY(0, n - 1))} over its longest list
+    /** A marker's one list unnested, or its positions: {@code UNNEST(GENERATE_ARRAY(0, n - 1))} over its longest list
      *  (DuckDB's parallel UNNEST pads the shorter with NULL; a NULL list is none); a lateral one joins its left side
      *  correlated (CROSS JOIN UNNEST, or LEFT JOIN UNNEST keeping an empty list's row). Any other lateral derived table
      *  is {@link #lateral}. */
@@ -714,11 +725,12 @@ public class BigQuery extends AnsiSqlRenderer {
     }
 
     private static SqlWriter.Piece unnested(SqlSelect m) {
+        SqlExpr one = unnestedItself(exploded(m));
+        if (one != null) {
+            return w -> w.append("UNNEST(").expr(one, 0).append(")");
+        }
         List<SqlExpr> lists = m.projections().stream().map(p -> ((SqlExpr.Call) p.expr()).args().get(0))
                 .filter(xs -> !nullList(xs)).toList();
-        if (oneRange(exploded(m))) {
-            return w -> w.append("UNNEST(").expr(lists.get(0), 0).append(")");
-        }
         return w -> {
             w.append("UNNEST(GENERATE_ARRAY(0, ");
             if (lists.isEmpty()) {
