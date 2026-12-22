@@ -32,6 +32,9 @@ public record PathLiteral(
         int literalLength,
         List<Integer> lineStarts) implements ValueSpecification {
 
+    /** The parameter of a path's {@link #desugared} lambda, the variable its first step reads. */
+    public static final String VARIABLE = "_path";
+
     /** {@code lineStarts}: the 0-based offset in the literal text of each line after its first
      *  (the character after each line break), ascending; empty for a literal on one line. */
     public PathLiteral {

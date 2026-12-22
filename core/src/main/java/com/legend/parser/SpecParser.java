@@ -3045,7 +3045,7 @@ public final class SpecParser implements TokenStreamCursor {
         List<com.legend.protocol.spec.PathLiteral.Segment> pieces = new ArrayList<>();
         boolean hasDated = false;
         int cursor = 2;   // index of the current segment's first char within `text`
-        ValueSpecification body = new Variable("_path");
+        ValueSpecification body = new Variable(com.legend.protocol.spec.PathLiteral.VARIABLE);
         String alias = null;
         for (int i = 1; i < segs.length; i++) {
             cursor += segs[i - 1].length() + 1;   // previous segment + '/'
@@ -3118,7 +3118,7 @@ public final class SpecParser implements TokenStreamCursor {
         // the path's ROOT segment IS the param's type (real pure's Path
         // carries Path<Root,Leaf>) — the annotated lambda self-types in
         // let/argument positions, not just call positions
-        LambdaFunction fn = new LambdaFunction(List.of(new Variable("_path",
+        LambdaFunction fn = new LambdaFunction(List.of(new Variable(com.legend.protocol.spec.PathLiteral.VARIABLE,
                 new com.legend.protocol.TypeExpression.NameRef(segs[0].strip()),
                 null)), List.of(body));
         // where each of the literal's later lines starts: the emitter's island rule shifts the

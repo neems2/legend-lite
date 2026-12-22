@@ -187,6 +187,8 @@ own_corpus.matched:src/test/java/com/legend/edge/EngineTablePlacementTest.java	1
 
 own_corpus.matched:src/test/java/com/legend/edge/EngineToOneOfNothingTest.java	1
 
+own_corpus.matched:src/test/java/com/legend/edge/MilestoningRulesTest.java	27
+
 own_corpus.matched:src/test/java/com/legend/edge/PlanEnvelopeOrderH2Test.java	5
 
 own_corpus.matched:src/test/java/com/legend/edge/PlanHandleEditionTest.java	6
@@ -728,6 +730,8 @@ own_corpus.rejected:src/test/java/com/legend/edge/EngineSubstitutesTest.java	1
 own_corpus.rejected:src/test/java/com/legend/edge/EngineToOneOfNothingTest.java	1
 
 own_corpus.rejected:src/test/java/com/legend/edge/FrameBoundaryTest.java	1
+
+own_corpus.rejected:src/test/java/com/legend/edge/MilestoningRulesTest.java	9
 
 own_corpus.rejected:src/test/java/com/legend/edge/PrintedRelationsTest.java	2
 

@@ -957,7 +957,7 @@ final class SpecIslandReader {
         // a list the JSON leaves out is empty, as the engine's Path and PropertyPathElement default it
         List<PathLiteral.Segment> segments = held == Fields.NONE ? List.of()
                 : v.at(held, "path", c -> v.objects("path segment", s -> segment(s, at, spanned)));
-        ValueSpecification body = new Variable("_path");
+        ValueSpecification body = new Variable(PathLiteral.VARIABLE);
         boolean dated = false;
         for (PathLiteral.Segment seg : segments) {
             if (seg.args().isEmpty()) {
@@ -972,7 +972,7 @@ final class SpecIslandReader {
                 body = new AppliedFunction(seg.name(), args);
             }
         }
-        LambdaFunction fn = new LambdaFunction(List.of(new Variable("_path",
+        LambdaFunction fn = new LambdaFunction(List.of(new Variable(PathLiteral.VARIABLE,
                 new TypeExpression.NameRef(start), null)), List.of(body));
         // one line: a multi-line span is refused above, and a literal without spans has no position
         return new PathLiteral(start, segments, fn, alias, dated, pos, len, List.of());
