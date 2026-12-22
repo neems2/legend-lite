@@ -188,7 +188,12 @@ public final class PeRatchets {
                     + " (2026-12-22, step 1 of docs/designs/2026-12-22-lakehouse-end-to-end.md, signed by the user that"
                     + " day): its one model, two ###Lakehouse ingests whose datasets it reads by name, lite's own"
                     + " declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16"
-                    + " LITE-DESIGN-lakehouse; OwnDialectCensusTest's extension host)");
+                    + " LITE-DESIGN-lakehouse; OwnDialectCensusTest's extension host)",
+            "own_corpus.rejected:src/test/java/com/legend/edge/MilestoningRulesTest.java 0 -> 9, a new test file"
+                    + " (2026-12-22, PR #432, legend-pure's milestoning rules): nine pieces of the models it builds,"
+                    + " no model by itself (a stereotype, a class's opening words, a table's row: a read and the word"
+                    + " expected of each pair of classes), which the reference parser cannot read; its whole models"
+                    + " match (27)");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {
