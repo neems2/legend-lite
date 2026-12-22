@@ -1,0 +1,339 @@
+{
+    "io": {
+        "total_bytes_read": 0,
+        "total_bytes_written": 0,
+        "total_read_operations": 0,
+        "total_read_time": 0.0,
+        "total_write_operations": 0,
+        "total_write_time": 0.0
+    },
+    "operator": [
+        {
+            "extra_info": {},
+            "intermediate_rows": 0,
+            "intermediate_size_bytes": 0,
+            "name": "RESULT_COLLECTOR",
+            "timing": 0.000007742,
+            "type": "RESULT_COLLECTOR",
+            "children": [
+                {
+                    "extra_info": {},
+                    "intermediate_rows": 1,
+                    "intermediate_size_bytes": 8,
+                    "name": "CREATE_TABLE_AS",
+                    "timing": 0.10432415999999987,
+                    "type": "CREATE_TABLE_AS",
+                    "children": [
+                        {
+                            "extra_info": {
+                                "CTE Name": "w",
+                                "Table Index": "1",
+                                "Estimated Cardinality": "20114000"
+                            },
+                            "intermediate_rows": 1200000,
+                            "intermediate_size_bytes": 91200000,
+                            "name": "REC_CTE",
+                            "timing": 0.2638126449999999,
+                            "type": "RECURSIVE_CTE",
+                            "children": [
+                                {
+                                    "extra_info": {
+                                        "Projections": [
+                                            "sid",
+                                            "k",
+                                            "d0",
+                                            "d1",
+                                            "d2",
+                                            "d3",
+                                            "d4",
+                                            "d5",
+                                            "d6",
+                                            "d7"
+                                        ],
+                                        "Estimated Cardinality": "100000"
+                                    },
+                                    "intermediate_rows": 100000,
+                                    "intermediate_size_bytes": 7600000,
+                                    "name": "PROJECTION",
+                                    "timing": 0.000020652999999999997,
+                                    "type": "PROJECTION",
+                                    "children": [
+                                        {
+                                            "extra_info": {
+                                                "Projections": [
+                                                    "sid",
+                                                    "d0"
+                                                ],
+                                                "Estimated Cardinality": "100000"
+                                            },
+                                            "intermediate_rows": 100000,
+                                            "intermediate_size_bytes": 1600000,
+                                            "name": "PROJECTION",
+                                            "timing": 0.00017469699999999997,
+                                            "type": "PROJECTION",
+                                            "children": [
+                                                {
+                                                    "extra_info": {
+                                                        "Table": "memory.main.seed",
+                                                        "Type": "Sequential Scan",
+                                                        "Projections": "sid",
+                                                        "Estimated Cardinality": "100000"
+                                                    },
+                                                    "intermediate_rows": 100000,
+                                                    "intermediate_size_bytes": 800000,
+                                                    "name": "SEQ_SCAN",
+                                                    "row_groups_scanned": 1,
+                                                    "rows_scanned": 100000,
+                                                    "timing": 0.00008280399999999997,
+                                                    "total_row_groups_to_scan": 1,
+                                                    "type": "TABLE_SCAN"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "extra_info": {
+                                        "Projections": [
+                                            "sid",
+                                            "k",
+                                            "d0",
+                                            "d1",
+                                            "d2",
+                                            "d3",
+                                            "d4",
+                                            "d5",
+                                            "d6",
+                                            "d7"
+                                        ],
+                                        "Estimated Cardinality": "20014"
+                                    },
+                                    "intermediate_rows": 1100000,
+                                    "intermediate_size_bytes": 83600000,
+                                    "name": "PROJECTION",
+                                    "timing": 0.06764314400000002,
+                                    "type": "PROJECTION",
+                                    "children": [
+                                        {
+                                            "extra_info": {
+                                                "Projections": [
+                                                    "sid",
+                                                    "k",
+                                                    "d0",
+                                                    "d1",
+                                                    "d2",
+                                                    "d3",
+                                                    "d4",
+                                                    "d5",
+                                                    "d6",
+                                                    "d7",
+                                                    "e0",
+                                                    "e1",
+                                                    "e2",
+                                                    "e3",
+                                                    "e4",
+                                                    "e5",
+                                                    "e6",
+                                                    "e7",
+                                                    "e8",
+                                                    "e9",
+                                                    "e10",
+                                                    "e11",
+                                                    "e12",
+                                                    "e13",
+                                                    "e14",
+                                                    "e15",
+                                                    "e16",
+                                                    "e17",
+                                                    "e18",
+                                                    "e19",
+                                                    "e20",
+                                                    "e21",
+                                                    "e22",
+                                                    "e23",
+                                                    "e24",
+                                                    "e25",
+                                                    "e26",
+                                                    "e27",
+                                                    "e28",
+                                                    "e29",
+                                                    "e30",
+                                                    "e31",
+                                                    "e32",
+                                                    "e33",
+                                                    "e34",
+                                                    "e35",
+                                                    "e36",
+                                                    "e37",
+                                                    "e38",
+                                                    "e39",
+                                                    "e40",
+                                                    "e41",
+                                                    "e42",
+                                                    "e43",
+                                                    "e44",
+                                                    "e45",
+                                                    "e46",
+                                                    "e47",
+                                                    "e48",
+                                                    "e49",
+                                                    "e50",
+                                                    "e51",
+                                                    "e52",
+                                                    "e53",
+                                                    "e54",
+                                                    "e55",
+                                                    "e56",
+                                                    "e57",
+                                                    "e58",
+                                                    "e59"
+                                                ],
+                                                "Estimated Cardinality": "20014"
+                                            },
+                                            "intermediate_rows": 1100000,
+                                            "intermediate_size_bytes": 611600000,
+                                            "name": "PROJECTION",
+                                            "timing": 0.47611232700000006,
+                                            "type": "PROJECTION",
+                                            "children": [
+                                                {
+                                                    "extra_info": {
+                                                        "Join Type": "INNER",
+                                                        "Conditions": "((sid * 100) + CAST(k AS BIGINT)) = key",
+                                                        "Estimated Cardinality": "20014"
+                                                    },
+                                                    "intermediate_rows": 1100000,
+                                                    "intermediate_size_bytes": 92400000,
+                                                    "name": "HASH_JOIN",
+                                                    "timing": 0.146067373,
+                                                    "type": "HASH_JOIN",
+                                                    "children": [
+                                                        {
+                                                            "extra_info": {
+                                                                "Expression": "(k < 12)",
+                                                                "Estimated Cardinality": "20000"
+                                                            },
+                                                            "intermediate_rows": 1100000,
+                                                            "intermediate_size_bytes": 83600000,
+                                                            "name": "FILTER",
+                                                            "timing": 0.005639627000000002,
+                                                            "type": "FILTER",
+                                                            "children": [
+                                                                {
+                                                                    "extra_info": {
+                                                                        "CTE Index": "1",
+                                                                        "Estimated Cardinality": "100000"
+                                                                    },
+                                                                    "intermediate_rows": 1200000,
+                                                                    "intermediate_size_bytes": 91200000,
+                                                                    "name": "REC_CTE_SCAN",
+                                                                    "timing": 0.005638166999999999,
+                                                                    "type": "RECURSIVE_CTE_SCAN"
+                                                                }
+                                                            ]
+                                                        },
+                                                        {
+                                                            "extra_info": {
+                                                                "Table": "memory.main.side",
+                                                                "Type": "Sequential Scan",
+                                                                "Projections": [
+                                                                    "key",
+                                                                    "q"
+                                                                ],
+                                                                "Estimated Cardinality": "1200000"
+                                                            },
+                                                            "intermediate_rows": 1200000,
+                                                            "intermediate_size_bytes": 19200000,
+                                                            "name": "SEQ_SCAN",
+                                                            "row_groups_scanned": 10,
+                                                            "rows_scanned": 1200000,
+                                                            "timing": 0.001406426,
+                                                            "total_row_groups_to_scan": 10,
+                                                            "type": "TABLE_SCAN"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "optimizer": {
+        "aggregate_function_rewriter": 0.00000974,
+        "aggregate_reuse": 0.000017369,
+        "build_side_probe_side": 0.000007849,
+        "column_lifetime": 0.000050352,
+        "common_aggregate": 0.000001474,
+        "common_subexpressions": 0.000401082,
+        "common_subplan": 0.000074207,
+        "cte_filter_pusher": 0.000002395,
+        "cte_inlining": 0.000056292,
+        "deliminator": 0.000002065,
+        "duplicate_groups": 0.000065114,
+        "empty_result_pullup": 0.000001308,
+        "expression_rewriter": 0.000959833,
+        "filter_pullup": 0.000004232,
+        "filter_pushdown": 0.000167425,
+        "grouping_sets": 0.000013194,
+        "in_clause": 0.000014216,
+        "join_elimination": 0.000017914,
+        "join_filter_pushdown": 0.000001948,
+        "join_order": 0.000325033,
+        "late_materialization": 0.000002286,
+        "limit_pushdown": 0.000001263,
+        "outer_join_simplification": 0.000029654,
+        "partial_aggregate_pushdown": 0.000011651,
+        "partitioned_execution": 0.000001852,
+        "projection_placement": 0.000078719,
+        "redundant_order_keys": 0.000003885,
+        "regex_range": 0.000001897,
+        "reorder_filter": 0.0000094,
+        "row_group_pruner": 7.92e-7,
+        "row_number_rewriter": 0.000001112,
+        "sampling_pushdown": 8.16e-7,
+        "scalar_fn_pushdown": 4.71e-7,
+        "self_join_aggregate": 0.000005427,
+        "statistics_propagation": 0.00020218,
+        "top_n": 9.54e-7,
+        "top_n_window_elimination": 0.000006667,
+        "total_time": 0.002925724,
+        "type_pushdown": 0.000001113,
+        "unnest_rewriter": 0.000002547,
+        "unused_columns": 0.000234251,
+        "window_self_join": 0.000001865
+    },
+    "physical_planner": {
+        "column_binding": 0.000064196,
+        "create_plan": 0.000069997,
+        "resolve_types": 0.000001547,
+        "total_time": 0.000144008
+    },
+    "planner": {
+        "binding_time": 0.004670363,
+        "total_time": 0.004951635
+    },
+    "query": {
+        "cpu_time": 1.070929765,
+        "sql": "CREATE OR REPLACE TEMP TABLE r AS WITH RECURSIVE w AS (SELECT sid, 1 AS k, CAST(sid AS DOUBLE) * 1e-6 AS d0, CAST(sid AS DOUBLE) * 1e-6 AS d1, CAST(sid AS DOUBLE) * 1e-6 AS d2, CAST(sid AS DOUBLE) * 1e-6 AS d3, CAST(sid AS DOUBLE) * 1e-6 AS d4, CAST(sid AS DOUBLE) * 1e-6 AS d5, CAST(sid AS DOUBLE) * 1e-6 AS d6, CAST(sid AS DOUBLE) * 1e-6 AS d7 FROM seed UNION ALL SELECT sid, k + 1 AS k, d0 + e0 + e8 + e16 + e24 + e32 + e40 + e48 + e56 AS d0, d1 + e1 + e9 + e17 + e25 + e33 + e41 + e49 + e57 AS d1, d2 + e2 + e10 + e18 + e26 + e34 + e42 + e50 + e58 AS d2, d3 + e3 + e11 + e19 + e27 + e35 + e43 + e51 + e59 AS d3, d4 + e4 + e12 + e20 + e28 + e36 + e44 + e52 AS d4, d5 + e5 + e13 + e21 + e29 + e37 + e45 + e53 AS d5, d6 + e6 + e14 + e22 + e30 + e38 + e46 + e54 AS d6, d7 + e7 + e15 + e23 + e31 + e39 + e47 + e55 AS d7 FROM (SELECT w.*, e.q, exp(0.0E0 - (w.d0 * 0.0E0 + e.q)) AS e0, exp(0.0E0 - (w.d1 * 1.0E0 + e.q)) AS e1, exp(0.0E0 - (w.d2 * 2.0E0 + e.q)) AS e2, exp(0.0E0 - (w.d3 * 3.0E0 + e.q)) AS e3, exp(0.0E0 - (w.d4 * 4.0E0 + e.q)) AS e4, exp(0.0E0 - (w.d5 * 5.0E0 + e.q)) AS e5, exp(0.0E0 - (w.d6 * 6.0E0 + e.q)) AS e6, exp(0.0E0 - (w.d7 * 7.0E0 + e.q)) AS e7, exp(0.0E0 - (w.d0 * 8.0E0 + e.q)) AS e8, exp(0.0E0 - (w.d1 * 9.0E0 + e.q)) AS e9, exp(0.0E0 - (w.d2 * 10.0E0 + e.q)) AS e10, exp(0.0E0 - (w.d3 * 11.0E0 + e.q)) AS e11, exp(0.0E0 - (w.d4 * 12.0E0 + e.q)) AS e12, exp(0.0E0 - (w.d5 * 13.0E0 + e.q)) AS e13, exp(0.0E0 - (w.d6 * 14.0E0 + e.q)) AS e14, exp(0.0E0 - (w.d7 * 15.0E0 + e.q)) AS e15, exp(0.0E0 - (w.d0 * 16.0E0 + e.q)) AS e16, exp(0.0E0 - (w.d1 * 17.0E0 + e.q)) AS e17, exp(0.0E0 - (w.d2 * 18.0E0 + e.q)) AS e18, exp(0.0E0 - (w.d3 * 19.0E0 + e.q)) AS e19, exp(0.0E0 - (w.d4 * 20.0E0 + e.q)) AS e20, exp(0.0E0 - (w.d5 * 21.0E0 + e.q)) AS e21, exp(0.0E0 - (w.d6 * 22.0E0 + e.q)) AS e22, exp(0.0E0 - (w.d7 * 23.0E0 + e.q)) AS e23, exp(0.0E0 - (w.d0 * 24.0E0 + e.q)) AS e24, exp(0.0E0 - (w.d1 * 25.0E0 + e.q)) AS e25, exp(0.0E0 - (w.d2 * 26.0E0 + e.q)) AS e26, exp(0.0E0 - (w.d3 * 27.0E0 + e.q)) AS e27, exp(0.0E0 - (w.d4 * 28.0E0 + e.q)) AS e28, exp(0.0E0 - (w.d5 * 29.0E0 + e.q)) AS e29, exp(0.0E0 - (w.d6 * 30.0E0 + e.q)) AS e30, exp(0.0E0 - (w.d7 * 31.0E0 + e.q)) AS e31, exp(0.0E0 - (w.d0 * 32.0E0 + e.q)) AS e32, exp(0.0E0 - (w.d1 * 33.0E0 + e.q)) AS e33, exp(0.0E0 - (w.d2 * 34.0E0 + e.q)) AS e34, exp(0.0E0 - (w.d3 * 35.0E0 + e.q)) AS e35, exp(0.0E0 - (w.d4 * 36.0E0 + e.q)) AS e36, exp(0.0E0 - (w.d5 * 37.0E0 + e.q)) AS e37, exp(0.0E0 - (w.d6 * 38.0E0 + e.q)) AS e38, exp(0.0E0 - (w.d7 * 39.0E0 + e.q)) AS e39, exp(0.0E0 - (w.d0 * 40.0E0 + e.q)) AS e40, exp(0.0E0 - (w.d1 * 41.0E0 + e.q)) AS e41, exp(0.0E0 - (w.d2 * 42.0E0 + e.q)) AS e42, exp(0.0E0 - (w.d3 * 43.0E0 + e.q)) AS e43, exp(0.0E0 - (w.d4 * 44.0E0 + e.q)) AS e44, exp(0.0E0 - (w.d5 * 45.0E0 + e.q)) AS e45, exp(0.0E0 - (w.d6 * 46.0E0 + e.q)) AS e46, exp(0.0E0 - (w.d7 * 47.0E0 + e.q)) AS e47, exp(0.0E0 - (w.d0 * 48.0E0 + e.q)) AS e48, exp(0.0E0 - (w.d1 * 49.0E0 + e.q)) AS e49, exp(0.0E0 - (w.d2 * 50.0E0 + e.q)) AS e50, exp(0.0E0 - (w.d3 * 51.0E0 + e.q)) AS e51, exp(0.0E0 - (w.d4 * 52.0E0 + e.q)) AS e52, exp(0.0E0 - (w.d5 * 53.0E0 + e.q)) AS e53, exp(0.0E0 - (w.d6 * 54.0E0 + e.q)) AS e54, exp(0.0E0 - (w.d7 * 55.0E0 + e.q)) AS e55, exp(0.0E0 - (w.d0 * 56.0E0 + e.q)) AS e56, exp(0.0E0 - (w.d1 * 57.0E0 + e.q)) AS e57, exp(0.0E0 - (w.d2 * 58.0E0 + e.q)) AS e58, exp(0.0E0 - (w.d3 * 59.0E0 + e.q)) AS e59 FROM w JOIN side e ON w.sid * 100 + w.k = e.key WHERE w.k < 12)) SELECT * FROM w",
+        "total_intermediate_rows": 8300001,
+        "total_intermediate_size_bytes": 1082800008,
+        "total_row_groups_scanned": 11,
+        "total_row_groups_to_scan": 11,
+        "total_rows_scanned": 1300000,
+        "total_time": 0.356338285
+    },
+    "system": {
+        "blocked_thread_time": 0.253149,
+        "peak_buffer_memory": 332045968,
+        "peak_streaming_buffer_size": 0,
+        "peak_temp_dir_size": 0,
+        "total_bytes_spilled": 0,
+        "total_memory_allocated": 145227776
+    }
+}

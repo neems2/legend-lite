@@ -1,0 +1,116 @@
+Starting local Bazel server (9.3.3) and connecting to it...
+WARNING: ignoring _JAVA_OPTIONS in environment.
+WARNING: ignoring JAVA_TOOL_OPTIONS in environment.
+INFO: Invocation ID: d1ef1f51-dd6e-492c-880b-c6538b019a56
+Computing main repo mapping: 
+Computing main repo mapping: 
+Loading: 
+Loading: 2 packages loaded
+Analyzing: target //core:pricing_spike_tree_test (3 packages loaded)
+Analyzing: target //core:pricing_spike_tree_test (7 packages loaded, 6 targets configured)
+Analyzing: target //core:pricing_spike_tree_test (7 packages loaded, 7 targets configured)
+
+Analyzing: target //core:pricing_spike_tree_test (56 packages loaded, 12 targets configured)
+
+Analyzing: target //core:pricing_spike_tree_test (141 packages loaded, 1615 targets configured)
+
+Analyzing: target //core:pricing_spike_tree_test (169 packages loaded, 3117 targets configured)
+
+Analyzing: target //core:pricing_spike_tree_test (210 packages loaded, 5014 targets configured)
+
+Analyzing: target //core:pricing_spike_tree_test (216 packages loaded, 22622 targets configured)
+
+DEBUG: /root/.cache/bazel/_bazel_root/e8817d619d2dbe75028d8b0114f08e2c/external/toolchains_llvm+/toolchain/internal/system_module_map.bzl:88:18: WARNING: Sysroot @@toolchains_llvm++llvm+llvm_toolchain//:sysroot-components-x86_64-linux resolved to 15676 files. Consider using the `sysroot` repository rule in @toolchains_llvm//toolchain:sysroot.bzl which provides a single-file (directory) sysroot for more efficient builds.
+DEBUG: /root/.cache/bazel/_bazel_root/e8817d619d2dbe75028d8b0114f08e2c/external/toolchains_llvm+/toolchain/internal/system_module_map.bzl:88:18: WARNING: Sysroot @@toolchains_llvm++llvm+llvm_toolchain//:sysroot-components-x86_64-linux resolved to 15676 files. Consider using the `sysroot` repository rule in @toolchains_llvm//toolchain:sysroot.bzl which provides a single-file (directory) sysroot for more efficient builds.
+DEBUG: /root/.cache/bazel/_bazel_root/e8817d619d2dbe75028d8b0114f08e2c/external/rules_python+/python/private/py_executable.bzl:1595:14: 
+======================================================================
+WARNING: Target @@bazel_tools//tools/jdk:proguard_allowlister is using implicit __init__.py creation.
+  This diabolic behavior is deprecated and will be disabled by default in a
+  future release.
+  See https://github.com/bazel-contrib/rules_python/issues/2945
+
+  Ensure all __init__.py files are explicitly created and
+  added to the srcs or deps of your targets.
+
+  Disable implicit creation for your module in MODULE.bazel:
+
+    rules_python_config = use_extension("@rules_python//python/extensions:config.bzl", "config")
+    rules_python_config.explicit_init_py(default = True)
+
+  Or for a specific target by setting:
+
+    legacy_create_init = 0
+
+  Or globally with the following Bazel flag:
+
+    --incompatible_default_to_explicit_init_py
+======================================================================
+INFO: Analyzed target //core:pricing_spike_tree_test (217 packages loaded, 22759 targets configured).
+[1 / 149] Writing repo mapping manifest for //core:pricing_spike_tree_test; 0s local
+[5 / 152] checking cached actions
+[68 / 152] [Prepa] Building core/liberror.jar (24 source files)
+[89 / 152] [Prepa] Building core/libmodel.jar (70 source files)
+[97 / 152] Compiling Java headers core/libexec-hjar.jar (38 source files); 0s disk-cache, remote-cache ... (2 actions, 0 running)
+[115 / 152] Building core/libcompiler.jar (261 source files); 0s disk-cache
+[133 / 152] [Prepa] Building core/libplanner.jar (41 source files) ... (3 actions, 0 running)
+[150 / 152] Building core/pricing_spike_tree_test.jar (1 source file); 0s disk-cache, remote-cache, multiplex-worker
+[151 / 152] [Prepa] runfiles for //core:pricing_spike_tree_test
+[152 / 153] Testing //core:pricing_spike_tree_test; 1s disk-cache, remote-cache, linux-sandbox
+FAIL: //core:pricing_spike_tree_test (Exit 1) (see /root/.cache/bazel/_bazel_root/e8817d619d2dbe75028d8b0114f08e2c/execroot/_main/bazel-out/k8-fastbuild/testlogs/core/pricing_spike_tree_test/test.log)
+[152 / 153] 1 / 1 tests, 1 failed; Testing //core:pricing_spike_tree_test; 2s disk-cache, remote-cache, linux-sandbox
+INFO: From Testing //core:pricing_spike_tree_test:
+==================== Test output for //core:pricing_spike_tree_test:
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=36507 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+SPIKE H2 5 trades x 100 steps: PLAN REFUSED: com.legend.sql.DialectCapability: UNNEST reached a dialect without an unnest placement
+
+Test run finished after 1646 ms
+[         3 containers found      ]
+[         0 containers skipped    ]
+[         3 containers started    ]
+[         0 containers aborted    ]
+[         3 containers successful ]
+[         0 containers failed     ]
+[         1 tests found           ]
+[         0 tests skipped         ]
+[         1 tests started         ]
+[         0 tests aborted         ]
+[         0 tests successful      ]
+[         1 tests failed          ]
+
+
+Failures (1):
+  JUnit Jupiter:PricingSpikeTreeTest:spike()
+    MethodSource [className = 'com.legend.integration.PricingSpikeTreeTest', methodName = 'spike', methodParameterTypes = '']
+    => java.nio.file.NoSuchFileException: /tmp/claude-0/s/192911261376/scratchpad/spikes/tree_ref_5x100.txt
+       java.base/sun.nio.fs.UnixException.translateToIOException(UnixException.java:92)
+       java.base/sun.nio.fs.UnixException.rethrowAsIOException(UnixException.java:106)
+       java.base/sun.nio.fs.UnixException.rethrowAsIOException(UnixException.java:111)
+       java.base/sun.nio.fs.UnixFileSystemProvider.newFileChannel(UnixFileSystemProvider.java:213)
+       java.base/sun.nio.fs.UnixFileSystemProvider.newByteChannel(UnixFileSystemProvider.java:244)
+       java.base/java.nio.file.Files.newByteChannel(Files.java:357)
+       java.base/java.nio.file.Files.newByteChannel(Files.java:399)
+       java.base/java.nio.file.Files.readAllBytes(Files.java:2973)
+       java.base/java.nio.file.Files.readString(Files.java:3043)
+       java.base/java.nio.file.Files.readString(Files.java:3006)
+       com.legend.integration.PricingSpikeTreeTest.expected(PricingSpikeTreeTest.java:53)
+       com.legend.integration.PricingSpikeTreeTest.run(PricingSpikeTreeTest.java:103)
+       com.legend.integration.PricingSpikeTreeTest.spike(PricingSpikeTreeTest.java:121)
+       java.base/java.lang.reflect.Method.invoke(Method.java:565)
+       java.base/java.util.ArrayList.forEach(ArrayList.java:1604)
+       java.base/java.util.ArrayList.forEach(ArrayList.java:1604)
+
+[bazel] selected 1 tests (a parameterized/dynamic container counts once)
+[bazel] heap: live peak 15 MB (in use after a full collection, 0 asked for to measure it), peak 89 MB before a collection, of 4096 MB
+================================================================================
+INFO: Found 1 test target...
+Target //core:pricing_spike_tree_test up-to-date:
+  bazel-bin/core/pricing_spike_tree_test
+  bazel-bin/core/pricing_spike_tree_test.jar
+INFO: Elapsed time: 34.201s, Critical Path: 8.46s
+INFO: 62 processes: 91 action cache hit, 54 remote cache hit, 6 internal, 1 linux-sandbox, 1 worker.
+INFO: Build completed, 1 test FAILED, 62 total actions
+//core:pricing_spike_tree_test                                           FAILED in 2.3s
+  /root/.cache/bazel/_bazel_root/e8817d619d2dbe75028d8b0114f08e2c/execroot/_main/bazel-out/k8-fastbuild/testlogs/core/pricing_spike_tree_test/test.log
+
+Executed 1 out of 1 test: 1 fails locally.
+EXIT 3

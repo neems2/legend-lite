@@ -1,0 +1,49 @@
+INFO: Invocation ID: 90a1d228-5b45-4532-a251-dd107184eb98
+Computing main repo mapping: 
+WARNING: Streamed test output requested. All tests will be run without sharding, one at a time
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //core:pricing_spike_opt_test (1 packages loaded, 0 targets configured)
+Analyzing: target //core:pricing_spike_opt_test (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //core:pricing_spike_opt_test (1 packages loaded, 1224 targets configured).
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=46637 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+[152 / 153] Testing //core:pricing_spike_opt_test; 0s disk-cache, remote-cache, linux-sandbox
+SPIKE OPT SCALE DuckDB (erf step: distinct) one DuckDB, 4 threads: 14 options: best 157 ms, 11241.1 us an option (book made in 25 ms); 14 options against QuantLib, worst |diff| 1.16e-09 (relative 5.9e-15)
+SPIKE OPT SCALE DuckDB (erf step: distinct) one DuckDB, 4 threads: 994 options: best 215 ms, 216.6 us an option (book made in 30 ms); 994 options against QuantLib, worst |diff| 3.38e-09 (relative 1.4e-06)
+SPIKE OPT SCALE DuckDB (erf step: distinct) one DuckDB, 4 threads: 9996 options: best 336 ms, 33.6 us an option (book made in 45 ms); 1372 options against QuantLib, worst |diff| 3.67e-09 (relative 2.2e-02)
+SPIKE OPT SCALE DuckDB (erf step: distinct) one DuckDB, 4 threads: 100002 options: best 1016 ms, 10.2 us an option (book made in 83 ms); 1414 options against QuantLib, worst |diff| 3.67e-09 (relative 2.2e-02)
+SPIKE OPT SCALE DuckDB (erf step: distinct) 2 DuckDBs at once, 2 thread(s) each: 100002 options: wall 903 ms (each shard 798, 882 ms); against one DuckDB: the same 100002 trades, 66342 bit for bit, worst relative difference 6.0e-15; 1414 options against QuantLib, worst |diff| 3.38e-09 (relative 2.2e-02)
+SPIKE OPT SCALE DuckDB (erf step: distinct) 4 DuckDBs at once, 1 thread(s) each: 100002 options: wall 1074 ms (each shard 914, 738, 1021, 1060 ms); against one DuckDB: the same 100002 trades, 59312 bit for bit, worst relative difference 7.0e-15; 1414 options against QuantLib, worst |diff| 3.32e-09 (relative 2.2e-02)
+SPIKE OPT SCALE DuckDB (erf step: distinct) 8 DuckDBs at once, 1 thread(s) each: 100002 options: wall 1195 ms (each shard 996, 1153, 1093, 1135, 1142, 1032, 1034, 978 ms); against one DuckDB: the same 100002 trades, 59309 bit for bit, worst relative difference 7.0e-15; 1414 options against QuantLib, worst |diff| 3.32e-09 (relative 2.2e-02)
+
+Test run finished after 15138 ms
+[         3 containers found      ]
+[         0 containers skipped    ]
+[         3 containers started    ]
+[         0 containers aborted    ]
+[         3 containers successful ]
+[         0 containers failed     ]
+[         1 tests found           ]
+[         0 tests skipped         ]
+[         1 tests started         ]
+[         0 tests aborted         ]
+[         1 tests successful      ]
+[         0 tests failed          ]
+
+
+[bazel] selected 1 tests (a parameterized/dynamic container counts once)
+[bazel] heap: live peak 28 MB (in use after a full collection, 0 asked for to measure it), peak 180 MB before a collection, of 4096 MB
+[152 / 153] 1 / 1 tests; Testing //core:pricing_spike_opt_test; 15s disk-cache, remote-cache, linux-sandbox
+INFO: Found 1 test target...
+Target //core:pricing_spike_opt_test up-to-date:
+  bazel-bin/core/pricing_spike_opt_test
+  bazel-bin/core/pricing_spike_opt_test.jar
+INFO: Elapsed time: 16.913s, Critical Path: 16.19s
+INFO: 7 processes: 92 action cache hit, 5 internal, 1 linux-sandbox, 1 worker.
+INFO: Build completed successfully, 7 total actions
+//core:pricing_spike_opt_test                                            PASSED in 15.6s
+
+Executed 1 out of 1 test: 1 test passes.
+There were tests whose specified size is too big. Use the --test_verbose_timeout_warnings command line option to see which ones these are.
+exit 0

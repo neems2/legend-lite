@@ -1,0 +1,47 @@
+INFO: Invocation ID: 453b097c-161a-4377-a2b0-50a09d7436ed
+Computing main repo mapping: 
+WARNING: Streamed test output requested. All tests will be run without sharding, one at a time
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //core:pricing_spike_curve_test (0 packages loaded, 0 targets configured)
+Analyzing: target //core:pricing_spike_curve_test (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //core:pricing_spike_curve_test (0 packages loaded, 25 targets configured).
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=46637 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+[152 / 153] Testing //core:pricing_spike_curve_test; 1s linux-sandbox
+SPIKE CURVE ClickHouse: bootstrap SQL 2545 chars
+SLF4J: No SLF4J providers were found.
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See https://www.slf4j.org/codes.html#noProviders for further details.
+STEP 0 ok 3 ms
+STEP 1 FAILED: java.lang.IllegalStateException: the database raised LG#1, which the statement does not declare (it declares [])
+
+Test run finished after 78716 ms
+[         3 containers found      ]
+[         0 containers skipped    ]
+[         3 containers started    ]
+[         0 containers aborted    ]
+[         3 containers successful ]
+[         0 containers failed     ]
+[         1 tests found           ]
+[         0 tests skipped         ]
+[         1 tests started         ]
+[         0 tests aborted         ]
+[         1 tests successful      ]
+[         0 tests failed          ]
+
+
+[bazel] selected 1 tests (a parameterized/dynamic container counts once)
+[bazel] heap: live peak 36 MB (in use after a full collection, 0 asked for to measure it), peak 472 MB before a collection, of 4096 MB
+[152 / 153] 1 / 1 tests; Testing //core:pricing_spike_curve_test; 79s linux-sandbox
+INFO: Found 1 test target...
+Target //core:pricing_spike_curve_test up-to-date:
+  bazel-bin/core/pricing_spike_curve_test
+  bazel-bin/core/pricing_spike_curve_test.jar
+INFO: Elapsed time: 80.268s, Critical Path: 79.89s
+INFO: 4 processes: 18 action cache hit, 2 internal, 1 linux-sandbox, 1 worker.
+INFO: Build completed successfully, 4 total actions
+//core:pricing_spike_curve_test                                          PASSED in 79.3s
+
+Executed 1 out of 1 test: 1 test passes.
+There were tests whose specified size is too big. Use the --test_verbose_timeout_warnings command line option to see which ones these are.

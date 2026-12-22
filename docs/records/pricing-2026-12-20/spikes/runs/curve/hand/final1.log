@@ -1,0 +1,11 @@
+lean6m, 100000 quote sets, 1 threads: 2.44 s (best of 3; cpu best 2.42 s); 2300000 knots, sum 54553.118575999557; vs lite: 2300000 knots, max |diff| 1.18e-15, 390957 differ
+lean6n, 100000 quote sets, 1 threads: 2.14 s (best of 3; cpu best 2.13 s); 2300000 knots, sum 54553.118575999557; vs lite: 2300000 knots, max |diff| 1.18e-15, 390957 differ
+lean6m, 100000 quote sets, 4 threads: 1.17 s (best of 3; cpu best 2.99 s); 2300000 knots, sum 54553.118575937209; vs lite: 2300000 knots, max |diff| 1.18e-15, 390957 differ
+lite, 100000 quote sets, 1 threads: 14.28 s (best of 1; cpu best 14.17 s); 2300000 knots, sum 54553.118576000306; vs lite: 2300000 knots, max |diff| 1.18e-15, 390957 differ
+   __let12        0.54 s
+   __let13        1.16 s
+   __let15        4.63 s
+   __let16        0.21 s
+   __let17        3.60 s
+   __let18        3.94 s
+   knots_out      0.12 s

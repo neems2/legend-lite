@@ -1,0 +1,158 @@
+INFO: Invocation ID: 0d3fcab1-c2be-407d-b73c-b62a7b1f042a
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //core:pricing_spike_tree_test (0 packages loaded, 0 targets configured)
+Analyzing: target //core:pricing_spike_tree_test (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //core:pricing_spike_tree_test (0 packages loaded, 0 targets configured).
+[3 / 4] Testing //core:pricing_spike_tree_test; 1s disk-cache, remote-cache, linux-sandbox
+[3 / 4] Testing //core:pricing_spike_tree_test; 11s disk-cache, remote-cache, linux-sandbox
+[3 / 4] 1 / 1 tests; Testing //core:pricing_spike_tree_test; 22s disk-cache, remote-cache, linux-sandbox
+INFO: From Testing //core:pricing_spike_tree_test:
+==================== Test output for //core:pricing_spike_tree_test:
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=36507 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+SPIKE H2 lateral 5 trades x 100 steps: PLAN REFUSED: com.legend.sql.DialectCapability: UNNEST reached a dialect without an unnest placement
+SPIKE H2 counted 5 trades x 100 steps: RUN REFUSED (2919 chars): com.legend.error.DataError: Syntax error in SQL statement "SELECT ""t7"".""trade"" AS ""trade"", ""t7"".""v"" AS ""v""\000aFROM (\000a  WITH RECURSIVE __WALK0 [*]AS (SELECT ""t3"".""trade"" AS ""trade"", ""t3"".""k"" AS ""k"", 100 AS ""i"", ""t3"".""j"" AS ""j"", greatest(""t3"".""k"" - CAST(100.0 AS DOUBLE PRECISION) * exp(CAST(2 * ""t3"".""j"" - 100 AS DOUBLE PRECISION) * (CAST(0.3 AS DOUBLE PRECISION) * sqrt((CAST(1.0 AS DOUBLE PRECISION) / CAST(100.0 AS DOUBLE PRECISION))))), CAST(0.0 AS DOUBLE PRECISION)) AS ""v""\000a    FROM (\000a      WITH RECURSIVE __WALK0 AS (SELECT ""t0"".""trade"" AS ""trade"", ""t0"".""k"" AS ""k"", 0 AS ""j""\000a        FROM trades AS ""t0""\000a        UNION ALL\000a        SELECT ""t1"".""trade"" AS ""trade"", ""t1"".""k"" AS ""k"", ""t1"".""j"" + 1 AS ""j""\000a        FROM __WALK0 AS ""t1""\000a        WHERE ""t1"".""j"" < 100)\000a      SELECT *\000a      FROM __WALK0 AS ""t2""\000a    ) AS ""t3""\000a    UNION ALL\000a    SELECT ""t5"".""trade"" AS ""trade"", ""t5"".""k"" AS ""k"", ""t5"".""i"" - 1 AS ""i"", ""t5"".""j"" AS ""j"", greatest(""t5"".""k"" - CAST(100.0 AS DOUBLE PRECISION) * exp(CAST(2 * ""t5"".""j"" - (""t5"".""i"" - 1) AS DOUBLE PRECISION) * (CAST(0.3 AS DOUBLE PRECISION) * sqrt((CAST(1.0 AS DOUBLE PRECISION) / CAST(100.0 AS DOUBLE PRECISION))))), exp(CAST(0.0 AS DOUBLE PRECISION) - CAST(0.05 AS DOUBLE PRECISION) * (CAST(1.0 AS DOUBLE PRECISION) / CAST(100.0 AS DOUBLE PRECISION))) * ((CAST(0.5 AS DOUBLE PRECISION) + CASE WHEN CAST(0.3 AS DOUBLE PRECISION) * sqrt((CAST(1.0 AS DOUBLE PRECISION) / CAST(100.0 AS DOUBLE PRECISION))) = 0 THEN SIGNAL('45000', CHAR(31) || ('\001cLG#1') || CHAR(31)) ELSE (CAST(CAST(0.5 AS DOUBLE PRECISION) * ((CAST(0.05 AS DOUBLE PRECISION) - CAST(0.02 AS DOUBLE PRECISION) - CAST(0.5 AS DOUBLE PRECISION) * (CAST(0.3 AS DOUBLE PRECISION) * CAST(0.3 AS DOUBLE PRECISION))) * (CAST(1.0 AS DOUBLE PRECISION) / CAST(100.0 AS DOUBLE PRECISION))) AS DOUBLE) / CAST(CAST(0.3 AS DOUBLE PRECISION) * sqrt((CAST(1.0 AS DOUBLE PRECISION) / CAST(100.0 AS DOUBLE PRECISION))) AS DOUBLE)) END) * ""t5"".""vup"" + (CAST(1.0 AS DOUBLE PRECISION) - (CAST(0.5 AS DOUBLE PRECISION) + CASE WHEN CAST(0.3 AS DOUBLE PRECISION) * sqrt((CAST(1.0 AS DOUBLE PRECISION) / CAST(100.0 AS DOUBLE PRECISION))) = 0 THEN SIGNAL('45000', CHAR(31) || ('\001cLG#1') || CHAR(31)) ELSE (CAST(CAST(0.5 AS DOUBLE PRECISION) * ((CAST(0.05 AS DOUBLE PRECISION) - CAST(0.02 AS DOUBLE PRECISION) - CAST(0.5 AS DOUBLE PRECISION) * (CAST(0.3 AS DOUBLE PRECISION) * CAST(0.3 AS DOUBLE PRECISION))) * (CAST(1.0 AS DOUBLE PRECISION) / CAST(100.0 AS DOUBLE PRECISION))) AS DOUBLE) / CAST(CAST(0.3 AS DOUBLE PRECISION) * sqrt((CAST(1.0 AS DOUBLE PRECISION) / CAST(100.0 AS DOUBLE PRECISION))) AS DOUBLE)) END)) * ""t5"".""v"")) AS ""v""\000a    FROM (\000a      SELECT ""t4"".*, LEAD(""t4"".""v"") OVER (PARTITION BY ""t4"".""trade"" ORDER BY ""t4"".""j"" NULLS LAST) AS ""vup""\000a      FROM __WALK0 AS ""t4""\000a      WHERE ""t4"".""i"" > 0\000a      QUALIFY LEAD(""t4"".""v"") OVER (PARTITION BY ""t4"".""trade"" ORDER BY ""t4"".""j"" NULLS LAST) IS NOT NULL\000a    ) AS ""t5"")\000a  SELECT *\000a  FROM __WALK0 AS ""t6""\000a) AS ""t7""\000aWHERE ""t7"".""i"" = 0\000aORDER BY ""t7"".""trade"" NULLS LAST"; expected "("; SQL statement:
+SQL_BEGIN
+SELECT "t7"."trade" AS "trade", "t7"."v" AS "v"
+FROM (
+  WITH RECURSIVE __WALK0 AS (SELECT "t3"."trade" AS "trade", "t3"."k" AS "k", 100 AS "i", "t3"."j" AS "j", greatest("t3"."k" - CAST(100.0 AS DOUBLE PRECISION) * exp(CAST(2 * "t3"."j" - 100 AS DOUBLE PRECISION) * (CAST(0.3 AS DOUBLE PRECISION) * sqrt((CAST(1.0 AS DOUBLE PRECISION) / CAST(100.0 AS DOUBLE PRECISION))))), CAST(0.0 AS DOUBLE PRECISION)) AS "v"
+    FROM (
+      WITH RECURSIVE __WALK0 AS (SELECT "t0"."trade" AS "trade", "t0"."k" AS "k", 0 AS "j"
+        FROM trades AS "t0"
+        UNION ALL
+        SELECT "t1"."trade" AS "trade", "t1"."k" AS "k", "t1"."j" + 1 AS "j"
+        FROM __WALK0 AS "t1"
+        WHERE "t1"."j" < 100)
+      SELECT *
+      FROM __WALK0 AS "t2"
+    ) AS "t3"
+    UNION ALL
+    SELECT "t5"."trade" AS "trade", "t5"."k" AS "k", "t5"."i" - 1 AS "i", "t5"."j" AS "j", greatest("t5"."k" - CAST(100.0 AS DOUBLE PRECISION) * exp(CAST(2 * "t5"."j" - ("t5"."i" - 1) AS DOUBLE PRECISION) * (CAST(0.3 AS DOUBLE PRECISION) * sqrt((CAST(1.0 AS DOUBLE PRECISION) / CAST(100.0 AS DOUBLE PRECISION))))), exp(CAST(0.0 AS DOUBLE PRECISION) - CAST(0.05 AS DOUBLE PRECISION) * (CAST(1.0 AS DOUBLE PRECISION) / CAST(100.0 AS DOUBLE PRECISION))) * ((CAST(0.5 AS DOUBLE PRECISION) + CASE WHEN CAST(0.3 AS DOUBLE PRECISION) * sqrt((CAST(1.0 AS DOUBLE PRECISION) / CAST(100.0 AS DOUBLE PRECISION))) = 0 THEN SIGNAL('45000', CHAR(31) || ('LG#1') || CHAR(31)) ELSE (CAST(CAST(0.5 AS DOUBLE PRECISION) * ((CAST(0.05 AS DOUBLE PRECISION) - CAST(0.02 AS DOUBLE PRECISION) - CAST(0.5 AS DOUBLE PRECISION) * (CAST(0.3 AS DOUBLE PRECISION) * CAST(0.3 AS DOUBLE PRECISION))) * (CAST(1.0 AS DOUBLE PRECISION) / CAST(100.0 AS DOUBLE PRECISION))) AS DOUBLE) / CAST(CAST(0.3 AS DOUBLE PRECISION) * sqrt((CAST(1.0 AS DOUBLE PRECISION) / CAST(100.0 AS DOUBLE PRECISION))) AS DOUBLE)) END) * "t5"."vup" + (CAST(1.0 AS DOUBLE PRECISION) - (CAST(0.5 AS DOUBLE PRECISION) + CASE WHEN CAST(0.3 AS DOUBLE PRECISION) * sqrt((CAST(1.0 AS DOUBLE PRECISION) / CAST(100.0 AS DOUBLE PRECISION))) = 0 THEN SIGNAL('45000', CHAR(31) || ('LG#1') || CHAR(31)) ELSE (CAST(CAST(0.5 AS DOUBLE PRECISION) * ((CAST(0.05 AS DOUBLE PRECISION) - CAST(0.02 AS DOUBLE PRECISION) - CAST(0.5 AS DOUBLE PRECISION) * (CAST(0.3 AS DOUBLE PRECISION) * CAST(0.3 AS DOUBLE PRECISION))) * (CAST(1.0 AS DOUBLE PRECISION) / CAST(100.0 AS DOUBLE PRECISION))) AS DOUBLE) / CAST(CAST(0.3 AS DOUBLE PRECISION) * sqrt((CAST(1.0 AS DOUBLE PRECISION) / CAST(100.0 AS DOUBLE PRECISION))) AS DOUBLE)) END)) * "t5"."v")) AS "v"
+    FROM (
+      SELECT "t4".*, LEAD("t4"."v") OVER (PARTITION BY "t4"."trade" ORDER BY "t4"."j" NULLS LAST) AS "vup"
+      FROM __WALK0 AS "t4"
+      WHERE "t4"."i" > 0
+      QUALIFY LEAD("t4"."v") OVER (PARTITION BY "t4"."trade" ORDER BY "t4"."j" NULLS LAST) IS NOT NULL
+    ) AS "t5")
+  SELECT *
+  FROM __WALK0 AS "t6"
+) AS "t7"
+WHERE "t7"."i" = 0
+ORDER BY "t7"."trade" NULLS LAST
+SQL_END
+SPIKE DuckDB lateral 5 trades x 100 steps: 1452 chars, best 57.4 ms, 5 prices, max rel diff to QuantLib 4.4e-14
+SQL_BEGIN
+SELECT t6.trade AS trade, t6.v AS v
+FROM (
+  WITH RECURSIVE __WALK0 AS (SELECT t0."trade" AS trade, t0."k" AS k, 100 AS i, t2.j AS j, greatest(t0."k" - 100.0E0 * exp(CAST(2 * t2.j - 100 AS DOUBLE) * (0.3E0 * sqrt((1.0E0 / 100.0E0)))), 0.0E0) AS v
+    FROM trades AS t0
+    CROSS JOIN LATERAL (
+      SELECT UNNEST(range(0, 100 + 1)) AS j
+    ) AS t2
+    UNION ALL
+    SELECT t4.trade AS trade, t4.k AS k, t4.i - 1 AS i, t4.j AS j, greatest(t4.k - 100.0E0 * exp(CAST(2 * t4.j - (t4.i - 1) AS DOUBLE) * (0.3E0 * sqrt((1.0E0 / 100.0E0)))), exp(0.0E0 - 0.05E0 * (1.0E0 / 100.0E0)) * ((0.5E0 + CASE WHEN 0.3E0 * sqrt((1.0E0 / 100.0E0)) = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(0.5E0 * ((0.05E0 - 0.02E0 - 0.5E0 * (0.3E0 * 0.3E0)) * (1.0E0 / 100.0E0)) AS DOUBLE) / CAST(0.3E0 * sqrt((1.0E0 / 100.0E0)) AS DOUBLE)) END) * t4.vup + (1.0E0 - (0.5E0 + CASE WHEN 0.3E0 * sqrt((1.0E0 / 100.0E0)) = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(0.5E0 * ((0.05E0 - 0.02E0 - 0.5E0 * (0.3E0 * 0.3E0)) * (1.0E0 / 100.0E0)) AS DOUBLE) / CAST(0.3E0 * sqrt((1.0E0 / 100.0E0)) AS DOUBLE)) END)) * t4.v)) AS v
+    FROM (
+      SELECT t3.*, LEAD(t3.v) OVER (PARTITION BY t3.trade ORDER BY t3.j NULLS LAST) AS vup
+      FROM __WALK0 AS t3
+      WHERE t3.i > 0
+      QUALIFY LEAD(t3.v) OVER (PARTITION BY t3.trade ORDER BY t3.j NULLS LAST) IS NOT NULL
+    ) AS t4)
+  SELECT *
+  FROM __WALK0 AS t5
+) AS t6
+WHERE t6.i = 0
+ORDER BY t6.trade NULLS LAST
+SQL_END
+SPIKE DuckDB counted 5 trades x 100 steps: 1643 chars, best 38.0 ms, 5 prices, max rel diff to QuantLib 4.4e-14
+SPIKE SQLite lateral 5 trades x 100 steps: RUN REFUSED (2666 chars): com.legend.error.DataError: [SQLITE_ERROR] SQL error or missing database (circular reference: __WALK0)
+SQL_BEGIN
+SELECT t6.trade AS trade, CAST(t6.v AS REAL) AS v
+FROM (
+  WITH RECURSIVE __WALK0 AS (SELECT t0."trade" AS trade, t0."k" AS k, 100 AS i, json_extract((CASE WHEN ((100 + 1) - (0)) * (1) > 0 THEN (WITH RECURSIVE __g(__v) AS (SELECT 0 UNION ALL SELECT __v + (1) FROM __g WHERE (1 > 0 AND __v + (1) < 100 + 1) OR (1 < 0 AND __v + (1) > 100 + 1)) SELECT json_group_array(__v) FROM __g) ELSE json_array() END), '$[' || (t2.key) || ']') AS j, (SELECT max(coalesce(__b0.__a0, 0.0), coalesce(0.0, __b0.__a0)) FROM (SELECT t0."k" - 100.0 * exp(CAST(2 * json_extract((CASE WHEN ((100 + 1) - (0)) * (1) > 0 THEN (WITH RECURSIVE __g(__v) AS (SELECT 0 UNION ALL SELECT __v + (1) FROM __g WHERE (1 > 0 AND __v + (1) < 100 + 1) OR (1 < 0 AND __v + (1) > 100 + 1)) SELECT json_group_array(__v) FROM __g) ELSE json_array() END), '$[' || (t2.key) || ']') - 100 AS REAL) * (0.3 * sqrt((CAST(1.0 AS REAL) / CAST(100.0 AS REAL))))) AS __a0) AS __b0) AS v
+    FROM trades AS t0
+    CROSS JOIN json_each((CASE WHEN ((100 + 1) - (0)) * (1) > 0 THEN (WITH RECURSIVE __g(__v) AS (SELECT 0 UNION ALL SELECT __v + (1) FROM __g WHERE (1 > 0 AND __v + (1) < 100 + 1) OR (1 < 0 AND __v + (1) > 100 + 1)) SELECT json_group_array(__v) FROM __g) ELSE json_array() END)) AS t2
+    UNION ALL
+    SELECT t4.trade AS trade, t4.k AS k, t4.i - 1 AS i, t4.j AS j, (SELECT max(coalesce(__b1.__a0, __b1.__a1), coalesce(__b1.__a1, __b1.__a0)) FROM (SELECT t4.k - 100.0 * exp(CAST(2 * t4.j - (t4.i - 1) AS REAL) * (0.3 * sqrt((CAST(1.0 AS REAL) / CAST(100.0 AS REAL))))) AS __a0, exp(0.0 - 0.05 * (CAST(1.0 AS REAL) / CAST(100.0 AS REAL))) * ((0.5 + CASE WHEN 0.3 * sqrt((CAST(1.0 AS REAL) / CAST(100.0 AS REAL))) = 0 THEN json_extract('{}', char(31) || replace('LG#1', '''', char(29)) || char(31)) ELSE (CAST(0.5 * ((0.05 - 0.02 - 0.5 * (0.3 * 0.3)) * (CAST(1.0 AS REAL) / CAST(100.0 AS REAL))) AS REAL) / CAST(0.3 * sqrt((CAST(1.0 AS REAL) / CAST(100.0 AS REAL))) AS REAL)) END) * t4.vup + (1.0 - (0.5 + CASE WHEN 0.3 * sqrt((CAST(1.0 AS REAL) / CAST(100.0 AS REAL))) = 0 THEN json_extract('{}', char(31) || replace('LG#1', '''', char(29)) || char(31)) ELSE (CAST(0.5 * ((0.05 - 0.02 - 0.5 * (0.3 * 0.3)) * (CAST(1.0 AS REAL) / CAST(100.0 AS REAL))) AS REAL) / CAST(0.3 * sqrt((CAST(1.0 AS REAL) / CAST(100.0 AS REAL))) AS REAL)) END)) * t4.v) AS __a1) AS __b1) AS v
+    FROM (
+      SELECT *
+      FROM (
+        SELECT t3.*, LEAD(t3.v) OVER (PARTITION BY t3.trade ORDER BY t3.j NULLS LAST) AS vup
+        FROM __WALK0 AS t3
+        WHERE t3.i > 0
+      ) AS qualify_src
+      WHERE qualify_src.vup IS NOT NULL
+    ) AS t4)
+  SELECT *
+  FROM __WALK0 AS t5
+) AS t6
+WHERE t6.i = 0
+ORDER BY t6.trade NULLS LAST
+SQL_END
+SPIKE SQLite counted 5 trades x 100 steps: RUN REFUSED (2076 chars): com.legend.error.DataError: [SQLITE_ERROR] SQL error or missing database (circular reference: __WALK0)
+SQL_BEGIN
+SELECT t7.trade AS trade, CAST(t7.v AS REAL) AS v
+FROM (
+  WITH RECURSIVE __WALK0 AS (SELECT t3.trade AS trade, t3.k AS k, 100 AS i, t3.j AS j, (SELECT max(coalesce(__b0.__a0, 0.0), coalesce(0.0, __b0.__a0)) FROM (SELECT t3.k - 100.0 * exp(CAST(2 * t3.j - 100 AS REAL) * (0.3 * sqrt((CAST(1.0 AS REAL) / CAST(100.0 AS REAL))))) AS __a0) AS __b0) AS v
+    FROM (
+      WITH RECURSIVE __WALK0 AS (SELECT t0."trade" AS trade, t0."k" AS k, 0 AS j
+        FROM trades AS t0
+        UNION ALL
+        SELECT t1.trade AS trade, t1.k AS k, t1.j + 1 AS j
+        FROM __WALK0 AS t1
+        WHERE t1.j < 100)
+      SELECT *
+      FROM __WALK0 AS t2
+    ) AS t3
+    UNION ALL
+    SELECT t5.trade AS trade, t5.k AS k, t5.i - 1 AS i, t5.j AS j, (SELECT max(coalesce(__b1.__a0, __b1.__a1), coalesce(__b1.__a1, __b1.__a0)) FROM (SELECT t5.k - 100.0 * exp(CAST(2 * t5.j - (t5.i - 1) AS REAL) * (0.3 * sqrt((CAST(1.0 AS REAL) / CAST(100.0 AS REAL))))) AS __a0, exp(0.0 - 0.05 * (CAST(1.0 AS REAL) / CAST(100.0 AS REAL))) * ((0.5 + CASE WHEN 0.3 * sqrt((CAST(1.0 AS REAL) / CAST(100.0 AS REAL))) = 0 THEN json_extract('{}', char(31) || replace('LG#1', '''', char(29)) || char(31)) ELSE (CAST(0.5 * ((0.05 - 0.02 - 0.5 * (0.3 * 0.3)) * (CAST(1.0 AS REAL) / CAST(100.0 AS REAL))) AS REAL) / CAST(0.3 * sqrt((CAST(1.0 AS REAL) / CAST(100.0 AS REAL))) AS REAL)) END) * t5.vup + (1.0 - (0.5 + CASE WHEN 0.3 * sqrt((CAST(1.0 AS REAL) / CAST(100.0 AS REAL))) = 0 THEN json_extract('{}', char(31) || replace('LG#1', '''', char(29)) || char(31)) ELSE (CAST(0.5 * ((0.05 - 0.02 - 0.5 * (0.3 * 0.3)) * (CAST(1.0 AS REAL) / CAST(100.0 AS REAL))) AS REAL) / CAST(0.3 * sqrt((CAST(1.0 AS REAL) / CAST(100.0 AS REAL))) AS REAL)) END)) * t5.v) AS __a1) AS __b1) AS v
+    FROM (
+      SELECT *
+      FROM (
+        SELECT t4.*, LEAD(t4.v) OVER (PARTITION BY t4.trade ORDER BY t4.j NULLS LAST) AS vup
+        FROM __WALK0 AS t4
+        WHERE t4.i > 0
+      ) AS qualify_src
+      WHERE qualify_src.vup IS NOT NULL
+    ) AS t5)
+  SELECT *
+  FROM __WALK0 AS t6
+) AS t7
+WHERE t7.i = 0
+ORDER BY t7.trade NULLS LAST
+SQL_END
+SPIKE DuckDB lateral 1 trades x 1000 steps: 1464 chars, best 106.9 ms, 1 prices, max rel diff to QuantLib 0.0e+00
+SPIKE DuckDB lateral 100 trades x 1000 steps: 1464 chars, best 4437.0 ms, 100 prices, max rel diff to QuantLib 1.2e-14
+SPIKE DuckDB counted 100 trades x 1000 steps: 1655 chars, best 4277.8 ms, 100 prices, max rel diff to QuantLib 1.2e-14
+
+Test run finished after 21187 ms
+[         3 containers found      ]
+[         0 containers skipped    ]
+[         3 containers started    ]
+[         0 containers aborted    ]
+[         3 containers successful ]
+[         0 containers failed     ]
+[         1 tests found           ]
+[         0 tests skipped         ]
+[         1 tests started         ]
+[         0 tests aborted         ]
+[         1 tests successful      ]
+[         0 tests failed          ]
+
+
+[bazel] selected 1 tests (a parameterized/dynamic container counts once)
+[bazel] heap: live peak 16 MB (in use after a full collection, 0 asked for to measure it), peak 88 MB before a collection, of 4096 MB
+================================================================================
+INFO: Found 1 test target...
+Target //core:pricing_spike_tree_test up-to-date:
+  bazel-bin/core/pricing_spike_tree_test
+  bazel-bin/core/pricing_spike_tree_test.jar
+INFO: Elapsed time: 23.080s, Critical Path: 22.58s
+INFO: 4 processes: 2 internal, 1 linux-sandbox, 1 worker.
+INFO: Build completed successfully, 4 total actions
+//core:pricing_spike_tree_test                                           PASSED in 22.0s
+
+Executed 1 out of 1 test: 1 test passes.
+There were tests whose specified size is too big. Use the --test_verbose_timeout_warnings command line option to see which ones these are.
+EXIT 0

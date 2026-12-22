@@ -1,0 +1,76 @@
+INFO: Invocation ID: 441f530a-f33b-4e8f-9111-993149c8a37c
+Computing main repo mapping: 
+WARNING: Streamed test output requested. All tests will be run without sharding, one at a time
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //core:pricing_spike_curve_test (0 packages loaded, 0 targets configured)
+Analyzing: target //core:pricing_spike_curve_test (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //core:pricing_spike_curve_test (0 packages loaded, 0 targets configured).
+[25 / 27] Building core/libsql_dialect.jar (81 source files); 1s disk-cache, remote-cache, multiplex-worker
+[26 / 27] [Prepa] runfiles for //core:pricing_spike_curve_test
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=46637 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+[27 / 28] Testing //core:pricing_spike_curve_test; 1s linux-sandbox
+SPIKE CURVE ClickHouse: PLAN REFUSED: java.lang.StackOverflowError
+
+Test run finished after 23192 ms
+[         3 containers found      ]
+[         0 containers skipped    ]
+[         3 containers started    ]
+[         0 containers aborted    ]
+[         3 containers successful ]
+[         0 containers failed     ]
+[         1 tests found           ]
+[         0 tests skipped         ]
+[         1 tests started         ]
+[         0 tests aborted         ]
+[         0 tests successful      ]
+[         1 tests failed          ]
+
+
+Failures (1):
+  JUnit Jupiter:PricingSpikeCurveTest:spike()
+    MethodSource [className = 'com.legend.integration.PricingSpikeCurveTest', methodName = 'spike', methodParameterTypes = '']
+    => java.lang.StackOverflowError
+       com.legend.sql.dialect.ClickHouse.expr(ClickHouse.java:1121)
+       com.legend.sql.dialect.SqlWriter.expr(SqlWriter.java:82)
+       com.legend.sql.dialect.AnsiSqlRenderer.infix(AnsiSqlRenderer.java:1280)
+       com.legend.sql.dialect.ClickHouse.call(ClickHouse.java:1957)
+       com.legend.sql.dialect.AnsiSqlRenderer.expr(AnsiSqlRenderer.java:1106)
+       com.legend.sql.dialect.ClickHouse.expr(ClickHouse.java:1194)
+       com.legend.sql.dialect.SqlWriter.expr(SqlWriter.java:82)
+       com.legend.sql.dialect.AnsiSqlRenderer.infix(AnsiSqlRenderer.java:1280)
+       com.legend.sql.dialect.ClickHouse.call(ClickHouse.java:1957)
+       com.legend.sql.dialect.AnsiSqlRenderer.expr(AnsiSqlRenderer.java:1106)
+       com.legend.sql.dialect.ClickHouse.expr(ClickHouse.java:1194)
+       com.legend.sql.dialect.SqlWriter.expr(SqlWriter.java:82)
+       com.legend.sql.dialect.ClickHouse.lambda$outsideDates$1(ClickHouse.java:2302)
+       com.legend.sql.dialect.SqlWriter.piece(SqlWriter.java:120)
+       com.legend.sql.dialect.ClickHouse.temporal(ClickHouse.java:2542)
+       com.legend.sql.dialect.ClickHouse.call(ClickHouse.java:2140)
+       com.legend.sql.dialect.AnsiSqlRenderer.expr(AnsiSqlRenderer.java:1106)
+       com.legend.sql.dialect.ClickHouse.expr(ClickHouse.java:1194)
+       com.legend.sql.dialect.SqlWriter.expr(SqlWriter.java:82)
+       com.legend.sql.dialect.AnsiSqlRenderer.variantAwareCast(AnsiSqlRenderer.java:1825)
+       com.legend.sql.dialect.ClickHouse.variantAwareCast(ClickHouse.java:1923)
+       com.legend.sql.dialect.AnsiSqlRenderer.expr(AnsiSqlRenderer.java:1163)
+       com.legend.sql.dialect.ClickHouse.expr(ClickHouse.java:1194)
+       com.legend.sql.dialect.SqlWriter.expr(SqlWriter.java:82)
+       com.legend.sql.dialect.ClickHouse.temporal(ClickHouse.java:2499)
+       [...]
+
+[bazel] selected 1 tests (a parameterized/dynamic container counts once)
+[bazel] heap: live peak 30 MB (in use after a full collection, 0 asked for to measure it), peak 391 MB before a collection, of 4096 MB
+FAIL: //core:pricing_spike_curve_test (Exit 1) (see /root/.cache/bazel/_bazel_root/e8817d619d2dbe75028d8b0114f08e2c/execroot/_main/bazel-out/k8-fastbuild/testlogs/core/pricing_spike_curve_test/test.log)
+[27 / 28] 1 / 1 tests, 1 failed; Testing //core:pricing_spike_curve_test; 23s linux-sandbox
+INFO: Found 1 test target...
+Target //core:pricing_spike_curve_test up-to-date:
+  bazel-bin/core/pricing_spike_curve_test
+  bazel-bin/core/pricing_spike_curve_test.jar
+INFO: Elapsed time: 30.427s, Critical Path: 30.16s
+INFO: 5 processes: 20 action cache hit, 2 internal, 2 linux-sandbox, 1 worker.
+INFO: Build completed, 1 test FAILED, 5 total actions
+//core:pricing_spike_curve_test                                          FAILED in 23.8s
+  /root/.cache/bazel/_bazel_root/e8817d619d2dbe75028d8b0114f08e2c/execroot/_main/bazel-out/k8-fastbuild/testlogs/core/pricing_spike_curve_test/test.log
+
+Executed 1 out of 1 test: 1 fails locally.

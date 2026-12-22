@@ -1,0 +1,64 @@
+INFO: Invocation ID: 749b4332-e6be-481a-a335-84f4df058706
+Computing main repo mapping: 
+WARNING: Streamed test output requested. All tests will be run without sharding, one at a time
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //core:pricing_spike_opt_test (0 packages loaded, 0 targets configured)
+Analyzing: target //core:pricing_spike_opt_test (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //core:pricing_spike_opt_test (0 packages loaded, 23 targets configured).
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=46637 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+[152 / 153] Testing //core:pricing_spike_opt_test; 1s linux-sandbox
+SPIKE staged calendars and grid in 189 ms
+SPIKE staged grid in 66 ms
+SPIKE OPT Databricks (erf step: union, staged): DuckDB's answer, 100002 options in 2230 ms
+SPIKE OPT Databricks (erf step: union, staged): npv SQL 27651 chars, erf expansions 1, arguments bound in a subquery 0
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by com.databricks.internal.apache.arrow.memory.util.MemoryUtil (file:/root/.cache/bazel/_bazel_root/e8817d619d2dbe75028d8b0114f08e2c/external/+product_jars+databricks_jdbc/jar/databricks-jdbc-3.4.3.jar)
+WARNING: Please consider reporting this to the maintainers of class com.databricks.internal.apache.arrow.memory.util.MemoryUtil
+WARNING: sun.misc.Unsafe::arrayBaseOffset will be removed in a future release
+SPIKE staged calendars and grid in 9981 ms
+SPIKE OPT Databricks (erf step: union, staged): tables made and loaded in 52515 ms
+SPIKE staged grid in 3897 ms
+SPIKE OPT Databricks (erf step: union, staged) LINEAR_ZERO/FLAT_FWD: 14 options in 6121 ms, worst |lite - QuantLib| 2.21e-09; 101:0.0e+00 102:-5.1e-10 103:-3.5e-10 104:2.2e-09 105:8.2e-10 201:2.0e-10 202:0.0e+00 203:0.0e+00 204:7.3e-12 301:-3.5e-10 302:3.8e-10 303:3.5e-10 304:-1.7e-10 305:-2.6e-10
+SPIKE staged grid in 4327 ms
+SPIKE OPT Databricks (erf step: union, staged) LINEAR_ZERO/FLAT_ZERO: 14 options in 5485 ms, worst |lite - QuantLib| 2.21e-09; 101:0.0e+00 102:-5.1e-10 103:-3.5e-10 104:2.2e-09 105:8.2e-10 201:2.0e-10 202:0.0e+00 203:0.0e+00 204:7.3e-12 301:-3.5e-10 302:3.8e-10 303:3.5e-10 304:-1.7e-10 305:-2.6e-10
+SPIKE staged grid in 3971 ms
+SPIKE OPT Databricks (erf step: union, staged) LOGLINEAR_DF/FLAT_FWD: 14 options in 5568 ms, worst |lite - QuantLib| 2.91e-09; 101:0.0e+00 102:-5.1e-10 103:-3.5e-10 104:-2.6e-09 105:8.2e-10 201:1.1e-09 202:-2.2e-10 203:1.6e-09 204:-1.7e-09 301:-3.2e-10 302:2.3e-10 303:-2.9e-09 304:-8.7e-10 305:-1.1e-09
+SPIKE staged grid in 3904 ms
+SPIKE OPT Databricks (erf step: union, staged) LOGLINEAR_DF/FLAT_ZERO: 14 options in 5480 ms, worst |lite - QuantLib| 2.91e-09; 101:0.0e+00 102:-5.1e-10 103:-3.5e-10 104:-2.6e-09 105:8.2e-10 201:1.1e-09 202:-2.2e-10 203:1.6e-09 204:-1.7e-09 301:-3.2e-10 302:2.3e-10 303:-2.9e-09 304:-8.7e-10 305:-1.1e-09
+SPIKE staged grid in 3977 ms
+SPIKE OPT Databricks (erf step: union, staged): the scaled book made in 5195 ms
+SPIKE OPT Databricks (erf step: union, staged) scaled book, run 1: 100002 options in 6257 ms, 62.6 us an option; 1414 options against QuantLib, worst |diff| 3.61e-09, worst relative to max(1, |value|) 3.3e-10 at 6105 (QuantLib 2.3484644519900213E-4); against DuckDB: the same 100002 trades, 59310 bit for bit, worst relative difference 7.2e-15
+SPIKE OPT Databricks (erf step: union, staged) scaled book, run 2: 100002 options in 6688 ms, 66.9 us an option; 1414 options against QuantLib, worst |diff| 3.61e-09, worst relative to max(1, |value|) 3.3e-10 at 6105 (QuantLib 2.3484644519900213E-4); against DuckDB: the same 100002 trades, 59310 bit for bit, worst relative difference 7.2e-15
+
+Test run finished after 141849 ms
+[         3 containers found      ]
+[         0 containers skipped    ]
+[         3 containers started    ]
+[         0 containers aborted    ]
+[         3 containers successful ]
+[         0 containers failed     ]
+[         1 tests found           ]
+[         0 tests skipped         ]
+[         1 tests started         ]
+[         0 tests aborted         ]
+[         1 tests successful      ]
+[         0 tests failed          ]
+
+
+[bazel] selected 1 tests (a parameterized/dynamic container counts once)
+[bazel] heap: live peak 39 MB (in use after a full collection, 0 asked for to measure it), peak 188 MB before a collection, of 4096 MB
+[152 / 153] 1 / 1 tests; Testing //core:pricing_spike_opt_test; 143s linux-sandbox
+INFO: Found 1 test target...
+Target //core:pricing_spike_opt_test up-to-date:
+  bazel-bin/core/pricing_spike_opt_test
+  bazel-bin/core/pricing_spike_opt_test.jar
+INFO: Elapsed time: 143.498s, Critical Path: 143.03s
+INFO: 2 processes: 20 action cache hit, 1 internal, 1 linux-sandbox.
+INFO: Build completed successfully, 2 total actions
+//core:pricing_spike_opt_test                                            PASSED in 143.0s
+
+Executed 1 out of 1 test: 1 test passes.
+There were tests whose specified size is too big. Use the --test_verbose_timeout_warnings command line option to see which ones these are.
+EXIT 0

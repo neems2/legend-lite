@@ -1,0 +1,12 @@
+LINEAR_ZERO, 100000 quote sets, numpy one thread: 1.05 s in all (EUR_D rounds 0.08 s, solve 0.32 s; EUR_3M rounds 0.29 s, solve 0.35 s), 10.5 us a curve pair; worst |z - QuantLib| on 4 sampled 9.3e-15
+lean5, 100000 quote sets, 1 threads: 2.89 s (best of 3; cpu best 2.88 s); 2300000 knots, sum 54553.118575999557; vs lite: 2300000 knots, max |diff| 1.18e-15, 390957 differ
+lean5b, 100000 quote sets, 1 threads: 2.50 s (best of 3; cpu best 2.47 s); 2300000 knots, sum 54553.118575999557; vs lite: 2300000 knots, max |diff| 1.18e-15, 390957 differ
+lean5c, 100000 quote sets, 1 threads: 2.23 s (best of 3; cpu best 2.23 s); 2300000 knots, sum 54553.118575999557; vs lite: 2300000 knots, max |diff| 1.18e-15, 390957 differ
+lean6n, 100000 quote sets, 1 threads: 2.39 s (best of 3; cpu best 2.38 s); 2300000 knots, sum 54553.118575999557; vs lite: 2300000 knots, max |diff| 1.18e-15, 390957 differ
+lean6c, 100000 quote sets, 1 threads: 2.24 s (best of 3; cpu best 2.22 s); 2300000 knots, sum 54553.118575999557; vs lite: 2300000 knots, max |diff| 1.18e-15, 390957 differ
+LINEAR_ZERO, 100000 quote sets, numpy one thread: 0.98 s in all (EUR_D rounds 0.07 s, solve 0.31 s; EUR_3M rounds 0.23 s, solve 0.37 s), 9.8 us a curve pair; worst |z - QuantLib| on 4 sampled 9.3e-15
+lean5, 100000 quote sets, 1 threads: 2.74 s (best of 3; cpu best 2.73 s); 2300000 knots, sum 54553.118575999557; vs lite: 2300000 knots, max |diff| 1.18e-15, 390957 differ
+lean5b, 100000 quote sets, 1 threads: 2.29 s (best of 3; cpu best 2.29 s); 2300000 knots, sum 54553.118575999557; vs lite: 2300000 knots, max |diff| 1.18e-15, 390957 differ
+lean5c, 100000 quote sets, 1 threads: 2.51 s (best of 3; cpu best 2.51 s); 2300000 knots, sum 54553.118575999557; vs lite: 2300000 knots, max |diff| 1.18e-15, 390957 differ
+lean6n, 100000 quote sets, 1 threads: 2.19 s (best of 3; cpu best 2.17 s); 2300000 knots, sum 54553.118575999557; vs lite: 2300000 knots, max |diff| 1.18e-15, 390957 differ
+lean6c, 100000 quote sets, 1 threads: 2.34 s (best of 3; cpu best 2.32 s); 2300000 knots, sum 54553.118575999557; vs lite: 2300000 knots, max |diff| 1.18e-15, 390957 differ

@@ -1,0 +1,56 @@
+INFO: Invocation ID: 4fc376bb-43d1-4fd6-b456-5c762047a03c
+Computing main repo mapping: 
+WARNING: Streamed test output requested. All tests will be run without sharding, one at a time
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //core:pricing_spike_lr_test (0 packages loaded, 0 targets configured)
+Analyzing: target //core:pricing_spike_lr_test (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //core:pricing_spike_lr_test (0 packages loaded, 23 targets configured).
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=46637 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+[152 / 153] Testing //core:pricing_spike_lr_test; 1s linux-sandbox
+SPIKE CLOUD DuckDB reference: 100002 swaps in 1750 ms
+SPIKE Databricks LR: npv SQL 37006 chars; coupons SQL 31027 chars
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by com.databricks.internal.apache.arrow.memory.util.MemoryUtil (file:/root/.cache/bazel/_bazel_root/e8817d619d2dbe75028d8b0114f08e2c/external/+product_jars+databricks_jdbc/jar/databricks-jdbc-3.4.3.jar)
+WARNING: Please consider reporting this to the maintainers of class com.databricks.internal.apache.arrow.memory.util.MemoryUtil
+WARNING: sun.misc.Unsafe::arrayBaseOffset will be removed in a future release
+SPIKE Databricks LR: tables made and loaded in 29768 ms
+SPIKE Databricks LR coupons: 232 of 232 match QuantLib (dates exact, amounts worst 3.6e-14 rel)
+SPIKE Databricks LR LINEAR_ZERO/FLAT_FWD: best 72000.7 ms, worst |lite - QuantLib| 8.38e-09 on notionals 1e6-2e7; 1:1.40e-09 2:-1.40e-09 3:5.59e-09 4:3.26e-09 5:8.38e-09 6:-2.10e-09 7:-3.70e-09 20:0.00e+00 30:0.00e+00
+SPIKE Databricks LR LINEAR_ZERO/FLAT_ZERO: best 69788.1 ms, worst |lite - QuantLib| 8.38e-09 on notionals 1e6-2e7; 1:1.40e-09 2:-1.40e-09 3:3.73e-09 4:3.26e-09 5:8.38e-09 6:-2.10e-09 7:-3.70e-09 20:0.00e+00 30:0.00e+00
+SPIKE Databricks LR LOGLINEAR_DF/FLAT_FWD: best 69412.6 ms, worst |lite - QuantLib| 9.31e-09 on notionals 1e6-2e7; 1:4.19e-09 2:-3.14e-09 3:9.31e-09 4:2.56e-09 5:1.40e-09 6:-1.16e-10 7:-3.64e-09 20:2.27e-13 30:0.00e+00
+SPIKE Databricks LR LOGLINEAR_DF/FLAT_ZERO: best 69139.4 ms, worst |lite - QuantLib| 1.30e-08 on notionals 1e6-2e7; 1:4.19e-09 2:-3.14e-09 3:1.30e-08 4:2.56e-09 5:1.40e-09 6:-1.16e-10 7:-3.64e-09 20:2.27e-13 30:0.00e+00
+SPIKE Databricks LR: the scaled book made in 2068 ms
+SPIKE Databricks LR scaled book, run 1: 100002 swaps in 57804 ms, 578.0 us a swap; 709 trades against QuantLib, worst |diff| 6.15e-08; against DuckDB: the same 100004 trades, 37947 bit for bit, worst relative difference 1.4e-14
+SPIKE Databricks LR scaled book, run 2: 100002 swaps in 70323 ms, 703.2 us a swap; 709 trades against QuantLib, worst |diff| 6.15e-08; against DuckDB: the same 100004 trades, 37947 bit for bit, worst relative difference 1.4e-14
+
+Test run finished after 558641 ms
+[         3 containers found      ]
+[         0 containers skipped    ]
+[         3 containers started    ]
+[         0 containers aborted    ]
+[         3 containers successful ]
+[         0 containers failed     ]
+[         1 tests found           ]
+[         0 tests skipped         ]
+[         1 tests started         ]
+[         0 tests aborted         ]
+[         1 tests successful      ]
+[         0 tests failed          ]
+
+
+[bazel] selected 1 tests (a parameterized/dynamic container counts once)
+[bazel] heap: live peak 39 MB (in use after a full collection, 0 asked for to measure it), peak 178 MB before a collection, of 4096 MB
+[152 / 153] 1 / 1 tests; Testing //core:pricing_spike_lr_test; 559s linux-sandbox
+INFO: Found 1 test target...
+Target //core:pricing_spike_lr_test up-to-date:
+  bazel-bin/core/pricing_spike_lr_test
+  bazel-bin/core/pricing_spike_lr_test.jar
+INFO: Elapsed time: 560.382s, Critical Path: 559.78s
+INFO: 2 processes: 20 action cache hit, 1 internal, 1 linux-sandbox.
+INFO: Build completed successfully, 2 total actions
+//core:pricing_spike_lr_test                                             PASSED in 559.6s
+
+Executed 1 out of 1 test: 1 test passes.
+EXIT 0

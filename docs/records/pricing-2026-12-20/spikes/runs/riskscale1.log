@@ -1,0 +1,32 @@
+INFO: Invocation ID: 8e403764-41f5-4a23-bd27-13badd9a7ae2
+Computing main repo mapping: 
+WARNING: Streamed test output requested. All tests will be run without sharding, one at a time
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //core:pricing_spike_lr_test (0 packages loaded, 0 targets configured)
+Analyzing: target //core:pricing_spike_lr_test (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //core:pricing_spike_lr_test (0 packages loaded, 23 targets configured).
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=46637 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+[152 / 153] Testing //core:pricing_spike_lr_test; 1s disk-cache, remote-cache, linux-sandbox
+SPIKE RISK SCALE DuckDB 7 swaps: one NPV 214 ms; exact deltas 259 ms (91 rows), copy 0 against QuantLib: 324 deltas, worst |diff| 3.67e-04, worst relative to the trade's largest delta 2.0e-11 at 5|USD_D|1Y (lite -164844.39887302625, reference -164844.3985057141)
+SPIKE RISK SCALE DuckDB 7 swaps x 89 scenarios = 623 repricings: 984 ms, 1580.21 us a repricing (one NPV: 30608.20 us a swap); copy 0: 801 NPVs against QuantLib, worst |diff| 3.14e-08
+SPIKE RISK SCALE DuckDB 994 swaps: one NPV 200 ms; exact deltas 365 ms (11381 rows), copy 0 against QuantLib: 324 deltas, worst |diff| 3.67e-04, worst relative to the trade's largest delta 2.0e-11 at 5|USD_D|1Y (lite -164844.39887275244, reference -164844.3985057141)
+SPIKE RISK SCALE DuckDB 994 swaps x 89 scenarios = 88466 repricings: 1421 ms, 16.06 us a repricing (one NPV: 201.18 us a swap); copy 0: 801 NPVs against QuantLib, worst |diff| 3.14e-08
+SPIKE RISK SCALE DuckDB 9996 swaps: one NPV 419 ms; exact deltas 832 ms (113421 rows), copy 0 against QuantLib: 324 deltas, worst |diff| 3.67e-04, worst relative to the trade's largest delta 2.0e-11 at 5|USD_D|1Y (lite -164844.39887275244, reference -164844.3985057141)
+SPIKE RISK SCALE DuckDB 9996 swaps x 89 scenarios = 889644 repricings: 4059 ms, 4.56 us a repricing (one NPV: 41.88 us a swap); copy 0: 801 NPVs against QuantLib, worst |diff| 3.14e-08
+SPIKE RISK SCALE DuckDB 100002 swaps: one NPV 1941 ms; exact deltas 3511 ms (1133856 rows), copy 0 against QuantLib: 324 deltas, worst |diff| 3.67e-04, worst relative to the trade's largest delta 2.0e-11 at 5|USD_D|1Y (lite -164844.39887275244, reference -164844.3985057141)
+[152 / 153] Testing //core:pricing_spike_lr_test; 27s disk-cache, remote-cache, linux-sandbox
+FAIL: //core:pricing_spike_lr_test (Killed) (see /root/.cache/bazel/_bazel_root/e8817d619d2dbe75028d8b0114f08e2c/execroot/_main/bazel-out/k8-fastbuild/testlogs/core/pricing_spike_lr_test/test.log)
+INFO: Found 1 test target...
+Target //core:pricing_spike_lr_test up-to-date:
+  bazel-bin/core/pricing_spike_lr_test
+  bazel-bin/core/pricing_spike_lr_test.jar
+INFO: Elapsed time: 27.885s, Critical Path: 27.49s
+INFO: 2 processes: 20 action cache hit, 1 internal, 2 linux-sandbox.
+INFO: Build completed, 1 test FAILED, 2 total actions
+//core:pricing_spike_lr_test                                             FAILED in 26.9s
+  /root/.cache/bazel/_bazel_root/e8817d619d2dbe75028d8b0114f08e2c/execroot/_main/bazel-out/k8-fastbuild/testlogs/core/pricing_spike_lr_test/test.log
+
+Executed 1 out of 1 test: 1 fails locally.
+EXIT 3

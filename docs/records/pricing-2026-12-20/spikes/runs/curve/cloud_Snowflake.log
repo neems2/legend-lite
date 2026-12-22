@@ -1,0 +1,185 @@
+INFO: Invocation ID: 56e5ce72-a7ad-4b65-a419-d693718073e3
+Computing main repo mapping: 
+WARNING: Streamed test output requested. All tests will be run without sharding, one at a time
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //core:pricing_spike_curve_test (0 packages loaded, 0 targets configured)
+Analyzing: target //core:pricing_spike_curve_test (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //core:pricing_spike_curve_test (0 packages loaded, 23 targets configured).
+[131 / 152] Building core/libsql_dialect.jar (81 source files); 0s disk-cache, remote-cache, multiplex-worker ... (4 actions, 3 running)
+[136 / 152] Building core/libsql_dialect.jar (81 source files); 1s disk-cache, remote-cache, multiplex-worker ... (4 actions, 2 running)
+[138 / 152] Building core/libsql_dialect.jar (81 source files); 3s disk-cache, remote-cache, multiplex-worker ... (4 actions, 3 running)
+[145 / 152] Building core/libsql_dialect.jar (81 source files); 4s disk-cache, remote-cache, multiplex-worker ... (4 actions, 3 running)
+[149 / 152] Building core/libsql_dialect.jar (81 source files); 5s disk-cache, remote-cache, multiplex-worker ... (2 actions running)
+[150 / 152] Building core/libsql_dialect.jar (81 source files); 7s disk-cache, remote-cache, multiplex-worker
+[151 / 152] [Prepa] runfiles for //core:pricing_spike_curve_test
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=46637 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+[152 / 153] Testing //core:pricing_spike_curve_test; 1s linux-sandbox
+SPIKE CURVE Snowflake: bootstrap SQL 79299 chars; quote deltas SQL 90251 chars
+Dec 21, 2026 3:06:41 PM net.snowflake.client.internal.core.NoOpFileCacheManager <init>
+WARNING: Cache is not available. Caching will be disabled. Set the HOME, SF_TEMPORARY_CREDENTIAL_CACHE_DIR, or net.snowflake.jdbc.temporaryCredentialCacheDir to enable caching.
+Dec 21, 2026 3:06:41 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 3:06:41 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 3:06:41 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 3:06:41 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 3:06:41 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 3:06:41 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 3:06:41 PM net.snowflake.client.internal.jdbc.RestRequest handleNonRetryableHttpCode
+SEVERE: Error executing request: PUT http://169.254.169.254/latest/api/token HTTP/1.1
+Dec 21, 2026 3:06:41 PM net.snowflake.client.internal.jdbc.RestRequest handleNonRetryableHttpCode
+SEVERE: Error executing request: GET http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com HTTP/1.1
+Dec 21, 2026 3:06:41 PM net.snowflake.client.internal.jdbc.SnowflakeUtil logResponseDetails
+SEVERE: Response status line reason: Forbidden
+Dec 21, 2026 3:06:41 PM net.snowflake.client.internal.jdbc.RestRequest handleNonRetryableHttpCode
+SEVERE: Error executing request: GET http://169.254.169.254/metadata/instance?api-version=2021-02-01 HTTP/1.1
+Dec 21, 2026 3:06:41 PM net.snowflake.client.internal.jdbc.SnowflakeUtil logResponseDetails
+SEVERE: Response status line reason: Forbidden
+Dec 21, 2026 3:06:41 PM net.snowflake.client.internal.jdbc.SnowflakeUtil logResponseDetails
+SEVERE: Response content: Destination IP is in a private/reserved range
+Dec 21, 2026 3:06:41 PM net.snowflake.client.internal.jdbc.SnowflakeUtil logResponseDetails
+SEVERE: Response content: Destination IP is in a private/reserved range
+Dec 21, 2026 3:06:41 PM net.snowflake.client.internal.jdbc.SnowflakeUtil logResponseDetails
+SEVERE: Response status line reason: Forbidden
+Dec 21, 2026 3:06:41 PM net.snowflake.client.internal.jdbc.SnowflakeUtil logResponseDetails
+SEVERE: Response content: Destination IP is in a private/reserved range
+Dec 21, 2026 3:06:41 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Error response: HTTP Response code: 403, request: GET http://169.254.169.254/metadata/instance?api-version=2021-02-01 HTTP/1.1
+Dec 21, 2026 3:06:41 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Error response: HTTP Response code: 403, request: GET http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com HTTP/1.1
+Dec 21, 2026 3:06:41 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Error response: HTTP Response code: 403, request: PUT http://169.254.169.254/latest/api/token HTTP/1.1
+Dec 21, 2026 3:06:41 PM net.snowflake.client.internal.jdbc.RestRequest handleNonRetryableHttpCode
+SEVERE: Error executing request: GET http://169.254.169.254/latest/dynamic/instance-identity/document HTTP/1.1
+Dec 21, 2026 3:06:41 PM net.snowflake.client.internal.jdbc.SnowflakeUtil logResponseDetails
+SEVERE: Response status line reason: Forbidden
+Dec 21, 2026 3:06:41 PM net.snowflake.client.internal.jdbc.SnowflakeUtil logResponseDetails
+SEVERE: Response content: Destination IP is in a private/reserved range
+Dec 21, 2026 3:06:41 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Error response: HTTP Response code: 403, request: GET http://169.254.169.254/latest/dynamic/instance-identity/document HTTP/1.1
+Dec 21, 2026 3:06:42 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,024 ms, timeout: 1,000 ms
+Dec 21, 2026 3:06:42 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,024 ms, timeout: 1,000 ms
+Dec 21, 2026 3:06:42 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/email HTTP/1.1
+Dec 21, 2026 3:06:42 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal HTTP/1.1
+Dec 21, 2026 3:06:42 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 3:06:42 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 3:06:42 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 3:06:42 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 3:06:42 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 3:06:42 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 3:06:42 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,034 ms, timeout: 1,000 ms
+Dec 21, 2026 3:06:42 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketException: IPv6 protocol family unavailable, request: PUT http://[fd00:ec2::254]/latest/api/token HTTP/1.1
+Dec 21, 2026 3:06:42 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 3:06:42 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 3:06:42 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 3:06:42 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 3:06:42 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 3:06:42 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 3:06:43 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 3:06:43 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 3:06:43 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 3:06:43 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 3:06:43 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 3:06:43 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 3:06:43 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,007 ms, timeout: 1,000 ms
+Dec 21, 2026 3:06:43 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketException: IPv6 protocol family unavailable, request: GET http://[fd00:ec2::254]/latest/dynamic/instance-identity/document HTTP/1.1
+SPIKE CURVE Snowflake: tables made and loaded in 30653 ms
+SPIKE CURVE Snowflake: RUN REFUSED: com.legend.error.DataError: SQL compilation error:
+
+Test run finished after 120609 ms
+[         3 containers found      ]
+[         0 containers skipped    ]
+[         3 containers started    ]
+[         0 containers aborted    ]
+[         3 containers successful ]
+[         0 containers failed     ]
+[         1 tests found           ]
+[         0 tests skipped         ]
+[         1 tests started         ]
+[         0 tests aborted         ]
+[         0 tests successful      ]
+[         1 tests failed          ]
+
+
+Failures (1):
+  JUnit Jupiter:PricingSpikeCurveTest:spike()
+    MethodSource [className = 'com.legend.integration.PricingSpikeCurveTest', methodName = 'spike', methodParameterTypes = '']
+    => com.legend.error.DataError: SQL compilation error:
+'__WALK0' is an invalid Recursive CTE
+       com.legend.error.DataError.database(DataError.java:112)
+       com.legend.exec.RaisedErrors.dataErrorOf(RaisedErrors.java:242)
+       com.legend.exec.RaisedErrors.dataError(RaisedErrors.java:265)
+       com.legend.exec.JdbcStatements.failed(JdbcStatements.java:78)
+       com.legend.exec.JdbcStatements.failed(JdbcStatements.java:83)
+       com.legend.exec.JdbcStatements.lambda$typed$0(JdbcStatements.java:564)
+       com.legend.exec.JdbcStatements.cursorRead(JdbcStatements.java:705)
+       com.legend.exec.JdbcStatements.typed(JdbcStatements.java:531)
+       com.legend.exec.JdbcStatements.batches(JdbcStatements.java:470)
+       com.legend.exec.PlanRunner.lambda$streamRun$1(PlanRunner.java:200)
+       com.legend.exec.PlanRunner.send(PlanRunner.java:1064)
+       com.legend.exec.PlanRunner.streamRun(PlanRunner.java:199)
+       [...]
+     Caused by: net.snowflake.client.api.exception.SnowflakeSQLException: SQL compilation error:
+'__WALK0' is an invalid Recursive CTE
+       net.snowflake.client.internal.jdbc.SnowflakeUtil.checkErrorAndThrowExceptionSub(SnowflakeUtil.java:181)
+       net.snowflake.client.internal.jdbc.SnowflakeUtil.checkErrorAndThrowException(SnowflakeUtil.java:113)
+       net.snowflake.client.internal.core.StmtUtil.pollForOutput(StmtUtil.java:524)
+       net.snowflake.client.internal.core.StmtUtil.execute(StmtUtil.java:418)
+       net.snowflake.client.internal.core.SFStatement.executeHelper(SFStatement.java:505)
+       net.snowflake.client.internal.core.SFStatement.executeQueryInternal(SFStatement.java:214)
+       net.snowflake.client.internal.core.SFStatement.executeQuery(SFStatement.java:148)
+       net.snowflake.client.internal.core.SFStatement.execute(SFStatement.java:777)
+       net.snowflake.client.internal.core.SFStatement.execute(SFStatement.java:695)
+       net.snowflake.client.internal.api.implementation.statement.SnowflakeStatementImpl.executeQueryInternal(SnowflakeStatementImpl.java:318)
+       net.snowflake.client.internal.api.implementation.statement.SnowflakePreparedStatementImpl.executeQuery(SnowflakePreparedStatementImpl.java:188)
+       com.legend.exec.JdbcStatements.send(JdbcStatements.java:760)
+       [...]
+
+[bazel] selected 1 tests (a parameterized/dynamic container counts once)
+[bazel] heap: live peak 37 MB (in use after a full collection, 0 asked for to measure it), peak 536 MB before a collection, of 4096 MB
+FAIL: //core:pricing_spike_curve_test (Exit 1) (see /root/.cache/bazel/_bazel_root/e8817d619d2dbe75028d8b0114f08e2c/execroot/_main/bazel-out/k8-fastbuild/testlogs/core/pricing_spike_curve_test/test.log)
+[152 / 153] 1 / 1 tests, 1 failed; Testing //core:pricing_spike_curve_test; 121s linux-sandbox
+INFO: Found 1 test target...
+Target //core:pricing_spike_curve_test up-to-date:
+  bazel-bin/core/pricing_spike_curve_test
+  bazel-bin/core/pricing_spike_curve_test.jar
+INFO: Elapsed time: 131.361s, Critical Path: 130.95s
+INFO: 17 processes: 24 action cache hit, 2 internal, 2 linux-sandbox, 13 worker.
+INFO: Build completed, 1 test FAILED, 17 total actions
+//core:pricing_spike_curve_test                                          FAILED in 121.5s
+  /root/.cache/bazel/_bazel_root/e8817d619d2dbe75028d8b0114f08e2c/execroot/_main/bazel-out/k8-fastbuild/testlogs/core/pricing_spike_curve_test/test.log
+
+Executed 1 out of 1 test: 1 fails locally.
+EXIT 3

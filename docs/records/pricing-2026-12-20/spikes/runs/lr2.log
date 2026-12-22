@@ -1,0 +1,430 @@
+INFO: Invocation ID: 80050bad-61eb-4853-90db-e68edb66b388
+Computing main repo mapping: 
+WARNING: Streamed test output requested. All tests will be run without sharding, one at a time
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //core:pricing_spike_lr_test (0 packages loaded, 0 targets configured)
+Analyzing: target //core:pricing_spike_lr_test (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //core:pricing_spike_lr_test (0 packages loaded, 0 targets configured).
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=36507 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+[3 / 4] Testing //core:pricing_spike_lr_test; 1s linux-sandbox
+SPIKE DuckDB LR: npv SQL 26797 chars; coupons SQL 22027 chars
+SPIKE DuckDB LR coupons: 232 of 232 match QuantLib (dates exact, amounts worst 3.6e-14 rel)
+SPIKE DuckDB LR LINEAR_ZERO/FLAT_FWD: best 124.9 ms, worst |lite - QuantLib| 8.38e-09 on notionals 1e6-2e7; 1:9.31e-10 2:-1.75e-09 3:5.59e-09 4:3.26e-09 5:8.38e-09 6:-2.10e-09 7:-3.70e-09 20:0.00e+00 30:0.00e+00
+SPIKE DuckDB LR LINEAR_ZERO/FLAT_ZERO: best 130.3 ms, worst |lite - QuantLib| 8.38e-09 on notionals 1e6-2e7; 1:9.31e-10 2:-1.75e-09 3:7.45e-09 4:3.26e-09 5:8.38e-09 6:-2.10e-09 7:-3.70e-09 20:0.00e+00 30:0.00e+00
+SPIKE DuckDB LR LOGLINEAR_DF/FLAT_FWD: best 132.3 ms, worst |lite - QuantLib| 1.49e-08 on notionals 1e6-2e7; 1:3.73e-09 2:-3.26e-09 3:1.49e-08 4:2.56e-09 5:1.40e-09 6:-1.16e-10 7:-3.64e-09 20:2.27e-13 30:0.00e+00
+SPIKE DuckDB LR LOGLINEAR_DF/FLAT_ZERO: best 125.9 ms, worst |lite - QuantLib| 1.68e-08 on notionals 1e6-2e7; 1:3.73e-09 2:-3.26e-09 3:1.68e-08 4:2.56e-09 5:1.40e-09 6:-1.16e-10 7:-3.64e-09 20:2.27e-13 30:0.00e+00
+SQL_BEGIN npv
+WITH __let0 AS (SELECT t11.ci, t11.k, t11.d, CASE WHEN date_part('isodow', t11.d) <= 5 AND t12."hd" IS NULL THEN 1 ELSE 0 END AS biz, date_part('year', t11.d) * 12 + date_part('month', t11.d) AS ym, t11.ci * 100000 + t11.k AS dk, t11.ci * 100000 + SUM(CASE WHEN date_part('isodow', t11.d) <= 5 AND t12."hd" IS NULL THEN 1 ELSE 0 END) OVER (PARTITION BY t11.ci ORDER BY t11.k NULLS LAST) AS bk
+  FROM (
+    SELECT t8."cal" AS cal, t8."ci" AS ci, t10.k AS k, CAST(DATE '2026-12-01' + to_days(t10.k) AS DATE) AS d
+    FROM cals AS t8
+    CROSS JOIN LATERAL (
+      SELECT UNNEST(range(0, 8500)) AS k
+    ) AS t10
+  ) AS t11
+  LEFT OUTER JOIN holiday AS t12 ON t11.cal = t12."hcal" AND t11.d = t12."hd"), __let1 AS (SELECT t16.bk AS bkey, t16.d AS bt
+  FROM __let0 AS t16
+  WHERE t16.biz = 1), __let2 AS (SELECT t23.dk AS akey, t23.biz AS biz, t23.bk AS bk, t23.fol AS fol, t23.pre AS pre, CASE WHEN date_part('month', t23.fol) = date_part('month', t23.d) THEN t23.fol ELSE t23.pre END AS mf, t23.eomb AS eomb, CASE WHEN t23.nf IS NULL THEN 0 WHEN date_part('month', t23.nf) = date_part('month', t23.d) THEN 0 ELSE 1 END AS beom
+  FROM (
+    SELECT *, LEAD(t18.fol) OVER (PARTITION BY t15.ci ORDER BY t15.k NULLS LAST) AS nf
+    FROM (
+      SELECT t14.*, MAX(t14.bk) OVER (PARTITION BY t14.ci, t14.ym) AS mbk
+      FROM __let0 AS t14
+    ) AS t15
+    JOIN (
+      SELECT t17.bkey AS fkey, t17.bt AS fol
+      FROM __let1 AS t17
+    ) AS t18 ON t18.fkey = t15.bk + 1 - t15.biz
+    JOIN (
+      SELECT t19.bkey AS pkey, t19.bt AS pre
+      FROM __let1 AS t19
+    ) AS t20 ON t20.pkey = t15.bk
+    JOIN (
+      SELECT t21.bkey AS ekey, t21.bt AS eomb
+      FROM __let1 AS t21
+    ) AS t22 ON t22.ekey = t15.mbk
+  ) AS t23), __let3 AS (SELECT t26."trade" AS trade, t26."leg" AS leg, t26."dir" AS dir, t26."kind" AS kind, t26."ccy" AS ccy, t26."notional" AS notional, t26."start_d" AS start_d, t26."end_d" AS end_d, t26."months" AS months, t26.ci AS ci, t26."bdc" AS bdc, t26."eom" AS eom, t26.pci AS pci, t26."paylag" AS paylag, t26."dc" AS dc, t26."rate" AS rate, t26."idx" AS idx, t26."lookback" AS lookback, t26."lockout" AS lockout, t26.dcid AS dcid, CASE WHEN t26."bdc" = 'F' THEN t26.s_fol WHEN t26."bdc" = 'P' THEN t26.s_pre ELSE t26.s_mf END AS sa, CASE WHEN t26."bdc" = 'F' THEN t28.t_fol WHEN t26."bdc" = 'P' THEN t28.t_pre ELSE t28.t_mf END AS ta, t28.t_beom AS tbeom, CASE WHEN date_part('month', CAST(t26."end_d" + to_days(1) AS DATE)) = date_part('month', t26."end_d") THEN 0 ELSE 1 END AS ceom
+  FROM (
+    SELECT *, t7.ci * 100000 + date_diff('day', DATE '2026-12-01', t7."end_d") AS t_key
+    FROM (
+      SELECT *, t2.ci * 100000 + date_diff('day', DATE '2026-12-01', t0."start_d") AS s_key
+      FROM legs AS t0
+      JOIN (
+        SELECT t1."cal" AS lc1, t1."ci" AS ci
+        FROM cals AS t1
+      ) AS t2 ON t0."cal" = t2.lc1
+      JOIN (
+        SELECT t3."cal" AS lc2, t3."ci" AS pci
+        FROM cals AS t3
+      ) AS t4 ON t0."paycal" = t4.lc2
+      JOIN (
+        SELECT t5."curve" AS dcn, t5."cid" AS dcid
+        FROM curves AS t5
+      ) AS t6 ON t6.dcn = CASE WHEN t0."ccy" = 'EUR' THEN 'EUR_D' ELSE 'USD_D' END
+    ) AS t7
+    JOIN (
+      SELECT t24.akey AS s_k, t24.fol AS s_fol, t24.pre AS s_pre, t24.mf AS s_mf
+      FROM __let2 AS t24
+    ) AS t25 ON t7.s_key = t25.s_k
+  ) AS t26
+  JOIN (
+    SELECT t27.akey AS t_k, t27.fol AS t_fol, t27.pre AS t_pre, t27.mf AS t_mf, t27.beom AS t_beom
+    FROM __let2 AS t27
+  ) AS t28 ON t26.t_key = t28.t_k), __let4 AS (SELECT *, CASE WHEN t45.paylag = 0 THEN CASE WHEN t45.bdc = 'F' THEN t47.p_fol WHEN t45.bdc = 'P' THEN t47.p_pre ELSE t47.p_mf END ELSE t49.pl END AS pay, CASE WHEN t45.dc = 'ACT_360' THEN (CAST(CAST(date_diff('day', t45.s, t45.e) AS DOUBLE) AS DOUBLE) / 360.0E0) WHEN t45.dc = 'ACT_365F' THEN (CAST(CAST(date_diff('day', t45.s, t45.e) AS DOUBLE) AS DOUBLE) / 365.0E0) WHEN t45.dc = '30_360' THEN (CAST(CAST(360 * (date_part('year', t45.e) - date_part('year', t45.s)) + 30 * (date_part('month', t45.e) - date_part('month', t45.s)) + (CASE WHEN date_part('day', t45.e) = 31 AND CASE WHEN date_part('day', t45.s) = 31 THEN 30 ELSE date_part('day', t45.s) END = 30 THEN 30 ELSE date_part('day', t45.e) END - CASE WHEN date_part('day', t45.s) = 31 THEN 30 ELSE date_part('day', t45.s) END) AS DOUBLE) AS DOUBLE) / 360.0E0) WHEN t45.dc = '30E_360' THEN (CAST(CAST(360 * (date_part('year', t45.e) - date_part('year', t45.s)) + 30 * (date_part('month', t45.e) - date_part('month', t45.s)) + (CASE WHEN date_part('day', t45.e) = 31 THEN 30 ELSE date_part('day', t45.e) END - CASE WHEN date_part('day', t45.s) = 31 THEN 30 ELSE date_part('day', t45.s) END) AS DOUBLE) AS DOUBLE) / 360.0E0) ELSE CAST(date_part('year', t45.e) - date_part('year', t45.s) - 1 AS DOUBLE) + CASE WHEN CAST(date_diff('day', make_date(date_part('year', t45.s), 1, 1), make_date(date_part('year', t45.s) + 1, 1, 1)) AS DOUBLE) = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(CAST(date_diff('day', t45.s, make_date(date_part('year', t45.s) + 1, 1, 1)) AS DOUBLE) AS DOUBLE) / CAST(CAST(date_diff('day', make_date(date_part('year', t45.s), 1, 1), make_date(date_part('year', t45.s) + 1, 1, 1)) AS DOUBLE) AS DOUBLE)) END + CASE WHEN CAST(date_diff('day', make_date(date_part('year', t45.e), 1, 1), make_date(date_part('year', t45.e) + 1, 1, 1)) AS DOUBLE) = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(CAST(date_diff('day', make_date(date_part('year', t45.e), 1, 1), t45.e) AS DOUBLE) AS DOUBLE) / CAST(CAST(date_diff('day', make_date(date_part('year', t45.e), 1, 1), make_date(date_part('year', t45.e) + 1, 1, 1)) AS DOUBLE) AS DOUBLE)) END END AS yf
+  FROM (
+    SELECT *, t44.pci * 100000 + date_diff('day', DATE '2026-12-01', t43.e) AS p_key
+    FROM (
+      SELECT t42.trade AS st, t42.leg AS sl, t42.sd AS s, t42.ed AS e
+      FROM (
+        SELECT t41.*, LEAD(t41.sd) OVER (PARTITION BY t41.trade, t41.leg ORDER BY t41.sd NULLS LAST) AS ed
+        FROM (
+          SELECT t38.trade AS trade, t38.leg AS leg, t38.sd AS sd
+          FROM (
+            SELECT *, CASE WHEN t35.bdc = 'F' THEN t35.r_fol WHEN t35.bdc = 'P' THEN t35.r_pre ELSE t35.r_mf END AS ra, CASE WHEN t35.eom = 1 AND t35.tbeom = 1 THEN CASE WHEN t35.bdc = 'F' THEN t37.q_fol WHEN t35.bdc = 'P' THEN t37.q_pre ELSE t37.q_mf END WHEN t35.bdc = 'F' THEN t35.r_fol WHEN t35.bdc = 'P' THEN t35.r_pre ELSE t35.r_mf END AS sd, MAX(t35.kk) OVER (PARTITION BY t35.trade, t35.leg) AS km
+            FROM (
+              SELECT *, t32.ci * 100000 + date_diff('day', DATE '2026-12-01', t32.re) AS q_key
+              FROM (
+                SELECT *, t31.k AS kk, CAST(t29.end_d + to_months(0 - t31.k * t29.months) AS DATE) AS r0, CASE WHEN t29.eom = 1 AND t29.ceom = 1 THEN CAST(CAST(CAST(date_trunc('month', CAST(t29.end_d + to_months(0 - t31.k * t29.months) AS DATE)) AS DATE) + to_months(1) AS DATE) + to_days(-1) AS DATE) ELSE CAST(t29.end_d + to_months(0 - t31.k * t29.months) AS DATE) END AS rd, CAST(CAST(CAST(date_trunc('month', CASE WHEN t29.eom = 1 AND t29.ceom = 1 THEN CAST(CAST(CAST(date_trunc('month', CAST(t29.end_d + to_months(0 - t31.k * t29.months) AS DATE)) AS DATE) + to_months(1) AS DATE) + to_days(-1) AS DATE) ELSE CAST(t29.end_d + to_months(0 - t31.k * t29.months) AS DATE) END) AS DATE) + to_months(1) AS DATE) + to_days(-1) AS DATE) AS re, t29.ci * 100000 + date_diff('day', DATE '2026-12-01', CASE WHEN t29.eom = 1 AND t29.ceom = 1 THEN CAST(CAST(CAST(date_trunc('month', CAST(t29.end_d + to_months(0 - t31.k * t29.months) AS DATE)) AS DATE) + to_months(1) AS DATE) + to_days(-1) AS DATE) ELSE CAST(t29.end_d + to_months(0 - t31.k * t29.months) AS DATE) END) AS r_key
+                FROM __let3 AS t29
+                CROSS JOIN LATERAL (
+                  SELECT UNNEST(range(1, 131)) AS k
+                ) AS t31
+                WHERE CASE WHEN t29.eom = 1 AND t29.ceom = 1 THEN CAST(CAST(CAST(date_trunc('month', CAST(t29.end_d + to_months(0 - t31.k * t29.months) AS DATE)) AS DATE) + to_months(1) AS DATE) + to_days(-1) AS DATE) ELSE CAST(t29.end_d + to_months(0 - t31.k * t29.months) AS DATE) END >= t29.start_d
+              ) AS t32
+              JOIN (
+                SELECT t33.akey AS r_k, t33.fol AS r_fol, t33.pre AS r_pre, t33.mf AS r_mf
+                FROM __let2 AS t33
+              ) AS t34 ON t32.r_key = t34.r_k
+            ) AS t35
+            JOIN (
+              SELECT t36.akey AS q_k, t36.fol AS q_fol, t36.pre AS q_pre, t36.mf AS q_mf
+              FROM __let2 AS t36
+            ) AS t37 ON t35.q_key = t37.q_k
+          ) AS t38
+          WHERE t38.kk < t38.km OR (t38.ra IS DISTINCT FROM t38.sa)
+          UNION ALL
+          SELECT t39.trade AS trade, t39.leg AS leg, t39.ta AS sd
+          FROM __let3 AS t39
+          UNION ALL
+          SELECT t40.trade AS trade, t40.leg AS leg, t40.sa AS sd
+          FROM __let3 AS t40
+        ) AS t41
+        QUALIFY LEAD(t41.sd) OVER (PARTITION BY t41.trade, t41.leg ORDER BY t41.sd NULLS LAST) IS NOT NULL
+      ) AS t42
+    ) AS t43
+    JOIN __let3 AS t44 ON t43.st = t44.trade AND t43.sl = t44.leg
+  ) AS t45
+  JOIN (
+    SELECT t46.akey AS p_k, t46.bk AS p_bk, t46.fol AS p_fol, t46.pre AS p_pre, t46.mf AS p_mf
+    FROM __let2 AS t46
+  ) AS t47 ON t45.p_key = t47.p_k
+  JOIN (
+    SELECT t48.bkey AS pl_n, t48.bt AS pl
+    FROM __let1 AS t48
+  ) AS t49 ON t49.pl_n = t47.p_bk + t45.paylag), __let5 AS (SELECT *, (CAST(CAST(date_diff('day', DATE '2026-12-21', t75.kd) AS DOUBLE) AS DOUBLE) / 365.0E0) AS t, t75.z * (CAST(CAST(date_diff('day', DATE '2026-12-21', t75.kd) AS DOUBLE) AS DOUBLE) / 365.0E0) AS y, LAG((CAST(CAST(date_diff('day', DATE '2026-12-21', t75.kd) AS DOUBLE) AS DOUBLE) / 365.0E0)) OVER (PARTITION BY t75.curve ORDER BY (CAST(CAST(date_diff('day', DATE '2026-12-21', t75.kd) AS DOUBLE) AS DOUBLE) / 365.0E0) NULLS LAST) AS t0, LAG(t75.z) OVER (PARTITION BY t75.curve ORDER BY (CAST(CAST(date_diff('day', DATE '2026-12-21', t75.kd) AS DOUBLE) AS DOUBLE) / 365.0E0) NULLS LAST) AS z0, LAG(t75.z * (CAST(CAST(date_diff('day', DATE '2026-12-21', t75.kd) AS DOUBLE) AS DOUBLE) / 365.0E0)) OVER (PARTITION BY t75.curve ORDER BY (CAST(CAST(date_diff('day', DATE '2026-12-21', t75.kd) AS DOUBLE) AS DOUBLE) / 365.0E0) NULLS LAST) AS y0, LEAD((CAST(CAST(date_diff('day', DATE '2026-12-21', t75.kd) AS DOUBLE) AS DOUBLE) / 365.0E0)) OVER (PARTITION BY t75.curve ORDER BY (CAST(CAST(date_diff('day', DATE '2026-12-21', t75.kd) AS DOUBLE) AS DOUBLE) / 365.0E0) NULLS LAST) AS tn
+  FROM (
+    SELECT t73."curve" AS curve, t73."kd" AS kd, t73."z" AS z
+    FROM knots AS t73
+    UNION ALL
+    SELECT t74."curve" AS curve, DATE '2026-12-21' AS kd, t74."z" AS z
+    FROM knots AS t74
+    WHERE t74."pillar" = '1W'
+  ) AS t75
+  JOIN (
+    SELECT t76."curve" AS cc, t76."interp" AS interp, t76."extrap" AS extrap
+    FROM curves AS t76
+  ) AS t77 ON t75.curve = t77.cc), __let6 AS (SELECT t72.gkey AS gkey, exp(0.0E0 - CASE WHEN t80.kind = 'E' THEN t80.ya + t80.sl * (t72.t - t80.a) WHEN t80.interp = 'LINEAR_ZERO' THEN (t80.za + (t80.zb - t80.za) * CASE WHEN t80.b - t80.a = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(t72.t - t80.a AS DOUBLE) / CAST(t80.b - t80.a AS DOUBLE)) END) * t72.t ELSE t80.ya + (t80.yb - t80.ya) * CASE WHEN t80.b - t80.a = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(t72.t - t80.a AS DOUBLE) / CAST(t80.b - t80.a AS DOUBLE)) END END) AS df
+  FROM (
+    SELECT t69."curve" AS gc, t69."cid" * 100000 + t71.k AS gkey, (CAST(CAST(t71.k AS DOUBLE) AS DOUBLE) / 365.0E0) AS t
+    FROM curves AS t69
+    CROSS JOIN LATERAL (
+      SELECT UNNEST(range(0, 8200)) AS k
+    ) AS t71
+  ) AS t72
+  JOIN (
+    SELECT t78.curve AS sc, t78.interp AS interp, 'I' AS kind, t78.t0 AS a, t78.t AS b, t78.z0 AS za, t78.z AS zb, t78.y0 AS ya, t78.y AS yb, 0.0E0 AS sl
+    FROM __let5 AS t78
+    WHERE t78.t0 IS NOT NULL
+    UNION ALL
+    SELECT t79.curve AS sc, t79.interp AS interp, 'E' AS kind, t79.t AS a, 1000000.0E0 AS b, t79.z AS za, t79.z AS zb, t79.y AS ya, t79.y AS yb, CASE WHEN t79.extrap = 'FLAT_ZERO' THEN t79.z WHEN t79.interp = 'LINEAR_ZERO' THEN t79.z + t79.t * CASE WHEN t79.t - t79.t0 = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(t79.z - t79.z0 AS DOUBLE) / CAST(t79.t - t79.t0 AS DOUBLE)) END WHEN t79.t - t79.t0 = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(t79.y - t79.y0 AS DOUBLE) / CAST(t79.t - t79.t0 AS DOUBLE)) END AS sl
+    FROM __let5 AS t79
+    WHERE t79.tn IS NULL
+  ) AS t80 ON t72.gc = t80.sc AND t72.t >= t80.a AND t72.t <= t80.b AND (t72.t > t80.a OR t80.a = 0.0E0)), __let7 AS (SELECT *, CASE WHEN t108.lookback = 0 THEN CASE WHEN t110.pt = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(t108.p0 AS DOUBLE) / CAST(t110.pt AS DOUBLE)) END ELSE 1.0E0 END AS tf
+  FROM (
+    SELECT *, t105.pcid * 100000 + date_diff('day', DATE '2026-12-21', t105.vt) AS pt_key
+    FROM (
+      SELECT *, t100.pcid * 100000 + date_diff('day', DATE '2026-12-21', t102.v0) AS p0_key
+      FROM (
+        SELECT *, t99.oe_bk + 1 - t99.oe_biz - t97.os_bk AS n, CASE WHEN t97.lookback = 0 THEN t97.os_bk + (t99.oe_bk + 1 - t99.oe_biz - t97.os_bk - t97.lockout) ELSE t97.os_bk END AS ilo, t97.os_bk + (t99.oe_bk + 1 - t99.oe_biz - t97.os_bk - 1) AS ihi
+        FROM (
+          SELECT *, t94.ici * 100000 + date_diff('day', DATE '2026-12-01', t94.e) AS oe_key
+          FROM (
+            SELECT *, t93.ici * 100000 + date_diff('day', DATE '2026-12-01', t87.s) AS os_key
+            FROM (
+              SELECT *
+              FROM __let4 AS t86
+              WHERE t86.kind = 'OIS'
+            ) AS t87
+            JOIN (
+              SELECT t88."idx" AS ix, t88."tenor" AS tenor, t90.ici AS ici, t88."ibdc" AS ibdc, t88."ieom" AS ieom, t92.pcid AS pcid
+              FROM indices AS t88
+              JOIN (
+                SELECT t89."cal" AS ixc, t89."ci" AS ici
+                FROM cals AS t89
+              ) AS t90 ON t88."icl" = t90.ixc
+              JOIN (
+                SELECT t91."curve" AS ixp, t91."cid" AS pcid
+                FROM curves AS t91
+              ) AS t92 ON t88."pcurve" = t92.ixp
+            ) AS t93 ON t87.idx = t93.ix
+          ) AS t94
+          JOIN (
+            SELECT t95.akey AS os_k, t95.bk AS os_bk
+            FROM __let2 AS t95
+          ) AS t96 ON t94.os_key = t96.os_k
+        ) AS t97
+        JOIN (
+          SELECT t98.akey AS oe_k, t98.bk AS oe_bk, t98.biz AS oe_biz
+          FROM __let2 AS t98
+        ) AS t99 ON t97.oe_key = t99.oe_k
+      ) AS t100
+      JOIN (
+        SELECT t101.bkey AS v0_n, t101.bt AS v0
+        FROM __let1 AS t101
+      ) AS t102 ON t102.v0_n = t100.os_bk
+      JOIN (
+        SELECT t103.bkey AS vt_n, t103.bt AS vt
+        FROM __let1 AS t103
+      ) AS t104 ON t104.vt_n = t100.os_bk + (t100.n - t100.lockout)
+    ) AS t105
+    JOIN (
+      SELECT t106.gkey AS p0_k, t106.df AS p0
+      FROM __let6 AS t106
+    ) AS t107 ON t105.p0_key = t107.p0_k
+  ) AS t108
+  JOIN (
+    SELECT t109.gkey AS pt_k, t109.df AS pt
+    FROM __let6 AS t109
+  ) AS t110 ON t108.pt_key = t110.pt_k)
+SELECT t166.trade AS trade, SUM(t166.pv) AS npv
+FROM (
+  SELECT t132.trade AS trade, CAST(t132.dir AS DOUBLE) * t132.amount * t134.pd AS pv
+  FROM (
+    SELECT t131.trade AS trade, t131.dir AS dir, t131.amount AS amount, t131.dcid * 100000 + date_diff('day', DATE '2026-12-21', t131.pay) AS pd_key
+    FROM (
+      SELECT t50.st AS trade, t50.dir AS dir, t50.pay AS pay, t50.dcid AS dcid, t50.notional * t50.rate * t50.yf AS amount
+      FROM __let4 AS t50
+      WHERE t50.kind = 'FIXED'
+      UNION ALL
+      SELECT t83.st AS trade, t83.dir AS dir, t83.pay AS pay, t83.dcid AS dcid, t83.notional * (CASE WHEN (CAST(CAST(date_diff('day', t83.v, t83.mat) AS DOUBLE) AS DOUBLE) / 360.0E0) = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(CASE WHEN t85.qm = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(t83.qv AS DOUBLE) / CAST(t85.qm AS DOUBLE)) END - 1.0E0 AS DOUBLE) / CAST((CAST(CAST(date_diff('day', t83.v, t83.mat) AS DOUBLE) AS DOUBLE) / 360.0E0) AS DOUBLE)) END + t83.rate) * t83.yf AS amount
+      FROM (
+        SELECT *, t68.pcid * 100000 + date_diff('day', DATE '2026-12-21', t68.mat) AS qm_key
+        FROM (
+          SELECT *, CASE WHEN t65.ieom = 1 AND t65.j_beom = 1 THEN t67.m_eomb WHEN t65.ibdc = 'F' THEN t67.m_fol WHEN t65.ibdc = 'P' THEN t67.m_pre ELSE t67.m_mf END AS mat, t65.pcid * 100000 + date_diff('day', DATE '2026-12-21', t65.v) AS qv_key
+          FROM (
+            SELECT *, t62.ici * 100000 + date_diff('day', DATE '2026-12-01', t62.v3) AS m_key
+            FROM (
+              SELECT *, t61.i_fol AS v, CAST(t61.i_fol + to_months(t59.tenor) AS DATE) AS v3, t59.ici * 100000 + date_diff('day', DATE '2026-12-01', t61.i_fol) AS j_key
+              FROM (
+                SELECT *, t58.ici * 100000 + date_diff('day', DATE '2026-12-01', t52.s) AS i_key
+                FROM (
+                  SELECT *
+                  FROM __let4 AS t51
+                  WHERE t51.kind = 'IBOR'
+                ) AS t52
+                JOIN (
+                  SELECT t53."idx" AS ix, t53."tenor" AS tenor, t55.ici AS ici, t53."ibdc" AS ibdc, t53."ieom" AS ieom, t57.pcid AS pcid
+                  FROM indices AS t53
+                  JOIN (
+                    SELECT t54."cal" AS ixc, t54."ci" AS ici
+                    FROM cals AS t54
+                  ) AS t55 ON t53."icl" = t55.ixc
+                  JOIN (
+                    SELECT t56."curve" AS ixp, t56."cid" AS pcid
+                    FROM curves AS t56
+                  ) AS t57 ON t53."pcurve" = t57.ixp
+                ) AS t58 ON t52.idx = t58.ix
+              ) AS t59
+              JOIN (
+                SELECT t60.akey AS i_k, t60.fol AS i_fol
+                FROM __let2 AS t60
+              ) AS t61 ON t59.i_key = t61.i_k
+            ) AS t62
+            JOIN (
+              SELECT t63.akey AS j_k, t63.beom AS j_beom
+              FROM __let2 AS t63
+            ) AS t64 ON t62.j_key = t64.j_k
+          ) AS t65
+          JOIN (
+            SELECT t66.akey AS m_k, t66.fol AS m_fol, t66.pre AS m_pre, t66.mf AS m_mf, t66.eomb AS m_eomb
+            FROM __let2 AS t66
+          ) AS t67 ON t65.m_key = t67.m_k
+        ) AS t68
+        JOIN (
+          SELECT t81.gkey AS qv_k, t81.df AS qv
+          FROM __let6 AS t81
+        ) AS t82 ON t68.qv_key = t82.qv_k
+      ) AS t83
+      JOIN (
+        SELECT t84.gkey AS qm_k, t84.df AS qm
+        FROM __let6 AS t84
+      ) AS t85 ON t83.qm_key = t85.qm_k
+      UNION ALL
+      SELECT t111.st AS trade, t111.dir AS dir, t111.pay AS pay, t111.dcid AS dcid, t111.notional * (CASE WHEN (CAST(CAST(date_diff('day', t111.s, t111.e) AS DOUBLE) AS DOUBLE) / 360.0E0) = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(t111.tf * exp(CASE WHEN t130.gs IS NULL THEN 0.0E0 ELSE t130.gs END) - 1.0E0 AS DOUBLE) / CAST((CAST(CAST(date_diff('day', t111.s, t111.e) AS DOUBLE) AS DOUBLE) / 360.0E0) AS DOUBLE)) END + t111.rate) * t111.yf AS amount
+      FROM __let7 AS t111
+      LEFT OUTER JOIN (
+        SELECT t126.st AS gt, t126.sl AS gl, t126.s AS gss, SUM(CASE WHEN CAST(1.0E0 + CASE WHEN (CAST(CAST(date_diff('day', t126.fd, t126.fn) AS DOUBLE) AS DOUBLE) / 360.0E0) = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(CASE WHEN t128.pfn = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(t126.pfd AS DOUBLE) / CAST(t128.pfn AS DOUBLE)) END - 1.0E0 AS DOUBLE) / CAST((CAST(CAST(date_diff('day', t126.fd, t126.fn) AS DOUBLE) AS DOUBLE) / 360.0E0) AS DOUBLE)) END * (CAST(CAST(date_diff('day', CASE WHEN t126.i = 0 THEN t126.s ELSE t126.dv END, CASE WHEN t126.i + 1 = t126.n THEN t126.e ELSE t126.dn END) AS DOUBLE) AS DOUBLE) / 360.0E0) AS DOUBLE) <= 0 THEN error(chr(31) || ('LG#2') || chr(31)) ELSE ln(1.0E0 + CASE WHEN (CAST(CAST(date_diff('day', t126.fd, t126.fn) AS DOUBLE) AS DOUBLE) / 360.0E0) = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(CASE WHEN t128.pfn = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(t126.pfd AS DOUBLE) / CAST(t128.pfn AS DOUBLE)) END - 1.0E0 AS DOUBLE) / CAST((CAST(CAST(date_diff('day', t126.fd, t126.fn) AS DOUBLE) AS DOUBLE) / 360.0E0) AS DOUBLE)) END * (CAST(CAST(date_diff('day', CASE WHEN t126.i = 0 THEN t126.s ELSE t126.dv END, CASE WHEN t126.i + 1 = t126.n THEN t126.e ELSE t126.dn END) AS DOUBLE) AS DOUBLE) / 360.0E0)) END) AS gs
+        FROM (
+          SELECT *, t123.pcid * 100000 + date_diff('day', DATE '2026-12-21', t123.fn) AS pfn_key
+          FROM (
+            SELECT *, t118.pcid * 100000 + date_diff('day', DATE '2026-12-21', t120.fd) AS pfd_key
+            FROM (
+              SELECT *, t115.os_bk + CASE WHEN t115.i < t115.n - 1 - t115.lockout THEN t115.i ELSE t115.n - 1 - t115.lockout END - t115.lookback AS fi
+              FROM (
+                SELECT *, t114.di - t112.os_bk AS i
+                FROM __let7 AS t112
+                JOIN (
+                  SELECT t113.bkey AS di, t113.bt AS dv
+                  FROM __let1 AS t113
+                ) AS t114 ON t114.di >= t112.ilo AND t114.di <= t112.ihi
+              ) AS t115
+              JOIN (
+                SELECT t116.bkey AS dn_n, t116.bt AS dn
+                FROM __let1 AS t116
+              ) AS t117 ON t117.dn_n = t115.di + 1
+            ) AS t118
+            JOIN (
+              SELECT t119.bkey AS fd_n, t119.bt AS fd
+              FROM __let1 AS t119
+            ) AS t120 ON t120.fd_n = t118.fi
+            JOIN (
+              SELECT t121.bkey AS fn_n, t121.bt AS fn
+              FROM __let1 AS t121
+            ) AS t122 ON t122.fn_n = t118.fi + 1
+          ) AS t123
+          JOIN (
+            SELECT t124.gkey AS pfd_k, t124.df AS pfd
+            FROM __let6 AS t124
+          ) AS t125 ON t123.pfd_key = t125.pfd_k
+        ) AS t126
+        JOIN (
+          SELECT t127.gkey AS pfn_k, t127.df AS pfn
+          FROM __let6 AS t127
+        ) AS t128 ON t126.pfn_key = t128.pfn_k
+        GROUP BY t126.st, t126.sl, t126.s
+      ) AS t130 ON t111.st = t130.gt AND t111.sl = t130.gl AND t111.s = t130.gss
+    ) AS t131
+    WHERE t131.pay > DATE '2026-12-21'
+  ) AS t132
+  JOIN (
+    SELECT t133.gkey AS pd_k, t133.df AS pd
+    FROM __let6 AS t133
+  ) AS t134 ON t132.pd_key = t134.pd_k
+  UNION ALL
+  SELECT t154."trade" AS trade, CASE WHEN 1.0E0 + CASE WHEN (CAST(CAST(date_diff('day', t154."fv", t154.mat) AS DOUBLE) AS DOUBLE) / 360.0E0) = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(CASE WHEN t154.qm = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(t154.qv AS DOUBLE) / CAST(t154.qm AS DOUBLE)) END - 1.0E0 AS DOUBLE) / CAST((CAST(CAST(date_diff('day', t154."fv", t154.mat) AS DOUBLE) AS DOUBLE) / 360.0E0) AS DOUBLE)) END * (CAST(CAST(date_diff('day', t154."fv", t154.mat) AS DOUBLE) AS DOUBLE) / 360.0E0) = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(t154."notional" * CAST(t154."dir" AS DOUBLE) * (CASE WHEN (CAST(CAST(date_diff('day', t154."fv", t154.mat) AS DOUBLE) AS DOUBLE) / 360.0E0) = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(CASE WHEN t154.qm = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(t154.qv AS DOUBLE) / CAST(t154.qm AS DOUBLE)) END - 1.0E0 AS DOUBLE) / CAST((CAST(CAST(date_diff('day', t154."fv", t154.mat) AS DOUBLE) AS DOUBLE) / 360.0E0) AS DOUBLE)) END - t154."k") * (CAST(CAST(date_diff('day', t154."fv", t154.mat) AS DOUBLE) AS DOUBLE) / 360.0E0) AS DOUBLE) / CAST(1.0E0 + CASE WHEN (CAST(CAST(date_diff('day', t154."fv", t154.mat) AS DOUBLE) AS DOUBLE) / 360.0E0) = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(CASE WHEN t154.qm = 0 THEN error(chr(31) || ('LG#1') || chr(31)) ELSE (CAST(t154.qv AS DOUBLE) / CAST(t154.qm AS DOUBLE)) END - 1.0E0 AS DOUBLE) / CAST((CAST(CAST(date_diff('day', t154."fv", t154.mat) AS DOUBLE) AS DOUBLE) / 360.0E0) AS DOUBLE)) END * (CAST(CAST(date_diff('day', t154."fv", t154.mat) AS DOUBLE) AS DOUBLE) / 360.0E0) AS DOUBLE)) END * t156.qd AS pv
+  FROM (
+    SELECT *, t151.dcid * 100000 + date_diff('day', DATE '2026-12-21', t151."fv") AS qd_key
+    FROM (
+      SELECT *, t148.pcid * 100000 + date_diff('day', DATE '2026-12-21', t148.mat) AS qm_key
+      FROM (
+        SELECT *, CASE WHEN t145.ibdc = 'F' THEN t147.fz_fol WHEN t145.ibdc = 'P' THEN t147.fz_pre ELSE t147.fz_mf END AS mat, t145.pcid * 100000 + date_diff('day', DATE '2026-12-21', t145."fv") AS qv_key
+        FROM (
+          SELECT *, t142.ici * 100000 + date_diff('day', DATE '2026-12-01', t142."fm") AS fz_key
+          FROM (
+            SELECT *, 'EUR' AS ccy
+            FROM fras AS t135
+            JOIN (
+              SELECT t136."idx" AS ix, t136."tenor" AS tenor, t138.ici AS ici, t136."ibdc" AS ibdc, t136."ieom" AS ieom, t140.pcid AS pcid
+              FROM indices AS t136
+              JOIN (
+                SELECT t137."cal" AS ixc, t137."ci" AS ici
+                FROM cals AS t137
+              ) AS t138 ON t136."icl" = t138.ixc
+              JOIN (
+                SELECT t139."curve" AS ixp, t139."cid" AS pcid
+                FROM curves AS t139
+              ) AS t140 ON t136."pcurve" = t140.ixp
+            ) AS t141 ON t135."fidx" = t141.ix
+          ) AS t142
+          JOIN (
+            SELECT t143."curve" AS dcn, t143."cid" AS dcid
+            FROM curves AS t143
+          ) AS t144 ON t144.dcn = CASE WHEN t142.ccy = 'EUR' THEN 'EUR_D' ELSE 'USD_D' END
+        ) AS t145
+        JOIN (
+          SELECT t146.akey AS fz_k, t146.fol AS fz_fol, t146.pre AS fz_pre, t146.mf AS fz_mf
+          FROM __let2 AS t146
+        ) AS t147 ON t145.fz_key = t147.fz_k
+      ) AS t148
+      JOIN (
+        SELECT t149.gkey AS qv_k, t149.df AS qv
+        FROM __let6 AS t149
+      ) AS t150 ON t148.qv_key = t150.qv_k
+    ) AS t151
+    JOIN (
+      SELECT t152.gkey AS qm_k, t152.df AS qm
+      FROM __let6 AS t152
+    ) AS t153 ON t151.qm_key = t153.qm_k
+  ) AS t154
+  JOIN (
+    SELECT t155.gkey AS qd_k, t155.df AS qd
+    FROM __let6 AS t155
+  ) AS t156 ON t154.qd_key = t156.qd_k
+  UNION ALL
+  SELECT t163."trade" AS trade, t163."notional" * ((1.0E0 + t163."k" * (CAST(CAST(date_diff('day', t163."ds", t163."de") AS DOUBLE) AS DOUBLE) / 360.0E0)) * t165.qe) - t163."notional" * t163.qs AS pv
+  FROM (
+    SELECT *, t160.dcid * 100000 + date_diff('day', DATE '2026-12-21', t160."de") AS qe_key
+    FROM (
+      SELECT *, t159.dcid * 100000 + date_diff('day', DATE '2026-12-21', t157."ds") AS qs_key
+      FROM deposits AS t157
+      JOIN (
+        SELECT t158."curve" AS dcn, t158."cid" AS dcid
+        FROM curves AS t158
+      ) AS t159 ON t159.dcn = CASE WHEN t157."ccy" = 'EUR' THEN 'EUR_D' ELSE 'USD_D' END
+    ) AS t160
+    JOIN (
+      SELECT t161.gkey AS qs_k, t161.df AS qs
+      FROM __let6 AS t161
+    ) AS t162 ON t160.qs_key = t162.qs_k
+  ) AS t163
+  JOIN (
+    SELECT t164.gkey AS qe_k, t164.df AS qe
+    FROM __let6 AS t164
+  ) AS t165 ON t163.qe_key = t165.qe_k
+) AS t166
+GROUP BY t166.trade
+ORDER BY t166.trade NULLS LAST
+SQL_END
+
+Test run finished after 3909 ms
+[         3 containers found      ]
+[         0 containers skipped    ]
+[         3 containers started    ]
+[         0 containers aborted    ]
+[         3 containers successful ]
+[         0 containers failed     ]
+[         1 tests found           ]
+[         0 tests skipped         ]
+[         1 tests started         ]
+[         0 tests aborted         ]
+[         1 tests successful      ]
+[         0 tests failed          ]
+
+
+[bazel] selected 1 tests (a parameterized/dynamic container counts once)
+[bazel] heap: live peak 15 MB (in use after a full collection, 0 asked for to measure it), peak 131 MB before a collection, of 4096 MB
+[3 / 4] 1 / 1 tests; Testing //core:pricing_spike_lr_test; 4s linux-sandbox
+INFO: Found 1 test target...
+Target //core:pricing_spike_lr_test up-to-date:
+  bazel-bin/core/pricing_spike_lr_test
+  bazel-bin/core/pricing_spike_lr_test.jar
+INFO: Elapsed time: 5.279s, Critical Path: 4.96s
+INFO: 4 processes: 2 internal, 1 linux-sandbox, 1 worker.
+INFO: Build completed successfully, 4 total actions
+//core:pricing_spike_lr_test                                             PASSED in 4.4s
+
+Executed 1 out of 1 test: 1 test passes.
+There were tests whose specified size is too big. Use the --test_verbose_timeout_warnings command line option to see which ones these are.
+EXIT 0

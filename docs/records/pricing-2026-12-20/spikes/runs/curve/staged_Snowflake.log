@@ -1,0 +1,155 @@
+INFO: Invocation ID: fd242f32-9aa8-4b76-929d-ed2be6bb4697
+Computing main repo mapping: 
+WARNING: Streamed test output requested. All tests will be run without sharding, one at a time
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //core:pricing_spike_curve_test (0 packages loaded, 0 targets configured)
+Analyzing: target //core:pricing_spike_curve_test (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //core:pricing_spike_curve_test (0 packages loaded, 23 targets configured).
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=46637 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+[152 / 153] Testing //core:pricing_spike_curve_test; 1s linux-sandbox
+SPIKE CURVE Snowflake: bootstrap SQL 79225 chars; quote deltas SQL 90251 chars
+Dec 21, 2026 4:02:45 PM net.snowflake.client.internal.core.NoOpFileCacheManager <init>
+WARNING: Cache is not available. Caching will be disabled. Set the HOME, SF_TEMPORARY_CREDENTIAL_CACHE_DIR, or net.snowflake.jdbc.temporaryCredentialCacheDir to enable caching.
+Dec 21, 2026 4:02:45 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 4:02:45 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 4:02:45 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 4:02:45 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 4:02:45 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 4:02:45 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 4:02:45 PM net.snowflake.client.internal.jdbc.RestRequest handleNonRetryableHttpCode
+SEVERE: Error executing request: GET http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com HTTP/1.1
+Dec 21, 2026 4:02:45 PM net.snowflake.client.internal.jdbc.SnowflakeUtil logResponseDetails
+SEVERE: Response status line reason: Forbidden
+Dec 21, 2026 4:02:45 PM net.snowflake.client.internal.jdbc.RestRequest handleNonRetryableHttpCode
+SEVERE: Error executing request: PUT http://169.254.169.254/latest/api/token HTTP/1.1
+Dec 21, 2026 4:02:45 PM net.snowflake.client.internal.jdbc.RestRequest handleNonRetryableHttpCode
+SEVERE: Error executing request: GET http://169.254.169.254/metadata/instance?api-version=2021-02-01 HTTP/1.1
+Dec 21, 2026 4:02:45 PM net.snowflake.client.internal.jdbc.SnowflakeUtil logResponseDetails
+SEVERE: Response status line reason: Forbidden
+Dec 21, 2026 4:02:45 PM net.snowflake.client.internal.jdbc.SnowflakeUtil logResponseDetails
+SEVERE: Response status line reason: Forbidden
+Dec 21, 2026 4:02:45 PM net.snowflake.client.internal.jdbc.SnowflakeUtil logResponseDetails
+SEVERE: Response content: Destination IP is in a private/reserved range
+Dec 21, 2026 4:02:45 PM net.snowflake.client.internal.jdbc.SnowflakeUtil logResponseDetails
+SEVERE: Response content: Destination IP is in a private/reserved range
+Dec 21, 2026 4:02:45 PM net.snowflake.client.internal.jdbc.SnowflakeUtil logResponseDetails
+SEVERE: Response content: Destination IP is in a private/reserved range
+Dec 21, 2026 4:02:45 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Error response: HTTP Response code: 403, request: PUT http://169.254.169.254/latest/api/token HTTP/1.1
+Dec 21, 2026 4:02:45 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Error response: HTTP Response code: 403, request: GET http://169.254.169.254/metadata/instance?api-version=2021-02-01 HTTP/1.1
+Dec 21, 2026 4:02:45 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Error response: HTTP Response code: 403, request: GET http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com HTTP/1.1
+Dec 21, 2026 4:02:45 PM net.snowflake.client.internal.jdbc.RestRequest handleNonRetryableHttpCode
+SEVERE: Error executing request: GET http://169.254.169.254/latest/dynamic/instance-identity/document HTTP/1.1
+Dec 21, 2026 4:02:45 PM net.snowflake.client.internal.jdbc.SnowflakeUtil logResponseDetails
+SEVERE: Response status line reason: Forbidden
+Dec 21, 2026 4:02:45 PM net.snowflake.client.internal.jdbc.SnowflakeUtil logResponseDetails
+SEVERE: Response content: Destination IP is in a private/reserved range
+Dec 21, 2026 4:02:45 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Error response: HTTP Response code: 403, request: GET http://169.254.169.254/latest/dynamic/instance-identity/document HTTP/1.1
+Dec 21, 2026 4:02:46 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,029 ms, timeout: 1,000 ms
+Dec 21, 2026 4:02:46 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,030 ms, timeout: 1,000 ms
+Dec 21, 2026 4:02:46 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/email HTTP/1.1
+Dec 21, 2026 4:02:46 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.UnknownHostException: metadata.google.internal, request: GET http://metadata.google.internal HTTP/1.1
+Dec 21, 2026 4:02:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 4:02:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 4:02:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 4:02:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 4:02:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 4:02:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 4:02:46 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,036 ms, timeout: 1,000 ms
+Dec 21, 2026 4:02:46 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketException: IPv6 protocol family unavailable, request: PUT http://[fd00:ec2::254]/latest/api/token HTTP/1.1
+Dec 21, 2026 4:02:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 4:02:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 4:02:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 4:02:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 4:02:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 4:02:46 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 4:02:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 4:02:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 4:02:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 4:02:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 4:02:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: I/O exception (java.net.SocketException) caught when processing request to {}->http://[fd00:ec2::254]:80: IPv6 protocol family unavailable
+Dec 21, 2026 4:02:47 PM net.snowflake.client.jdbc.internal.apache.http.impl.execchain.RetryExec execute
+INFO: Retrying request to {}->http://[fd00:ec2::254]:80
+Dec 21, 2026 4:02:47 PM net.snowflake.client.internal.jdbc.RestRequest handleElapsedTimeoutExceeded
+SEVERE: Stop retrying since elapsed time due to network issues has reached timeout. Elapsed: 1,004 ms, timeout: 1,000 ms
+Dec 21, 2026 4:02:47 PM net.snowflake.client.internal.jdbc.RestRequest executeWithRetries
+SEVERE:  - Returning null response. Cause: java.net.SocketException: IPv6 protocol family unavailable, request: GET http://[fd00:ec2::254]/latest/dynamic/instance-identity/document HTTP/1.1
+SPIKE CURVE Snowflake: tables made and loaded in 21819 ms
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by net.snowflake.client.jdbc.internal.apache.arrow.memory.util.MemoryUtil (file:/root/.cache/bazel/_bazel_root/e8817d619d2dbe75028d8b0114f08e2c/external/+product_jars+snowflake_jdbc/jar/snowflake-jdbc-4.4.0.jar)
+WARNING: Please consider reporting this to the maintainers of class net.snowflake.client.jdbc.internal.apache.arrow.memory.util.MemoryUtil
+WARNING: sun.misc.Unsafe::arrayBaseOffset will be removed in a future release
+SPIKE CURVE Snowflake bootstrap: 19 lets stored as tables, then the last select; those over 0.5 s: "__let0" 1204 ms; "__let1" 3563 ms; "__let2" 3565 ms; "__let3" 1448 ms; "__let4" 6611 ms; "__let5" 1727 ms; "__let6" 2397 ms; "__let7" 9890 ms; "__let8" 2048 ms; "__let9" 2212 ms; "__let10" 1565 ms; "__let11" 2523 ms; "__let12" 1296 ms; "__let13" 1602 ms; "__let14" 1309 ms; "__let15" 1512 ms; "__let16" 1267 ms; "__let17" 2921 ms; "__let18" 3056 ms;
+SPIKE CURVE Snowflake LINEAR_ZERO, the base quotes: best 55214 ms; 23 knots against QuantLib, worst |z - QuantLib| 3.84e-15; 23 knots in all (23 expected)
+SPIKE CURVE Snowflake NPVs: 8 lets stored as tables, then the last select; those over 0.5 s: "__let0" 1932 ms; "__let1" 882 ms; "__let2" 1119 ms; "__let3" 1501 ms; "__let4" 6239 ms; "__let5" 1405 ms; "__let6" 2086 ms; "__let7" 2269 ms;
+SPIKE CURVE Snowflake LINEAR_ZERO/FLAT_FWD on lite's curves: 32 NPVs in 23389 ms; the book's worst |lite - QuantLib| 1.50e-08 on notionals 1e6-2e7; the 23 curve instruments' worst |NPV| 1.53e-09 on 1e6
+SPIKE CURVE Snowflake quote deltas: 27 lets stored as tables, then the last select; those over 0.5 s: "__let0" 2072 ms; "__let1" 1877 ms; "__let2" 1429 ms; "__let3" 1902 ms; "__let4" 2107 ms; "__let5" 1896 ms; "__let6" 1898 ms; "__let7" 1026 ms; "__let8" 2113 ms; "__let9" 1659 ms; "__let10" 2572 ms; "__let11" 1416 ms; "__let12" 2488 ms; "__let13" 2972 ms; "__let14" 3222 ms; "__let15" 5313 ms; "__let16" 966 ms; "__let17" 2448 ms; "__let18" 1699 ms; "__let19" 992 ms; "__let20" 1027 ms; "__let21" 859 ms; "__let22" 1125 ms; "__let23" 3044 ms; "__let24" 4399 ms; "__let25" 867 ms; "__let26" 3544 ms;
+SPIKE CURVE Snowflake LINEAR_ZERO/FLAT_FWD quote deltas in 59393 ms: 736 quote deltas against QuantLib's bump and rebuild, worst difference 8.6e-12 of the trade's largest (1002|EUR_D|2 lite 91491.70353415662 QuantLib 91491.7035349409); 0 not in QuantLib's
+SPIKE CURVE Snowflake NPVs: 8 lets stored as tables, then the last select; those over 0.5 s: "__let0" 922 ms; "__let1" 2609 ms; "__let2" 1561 ms; "__let3" 2744 ms; "__let4" 4617 ms; "__let5" 1827 ms; "__let6" 1913 ms; "__let7" 2827 ms;
+SPIKE CURVE Snowflake LINEAR_ZERO/FLAT_ZERO on lite's curves: 32 NPVs in 22413 ms; the book's worst |lite - QuantLib| 2.97e-08 on notionals 1e6-2e7; the 23 curve instruments' worst |NPV| 1.53e-09 on 1e6
+SPIKE CURVE Snowflake quote deltas: 27 lets stored as tables, then the last select; those over 0.5 s: "__let0" 2396 ms; "__let1" 1621 ms; "__let2" 1066 ms; "__let3" 1269 ms; "__let4" 2408 ms; "__let5" 945 ms; "__let6" 1150 ms; "__let7" 1283 ms; "__let8" 1518 ms; "__let9" 1559 ms; "__let10" 2396 ms; "__let11" 1848 ms; "__let12" 1032 ms; "__let13" 2401 ms; "__let14" 894 ms; "__let15" 4220 ms; "__let16" 1668 ms; "__let17" 1473 ms; "__let18" 1991 ms; "__let19" 1141 ms; "__let20" 1545 ms; "__let21" 1185 ms; "__let22" 2622 ms; "__let23" 1283 ms; "__let24" 2082 ms; "__let25" 1147 ms; "__let26" 2822 ms;
+SPIKE CURVE Snowflake LINEAR_ZERO/FLAT_ZERO quote deltas in 49086 ms: 736 quote deltas against QuantLib's bump and rebuild, worst difference 8.6e-12 of the trade's largest (1002|EUR_D|2 lite 91491.70353415662 QuantLib 91491.7035349409); 0 not in QuantLib's
+SPIKE CURVE Snowflake bootstrap: 19 lets stored as tables, then the last select; those over 0.5 s: "__let0" 855 ms; "__let1" 966 ms; "__let2" 7316 ms; "__let3" 1622 ms; "__let4" 1364 ms; "__let5" 2410 ms; "__let6" 1959 ms; "__let7" 1225 ms; "__let8" 3967 ms; "__let9" 1468 ms; "__let10" 4731 ms; "__let11" 2232 ms; "__let12" 2352 ms; "__let13" 1350 ms; "__let14" 1313 ms; "__let15" 1526 ms; "__let16" 5982 ms; "__let17" 2946 ms; "__let18" 2958 ms;
+SPIKE CURVE Snowflake LOGLINEAR_DF, the base quotes: best 50013 ms; 23 knots against QuantLib, worst |z - QuantLib| 6.81e-15; 23 knots in all (23 expected)
+SPIKE CURVE Snowflake NPVs: 8 lets stored as tables, then the last select; those over 0.5 s: "__let0" 1009 ms; "__let1" 850 ms; "__let2" 4013 ms; "__let3" 1926 ms; "__let4" 1695 ms; "__let5" 1624 ms; "__let6" 1454 ms; "__let7" 2074 ms;
+SPIKE CURVE Snowflake LOGLINEAR_DF/FLAT_FWD on lite's curves: 32 NPVs in 19591 ms; the book's worst |lite - QuantLib| 4.56e-08 on notionals 1e6-2e7; the 23 curve instruments' worst |NPV| 2.43e-09 on 1e6
+SPIKE CURVE Snowflake quote deltas: 27 lets stored as tables, then the last select; those over 0.5 s: "__let0" 1527 ms; "__let1" 987 ms; "__let2" 1286 ms; "__let3" 1437 ms; "__let4" 6387 ms; "__let5" 1274 ms; "__let6" 1215 ms; "__let7" 1117 ms; "__let8" 1490 ms; "__let9" 1422 ms; "__let10" 1701 ms; "__let11" 1289 ms; "__let12" 1269 ms; "__let13" 1789 ms; "__let14" 1040 ms; "__let15" 9299 ms; "__let16" 1531 ms; "__let17" 1775 ms; "__let18" 1346 ms; "__let19" 1373 ms; "__let20" 1338 ms; "__let21" 954 ms; "__let22" 1895 ms; "__let23" 945 ms; "__let24" 1737 ms; "__let25" 1169 ms; "__let26" 1438 ms;
+SPIKE CURVE Snowflake LOGLINEAR_DF/FLAT_FWD quote deltas in 52257 ms: 736 quote deltas against QuantLib's bump and rebuild, worst difference 1.6e-11 of the trade's largest (1002|EUR_D|1 lite 0.0 QuantLib 1.4794447148839633E-6); 0 not in QuantLib's
+SPIKE CURVE Snowflake NPVs: 8 lets stored as tables, then the last select; those over 0.5 s: "__let0" 1300 ms; "__let1" 1576 ms; "__let2" 1105 ms; "__let3" 1098 ms; "__let4" 1836 ms; "__let5" 987 ms; "__let6" 1191 ms; "__let7" 2949 ms;
+SPIKE CURVE Snowflake LOGLINEAR_DF/FLAT_ZERO on lite's curves: 32 NPVs in 18232 ms; the book's worst |lite - QuantLib| 4.56e-08 on notionals 1e6-2e7; the 23 curve instruments' worst |NPV| 2.43e-09 on 1e6
+SPIKE CURVE Snowflake quote deltas: 27 lets stored as tables, then the last select; those over 0.5 s: "__let0" 1383 ms; "__let1" 972 ms; "__let2" 1248 ms; "__let3" 1635 ms; "__let4" 1969 ms; "__let5" 959 ms; "__let6" 1216 ms; "__let7" 1459 ms; "__let8" 1386 ms; "__let9" 3782 ms; "__let10" 1320 ms; "__let11" 1951 ms; "__let12" 1318 ms; "__let13" 962 ms; "__let14" 1887 ms; "__let15" 8384 ms; "__let16" 1332 ms; "__let17" 1140 ms; "__let18" 877 ms; "__let19" 1162 ms; "__let20" 3647 ms; "__let21" 994 ms; "__let22" 1595 ms; "__let23" 1582 ms; "__let24" 1526 ms; "__let25" 1591 ms; "__let26" 1538 ms;
+SPIKE CURVE Snowflake LOGLINEAR_DF/FLAT_ZERO quote deltas in 51170 ms: 736 quote deltas against QuantLib's bump and rebuild, worst difference 1.6e-11 of the trade's largest (1002|EUR_D|1 lite 0.0 QuantLib 1.4794447148839633E-6); 0 not in QuantLib's
+SPIKE CURVE Snowflake bootstrap: 19 lets stored as tables, then the last select; those over 0.5 s: "__let0" 899 ms; "__let1" 958 ms; "__let2" 1705 ms; "__let3" 1233 ms; "__let4" 1417 ms; "__let5" 2374 ms; "__let6" 1681 ms; "__let7" 1254 ms; "__let8" 2016 ms; "__let9" 1481 ms; "__let10" 1539 ms; "__let11" 1919 ms; "__let12" 824 ms; "__let13" 2001 ms; "__let14" 1222 ms; "__let15" 1564 ms; "__let16" 1858 ms; "__let17" 3091 ms; "__let18" 2510 ms;
+SPIKE CURVE Snowflake LINEAR_ZERO, 1000 quote sets (made in 2155 ms): 32814 ms, 32814.2 us a curve pair; 506 knots against QuantLib, worst |z - QuantLib| 1.24e-14; 23000 knots in all (23000 expected)
+SPIKE CURVE Snowflake bootstrap: 19 lets stored as tables, then the last select; those over 0.5 s: "__let0" 6587 ms; "__let1" 1988 ms; "__let2" 1247 ms; "__let3" 6818 ms; "__let4" 1459 ms; "__let5" 1783 ms; "__let6" 1305 ms; "__let7" 1122 ms; "__let8" 1207 ms; "__let9" 1597 ms; "__let10" 897 ms; "__let11" 1321 ms; "__let12" 844 ms; "__let13" 1371 ms; "__let14" 1046 ms; "__let15" 1640 ms; "__let16" 3120 ms; "__let17" 2329 ms; "__let18" 3017 ms;
+SPIKE CURVE Snowflake LOGLINEAR_DF, 1000 quote sets (made in 2155 ms): 43548 ms, 43548.3 us a curve pair; 506 knots against QuantLib, worst |z - QuantLib| 1.20e-14; 23000 knots in all (23000 expected)
+SPIKE CURVE Snowflake bootstrap: 19 lets stored as tables, then the last select; those over 0.5 s: "__let0" 1538 ms; "__let1" 2326 ms; "__let2" 1463 ms; "__let3" 1230 ms; "__let4" 787 ms; "__let5" 1919 ms; "__let6" 1358 ms; "__let7" 1200 ms; "__let8" 1589 ms; "__let9" 2035 ms; "__let10" 1536 ms; "__let11" 4162 ms; "__let12" 6286 ms; "__let13" 6319 ms; "__let14" 1095 ms; "__let15" 2989 ms; "__let16" 1288 ms; "__let17" 6424 ms; "__let18" 1920 ms;
+SPIKE CURVE Snowflake LINEAR_ZERO, 10000 quote sets (made in 2798 ms): 49853 ms, 4985.3 us a curve pair; 552 knots against QuantLib, worst |z - QuantLib| 1.24e-14; 230000 knots in all (230000 expected)
+
+Bazel caught interrupt signal; cancelling pending invocation.
+
+-- Test timed out at 2026-12-21 16:13:45 GMT --
+Target //core:pricing_spike_curve_test up-to-date:
+  bazel-bin/core/pricing_spike_curve_test
+  bazel-bin/core/pricing_spike_curve_test.jar
+ERROR: build interrupted
+INFO: Elapsed time: 742.651s, Critical Path: 742.33s
+INFO: 2 processes: 2 internal.
+ERROR: Build did NOT complete successfully
+//core:pricing_spike_curve_test                                       NO STATUS
+
+Executed 0 out of 1 test: 1 was skipped.

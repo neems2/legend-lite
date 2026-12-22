@@ -1,0 +1,49 @@
+INFO: Invocation ID: 2ef7c0b5-ab5c-4e3a-ae98-4fa749ae3210
+Computing main repo mapping: 
+WARNING: Streamed test output requested. All tests will be run without sharding, one at a time
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //core:pricing_spike_lr_test (0 packages loaded, 0 targets configured)
+Analyzing: target //core:pricing_spike_lr_test (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //core:pricing_spike_lr_test (0 packages loaded, 23 targets configured).
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=46637 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+[152 / 153] Testing //core:pricing_spike_lr_test; 1s linux-sandbox
+SPIKE SCALE DuckDB one DuckDB, 4 threads: 7 swaps: best 140 ms, 20052.5 us a swap (book made in 9 ms); 9 trades against QuantLib, worst |diff| 8.38e-09
+SPIKE SCALE DuckDB one DuckDB, 4 threads: 12495 swaps: best 413 ms, 33.0 us a swap (book made in 15 ms); 695 trades against QuantLib, worst |diff| 6.15e-08
+SPIKE SCALE DuckDB one DuckDB, 4 threads: 24997 swaps: best 593 ms, 23.7 us a swap (book made in 31 ms); 695 trades against QuantLib, worst |diff| 6.15e-08
+SPIKE SCALE DuckDB one DuckDB, 4 threads: 50001 swaps: best 806 ms, 16.1 us a swap (book made in 48 ms); 702 trades against QuantLib, worst |diff| 6.15e-08
+SPIKE SCALE DuckDB one DuckDB, 4 threads: 100002 swaps: best 1458 ms, 14.6 us a swap (book made in 47 ms); 709 trades against QuantLib, worst |diff| 6.15e-08
+SPIKE SCALE DuckDB 2 DuckDBs at once, 2 threads each: 100002 swaps: wall 1368 ms (each shard 1314, 1335 ms); against one DuckDB: the same 100004 trades, 44371 bit for bit, worst relative difference 1.2e-14; 709 trades against QuantLib, worst |diff| 6.15e-08
+SPIKE SCALE DuckDB 4 DuckDBs at once, 1 threads each: 100002 swaps: wall 1367 ms (each shard 1312, 1252, 1341, 1310 ms); against one DuckDB: the same 100004 trades, 40831 bit for bit, worst relative difference 1.4e-14; 709 trades against QuantLib, worst |diff| 6.15e-08
+
+Test run finished after 16738 ms
+[         3 containers found      ]
+[         0 containers skipped    ]
+[         3 containers started    ]
+[         0 containers aborted    ]
+[         3 containers successful ]
+[         0 containers failed     ]
+[         1 tests found           ]
+[         0 tests skipped         ]
+[         1 tests started         ]
+[         0 tests aborted         ]
+[         1 tests successful      ]
+[         0 tests failed          ]
+
+
+[bazel] selected 1 tests (a parameterized/dynamic container counts once)
+[bazel] heap: live peak 28 MB (in use after a full collection, 0 asked for to measure it), peak 146 MB before a collection, of 4096 MB
+[152 / 153] 1 / 1 tests; Testing //core:pricing_spike_lr_test; 17s linux-sandbox
+INFO: Found 1 test target...
+Target //core:pricing_spike_lr_test up-to-date:
+  bazel-bin/core/pricing_spike_lr_test
+  bazel-bin/core/pricing_spike_lr_test.jar
+INFO: Elapsed time: 18.166s, Critical Path: 17.39s
+INFO: 2 processes: 20 action cache hit, 1 internal, 1 linux-sandbox.
+INFO: Build completed successfully, 2 total actions
+//core:pricing_spike_lr_test                                             PASSED in 17.3s
+
+Executed 1 out of 1 test: 1 test passes.
+There were tests whose specified size is too big. Use the --test_verbose_timeout_warnings command line option to see which ones these are.
+EXIT 0

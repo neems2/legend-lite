@@ -1,0 +1,8 @@
+CREATE TEMPORARY TABLE "__stage0__let0" ENGINE = Memory AS SELECT "t12"."ci" AS "ci", "t12"."k" AS "k", "t12"."d" AS "d", CASE WHEN toInt64(toDayOfWeek("t12"."d")) <= toInt64(5) AND "t13"."hd" IS NULL THEN toInt64(1) ELSE toInt64(0) END AS "biz", toInt64(toYear("t12"."d")) * toInt64(12) + toInt64(toMonth("t12"."d")) AS "ym", "t12"."ci" * toInt64(100000) + "t12"."k" AS "dk", CAST("t12"."ci" * toInt64(100000) + sumOrNull(CASE WHEN toInt64(toDayOfWeek("t12"."d")) <= toInt64(5) AND "t13"."hd" IS NULL THEN toInt64(1) ELSE toInt64(0) END) OVER (PARTITION BY "t12"."ci" ORDER BY "t12"."k" NULLS LAST) AS Nullable(Int128)) AS "bk"
+FROM (
+  SELECT "t9"."cal" AS "cal", "t9"."ci" AS "ci", "t11"."k" AS "k", CAST(CASE WHEN (toInt128(toUnixTimestamp64Micro(toDateTime64(toDate32('2026-12-01'), 6, 'UTC'))) + toInt128("t11"."k") * 86400000000) NOT BETWEEN -2208988800000000 AND 10413791999999999 THEN CAST(toInt64(concat(char(31), replaceAll(toString('LG#1'), '\'', char(29)), char(31), substring(toString(rand(2)), 1, 0))) AS Nullable(DateTime64(6, 'UTC'))) ELSE addDays(toDate32('2026-12-01'), "t11"."k") END AS Nullable(Date32)) AS "d"
+  FROM "cals" AS "t9"
+  ARRAY JOIN arrayMap("__g" -> toInt64("__g"), range(toInt64(0), toInt64(9000))) AS "t11.k"
+) AS "t12"
+LEFT OUTER JOIN "holiday" AS "t13" ON "t12"."cal" = "t13"."hcal" AND "t12"."d" = "t13"."hd"
+SETTINGS join_use_nulls = 1, union_default_mode = 'DISTINCT', cast_keep_nullable = 1, session_timezone = 'UTC', query_plan_merge_expressions = 0, query_plan_filter_push_down = 0, optimize_functions_to_subcolumns = 0, query_plan_use_new_logical_join_step = 0, allow_experimental_correlated_subqueries = 0;

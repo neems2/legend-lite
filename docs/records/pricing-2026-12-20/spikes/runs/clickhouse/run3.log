@@ -1,0 +1,58 @@
+INFO: Invocation ID: 4b76bc49-fdde-4297-abd3-fd06ec44e370
+Computing main repo mapping: 
+WARNING: Streamed test output requested. All tests will be run without sharding, one at a time
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //core:pricing_spike_curve_test (0 packages loaded, 0 targets configured)
+Analyzing: target //core:pricing_spike_curve_test (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //core:pricing_spike_curve_test (0 packages loaded, 0 targets configured).
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=46637 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+[3 / 4] Testing //core:pricing_spike_curve_test; 1s linux-sandbox
+SPIKE CURVE ClickHouse: bootstrap SQL 2893 chars
+SLF4J: No SLF4J providers were found.
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See https://www.slf4j.org/codes.html#noProviders for further details.
+SPIKE CURVE ClickHouse LINEAR_ZERO, the base quotes: best 50118 ms; 23 knots against QuantLib, worst |z - QuantLib| 3.84e-15; 23 knots in all (23 expected)
+SPIKE CURVE ClickHouse LINEAR_ZERO/FLAT_FWD on lite's curves: 32 NPVs in 43201 ms; the book's worst |lite - QuantLib| 4.28e-08 on notionals 1e6-2e7; the 23 curve instruments' worst |NPV| 2.21e-09 on 1e6
+SPIKE CURVE ClickHouse LINEAR_ZERO/FLAT_FWD quote deltas in 43784 ms: 736 quote deltas against QuantLib's bump and rebuild, worst difference 8.6e-12 of the trade's largest (1002|EUR_D|2 lite 91491.70353415662 QuantLib 91491.7035349409); 0 not in QuantLib's
+SPIKE CURVE ClickHouse LINEAR_ZERO/FLAT_ZERO on lite's curves: 32 NPVs in 44513 ms; the book's worst |lite - QuantLib| 3.17e-08 on notionals 1e6-2e7; the 23 curve instruments' worst |NPV| 2.21e-09 on 1e6
+SPIKE CURVE ClickHouse LINEAR_ZERO/FLAT_ZERO quote deltas in 47931 ms: 736 quote deltas against QuantLib's bump and rebuild, worst difference 8.6e-12 of the trade's largest (1002|EUR_D|2 lite 91491.70353415662 QuantLib 91491.7035349409); 0 not in QuantLib's
+SPIKE CURVE ClickHouse LOGLINEAR_DF, the base quotes: best 49018 ms; 23 knots against QuantLib, worst |z - QuantLib| 6.81e-15; 23 knots in all (23 expected)
+SPIKE CURVE ClickHouse LOGLINEAR_DF/FLAT_FWD on lite's curves: 32 NPVs in 42088 ms; the book's worst |lite - QuantLib| 1.25e-07 on notionals 1e6-2e7; the 23 curve instruments' worst |NPV| 5.12e-09 on 1e6
+SPIKE CURVE ClickHouse LOGLINEAR_DF/FLAT_FWD quote deltas in 45369 ms: 736 quote deltas against QuantLib's bump and rebuild, worst difference 1.6e-11 of the trade's largest (1002|EUR_D|1 lite 0.0 QuantLib 1.4794447148839633E-6); 0 not in QuantLib's
+SPIKE CURVE ClickHouse LOGLINEAR_DF/FLAT_ZERO on lite's curves: 32 NPVs in 44157 ms; the book's worst |lite - QuantLib| 1.10e-07 on notionals 1e6-2e7; the 23 curve instruments' worst |NPV| 5.12e-09 on 1e6
+SPIKE CURVE ClickHouse LOGLINEAR_DF/FLAT_ZERO quote deltas in 43921 ms: 736 quote deltas against QuantLib's bump and rebuild, worst difference 1.6e-11 of the trade's largest (1002|EUR_D|1 lite 0.0 QuantLib 1.4794447148839633E-6); 0 not in QuantLib's
+SPIKE CURVE ClickHouse LINEAR_ZERO, 1000 quote sets: best 48351 ms, 48350.8 us a curve pair; 506 knots against QuantLib, worst |z - QuantLib| 1.24e-14; 23000 knots in all (23000 expected)
+SPIKE CURVE ClickHouse LOGLINEAR_DF, 1000 quote sets: best 45519 ms, 45519.2 us a curve pair; 506 knots against QuantLib, worst |z - QuantLib| 1.20e-14; 23000 knots in all (23000 expected)
+SPIKE CURVE ClickHouse LINEAR_ZERO, 10000 quote sets: best 47922 ms, 4792.2 us a curve pair; 552 knots against QuantLib, worst |z - QuantLib| 1.24e-14; 230000 knots in all (230000 expected)
+SPIKE CURVE ClickHouse LOGLINEAR_DF, 10000 quote sets: best 47931 ms, 4793.1 us a curve pair; 552 knots against QuantLib, worst |z - QuantLib| 1.20e-14; 230000 knots in all (230000 expected)
+
+Test run finished after 1876341 ms
+[         3 containers found      ]
+[         0 containers skipped    ]
+[         3 containers started    ]
+[         0 containers aborted    ]
+[         3 containers successful ]
+[         0 containers failed     ]
+[         1 tests found           ]
+[         0 tests skipped         ]
+[         1 tests started         ]
+[         0 tests aborted         ]
+[         1 tests successful      ]
+[         0 tests failed          ]
+
+
+[bazel] selected 1 tests (a parameterized/dynamic container counts once)
+[bazel] heap: live peak 36 MB (in use after a full collection, 0 asked for to measure it), peak 510 MB before a collection, of 4096 MB
+[3 / 4] 1 / 1 tests; Testing //core:pricing_spike_curve_test; 1877s linux-sandbox
+INFO: Found 1 test target...
+Target //core:pricing_spike_curve_test up-to-date:
+  bazel-bin/core/pricing_spike_curve_test
+  bazel-bin/core/pricing_spike_curve_test.jar
+INFO: Elapsed time: 1877.991s, Critical Path: 1877.72s
+INFO: 4 processes: 2 internal, 1 linux-sandbox, 1 worker.
+INFO: Build completed successfully, 4 total actions
+//core:pricing_spike_curve_test                                          PASSED in 1877.1s
+
+Executed 1 out of 1 test: 1 test passes.

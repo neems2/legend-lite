@@ -1,0 +1,72 @@
+INFO: Invocation ID: 9a3e150b-9adb-4845-8b7b-e7b617e8219d
+Computing main repo mapping: 
+WARNING: Streamed test output requested. All tests will be run without sharding, one at a time
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //core:pricing_spike_opt_test (1 packages loaded, 0 targets configured)
+Analyzing: target //core:pricing_spike_opt_test (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //core:pricing_spike_opt_test (1 packages loaded, 1223 targets configured).
+[96 / 152] Building core/libsql.jar (31 source files); 0s disk-cache, remote-cache, multiplex-worker ... (4 actions, 3 running)
+[101 / 152] Building core/libsql.jar (31 source files); 1s disk-cache, remote-cache, multiplex-worker ... (4 actions, 3 running)
+[108 / 152] Building core/libbuiltin-class.jar (11 source files); 2s disk-cache, remote-cache, multiplex-worker ... (4 actions, 3 running)
+[109 / 152] Building core/libbuiltin-class.jar (11 source files); 4s disk-cache, remote-cache, multiplex-worker ... (4 actions running)
+[110 / 152] Building core/libsql_dialect.jar (81 source files); 5s disk-cache, remote-cache, multiplex-worker ... (4 actions, 3 running)
+[111 / 152] Building core/libsql_dialect.jar (81 source files); 6s disk-cache, remote-cache, multiplex-worker ... (4 actions running)
+[113 / 152] Building core/libsql_dialect.jar (81 source files); 8s disk-cache, remote-cache, multiplex-worker ... (4 actions, 3 running)
+[115 / 152] Building core/libsql_dialect.jar (81 source files); 9s disk-cache, remote-cache, multiplex-worker ... (4 actions, 3 running)
+[116 / 152] Building core/libsql_dialect.jar (81 source files); 10s disk-cache, remote-cache, multiplex-worker ... (4 actions running)
+[119 / 152] Building core/libsql_dialect.jar (81 source files); 11s disk-cache, remote-cache, multiplex-worker ... (4 actions, 3 running)
+[120 / 152] Building core/libsql_dialect.jar (81 source files); 13s disk-cache, remote-cache, multiplex-worker ... (4 actions running)
+[125 / 152] Building core/libresolver.jar (59 source files); 2s disk-cache, remote-cache, multiplex-worker ... (4 actions running)
+[134 / 152] Building core/libresolver.jar (59 source files); 3s disk-cache, remote-cache, multiplex-worker ... (4 actions, 2 running)
+[138 / 152] Building core/libresolver.jar (59 source files); 5s disk-cache, remote-cache, multiplex-worker ... (4 actions, 3 running)
+[141 / 152] Building core/libplanner.jar (41 source files); 2s disk-cache, remote-cache, multiplex-worker ... (4 actions, 3 running)
+[143 / 152] Building core/libplanner.jar (41 source files); 3s disk-cache, remote-cache, multiplex-worker ... (4 actions running)
+[151 / 152] [Prepa] runfiles for //core:pricing_spike_opt_test
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=46637 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+[152 / 153] Testing //core:pricing_spike_opt_test; 1s disk-cache, remote-cache, linux-sandbox
+SPIKE OPT DuckDB (erf step: none): npv SQL 48375 chars, erf expansions 3, arguments bound in a subquery 0
+SPIKE OPT DuckDB (erf step: none) caplets: 81 of 81 (lite 81) with QuantLib's fixing, end and payment dates; forwards worst |diff| 0.00e+00
+SPIKE OPT DuckDB (erf step: none) swaption 301: annuity lite 45476822.62829037 QuantLib 45476822.6282903600 (diff 7.45e-09); forward lite 0.027546657234007694 QuantLib 0.027546657234008 (diff -2.08e-17)
+SPIKE OPT DuckDB (erf step: none) swaption 302: annuity lite 41539904.109961644 QuantLib 41539904.1099616400 (diff 7.45e-09); forward lite 0.02852685940969351 QuantLib 0.028526859409694 (diff -4.16e-17)
+SPIKE OPT DuckDB (erf step: none) swaption 303: annuity lite 81798154.29579647 QuantLib 81798154.2957964700 (diff 0.00e+00); forward lite 0.02908741479663916 QuantLib 0.029087414796639 (diff 1.39e-17)
+SPIKE OPT DuckDB (erf step: none) swaption 304: annuity lite 18904314.123979487 QuantLib 18904314.1239794870 (diff 0.00e+00); forward lite 0.026525589980058474 QuantLib 0.026525589980058 (diff 2.08e-17)
+SPIKE OPT DuckDB (erf step: none) swaption 305: annuity lite 86979942.87575845 QuantLib 86979942.8757584100 (diff 4.47e-08); forward lite 0.027793357489423385 QuantLib 0.027793357489423 (diff -2.78e-17)
+SPIKE OPT DuckDB (erf step: none) LINEAR_ZERO/FLAT_FWD: 14 options, best 316.5 ms, worst |lite - QuantLib| 1.16e-09 (relative 5.9e-15); 101:-2.9e-11 102:-5.1e-10 103:-9.3e-10 104:1.2e-09 105:-7.3e-12 201:5.8e-11 202:0.0e+00 203:4.7e-10 204:0.0e+00 301:-5.2e-10 302:6.7e-10 303:5.8e-10 304:-1.5e-10 305:-1.1e-09
+SPIKE OPT DuckDB (erf step: none) LINEAR_ZERO/FLAT_ZERO: 14 options, best 318.7 ms, worst |lite - QuantLib| 1.16e-09 (relative 5.9e-15); 101:-2.9e-11 102:-5.1e-10 103:-9.3e-10 104:1.2e-09 105:-7.3e-12 201:5.8e-11 202:0.0e+00 203:4.7e-10 204:0.0e+00 301:-5.2e-10 302:6.7e-10 303:5.8e-10 304:-1.5e-10 305:-1.1e-09
+SPIKE OPT DuckDB (erf step: none) LOGLINEAR_DF/FLAT_FWD: 14 options, best 322.1 ms, worst |lite - QuantLib| 2.91e-09 (relative 4.1e-14); 101:-2.9e-11 102:-5.1e-10 103:-9.3e-10 104:-2.2e-09 105:-7.3e-12 201:1.0e-09 202:-2.0e-10 203:2.8e-09 204:-1.7e-09 301:-2.3e-10 302:2.3e-10 303:-2.9e-09 304:-8.4e-10 305:-8.7e-10
+SPIKE OPT DuckDB (erf step: none) LOGLINEAR_DF/FLAT_ZERO: 14 options, best 326.8 ms, worst |lite - QuantLib| 2.91e-09 (relative 4.1e-14); 101:-2.9e-11 102:-5.1e-10 103:-9.3e-10 104:-2.2e-09 105:-7.3e-12 201:1.0e-09 202:-2.0e-10 203:2.8e-09 204:-1.7e-09 301:-2.3e-10 302:2.3e-10 303:-2.9e-09 304:-8.4e-10 305:-8.7e-10
+SPIKE OPT DuckDB (erf step: none) planned for Snowflake: REFUSED: com.legend.sql.DialectCapability: erf() on a compound expression is not supported on this dialect without scalar binding; compute it in a materialized subquery column first (a bare extend() may be fused by the planner)
+SPIKE OPT DuckDB (erf step: none) planned for Databricks: REFUSED: com.legend.sql.DialectCapability: erf() on a compound expression is not supported on this dialect without scalar binding; compute it in a materialized subquery column first (a bare extend() may be fused by the planner)
+
+Test run finished after 7222 ms
+[         3 containers found      ]
+[         0 containers skipped    ]
+[         3 containers started    ]
+[         0 containers aborted    ]
+[         3 containers successful ]
+[         0 containers failed     ]
+[         1 tests found           ]
+[         0 tests skipped         ]
+[         1 tests started         ]
+[         0 tests aborted         ]
+[         1 tests successful      ]
+[         0 tests failed          ]
+
+
+[bazel] selected 1 tests (a parameterized/dynamic container counts once)
+[bazel] heap: live peak 28 MB (in use after a full collection, 0 asked for to measure it), peak 138 MB before a collection, of 4096 MB
+[152 / 153] 1 / 1 tests; Testing //core:pricing_spike_opt_test; 8s disk-cache, remote-cache, linux-sandbox
+INFO: Found 1 test target...
+Target //core:pricing_spike_opt_test up-to-date:
+  bazel-bin/core/pricing_spike_opt_test
+  bazel-bin/core/pricing_spike_opt_test.jar
+INFO: Elapsed time: 30.727s, Critical Path: 21.84s
+INFO: 58 processes: 41 action cache hit, 6 internal, 24 linux-sandbox, 28 worker.
+INFO: Build completed successfully, 58 total actions
+//core:pricing_spike_opt_test                                            PASSED in 7.9s
+
+Executed 1 out of 1 test: 1 test passes.
+There were tests whose specified size is too big. Use the --test_verbose_timeout_warnings command line option to see which ones these are.
+exit 0

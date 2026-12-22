@@ -1,0 +1,75 @@
+INFO: Invocation ID: 423c4a04-ecbe-4f39-96a5-06f6716b39bd
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //core:pricing_spike_tree_test (1 packages loaded, 0 targets configured)
+Analyzing: target //core:pricing_spike_tree_test (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //core:pricing_spike_tree_test (1 packages loaded, 1188 targets configured).
+[88 / 89] Testing //core:pricing_spike_tree_test; 0s local, disk-cache, remote-cache
+[88 / 89] Testing //core:pricing_spike_tree_test; 11s local, disk-cache, remote-cache
+[88 / 89] Testing //core:pricing_spike_tree_test; 41s local, disk-cache, remote-cache
+[88 / 89] Testing //core:pricing_spike_tree_test; 101s local, disk-cache, remote-cache
+[88 / 89] 1 / 1 tests; Testing //core:pricing_spike_tree_test; 112s local, disk-cache, remote-cache
+INFO: From Testing //core:pricing_spike_tree_test:
+==================== Test output for //core:pricing_spike_tree_test:
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=36507 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+SPIKE Postgres lateral 5 trades x 100 steps: 2884 chars, best 70.3 ms, 5 prices, max rel diff to QuantLib 4.4e-14
+SQL_BEGIN
+SELECT "t6"."trade" AS "trade", "t6"."v" AS "v"
+FROM (
+  WITH RECURSIVE __WALK0 AS (SELECT "t0"."trade" AS "trade", "t0"."k" AS "k", 100 AS "i", "t2"."j" AS "j", greatest("t0"."k" - 100.0::float8 * exp(CAST(CAST(2 * "t2"."j" - 100 AS DOUBLE PRECISION) * (0.3::float8 * sqrt(CAST((CAST(1.0::float8 AS DOUBLE PRECISION) / CAST(100.0::float8 AS DOUBLE PRECISION)) AS DOUBLE PRECISION))) AS DOUBLE PRECISION)), 0.0::float8) AS "v"
+    FROM trades AS "t0"
+    CROSS JOIN LATERAL (
+      SELECT unnest((SELECT ARRAY(SELECT g FROM generate_series(CAST(0 AS BIGINT), CAST(100 + 1 AS BIGINT), CAST(1 AS BIGINT)) AS g WHERE CASE WHEN 1 > 0 THEN g < 100 + 1 ELSE g > 100 + 1 END))) AS "j"
+    ) AS "t2"
+    UNION ALL
+    SELECT "t4"."trade" AS "trade", "t4"."k" AS "k", "t4"."i" - 1 AS "i", "t4"."j" AS "j", greatest("t4"."k" - 100.0::float8 * exp(CAST(CAST(2 * "t4"."j" - ("t4"."i" - 1) AS DOUBLE PRECISION) * (0.3::float8 * sqrt(CAST((CAST(1.0::float8 AS DOUBLE PRECISION) / CAST(100.0::float8 AS DOUBLE PRECISION)) AS DOUBLE PRECISION))) AS DOUBLE PRECISION)), exp(CAST(0.0::float8 - 0.05::float8 * (CAST(1.0::float8 AS DOUBLE PRECISION) / CAST(100.0::float8 AS DOUBLE PRECISION)) AS DOUBLE PRECISION)) * ((0.5::float8 + CASE WHEN 0.3::float8 * sqrt(CAST((CAST(1.0::float8 AS DOUBLE PRECISION) / CAST(100.0::float8 AS DOUBLE PRECISION)) AS DOUBLE PRECISION)) = 0 THEN CAST(CAST(CAST(chr(31) || ('LG#1') || chr(31) AS TIMESTAMPTZ) AS VARCHAR) AS DOUBLE PRECISION) ELSE (CAST(0.5::float8 * ((0.05::float8 - 0.02::float8 - 0.5::float8 * (0.3::float8 * 0.3::float8)) * (CAST(1.0::float8 AS DOUBLE PRECISION) / CAST(100.0::float8 AS DOUBLE PRECISION))) AS DOUBLE PRECISION) / CAST(0.3::float8 * sqrt(CAST((CAST(1.0::float8 AS DOUBLE PRECISION) / CAST(100.0::float8 AS DOUBLE PRECISION)) AS DOUBLE PRECISION)) AS DOUBLE PRECISION)) END) * "t4"."vup" + (1.0::float8 - (0.5::float8 + CASE WHEN 0.3::float8 * sqrt(CAST((CAST(1.0::float8 AS DOUBLE PRECISION) / CAST(100.0::float8 AS DOUBLE PRECISION)) AS DOUBLE PRECISION)) = 0 THEN CAST(CAST(CAST(chr(31) || ('LG#1') || chr(31) AS TIMESTAMPTZ) AS VARCHAR) AS DOUBLE PRECISION) ELSE (CAST(0.5::float8 * ((0.05::float8 - 0.02::float8 - 0.5::float8 * (0.3::float8 * 0.3::float8)) * (CAST(1.0::float8 AS DOUBLE PRECISION) / CAST(100.0::float8 AS DOUBLE PRECISION))) AS DOUBLE PRECISION) / CAST(0.3::float8 * sqrt(CAST((CAST(1.0::float8 AS DOUBLE PRECISION) / CAST(100.0::float8 AS DOUBLE PRECISION)) AS DOUBLE PRECISION)) AS DOUBLE PRECISION)) END)) * "t4"."v")) AS "v"
+    FROM (
+      SELECT *
+      FROM (
+        SELECT "t3".*, LEAD("t3"."v") OVER (PARTITION BY "t3"."trade" ORDER BY "t3"."j" NULLS LAST) AS "vup"
+        FROM __WALK0 AS "t3"
+        WHERE "t3"."i" > 0
+      ) AS "qualify_src"
+      WHERE "qualify_src"."vup" IS NOT NULL
+    ) AS "t4")
+  SELECT *
+  FROM __WALK0 AS "t5"
+) AS "t6"
+WHERE "t6"."i" = 0
+ORDER BY "t6"."trade" NULLS LAST
+SQL_END
+SPIKE Postgres counted 5 trades x 100 steps: 2959 chars, best 26.9 ms, 5 prices, max rel diff to QuantLib 4.4e-14
+SPIKE Postgres counted 100 trades x 1000 steps: 2971 chars, best 54058.4 ms, 100 prices, max rel diff to QuantLib 1.2e-14
+
+Test run finished after 111997 ms
+[         3 containers found      ]
+[         0 containers skipped    ]
+[         3 containers started    ]
+[         0 containers aborted    ]
+[         3 containers successful ]
+[         0 containers failed     ]
+[         1 tests found           ]
+[         0 tests skipped         ]
+[         1 tests started         ]
+[         0 tests aborted         ]
+[         1 tests successful      ]
+[         0 tests failed          ]
+
+
+[bazel] selected 1 tests (a parameterized/dynamic container counts once)
+[bazel] heap: live peak 16 MB (in use after a full collection, 0 asked for to measure it), peak 88 MB before a collection, of 4096 MB
+================================================================================
+INFO: Found 1 test target...
+Target //core:pricing_spike_tree_test up-to-date:
+  bazel-bin/core/pricing_spike_tree_test
+  bazel-bin/core/pricing_spike_tree_test.jar
+INFO: Elapsed time: 114.304s, Critical Path: 113.17s
+INFO: 7 processes: 82 action cache hit, 5 internal, 1 local, 1 worker.
+INFO: Build completed successfully, 7 total actions
+//core:pricing_spike_tree_test                                           PASSED in 112.6s
+
+Executed 1 out of 1 test: 1 test passes.
+There were tests whose specified size is too big. Use the --test_verbose_timeout_warnings command line option to see which ones these are.
+EXIT 0

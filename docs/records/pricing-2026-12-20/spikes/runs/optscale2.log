@@ -1,0 +1,48 @@
+INFO: Invocation ID: 6e679a58-f62d-43ab-9505-8622bd7cd702
+Computing main repo mapping: 
+WARNING: Streamed test output requested. All tests will be run without sharding, one at a time
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //core:pricing_spike_opt_test (0 packages loaded, 0 targets configured)
+Analyzing: target //core:pricing_spike_opt_test (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //core:pricing_spike_opt_test (0 packages loaded, 23 targets configured).
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=46637 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+[152 / 153] Testing //core:pricing_spike_opt_test; 1s disk-cache, remote-cache, linux-sandbox
+SPIKE OPT SCALE DuckDB (erf step: union) one DuckDB, 4 threads: 14 options: best 127 ms, 9053.1 us an option (book made in 30 ms); 14 options against QuantLib, worst |diff| 2.21e-09, worst relative to max(1, |value|) 1.9e-14 at 105 (QuantLib 43628.1627287456)
+SPIKE OPT SCALE DuckDB (erf step: union) one DuckDB, 4 threads: 994 options: best 170 ms, 171.5 us an option (book made in 24 ms); 994 options against QuantLib, worst |diff| 3.78e-09, worst relative to max(1, |value|) 3.3e-10 at 6105 (QuantLib 2.3484644519900213E-4)
+SPIKE OPT SCALE DuckDB (erf step: union) one DuckDB, 4 threads: 9996 options: best 279 ms, 27.9 us an option (book made in 48 ms); 1372 options against QuantLib, worst |diff| 3.61e-09, worst relative to max(1, |value|) 3.3e-10 at 6105 (QuantLib 2.3484644519900213E-4)
+SPIKE OPT SCALE DuckDB (erf step: union) one DuckDB, 4 threads: 100002 options: best 850 ms, 8.5 us an option (book made in 70 ms); 1414 options against QuantLib, worst |diff| 3.61e-09, worst relative to max(1, |value|) 3.3e-10 at 6105 (QuantLib 2.3484644519900213E-4)
+SPIKE OPT SCALE DuckDB (erf step: union) 2 DuckDBs at once, 2 thread(s) each: 100002 options: wall 854 ms (each shard 778, 832 ms); against one DuckDB: the same 100002 trades, 63289 bit for bit, worst relative difference 5.5e-15; 1414 options against QuantLib, worst |diff| 3.61e-09, worst relative to max(1, |value|) 3.3e-10 at 6105 (QuantLib 2.3484644519900213E-4)
+SPIKE OPT SCALE DuckDB (erf step: union) 4 DuckDBs at once, 1 thread(s) each: 100002 options: wall 1120 ms (each shard 1076, 1070, 785, 1082 ms); against one DuckDB: the same 100002 trades, 57545 bit for bit, worst relative difference 7.9e-15; 1414 options against QuantLib, worst |diff| 3.61e-09, worst relative to max(1, |value|) 3.3e-10 at 6105 (QuantLib 2.3484644519900213E-4)
+SPIKE OPT SCALE DuckDB (erf step: union) 8 DuckDBs at once, 1 thread(s) each: 100002 options: wall 1277 ms (each shard 1180, 1222, 1171, 1036, 954, 1044, 1031, 1131 ms); against one DuckDB: the same 100002 trades, 57528 bit for bit, worst relative difference 7.9e-15; 1414 options against QuantLib, worst |diff| 3.61e-09, worst relative to max(1, |value|) 3.3e-10 at 6105 (QuantLib 2.3484644519900213E-4)
+
+Test run finished after 15160 ms
+[         3 containers found      ]
+[         0 containers skipped    ]
+[         3 containers started    ]
+[         0 containers aborted    ]
+[         3 containers successful ]
+[         0 containers failed     ]
+[         1 tests found           ]
+[         0 tests skipped         ]
+[         1 tests started         ]
+[         0 tests aborted         ]
+[         1 tests successful      ]
+[         0 tests failed          ]
+
+
+[bazel] selected 1 tests (a parameterized/dynamic container counts once)
+[bazel] heap: live peak 28 MB (in use after a full collection, 0 asked for to measure it), peak 202 MB before a collection, of 4096 MB
+[152 / 153] 1 / 1 tests; Testing //core:pricing_spike_opt_test; 15s disk-cache, remote-cache, linux-sandbox
+INFO: Found 1 test target...
+Target //core:pricing_spike_opt_test up-to-date:
+  bazel-bin/core/pricing_spike_opt_test
+  bazel-bin/core/pricing_spike_opt_test.jar
+INFO: Elapsed time: 16.377s, Critical Path: 15.99s
+INFO: 2 processes: 20 action cache hit, 1 internal, 1 linux-sandbox.
+INFO: Build completed successfully, 2 total actions
+//core:pricing_spike_opt_test                                            PASSED in 15.7s
+
+Executed 1 out of 1 test: 1 test passes.
+There were tests whose specified size is too big. Use the --test_verbose_timeout_warnings command line option to see which ones these are.
