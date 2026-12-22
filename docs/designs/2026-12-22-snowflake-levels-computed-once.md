@@ -1,8 +1,7 @@
 # On Snowflake, two kinds of level are kept apart (2026-12-22)
 
-**Signed off:** the first form, by the user, 2026-12-22: "Yes do snowflake". **This page replaces it and waits for the
-user's word.** The first form made some joins read a whole table. The user asked why, and then: "Yes do both" (to
-"Shall I hold #429 and rework where the walls go, designed together with the join fix?").
+**Signed off:** the user, 2026-12-22: "And do all the expert snowflake work here" (to "... and build the Snowflake
+change here as its page describes?"). It replaces a first form of the same day, which made some joins read a whole table.
 
 ## The problem
 
@@ -27,8 +26,13 @@ Snowflake does two things with lite's SQL that make it slow, and DuckDB does nei
 columns and unpivots the constant alone: each row once, every other column as it is.
 
 ```sql
-FROM (SELECT 1 AS "__d", <the columns that are read> FROM ...) UNPIVOT ("__o" FOR "__c" IN ("__d")) AS "t1"
+FROM (
+  SELECT 1 AS "__d", <the columns that are read> FROM ...
+) UNPIVOT INCLUDE NULLS ("__o" FOR "__c" IN ("__d")) AS "t1"
 ```
+
+`INCLUDE NULLS` is for an outer join that finds no row of the level: without it Snowflake drops rows it should keep, or
+fails.
 
 **A wall also stops a filter.** Where a join matches few rows, Snowflake reads only those rows of a large table. Through
 a wall it reads them all: 60 million in place of 109, and 28 s in place of 0.5 s on 6 billion. A filter the program
@@ -36,17 +40,18 @@ writes, a limit and a sort still pass.
 
 **So walls go in two places only:**
 
-1. **Under an inner join whose key is worked out from two or more tables.** What is joined before it becomes one level,
-   with the key as a plain column.
+1. **Under an inner join whose key is worked out from two or more tables,** where no other key of the join comes from
+   one table on each side. What is joined before it becomes one level, with the key as a plain column.
 2. **At a level read so often that writing it out adds 100 nodes or more,** in a statement where that comes to 300 or
-   more. **Not where a join's key passes through it from one table:** that level stays as it is today, so no filter is
-   lost.
+   more. **Not where a join's filter passes through it on its way to a table** (an `IN`'s or an `EXISTS`'s too): that
+   level stays as it is today, so no filter is lost.
 
 Place 1 can lose a filter too, in a statement that has such a key. That costs one full read of a table, against two
 tables multiplied. None of the time series statements has one.
 
 **What changes for a program:** its answers do not. A level kept apart computes each column it holds on every row, so a
-check in it can raise where Snowflake skipped it, as Pure and DuckDB do.
+check in it can raise where Snowflake skipped it because a later join drops the row. Pure raises there. DuckDB does too,
+unless its own join drops the row first.
 
 ## What it gives
 
@@ -83,8 +88,8 @@ Without the exception in place 2 the last line would be 23 s: five of the 61 hav
 
 - The table above again, with lite writing the SQL, and every answer against DuckDB's.
 - Snowflake's PCT suites and time series tests by `run-cloud`, and random programs with every limit at 1.
-- A focused test for each rule, and for each level that cannot be kept (ordered rows, a correlated subquery, an as-of
-  join's right side).
+- A focused test for each rule, and for each level that cannot be kept (ordered rows, a level inside a correlated
+  subquery, one a lateral subquery reads).
 - Two or more of Snowflake's size pins rise, in a commit that says so. No other database's text changes.
 
 ## Tier and landing

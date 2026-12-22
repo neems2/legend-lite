@@ -69,9 +69,9 @@ public sealed interface SqlSource {
     }
 
     /**
-     * {@code (rows) UNPIVOT (value FOR name IN (column)) AS alias}: {@code rows}, {@code column} read as {@code value}
-     * and that column's name as {@code name}, the other columns beside them. A dialect's own pass writes one, after the
-     * plan's tree is made ({@code LevelsComputedOnce}).
+     * {@code (rows) UNPIVOT INCLUDE NULLS (value FOR name IN (column)) AS alias}: {@code rows}, {@code column} read as
+     * {@code value} and that column's name as {@code name}, the other columns beside them. A dialect's own pass writes
+     * one, after the plan's tree is made ({@code LevelsComputedOnce}).
      */
     record Unpivot(SqlQuery rows, OutputCol column, String value, String name, String alias) implements SqlSource {
 

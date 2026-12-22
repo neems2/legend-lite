@@ -2817,7 +2817,7 @@ channel_a	Snowflake	TypedSelect	8	2787	50200	1	399	0
 channel_a	Snowflake	TypedSlice	7	1914	19164	0	368	0
 channel_a	Snowflake	TypedSort	17	10453	121135	8	1116	0
 channel_a	Snowflake	TypedWrite	1	274	5634	2	0	0
-channel_a	Snowflake	let	240	167093	2153309	139	26462	4
+channel_a	Snowflake	let	240	166995	2153195	139	26462	4
 channel_a	Snowflake	meta::pure::functions::boolean::and_Boolean_1__Boolean_1__Boolean_1_	0	0	5375	0	0	0
 channel_a	Snowflake	meta::pure::functions::boolean::between_Date_$0_1$__Date_$0_1$__Date_$0_1$__Boolean_1_	21	3369	51539	0	0	0
 channel_a	Snowflake	meta::pure::functions::boolean::between_Number_$0_1$__Number_$0_1$__Number_$0_1$__Boolean_1_	26	1702	59671	0	0	0
@@ -3003,7 +3003,7 @@ channel_a	Snowflake	meta::pure::functions::math::minus_Number_MANY__Number_1_	6	
 channel_a	Snowflake	meta::pure::functions::math::mod_Integer_1__Integer_1__Integer_1_	4	166	6456	0	0	0
 channel_a	Snowflake	meta::pure::functions::math::mode_Float_MANY__Float_1_	3	5410	12038	0	2686	0
 channel_a	Snowflake	meta::pure::functions::math::mode_Integer_MANY__Integer_1_	3	5081	11446	0	2571	0
-channel_a	Snowflake	meta::pure::functions::math::mode_Number_MANY__Number_1_	2	7212	42736	4	2714	0
+channel_a	Snowflake	meta::pure::functions::math::mode_Number_MANY__Number_1_	2	7240	42764	4	2714	0
 channel_a	Snowflake	meta::pure::functions::math::percentile_Number_MANY__Float_1__Boolean_1__Boolean_1__Number_$0_1$_	4	7785	38637	6	4692	0
 channel_a	Snowflake	meta::pure::functions::math::percentile_Number_MANY__Float_1__Number_$0_1$_	1	1234	3674	0	477	0
 channel_a	Snowflake	meta::pure::functions::math::pi__Float_1_	1	22	1361	0	0	0

@@ -230,7 +230,7 @@ public class Snowflake extends AnsiSqlRenderer {
      * (SelectLayers), after the explosions as SQLite has them (the user, 2026-11-06: "Enable and run in the warm
      * session that can connect to snowflake" -- rendered here, its answers checked on the account). Then a window
      * of a ROWS frame past Snowflake's 1000 rows as a RANGE frame over its rows' numbers (LongRowsFramesAsRanges).
-     * Last, over the levels as they are written, the ones it would compile over and over (LevelsComputedOnce).
+     * Last, over the levels as they are written, the two kinds it is to compute once (LevelsComputedOnce).
      */
     @Override
     protected List<com.legend.sql.SqlRewriter> passes() {
@@ -245,7 +245,8 @@ public class Snowflake extends AnsiSqlRenderer {
                 new SelectMerge(n -> n.toUpperCase(java.util.Locale.ROOT), SelectMerge.IN_PLACE),
                 new SelectLayers(n -> n.toUpperCase(java.util.Locale.ROOT)),
                 new LongRowsFramesAsRanges("Snowflake", 1000, OVER_NUMBERS),
-                new ConstantKeysAsExpressions(), new RootNumericTypes(), new LevelsComputedOnce());
+                new ConstantKeysAsExpressions(), new RootNumericTypes(),
+                new LevelsComputedOnce(n -> quotedIdentifier(n, '"') ? n : n.toUpperCase(java.util.Locale.ROOT)));
     }
 
     /** The aggregates a window over a RANGE frame of the rows' numbers is written with (LongRowsFramesAsRanges):
@@ -3355,8 +3356,10 @@ public class Snowflake extends AnsiSqlRenderer {
         if (src instanceof SqlSource.Unpivot up) {
             nl(writer.append("("), depth + 1);
             query(writer, up.rows(), depth + 1);
-            return nl(writer, depth).append(") UNPIVOT (" + aliasIdent(up.value()) + " FOR " + aliasIdent(up.name())
-                    + " IN (" + aliasIdent(up.column().name()) + ")) AS ").append(aliasIdent(up.alias()));
+            // without INCLUDE NULLS an outer join that pads these rows fails, or answers wrong
+            return nl(writer, depth).append(") UNPIVOT INCLUDE NULLS (" + aliasIdent(up.value()) + " FOR "
+                    + aliasIdent(up.name()) + " IN (" + aliasIdent(up.column().name()) + ")) AS ")
+                    .append(aliasIdent(up.alias()));
         }
         if (src instanceof SqlSource.Join j && (j.kind() == SqlSource.Join.Kind.LEFT_LATERAL)) {
             throw new DialectCapability("a LEFT JOIN LATERAL of a subquery reached Snowflake (only FLATTEN joins"
