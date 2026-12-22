@@ -349,7 +349,8 @@ public final class NameResolver {
      *  relation::map) is every one of them, the signature picks; a type name
      *  keeps the group's first-match rule. A qualified name is itself. */
     private static List<String> resolveCallCandidates(String name, Scope scope) {
-        if (name == null || name.isEmpty() || name.contains("::") || scope.typeParams().contains(name)) {
+        if (name == null || name.isEmpty() || scope.knownFqns().containsPackaged(name)
+                || scope.typeParams().contains(name)) {
             return resolveNameMulti(name, scope, "call");
         }
         List<String> out = callTierMatches(name, scope);
