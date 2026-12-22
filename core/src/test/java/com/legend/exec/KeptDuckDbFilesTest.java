@@ -223,8 +223,7 @@ class KeptDuckDbFilesTest {
         assertFalse(Files.exists(missing), "a read makes no file (it did when a read opened the file read-write)");
     }
 
-    /** The smallest query DuckDB 2.0.1's {@code projection_pullup} answers wrongly (main's
-     *  {@code DuckRoundTripTest.PULLUP_LOSES_ROWS}): with it off, one row, {@code c}; with it on, none. */
+    /** Answers one row, {@code c}, with {@code projection_pullup} off, and none with it on. */
     private static final String PULLUP_LOSES_ROWS = "WITH n_a(id, p_name) AS (VALUES (1::BIGINT, 'a'), (2, 'b'),"
             + " (3, 'c')), r_t(id, src_id, dst_id) AS (VALUES (10::BIGINT, 1::BIGINT, 2::BIGINT), (11, 2, 3))"
             + " SELECT t16.name FROM (SELECT CASE WHEN t8.id IS NOT NULL THEN concat('E', CAST(t8.id AS VARCHAR))"
@@ -239,10 +238,8 @@ class KeptDuckDbFilesTest {
             + " t14.src_id = t11.id WHERE EXISTS (SELECT * FROM n_a AS t15 WHERE t14.dst_id = t15.id)) AS t16 ON"
             + " (t10.n1 IS NOT DISTINCT FROM t16.n2) WHERE (t10.e1 IS DISTINCT FROM t16.e2)";
 
-    /** Every DuckDB database the ADBC route opens, a kept file's and one in memory, carries DuckDB 2's two fixed
-     *  settings from its opening ({@code DuckDbConnector.FIXED_SETTINGS}, merged from main 2026-12-22): its new files in
-     *  DuckDB 1.5.6's format, and {@code projection_pullup} off, so the query it loses rows of answers whole; and an
-     *  opener that names either is refused by name. */
+    /** Both databases the route opens, a kept file's and one in memory, carry the fixed settings from their opening,
+     *  and an opener that names one is refused. */
     @Test
     void everyDatabaseOpensWithDuckDbTwosFixedSettings() throws Exception {
         Path f = file("settings.duckdb");

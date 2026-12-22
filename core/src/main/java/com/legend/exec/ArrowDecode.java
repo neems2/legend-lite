@@ -763,6 +763,7 @@ final class ArrowDecode {
                 yield new JdbcDecode.Items(items);
             }
             case STRUCT -> {
+                encodedAlone(n);
                 List<Object> attributes = new ArrayList<>(t.children().size());
                 for (int i = 0; i < t.children().size(); i++) {
                     attributes.add(object(n.field(i), row));
@@ -786,13 +787,26 @@ final class ArrowDecode {
     }
 
     private static com.legend.error.NotImplementedException notRead(Node n) {
-        return new com.legend.error.NotImplementedException(n.type() + " cell is not read: cast it in the SQL to a type"
+        return notRead(n.type());
+    }
+
+    /** A cell of {@code type} (its database's name for it, owner first) that lite reads no value of. */
+    static com.legend.error.NotImplementedException notRead(String type) {
+        return new com.legend.error.NotImplementedException(type + " cell is not read: cast it in the SQL to a type"
                 + " the plan reads");
     }
 
     /** Bytes that are some other type's, as the driver names it (a geometry's, a type of the database's own its route
      *  reads no cell of), refused by name: read as a blob they would answer, and answer wrongly. */
     private static void bytesAlone(Node n) {
+        if (n.vector.field().extension() != null) {
+            throw notRead(n);
+        }
+    }
+
+    /** A struct that is another type's encoding, as the driver names it (a VARIANT's metadata and value), refused by
+     *  name: read as its parts it would answer the encoding, not the value. */
+    private static void encodedAlone(Node n) {
         if (n.vector.field().extension() != null) {
             throw notRead(n);
         }
@@ -820,7 +834,11 @@ final class ArrowDecode {
                                 object(n, row))).toString();
                     }
                 }
-                case LIST, FIXED_LIST, STRUCT, MAP, UNION -> throw notText(n);
+                case STRUCT -> {
+                    encodedAlone(n);
+                    throw notText(n);
+                }
+                case LIST, FIXED_LIST, MAP, UNION -> throw notText(n);
                 default -> { }
             }
         }

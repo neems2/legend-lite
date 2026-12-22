@@ -566,10 +566,6 @@ class JdbcDecodeDuckDbTest {
     private static final String NOT_READ = "REFUSED NotImplementedException: DuckDB's %s cell is not read: cast it in"
             + " the SQL to a type the plan reads";
 
-    /** A column DuckDB's ADBC driver gives no Arrow type, refused before a row is read. */
-    private static final String NO_ARROW = "REFUSED DataError: the driver does not describe its answer: a column is of a"
-            + " type it does not give as Arrow (errno 1, and the driver gives no reason)";
-
     /**
      * WHERE THE PRODUCT'S READ DOES NOT ANSWER WHAT DUCKDB'S JDBC DRIVER'S READ ANSWERED, each by name: the column
      * and the way it is declared, and what the product's read answers there. Every one is a refusal by name of what
@@ -603,11 +599,9 @@ class JdbcDecodeDuckDbTest {
             // BIT, the wire table's Boolean, and the cell then refused as none)
             Map.entry("'101'::BIT as Any", "REFUSED NotImplementedException: a raw grid's column 'v' of the database's"
                     + " type BIT: no Pure type is named for it (WireTypes)"),
-            // (2026-12-20, DuckDB read through ADBC: its driver gives a VARIANT column no Arrow type and no reason, so
-            // the statement is refused before its type is known; the product's SQL ends a stored Variant in to_json)
-            Map.entry("1::VARIANT as itself", NO_ARROW), Map.entry("1::VARIANT as Any", NO_ARROW),
-            Map.entry("1::VARIANT as text", NO_ARROW), Map.entry("1::VARIANT as Integer", NO_ARROW),
-            Map.entry("1::VARIANT as Float", NO_ARROW),
+            Map.entry("1::VARIANT as text", NOT_READ.formatted("VARIANT")),
+            Map.entry("1::VARIANT as Integer", NOT_READ.formatted("VARIANT")),
+            Map.entry("1::VARIANT as Float", NOT_READ.formatted("VARIANT")),
             Map.entry("'POINT(0 0)'::GEOMETRY as text", NOT_READ.formatted("GEOMETRY")),
             Map.entry("'POINT(0 0)'::GEOMETRY as Integer", NOT_READ.formatted("GEOMETRY")),
             Map.entry("'POINT(0 0)'::GEOMETRY as Float", NOT_READ.formatted("GEOMETRY")),

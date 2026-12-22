@@ -119,14 +119,10 @@ final class DuckDbConnector implements DatabaseConnector {
     }
 
     /**
-     * The settings every DuckDB database lite opens carries before its opener's, which name none of them: the same two
-     * as the binding's ({@code com.legend.duckdb.DuckDatabase.FIXED_SETTINGS}) and Python's host's
-     * ({@code legend_lite._planned.FIXED_SETTINGS}), ruled by the user on 2026-12-20 (docs/designs/2026-12-20-duckdb-2.md).
-     * A new file is written as DuckDB 1.5.6 wrote one ({@code storage_compatibility_version} {@code v0.10.2}), which a
-     * DuckDB 1 still opens; and DuckDB 2.0.1's {@code projection_pullup} optimizer is off, which loses rows of a query
-     * lite writes (the Cypher lanes'). DuckDB's ADBC driver hands each database option but its {@code path} to
-     * {@code duckdb_set_config}, as the binding sets them, so both are the database's from its opening (merged from
-     * {@code main} into the ADBC route, 2026-12-22).
+     * Every DuckDB database lite opens carries these, as the binding's and Python's do
+     * (docs/designs/2026-12-20-duckdb-2.md): new files a DuckDB 1 still opens, and {@code projection_pullup} off, which
+     * loses rows of a query lite writes. DuckDB's ADBC driver hands each option but {@code path} to
+     * {@code duckdb_set_config}.
      */
     static final java.util.Map<String, String> FIXED_SETTINGS = java.util.Map.of(
             "storage_compatibility_version", "v0.10.2",

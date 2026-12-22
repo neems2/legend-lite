@@ -10,6 +10,7 @@ import com.legend.adbc.ArrowChunk;
 import com.legend.adbc.ArrowField;
 import com.legend.adbc.ArrowVector;
 import com.legend.adbc.ArrowVector.Interval;
+import com.legend.sql.SqlType;
 
 import java.math.BigInteger;
 import java.time.LocalTime;
@@ -107,7 +108,8 @@ final class DuckDbRoute implements AdbcRoute {
             case FIXED_BINARY -> "UUID";
             case DATE -> "DATE";
             case TIME -> f.unit() == ArrowField.Unit.NANOSECOND ? "TIME_NS" : "TIME";
-            case TIMESTAMP -> f.zone() != null ? "TIMESTAMP WITH TIME ZONE"
+            case TIMESTAMP -> zonedNanos(f) ? "TIMESTAMPTZ_NS"
+                    : f.zone() != null ? "TIMESTAMP WITH TIME ZONE"
                     : switch (java.util.Objects.requireNonNull(f.unit())) {
                         case SECOND -> "TIMESTAMP_S";
                         case MILLISECOND -> "TIMESTAMP_MS";
@@ -117,13 +119,15 @@ final class DuckDbRoute implements AdbcRoute {
             case INTERVAL_MONTHS_DAYS_NANOS -> "INTERVAL";
             case LIST -> typeName(parts.get(0)) + "[]";
             case FIXED_LIST -> typeName(parts.get(0)) + "[" + f.width() + "]";
-            case STRUCT -> "STRUCT(" + String.join(", ", parts.stream()
+            case STRUCT -> VARIANT.equals(f.extension()) ? "VARIANT" : "STRUCT(" + String.join(", ", parts.stream()
                     .map(p -> quoted(p.name()) + " " + typeName(p)).toList()) + ")";
             case MAP -> "MAP(" + typeName(parts.get(0).children().get(0)) + ", "
                     + typeName(parts.get(0).children().get(1)) + ")";
             case UNION -> "UNION";
+            // a column of nulls alone: DuckDB quotes the name, a keyword
+            case NULL -> "\"NULL\"";
             // none DuckDB answers today: named as Arrow names it, for the refusal of its cells
-            case NULL, DATE_MILLIS, DURATION, INTERVAL_MONTHS, INTERVAL_DAYS_MILLIS, OTHER ->
+            case DATE_MILLIS, DURATION, INTERVAL_MONTHS, INTERVAL_DAYS_MILLIS, OTHER ->
                     "column of Arrow type '" + f.format() + "'";
         };
     }
@@ -138,10 +142,31 @@ final class DuckDbRoute implements AdbcRoute {
         return name.matches("[a-z_][a-z0-9_]*") ? name : "\"" + name.replace("\"", "\"\"") + "\"";
     }
 
+    /** The Arrow extension DuckDB's driver gives a VARIANT: its metadata and value, encoded. */
+    private static final String VARIANT = "arrow.parquet.variant";
+
+    /** A zoned date-time in nanoseconds, DuckDB's TIMESTAMPTZ_NS: lite reads none, as its catalog takes none. */
+    private static boolean zonedNanos(ArrowField f) {
+        return f.kind() == ArrowField.Kind.TIMESTAMP && f.zone() != null && f.unit() == ArrowField.Unit.NANOSECOND;
+    }
+
+    /** {@inheritDoc} None for a TIMESTAMPTZ_NS, so a raw grid refuses its column as it refuses any type lite names no
+     *  Pure type for. */
+    @Override
+    public @com.legend.base.Nullable SqlType sqlType(ArrowField f) {
+        return zonedNanos(f) ? null : AdbcRoute.super.sqlType(f);
+    }
+
     @Override
     public @com.legend.base.Nullable Cell own(ArrowField f) {
         if (f.kind() == ArrowField.Kind.INTERVAL_MONTHS_DAYS_NANOS) {
             return (v, row) -> interval(v.getInterval(row));
+        }
+        if (zonedNanos(f)) {
+            String type = connector().type() + "'s " + typeName(f);
+            return (v, row) -> {
+                throw ArrowDecode.notRead(type);
+            };
         }
         String own = opaque(f);
         if (own == null) {
