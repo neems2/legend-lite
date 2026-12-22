@@ -1,7 +1,8 @@
 # On Snowflake, two kinds of level are kept apart (2026-12-22)
 
 **Signed off:** the user, 2026-12-22: "And do all the expert snowflake work here" (to "... and build the Snowflake
-change here as its page describes?"). It replaces a first form of the same day, which made some joins read a whole table.
+change here as its page describes?"). It replaces a first form of the same day, which made some joins read a whole
+table.
 
 ## The problem
 
@@ -55,25 +56,27 @@ unless its own join drops the row first.
 
 ## What it gives
 
-Compiling and running together, on the Small warehouse. The first eight were written by a script that follows these
-rules, over a book of 63 legs unless it says otherwise.
+Compiling and running together, on the Small warehouse, with lite writing the SQL. The first eight are over a book of 63
+legs unless they say otherwise. Snowflake's compile times vary by half from one run to the next; most of these are the
+best of two or three.
 
 | Statement | Snowflake today | With this | DuckDB |
 |---|---|---|---|
-| Swap prices | not finished at 100 s | 5.9 s | 0.12 s |
-| Swap prices, 100,002 swaps | cancelled at 10 minutes | 16 s | 1.5 s |
-| Swap coupons | not finished at 100 s | 7.4 s | 0.12 s |
-| Swaptions | not finished at 100 s | 4.2 s | 0.12 s |
-| FX options | not finished at 200 s | 4.6 s | 0.18 s |
-| Caplets | 8.0 s | 3.5 s | 0.08 s |
-| 89 scenarios | not finished at 100 s | 7.7 s | 1.3 s |
-| Exact deltas | not finished at 100 s | 10.5 s | 0.26 s |
-| Option book, 1,000,000 options | 41 to 53 s | 2.1 to 2.4 s | |
-| Monte Carlo, European, 1,000,000 paths | 12 to 15 s | 1.2 s | 0.45 s |
-| Monte Carlo, Asian, 1,000,000 paths | 333 s | 19 s | 3.3 s |
-| 61 time series statements, compiling only, together | 48 s | 27 s | |
+| Swap prices | not finished at 100 s | 6.7 s | 0.12 s |
+| Swap prices, 100,002 swaps | cancelled at 10 minutes | 182 s | 1.5 s |
+| Swap coupons | not finished at 100 s | 5.0 s | 0.12 s |
+| Swaptions | not finished at 100 s | 3.3 s | 0.12 s |
+| FX options | not finished at 200 s | 5.2 s | 0.18 s |
+| Caplets | 8.0 s | 2.9 s | 0.08 s |
+| 89 scenarios | not finished at 100 s | 7.1 s | 1.3 s |
+| Exact deltas | not finished at 100 s | 12.4 s | 0.26 s |
+| Option book, 1,000,000 options | 46 s | 2.8 s | |
+| Monte Carlo, European, 1,000,000 paths | 23 s | 1.7 s | 0.45 s |
+| Monte Carlo, Asian, 1,000,000 paths | cancelled at 7 minutes | 21 s | 3.3 s |
+| 61 time series statements, compiling only, together | 55 s | 25 s | |
 
-Without the exception in place 2 the last line would be 23 s: five of the 61 have such a key.
+Most of the 182 s is another fault of lite's on Snowflake: it builds a list again for each of its elements. Its fix is a
+change of its own, after this one. With both, that statement takes 17 s.
 
 ## What it will not do
 
@@ -86,11 +89,15 @@ Without the exception in place 2 the last line would be 23 s: five of the 61 hav
 
 ## The proof
 
-- The table above again, with lite writing the SQL, and every answer against DuckDB's.
-- Snowflake's PCT suites and time series tests by `run-cloud`, and random programs with every limit at 1.
+- Each pricing statement's answer is DuckDB's, on both books, and the million-row ones' and the 61 time series
+  statements' are what they were.
+- With every limit at 1, so that every level that can be kept is: the 169 time series statements that change then (541
+  levels), Snowflake's five PCT suites, and 500 random programs, of which 275 change. No answer differs. Two programs
+  raise where they did not, each for a row that a later join drops, as Pure does.
+- Snowflake's PCT suites and time series tests by `run-cloud`.
 - A focused test for each rule, and for each level that cannot be kept (ordered rows, a level inside a correlated
   subquery, one a lateral subquery reads).
-- Two or more of Snowflake's size pins rise, in a commit that says so. No other database's text changes.
+- One of Snowflake's size pins rises, in a commit that says so. No other database's text changes.
 
 ## Tier and landing
 
