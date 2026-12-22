@@ -14,8 +14,9 @@ public enum CompileKind implements ErrorCode {
     MISSING("Can't find %1$s '%2$s'", Raised.COMPILING),
     /** A profile the text names that the model does not have. */
     MISSING_PROFILE("Can't find the profile '%1$s'", Raised.COMPILING),
-    /** A stereotype or a tag a profile does not define: the member's noun, its name, the profile. */
-    MISSING_PROFILE_MEMBER("Can't find %1$s '%2$s' in profile '%3$s'", Raised.COMPILING),
+    /** A stereotype or a tag a profile does not define, a value an enumeration does not: the member's noun, its name,
+     *  its owner's noun, its owner. */
+    MISSING_MEMBER("Can't find %1$s '%2$s' in %3$s '%4$s'", Raised.COMPILING),
     /** A class mapping a union names that its mapping does not have: the set id, the mapping. */
     MISSING_CLASS_MAPPING("Can't find class mapping '%1$s' in mapping '%2$s'", Raised.COMPILING),
     /** A class mapping whose properties read several tables and names none as its main one: the class's name, the
@@ -139,8 +140,6 @@ public enum CompileKind implements ErrorCode {
      *  PropertyValidator). */
     DEFAULT_ON_OPTIONAL("Default values are supported only for mandatory fields, and property '%1$s' is optional.",
             Raised.COMPILING),
-    /** A value an enumeration does not declare: the value, the enumeration's path (legend-pure's EnumValidator). */
-    MISSING_ENUM_VALUE("The enum value '%1$s' can't be found in the enumeration %2$s", Raised.COMPILING),
     /** An enumeration declaring a value twice: the enumeration's path, its duplicated values sorted and joined by
      *  ", " (legend-pure's EnumerationValidator; the BE audit 2's S1, 2026-11-21: legend-engine warns, "Found duplicated
      *  value", which lite said until then). */

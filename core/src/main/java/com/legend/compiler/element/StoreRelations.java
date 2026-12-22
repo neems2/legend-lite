@@ -37,22 +37,33 @@ final class StoreRelations {
         this.functions = functions;
     }
 
-    /** The refusal of the first reference in {@code db}'s joins, filters and views to a relation found more than once in
-     *  the database it is looked up in, or null. {@code functions}: whether a tabular function counts. */
-    static @com.legend.base.Nullable ModelException foundTwice(ModelBuilder model, DatabaseDefinition db,
-            boolean functions) {
-        return new StoreRelations(model, functions).foundTwice(db);
+    /** The refusal of the first reference of {@code db}'s joins and filters to a relation found more than once in the
+     *  database it is looked up in, or null. */
+    static @com.legend.base.Nullable ModelException foundTwice(ModelBuilder model, DatabaseDefinition db) {
+        return new StoreRelations(model, false).foundTwice(db, conditions(db));
     }
 
-    private @com.legend.base.Nullable ModelException foundTwice(DatabaseDefinition db) {
+    /** The references legend-engine alone refuses: a view's, and any to a tabular function ({@code functions}: whether
+     *  the model has one). */
+    static @com.legend.base.Nullable ModelException foundTwiceByLegendEngine(ModelBuilder model, DatabaseDefinition db,
+            boolean functions) {
+        List<RelationalOperation> reads = functions ? conditions(db) : new ArrayList<>();
+        for (var v : db.views()) {
+            v.columnMappings().forEach(c -> reads.add(c.expression()));
+            reads.addAll(v.groupByColumns());
+        }
+        return new StoreRelations(model, functions).foundTwice(db, reads);
+    }
+
+    private static List<RelationalOperation> conditions(DatabaseDefinition db) {
         List<RelationalOperation> ops = new ArrayList<>();
         db.joins().forEach(j -> ops.add(j.operation()));
         db.filters().forEach(f -> ops.add(f.condition()));
         db.multiGrainFilters().forEach(f -> ops.add(f.condition()));
-        for (var v : db.views()) {
-            v.columnMappings().forEach(c -> ops.add(c.expression()));
-            ops.addAll(v.groupByColumns());
-        }
+        return ops;
+    }
+
+    private @com.legend.base.Nullable ModelException foundTwice(DatabaseDefinition db, List<RelationalOperation> ops) {
         // where the database's own closure declares no relation twice, a reference naming no other finds none twice
         boolean ownTwice = (functions || !db.includes().isEmpty())
                 && closure(db.qualifiedName()).values().stream().anyMatch(n -> n > 1);

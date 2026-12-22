@@ -1149,13 +1149,15 @@ final class ModelIntegrity {
         for (com.legend.model.StereotypeApplication st : stereotypes) {
             if (!profile(st.profileName(), model).stereotypes().contains(st.stereotypeName())) {
                 throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL,
-                        com.legend.error.CompileKind.MISSING_PROFILE_MEMBER, List.of("stereotype", st.stereotypeName(), st.profileName()));
+                        com.legend.error.CompileKind.MISSING_MEMBER,
+                        List.of("stereotype", st.stereotypeName(), "profile", st.profileName()));
             }
         }
         for (com.legend.model.TaggedValue tv : taggedValues) {
             if (!profile(tv.profileName(), model).tags().contains(tv.tagName())) {
                 throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL,
-                        com.legend.error.CompileKind.MISSING_PROFILE_MEMBER, List.of("tag", tv.tagName(), tv.profileName()));
+                        com.legend.error.CompileKind.MISSING_MEMBER,
+                        List.of("tag", tv.tagName(), "profile", tv.profileName()));
             }
         }
     }
@@ -1682,7 +1684,7 @@ final class ModelIntegrity {
             com.legend.compiler.RelationalArrayRules.check(f.condition(), db.qualifiedName(), model);
         }
         // a view's own errors are its record's (ViewRecord), read by the view's lift before this phase
-        com.legend.error.ModelException twice = StoreRelations.foundTwice(model, db, false);
+        com.legend.error.ModelException twice = StoreRelations.foundTwice(model, db);
         if (twice != null) {
             throw twice;
         }

@@ -129,13 +129,12 @@ final class MappingValidation {
         // the duplicate ids above
         // each value it maps is one of the enumeration's, and each source value that is an enumeration's names one too
         for (com.legend.model.EnumerationMapping em : md.enumerationMappings()) {
-            requireEnumeration(em.enumName(), model, md);
+            com.legend.model.EnumDefinition target = enumeration(em.enumName(), model, md);
             for (com.legend.model.EnumerationMapping.EnumValueMapping value : em.valueMappings()) {
-                requireEnumValue(em.enumName(), value.enumValue(), model, md);
+                requireValue(target, value.enumValue(), md);
                 for (com.legend.model.EnumerationMapping.SourceValue source : value.sourceValues()) {
                     if (source instanceof com.legend.model.EnumerationMapping.SourceValue.EnumRef ref) {
-                        requireEnumeration(ref.enumPath(), model, md);
-                        requireEnumValue(ref.enumPath(), ref.enumValueName(), model, md);
+                        requireValue(enumeration(ref.enumPath(), model, md), ref.enumValueName(), md);
                     }
                 }
             }
@@ -157,22 +156,21 @@ final class MappingValidation {
         return new Findings(invalid, Map.of(), inOrder.isEmpty() ? null : inOrder.get(0), null);
     }
 
-    private static void requireEnumeration(String path, ModelBuilder model, LegacyMappingDefinition md) {
-        if (model.findEnum(path).isEmpty() && !com.legend.builtin.Prelude.enumFqns().contains(path)
-                && com.legend.builtin.Pure.findNativeEnum(path).isEmpty()) {
-            throw new ModelException(LegendCompileException.Phase.MODEL, com.legend.error.CompileKind.MISSING,
-                    List.of("enumeration", path), md.qualifiedName());
-        }
+    private static com.legend.model.EnumDefinition enumeration(String path, ModelBuilder model,
+            LegacyMappingDefinition md) {
+        return model.findEnum(path)
+                .or(() -> com.legend.builtin.Prelude.enumFqns().contains(path)
+                        ? java.util.Optional.of(com.legend.builtin.Prelude.enumOf(path)) : java.util.Optional.empty())
+                .or(() -> com.legend.builtin.Pure.findNativeEnum(path))
+                .orElseThrow(() -> new ModelException(LegendCompileException.Phase.MODEL,
+                        com.legend.error.CompileKind.MISSING, List.of("enumeration", path), md.qualifiedName()));
     }
 
-    /** {@code value} is one of the enumeration's, where this phase reads its values: the prelude's join the index
-     *  after it. */
-    private static void requireEnumValue(String path, String value, ModelBuilder model, LegacyMappingDefinition md) {
-        com.legend.model.EnumDefinition declared = model.findEnum(path)
-                .or(() -> com.legend.builtin.Pure.findNativeEnum(path)).orElse(null);
-        if (declared != null && !declared.values().contains(value)) {
-            throw new ModelException(LegendCompileException.Phase.MODEL,
-                    com.legend.error.CompileKind.MISSING_ENUM_VALUE, List.of(value, path), md.qualifiedName());
+    private static void requireValue(com.legend.model.EnumDefinition enumeration, String value,
+            LegacyMappingDefinition md) {
+        if (!enumeration.values().contains(value)) {
+            throw new ModelException(LegendCompileException.Phase.MODEL, com.legend.error.CompileKind.MISSING_MEMBER,
+                    List.of("enum value", value, "enumeration", enumeration.qualifiedName()), md.qualifiedName());
         }
     }
 

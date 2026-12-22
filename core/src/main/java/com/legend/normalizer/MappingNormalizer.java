@@ -18,7 +18,6 @@ import com.legend.model.ClassDefinition;
 import com.legend.model.CleanSheetMappingDefinition;
 import com.legend.model.ClassMapping;
 import com.legend.model.DatabaseDefinition;
-import com.legend.model.EnumDefinition;
 import com.legend.model.EnumerationMapping;
 import com.legend.model.FilterMapping;
 import com.legend.model.FilterPointer;
@@ -2797,8 +2796,8 @@ public final class MappingNormalizer {
      * refuses the model with the reason, before anything is expanded) and by the decode chain
      * ({@link #translateEnumeratedSource}, which then meets no reason the record let through): the mapping by its
      * id, or for an anonymous reference by the property's declared enumeration (one, never two); every value it
-     * maps declared by the enumeration, each with a source value — in the order the decode chain reads them, the
-     * last value first.
+     * maps with a source value — in the order the decode chain reads them, the last value first. That each is the
+     * enumeration's is the enumeration mapping's own rule ({@link MappingValidation}).
      */
     static EnumDecode enumDecode(String propertyName, @com.legend.base.Nullable String enumMappingId,
             ResolvedMapping md, String ownerClassFqn, ModelBuilder model) {
@@ -2845,19 +2844,8 @@ public final class MappingNormalizer {
                                     + " mapping=" + md.qualifiedName());
         }
         List<EnumerationMapping.EnumValueMapping> values = em.valueMappings();
-        // An entry naming a NON-EXISTENT enum value is a COMPILE error —
-        // the real engine resolves every entry against the enumeration
-        // (HelperMappingBuilder.processEnumMapping); silently skipping it
-        // turned typos into NULL rows in [1] slots (audit).
-        List<String> knownValues = model.findEnum(em.enumName())
-                .map(EnumDefinition::values).orElseGet(MissProbe::miss);
         for (int i = values.size() - 1; i >= 0; i--) {
             EnumerationMapping.EnumValueMapping ev = values.get(i);
-            if (knownValues != null && !knownValues.contains(ev.enumValue())) {
-                return new EnumDecode(null, "EnumerationMapping '" + em.mappingId() + "' maps value '"
-                                + ev.enumValue() + "' which enumeration '"
-                                + em.enumName() + "' does not declare");
-            }
             if (ev.sourceValues().isEmpty()) {
                 return new EnumDecode(null, "EnumerationMapping '" + enumMappingId + "' value '"
                       + ev.enumValue() + "' declares no source values; cannot build "

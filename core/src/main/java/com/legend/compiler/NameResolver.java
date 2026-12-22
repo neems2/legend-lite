@@ -1096,7 +1096,7 @@ public final class NameResolver {
         List<LegacyMappingDefinition.WrittenSet> written = resolveList(md.writtenSets(), (w, sc) -> {
             String className = resolveName(w.className(), sc);
             return className.equals(w.className()) ? w
-                    : new LegacyMappingDefinition.WrittenSet(className, w.setId(), w.root());
+                    : new LegacyMappingDefinition.WrittenSet(className, w.setId(), w.root(), w.unknownOperation());
         }, scope);
         // its tests' queries and object input data name classes and functions as any query does
         LegacyMappingDefinition.MappingTests tests = md.tests().suites().isEmpty() && md.tests().legacy().isEmpty()

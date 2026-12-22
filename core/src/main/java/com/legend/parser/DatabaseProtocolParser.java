@@ -392,10 +392,6 @@ public final class DatabaseProtocolParser implements TokenStreamCursor {
             default -> throw TokenStreamCursor.throwAt(tokens, typeStart,
                     "unsupported column datatype: " + kindWord);
         };
-        if (dialect().refusesLiteExtensions() && (kind.equals("Time") || kind.equals("TimestampNs"))) {
-            // lite's own column types (register S64)
-            throw TokenStreamCursor.throwAt(tokens, typeStart, "Unsupported column data type '" + kindWord + "'");
-        }
         boolean sized = kind.equals("Varchar") || kind.equals("Char")
                 || kind.equals("Binary") || kind.equals("Varbinary");
         boolean precise = kind.equals("Decimal") || kind.equals("Numeric");

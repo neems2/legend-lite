@@ -58,17 +58,16 @@ public final class EngineRules {
                         .findFirst().ifPresent(set -> refused.put(md.qualifiedName(), new ModelException(
                                 LegendCompileException.Phase.MODEL, CompileKind.UNKNOWN_MAPPING_OPERATION,
                                 List.of(set.id(), md.qualifiedName()), md.qualifiedName()))));
-        // a reference, in a database's join, filter or view, to a relation its closure declares more than once, a tabular
-        // function one of them: legend-pure's lookup names no tabular function (StoreRelations)
-        if (model.databases().anyMatch(db -> !db.defaultSchemaFunctions().isEmpty()
-                || db.schemas().stream().anyMatch(s -> !s.tabularFunctions().isEmpty()))) {
-            model.databases().filter(db -> !boot.contains(db.qualifiedName())).forEach(db -> {
-                ModelException twice = StoreRelations.foundTwice(model, db, true);
-                if (twice != null) {
-                    refused.putIfAbsent(db.qualifiedName(), twice);
-                }
-            });
-        }
+        // a reference to a relation the database's closure declares more than once, where legend-pure asks none: in a
+        // view, and to a tabular function
+        boolean functions = model.databases().anyMatch(db -> !db.defaultSchemaFunctions().isEmpty()
+                || db.schemas().stream().anyMatch(s -> !s.tabularFunctions().isEmpty()));
+        model.databases().filter(db -> !boot.contains(db.qualifiedName())).forEach(db -> {
+            ModelException twice = StoreRelations.foundTwiceByLegendEngine(model, db, functions);
+            if (twice != null) {
+                refused.putIfAbsent(db.qualifiedName(), twice);
+            }
+        });
         // a column's stereotypes and tagged values (HelperRelationalBuilder.processDatabaseTable, the first column of
         // a name; legend-pure compiles a column's stereotype nobody declares)
         model.databases().filter(db -> !boot.contains(db.qualifiedName())).forEach(db -> {
