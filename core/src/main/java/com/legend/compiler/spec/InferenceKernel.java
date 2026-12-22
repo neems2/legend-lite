@@ -1220,9 +1220,9 @@ public final class InferenceKernel {
             // router::execute — one execution semantics, two real-pure
             // entry spellings) are interchangeable at the type level; the
             // first wins deterministically. Genuinely different signatures
-            // still throw, and so do two functions of the model's own.
-            boolean allSameShape = winners.stream().filter(w -> !w.isNative()
-                    && !w.qualifiedName().startsWith("meta::")).count() < 2 && winners.stream().allMatch(w ->
+            // still throw, and so do two functions written in Pure.
+            boolean allSameShape = winners.stream().filter(w -> !w.isNative()).count() < 2
+                    && winners.stream().allMatch(w ->
                     w.parameters().equals(winners.get(0).parameters())
                             && w.returnType().equals(
                                     winners.get(0).returnType())

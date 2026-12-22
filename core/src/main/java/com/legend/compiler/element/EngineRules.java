@@ -62,8 +62,9 @@ public final class EngineRules {
         // view, and to a tabular function
         boolean functions = model.databases().anyMatch(db -> !db.defaultSchemaFunctions().isEmpty()
                 || db.schemas().stream().anyMatch(s -> !s.tabularFunctions().isEmpty()));
+        StoreRelations relations = new StoreRelations(model, functions);
         model.databases().filter(db -> !boot.contains(db.qualifiedName())).forEach(db -> {
-            ModelException twice = StoreRelations.foundTwiceByLegendEngine(model, db, functions);
+            ModelException twice = relations.foundTwiceByLegendEngine(db);
             if (twice != null) {
                 refused.putIfAbsent(db.qualifiedName(), twice);
             }

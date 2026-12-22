@@ -217,10 +217,8 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     /** The elements a section carries by kind and name ({@link com.legend.model.GenericSectionElementDefinition}):
      *  each one's kind, by path (a runtime component's binding is one of kind Binding). */
     private final Map<String, String> sectionElementKinds = new java.util.HashMap<>();
-    /** The kinds of {@link #sectionElementKinds} that are stores. */
-    private static final java.util.Set<String> STORE_KINDS = java.util.Set.of("ServiceStore", "Deephaven");
-    /** The elements of an extension's section, whose kind the core does not read. */
-    private final java.util.Set<String> opaqueElements = new java.util.HashSet<>();
+    /** The stores ({@link PackageableElement#isStore}), by path. */
+    private final java.util.Set<String> stores = new java.util.HashSet<>();
     /** The relational mappers ({@code ###QueryPostProcessor}), in registration order: checked by the model's
      *  integrity pass, applied by nothing yet. */
     private final Map<String, com.legend.model.RelationalMapperDefinition>
@@ -391,6 +389,9 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
         // registration order is the accessors' iteration order.
         for (PackageableElement el : fresh) {
             elementOrder.add(intern(el.qualifiedName()));
+            if (el.isStore()) {
+                stores.add(el.qualifiedName());
+            }
             // every element's name takes its slot, whatever its kind, as legend-engine refuses every duplicated
             // element; a function's path is its signature, and a mapping's expansion is named by its surface
             if (!(el instanceof Function) && !(el instanceof MappingDefinition)) {
@@ -482,7 +483,6 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
                                 ge.fields().getOrDefault(com.legend.model.ModelFromProtocol.BINDING_EXCLUDES, "")});
                     }
                 }
-                case com.legend.model.OpaqueElementDefinition oe -> opaqueElements.add(oe.qualifiedName());
                 case FunctionDefinition fd -> appendFunction(fd);
                 case NativeFunctionDefinition nfd -> appendFunction(nfd);
                 default -> { /* phase 2 or phase 3b */ }
@@ -1417,11 +1417,9 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
         return persistences.containsKey(fqn);
     }
 
-    /** Whether {@code fqn} names a store: a database, or a store of another section (an extension's element may be one:
-     *  the core reads its section, not its kind). */
+    /** Whether {@code fqn} names a store, of whatever kind. */
     public boolean isStore(String fqn) {
-        return findDatabase(fqn).isPresent() || STORE_KINDS.contains(sectionElementKinds.getOrDefault(fqn, ""))
-                || opaqueElements.contains(fqn);
+        return stores.contains(fqn);
     }
 
     /** Whether {@code fqn} names a binding ({@code ###ExternalFormat}). */

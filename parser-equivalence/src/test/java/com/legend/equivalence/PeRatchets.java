@@ -197,7 +197,11 @@ public final class PeRatchets {
                     + " access points over the tables each loads or does not; and a deployment on a connection that maps"
                     + " its tables);"
                     + " src/test/java/com/legend/planner/DuckDbIngestPlansTest.java 1 -> 2 (its stores with a"
-                    + " deployment and an access point, read where the ingest landed)");
+                    + " deployment and an access point, read where the ingest landed)",
+            "own_corpus.rejected:src/test/java/com/legend/normalizer/BothUpstreamsRulesByEditionTest.java 0 -> 3, a new"
+                    + " test file (2026-12-22, the rules legend-pure and legend-engine both hold): three pieces of the"
+                    + " models it builds, no model by itself, which the reference parser cannot read; its other pieces"
+                    + " match (36)");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {

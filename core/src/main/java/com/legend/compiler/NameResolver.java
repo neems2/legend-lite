@@ -500,7 +500,7 @@ public final class NameResolver {
                 }
                 yield fields.equals(ge.fields()) ? ge : new com.legend.model.GenericSectionElementDefinition(
                         ge.section(), ge.kind(), ge.qualifiedName(), java.util.Collections.unmodifiableMap(fields),
-                        ge.bodySource());
+                        ge.bodySource(), ge.isStore());
             }
             case com.legend.model.GenericSectionElementDefinition ge -> ge;
             // a relational mapper's pointers name databases, resolved as any store's name is

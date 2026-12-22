@@ -45,6 +45,11 @@ public record DatabaseDefinition(
         List<FilterDefinition> multiGrainFilters,
         List<StoreAnnotation> annotations) implements PackageableElement {
 
+    @Override
+    public boolean isStore() {
+        return true;
+    }
+
     /** A database whose store elements carry no stereotype or tagged value. */
     public DatabaseDefinition(String qualifiedName, List<String> includes, List<SchemaDefinition> schemas,
             List<TableDefinition> tables, List<ViewDefinition> views, List<TableDefinition> tabularFunctions,

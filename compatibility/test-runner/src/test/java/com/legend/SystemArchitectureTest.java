@@ -2363,7 +2363,6 @@ class SystemArchitectureTest {
                     // one cellText call, the TDSNull desugar the edge's -- shrinkage, ratcheted down)
                     java.util.Map.entry("com.legend.compiler.spec.TdsDesugars", 55),
                     java.util.Map.entry("com.legend.compiler.spec.TdsNullForms", 1),
-                    java.util.Map.entry("com.legend.compiler.spec.TypeAnnotations", 1),
                     java.util.Map.entry("com.legend.compiler.spec.Typer", 17),
                     // 2026-11-01 (docs/TS_LIBRARY_DEFINES_THE_LANGUAGE_2026_10_31.md M3): the #TS model's facts -- a word's
                     // overloads and parameters (TsToPure.Overload, Parameter), records of the model's signatures that

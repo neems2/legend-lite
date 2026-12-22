@@ -134,8 +134,9 @@ final class ModelIntegrity {
                 requireAnnotations(va.stereotypes(), va.taggedValues(), model);
             }
         }, wallSink));
+        StoreRelations relations = new StoreRelations(model, false);
         model.databases().filter(fresh).forEach(db -> withElement(db.qualifiedName(),
-                () -> checkDatabase(db, model), wallSink));
+                () -> checkDatabase(db, model, relations), wallSink));
         model.mappingsSoFar().filter(fresh).forEach(md -> withElement(md.qualifiedName(),
                 () -> checkMapping(md, model, classifier, functions), wallSink));
         // a mapping's tests, which lite runs none of (legend-engine's rules of them; legend-pure has no mapping test),
@@ -471,12 +472,12 @@ final class ModelIntegrity {
             switch (cm) {
                 case com.legend.model.ClassMapping.Pure pure -> pure.propertyBindings().forEach(line -> {
                     if (line.localType() != null) {
-                        requireType(com.legend.protocol.TypeExpression.nameRef(line.localType().type()), classifier);
+                        requireType(line.localType().type(), classifier);
                     }
                 });
                 case com.legend.model.ClassMapping.RelationFunction relation -> relation.columns().forEach(line -> {
                     if (line.localType() != null) {
-                        requireType(com.legend.protocol.TypeExpression.nameRef(line.localType().type()), classifier);
+                        requireType(line.localType().type(), classifier);
                     }
                 });
                 case com.legend.model.ClassMapping.Relational relational ->
@@ -493,7 +494,7 @@ final class ModelIntegrity {
             TypeClassifier classifier) {
         for (com.legend.model.PropertyMapping line : lines) {
             if (line instanceof com.legend.model.PropertyMapping.LocalProperty local) {
-                requireType(local.type(), classifier);
+                requireType(typeHead(local.type()), classifier);
             } else if (line instanceof com.legend.model.PropertyMapping.Embedded embedded) {
                 checkLocalPropertyTypes(embedded.propertyMappings(), classifier);
             } else if (line instanceof com.legend.model.PropertyMapping.OtherwiseEmbedded otherwise) {
@@ -502,10 +503,9 @@ final class ModelIntegrity {
         }
     }
 
-    private static void requireType(com.legend.protocol.TypeExpression type, TypeClassifier classifier) {
-        String head = typeHead(type);
-        if (head != null && classifier.findType(head).isEmpty()) {
-            throw modelError(com.legend.error.CompileKind.MISSING, "type", head);
+    private static void requireType(@com.legend.base.Nullable String type, TypeClassifier classifier) {
+        if (type != null && classifier.findType(type).isEmpty()) {
+            throw modelError(com.legend.error.CompileKind.MISSING, "type", type);
         }
     }
 
@@ -1239,17 +1239,13 @@ final class ModelIntegrity {
     private static void checkPackageNames(ModelBuilder model,
             java.util.@com.legend.base.Nullable Map<String, String> wallSink) {
         java.util.Set<String> packages = new java.util.HashSet<>();
-        String last = "";
-        for (String path : (Iterable<String>) model.elementPaths()::iterator) {
+        model.elementPaths().forEach(path -> {
             int cut = path.lastIndexOf("::");
-            // the elements of one package mostly follow each other: each package's text is made once
-            if (cut > 0 && (cut != last.length() || !path.startsWith(last))) {
-                last = path.substring(0, cut);
-                for (String up = last; packages.add(up) && (cut = up.lastIndexOf("::")) > 0;) {
-                    up = up.substring(0, cut);
-                }
+            // a package already met has met its own
+            while (cut > 0 && packages.add(path.substring(0, cut))) {
+                cut = path.lastIndexOf("::", cut - 1);
             }
-        }
+        });
         model.declaredPaths().filter(packages::contains).forEach(path -> withElement(path, () -> {
             String[] named = com.legend.protocol.Protocol.splitFqn(path);
             throw modelError(com.legend.error.CompileKind.PACKAGE_NAME_TAKEN, named[1], named[0]);
@@ -1633,7 +1629,7 @@ final class ModelIntegrity {
      * never false-positived.
      */
     private static void checkDatabase(com.legend.model.DatabaseDefinition db,
-            ModelBuilder model) {
+            ModelBuilder model, StoreRelations relations) {
         for (String include : db.includes()) {
             if (model.findDatabase(include).isEmpty()) {
                 throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL,
@@ -1674,7 +1670,7 @@ final class ModelIntegrity {
             com.legend.compiler.RelationalArrayRules.check(f.condition(), db.qualifiedName(), model);
         }
         // a view's own errors are its record's (ViewRecord), read by the view's lift before this phase
-        com.legend.error.ModelException twice = StoreRelations.foundTwice(model, db);
+        com.legend.error.ModelException twice = relations.foundTwice(db);
         if (twice != null) {
             throw twice;
         }

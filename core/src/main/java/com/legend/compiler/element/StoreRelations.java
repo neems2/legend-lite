@@ -32,27 +32,25 @@ final class StoreRelations {
     private final boolean functions;
     private final Map<String, Map<String, Integer>> closures = new HashMap<>();
 
-    private StoreRelations(ModelBuilder model, boolean functions) {
+    StoreRelations(ModelBuilder model, boolean functions) {
         this.model = model;
         this.functions = functions;
     }
 
     /** The refusal of the first reference of {@code db}'s joins and filters to a relation found more than once in the
      *  database it is looked up in, or null. */
-    static @com.legend.base.Nullable ModelException foundTwice(ModelBuilder model, DatabaseDefinition db) {
-        return new StoreRelations(model, false).foundTwice(db, conditions(db));
+    @com.legend.base.Nullable ModelException foundTwice(DatabaseDefinition db) {
+        return foundTwice(db, conditions(db));
     }
 
-    /** The references legend-engine alone refuses: a view's, and any to a tabular function ({@code functions}: whether
-     *  the model has one). */
-    static @com.legend.base.Nullable ModelException foundTwiceByLegendEngine(ModelBuilder model, DatabaseDefinition db,
-            boolean functions) {
+    /** The references legend-engine alone refuses: a view's, and any where a tabular function is counted. */
+    @com.legend.base.Nullable ModelException foundTwiceByLegendEngine(DatabaseDefinition db) {
         List<RelationalOperation> reads = functions ? conditions(db) : new ArrayList<>();
         for (var v : db.views()) {
             v.columnMappings().forEach(c -> reads.add(c.expression()));
             reads.addAll(v.groupByColumns());
         }
-        return new StoreRelations(model, functions).foundTwice(db, reads);
+        return foundTwice(db, reads);
     }
 
     private static List<RelationalOperation> conditions(DatabaseDefinition db) {
@@ -64,8 +62,10 @@ final class StoreRelations {
     }
 
     private @com.legend.base.Nullable ModelException foundTwice(DatabaseDefinition db, List<RelationalOperation> ops) {
-        // where the database's own closure declares no relation twice, a reference naming no other finds none twice
-        boolean ownTwice = (functions || !db.includes().isEmpty())
+        // where the database's own closure declares no relation twice, a reference naming no other finds none twice; it
+        // may where it includes a database or writes a schema in two blocks
+        Set<String> schemas = new HashSet<>(Set.of("default"));
+        boolean ownTwice = (!db.includes().isEmpty() || !db.schemas().stream().allMatch(s -> schemas.add(s.name())))
                 && closure(db.qualifiedName()).values().stream().anyMatch(n -> n > 1);
         for (RelationalOperation op : ops) {
             for (RelationalOperation o : op.descendants()) {
@@ -88,7 +88,7 @@ final class StoreRelations {
     }
 
     /** How many of {@code dbFqn}'s closure declare each relation, by schema and name: the top level once a database,
-     *  each schema block once. Counted once a database. */
+     *  each schema block once. */
     private Map<String, Integer> closure(String dbFqn) {
         Map<String, Integer> known = closures.get(dbFqn);
         if (known != null) {

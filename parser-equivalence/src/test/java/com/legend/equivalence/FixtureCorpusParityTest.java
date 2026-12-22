@@ -55,7 +55,6 @@ class FixtureCorpusParityTest {
                     "neg-mongodbmapping-clause-order.pure",
                     "neg-persistence-test-field-order.pure",
                     "neg-relational-include-after-element.pure",
-                    "neg-relational-milestoning-after-columns.pure",
                     "ordering-view-modifiers.pure",
                     // engine NPE crashes (lite is RIGHT — F23)
                     "neg-persistence-graphfetch-keys-identifier.pure",

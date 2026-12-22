@@ -108,6 +108,8 @@ class BothUpstreamsRulesByEditionTest {
                 twice + database("include m::A include m::B Filter X ( T.ID = 1 )"),
                 twice + database("include m::A include m::B Join J ( T.ID = {target}.ID )"),
                 twice + database("include m::A Table T ( ID INTEGER ) Filter X ( T.ID = 1 )"));
+        refused("The relation 'T' has been found 2 times in the schema 'S' of the database 'm::D'",
+                database("Schema S ( Table T ( ID INTEGER ) ) Schema S ( Table T ( ID INTEGER ) ) Join J ( S.T.ID = {target}.ID )"));
         String view = twice + database("include m::A include m::B View V ( a: T.ID )");
         assertEquals(List.of(), failures(Edition.PURE, view), "legend-pure asks a view's read nothing");
         refusedOn(Edition.ENGINE, "The relation 'T' has been found 2 times", view);

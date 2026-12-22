@@ -14,4 +14,10 @@ package com.legend.model;
  */
 public record OpaqueElementDefinition(String qualifiedName, String sectionName,
         String protocolJson) implements PackageableElement {
+
+    /** It may be one: the core reads its section, not its kind. */
+    @Override
+    public boolean isStore() {
+        return true;
+    }
 }
