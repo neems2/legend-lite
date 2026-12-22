@@ -2,8 +2,8 @@
 
 The user, 2026-12-21: "We should definitely fix all of these bugs … Let's write down list of bugs so we don't lose
 them". Each is to be fixed in lite as a product change, with its own tests; the spike's workaround is named only to say
-how the spike got past it. Evidence is in this folder's README and scripts. Fixed so far: 12, but for a recursion's
-step.
+how the spike got past it. Evidence is in this folder's README and scripts. Fixed so far: 10, 12, 16 and 17, but for
+what each says is left.
 
 ## Wrong answers
 

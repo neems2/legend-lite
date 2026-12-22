@@ -6,7 +6,7 @@ snow too after we fix all the other ones?"
 **In short:**
 
 - **Every rates, options, risk and curve statement now runs on Snowflake**, by hand, each as one statement, with
-  DuckDB's answers. As lite writes them, eight of the nine had to be cut off after 90 to 200 seconds.
+  DuckDB's answers. As lite wrote them that morning, eight of the nine had to be cut off after 90 to 200 seconds.
 - **The joins:** Snowflake multiplied two calendars together (500 million rows) before it looked at a single trade. A
   join key worked out from two tables has to be made one plain column first. Cluster keys have nothing to act on here.
 - **The curves:** Snowflake writes a shared part out again at every read inside a recursion, and the bootstrap came to
@@ -57,7 +57,7 @@ series statements have none, so they never showed it.
 **It depends on the size of the book.** Snowflake picks the order from the tables' row counts. With the 11 legs of the
 first spike, the same text of swap prices and of coupons picks the good order and finishes: 8 to 12 s of compiling and
 1.1 to 1.6 s of running. With 63 legs it does not finish in 100 s, and neither did the 157,146 legs of the big book.
-#423 and #429 change nothing here: the text before them behaves the same on both books.
+#423 and the first version of #429 changed nothing here: the text before them behaves the same on both books.
 
 **What fixes it:** make the key one plain column of a level that Snowflake cannot see through, the `UNPIVOT` level of
 #429:
