@@ -5,7 +5,6 @@ package com.legend.lowering;
 
 import com.legend.sql.SqlAgg;
 import com.legend.sql.SqlExpr;
-import com.legend.sql.SqlFn;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -148,7 +147,7 @@ final class ExprPool {
     private boolean moves(SqlExpr e) {
         return switch (e) {
             case SqlExpr.Column c -> c.table() == null || aliases.contains(c.table());
-            case SqlExpr.Call c -> c.fn() != SqlFn.UNNEST && !c.fn().drawsAfresh();
+            case SqlExpr.Call c -> !SqlExpr.expandsRows(c) && !c.fn().drawsAfresh();
             case SqlExpr.StringLit x -> true;
             case SqlExpr.IntLit x -> true;
             case SqlExpr.FloatLit x -> true;

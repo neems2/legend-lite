@@ -16,6 +16,7 @@ import com.legend.compiler.element.ModelContext;
 import com.legend.exec.Sessions;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.lowering.EvaluatedOn.Plain;
+import com.legend.model.DatabaseDefinition;
 import com.legend.sql.OutputCol;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlFn;
@@ -102,7 +103,7 @@ class OncePerRowTest {
     static void open() {
         for (TestBackend backend : TestBackends.inProcess()) {
             String model = SqlIslandCases.model(backend.connectionBody()) + FUNCTIONS;
-            LANES.add(new Lane(backend, model, Compiler.compileModel(model), seeded(backend)));
+            LANES.add(new Lane(backend, model, Compiler.compileModel(model), seeded(backend, model)));
         }
     }
 
@@ -111,14 +112,19 @@ class OncePerRowTest {
         LANES.forEach(l -> l.session().close());
     }
 
-    private static Sessions.Session seeded(TestBackend backend) {
+    private static Sessions.Session seeded(TestBackend backend, String model) {
+        DatabaseDefinition.TableDefinition emp = Compiler.parseModel(model).elements().stream()
+                .filter(DatabaseDefinition.class::isInstance).map(DatabaseDefinition.class::cast)
+                .flatMap(db -> db.tables().stream()).findFirst().orElseThrow();
         Sessions.Session session = backend.openSession();
         try (Fixture s = Fixture.on(session)) {
             s.execute(SqlIslandCases.table(backend));
-            s.execute("INSERT INTO EMP VALUES (1,'Ann','Lee','eng',100.0,10.50,30,NULL),"
-                    + "(2,'Bob','Kim','eng',80.0,NULL,40,NULL),(3,'Cid','Ng','ops',NULL,5.25,25,NULL),"
-                    + "(4,'Dee',NULL,'ops',60.0,2.00,NULL,NULL),(5,'Eve','Ito',NULL,90.0,1.00,35,NULL),"
-                    + "(6,'Fay','Lee','eng',100.0,0.00,30,NULL)");
+            s.load(emp, List.of(Fixture.cells(1, "Ann", "Lee", "eng", 100.0, "10.50", 30, null),
+                    Fixture.cells(2, "Bob", "Kim", "eng", 80.0, null, 40, null),
+                    Fixture.cells(3, "Cid", "Ng", "ops", null, "5.25", 25, null),
+                    Fixture.cells(4, "Dee", null, "ops", 60.0, "2.00", null, null),
+                    Fixture.cells(5, "Eve", "Ito", null, 90.0, "1.00", 35, null),
+                    Fixture.cells(6, "Fay", "Lee", "eng", 100.0, "0.00", 30, null)));
         }
         return session;
     }
@@ -292,7 +298,7 @@ class OncePerRowTest {
                 .filter(ExecutionPlan.Update.class::isInstance).map(u -> ((ExecutionPlan.Update) u).sql().statement())
                 .findFirst().orElseThrow();
         assertEquals(1, count("(?i)\\bln\\s*\\(", insert), insert);
-        try (Sessions.Session session = seeded(lane.backend())) {
+        try (Sessions.Session session = seeded(lane.backend(), lane.model())) {
             Lean.run(lane.model(), q, SqlIslandCases.RUNTIME, session);
             List<List<Object>> written = Lean.run(lane.model(), "|#>{store::HR.EMP}#->filter(r|$r.ID > 10)"
                     + "->select(~[ID, salary])->sort(~ID->ascending())", SqlIslandCases.RUNTIME, session).rows();

@@ -39,8 +39,8 @@ public final class SourceLabels {
                 if (label == null || label.origin() == c.origin()) {
                     return e;
                 }
-                return c.type() instanceof TypeFact.Typed
-                        ? new SqlExpr.Column(c.table(), c.name(), c.type(), label.origin())
+                return c.type() instanceof TypeFact.Typed t
+                        ? SqlExpr.Column.of(c.table(), c.name(), t.type(), t.nullable(), label.origin())
                         : SqlExpr.Column.of(c.table(), label);
             }
         }.rewrite(framed);

@@ -53,19 +53,24 @@ final class OncePerRow extends SqlRewriter {
     /** The alias a read of a computed value carries until its level has one: no source's (they are t0..tN). */
     private static final String ONCE = "once per row";
 
-    private final SqlQuery statement;
+    /** The aliases the steps of the statement's recursions read. A database limits where a step may read its recursion,
+     *  so a step stays the select it is written as. */
+    private final Set<String> steps;
     private final Supplier<String> alias;
-    private @Nullable Set<String> steps;
-    private int values;
+    /** The number of the next value's column. */
+    private final int[] next = {0};
 
     private OncePerRow(SqlQuery statement, Supplier<String> alias) {
-        this.statement = statement;
+        this.steps = stepAliases(statement);
         this.alias = alias;
     }
 
     /** {@code q}, a lowered statement with its unread columns pruned, each such value in it computed once; {@code q}
      *  itself where there is none. */
     static SqlQuery of(SqlQuery q, Supplier<String> alias) {
+        if (withinBudget(q)) {
+            return q;
+        }
         SqlQuery once = new OncePerRow(q, alias).rewrite(q);
         // a star written out as its columns relabels them for its readers, and lists some that none reads
         return once == q ? q : SubselectPrune.prune(SourceLabels.of(once), true);
@@ -137,7 +142,7 @@ final class OncePerRow extends SqlRewriter {
         List<Bound> bound = new ArrayList<>();
         for (Bound b = costliest(at, bound, pool); b != null; b = costliest(at, bound, pool)) {
             SqlExpr value = b.value();
-            SqlExpr read = pool.one(new SqlExpr.Column(ONCE, b.column(), value.type(), OutputCol.Origin.DERIVED));
+            SqlExpr read = pool.one(read(ONCE, b.column(), value));
             Map<SqlExpr, SqlExpr> done = new IdentityHashMap<>();
             at = rowTerms(at, (e, everyRow) -> pool.reading(e, value, read, done));
             bound.replaceAll(o -> new Bound(o.column(), o.value(), pool.reading(o.computed(), value, read, done),
@@ -225,6 +230,19 @@ final class OncePerRow extends SqlRewriter {
         return new SqlSelect.Projection(e, saysIt ? p.alias() : name, p.out());
     }
 
+    /** Whether each select of {@code q} is {@link #withinBudget(SqlSelect)}, as most statements' are. */
+    private static boolean withinBudget(SqlQuery q) {
+        boolean[] within = {true};
+        new SqlRewriter() {
+            @Override
+            protected SqlQuery select(SqlSelect s) {
+                within[0] = within[0] && withinBudget(s);
+                return s;
+            }
+        }.rewrite(q);
+        return within[0];
+    }
+
     /** Whether the row terms of {@code s} are together too small for copies in them to cost more than the budget. */
     private static boolean withinBudget(SqlSelect s) {
         int[] left = {Fold.Budget.BLOAT};
@@ -288,7 +306,7 @@ final class OncePerRow extends SqlRewriter {
             SqlExpr computed = pool.one(column);
             long conditions = pool.fact(computed).size() - pool.fact(value).size();
             if (c.saving() - conditions > Fold.Budget.BLOAT) {
-                return new Bound("__v" + values++, value, computed, c.saving() - conditions);
+                return new Bound("__v" + next[0]++, value, computed, c.saving() - conditions);
             }
         }
         return null;
@@ -383,15 +401,10 @@ final class OncePerRow extends SqlRewriter {
     }
 
     private boolean passes(SqlSource from) {
-        if (steps == null) {
-            steps = stepAliases(statement);
-        }
         return !from.outputs().isEmpty() && !steps.contains(from.alias())
                 && from.outputs().stream().noneMatch(o -> o.origin() == OutputCol.Origin.PER_KEY);
     }
 
-    /** The aliases the steps of {@code q}'s recursions read. A database limits where a step may read its recursion, so
-     *  a step stays the select it is written as. */
     private static Set<String> stepAliases(SqlQuery q) {
         Set<String> out = new HashSet<>();
         new SqlRewriter() {
@@ -437,26 +450,27 @@ final class OncePerRow extends SqlRewriter {
         }
         List<List<Bound>> levels = levels(bound);
         List<String> aliases = levels.stream().map(l -> alias.get()).toList();
-        Above above = new Above(sources, bound);
-        SqlSelect outer = above.terms(listed, aliases.getLast());
+        Passed passed = new Passed(sources, bound);
+        SqlSelect outer = new Above(passed, aliases.getLast()).terms(listed);
         List<List<SqlSelect.Projection>> computed = new ArrayList<>();
         for (int level = 0; level < levels.size(); level++) {
             List<SqlSelect.Projection> columns = new ArrayList<>();
             for (Bound b : levels.get(level)) {
-                SqlExpr e = level == 0 ? b.computed() : above.term(b.computed(), aliases.get(level - 1));
-                columns.add(new SqlSelect.Projection(e, b.column(), column(b)));
+                SqlExpr e = level == 0 ? b.computed() : new Above(passed, aliases.get(level - 1)).term(b.computed());
+                TypeFact.Typed t = typed(b.computed());
+                columns.add(new SqlSelect.Projection(e, b.column(), new OutputCol(b.column(), t.type(), t.nullable())));
             }
             computed.add(columns);
         }
         long saved = bound.stream().mapToLong(Bound::saving).sum();
-        if (above.lost || saved <= Fold.Budget.BLOAT + above.passed.size()) {
+        if (!passed.nameless.isEmpty() || saved <= Fold.Budget.BLOAT + passed.columns.size()) {
             return null;
         }
-        List<SqlSelect.Projection> passed = new ArrayList<>();
-        above.passed.forEach((s, out) -> passed.add(
+        List<SqlSelect.Projection> lowest = new ArrayList<>();
+        passed.columns.forEach((s, out) -> lowest.add(
                 new SqlSelect.Projection(SqlExpr.Column.of(s.alias(), s.column()), out.name(), out)));
-        passed.addAll(computed.getFirst());
-        SqlSelect level = new SqlSelect(passed, false, at.from(), below, List.of(), null, null, List.of(), null, null,
+        lowest.addAll(computed.getFirst());
+        SqlSelect level = new SqlSelect(lowest, false, at.from(), below, List.of(), null, null, List.of(), null, null,
                 List.of());
         if (readsOutside(level)) {
             return null;
@@ -471,11 +485,17 @@ final class OncePerRow extends SqlRewriter {
         return outer.withFrom(new SqlSource.Subselect(level, aliases.getLast(), null));
     }
 
-    private static OutputCol column(Bound b) {
-        if (b.computed().type() instanceof TypeFact.Typed t) {
-            return new OutputCol(b.column(), t.type(), t.nullable());
+    /** A read of {@code table}'s column {@code name}, which holds {@code value}. */
+    private static SqlExpr.Column read(String table, String name, SqlExpr value) {
+        TypeFact.Typed t = typed(value);
+        return SqlExpr.Column.of(table, name, t.type(), t.nullable(), OutputCol.Origin.DERIVED);
+    }
+
+    private static TypeFact.Typed typed(SqlExpr e) {
+        if (e.type() instanceof TypeFact.Typed t) {
+            return t;
         }
-        throw new IllegalStateException("a value computed once has no type: " + b);
+        throw new IllegalStateException("a column with no type: " + e);
     }
 
     /** Whether {@code s}, to be a derived table, reads a row of a select around it, which not every database lets one
@@ -552,31 +572,46 @@ final class OncePerRow extends SqlRewriter {
         return out;
     }
 
-    /** What stands above the select below: its reads of the FROM's columns and of the values become reads of that
-     *  select, and the columns it reads are the ones passed on. */
-    private static final class Above extends SqlRewriter {
+    /** The columns of the FROM that what stands above the select below reads, each passed on by a name of its own. */
+    private static final class Passed {
         private final Map<String, Map<String, Source>> sources = new HashMap<>();
         private final Set<String> taken = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         /** Each column passed on, with its name and type there. */
-        private final Map<Source, OutputCol> passed = new LinkedHashMap<>();
-        /** Whether something is read that no name passes on: the rows' own order, a column its source does not declare. */
-        private boolean lost;
-        private String to = "";
+        private final Map<Source, OutputCol> columns = new LinkedHashMap<>();
+        /** What is read that no name passes on: the rows' own order, a star, a column its source does not declare. */
+        private final List<SqlExpr> nameless = new ArrayList<>();
 
-        Above(List<Source> from, List<Bound> bound) {
+        Passed(List<Source> from, List<Bound> bound) {
             from.forEach(s -> sources.computeIfAbsent(s.alias(), a -> new HashMap<>())
                     .putIfAbsent(s.column().name(), s));
             bound.forEach(b -> taken.add(b.column()));
         }
 
-        SqlExpr term(SqlExpr e, String alias) {
-            to = alias;
+        private OutputCol named(Source s) {
+            String name = s.column().name();
+            for (int i = 0; !taken.add(name); i++) {
+                name = "__c" + i;   // two sources' columns of one name
+            }
+            return new OutputCol(name, s.column().type(), s.column().nullable());
+        }
+    }
+
+    /** What stands above the select {@code to}: its reads of the FROM's columns and of the values are reads of it. */
+    private static final class Above extends SqlRewriter {
+        private final Passed passed;
+        private final String to;
+
+        Above(Passed passed, String to) {
+            this.passed = passed;
+            this.to = to;
+        }
+
+        SqlExpr term(SqlExpr e) {
             return rewriteExpr(e);
         }
 
-        /** {@code s}'s terms over {@code alias}, its FROM left to the caller. */
-        SqlSelect terms(SqlSelect s, String alias) {
-            to = alias;
+        /** {@code s}'s terms, its FROM left to the caller. */
+        SqlSelect terms(SqlSelect s) {
             SqlSelect own = s.withFrom(new SqlSource.Dual());
             if (!(rewrite(own) instanceof SqlSelect moved)) {
                 throw new IllegalStateException("a select's terms are a select");
@@ -591,42 +626,26 @@ final class OncePerRow extends SqlRewriter {
         @Override
         protected SqlExpr expr(SqlExpr e) {
             return switch (e) {
-                case SqlExpr.Column c when ONCE.equals(c.table()) ->
-                        new SqlExpr.Column(to, c.name(), c.type(), OutputCol.Origin.DERIVED);
-                case SqlExpr.Column c when c.table() != null && sources.containsKey(c.table()) -> {
-                    Source s = sources.get(c.table()).get(c.name());
+                case SqlExpr.Column c when ONCE.equals(c.table()) -> read(to, c.name(), c);
+                case SqlExpr.Column c when passed.sources.get(c.table()) instanceof Map<String, Source> from -> {
+                    Source s = from.get(c.name());
                     if (s == null) {
-                        lost = true;
-                        yield c;
+                        yield nameless(c);
                     }
-                    OutputCol at = passed.computeIfAbsent(s, this::passedOn);
-                    yield c.type() instanceof TypeFact.Typed
-                            ? new SqlExpr.Column(to, at.name(), c.type(), OutputCol.Origin.DERIVED)
-                            : SqlExpr.Column.of(to, at);
+                    OutputCol at = passed.columns.computeIfAbsent(s, passed::named);
+                    yield c.type() instanceof TypeFact.Typed ? read(to, at.name(), c) : SqlExpr.Column.of(to, at);
                 }
                 // a lambda's parameter and a sort's output name are DERIVED
-                case SqlExpr.Column c when c.table() == null && c.origin() != OutputCol.Origin.DERIVED -> {
-                    lost = true;
-                    yield c;
-                }
-                case SqlExpr.RowOrder r -> {
-                    lost |= r.table() == null || sources.containsKey(r.table());
-                    yield r;
-                }
-                case SqlExpr.Star s when s.table() != null && sources.containsKey(s.table()) -> {
-                    lost = true;
-                    yield s;
-                }
+                case SqlExpr.Column c when c.table() == null && c.origin() != OutputCol.Origin.DERIVED -> nameless(c);
+                case SqlExpr.RowOrder r when r.table() == null || passed.sources.containsKey(r.table()) -> nameless(r);
+                case SqlExpr.Star s when s.table() != null && passed.sources.containsKey(s.table()) -> nameless(s);
                 default -> e;
             };
         }
 
-        private OutputCol passedOn(Source s) {
-            String name = s.column().name();
-            for (int i = 0; !taken.add(name); i++) {
-                name = "__c" + i;   // two sources' columns of one name
-            }
-            return new OutputCol(name, s.column().type(), s.column().nullable());
+        private SqlExpr nameless(SqlExpr e) {
+            passed.nameless.add(e);
+            return e;
         }
     }
 }
