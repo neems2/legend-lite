@@ -1,0 +1,208 @@
+WITH "__let0" AS (SELECT "t11"."ci" AS "ci", "t11"."k" AS "k", "t11"."d" AS "d", CASE WHEN DAYOFWEEKISO("t11"."d") <= 5 AND "t12"."hd" IS NULL THEN 1 ELSE 0 END AS "biz", DATE_PART(YEAR, "t11"."d") * 12 + DATE_PART(MONTH, "t11"."d") AS "ym", "t11"."ci" * 100000 + "t11"."k" AS "dk", "t11"."ci" * 100000 + SUM(CASE WHEN DAYOFWEEKISO("t11"."d") <= 5 AND "t12"."hd" IS NULL THEN 1 ELSE 0 END) OVER (PARTITION BY "t11"."ci" ORDER BY "t11"."k" NULLS LAST) AS "bk"
+  FROM (
+    SELECT "t8"."cal" AS "cal", "t8"."ci" AS "ci", CAST("t10".VALUE AS BIGINT) AS "k", CAST(CAST(DATEADD(DAY, CAST("t10".VALUE AS BIGINT), DATE '2026-12-01') AS TIMESTAMP_NTZ) AS DATE) AS "d"
+    FROM "CALS" AS "t8"
+    CROSS JOIN LATERAL FLATTEN(INPUT => ARRAY_GENERATE_RANGE(0, 9000)) AS "t10"
+  ) AS "t11"
+  LEFT OUTER JOIN "HOLIDAY" AS "t12" ON "t11"."cal" = "t12"."hcal" AND "t11"."d" = "t12"."hd"), "__let1" AS (SELECT "t16"."bk" AS "bkey", "t16"."d" AS "bt"
+  FROM "__let0" AS "t16"
+  WHERE "t16"."biz" = 1), "__let2" AS (SELECT "t23"."dk" AS "akey", "t23"."biz" AS "biz", "t23"."bk" AS "bk", "t23"."fol" AS "fol", "t23"."pre" AS "pre", CASE WHEN DATE_PART(MONTH, "t23"."fol") = DATE_PART(MONTH, "t23"."d") THEN "t23"."fol" ELSE "t23"."pre" END AS "mf", "t23"."eomb" AS "eomb", CASE WHEN "t23"."nf" IS NULL THEN 0 WHEN DATE_PART(MONTH, "t23"."nf") = DATE_PART(MONTH, "t23"."d") THEN 0 ELSE 1 END AS "beom"
+  FROM (
+    SELECT *, LEAD("t18"."fol") OVER (PARTITION BY "t15"."ci" ORDER BY "t15"."k" NULLS LAST) AS "nf"
+    FROM (
+      SELECT "t14".*, MAX("t14"."bk") OVER (PARTITION BY "t14"."ci", "t14"."ym") AS "mbk"
+      FROM "__let0" AS "t14"
+    ) AS "t15"
+    JOIN (
+      SELECT "t17"."bkey" AS "fkey", "t17"."bt" AS "fol"
+      FROM "__let1" AS "t17"
+    ) AS "t18" ON "t18"."fkey" = "t15"."bk" + 1 - "t15"."biz"
+    JOIN (
+      SELECT "t19"."bkey" AS "pkey", "t19"."bt" AS "pre"
+      FROM "__let1" AS "t19"
+    ) AS "t20" ON "t20"."pkey" = "t15"."bk"
+    JOIN (
+      SELECT "t21"."bkey" AS "ekey", "t21"."bt" AS "eomb"
+      FROM "__let1" AS "t21"
+    ) AS "t22" ON "t22"."ekey" = "t15"."mbk"
+  ) AS "t23"), "__let3" AS (SELECT "t26"."trade" AS "trade", "t26"."leg" AS "leg", "t26"."dir" AS "dir", "t26"."kind" AS "kind", "t26"."ccy" AS "ccy", "t26"."notional" AS "notional", "t26"."start_d" AS "start_d", "t26"."end_d" AS "end_d", "t26"."months" AS "months", "t26"."ci" AS "ci", "t26"."bdc" AS "bdc", "t26"."eom" AS "eom", "t26"."pci" AS "pci", "t26"."paylag" AS "paylag", "t26"."dc" AS "dc", "t26"."rate" AS "rate", "t26"."idx" AS "idx", "t26"."lookback" AS "lookback", "t26"."lockout" AS "lockout", "t26"."dcid" AS "dcid", CASE WHEN "t26"."bdc" = 'F' THEN "t26"."s_fol" WHEN "t26"."bdc" = 'P' THEN "t26"."s_pre" ELSE "t26"."s_mf" END AS "sa", CASE WHEN "t26"."bdc" = 'F' THEN "t28"."t_fol" WHEN "t26"."bdc" = 'P' THEN "t28"."t_pre" ELSE "t28"."t_mf" END AS "ta", "t28"."t_beom" AS "tbeom", CASE WHEN DATE_PART(MONTH, CAST(CAST(DATEADD(DAY, 1, "t26"."end_d") AS TIMESTAMP_NTZ) AS DATE)) = DATE_PART(MONTH, "t26"."end_d") THEN 0 ELSE 1 END AS "ceom"
+  FROM (
+    SELECT *, "t7"."ci" * 100000 + DATEDIFF(DAY, DATE '2026-12-01', "t7"."end_d") AS "t_key"
+    FROM (
+      SELECT 1 AS "__d7", *, "t2"."ci" * 100000 + DATEDIFF(DAY, DATE '2026-12-01', "t0"."start_d") AS "s_key"
+      FROM "LEGS" AS "t0"
+      JOIN (
+        SELECT "t1"."cal" AS "lc1", "t1"."ci" AS "ci"
+        FROM "CALS" AS "t1"
+      ) AS "t2" ON "t0"."cal" = "t2"."lc1"
+      JOIN (
+        SELECT "t3"."cal" AS "lc2", "t3"."ci" AS "pci"
+        FROM "CALS" AS "t3"
+      ) AS "t4" ON "t0"."paycal" = "t4"."lc2"
+      JOIN (
+        SELECT "t5"."curve" AS "dcn", "t5"."cid" AS "dcid"
+        FROM "CURVES" AS "t5"
+      ) AS "t6" ON "t6"."dcn" = CASE WHEN "t0"."ccy" = 'EUR' THEN 'EUR_D' ELSE 'USD_D' END
+    ) UNPIVOT ("__o7" FOR "__c7" IN ("__d7")) AS "t7"
+    JOIN (
+      SELECT "t24"."akey" AS "s_k", "t24"."fol" AS "s_fol", "t24"."pre" AS "s_pre", "t24"."mf" AS "s_mf"
+      FROM "__let2" AS "t24"
+    ) AS "t25" ON "t7"."s_key" = "t25"."s_k"
+  ) AS "t26"
+  JOIN (
+    SELECT "t27"."akey" AS "t_k", "t27"."fol" AS "t_fol", "t27"."pre" AS "t_pre", "t27"."mf" AS "t_mf", "t27"."beom" AS "t_beom"
+    FROM "__let2" AS "t27"
+  ) AS "t28" ON "t26"."t_key" = "t28"."t_k"), "__let4" AS (SELECT *, (CAST(CAST(DATEDIFF(DAY, DATE '2026-12-21', "t77"."kd") AS DOUBLE) AS DOUBLE) / CAST(CAST(365.0 AS NUMBER(4,1)) AS DOUBLE)) AS "t", "t77"."z" * (CAST(CAST(DATEDIFF(DAY, DATE '2026-12-21', "t77"."kd") AS DOUBLE) AS DOUBLE) / CAST(CAST(365.0 AS NUMBER(4,1)) AS DOUBLE)) AS "y", LAG((CAST(CAST(DATEDIFF(DAY, DATE '2026-12-21', "t77"."kd") AS DOUBLE) AS DOUBLE) / CAST(CAST(365.0 AS NUMBER(4,1)) AS DOUBLE))) OVER (PARTITION BY "t77"."curve" ORDER BY (CAST(CAST(DATEDIFF(DAY, DATE '2026-12-21', "t77"."kd") AS DOUBLE) AS DOUBLE) / CAST(CAST(365.0 AS NUMBER(4,1)) AS DOUBLE)) NULLS LAST) AS "t0", LAG("t77"."z") OVER (PARTITION BY "t77"."curve" ORDER BY (CAST(CAST(DATEDIFF(DAY, DATE '2026-12-21', "t77"."kd") AS DOUBLE) AS DOUBLE) / CAST(CAST(365.0 AS NUMBER(4,1)) AS DOUBLE)) NULLS LAST) AS "z0", LAG("t77"."z" * (CAST(CAST(DATEDIFF(DAY, DATE '2026-12-21', "t77"."kd") AS DOUBLE) AS DOUBLE) / CAST(CAST(365.0 AS NUMBER(4,1)) AS DOUBLE))) OVER (PARTITION BY "t77"."curve" ORDER BY (CAST(CAST(DATEDIFF(DAY, DATE '2026-12-21', "t77"."kd") AS DOUBLE) AS DOUBLE) / CAST(CAST(365.0 AS NUMBER(4,1)) AS DOUBLE)) NULLS LAST) AS "y0", LEAD((CAST(CAST(DATEDIFF(DAY, DATE '2026-12-21', "t77"."kd") AS DOUBLE) AS DOUBLE) / CAST(CAST(365.0 AS NUMBER(4,1)) AS DOUBLE))) OVER (PARTITION BY "t77"."curve" ORDER BY (CAST(CAST(DATEDIFF(DAY, DATE '2026-12-21', "t77"."kd") AS DOUBLE) AS DOUBLE) / CAST(CAST(365.0 AS NUMBER(4,1)) AS DOUBLE)) NULLS LAST) AS "tn"
+  FROM (
+    SELECT "t75"."curve" AS "curve", "t75"."kd" AS "kd", "t75"."z" AS "z"
+    FROM "KNOTS" AS "t75"
+    UNION ALL
+    SELECT "t76"."curve" AS "curve", DATE '2026-12-21' AS "kd", "t76"."z" AS "z"
+    FROM "KNOTS" AS "t76"
+    WHERE "t76"."pillar" = '1W'
+  ) AS "t77"
+  JOIN (
+    SELECT "t78"."curve" AS "cc", "t78"."interp" AS "interp", "t78"."extrap" AS "extrap"
+    FROM "CURVES" AS "t78"
+  ) AS "t79" ON "t77"."curve" = "t79"."cc"), "__let5" AS (SELECT "t74"."gkey" AS "gkey", exp(CAST(0.0 AS NUMBER(1,1)) - CASE WHEN "t82"."kind" = 'E' THEN "t82"."ya" + "t82"."sl" * ("t74"."t" - "t82"."a") WHEN "t82"."interp" = 'LINEAR_ZERO' THEN ("t82"."za" + ("t82"."zb" - "t82"."za") * CASE WHEN "t82"."b" - "t82"."a" = 0 THEN CAST(CHR(31) || ('LG#1') || CHR(31) AS DOUBLE) ELSE (CAST("t74"."t" - "t82"."a" AS DOUBLE) / CAST("t82"."b" - "t82"."a" AS DOUBLE)) END) * "t74"."t" ELSE "t82"."ya" + ("t82"."yb" - "t82"."ya") * CASE WHEN "t82"."b" - "t82"."a" = 0 THEN CAST(CHR(31) || ('LG#1') || CHR(31) AS DOUBLE) ELSE (CAST("t74"."t" - "t82"."a" AS DOUBLE) / CAST("t82"."b" - "t82"."a" AS DOUBLE)) END END) AS "df"
+  FROM (
+    SELECT "t71"."curve" AS "gc", "t71"."cid" * 100000 + CAST("t73".VALUE AS BIGINT) AS "gkey", (CAST(CAST(CAST("t73".VALUE AS BIGINT) AS DOUBLE) AS DOUBLE) / CAST(CAST(365.0 AS NUMBER(4,1)) AS DOUBLE)) AS "t"
+    FROM "CURVES" AS "t71"
+    CROSS JOIN LATERAL FLATTEN(INPUT => ARRAY_GENERATE_RANGE(0, 8600)) AS "t73"
+  ) AS "t74"
+  JOIN (
+    SELECT "t80"."curve" AS "sc", "t80"."interp" AS "interp", 'I' AS "kind", "t80"."t0" AS "a", "t80"."t" AS "b", "t80"."z0" AS "za", "t80"."z" AS "zb", "t80"."y0" AS "ya", "t80"."y" AS "yb", CAST(0.0 AS NUMBER(1,1)) AS "sl"
+    FROM "__let4" AS "t80"
+    WHERE "t80"."t0" IS NOT NULL
+    UNION ALL
+    SELECT "t81"."curve" AS "sc", "t81"."interp" AS "interp", 'E' AS "kind", "t81"."t" AS "a", CAST(1000000.0 AS NUMBER(8,1)) AS "b", "t81"."z" AS "za", "t81"."z" AS "zb", "t81"."y" AS "ya", "t81"."y" AS "yb", CASE WHEN "t81"."extrap" = 'FLAT_ZERO' THEN "t81"."z" WHEN "t81"."interp" = 'LINEAR_ZERO' THEN "t81"."z" + "t81"."t" * CASE WHEN "t81"."t" - "t81"."t0" = 0 THEN CAST(CHR(31) || ('LG#1') || CHR(31) AS DOUBLE) ELSE (CAST("t81"."z" - "t81"."z0" AS DOUBLE) / CAST("t81"."t" - "t81"."t0" AS DOUBLE)) END WHEN "t81"."t" - "t81"."t0" = 0 THEN CAST(CHR(31) || ('LG#1') || CHR(31) AS DOUBLE) ELSE (CAST("t81"."y" - "t81"."y0" AS DOUBLE) / CAST("t81"."t" - "t81"."t0" AS DOUBLE)) END AS "sl"
+    FROM "__let4" AS "t81"
+    WHERE "t81"."tn" IS NULL
+  ) AS "t82" ON "t74"."gc" = "t82"."sc" AND "t74"."t" >= "t82"."a" AND "t74"."t" <= "t82"."b" AND ("t74"."t" > "t82"."a" OR "t82"."a" = CAST(0.0 AS NUMBER(1,1))))
+SELECT "t91"."trade" AS "trade", "t91"."fixd" AS "fixd", "t91"."s" AS "s", "t91"."e" AS "e", "t91"."pay" AS "pay", "t91"."fwd" AS "fwd"
+FROM (
+  SELECT "t88"."st" AS "trade", "t88"."s" AS "s", "t88"."e" AS "e", "t88"."pay" AS "pay", "t88"."fixd" AS "fixd", CASE WHEN (CAST(CAST(DATEDIFF(DAY, "t88"."v", "t88"."mat") AS DOUBLE) AS DOUBLE) / CAST(CAST(360.0 AS NUMBER(4,1)) AS DOUBLE)) = 0 THEN CAST(CHR(31) || ('LG#1') || CHR(31) AS DOUBLE) ELSE (CAST(CASE WHEN "t88"."qm" = 0 THEN CAST(CHR(31) || ('LG#1') || CHR(31) AS DOUBLE) ELSE (CAST("t88"."qv" AS DOUBLE) / CAST("t88"."qm" AS DOUBLE)) END - CAST(1.0 AS NUMBER(2,1)) AS DOUBLE) / CAST((CAST(CAST(DATEDIFF(DAY, "t88"."v", "t88"."mat") AS DOUBLE) AS DOUBLE) / CAST(CAST(360.0 AS NUMBER(4,1)) AS DOUBLE)) AS DOUBLE)) END AS "fwd"
+  FROM (
+    SELECT *, "t85"."dcid" * 100000 + DATEDIFF(DAY, DATE '2026-12-21', "t85"."pay") AS "qp_key"
+    FROM (
+      SELECT *, "t70"."pcid" * 100000 + DATEDIFF(DAY, DATE '2026-12-21', "t70"."mat") AS "qm_key"
+      FROM (
+        SELECT 1 AS "__d70", *, "t67"."pcid" * 100000 + DATEDIFF(DAY, DATE '2026-12-21', "t67"."v") AS "qv_key"
+        FROM (
+          SELECT *, CASE WHEN "t64"."ieom" = 1 AND "t64"."j_beom" = 1 THEN "t66"."m_eomb" WHEN "t64"."ibdc" = 'F' THEN "t66"."m_fol" WHEN "t64"."ibdc" = 'P' THEN "t66"."m_pre" ELSE "t66"."m_mf" END AS "mat"
+          FROM (
+            SELECT *, "t61"."ici" * 100000 + DATEDIFF(DAY, DATE '2026-12-01', "t61"."v3") AS "m_key"
+            FROM (
+              SELECT 1 AS "__d61", *, "t60"."i_fol" AS "v", CAST(CAST(DATEADD(MONTH, "t58"."tenor", "t60"."i_fol") AS TIMESTAMP_NTZ) AS DATE) AS "v3", "t58"."ici" * 100000 + DATEDIFF(DAY, DATE '2026-12-01', "t60"."i_fol") AS "j_key"
+              FROM (
+                SELECT 1 AS "__d58", *, "t57"."ici" * 100000 + DATEDIFF(DAY, DATE '2026-12-01', "t51"."s") AS "i_key"
+                FROM (
+                  SELECT *, CASE WHEN "w48"."paylag" = 0 THEN CASE WHEN "w48"."bdc" = 'F' THEN "w48"."p_fol" WHEN "w48"."bdc" = 'P' THEN "w48"."p_pre" ELSE "w48"."p_mf" END ELSE "t50"."pl" END AS "pay", CASE WHEN "w48"."dc" = 'ACT_360' THEN (CAST(CAST(DATEDIFF(DAY, "w48"."s", "w48"."e") AS DOUBLE) AS DOUBLE) / CAST(CAST(360.0 AS NUMBER(4,1)) AS DOUBLE)) WHEN "w48"."dc" = 'ACT_365F' THEN (CAST(CAST(DATEDIFF(DAY, "w48"."s", "w48"."e") AS DOUBLE) AS DOUBLE) / CAST(CAST(365.0 AS NUMBER(4,1)) AS DOUBLE)) WHEN "w48"."dc" = '30_360' THEN (CAST(CAST(360 * (DATE_PART(YEAR, "w48"."e") - DATE_PART(YEAR, "w48"."s")) + 30 * (DATE_PART(MONTH, "w48"."e") - DATE_PART(MONTH, "w48"."s")) + (CASE WHEN DATE_PART(DAY, "w48"."e") = 31 AND CASE WHEN DATE_PART(DAY, "w48"."s") = 31 THEN 30 ELSE DATE_PART(DAY, "w48"."s") END = 30 THEN 30 ELSE DATE_PART(DAY, "w48"."e") END - CASE WHEN DATE_PART(DAY, "w48"."s") = 31 THEN 30 ELSE DATE_PART(DAY, "w48"."s") END) AS DOUBLE) AS DOUBLE) / CAST(CAST(360.0 AS NUMBER(4,1)) AS DOUBLE)) WHEN "w48"."dc" = '30E_360' THEN (CAST(CAST(360 * (DATE_PART(YEAR, "w48"."e") - DATE_PART(YEAR, "w48"."s")) + 30 * (DATE_PART(MONTH, "w48"."e") - DATE_PART(MONTH, "w48"."s")) + (CASE WHEN DATE_PART(DAY, "w48"."e") = 31 THEN 30 ELSE DATE_PART(DAY, "w48"."e") END - CASE WHEN DATE_PART(DAY, "w48"."s") = 31 THEN 30 ELSE DATE_PART(DAY, "w48"."s") END) AS DOUBLE) AS DOUBLE) / CAST(CAST(360.0 AS NUMBER(4,1)) AS DOUBLE)) ELSE CAST(DATE_PART(YEAR, "w48"."e") - DATE_PART(YEAR, "w48"."s") - 1 AS DOUBLE) + CASE WHEN CAST(DATEDIFF(DAY, date_from_parts(DATE_PART(YEAR, "w48"."s"), 1, 1), date_from_parts(DATE_PART(YEAR, "w48"."s") + 1, 1, 1)) AS DOUBLE) = 0 THEN CAST(CHR(31) || ('LG#1') || CHR(31) AS DOUBLE) ELSE (CAST(CAST(DATEDIFF(DAY, "w48"."s", date_from_parts(DATE_PART(YEAR, "w48"."s") + 1, 1, 1)) AS DOUBLE) AS DOUBLE) / CAST(CAST(DATEDIFF(DAY, date_from_parts(DATE_PART(YEAR, "w48"."s"), 1, 1), date_from_parts(DATE_PART(YEAR, "w48"."s") + 1, 1, 1)) AS DOUBLE) AS DOUBLE)) END + CASE WHEN CAST(DATEDIFF(DAY, date_from_parts(DATE_PART(YEAR, "w48"."e"), 1, 1), date_from_parts(DATE_PART(YEAR, "w48"."e") + 1, 1, 1)) AS DOUBLE) = 0 THEN CAST(CHR(31) || ('LG#1') || CHR(31) AS DOUBLE) ELSE (CAST(CAST(DATEDIFF(DAY, date_from_parts(DATE_PART(YEAR, "w48"."e"), 1, 1), "w48"."e") AS DOUBLE) AS DOUBLE) / CAST(CAST(DATEDIFF(DAY, date_from_parts(DATE_PART(YEAR, "w48"."e"), 1, 1), date_from_parts(DATE_PART(YEAR, "w48"."e") + 1, 1, 1)) AS DOUBLE) AS DOUBLE)) END END AS "yf"
+                  FROM (SELECT 1 AS "__dw48", "t46".*, "t48".*, "t48"."p_bk" + "t46"."paylag" AS "__kw48" FROM (
+                    SELECT 1 AS "__d46", *, "t45"."pci" * 100000 + DATEDIFF(DAY, DATE '2026-12-01', "t44"."e") AS "p_key"
+                    FROM (
+                      SELECT "t43"."trade" AS "st", "t43"."leg" AS "sl", "t43"."sd" AS "s", "t43"."ed" AS "e"
+                      FROM (
+                        SELECT "t42".*, LEAD("t42"."sd") OVER (PARTITION BY "t42"."trade", "t42"."leg" ORDER BY "t42"."sd" NULLS LAST) AS "ed"
+                        FROM (
+                          SELECT "t39"."trade" AS "trade", "t39"."leg" AS "leg", "t39"."sd" AS "sd"
+                          FROM (
+                            SELECT *, CASE WHEN "t36"."bdc" = 'F' THEN "t36"."r_fol" WHEN "t36"."bdc" = 'P' THEN "t36"."r_pre" ELSE "t36"."r_mf" END AS "ra", CASE WHEN "t36"."eom" = 1 AND "t36"."tbeom" = 1 THEN CASE WHEN "t36"."bdc" = 'F' THEN "t38"."q_fol" WHEN "t36"."bdc" = 'P' THEN "t38"."q_pre" ELSE "t38"."q_mf" END WHEN "t36"."bdc" = 'F' THEN "t36"."r_fol" WHEN "t36"."bdc" = 'P' THEN "t36"."r_pre" ELSE "t36"."r_mf" END AS "sd", MAX("t36"."kk") OVER (PARTITION BY "t36"."trade", "t36"."leg") AS "km"
+                            FROM (
+                              SELECT *, "t33"."ci" * 100000 + DATEDIFF(DAY, DATE '2026-12-01', "t33"."re") AS "q_key"
+                              FROM (
+                                SELECT "t30".*, CAST("t32".VALUE AS BIGINT) AS "k", CAST("t32".VALUE AS BIGINT) AS "kk", CAST(CAST(DATEADD(MONTH, 0 - CAST("t32".VALUE AS BIGINT) * "t30"."months", "t30"."end_d") AS TIMESTAMP_NTZ) AS DATE) AS "r0", CASE WHEN "t30"."eom" = 1 AND "t30"."ceom" = 1 THEN CAST(CAST(DATEADD(DAY, -1, CAST(CAST(DATEADD(MONTH, 1, CAST(DATE_TRUNC('month', CAST(CAST(DATEADD(MONTH, 0 - CAST("t32".VALUE AS BIGINT) * "t30"."months", "t30"."end_d") AS TIMESTAMP_NTZ) AS DATE)) AS DATE)) AS TIMESTAMP_NTZ) AS DATE)) AS TIMESTAMP_NTZ) AS DATE) ELSE CAST(CAST(DATEADD(MONTH, 0 - CAST("t32".VALUE AS BIGINT) * "t30"."months", "t30"."end_d") AS TIMESTAMP_NTZ) AS DATE) END AS "rd", CAST(CAST(DATEADD(DAY, -1, CAST(CAST(DATEADD(MONTH, 1, CAST(DATE_TRUNC('month', CASE WHEN "t30"."eom" = 1 AND "t30"."ceom" = 1 THEN CAST(CAST(DATEADD(DAY, -1, CAST(CAST(DATEADD(MONTH, 1, CAST(DATE_TRUNC('month', CAST(CAST(DATEADD(MONTH, 0 - CAST("t32".VALUE AS BIGINT) * "t30"."months", "t30"."end_d") AS TIMESTAMP_NTZ) AS DATE)) AS DATE)) AS TIMESTAMP_NTZ) AS DATE)) AS TIMESTAMP_NTZ) AS DATE) ELSE CAST(CAST(DATEADD(MONTH, 0 - CAST("t32".VALUE AS BIGINT) * "t30"."months", "t30"."end_d") AS TIMESTAMP_NTZ) AS DATE) END) AS DATE)) AS TIMESTAMP_NTZ) AS DATE)) AS TIMESTAMP_NTZ) AS DATE) AS "re", "t30"."ci" * 100000 + DATEDIFF(DAY, DATE '2026-12-01', CASE WHEN "t30"."eom" = 1 AND "t30"."ceom" = 1 THEN CAST(CAST(DATEADD(DAY, -1, CAST(CAST(DATEADD(MONTH, 1, CAST(DATE_TRUNC('month', CAST(CAST(DATEADD(MONTH, 0 - CAST("t32".VALUE AS BIGINT) * "t30"."months", "t30"."end_d") AS TIMESTAMP_NTZ) AS DATE)) AS DATE)) AS TIMESTAMP_NTZ) AS DATE)) AS TIMESTAMP_NTZ) AS DATE) ELSE CAST(CAST(DATEADD(MONTH, 0 - CAST("t32".VALUE AS BIGINT) * "t30"."months", "t30"."end_d") AS TIMESTAMP_NTZ) AS DATE) END) AS "r_key"
+                                FROM (
+                                  SELECT "t29".*, CAST(floor(CASE WHEN CAST("t29"."months" AS DOUBLE) = 0 THEN CAST(CHR(31) || ('LG#1') || CHR(31) AS DOUBLE) ELSE (CAST(CAST((DATE_PART(YEAR, "t29"."end_d") - DATE_PART(YEAR, "t29"."start_d")) * 12 + (DATE_PART(MONTH, "t29"."end_d") - DATE_PART(MONTH, "t29"."start_d")) AS DOUBLE) AS DOUBLE) / CAST(CAST("t29"."months" AS DOUBLE) AS DOUBLE)) END) AS BIGINT) + 2 AS "nk"
+                                  FROM "__let3" AS "t29"
+                                ) AS "t30"
+                                CROSS JOIN LATERAL FLATTEN(INPUT => ARRAY_GENERATE_RANGE(1, "t30"."nk" + 1)) AS "t32"
+                                WHERE CASE WHEN "t30"."eom" = 1 AND "t30"."ceom" = 1 THEN CAST(CAST(DATEADD(DAY, -1, CAST(CAST(DATEADD(MONTH, 1, CAST(DATE_TRUNC('month', CAST(CAST(DATEADD(MONTH, 0 - CAST("t32".VALUE AS BIGINT) * "t30"."months", "t30"."end_d") AS TIMESTAMP_NTZ) AS DATE)) AS DATE)) AS TIMESTAMP_NTZ) AS DATE)) AS TIMESTAMP_NTZ) AS DATE) ELSE CAST(CAST(DATEADD(MONTH, 0 - CAST("t32".VALUE AS BIGINT) * "t30"."months", "t30"."end_d") AS TIMESTAMP_NTZ) AS DATE) END >= "t30"."start_d"
+                              ) AS "t33"
+                              JOIN (
+                                SELECT "t34"."akey" AS "r_k", "t34"."fol" AS "r_fol", "t34"."pre" AS "r_pre", "t34"."mf" AS "r_mf"
+                                FROM "__let2" AS "t34"
+                              ) AS "t35" ON "t33"."r_key" = "t35"."r_k"
+                            ) AS "t36"
+                            JOIN (
+                              SELECT "t37"."akey" AS "q_k", "t37"."fol" AS "q_fol", "t37"."pre" AS "q_pre", "t37"."mf" AS "q_mf"
+                              FROM "__let2" AS "t37"
+                            ) AS "t38" ON "t36"."q_key" = "t38"."q_k"
+                          ) AS "t39"
+                          WHERE "t39"."kk" < "t39"."km" OR ("t39"."ra" IS DISTINCT FROM "t39"."sa")
+                          UNION ALL
+                          SELECT "t40"."trade" AS "trade", "t40"."leg" AS "leg", "t40"."ta" AS "sd"
+                          FROM "__let3" AS "t40"
+                          UNION ALL
+                          SELECT "t41"."trade" AS "trade", "t41"."leg" AS "leg", "t41"."sa" AS "sd"
+                          FROM "__let3" AS "t41"
+                        ) AS "t42"
+                        QUALIFY LEAD("t42"."sd") OVER (PARTITION BY "t42"."trade", "t42"."leg" ORDER BY "t42"."sd" NULLS LAST) IS NOT NULL
+                      ) AS "t43"
+                    ) AS "t44"
+                    JOIN "__let3" AS "t45" ON "t44"."st" = "t45"."trade" AND "t44"."sl" = "t45"."leg"
+                  ) UNPIVOT ("__o46" FOR "__c46" IN ("__d46")) AS "t46"
+                  JOIN (
+                    SELECT "t47"."akey" AS "p_k", "t47"."bk" AS "p_bk", "t47"."fol" AS "p_fol", "t47"."pre" AS "p_pre", "t47"."mf" AS "p_mf"
+                    FROM "__let2" AS "t47"
+                  ) AS "t48" ON "t46"."p_key" = "t48"."p_k") UNPIVOT ("__ow48" FOR "__cw48" IN ("__dw48")) AS "w48"
+                  JOIN (
+                    SELECT "t49"."bkey" AS "pl_n", "t49"."bt" AS "pl"
+                    FROM "__let1" AS "t49"
+                  ) AS "t50" ON "t50"."pl_n" = "w48"."__kw48"
+                  WHERE "w48"."kind" = 'IBOR'
+                ) AS "t51"
+                JOIN (
+                  SELECT "t52"."idx" AS "ix", "t52"."tenor" AS "tenor", "t54"."ici" AS "ici", "t52"."ibdc" AS "ibdc", "t52"."ieom" AS "ieom", "t56"."pcid" AS "pcid"
+                  FROM "INDICES" AS "t52"
+                  JOIN (
+                    SELECT "t53"."cal" AS "ixc", "t53"."ci" AS "ici"
+                    FROM "CALS" AS "t53"
+                  ) AS "t54" ON "t52"."icl" = "t54"."ixc"
+                  JOIN (
+                    SELECT "t55"."curve" AS "ixp", "t55"."cid" AS "pcid"
+                    FROM "CURVES" AS "t55"
+                  ) AS "t56" ON "t52"."pcurve" = "t56"."ixp"
+                ) AS "t57" ON "t51"."idx" = "t57"."ix"
+              ) UNPIVOT ("__o58" FOR "__c58" IN ("__d58")) AS "t58"
+              JOIN (
+                SELECT "t59"."akey" AS "i_k", "t59"."fol" AS "i_fol", "t59"."bk" AS "i_bk", "t59"."biz" AS "i_biz"
+                FROM "__let2" AS "t59"
+              ) AS "t60" ON "t58"."i_key" = "t60"."i_k"
+            ) UNPIVOT ("__o61" FOR "__c61" IN ("__d61")) AS "t61"
+            JOIN (
+              SELECT "t62"."akey" AS "j_k", "t62"."beom" AS "j_beom"
+              FROM "__let2" AS "t62"
+            ) AS "t63" ON "t61"."j_key" = "t63"."j_k"
+          ) AS "t64"
+          JOIN (
+            SELECT "t65"."akey" AS "m_k", "t65"."fol" AS "m_fol", "t65"."pre" AS "m_pre", "t65"."mf" AS "m_mf", "t65"."eomb" AS "m_eomb"
+            FROM "__let2" AS "t65"
+          ) AS "t66" ON "t64"."m_key" = "t66"."m_k"
+        ) AS "t67"
+        JOIN (
+          SELECT "t68"."bkey" AS "fixd_n", "t68"."bt" AS "fixd"
+          FROM "__let1" AS "t68"
+        ) AS "t69" ON "t69"."fixd_n" = "t67"."i_bk" - 1 - "t67"."i_biz"
+      ) UNPIVOT ("__o70" FOR "__c70" IN ("__d70")) AS "t70"
+      JOIN (
+        SELECT "t83"."gkey" AS "qv_k", "t83"."df" AS "qv"
+        FROM "__let5" AS "t83"
+      ) AS "t84" ON "t70"."qv_key" = "t84"."qv_k"
+    ) AS "t85"
+    JOIN (
+      SELECT "t86"."gkey" AS "qm_k", "t86"."df" AS "qm"
+      FROM "__let5" AS "t86"
+    ) AS "t87" ON "t85"."qm_key" = "t87"."qm_k"
+  ) AS "t88"
+  JOIN (
+    SELECT "t89"."gkey" AS "qp_k"
+    FROM "__let5" AS "t89"
+  ) AS "t90" ON "t88"."qp_key" = "t90"."qp_k"
+  WHERE "t88"."pay" > DATE '2026-12-21'
+) AS "t91"
+JOIN (
+  SELECT "t92"."trade" AS "ct"
+  FROM "CAPS" AS "t92"
+) AS "t93" ON "t91"."trade" = "t93"."ct"
+ORDER BY "t91"."trade" NULLS LAST, "t91"."s" NULLS LAST

@@ -1,0 +1,1 @@
+SELECT SUM(DATEDIFF(DAY, DATE '2026-12-01', "b"."bt")), COUNT(*) FROM "CP" AS "t" JOIN "NUMS" AS "f" ON "f"."n" <= "t"."ihi" - "t"."ilo" JOIN "BD" AS "b" ON "b"."bkey" = "t"."ilo" + "f"."n"

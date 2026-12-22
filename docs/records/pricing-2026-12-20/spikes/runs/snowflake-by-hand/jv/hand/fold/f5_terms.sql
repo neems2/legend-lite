@@ -1,0 +1,1 @@
+SELECT SUM(REDUCE(ARRAY_GENERATE_RANGE(0, 100), "x", (s DOUBLE, i INT) -> s * 0.99::DOUBLE + "cs"[0]::DOUBLE * EXP(-s) + "cs"[1]::DOUBLE * EXP(-s * 2) + "cs"[2]::DOUBLE * EXP(-s * 3) + "cs"[3]::DOUBLE * EXP(-s * 4) + "cs"[4]::DOUBLE * EXP(-s * 5))) FROM "R"

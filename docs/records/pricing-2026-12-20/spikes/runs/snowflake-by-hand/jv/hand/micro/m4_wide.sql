@@ -1,0 +1,2 @@
+WITH RECURSIVE "Z" AS (SELECT "id", "x" AS "u", 0 AS "k", "x" AS "e0", "x" AS "e1", "x" AS "e2", "x" AS "e3", "x" AS "e4", "x" AS "e5", "x" AS "e6", "x" AS "e7" FROM "R" UNION ALL SELECT "Z"."id", "Z"."u" * 0.99::DOUBLE, "Z"."k" + 1, "Z"."e0", "Z"."e1", "Z"."e2", "Z"."e3", "Z"."e4", "Z"."e5", "Z"."e6", "Z"."e7" FROM "Z" WHERE "Z"."k" < 50)
+SELECT COUNT(*), SUM("u") FROM "Z"

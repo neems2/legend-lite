@@ -1,0 +1,18 @@
+SELECT "t6"."trade" AS "trade", "t6"."v" AS "v"
+FROM (
+  WITH RECURSIVE "__WALK0" AS (SELECT "t0"."trade" AS "trade", "t0"."k" AS "k", 100 AS "i", CAST("t2".VALUE AS BIGINT) AS "j", greatest_ignore_nulls("t0"."k" - CAST(100.0 AS NUMBER(4,1)) * exp(CAST(2 * CAST("t2".VALUE AS BIGINT) - 100 AS DOUBLE) * (0.3 * sqrt((CAST(CAST(1.0 AS NUMBER(2,1)) AS DOUBLE) / CAST(CAST(100.0 AS NUMBER(4,1)) AS DOUBLE))))), CAST(0.0 AS NUMBER(1,1))) AS "v"
+    FROM "TRADES" AS "t0"
+    CROSS JOIN LATERAL FLATTEN(INPUT => ARRAY_GENERATE_RANGE(0, 100 + 1)) AS "t2"
+    UNION ALL
+    SELECT "t4"."trade" AS "trade", "t4"."k" AS "k", "t4"."i" - 1 AS "i", "t4"."j" AS "j", greatest_ignore_nulls("t4"."k" - CAST(100.0 AS NUMBER(4,1)) * exp(CAST(2 * "t4"."j" - ("t4"."i" - 1) AS DOUBLE) * (0.3 * sqrt((CAST(CAST(1.0 AS NUMBER(2,1)) AS DOUBLE) / CAST(CAST(100.0 AS NUMBER(4,1)) AS DOUBLE))))), exp(CAST(0.0 AS NUMBER(1,1)) - 0.05 * (CAST(CAST(1.0 AS NUMBER(2,1)) AS DOUBLE) / CAST(CAST(100.0 AS NUMBER(4,1)) AS DOUBLE))) * ((0.5 + CASE WHEN 0.3 * sqrt((CAST(CAST(1.0 AS NUMBER(2,1)) AS DOUBLE) / CAST(CAST(100.0 AS NUMBER(4,1)) AS DOUBLE))) = 0 THEN CAST(CHR(31) || ('LG#1') || CHR(31) AS DOUBLE) ELSE (CAST(0.5 * ((0.05 - 0.02 - 0.5 * (0.3 * 0.3)) * (CAST(CAST(1.0 AS NUMBER(2,1)) AS DOUBLE) / CAST(CAST(100.0 AS NUMBER(4,1)) AS DOUBLE))) AS DOUBLE) / CAST(0.3 * sqrt((CAST(CAST(1.0 AS NUMBER(2,1)) AS DOUBLE) / CAST(CAST(100.0 AS NUMBER(4,1)) AS DOUBLE))) AS DOUBLE)) END) * "t4"."vup" + (CAST(1.0 AS NUMBER(2,1)) - (0.5 + CASE WHEN 0.3 * sqrt((CAST(CAST(1.0 AS NUMBER(2,1)) AS DOUBLE) / CAST(CAST(100.0 AS NUMBER(4,1)) AS DOUBLE))) = 0 THEN CAST(CHR(31) || ('LG#1') || CHR(31) AS DOUBLE) ELSE (CAST(0.5 * ((0.05 - 0.02 - 0.5 * (0.3 * 0.3)) * (CAST(CAST(1.0 AS NUMBER(2,1)) AS DOUBLE) / CAST(CAST(100.0 AS NUMBER(4,1)) AS DOUBLE))) AS DOUBLE) / CAST(0.3 * sqrt((CAST(CAST(1.0 AS NUMBER(2,1)) AS DOUBLE) / CAST(CAST(100.0 AS NUMBER(4,1)) AS DOUBLE))) AS DOUBLE)) END)) * "t4"."v")) AS "v"
+    FROM (
+      SELECT "t3".*, LEAD("t3"."v") OVER (PARTITION BY "t3"."trade" ORDER BY "t3"."j" NULLS LAST) AS "vup"
+      FROM "__WALK0" AS "t3"
+      WHERE "t3"."i" > 0
+      QUALIFY LEAD("t3"."v") OVER (PARTITION BY "t3"."trade" ORDER BY "t3"."j" NULLS LAST) IS NOT NULL
+    ) AS "t4")
+  SELECT *
+  FROM "__WALK0" AS "t5"
+) AS "t6"
+WHERE "t6"."i" = 0
+ORDER BY "t6"."trade" NULLS LAST

@@ -1,0 +1,55 @@
+SELECT "t21"."d_38" AS "date", CASE WHEN "t21"."gp_21" > 0 THEN NULL ELSE CAST(100.0 AS NUMBER(4,1)) * ("t21"."pr_22" * (1 + "t21"."wi_24")) END AS "ts_value"
+FROM (
+  SELECT "t20"."d_38" AS "d_38", "t20"."wi_24" AS "wi_24", CASE WHEN "t20"."zs_45" > 0 THEN CAST(0.0 AS NUMBER(1,1)) ELSE power(CAST(-1.0 AS NUMBER(2,1)), "t20"."ng_46") * exp(CASE WHEN "t20"."lg_47" IS NULL THEN CAST(0.0 AS NUMBER(1,1)) ELSE "t20"."lg_47" END) END AS "pr_22", COUNT(CASE WHEN "t20"."n_28" < "t20"."nm_29" THEN 1 ELSE NULL END) OVER (PARTITION BY "t20"."l_37" ORDER BY "t20"."d_38" NULLS LAST ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS "gp_21"
+  FROM (
+    SELECT "t19"."l_37" AS "l_37", "t19"."d_38" AS "d_38", "t19"."wi_24" AS "wi_24", "t19"."n_28" AS "n_28", "t19"."nm_29" AS "nm_29", COUNT(CASE WHEN CASE WHEN "t19"."af_26" = 1 AND "t19"."nb_27" > 0 THEN 1 + "t19"."wo_25" ELSE NULL END = 0 THEN 1 ELSE NULL END) OVER (PARTITION BY "t19"."l_37" ORDER BY "t19"."d_38" NULLS LAST ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS "zs_45", COUNT(CASE WHEN CASE WHEN "t19"."af_26" = 1 AND "t19"."nb_27" > 0 THEN 1 + "t19"."wo_25" ELSE NULL END < 0 THEN 1 ELSE NULL END) OVER (PARTITION BY "t19"."l_37" ORDER BY "t19"."d_38" NULLS LAST ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS "ng_46", SUM(CASE WHEN CASE WHEN "t19"."af_26" = 1 AND "t19"."nb_27" > 0 THEN 1 + "t19"."wo_25" ELSE NULL END = 0 THEN NULL WHEN CAST(abs(CASE WHEN "t19"."af_26" = 1 AND "t19"."nb_27" > 0 THEN 1 + "t19"."wo_25" ELSE NULL END) AS DOUBLE) <= 0 THEN CAST(CHR(31) || ('LG#1') || CHR(31) AS DOUBLE) ELSE ln(abs(CASE WHEN "t19"."af_26" = 1 AND "t19"."nb_27" > 0 THEN 1 + "t19"."wo_25" ELSE NULL END)) END) OVER (PARTITION BY "t19"."l_37" ORDER BY "t19"."d_38" NULLS LAST ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS "lg_47"
+    FROM (
+      SELECT "t18"."l_37" AS "l_37", "t18"."d_38" AS "d_38", SUM("t18"."wt_42" * (CASE WHEN "t18"."bs_31" = 0 THEN CAST(CHR(31) || ('LG#2') || CHR(31) AS DOUBLE) ELSE (CAST("t18"."px_41" AS DOUBLE) / CAST("t18"."bs_31" AS DOUBLE)) END - 1)) AS "wi_24", SUM("t18"."wt_42" * (CASE WHEN "t18"."bf_30" = 0 THEN CAST(CHR(31) || ('LG#2') || CHR(31) AS DOUBLE) ELSE (CAST("t18"."px_41" AS DOUBLE) / CAST("t18"."bf_30" AS DOUBLE)) END - 1)) AS "wo_25", MAX(CASE WHEN ("t18"."d_38" IS NOT DISTINCT FROM "t18"."fd_32") THEN 1 ELSE 0 END) AS "af_26", COUNT("t18"."bf_30") AS "nb_27", COUNT("t18"."px_41") AS "n_28", MAX("t18"."mc_43") AS "nm_29"
+      FROM (
+        SELECT "t17"."l_37" AS "l_37", "t17"."d_38" AS "d_38", "t17"."px_41" AS "px_41", "t17"."wt_42" AS "wt_42", "t17"."mc_43" AS "mc_43", "t17"."fd_32" AS "fd_32", "t17"."bs_31" AS "bs_31", LAG("t17"."bs_31") OVER (PARTITION BY "t17"."l_37", "t17"."m_40" ORDER BY "t17"."d_38" NULLS LAST) AS "bf_30"
+        FROM (
+          SELECT "t16"."l_37" AS "l_37", "t16"."d_38" AS "d_38", "t16"."m_40" AS "m_40", "t16"."px_41" AS "px_41", "t16"."wt_42" AS "wt_42", "t16"."mc_43" AS "mc_43", "t16"."fd_32" AS "fd_32", MAX(CASE WHEN ("t16"."d_38" IS NOT DISTINCT FROM "t16"."fd_32") THEN "t16"."px_41" ELSE NULL END) OVER (PARTITION BY "t16"."l_37", "t16"."m_40", "t16"."k_33") AS "bs_31"
+          FROM (
+            SELECT "t5"."key" AS "l_37", "t13"."md_16" AS "d_38", "t5"."member" AS "m_40", "t5"."value" AS "px_41", "t5"."weight" AS "wt_42", "t5"."members" AS "mc_43", "t5"."time" AS "k_33", MIN("t13"."md_16") OVER (PARTITION BY "t5"."key", "t5"."time") AS "fd_32"
+            FROM (
+              SELECT "t4"."key" AS "key", "t4"."time" AS "time", "t4"."member" AS "member", "t4"."weight" AS "weight", "t4"."members" AS "members", "t4"."value" AS "value", "t4"."date" AS "p"
+              FROM (
+                SELECT 'all' AS "key", "t0"."DATE" AS "date", CAST(DATEDIFF(DAY, DATE '1970-01-01', "t0"."DATE") AS BIGINT) * 86400 AS "time", 0 AS "member", 0.6 AS "weight", 2 AS "members", "t0"."CLOSE" AS "value"
+                FROM "GALLERY_PRICES" AS "t0"
+                WHERE "t0"."SYMBOL" IS NOT NULL AND "t0"."SYMBOL" = 'SPX' AND "t0"."DATE" IS NOT NULL AND "t0"."CLOSE" IS NOT NULL
+                UNION ALL
+                SELECT 'all' AS "key", "t2"."DATE" AS "date", CAST(DATEDIFF(DAY, DATE '1970-01-01', "t2"."DATE") AS BIGINT) * 86400 AS "time", 1 AS "member", 0.4 AS "weight", 2 AS "members", "t2"."CLOSE" AS "value"
+                FROM "GALLERY_PRICES" AS "t2"
+                WHERE "t2"."SYMBOL" IS NOT NULL AND "t2"."SYMBOL" = 'TLT' AND "t2"."DATE" IS NOT NULL AND "t2"."CLOSE" IS NOT NULL
+              ) AS "t4"
+            ) AS "t5"
+            JOIN (
+              SELECT "t12"."key" AS "gk_12", "t12"."p" AS "gp_11", "t12"."md_16" AS "md_16"
+              FROM (
+                SELECT "t11"."key" AS "key", "t11"."p" AS "p", COUNT("t11"."member") AS "c_13", MAX("t11"."mc_17") AS "dup_14", MAX("t11"."mm_18") AS "nm_15", MAX("t11"."mx_19") AS "md_16"
+                FROM (
+                  SELECT "t10"."key" AS "key", "t10"."date" AS "p", "t10"."member" AS "member", COUNT("t10"."member") AS "mc_17", MAX("t10"."members") AS "mm_18", MAX("t10"."date") AS "mx_19"
+                  FROM (
+                    SELECT 'all' AS "key", "t6"."DATE" AS "date", 0 AS "member", 2 AS "members"
+                    FROM "GALLERY_PRICES" AS "t6"
+                    WHERE "t6"."SYMBOL" IS NOT NULL AND "t6"."SYMBOL" = 'SPX' AND "t6"."DATE" IS NOT NULL AND "t6"."CLOSE" IS NOT NULL
+                    UNION ALL
+                    SELECT 'all' AS "key", "t8"."DATE" AS "date", 1 AS "member", 2 AS "members"
+                    FROM "GALLERY_PRICES" AS "t8"
+                    WHERE "t8"."SYMBOL" IS NOT NULL AND "t8"."SYMBOL" = 'TLT' AND "t8"."DATE" IS NOT NULL AND "t8"."CLOSE" IS NOT NULL
+                  ) AS "t10"
+                  GROUP BY "t10"."key", "t10"."date", "t10"."member"
+                ) AS "t11"
+                GROUP BY "t11"."key", "t11"."p"
+                HAVING CASE WHEN CASE WHEN MAX("t11"."mc_17") > 1 THEN CAST(CHR(31) || '4876:15' || CHR(30) || ('a basket or a weighted sum met a member line with several rows on one date, which no weight is its own: name each member''s instrument (BY, or a subscript such as close[''AAA'']), or add SAMPLE BY 1d and say how a date''s rows are taken, such as last(close) (D1)') || CHR(31) AS BOOLEAN) ELSE TRUE END THEN coalesce(COUNT("t11"."member") = MAX("t11"."mm_18"), FALSE) ELSE FALSE END
+              ) AS "t12"
+            ) AS "t13" ON "t5"."key" = "t13"."gk_12" AND "t5"."p" = "t13"."gp_11"
+          ) AS "t16"
+        ) AS "t17"
+      ) AS "t18"
+      GROUP BY "t18"."l_37", "t18"."d_38"
+    ) AS "t19"
+  ) AS "t20"
+) AS "t21"
+WHERE CASE WHEN "t21"."gp_21" > 0 THEN NULL ELSE CAST(100.0 AS NUMBER(4,1)) * ("t21"."pr_22" * (1 + "t21"."wi_24")) END IS NOT NULL
+ORDER BY "t21"."d_38" NULLS LAST

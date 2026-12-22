@@ -1,0 +1,1 @@
+SELECT COUNT(*), SUM(REDUCE(ARRAY_GENERATE_RANGE(0, 100), "qs"[0]::DOUBLE, (s DOUBLE, i) -> s - 0.001::DOUBLE * (EXP(-s * i::DOUBLE / 7) + EXP(-s * i::DOUBLE / 8) + EXP(-s * i::DOUBLE / 9) + EXP(-s * i::DOUBLE / 10) + EXP(-s * i::DOUBLE / 11)))) FROM (SELECT "sid", ARRAY_AGG("q") WITHIN GROUP (ORDER BY "qk") AS "qs" FROM "QUOTES" WHERE "qcurve" = 'EUR_D' GROUP BY "sid")

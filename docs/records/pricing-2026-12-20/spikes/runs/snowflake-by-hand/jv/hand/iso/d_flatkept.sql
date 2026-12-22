@@ -1,0 +1,1 @@
+SELECT SUM(DATEDIFF(DAY, DATE '2026-12-01', "b"."bt")), COUNT(*) FROM (SELECT 1 AS "__d", "t"."id", CAST("f".VALUE AS BIGINT) AS "di" FROM "CP" AS "t" CROSS JOIN LATERAL FLATTEN(INPUT => ARRAY_GENERATE_RANGE("t"."ilo", "t"."ihi" + 1)) AS "f") UNPIVOT ("__o" FOR "__c" IN ("__d")) AS "u" JOIN "BD" AS "b" ON "b"."bkey" = "u"."di"

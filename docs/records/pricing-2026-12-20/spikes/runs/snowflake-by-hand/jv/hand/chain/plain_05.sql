@@ -1,0 +1,1 @@
+SELECT SUM("b0"."v" + "b1"."v" + "b2"."v" + "b3"."v" + "b4"."v") FROM "F" AS "f" JOIN "D" AS "b0" ON "b0"."k" = "f"."c0" JOIN "D" AS "b1" ON "b1"."k" = "f"."c1" JOIN "D" AS "b2" ON "b2"."k" = "f"."c2" JOIN "D" AS "b3" ON "b3"."k" = "f"."c3" JOIN "D" AS "b4" ON "b4"."k" = "f"."c4"

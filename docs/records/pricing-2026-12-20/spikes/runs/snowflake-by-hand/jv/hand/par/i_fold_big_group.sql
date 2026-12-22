@@ -1,0 +1,1 @@
+SELECT COUNT(*), SUM(REDUCE(ARRAY_GENERATE_RANGE(0, 100), "q", (s DOUBLE, i) -> s - 0.001::DOUBLE * (EXP(-s * i::DOUBLE / 7) + EXP(-s * i::DOUBLE / 8) + EXP(-s * i::DOUBLE / 9) + EXP(-s * i::DOUBLE / 10) + EXP(-s * i::DOUBLE / 11)))) FROM (SELECT "sid", MAX("q") AS "q" FROM "BIG" GROUP BY "sid")

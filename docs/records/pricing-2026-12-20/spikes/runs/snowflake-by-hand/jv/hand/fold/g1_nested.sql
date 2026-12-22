@@ -1,0 +1,1 @@
+SELECT SUM(REDUCE(ARRAY_GENERATE_RANGE(0, 12), [], (zs ARRAY, k INT) -> ARRAY_APPEND(zs, REDUCE([[k, COALESCE(zs[k-1]::DOUBLE, 0)], [k, COALESCE(zs[k-1]::DOUBLE, 0)], [k, COALESCE(zs[k-1]::DOUBLE, 0)], [k, COALESCE(zs[k-1]::DOUBLE, 0)]], "x", (u DOUBLE, v ARRAY) -> u * 0.99::DOUBLE + EXP(-v[1]::DOUBLE) * "cs"[MOD(v[0]::INT, 5)]::DOUBLE)))[11]::DOUBLE) FROM "R"

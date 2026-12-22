@@ -1,0 +1,15 @@
+SELECT "t3"."date" AS "date", CASE WHEN "t3"."close" IS NULL THEN NULL ELSE "t3"."o_14" * CASE WHEN "t3"."zs_11" > 0 THEN CAST(0.0 AS NUMBER(1,1)) ELSE power(CAST(-1.0 AS NUMBER(2,1)), "t3"."ng_12") * exp(CASE WHEN "t3"."lg_13" IS NULL THEN CAST(0.0 AS NUMBER(1,1)) ELSE "t3"."lg_13" END) END END AS "ts_value"
+FROM (
+  SELECT "t2"."date" AS "date", "t2"."close" AS "close", "t2"."o_14" AS "o_14", COUNT(CASE WHEN "t2"."g_9" = 0 THEN 1 ELSE NULL END) OVER (PARTITION BY "t2"."lk_0" ORDER BY "t2"."date" NULLS LAST ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS "zs_11", COUNT(CASE WHEN "t2"."g_9" < 0 THEN 1 ELSE NULL END) OVER (PARTITION BY "t2"."lk_0" ORDER BY "t2"."date" NULLS LAST ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS "ng_12", SUM(CASE WHEN "t2"."g_9" = 0 THEN NULL WHEN CAST(abs("t2"."g_9") AS DOUBLE) <= 0 THEN CAST(CHR(31) || ('LG#1') || CHR(31) AS DOUBLE) ELSE ln(abs("t2"."g_9")) END) OVER (PARTITION BY "t2"."lk_0" ORDER BY "t2"."date" NULLS LAST ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS "lg_13"
+  FROM (
+    SELECT "t1"."lk_0" AS "lk_0", "t1"."date" AS "date", "t1"."close" AS "close", CASE WHEN "t1"."lv_4_1" = 0 THEN CAST(CHR(31) || ('LG#2') || CHR(31) AS DOUBLE) ELSE (CAST("t1"."close" AS DOUBLE) / CAST("t1"."lv_4_1" AS DOUBLE)) END + 0.015 * (CAST((CAST("t1"."lo_2" - "t1"."lv_5" AS DOUBLE) / CAST(86400 AS DOUBLE)) AS DOUBLE) / CAST(365 AS DOUBLE)) AS "g_9", MAX(CASE WHEN ("t1"."date" IS NOT DISTINCT FROM "t1"."at_15") THEN "t1"."close" ELSE NULL END) OVER (PARTITION BY "t1"."lk_0") AS "o_14"
+    FROM (
+      SELECT 'all' AS "lk_0", "t0"."DATE" AS "date", CAST(DATEDIFF(DAY, DATE '1970-01-01', "t0"."DATE") AS BIGINT) * 86400 AS "lo_2", "t0"."CLOSE" AS "close", LAG("t0"."CLOSE") OVER (PARTITION BY 'all' ORDER BY "t0"."DATE" NULLS LAST) AS "lv_4_1", LAG(CAST(DATEDIFF(DAY, DATE '1970-01-01', "t0"."DATE") AS BIGINT) * 86400) OVER (PARTITION BY 'all' ORDER BY "t0"."DATE" NULLS LAST) AS "lv_5", MIN(CASE WHEN "t0"."CLOSE" IS NOT NULL THEN "t0"."DATE" ELSE NULL END) OVER (PARTITION BY 'all') AS "at_15", COUNT(*) OVER (PARTITION BY 'all', "t0"."DATE") AS "lv_13"
+      FROM "GALLERY_PRICES" AS "t0"
+      WHERE "t0"."SYMBOL" IS NOT NULL AND "t0"."SYMBOL" = 'SPX' AND "t0"."DATE" IS NOT NULL AND "t0"."CLOSE" IS NOT NULL
+    ) AS "t1"
+    WHERE CASE WHEN "t1"."lv_13" > 1 THEN CAST(CHR(31) || '2737:15' || CHR(30) || ('a word that reads its line in order met a line with several rows on one date, which have no order: add BY or a subscript, or SAMPLE BY 1d with last(x) (D8)') || CHR(31) AS BOOLEAN) ELSE TRUE END
+  ) AS "t2"
+) AS "t3"
+WHERE CASE WHEN "t3"."close" IS NULL THEN NULL ELSE "t3"."o_14" * CASE WHEN "t3"."zs_11" > 0 THEN CAST(0.0 AS NUMBER(1,1)) ELSE power(CAST(-1.0 AS NUMBER(2,1)), "t3"."ng_12") * exp(CASE WHEN "t3"."lg_13" IS NULL THEN CAST(0.0 AS NUMBER(1,1)) ELSE "t3"."lg_13" END) END END IS NOT NULL
+ORDER BY "t3"."date" NULLS LAST

@@ -1,0 +1,2 @@
+WITH RECURSIVE "Z" AS (SELECT "id", "x" AS "u", 0 AS "k" FROM "R" UNION ALL SELECT "Z"."id", "Z"."u" * "N"."b", "Z"."k" + 1 FROM "Z" JOIN "N" ON "Z"."k" = "N"."k" WHERE "Z"."k" < 50)
+SELECT COUNT(*), SUM("u") FROM "Z"

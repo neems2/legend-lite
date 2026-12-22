@@ -1,0 +1,21 @@
+SELECT "t10"."__ts_at_5" AS "date", CASE WHEN "t10"."n_28" < CAST(126 AS BIGINT) OR "t10"."vb_27" = 0 THEN NULL ELSE (CAST("t10"."cv_26" AS DOUBLE) / CAST("t10"."vb_27" AS DOUBLE)) END AS "ts_value"
+FROM (
+  SELECT "t9"."__ts_at_5" AS "__ts_at_5", (CASE WHEN COUNT(CASE WHEN ("t9"."__ts_base_1") IS NULL THEN NULL ELSE ("t9"."__ts_base_0") END) OVER (PARTITION BY "t9"."__ts_line" ORDER BY "t9"."__ts_at_5" NULLS LAST ROWS BETWEEN 125 PRECEDING AND CURRENT ROW) < 2 THEN NULL ELSE (SUM((CASE WHEN ("t9"."__ts_base_1") IS NULL THEN NULL ELSE ("t9"."__ts_base_0") END) * (CASE WHEN ("t9"."__ts_base_0") IS NULL THEN NULL ELSE ("t9"."__ts_base_1") END)) OVER (PARTITION BY "t9"."__ts_line" ORDER BY "t9"."__ts_at_5" NULLS LAST ROWS BETWEEN 125 PRECEDING AND CURRENT ROW) - SUM(CASE WHEN ("t9"."__ts_base_1") IS NULL THEN NULL ELSE ("t9"."__ts_base_0") END) OVER (PARTITION BY "t9"."__ts_line" ORDER BY "t9"."__ts_at_5" NULLS LAST ROWS BETWEEN 125 PRECEDING AND CURRENT ROW) * SUM(CASE WHEN ("t9"."__ts_base_0") IS NULL THEN NULL ELSE ("t9"."__ts_base_1") END) OVER (PARTITION BY "t9"."__ts_line" ORDER BY "t9"."__ts_at_5" NULLS LAST ROWS BETWEEN 125 PRECEDING AND CURRENT ROW) / COUNT(CASE WHEN ("t9"."__ts_base_1") IS NULL THEN NULL ELSE ("t9"."__ts_base_0") END) OVER (PARTITION BY "t9"."__ts_line" ORDER BY "t9"."__ts_at_5" NULLS LAST ROWS BETWEEN 125 PRECEDING AND CURRENT ROW)) / (COUNT(CASE WHEN ("t9"."__ts_base_1") IS NULL THEN NULL ELSE ("t9"."__ts_base_0") END) OVER (PARTITION BY "t9"."__ts_line" ORDER BY "t9"."__ts_at_5" NULLS LAST ROWS BETWEEN 125 PRECEDING AND CURRENT ROW) - 1) END) AS "cv_26", VAR_SAMP(CASE WHEN "t9"."__ts_base_0" IS NULL THEN NULL ELSE "t9"."__ts_base_1" END) OVER (PARTITION BY "t9"."__ts_line" ORDER BY "t9"."__ts_at_5" NULLS LAST ROWS BETWEEN 125 PRECEDING AND CURRENT ROW) AS "vb_27", COUNT(CASE WHEN "t9"."__ts_base_1" IS NULL THEN NULL ELSE "t9"."__ts_base_0" END) OVER (PARTITION BY "t9"."__ts_line" ORDER BY "t9"."__ts_at_5" NULLS LAST ROWS BETWEEN 125 PRECEDING AND CURRENT ROW) AS "n_28"
+  FROM (
+    SELECT "t3"."__ts_line" AS "__ts_line", "t3"."__ts_base_0" AS "__ts_base_0", "t7"."__ts_base_1" AS "__ts_base_1", CASE WHEN "t3"."__ts_at" >= "t7"."__ts_ja_3" THEN "t3"."__ts_at" ELSE "t7"."__ts_ja_3" END AS "__ts_at_5", COUNT(*) OVER (PARTITION BY "t3"."__ts_line", CASE WHEN "t3"."__ts_at" >= "t7"."__ts_ja_3" THEN "t3"."__ts_at" ELSE "t7"."__ts_ja_3" END) AS "cn_22"
+    FROM (
+      SELECT 'all' AS "__ts_line", "t0"."DATE" AS "__ts_p0", "t0"."DATE" AS "__ts_at", "t0"."CLOSE" AS "__ts_base_0", COUNT(*) OVER (PARTITION BY 'all', "t0"."DATE") AS "mx_11"
+      FROM "GALLERY_PRICES" AS "t0"
+      WHERE "t0"."SYMBOL" IS NOT NULL AND "t0"."SYMBOL" = 'MSFT' AND "t0"."DATE" IS NOT NULL AND "t0"."CLOSE" IS NOT NULL
+    ) AS "t3"
+    JOIN (
+      SELECT "t4"."DATE" AS "__ts_jp_2", "t4"."DATE" AS "__ts_ja_3", "t4"."CLOSE" AS "__ts_base_1", COUNT(*) OVER (PARTITION BY 'all', "t4"."DATE") AS "my_12"
+      FROM "GALLERY_PRICES" AS "t4"
+      WHERE "t4"."SYMBOL" IS NOT NULL AND "t4"."SYMBOL" = 'AAPL' AND "t4"."DATE" IS NOT NULL AND "t4"."CLOSE" IS NOT NULL
+    ) AS "t7" ON "t3"."__ts_p0" = "t7"."__ts_jp_2"
+    WHERE CASE WHEN "t3"."mx_11" IS NOT NULL AND "t7"."my_12" IS NOT NULL AND "t3"."mx_11" > 1 AND "t7"."my_12" > 1 THEN CAST(CHR(31) || '2165:6' || CHR(30) || ('two lines meet where both have several rows on one date, and no pairing of them is right: name each line''s instrument (BY, or a subscript such as close[''AAA'']), or add SAMPLE BY 1d and say how a date''s rows are taken, such as last(close) (R6; the time model''s D1)') || CHR(31) AS BOOLEAN) ELSE TRUE END
+  ) AS "t9"
+  WHERE CASE WHEN "t9"."cn_22" > 1 THEN CAST(CHR(31) || '2737:15' || CHR(30) || ('a word that reads its line in order met a line with several rows on one date, which have no order: add BY or a subscript, or SAMPLE BY 1d with last(x) (D8)') || CHR(31) AS BOOLEAN) ELSE TRUE END
+) AS "t10"
+WHERE NOT ("t10"."n_28" < CAST(126 AS BIGINT) OR "t10"."vb_27" = 0) AND "t10"."cv_26" IS NOT NULL
+ORDER BY "t10"."__ts_at_5" NULLS LAST

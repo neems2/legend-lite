@@ -1,0 +1,1 @@
+SELECT SUM(REDUCE(ARRAY_GENERATE_RANGE(0, 100), OBJECT_CONSTRUCT('a', "x", 'b', 0::DOUBLE, 'c', 0::DOUBLE, 'd', 0::DOUBLE, 'e', 0::DOUBLE, 'f', 0::DOUBLE), (s OBJECT, i INT) -> OBJECT_CONSTRUCT('a', s:a::DOUBLE * 0.99::DOUBLE + EXP(-"x"), 'b', s:a::DOUBLE, 'c', s:b::DOUBLE, 'd', s:c::DOUBLE, 'e', s:d::DOUBLE, 'f', s:e::DOUBLE)):a::DOUBLE) FROM "R"

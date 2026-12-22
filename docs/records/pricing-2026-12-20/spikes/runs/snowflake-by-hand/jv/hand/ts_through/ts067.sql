@@ -1,0 +1,25 @@
+SELECT "t6"."date" AS "date", CASE WHEN "t6"."tr_22" IS NULL THEN NULL WHEN CASE WHEN (CAST("t6"."al_16" AS DOUBLE) / CAST(12 AS DOUBLE)) = 0 THEN CAST(CHR(31) || ('LG#1') || CHR(31) AS DOUBLE) ELSE (CAST("t6"."pm_17" AS DOUBLE) / CAST((CAST("t6"."al_16" AS DOUBLE) / CAST(12 AS DOUBLE)) AS DOUBLE)) END = 0 THEN CAST(CHR(31) || ('LG#1') || CHR(31) AS DOUBLE) ELSE (CAST("t6"."value" AS DOUBLE) / CAST(CASE WHEN (CAST("t6"."al_16" AS DOUBLE) / CAST(12 AS DOUBLE)) = 0 THEN CAST(CHR(31) || ('LG#1') || CHR(31) AS DOUBLE) ELSE (CAST("t6"."pm_17" AS DOUBLE) / CAST((CAST("t6"."al_16" AS DOUBLE) / CAST(12 AS DOUBLE)) AS DOUBLE)) END AS DOUBLE)) END AS "ts_value"
+FROM (
+  SELECT "t5"."date" AS "date", "t5"."value" AS "value", "t5"."tr_22" AS "tr_22", "t5"."pm_17" AS "pm_17", SUM(CASE WHEN "t5"."pr_18" = 0 THEN CAST(CHR(31) || ('LG#1') || CHR(31) AS DOUBLE) ELSE (CAST("t5"."pm_17" AS DOUBLE) / CAST("t5"."pr_18" AS DOUBLE)) END) OVER (PARTITION BY "t5"."l_19") AS "al_16"
+  FROM (
+    SELECT "t4"."date" AS "date", "t4"."value" AS "value", CASE WHEN "t4"."rs_24" < 2 * 12 OR "t4"."n_28" < CASE WHEN 12 - 2 * 6 = 1 THEN 12 ELSE 13 END THEN NULL WHEN 12 - 2 * 6 = 1 THEN (CAST("t4"."sm_29" AS DOUBLE) / CAST(12 AS DOUBLE)) ELSE (CAST("t4"."sm_29" - 0.5 * ("t4"."lg_27" + "t4"."ld_26") AS DOUBLE) / CAST(12 AS DOUBLE)) END AS "tr_22", "t4"."key" AS "l_19", AVG(CAST(1.0 AS NUMBER(2,1)) * (CAST("t4"."value" AS DOUBLE) / CAST(nullif(CASE WHEN "t4"."rs_24" < 2 * 12 OR "t4"."n_28" < CASE WHEN 12 - 2 * 6 = 1 THEN 12 ELSE 13 END THEN NULL WHEN 12 - 2 * 6 = 1 THEN (CAST("t4"."sm_29" AS DOUBLE) / CAST(12 AS DOUBLE)) ELSE (CAST("t4"."sm_29" - 0.5 * ("t4"."lg_27" + "t4"."ld_26") AS DOUBLE) / CAST(12 AS DOUBLE)) END, 0) AS DOUBLE))) OVER (PARTITION BY "t4"."key", "t4"."pl_12" - CAST(floor((CAST("t4"."pl_12" AS DOUBLE) / CAST(12 AS DOUBLE))) AS BIGINT) * 12) AS "pm_17", COUNT(*) OVER (PARTITION BY "t4"."key", "t4"."pl_12" - CAST(floor((CAST("t4"."pl_12" AS DOUBLE) / CAST(12 AS DOUBLE))) AS BIGINT) * 12) AS "pr_18"
+    FROM (
+      SELECT "t3"."key" AS "key", "t3"."date" AS "date", "t3"."value" AS "value", "t3"."pl_12" AS "pl_12", "t3"."n_28" AS "n_28", "t3"."sm_29" AS "sm_29", "t3"."lg_27" AS "lg_27", "t3"."ld_26" AS "ld_26", COUNT("t3"."rn_25") OVER (PARTITION BY "t3"."key") AS "rs_24"
+      FROM (
+        SELECT "t2"."sk_0" AS "key", "t2"."ga_9" AS "date", "t2"."gv_6" AS "value", DATE_PART(YEAR, "t2"."ga_9") * 12 + (DATE_PART(MONTH, "t2"."ga_9") - 1) AS "pl_12", COUNT("t2"."gv_6") OVER (PARTITION BY "t2"."sk_0" ORDER BY "t2"."ga_9" NULLS LAST ROWS BETWEEN 6 PRECEDING AND 6 FOLLOWING) AS "n_28", SUM("t2"."gv_6") OVER (PARTITION BY "t2"."sk_0" ORDER BY "t2"."ga_9" NULLS LAST ROWS BETWEEN 6 PRECEDING AND 6 FOLLOWING) AS "sm_29", LAG("t2"."gv_6", 6) OVER (PARTITION BY "t2"."sk_0" ORDER BY "t2"."ga_9" NULLS LAST) AS "lg_27", LEAD("t2"."gv_6", 6) OVER (PARTITION BY "t2"."sk_0" ORDER BY "t2"."ga_9" NULLS LAST) AS "ld_26", ROW_NUMBER() OVER (PARTITION BY "t2"."sk_0" ORDER BY "t2"."ga_9" NULLS LAST) AS "rn_25"
+        FROM (
+          SELECT "t1"."sk_0" AS "sk_0", "t1"."sp_1" AS "sp_1", MAX_BY("t1"."sv_4", "t1"."so_2") AS "gv_6", MAX("t1"."so_2") AS "go_8", MAX("t1"."sa_3") AS "ga_9"
+          FROM (
+            SELECT 'all' AS "sk_0", CAST(DATE_TRUNC('month', CAST("t0"."DATE" AS DATE)) AS DATE) AS "sp_1", CAST(DATEDIFF(DAY, DATE '1970-01-01', "t0"."DATE") AS BIGINT) * 86400 AS "so_2", CAST("t0"."DATE" AS DATE) AS "sa_3", "t0"."VALUE" AS "sv_4", COUNT(*) OVER (PARTITION BY 'all', CAST(DATEDIFF(DAY, DATE '1970-01-01', "t0"."DATE") AS BIGINT) * 86400) AS "st_10"
+            FROM "GALLERY_MACRO" AS "t0"
+            WHERE "t0"."SERIES" IS NOT NULL AND "t0"."SERIES" = 'RETAIL' AND "t0"."DATE" IS NOT NULL AND "t0"."VALUE" IS NOT NULL
+          ) AS "t1"
+          GROUP BY "t1"."sk_0", "t1"."sp_1"
+          HAVING CASE WHEN CASE WHEN MAX_BY("t1"."st_10", "t1"."so_2") > 1 THEN CAST(CHR(31) || '2746:15' || CHR(30) || ('last(x) or first(x) under SAMPLE BY met a line with several rows at one moment -- a corrected print, or two observations of one date -- which have no order: add BY or a subscript, or keep each date''s last print before #TS (D8)') || CHR(31) AS BOOLEAN) ELSE TRUE END THEN TRUE ELSE FALSE END AND MAX_BY("t1"."sv_4", "t1"."so_2") IS NOT NULL
+        ) AS "t2"
+      ) AS "t3"
+    ) AS "t4"
+  ) AS "t5"
+) AS "t6"
+WHERE CASE WHEN "t6"."tr_22" IS NULL THEN NULL WHEN CASE WHEN (CAST("t6"."al_16" AS DOUBLE) / CAST(12 AS DOUBLE)) = 0 THEN CAST(CHR(31) || ('LG#1') || CHR(31) AS DOUBLE) ELSE (CAST("t6"."pm_17" AS DOUBLE) / CAST((CAST("t6"."al_16" AS DOUBLE) / CAST(12 AS DOUBLE)) AS DOUBLE)) END = 0 THEN CAST(CHR(31) || ('LG#1') || CHR(31) AS DOUBLE) ELSE (CAST("t6"."value" AS DOUBLE) / CAST(CASE WHEN (CAST("t6"."al_16" AS DOUBLE) / CAST(12 AS DOUBLE)) = 0 THEN CAST(CHR(31) || ('LG#1') || CHR(31) AS DOUBLE) ELSE (CAST("t6"."pm_17" AS DOUBLE) / CAST((CAST("t6"."al_16" AS DOUBLE) / CAST(12 AS DOUBLE)) AS DOUBLE)) END AS DOUBLE)) END IS NOT NULL
+ORDER BY "t6"."date" NULLS LAST
