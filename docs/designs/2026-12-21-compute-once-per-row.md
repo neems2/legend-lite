@@ -1,6 +1,7 @@
 # A value a row reads more than once, computed once (2026-12-21)
 
-**Signed off:** Not yet signed off.
+**Signed off:** the user, 2026-12-22: "Yes to all" (to "does the #423 design look right to you, so I can start
+building step 1?"). What step 1 then had to do differently is listed under "Changed since the sign-off".
 
 ## The problem
 
@@ -45,7 +46,8 @@ Each existing mechanism covers a part; none covers a row's value on every databa
 - **Call by value.** A Pure `let` and argument are evaluated once ("lets bind eagerly, as Pure does", ruled
   2026-11-12). Computing once is Pure's meaning, and writing out was the deviation: no answer changes, no register row.
 - **The laziness rule** (2026-11-12): a value that may raise is never moved ahead of its condition. P1b's wording:
-  "bind a guard's OPERAND (evaluated anyway), never its guarded RESULT".
+  "bind a guard's OPERAND (evaluated anyway), never its guarded RESULT". Step 1 keeps the rule and goes past the
+  wording: it computes a guarded result once, together with its guard.
 - **The fold authority** (`Fold`): the one owner of the choice between copying a value into its readers and computing
   it at its own level, by one budget (`Fold.Budget`, 100 nodes a pass, as Calcite's).
 - **Invariant 3:** the dialect owns all SQL rendering. A dialect states how many times its SQL writes an operand as
@@ -59,30 +61,44 @@ Each existing mechanism covers a part; none covers a row's value on every databa
 One rule: **a value a row's computation writes more than once, whose copies cost more than the fold's budget, is
 computed once, as a column of the rows it is computed over, and read by name.** The fold applies it today to an
 extend's column: an over-copied column is computed at its own level and read through it (`Lowerer.isolate`). This
-design widens what counts as a copy. It adds no MIR construct and no pass beside the fold. It has three steps:
+design widens what counts as a copy. It adds no MIR construct and uses the fold's budget. It has three steps:
 
-1. **A repeat inside one expression counts.** After a pass lowers its expressions over its base (an extend's or a
-   project's columns, a filter's condition, an aggregate's or a window's arguments), equal subtrees are found by
-   structure, as P1a finds them at the root. A repeat whose copies cost more than the budget becomes a computed column
-   of the base, on the very rows its copies were evaluated on. The base is then isolated as for an over-copied column,
-   and every copy reads the column. The largest saving goes first, until none pays.
+1. **A repeat inside one select counts.** It is the last of the lean rules (`LeanRules`; the class is `OncePerRow`): by
+   then the folds have brought a row's computation together, and the other rules have dropped the copies they can. In
+   each select, equal values among the expressions it evaluates for a row (its filter, columns, sort keys, group keys
+   and aggregates' arguments) are found by structure, as P1a finds them at the root. A value whose copies cost more
+   than the budget becomes a column of a select below, and every copy reads the column. The largest saving goes first,
+   until none pays. The column is computed on the rows that computed the copies:
+   - **every row:** the column is the value;
+   - **a CASE decides:** the column is the value under the same tests and NULL on the other rows
+     (`CASE WHEN x > 0 THEN ln(x) END`), so it raises only where it did;
+   - **a filter's condition:** the column is computed for the rows that pass the conditions before it. The conditions
+     that cannot raise go first, as the databases themselves test them, so a row they drop computes nothing;
+   - **the SQL does not tell which rows** (a later part of an AND or an OR inside an expression, a later default, a
+     lambda, a window's argument, a column beside a QUALIFY): the copies stay.
 2. **A native's own copies count.** Each dialect states, per function and operand, how many times its SQL writes that
    operand: `erf`'s expansion, ClickHouse's guarded date step, the functions SQLite's `REPEATING` set lists. This is
    the one contract the design adds, because those copies exist only in the dialect's text. The fold counts them too.
    A computed argument of `erf` then becomes a column, which every database takes, and the refusal goes (bug 6).
-   ClickHouse's raise can then read its date, the fix bug 2 needs, at no cost in size.
+   `erf`'s own formula is layered the same way: its working values become columns, so it reads `x` about 6 times in
+   place of 77 and each expansion is 3.5 to 4 times smaller at the same precision, by the estimate of #107's author
+   (step 2 measures it). ClickHouse's raise can then read its date, the fix bug 2 needs, at no cost in size.
 3. **Inside a recursion's step, one database at a time.** A column of a step's rows is a level over the recursion's
    own rows. DuckDB runs one: the spike's fastest SQL is written that way. Snowflake and SQLite refuse one (measured:
    "invalid Recursive CTE", "circular reference"). Steps 1 and 2 leave a step's SQL as it is. Step 3 gives a step's
    rows a level where the dialect states that its database takes one, measured lane by lane, starting with DuckDB.
 
-**Never moved**, by the rules P1a and `CommonSubexpressions` keep today:
+**Never moved:**
 
-- a value that may raise, unless the row evaluates it anyway (never out of a condition's branch);
-- a value holding an aggregate, a window or a subquery (each has its own level already);
-- a fresh draw (`random()`, a generated id);
+- a value out of its condition: where only some rows evaluate it, its column has the same tests, and where the SQL does
+  not tell which rows do, the copies stay, even for a value that looks unable to raise;
+- a condition of several parts (an AND, an OR, a negation of one): DuckDB and SQLite stop at the part that decides it
+  only where it is a test, and compute every part of a column (measured, 2026-12-22);
+- a value holding an aggregate, a window or a subquery (each has its own level already), or guarded by a test that
+  holds one;
+- a fresh draw (`random()`, a generated id), or a value guarded by one;
 - a value that reads a lambda's parameter (it is per element, not per row);
-- a value whose SQL type does not survive a column (a tagged value; SQLite's JSON).
+- a value that is no plain scalar (a list, a struct, JSON, a tagged value).
 
 ## What it will not do
 
@@ -91,6 +107,11 @@ design widens what counts as a copy. It adds no MIR construct and no pass beside
   database, in a later design.
 - Store a let of a whole relation read twice (`BUGS.md` 11 and 13): that is a design of its own (stored lets).
 - Compute once in a join's condition reading both of its sides: no level holds both sides' rows before the join.
+- Split a select whose source is read in its own shape (a pivot, a report, a payload's records, a list's elements),
+  one that unnests beside its columns, or one that both groups and holds a window.
+- Keep a deep chain of lets from being written out first. G½ writes every copy, and step 1 then puts them together, so
+  a chain of six lets, each read ten times, still runs out of memory while it is planned, as today. Keeping a let shared
+  from the inliner on is a later design.
 - Retire `CommonSubexpressions` or SQLite's operand binding, which still serve values inside a lambda. Whether they
   can go is measured after step 2.
 - Set anything on a database (the user, 2026-12-21: "In general I don't want to customize anything in databases").
@@ -98,19 +119,36 @@ design widens what counts as a copy. It adds no MIR construct and no pass beside
 ## The proof
 
 - **Answers:** every lane a PR runs, unchanged. H2's lane is watched for its planner, which a chain of levels once ran
-  out of heap (W4, 2026-11-06). Snowflake and Databricks run by `run-cloud` on each step's final commit, once the user
-  resumes the cloud runs.
-- **A focused test per rule:**
+  out of heap (W4, 2026-11-06). The cloud databases run by `run-cloud` on each step's final commit.
+- **A focused test per rule** (`OncePerRowTest`):
   - a let and an argument read twice: computed once past the budget, copied under it;
   - a raising let in a branch not taken: still not evaluated;
   - a fresh draw: never shared;
   - a recursion's step: untouched by steps 1 and 2;
   - `erf` of a computed argument: planned and answered on H2 and SQLite (step 2, after #107 lands).
 - **Size:** the product SQL size baseline (G3) moves down only, re-pinned with each step's date.
-- **The spikes, measured on DuckDB:**
+- **The spikes, measured:**
   - step 1: Monte Carlo's function form against its columns form, in characters and time;
   - step 2: the options without the `distinct()`;
   - step 3: spike 5's bootstrap.
+
+## Changed since the sign-off
+
+What the user signed off is this page at 1f2ac28f7c. Building step 1 changed six things in it:
+
+1. **Where the rule runs.** It was to run after each pass of the lowering. It runs once, after them all: a value counted
+   earlier may lose its copies to a later rule, and a column made earlier stops a later fold.
+2. **A value only some rows evaluate** was to stay copied. It is computed once, under its own tests. The pricing
+   formulas compute their logs and divisions inside CASEs, so most of their copies would have stayed.
+3. **What the SQL does not tell stays copied,** even a value that looks unable to raise, and a condition of several parts
+   is never a column.
+4. **Only plain scalar values** become columns. A window's arguments, and the sources listed under "What it will not
+   do", are left out.
+5. **A filter's conditions that cannot raise go first.** One answer moves with it, on H2 alone: an AND written inside an
+   expression, whose first part raises for a row its second part would refuse. H2 answered, because it tests the parts
+   in its own order. It raises now where the first part is large enough to become a column, as Pure and the other
+   databases do.
+6. **A limit stated:** a deep chain of lets is still written out before it is put together.
 
 ## Tier and landing
 
