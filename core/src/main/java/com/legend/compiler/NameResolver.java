@@ -349,8 +349,7 @@ public final class NameResolver {
      *  relation::map) is every one of them, the signature picks; a type name
      *  keeps the group's first-match rule. A qualified name is itself. */
     private static List<String> resolveCallCandidates(String name, Scope scope) {
-        if (name == null || name.isEmpty() || scope.knownFqns().contains(name)
-                || scope.typeParams().contains(name)) {
+        if (name == null || name.isEmpty() || name.contains("::") || scope.typeParams().contains(name)) {
             return resolveNameMulti(name, scope, "call");
         }
         List<String> out = callTierMatches(name, scope);
@@ -675,6 +674,13 @@ public final class NameResolver {
         boolean nothingFound = matches.size() == 1 && matches.get(0).equals(name);
         List<String> platform = prelude && bare && nothingFound ? BareNames.referents(name, arity) : List.of();
         List<String> all = platform.isEmpty() ? matches : platform;
+        if (bare && known.contains(name)) {
+            // the root package's own of the name, which every bare call sees beside the others (legend-pure's
+            // FunctionExpressionMatcher adds the root to the packages it searches)
+            List<String> withRoot = new ArrayList<>(nothingFound ? platform : all);
+            withRoot.add(name);
+            return new CallNames(name, withRoot);
+        }
         String fn = !nothingFound && all.size() == 1 ? all.get(0) : name;
         List<String> candidates = nothingFound ? platform : (all.size() > 1 ? all : List.<String>of());
         return new CallNames(fn, candidates, !nothingFound || !platform.isEmpty());

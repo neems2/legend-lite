@@ -34,9 +34,14 @@ public final class ResolvedNames {
     public static List<com.legend.model.NativeFunctionDefinition> declaredNatives(AppliedFunction af) {
         List<com.legend.model.NativeFunctionDefinition> out = new ArrayList<>();
         for (String fqn : referents(af)) {
-            out.addAll(com.legend.builtin.Pure.nativeFunctionsAt(fqn));
+            out.addAll(nativesAt(fqn));
         }
         return out;
+    }
+
+    /** The catalog natives of one referent: none of the root package's, where the platform declares nothing. */
+    static List<com.legend.model.NativeFunctionDefinition> nativesAt(String referent) {
+        return referent.contains("::") ? com.legend.builtin.Pure.nativeFunctionsAt(referent) : List.of();
     }
 
     /** Whether the call names {@code fqn} (exactly, or among its referents). */

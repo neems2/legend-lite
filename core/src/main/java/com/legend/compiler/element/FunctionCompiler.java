@@ -33,10 +33,9 @@ final class FunctionCompiler {
     /** THE native+user overload merge — every "functions at this FQN" question routes here. */
     List<Function> functionsAt(String fqn) {
         if (!fqn.contains("::")) {
-            // A BARE name is not a declaration: a call's names are on its record (the resolver's or the
-            // builder's; L7 "resolve once", 2026-10-10) and a reader looks up each recorded full name here. The
-            // tier walk that stood here (BareNames.tiered per lookup) is gone with the ledger's PARK-5.
-            return List.of();
+            // the root package's, which no platform function is of: a bare CALL's names are on its record (the
+            // resolver's or the builder's), and a reader looks up each recorded full name here
+            return List.copyOf(model.findFunction(fqn));
         }
         // EVERY declaration at the FQN is a candidate, the catalog's and the model's, merged by function
         // id (build rebuild Phase 3): a model declaration with exactly a catalog native's id IS that

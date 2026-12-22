@@ -210,7 +210,7 @@ public final class StatementInline {
                 // this arity pick — the relational tds::join(..., String[1..*],
                 // String[1..*]) body must not splice in where the join form owns
                 // relation::join (build rebuild Phase 3).
-                for (var n : com.legend.builtin.Pure.nativeFunctionsAt(fqn)) {
+                for (var n : ResolvedNames.nativesAt(fqn)) {
                     if (!inlinedAsABody(ctx.implementations().of(com.legend.model.FunctionId.of(n)))) {
                         return null;
                     }
@@ -289,7 +289,7 @@ public final class StatementInline {
         private boolean reachesStatementOnly(ValueSpecification v) {
             if (v instanceof AppliedFunction af
                     && ResolvedNames.referents(af).stream()
-                            .flatMap(fqn -> com.legend.builtin.Pure.nativeFunctionsAt(fqn).stream())
+                            .flatMap(fqn -> ResolvedNames.nativesAt(fqn).stream())
                             .anyMatch(d -> PlatformTypes.isStatementOnly(com.legend.model.FunctionId.of(d)))) {
                 return true;
             }
