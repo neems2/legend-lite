@@ -54,7 +54,7 @@ one shared database, its transaction rolled back as it is given back, and a dead
 
 | Database | Dialect | What is left |
 |---|---|---|
-| DuckDB | yes | nothing: read through ADBC on this branch |
+| DuckDB | yes | read through ADBC on this branch; one limit of its driver, an interval of more than 292 years of time (below) |
 | PostgreSQL | yes | proven by a test of the lanes (`PostgresAdbcTest`), not on the product path: see below |
 | Snowflake | yes | proven by hand on a real account (`SnowflakeAdbcTest`), not on the product path: see below |
 | Databricks | yes | compared by hand on a real account (`DatabricksAdbcTest`), not on the product path: see below |
@@ -74,6 +74,13 @@ one shared database, its transaction rolled back as it is given back, and a dead
 - **No driver says whether a statement was a query.** DuckDB's answers a change as a column named `Count`, which a query
   may name its own column too. A query is one because its plan says so; only a statement run for its effect is told by its
   answer's shape, for the test runner's ledger (`DuckDbAnsweredRowsTest`).
+- **DuckDB's driver wraps a long interval, and says nothing.** DuckDB counts an interval's time in microseconds and Arrow in
+  nanoseconds, and the driver multiplies without looking: past 292 years of time (`INTERVAL 3000000 HOUR`) 64 bits wrap. The
+  reader it replaces took the microseconds. The route refuses such a cell by name, since a true value divides by 1,000 and a
+  wrapped one does not (`JdbcDecodeDuckDbTest`). **What it cannot see:** a wrap of 125 times 2^64 divides by 1,000 too, so a time
+  within 292 years of 73,070 years, or of two, three or four times that, is still answered wrong (`INTERVAL 640511947 HOUR` as
+  `-00:00:13.693952`). Months and days are counts of their own and never wrap, so subtracting two timestamps meets none of it.
+  Whether that remainder is acceptable is the owner's; the driver's to mend, by failing.
 - **DuckDB's driver reads the rest of an open answer into memory** when another statement is sent on its connection, or the
   connection is released. The binding refuses the first by name and closes the answer before the second.
 - **DuckDB's ADBC driver opens a file anew each time it is asked**, and two engines on one file in one process are not kept

@@ -223,6 +223,10 @@ final class DuckDbRoute implements AdbcRoute {
     /** An interval as DuckDB writes one as text: its years, months and days, then its time of day
      *  ({@code JdbcDecodeDuckDbTest} holds it against DuckDB's own). */
     static String interval(Interval i) {
+        if (i.nanos() % 1_000L != 0) {
+            // DuckDB counts whole microseconds: a remainder is its driver's nanoseconds wrapped past 64 bits
+            throw ArrowDecode.notRead("DuckDB's INTERVAL (its time past 292 years)");
+        }
         StringBuilder out = new StringBuilder();
         part(out, i.months() / 12, "year");
         part(out, i.months() % 12, "month");

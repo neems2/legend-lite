@@ -511,6 +511,12 @@ class JdbcDecodeDuckDbTest {
             new Kind("TIMESTAMPTZ '2024-01-02 10:30:00+02'", "DateTime", "TIMESTAMP"),
             new Kind("TIMESTAMPTZ_NS '2024-01-02 10:30:00.123456789+02'", ANY, null),
             new Kind("INTERVAL '1' DAY", "String", "VARCHAR"),
+            new Kind("INTERVAL (-14) MONTH", "String", "VARCHAR"),
+            new Kind("INTERVAL (-90) MINUTE", "String", "VARCHAR"),
+            // the last whole hour 64 bits of nanoseconds hold, and times past them each way
+            new Kind("INTERVAL 2562047 HOUR", "String", "VARCHAR"),
+            new Kind("INTERVAL 3000000 HOUR", "String", "VARCHAR"),
+            new Kind("INTERVAL (-3000000) HOUR", "String", "VARCHAR"),
             new Kind("'6ba7b810-9dad-11d1-80b4-00c04fd430c8'::UUID", "String", "VARCHAR"),
             new Kind("'b'::ENUM('a','b')", "String", "VARCHAR"), new Kind("'101'::BIT", "String", "VARCHAR"),
             new Kind("'{\"k\": 1}'::JSON", "meta::pure::metamodel::variant::Variant", "JSON"),
@@ -566,12 +572,15 @@ class JdbcDecodeDuckDbTest {
     private static final String NOT_READ = "REFUSED NotImplementedException: DuckDB's %s cell is not read: cast it in"
             + " the SQL to a type the plan reads";
 
+    /** An interval whose time DuckDB's driver wraps: Arrow counts it in nanoseconds, DuckDB in microseconds. */
+    private static final String PAST_ITS_NANOS = NOT_READ.formatted("INTERVAL (its time past 292 years)");
+
     /**
      * WHERE THE PRODUCT'S READ DOES NOT ANSWER WHAT DUCKDB'S JDBC DRIVER'S READ ANSWERED, each by name: the column
      * and the way it is declared, and what the product's read answers there. Every one is a refusal by name of what
      * that driver answered in a form of its own: its text of a list, a struct or a map under a text slot; a UNION's
      * member and a VARIANT's value read as the column; a GEOMETRY, and DuckDB 2's zoned timestamp in nanoseconds
-     * (TIMESTAMPTZ_NS), as its text (and, where that driver refused one for its kind, the refusal in other words). A
+     * (TIMESTAMPTZ_NS), as its text; an interval of more time than DuckDB's driver hands whole (and, where that driver refused one for its kind, the refusal in other words). A
      * row here the two reads agree on fails the test, as does a difference that is no row.
      */
     private static final Map<String, String> DIFFERENCES = Map.ofEntries(
@@ -599,6 +608,14 @@ class JdbcDecodeDuckDbTest {
             // BIT, the wire table's Boolean, and the cell then refused as none)
             Map.entry("'101'::BIT as Any", "REFUSED NotImplementedException: a raw grid's column 'v' of the database's"
                     + " type BIT: no Pure type is named for it (WireTypes)"),
+            Map.entry("INTERVAL 3000000 HOUR as itself", PAST_ITS_NANOS),
+            Map.entry("INTERVAL 3000000 HOUR as text", PAST_ITS_NANOS),
+            Map.entry("INTERVAL 3000000 HOUR as Integer", PAST_ITS_NANOS),
+            Map.entry("INTERVAL 3000000 HOUR as Float", PAST_ITS_NANOS),
+            Map.entry("INTERVAL (-3000000) HOUR as itself", PAST_ITS_NANOS),
+            Map.entry("INTERVAL (-3000000) HOUR as text", PAST_ITS_NANOS),
+            Map.entry("INTERVAL (-3000000) HOUR as Integer", PAST_ITS_NANOS),
+            Map.entry("INTERVAL (-3000000) HOUR as Float", PAST_ITS_NANOS),
             Map.entry("1::VARIANT as text", NOT_READ.formatted("VARIANT")),
             Map.entry("1::VARIANT as Integer", NOT_READ.formatted("VARIANT")),
             Map.entry("1::VARIANT as Float", NOT_READ.formatted("VARIANT")),
