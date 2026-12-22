@@ -23,7 +23,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Enumeration;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -55,10 +54,9 @@ import java.util.jar.JarFile;
  * three with another error of the same model inside the tests, and a fixed identity-hash sequence did not settle it;
  * compiled alone in a runtime the test base's default set-up builds, all of m3-core's 1,300 but one answered the same
  * in two runs, and that one, a function defined twice, names either definition). So after the tests every distinct
- * model is compiled again, alone, until it compiles (a model that does has no error to choose) or {@value #REPLAYS}
- * times, and the snapshot keeps the least of those answers that give the test's verdict ({@link PureCompileSnapshot}):
- * an answer that names one of two errors at random is the same least one on all but one run in 2^{@value #REPLAYS} of
- * them. These compiles are recorded as the test {@code (replay)}.
+ * model is compiled again, alone, {@value #REPLAYS} times, and the snapshot keeps the least of those answers that give
+ * the test's verdict ({@link PureCompileSnapshot}): an answer that names one of two errors at random is the same least
+ * one on all but one run in 2^{@value #REPLAYS} of them. These compiles are recorded as the test {@code (replay)}.
  */
 public final class PureCompileHarvest
 {
@@ -66,7 +64,7 @@ public final class PureCompileHarvest
     {
     }
 
-    /** How many times a refused model is compiled again, alone, after the tests (see the class). */
+    /** How many times each model is compiled again, alone, after the tests (see the class). */
     static final int REPLAYS = 12;
 
     public static void main(String[] args) throws Exception
@@ -149,15 +147,14 @@ public final class PureCompileHarvest
         }
         long replayed = System.nanoTime();
         int[] counts = replay(dump);
-        System.out.printf(Locale.ROOT, "@@ replayed %d distinct models, the refused %d times each (%d runtimes rebuilt"
-                + " after an unload failed), %.0f s%n", counts[0], REPLAYS, counts[1],
-                (System.nanoTime() - replayed) / 1e9);
+        System.out.printf(Locale.ROOT, "@@ replayed %d distinct models %d times each (%d runtimes rebuilt after an"
+                + " unload failed), %.0f s%n", counts[0], REPLAYS, counts[1], (System.nanoTime() - replayed) / 1e9);
     }
 
     /** Every distinct model of the dump (its sources by id and text; the first time a test compiled it), compiled
-     *  again, alone, until it compiles or {@link #REPLAYS} times, in a runtime the test base's default set-up builds;
-     *  recorded as the test {@code (replay)}. Its sources are deleted after each; a runtime whose unload fails is
-     *  built again. Returns the models replayed and the runtimes rebuilt. */
+     *  again, alone, {@link #REPLAYS} times, in a runtime the test base's default set-up builds; recorded as the test
+     *  {@code (replay)}. Its sources are deleted after each; a runtime whose unload fails is built again. Returns the
+     *  models replayed and the runtimes rebuilt. */
     private static int[] replay(Path dump) throws Exception
     {
         ObjectMapper json = new ObjectMapper();
@@ -177,16 +174,13 @@ public final class PureCompileHarvest
                 models.putIfAbsent(byId.toString(), sources);
             }
         }
-        int distinct = models.size();
         PureCompileRecorder.running("(replay)");
         PureRuntime runtime = freshRuntime();
         int rebuilt = 0;
         for (int pass = 0; pass < REPLAYS; pass++)
         {
-            for (Iterator<List<String[]>> left = models.values().iterator(); left.hasNext();)
+            for (List<String[]> sources : models.values())
             {
-                List<String[]> sources = left.next();
-                boolean compiled = false;
                 try
                 {
                     for (String[] source : sources)
@@ -194,7 +188,6 @@ public final class PureCompileHarvest
                         runtime.createInMemorySource(source[0], source[1]);
                     }
                     runtime.compile();
-                    compiled = true;
                 }
                 catch (RuntimeException | StackOverflowError recorded)
                 {
@@ -214,14 +207,10 @@ public final class PureCompileHarvest
                     runtime = freshRuntime();
                     rebuilt++;
                 }
-                if (compiled)
-                {
-                    left.remove();
-                }
             }
         }
         AbstractPureTestWithCoreCompiled.tearDownRuntime();
-        return new int[] {distinct, rebuilt};
+        return new int[] {models.size(), rebuilt};
     }
 
     /** The runtime the test base's default set-up builds ({@code setUpRuntime()}: the class path's repositories, the
