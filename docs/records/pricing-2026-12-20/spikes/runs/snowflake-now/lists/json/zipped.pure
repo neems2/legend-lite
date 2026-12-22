@@ -1,0 +1,2 @@
+// own store: zipped
+{|range(1, 5)->zip(range(11, 15))->map(p|$p.first + $p.second)}

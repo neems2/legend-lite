@@ -1,0 +1,2 @@
+// own store: inlist
+{|#>{e::DB.J}#->filter(r|$r.ID->in(range(2, 6)))->select(~[ID])->sort(~ID->ascending())}

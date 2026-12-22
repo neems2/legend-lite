@@ -1,0 +1,2 @@
+// own store: mixed kinds
+{|[1, 2.5, 'a', true]->map(x|$x)}

@@ -1,0 +1,2 @@
+// own store: times
+{|range(1, 5)->map(x|%2024-01-30T10:00:00.123->meta::pure::functions::date::adjust($x, DurationUnit.HOURS))}

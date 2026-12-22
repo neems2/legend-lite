@@ -1,0 +1,2 @@
+// own store: instances
+{|[^e::P(nick='a', names=['x','y'], ages=[1,2,3]), ^e::P(nick='b', names=[], ages=[7]), ^e::P(nick='c', names=['z'])]->project(~[nick:p|$p.nick, name:p|$p.names, age:p|$p.ages])}

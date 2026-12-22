@@ -1,0 +1,2 @@
+###Relational
+Database e::DB ( Table J (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) Table one (x INTEGER PRIMARY KEY) )

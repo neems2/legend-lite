@@ -1,0 +1,2 @@
+// paths: root stepped range
+{|range(1, 200001, 2)}

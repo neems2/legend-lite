@@ -1,0 +1,2 @@
+// own store: a JSON column flattened
+{|#>{e::DB.J}#->flatten(~DOC)->extend(~a:x|$x.DOC->meta::pure::functions::variant::navigation::get('a')->meta::pure::functions::variant::convert::to(@Integer))->groupBy(~[ID], ~[s:x|$x.a:y|$y->plus(), n:x|$x.ID:y|$y->count()])->sort(~ID->ascending())}

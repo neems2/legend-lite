@@ -1,0 +1,2 @@
+// own store: twotables
+{|#>{e::DB.J}#->extend(~two:r|$r.DOC->meta::pure::functions::variant::convert::toMany(@Integer)->map(v|$v + 1)->meta::pure::functions::variant::convert::toVariant())->select(~[ID, two])->sort(~ID->ascending())}

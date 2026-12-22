@@ -1,0 +1,2 @@
+// own store: the list of numbers of the rows
+{|#>{e::DB.J}#->flatten(~DOC)->map(r|$r.DOC->meta::pure::functions::variant::convert::to(@Integer))}

@@ -1,0 +1,2 @@
+// own store: text split
+{|#>{e::DB.one}#->lateral(t|split('a,,b', ',')->flatten(~n))->select(~[n])}

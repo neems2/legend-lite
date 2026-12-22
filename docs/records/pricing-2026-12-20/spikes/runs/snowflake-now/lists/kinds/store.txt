@@ -1,0 +1,5 @@
+###Pure
+Class e::P { nick: String[1]; names: String[*]; ages: Integer[*]; kids: e::K[*]; }
+Class e::K { k: Integer[1]; toys: String[*]; }
+###Relational
+Database e::DB ( Table J (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) Table one (x INTEGER PRIMARY KEY) )

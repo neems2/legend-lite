@@ -1,0 +1,2 @@
+// own store: oneinstance
+{|^e::P(nick='a', names=['x','y'])->project(~[nick:p|$p.nick, name:p|$p.names])}

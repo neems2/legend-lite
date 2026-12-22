@@ -1,0 +1,2 @@
+// own store: nested
+{|[^e::P(nick='a', kids=[^e::K(k=1, toys=['t','u']), ^e::K(k=2)]), ^e::P(nick='b')]->project(~[nick:p|$p.nick, k:p|$p.kids.k, toy:p|$p.kids.toys])}

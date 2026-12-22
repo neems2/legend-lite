@@ -1,0 +1,2 @@
+// own store: bools
+{|range(1, 5)->map(x|$x > 2)}

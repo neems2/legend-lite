@@ -1,0 +1,2 @@
+// own store: aggregated
+{|#>{e::DB.J}#->flatten(~DOC)->groupBy(~[ID], ~[all:x|$x.DOC->meta::pure::functions::variant::convert::to(@Integer):y|$y->max()])->sort(~ID->ascending())}

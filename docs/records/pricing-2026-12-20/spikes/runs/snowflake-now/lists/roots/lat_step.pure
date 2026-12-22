@@ -1,0 +1,2 @@
+// paths: lateral stepped range
+{|#>{e::DB.one}#->lateral(t|range(1, 200001, 2)->flatten(~n))->select(~[n])->aggregate(~[s:x|$x.n->toOne():y|$y->plus()])}

@@ -1,0 +1,2 @@
+// own store: variants
+{|range(1, 5)->map(x|$x->meta::pure::functions::variant::convert::toVariant())}

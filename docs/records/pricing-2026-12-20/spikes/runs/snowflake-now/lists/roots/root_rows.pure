@@ -1,0 +1,2 @@
+// paths: a list made from rows
+{|#>{e::DB.one}#->lateral(t|range(1, 100001)->flatten(~n))->select(~[n])->map(r|$r.n->toOne())->sort()}

@@ -1,0 +1,2 @@
+// own store: kidtoys
+{|[^e::P(nick='a', kids=[^e::K(k=1, toys=['t','u']), ^e::K(k=2)]), ^e::P(nick='b')].kids.toys}

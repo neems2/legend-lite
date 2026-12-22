@@ -1,0 +1,2 @@
+// own store: a sorted, filtered list
+{|range(1, 20)->filter(x|$x->rem(3) != 0)->map(x|0 - $x)->sort()->reverse()}

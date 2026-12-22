@@ -1,0 +1,2 @@
+// own store: a list with an empty
+{|#>{e::DB.one}#->lateral(t|range(1, $t.x->toOne() + 6)->map(x|if($x == 3, |[], |$x * 2))->flatten(~n))->select(~[n])}

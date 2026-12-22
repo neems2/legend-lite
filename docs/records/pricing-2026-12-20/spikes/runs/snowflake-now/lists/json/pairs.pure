@@ -1,0 +1,2 @@
+// own store: pairs
+{|range(1, 5)->map(x|pair($x, $x * 2))}

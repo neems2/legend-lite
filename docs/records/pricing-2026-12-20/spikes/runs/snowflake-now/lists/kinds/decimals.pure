@@ -1,0 +1,2 @@
+// own store: decimals
+{|range(1, 5)->map(x|$x * 1.50D)}

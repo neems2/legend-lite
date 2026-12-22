@@ -1,0 +1,2 @@
+// own store: dates
+{|range(1, 5)->map(x|%2024-01-30->meta::pure::functions::date::adjust($x, DurationUnit.DAYS))}

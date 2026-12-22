@@ -1,0 +1,2 @@
+// own store: a JSON column as numbers, laterally
+{|#>{e::DB.J}#->lateral(t|$t.DOC->meta::pure::functions::variant::convert::toMany(@Integer)->flatten(~e))->select(~[ID, e])->sort([~ID->ascending(), ~e->ascending()])}
