@@ -5,6 +5,11 @@ pass here if the design and plan - then I would go straight to the spikes to act
 real", to "Do you sign off both pricing pages, so I can post a note to Dunstan on #108 that we've started and then build
 in the order above?" It signs off this page and the architecture page together.
 
+**Amended 2026-12-22** with those of dunstanm's review points on #404 that reach version 1: a day count reads its
+period, and a trade's CSA comes from its two legal entities unless the trade has its own. Signed off by the user,
+2026-12-22: "Yes to all", to "Shall I add points 1 to 5 to the design on #404, review it, merge it into main, and
+post this reply to dunstanm there?"
+
 This page is version 1 of pricing in lite, and phase 1 of the architecture page,
 `2026-12-21-pricing-and-risk-architecture.md`. It was first written on 2026-12-20 and revised on 2026-12-21 to fit that
 page. The work starts with the architecture page's spikes. dunstanm's review continues alongside them, and can still
@@ -82,7 +87,7 @@ matched the QuantLib-checked hand-written SQL to rounding. On DuckDB 1.5.6, lite
   knot's date and value.
   - The pillar is the knot's stable name (`5Y`), in place of #108's `KNOT_IDX`.
   - The method moves to the curve, so mixed methods cannot be written.
-  - `LAYER_ID` is reserved, and only `BASE` is allowed.
+  - `LAYER_ID` is reserved, and only `BASE` is allowed. Phase 2's calibration keys its unknowns by it from the start.
 - **`MD_DISCOUNT_BINDING`** and **`MD_INDEX_BINDING`**: #108's bindings as they stand. `(MODEL_ID, CCY, CSA)` picks the
   discount curve, and `(MODEL_ID, RATE_INDEX)` the projection curve.
 
@@ -96,8 +101,12 @@ matched the QuantLib-checked hand-written SQL to rounding. On DuckDB 1.5.6, lite
 - **A rates factor's `CURVE_NAME` is the curve's `CURVE_ID`.** Risk-core already treats a rates factor as a whole curve,
   with its points and sensitivities by tenor (`TENOR_CODE`), so a pillar is its tenor code.
 
-**trade-capture** (extended): `TC_TRADE` gains the `CSA` the trade is discounted under. Where it lives is still open
-(below).
+**The trade's CSA,** which picks its discount curve, by the architecture page's rule:
+- **trade-capture** (extended):
+  - `TC_TRADE` gains `SIDE_LETTER_CSA`, nullable: the trade's own CSA, where it has one.
+  - `TC_ENTITY_CSA` is new: `(BOOKING_ENTITY_ID, COUNTERPARTY_ENTITY_ID)` → the `CSA` the two entities trade under.
+- **core-book** (extended): `CB_BOOK` gains `LEGAL_ENTITY_ID`, required. The counterparty's entity is already held
+  (`TC_COUNTERPARTY.ENTITY_ID`).
 
 **pricing** (#108's project, reshaped, prefix `PR_`; it reads core-calendar, market-data, risk-core and trade-capture):
 - **`PR_PAYOUT`**: `(TRADE_ID, PAYOUT_ID)` → the payout's kind (rate or amount) and its direction (+1 received, −1
@@ -112,8 +121,8 @@ matched the QuantLib-checked hand-written SQL to rounding. On DuckDB 1.5.6, lite
   - when it pays: at each period's end after the lag, or at the period's start, discounted at its own rate (an FRA's).
 - **`PR_AMOUNT_PAYOUT`**, keyed the same: a known amount, its currency, and its payment date with its calendar and
   business-day convention.
-- **`PR_CASHFLOW`**: #108's booked cashflows, an input beside payouts. Its `CSA` column goes: a trade has one CSA, read
-  from the trade.
+- **`PR_CASHFLOW`**: #108's booked cashflows, an input beside payouts. Its `CSA` column goes: a trade has one CSA, by
+  the rule above.
 - **`PR_CALENDAR_DAY`**: one row for each calendar and date. It holds the date's adjustment under each business-day
   convention, and its business-day number, so a date n business days later is an equality join.
   - It is built once, from core-calendar's weekends (`CC_CALENDAR`) and holidays (`CC_HOLIDAY`).
@@ -148,7 +157,8 @@ matched the QuantLib-checked hand-written SQL to rounding. On DuckDB 1.5.6, lite
    - A payout's periods come from a range over its periods, flattened (`lateral` and `flatten`), and rolled by months.
    - Each date is adjusted by an equality join to `PR_CALENDAR_DAY`. A date n business days later is an equality join
      on its business-day number.
-   - Accruals are date arithmetic, one formula per day count.
+   - Accruals are date arithmetic, one formula per day count, over the period: its dates, and whether it ends on the
+     termination date.
    - A stub is the first or last period, cut short or made long.
    - Each period becomes a primitive row: a fixed coupon, a term-rate coupon, an overnight compounded coupon or an
      FRA's settlement. Each amount payout becomes a known amount. Booked cashflows enter here, as primitive rows.
@@ -266,9 +276,10 @@ Each result has a home in an existing table (risk-core's `RSK_SENSITIVITY` and `
 #108's refusals stay: `MISSING_SCENARIO`, `MISSING_CURVE_KNOTS`, `CURVE_KNOT_INVALID`, `MISSING_DISCOUNT_BINDING`,
 `MISSING_INDEX_BINDING`, `MISSING_FIXING`, `INVALID_CASHFLOW` and `DUPLICATE_KEY`.
 
-Five are added, and each names the row that asked:
+Six are added, and each names the row that asked:
 - **`INVALID_PAYOUT`:** a payout whose terms are missing or held twice; that leaves out a convention or names one not on
-  its list; whose dates make no schedule; or whose trade has no CSA.
+  its list; or whose dates make no schedule.
+- **`MISSING_CSA`:** a trade with no CSA of its own, whose two entities have none either.
 - **`INVALID_CURVE`:** a curve with no definition, or one that leaves out a value or names one not on its list.
 - **`MISSING_RATE_INDEX`:** a payout or a binding that names an index with no conventions.
 - **`MISSING_CALENDAR_DAY`:** a date outside the calendar's table.
@@ -300,7 +311,7 @@ Five are added, and each names the row that asked:
   - each overnight variant: a lookback with and without a shift, a lockout, and a payment lag;
   - seasoned coupons with fixings, a corrected fixing, and the valuation date's fixing both published and not;
   - each interpolation, both rules after the last knot, and knots holding zero rates and discount factors;
-  - two CSAs and two curve models.
+  - two CSAs and two curve models; a trade priced on its own CSA, and one on its entities'.
 
   Lite's PVs must agree within 1e-10 of the notional. The prototype agreed within 6e-14 relative.
 
@@ -345,4 +356,4 @@ written to them; it changes with them if dunstanm's review does.
 5. **Fixings:** with the time they were published; the valuation time decides what is known.
 6. **Scenarios:** both forms, as risk-core's scenarios and shocks.
 
-Still open, with the architecture page: the `market-data` project, where the trade's CSA lives, and the names.
+Still open, with the architecture page: the `market-data` project, and the names.

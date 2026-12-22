@@ -5,6 +5,12 @@ pass here if the design and plan - then I would go straight to the spikes to act
 real", to "Do you sign off both pricing pages, so I can post a note to Dunstan on #108 that we've started and then build
 in the order above?" It signs off this page and version 1's together.
 
+**Amended 2026-12-22** with five of dunstanm's review points on #404: a day count reads its period; the curve solve
+is keyed by layer; a trade's CSA comes from its two legal entities unless the trade has its own; an option's exercise
+times are instants; curves that read each other are solved together. Signed off by the user, 2026-12-22: "Yes to
+all", to "Shall I add points 1 to 5 to the design on #404, review it, merge it into main, and post this reply to
+dunstanm there?"
+
 This page is the shape of pricing and risk in lite for every product a bank trades, and the order to build it in.
 Version 1, linear rates, is its first phase: `2026-12-20-pricing-v1-linear-rates.md`, revised to match. The work starts
 with spikes (below). dunstanm's review continues alongside them, and can still change names, project boundaries and the
@@ -98,7 +104,7 @@ describes the product.
 | rate | `InterestRatePayout` | a leg: fixed, term-rate or overnight compounded coupons; later inflation and CMS | 1 |
 | amount | (held inside other payouts) | known amounts on known dates: principal exchanges, fees, a bond's redemption | 1 |
 | settlement | `SettlementPayout` | a forward exchange: an FX forward, or a forward on a bond or on shares | 2 |
-| option | `OptionPayout` | a right, on its exercise dates, to enter other payouts of the same trade or to end them | 3 (European), 5 (Bermudan, American) |
+| option | `OptionPayout` | a right, at its exercise times, to enter other payouts of the same trade or to end them | 3 (European), 5 (Bermudan, American) |
 | performance | `PerformancePayout` | an equity's or an index's return and its dividends; later variance | 3 |
 | credit default | `CreditDefaultPayout` | protection on a reference entity; its premium is a rate payout | 4 |
 | commodity | `CommodityPayout` | a commodity's floating price | later |
@@ -116,7 +122,7 @@ How products combine:
 | FX forward | 1 settlement |
 | Fixed-rate bond | 1 rate and 1 amount (the redemption) |
 | Cap or floor | 1 option over a rate payout's coupons, each coupon an optionlet |
-| European or Bermudan swaption | 1 option over 2 rate payouts, with one or several exercise dates |
+| European or Bermudan swaption | 1 option over 2 rate payouts, with one or several exercise times |
 | Callable bond | 1 rate, 1 amount and 1 option (the issuer's right to end them) |
 | FX or equity option | 1 option over 1 settlement (the exchange at the strike) |
 | Equity or total return swap | 1 performance and 1 rate (the funding leg) |
@@ -131,8 +137,21 @@ The tables, in the pricing project:
   others in their phases.
 - **`PR_CASHFLOW`**, #108's booked cashflows, stays as an input. A book resolved elsewhere enters at the primitive
   level.
-- **The trade itself** is trade-capture's (`TC_TRADE`). The trade gains the CSA it trades under, because the CSA is
-  what picks the discount curve. Netting sets, which XVA needs, come with phase 6.
+- **An option's exercise times are instants** (a date and time in UTC), not dates. The cut (10:00 in New York, 15:00
+  in Tokyo) and daylight saving move an FX option's value in its last days, so its time to expiry runs from the
+  valuation's instant to the exercise's.
+- **The trade itself** is trade-capture's (`TC_TRADE`). Netting sets, which XVA needs, come with phase 6.
+- **A trade's CSA picks its discount curve.** It names a set of collateral terms (euro cash at €STR, say, or no
+  collateral), not a legal agreement. It is found by a stated rule:
+  - the trade's own, where it has one (a side letter: a nullable column on the trade);
+  - else the one its two legal entities trade under, from a table keyed by the pair: its book's entity (everything in
+    one book belongs to one entity) and its counterparty's;
+  - else the trade is refused by name.
+
+  `legal-core` and `collateral-core` keep the agreements themselves. The pair's row is the label pricing reads, so two
+  entities with no collateral, or with an old agreement and a new one, still have one answer. A clearing house is a
+  counterparty like any other. A trade that will clear carries the clearing house's CSA as its own from its trade
+  date, so its value does not jump when it clears.
 
 ### Conventions are data, from closed lists
 
@@ -146,7 +165,10 @@ The tables, in the pricing project:
   case. So a value joins its list when a real book needs it, not before.
 - **Phase 1's lists** (the details are version 1's):
   - **Day counts:** ACT/360, ACT/365F, 30/360 (ISDA's bond basis), 30E/360 and ACT/ACT (ISDA). ACT/ACT (ICMA) comes
-    with bonds in phase 2, and BUS/252 when a book needs it.
+    with bonds in phase 2, and BUS/252 when a book needs it. A day count reads the period it accrues, not two bare
+    dates: 30E/360 (ISDA) treats the last day of February differently when the period ends on the termination date,
+    and ACT/ACT (ICMA) needs the coupon's reference period. So a new day count is one new formula, and its callers do
+    not change.
   - **Business-day conventions:** following, modified following, preceding, modified preceding and unadjusted, with or
     without the end-of-month rule.
   - **Calendars:** core-calendar's weekends and holidays, and joint calendars (a business day in each calendar
@@ -176,13 +198,17 @@ The tables, in the pricing project:
     makes mixed methods impossible.
   - **bindings**, #108's as they stand: the discount curve by `(MODEL_ID, CCY, CSA)` and the projection curve by
     `(MODEL_ID, RATE_INDEX)`.
-  - **from phase 2,** the instruments each curve is calibrated to (its nodes) and the order the curves are built in.
+  - **from phase 2,** the instruments each curve is calibrated to (its nodes), and the curves each instrument reads.
+    The order follows from those: a curve is built after the curves it reads, and curves that read each other are
+    built together.
 - **Knots** are keyed by `(MODEL_ID, MARKET_ID, CURVE_ID, LAYER_ID, PILLAR)` and hold a date and a value.
   - The pillar is the knot's stable name: a tenor such as `5Y`, or a named date such as a central-bank meeting.
   - The date is where that pillar falls in this market.
   - A stable name is what makes a knot a risk factor with a history: yesterday's 5Y and today's are the same factor at
     different dates. Historical VaR and P&L explain need exactly that.
   - In phase 1 knots are given. From phase 2 they are the calibration's output, and may still be given.
+  - A layer adds knots on top of a curve's own: a turn-of-year jump, or steps at central-bank meetings. Phase 2's
+    calibration keys its unknowns by layer from the start, though only `BASE` has rows until a layer is added.
 - **Fixings** are keyed by `(RATE_INDEX, FIXING_DATE, PUBLISHED_AT)` and hold the rate.
   - The valuation's time (#108's `VALUATION_TS`) decides what is known: the latest publication at or before it.
   - A correction is a later publication, so a past valuation reruns exactly (G10).
@@ -225,8 +251,16 @@ generator:
   volatility by Hagan's formula. Phase 3.
 - **C. Recursion** (`recurse`):
   - **calibration:** each round solves one pillar of every curve at once by Newton's method; where the bootstrap is
-    linear, a scan of window sums replaces the recursion;
-  - **quote risk:** back-substitution through the calibration's triangular Jacobian;
+    linear, a scan of window sums replaces the recursion.
+    - Curves that read each other are solved together, by repeating the bootstrap until every quote reprices, or by a
+      Newton step over all their unknowns at once; phase 2's design picks one from measurements. 3M and 6M EURIBOR
+      joined by a basis swap are such curves, and so are a euro curve collateralised in dollars and its
+      cross-currency basis. One pass in order is not enough: dunstanm measured it missing these two cases' quotes by
+      7 to 45 basis points.
+    - The number of an instrument's payments between two pillars has no fixed limit. A semi-annual swap makes ten
+      between 10 and 15 years; the record's probe had room for five;
+  - **quote risk:** back-substitution through the calibration's Jacobian, which is triangular when the curves are
+    built in order; for curves built together, a linear solve;
   - **trees for early exercise:** backward induction, with a window function in the step.
 
   Phases 2 and 5, measured in the record.
@@ -332,9 +366,10 @@ a product with no assigned model is refused, and the table's `FALLBACK_MODEL_COD
 |---|---|---|---|---|
 | `core-calendar` | calendars and holidays | `CC_` | none | read as it is |
 | `core-fx` | currency pairs, FX rates and forward points | `CFX_` | none | read from phase 2 |
+| `core-book` | books, desks, business units | `CB_` | none | extended: the legal entity each book belongs to |
 | `market-data` (new) | rate indices and their conventions, fixings, curve models (definitions and bindings), knots; later quotes, surfaces, credit and inflation curves | `MD_` | core-calendar, core-fx | new: #108's curve, binding and knot tables move here, renamed |
 | `risk-core` | risk factors, scenarios, shocks, scenario sets; sensitivities, stress results, VaR, expected shortfall | `RSK_` | core-instrument, core-price, market-data | extended: base market, valuation time, scenario sets, pillar factors |
-| `trade-capture` | trades | `TC_` | as now | extended: a trade's CSA |
+| `trade-capture` | trades | `TC_` | as now | extended: a trade's own CSA, and the CSA each pair of entities trades under |
 | `pricing` (#108) | payouts and their terms, booked cashflows, the business-day table, the library's functions | `PR_` | core-calendar, market-data, risk-core, trade-capture | #108's, reshaped |
 | `product-pricing` | model inventory and assignment, prices, greeks, reserves | `PPR_` | product-core, valuation-core; market-data from phase 2 | its curve and surface tables become views over market-data's, or go (phase 2) |
 
@@ -359,7 +394,7 @@ against frozen answers and measured on a fixed book.
 | Phase | Products | What it adds | Risk it adds | Oracle |
 |---|---|---|---|---|
 | 1. Linear rates (version 1) | fixed against term-rate and overnight swaps, basis swaps, FRAs, deposits, booked cashflows | rate and amount payouts, conventions as data, curve models, knots given, fixings, scenario sets | exact knot deltas, by book and by trade; scenario values | QuantLib |
-| 2. Curves, FX and bonds | curves built from deposits, FRAs, futures, OIS and swap rates and basis swaps; FX forwards and swaps; cross-currency swaps; fixed-rate bonds; amortising notionals | calibration (tier C), quotes, FX spots and points, discounting in the CSA's currency, cross-currency basis | quote (par) deltas, FX delta; historical VaR and expected shortfall; P&L explain | QuantLib |
+| 2. Curves, FX and bonds | curves built from deposits, FRAs, futures, OIS and swap rates and basis swaps, those that read each other solved together; FX forwards and swaps; cross-currency swaps; fixed-rate bonds; amortising notionals | calibration (tier C), quotes, FX spots and points, discounting in the CSA's currency, cross-currency basis | quote (par) deltas, FX delta; historical VaR and expected shortfall; P&L explain | QuantLib |
 | 3. Vanilla options and equity | caps and floors, European swaptions, FX options; equity forwards, equity swaps and equity options | closed forms (tier B), `erf`, volatility surfaces and cubes, SABR; equity spots, dividends and repo | vega, gamma, vanna, volga; equity delta | QuantLib |
 | 4. Credit and inflation | credit default swaps (ISDA's standard model: hazard rates from spreads, accrual on default, standard coupons and upfront), CDS indices, risky bonds; zero-coupon and year-on-year inflation swaps, inflation-linked bonds | credit curves, CPI fixings and curves, seasonality | credit spread delta (CS01), inflation delta | QuantLib |
 | 5. Early exercise | Bermudan swaptions (a Hull–White tree, its volatility calibrated to the co-terminal swaptions), callable and putable bonds, American equity and FX options | trees (tier C) | the tree's sensitivities, checked by bumps | QuantLib |
@@ -446,8 +481,8 @@ Lite's own planned SQL measured within about 13% of the hand-written SQL on Duck
 1. **The project boundaries above:**
    - a new `market-data` project, taking #108's curve, binding and knot tables (renamed from `PR_` to `MD_`);
    - risk-core holding the scenarios, and reading market-data.
-2. **The trade's CSA:** on trade-capture's trade, as proposed, or in a small table of pricing's from trade to CSA.
-   Trade-capture's trade also requires a quantity, a price and an instrument, which a swap fills only formally.
+2. **The trade's own columns:** trade-capture's trade requires a quantity, a price and an instrument, which a swap
+   fills only formally.
 3. **Names:** the payout kinds, the tables, and the library's functions.
 4. **The phases' order,** if a user's book needs another.
 
@@ -471,7 +506,8 @@ For each phase:
 - **Exact sensitivities against central bumps,** for every factor.
 - **Identities:**
   - a par instrument reprices to zero;
-  - a calibrated curve reprices its own quotes;
+  - a calibrated curve reprices its own quotes, and so do curves solved together: dunstanm's two QuantLib cases (3M and
+    6M EURIBOR; a euro curve collateralised in dollars) are among the tests;
   - put–call parity holds;
   - a knot's discount factor is exp(−z·t);
   - per-trade results sum to the book's;
@@ -494,7 +530,7 @@ For each phase:
   before the data model is fixed. Each answers one question, and its answer is recorded.
 - **Then the data model, in one PR:**
   - the `market-data` project, with #108's tables moved and keeping dunstanm's authorship;
-  - risk-core's and trade-capture's extensions;
+  - risk-core's, core-book's and trade-capture's extensions;
   - pricing's payout tables.
 
   It has no valuation yet. Its projects compile alone and together.

@@ -1125,7 +1125,8 @@ off, with no error (`BUGS.md` 1).
 
 1. **Compute a value once per row.** This covers `erf`'s argument, ClickHouse's date check, an inverse normal written
    as a function, and each Newton step's exponentials. It is the first thing the fast curve SQL needs. It would fix
-   bugs 6 and 12, and it is the right fix for 2.
+   bugs 6 and 12, and it is the right fix for 2. Its design is draft PR #423, which the user signed off on
+   2026-12-22.
 2. **Stored lets:** whether lite stores a shared intermediate result as a table, and when, per engine. The warehouses
    cannot compile the curves without it, DuckDB halves the curves with it, and the linear-rates book is 4.5 times
    slower with it.
@@ -1135,14 +1136,13 @@ off, with no error (`BUGS.md` 1).
 
 ## Decisions open for the user
 
-1. **Sign off the design of "compute a value once per row"** (draft PR #423) before its code.
-2. **A fixed number of Newton steps per knot, with an error when they are not enough,** instead of today's silent
+1. **A fixed number of Newton steps per knot, with an error when they are not enough,** instead of today's silent
    drop after 30 rounds. The recommendation is yes: a missing knot without an error is worse than an error, and the
    number of steps belongs in the curve's definition.
-3. **Float literals written as DOUBLE** on Snowflake, ClickHouse and BigQuery (register S20). This fixes the one
+2. **Float literals written as DOUBLE** on Snowflake, ClickHouse and BigQuery (register S20). This fixes the one
    silent wrong answer. It may change some tests' printed answers, which come to the user before landing.
-4. **Which recursion limit lite writes on Databricks.** Pure has none. The recommendation is one no recursion reaches.
-5. **Bigger runs that cost money:** a bigger book or bigger warehouses. Two runs were left undone when the warehouses
+3. **Which recursion limit lite writes on Databricks.** Pure has none. The recommendation is one no recursion reaches.
+4. **Bigger runs that cost money:** a bigger book or bigger warehouses. Two runs were left undone when the warehouses
    were paused: spike 5 with stored lets on Databricks, and 10,000 log-linear quote sets on Snowflake.
 
 ## Where everything is
