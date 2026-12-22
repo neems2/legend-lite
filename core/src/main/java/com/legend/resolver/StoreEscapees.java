@@ -27,6 +27,10 @@ final class StoreEscapees {
             // normalizer on demand; a query that does not read it answers)
             throw refused.atUse();
         }
+        if (n instanceof com.legend.compiler.spec.typed.TypedGraphTreeValue tree) {
+            // a graph-fetch tree written as a value, which this query needs: a gap of lite's, at use
+            throw tree.gap();
+        }
         if (n instanceof com.legend.compiler.spec.typed.TypedNativeCall nc
                 && (com.legend.compiler.element.type.PlatformTypes
                         .EXECUTION_PLAN.equals(nc.callee().qualifiedName())
@@ -44,6 +48,11 @@ final class StoreEscapees {
                     "store resolution left join slot '" + js.alias()
                     + "' unmaterialized — a slot outside a class pipeline or a"
                     + " view body is a resolver gap [at " + path + "]");
+        }
+        if (n instanceof com.legend.compiler.spec.typed.TypedAccessPointRead read) {
+            throw new com.legend.error.NotImplementedException("store resolution left the read of the access point "
+                    + read.product() + "." + read.accessPoint() + " uninlined — an access point read here, in the"
+                    + " code of a mapping or a class, is not supported by the resolver yet [at " + path + "]");
         }
         if (n instanceof TypedGetAll ga) {
             throw new com.legend.error.NotImplementedException(
