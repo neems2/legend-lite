@@ -95,10 +95,17 @@ public record LegacyMappingDefinition(
      * @param setId     its id as the reader holds it: the one written, or null where it writes none (an
      *                  AggregationAware set's is the default the reader derives, written or not)
      * @param root      whether it is starred
+     * @param unknownOperation whether it is an operation of a function that is none of
+     *                  {@link com.legend.protocol.MappingOperation}'s
      */
-    public record WrittenSet(String className, @com.legend.base.Nullable String setId, boolean root) {
+    public record WrittenSet(String className, @com.legend.base.Nullable String setId, boolean root,
+            boolean unknownOperation) {
         public WrittenSet {
             Objects.requireNonNull(className, "Class name cannot be null");
+        }
+
+        public WrittenSet(String className, @com.legend.base.Nullable String setId, boolean root) {
+            this(className, setId, root, false);
         }
 
         /** Its effective id: the one written, else its class's default ({@link SetId#of(String, String)}). */

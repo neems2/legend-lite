@@ -2065,8 +2065,13 @@ public final class NameResolver {
             // it there — until the 2026-09-11 audit the node dissolved here and
             // an invented `pathWithAlias` carrier smuggled the alias past this
             // line. The Typer types the node as its lambda.
-            case PathLiteral pl -> pl.withChildren(java.util.List.of(
-                    java.util.Objects.requireNonNull(resolveVs(pl.desugared(), scope))));
+            case PathLiteral pl -> {
+                if (pl.segments().isEmpty()) {
+                    throw new com.legend.error.ResolutionException("A path must contain at least one navigation");
+                }
+                yield pl.withChildren(java.util.List.of(
+                        java.util.Objects.requireNonNull(resolveVs(pl.desugared(), scope))));
+            }
             case com.legend.protocol.spec.CByteArray b -> b;   // literal
             // an inline SQL island has no Pure names yet: the typer translates it and resolves the result
             // (compiler/spec/SqlIslands)

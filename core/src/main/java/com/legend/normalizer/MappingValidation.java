@@ -127,12 +127,17 @@ final class MappingValidation {
         // when it compiles the mapping, used or not ("Can't find enumeration 'w::NoSuchEnum'", the engine runner,
         // 2026-12-17, PR #333); lite let it through until then. The mapping's own error, so thrown in both builds, as
         // the duplicate ids above
+        // each value it maps is one of the enumeration's, and each source value that is an enumeration's names one too
         for (com.legend.model.EnumerationMapping em : md.enumerationMappings()) {
-            if (model.findEnum(em.enumName()).isEmpty()
-                    && !com.legend.builtin.Prelude.enumFqns().contains(em.enumName())
-                    && com.legend.builtin.Pure.findNativeEnum(em.enumName()).isEmpty()) {
-                throw new ModelException(LegendCompileException.Phase.MODEL, com.legend.error.CompileKind.MISSING,
-                        List.of("enumeration", em.enumName()), md.qualifiedName());
+            requireEnumeration(em.enumName(), model, md);
+            for (com.legend.model.EnumerationMapping.EnumValueMapping value : em.valueMappings()) {
+                requireEnumValue(em.enumName(), value.enumValue(), model, md);
+                for (com.legend.model.EnumerationMapping.SourceValue source : value.sourceValues()) {
+                    if (source instanceof com.legend.model.EnumerationMapping.SourceValue.EnumRef ref) {
+                        requireEnumeration(ref.enumPath(), model, md);
+                        requireEnumValue(ref.enumPath(), ref.enumValueName(), model, md);
+                    }
+                }
             }
         }
         Map<String, ModelException> invalid = new LinkedHashMap<>();
@@ -150,6 +155,25 @@ final class MappingValidation {
             }
         }
         return new Findings(invalid, Map.of(), inOrder.isEmpty() ? null : inOrder.get(0), null);
+    }
+
+    private static void requireEnumeration(String path, ModelBuilder model, LegacyMappingDefinition md) {
+        if (model.findEnum(path).isEmpty() && !com.legend.builtin.Prelude.enumFqns().contains(path)
+                && com.legend.builtin.Pure.findNativeEnum(path).isEmpty()) {
+            throw new ModelException(LegendCompileException.Phase.MODEL, com.legend.error.CompileKind.MISSING,
+                    List.of("enumeration", path), md.qualifiedName());
+        }
+    }
+
+    /** {@code value} is one of the enumeration's, where this phase reads its values: the prelude's join the index
+     *  after it. */
+    private static void requireEnumValue(String path, String value, ModelBuilder model, LegacyMappingDefinition md) {
+        com.legend.model.EnumDefinition declared = model.findEnum(path)
+                .or(() -> com.legend.builtin.Pure.findNativeEnum(path)).orElse(null);
+        if (declared != null && !declared.values().contains(value)) {
+            throw new ModelException(LegendCompileException.Phase.MODEL,
+                    com.legend.error.CompileKind.MISSING_ENUM_VALUE, List.of(value, path), md.qualifiedName());
+        }
     }
 
     /**

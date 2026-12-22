@@ -245,7 +245,7 @@ final class ClassMappingReader {
                 case "id" -> id = w.str();
                 case "extendsClassMappingId" -> extendsId = w.str();
                 case "root" -> root = w.bool();
-                case "operation" -> operation = w.str();
+                case "operation" -> operation = operationName(w);
                 case "parameters" -> parameters = w.strings();
                 case "sourceInformation" -> pos = w.span();
                 default -> throw w.unknown();
@@ -255,9 +255,19 @@ final class ClassMappingReader {
                 operation, w.need(parameters, "parameters"), pos);
     }
 
-    /** {@code merge_...([p1,p2], {lambda})}: operation MERGE and the typed lambda wrapped in a bare one. */
+    private static String operationName(Fields w) {
+        String name = w.str();
+        for (MappingOperation op : MappingOperation.values()) {
+            if (op.name().equals(name)) {
+                return name;
+            }
+        }
+        throw w.refuseValue("no operation of a class mapping is called '" + name + "'");
+    }
+
+    /** {@code merge_...([p1,p2], {lambda})}: the operation and the typed lambda wrapped in a bare one. */
     private static Protocol.PClassMapping merge(Fields w) {
-        boolean operation = false;
+        String operation = null;
         String cls = null;
         SourceInfo classPos = null;
         String id = null;
@@ -268,10 +278,7 @@ final class ClassMappingReader {
         SourceInfo pos = null;
         for (String k; (k = w.next()) != null; ) {
             switch (k) {
-                case "operation" -> {
-                    w.constant("MERGE");
-                    operation = true;
-                }
+                case "operation" -> operation = operationName(w);
                 case "class" -> cls = w.str();
                 case "classSourceInformation" -> classPos = w.span();
                 case "id" -> id = w.str();
@@ -283,9 +290,8 @@ final class ClassMappingReader {
                 default -> throw w.unknown();
             }
         }
-        w.need(operation, "operation");
         return new Protocol.PClassMappingMergeOperation(w.need(cls, "class"), classPos, id, w.need(root, "root"),
-                w.need(parameters, "parameters"), w.need(validation, "validationFunction"), pos, extendsId);
+                operation, w.need(parameters, "parameters"), w.need(validation, "validationFunction"), pos, extendsId);
     }
 
     private static Protocol.PClassMapping function(Fields w) {

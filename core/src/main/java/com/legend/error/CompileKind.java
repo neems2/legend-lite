@@ -139,6 +139,8 @@ public enum CompileKind implements ErrorCode {
      *  PropertyValidator). */
     DEFAULT_ON_OPTIONAL("Default values are supported only for mandatory fields, and property '%1$s' is optional.",
             Raised.COMPILING),
+    /** A value an enumeration does not declare: the value, the enumeration's path (legend-pure's EnumValidator). */
+    MISSING_ENUM_VALUE("The enum value '%1$s' can't be found in the enumeration %2$s", Raised.COMPILING),
     /** An enumeration declaring a value twice: the enumeration's path, its duplicated values sorted and joined by
      *  ", " (legend-pure's EnumerationValidator; the BE audit 2's S1, 2026-11-21: legend-engine warns, "Found duplicated
      *  value", which lite said until then). */
@@ -262,6 +264,15 @@ public enum CompileKind implements ErrorCode {
      *  store's name (legend-engine's HelperRuntimeBuilder at the pin; legend-pure has no runtime grammar). */
     RUNTIME_STORE_CONNECTIONS("Found %1$s connections against store [%2$s] under a single runtime.",
             Raised.COMPILING),
+    /** An element of a package's name: the element's name, the package it is in (legend-pure's grammar walker). */
+    PACKAGE_NAME_TAKEN("The element '%1$s' already exists in the package '%2$s'", Raised.COMPILING),
+    /** A database that includes itself, through any number of others: the database, the path back to it (legend-pure's
+     *  StoreValidator). */
+    STORE_INCLUDE_CIRCULAR("Circular include in %1$s: %2$s", Raised.COMPILING),
+    /** Two elements of a kind and a name in one database or schema: the kind, the name, the scope (legend-pure's
+     *  DatabaseProcessor.checkForDuplicatesByName). */
+    STORE_NAME_REPEATED("More than one %1$s found with the name '%2$s': %1$s names must be unique within a %3$s",
+            Raised.COMPILING),
     /** A reference to a relation (a table, a view, a tabular function) of a schema that the database and the
      *  databases it includes declare more than once, each schema block counted: the relation, the count, the schema,
      *  the database referenced (legend-engine's HelperRelationalBuilder.findRelation at the pin, its own rule:
@@ -293,6 +304,10 @@ public enum CompileKind implements ErrorCode {
      *  not hold (it compiles an element of the root package), so a rule of legend-engine's edition and lite's
      *  ({@code compiler.element.EngineRules}). */
     ELEMENT_PACKAGE_REQUIRED("Element package is required", Raised.COMPILING),
+    /** A class mapping by an operation whose function is none of {@code protocol.MappingOperation}'s: the class
+     *  mapping's id, the mapping. legend-engine's protocol then has no operation, and its compiler fails on that;
+     *  legend-pure compiles any function of the model's own there, so a rule of legend-engine's edition and lite's. */
+    UNKNOWN_MAPPING_OPERATION("Unknown operation of class mapping '%1$s' in mapping '%2$s'", Raised.COMPILING),
     /** A class that names one supertype twice: the supertype, the class (legend-engine's ClassCompilerExtension at
      *  the pin; legend-pure compiles such a class, so a rule of legend-engine's edition and lite's). */
     DUPLICATED_SUPER_TYPE("Duplicated super type '%1$s' in class '%2$s'", Raised.COMPILING),

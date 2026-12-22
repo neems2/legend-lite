@@ -66,6 +66,7 @@ final class ModelIntegrity {
         model.ingestErrors().forEach((fqn, msg) -> withElement(fqn, () -> {
             throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL, msg);
         }, wallSink));
+        checkPackageNames(model, wallSink);
         model.classes().filter(fresh).forEach(cd -> withElement(cd.qualifiedName(),
                 () -> checkClass(cd, classifier, functions, model), wallSink));
         checkInheritanceAcyclic(model, classifier, wallSink, fresh);
@@ -141,6 +142,7 @@ final class ModelIntegrity {
         // and its relation-function sets' functions
         model.legacyMappings().filter(fresh).forEach(md -> withElement(md.qualifiedName(), () -> {
             checkRelationFunctionSets(md, model);
+            checkLocalPropertyTypes(md, classifier);
             checkMappingTests(md.tests(), model);
         }, wallSink));
         // a mapping waiting for its expansion: what checkMapping asks of a compiled one that is not tautological for
@@ -460,6 +462,50 @@ final class ModelIntegrity {
                     }
                 }
             }
+        }
+    }
+
+    /** Each property a set declares for itself ({@code +name: Type[1]: ...}) is of a type the model has. */
+    private static void checkLocalPropertyTypes(com.legend.model.LegacyMappingDefinition md, TypeClassifier classifier) {
+        for (com.legend.model.ClassMapping cm : md.classMappings()) {
+            switch (cm) {
+                case com.legend.model.ClassMapping.Pure pure -> pure.propertyBindings().forEach(line -> {
+                    if (line.localType() != null) {
+                        requireType(com.legend.protocol.TypeExpression.nameRef(line.localType().type()), classifier);
+                    }
+                });
+                case com.legend.model.ClassMapping.RelationFunction relation -> relation.columns().forEach(line -> {
+                    if (line.localType() != null) {
+                        requireType(com.legend.protocol.TypeExpression.nameRef(line.localType().type()), classifier);
+                    }
+                });
+                case com.legend.model.ClassMapping.Relational relational ->
+                        checkLocalPropertyTypes(relational.propertyMappings(), classifier);
+                case com.legend.model.ClassMapping.Union union -> {
+                }
+                case com.legend.model.ClassMapping.Inheritance inheritance -> {
+                }
+            }
+        }
+    }
+
+    private static void checkLocalPropertyTypes(List<com.legend.model.PropertyMapping> lines,
+            TypeClassifier classifier) {
+        for (com.legend.model.PropertyMapping line : lines) {
+            if (line instanceof com.legend.model.PropertyMapping.LocalProperty local) {
+                requireType(local.type(), classifier);
+            } else if (line instanceof com.legend.model.PropertyMapping.Embedded embedded) {
+                checkLocalPropertyTypes(embedded.propertyMappings(), classifier);
+            } else if (line instanceof com.legend.model.PropertyMapping.OtherwiseEmbedded otherwise) {
+                checkLocalPropertyTypes(otherwise.embedded(), classifier);
+            }
+        }
+    }
+
+    private static void requireType(com.legend.protocol.TypeExpression type, TypeClassifier classifier) {
+        String head = typeHead(type);
+        if (head != null && classifier.findType(head).isEmpty()) {
+            throw modelError(com.legend.error.CompileKind.MISSING, "type", head);
         }
     }
 
@@ -1159,13 +1205,22 @@ final class ModelIntegrity {
         }
     }
 
-    /** A named store exists: the model store, a database, or another store element ({@code null}: none written). */
+    /** A named store exists: the model store, a database, or another store element, which the core knows no kind of
+     *  ({@code null}: none written). */
     private static void requireStore(@com.legend.base.Nullable String store, ModelBuilder model) {
         if (store != null && !"ModelStore".equals(store) && model.findDatabase(store).isEmpty()
-                && !model.hasElement(store)) {
+                && (!model.hasElement(store) || declaredAsNoStore(store, model))) {
             throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL,
                     com.legend.error.CompileKind.MISSING_STORE, List.of(store));
         }
+    }
+
+    /** Whether the model declares {@code path} as an element of a kind that is no store. */
+    private static boolean declaredAsNoStore(String path, ModelBuilder model) {
+        return model.findClass(path).isPresent() || model.findEnum(path).isPresent()
+                || model.findAssociation(path).isPresent() || !model.findFunction(path).isEmpty()
+                || model.findProfile(path).isPresent() || model.findRuntime(path).isPresent()
+                || model.findConnection(path).isPresent() || model.hasMapping(path);
     }
 
     /** Every FQN registered more than once in {@code model}'s shared element
@@ -1184,6 +1239,29 @@ final class ModelIntegrity {
                             com.legend.error.LegendCompileException.Phase.MODEL,
                             com.legend.error.CompileKind.DUPLICATE_ELEMENT, List.of(fqn));
                 }, wallSink));
+    }
+
+    /** No element's path is a package another element is in: a package holds one thing of a name, and both upstream
+     *  compilers refuse the second. A function's own name is not its element's (its signature is part of it), so one may
+     *  share a package's. */
+    private static void checkPackageNames(ModelBuilder model,
+            java.util.@com.legend.base.Nullable Map<String, String> wallSink) {
+        java.util.Set<String> packages = new java.util.HashSet<>();
+        String last = "";
+        for (String path : (Iterable<String>) model.elementPaths()::iterator) {
+            int cut = path.lastIndexOf("::");
+            // the elements of one package mostly follow each other: each package's text is made once
+            if (cut > 0 && (cut != last.length() || !path.startsWith(last))) {
+                last = path.substring(0, cut);
+                for (String up = last; packages.add(up) && (cut = up.lastIndexOf("::")) > 0;) {
+                    up = up.substring(0, cut);
+                }
+            }
+        }
+        model.declaredPaths().filter(packages::contains).forEach(path -> withElement(path, () -> {
+            String[] named = com.legend.protocol.Protocol.splitFqn(path);
+            throw modelError(com.legend.error.CompileKind.PACKAGE_NAME_TAKEN, named[1], named[0]);
+        }, wallSink));
     }
 
     /** Attach the element FQN to escaping ModelExceptions (positions wave). */
@@ -1570,6 +1648,8 @@ final class ModelIntegrity {
                         com.legend.error.CompileKind.MISSING, List.of("database", include));
             }
         }
+        checkIncludesAcyclic(db, model);
+        checkViewNames(db);
         // a table's own declaration first, as both upstream compilers build a database's tables before its joins
         for (var td : db.tables()) {
             checkMilestoningColumns(td);
@@ -1589,6 +1669,7 @@ final class ModelIntegrity {
             checkStoreRefs(db, model, j.operation(), "join '" + j.name() + "'");
             com.legend.compiler.RelationalArrayRules.check(j.operation(), db.qualifiedName(), model);
             checkJoinTables(db, j);
+            checkSelfJoinTarget(db, model, j);
         }
         for (var f : db.filters()) {
             checkStoreRefs(db, model, f.condition(), "filter '" + f.name() + "'");
@@ -1601,6 +1682,71 @@ final class ModelIntegrity {
             com.legend.compiler.RelationalArrayRules.check(f.condition(), db.qualifiedName(), model);
         }
         // a view's own errors are its record's (ViewRecord), read by the view's lift before this phase
+        com.legend.error.ModelException twice = StoreRelations.foundTwice(model, db, false);
+        if (twice != null) {
+            throw twice;
+        }
+    }
+
+    /** {@code db} includes itself through no chain of includes: both upstream compilers refuse one that does. */
+    private static void checkIncludesAcyclic(com.legend.model.DatabaseDefinition db, ModelBuilder model) {
+        if (!db.includes().isEmpty()) {
+            includesAcyclic(db, model, new java.util.LinkedHashSet<>(), new java.util.HashSet<>());
+        }
+    }
+
+    private static void includesAcyclic(com.legend.model.DatabaseDefinition db, ModelBuilder model,
+            java.util.LinkedHashSet<String> path, java.util.Set<String> acyclic) {
+        path.add(db.qualifiedName());
+        for (String include : db.includes()) {
+            if (path.contains(include)) {
+                throw modelError(com.legend.error.CompileKind.STORE_INCLUDE_CIRCULAR, path.iterator().next(),
+                        String.join(" -> ", path) + " -> " + include);
+            }
+            if (acyclic.add(include)) {
+                model.findDatabase(include).ifPresent(included -> includesAcyclic(included, model, path, acyclic));
+            }
+        }
+        path.remove(db.qualifiedName());
+    }
+
+    /** No view of a schema has a table's name: legend-pure refuses the two (DatabaseProcessor), legend-engine's
+     *  compiler reads the view as the table and fails. */
+    private static void checkViewNames(com.legend.model.DatabaseDefinition db) {
+        if (db.views().isEmpty()) {
+            return;
+        }
+        viewNames(db.defaultSchemaTables(), db.defaultSchemaViews(), "database");
+        for (com.legend.model.DatabaseDefinition.SchemaDefinition schema : db.schemas()) {
+            viewNames(schema.tables(), schema.views(), "schema");
+        }
+    }
+
+    private static void viewNames(List<com.legend.model.DatabaseDefinition.TableDefinition> tables,
+            List<com.legend.model.DatabaseDefinition.ViewDefinition> views, String scope) {
+        java.util.Set<String> names = new java.util.HashSet<>();
+        tables.forEach(table -> names.add(table.name()));
+        for (com.legend.model.DatabaseDefinition.ViewDefinition view : views) {
+            if (names.contains(view.name())) {
+                throw modelError(com.legend.error.CompileKind.STORE_NAME_REPEATED, "View", view.name(), scope);
+            }
+        }
+    }
+
+    /** A self join's {@code {target}} columns are columns of its one table. */
+    private static void checkSelfJoinTarget(com.legend.model.DatabaseDefinition db, ModelBuilder model,
+            com.legend.model.DatabaseDefinition.JoinDefinition j) {
+        List<com.legend.model.RelationalOperation.ColumnRef> own = new java.util.ArrayList<>();
+        ownColumns(j.operation(), own);
+        if (own.stream().map(com.legend.model.RelationalOperation.ColumnRef::table).distinct().count() != 1) {
+            return;
+        }
+        for (com.legend.model.RelationalOperation o : j.operation().descendants()) {
+            if (o instanceof com.legend.model.RelationalOperation.TargetColumnRef target) {
+                checkStoreRefs(db, model, new com.legend.model.RelationalOperation.ColumnRef(own.get(0).databaseName(),
+                        own.get(0).table(), target.column()), "join '" + j.name() + "'");
+            }
+        }
     }
 
     /**
@@ -1654,8 +1800,11 @@ final class ModelIntegrity {
      */
     private static void checkJoinTables(com.legend.model.DatabaseDefinition db,
             com.legend.model.DatabaseDefinition.JoinDefinition j) {
-        java.util.Set<String> tables = new java.util.LinkedHashSet<>();
-        ownTables(j.operation(), tables);
+        // the tables as spelled, outside any join navigation in the condition
+        List<com.legend.model.RelationalOperation.ColumnRef> own = new java.util.ArrayList<>();
+        ownColumns(j.operation(), own);
+        java.util.Set<String> tables = new java.util.HashSet<>();
+        own.forEach(column -> tables.add(column.table()));
         boolean target = j.operation().descendants().stream()
                 .anyMatch(o -> o instanceof com.legend.model.RelationalOperation.TargetColumnRef);
         com.legend.error.CompileKind kind = tables.isEmpty() ? com.legend.error.CompileKind.JOIN_NO_TABLE
@@ -1668,13 +1817,14 @@ final class ModelIntegrity {
         }
     }
 
-    /** The tables {@code op}'s column references read, as spelled, outside any join navigation in it. */
-    private static void ownTables(com.legend.model.RelationalOperation op, java.util.Set<String> sink) {
+    /** The column references {@code op} reads outside any join navigation in it. */
+    private static void ownColumns(com.legend.model.RelationalOperation op,
+            List<com.legend.model.RelationalOperation.ColumnRef> sink) {
         if (op instanceof com.legend.model.RelationalOperation.ColumnRef cr) {
-            sink.add(cr.table());
+            sink.add(cr);
         } else if (!(op instanceof com.legend.model.RelationalOperation.JoinNavigation)) {
             for (com.legend.model.RelationalOperation child : op.children()) {
-                ownTables(child, sink);
+                ownColumns(child, sink);
             }
         }
     }

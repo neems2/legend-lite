@@ -30,6 +30,10 @@ public interface ModelContext extends StoreLookups {
     /** O(1)-ish. The {@link TypedClass} for {@code fqn}, if present. */
     Optional<TypedClass> findClass(String fqn);
 
+    /** Refuses a written type whose type-variable {@code values} are not {@code fqn}'s: as many as it declares, each an
+     *  instance of its variable's type. Both upstream compilers hold it of every type a text writes. */
+    void requireTypeVariables(String fqn, java.util.List<com.legend.protocol.spec.ValueSpecification> values);
+
     /**
      * A DERIVED FACT with the GRAPH's lifetime: {@code derive} runs once
      * per compiled graph (execution overlays are views of the same graph

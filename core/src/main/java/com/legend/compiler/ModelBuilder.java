@@ -347,6 +347,11 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
         return elementOrder.stream().map(symbols::nameOf);
     }
 
+    /** {@link #elementPaths} but the functions', whose element is named by its signature. */
+    public Stream<String> declaredPaths() {
+        return elementOrder.stream().filter(registeredElements::contains).map(symbols::nameOf);
+    }
+
     /**
      * Index a BATCH of elements (T4.1 step 2: ONE index per graph — built
      * from the parsed elements before Phase E, then Phase E's products and

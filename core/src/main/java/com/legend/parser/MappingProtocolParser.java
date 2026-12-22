@@ -1567,11 +1567,9 @@ public final class MappingProtocolParser implements TokenStreamCursor {
         expect(TokenType.BRACE_OPEN);
         int fqnTok = pos;
         String fqn = Protocol.unquotePath(parseQualifiedName());
-        // the exact router function names the discriminator (MappingOperation spells them). MERGE
-        // emits NO discriminator (probe merge-op), and neither does an UNKNOWN function (probe
-        // custom-op-fn: a__SetImplementation_MANY_())
+        // the exact router function names the discriminator (MappingOperation spells them); an unknown one has none
         com.legend.protocol.MappingOperation op = com.legend.protocol.MappingOperation.byFunction(fqn);
-        String operation = op == null || op == com.legend.protocol.MappingOperation.MERGE ? null : op.name();
+        String operation = op == null ? null : op.name();
         expect(TokenType.PAREN_OPEN);
         List<String> params = new ArrayList<>();
         if (peek() == TokenType.BRACKET_OPEN) {
@@ -1633,7 +1631,7 @@ public final class MappingProtocolParser implements TokenStreamCursor {
             int close = pos;
             expect(TokenType.BRACE_CLOSE);
             return new Protocol.PClassMappingMergeOperation(target,
-                    targetSpan, id, root, params, body.get(0),
+                    targetSpan, id, root, operation, params, body.get(0),
                     spanOf(memberStart, close));
         }
         while (peek() != TokenType.PAREN_CLOSE && !atEnd()) {

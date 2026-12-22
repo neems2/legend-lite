@@ -214,20 +214,15 @@ final class TypeClassifier {
     }
 
     /**
-     * A PRIMITIVE's type-variable values against its declaration, as legend-engine's compiler checks every generic
-     * type it builds (CompileContext.newGenericType, in its words): as many values as the primitive declares variables
+     * A type's type-variable values against its declaration, as legend-engine's compiler checks every generic
+     * type it builds (CompileContext.newGenericType, in its words): as many values as it declares variables
      * ({@code Decimal(1)}, {@code Numeric(10)} and a bare {@code Numeric} are refused), each an instance of its
-     * variable's type ({@code Numeric('a', 2)} is refused). A name that is no primitive is not this check's: a class's
-     * arguments are {@link #requireArity}'s. Lite took any values and dropped them until 2026-11-05 (DecimalKindsTest).
+     * variable's type ({@code Numeric('a', 2)} is refused). A class's type arguments are {@link #requireArity}'s.
      */
-    private void requireTypeVariables(String fqn, List<com.legend.protocol.spec.ValueSpecification> values) {
+    void requireTypeVariables(String fqn, List<com.legend.protocol.spec.ValueSpecification> values) {
         List<DeclaredVariable> declared = new ArrayList<>();
         if (model.primitiveExtensionFqns().contains(fqn)) {
-            for (com.legend.protocol.ParameterDefinition tv : model.primitiveTypeVariables(fqn)) {
-                String head = headFqn(tv.type());
-                Type.Primitive prim = findType(head).orElse(null) instanceof Type.Primitive p ? p : null;
-                declared.add(new DeclaredVariable(tv.name(), com.legend.protocol.Protocol.splitFqn(head)[1], prim));
-            }
+            declare(model.primitiveTypeVariables(fqn), declared);
         } else if (findType(fqn).orElse(null) instanceof Type.Primitive) {
             // a platform primitive: an m3 one (by its full path or its reserved bare name) declares none
             for (Type.Primitive.TypeVariable tv : Type.Primitive.typeVariables(fqn).orElseThrow(
@@ -235,6 +230,13 @@ final class TypeClassifier {
                 declared.add(new DeclaredVariable(tv.name(), tv.type().typeName(), tv.type()));
             }
         } else {
+            ClassDefinition cd = classDef(fqn).orElse(null);
+            if (cd == null) {
+                return;
+            }
+            declare(cd.typeVariables(), declared);
+        }
+        if (declared.isEmpty() && values.isEmpty()) {
             return;
         }
         String printed = com.legend.protocol.Protocol.splitFqn(fqn)[1] + (declared.isEmpty() ? ""
@@ -271,6 +273,14 @@ final class TypeClassifier {
                 throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL,
                         "Error for type: " + printed + ", '" + name + "' is not an instance of " + d.typeName());
             }
+        }
+    }
+
+    private void declare(List<com.legend.protocol.ParameterDefinition> variables, List<DeclaredVariable> into) {
+        for (com.legend.protocol.ParameterDefinition tv : variables) {
+            String head = headFqn(tv.type());
+            Type.Primitive prim = findType(head).orElse(null) instanceof Type.Primitive p ? p : null;
+            into.add(new DeclaredVariable(tv.name(), com.legend.protocol.Protocol.splitFqn(head)[1], prim));
         }
     }
 

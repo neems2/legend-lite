@@ -62,11 +62,18 @@ final class M2mTypings {
             }
             // the set's function typed with no refusal: each value it takes was checked where it was typed, each it
             // hands on to another set at its cast (MappingNormalizer.m2mPropertyValue): one pass, nothing listed here
-            if (written.function() != null && typedWithoutRefusal.test(written.function())) {
-                continue;
-            }
+            boolean typed = written.function() != null && typedWithoutRefusal.test(written.function());
             for (ClassMapping.Pure.PropertyBinding pb : pcm.propertyBindings()) {
                 if (pb.local()) {
+                    // the set's function carries a local property's value and not the type it is declared of
+                    if (pb.localType() != null) {
+                        out.add(new PropertyTyping(pb.propertyName(), overSource(pcm.sourceClass(), pb.expression()),
+                                List.of(pb.localType().type()), pb.explode() ? MANY : pb.localType().multiplicity(),
+                                false));
+                    }
+                    continue;
+                }
+                if (typed) {
                     continue;
                 }
                 TypeExpression type = model.knowledge().propertyType(target, pb.propertyName());

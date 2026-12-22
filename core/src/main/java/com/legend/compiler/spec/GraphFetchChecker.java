@@ -257,6 +257,11 @@ final class GraphFetchChecker {
             throw new TypeInferenceException(fn + " tree: class " + classFqn
                     + " has no property '" + n.property() + "'");
         }
+        if (prop instanceof Property.Derived derived && t.model().findFunction(derived.bodyFunctionFqn()).stream()
+                .noneMatch(body -> body.parameters().size() == n.parameters().size() + 1)) {
+            throw new TypeInferenceException(fn + " tree: class " + classFqn + " has no property '" + n.property()
+                    + "' of " + n.parameters().size() + " argument(s)");
+        }
         // qualifier CALL args type here and ride the tree (the
         // resolver inlines the derived body with them); non-derived
         // parenthesized args (milestoning dates) keep the historical

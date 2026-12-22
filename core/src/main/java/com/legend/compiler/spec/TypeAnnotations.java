@@ -87,7 +87,8 @@ final class TypeAnnotations {
         // GENERIC annotations (@Pair<String, Integer>): the base resolves
         // like a NameRef; arguments resolve recursively.
         if (te instanceof TypeExpression.Generic g) {
-            Type base = namedType(new TypeExpression.NameRef(g.name()));
+            requireTypeVariables(g.name(), g.typeVariableValues());
+            Type base = rawType(g.name());
             java.util.List<Type> args = g.arguments().stream()
                     .map(this::namedType).toList();
             String fqn = base instanceof Type.ClassType ct ? ct.fqn()
@@ -139,7 +140,25 @@ final class TypeAnnotations {
             throw new TypeInferenceException(
                     "unsupported type annotation form: " + te.getClass().getSimpleName());
         }
-        String name = nr.name();
+        if (typeParameterFrames.isEmpty() || !typeParameterFrames.peek().contains(nr.name())) {
+            requireTypeVariables(nr.name(), List.of());
+        }
+        return rawType(nr.name());
+    }
+
+    /** {@code values} as the type variables of the type a body names, as a declaration's are held
+     *  ({@link ModelContext#requireTypeVariables}): the body's own error. */
+    private void requireTypeVariables(String fqn, List<com.legend.protocol.spec.ValueSpecification> values) {
+        try {
+            ctx.requireTypeVariables(fqn, values);
+        } catch (com.legend.error.ModelException e) {
+            com.legend.error.ErrorRecord record = e.record();
+            throw record == null ? new TypeInferenceException(String.valueOf(e.getMessage()), e)
+                    : new TypeInferenceException(record);
+        }
+    }
+
+    private Type rawType(String name) {
         // the enclosing function's own type parameter (@T inside a
         // generic body) — a type VARIABLE, never a model lookup
         if (!typeParameterFrames.isEmpty() && typeParameterFrames.peek().contains(name)) {

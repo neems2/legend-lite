@@ -223,9 +223,9 @@ public final class MappingFromProtocol {
             case Protocol.PClassMappingRel c -> new LegacyMappingDefinition.WrittenSet(c.className(), c.id(), c.root());
             case Protocol.PClassMappingPure c -> new LegacyMappingDefinition.WrittenSet(c.className(), c.id(), c.root());
             case Protocol.PClassMappingOperation c ->
-                    new LegacyMappingDefinition.WrittenSet(c.className(), c.id(), c.root());
+                    new LegacyMappingDefinition.WrittenSet(c.className(), c.id(), c.root(), c.operation() == null);
             case Protocol.PClassMappingMergeOperation c ->
-                    new LegacyMappingDefinition.WrittenSet(c.className(), c.id(), c.root());
+                    new LegacyMappingDefinition.WrittenSet(c.className(), c.id(), c.root(), c.operation() == null);
             case Protocol.PClassMappingRelation c ->
                     new LegacyMappingDefinition.WrittenSet(c.className(), c.id(), c.root());
             case Protocol.PClassMappingAggregationAware c ->
@@ -619,17 +619,7 @@ public final class MappingFromProtocol {
         return vs.get(0);
     }
 
-    private static @com.legend.base.Nullable ClassMapping relational(
-            Protocol.PClassMappingRel rel) {
-        try {
-            return relationalInner(rel);
-        } catch (MissingDatabase md) {
-            // database inference (legend-pure) is unbuilt — skip, carried
-            return null;
-        }
-    }
-
-    private static ClassMapping relationalInner(Protocol.PClassMappingRel rel) {
+    private static ClassMapping relational(Protocol.PClassMappingRel rel) {
         LegacyMappingDefinition.TableReference mainTable = rel.mainTable() == null
                 ? null
                 : new LegacyMappingDefinition.TableReference(
@@ -641,10 +631,12 @@ public final class MappingFromProtocol {
 
         List<RelationalOperation> groupBy = new ArrayList<>();
         for (Protocol.PRelOp op : rel.groupBy()) {
+            requireDatabases(op);
             groupBy.add(RelOpFromProtocol.op(op, null));
         }
         List<RelationalOperation> primaryKey = new ArrayList<>();
         for (Protocol.PRelOp op : rel.primaryKey()) {
+            requireDatabases(op);
             primaryKey.add(RelOpFromProtocol.op(op, null));
         }
 
@@ -716,6 +708,7 @@ public final class MappingFromProtocol {
             }
             List<RelationalOperation> pk = new ArrayList<>();
             for (Protocol.PRelOp op : emb.primaryKey()) {
+                requireDatabases(op);
                 pk.add(RelOpFromProtocol.op(op, null));
             }
             return new PropertyMapping.Embedded(emb.property(), subs, pk);
@@ -790,6 +783,7 @@ public final class MappingFromProtocol {
         // them — `concat(personTable.FIRSTNAME, ...)` keeps a null
         // databaseName on the inner ColumnRef even though the wire
         // resolved it.
+        requireDatabases(rawOp);
         String db = firstNonNull(protocolDb(rawOp), mainDb);
         RelationalOperation op = RelOpFromProtocol.op(rawOp, db);
 
@@ -851,22 +845,33 @@ public final class MappingFromProtocol {
      *  them what to type. The legacy parser's messages set that bar. */
     private static String require(@com.legend.base.Nullable String v, String what) {
         if (v == null) {
-            throw what.contains("requires a database")
-                    ? new MissingDatabase(what)
-                    : new UnsupportedMappingShape(what);
+            throw new UnsupportedMappingShape(what);
         }
         return v;
     }
 
-    /** The PRE-{@code ~mainTable} legend-pure shape: dotted column refs
-     *  with NO database anywhere — legend-pure infers the store at compile;
-     *  lite's database-inference leg is unbuilt, so the class mapping is
-     *  SKIPPED (carried on protocol) rather than refusing the file. */
-    static final class MissingDatabase extends UnsupportedMappingShape {
-        private static final long serialVersionUID = 1L;
-
-        MissingDatabase(String message) {
-            super(message);
+    /** Every table and join {@code op} names, it names in a database: both upstream compilers refuse a mapping's line
+     *  that writes none, a main table's database or another column's giving it none (legend-pure's sentence). */
+    private static void requireDatabases(Protocol.PRelOp op) {
+        switch (op) {
+            case Protocol.PColumnRef column -> requireDatabase(column.table().database());
+            case Protocol.PElemtWithJoins joined -> {
+                joined.joins().forEach(join -> requireDatabase(join.db()));
+                if (joined.relationalElement() != null) {
+                    requireDatabases(joined.relationalElement());
+                }
+            }
+            case Protocol.PDynaFunc call -> call.parameters().forEach(MappingFromProtocol::requireDatabases);
+            case Protocol.PRelLiteralList list -> list.values().forEach(MappingFromProtocol::requireDatabases);
+            case Protocol.PRelLambda lambda -> requireDatabases(lambda.body());
+            case Protocol.PRelLiteral literal -> {
+            }
+            case Protocol.PLambdaParam parameter -> {
+            }
         }
+    }
+
+    private static void requireDatabase(@com.legend.base.Nullable String database) {
+        require(database, "The system can't figure out which database to use.");
     }
 }
