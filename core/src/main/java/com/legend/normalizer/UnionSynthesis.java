@@ -181,8 +181,8 @@ final class UnionSynthesis {
 
     /** {@code splicing}: the Inline embedded set ids being descended right
      * now — the one way this walk can recurse (set a splices set b splices
-     * set a); re-entry is a model error, never a StackOverflowError
-     * (audit 2026-09-15 P0-3). */
+     * set a); it stops where a set comes back, as the property does
+     * ({@code MappingNormalizer.materializeInlineEmbedded}). */
     private static void collectRoutedJoins(List<PropertyMapping> pms,
             String ownerCls, ResolvedMapping md, ModelBuilder model,
             Map<String, List<PropertyMapping.Join>> routedByProp,
@@ -220,26 +220,10 @@ final class UnionSynthesis {
                     }
                 }
                 case PropertyMapping.InlineEmbedded ie -> {
-                    if (!splicing.add(ie.setId())) {
-                        throw new ModelException(LegendCompileException.Phase.NORMALIZE,
-                                "Cycle materializing Inline embedded set '" + ie.setId()
-                              + "' via '" + ie.propertyName() + "' on '" + ownerCls
-                              + "': the splice chain " + splicing + " returns to it; mapping="
-                              + md.qualifiedName());
-                    }
-                    try {
-                        for (ClassMapping cm : md.classMappings()) {
-                            if (cm instanceof ClassMapping.Relational r2
-                                    && java.util.Objects.equals(
-                                            ResolvedMapping.idOf(r2),
-                                            ie.setId())) {
-                                collectRoutedJoins(r2.propertyMappings(),
-                                        r2.className(), md, model,
-                                        routedByProp, ownerByProp, splicing);
-                                break;
-                            }
-                        }
-                    } finally {
+                    ClassMapping.Relational spliced = MappingReferences.inlined(ie, ownerCls, md, model);
+                    if (spliced != null && splicing.add(ie.setId())) {
+                        collectRoutedJoins(spliced.propertyMappings(), spliced.className(), md, model,
+                                routedByProp, ownerByProp, splicing);
                         splicing.remove(ie.setId());
                     }
                 }
@@ -273,7 +257,8 @@ final class UnionSynthesis {
         }
     }
 
-    private static @com.legend.base.Nullable String embeddedOwner(String ownerCls,
+    /** The class of {@code prop}, a class-typed property of {@code ownerCls}, or null. */
+    static @com.legend.base.Nullable String embeddedOwner(String ownerCls,
             String prop, ModelBuilder model) {
         ClassDefinition oc = MissProbe.knownMiss(model.knowledge().hierarchyClass(ownerCls));
         TypeExpression pt = oc == null ? null
@@ -463,9 +448,10 @@ final class UnionSynthesis {
             // stray setId landing on an unrelated class with coincidental
             // property names would union unrelated rows (audit 8 S8)
             if (!model.knowledge().isSubtype(member.className(), u.className())) {
-                // the record refuses it first (MappingReferences)
-                throw MappingReferences.missedByRecord(MappingReferences.unionMemberUnrelated(setId,
-                        member.className(), u.className(), md.qualifiedName()));
+                // both upstreams compile it: lite's gap, refused where a query reads the union
+                throw new NotImplementedException("Operation union member set '" + setId + "' maps '"
+                        + member.className() + "', which is not '" + u.className() + "' or a subclass; mapping="
+                        + md.qualifiedName());
             }
             memberSets.add(member);
         }

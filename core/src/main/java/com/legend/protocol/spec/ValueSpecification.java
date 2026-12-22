@@ -196,7 +196,7 @@ public sealed interface ValueSpecification permits
                 }
                 yield new NewInstance(ni.className(), ni.typeArguments(),
                         ni.typeMultiplicityArguments(),
-                        java.util.List.copyOf(props));
+                        java.util.List.copyOf(props), ni.refused());
             }
             case NewInstanceCast nc -> new NewInstanceCast(nc.className(),
                     nc.typeArguments(), cs.get(0), nc.targetSetId(), nc.handoff());

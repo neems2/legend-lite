@@ -3,6 +3,7 @@ package com.legend.protocol.spec;
 import com.legend.protocol.TypeExpression;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -73,12 +74,23 @@ import java.util.Objects;
  *                       list when the class is non-parametric)
  * @param properties     property bindings keyed by source name;
  *                       insertion order preserved via {@link LinkedHashMap}
+ * @param refused        by name, the properties a mapping's expansion gives no value, each with why; the
+ *                       type-checker leaves each as a refusal, which only a query that reads it meets. Empty for a
+ *                       constructor a user wrote
  */
 public record NewInstance(
         String className,
         List<TypeExpression> typeArguments,
         List<String> typeMultiplicityArguments,
-        List<KeyBinding> properties) implements ValueSpecification {
+        List<KeyBinding> properties,
+        Map<String, Refused> refused) implements ValueSpecification {
+
+    /** Why a property has no value: the mapping's fault, or ({@code unsupported}) something lite cannot run yet. */
+    public record Refused(String why, boolean unsupported) {
+        public Refused {
+            Objects.requireNonNull(why, "why");
+        }
+    }
 
     /** One {@code key = expr} binding. A LIST, not a map: the engine keeps
      *  every binding including DUPLICATE keys (deep audit #2 1b — the map
@@ -104,7 +116,13 @@ public record NewInstance(
     /** The common form: no multiplicity arguments on the constructed type. */
     public NewInstance(String className, List<TypeExpression> typeArguments,
             List<KeyBinding> properties) {
-        this(className, typeArguments, List.of(), properties);
+        this(className, typeArguments, List.of(), properties, Map.of());
+    }
+
+    /** A constructor as written: every property it names has a value. */
+    public NewInstance(String className, List<TypeExpression> typeArguments,
+            List<String> typeMultiplicityArguments, List<KeyBinding> properties) {
+        this(className, typeArguments, typeMultiplicityArguments, properties, Map.of());
     }
 
     public NewInstance {
@@ -115,5 +133,7 @@ public record NewInstance(
         typeMultiplicityArguments = typeMultiplicityArguments == null ? List.of()
                 : List.copyOf(typeMultiplicityArguments);
         properties = List.copyOf(properties);
+        refused = refused.isEmpty() ? Map.of()
+                : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(refused));
     }
 }

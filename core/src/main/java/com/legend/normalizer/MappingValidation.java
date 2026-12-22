@@ -147,7 +147,8 @@ final class MappingValidation {
         List<ModelException> inOrder = new ArrayList<>();
         for (ClassMapping cm : md.classMappings()) {
             try {
-                switch (cm) {
+                ExtendingSets.requireParent(cm, r);
+                switch (r.written(cm)) {
                     case ClassMapping.Relational rcm -> validatePmNames(rcm, model, md);
                     case ClassMapping.Pure pcm -> validateM2mRoutes(pcm, model, r);
                     case ClassMapping.Union u -> validateUnionMembers(u, r);
@@ -204,7 +205,7 @@ final class MappingValidation {
                 continue;
             }
             try {
-                MappingReferences.checkSet(cm, view, model, mapped, aggregateViews(cm, setsPerClass),
+                MappingReferences.checkSet(view.written(cm), view, model, mapped, aggregateViews(cm, setsPerClass),
                         associationLines);
             } catch (ModelException e) {
                 keepFirst(invalid, ResolvedMapping.idOf(cm), e, inOrder);
@@ -227,9 +228,21 @@ final class MappingValidation {
                 continue;
             }
             try {
-                MappingReferences.checkColumns(cm, model, view.qualifiedName(), aggregateViews(cm, setsPerClass));
+                MappingReferences.checkColumns(view.written(cm), model, view.qualifiedName(),
+                        aggregateViews(cm, setsPerClass));
             } catch (ModelException e) {
                 keepFirst(invalid, ResolvedMapping.idOf(cm), e, inOrder);
+            }
+        }
+        // what a set reads of another's lines was checked where they are written, so what it cannot read from here is
+        // no error of the model: refused where a query reads the set
+        for (ClassMapping cm : view.classMappings()) {
+            if (invalid.containsKey(ResolvedMapping.idOf(cm))) {
+                continue;
+            }
+            ModelException unread = MappingReferences.unreadOfOthers(cm, view, model, mapped, associationLines);
+            if (unread != null) {
+                invalid.put(ResolvedMapping.idOf(cm), unread);
             }
         }
         // the view these checks read is the one the expansion synthesizes: it rides the record (one view, computed
@@ -266,24 +279,12 @@ final class MappingValidation {
         }
     }
 
-    /** The mapping's relational sets as written ({@link ResolvedMapping#surface}: before a set that extends another
-     *  holds its parent's property mappings beside its own), by id; the first of an id. */
-    private static Map<String, ClassMapping.Relational> writtenSets(ResolvedMapping r) {
-        Map<String, ClassMapping.Relational> out = new HashMap<>();
-        for (ClassMapping cm : r.surface().classMappings()) {
-            if (cm instanceof ClassMapping.Relational w) {
-                out.putIfAbsent(ResolvedMapping.idOf(w), w);
-            }
-        }
-        return out;
-    }
-
     /**
      * LEGEND-PURE'S STRUCTURE RULES over one mapping as it is written: the first refusal, with the class whose
-     * mapping it is of, or null. Each relational set's lines ({@link MappingReferences#shape}: a property mapped
-     * once, an enumeration property enum-mapped, a data type on no bare join, a class by a join), its filter's join
-     * from its table, and the sets of its AggregationAware views. A set that extends another holds its parent's
-     * property mappings beside its own: its own lines, as written, are the ones a property is counted in.
+     * mapping it is of, or null. What a set extends ({@link ExtendingSets#refusal}); the table a relational set that
+     * names none reads; the lines it writes ({@link MappingReferences#shape}: a property mapped once, an enumeration
+     * property enum-mapped, a data type on no bare join, a class by a join, an inline or an otherwise mapping to a set
+     * the mapping has); its filter's join from its table; and the sets of its AggregationAware views.
      *
      * <p>No part of the model's build ({@link #run} holds what both upstream compilers refuse) and nothing of an
      * edition: the record answers when it is asked ({@code MappingExpansion.structure}), and who asks is the
@@ -292,20 +293,19 @@ final class MappingValidation {
     static com.legend.model.MappingExpansion.@com.legend.base.Nullable Refusal structure(ResolvedMapping r,
             ModelBuilder model) {
         LegacyMappingDefinition md = r.raw();
-        // one map counts each set's lines in turn, and the sets as written are looked up once, for the first set
-        // that extends another
+        // one map counts each set's lines in turn
         Map<String, PropertyMapping> lines = new HashMap<>();
-        Map<String, ClassMapping.Relational> written = null;
         Map<String, Integer> setsPerClass = null;
         for (ClassMapping cm : md.classMappings()) {
-            if (!(cm instanceof ClassMapping.Relational rcm)) {
-                continue;
-            }
             try {
-                if (rcm.extendsSetId() != null && written == null) {
-                    written = writtenSets(r);
+                ModelException extension = ExtendingSets.refusal(cm, r, model);
+                if (extension != null) {
+                    throw extension;
                 }
-                structureOf(rcm, written, lines, model, r);
+                if (!(r.written(cm) instanceof ClassMapping.Relational rcm)) {
+                    continue;
+                }
+                structureOf(rcm, lines, model, r);
                 if (rcm.aggregation() != null) {
                     if (setsPerClass == null) {
                         setsPerClass = new HashMap<>();
@@ -317,13 +317,13 @@ final class MappingValidation {
                     if (aggregateViews(rcm, setsPerClass)) {
                         for (ClassMapping.AggregateView view : rcm.aggregation().views()) {
                             MappingReferences.shapes(view.set().propertyMappings(), view.set().className(),
-                                    new MappingReferences.Within(view.set(), ""), null, md.qualifiedName(), model);
+                                    new MappingReferences.Within(view.set(), ""), null, r, model);
                         }
                     }
                 }
             } catch (ModelException e) {
                 // the record's refusal, placed at its mapping as a strict build places one
-                return new com.legend.model.MappingExpansion.Refusal(rcm.className(),
+                return new com.legend.model.MappingExpansion.Refusal(cm.className(),
                         e.element() != null ? e : ModelException.attributed(e, md.qualifiedName()));
             }
         }
@@ -331,32 +331,23 @@ final class MappingValidation {
         return MappingReferences.associationChainsFromTheirTables(r, model);
     }
 
-    /** {@link #structure} of one set. */
-    private static void structureOf(ClassMapping.Relational rcm,
-            @com.legend.base.Nullable Map<String, ClassMapping.Relational> written,
-            Map<String, PropertyMapping> lines, ModelBuilder model, ResolvedMapping r) {
+    /** {@link #structure} of one set, as written. */
+    private static void structureOf(ClassMapping.Relational rcm, Map<String, PropertyMapping> lines,
+            ModelBuilder model, ResolvedMapping r) {
         ClassDefinition cd = mappedClass(rcm, model);
         // a JSON-source set reads its class's properties, nothing else
         if (cd == null || rcm.sourceUrl() != null) {
             return;
         }
-        String mapping = r.raw().qualifiedName();
-        MappingReferences.Within within = new MappingReferences.Within(rcm, "");
-        Map<String, PropertyMapping> seen = null;
-        if (rcm.extendsSetId() == null) {
-            lines.clear();
-            seen = lines;
-        } else {
-            ClassMapping.Relational own = java.util.Objects.requireNonNull(written, "the sets as written")
-                    .get(ResolvedMapping.idOf(rcm));
-            if (own != null) {
-                MappingReferences.onceEach(own.propertyMappings(), cd, rcm.className(), within, mapping, model);
-            }
+        if (rcm.mainTable() == null) {
+            MappingNormalizer.requireOneTable(rcm, MappingNormalizer.tablesRead(rcm), model);
         }
+        MappingReferences.Within within = new MappingReferences.Within(rcm, "");
+        lines.clear();
         for (PropertyMapping pm : rcm.propertyMappings()) {
             if (!(pm instanceof PropertyMapping.LocalProperty) && model.knowledge().propertyType(cd, pm.propertyName())
                     instanceof com.legend.protocol.TypeExpression.NameRef named) {
-                MappingReferences.shape(pm, named, rcm.className(), within, null, mapping, model, seen);
+                MappingReferences.shape(pm, named, rcm.className(), within, null, r, model, lines);
             }
         }
         MappingReferences.filterJoinFromItsTable(rcm, r, model);

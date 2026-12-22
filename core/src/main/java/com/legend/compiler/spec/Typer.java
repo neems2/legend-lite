@@ -300,9 +300,16 @@ final class Typer {
         if (thrown) {
             throw refusal;
         }
+        return inPlace(member, owner, refusal, declared);
+    }
+
+    /** {@code refusal} left in an expression's place, typed {@code declared}, for the first query that reads it: a
+     *  model's error in the frame of the function it is in, a gap of lite's as it is. */
+    TypedSpec inPlace(String member, String owner, RuntimeException refusal, ExprType declared) {
         return new com.legend.compiler.spec.typed.TypedRefusal(member, owner,
-                comparedIn == null ? refusal : new TypeInferenceException(new com.legend.error.ErrorRecord.Frame(
-                        com.legend.error.FrameKind.IN_FUNCTION, List.of(comparedIn)), refusal), declared);
+                comparedIn == null || !(refusal instanceof TypeInferenceException error) ? refusal
+                        : new TypeInferenceException(new com.legend.error.ErrorRecord.Frame(
+                                com.legend.error.FrameKind.IN_FUNCTION, List.of(comparedIn)), error), declared);
     }
 
     /** Type under {@code fn}'s type-parameter frame: its parameters resolve

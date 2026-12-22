@@ -2132,7 +2132,7 @@ public final class NameResolver {
                         && props == ni.properties()) {
                     yield ni;
                 }
-                yield new NewInstance(className, typeArgs, ni.typeMultiplicityArguments(), props);
+                yield new NewInstance(className, typeArgs, ni.typeMultiplicityArguments(), props, ni.refused());
             }
             case NewInstanceCast nic -> {
                 // Cast form ^Class($src): rewrite className (FQN

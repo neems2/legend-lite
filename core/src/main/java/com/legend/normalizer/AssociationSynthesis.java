@@ -204,7 +204,10 @@ final class AssociationSynthesis {
                         || !hoisted.add(ResolvedMapping.idOf(cm))) {
                     continue;
                 }
-                ClassMapping.Relational injectedCm = withInjectedPMs(cm, byClass, bySet,
+                // a set that extends another holds what it inherits (MappingClosures.Closure.sets)
+                ClassMapping whole = cm.extendsSetId() == null ? cm
+                        : Objects.requireNonNull(view.set(ResolvedMapping.idOf(cm)), "an included set");
+                ClassMapping.Relational injectedCm = withInjectedPMs(whole, byClass, bySet,
                         lineageOf(cm, view));
                 if (injectedCm != null) {
                     // a hoisted member of a class THIS definition maps as an

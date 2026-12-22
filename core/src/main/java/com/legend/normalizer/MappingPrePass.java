@@ -125,15 +125,11 @@ final class MappingPrePass {
                 declaredKeys.put(SetKeyFacts.setKey(r0), SetKeyFacts.declaredKeysOf(r0));
             }
         }
-        // Pre-pass: flatten `extends [parentSetId]` by merging inherited
-        // property mappings into each child mapping (child overrides on
-        // property-name conflict; multi-level resolves recursively). See
-        // docs/MAPPING_LEGACY_TO_FUNCTION.md §5.2.3.
         // ONE construction (B3.3): every step rewrites the record under
         // construction and asks its closure questions of that record
         ResolvedMapping r = new ResolvedMapping(surface, surface, declaredKeys, Map.of(),
                 MappingClosures.of(model).closure(surface.qualifiedName()), views);
-        r = r.withMapping(resolveExtends(r, model));
+        r = ExtendingSets.resolve(r, model);
         r = r.withMapping(ImplicitInheritance.apply(r, model));
         // Pre-pass: IMPORT-SCOPE store-ref qualification (see
         // StoreSubstitutionRewrite.qualifyStoreRefs).
@@ -144,140 +140,6 @@ final class MappingPrePass {
         return r.withMapping(ImplicitInheritance.implicitOpsForRoutedTargets(r, model));
     }
 
-
-    // ====================================================================
-    // Pre-pass: extends flattening
-    // ====================================================================
-
-    /**
-     * Flatten {@code extends [parentSetId]} by merging inherited property
-     * mappings into each Relational child (child overrides on property
-     * identity; multi-level resolves recursively). A Pure (M2M) child
-     * must declare its own (the function form requires explicitness).
-     */
-    private static LegacyMappingDefinition resolveExtends(ResolvedMapping r,
-                                                          ModelBuilder model) {
-        LegacyMappingDefinition md = r.raw();
-        boolean any = md.classMappings().stream().anyMatch(cm -> cm.extendsSetId() != null);
-        if (!any) return md;
-        // set-ids resolve within this mapping AND its includes (transitive,
-        // own definitions win) — extends [set] across an include is the
-        // union::extend corpus family's normal shape
-        Map<String, ClassMapping> bySetId = new HashMap<>(r.visibleSets());
-        List<ClassMapping> rewritten = new ArrayList<>(md.classMappings().size());
-        for (ClassMapping cm : md.classMappings()) {
-            if (cm.extendsSetId() == null) {
-                rewritten.add(cm);
-            } else if (cm instanceof ClassMapping.Relational rcm) {
-                rewritten.add(flattenExtends(rcm, bySetId, new LinkedHashSet<>(), md, model));
-            } else {
-                // Pure (M2M) extends is not covered by §5.2.3; reject loudly
-                // rather than silently ignore the inheritance (AGENTS.md: no
-                // fallbacks).
-                throw new NotImplementedException(
-                        "Class mapping for '" + cm.className() + "' uses extends ["
-                      + cm.extendsSetId() + "] on " + kindOf(cm) + " class mapping; "
-                      + "only Relational extends is supported. Mapping="
-                      + md.qualifiedName());
-            }
-        }
-        return md.withClassMappings(rewritten);
-    }
-
-    /**
-     * Recursively flatten one Relational child's {@code extends} chain into a
-     * single binding carrying the merged property mappings (child overrides
-     * parent on property-name conflict).
-     */
-    private static ClassMapping.Relational flattenExtends(ClassMapping.Relational child,
-                                                         Map<String, ClassMapping> bySetId,
-                                                         Set<String> chain,
-                                                         LegacyMappingDefinition md,
-                                                         ModelBuilder model) {
-        String parentSetId = child.extendsSetId();
-        if (!chain.add(parentSetId)) {
-            throw new ModelException(LegendCompileException.Phase.NORMALIZE,
-                    "Circular 'extends' chain in mapping '" + md.qualifiedName()
-                  + "': " + String.join(" -> ", chain) + " -> " + parentSetId);
-        }
-        ClassMapping parent = bySetId.get(parentSetId);
-        if (parent == null) {
-            throw new ModelException(LegendCompileException.Phase.NORMALIZE,
-                    "Class mapping for '" + child.className() + "' extends ["
-                  + parentSetId + "] but no class mapping with set id '" + parentSetId
-                  + "' exists in mapping=" + md.qualifiedName());
-        }
-        if (!(parent instanceof ClassMapping.Relational parentRcm)) {
-            throw new NotImplementedException(
-                    "Class mapping for '" + child.className() + "' extends ["
-                  + parentSetId + "] which is not a Relational mapping; only "
-                  + "Relational extends is supported. Mapping=" + md.qualifiedName());
-        }
-        ClassMapping.Relational flatParent = parentRcm.extendsSetId() != null
-                ? flattenExtends(parentRcm, bySetId, chain, md, model)
-                : parentRcm;
-        // Parent PMs first (declaration order), child overrides by property
-        // IDENTITY = (name, targetSetId): a routed property's per-set
-        // duplicates (employees[set1], employees[set2]) are DISTINCT
-        // mappings — merging by name alone silently dropped all but the
-        // last route (audit 11: the extends-of-union-Firm corpus family
-        // then navigated one member only).
-        // A SECOND LINE OF A DATA TYPE'S PROPERTY replaces nothing, the parent's own or the child's own: both lines
-        // reach the set's function, as the two lines of a set that extends none do, and the property is bound
-        // twice there (MappingNormalizer.putField: refused where a query reads it). Until 2026-12-18 the last
-        // line stood alone. The child's first line of a property still replaces every line the parent has for it,
-        // and a class's property keeps the last line of an identity, as before.
-        LinkedHashMap<String, List<PropertyMapping>> merged = new LinkedHashMap<>();
-        for (PropertyMapping pm : flatParent.propertyMappings()) {
-            mergeLine(merged.computeIfAbsent(UnionSynthesis.pmIdentity(pm), k -> new ArrayList<>()), pm,
-                    child.className(), model);
-        }
-        Set<String> own = new HashSet<>();
-        for (PropertyMapping pm : child.propertyMappings()) {
-            String identity = UnionSynthesis.pmIdentity(pm);
-            List<PropertyMapping> lines = merged.computeIfAbsent(identity, k -> new ArrayList<>());
-            if (own.add(identity)) {
-                lines.clear();
-            }
-            mergeLine(lines, pm, child.className(), model);
-        }
-        // prop[setId] routes do NOT inherit: the parent's set ids name the
-        // PARENT mapping's sets — a child that re-unions its own members
-        // (Person[mySet1] extends [set1]) can't resolve them, and the
-        // name-keyed merge already collapsed multi-route PMs to one, whose
-        // parent route would mis-read as a PARTIAL union route (wrong rows).
-        // The child's own routes are authoritative; inherited multi-route
-        // properties keep the merged single PM (equivalent-join shape).
-        // Table-level attributes INHERIT-IF-ABSENT, child REPLACES (never
-        // ANDs) — real legend-pure resolveFilter/resolveGroupBy/
-        // resolveDistinct (platform_store_relational functions.pure:143-167)
-        // and the pk priority ladder (:190-214). Hardcoding the child's
-        // silently DROPPED a parent ~filter for filter-less children —
-        // wrong ROWS, not an error (audit 17 bucket analysis).
-        return new ClassMapping.Relational(
-                child.className(), child.setId(), child.extendsSetId(), child.root(),
-                child.mainTable() != null ? child.mainTable() : flatParent.mainTable(),
-                child.filter() != null ? child.filter() : flatParent.filter(),
-                child.distinct() || flatParent.distinct(),
-                !child.groupBy().isEmpty() ? child.groupBy()
-                        : flatParent.groupBy(),
-                !child.primaryKey().isEmpty()
-                        ? child.primaryKey() : flatParent.primaryKey(),
-                merged.values().stream().flatMap(List::stream).toList(), child.sourceUrl(),
-                child.propertyTargetSets(), child.aggregation());
-    }
-
-    /** {@code pm} among the lines of its identity: beside the line before it where its property is a data type's
-     *  ({@link MappingReferences#dataTypeProperty}); else in that line's place. */
-    private static void mergeLine(List<PropertyMapping> lines, PropertyMapping pm, String owner,
-            ModelBuilder model) {
-        if (lines.isEmpty() || !(pm instanceof PropertyMapping.LocalProperty)
-                && MappingReferences.dataTypeProperty(owner, pm.propertyName(), model)) {
-            lines.add(pm);
-        } else {
-            lines.set(lines.size() - 1, pm);
-        }
-    }
 
     // ====================================================================
     // M2M cycle detection  —  rejects A.~src=B, B.~src=A (or longer) cycles
@@ -317,16 +179,5 @@ final class MappingPrePass {
             walkM2MChain(next, pureByTarget, visiting, md);
         }
         visiting.remove(pcm.className());
-    }
-
-    /** A class mapping's kind, as its grammar names it (for a message). */
-    private static String kindOf(ClassMapping cm) {
-        return switch (cm) {
-            case ClassMapping.Relational r -> "a Relational";
-            case ClassMapping.Pure p -> "a Pure (M2M)";
-            case ClassMapping.Union u -> "an Operation (union)";
-            case ClassMapping.Inheritance i -> "an Operation (inheritance)";
-            case ClassMapping.RelationFunction f -> "a Relation";
-        };
     }
 }

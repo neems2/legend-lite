@@ -104,6 +104,51 @@ public enum CompileKind implements ErrorCode {
      *  HelperRelationalBuilder.validatePropertyMappings, HelperRelationalBuilder.java:1933 at the pin; legend-pure's
      *  grammar reads no join type there; 2026-12-19, the engine's own compile tests). */
     FIRST_JOIN_TYPED("Do not support specifying join type for the first join in the classMapping.", Raised.COMPILING),
+    // legend-pure's rules of a class mapping that extends another (MappingValidator, MappingGraphBuilder and
+    // RelationalInstanceSetImplementationProcessor at the pin); legend-engine compiles what breaks them
+    /** A class mapping that extends itself, or one that extends it: the class mapping's id. */
+    EXTENDS_ITSELF("Extend mapping id cannot reference self '%1$s'", Raised.COMPILING),
+    /** A relational class mapping that extends one that is not relational: its id. */
+    EXTENDS_NOT_RELATIONAL("Invalid superMapping for mapping [%1$s]", Raised.COMPILING),
+    /** An extending class mapping that names its main table: its id. */
+    EXTENDS_WITH_MAIN_TABLE("Cannot specify main table explicitly for extended mapping [%1$s]", Raised.COMPILING),
+    /** A class mapping of a class with several supertypes that extends one of a supertype: the class. */
+    EXTENDS_OF_SEVERAL_SUPERTYPES("Invalid extends mapping. Class [%1$s] extends more than one class. Extends mappings"
+            + " are only currently only allowed with single inheritance relationships", Raised.COMPILING),
+    /** A class mapping that extends one of a class that is neither its own nor its direct supertype: the two classes,
+     *  the two ids. */
+    EXTENDS_OF_ANOTHER_CLASS("Class [%1$s] != [%2$s], when [%3$s] extends [ '%4$s'] they must map the same class",
+            Raised.COMPILING),
+    /** A relation function's class mapping that extends one its mapping lacks: the id. */
+    EXTENDS_UNKNOWN("Extend mapping id not found '%1$s'", Raised.COMPILING),
+    /** A relation function's class mapping that extends one of another kind: the two kinds, as legend-pure's metamodel
+     *  names them. */
+    EXTENDS_OF_ANOTHER_KIND("When extending mappings must be of same type [%1$s]!= [%2$s]", Raised.COMPILING),
+    /** A class mapping of a kind that extends none: the kind, as legend-pure names it. */
+    EXTENDS_NOT_APPLICABLE("Mapping Inheritance feature is applicable only for Class Mappings, not applicable for %1$s"
+            + " Mappings.", Raised.COMPILING),
+    // legend-pure's rules of a property mapped by another class mapping's lines or joined to its set
+    // (RelationalInstanceSetImplementationValidator at the pin); legend-engine compiles what breaks them
+    /** An inline mapping that names no class mapping: the property. */
+    INLINE_OF_NONE("Invalid Inline mapping found: '%1$s' mapping has not inline set defined, please use: %1$s()"
+            + " Inline[setid].", Raised.COMPILING),
+    /** An inline mapping of a class mapping the mapping lacks: the property, the id. */
+    INLINE_OF_AN_UNKNOWN_SET("Invalid Inline mapping found: '%1$s' property, inline set id %2$s does not exists.",
+            Raised.COMPILING),
+    /** An inline mapping of a class mapping of a class that is not the property's: the id, its class, the property's
+     *  class, the property. */
+    INLINE_OF_ANOTHER_CLASS("Mapping Error! The inlineSetImplementationId '%1$s' is implementing the class '%2$s' which"
+            + " is not a subType of '%3$s' (return type of the mapped property '%4$s')", Raised.COMPILING),
+    /** An embedded mapping, otherwise a join, that embeds nothing: the property. */
+    OTHERWISE_OF_NOTHING("Invalid Otherwise mapping found: '%1$s' property has no embedded mappings defined, please use"
+            + " a property mapping with Join instead.", Raised.COMPILING),
+    /** An embedded mapping, otherwise a join to a class mapping the mapping lacks: the property, the id. */
+    OTHERWISE_TO_AN_UNKNOWN_SET("Invalid Otherwise mapping found for '%1$s' property, targetId %2$s does not exists.",
+            Raised.COMPILING),
+    /** A line to a class mapping of a class that is not the property's: the id, its class, the property's class, the
+     *  property (legend-pure's sentence closes no parenthesis). */
+    LINE_TO_ANOTHER_CLASS("Mapping Error! The setImplementationId '%1$s' is implementing the class '%2$s' which is not"
+            + " a subType of '%3$s' (return type of the mapped property '%4$s'", Raised.COMPILING),
     /** An association mapping's line naming a property its association does not have: the property, the association
      *  (legend-engine's HelperRelationalBuilder, HelperRelationalBuilder.java:1720 at the pin; legend-pure: "The
      *  property 'x' is unknown in the Element"; 2026-12-19). */

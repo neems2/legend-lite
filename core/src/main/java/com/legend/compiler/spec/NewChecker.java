@@ -211,15 +211,17 @@ final class NewChecker {
                                 + " instances carry the properties their class declares"),
                         new ExprType(prop.type(), prop.multiplicity()));
             }
-            if (properties.put(name, value) != null && env.setFunction()) {
-                // a RELATIONAL SET FUNCTION binds a property once, in its constructor and in an embedded
-                // mapping's. A second binding is its mapping's second line of a data type's property (the
-                // expansion writes one for nothing else), and no one value is the property's: refused, as a
-                // value the property cannot hold is, where a query reads it. A constructor the user wrote keeps
-                // its last binding, as before
-                properties.put(name, refusal(name, ni, prop, new TypeInferenceException("property '" + name
-                        + "' of '" + ni.className() + "' has two mappings, and a property takes one"), env));
-            }
+            properties.put(name, value);
+        });
+        // a property its mapping gives no value: refused where a query reads it
+        ni.refused().forEach((name, refused) -> {
+            Property prop = t.model().findProperty(ni.className(), name).orElseThrow(() -> new IllegalStateException(
+                    "a mapping refuses '" + name + "', which '" + ni.className() + "' does not declare"));
+            RuntimeException why = refused.unsupported()
+                    ? new com.legend.error.NotImplementedException(refused.why())
+                    : new TypeInferenceException(refused.why());
+            properties.put(name, env.setFunction() ? refusal(name, ni, prop, why, env)
+                    : t.inPlace(name, ni.className(), why, new ExprType(prop.type(), prop.multiplicity())));
         });
         // MISSING-REQUIRED validation (Part-1 fix, 2026-08-26 — real
         // pure's NewValidator:132 rejects at COMPILE time; our lowering

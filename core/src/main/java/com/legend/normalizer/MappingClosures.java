@@ -221,6 +221,13 @@ final class MappingClosures {
                 for (ClassMapping cm : included.classMappings()) {
                     local.put(ResolvedMapping.idOf(cm), cm);
                 }
+                // each holds what it inherits, as its own mapping reads it
+                for (ClassMapping cm : included.classMappings()) {
+                    if (cm.extendsSetId() != null) {
+                        local.put(ResolvedMapping.idOf(cm),
+                                ExtendingSets.withInherited(cm, local, included.qualifiedName(), model));
+                    }
+                }
                 if (!inc.substitutions().isEmpty()) {
                     local.replaceAll((k, v) -> StoreSubstitutionRewrite.apply(v, inc.substitutions()));
                 }

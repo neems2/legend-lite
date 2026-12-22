@@ -42,6 +42,8 @@ final class ResolvedMapping {
      * POSITION in {@link #associationMappings()} (no construction step
      * rebuilds or reorders that list), with the recorded reason. */
     private final Map<Integer, String> invalidAssociations;
+    /** What each of this mapping's own sets that extend another inherits, BY SET ID ({@link ExtendingSets}). */
+    private final Map<String, ExtendingSets.Inherited> inherited;
     /** The mapping the expansion synthesizes, as the record checked it (the normalizer on demand): the multi-hop and
      *  routed association ends injected as class-typed join property mappings, included sets hoisted with them
      *  ({@link MappingReferences#expansionView}). Null until the record is written. */
@@ -63,11 +65,12 @@ final class ResolvedMapping {
     ResolvedMapping(LegacyMappingDefinition md, LegacyMappingDefinition surface,
             Map<String, MappingDefinition.ClassBinding.DeclaredKeys> declaredKeys,
             Map<String, String> invalid, MappingClosures.Closure closure, LiftedViews views) {
-        this(md, surface, declaredKeys, invalid, Map.of(), null, closure, views, writtenIds(md, closure));
+        this(md, surface, declaredKeys, Map.of(), invalid, Map.of(), null, closure, views, writtenIds(md, closure));
     }
 
     private ResolvedMapping(LegacyMappingDefinition md, LegacyMappingDefinition surface,
             Map<String, MappingDefinition.ClassBinding.DeclaredKeys> declaredKeys,
+            Map<String, ExtendingSets.Inherited> inherited,
             Map<String, String> invalid, Map<Integer, String> invalidAssociations,
             @com.legend.base.Nullable LegacyMappingDefinition expansionMapping,
             MappingClosures.Closure closure, LiftedViews views, Set<String> writtenIds) {
@@ -76,6 +79,7 @@ final class ResolvedMapping {
         this.closure = closure;
         this.surface = surface;
         this.declaredKeys = declaredKeys;
+        this.inherited = inherited;
         this.invalid = invalid;
         this.invalidAssociations = invalidAssociations;
         this.expansionMapping = expansionMapping;
@@ -115,8 +119,25 @@ final class ResolvedMapping {
         if (rewritten == md) {
             return this;
         }
-        return new ResolvedMapping(rewritten, surface, declaredKeys, invalid, invalidAssociations, expansionMapping,
-                closure, views, writtenIds);
+        return new ResolvedMapping(rewritten, surface, declaredKeys, inherited, invalid, invalidAssociations,
+                expansionMapping, closure, views, writtenIds);
+    }
+
+    /** The same record over {@code extended}, whose sets that extend another hold what they inherit. */
+    ResolvedMapping withInherited(LegacyMappingDefinition extended, Map<String, ExtendingSets.Inherited> inherited) {
+        return new ResolvedMapping(extended, surface, declaredKeys, inherited, invalid, invalidAssociations,
+                expansionMapping, closure, views, writtenIds);
+    }
+
+    /** What {@code cm}, one of this mapping's own sets, inherits, or null where it extends none. */
+    ExtendingSets.@com.legend.base.Nullable Inherited inherited(ClassMapping cm) {
+        return inherited.isEmpty() ? null : inherited.get(idOf(cm));
+    }
+
+    /** {@code cm} holding the lines it writes and none it inherits: what its compile checks are of. */
+    ClassMapping written(ClassMapping cm) {
+        ExtendingSets.Inherited from = inherited(cm);
+        return from == null || !(cm instanceof ClassMapping.Relational set) ? cm : ExtendingSets.written(set, from);
     }
 
     /** The same record with the sets the validation walled (by set id), the
@@ -124,8 +145,8 @@ final class ResolvedMapping {
      * the expansion synthesizes, as the record checked it. */
     ResolvedMapping withInvalid(Map<String, String> walled, Map<Integer, String> walledAssociations,
             LegacyMappingDefinition expansionMapping) {
-        return new ResolvedMapping(md, surface, declaredKeys, walled, walledAssociations, expansionMapping, closure,
-                views, writtenIds);
+        return new ResolvedMapping(md, surface, declaredKeys, inherited, walled, walledAssociations,
+                expansionMapping, closure, views, writtenIds);
     }
 
     /** The record the expansion reads: the mapping the record checked, its association ends injected and included

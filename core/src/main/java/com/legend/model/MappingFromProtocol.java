@@ -381,10 +381,6 @@ public final class MappingFromProtocol {
         if (!OP_STORE_UNION.equals(fn) && !OP_ROUTER_UNION.equals(fn)) {
             return null;    // parse-and-skip, as above
         }
-        if (op.parameters().isEmpty()) {
-            throw new UnsupportedMappingShape("Operation union for '"
-                    + op.className() + "' names no member sets");
-        }
         // STORE_UNION = one SQL; ROUTER_UNION = per-member execution,
         // results concatenated. Row CONTENT is identical, so both build the
         // same member union here.
@@ -448,14 +444,14 @@ public final class MappingFromProtocol {
                     "a Relation mapping source needs a function or an"
                     + " expression");
             return new ClassMapping.RelationFunction(rel.className(),
-                    rel.id(), null, rel.root(), null, expr, cols,
+                    rel.id(), rel.extendsClassMappingId(), rel.root(), null, expr, cols,
                     rel.primaryKey());
         }
         int sig = funcRef.indexOf('(');
         if (sig >= 0) {
             refuseDescriptorTypes(funcRef, funcRef.substring(sig), rel.relationFunctionSourceInformation());
         }
-        return new ClassMapping.RelationFunction(rel.className(), rel.id(), null,
+        return new ClassMapping.RelationFunction(rel.className(), rel.id(), rel.extendsClassMappingId(),
                 rel.root(), sig < 0 ? funcRef : funcRef.substring(0, sig), null,
                 cols, rel.primaryKey());
     }

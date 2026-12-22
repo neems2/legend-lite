@@ -1450,7 +1450,8 @@ public final class MappingNormalizer {
         }
         return Calls.platform("map", List.of(source,
                 new LambdaFunction(List.of(srcBind),
-                                   List.of(buildNewInstance(pcm.className(), fields)))));
+                                   List.of(buildNewInstance(pcm.className(), fields,
+                                           refusing(Map.of(), ExtendingSets.notInherited(pcm, md, model)))))));
     }
 
     /** The class an M2M binding's value constructs: the property's declared class (the base property's for the
@@ -1573,13 +1574,18 @@ public final class MappingNormalizer {
             return synthJsonSourceMapping(md, rcm, model);
         }
         if (rcm.mainTable() == null) {
-            // the model told, so one table's name under two databases is told one table from two (exact, as upstream);
             // the record infers every set's main table first and refuses what cannot be (MappingReferences)
             LegacyMappingDefinition.TableReference inferred;
             try {
-                inferred = inferMainTable(rcm, model);
+                inferred = inferMainTable(rcm);
             } catch (ModelException refused) {
                 throw MappingReferences.missedByRecord(String.valueOf(refused.getMessage()));
+            }
+            if (severalTables(tablesRead(rcm), model)) {
+                throw new NotImplementedException("the lines of class '" + rcm.className() + "' read '"
+                        + java.util.Objects.requireNonNull(inferred).table() + "' in several databases, each with a"
+                        + " table of that name of its own; name the one it is read from with ~mainTable. Mapping="
+                        + md.qualifiedName());
             }
             if (inferred == null) {
                 throw new NotImplementedException(
@@ -1655,84 +1661,90 @@ public final class MappingNormalizer {
     }
 
     /**
-     * The engine's inferred main table when {@code ~mainTable} is absent:
-     * every property mapping's DIRECT (non-join) table must agree on ONE
-     * table (RelationalCompilerExtension collects all aliases and errors on
-     * more than one distinct table — "Please specify a main table"). First
-     * table wins only when it is the SOLE table; disagreement is loud.
+     * The main table of a set that names none: the one table every column its lines read directly (never through a
+     * join) names. Null where they read none. Several are both upstreams' error ("Please specify a main table"). One
+     * name in several databases is the first line's, as legend-engine reads it; legend-pure refuses it
+     * ({@link #requireOneTable}).
      */
     static LegacyMappingDefinition.@com.legend.base.Nullable TableReference inferMainTable(
             ClassMapping.Relational rcm) {
-        return inferMainTable(rcm, null);
-    }
-
-    /** {@link #inferMainTable(ClassMapping.Relational)}, told by {@code model} (where given) whether one table's name
-     *  under two databases is ONE table, which a database includes from another (upstream's inconsistent databases),
-     *  or two tables, each database declaring its own (upstream's two tables: no main table). legend-pure's
-     *  RelationalInstanceSetImplementationProcessor collects table OBJECTS, then databases (the BE audit 5's M4(a),
-     *  2026-11-21: lite, comparing names alone, called both inconsistent databases). */
-    static LegacyMappingDefinition.@com.legend.base.Nullable TableReference inferMainTable(
-            ClassMapping.Relational rcm, @com.legend.base.Nullable ModelBuilder model) {
-        List<LegacyMappingDefinition.TableReference> refs = new ArrayList<>();
-        for (PropertyMapping pm : rcm.propertyMappings()) {
-            collectMainTables(pm, refs);
-        }
-        // the DATABASE is part of table identity: [db1]T and [db2]T are
-        // different tables — table-name-only dedup would silently pick
-        // refs.get(0)'s database. Null (scope-block) refs inherit the
-        // explicit one, so only NON-NULL databases enter the check.
-        // the TABLES first, then the databases, as legend-pure's RelationalInstanceSetImplementationProcessor and
-        // legend-engine's RelationalCompilerExtension decide (the BE audit 3's M5, 2026-11-21): two tables name no main
-        // table; one table's name under two databases is upstream's inconsistent definitions where it is one table, one
-        // database including it from another, and two tables where each database declares its own (told by the model,
-        // below; a probe without one says inconsistent databases)
-        Set<String> names = new LinkedHashSet<>();
-        refs.forEach(r -> names.add(canonicalTable(r.table())));
-        if (names.size() > 1) {
-            throw new ModelException(LegendCompileException.Phase.NORMALIZE,
-                    com.legend.error.CompileKind.MAIN_TABLE_UNNAMED,
-                    java.util.List.of(com.legend.protocol.Protocol.splitFqn(rcm.className())[1], names.toString()));
-        }
-        Set<String> dbs = new LinkedHashSet<>();
-        refs.forEach(r -> {
-            if (r.database() != null) {
-                dbs.add(r.database());
-            }
-        });
-        if (dbs.size() > 1 && model != null) {
-            // the tables the references reach, by identity: an included table is its database's one object
-            Set<DatabaseDefinition.TableDefinition> tables =
-                    java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-            for (LegacyMappingDefinition.TableReference r : refs) {
-                if (r.database() != null) {
-                    model.findTableDefinition(r.database(), r.table()).ifPresent(tables::add);
-                }
-            }
-            if (tables.size() > 1) {
-                // the record's second value the tables as found, each under its database (the BE audit 6's N-3: the
-                // name alone, "[T]", said one table for two)
-                Set<String> found = new LinkedHashSet<>();
-                refs.forEach(r -> found.add("[" + r.database() + "]" + canonicalTable(r.table())));
-                throw new ModelException(LegendCompileException.Phase.NORMALIZE,
-                        com.legend.error.CompileKind.MAIN_TABLE_UNNAMED,
-                        java.util.List.of(com.legend.protocol.Protocol.splitFqn(rcm.className())[1], found.toString()));
-            }
-        }
-        if (dbs.size() > 1) {
-            throw new ModelException(LegendCompileException.Phase.NORMALIZE,
-                    com.legend.error.CompileKind.MAIN_TABLE_DATABASES_INCONSISTENT,
-                    java.util.List.of(com.legend.protocol.Protocol.splitFqn(rcm.className())[1], dbs.toString()));
-        }
-        if (refs.isEmpty()) {
+        List<LegacyMappingDefinition.TableReference> read = tablesRead(rcm);
+        requireOneName(rcm, read);
+        if (read.isEmpty()) {
             return null;
         }
         // return the CANONICAL name: scope([db]default.personTable) columns
         // record 'default.personTable' while join conditions and the store
         // lookup say 'personTable' — the default-schema prefix is spelling,
         // not identity
-        LegacyMappingDefinition.TableReference first = refs.get(0);
+        LegacyMappingDefinition.TableReference first = read.get(0);
         return new LegacyMappingDefinition.TableReference(first.database(),
                 canonicalTable(first.table()));
+    }
+
+    /** The table of each column the lines of {@code rcm} read directly. */
+    static List<LegacyMappingDefinition.TableReference> tablesRead(ClassMapping.Relational rcm) {
+        List<LegacyMappingDefinition.TableReference> read = new ArrayList<>();
+        for (PropertyMapping pm : rcm.propertyMappings()) {
+            collectMainTables(pm, read);
+        }
+        return read;
+    }
+
+    private static void requireOneName(ClassMapping.Relational rcm,
+            List<LegacyMappingDefinition.TableReference> read) {
+        Set<String> names = new LinkedHashSet<>();
+        read.forEach(r -> names.add(canonicalTable(r.table())));
+        if (names.size() > 1) {
+            throw MappingReferences.refused(com.legend.error.CompileKind.MAIN_TABLE_UNNAMED,
+                    MappingReferences.simpleName(rcm.className()), names.toString());
+        }
+    }
+
+    /**
+     * LEGEND-PURE'S RULE of the tables a set that names no main table is read from ({@code read}): one table of one
+     * database (its RelationalInstanceSetImplementationProcessor counts the tables, then the databases). A table a
+     * database includes is its database's own.
+     */
+    static void requireOneTable(ClassMapping.Relational rcm, List<LegacyMappingDefinition.TableReference> read,
+            ModelBuilder model) {
+        requireOneName(rcm, read);
+        if (severalTables(read, model)) {
+            Set<String> found = new LinkedHashSet<>();
+            read.forEach(r -> found.add("[" + r.database() + "]" + canonicalTable(r.table())));
+            throw MappingReferences.refused(com.legend.error.CompileKind.MAIN_TABLE_UNNAMED,
+                    MappingReferences.simpleName(rcm.className()), found.toString());
+        }
+        Set<String> databases = databases(read);
+        if (databases.size() > 1) {
+            throw MappingReferences.refused(com.legend.error.CompileKind.MAIN_TABLE_DATABASES_INCONSISTENT,
+                    MappingReferences.simpleName(rcm.className()), databases.toString());
+        }
+    }
+
+    private static Set<String> databases(List<LegacyMappingDefinition.TableReference> read) {
+        Set<String> databases = new LinkedHashSet<>();
+        for (LegacyMappingDefinition.TableReference r : read) {
+            if (r.database() != null) {
+                databases.add(r.database());
+            }
+        }
+        return databases;
+    }
+
+    /** Whether {@code read}, tables of one name, are several: each of its database's own. */
+    private static boolean severalTables(List<LegacyMappingDefinition.TableReference> read, ModelBuilder model) {
+        if (databases(read).size() < 2) {
+            return false;
+        }
+        Set<DatabaseDefinition.TableDefinition> tables =
+                java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (LegacyMappingDefinition.TableReference r : read) {
+            if (r.database() != null) {
+                model.findTableDefinition(r.database(), r.table()).ifPresent(tables::add);
+            }
+        }
+        return tables.size() > 1;
     }
 
     /** 'default.T' and 'T' are the same table — the default-schema prefix
@@ -2011,10 +2023,10 @@ public final class MappingNormalizer {
     // Table-backed mapping  —  the main pipeline synthesis
     // ====================================================================
 
-    /** A synthesized relational body BEFORE its map terminal composes. {@code again}: the second binding of each
-     *  property the set maps twice ({@link #putField}); empty for nearly every set. */
+    /** A synthesized relational body BEFORE its map terminal composes. {@code refused}: the properties its lines give
+     *  no value, each with why ({@link #putField}); empty for nearly every set. */
     record RelationalParts(ValueSpecification pipeline, Variable rowBind,
-                           Map<String, KeyExpression> fields, Map<String, KeyExpression> again) {
+                           Map<String, KeyExpression> fields, Map<String, NewInstance.Refused> refused) {
     }
 
     private static ValueSpecification synthTableBackedMapping(ResolvedMapping md,
@@ -2025,7 +2037,7 @@ public final class MappingNormalizer {
         RelationalParts parts = synthTableBackedParts(md, rcm, model, ledger, sourceOverride);
         return Calls.platform("map", List.of(parts.pipeline(),
                 new LambdaFunction(List.of(parts.rowBind()),
-                        List.of(buildNewInstanceToOne(rcm.className(), parts.fields(), parts.again(), model)))));
+                        List.of(buildNewInstanceToOne(rcm.className(), parts.fields(), parts.refused(), model)))));
     }
 
     /**
@@ -2096,7 +2108,7 @@ public final class MappingNormalizer {
         // Direct filter conditions. Each unique chain becomes a clean
         // join(...) step; dedup via aliasToTargetTable.
         List<JoinChainEmission.JoinNavSpec> nested = new ArrayList<>();
-        JoinChainEmission.collectJoinNavigationsInPms(rcm.propertyMappings(), nested, md);
+        JoinChainEmission.collectJoinNavigationsInPms(rcm.propertyMappings(), rcm.className(), nested, md, model);
         for (RelationalOperation key : rcm.groupBy()) {
             JoinChainEmission.collectJoinNavigations(key, nested);
         }
@@ -2215,7 +2227,7 @@ public final class MappingNormalizer {
         seedAliasScope(tableScope, p, rowBind, mainTable);
 
         Map<String, KeyExpression> fields = new LinkedHashMap<>();
-        Map<String, KeyExpression> again = Map.of();
+        Map<String, NewInstance.Refused> refused = Map.of();
         for (PropertyMapping pm : rcm.propertyMappings()) {
             if (p.droppedRoutedProps.contains(pm.propertyName())) {
                 continue;   // dropped route: no binding (loud at demand)
@@ -2229,44 +2241,63 @@ public final class MappingNormalizer {
             }
             CtorField cf = translatePmToField(pm, rowBind, tableScope, mainTable, p,
                     rcm.className(), md, model, !rcm.groupBy().isEmpty());
-            again = putField(fields, again, rcm.propertyMappings(), pm, cf, rcm.className(), model);
+            refused = putField(fields, refused, rcm.propertyMappings(), pm, cf, rcm.className(), model);
         }
-        return new RelationalParts(p.expr, rowBind, fields, again);
+        ExtendingSets.Inherited inherited = md.inherited(rcm);
+        if (inherited != null) {
+            refused = refusing(refused, inherited.unread());
+        }
+        return new RelationalParts(p.expr, rowBind, fields, refused);
     }
 
     /**
      * One line's field into a set's or an embedded mapping's constructor: a later line of a property replaces the
-     * field, as before (a property routed to two sets, or embedded and joined, is one field).
+     * field (a property routed to two sets, or embedded and joined, is one field). A line that gives its property no
+     * value leaves why in {@code refused}, whatever another line gives it: the type-checker refuses the property where
+     * a query reads it ({@link NewInstance.Refused}), and any other query answers.
      *
-     * <p>But A DATA TYPE'S PROPERTY WITH TWO LINES ({@link MappingReferences#dataTypeMappedAgain}), which is BOUND A
-     * SECOND TIME, as the mapping has it ({@code again}): the type-checker refuses a property a set's function
-     * binds twice where a query reads it ({@code NewChecker}), and any other query answers. Legend-engine 4.145.0
-     * refuses such a query too ("DataType properties must have exactly one mapping per set",
-     * {@code core/pure/router/store/builder.pure}); lite answered it with the last line until 2026-12-18. A data
-     * type's property is read through its binding and nothing else, so the refusal reaches every reader of it.
+     * <p>A DATA TYPE'S PROPERTY WITH TWO LINES ({@link MappingReferences#dataTypeMappedAgain}) has none: neither line
+     * is its value. Legend-engine 4.145.0 refuses a query that reads one too ("DataType properties must have exactly
+     * one mapping per set", {@code core/pure/router/store/builder.pure}). A data type's property is read through its
+     * binding and nothing else, so the refusal reaches every reader of it.
      *
-     * <p>A CLASS'S property with two lines to one set is not refused here, and is answered as before this change
-     * (the first line's join; in a set that extends another, the last's; where the lines name a set that is not
-     * the root, a union's member among them, both lines' rows):
-     * neither upstream's answer, found and measured (the record's section 12), and a change of its own. It is a
-     * navigation, read through its join's slot and its routes besides its binding; three ways of refusing it in
-     * this change each answered wrongly somewhere or went by legend-pure's count, which misses two lines with
-     * another between. Step 4 keeps a property's refusal on the pipeline for every reader to raise.
+     * <p>A CLASS'S property with two lines to one set is answered (the first line's join; where the lines name a set
+     * that is not the root, a union's member among them, both lines' rows): neither upstream's answer, found and
+     * measured (the record's section 12), and a change of its own. It is a navigation, read through its join's slot
+     * and its routes besides its binding; three ways of refusing it each answered wrongly somewhere or went by
+     * legend-pure's count, which misses two lines with another between.
      *
      * <p>{@code lines}: the constructor's lines, read again only where a field is named a second time. Returns
-     * {@code again}, made on its first second binding: nearly every constructor has none.
+     * {@code refused}, made on its first refusal: nearly every constructor has none.
      */
-    private static Map<String, KeyExpression> putField(Map<String, KeyExpression> fields,
-            Map<String, KeyExpression> again, List<PropertyMapping> lines, PropertyMapping pm, CtorField cf,
+    private static Map<String, NewInstance.Refused> putField(Map<String, KeyExpression> fields,
+            Map<String, NewInstance.Refused> refused, List<PropertyMapping> lines, PropertyMapping pm, CtorField cf,
             String ownerClassFqn, ModelBuilder model) {
-        KeyExpression key = new KeyExpression(cf.value(), false, cf.isLocal());
-        if (fields.put(cf.name(), key) == null
-                || !MappingReferences.dataTypeMappedAgain(lines, pm, ownerClassFqn, model)) {
-            return again;
+        NewInstance.Refused why = cf.refused();
+        if (why == null) {
+            KeyExpression key = new KeyExpression(Objects.requireNonNull(cf.value(), "a field's value"), false,
+                    cf.isLocal());
+            if (fields.put(cf.name(), key) == null
+                    || !MappingReferences.dataTypeMappedAgain(lines, pm, ownerClassFqn, model)) {
+                return refused;
+            }
+            why = new NewInstance.Refused("property '" + cf.name() + "' of '" + ownerClassFqn
+                    + "' has two mappings, and a property takes one", false);
         }
-        Map<String, KeyExpression> more = again.isEmpty() ? new LinkedHashMap<>() : again;
-        more.put(cf.name(), key);
+        Map<String, NewInstance.Refused> more = refused.isEmpty() ? new LinkedHashMap<>() : refused;
+        more.put(cf.name(), why);
         return more;
+    }
+
+    /** {@code refused} and {@code more}, properties the mapping gives no value, each with why. */
+    private static Map<String, NewInstance.Refused> refusing(Map<String, NewInstance.Refused> refused,
+            Map<String, String> more) {
+        if (more.isEmpty()) {
+            return refused;
+        }
+        Map<String, NewInstance.Refused> both = new LinkedHashMap<>(refused);
+        more.forEach((property, why) -> both.put(property, new NewInstance.Refused(why, false)));
+        return both;
     }
 
     /** The MAIN-TABLE columns a property mapping reads into {@code sink};
@@ -2400,7 +2431,13 @@ public final class MappingNormalizer {
     // PropertyMapping → constructor field (terminal projection)
     // ====================================================================
 
-    private record CtorField(String name, ValueSpecification value, boolean isLocal) {}
+    /** A line's field: its value, or why its line gives it none. */
+    private record CtorField(String name, @com.legend.base.Nullable ValueSpecification value, boolean isLocal,
+            NewInstance.@com.legend.base.Nullable Refused refused) {
+        CtorField(String name, ValueSpecification value, boolean isLocal) {
+            this(name, value, isLocal, null);
+        }
+    }
 
     private static CtorField translatePmToField(PropertyMapping pm, Variable rowBind,
                                                Map<String, ValueSpecification> tableScope,
@@ -2471,17 +2508,15 @@ public final class MappingNormalizer {
             case PropertyMapping.LocalProperty lp -> {
                 CtorField inner = translatePmToField(lp.body(), rowBind, tableScope,
                         defaultTable, pipeline, ownerClassFqn, md, model, false);
-                yield new CtorField(lp.propertyName(), inner.value(), true);
+                yield new CtorField(lp.propertyName(), inner.value(), true, inner.refused());
             }
             case PropertyMapping.Embedded emb -> new CtorField(emb.propertyName(),
                     materializeEmbedded(emb.propertyName(), emb.propertyMappings(),
                             rowBind, tableScope, defaultTable, pipeline,
                             ownerClassFqn, md, model, null),
                     false);
-            case PropertyMapping.InlineEmbedded ie -> new CtorField(ie.propertyName(),
-                    materializeInlineEmbedded(ie, rowBind, tableScope, defaultTable,
-                            pipeline, ownerClassFqn, md, model),
-                    false);
+            case PropertyMapping.InlineEmbedded ie -> materializeInlineEmbedded(ie, rowBind, tableScope,
+                    defaultTable, pipeline, ownerClassFqn, md, model);
             case PropertyMapping.OtherwiseEmbedded oe -> new CtorField(oe.propertyName(),
                     materializeOtherwiseEmbedded(oe, rowBind, tableScope, defaultTable,
                             pipeline, ownerClassFqn, md, model),
@@ -2520,7 +2555,7 @@ public final class MappingNormalizer {
                     MappingReferences.embeddedNonClass(propName, ownerClassFqn, md.qualifiedName()));
         }
         Map<String, KeyExpression> fields = new LinkedHashMap<>();
-        Map<String, KeyExpression> again = Map.of();
+        Map<String, NewInstance.Refused> refused = Map.of();
         for (PropertyMapping sub : subPms) {
             // Join sub-PMs read the slot Pass 1 hoisted into the TOP
             // pipeline (the embedded instance shares the owner's row) —
@@ -2537,9 +2572,9 @@ public final class MappingNormalizer {
             }
             CtorField cf = translatePmToField(sub, rowBind, tableScope,
                     defaultTable, pipeline, innerFqn, md, model, false);
-            again = putField(fields, again, subPms, sub, cf, innerFqn, model);
+            refused = putField(fields, refused, subPms, sub, cf, innerFqn, model);
         }
-        return buildNewInstanceToOne(innerFqn, fields, again, model);
+        return buildNewInstanceToOne(innerFqn, fields, refused, model);
     }
 
     // ====================================================================
@@ -2564,63 +2599,33 @@ public final class MappingNormalizer {
 
     // InlineEmbedded (§5.4.8): splice the referenced set's PMs inline.
 
-    private static ValueSpecification materializeInlineEmbedded(
+    /** The set an inline mapping names, its lines read over the owner's row; or why the property has no value: the
+     *  mapping has no such set, or one of another class ({@link MappingReferences#inlineRefusal}), or its lines come
+     *  back to the set being written, which lite would write without end. */
+    private static CtorField materializeInlineEmbedded(
             PropertyMapping.InlineEmbedded ie, Variable rowBind,
             Map<String, ValueSpecification> tableScope, String defaultTable,
             Pipeline pipeline, String ownerClassFqn, ResolvedMapping md,
             ModelBuilder model) {
-        // the referenced set may live in an INCLUDED mapping (engine
-        // resolves Inline set ids across the include closure —
-        // testMappingEmbeddedTargetIdsWithIncludes). EXACTLY ONE match:
-        // the engine asserts it ("Found too many or not enough matches",
-        // mappingExtension.pure) — taking the first silently resolved two
-        // sets sharing an id across two included mappings by closure order
-        // (audit 2026-09-15 P3-2).
-        List<ClassMapping.Relational> matches = new ArrayList<>();
-        for (LegacyMappingDefinition m : md.closure()) {
-            for (ClassMapping cm : m.classMappings()) {
-                if (cm instanceof ClassMapping.Relational rcm
-                        && Objects.equals(ResolvedMapping.idOf(rcm), ie.setId())) {
-                    matches.add(rcm);
-                }
-            }
+        ModelException refusal = MappingReferences.inlineRefusal(ie, ownerClassFqn, md, model);
+        if (refusal != null) {
+            return new CtorField(ie.propertyName(), null, false,
+                    new NewInstance.Refused(String.valueOf(refusal.getMessage()), false));
         }
-        // the record refuses an unknown set, an ambiguous one, a foreign class and a cycle first (MappingReferences)
-        if (matches.isEmpty()) {
-            throw MappingReferences.missedByRecord(
-                    MappingReferences.inlineUnknownSet(ie.propertyName(), ie.setId(), md.qualifiedName()));
-        }
-        if (matches.size() > 1) {
-            throw MappingReferences.missedByRecord(MappingReferences.inlineAmbiguousSet(ie.propertyName(),
-                    ie.setId(), matches.size(), matches.stream().map(ClassMapping::className).distinct().toList(),
-                    md.qualifiedName()));
-        }
-        ClassMapping.Relational referenced = matches.get(0);
-        // the referenced set's class must BE the declared property type or a
-        // subtype of it (engine RelationalInstanceSetImplementationValidator:
-        // an Inline reference to an unrelated class is rejected there, and
-        // the splice would otherwise materialize a foreign class's PMs)
-        ClassDefinition inlineOwner = MissProbe.knownMiss(
-                model.knowledge().hierarchyClass(ownerClassFqn));
-        TypeExpression declared = inlineOwner == null ? null
-                : model.knowledge().propertyType(inlineOwner, ie.propertyName());
-        if (declared instanceof TypeExpression.NameRef dn
-                && !model.knowledge().isSubtype(referenced.className(), dn.name())) {
-            throw MappingReferences.missedByRecord(MappingReferences.inlineNotSubtype(ie.propertyName(),
-                    ie.setId(), referenced.className(), dn.name(), md.qualifiedName()));
-        }
-        // THE cycle guard: an Inline reference is the only way an embedded
-        // materialization can recurse (set a splices set b splices set a).
-        // Keyed by SET ID on the pipeline — the one object every level
-        // shares — so a legal re-use of one CLASS at two paths never trips.
+        ClassMapping.Relational referenced = Objects.requireNonNull(
+                MappingReferences.inlineSet(ie.setId(), md, model), "the set an inline mapping names");
+        // an Inline reference is the only way an embedded materialization can recurse (set a splices set b splices
+        // set a). Keyed by SET ID on the pipeline, the one object every level shares, so a legal re-use of one CLASS
+        // at two paths never trips
         if (!pipeline.inlineStack.add(ie.setId())) {
-            throw MappingReferences.missedByRecord(MappingReferences.inlineCycle(ie.setId(), ie.propertyName(),
-                    ownerClassFqn, pipeline.inlineStack, md.qualifiedName()));
+            return new CtorField(ie.propertyName(), null, false, new NewInstance.Refused(
+                    MappingReferences.inlineCycle(ie.setId(), ie.propertyName(), ownerClassFqn, pipeline.inlineStack,
+                            md.qualifiedName()), true));
         }
         try {
-            return materializeEmbedded(ie.propertyName(),
+            return new CtorField(ie.propertyName(), materializeEmbedded(ie.propertyName(),
                     referenced.propertyMappings(), rowBind, tableScope, defaultTable,
-                    pipeline, ownerClassFqn, md, model, referenced.className());
+                    pipeline, ownerClassFqn, md, model, referenced.className()), false);
         } finally {
             pipeline.inlineStack.remove(ie.setId());
         }
@@ -3150,19 +3155,17 @@ public final class MappingNormalizer {
         return buildNewInstance(classFqn, fields, Map.of());
     }
 
-    /** {@code again}: a second binding of each property its set maps twice ({@link #putField}), after the first
-     *  bindings, in their order. */
+    /** {@code refused}: the properties its lines give no value, each with why ({@link #putField}). */
     private static ValueSpecification buildNewInstance(@com.legend.base.Nullable String classFqn,
                                                       Map<String, KeyExpression> fields,
-                                                      Map<String, KeyExpression> again) {
+                                                      Map<String, NewInstance.Refused> refused) {
         String fqnNN = java.util.Objects.requireNonNull(classFqn,
                 "instance construction without a target class");
-        List<com.legend.protocol.spec.NewInstance.KeyBinding> bindings = new ArrayList<>(fields.size() + again.size());
+        List<com.legend.protocol.spec.NewInstance.KeyBinding> bindings = new ArrayList<>(fields.size());
         fields.forEach((name, key) -> bindings.add(new com.legend.protocol.spec.NewInstance.KeyBinding(name, key)));
-        again.forEach((name, key) -> bindings.add(new com.legend.protocol.spec.NewInstance.KeyBinding(name, key)));
         return Calls.platform("new", List.of(
                 new PackageableElementPtr(fqnNN),
-                new NewInstance(fqnNN, List.of(), bindings)));
+                new NewInstance(fqnNN, List.of(), List.of(), bindings, refused)));
     }
 
     /**
@@ -3200,10 +3203,10 @@ public final class MappingNormalizer {
         return buildNewInstanceToOne(classFqn, fields, Map.of(), model);
     }
 
-    /** {@code again}: the second bindings ({@link #putField}), written as they are: no query reads one. */
+    /** {@code refused}: the properties its lines give no value, each with why ({@link #putField}). */
     private static ValueSpecification buildNewInstanceToOne(@com.legend.base.Nullable String classFqn,
                                                             Map<String, KeyExpression> fields,
-                                                            Map<String, KeyExpression> again,
+                                                            Map<String, NewInstance.Refused> refused,
                                                             ModelBuilder model) {
         ClassDefinition cd = MissProbe.knownMiss(model.knowledge().hierarchyClass(classFqn));
         Map<String, KeyExpression> wrapped = new LinkedHashMap<>();
@@ -3248,7 +3251,7 @@ public final class MappingNormalizer {
                             key.isAdd(), key.isLocal())
                     : new KeyExpression(v, key.isAdd(), key.isLocal()));
         });
-        return buildNewInstance(classFqn, wrapped, again);
+        return buildNewInstance(classFqn, wrapped, refused);
     }
 
     /** {@code case(cond,'true','false')} bound to a Boolean property

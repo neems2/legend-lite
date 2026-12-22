@@ -127,21 +127,10 @@ final class JoinChainEmission {
                 // inline instance shares the owner's row) — their
                 // STRUCTURAL hops hoist into the TOP pipeline exactly like
                 // a direct embedded block (firm() Inline[f1] where f1
-                // carries employees: @firmEmployees)
-                ClassMapping.Relational referenced = null;
-                for (ClassMapping cm : md.classMappings()) {
-                    if (cm instanceof ClassMapping.Relational r2
-                            && java.util.Objects.equals(
-                                    ResolvedMapping.idOf(r2), ie.setId())) {
-                        referenced = r2;
-                        break;
-                    }
-                }
-                ClassDefinition owner = model.knowledge().hierarchyClass(ownerClassFqn).orElseThrow(() -> new IllegalStateException("F7.8: class unresolved at JoinChainEmission#2 (this default NEVER fired on the corpus census; a miss here is a real model gap): " + ownerClassFqn));
-                TypeExpression propType = owner == null ? null
-                        : model.knowledge().propertyType(owner, ie.propertyName());
-                if (referenced != null
-                        && propType instanceof TypeExpression.NameRef) {
+                // carries employees: @firmEmployees); a set that comes back
+                // to itself stops where its property does
+                ClassMapping.Relational referenced = MappingReferences.inlined(ie, ownerClassFqn, md, model);
+                if (referenced != null && p.inlineStack.add(ie.setId())) {
                     // the spliced PMs belong to the REFERENCED set's class
                     // (a subclass of the declared prop type — Inline[airline]
                     // splices Airline's own props like planes)
@@ -163,6 +152,7 @@ final class JoinChainEmission {
                         emitHopsForStructuralPm(p, sub, inlCls, mainDb,
                                 mainTable, rowBind, model, md);
                     }
+                    p.inlineStack.remove(ie.setId());
                 }
             }
             default -> { /* Column / Enum / Expression:
@@ -746,42 +736,45 @@ final class JoinChainEmission {
 
     record JoinNavSpec(List<JoinChainElement> chain, @com.legend.base.Nullable String chainDb) {}
 
-    static void collectJoinNavigationsInPms(List<PropertyMapping> pms,
-                                                   List<JoinNavSpec> out) {
-        collectJoinNavigationsInPms(pms, out, null);
+    /** The join navigations the lines of {@code owner}, a class, write in their expressions, those of the sets their
+     * Inline mappings name among them: they hoist into the OWNER's pipeline exactly like a direct embedded block. */
+    static void collectJoinNavigationsInPms(List<PropertyMapping> pms, String owner,
+            List<JoinNavSpec> out, ResolvedMapping md, ModelBuilder model) {
+        collectJoinNavigationsInPms(pms, owner, out, md, model, new LinkedHashSet<>());
     }
 
-    /** {@code md} non-null resolves Inline splice references — the
-     * referenced set's expression-level {@code @Join} navigations hoist
-     * into the OWNER pipeline exactly like a direct embedded block. */
-    static void collectJoinNavigationsInPms(List<PropertyMapping> pms,
-            List<JoinNavSpec> out, @com.legend.base.Nullable ResolvedMapping md) {
+    /** {@code splicing}: the sets whose lines are being read, where a set comes back to itself. */
+    private static void collectJoinNavigationsInPms(List<PropertyMapping> pms, String owner,
+            List<JoinNavSpec> out, ResolvedMapping md, ModelBuilder model, Set<String> splicing) {
         for (PropertyMapping pm : pms) {
             switch (pm) {
                 case PropertyMapping.EnumeratedExpression ee -> collectJoinNavigations(ee.expression(), out);
                 case PropertyMapping.Expression expr -> collectJoinNavigations(expr.expression(), out);
-                case PropertyMapping.LocalProperty lp -> collectJoinNavigationsInPms(List.of(lp.body()), out, md);
-                case PropertyMapping.Embedded emb -> collectJoinNavigationsInPms(emb.propertyMappings(), out, md);
-                case PropertyMapping.OtherwiseEmbedded oe ->
-                        collectJoinNavigationsInPms(oe.embedded(), out, md);
+                case PropertyMapping.LocalProperty lp ->
+                        collectJoinNavigationsInPms(List.of(lp.body()), owner, out, md, model, splicing);
+                case PropertyMapping.Embedded emb -> {
+                    String inner = UnionSynthesis.embeddedOwner(owner, emb.propertyName(), model);
+                    if (inner != null) {
+                        collectJoinNavigationsInPms(emb.propertyMappings(), inner, out, md, model, splicing);
+                    }
+                }
+                case PropertyMapping.OtherwiseEmbedded oe -> {
+                    String inner = UnionSynthesis.embeddedOwner(owner, oe.propertyName(), model);
+                    if (inner != null) {
+                        collectJoinNavigationsInPms(oe.embedded(), inner, out, md, model, splicing);
+                    }
+                }
                 case PropertyMapping.JoinTerminalColumn jtc ->
                         collectJoinNavigations(jtc.terminalColumn(), out);
                 // an Inline splice CARRIES the referenced set's JoinNavs
                 // (bookCatalogMap: authors() Inline[author_impl] whose
-                // author_impl reads @Book_Authorship | ...) — resolvable
-                // only with the enclosing mapping in hand
+                // author_impl reads @Book_Authorship | ...)
                 case PropertyMapping.InlineEmbedded ie -> {
-                    if (md != null) {
-                        for (var cm : md.classMappings()) {
-                            if (cm instanceof ClassMapping.Relational r2
-                                    && java.util.Objects.equals(
-                                            ResolvedMapping.idOf(r2),
-                                            ie.setId())) {
-                                collectJoinNavigationsInPms(
-                                        r2.propertyMappings(), out, md);
-                                break;
-                            }
-                        }
+                    ClassMapping.Relational spliced = MappingReferences.inlined(ie, owner, md, model);
+                    if (spliced != null && splicing.add(ie.setId())) {
+                        collectJoinNavigationsInPms(spliced.propertyMappings(), spliced.className(), out, md, model,
+                                splicing);
+                        splicing.remove(ie.setId());
                     }
                 }
                 // Join / Column / EnumeratedColumn: Join handled by
