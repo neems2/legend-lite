@@ -3,7 +3,8 @@
 The brief (the user, 2026-12-21, signing off both pricing pages): "go straight to the spikes to actually see if this
 can be built for real". Each spike writes a pricing method in lite's Pure, plans it through lite and runs the SQL lite
 writes, then checks every number against QuantLib 1.44.1 or an independent re-implementation. This is spike code: it
-reports and asserts nothing, and none of it is for `main`. It is a running record; results are added as each spike ends.
+reports and asserts nothing, and none of it is product code. It is a running record; results are added as each spike
+ends. The branch `claude/pricing-spikes` is its backup, wired into lite and ready to run ("Running them").
 
 **The full account, for a reader who is not a pricing expert, is [`WRITEUP.md`](WRITEUP.md):** what each spike priced
 and how the method works, every attempt in order with why it changed, the results, and what lite needs.
@@ -71,7 +72,7 @@ What it showed:
 - **Lite's Snowflake dialect expands one list quadratically.** A lateral flatten of a list flattens the list's
   positions and reads each element as `GET(list, INDEX)`, which builds a per-row list again for each element: an
   overnight coupon's 250 days cost 250 x 250. Flattening the list itself and reading `VALUE` (`scripts/
-  snowflake-flatten-spike.diff`, on the spike branch only) took the staged book from over 5 minutes to 18 to 25 s. It is
+  snowflake-flatten-spike.diff`, on the branch `claude/pricing-spikes` only) took the staged book from over 5 minutes to 18 to 25 s. It is
   a product fix to make properly, with its tests.
 - **Databricks's cost was fixed overhead:** a 31-second compile and about 25 seconds of scheduling for the 37,000
   characters of SQL, the same for 9 trades as for 100,002. Staged: 4 s and 6 s.
@@ -522,7 +523,10 @@ The five spikes are done. Open for the user:
 ## Running them
 
 `scripts/` holds the spike tests and the QuantLib reference scripts; `data/` holds the references they wrote and the
-linear-rates spike's input. To run one, copy its test into `core/src/test/java/com/legend/integration/`, the data
+linear-rates spike's input. The branch `claude/pricing-spikes` has them wired in and ready to run (the tests, their
+data, their targets in `core/BUILD.bazel`, the `scripts/*.diff` patches and #107's commit), with every run's logs and
+SQL under `docs/records/pricing-2026-12-20/spikes/runs/` there. It is a backup: nothing on it goes to `main`. To run
+one elsewhere, copy its test into `core/src/test/java/com/legend/integration/`, the data
 into `core/src/test/resources/pricing-spike/`, and add a target to `core/BUILD.bazel`:
 
 ```

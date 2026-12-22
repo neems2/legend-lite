@@ -496,7 +496,7 @@ Every run priced the same 100,004 trades to 1.5e-14 of one DuckDB's answer. Agai
   Staging the reference tables removed every such join.
 
 - **Lite's Snowflake dialect flattens one list quadratically** (`BUGS.md` 10). An overnight coupon's 250 days cost
-  250 x 250. Patched on the spike branch only, the staged book went from over 5 minutes to 18 to 25 s.
+  250 x 250. Patched on the spike branch (`claude/pricing-spikes`) only, the staged book went from over 5 minutes to 18 to 25 s.
 - **Databricks's cost was fixed overhead:** a 31-second compile and about 25 seconds of scheduling for 37,000
   characters of SQL, the same for 9 trades as for 100,002.
 - **The best shape differs by engine.** Staged is the warehouses' fix, but DuckDB was 4.5 times slower staged.
@@ -1135,8 +1135,7 @@ off, with no error (`BUGS.md` 1).
 
 ## Decisions open for the user
 
-1. **Start "compute a value once per row"** on a new branch and draft PR, beginning with a one-page design for sign-off
-   before any code (asked, not yet answered).
+1. **Sign off the design of "compute a value once per row"** (draft PR #423) before its code.
 2. **A fixed number of Newton steps per knot, with an error when they are not enough,** instead of today's silent
    drop after 30 rounds. The recommendation is yes: a missing knot without an error is worse than an error, and the
    number of steps belongs in the curve's definition.
@@ -1166,6 +1165,7 @@ All under `docs/records/pricing-2026-12-20/`:
 | `spikes/scripts/curve_speed/` | the hand-written DuckDB versions of spike 5 and the measurements of single features |
 | `spikes/scripts/*.diff` | the spike-only patches to lite (Snowflake's flatten, ClickHouse's date check, Databricks's recursion limits) |
 | `spikes/data/` | the reference answers and the input data |
+| branch `claude/pricing-spikes` | the spikes wired into lite and ready to run, and every run's logs and SQL (`spikes/runs/` there); a backup, never for `main` |
 | `README.md` | the clean-sheet view of pricing in lite, written before the spikes |
 | `docs/designs/2026-12-20-pricing-v1-linear-rates.md` | the version 1 design (linear rates) |
 | `docs/designs/2026-12-21-pricing-and-risk-architecture.md` | the architecture for every product, in phases |
