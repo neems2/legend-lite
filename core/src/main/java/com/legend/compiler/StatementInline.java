@@ -200,10 +200,8 @@ public final class StatementInline {
          * the name (a native is registered under it), when no candidate has
          * the arity, or when several do. */
         private @com.legend.base.Nullable FunctionDefinition resolvedDefinition(AppliedFunction af) {
-            List<String> names = af.function().contains("::")
-                    ? List.of(af.function()) : af.referents();
             FunctionDefinition found = null;
-            for (String fqn : names) {
+            for (String fqn : ResolvedNames.referents(af)) {
                 // THE TYPER'S TO RESOLVE: a call one of whose referents the
                 // platform implements (a catalog function with a rule or form) is
                 // decided by overload resolution among every candidate, never by

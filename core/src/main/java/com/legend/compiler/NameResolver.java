@@ -602,9 +602,6 @@ public final class NameResolver {
     /** A call's names as the resolver decides them: the spelling it leaves (bare, or qualified to the one function
      *  found) and the record ({@link AppliedFunction#referents}). */
     public record CallNames(String function, List<String> referents, boolean found) {
-        public CallNames(String function, List<String> referents) {
-            this(function, referents, true);
-        }
     }
 
     /** THE DECISION for a call name (one place; the call arm and {@link #builtCallNames} share it). CALL position:
@@ -679,7 +676,7 @@ public final class NameResolver {
             // FunctionExpressionMatcher adds the root to the packages it searches)
             List<String> withRoot = new ArrayList<>(nothingFound ? platform : all);
             withRoot.add(name);
-            return new CallNames(name, withRoot);
+            return new CallNames(name, withRoot, true);
         }
         String fn = !nothingFound && all.size() == 1 ? all.get(0) : name;
         List<String> candidates = nothingFound ? platform : (all.size() > 1 ? all : List.<String>of());
