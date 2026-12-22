@@ -12,7 +12,8 @@ snow too after we fix all the other ones?"
 - **The curves:** Snowflake writes a shared part out again at every read inside a recursion, and the bootstrap came to
   107 million characters. Written as folds instead, it compiles.
 - **Nothing is stored in a table along the way.** That was tried, works, and is not needed.
-- **None of this is in lite yet.** The last section says what each piece would take.
+- **None of this is in lite yet.** The last section says what each piece would take. Version 1 of pricing needs the
+  joins only: it is given its curves.
 
 ## Where each statement stands
 
@@ -174,12 +175,22 @@ folds do spread.
 |---|---|---|
 | A join key worked out from two or more tables is kept as a column of its level | lite, on Snowflake only, beside #429's rule | the first seven |
 | The columns that are read are listed instead of `*` | lite, on Snowflake only | the first seven: 12% less compiling alone, 30% with the keys |
-| The quote deltas solved by a fold | the pricing program, in Pure | quote deltas, for every database |
-| The bootstrap as folds | the pricing program, in Pure | the bootstrap, on Snowflake |
+| The quote deltas solved by a fold | the pricing program, and lite's folds (below) | quote deltas, for every database |
+| The bootstrap as folds | the pricing program, and lite's folds (below) | the bootstrap, on Snowflake |
 
-**Open for the bootstrap:** on DuckDB the fold is 3 times slower than the hand-written recursion (7.5 s against 2.3 to
-2.6 s for 100,000 sets), though faster than what lite writes today (16 to 20 s on one thread). So one program for both
-databases costs DuckDB something. Not yet checked: what lite writes on Snowflake for a fold inside a fold.
+**The curves are phase 2 of pricing** (version 1 is given its knots), so nothing has to be built for them now. Phase 2's
+design should choose between two ways, with these numbers:
+
+- **Folds, in one statement.** Lite's folds cannot say it yet (`spikes/BUGS.md`, 19 to 21, tried on both databases):
+  - a fold that reads its state twice is refused when the state and the elements have different types;
+  - on Snowflake, a fold that starts from a written `0.0` is refused;
+  - a group's rows cannot be gathered into one list, which is where a fold gets its numbers;
+  - a value read many times inside a fold's step is written out at each read (five Newton steps inside a fold came to
+    133,781 characters). #423 does not reach inside a lambda.
+  - On DuckDB the fold is 3 times slower than the hand-written recursion (7.5 s against 2.3 to 2.6 s for 100,000 sets),
+    though faster than what lite writes today (16 to 20 s on one thread).
+- **The shared parts stored** (#240, parked). The program stays as it is, on every database, and lite already stores
+  them on ClickHouse. It costs a temporary table for each part, and the points #240's reviews left open.
 
 ## How it was measured
 

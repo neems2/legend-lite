@@ -67,6 +67,19 @@ step.
    - "function UNNEST reached Deephaven: no shape yet";
    - with the calendars from a table, "a join with no equality between its sides … (DH20)".
 
+19. **A fold that reads its state twice is refused when the state and the elements have different types:** "unbound
+    variable '$z'", on every database.
+    - *Repro:* `[1, 2]->fold({i: Integer[1], z: Float[1] | $z - ($z / 2.0)}, 8.0)`. With `[1.0, 2.0]` it works.
+    - *Why:* `FoldChecker.elementTransform` takes the state off the front of the body and calls the rest the element's
+      own part, without checking that the rest reads the state again.
+    - *Fix:* check it, and fold such a body as it is written. Snowflake runs that today. For DuckDB lite refuses it by
+      name (`FoldToListReduce`, "the accumulator is scalar"), a limit DuckDB 2.0.1 no longer has: its `list_reduce`
+      takes a start value of another type than the elements.
+20. **On Snowflake a fold that starts from a written `0.0` is refused:** "a fold of unknown type reached Snowflake".
+    - *Repro:* `[1.0, 2.0]->fold({x, a | $a + $x * $r.ID->toFloat()}, 0.0)`. Starting from a column's value works.
+    - *Why:* 1's cause. The literal is a DECIMAL there and the step a DOUBLE, so lite gives the fold no type.
+    - *Fix:* 1's.
+
 ## Slow
 
 10. **Snowflake's flatten of one list is quadratic.** Lite flattens the list's positions and reads each element with
@@ -109,13 +122,17 @@ step.
     million characters and does not compile. Its quote deltas have no recursion, but square a matrix again and again,
     seven parts deep, most reading the ones before twice: 357 million.
     - *Fix, by hand:* both written with folds, in one statement each, with nothing stored: 12 to 23 s of compiling and
-      1 to 2 s of running (`../snowflake-by-hand.md`). That is a change to the Pure program, not to lite.
+      1 to 2 s of running (`../snowflake-by-hand.md`). The Pure program changes, and 19 to 21 come first.
 
 ## To check
 
 15. **The latest of a StrictDate column, by `max` in an aggregate, came back as a `Date`** in spike 5, so the spike
     picks it with a `rowNumber` window. Lite declares `max(StrictDate[*])`, so this needs a look before calling it a
     bug.
+
+21. **A group's values gathered into one list.** `groupBy(~[dept], ~[v: r | $r.age : y | $y->toVariant()])` stops with
+    an internal message ("an instance literal has no row scope for $y"). A fold over a curve's rows needs such a list.
+    What upstream answers comes first.
 
 ## Designs they point to
 
