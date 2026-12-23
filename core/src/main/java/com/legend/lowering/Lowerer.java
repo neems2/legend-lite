@@ -2878,7 +2878,7 @@ public final class Lowerer {
     /** {@code name} of the enclosing row {@code var}, in {@code outers} from the nearest out; null where none is that
      *  row's. The scope that owns the row ends the search: where it cannot give the column in place, its boundary
      *  isolates its select, and no row further out has it. */
-    private @com.legend.base.Nullable SqlExpr ofAnEnclosingRow(List<ColumnResolver> outers,
+    @com.legend.base.Nullable SqlExpr ofAnEnclosingRow(List<ColumnResolver> outers,
             @com.legend.base.Nullable String var, @com.legend.base.Nullable String name) {
         for (ColumnResolver outer : outers) {
             switch (attempt(() -> correlated(() -> outer.resolve(var, name)))) {

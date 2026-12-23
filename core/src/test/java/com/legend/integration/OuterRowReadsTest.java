@@ -91,6 +91,17 @@ class OuterRowReadsTest extends AbstractDatabaseTest {
         assertEquals(List.of(10.0, 20.0, 20.0), column("|" + RANKED + "->extend(~v: g|" + rate("g", "$z.x * $g.n") + ")->sort([ascending(~k), ascending(~x)])->select(~v)"));
     }
 
+    @Test
+    void aListIsMadeOfAGroupsSumOrARank() {
+        String groups = "|" + SUMS;
+        for (String list : List.of("flatten([$g.x, 1.0], ~v)", "[$g.x, 1.0]->flatten(~v)")) {
+            assertEquals(List.of("A"), column(groups + "->filter(g|" + list + "->filter(v|$v.v > 5.0)->size() > 0)->select(~k)"), list);
+        }
+        assertEquals(List.of("A"), column(groups + "->filter(g|flatten([$g.n, 0], ~v)->filter(v|$v.v > 1)->size() > 0)->select(~k)"));
+        assertEquals(List.of(1L, 0L), column(groups + "->extend(~v: g|flatten([$g.x, 1.0], ~v)->filter(v|$v.v > 5.0)->size())->sort(ascending(~k))->select(~v)"));
+        assertEquals(List.of(4.0), column("|" + RANKED + "->filter(g|flatten([$g.n, 0], ~v)->filter(v|$v.v > 1)->size() > 0)->select(~x)"));
+    }
+
     /** SQL takes a sum over the row around alone for that row's query's own. */
     @Test
     void aSumOfTheRowAroundItAloneIsRefusedByName() {

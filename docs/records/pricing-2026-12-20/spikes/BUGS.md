@@ -50,15 +50,17 @@ how the spike got past it. Evidence is in this folder's README and scripts. Fixe
     - *So too* a lookup inside a lookup, inside a group's sum: it took the trade's `x` for the inner table's total (1000
       where 60 is right). In a filter after a group, `map(q | $g.n)` in a lookup counted the lookup's rows for the group's,
       and on H2 a sum did so too. A column after a group whose lookup multiplies by the group's sum was not planned
-      ("reference names unresolvable even after isolation"), and a window's column compared in there was refused.
+      ("reference names unresolvable even after isolation"), and a window's column compared in there was refused. A list made
+      of a group's count, `flatten([$g.n, 0], ~v)`, counted its own rows.
     - *Fix:* a row's column is looked for in that row alone, and a group or a window that is read from inside is a level of
       its own. 6,600 of 35's random programs, such sums among them, on DuckDB: none wrong.
     - *Left, refused by the database where it was wrong before:* on Snowflake and Databricks a sum that reads the row
       around it ("Unsupported subquery type cannot be evaluated"; "an aggregate function in a correlated predicate that has
       both outer and local references"), written with `map(..)->sum()` too; taken outside, `$t.x * (the sum)`, it runs. On
       DuckDB one that also looks a value up by its own row ("Referenced table .. not found"), which `map(..)->sum()`
-      answers. On H2 one over a whole table. A sum of the outer row's value alone lite refuses by name, for SQL takes it
-      for the outer query's.
+      answers. On H2 one over a whole table. An aggregate of the outer row's value alone, a count or a `joinStrings` as much
+      as a sum, lite refuses by name, for SQL takes it for the outer query's: where both tables have a column of that name,
+      `count()` was right by luck.
 
 ## Correct programs refused
 
