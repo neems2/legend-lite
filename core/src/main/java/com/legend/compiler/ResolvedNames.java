@@ -55,14 +55,14 @@ public final class ResolvedNames {
      *  name with no referent at all, by its spelling — the form's own syntax; a bare name whose referents no form owns
      *  is no form, whatever its spelling (one that is its own referent is the root package's function). */
     public static java.util.Optional<com.legend.platform.CoreFn> form(AppliedFunction af) {
-        List<String> refs = referents(af);
-        for (String fqn : refs) {
+        for (String fqn : referents(af)) {
             java.util.Optional<com.legend.platform.CoreFn> owner = com.legend.platform.CoreFn.owning(fqn);
             if (owner.isPresent()) {
                 return owner;
             }
         }
-        return refs.isEmpty() || af.function().contains("::")
+        // the record is empty for a full name and for a name nothing declares, and only for them
+        return af.referents().isEmpty()
                 ? com.legend.platform.CoreFn.of(af.function()) : java.util.Optional.empty();
     }
 }
