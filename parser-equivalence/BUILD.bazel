@@ -58,6 +58,23 @@ _HARVEST_PROGRAM = ["src/test/java/com/legend/equivalence/harvest/%s.java" % c f
     "FixtureHarvestGenerator",
 ]]
 
+# THE LEGEND-PURE COMPILE HARVEST'S SHIMS (2026-12-21): legend-pure's own test base class, re-declared in its
+# namespace (a copy of the pinned file, its changes marked), so legend-pure's tests-jars record every compile their
+# tests ask for; RecordingPureRuntime, the real runtime observed, in PureRuntime's package; and PureCompileRecorder,
+# the one class they call. Only the pure harvest links them, AHEAD of the tests-jars (:pure_harvest_lib_<module>), and
+# PureCompileHarvest refuses to run when a shim is not the class that loads.
+_PURE_HARVEST_SHIMS = [
+    "src/test/java/org/finos/legend/pure/m3/tests/AbstractPureTestWithCoreCompiled.java",
+    "src/test/java/org/finos/legend/pure/m3/serialization/runtime/RecordingPureRuntime.java",
+    "src/test/java/com/legend/equivalence/harvest/PureCompileRecorder.java",
+]
+
+# the pure harvest's two programs: a module's run (PureCompileHarvest, beside the shims on the module's class path) and
+# the snapshot of the modules' dumps (PureCompileSnapshot, with the corpus machinery's pins)
+_PURE_HARVEST_PROGRAM = ["src/test/java/com/legend/equivalence/harvest/PureCompileHarvest.java"]
+
+_PURE_SNAPSHOT_PROGRAM = ["src/test/java/com/legend/equivalence/harvest/PureCompileSnapshot.java"]
+
 # the engine's side of the parity programs' class path, ONE list, so the parity tests and the harvest see the same
 # engine: what the tests compile against, and the grammar extensions the engine finds by ServiceLoader
 _ENGINE_COMPILE = [
@@ -128,16 +145,21 @@ legend_java_library(
     # not yet written to the null discipline (Bazel workplan P1-20: NullAway forced on everywhere, 2026-10-04, found 792 errors in the first wave)
     nullaway = False,
     testonly = True,
-    # the recording shims are :harvest_shims' alone: no parity test sees an engine class re-declared; the corpus
-    # machinery is :pe_corpus' and the harvest's program :harvest_program's
-    srcs = glob(["src/test/java/**/*.java"], exclude = _HARVEST_SHIMS + _HARVEST_PROGRAM + _CORPUS + _PMCD + _TAB_ROUND_TRIP),
-    # not the two generated records: no class reads them from the class path (the tests read the snapshot by its
-    # path), so a bump's rewrite of them reruns no parity program
+    # the recording shims are :harvest_shims' and :pure_harvest_shims' alone: no parity test sees an upstream class
+    # re-declared; the corpus machinery is :pe_corpus' and the harvests' programs their own libraries'
+    srcs = glob(
+        ["src/test/java/**/*.java"],
+        exclude = _HARVEST_SHIMS + _HARVEST_PROGRAM + _PURE_HARVEST_SHIMS + _PURE_HARVEST_PROGRAM +
+                  _PURE_SNAPSHOT_PROGRAM + _CORPUS + _PMCD + _TAB_ROUND_TRIP,
+    ),
+    # not the three generated records: no class reads them from the class path (the tests read the snapshots by their
+    # paths), so a bump's rewrite of them reruns no parity program
     resources = glob(
         ["src/test/resources/**"],
         exclude = [
             "src/test/resources/corpus-manifest.tsv",
             "src/test/resources/engine-grammar-fixtures.jsonl",
+            "src/test/resources/pure-compile-fixtures.jsonl",
         ],
     ),
     deps = [
@@ -259,6 +281,9 @@ _LEDGERS = [
     "own-corpus-protocol-diffs",
     "parser-surface-exclusions",
     "protocol-roster",
+    # legend-pure compile parity's known differences (PureCompileParityTest, 2026-12-21): legend-pure's compile tests
+    # asked of lite's legend-pure edition
+    "pure-compile-parity-ledger",
     "refusal-allowlist",
     "version-skew-claims",
 ]
@@ -266,6 +291,7 @@ _LEDGERS = [
 _FILE_DATA = ["//docs:%s.tsv" % l for l in _LEDGERS] + [
     "src/test/resources/corpus-manifest.tsv",
     "src/test/resources/engine-grammar-fixtures.jsonl",
+    "src/test/resources/pure-compile-fixtures.jsonl",
 ]
 
 # the oracle pins (RefereePins, through ProgramPaths): a test's by its runfiles path, an action's by its exec path
@@ -275,6 +301,7 @@ _PINS_ACTION_FLAG = "-Doracle.pins=$(execpath //tools:oracle-pins.env)"
 
 _FILE_FLAGS = [_PINS_TEST_FLAG] + ["-Dledger.%s.rlocation=$(rlocationpath //docs:%s.tsv)" % (l, l) for l in _LEDGERS] + [
     "-Dpe.engine.fixtures.rlocation=$(rlocationpath src/test/resources/engine-grammar-fixtures.jsonl)",
+    "-Dpe.pure.fixtures.rlocation=$(rlocationpath src/test/resources/pure-compile-fixtures.jsonl)",
 ]
 
 
@@ -456,6 +483,160 @@ java_run(
 # a bump regenerates them from the new snapshot, never the committed one
 _NEW_FIXTURES = "-Dlegend.engine.fixtures=$(execpath :gen_fixtures)"
 
+# ── THE LEGEND-PURE COMPILE HARVEST (2026-12-21): legend-pure's own compile tests, the PURE edition's measure ──────
+# (PureCompileParityTest). Each module's published tests-jar runs in a program of its own, on the module's own class
+# path (legend-pure's runtime loads the code repositories its class path holds, as in the module's Maven build): the
+# shims FIRST, the harvest's program, the module's jars, its tests-jar and the tests-jars its tests extend, the
+# eclipse-collections test utilities they import. QUARANTINED: nothing else depends on the tests-jars, whose
+# test-scoped registrations (their test code repositories) would alter any other program. A module's dump is a build
+# output; :gen_pure_fixtures makes the committed snapshot of them, in this order.
+legend_java_library(
+    name = "pure_harvest_shims",
+    # copied upstream code and its observers, not written to the null discipline
+    nullaway = False,
+    testonly = True,
+    srcs = _PURE_HARVEST_SHIMS,
+    deps = [
+        "@maven_upstream//:com_fasterxml_jackson_core_jackson_databind",
+        "@maven_upstream//:junit_junit",
+        "@maven_upstream//:org_eclipse_collections_eclipse_collections",
+        "@maven_upstream//:org_eclipse_collections_eclipse_collections_api",
+        "@maven_upstream//:org_finos_legend_pure_legend_pure_m3_core",
+        # the base class names RuntimeVerifier, a class of the tests-jar it shadows its sibling in
+        "@maven_upstream//:org_finos_legend_pure_legend_pure_m3_core_tests",
+        "@maven_upstream//:org_finos_legend_pure_legend_pure_m4",
+    ],
+)
+
+legend_java_library(
+    name = "pure_harvest_program",
+    # not yet written to the null discipline (Bazel workplan P1-20)
+    nullaway = False,
+    testonly = True,
+    srcs = _PURE_HARVEST_PROGRAM,
+    deps = [
+        ":pure_harvest_shims",
+        "@maven_upstream//:com_fasterxml_jackson_core_jackson_databind",
+        "@maven_upstream//:junit_junit",
+        # the fresh runtime each model is compiled again in, after the tests
+        "@maven_upstream//:org_finos_legend_pure_legend_pure_m3_core",
+    ],
+)
+
+legend_java_library(
+    name = "pure_snapshot_program",
+    # not yet written to the null discipline (Bazel workplan P1-20)
+    nullaway = False,
+    testonly = True,
+    srcs = _PURE_SNAPSHOT_PROGRAM,
+    deps = [
+        # the release the snapshot is stamped with (RefereePins)
+        ":pe_corpus",
+        "@maven_upstream//:com_fasterxml_jackson_core_jackson_databind",
+    ],
+)
+
+# module -> (the test classes' package prefix, the module's tests-jar, the tests-jars and jars its tests need beside
+# its own): the six modules whose compile tests lite's grammar reads, in the snapshot's order. legend-pure publishes no
+# tests-jar for the diagram DSL, and the compiled runtime's tests are execution tests.
+_PURE_HARVEST_MODULES = {
+    "m3_core": ("org.finos.legend.pure.m3.tests.", "m3_core", [
+        "@maven_upstream//:org_finos_legend_pure_legend_pure_m3_core",
+    ]),
+    "mapping": ("org.finos.legend.pure.m2.dsl.mapping.", "m2_dsl_mapping_grammar", [
+        "@maven_upstream//:org_finos_legend_pure_legend_pure_m2_dsl_mapping_grammar",
+    ]),
+    "graph": ("org.finos.legend.pure.m2.inlinedsl.graph.", "m2_dsl_graph_grammar", [
+        "@maven_upstream//:org_finos_legend_pure_legend_pure_m2_dsl_graph_grammar",
+    ]),
+    "path": ("org.finos.legend.pure.m2.inlinedsl.path.", "m2_dsl_path_grammar", [
+        "@maven_upstream//:org_finos_legend_pure_legend_pure_m2_dsl_path_grammar",
+    ]),
+    "tds": ("org.finos.legend.pure.m2.inlinedsl.tds.", "m2_dsl_tds_grammar", [
+        "@maven_upstream//:org_finos_legend_pure_legend_pure_m2_dsl_tds_grammar",
+    ]),
+    "relational": ("org.finos.legend.pure.m2.relational.", "m2_store_relational_grammar", [
+        "@maven_upstream//:org_finos_legend_pure_legend_pure_m2_store_relational_grammar",
+        # its Maven build's runtime-scoped jars, and the mapping DSL's tests-jar its tests extend
+        "@maven_upstream//:org_finos_legend_pure_legend_pure_m2_dsl_store_grammar",
+        "@maven_upstream//:org_finos_legend_pure_legend_pure_m3_precisePrimitives",
+        "@maven_upstream//:org_finos_legend_pure_legend_pure_m2_dsl_mapping_grammar_tests",
+    ]),
+}
+
+[legend_java_library(
+    name = "pure_harvest_lib_" + module,
+    testonly = True,
+    runtime_deps = [
+        # the shims FIRST: ahead of the tests-jars' own class of the same name
+        ":pure_harvest_shims",
+        ":pure_harvest_program",
+    ] + jars + [
+        "@maven_upstream//:org_finos_legend_pure_legend_pure_%s_tests" % tests,
+    ] + ([] if tests == "m3_core" else [
+        # m3-core's tests-jar: every module's test bases extend its own
+        "@maven_upstream//:org_finos_legend_pure_legend_pure_m3_core_tests",
+    ]) + [
+        "@maven_upstream//:org_eclipse_collections_eclipse_collections_testutils",
+        "@maven_upstream//:junit_junit",
+    ],
+) for module, (_prefix, tests, jars) in _PURE_HARVEST_MODULES.items()]
+
+# each module's tests-jar, DECLARED: the program runs the test classes it holds
+[java_jars(
+    name = "pure_harvest_tests_jar_" + module,
+    testonly = True,
+    exec_paths = True,
+    transitive = False,
+    deps = ["@maven_upstream//:org_finos_legend_pure_legend_pure_%s_tests" % tests],
+) for module, (_prefix, tests, _jars) in _PURE_HARVEST_MODULES.items()]
+
+[filegroup(
+    name = "pure_harvest_tests_jar_files_" + module,
+    testonly = True,
+    srcs = [":pure_harvest_tests_jar_" + module],
+    output_group = "jars",
+) for module in _PURE_HARVEST_MODULES]
+
+# a module's dump: every compile its tests asked for, with legend-pure's answer (PureCompileHarvest). m3-core's and the
+# relational store's take the most (measured 2026-12-21, outside Bazel: about 10 and 17 minutes, most of it the
+# incremental tests' stability checks), the four DSLs' about 8 minutes together. Each holds its heap to 2 GB: at 4 GB
+# m3-core's grew past 3.5 GB resident beside another module's run, and a container's memory limit killed it.
+[java_run(
+    name = "gen_pure_fixtures_" + module,
+    testonly = True,
+    srcs = [
+        ":pure_harvest_tests_jar_" + module,
+        ":pure_harvest_tests_jar_files_" + module,
+    ],
+    outs = ["generated/pure-fixtures/%s.jsonl" % module],
+    arguments = [
+        "{OUT}",
+        "$(execpath :pure_harvest_tests_jar_%s)" % module,
+        prefix,
+    ],
+    # legend-pure's compiler recurses deeply on some of its tests' models
+    jvm_flags = ["-Xss16m"],
+    main_class = "com.legend.equivalence.harvest.PureCompileHarvest",
+    memory_mb = 2048,
+    mnemonic = "Generate",
+    deps = [":pure_harvest_lib_" + module],
+) for module, (prefix, _tests, _jars) in _PURE_HARVEST_MODULES.items()]
+
+# pure-compile-fixtures.jsonl: the legend-pure compile snapshot, PureCompileParityTest's models and legend-pure's
+# verdicts, harvested from the pinned release
+java_run(
+    name = "gen_pure_fixtures",
+    testonly = True,
+    srcs = [":gen_pure_fixtures_" + module for module in _PURE_HARVEST_MODULES] + ["//tools:oracle-pins.env"],
+    outs = ["generated/pure-compile-fixtures.jsonl"],
+    arguments = ["{OUT}"] + ["$(execpath :gen_pure_fixtures_%s)" % module for module in _PURE_HARVEST_MODULES],
+    jvm_flags = [_PINS_ACTION_FLAG],
+    main_class = "com.legend.equivalence.harvest.PureCompileSnapshot",
+    mnemonic = "Generate",
+    deps = [":pure_snapshot_program"],
+)
+
 # pmcd-reachable.tsv: the protocol classes reachable from PureModelContextData (fields, generics, Jackson subtypes) over
 # the engine's jars alone, an upstream record that only an upgrade moves (GENERATORS.md section 2 row 10). Committed at
 # the package root, outside the test resources, so no test library carries it.
@@ -635,6 +816,7 @@ write_source_files(
         "src/test/resources/corpus-manifest.tsv": ":gen_manifest",
         "src/test/resources/engine-grammar-fixtures.jsonl": ":gen_fixtures",
         "pmcd-reachable.tsv": ":pmcd_reachability",
+        "src/test/resources/pure-compile-fixtures.jsonl": ":gen_pure_fixtures",
     },
     visibility = ["//visibility:public"],
 )

@@ -232,6 +232,16 @@ final class GraphFetchChecker {
                 sweep = true;
             }
         }
+        if (prop == null && n.property().endsWith("AllVersionsInRange") && n.parameters().size() == 2
+                && t.model().findProperty(classFqn, n.property().substring(0,
+                        n.property().length() - "AllVersionsInRange".length())).orElse(null) instanceof Property ranged
+                && ranged.type() instanceof Type.ClassType rtc
+                && com.legend.compiler.element.Temporal.strategyOf(t.model(), rtc.fqn())
+                        instanceof com.legend.compiler.element.MilestoningStrategy strategy
+                && strategy != com.legend.compiler.element.MilestoningStrategy.BITEMPORAL) {
+            throw new com.legend.error.NotImplementedException(fn + " tree: a range of versions ('" + n.property()
+                    + "') is not supported yet in a graph-fetch tree");
+        }
         if (prop == null) {
             // GENERATED milestoning members (businessDate/
             // processingDate/milestoning struct) serve graph trees

@@ -1,0 +1,320 @@
+# LEGEND-PURE COMPILE PARITY LEDGER: where lite's legend-pure edition answers a model otherwise than legend-pure's
+# compiler does. The models are the ones legend-pure's own compile tests compile (the legend-pure compile snapshot,
+# parser-equivalence/src/test/resources/pure-compile-fixtures.jsonl, harvested from the pinned release with each
+# model's legend-pure verdict); the measure is PureCompileParityTest (in //parser-equivalence:parser_parity), which asks
+# Compiler.compileFailures(model, Edition.PURE) of each plain row and compares the verdict alone (compiles or refuses)
+# with the recorded one, and these rows are its result, row for row in its order (by test, then id). The snapshot's
+# platform and repository rows are counted apart (their sizes pinned in the test) and are never rows here.
+# Three kinds: missing-check (legend-pure refuses the model, lite compiles it), turned-away (legend-pure compiles it,
+# lite refuses it), crash (lite throws something not a compile error, whatever legend-pure answers).
+# A row with a fifth column is a difference the user ruled: the column names its row of docs/register/. It stays, and
+# is no work. Any other row nobody has ruled: a defect to fix, or a difference still to bring to the user. A fix
+# removes its rows (the test fails until it does). A row that appears is a new difference from legend-pure, brought to
+# the user unmerged: it is fixed, or the user rules it and the row names its register row.
+# To regenerate after a fix: run the test and replace the rows below this header with its output file,
+# pure-compile-parity-ledger.tsv (the output has no header; it keeps each row's fifth column).
+# id	kind	legend-pure's test	legend-pure's answer	the register row that rules it, if any
+pure-fixture#bf6ed8adbece	missing-check	TestAccess#testMultipleAccessLevels	PureCompilationException: pkg::func(String[1], String[1]):String[1] has multiple access level stereotypes (fromString.pure:3:52)
+pure-fixture#0eb9f90a5b8c	missing-check	TestAccess#testPrivateClassAssociationPropertyTypeInDifferentPackage	PureCompilationException: pkg1::PrivateClass is not accessible in pkg2 (fromString.pure:14:18)
+pure-fixture#bb059f8c8903	missing-check	TestAccess#testPrivateClassExtensionInDifferentPackage	PureCompilationException: pkg1::PrivateClass is not accessible in pkg2 (fromString.pure:8:42)
+pure-fixture#f5b27afad67b	missing-check	TestAccess#testPrivateClassPropertyTypeInDifferentPackage	PureCompilationException: pkg1::PrivateClass is not accessible in pkg2 (fromString.pure:10:18)
+pure-fixture#da66f1143670	missing-check	TestAccess#testPrivateClassReferenceInDifferentPackage	PureCompilationException: pkg1::PrivateClass is not accessible in pkg2 (fromString.pure:8:46)
+pure-fixture#c47041468c2d	missing-check	TestAccess#testPrivateFunctionApplicationInDifferentPackage	PureCompilationException: pkg1::privateFunc(String[1], String[1]):String[1] is not accessible in pkg2 (fromString.pure:10:11)
+pure-fixture#a493b2f450b3	missing-check	TestAccess#testPrivateFunctionApplicationInDifferentPackageWithIncrementalCompilation	PureCompilationException: pkg1::privateFunc(String[1], String[1]):String[1] is not accessible in pkg2 (source2.pure:4:11)
+pure-fixture#7072d7ec108c	missing-check	TestAccess#testPrivateFunctionApplicationInKeyExpressionInDifferentPackage	PureCompilationException: pkg1::privateFunc(String[1], String[1]):String[1] is not accessible in pkg2 (fromString.pure:15:50)
+pure-fixture#1fe6431d39cc	missing-check	TestAccess#testPrivateFunctionApplicationInLetInDifferentPackage	PureCompilationException: pkg1::privateFunc(String[1], String[1]):String[1] is not accessible in pkg2 (fromString.pure:10:34)
+pure-fixture#445ed885c982	missing-check	TestAccess#testPrivateFunctionApplicationInMapInDifferentPackage	PureCompilationException: pkg1::privateFunc(String[1], String[1]):String[1] is not accessible in pkg2 (fromString.pure:10:29)
+pure-fixture#f616035ae203	missing-check	TestAccess#testPrivateFunctionIndirectApplicationInDifferentPackage	PureCompilationException: pkg1::privateFunc(String[1], String[1]):String[1] is not accessible in pkg2 (fromString.pure:10:37)
+pure-fixture#8f1e7db46357	missing-check	TestAccess#testPrivateFunctionIndirectReferenceInDifferentPackage	PureCompilationException: pkg1::privateFunc(String[1], String[1]):String[1] is not accessible in pkg2 (fromString.pure:10:44)
+pure-fixture#2423a81ebdad	turned-away	TestAccess#testPrivateFunctionReferenceInSamePackage	compiles
+pure-fixture#737a763cdb7d	missing-check	TestAccess#testPrivateProperty	PureCompilationException: Only classes and functions may have an access level (fromString.pure:5:24)
+pure-fixture#a786d48ef475	missing-check	TestAccess#testProtectedClassExtensionInDifferentPackage	PureCompilationException: pkg1::ProtectedClass is not accessible in pkg2 (fromString.pure:8:42)
+pure-fixture#c7159f3d4e58	missing-check	TestAccess#testProtectedClassPropertyTypeInDifferentPackage	PureCompilationException: pkg1::ProtectedClass is not accessible in pkg2 (fromString.pure:10:18)
+pure-fixture#1a990e434458	missing-check	TestAccess#testProtectedClassReferenceInDifferentPackage	PureCompilationException: pkg1::ProtectedClass is not accessible in pkg2 (fromString.pure:8:46)
+pure-fixture#a1a13b7004b1	missing-check	TestAccess#testProtectedFunctionApplicationInDifferentPackage	PureCompilationException: pkg1::protectedFunc(String[1], String[1]):String[1] is not accessible in pkg2 (fromString.pure:10:11)
+pure-fixture#536792521baf	missing-check	TestAccess#testProtectedFunctionApplicationInDifferentPackageWithIncrementalCompilation	PureCompilationException: pkg1::protectedFunc(String[1], String[1]):String[1] is not accessible in pkg2 (source2.pure:4:11)
+pure-fixture#b746d6b4c5b3	missing-check	TestAccess#testProtectedFunctionApplicationInKeyExpressionInDifferentPackage	PureCompilationException: pkg1::protectedFunc(String[1], String[1]):String[1] is not accessible in pkg2 (fromString.pure:15:50)
+pure-fixture#2af0383817e1	missing-check	TestAccess#testProtectedFunctionApplicationInLetInDifferentPackage	PureCompilationException: pkg1::protectedFunc(String[1], String[1]):String[1] is not accessible in pkg2 (fromString.pure:10:34)
+pure-fixture#0ff48277bfc7	missing-check	TestAccess#testProtectedFunctionApplicationInMapInDifferentPackage	PureCompilationException: pkg1::protectedFunc(String[1], String[1]):String[1] is not accessible in pkg2 (fromString.pure:10:29)
+pure-fixture#2f2499aa54be	missing-check	TestAccess#testProtectedFunctionIndirectApplicationInDifferentPackage	PureCompilationException: pkg1::protectedFunc(String[1], String[1]):String[1] is not accessible in pkg2 (fromString.pure:10:37)
+pure-fixture#2cc52f52b63e	missing-check	TestAccess#testProtectedFunctionIndirectReferenceInDifferentPackage	PureCompilationException: pkg1::protectedFunc(String[1], String[1]):String[1] is not accessible in pkg2 (fromString.pure:10:44)
+pure-fixture#c553af613fd3	turned-away	TestAccess#testProtectedFunctionReferenceInSamePackage	compiles
+pure-fixture#5d52c6f5d7e9	turned-away	TestAccess#testProtectedFunctionReferenceInSubPackage	compiles
+pure-fixture#c5e87a8bcbf8	missing-check	TestAccess#testProtectedProperty	PureCompilationException: Only classes and functions may have an access level (fromString.pure:5:26)
+pure-fixture#fc7806791400	missing-check	TestAssociation#testAssociationWithDuplicatePropertyNamesAndTargetTypes	PureCompilationException: Property conflict on association Association12: property 'prop' defined more than once with the same target type (fromString.pure:2:13)
+pure-fixture#5bde2244db4b	missing-check	TestAssociation#testAssociationWithPropertyNameConflict	PureCompilationException: Property conflict on class Class1: property 'prop' defined more than once (fromString.pure:1:7)
+pure-fixture#258fc948ba95	missing-check	TestAssociation#testAssociationWithPropertyNameConflictFromOtherAssociation	PureCompilationException: Property conflict on class Class1: property 'prop' defined more than once (fromString.pure:1:7)
+pure-fixture#e70c03b98204	missing-check	TestAssociation#testAssociationWithPropertyNameConflictInOtherSource	PureCompilationException: Property conflict on class Class1: property 'prop' defined more than once (fromString.pure:1:7)
+pure-fixture#648c31e6cd1f	missing-check	TestAssociationMappingValidation#testDuplicateAssociationMapping	PureCompilationException: Duplicate mapping found with id: 'other_Employment' in mapping other::mapping (testMapping.pure:21:3)
+pure-fixture#1860e05ff4d9	missing-check	TestAssociationMappingValidation#testJoinWithWrongTargetTable	PureCompilationException: Mapping error: the join [db]@FirmParent does not connect from the source table [db]firmTable to the target table [db]employeeTable; instead it connects to [db]firmTable (testMapping.pure:18:24)
+pure-fixture#b4cd4d22f2c0	missing-check	TestAssociationMappingValidation#testMappingAssociationWithoutClassMappingFails	PureCompilationException: Unable to find source class mapping (id:fir1) for property 'employees' in Association mapping 'Firm_Person'. Make sure that you have specified a valid Class mapping id as the source id and target id, using the syntax 'property[sourceId, targetId]: ...'. (testFile.pure:36:12)
+pure-fixture#bc458309ff73	missing-check	TestAssociationMappingValidation#testMappingPropertyInClassAsWellAsAssociationFails	PureCompilationException: Property 'firm' is mapped twice, once in Association mapping 'Firm_Person' and once in Class mapping 'Firm'. Only one mapping is allowed. (testFile.pure:47:12)
+pure-fixture#5676a757fb68	missing-check	TestAssociationMappingValidation#testMappingToIncorrectSourceTypeFails	PureCompilationException: Association mapping property 'employees' in Association mapping 'Firm_Person' is not a property of source class 'Person'. Make sure that you have specified a valid source id. (testFile.pure:45:12)
+pure-fixture#276ca438a24c	missing-check	TestAssociationMappingValidation#testMappingWithClassSuperTypeMappingWrongIdFails	PureCompilationException: Association mapping property 'firm' in Association mapping 'Firm_Person' is not a property of source class 'Person'. Make sure that you have specified a valid source id. (testFile.pure:49:12)
+pure-fixture#d09fbad19ca5	missing-check	TestAssociationMappingValidation#testMappingWithClassSuperTypeMappingWrongIdFailsWithIncludes	PureCompilationException: Unable to find source class mapping (id:other_MyPerson) for property 'firm' in Association mapping 'Firm_Person'. Make sure that you have specified a valid Class mapping id as the source id and target id, using the syntax 'property[sourceId, targetId]: ...'. (testFile.pure:55:12)
+pure-fixture#17bbb740ee8e	missing-check	TestAssociationMappingValidation#testMappingWithIncludesWithInvalidTargetIdFails	PureCompilationException: Unable to find target class mapping (id:foo) for property 'employees' in Association mapping 'Firm_Person'. Make sure that you have specified a valid Class mapping id as the source id and target id, using the syntax 'property[sourceId, targetId]: ...'. (mapping3.pure:11:12)
+pure-fixture#0976c5b5bfc3	missing-check	TestAssociationMappingValidation#testMappingWithInvalidTargetIdFails	PureCompilationException: Unable to find target class mapping (id:foo) for property 'employees' in Association mapping 'Firm_Person'. Make sure that you have specified a valid Class mapping id as the source id and target id, using the syntax 'property[sourceId, targetId]: ...'. (testFile.pure:45:12)
+pure-fixture#817abb4ca5f9	missing-check	TestAssociationMappingValidation#testMappingWithoutSourceIdFails	PureCompilationException: Unable to find source class mapping (id:other_Firm) for property 'employees' in Association mapping 'Firm_Person'. Make sure that you have specified a valid Class mapping id as the source id and target id, using the syntax 'property[sourceId, targetId]: ...'. (testFile.pure:45:12)
+pure-fixture#a33d3b8cb704	turned-away	TestAssociationProjectionCompilation#testAssociationProjectionPropertiesReferencedInQualifiedProperties	compiles
+pure-fixture#437fd5d56b9e	turned-away	TestAssociationProjectionCompilation#testInheritedAssociationProjection	compiles
+pure-fixture#89984c315f38	turned-away	TestAssociationProjectionCompilation#testSimpleAssociationProjection	compiles
+pure-fixture#70f201bc7396	turned-away	TestAssociationProjectionCompilation#testSimpleAssociationProjectionWithOrderFlipped	compiles
+pure-fixture#5e5edf7e427d	turned-away	TestClass#testClass	compiles
+pure-fixture#e3901591499e	missing-check	TestClassPropertyOverride#testInvalidImplicitOverrideViaGeneralization	PureCompilationException: Property conflict on class C: property 'prop' defined on A conflicts with property 'prop' defined on B (fromString.pure:9:7)
+pure-fixture#0f986e84c9c3	missing-check	TestClassPropertyOverride#testOverrideChangingMultiplicity	PureCompilationException: Property conflict on class B: property 'prop' defined on B conflicts with property 'prop' defined on A (fromString.pure:5:7)
+pure-fixture#6b77c6f52d82	missing-check	TestClassPropertyOverride#testOverrideChangingType	PureCompilationException: Property conflict on class B: property 'prop' defined on B conflicts with property 'prop' defined on A (fromString.pure:5:7)
+pure-fixture#a386092fbd8d	missing-check	TestClassPropertyOverride#testQualifiedPropertyOverrideWithInvalidDifferentArgType	PureCompilationException: Property conflict on class B: property 'prop' defined on B conflicts with property 'prop' defined on A (fromString.pure:8:7)
+pure-fixture#9ee0553ed97b	missing-check	TestClassPropertyOverride#testQualifiedPropertyOverrideWithInvalidDifferentReturnType	PureCompilationException: Property conflict on class B: property 'prop' defined on B conflicts with property 'prop' defined on A (fromString.pure:8:7)
+pure-fixture#08c9e6a74ea9	turned-away	TestClassVariables#testClassVariable	compiles
+pure-fixture#63a11e9aea88	turned-away	TestClassVariables#testClassVariables	compiles
+pure-fixture#deaf7b12fe28	missing-check	TestColumnBuilders#testMixColumnsFail	PureParserException: Can't mix column types (fromString.pure:3:4)
+pure-fixture#ba9deb237be4	turned-away	TestColumnBuilders#testSimpleColumnWithFunctionArray	compiles
+pure-fixture#120fc1b3965c	missing-check	TestColumnBuilders#testSimpleColumnWithFunctionArray2ParamsFail	PureParserException: All functions used in the col array should be of the same type. (fromString.pure:4:4)
+pure-fixture#c7647998333b	missing-check	TestColumnBuilders#testSimpleColumnWithFunctionFail	PureCompilationException: Return type error in function 'test'; found: meta::pure::metamodel::relation::FuncColSpec<{U[1]->meta::pure::metamodel::type::Any[1]}, (name:Integer[1])>; expected: meta::pure::metamodel::relation::FuncColSpec<{U[1]->meta::pure::metamodel::type::Any[1]}, (name:String)> (fromString.pure:3:4)
+pure-fixture#7505cadb5da0	turned-away	TestColumnBuilders#testSimpleColumnWithInferredType	compiles
+pure-fixture#ee61ad96fe96	turned-away	TestColumnBuilders#testSimpleColumnWithStereotype	compiles
+pure-fixture#62a847d15d88	turned-away	TestColumnBuilders#testSimpleColumnWithStereotypeAndTaggedValue	compiles
+pure-fixture#37a5e7990e1b	turned-away	TestColumnBuilders#testSimpleColumnWithTaggedValue	compiles
+pure-fixture#56869cbe6df3	turned-away	TestColumnBuilders#testSimpleColumnWithType	compiles
+pure-fixture#3ece8e8d4109	turned-away	TestColumnBuilders#testSimpleColumnWithTypeAndMultiplicity	compiles
+pure-fixture#3305c6087e44	turned-away	TestColumnBuilders#testSimpleColumnWithTypeArray	compiles
+pure-fixture#25bd5c388940	missing-check	TestCyclicStoreSubstitutionInMappingHierarchy#testCyclicStoreSubstitutionNotAllowedInMappingHierarchy	PureCompilationException: Cyclic Store Substitution for store [test::ADatabase] in mapping hierarchy (store.pure:3:16)
+pure-fixture#a906d22c3cff	turned-away	TestDSLCompilation#testMultipleParameters	compiles
+pure-fixture#db9d62c18d9b	turned-away	TestDSLCompilation#testMultipleParameters	compiles
+pure-fixture#ebaa6000c611	turned-away	TestDSLCompilation#testMultipleParameters	compiles
+pure-fixture#0b54cd2331de	turned-away	TestDSLCompilation#testParameters	compiles
+pure-fixture#e86c30484d7d	missing-check	TestDSLCompilation#testParameters	PureCompilationException: Error finding match for function 'nameWithTitle'. Incorrect number of parameters, function expects 1 parameters (function.pure:3:12)
+pure-fixture#0b1e8d3c1210	missing-check	TestDSLCompilation#testSimple	PureCompilationException: Type argument mismatch for the class Firm<T> (expected 1, got 0): Firm (file.pure:4:12)
+pure-fixture#251f1b3e5bec	missing-check	TestDSLCompilation#testVisibility	PureCompilationException: a::Person is not accessible in Root (function.pure:3:16)
+pure-fixture#1ef5433d1b82	missing-check	TestEnumerationMapping#testInvalidEnum	PureCompilationException: The enum value 'NOT_A_VAL' can't be found in the enumeration test::TestEnumeration (mapping.pure:8:5)
+pure-fixture#f2c6babe9a18	missing-check	TestFormat#testEveryPatternInTheString	PureCompilationException: Invalid format control character 'Q' in format string: yyyy-Q (testFunc.pure:3:5)
+pure-fixture#49c0081d5f43	missing-check	TestFormat#testOptionalSectionThatMeansNothing	PureCompilationException: Unmatched ']' in format string: HH] (testFunc.pure:3:5)
+pure-fixture#a4dd6286af3f	missing-check	TestFormat#testOptionalSectionThatMeansNothing	PureCompilationException: Missing closing bracket for optional section in format string: ?[HH:mm (testFunc.pure:3:5)
+pure-fixture#c2c72e071488	missing-check	TestFormat#testOptionalSectionThatMeansNothing	PureCompilationException: Empty alternative in optional section in format string: ?[|HH] (testFunc.pure:3:5)
+pure-fixture#e1742f1f3d8e	missing-check	TestFormat#testOptionalSectionThatMeansNothing	PureCompilationException: '|' outside an optional section in format string: HH|mm (testFunc.pure:3:5)
+pure-fixture#21dce40d7ab7	missing-check	TestFormat#testPatternThatMeansNothing	PureCompilationException: Unknown time zone: Europe/Lissabon (testFunc.pure:3:5)
+pure-fixture#4b4656e024eb	missing-check	TestFormat#testPatternThatMeansNothing	PureCompilationException: Invalid format control character 'Q' in format string: yyyy-Q (testFunc.pure:3:5)
+pure-fixture#fc332a27e6af	missing-check	TestFormat#testPatternThatMeansNothing	PureCompilationException: Time zone can only be set at the beginning of the format string (testFunc.pure:3:5)
+pure-fixture#2f29e18f35fa	missing-check	TestFormat#testPatternWithNoEnd	PureCompilationException: Could not find end of date format starting at index 2 of: %t{yyyy "abc} (testFunc.pure:3:5)
+pure-fixture#c6d1748acc49	missing-check	TestFormat#testPatternWithNoEnd	PureCompilationException: Could not find end of date format starting at index 2 of: %t{yyyy-MM-dd (testFunc.pure:3:5)
+pure-fixture#1bc597300521	missing-check	TestFormat#testSpecifierThatIsNotOne	PureCompilationException: Invalid format specifier: %05x (testFunc.pure:3:5)
+pure-fixture#2c95bac0c124	missing-check	TestFormat#testSpecifierThatIsNotOne	PureCompilationException: Invalid format specifier: %S (testFunc.pure:3:5)
+pure-fixture#70836af165be	missing-check	TestFormat#testSpecifierThatIsNotOne	PureCompilationException: Invalid format specifier: %q (testFunc.pure:3:5)
+pure-fixture#8f5c7e69a91d	missing-check	TestFormat#testSpecifierThatIsNotOne	PureCompilationException: Invalid format specifier: %.f (testFunc.pure:3:5)
+pure-fixture#bc53b43633fb	missing-check	TestFormat#testSpecifierThatIsNotOne	PureCompilationException: Format string ends with '%': ends with % (testFunc.pure:3:5)
+pure-fixture#fabbed8ac7d4	missing-check	TestFormat#testSpecifierThatIsNotOne	PureCompilationException: Invalid format specifier: %0d (testFunc.pure:3:5)
+pure-fixture#056eddc81f72	missing-check	TestFormat#testSubsecondFieldThatMeansNothing	PureCompilationException: Missing closing parenthesis in format string: S(3,3 (testFunc.pure:3:5)
+pure-fixture#3819bea1d19c	missing-check	TestFormat#testSubsecondFieldThatMeansNothing	PureCompilationException: Expected a digit count after 'S<' in format string: S< (testFunc.pure:3:5)
+pure-fixture#ae41ab95229c	missing-check	TestFormat#testSubsecondFieldThatMeansNothing	PureCompilationException: Sub-second maximum must be at least 1: 0 in format string: S<0 (testFunc.pure:3:5)
+pure-fixture#ed5d7f0c05f3	missing-check	TestFormat#testSubsecondFieldThatMeansNothing	PureCompilationException: Sub-second minimum 5 exceeds maximum 3 in format string: S(5,3) (testFunc.pure:3:5)
+pure-fixture#40f34ebc12c4	missing-check	TestFormat#testTheFailureSaysWhereItIs	PureCompilationException: Invalid format control character 'Q' in format string: yyyy-Q (testFunc.pure:4:5)
+pure-fixture#38c7d3355514	turned-away	TestFunction#testFunctionWithUnitName	compiles
+pure-fixture#2fed5d5a8f56	missing-check	TestFunction#testReturnMultiplicityValidationWithMultiplicityParameter	PureCompilationException: Return multiplicity error in function 'test2'; found: [n]; expected: [m] (fromString2.pure:3:6)
+pure-fixture#4f19982cb610	missing-check	TestFunction#testReturnMultiplicityValidationWithMultiplicityParameter	PureCompilationException: Return multiplicity error in function 'test1'; found: [1]; expected: [m] (fromString.pure:3:5)
+pure-fixture#0997a0500741	missing-check	TestFunction#testReturnTypeValidationWithTypeParameter	PureCompilationException: Return type error in function 'test2'; found: Integer; expected: T (fromString2.pure:3:5)
+pure-fixture#5c1e7577d371	missing-check	TestFunction#testReturnTypeValidationWithTypeParameter	PureCompilationException: Return type error in function 'test3'; found: U; expected: T (fromString3.pure:3:6)
+pure-fixture#998f3e1745e4	missing-check	TestFunction#testToMultiplicityWithWrongMul	PureCompilationException: Return multiplicity error in function 'myFunc'; found: [1]; expected: [o] (fromString.pure:3:5)
+pure-fixture#503ef44953b6	missing-check	TestFunctionReturnType#testReturnTypeWithTypeParameter	PureCompilationException: Return type error in function 'func3WithReturn'; found: Integer; expected: T (testSource3.pure:3:3)
+pure-fixture#70b15ae0572c	missing-check	TestFunctionReturnType#testReturnTypeWithTypeParameterInGenerics	PureCompilationException: Return type error in function 'func3WithReturn'; found: meta::pure::functions::collection::List<Integer>; expected: meta::pure::functions::collection::List<T> (testSource3.pure:3:3)
+pure-fixture#9ab12b8a0b05	turned-away	TestFunctionTypeInference#ensureInferenceIsResilientEnoughToHaveFunctionsProcessedDuringFunctionExpressionProcessing	compiles
+pure-fixture#205e0e25c858	turned-away	TestFunctionTypeInference#inferLambdaTypeParameterUsingMultiPass	compiles
+pure-fixture#88a8b5847dab	turned-away	TestFunctionTypeInference#inferLambdaTypeParameterUsingMultiPass	compiles
+pure-fixture#9226242a5270	turned-away	TestFunctionTypeInference#inferTheTypeOfParametersOfACollectionOfLambdasAndFunctions	compiles
+pure-fixture#4fa0060f06ef	turned-away	TestFunctionTypeInference#testGeneralizationWithTypeArguments	compiles
+pure-fixture#d6572ac3bef8	turned-away	TestFunctionTypeInference#testIfWithConcreteAndNonConcreteTypes	compiles
+pure-fixture#3f6db9803688	turned-away	TestFunctionTypeInference#testLambdasInferForDecide	compiles
+pure-fixture#1fd1d2638a99	turned-away	TestFunctionTypeInference#typeInferenceNested	compiles
+pure-fixture#3baedaa17255	missing-check	TestGeneralization#testDiamondWithGenericIssue	PureCompilationException: Diamond inheritance error! 'String' is not compatible with 'Integer' going from 'D' to 'A<T>' (fromString.pure:7:5)
+pure-fixture#5c5bf9a8a17f	missing-check	TestGeneralizationLinearization#testInvalidComplexGeneralization1	PureCompilationException: Inconsistent generalization hierarchy for A(230760) instanceOf Class (fromString.pure:1:7)
+pure-fixture#d1c3f47ed72b	missing-check	TestGeneralizationLinearization#testInvalidComplexGeneralization2	PureCompilationException: Inconsistent generalization hierarchy for A(230801) instanceOf Class (fromString.pure:1:7)
+pure-fixture#4f35f1302e4e	turned-away	TestGenericTypeSuperTypes#testDSBCase	compiles
+pure-fixture#d79553db6e77	turned-away	TestGenericTypeSuperTypes#testWithMultiLevelTypeAndMultiplicityArguments	compiles
+pure-fixture#d7f7ac07d3da	missing-check	TestGenerics#testGenericAsExtendsError	PureCompilationException: Type argument mismatch for the class SuperClass<T> (expected 1, got 0): SuperClass (fromString.pure:5:24)
+pure-fixture#7a6708c2643a	missing-check	TestGenerics#testGenericInstanceTypeMismatchInFunction	PureCompilationException: Type Error: Address not a subtype of OtherType (fcdffdf.pure:15:54)
+pure-fixture#3c0d41f74e24	missing-check	TestGenerics#testGenericInstanceWithTooManyTypeArgumentsInFunction	PureCompilationException: Type argument mismatch for the class Employee<E> (expected 1, got 2): Employee<Address, Address> (fromString.pure:12:13)
+pure-fixture#15d38df3dcfc	missing-check	TestGenerics#testGenericInstanceWithoutTypeArgumentsInFunction	PureCompilationException: Type argument mismatch for the class Employee<E> (expected 1, got 0): Employee (fromString.pure:12:13)
+pure-fixture#4c60c5ba128f	missing-check	TestGenerics#testGenericWithGeneralizationChainTypeParamWrongType	PureCompilationException: Type Error: D not a subtype of C (fromString.pure:17:39)
+pure-fixture#dfbaf5613336	missing-check	TestGenerics#testGenericWithGeneralizationNoArguments	PureCompilationException: Type argument mismatch for the class A<E> (expected 1, got 0): A (fromString.pure:5:17)
+pure-fixture#9eb8e49572c5	missing-check	TestGenerics#testGenericWithGeneralizationWrongTypeInFunction	PureCompilationException: Type Error: D not a subtype of C (fromString.pure:18:36)
+pure-fixture#2ffa41900277	turned-away	TestGetAllValidator#testGetAllWithTemporalVariableParamWithDateSupplied	compiles
+pure-fixture#70058fa006fd	turned-away	TestGetAllVersionsInRangeValidator#testAllVersionsInRangeForBusinessTemporal	compiles
+pure-fixture#2a84408e5143	turned-away	TestGetAllVersionsInRangeValidator#testAllVersionsInRangeForProcessingTemporal	compiles
+pure-fixture#832a9a60e71d	missing-check	TestGraphDSLCompilation#testGraphPropertyParameters	PureCompilationException: The system can't find a match for the property / qualified property: nameWithTitle() (function.pure:3:20)
+pure-fixture#b87f123fc2c3	missing-check	TestGraphDSLCompilation#testGraphPropertyParameters	PureCompilationException: The system can't find a match for the property / qualified property: nameWithTitle(_:Integer[1]) (function.pure:3:20)
+pure-fixture#1259306d50cd	missing-check	TestGraphDSLCompilation#testMultipleParameters	PureCompilationException: The system can't find a match for the property / qualified property: nameWithPrefixAndSuffix(_:String[1],_:Integer[2]) (function.pure:3:20)
+pure-fixture#2a7af57964c5	missing-check	TestGraphDSLCompilation#testMultipleParameters	PureCompilationException: The system can't find a match for the property / qualified property: nameWithPrefixAndSuffix(_:String[1]) (function.pure:3:20)
+pure-fixture#b192f9a3ba98	missing-check	TestGraphDSLCompilation#testMultipleParameters	PureCompilationException: The system can't find a match for the property / qualified property: nameWithPrefixAndSuffix(_:String[1],_:Any[2]) (function.pure:3:20)
+pure-fixture#00cb67e0642c	missing-check	TestGraphDSLCompilation#testVariables	PureCompilationException: The system can't find a match for the property / qualified property: nameWithPrefixAndSuffix(_:String[1]) (function.pure:4:20)
+pure-fixture#06fb0fb516f0	missing-check	TestGraphDSLCompilation#testVariables	PureCompilationException: The system can't find a match for the property / qualified property: nameWithPrefixAndSuffix(_:String[1],_:Any[2]) (function.pure:4:20)
+pure-fixture#210f09eb3b99	missing-check	TestGraphDSLCompilation#testVariables	PureCompilationException: The system can't find a match for the property / qualified property: nameWithPrefixAndSuffix(_:String[1],_:Integer[2]) (function.pure:4:20)
+pure-fixture#87e10b6d5231	turned-away	TestInstanceCollectionType#testClassesWithAndWithoutGenerics	compiles
+pure-fixture#9c1ad568e2dc	turned-away	TestInstanceCollectionType#testClassesWithAndWithoutGenerics	compiles
+pure-fixture#f59b00655d18	turned-away	TestInstanceCollectionType#testClassesWithAndWithoutGenerics	compiles
+pure-fixture#040d5a8748ab	turned-away	TestInstanceCollectionType#testClassesWithGenerics	compiles
+pure-fixture#068cd3e93a75	turned-away	TestInstanceCollectionType#testClassesWithGenerics	compiles
+pure-fixture#331dc69929df	turned-away	TestInstanceCollectionType#testClassesWithGenerics	compiles
+pure-fixture#8900d07c4fd6	turned-away	TestInstanceCollectionType#testClassesWithGenerics	compiles
+pure-fixture#a3de8f47f572	turned-away	TestInstanceCollectionType#testClassesWithGenerics	compiles
+pure-fixture#ae6b842313ee	turned-away	TestInstanceCollectionType#testClassesWithGenerics	compiles
+pure-fixture#b403206f5c84	turned-away	TestInstanceCollectionType#testClassesWithGenerics	compiles
+pure-fixture#ca5d0680b8bd	turned-away	TestInstanceCollectionType#testClassesWithGenerics	compiles
+pure-fixture#d365ecc1d8cc	turned-away	TestInstanceCollectionType#testClassesWithGenerics	compiles
+pure-fixture#db0c322178da	turned-away	TestInstanceCollectionType#testClassesWithGenerics	compiles
+pure-fixture#ebdd62d83e1d	turned-away	TestInstanceCollectionType#testClassesWithGenerics	compiles
+pure-fixture#7caec2d18855	missing-check	TestMappingGrammar#testIncludeWithMultipleSubstitutionsForOneStore	PureCompilationException: Store substitution error: multiple substitutions for test::db1 (mapping2.pure:5:12)
+pure-fixture#c5e5922b621c	missing-check	TestMappingGrammar#testIncludeWithStoreSubstitutionFromNonStore	PureCompilationException: Store substitution error: test::db2 is not a Store (mapping2.pure:5:12)
+pure-fixture#2d77992948d9	missing-check	TestMappingGrammar#testIncludeWithStoreSubstitutionToNonStore	PureCompilationException: Store substitution error: test::db2 is not a Store (mapping2.pure:5:12)
+pure-fixture#3611b71e74ba	missing-check	TestMappingGrammar#testIncludeWithStoreSubstitutionWithoutStoreInclude	PureCompilationException: Store substitution error: test::db2 does not include test::db1 (mapping2.pure:5:12)
+pure-fixture#955a072304fc	missing-check	TestMappingGrammar#testIncludeWithStoreSubstitutionsForSubstitutedStore	PureCompilationException: Store substitution error: test::db2 appears both as an original and a substitute (mapping2.pure:5:12)
+pure-fixture#7a0164748d78	missing-check	TestMappingGrammar#testMappingJoinError	PureCompilationException: Mapping error: the join [db]@myJoin does not connect from the source table [db]personTb to the target table [db]firmTb; instead it connects to [db]otherTb (mapping.pure:14:37)
+pure-fixture#adeae5aad951	missing-check	TestMappingInheritanceValidOnlyForClassMappings#testMappingInheritanceInValidForAssociationMapping	PureParserException: Mapping Inheritance feature is applicable only for Class Mappings, not applicable for Association Mappings. (test.pure:10:7)
+pure-fixture#a356897ec33d	missing-check	TestMatching#testMatchingWithNotEnoughTypeParameters	PureCompilationException: Error finding match for function 'func': Type argument mismatch for Class<T>; got: Class (fromString.pure:7:5)
+pure-fixture#bd2f68f74b2d	missing-check	TestMatching#testTooManyMatches	PureCompilationException: Too many matches for func(_:Integer[1]):  test::pkg1::func(Integer[1]):Integer[1]  test::pkg2::func(Integer[1]):Integer[1] (fromString2.pure:5:3)
+pure-fixture#acd093863724	turned-away	TestMilestonedPropertyUsageInFunctionExpressions#testAllVersionsInRangePropertyUsageForBusinessTemporal	compiles
+pure-fixture#fcd699f72e09	turned-away	TestMilestonedPropertyUsageInFunctionExpressions#testAllVersionsInRangePropertyUsageForProcessingTemporal	compiles
+pure-fixture#39a6f29af889	missing-check	TestModelJoinMapping#testModelJoinMappingMissingClassMapping	PureCompilationException: ModelJoin: no class mapping found for type 'MJFirmX' in mapping (mapping.pure:26:4)
+pure-fixture#a12bfa9b0161	missing-check	TestModelJoinMapping#testModelJoinMappingWrongParamNameFails	PureCompilationException: The property 'x' is unknown in the Element 'Firm_Person' (mapping.pure:46:4)
+pure-fixture#20ee4c2de0c0	missing-check	TestModelMapping#testLocalPropertyTypeError	PureCompilationException: Type Error: 'Integer' not a subtype of 'String' (mapping.pure:8:44)
+pure-fixture#6cb86775708e	missing-check	TestModelMapping#testLocalPropertyWithInvalidType	PureUnresolvedIdentifierException: Strixng has not been defined! (mapping.pure:8:17)
+pure-fixture#115da328adb3	missing-check	TestModelMapping#testM2MMappingWithInvalidEnumerationMapping	PureCompilationException: Property : [state] is of type : [my::State] but enumeration mapping : [OptionMapping] is defined on enumeration : [my::Option]. (mapping.pure:10:7)
+pure-fixture#a896532d1a2d	missing-check	TestModelMapping#testMappingWithMergeInvalidParameter	PureCompilationException: Merge validation function for class: Person has an invalid parameter. All parameters must be a src class of a merged set (mapping.pure:24:14)
+pure-fixture#28a707cc0aa2	missing-check	TestModelMapping#testMappingWithMergeInvalidReturn	PureCompilationException: Merge validation function for class: Person does not return Boolean (mapping.pure:23:14)
+pure-fixture#74c8f3de283a	turned-away	TestModelMapping#testProjectionClassMapping	compiles
+pure-fixture#ac1918159716	turned-away	TestNewInstance#testFunctionSignature	compiles
+pure-fixture#a6215b2ae45c	missing-check	TestNewInstance#testNewBoolean	PureCompilationException: Cannot instantiate a non-Class: Boolean (testSource.pure:3:5)
+pure-fixture#c2b5a14f96f3	missing-check	TestNewInstance#testNewDate	PureCompilationException: Cannot instantiate a non-Class: Date (testSource.pure:3:5)
+pure-fixture#27178becacac	missing-check	TestNewInstance#testNewFloat	PureCompilationException: Cannot instantiate a non-Class: Float (testSource.pure:3:5)
+pure-fixture#af5c615f6147	missing-check	TestNewInstance#testNewInteger	PureCompilationException: Cannot instantiate a non-Class: Integer (testSource.pure:3:5)
+pure-fixture#928bb925327b	missing-check	TestNewInstance#testNewNumber	PureCompilationException: Cannot instantiate a non-Class: Number (testSource.pure:3:5)
+pure-fixture#a75a88cd22b6	turned-away	TestProjectionCompilation#testClassProjectionFlattening	compiles
+pure-fixture#c93af302c857	turned-away	TestProjectionCompilation#testClassProjectionWithAnnotations	compiles
+pure-fixture#6cca4dc8b872	turned-away	TestProjectionCompilation#testClassProjectionWithFunctionRecompile	compiles
+pure-fixture#1be520331689	turned-away	TestProjectionCompilation#testClassProjectionWithQualifiedPropertyBoundToOtherType	compiles
+pure-fixture#77ba5ceb1a86	turned-away	TestProjectionCompilation#testClassProjectionWithoutDSLWithAnnotations	compiles
+pure-fixture#4400fe8600b5	turned-away	TestProjectionCompilation#testMultipleParameters	compiles
+pure-fixture#b85711e9953f	turned-away	TestProjectionCompilation#testSimpleClassProjection	compiles
+pure-fixture#20c695a69561	turned-away	TestProjectionCompilation#testSimpleClassProjectionWithoutDSL	compiles
+pure-fixture#1e2b022e02fd	turned-away	TestProjectionCompilation#testSimpleProjectionWithQualifiedProperties	compiles
+pure-fixture#b04d164c372a	turned-away	TestProjectionCompilation#testSimpleProjectionWithQualifiedPropertiesBooleanLiteral	compiles
+pure-fixture#f09e8ae69a8a	turned-away	TestProjectionCompilation#testSimpleProjectionWithQualifiedPropertiesDateLiteral	compiles
+pure-fixture#68183f76342e	turned-away	TestProjectionCompilation#testSimpleProjectionWithQualifiedPropertiesEnumLiteral	compiles
+pure-fixture#85935a91477e	turned-away	TestProjectionCompilation#testSimpleProjectionWithQualifiedPropertiesIntLiteral	compiles
+pure-fixture#1317333482b6	turned-away	TestProjectionCompilation#testSimpleProjectionWithQualifiedPropertiesLiteralArrayAny	compiles
+pure-fixture#d9c8f5e82a24	turned-away	TestProperty#testNewWithPropertySpaceOk	compiles
+pure-fixture#6cc720934e58	turned-away	TestPureRuntimeAssociation#testPureRuntimeAssociationWithQualifiedPropertyAssociationRebuild	compiles
+pure-fixture#d747ea39eaa9	turned-away	TestPureRuntimeAssociation_AsPointer#testPureRuntimeAssociationError	compiles
+pure-fixture#02ec7399f6ee	turned-away	TestPureRuntimeClass_FunctionExpressionParam#testPureRuntimeClassProperty_NestedGenericsModify	compiles
+pure-fixture#446e8d01778d	turned-away	TestPureRuntimeClass_FunctionExpressionParam#testPureRuntimeClassProperty_NestedGenericsModify	compiles
+pure-fixture#e0df5bd7a2f7	turned-away	TestPureRuntimeClass_FunctionExpressionParam#testPureRuntimeClassProperty_NestedGenericsModifyProject	compiles
+pure-fixture#ee1b28f89d40	turned-away	TestPureRuntimeClass_FunctionExpressionParam#testPureRuntimeClassProperty_NestedGenericsModifyProject	compiles
+pure-fixture#d604ff977a56	turned-away	TestPureRuntimeClass_FunctionExpressionParam#testPureRuntimeClassUsedInNew	compiles
+pure-fixture#42073a92a52a	turned-away	TestPureRuntimeClass_FunctionExpressionParam#testPureRuntimeClassUsedInNewOther	compiles
+pure-fixture#d4ad9bf18ea7	turned-away	TestPureRuntimeClass_FunctionExpressionParam#testPureRuntimeClassUsedInNewOther	compiles
+pure-fixture#1356a03aaa5d	missing-check	TestPureRuntimeEnumerationMapping#testPureEnumerationMapping_EnumValueWithTypoShouldNotCompile	PureCompilationException: The enum value 'CONTRACT' can't be found in the enumeration test::EmployeeType (testMapping.pure:7:9)
+pure-fixture#98dec33f0797	missing-check	TestPureRuntimeEnumerationMapping#testStabilityOnDeletionForComplexEumToEnumMapping	PureUnresolvedIdentifierException: SourceEnum has not been defined! (mappingCode.pure:8:11)
+pure-fixture#1cca2b8fa5ae	missing-check	TestPureRuntimeEnumerationMapping#testStabilityOnDeletionForHybridEumToEnumMapping	PureUnresolvedIdentifierException: SourceEnum2 has not been defined! (mappingCode.pure:8:11)
+pure-fixture#1c147464d60f	missing-check	TestPureRuntimeEnumerationMapping#testStabilityOnDeletionForSimpleEumToEnumMapping	PureUnresolvedIdentifierException: SourceEnum has not been defined! (mappingCode.pure:8:11)
+pure-fixture#73f30583d849	missing-check	TestPureRuntimeEnumerationMapping#testStabilityOnUpdationForComplexEumToEnumMapping	PureCompilationException: The enum value 'C' can't be found in the enumeration my::SourceEnum (mappingCode.pure:9:41)
+pure-fixture#47e78af71d48	missing-check	TestPureRuntimeEnumerationMapping#testStabilityOnUpdationForHybridEumToEnumMapping	PureCompilationException: The enum value 'R' can't be found in the enumeration my::SourceEnum2 (mappingCode.pure:12:24)
+pure-fixture#29643675f8d7	missing-check	TestPureRuntimeEnumerationMapping#testStabilityOnUpdationForSimpleEumToEnumMapping	PureCompilationException: The enum value 'B' can't be found in the enumeration my::SourceEnum (mappingCode.pure:9:26)
+pure-fixture#a19f98ce15b9	missing-check	TestPureRuntimeFunction_All#testPureRuntimeFunctionLambdaWithinIf2	PureUnresolvedIdentifierException: A has not been defined! (userId.pure:1:53)
+pure-fixture#cf360ae9cbf6	missing-check	TestPureRuntimeInlineEmbeddedMapping#testRemoveInlineKeyword	PureCompilationException: Invalid Inline mapping found: 'firm' mapping has not inline set defined, please use: firm() Inline[setid]. (source4.pure:13:9)
+pure-fixture#8fbd7e0182ef	turned-away	TestPureRuntimeMeasure#testMeasureAsFunctionParameterTypeIncremental	compiles
+pure-fixture#694cc85cc59f	turned-away	TestPureRuntimeMeasure#testUpdateMeasureAsParameterMultiplicityManyIncremental	compiles
+pure-fixture#6cfcd1a567bb	turned-away	TestPureRuntimeMeasure#testUpdateMeasureAsParameterMultiplicityManyIncremental	compiles
+pure-fixture#dce028c7c318	turned-away	TestPureRuntimeMeasure#testUpdateMeasureAsParameterMultiplicityManyIncremental	compiles
+pure-fixture#8da1da182dd7	missing-check	TestPureRuntimeModelJoinMapping#testModelJoinLambdaParamNameMustMatchAssociationProperty	PureCompilationException: The property 'a' is unknown in the Element 'Firm_Person' (source1.pure:12:4)
+pure-fixture#f0e325d3dfc4	missing-check	TestPureRuntimeModelJoinMapping#testModelJoinMappingErrorDeleteParent	PureCompilationException: ModelJoin: no class mapping found for type 'Firm' in mapping (source5.pure:5:4)
+pure-fixture#9c475f542f7c	missing-check	TestPureRuntimeOperationMapping#testSimpleOperationReverse	PureUnresolvedIdentifierException: a__SetImplementation_MANY_ has not been defined! (userId.pure:6:16)
+pure-fixture#d49c3688476d	missing-check	TestPureRuntimeOtherwiseEmbeddedMapping#testChangeOtherwiseTargetMapping	PureCompilationException: Invalid Otherwise mapping found for 'firm' property, targetId firm2 does not exists. (source4.pure:14:9)
+pure-fixture#bacca991785e	turned-away	TestPureRuntimePath#testPureRuntimeWithQualifiedPropertyWithEnum	compiles
+pure-fixture#6d992ab1be85	turned-away	TestPureRuntimePath#testPureRuntimeWithQualifiedPropertyWithEnumCompileError	compiles
+pure-fixture#35cababb0146	turned-away	TestPureRuntimeProjection#testProjectionWithTemporalTarget	compiles
+pure-fixture#9f03815749f3	turned-away	TestPureRuntimeProjection#testProjectionWithTemporalTarget	compiles
+pure-fixture#a0f4ff3d841a	turned-away	TestPureRuntimeProjection#testProjectionWithTemporalTarget	compiles
+pure-fixture#f289d515eb97	turned-away	TestPureRuntimeProjection#testPureRuntimeAssociationProjectionRemoveAssociation	compiles
+pure-fixture#457c75bc39a3	turned-away	TestPureRuntimeProjection#testPureRuntimeAssociationProjectionRemoveAssociationProjection	compiles
+pure-fixture#de0de66bfe2d	turned-away	TestPureRuntimeProjection#testPureRuntimeAssociationProjectionRemoveClassProjection	compiles
+pure-fixture#e11a681d7fad	turned-away	TestPureRuntimeProjection#testPureRuntimeProperty	compiles
+pure-fixture#069cb6daffd2	turned-away	TestPureRuntimeProjection#testPureRuntimeWithQualifiedPropertyWithEnum	compiles
+pure-fixture#dbd48d2ee54f	turned-away	TestPureRuntimeTreePath#testAnnotatedChildNodeWithStereotypeRemoval	compiles
+pure-fixture#71f0134f6ce0	turned-away	TestPureRuntimeTreePath#testPureRuntimeFunctionChangeReferencedFromDerivedProperty	compiles
+pure-fixture#0a5a6aa5bbcb	turned-away	TestPureRuntimeTreePath#testPureRuntimeProperty	compiles
+pure-fixture#c3f2cc738cdf	turned-away	TestPureRuntimeTreePath#testPureRuntimePropertyChangeReferencedFromDerivedProperty	compiles
+pure-fixture#6f6f5fa89151	turned-away	TestPureRuntimeTreePath#testPureRuntimeTreeWithStereotypeRemoval	compiles
+pure-fixture#7d4d3dcf465f	turned-away	TestPureRuntimeTreePath#testPureRuntimeWithQualifiedPropertyWithEnum	compiles
+pure-fixture#1276aa234a2e	turned-away	TestPureRuntimeTreePath#testPureRuntimeWithQualifiedPropertyWithEnumCompileError	compiles
+pure-fixture#34f4fd211ed9	turned-away	TestPureRuntimeTreePath#testPureRuntimeWithStereotypesAndTaggedValues	compiles
+pure-fixture#c064e90e7e3a	turned-away	TestPureRuntimeTreePath#testTreePathWithSelfReferences	compiles
+pure-fixture#f22bc7ffed38	turned-away	TestQualifierFunctionMatching#testQualifierFunctionMatching01Source	compiles
+pure-fixture#741c7505f372	missing-check	TestQualifierFunctionMatching#testQualifierFunctionMatchingInheritanceError	PureCompilationException: Property conflict on class B: property 't' defined on B conflicts with property 't' defined on A (id.pure:4:8)
+pure-fixture#e5c8f9e054da	turned-away	TestQualifierFunctionMatching#testQualifierFunctionMatchingInheritanceTricky	compiles
+pure-fixture#13ca3547cc84	turned-away	TestQualifierFunctionMatching#testQualifierFunctionMatchingNoParam	compiles
+pure-fixture#91ede0bf8bc3	turned-away	TestQualifierFunctionMatching#testQualifierFunctionMatchingUsingDistance	compiles
+pure-fixture#ebaa69aac41a	missing-check	TestRelationType#testSimpleColumnWithMultiplicityFailing	PureCompilationException: Return type error in function 'test'; found: meta::pure::metamodel::relation::Relation<(name:Integer)>; expected: meta::pure::metamodel::relation::Relation<(name:Number[1])> (fromString.pure:1:10)
+pure-fixture#b15aeb0744c0	missing-check	TestRelationTypeInference#testRelationTypeInferenceIntegrityWithRename	PureCompilationException: The system can't find a match for the function: rename(_:Relation<(value:Integer, str:String)>[1],_:ColSpec<T>[1],_:ColSpec<T>[1]) (1.pure:3:9)
+pure-fixture#4b3586373211	missing-check	TestRelationTypeInference#testRelationTypeInferenceIntegrityWithSelect	PureCompilationException: The system can't find a match for the function: select(_:Relation<(value:Integer, str:String)>[1],_:ColSpecArray<T>[1]) (1.pure:3:9)
+pure-fixture#1d1ef47a5e5f	missing-check	TestRepositoryPackageValidator#testValidPackage1	PureCompilationException: Root is not a valid user-defined package (testSource.pure:1:16)
+pure-fixture#8b854ccb9b85	missing-check	TestRepositoryPackageValidator#testValidPackage2	PureCompilationException: Root is not a valid user-defined package (testSource.pure:1:19)
+pure-fixture#56d42542266e	missing-check	TestRepositoryPackageValidator#testValidPackage3	PureCompilationException: Root is not a valid user-defined package (testSource.pure:1:19)
+pure-fixture#38f958105c6b	missing-check	TestRepositoryPackageValidator#testValidPackage4	PureCompilationException: Root is not a valid user-defined package (testSource.pure:1:22)
+pure-fixture#4deb928ebcaf	missing-check	TestServiceURL#keyStructure	PureCompilationException: The first part of the URL (/hello) needs to end with '/' (fromString.pure:1:23)
+pure-fixture#41d8060f4ad4	missing-check	TestServiceURL#keyStructureStart	PureCompilationException: The URL needs to start with '/' (hello/) (fromString.pure:1:23)
+pure-fixture#ca6b262639ef	missing-check	TestServiceURL#testAllMandatoryArgumentsInURI	PureCompilationException: Parameter multiplicity issue. All parameters with multiplicity [1] must be a part of the service url (fromString.pure:1:76)
+pure-fixture#e9b0a8055b3e	missing-check	TestServiceURL#testInvalidTypeInQueryParameters	PureCompilationException: Parameter type issue. All parameters must be a primitive type or enum (fromString.pure:2:48)
+pure-fixture#44970334aa1e	missing-check	TestServiceURL#testInvalidTypeInURIParameters	PureCompilationException: Parameter type issue. All parameters must be a primitive type or enum (fromString.pure:2:56)
+pure-fixture#a5a2046d7637	missing-check	TestServiceURL#testOneToManyQueryParameter	PureCompilationException: Parameter multiplicity issue. Parameters not part of the service url must have multiplicity [0..1] or [*] (fromString.pure:1:49)
+pure-fixture#e7d9e6c6f3e0	missing-check	TestServiceURL#testOneToManyServiceUrlParameter	PureCompilationException: Parameter multiplicity issue. A service function parameter specified in the URI has to be String[1] (fromString.pure:1:57)
+pure-fixture#bcd55a471c2c	missing-check	TestServiceURL#testOptionalArgumentsInUri	PureCompilationException: Parameter multiplicity issue. A service function parameter specified in the URI has to be String[1] (fromString.pure:1:56)
+pure-fixture#0157e66c13b0	missing-check	TestServiceURL#testOverlap	PureCompilationException: A function has already been registered with the key '/hello/' (myFunc3_String_1__String_1_) (fromString.pure:5:23)
+pure-fixture#8a31af58eee3	missing-check	TestServiceURL#testOverlapOptionalParameters	PureCompilationException: A function has already been registered with the key '/hello/' (myFunc3_String_1__String_$0_1$__String_1_) (fromString.pure:5:23)
+pure-fixture#b2f3a8542a4b	missing-check	TestServiceURL#testOverlappingURIsQueryParamOnly	PureCompilationException: A function has already been registered with the key '/hello' (myFunc3_String_$0_1$__String_1_) (fromString.pure:5:23)
+pure-fixture#4f825d4c75cb	missing-check	TestServiceURL#testRegExpError	PureCompilationException: Error in the user provided regexp: testReg{b (fromString.pure:1:40)
+pure-fixture#ccdd24b5edb2	missing-check	TestServiceURL#testRegExpErrorMultiline	PureCompilationException: Error in the user provided regexp: testReg{b (fromString.pure:2:50)
+pure-fixture#4abe1d2a777d	missing-check	TestServiceURL#testReturnTypeError	PureCompilationException: Return type issue. A service function has to return a 'String' or a subtype of 'ServiceResult'. (fromString.pure:1:67)
+pure-fixture#bc12df434bcf	missing-check	TestServiceURL#testZeroToManyServiceUrlParameter	PureCompilationException: Parameter multiplicity issue. A service function parameter specified in the URI has to be String[1] (fromString.pure:1:56)
+pure-fixture#3a5da5049f11	missing-check	TestSimpleGrammar#testBusinessSnapshotDateColumnType	PureCompilationException: Column set as BUS_SNAPSHOT_DATE can only be of type : [Date] (test.pure:9:8)
+pure-fixture#9bad04fab06a	turned-away	TestSimpleGrammar#testBusinessSnapshotMilestoningSyntax	compiles
+pure-fixture#2935894e2405	missing-check	TestSimpleGrammar#testDuplicateFiltersCauseError	PureCompilationException: More than one Filter found with the name 'myFilter': Filter names must be unique within a database (testStore.pure:11:8)
+pure-fixture#5bb1c4ad16de	missing-check	TestSimpleGrammar#testDuplicateJoinsCauseError	PureCompilationException: More than one Join found with the name 'Employee_Firm': Join names must be unique within a database (testStore.pure:20:6)
+pure-fixture#5559f64c7d48	missing-check	TestSimpleGrammar#testDuplicateTablesCauseError	PureCompilationException: More than one Table found with the name 'employeeTable': Table names must be unique within a database (testStore1.pure:8:10)
+pure-fixture#65be2b05ac8a	missing-check	TestSimpleGrammar#testDuplicateTablesCauseError	PureCompilationException: More than one Table found with the name 'employeeTable': Table names must be unique within a schema (testStore2.pure:10:13)
+pure-fixture#268b5047a64a	missing-check	TestSimpleGrammar#testLocalPropertyWithInvalidType	PureUnresolvedIdentifierException: Strixng has not been defined! (testSource.pure:11:15)
+pure-fixture#6b53b35fd29b	missing-check	TestSimpleGrammar#testMappingErrorClass	PureUnresolvedIdentifierException: PersonErr has not been defined! (testSource.pure:32:5)
+pure-fixture#ffb6792235f9	missing-check	TestSimpleGrammar#testOutIsInclusiveSyntax	PureParserException: expected: 'INFINITY_DATE' found: '<EOF>' (database.pure:7:92)
+pure-fixture#d7db5992b212	missing-check	TestSimpleGrammar#testProcessingSnapshotDateColumnType	PureCompilationException: Column set as PROCESSING_SNAPSHOT_DATE can only be of type : [Date] (test.pure:9:8)
+pure-fixture#1d7229165c24	turned-away	TestSimpleGrammar#testProcessingSnapshotMilestoningSyntax	compiles
+pure-fixture#7a16b53d4acf	missing-check	TestSimpleGrammar#testSelfJoinError	PureCompilationException: A self join can only contain 1 table, found 2 (testStoreWithError.pure:24:8)
+pure-fixture#2f0d9fa32e90	missing-check	TestSimpleGrammar#testThruIsInclusiveSyntax	PureParserException: expected: 'INFINITY_DATE' found: '<EOF>' (database.pure:7:83)
+pure-fixture#cadb6626c392	missing-check	TestStoreSubstitutionValidator#testInValidDirectStoreSubstitution	PureCompilationException: Store Substitution Error in mapping [a::PersonFirmMapping1] as [a::PersonFirmDatabase5] does not exist in included mapping [a::PersonFirmMapping234] (mapping.pure:6:15)
+pure-fixture#7243a64ad045	missing-check	TestStoreSubstitutionValidator#testInValidDoubleStoreSubstitution	PureCompilationException: Store Substitution Error in mapping [a::PersonFirmMapping1] as [a::PersonFirmDatabase5] does not exist in included mapping [a::PersonFirmMapping234] (mapping.pure:6:15)
+pure-fixture#5ba0afa8cc1a	missing-check	TestStoreSubstitutionValidator#testInValidNestedStoreSubstitution	PureCompilationException: Store Substitution Error in mapping [a::PersonFirmMapping1] as [a::PersonFirmDatabase5] does not exist in included mapping [a::PersonFirmMapping234] (mapping.pure:6:15)
+pure-fixture#34549004b3b0	missing-check	TestSubClassMappingIsNotAutoGenerated#testSubClassMappingNotExplicitlyCreated	PureCompilationException: Unable to find source class mapping (id:test_MyPerson) for property 'firm' in Association mapping 'MyPerson_Firm'. Make sure that you have specified a valid Class mapping id as the source id and target id, using the syntax 'property[sourceId, targetId]: ...'. (test.pure:32:10)
+pure-fixture#e2c611915dcc	missing-check	TestTDSDSLCompilation#testDeclarationWithExplicitTypingAndMultiplicityError	PureCompilationException: Return type error in function 'test'; found: meta::pure::metamodel::relation::TDS<(value:Float, other:Number[1], name:String)>; expected: meta::pure::metamodel::relation::TDS<(value:Float[1], other:Number, name:String)> (file.pure:2:10)
+pure-fixture#2d328adaa162	missing-check	TestTDSDSLCompilation#testParsingError	PureCompilationException: Row 2 has too few columns (expected 4) (file.pure:5:9)
+pure-fixture#8cfdc80d870e	missing-check	TestTestFunction#testAfterPackageFunction	PureCompilationException: Error in function 'testFn': test functions may not have parameters (testFile.pure:1:32)
+pure-fixture#61a557cbc53c	missing-check	TestTestFunction#testBeforePackageFunction	PureCompilationException: Error in function 'testFn': test functions may not have parameters (testFile.pure:1:33)
+pure-fixture#3ce764b4a9c9	missing-check	TestTestFunction#testTestFunction	PureCompilationException: Error in function 'testFn': test functions may not have parameters (testFile.pure:1:24)
+pure-fixture#926a4b9fde33	missing-check	TestTestFunction#testToFixFunction	PureCompilationException: Error in function 'testFn': test functions may not have parameters (testFile.pure:1:25)
+pure-fixture#3839dfd269e9	turned-away	TestTreePathCompilation#testComplexPropertiesWithStereoTypesAndTaggedValues	compiles
+pure-fixture#64914e2e7893	turned-away	TestTreePathCompilation#testIncludedPropertiesHaveOwnerNode	compiles
+pure-fixture#127d06ef808a	turned-away	TestTreePathCompilation#testMultipleParameters	compiles
+pure-fixture#86d574187010	turned-away	TestTreePathCompilation#testMultipleParameters	compiles
+pure-fixture#97b36a5ef95d	turned-away	TestTreePathCompilation#testMultipleParameters	compiles
+pure-fixture#94f152fe5fea	turned-away	TestTreePathCompilation#testParameters	compiles
+pure-fixture#7053b156bb18	turned-away	TestTreePathCompilation#testSimplePropertiesWithStereotypesAndTaggedValues	compiles
+pure-fixture#d0bcb6fcb058	turned-away	TestTreePathCompilation#testSimplePropertiesWithStereotypesAndTaggedValues	compiles
+pure-fixture#f98432cc88e9	turned-away	TestTreePathCompilation#testSimplePropertiesWithStereotypesAndTaggedValues	compiles
+pure-fixture#97e60075f75b	turned-away	TestTreePathCompilation#testSimpleTreePath	compiles
+pure-fixture#528c3702a890	turned-away	TestTreePathCompilation#testSimpleTreePathWithDerivedLiteralProperties	compiles
+pure-fixture#a1718e594daf	turned-away	TestTreePathCompilation#testSimpleTreePathWithDerivedProperties	compiles
+pure-fixture#e1f820d47761	turned-away	TestTreePathCompilation#testTreePathIncludeAll	compiles
+pure-fixture#5d414df0fe4e	turned-away	TestTreePathCompilation#testTreePathWithSameTypeMultipleDefinitions	compiles
+pure-fixture#6deec09e25db	turned-away	TestTreePathCompilation#testTreePathWithSameTypeReferenced	compiles
+pure-fixture#bc92897d1a89	turned-away	TestTypeResolutionForIf#testIfWithGenerics	compiles
+pure-fixture#d60b69f82bf5	turned-away	TestTypeResolutionForIf#testIfWithGenerics2	compiles
+pure-fixture#c756e3dce8d9	missing-check	TestVariableScope#testImmutableFunctionVariable	PureCompilationException: 's' has already been defined! (fromString.pure:3:5)
+pure-fixture#04a3c2722e3f	missing-check	TestVariableScope#testImmutableLetVariable	PureCompilationException: 'a' has already been defined! (fromString.pure:4:5)
+pure-fixture#f73e1b48a47e	missing-check	TestXStoreMapping#testXStoreMappingNaturalPropertyError	PureCompilationException: Can't find the property 'ixd' in the class Firm (mapping.pure:34:36)
+pure-fixture#2351388a2fea	missing-check	TestXStoreMapping#testXStoreMappingTypeError	PureUnresolvedIdentifierException: Strixng has not been defined! (mapping.pure:27:15)
+pure-fixture#66313ef529d0	missing-check	TestXStoreMapping#testXStoreMappingTypeError	PureUnresolvedIdentifierException: Strixng has not been defined! (mapping.pure:38:35)

@@ -1156,7 +1156,9 @@ final class Typer {
                 com.legend.compiler.element.MilestoningStrategy targetStrat
                         = targetFqn == null ? null
                         : com.legend.compiler.element.Temporal.strategyOf(ctx, targetFqn);
-                boolean arityOk = af.parameters().size() - 1 == wantDates;
+                // neither upstream generates the range of a bitemporal class
+                boolean arityOk = af.parameters().size() - 1 == wantDates
+                        && !(wantDates == 2 && targetStrat == com.legend.compiler.element.MilestoningStrategy.BITEMPORAL);
                 if (targetStrat == com.legend.compiler.element
                         .MilestoningStrategy.BITEMPORAL && !sweep) {
                     // product(processingDate, businessDate) — or the 1-date

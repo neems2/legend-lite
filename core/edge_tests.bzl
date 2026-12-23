@@ -106,6 +106,9 @@ EDGE_TEST_SRCS = [
     "src/test/java/com/legend/edge/EngineSpansTest.java",
     # legend-pure's text of a relation in Java, each rule at the pinned sources' examples (stage B's B2b S1, 2026-11-24)
     "src/test/java/com/legend/edge/PureRelationTextTest.java",
+    "src/test/java/com/legend/edge/RootPackageTest.java",
+    # legend-pure's rules of a milestoned class, on its edition and lite's, which the edge installs (2026-12-22)
+    "src/test/java/com/legend/edge/MilestoningRulesTest.java",
     # a program's final toString/toCSV of a relation lifted at the doors (stage B's B2b S2, 2026-11-24)
     "src/test/java/com/legend/edge/PrintedRelationsTest.java",
     # a test's walk over legend-engine's result JSON, its closed list pinned (step 8's part B, B8a, 2026-11-30)

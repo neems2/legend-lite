@@ -171,6 +171,11 @@ WATCHED = {
     # register row and is counted apart)
     "parser-equivalence/src/test/java/com/legend/equivalence/CompileParityTest.java": [
         "MISSING_CHECKS", "TURNED_AWAY", "CRASHES", "RULED"],
+    # legend-pure compile parity's four counts (2026-12-21, the PURE edition's measure: legend-pure's own compile tests
+    # asked of lite's legend-pure edition): a pin raised admits a new difference from legend-pure's compiler, and RULED
+    # raised a new ruled one
+    "parser-equivalence/src/test/java/com/legend/equivalence/PureCompileParityTest.java": [
+        "MISSING_CHECKS", "TURNED_AWAY", "CRASHES", "RULED"],
 }
 
 # THE GROW-ONLY PINS (the review of C.13-CI, S5, 2026-11-18): vocabularies EdgeSeparationTest.found() flags by

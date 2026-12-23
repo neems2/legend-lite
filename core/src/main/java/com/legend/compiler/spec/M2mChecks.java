@@ -31,30 +31,27 @@ final class M2mChecks {
      *  its own ({@link SpecCompiler#program}: one the check sets aside hides no other), over the sets the compile
      *  check did not type cleanly ({@code typedWithoutRefusal}: of a function's path, whether it typed it with
      *  nothing refused; a set it typed was checked there, each value as the type-checker typed it, one pass:
-     *  {@link #handedOn}). {@code engineOnlyToo}: whether this edition holds the cases legend-pure compiles, and with
-     *  them legend-engine's rule of a milestoned association end ({@code ends}, the compile check's). */
-    static void check(MappingExpansion record, SpecCompiler specs, boolean engineOnlyToo, MilestonedEndChecks ends,
+     *  {@link #handedOn}). {@code engineOnlyToo}: whether this edition holds the cases legend-pure compiles.
+     *  {@code dates}: the compile check's rules of a milestoned class's dates. */
+    static void check(MappingExpansion record, SpecCompiler specs, boolean engineOnlyToo, MilestoningChecks dates,
             java.util.function.Predicate<String> typedWithoutRefusal) {
         for (MappingExpansion.PropertyTyping typing : record.propertyTypings(typedWithoutRefusal)) {
             if (typing.engineOnly() && !engineOnlyToo) {
                 continue;
             }
             // each property's expression a program of its own (SpecCompiler.program)
-            specs.program(() -> property(record, typing, specs, engineOnlyToo, ends));
+            specs.program(() -> property(record, typing, specs, engineOnlyToo, dates));
         }
     }
 
     /** The rule over one of {@code record}'s property mappings, its expression typed as a program of its own. */
     private static void property(MappingExpansion record, MappingExpansion.PropertyTyping typing, SpecCompiler specs,
-            boolean engineOnlyToo, MilestonedEndChecks ends) {
+            boolean engineOnlyToo, MilestoningChecks dates) {
         ExprType typed;
         try {
             List<com.legend.compiler.spec.typed.TypedSpec> body = specs.typeQueryBody(typing.program());
             typed = body.get(body.size() - 1).info();
-            if (engineOnlyToo) {
-                // legend-engine's refusal of a milestoned association end read with no date
-                ends.check(body);
-            }
+            dates.check(List.of(typing.program()), body);
         } catch (LegendCompileException e) {
             throw ModelException.attributed(e, record.mappingFqn());
         }

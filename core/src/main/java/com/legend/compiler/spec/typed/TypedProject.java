@@ -60,7 +60,7 @@ public record TypedProject(TypedSpec source, List<TypedFuncCol> columns,
         java.util.List<TypedFuncCol> cs = new java.util.ArrayList<>(columns.size());
         for (int i = 0; i < columns.size(); i++) {
             TypedFuncCol c = columns.get(i);
-            cs.add(new TypedFuncCol(c.name(), (TypedLambda) kids.get(1 + i), c.documentation()));
+            cs.add(new TypedFuncCol(c.name(), (TypedLambda) kids.get(1 + i), c.documentation(), c.argument()));
         }
         return new TypedProject(kids.get(0), cs, info);
     }

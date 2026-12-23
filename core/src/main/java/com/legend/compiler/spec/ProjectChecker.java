@@ -58,22 +58,25 @@ final class ProjectChecker {
             }
         }
         java.util.Map<String, String> docs = new java.util.LinkedHashMap<>();
-        AppliedFunction modern = normalizeLegacyForms(af, docs,
+        java.util.Set<String> arguments = new java.util.HashSet<>();
+        AppliedFunction modern = normalizeLegacyForms(af, docs, arguments,
                 com.legend.compiler.spec.edition.EditionRules.legacyProjectColumns(t.edition()));
         // a legacy form (col(fn, 'name'), lambdas and their names) is upstream's project to a TabularDataSet
-        return modern == af ? projected(t, modern, docs, env)
-                : LegacyTdsColumns.typed(t, af, 1, () -> projected(t, modern, docs, env));
+        return modern == af ? projected(t, modern, docs, arguments, env)
+                : LegacyTdsColumns.typed(t, af, 1, () -> projected(t, modern, docs, arguments, env));
     }
 
-    private static TypedSpec projected(Typer t, AppliedFunction modern, java.util.Map<String, String> docs, Env env) {
+    /** {@code docs}, {@code arguments}: what the typed columns keep of a legacy form, by the column's name -- a
+     *  {@code col()}'s documentation, and which lambdas are the call's own arguments ({@link TypedFuncCol#argument}). */
+    private static TypedSpec projected(Typer t, AppliedFunction modern, java.util.Map<String, String> docs,
+            java.util.Set<String> arguments, Env env) {
         Application a = t.checkGeneric(withMappedColumns(modern), env);
         List<TypedFuncCol> cols = Args.funcCols(a.args().get(1));
-        if (!docs.isEmpty()) {
+        if (!docs.isEmpty() || !arguments.isEmpty()) {
             // col()'s documentation rides the typed column (the
             // .columns.documentation static fold reads it back)
-            cols = cols.stream().map(fc -> docs.containsKey(fc.name())
-                    ? new TypedFuncCol(fc.name(), fc.fn(), docs.get(fc.name()))
-                    : fc).toList();
+            cols = cols.stream().map(fc -> new TypedFuncCol(fc.name(), fc.fn(), docs.get(fc.name()),
+                    arguments.contains(fc.name()))).toList();
         }
         return new TypedProject(a.args().get(0), cols, clampTdsCells(a.out()));
     }
@@ -156,7 +159,7 @@ final class ProjectChecker {
     }
 
     private static AppliedFunction normalizeLegacyForms(AppliedFunction af,
-            java.util.Map<String, String> docsOut,
+            java.util.Map<String, String> docsOut, java.util.Set<String> argumentsOut,
             com.legend.compiler.spec.edition.EditionRules.LegacyProjectColumns pairing) {
         List<ValueSpecification> ps = af.parameters();
         if (ps.size() == 3) {
@@ -164,6 +167,11 @@ final class ProjectChecker {
                     : new PureCollection(List.of(ps.get(1)));
             ValueSpecification names = ps.get(2) instanceof PureCollection ? ps.get(2)
                     : new PureCollection(List.of(ps.get(2)));
+            ((PureCollection) names).values().forEach(n -> {
+                if (n instanceof CString name) {
+                    argumentsOut.add(name.value());
+                }
+            });
             return legacyToModern(af.withParameters(List.of(ps.get(0), lambdas, names)), pairing);
         }
         if (ps.size() == 2 && (ps.get(1) instanceof LambdaFunction
@@ -171,7 +179,7 @@ final class ProjectChecker {
                 || isLegacyColumnCall(ps.get(1)))) {
             // scalar legacy column: project(col(fn,'name')) — wrap and recurse
             return normalizeLegacyForms(af.withParameters(List.of(ps.get(0), new PureCollection(List.of(ps.get(1))))),
-                    docsOut, pairing);
+                    docsOut, argumentsOut, pairing);
         }
         if (ps.size() == 2 && ps.get(1) instanceof PureCollection lambdas) {
             List<ValueSpecification> exprs = new ArrayList<>(lambdas.values().size());
@@ -183,6 +191,7 @@ final class ProjectChecker {
                         && pl.alias() != null) {
                     exprs.add(pl);
                     names.add(new CString(pl.alias()));
+                    argumentsOut.add(pl.alias());
                     continue;
                 }
                 // legacy TDS col(fn, 'name') inside the project collection;
@@ -214,7 +223,9 @@ final class ProjectChecker {
                     }
                 }
                 exprs.add(v);
-                names.add(new CString(derivedColumnName(v)));
+                String derived = derivedColumnName(v);
+                names.add(new CString(derived));
+                argumentsOut.add(derived);
             }
             return legacyToModern(af.withParameters(List.of(ps.get(0), new PureCollection(exprs),
                     new PureCollection(names))), pairing);

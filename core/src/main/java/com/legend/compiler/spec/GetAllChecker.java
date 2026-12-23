@@ -24,11 +24,22 @@ final class GetAllChecker {
 
     static TypedSpec check(Typer t, AppliedFunction af, Env env) {
         Application a = t.checkGeneric(resolveClassRef(af, env), env);
-        if (a.args().isEmpty() || !(a.args().get(0) instanceof TypedPackageableRef ref)) {
-            throw new TypeInferenceException("getAll expects a class reference");
-        }
-        return new TypedGetAll(ref.fullPath(),
+        return new TypedGetAll(classOf(af, a).fullPath(),
                 a.args().subList(1, a.args().size()), false, false, a.out(), null);
+    }
+
+    /** The class {@code af}, typed as {@code a}, is the extent of. One given as a value ({@code $class->getAll()} over
+     *  a function's parameter) is a valid call lite cannot run: no compile error, refused by the query that reaches
+     *  it. */
+    private static TypedPackageableRef classOf(AppliedFunction af, Application a) {
+        if (!a.args().isEmpty() && a.args().get(0) instanceof TypedPackageableRef ref) {
+            return ref;
+        }
+        if (!a.args().isEmpty() && a.args().get(0) instanceof com.legend.compiler.spec.typed.TypedVariable) {
+            throw new com.legend.error.NotImplementedException(af.function() + " of a class given as a value is not"
+                    + " supported yet: name the class");
+        }
+        throw new TypeInferenceException(af.function() + " expects a class reference");
     }
 
     /** bind-once (family D): {@code let class = Person; getAll($class)} —
@@ -57,10 +68,7 @@ final class GetAllChecker {
      * dates ride in the milestoning slot. */
     static TypedSpec checkVersions(Typer t, AppliedFunction af, Env env) {
         Application a = t.checkGeneric(resolveClassRef(af, env), env);
-        if (a.args().isEmpty() || !(a.args().get(0) instanceof TypedPackageableRef ref)) {
-            throw new TypeInferenceException(af.function() + " expects a class reference");
-        }
-        return new TypedGetAll(ref.fullPath(),
+        return new TypedGetAll(classOf(af, a).fullPath(),
                 a.args().subList(1, a.args().size()), true, false, a.out(), null);
     }
 
@@ -72,11 +80,7 @@ final class GetAllChecker {
      * testGetAllForEachDate.pure:85). */
     static TypedSpec checkForEachDate(Typer t, AppliedFunction af, Env env) {
         Application a = t.checkGeneric(resolveClassRef(af, env), env);
-        if (a.args().isEmpty() || !(a.args().get(0) instanceof TypedPackageableRef ref)) {
-            throw new TypeInferenceException(
-                    "getAllForEachDate expects a class reference");
-        }
-        return new TypedGetAll(ref.fullPath(),
+        return new TypedGetAll(classOf(af, a).fullPath(),
                 a.args().subList(1, a.args().size()), false, true, a.out(), null);
     }
 }

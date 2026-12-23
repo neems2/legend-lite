@@ -140,6 +140,16 @@ public final class BareNames {
         return made;
     }
 
+    /** Whether {@code fqn} names a function of the platform's whose every declaration takes more than {@code arity}
+     *  arguments: a call of so few is none of its (a form's older spellings take more than it declares, never fewer). */
+    static boolean platformsTakesMore(String fqn, int arity) {
+        List<NativeFunctionDefinition> natives = Pure.nativeFunctionsAt(fqn);
+        java.util.Set<Integer> prelude = PreludeArities.AT.getOrDefault(fqn, java.util.Set.of());
+        return (!natives.isEmpty() || !prelude.isEmpty())
+                && natives.stream().allMatch(nf -> nf.parameters().size() > arity)
+                && prelude.stream().allMatch(declared -> declared > arity);
+    }
+
     /** The prelude's functions by FQN, each with the arities it declares (built once, on first use). */
     private static final class PreludeArities {
         static final Map<String, java.util.Set<Integer>> AT = build();

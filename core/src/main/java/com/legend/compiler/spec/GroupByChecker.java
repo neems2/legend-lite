@@ -58,7 +58,7 @@ final class GroupByChecker {
             AppliedFunction legacy = af;
             return LegacyTdsColumns.typed(t, legacy, 1, () -> check(t, tdsLegacyToModern(legacy), env));
         }
-        if (af.parameters().size() == 2 && af.parameters().get(1) instanceof LambdaFunction) {
+        if (af.parameters().size() == 2) {
             // the COLLECTION groupBy (legend-pure collection/map/groupBy.pure:
             // groupBy<X,K>(X[*], {X[1]->K[1]}):Map<K,List<X>>) — a plain
             // native call against its verbatim signature; over a spelled

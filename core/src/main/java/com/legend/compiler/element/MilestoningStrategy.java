@@ -35,6 +35,25 @@ public enum MilestoningStrategy {
         };
     }
 
+    /** The stereotype that writes this strategy, as upstream prints it ({@link #ofStereotypeOrNull}'s inverse). */
+    public String stereotype() {
+        return switch (this) {
+            case BUSINESS -> "businesstemporal";
+            case PROCESSING -> "processingtemporal";
+            case BITEMPORAL -> "bitemporal";
+        };
+    }
+
+    /** The dates an extent or a read of a class of this strategy takes, by the names of the class's generated
+     *  properties, in the order Pure takes them (the processing date first). */
+    public java.util.List<String> dates() {
+        return switch (this) {
+            case BUSINESS -> java.util.List.of("businessDate");
+            case PROCESSING -> java.util.List.of("processingDate");
+            case BITEMPORAL -> java.util.List.of("processingDate", "businessDate");
+        };
+    }
+
     /** Whether this strategy carries the given temporal axis. */
     public boolean has(Dimension d) {
         return switch (this) {

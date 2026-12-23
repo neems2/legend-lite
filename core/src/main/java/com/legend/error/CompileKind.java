@@ -494,6 +494,61 @@ public enum CompileKind implements ErrorCode {
      *  businessDate whatever the class's stereotype). */
     MILESTONED_END_NO_DATE("The property '%1$s' is milestoned with stereotypes: [ businesstemporal ] and requires date"
             + " parameters: [ businessDate ]", Raised.COMPILING),
+    /** A class with several temporal stereotypes, its topmost superclasses' together: the class, the stereotypes in
+     *  name order (this kind and the ones after it to {@link #LATEST_DATE_MISPLACED}: legend-pure's own, at the pin,
+     *  its MilestoningClassValidator, GetAllValidator, GetAllVersionsValidator, GetAllVersionsInRangeValidator,
+     *  FunctionExpressionProcessor, MilestoningFunctionExpressionValidator, PathProcessor and
+     *  RootGraphFetchTreeProcessor; legend-engine compiles each). */
+    TEMPORAL_STEREOTYPES_SEVERAL("A Type may only have one Temporal Stereotype, '%1$s' has [%2$s]", Raised.COMPILING),
+    /** A temporal class declaring a property of a name its strategy generates: the class, the names generated, the
+     *  properties, each in name order. */
+    TEMPORAL_PROPERTIES_RESERVED("Type: %1$s has temporal specification: [%2$s] properties: [%3$s] are reserved and"
+            + " should not be explicit in the Model", Raised.COMPILING),
+    /** A class with no temporal stereotype under a temporal topmost superclass: the superclasses ("supertype X has"),
+     *  their stereotype. */
+    TEMPORAL_STEREOTYPE_MISSING("Temporal stereotypes must be applied at all levels in a temporal class hierarchy, top"
+            + " most %1$s milestoning stereotype: '%2$s'", Raised.COMPILING),
+    /** A class whose temporal stereotype is not its topmost superclass's: the class, its stereotype, the superclasses
+     *  ("supertype X has"), their stereotype. */
+    TEMPORAL_STEREOTYPES_DIFFER("All temporal stereotypes in a hierarchy must be the same, class %1$s is %2$s, top most"
+            + " %3$s milestoning stereotype: '%4$s'", Raised.COMPILING),
+    /** A temporal class under topmost superclasses that are not: the class, its stereotype, the superclasses
+     *  ("supertype X is"). */
+    TEMPORAL_SUPERTYPE_NOT_TEMPORAL("All temporal stereotypes in a hierarchy must be the same, class %1$s is %2$s, top"
+            + " most %3$s not temporal", Raised.COMPILING),
+    /** {@code all()} of a temporal class given another number of dates than its strategy takes: the class's name, its
+     *  stereotype, the dates' names. */
+    TEMPORAL_ALL_DATES("The type %1$s is  [%2$s], [%3$s] should be supplied as a parameter to all()", Raised.COMPILING),
+    /** {@code all()} of a class that is not temporal given a date: the class's name. */
+    NOT_TEMPORAL_ALL_DATES("The type %1$s is not Temporal, Dates should not be supplied to all()", Raised.COMPILING),
+    /** {@code allVersions()} of a class that is not temporal: the class's name. */
+    ALL_VERSIONS_NOT_TEMPORAL("The function 'getAllVersions' may only be used with temporal types: processingtemporal &"
+            + " businesstemporal, the type %1$s is  not temporal", Raised.COMPILING),
+    /** {@code allVersionsInRange()} of a class of no single date. */
+    ALL_VERSIONS_IN_RANGE_TYPE(".allVersionsInRange() is applicable only for businessTemporal and processingTemporal"
+            + " types", Raised.COMPILING),
+    /** {@code %latest} given to {@code allVersionsInRange()}. */
+    ALL_VERSIONS_IN_RANGE_LATEST("%%latest not a valid parameter for .allVersionsInRange()", Raised.COMPILING),
+    /** A milestoned property read with fewer dates than its class takes, of a class that gives it none (one of
+     *  another strategy, or of none): the property, its class's stereotype, the dates' names. */
+    MILESTONED_PROPERTY_DATES("The property '%1$s' is milestoned with stereotypes: [ %2$s ] and requires date"
+            + " parameters: [ %3$s ]", Raised.COMPILING),
+    /** A milestoned property read with no date where none reaches it: the property, the dates' names. */
+    MILESTONED_PROPERTY_NO_CONTEXT("No-Arg milestoned property: '%1$s' must be either called in a milestoning context or"
+            + " supplied with [%2$s] parameters", Raised.COMPILING),
+    /** A graph-fetch tree's milestoned property without all its dates: the property, the dates' names. */
+    MILESTONED_TREE_DATES("No-Arg milestoned property: '%1$s' is not supported yet in graph fetch flow! It needs to be"
+            + " supplied with [%2$s] parameters", Raised.COMPILING),
+    /** A graph-fetch tree's property given arguments it does not take: the property, their types. */
+    TREE_PROPERTY_ARGUMENTS("The system can't find a match for the property / qualified property: %1$s(%2$s)",
+            Raised.COMPILING),
+    /** A path's milestoned property given another number of dates than its class takes: the property, the number. */
+    PATH_PROPERTY_ARGUMENTS("Error finding match for function '%1$s'. Incorrect number of parameters, function expects"
+            + " %2$s parameters", Raised.COMPILING),
+    /** {@code %latest} given to the range of versions of a milestoned property. */
+    PROPERTY_VERSIONS_IN_RANGE_LATEST("%%latest not a valid parameter for AllVersionsInRange()", Raised.COMPILING),
+    /** {@code %latest} written anywhere but as a date of {@code all()} or of a milestoned property. */
+    LATEST_DATE_MISPLACED("%%latest may only be used as an argument to milestoned properties", Raised.COMPILING),
     /** A data element that writes both embedded data and data resolvers (legend-engine's DataElementCompilerExtension,
      *  its first pass; legend-pure has no data element, so every edition holds the data rules). */
     DATA_BOTH("Data element cannot have both embedded data and data resolvers", Raised.COMPILING),
