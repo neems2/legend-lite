@@ -50,7 +50,7 @@ class ResolveFilterDemandTest {
             Mapping m::M (
               *m::Person: Relational { ~filter [s::DB] ActiveFirms
                 ~mainTable [s::DB] TP
-                name: TP.NAME }
+                name: [s::DB]TP.NAME }
               *m::Org: Relational {
                 ~filter [s::DB] @OrgOther | [s::DB] OtherFilter
                 name: [s::DB] ORG.NAME,

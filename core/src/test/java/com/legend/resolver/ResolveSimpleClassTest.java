@@ -55,12 +55,12 @@ class ResolveSimpleClassTest {
             Mapping m::M (
               m::Status: EnumerationMapping StatusM { ACTIVE: 'A', INACTIVE: 'I' }
               *m::Person: Relational { ~filter [s::DB] ActiveF ~mainTable [s::DB] T
-                name: T.NAME, age: T.AGE, nick: toUpper(T.NAME) }
+                name: [s::DB]T.NAME, age: [s::DB]T.AGE, nick: toUpper([s::DB]T.NAME) }
               *m::Coded: Relational { ~mainTable [s::DB] C
-                code: EnumerationMapping StatusM: C.CODE, label: C.LABEL }
+                code: EnumerationMapping StatusM: [s::DB]C.CODE, label: [s::DB]C.LABEL }
               *m::Emp: Relational { ~mainTable [s::DB] P
-                name: P.NAME, firmName: @PF | F.LEGAL,
-                orgName: @PF > @FO | O.ONAME }
+                name: [s::DB]P.NAME, firmName: [s::DB]@PF | F.LEGAL,
+                orgName: [s::DB]@PF > @FO | O.ONAME }
             )
             ###Connection
             RelationalDatabaseConnection s::DBDuckDB { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
@@ -206,7 +206,7 @@ class ResolveSimpleClassTest {
     @Test
     @DisplayName("7: unmapped property is loud, naming property, class, mapping")
     void unmappedPropertyLoud() {
-        String model = MODEL.replace("age: T.AGE, ", "");
+        String model = MODEL.replace("age: [s::DB]T.AGE, ", "");
         var ctx = Compiler.compileModel(model);
         SpecCompiler specs = new SpecCompiler(ctx);
         var body = specs.typeQueryBody(NameResolver.resolveQuery(com.legend.testing.Own.spec(

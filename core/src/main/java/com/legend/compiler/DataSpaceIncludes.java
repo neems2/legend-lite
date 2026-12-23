@@ -106,8 +106,7 @@ public final class DataSpaceIncludes {
                 }
             }
             out.add(switch (el) {
-                case LegacyMappingDefinition md -> new LegacyMappingDefinition(md.qualifiedName(), resolved,
-                        md.classMappings(), md.associationMappings(), md.enumerationMappings(), md.writtenSets());
+                case LegacyMappingDefinition md -> md.withIncludes(resolved);
                 case CleanSheetMappingDefinition md -> new CleanSheetMappingDefinition(md.qualifiedName(), resolved,
                         md.classBindings(), md.associationBindings(), md.enumerationMappings());
                 default -> throw new IllegalStateException("only a mapping includes: " + el.qualifiedName());

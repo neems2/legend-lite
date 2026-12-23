@@ -41,8 +41,8 @@ class MappedInClosureTest {
     private static final String IMPLYING = """
             ###Mapping
             Mapping w::Implying (
-              *w::Owner : Relational { ~mainTable [w::DB] OWNER name: OWNER.NAME }
-              *w::Car[car] : Relational { ~mainTable [w::DB] CAR plate: CAR.PLATE }
+              *w::Owner : Relational { ~mainTable [w::DB] OWNER name: [w::DB]OWNER.NAME }
+              *w::Car[car] : Relational { ~mainTable [w::DB] CAR plate: [w::DB]CAR.PLATE }
               w::OwnerVehicle : Relational { AssociationMapping (
                 vehicles[w_Owner, car]: [w::DB] @OwnerCar,
                 owner[car, w_Owner]: [w::DB] @OwnerCar ) }
@@ -51,7 +51,7 @@ class MappedInClosureTest {
     private static final String UNRELATED = """
             ###Mapping
             Mapping w::Unrelated (
-              *w::Garage : Relational { ~mainTable [w::DB] GARAGE name: GARAGE.NAME }
+              *w::Garage : Relational { ~mainTable [w::DB] GARAGE name: [w::DB]GARAGE.NAME }
             )
             """;
     private static final String INCLUDER = """

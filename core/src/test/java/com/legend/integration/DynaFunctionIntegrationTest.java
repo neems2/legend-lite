@@ -812,7 +812,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
                     import model::*;
                     import store::*;
                     Mapping model::M ( E: Relational { ~mainTable [store::DB] EMP
-                        label: concat([store::DB] EMP.NAME, ' - ', @EmpDept | [store::DB] DEPT.DEPT_NAME)
+                        label: concat([store::DB] EMP.NAME, ' - ', [store::DB]@EmpDept | [store::DB] DEPT.DEPT_NAME)
                     } )
                     """, "store::DB", "model::M");
             var result = exec(model, "model::E.all()->project([x|$x.label], ['label'])");
@@ -849,7 +849,7 @@ class DynaFunctionIntegrationTest extends AbstractDatabaseTest {
                     import store::*;
                     Mapping model::M ( E: Relational { ~mainTable [store::DB] EMP
                         name: [store::DB] EMP.NAME,
-                        deptCode: substring(@EmpDept | [store::DB] DEPT.DEPT_NAME, 1, 3)
+                        deptCode: substring([store::DB]@EmpDept | [store::DB] DEPT.DEPT_NAME, 1, 3)
                     } )
                     """, "store::DB", "model::M");
             var result = exec(model,

@@ -43,8 +43,8 @@ class NavPrefixCollisionTemporalTest {
                 ###Mapping
                 Mapping c::M (
                   *c::Order : Relational { ~mainTable [c::DB] OrderT
-                    id: OrderT.ID, product: [c::DB]@OP }
-                  *c::Product : Relational { ~mainTable [c::DB] ProdT name: ProdT.name }
+                    id: [c::DB]OrderT.ID, product: [c::DB]@OP }
+                  *c::Product : Relational { ~mainTable [c::DB] ProdT name: [c::DB]ProdT.name }
                 )
                 ###Connection
                 RelationalDatabaseConnection c::Conn { type: DuckDB; specification: DuckDB { }; auth: Test; }

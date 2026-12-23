@@ -34,6 +34,11 @@ import java.util.Optional;
  */
 public record IngestDefinition(String qualifiedName, Protocol.PIngest ingest) implements PackageableElement {
 
+    @Override
+    public boolean isStore() {
+        return true;
+    }
+
     /** Where a dataset made by a read of another table finds that table: the store's tables through its includes. */
     @FunctionalInterface
     public interface TableLookup {

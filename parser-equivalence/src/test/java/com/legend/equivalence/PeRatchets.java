@@ -202,6 +202,13 @@ public final class PeRatchets {
                     + " its tables);"
                     + " src/test/java/com/legend/planner/DuckDbIngestPlansTest.java 1 -> 2 (its stores with a"
                     + " deployment and an access point, read where the ingest landed)",
+            "own_corpus.rejected:src/test/java/com/legend/normalizer/BothUpstreamsRulesByEditionTest.java 0 -> 3, a new"
+                    + " test file (2026-12-22, the rules legend-pure and legend-engine both hold): three pieces of the"
+                    + " models it builds, no model by itself, which the reference parser cannot read; its other pieces"
+                    + " match (36)",
+            "own_corpus.rejected:src/test/java/com/legend/normalizer/PureOnlyRulesByEditionTest.java 0 -> 1, a new"
+                    + " test file (2026-12-22, the rules legend-pure's compiler alone holds of an expression): one piece"
+                    + " of the models it builds, no model by itself; its other pieces match (20)",
             "own_corpus.rejected:src/test/java/com/legend/integration/PricingTablesTest.java 0 -> 1 (2026-12-22, PR #436, a"
                     + " new test file): its connection and runtime, whose database type and seeded rows are %s the test"
                     + " fills per database, which the reference parser cannot read, as TsDocumentsTest's; the model it"

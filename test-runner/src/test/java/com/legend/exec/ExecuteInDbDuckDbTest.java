@@ -247,7 +247,7 @@ class ExecuteInDbDuckDbTest {
                 Database t9::DB ( Table PT (NAME VARCHAR(20)) )
                 ###Mapping
                 Mapping t9::M (
-                  *t9::P: Relational { ~mainTable [t9::DB] PT name: PT.NAME }
+                  *t9::P: Relational { ~mainTable [t9::DB] PT name: [t9::DB]PT.NAME }
                 )
                 ###Connection
                 RelationalDatabaseConnection t9::DBDuckDB { store: t9::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }

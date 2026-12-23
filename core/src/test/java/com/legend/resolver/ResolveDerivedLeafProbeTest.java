@@ -48,10 +48,10 @@ class ResolveDerivedLeafProbeTest {
             ###Mapping
             Mapping q::M (
               *q::Product : Relational { ~mainTable [q::DB] ProductTable
-                name: ProductTable.name,
+                name: [q::DB]ProductTable.name,
                 classification: [q::DB] @ProdClass }
               *q::Classification : Relational { ~mainTable [q::DB] ClassificationTable
-                type: ClassificationTable.type }
+                type: [q::DB]ClassificationTable.type }
             )
             ###Connection
             RelationalDatabaseConnection q::DBDuckDB { store: q::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }

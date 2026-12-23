@@ -27,7 +27,7 @@ class PlanHandleEditionTest {
             ###Relational
             Database x::DB ( Table T (ID INTEGER PRIMARY KEY, NAME VARCHAR(10)) )
             ###Mapping
-            Mapping x::M ( x::P: Relational { ~mainTable [x::DB] T name: T.NAME } )
+            Mapping x::M ( x::P: Relational { ~mainTable [x::DB] T name: [x::DB]T.NAME } )
             ###Connection
             RelationalDatabaseConnection x::C { store: x::DB; type: H2; specification: LocalH2 { }; auth: DefaultH2; }
             ###Runtime

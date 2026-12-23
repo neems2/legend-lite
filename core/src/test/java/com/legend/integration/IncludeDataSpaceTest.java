@@ -206,6 +206,28 @@ class IncludeDataSpaceTest {
                 "mappingProvider: probe::Person."), "probe::ViaProduct"), "Can't find data product 'probe::Person'");
     }
 
+    @Test
+    void aMappingThatIncludesADataSpaceKeepsItsTests() {
+        // the model's rules of a mapping's tests hold whatever the mapping includes
+        refused(model("""
+                ###Mapping
+                Mapping probe::ViaProduct
+                (
+                  include dataspace probe::PersonSpace
+
+                  MappingTests
+                  [
+                    one
+                    (
+                      query: |probe::Person.all()->project([p|$p.name], ['name']);
+                      data: [ <Object, JSON, probe::Nope, '{}'> ];
+                      assert: '[]';
+                    )
+                  ]
+                )
+                """, "probe::ViaProduct"), "Can't find class 'probe::Nope'");
+    }
+
     /** {@code model} refused by a strict compile, naming the mapping that includes the data space. */
     private static void refused(String model, String expected) {
         com.legend.error.ModelException e = assertThrows(com.legend.error.ModelException.class,

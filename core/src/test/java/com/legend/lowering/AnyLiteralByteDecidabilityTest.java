@@ -34,7 +34,7 @@ class AnyLiteralByteDecidabilityTest {
             ###Relational
             Database s::DB ( Table P (ID INTEGER) )
             ###Mapping
-            Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] P id: P.ID } )
+            Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] P id: [s::DB]P.ID } )
             ###Connection
             RelationalDatabaseConnection s::DBDuckDB { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
             ###Runtime

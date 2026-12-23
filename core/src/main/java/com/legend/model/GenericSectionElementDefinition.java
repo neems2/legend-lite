@@ -21,7 +21,14 @@ public record GenericSectionElementDefinition(
         String kind,
         String qualifiedName,
         Map<String, String> fields,
-        @com.legend.base.Nullable String bodySource) implements PackageableElement {
+        @com.legend.base.Nullable String bodySource,
+        boolean isStore) implements PackageableElement {
+
+    /** An element that is no store. */
+    public GenericSectionElementDefinition(String section, String kind, String qualifiedName,
+            Map<String, String> fields, @com.legend.base.Nullable String bodySource) {
+        this(section, kind, qualifiedName, fields, bodySource, false);
+    }
 
     public GenericSectionElementDefinition {
         Objects.requireNonNull(section, "Section cannot be null");

@@ -3103,7 +3103,7 @@ public final class SpecParser implements TokenStreamCursor {
                 pieces.add(new com.legend.protocol.spec.PathLiteral.Segment(
                         datedName, cursor, cursor + lead + seg.length() - 1,
                         wireArgs, unsupported));
-                body = new AppliedFunction(datedName, args);
+                body = new AppliedFunction(datedName, args, List.of(), null, true);
                 continue;
             }
             if (!isWord(seg)) {

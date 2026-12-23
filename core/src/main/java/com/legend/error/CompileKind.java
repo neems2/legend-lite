@@ -14,8 +14,9 @@ public enum CompileKind implements ErrorCode {
     MISSING("Can't find %1$s '%2$s'", Raised.COMPILING),
     /** A profile the text names that the model does not have. */
     MISSING_PROFILE("Can't find the profile '%1$s'", Raised.COMPILING),
-    /** A stereotype or a tag a profile does not define: the member's noun, its name, the profile. */
-    MISSING_PROFILE_MEMBER("Can't find %1$s '%2$s' in profile '%3$s'", Raised.COMPILING),
+    /** A stereotype or a tag a profile does not define, a value an enumeration does not: the member's noun, its name,
+     *  its owner's noun, its owner. */
+    MISSING_MEMBER("Can't find %1$s '%2$s' in %3$s '%4$s'", Raised.COMPILING),
     /** A class mapping a union names that its mapping does not have: the set id, the mapping. */
     MISSING_CLASS_MAPPING("Can't find class mapping '%1$s' in mapping '%2$s'", Raised.COMPILING),
     /** A class mapping whose properties read several tables and names none as its main one: the class's name, the
@@ -262,6 +263,15 @@ public enum CompileKind implements ErrorCode {
      *  store's name (legend-engine's HelperRuntimeBuilder at the pin; legend-pure has no runtime grammar). */
     RUNTIME_STORE_CONNECTIONS("Found %1$s connections against store [%2$s] under a single runtime.",
             Raised.COMPILING),
+    /** An element of a package's name: the element's name, the package it is in (legend-pure's grammar walker). */
+    PACKAGE_NAME_TAKEN("The element '%1$s' already exists in the package '%2$s'", Raised.COMPILING),
+    /** A database that includes itself, through any number of others: the database, the path back to it (legend-pure's
+     *  StoreValidator). */
+    STORE_INCLUDE_CIRCULAR("Circular include in %1$s: %2$s", Raised.COMPILING),
+    /** Two elements of a kind and a name in one database or schema: the kind, the name, the scope (legend-pure's
+     *  DatabaseProcessor.checkForDuplicatesByName). */
+    STORE_NAME_REPEATED("More than one %1$s found with the name '%2$s': %1$s names must be unique within a %3$s",
+            Raised.COMPILING),
     /** A reference to a relation (a table, a view, a tabular function) of a schema that the database and the
      *  databases it includes declare more than once, each schema block counted: the relation, the count, the schema,
      *  the database referenced (legend-engine's HelperRelationalBuilder.findRelation at the pin, its own rule:
@@ -293,6 +303,14 @@ public enum CompileKind implements ErrorCode {
      *  not hold (it compiles an element of the root package), so a rule of legend-engine's edition and lite's
      *  ({@code compiler.element.EngineRules}). */
     ELEMENT_PACKAGE_REQUIRED("Element package is required", Raised.COMPILING),
+    /** A class mapping by an operation whose function is none of {@code protocol.MappingOperation}'s: the class
+     *  mapping's id, the mapping. legend-engine's protocol then has no operation, and its compiler fails on that;
+     *  legend-pure compiles any function of the model's own there, so a rule of legend-engine's edition and lite's. */
+    UNKNOWN_MAPPING_OPERATION("Unknown operation of class mapping '%1$s' in mapping '%2$s'", Raised.COMPILING),
+    /** A column or a join of a mapping's line with no database: legend-pure's RelationalGraphBuilder ("The system can't
+     *  figure out which database to use."), legend-engine's HelperRelationalBuilder.resolveDatabase, each when the
+     *  mapping compiles. */
+    UNNAMED_DATABASE("a %1$s requires a database — [DB] before %2$s", Raised.COMPILING),
     /** A class that names one supertype twice: the supertype, the class (legend-engine's ClassCompilerExtension at
      *  the pin; legend-pure compiles such a class, so a rule of legend-engine's edition and lite's). */
     DUPLICATED_SUPER_TYPE("Duplicated super type '%1$s' in class '%2$s'", Raised.COMPILING),

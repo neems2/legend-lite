@@ -200,9 +200,9 @@ public final class ModelFromProtocol {
             case Protocol.PGenerationSpecification g ->
                     carried("GenerationSpecification", "GenerationSpecification", g.qualifiedName());
             case Protocol.PFileGeneration f -> carried("FileGeneration", f.type(), f.qualifiedName());
-            case Protocol.PDeephavenDatabase d -> carried("Deephaven", "Deephaven", d.qualifiedName());
+            case Protocol.PDeephavenDatabase d -> carriedStore("Deephaven", "Deephaven", d.qualifiedName());
             case Protocol.PElasticsearch7Cluster s ->
-                    carried("Elasticsearch", "Elasticsearch7Cluster", s.qualifiedName());
+                    carriedStore("Elasticsearch", "Elasticsearch7Cluster", s.qualifiedName());
             // 2026-10-16 (docs/MONGODB_PLAN_2026_10_16.md, D3 and D6): a store whose collections are tables, their
             // columns the declared JSON schema's (until then carried opaque)
             case Protocol.PMongoDatabase m -> MongoDeclarations.toDatabaseDefinition(m);
@@ -224,7 +224,7 @@ public final class ModelFromProtocol {
             case Protocol.PBinding b -> new GenericSectionElementDefinition("ExternalFormat", "Binding",
                     b.qualifiedName(), Map.of(BINDING_INCLUDES, String.join(",", b.modelIncludes()),
                             BINDING_EXCLUDES, String.join(",", b.modelExcludes())), null);
-            case Protocol.PServiceStoreDefinition s -> carried("ServiceStore", "ServiceStore", s.qualifiedName());
+            case Protocol.PServiceStoreDefinition s -> carriedStore("ServiceStore", "ServiceStore", s.qualifiedName());
             // the schemas and tables a relational mapper renames, by pointer (checked only: lite renames nothing yet)
             case Protocol.PRelationalMapper m -> new RelationalMapperDefinition(m.qualifiedName(),
                     m.databaseMappers().stream().map(d -> d.schemas().stream().map(p ->
@@ -273,6 +273,10 @@ public final class ModelFromProtocol {
 
     private static PackageableElement carried(String section, String kind, String qualifiedName) {
         return new GenericSectionElementDefinition(section, kind, qualifiedName, Map.of(), null);
+    }
+
+    private static PackageableElement carriedStore(String section, String kind, String qualifiedName) {
+        return new GenericSectionElementDefinition(section, kind, qualifiedName, Map.of(), null, true);
     }
 
     /** The path an element is listed under in its section index ({@code Protocol.pathOf}, the parser's rule). */

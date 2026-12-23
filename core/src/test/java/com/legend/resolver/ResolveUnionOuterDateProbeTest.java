@@ -49,20 +49,20 @@ class ResolveUnionOuterDateProbeTest {
             Mapping u::M (
               *u::CarDetails : Operation { %s(c1, c2) }
               u::CarDetails[c1] : Relational { ~mainTable [u::DB] CarDetails
-                id: CarDetails.id,
-                time: CarDetails.time,
+                id: [u::DB]CarDetails.id,
+                time: [u::DB]CarDetails.time,
                 car: [u::DB] @Car_CarDetails }
               u::CarDetails[c2] : Relational { ~mainTable [u::DB] CarDetails
-                id: CarDetails.id,
-                time: CarDetails.time,
+                id: [u::DB]CarDetails.id,
+                time: [u::DB]CarDetails.time,
                 car: [u::DB] @Car_CarDetails }
               *u::Car : Relational { ~mainTable [u::DB] Cars
-                id: Cars.id,
-                description: Cars.description,
+                id: [u::DB]Cars.id,
+                description: [u::DB]Cars.description,
                 bicycle: [u::DB] @CarBicycle }
               *u::Bicycle : Relational { ~mainTable [u::DB] Bicycles
-                id: Bicycles.id,
-                bdescription: Bicycles.bdescription }
+                id: [u::DB]Bicycles.id,
+                bdescription: [u::DB]Bicycles.bdescription }
             )
             ###Runtime
             Runtime u::RT { mappings: [u::M]; }

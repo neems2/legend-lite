@@ -86,7 +86,7 @@ class LeniencyD6Test {
                     Database s::DB ( Table T (ID INTEGER)
                       Join bad(T.ID = T.GHOST) )
                     ###Mapping
-                    Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] T id: T.ID } )
+                    Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] T id: [s::DB]T.ID } )
                     ###Runtime
                     Runtime m::RT { mappings: [m::M]; }
                     """,
@@ -99,7 +99,7 @@ class LeniencyD6Test {
                     Database s::DB ( Table T (ID INTEGER)
                       Join bad(T.ID = NOPE.ID) )
                     ###Mapping
-                    Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] T id: T.ID } )
+                    Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] T id: [s::DB]T.ID } )
                     ###Runtime
                     Runtime m::RT { mappings: [m::M]; }
                     """,
@@ -112,7 +112,7 @@ class LeniencyD6Test {
                     Database s::DB ( Table T (ID INTEGER)
                       Join bad(T.ID = NOSCHEMA.T.ID) )
                     ###Mapping
-                    Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] T id: T.ID } )
+                    Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] T id: [s::DB]T.ID } )
                     ###Runtime
                     Runtime m::RT { mappings: [m::M]; }
                     """,

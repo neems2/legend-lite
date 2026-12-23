@@ -49,6 +49,7 @@ class MetamodelMappingStoreTest {
             ###Relational
             Database ext::testDatabase ( Table ABC (id INTEGER PRIMARY KEY, aName VARCHAR(20), bName VARCHAR(20), cName VARCHAR(20)) View AV ( id : ABC.id PRIMARY KEY, aName : ABC.aName ) )
             ###Mapping
+            import ext::*;
             Mapping ext::AMapping ( ext::A[a] : Relational { id : [ext::testDatabase]ABC.id, aName : [ext::testDatabase]ABC.aName } )
             Mapping ext::B1Mapping ( include ext::AMapping  ext::B[b1] extends [a] : Relational { } )
             Mapping ext::B2Mapping ( include ext::AMapping  ext::B[b2] extends [a] : Relational { aName : concat('bName_', [ext::testDatabase]ABC.aName), bName : [ext::testDatabase]ABC.bName } )

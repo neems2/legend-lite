@@ -41,13 +41,13 @@ class AssocSimpleNameProbeTest {
             import a::m::*;
             Mapping a::Child (
               Person[per1] : Relational { ~mainTable [a::DB] PT
-                name: PT.NAME }
+                name: [a::DB]PT.NAME }
               Car[map1] : Relational { ~mainTable [a::DB] CT
-                rid: CT.ID,
-                plate: CT.PLATE }
+                rid: [a::DB]CT.ID,
+                plate: [a::DB]CT.PLATE }
               Bicycle[map2] : Relational { ~mainTable [a::DB] BT
-                rid: BT.ID,
-                brand: BT.BRAND }
+                rid: [a::DB]BT.ID,
+                brand: [a::DB]BT.BRAND }
             )
             ###Mapping
             import a::m::*;

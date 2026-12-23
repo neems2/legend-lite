@@ -197,8 +197,8 @@ class MappingNormalizerTest {
                         + "  Join Person_Firm( T_PERSON.FIRM_ID = T_FIRM.ID ) "
                         + ") "
                         + "\n###Mapping\nMapping my::M ( "
-                        + "  *model::Firm: Relational { ~mainTable [db::DB] T_FIRM  id: T_FIRM.ID } "
-                        + "  *model::Person: Relational { ~mainTable [db::DB] T_PERSON  firmId: T_PERSON.FIRM_ID } "
+                        + "  *model::Firm: Relational { ~mainTable [db::DB] T_FIRM  id: [db::DB]T_FIRM.ID } "
+                        + "  *model::Person: Relational { ~mainTable [db::DB] T_PERSON  firmId: [db::DB]T_PERSON.FIRM_ID } "
                         + "  model::Person_Firm: Relational { AssociationMapping ( "
                         + "    firm: [db::DB] @Person_Firm "
                         + "  ) } "
@@ -457,8 +457,8 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::Person: Relational { "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    firstName: T_PERSON.FIRST, "
-                        + "    lastName:  T_PERSON.LAST "
+                        + "    firstName: [db::DB]T_PERSON.FIRST, "
+                        + "    lastName:  [db::DB]T_PERSON.LAST "
                         + "  } "
                         + ")");
         NormalizedModel normalized = normalizeViaPipeline(parsed);
@@ -597,7 +597,7 @@ class MappingNormalizerTest {
                         + "  *model::Person: Relational { "
                         + "    ~filter [db::DB] ActiveOnly "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    name: T_PERSON.NAME "
+                        + "    name: [db::DB]T_PERSON.NAME "
                         + "  } "
                         + ")");
         NormalizedModel normalized = normalizeViaPipeline(parsed);
@@ -648,7 +648,7 @@ class MappingNormalizerTest {
                         + "  *model::Person: Relational { "
                         + "    ~filter [other::DB] MissingFilter "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    name: T_PERSON.NAME "
+                        + "    name: [db::DB]T_PERSON.NAME "
                         + "  } "
                         + ")");
         String exMsg = poisonReasons(parsed);
@@ -665,7 +665,7 @@ class MappingNormalizerTest {
                         + "  *model::Person: Relational { "
                         + "    ~filter [db::DB] NonexistentFilter "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    name: T_PERSON.NAME "
+                        + "    name: [db::DB]T_PERSON.NAME "
                         + "  } "
                         + ")");
         String exMsg = poisonReasons(parsed);
@@ -1070,13 +1070,13 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::Person: Relational { "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    name: T_PERSON.NAME, "
+                        + "    name: [db::DB]T_PERSON.NAME, "
                         + "    firm: [db::DB] @Person_Firm "
                         + "  } "
                         + "  model::Firm: Relational { "
                         + "    ~mainTable [db::DB] T_FIRM "
-                        + "    legalName: T_FIRM.LEGAL_NAME, "
-                        + "    revenue:   T_FIRM.REVENUE "
+                        + "    legalName: [db::DB]T_FIRM.LEGAL_NAME, "
+                        + "    revenue:   [db::DB]T_FIRM.REVENUE "
                         + "  } "
                         + ")");
         NormalizedModel normalized = normalizeViaPipeline(parsed);
@@ -1170,10 +1170,10 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::Person: Relational { "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    name: T_PERSON.NAME, "
+                        + "    name: [db::DB]T_PERSON.NAME, "
                         + "    firm ( "
-                        + "      legalName:     T_PERSON.FIRM_NAME, "
-                        + "      employeeCount: T_PERSON.FIRM_COUNT "
+                        + "      legalName:     [db::DB]T_PERSON.FIRM_NAME, "
+                        + "      employeeCount: [db::DB]T_PERSON.FIRM_COUNT "
                         + "    ) "
                         + "  } "
                         + ")");
@@ -1227,7 +1227,7 @@ class MappingNormalizerTest {
                         + "  *model::Person: Relational { "
                         + "    ~mainTable [db::DB] T_PERSON "
                         + "    firm ( "
-                        + "      legalName: T_PERSON.FIRM_NAME, "
+                        + "      legalName: [db::DB]T_PERSON.FIRM_NAME, "
                         + "      owner: [db::DB] @Person_Other "
                         + "    ) "
                         + "  } "
@@ -1255,8 +1255,8 @@ class MappingNormalizerTest {
                         + "  } "
                         + "  model::Broker[broker_set]: Relational { "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    name:    T_PERSON.BROKER_NAME, "
-                        + "    license: T_PERSON.BROKER_LICENSE "
+                        + "    name:    [db::DB]T_PERSON.BROKER_NAME, "
+                        + "    license: [db::DB]T_PERSON.BROKER_LICENSE "
                         + "  } "
                         + ")");
         NormalizedModel normalized = normalizeViaPipeline(parsed);
@@ -1323,7 +1323,7 @@ class MappingNormalizerTest {
                         + "  *model::Person: Relational { "
                         + "    ~filter [db::DB] @Person_Firm | [db::DB] ActiveFirms "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    name: T_PERSON.NAME "
+                        + "    name: [db::DB]T_PERSON.NAME "
                         + "  } "
                         + ")");
         FunctionDefinition fn = soleSynth(normalizeViaPipeline(parsed));
@@ -1374,7 +1374,7 @@ class MappingNormalizerTest {
                         + "  *model::Person: Relational { "
                         + "    ~distinct "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    name: T_PERSON.NAME "
+                        + "    name: [db::DB]T_PERSON.NAME "
                         + "  } "
                         + ")");
         FunctionDefinition fn = soleSynth(normalizeViaPipeline(parsed));
@@ -1439,8 +1439,8 @@ class MappingNormalizerTest {
                         + "  *model::P: Relational { "
                         + "    ~distinct "
                         + "    ~mainTable [db::DB] PT "
-                        + "    name: PT.NAME, "
-                        + "    addr ( city: PT.CITY ) "
+                        + "    name: [db::DB]PT.NAME, "
+                        + "    addr ( city: [db::DB]PT.CITY ) "
                         + "  } "
                         + ")");
         FunctionDefinition fn = soleSynth(normalizeViaPipeline(parsed));
@@ -1505,9 +1505,9 @@ class MappingNormalizerTest {
                         + "  Join F_O (FT.ORG_ID = OT.ID) "
                         + ") "
                         + "\n###Mapping\nMapping my::M ( "
-                        + "  *model::P: Relational { ~mainTable [db::DB] PT name: PT.NAME, "
+                        + "  *model::P: Relational { ~mainTable [db::DB] PT name: [db::DB]PT.NAME, "
                         + "    org: [db::DB] @P_F > (INNER) @F_O } "
-                        + "  *model::O: Relational { ~mainTable [db::DB] OT name: OT.NAME } "
+                        + "  *model::O: Relational { ~mainTable [db::DB] OT name: [db::DB]OT.NAME } "
                         + ")");
         NormalizedModel normalized = normalizeViaPipeline(parsed);
         assertTrue(poisonsOf(normalized).isEmpty(), () -> "no poison: " + poisonsOf(normalized));
@@ -1541,7 +1541,7 @@ class MappingNormalizerTest {
                         + "  *model::P: Relational { ~mainTable [db::DB] PT "
                         + "    firmName: [db::DB] @firm | FT.NAME, "
                         + "    firm: [db::DB] @firm } "
-                        + "  *model::F: Relational { ~mainTable [db::DB] FT legalName: FT.NAME } "
+                        + "  *model::F: Relational { ~mainTable [db::DB] FT legalName: [db::DB]FT.NAME } "
                         + ")");
         NormalizedModel normalized = normalizeViaPipeline(parsed);
         FunctionDefinition fn = normalized.elements().stream()
@@ -1593,8 +1593,8 @@ class MappingNormalizerTest {
                         + "Class model::B { name: String[1]; a: model::A[1]; } "
                         + "\n###Relational\nDatabase db::DB ( Table T (A_NAME VARCHAR(50), B_NAME VARCHAR(50)) ) "
                         + "\n###Mapping\nMapping my::M ( "
-                        + "  model::A[a]: Relational { ~mainTable [db::DB] T name: T.A_NAME, b() Inline[b] } "
-                        + "  model::B[b]: Relational { ~mainTable [db::DB] T name: T.B_NAME, a() Inline[a] } "
+                        + "  model::A[a]: Relational { ~mainTable [db::DB] T name: [db::DB]T.A_NAME, b() Inline[b] } "
+                        + "  model::B[b]: Relational { ~mainTable [db::DB] T name: [db::DB]T.B_NAME, a() Inline[a] } "
                         + ")");
         com.legend.error.ModelException ex = org.junit.jupiter.api.Assertions.assertThrows(
                 com.legend.error.ModelException.class, () -> normalizeStrict(parsed));
@@ -1627,7 +1627,7 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::Person: Relational { "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    status: EnumerationMapping StatusMapping : T_PERSON.STATUS "
+                        + "    status: EnumerationMapping StatusMapping : [db::DB]T_PERSON.STATUS "
                         + "  } "
                         + "  app::Status: EnumerationMapping StatusMapping { "
                         + "    Active:   'A', "
@@ -1694,8 +1694,8 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::Person: Relational { "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    name: T_PERSON.NAME, "
-                        + "    +localTag: String[1]: T_PERSON.EXTRA "
+                        + "    name: [db::DB]T_PERSON.NAME, "
+                        + "    +localTag: String[1]: [db::DB]T_PERSON.EXTRA "
                         + "  } "
                         + ")");
         FunctionDefinition fn = soleSynth(normalizeViaPipeline(parsed));
@@ -1721,8 +1721,8 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::Person: Relational { "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    name: T_PERSON.NAME, "
-                        + "    +computed: String[1]: concat(T_PERSON.A, ' ', T_PERSON.B) "
+                        + "    name: [db::DB]T_PERSON.NAME, "
+                        + "    +computed: String[1]: concat([db::DB]T_PERSON.A, ' ', [db::DB]T_PERSON.B) "
                         + "  } "
                         + ")");
         FunctionDefinition fn = soleSynth(normalizeViaPipeline(parsed));
@@ -1760,13 +1760,13 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::Firm[firm_set1]: Relational { "
                         + "    ~mainTable [db::DB] T_FIRM "
-                        + "    legalName: T_FIRM.LEGAL_NAME "
+                        + "    legalName: [db::DB]T_FIRM.LEGAL_NAME "
                         + "  } "
                         + "  *model::Person: Relational { "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    name: T_PERSON.NAME, "
+                        + "    name: [db::DB]T_PERSON.NAME, "
                         + "    firm ( "
-                        + "      legalName: T_PERSON.FIRM_NAME "
+                        + "      legalName: [db::DB]T_PERSON.FIRM_NAME "
                         + "    ) Otherwise ([firm_set1]: [db::DB] @Person_Firm) "
                         + "  } "
                         + ")");
@@ -1836,9 +1836,9 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::Person: Relational { "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    name: T_PERSON.NAME, "
+                        + "    name: [db::DB]T_PERSON.NAME, "
                         + "    firm ( "
-                        + "      legalName: T_PERSON.FIRM_NAME "
+                        + "      legalName: [db::DB]T_PERSON.FIRM_NAME "
                         + "    ) Otherwise ([firm_set1]: [db::DB] @Person_Firm) "
                         + "  } "
                         + ")");
@@ -1870,13 +1870,13 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::Firm[firm_set1]: Relational { "
                         + "    ~mainTable [db::DB] T_FIRM "
-                        + "    legalName: T_FIRM.LEGAL_NAME "
+                        + "    legalName: [db::DB]T_FIRM.LEGAL_NAME "
                         + "  } "
                         + "  *model::Person: Relational { "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    name: T_PERSON.NAME, "
+                        + "    name: [db::DB]T_PERSON.NAME, "
                         + "    firm ( "
-                        + "      legalName: T_PERSON.FIRM_NAME "
+                        + "      legalName: [db::DB]T_PERSON.FIRM_NAME "
                         + "    ) Otherwise ([firm_set1]: [db::DB] @Person_Firm > @Firm_Org) "
                         + "  } "
                         + ")");
@@ -1989,7 +1989,7 @@ class MappingNormalizerTest {
                         + "  *model::Person: Relational { "
                         + "    ~mainTable [db::DB] T_PERSON "
                         + "    firmName: [db::DB] @Person_Firm | T_FIRM.LEGAL_NAME, "
-                        + "    firmIdStr: concat(T_FIRM.ID, '') "
+                        + "    firmIdStr: concat([db::DB]T_FIRM.ID, '') "
                         + "  } "
                         + ")");
         NormalizedModel normalized = normalizeViaPipeline(parsed);
@@ -2104,10 +2104,10 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::Person: Relational { "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    firmIdStr: concat(T_FIRM.ID, ''), "
-                        + "    fullName:  concat(T_PERSON.FIRST, ' ', T_PERSON.LAST), "
+                        + "    firmIdStr: concat([db::DB]T_FIRM.ID, ''), "
+                        + "    fullName:  concat([db::DB]T_PERSON.FIRST, ' ', [db::DB]T_PERSON.LAST), "
                         + "    firmName:  [db::DB] @Person_Firm | T_FIRM.LEGAL_NAME, "
-                        + "    age:       T_PERSON.AGE "
+                        + "    age:       [db::DB]T_PERSON.AGE "
                         + "  } "
                         + ")");
         FunctionDefinition fn = soleSynth(normalizeViaPipeline(parsed));
@@ -2264,7 +2264,7 @@ class MappingNormalizerTest {
                         + "    ~mainTable [db::DB] T_PERSON "
                         + "    firmName: [db::DB] @Person_Firm | T_FIRM.NAME, "
                         + "    deptName: [db::DB] @Person_Dept | T_DEPT.NAME, "
-                        + "    combo:    concat(T_FIRM.NAME, ' / ', T_DEPT.NAME) "
+                        + "    combo:    concat([db::DB]T_FIRM.NAME, ' / ', [db::DB]T_DEPT.NAME) "
                         + "  } "
                         + ")");
         FunctionDefinition fn = soleSynth(normalizeViaPipeline(parsed));
@@ -2390,7 +2390,7 @@ class MappingNormalizerTest {
                         + "  *model::Person: Relational { "
                         + "    ~distinct "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    name: T_PERSON.NAME "
+                        + "    name: [db::DB]T_PERSON.NAME "
                         + "  } "
                         + ")",
                 // EnumerationMapping inline: if, equal, map, new.
@@ -2400,7 +2400,7 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::Person: Relational { "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    status: EnumerationMapping StatusMapping : T_PERSON.STATUS "
+                        + "    status: EnumerationMapping StatusMapping : [db::DB]T_PERSON.STATUS "
                         + "  } "
                         + "  app::Status: EnumerationMapping StatusMapping { "
                         + "    Active:   'A', "
@@ -2414,8 +2414,8 @@ class MappingNormalizerTest {
                         + "  *model::P: Relational { "
                         + "    ~groupBy([db::DB] T.K) "
                         + "    ~mainTable [db::DB] T "
-                        + "    k:     T.K, "
-                        + "    total: sum(T.QTY) "
+                        + "    k:     [db::DB]T.K, "
+                        + "    total: sum([db::DB]T.QTY) "
                         + "  } "
                         + ")",
                 // Relational AssociationMapping: legacyAssocPredicate.
@@ -2429,8 +2429,8 @@ class MappingNormalizerTest {
                         + "  Join Person_Firm( T_PERSON.FIRM_ID = T_FIRM.ID ) "
                         + ") "
                         + "\n###Mapping\nMapping my::M ( "
-                        + "  *model::Firm: Relational { ~mainTable [db::DB] T_FIRM  id: T_FIRM.ID } "
-                        + "  *model::Person: Relational { ~mainTable [db::DB] T_PERSON  firmId: T_PERSON.FIRM_ID } "
+                        + "  *model::Firm: Relational { ~mainTable [db::DB] T_FIRM  id: [db::DB]T_FIRM.ID } "
+                        + "  *model::Person: Relational { ~mainTable [db::DB] T_PERSON  firmId: [db::DB]T_PERSON.FIRM_ID } "
                         + "  model::Person_Firm: Relational { AssociationMapping ( "
                         + "    firm: [db::DB] @Person_Firm "
                         + "  ) } "
@@ -2449,13 +2449,13 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::Firm[firm_set1]: Relational { "
                         + "    ~mainTable [db::DB] T_FIRM "
-                        + "    legalName: T_FIRM.LEGAL_NAME "
+                        + "    legalName: [db::DB]T_FIRM.LEGAL_NAME "
                         + "  } "
                         + "  *model::Person: Relational { "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    name: T_PERSON.NAME, "
+                        + "    name: [db::DB]T_PERSON.NAME, "
                         + "    firm ( "
-                        + "      legalName: T_PERSON.FIRM_NAME "
+                        + "      legalName: [db::DB]T_PERSON.FIRM_NAME "
                         + "    ) Otherwise ([firm_set1]: [db::DB] @Person_Firm > @Firm_Org) "
                         + "  } "
                         + ")",
@@ -2898,7 +2898,7 @@ class MappingNormalizerTest {
                         + "  } "
                         + "  model::Address: Relational { "
                         + "    ~mainTable [db::DB] T_ADDR "
-                        + "    region: T_ADDR.REGION "
+                        + "    region: [db::DB]T_ADDR.REGION "
                         + "  } "
                         + ")");
         NormalizedModel normalized = normalizeViaPipeline(parsed);
@@ -2952,7 +2952,7 @@ class MappingNormalizerTest {
                         + "  } "
                         + "  model::Target: Relational { "
                         + "    ~mainTable [db::DB] T_TGT "
-                        + "    ka: T_TGT.A "
+                        + "    ka: [db::DB]T_TGT.A "
                         + "  } "
                         + ")");
         NormalizedModel normalized = normalizeViaPipeline(parsed);
@@ -3013,7 +3013,7 @@ class MappingNormalizerTest {
                         + "  } "
                         + "  model::Target: Relational { "
                         + "    ~mainTable [db::DB] T_TGT "
-                        + "    id: T_TGT.ID "
+                        + "    id: [db::DB]T_TGT.ID "
                         + "  } "
                         + ")");
         NormalizedModel normalized = normalizeViaPipeline(parsed);
@@ -3060,7 +3060,7 @@ class MappingNormalizerTest {
                         + "  } "
                         + "  model::Target: Relational { "
                         + "    ~mainTable [db::DB] T_TGT "
-                        + "    id: T_TGT.ID "
+                        + "    id: [db::DB]T_TGT.ID "
                         + "  } "
                         + ")");
         NormalizedModel normalized = normalizeViaPipeline(parsed);
@@ -3101,7 +3101,7 @@ class MappingNormalizerTest {
                         + "  } "
                         + "  model::Target: Relational { "
                         + "    ~mainTable [db::DB] T_TGT "
-                        + "    id: T_TGT.ID "
+                        + "    id: [db::DB]T_TGT.ID "
                         + "  } "
                         + ")");
         NormalizedModel normalized = normalizeViaPipeline(parsed);
@@ -3147,7 +3147,7 @@ class MappingNormalizerTest {
                         + "  } "
                         + "  model::Target: Relational { "
                         + "    ~mainTable [db::DB] T_TGT "
-                        + "    id: T_TGT.ID "
+                        + "    id: [db::DB]T_TGT.ID "
                         + "  } "
                         + ")");
         NormalizedModel normalized = normalizeViaPipeline(parsed);
@@ -3197,7 +3197,7 @@ class MappingNormalizerTest {
                         + "  } "
                         + "  model::Target: Relational { "
                         + "    ~mainTable [db::DB] T_TGT "
-                        + "    id: T_TGT.ID "
+                        + "    id: [db::DB]T_TGT.ID "
                         + "  } "
                         + ")");
         NormalizedModel normalized = normalizeViaPipeline(parsed);
@@ -3250,7 +3250,7 @@ class MappingNormalizerTest {
                         + "  } "
                         + "  model::Target: Relational { "
                         + "    ~mainTable [db::DB] T_TGT "
-                        + "    id: T_TGT.ID "
+                        + "    id: [db::DB]T_TGT.ID "
                         + "  } "
                         + ")");
         String exMsg = poisonReasons(parsed);
@@ -3291,12 +3291,12 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::Person: Relational { "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    name: T_PERSON.NAME, "
+                        + "    name: [db::DB]T_PERSON.NAME, "
                         + "    org:  [db::DB] @Person_Firm > @Firm_Org "
                         + "  } "
                         + "  model::Org: Relational { "
                         + "    ~mainTable [db::DB] T_ORG "
-                        + "    name: T_ORG.NAME "
+                        + "    name: [db::DB]T_ORG.NAME "
                         + "  } "
                         + ")");
         NormalizedModel normalized = normalizeViaPipeline(parsed);
@@ -3361,7 +3361,7 @@ class MappingNormalizerTest {
                         + "  } "
                         + "  model::Division: Relational { "
                         + "    ~mainTable [db::DB] T_DIV "
-                        + "    name: T_DIV.NAME "
+                        + "    name: [db::DB]T_DIV.NAME "
                         + "  } "
                         + ")");
         NormalizedModel normalized = normalizeViaPipeline(parsed);
@@ -3417,7 +3417,7 @@ class MappingNormalizerTest {
                         + "  } "
                         + "  model::Org: Relational { "
                         + "    ~mainTable [db::DB] T_ORG "
-                        + "    name: T_ORG.NAME "
+                        + "    name: [db::DB]T_ORG.NAME "
                         + "  } "
                         + ")");
         // No exception thrown — the success path proves both prefix and
@@ -3464,7 +3464,7 @@ class MappingNormalizerTest {
                         + "  } "
                         + "  model::Firm: Relational { "
                         + "    ~mainTable [db::DB] T_FIRM "
-                        + "    name: T_FIRM.NAME "
+                        + "    name: [db::DB]T_FIRM.NAME "
                         + "  } "
                         + ")");
         NormalizedModel normalized = normalizeViaPipeline(parsed);
@@ -3596,7 +3596,7 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::Person: Relational { "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    line: concat(T_PERSON.NAME, '@', "
+                        + "    line: concat([db::DB]T_PERSON.NAME, '@', "
                         + "                 [db::DB] @Person_Firm | T_FIRM.LEGAL_NAME) "
                         + "  } "
                         + ")");
@@ -3646,7 +3646,7 @@ class MappingNormalizerTest {
                         + "  *model::Person: Relational { "
                         + "    ~filter [db::DB] ActiveFirms "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    name: T_PERSON.NAME "
+                        + "    name: [db::DB]T_PERSON.NAME "
                         + "  } "
                         + ")");
         FunctionDefinition fn = soleSynth(normalizeViaPipeline(parsed));
@@ -3728,7 +3728,7 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::Person: Relational { "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    name: T_PERSON.NAME, "
+                        + "    name: [db::DB]T_PERSON.NAME, "
                         + "    +displayFirm: String[1]: concat([db::DB] @Person_Firm | T_FIRM.LEGAL_NAME, '*') "
                         + "  } "
                         + ")");
@@ -3844,7 +3844,7 @@ class MappingNormalizerTest {
                         + "    ~groupBy([db::DB] @Person_Firm | T_FIRM.NAME) "
                         + "    ~mainTable [db::DB] T_PERSON "
                         + "    firmName: [db::DB] @Person_Firm | T_FIRM.NAME, "
-                        + "    count:    count(T_PERSON.ID) "
+                        + "    count:    count([db::DB]T_PERSON.ID) "
                         + "  } "
                         + ")");
         FunctionDefinition fn = soleSynth(normalizeViaPipeline(parsed));
@@ -3893,9 +3893,9 @@ class MappingNormalizerTest {
                         + "  *model::Position: Relational { "
                         + "    ~groupBy([db::DB] T_TRADE.ACC_NUM, [db::DB] T_TRADE.GSN) "
                         + "    ~mainTable [db::DB] T_TRADE "
-                        + "    acctNum:  T_TRADE.ACC_NUM, "
-                        + "    gsn:      T_TRADE.GSN, "
-                        + "    quantity: sum(T_TRADE.QTY) "
+                        + "    acctNum:  [db::DB]T_TRADE.ACC_NUM, "
+                        + "    gsn:      [db::DB]T_TRADE.GSN, "
+                        + "    quantity: sum([db::DB]T_TRADE.QTY) "
                         + "  } "
                         + ")");
         FunctionDefinition fn = soleSynth(normalizeViaPipeline(parsed));
@@ -3944,9 +3944,9 @@ class MappingNormalizerTest {
                         + "  *model::Position: Relational { "
                         + "    ~groupBy([db::DB] T_TRADE.ACC_NUM, [db::DB] T_TRADE.PRODUCT_ID, [db::DB] T_TRADE.GSN) "
                         + "    ~mainTable [db::DB] T_TRADE "
-                        + "    acctNum:  T_TRADE.ACC_NUM, "
-                        + "    gsn:      T_TRADE.GSN, "
-                        + "    quantity: sum(T_TRADE.QTY) "
+                        + "    acctNum:  [db::DB]T_TRADE.ACC_NUM, "
+                        + "    gsn:      [db::DB]T_TRADE.GSN, "
+                        + "    quantity: sum([db::DB]T_TRADE.QTY) "
                         + "  } "
                         + ")");
         FunctionDefinition fn = soleSynth(normalizeViaPipeline(parsed));
@@ -3990,8 +3990,8 @@ class MappingNormalizerTest {
                         + "  *model::P: Relational { "
                         + "    ~groupBy([db::DB] T.K) "
                         + "    ~mainTable [db::DB] T "
-                        + "    k:     T.K, "
-                        + "    total: sum(T.QTY) "
+                        + "    k:     [db::DB]T.K, "
+                        + "    total: sum([db::DB]T.QTY) "
                         + "  } "
                         + ")");
         FunctionDefinition fn = soleSynth(normalizeViaPipeline(parsed));
@@ -4034,9 +4034,9 @@ class MappingNormalizerTest {
                         + "  *model::P: Relational { "
                         + "    ~groupBy([db::DB] T.K) "
                         + "    ~mainTable [db::DB] T "
-                        + "    k:     T.K, "
-                        + "    extra: concat(T.K, '_x'), "
-                        + "    total: sum(T.QTY) "
+                        + "    k:     [db::DB]T.K, "
+                        + "    extra: concat([db::DB]T.K, '_x'), "
+                        + "    total: sum([db::DB]T.QTY) "
                         + "  } "
                         + ")");
         String exMsg = poisonReasons(parsed);
@@ -4059,8 +4059,8 @@ class MappingNormalizerTest {
                         + "  *model::P: Relational { "
                         + "    ~groupBy([db::DB] T.K) "
                         + "    ~mainTable [db::DB] T "
-                        + "    k:     T.K, "
-                        + "    total: sum(T.QTY) "
+                        + "    k:     [db::DB]T.K, "
+                        + "    total: sum([db::DB]T.QTY) "
                         + "  } "
                         + ")");
         FunctionDefinition fn = soleSynth(normalizeViaPipeline(parsed));
@@ -4174,8 +4174,8 @@ class MappingNormalizerTest {
                         + "  Join A_F (AT.F_ID = FT.ID) "
                         + ") "
                         + "\n###Mapping\nMapping my::M ( "
-                        + "  model::P: Relational { ~mainTable [db::DB] PT name: PT.NAME, nope: PT.NAME } "
-                        + "  model::F: Relational { ~mainTable [db::DB] FT legalName: FT.NAME } "
+                        + "  model::P: Relational { ~mainTable [db::DB] PT name: [db::DB]PT.NAME, nope: [db::DB]PT.NAME } "
+                        + "  model::F: Relational { ~mainTable [db::DB] FT legalName: [db::DB]FT.NAME } "
                         + "  model::PF: Relational { AssociationMapping ( "
                         + "    firm: [db::DB] @P_A > @A_F, "
                         + "    persons: [db::DB] @A_F > @P_A "
@@ -4208,8 +4208,8 @@ class MappingNormalizerTest {
                         + "  Table FT (ID INTEGER PRIMARY KEY, NAME VARCHAR(50)) "
                         + ") "
                         + "\n###Mapping\nMapping my::M ( "
-                        + "  model::P: Relational { ~mainTable [db::DB] PT name: PT.NAME, nopeP: PT.NAME } "
-                        + "  model::F: Relational { ~mainTable [db::DB] FT legalName: FT.NAME, nopeF: FT.NAME } "
+                        + "  model::P: Relational { ~mainTable [db::DB] PT name: [db::DB]PT.NAME, nopeP: [db::DB]PT.NAME } "
+                        + "  model::F: Relational { ~mainTable [db::DB] FT legalName: [db::DB]FT.NAME, nopeF: [db::DB]FT.NAME } "
                         + ")");
         for (int run = 0; run < 5; run++) {
             com.legend.error.ModelException ex = org.junit.jupiter.api.Assertions.assertThrows(
@@ -4240,11 +4240,11 @@ class MappingNormalizerTest {
                         + "  Join F_C (FT.ID = CT.FIRM_ID) "
                         + ") "
                         + "\n###Mapping\nMapping inc::I ( "
-                        + "  model::C[c1]: Relational { ~mainTable [db::DB] CT name: CT.NAME } "
+                        + "  model::C[c1]: Relational { ~mainTable [db::DB] CT name: [db::DB]CT.NAME } "
                         + ") "
                         + "Mapping my::M ( include inc::I "
                         + "  *model::Firm: Relational { ~mainTable [db::DB] FT "
-                        + "    legalName: FT.NAME, members[c1]: [db::DB] @F_C } "
+                        + "    legalName: [db::DB]FT.NAME, members[c1]: [db::DB] @F_C } "
                         + ")");
         NormalizedModel normalized = normalizeViaPipeline(parsed);
         assertTrue(poisonsOf(normalized).isEmpty(), () -> "poisons: " + poisonsOf(normalized));
@@ -4281,11 +4281,11 @@ class MappingNormalizerTest {
                         + "  *model::Sale: Relational { "
                         + "    ~groupBy([db::DB] T_SALE.REGION, [db::DB] T_SALE.REP_ID) "
                         + "    ~mainTable [db::DB] T_SALE "
-                        + "    region: T_SALE.REGION, "
+                        + "    region: [db::DB]T_SALE.REGION, "
                         + "    total: sum([db::DB] T_SALE.AMOUNT), "
                         + "    rep: [db::DB] @S_R "
                         + "  } "
-                        + "  *model::Rep: Relational { ~mainTable [db::DB] T_REP name: T_REP.NAME } "
+                        + "  *model::Rep: Relational { ~mainTable [db::DB] T_REP name: [db::DB]T_REP.NAME } "
                         + ")");
         NormalizedModel normalized = normalizeViaPipeline(parsed);
         assertTrue(poisonsOf(normalized).isEmpty(), () -> "poisons: " + poisonsOf(normalized));
@@ -4318,7 +4318,7 @@ class MappingNormalizerTest {
                         + "  *model::Firm: Relational { "
                         + "    ~filter [db::DB] (INNER) @F_P | [db::DB] ActivePerson "
                         + "    ~mainTable [db::DB] FT "
-                        + "    legalName: FT.NAME "
+                        + "    legalName: [db::DB]FT.NAME "
                         + "  } "
                         + ")");
         FunctionDefinition fn = soleSynth(normalizeViaPipeline(parsed));
@@ -4350,7 +4350,7 @@ class MappingNormalizerTest {
                         + "  *model::Firm: Relational { "
                         + "    ~filter [db::DB] (INNER) @F_P | [db::DB] MaybeActive "
                         + "    ~mainTable [db::DB] FT "
-                        + "    legalName: FT.NAME "
+                        + "    legalName: [db::DB]FT.NAME "
                         + "  } "
                         + ")");
         String reasons = poisonReasons(parsed);
@@ -4371,8 +4371,8 @@ class MappingNormalizerTest {
                         + "  Table P2 (QID INTEGER PRIMARY KEY, NAME VARCHAR(50)) "
                         + ") "
                         + "\n###Mapping\nMapping my::M ( "
-                        + "  model::Person[p1]: Relational { ~mainTable [db::DB] P1 name: P1.NAME } "
-                        + "  model::Person[p2]: Relational { ~mainTable [db::DB] P2 name: P2.NAME } "
+                        + "  model::Person[p1]: Relational { ~mainTable [db::DB] P1 name: [db::DB]P1.NAME } "
+                        + "  model::Person[p2]: Relational { ~mainTable [db::DB] P2 name: [db::DB]P2.NAME } "
                         + "  *model::Person: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(p1, p2) } "
                         + ")");
         NormalizedModel normalized = normalizeViaPipeline(parsed);
@@ -4409,15 +4409,15 @@ class MappingNormalizerTest {
                         + "  Join Firm_Person (T_FIRM.ID = T_PERSON.FIRM_ID) "
                         + ") "
                         + "\n###Mapping\nMapping my::M ( "
-                        + "  model::Person[p1]: Relational { ~mainTable [db::DB] T_PERSON name: T_PERSON.NAME } "
-                        + "  model::Person[p2]: Relational { ~mainTable [db::DB] T_PERSON name: T_PERSON.NAME } "
+                        + "  model::Person[p1]: Relational { ~mainTable [db::DB] T_PERSON name: [db::DB]T_PERSON.NAME } "
+                        + "  model::Person[p2]: Relational { ~mainTable [db::DB] T_PERSON name: [db::DB]T_PERSON.NAME } "
                         + "  *model::Person: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(p1, p2) } "
                         + "  *model::Firm: Relational { "
                         + "    ~mainTable [db::DB] T_FIRM "
-                        + "    legalName: T_FIRM.NAME, "
+                        + "    legalName: [db::DB]T_FIRM.NAME, "
                         + "    employees[p1]: [db::DB]@Firm_Person, "
                         + "    address ( "
-                        + "      street: T_FIRM.STREET, "
+                        + "      street: [db::DB]T_FIRM.STREET, "
                         + "      employees[p2]: [db::DB]@Firm_Person "
                         + "    ) "
                         + "  } "
@@ -4514,8 +4514,8 @@ class MappingNormalizerTest {
                         + "  Join Person_Firm( T_PERSON.FIRM_ID = T_FIRM.ID ) "
                         + ") "
                         + "\n###Mapping\nMapping my::M ( "
-                        + "  *model::Firm: Relational { ~mainTable [db::DB] T_FIRM  id: T_FIRM.ID } "
-                        + "  *model::Person: Relational { ~mainTable [db::DB] T_PERSON  firmId: T_PERSON.FIRM_ID } "
+                        + "  *model::Firm: Relational { ~mainTable [db::DB] T_FIRM  id: [db::DB]T_FIRM.ID } "
+                        + "  *model::Person: Relational { ~mainTable [db::DB] T_PERSON  firmId: [db::DB]T_PERSON.FIRM_ID } "
                         + "  model::Person_Firm: Relational { AssociationMapping ( "
                         + "    firm: [db::DB] @Person_Firm "
                         + "  ) } "
@@ -4591,7 +4591,7 @@ class MappingNormalizerTest {
                         + "  *model::Trade: Relational { "
                         + "    ~primaryKey([db::DB] T_TRADE.ACC_NUM) "
                         + "    ~mainTable [db::DB] T_TRADE "
-                        + "    acct: T_TRADE.ACC_NUM "
+                        + "    acct: [db::DB]T_TRADE.ACC_NUM "
                         + "  } "
                         + ")");
         FunctionDefinition fn = soleSynth(normalizeViaPipeline(parsed));
@@ -4650,8 +4650,8 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::Person: Relational { "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    name:  T_PERSON.NAME, "
-                        + "    bogus: T_PERSON.AGE "
+                        + "    name:  [db::DB]T_PERSON.NAME, "
+                        + "    bogus: [db::DB]T_PERSON.AGE "
                         + "  } "
                         + ")");
         String exMsg = poisonReasons(parsed);
@@ -4687,7 +4687,7 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::Person: Relational { "
                         + "    ~mainTable [db::DB] V_PERSON "
-                        + "    name: V_PERSON.pname "
+                        + "    name: [db::DB]V_PERSON.pname "
                         + "  } "
                         + ")");
         FunctionDefinition fn = soleSynth(normalizeViaPipeline(parsed));
@@ -4735,8 +4735,8 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::Mix: Relational { "
                         + "    ~mainTable [db::DB] V_MIX "
-                        + "    a: V_MIX.a, "
-                        + "    b: V_MIX.b "
+                        + "    a: [db::DB]V_MIX.a, "
+                        + "    b: [db::DB]V_MIX.b "
                         + "  } "
                         + ")");
         String exMsg = poisonReasons(parsed);
@@ -4764,7 +4764,7 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::J: Relational { "
                         + "    ~mainTable [db::DB] V_ALLJOIN "
-                        + "    fname: V_ALLJOIN.fname "
+                        + "    fname: [db::DB]V_ALLJOIN.fname "
                         + "  } "
                         + ")");
         String exMsg = poisonReasons(parsed);
@@ -4795,8 +4795,8 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::Person: Relational { "
                         + "    ~mainTable [db::DB] V_PERSON "
-                        + "    name:     V_PERSON.pname, "
-                        + "    firmName: V_PERSON.pfirmName "
+                        + "    name:     [db::DB]V_PERSON.pname, "
+                        + "    firmName: [db::DB]V_PERSON.pfirmName "
                         + "  } "
                         + ")");
         FunctionDefinition fn = soleSynth(normalizeViaPipeline(parsed));
@@ -4849,8 +4849,8 @@ class MappingNormalizerTest {
                         + "  *model::Person: Relational { "
                         + "    ~filter [db::DB] AdultFilter "
                         + "    ~mainTable [db::DB] V_PERSON "
-                        + "    name: V_PERSON.pname, "
-                        + "    age:  V_PERSON.page "
+                        + "    name: [db::DB]V_PERSON.pname, "
+                        + "    age:  [db::DB]V_PERSON.page "
                         + "  } "
                         + ")");
         FunctionDefinition fn = soleSynth(normalizeViaPipeline(parsed));
@@ -4890,8 +4890,8 @@ class MappingNormalizerTest {
                         + "    ~filter [db::DB] BigFilter "
                         + "    ~groupBy([db::DB] T_SALE.REGION) "
                         + "    ~mainTable [db::DB] V_SALE "
-                        + "    region: V_SALE.vregion, "
-                        + "    amount: sum(T_SALE.AMOUNT) "
+                        + "    region: [db::DB]V_SALE.vregion, "
+                        + "    amount: sum([db::DB]T_SALE.AMOUNT) "
                         + "  } "
                         + ")");
         FunctionDefinition fn = soleSynth(normalizeViaPipeline(parsed));
@@ -4929,8 +4929,8 @@ class MappingNormalizerTest {
                         + "  *model::Person: Relational { "
                         + "    ~filter [db::DB] AdultFilter "
                         + "    ~mainTable [db::DB] V_PERSON "
-                        + "    name: V_PERSON.pname, "
-                        + "    age:  V_PERSON.page "
+                        + "    name: [db::DB]V_PERSON.pname, "
+                        + "    age:  [db::DB]V_PERSON.page "
                         + "  } "
                         + ")");
         FunctionDefinition fn = soleSynth(normalizeViaPipeline(parsed));
@@ -4978,7 +4978,7 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::G: Relational { "
                         + "    ~mainTable [db::DB] V_G "
-                        + "    k: V_G.vk "
+                        + "    k: [db::DB]V_G.vk "
                         + "  } "
                         + ")");
         FunctionDefinition fn = soleSynth(normalizeViaPipeline(parsed));
@@ -5128,8 +5128,8 @@ class MappingNormalizerTest {
                         + "  Join Address_City( T_ADDR.CITY_ID = T_CITY.ID ) "
                         + ") "
                         + "\n###Mapping\nMapping my::M ( "
-                        + "  *model::City:   Relational { ~mainTable [db::DB] T_CITY    name: T_CITY.NAME } "
-                        + "  *model::Person: Relational { ~mainTable [db::DB] T_PERSON  x: T_PERSON.ADDR_ID } "
+                        + "  *model::City:   Relational { ~mainTable [db::DB] T_CITY    name: [db::DB]T_CITY.NAME } "
+                        + "  *model::Person: Relational { ~mainTable [db::DB] T_PERSON  x: [db::DB]T_PERSON.ADDR_ID } "
                         + "  model::Person_City: Relational { AssociationMapping ( "
                         + "    city: [db::DB] @Person_Address > @Address_City "
                         + "  ) } "
@@ -5214,8 +5214,8 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::Person: Relational { "
                         + "    ~mainTable [db::DB] T_PERSON "
-                        + "    id:   T_PERSON.ID, "
-                        + "    name: T_PERSON.NAME "
+                        + "    id:   [db::DB]T_PERSON.ID, "
+                        + "    name: [db::DB]T_PERSON.NAME "
                         + "  } "
                         + ")");
         FunctionDefinition fn = soleSynth(normalizeViaPipeline(parsed));
@@ -5256,10 +5256,10 @@ class MappingNormalizerTest {
                         + "\n###Relational\nDatabase db::DB ( Table T (NAME VARCHAR(50), SAL INTEGER) ) "
                         + "\n###Mapping\nMapping my::M ( "
                         + "  model::Person[person]: Relational { "
-                        + "    ~mainTable [db::DB] T  name: T.NAME "
+                        + "    ~mainTable [db::DB] T  name: [db::DB]T.NAME "
                         + "  } "
                         + "  *model::Employee[emp] extends [person]: Relational { "
-                        + "    ~mainTable [db::DB] T  salary: T.SAL "
+                        + "    ~mainTable [db::DB] T  salary: [db::DB]T.SAL "
                         + "  } "
                         + ")");
         NewInstance ni = synthCtor(normalizeViaPipeline(parsed), "::Employee");
@@ -5280,10 +5280,10 @@ class MappingNormalizerTest {
                         + "\n###Relational\nDatabase db::DB ( Table T (NAME VARCHAR(50), FULL_NAME VARCHAR(50)) ) "
                         + "\n###Mapping\nMapping my::M ( "
                         + "  model::Person[person]: Relational { "
-                        + "    ~mainTable [db::DB] T  name: T.NAME "
+                        + "    ~mainTable [db::DB] T  name: [db::DB]T.NAME "
                         + "  } "
                         + "  *model::Employee[emp] extends [person]: Relational { "
-                        + "    ~mainTable [db::DB] T  name: T.FULL_NAME "
+                        + "    ~mainTable [db::DB] T  name: [db::DB]T.FULL_NAME "
                         + "  } "
                         + ")");
         NewInstance ni = synthCtor(normalizeViaPipeline(parsed), "::Employee");
@@ -5303,9 +5303,9 @@ class MappingNormalizerTest {
                         + "Class model::C extends model::B { pc: String[1]; } "
                         + "\n###Relational\nDatabase db::DB ( Table T (PA VARCHAR(9), PB VARCHAR(9), PC VARCHAR(9)) ) "
                         + "\n###Mapping\nMapping my::M ( "
-                        + "  model::A[a]: Relational { ~mainTable [db::DB] T  pa: T.PA } "
-                        + "  model::B[b] extends [a]: Relational { ~mainTable [db::DB] T  pb: T.PB } "
-                        + "  *model::C[c] extends [b]: Relational { ~mainTable [db::DB] T  pc: T.PC } "
+                        + "  model::A[a]: Relational { ~mainTable [db::DB] T  pa: [db::DB]T.PA } "
+                        + "  model::B[b] extends [a]: Relational { ~mainTable [db::DB] T  pb: [db::DB]T.PB } "
+                        + "  *model::C[c] extends [b]: Relational { ~mainTable [db::DB] T  pc: [db::DB]T.PC } "
                         + ")");
         NewInstance ni = synthCtor(normalizeViaPipeline(parsed), "::C");
         assertEquals(List.of("pa", "pb", "pc"), List.copyOf(ni.properties().stream().map(com.legend.protocol.spec.NewInstance.KeyBinding::key).toList()),
@@ -5320,7 +5320,7 @@ class MappingNormalizerTest {
                         + "\n###Relational\nDatabase db::DB ( Table T (X VARCHAR(9)) ) "
                         + "\n###Mapping\nMapping my::M ( "
                         + "  *model::Employee[emp] extends [nope]: Relational { "
-                        + "    ~mainTable [db::DB] T  x: T.X "
+                        + "    ~mainTable [db::DB] T  x: [db::DB]T.X "
                         + "  } "
                         + ")");
         com.legend.error.ModelException ex = org.junit.jupiter.api.Assertions.assertThrows(
@@ -5392,7 +5392,7 @@ class MappingNormalizerTest {
                         + "    ~mainTable [db::DB] T_PERSON "
                         + "    primaryFirmName:   [db::DB] @Person_PrimaryFirm   | T_FIRM.NAME, "
                         + "    secondaryFirmName: [db::DB] @Person_SecondaryFirm | T_FIRM.NAME, "
-                        + "    label: T_FIRM.NAME "
+                        + "    label: [db::DB]T_FIRM.NAME "
                         + "  } "
                         + ")");
         String exMsg = poisonReasons(parsed);

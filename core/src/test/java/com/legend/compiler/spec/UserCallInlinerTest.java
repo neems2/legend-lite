@@ -30,7 +30,7 @@ class UserCallInlinerTest {
             Database s::DB ( Table P (NAME VARCHAR(50), AGE INTEGER) )
             ###Mapping
             Mapping m::M (
-              *m::Person: Relational { ~mainTable [s::DB] P name: P.NAME, age: P.AGE }
+              *m::Person: Relational { ~mainTable [s::DB] P name: [s::DB]P.NAME, age: [s::DB]P.AGE }
             )
             ###Connection
             RelationalDatabaseConnection s::DBDuckDB { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }

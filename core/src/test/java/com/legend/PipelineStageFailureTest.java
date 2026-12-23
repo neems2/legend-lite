@@ -102,8 +102,8 @@ class PipelineStageFailureTest {
                 "Class test::P { name: String[1]; }\n"
                         + "\n###Relational\nDatabase test::DB ( Table T (X INTEGER) )\n"
                         + "\n###Mapping\nMapping test::M ( test::P[s1]: Relational { ~mainTable [test::DB] T"
-                        + " name: T.X } *test::P[s2] extends [nope]: Relational {"
-                        + " ~mainTable [test::DB] T name: T.X } )",
+                        + " name: [test::DB]T.X } *test::P[s2] extends [nope]: Relational {"
+                        + " ~mainTable [test::DB] T name: [test::DB]T.X } )",
                 "1 + 1");
         assertTrue(String.valueOf(ex.getMessage()).startsWith("[7:"),
                 () -> "expected the mapping's [line:col] prefix, got: " + ex.getMessage());

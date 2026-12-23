@@ -91,9 +91,9 @@ class AssertVerdictSpliceTest {
             ###Mapping
             Mapping e::M (
               *e::Person : Relational { ~mainTable [e::DB] P
-                name: P.NAME,
-                age: P.AGE,
-                nick: P.NICK }
+                name: [e::DB]P.NAME,
+                age: [e::DB]P.AGE,
+                nick: [e::DB]P.NICK }
             )
             ###Connection
             RelationalDatabaseConnection e::DBDuckDB { store: e::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }

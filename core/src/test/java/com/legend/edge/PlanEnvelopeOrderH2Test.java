@@ -29,7 +29,7 @@ class PlanEnvelopeOrderH2Test {
             Database store::EmployeeDb ( Table T_EMPLOYEE (ID INTEGER PRIMARY KEY, NAME VARCHAR(100)) )
             ###Mapping
             Mapping model::EmployeeMapping
-            ( model::Employee: Relational { ~mainTable [store::EmployeeDb] T_EMPLOYEE name: T_EMPLOYEE.NAME } )
+            ( model::Employee: Relational { ~mainTable [store::EmployeeDb] T_EMPLOYEE name: [store::EmployeeDb]T_EMPLOYEE.NAME } )
             ###Connection
             RelationalDatabaseConnection store::C { store: store::EmployeeDb; type: H2;
                 specification: LocalH2 { testDataSetupCSV: 'default\\nT_EMPLOYEE\\nID,NAME\\n1,Ann\\n'; };

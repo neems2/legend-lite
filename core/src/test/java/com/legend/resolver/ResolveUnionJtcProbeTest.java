@@ -48,20 +48,20 @@ class ResolveUnionJtcProbeTest {
               *j::Firm : Operation { %s(FirmSet1, FirmSet2) }
               *j::Person : Operation { %s(set1, set2) }
               j::Firm[FirmSet1] : Relational { ~mainTable [j::DB] FirmSet1
-                legalName: FirmSet1.name,
+                legalName: [j::DB]FirmSet1.name,
                 employees[FirmSet1, set1]: [j::DB] @PersonMasterFirmSet1 }
               j::Firm[FirmSet2] : Relational { ~mainTable [j::DB] FirmSet2
-                legalName: FirmSet2.name,
+                legalName: [j::DB]FirmSet2.name,
                 employees[FirmSet2, set2]: [j::DB] @PersonMasterFirmSet2 }
               j::Person[set1] : Relational { ~mainTable [j::DB] PersonMaster
-                firstName: PersonMaster.firstName,
-                lastName: PersonMaster.lastName,
+                firstName: [j::DB]PersonMaster.firstName,
+                lastName: [j::DB]PersonMaster.lastName,
                 extraInformation: [j::DB] @PersonMasterPersonAdditional | PersonAdditional.extrainfo,
                 otherNames: [j::DB] @PersonMasterPersonAdditional | PersonAdditional.otherName,
                 firm[set1, FirmSet1]: [j::DB] @PersonMasterFirmSet1 }
               j::Person[set2] : Relational { ~mainTable [j::DB] PersonMaster
-                firstName: PersonMaster.firstName,
-                lastName: PersonMaster.lastName,
+                firstName: [j::DB]PersonMaster.firstName,
+                lastName: [j::DB]PersonMaster.lastName,
                 extraInformation: [j::DB] @PersonMasterPersonAdditional | PersonAdditional.extrainfo,
                 otherNames: [j::DB] @PersonMasterPersonAdditional | PersonAdditional.otherName,
                 firm[set2, FirmSet2]: [j::DB] @PersonMasterFirmSet2 }

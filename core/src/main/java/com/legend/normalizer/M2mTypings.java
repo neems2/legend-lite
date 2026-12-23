@@ -62,19 +62,22 @@ final class M2mTypings {
             }
             // the set's function typed with no refusal: each value it takes was checked where it was typed, each it
             // hands on to another set at its cast (MappingNormalizer.m2mPropertyValue): one pass, nothing listed here
-            if (written.function() != null && typedWithoutRefusal.test(written.function())) {
-                continue;
-            }
+            boolean typed = written.function() != null && typedWithoutRefusal.test(written.function());
             for (ClassMapping.Pure.PropertyBinding pb : pcm.propertyBindings()) {
-                if (pb.local()) {
+                // a local property is checked as a declared one, by the type its line writes: the set's function takes
+                // its value and not that type
+                ClassMapping.Pure.LocalType local = pb.localType();
+                if (local == null && (typed || pb.local())) {
                     continue;
                 }
-                TypeExpression type = model.knowledge().propertyType(target, pb.propertyName());
+                TypeExpression type = local != null ? new TypeExpression.NameRef(local.type())
+                        : model.knowledge().propertyType(target, pb.propertyName());
                 if (type == null) {
                     // a property the class does not have: the record's own refusal
                     continue;
                 }
-                Multiplicity declared = multiplicity(target, pb.propertyName(), model);
+                Multiplicity declared = local != null ? local.multiplicity()
+                        : multiplicity(target, pb.propertyName(), model);
                 if (declared == null) {
                     continue;
                 }

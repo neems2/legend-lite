@@ -56,7 +56,11 @@ final class MappingEmitter {
                         b.append(",\"id\":");
                         str(b, mo.id());
                     }
-                    b.append(",\"operation\":\"MERGE\",\"parameters\":[");
+                    if (mo.operation() != null) {
+                        b.append(",\"operation\":");
+                        str(b, mo.operation());
+                    }
+                    b.append(",\"parameters\":[");
                     for (int j = 0; j < mo.parameters().size(); j++) {
                         if (j > 0) {
                             b.append(',');
@@ -150,7 +154,6 @@ final class MappingEmitter {
                         str(b, om.id());
                     }
                     if (om.operation() != null) {
-                        // MERGE emits NO discriminator (probe merge-op)
                         b.append(",\"operation\":");
                         str(b, om.operation());
                     }

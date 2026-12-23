@@ -52,20 +52,20 @@ Mapping t::M
   t::R: Relational
   {
     ~mainTable [t::DB] R
-    id: R.ID, i: R.I, i2: R.I2, d: R.D, f: R.F, s: R.S, s2: R.S2, day: R.DAY, at: R.AT,
-    ti: R.TI, f4: R.F4, c5: R.C5, n4: R.N4,
+    id: [t::DB]R.ID, i: [t::DB]R.I, i2: [t::DB]R.I2, d: [t::DB]R.D, f: [t::DB]R.F, s: [t::DB]R.S, s2: [t::DB]R.S2, day: [t::DB]R.DAY, at: [t::DB]R.AT,
+    ti: [t::DB]R.TI, f4: [t::DB]R.F4, c5: [t::DB]R.C5, n4: [t::DB]R.N4,
     j_i_i2: [t::DB]@J_i_i2, j_i_d: [t::DB]@J_i_d, j_i_f: [t::DB]@J_i_f, j_s_s2: [t::DB]@J_s_s2,
     j_day_at: [t::DB]@J_day_at,
-    e_i: EnumerationMapping byInt: R.I, e_d: EnumerationMapping byInt: R.D, e_f: EnumerationMapping byInt: R.F,
-    e_s: EnumerationMapping byStr: R.S
+    e_i: EnumerationMapping byInt: [t::DB]R.I, e_d: EnumerationMapping byInt: [t::DB]R.D, e_f: EnumerationMapping byInt: [t::DB]R.F,
+    e_s: EnumerationMapping byStr: [t::DB]R.S
   }
   t::Num: EnumerationMapping byInt { ONE: [1], TWO: [2] }
   t::Num: EnumerationMapping byStr { ONE: ['a'], TWO: ['b'] }
-  t::Fii: Relational { ~filter [t::DB] F_i_i2 ~mainTable [t::DB] R id: R.ID }
-  t::Fid: Relational { ~filter [t::DB] F_i_d ~mainTable [t::DB] R id: R.ID }
-  t::Fif: Relational { ~filter [t::DB] F_i_f ~mainTable [t::DB] R id: R.ID }
-  t::Fss: Relational { ~filter [t::DB] F_s_s2 ~mainTable [t::DB] R id: R.ID }
-  t::Fda: Relational { ~filter [t::DB] F_day_at ~mainTable [t::DB] R id: R.ID }
+  t::Fii: Relational { ~filter [t::DB] F_i_i2 ~mainTable [t::DB] R id: [t::DB]R.ID }
+  t::Fid: Relational { ~filter [t::DB] F_i_d ~mainTable [t::DB] R id: [t::DB]R.ID }
+  t::Fif: Relational { ~filter [t::DB] F_i_f ~mainTable [t::DB] R id: [t::DB]R.ID }
+  t::Fss: Relational { ~filter [t::DB] F_s_s2 ~mainTable [t::DB] R id: [t::DB]R.ID }
+  t::Fda: Relational { ~filter [t::DB] F_day_at ~mainTable [t::DB] R id: [t::DB]R.ID }
 )
 ###Connection
 RelationalDatabaseConnection t::C

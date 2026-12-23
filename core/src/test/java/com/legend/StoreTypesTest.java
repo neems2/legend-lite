@@ -44,7 +44,7 @@ class StoreTypesTest {
             ###Mapping
             Mapping s::M (
               *s::Host: Relational { ~mainTable [s::DB] HOSTS
-                id: HOSTS.ID, name: HOSTS.NAME, addr: HOSTS.ADDR }
+                id: [s::DB]HOSTS.ID, name: [s::DB]HOSTS.NAME, addr: [s::DB]HOSTS.ADDR }
             )
             ###Connection
             RelationalDatabaseConnection s::Conn { store: s::DB; type: DuckDB;
@@ -106,7 +106,7 @@ class StoreTypesTest {
             ###Mapping
             Mapping s::M (
               *s::Host: Relational { ~mainTable [s::DB] HOSTS
-                id: HOSTS.ID, loc: @HostSite | SITES.LOC }
+                id: [s::DB]HOSTS.ID, loc: [s::DB]@HostSite | SITES.LOC }
             )
             ###Connection
             RelationalDatabaseConnection s::Conn { store: s::DB; type: DuckDB;

@@ -17,8 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * A name lite invented yields to a FUNCTION the caller's scope already sees
  * (docs/designs/2026-12-18-lite-names-yield.md; the user, 2026-12-18: "6 - fix"). Upstream has no
- * {@code hasSameElements}, so a program that holds its own and calls it through an import means its own there; in lite
- * the caller's own package is a tier too, and the same holds for it. The user's function answers {@code false} for
+ * {@code hasSameElements}, so a program that holds its own and calls it through an import means its own there. The
+ * user's function answers {@code false} for
  * two lists lite's answers {@code true} for, so the answer says which function ran.
  *
  * <p>Before the change lite's native took the call wherever the two fitted it equally well and were not written the
@@ -63,22 +63,25 @@ class LiteNamesYieldTest {
      *  {@code right}, its answer {@code Boolean[1]}): lite's native took both before. The third fits the call more
      *  closely than lite's and was the user's before too; it is pinned so it stays. */
     @Test
-    void aBareCallIsTheUsersFunctionOfItsOwnPackageWhateverItsSignature() throws Exception {
+    void aBareCallIsTheUsersFunctionWhateverItsSignature() throws Exception {
         // lite's own types under other parameter names
         String otherNames = """
                 ###Pure
+                import app::*;
                 function app::hasSameElements(a:Any[*], b:Any[*]):Boolean[1] { false }
                 function app::caller():Boolean[1] { hasSameElements([1, 2], [2, 1]) }
                 """;
         // lite's own parameters, another multiplicity of the answer
         String otherAnswer = """
                 ###Pure
+                import app::*;
                 function app::hasSameElements(left:Any[*], right:Any[*]):Boolean[0..1] { false }
                 function app::caller():Boolean[0..1] { hasSameElements([1, 2], [2, 1]) }
                 """;
         // the call's own types: a closer fit than lite's
         String integers = """
                 ###Pure
+                import app::*;
                 function app::hasSameElements(a:Integer[*], b:Integer[*]):Boolean[1] { false }
                 function app::caller():Boolean[1] { hasSameElements([1, 2], [2, 1]) }
                 """;
@@ -87,9 +90,20 @@ class LiteNamesYieldTest {
         assertEquals(THE_USERS, run(integers, "|app::caller()"), "Integer");
     }
 
-    /** A case upstream compiles as written (its bare call's packages are the imports' and Root, with no tier for the
-     *  caller's own package; the class beside an imported function, below, is the other); lite's native took it
-     *  before. */
+    /** A bare call's packages are the imports' and the platform's: one's own package is none of them (upstream's rule),
+     *  so the call is lite's until it is imported. */
+    @Test
+    void aFunctionOfTheCallersPackageIsSeenThroughAnImportAlone() throws Exception {
+        String pure = """
+                ###Pure
+                function app::hasSameElements(a:Any[*], b:Any[*]):Boolean[1] { false }
+                function app::caller():Boolean[1] { hasSameElements([1, 2], [2, 1]) }
+                """;
+        assertEquals(LITES, run(pure, "|app::caller()"));
+        assertEquals(THE_USERS, run(pure.replace("###Pure\n", "###Pure\nimport app::*;\n"), "|app::caller()"));
+    }
+
+    /** A case upstream compiles as written; lite's native took it before. */
     @Test
     void aBareCallIsTheUsersFunctionThroughAnImport() throws Exception {
         String pure = """
@@ -106,6 +120,7 @@ class LiteNamesYieldTest {
     void aUsersFunctionThatDoesNotFitTheCallIsATypeErrorNeverLites() {
         String pure = """
                 ###Pure
+                import app::*;
                 function app::hasSameElements(a:String[1]):Boolean[1] { false }
                 function app::caller():Boolean[1] { hasSameElements([1, 2], [2, 1]) }
                 """;
@@ -118,6 +133,7 @@ class LiteNamesYieldTest {
     void litesFunctionIsCalledByItsFullNameFromSuchAScope() throws Exception {
         String pure = """
                 ###Pure
+                import app::*;
                 function app::hasSameElements(a:Any[*], b:Any[*]):Boolean[1] { false }
                 function app::caller():Boolean[1] { meta::legend::lite::hasSameElements([1, 2], [2, 1]) }
                 """;
@@ -131,6 +147,7 @@ class LiteNamesYieldTest {
     void aBareCallIsLitesBesideAnElementOfTheNameThatIsNoFunction() throws Exception {
         String aClass = """
                 ###Pure
+                import app::*;
                 Class app::hasSameElements { x: Integer[1]; }
                 function app::caller():Boolean[1] { hasSameElements([1, 2], [2, 1]) }
                 """;
@@ -142,6 +159,7 @@ class LiteNamesYieldTest {
                 """;
         String aProfile = """
                 ###Pure
+                import app::*;
                 Profile app::hasSameElements { stereotypes: [a]; }
                 function app::caller():Boolean[1] { hasSameElements([1, 2], [2, 1]) }
                 """;
@@ -149,6 +167,7 @@ class LiteNamesYieldTest {
                 ###Relational
                 Database app::hasSameElements ( Table u ( id INTEGER PRIMARY KEY ) )
                 ###Pure
+                import app::*;
                 function app::caller():Boolean[1] { hasSameElements([1, 2], [2, 1]) }
                 """;
         assertEquals(LITES, run(aClass, "|app::caller()"), "a class");
@@ -167,6 +186,7 @@ class LiteNamesYieldTest {
                 """;
         String ofRelations = """
                 ###Pure
+                import app::*;
                 function app::latest(r:meta::pure::metamodel::relation::Relation<(ID:Integer,LAKE_OUT_ID:Integer)>[1]):meta::pure::metamodel::relation::Relation<(ID:Integer,LAKE_OUT_ID:Integer)>[1] { $r->limit(1) }
                 function app::caller():Integer[1] { #TDS{ID,LAKE_OUT_ID\n1,2\n2,999999999\n3,999999999}#->latest()->size() }
                 """;
@@ -178,6 +198,7 @@ class LiteNamesYieldTest {
                 """;
         String byItsFullName = """
                 ###Pure
+                import app::*;
                 function app::latest(x:Integer[*]):Integer[1] { $x->max()->toOne() }
                 function app::caller():Integer[1] { #TDS{ID,LAKE_OUT_ID\n1,2\n2,999999999\n3,999999999}#->meta::external::catalog::dataProduct::transformation::latest()->size() }
                 """;

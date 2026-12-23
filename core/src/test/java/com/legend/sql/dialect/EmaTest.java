@@ -251,8 +251,8 @@ class EmaTest {
         }
     }
 
-    /** A user's own function named {@code ema} keeps its meaning wherever the user's code sees it: its own package or
-     *  an import, whatever its signature (the landing inventory's open question, 2026-12-10). Lite's {@code ema} does
+    /** A user's own function named {@code ema} keeps its meaning wherever the user's code imports it, whatever its
+     *  signature (the landing inventory's open question, 2026-12-10). Lite's {@code ema} does
      *  not join a bare call whose scope sees a function of that name, as upstream has no such function to pool
      *  (docs/designs/2026-12-18-lite-names-yield.md; the review of PR #337 found lite's taking the call wherever the
      *  user's signature was not lite's letter for letter). Lite's is called by its full name from such a scope. */
@@ -260,6 +260,7 @@ class EmaTest {
     void aUsersOwnEmaKeepsItsMeaning() throws Exception {
         String own = """
                 ###Pure
+                import app::*;
                 function app::ema(numbers:Number[*], alpha:Float[1]):Float[0..1] { 42.0 }
                 function app::caller():Float[0..1] { ema([1.0, 2.0], 0.5) }
                 """;
@@ -271,15 +272,16 @@ class EmaTest {
                 """;
         String another = """
                 ###Pure
+                import app::*;
                 function app::ema(x:String[1]):String[1] { $x + '!' }
                 function app::caller():String[1] { ema('hi') }
                 """;
         // the review's cases: another parameter name, another return multiplicity, a wider alpha, Any parameters; each
-        // from the function's own package (the first section, with no import) and through an import (the second, whose
-        // import is its own), each model written whole so the parser equivalence corpus reads it (PR #337's second
-        // audit, M1)
+        // from the function's own package and from another, each section with its import, each model written whole so the
+        // parser equivalence corpus reads it (PR #337's second audit, M1)
         String anotherName = """
                 ###Pure
+                import app::*;
                 function app::ema(values:Number[*], alpha:Float[1]):Float[0..1] { 42.0 }
                 function app::caller():Float[0..1] { ema([1.0, 2.0], 0.5) }
                 ###Pure
@@ -288,6 +290,7 @@ class EmaTest {
                 """;
         String anotherMultiplicity = """
                 ###Pure
+                import app::*;
                 function app::ema(numbers:Number[*], alpha:Float[1]):Float[1] { 42.0 }
                 function app::caller():Float[0..1] { ema([1.0, 2.0], 0.5) }
                 ###Pure
@@ -296,6 +299,7 @@ class EmaTest {
                 """;
         String aWiderAlpha = """
                 ###Pure
+                import app::*;
                 function app::ema(numbers:Number[*], alpha:Number[1]):Float[0..1] { 42.0 }
                 function app::caller():Float[0..1] { ema([1.0, 2.0], 0.5) }
                 ###Pure
@@ -304,6 +308,7 @@ class EmaTest {
                 """;
         String anyParameters = """
                 ###Pure
+                import app::*;
                 function app::ema(numbers:Any[*], alpha:Any[1]):Float[0..1] { 42.0 }
                 function app::caller():Float[0..1] { ema([1.0, 2.0], 0.5) }
                 ###Pure
@@ -318,6 +323,7 @@ class EmaTest {
         // null, 8) is 10.0 where the fold answers 9.5; lite's own, by its full name from the same scope, still folds
         String averaging = """
                 ###Pure
+                import app::*;
                 function app::ema(values:Number[*], alpha:Float[1]):Float[0..1] { $values->average() }
                 function app::desk():Any[*]
                 {

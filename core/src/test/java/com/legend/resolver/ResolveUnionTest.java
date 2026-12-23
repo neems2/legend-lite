@@ -81,48 +81,48 @@ class ResolveUnionTest {
             ###Mapping
             Mapping u::MA (
               *u::PersonA : Operation { %s(a1, a2, a3) }
-              u::PersonA[a1] : Relational { ~mainTable [u::DB] PA1 lastName: PA1.lastName_s1 }
-              u::PersonA[a2] : Relational { ~mainTable [u::DB] PA2 lastName: PA2.lastName_s2 }
-              u::PersonA[a3] : Relational { ~mainTable [u::DB] PA3 lastName: PA3.lastName_s3 }
+              u::PersonA[a1] : Relational { ~mainTable [u::DB] PA1 lastName: [u::DB]PA1.lastName_s1 }
+              u::PersonA[a2] : Relational { ~mainTable [u::DB] PA2 lastName: [u::DB]PA2.lastName_s2 }
+              u::PersonA[a3] : Relational { ~mainTable [u::DB] PA3 lastName: [u::DB]PA3.lastName_s3 }
               *u::FirmA : Relational { ~mainTable [u::DB] FA
-                legalName: FA.name,
+                legalName: [u::DB]FA.name,
                 employeesA[a1]: [u::DB]@PA1FA,
                 employeesA[a2]: [u::DB]@PA2FA }
             )
             Mapping u::MA2 (
               *u::PersonA : Operation { %s(a1, a2, a3) }
-              u::PersonA[a1] : Relational { ~mainTable [u::DB] PA1 lastName: PA1.lastName_s1 }
-              u::PersonA[a2] : Relational { ~mainTable [u::DB] PA2 lastName: PA2.lastName_s2 }
-              u::PersonA[a3] : Relational { ~mainTable [u::DB] PA3 lastName: PA3.lastName_s3 }
+              u::PersonA[a1] : Relational { ~mainTable [u::DB] PA1 lastName: [u::DB]PA1.lastName_s1 }
+              u::PersonA[a2] : Relational { ~mainTable [u::DB] PA2 lastName: [u::DB]PA2.lastName_s2 }
+              u::PersonA[a3] : Relational { ~mainTable [u::DB] PA3 lastName: [u::DB]PA3.lastName_s3 }
               *u::FirmA : Relational { ~mainTable [u::DB] FA
-                legalName: FA.name,
+                legalName: [u::DB]FA.name,
                 employeesA[a2]: [u::DB]@PA2FA,
                 employeesA[a1]: [u::DB]@PA1FA }
             )
             Mapping u::MB (
               *u::FirmB : Operation { %s(fb1, fb2) }
-              u::FirmB[fb1] : Relational { ~mainTable [u::DB] FB1 legalName: FB1.name }
-              u::FirmB[fb2] : Relational { ~mainTable [u::DB] FB2 legalName: FB2.name }
+              u::FirmB[fb1] : Relational { ~mainTable [u::DB] FB1 legalName: [u::DB]FB1.name }
+              u::FirmB[fb2] : Relational { ~mainTable [u::DB] FB2 legalName: [u::DB]FB2.name }
               *u::PersonB : Relational { ~mainTable [u::DB] PB
-                lastName: PB.lastName,
+                lastName: [u::DB]PB.lastName,
                 firmB[fb2]: [u::DB]@PBFB2 }
             )
             Mapping u::MB2 (
               *u::FirmB2 : Operation { %s(g1, g2) }
-              u::FirmB2[g1] : Relational { ~mainTable [u::DB] FG1 legalName: FG1.name }
-              u::FirmB2[g2] : Relational { ~mainTable [u::DB] FG2 legalName: FG2.name }
+              u::FirmB2[g1] : Relational { ~mainTable [u::DB] FG1 legalName: [u::DB]FG1.name }
+              u::FirmB2[g2] : Relational { ~mainTable [u::DB] FG2 legalName: [u::DB]FG2.name }
               *u::PersonB : Relational { ~mainTable [u::DB] PB2
-                lastName: PB2.lastName,
+                lastName: [u::DB]PB2.lastName,
                 firmB2[g1]: [u::DB]@PB2FG1,
                 firmB2[g2]: [u::DB]@PB2FG2 }
             )
             Mapping u::MD (
               *u::PersonD : Operation { %s(d1, d2) }
               u::PersonD[d1] : Relational { ~mainTable [u::DB] PD
-                lastName: PD.lastName, firmD: [u::DB]@PDFD }
+                lastName: [u::DB]PD.lastName, firmD: [u::DB]@PDFD }
               u::PersonD[d2] : Relational { ~mainTable [u::DB] PD
-                lastName: PD.lastName, firmD: [u::DB]@PDFD }
-              *u::FirmD : Relational { ~mainTable [u::DB] FD legalName: FD.name }
+                lastName: [u::DB]PD.lastName, firmD: [u::DB]@PDFD }
+              *u::FirmD : Relational { ~mainTable [u::DB] FD legalName: [u::DB]FD.name }
             )
             ###Runtime
             Runtime u::RT { mappings: [u::MA]; }

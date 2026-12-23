@@ -36,7 +36,7 @@ final class TimestampUnitDuckDbTest {
             ###Relational
             Database t::DB ( Table T (ID INTEGER PRIMARY KEY, US TIMESTAMP, NS TIMESTAMP_NS) )
             ###Mapping
-            Mapping t::M ( *t::Row: Relational { ~mainTable [t::DB] T id: T.ID, us: T.US, ns: T.NS } )
+            Mapping t::M ( *t::Row: Relational { ~mainTable [t::DB] T id: [t::DB]T.ID, us: [t::DB]T.US, ns: [t::DB]T.NS } )
             ###Connection
             RelationalDatabaseConnection t::C { store: t::DB; %s }
             ###Runtime

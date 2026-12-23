@@ -21,8 +21,9 @@ import java.util.List;
  * ({@code SpecCompiler.checkEveryBody}: the compile check by edition, the design's amendment of 2026-12-18). A call lite
  * does not know ({@link #unsupported}) is refused as not supported, since it may be a function lite lacks.
  *
- * <p>Only the typer writes one, for a relational set function's constructor ({@code compiler.spec.NewChecker} under
- * {@code Env#setFunction}); a body the user wrote as Pure, an M2M set's included, is refused whole, as before.
+ * <p>Only the typer writes one: for a relational set function's constructor ({@code compiler.spec.NewChecker} under
+ * {@code Env#setFunction}), and in a body the user wrote as Pure for an expression that breaks a rule the edition's
+ * compile does not hold ({@code Typer#broken}).
  *
  * @param property the property
  * @param owner    the class the constructor builds

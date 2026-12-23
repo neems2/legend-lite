@@ -40,7 +40,7 @@ class EmptySideEqualityTest {
             ###Relational
             Database p::DB ( Table OPT (ID INTEGER PRIMARY KEY, NICK VARCHAR(20), N INTEGER) )
             ###Mapping
-            Mapping p::M ( p::O: Relational { ~mainTable [p::DB] OPT id: OPT.ID, nick: OPT.NICK, n: OPT.N } )
+            Mapping p::M ( p::O: Relational { ~mainTable [p::DB] OPT id: [p::DB]OPT.ID, nick: [p::DB]OPT.NICK, n: [p::DB]OPT.N } )
             ###Connection
             RelationalDatabaseConnection p::C { store: p::DB; type: %s;
                 specification: LocalH2 { testDataSetupCSV: 'default\\nOPT\\nID,NICK,N\\n1,a,1\\n2,,\\n'; };

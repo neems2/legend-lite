@@ -38,8 +38,8 @@ class ExpansionOnDemandTest {
               Table FIRM (ID INTEGER PRIMARY KEY, LEGAL_NAME VARCHAR(100))
             )
             ###Mapping
-            Mapping w::PersonMapping ( w::Person: Relational { ~mainTable [w::DB] PERSON name: PERSON.NAME } )
-            Mapping w::FirmMapping ( w::Firm: Relational { ~mainTable [w::DB] FIRM legalName: FIRM.LEGAL_NAME } )
+            Mapping w::PersonMapping ( w::Person: Relational { ~mainTable [w::DB] PERSON name: [w::DB]PERSON.NAME } )
+            Mapping w::FirmMapping ( w::Firm: Relational { ~mainTable [w::DB] FIRM legalName: [w::DB]FIRM.LEGAL_NAME } )
             ###Connection
             RelationalDatabaseConnection w::Conn
             {
@@ -110,8 +110,8 @@ class ExpansionOnDemandTest {
         // (the swap's texts start no element, so the reference parser reads the model above and nothing else:
         // parser equivalence's own corpus)
         PureModelContext ctx = (PureModelContext) Compiler.compileModel(MODEL.replace(
-                "legalName: FIRM.LEGAL_NAME } )",
-                "legalName: FIRM.LEGAL_NAME } *w::Person[m2m]: Pure { ~src w::Firm name: $src.legalName } )"));
+                "legalName: [w::DB]FIRM.LEGAL_NAME } )",
+                "legalName: [w::DB]FIRM.LEGAL_NAME } *w::Person[m2m]: Pure { ~src w::Firm name: $src.legalName } )"));
         List<String> typed = new java.util.ArrayList<>();
         ctx.index().orElseThrow().records().forEach(record ->
                 record.check().functions().forEach(f -> typed.add(f.qualifiedName())));
@@ -130,7 +130,7 @@ class ExpansionOnDemandTest {
         // a clean-sheet mapping has no record and no expansion: its inline functions are the user's own Pure, in
         // the model since it was normalized, and the compile check types them as it types any function (the
         // audit of PR #336, 2026-12-18: leaving out every mapping's functions left these typed nowhere)
-        String legacy = "( w::Person: Relational { ~mainTable [w::DB] PERSON name: PERSON.NAME } )";
+        String legacy = "( w::Person: Relational { ~mainTable [w::DB] PERSON name: [w::DB]PERSON.NAME } )";
         String cleanSheet = "( *w::Person: Relational { #>{w::DB.PERSON}#->map(r | ^w::Person(name = %s)) }"
                 + " *w::Firm: Relational { #>{w::DB.FIRM}#->map(r | ^w::Firm(legalName ="
                 + " $r.LEGAL_NAME->meta::legend::lite::trustOne())) }"

@@ -56,4 +56,9 @@ public sealed interface PackageableElement
 
     /** Fully qualified name, e.g. {@code "model::Person"}. The only identity. */
     String qualifiedName();
+
+    /** Whether it is a store: what a mapping's include, a runtime's connection or a data element may name as one. */
+    default boolean isStore() {
+        return false;
+    }
 }

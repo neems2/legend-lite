@@ -92,7 +92,7 @@ final class ModelIndexerTest {
     @Test
     void mappingUsesParenBody() {
         ModelIndex idx = scan(
-                "\n###Mapping\nMapping my::M ( *model::P: Relational { ~mainTable [my::DB] T_PERSON  name: T_PERSON.NAME } )");
+                "\n###Mapping\nMapping my::M ( *model::P: Relational { ~mainTable [my::DB] T_PERSON  name: [my::DB]T_PERSON.NAME } )");
         ModelIndex.Entry e = idx.get("my::M");
         assertNotNull(e);
         assertEquals(ElementKind.MAPPING, e.kind());
@@ -329,8 +329,8 @@ final class ModelIndexerTest {
                                 + "Join J(T_P.ID = T_P.ID) )"),
                 org.junit.jupiter.params.provider.Arguments.of("mapping with includes",
                         "\n###Mapping\nMapping my::M ( include my::Base "
-                                + "*my::P: Relational { ~mainTable [my::DB] T  x: T.X } )"
-                                + " Mapping my::Base ( *my::Q: Relational { ~mainTable [my::DB] U  y: U.Y } )"),
+                                + "*my::P: Relational { ~mainTable [my::DB] T  x: [my::DB]T.X } )"
+                                + " Mapping my::Base ( *my::Q: Relational { ~mainTable [my::DB] U  y: [my::DB]U.Y } )"),
                 org.junit.jupiter.params.provider.Arguments.of("service + runtime + connection",
                         "\n###Service\nService my::S { pattern: '/x'; documentation: ''; "
                                 + "execution: Single { query: |1; mapping: my::M; runtime: my::R; } } "
@@ -352,7 +352,7 @@ final class ModelIndexerTest {
                         Database my::DB ( Table T ( X INTEGER ) )
                         ###Mapping
                         import my::*;
-                        Mapping my::M ( *my::C: Relational { ~mainTable [my::DB] T  x: T.X } )
+                        Mapping my::M ( *my::C: Relational { ~mainTable [my::DB] T  x: [my::DB]T.X } )
                         ###Runtime
                         import my::*;
                         Runtime my::R { mappings: [my::M]; }
@@ -414,7 +414,7 @@ final class ModelIndexerTest {
                 Mapping my::M (
                   *my::Person: Relational {
                     ~mainTable [my::DB] PERSON
-                    name: PERSON.NAME
+                    name: [my::DB]PERSON.NAME
                   }
                 )
 

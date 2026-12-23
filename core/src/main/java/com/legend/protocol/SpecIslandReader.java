@@ -969,7 +969,7 @@ final class SpecIslandReader {
                 for (PathLiteral.PathArg a : seg.args()) {
                     args.add(argValue(a));
                 }
-                body = new AppliedFunction(seg.name(), args);
+                body = new AppliedFunction(seg.name(), args, List.of(), null, true);
             }
         }
         LambdaFunction fn = new LambdaFunction(List.of(new Variable("_path",

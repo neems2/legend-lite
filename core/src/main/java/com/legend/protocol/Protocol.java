@@ -434,14 +434,15 @@ public final class Protocol {
     }
 
     /** {@code merge_...([p1,p2], {typed lambda})} — {@code _type:
-     *  "mergeOperation"} WITH operation:"MERGE" and a validationFunction
-     *  lambda WRAPPING the typed inner lambda; the bare-paren merge form
-     *  stays a plain operation with NO discriminator (probes
-     *  merge-params-lambda vs merge-op). */
+     *  "mergeOperation"} and a validationFunction lambda WRAPPING the typed
+     *  inner lambda; the bare-paren merge form is a plain operation.
+     *  {@code operation} is as {@link PClassMappingOperation}'s: whatever
+     *  function the text calls so. */
     public record PClassMappingMergeOperation(String className,
                                               @com.legend.base.Nullable com.legend.protocol.SourceInfo classSourceInformation,
                                               @com.legend.base.Nullable String id,
                                               boolean root,
+                                              @com.legend.base.Nullable String operation,
                                               List<String> parameters,
                                               com.legend.protocol.spec.ValueSpecification validationLambda,
                                               @com.legend.base.Nullable com.legend.protocol.SourceInfo sourceInformation,
@@ -451,10 +452,11 @@ public final class Protocol {
         /** Extending none: what lite's grammar makes. */
         public PClassMappingMergeOperation(String className,
                 @com.legend.base.Nullable com.legend.protocol.SourceInfo classSourceInformation,
-                @com.legend.base.Nullable String id, boolean root, List<String> parameters,
-                com.legend.protocol.spec.ValueSpecification validationLambda,
+                @com.legend.base.Nullable String id, boolean root, @com.legend.base.Nullable String operation,
+                List<String> parameters, com.legend.protocol.spec.ValueSpecification validationLambda,
                 @com.legend.base.Nullable com.legend.protocol.SourceInfo sourceInformation) {
-            this(className, classSourceInformation, id, root, parameters, validationLambda, sourceInformation, null);
+            this(className, classSourceInformation, id, root, operation, parameters, validationLambda,
+                    sourceInformation, null);
         }
     }
 
@@ -752,7 +754,8 @@ public final class Protocol {
     }
 
     /** {@code _type:"operation"} class mapping: the called FQN maps to the
-     *  operation discriminator by EXACT FQN (union_*=STORE_UNION etc.);
+     *  operation discriminator by EXACT FQN (union_*=STORE_UNION etc.),
+     *  null where it is none of {@link MappingOperation}'s;
      *  parameters are bare set ids (probe operation). */
     public record PClassMappingOperation(String className,
                                          @com.legend.base.Nullable com.legend.protocol.SourceInfo classSourceInformation,

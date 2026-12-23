@@ -44,13 +44,13 @@ class ResolveOuterDatedNavTest {
             ###Mapping
             Mapping n::M (
               *n::Order : Relational { ~mainTable [n::DB] OrderT
-                id: OrderT.ID, orderDate: OrderT.orderDate,
+                id: [n::DB]OrderT.ID, orderDate: [n::DB]OrderT.orderDate,
                 product: [n::DB]@OP,
                 orderDetails: [n::DB]@OD }
               *n::Detail : Relational { ~mainTable [n::DB] DetailT
-                settlementDate: DetailT.settlementDate }
+                settlementDate: [n::DB]DetailT.settlementDate }
               *n::Product : Relational { ~mainTable [n::DB] ProdT
-                name: ProdT.name, kind: ProdT.kind }
+                name: [n::DB]ProdT.name, kind: [n::DB]ProdT.kind }
             )
             ###Runtime
             Runtime n::RT { mappings: [n::M]; }

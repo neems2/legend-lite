@@ -37,12 +37,12 @@ class ResolveOtherwiseTest {
             ###Mapping
             Mapping m::M (
               *m::Person: Relational { ~mainTable [s::DB] T_PERSON
-                name: T_PERSON.NAME,
-                firm ( legalName: T_PERSON.FIRM_NAME ) Otherwise ([firm_set1]: [s::DB] @PF)
+                name: [s::DB]T_PERSON.NAME,
+                firm ( legalName: [s::DB]T_PERSON.FIRM_NAME ) Otherwise ([firm_set1]: [s::DB] @PF)
               }
               m::Firm[firm_set1]: Relational { ~mainTable [s::DB] T_FIRM
-                legalName: T_FIRM.LEGAL_NAME,
-                revenue: T_FIRM.REVENUE }
+                legalName: [s::DB]T_FIRM.LEGAL_NAME,
+                revenue: [s::DB]T_FIRM.REVENUE }
               m::PF: Relational { AssociationMapping ( person: [s::DB] @PF, firm: [s::DB] @PF ) }
             )
             ###Runtime

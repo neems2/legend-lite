@@ -33,7 +33,7 @@ class DatesTypedByTheirColumnsTest {
             ###Relational
             Database p::DB ( Table TRADE (ID INTEGER PRIMARY KEY, DAY DATE, AT TIMESTAMP) )
             ###Mapping
-            Mapping p::M ( p::Trade: Relational { ~mainTable [p::DB] TRADE id: TRADE.ID, day: TRADE.DAY, at: TRADE.AT } )
+            Mapping p::M ( p::Trade: Relational { ~mainTable [p::DB] TRADE id: [p::DB]TRADE.ID, day: [p::DB]TRADE.DAY, at: [p::DB]TRADE.AT } )
             ###Connection
             RelationalDatabaseConnection p::C { store: p::DB; type: %s;
                 specification: LocalH2 {

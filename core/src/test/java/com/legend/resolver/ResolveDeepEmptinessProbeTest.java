@@ -46,15 +46,15 @@ class ResolveDeepEmptinessProbeTest {
             ###Mapping
             Mapping e::M (
               *e::Firm : Relational { ~mainTable [e::DB] F
-                legalName: F.LEGALNAME,
+                legalName: [e::DB]F.LEGALNAME,
                 employees: [e::DB] @FP }
               *e::Person : Relational { ~mainTable [e::DB] P
-                name: P.NAME,
-                age: P.AGE,
+                name: [e::DB]P.NAME,
+                age: [e::DB]P.AGE,
                 firm: [e::DB] @FP,
                 locations: [e::DB] @PL }
               *e::Location : Relational { ~mainTable [e::DB] L
-                place: L.PLACE,
+                place: [e::DB]L.PLACE,
                 person: [e::DB] @PL }
             )
             ###Connection

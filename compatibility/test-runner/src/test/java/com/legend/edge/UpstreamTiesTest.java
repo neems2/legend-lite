@@ -401,7 +401,7 @@ class UpstreamTiesTest {
             ###Relational
             Database s::DB ( Table T ( ID INTEGER PRIMARY KEY, I INTEGER, F FLOAT ) )
             ###Mapping
-            Mapping u::M ( u::Loose: Relational { ~mainTable [s::DB] T n: T.I, m: T.F } )
+            Mapping u::M ( u::Loose: Relational { ~mainTable [s::DB] T n: [s::DB]T.I, m: [s::DB]T.F } )
             ###Connection
             RelationalDatabaseConnection s::Conn { store: s::DB; type: %s; specification: LocalH2 { };
                 auth: DefaultH2; }

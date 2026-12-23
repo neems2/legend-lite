@@ -50,10 +50,10 @@ class ResolveNavigationTest {
             ###Mapping
             Mapping m::M (
               *m::Person: Relational { ~mainTable [s::DB] P
-                name: P.NAME,
-                addr ( city: P.CITY ),
-                kids ( age: @PK | K.AGE ) }
-              *m::Firm: Relational { ~mainTable [s::DB] F legal: F.LEGAL }
+                name: [s::DB]P.NAME,
+                addr ( city: [s::DB]P.CITY ),
+                kids ( age: [s::DB]@PK | K.AGE ) }
+              *m::Firm: Relational { ~mainTable [s::DB] F legal: [s::DB]F.LEGAL }
               m::Emp: Relational { AssociationMapping ( employer: [s::DB] @PF ) }
               m::Mgr: Relational { AssociationMapping ( boss: [s::DB] @PB ) }
             )
@@ -245,8 +245,8 @@ class ResolveNavigationTest {
               Join EO (E.OID = O.ID) )
             ###Mapping
             Mapping m::M (
-              *m::P: Relational { ~mainTable [s::DB] P name: P.NAME }
-              *m::E: Relational { ~mainTable [s::DB] E orgName: @EO | O.ONAME }
+              *m::P: Relational { ~mainTable [s::DB] P name: [s::DB]P.NAME }
+              *m::E: Relational { ~mainTable [s::DB] E orgName: [s::DB]@EO | O.ONAME }
               m::PE: Relational { AssociationMapping ( emp: [s::DB] @PE ) } )
             ###Connection
             RelationalDatabaseConnection s::DBDuckDB { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
@@ -279,8 +279,8 @@ class ResolveNavigationTest {
               Join PF (P.FID = F.ID) )
             ###Mapping
             Mapping m::M (
-              *m::P: Relational { ~mainTable [s::DB] P name: P.NAME, firm: [s::DB] @PF }
-              *m::F: Relational { ~mainTable [s::DB] F legal: F.LEGAL } )
+              *m::P: Relational { ~mainTable [s::DB] P name: [s::DB]P.NAME, firm: [s::DB] @PF }
+              *m::F: Relational { ~mainTable [s::DB] F legal: [s::DB]F.LEGAL } )
             ###Connection
             RelationalDatabaseConnection s::DBDuckDB { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
             ###Runtime

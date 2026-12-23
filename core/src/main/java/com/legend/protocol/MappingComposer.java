@@ -133,7 +133,7 @@ final class MappingComposer {
         return switch (cm) {
             case Protocol.PClassMappingPure p -> pureInstance(p, level, style);
             case Protocol.PClassMappingOperation o -> operation(o.operation(), o.parameters(), null, style);
-            case Protocol.PClassMappingMergeOperation m -> operation("MERGE", m.parameters(), m.validationLambda(), style);
+            case Protocol.PClassMappingMergeOperation m -> operation(m.operation(), m.parameters(), m.validationLambda(), style);
             case Protocol.PClassMappingAggregationAware a -> aggregationAware(a, style);
             case Protocol.PClassMappingRelation r -> relationFunction(r, level, style);
             case Protocol.PClassMappingRel r -> RelationalMappingComposer.classMapping(r);

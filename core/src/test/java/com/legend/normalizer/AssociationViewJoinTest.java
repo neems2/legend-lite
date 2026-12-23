@@ -38,8 +38,8 @@ class AssociationViewJoinTest {
             )
             ###Mapping
             Mapping my::M (
-              *model::A: Relational { ~mainTable [db::DB] TA id: TA.ID }
-              *model::B: Relational { ~mainTable [db::DB] TB bid: TB.ID }
+              *model::A: Relational { ~mainTable [db::DB] TA id: [db::DB]TA.ID }
+              *model::B: Relational { ~mainTable [db::DB] TB bid: [db::DB]TB.ID }
               model::AB: Relational {
                 AssociationMapping ( b: [db::DB]@AB_J )
               }
@@ -71,8 +71,8 @@ class AssociationViewJoinTest {
     }
 
     private static final String VIEW_SOURCE_MODEL = MODEL.replace(
-            "*model::A: Relational { ~mainTable [db::DB] TA id: TA.ID }",
-            "*model::A: Relational { ~mainTable [db::DB] VA id: VA.vid }");
+            "*model::A: Relational { ~mainTable [db::DB] TA id: [db::DB]TA.ID }",
+            "*model::A: Relational { ~mainTable [db::DB] VA id: [db::DB]VA.vid }");
 
     @Test
     @DisplayName("view-mapped SOURCE keeps its frame columns (backing-view exemption)")

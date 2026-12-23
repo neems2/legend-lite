@@ -44,6 +44,10 @@ EDGE_TEST_SRCS = [
     "src/test/java/com/legend/normalizer/CompileCheckGateByEditionTest.java",
     # an M2M value by one rule on every edition (2026-12-21, docs/records/m2m-one-pass-2026-12-21.md)
     "src/test/java/com/legend/normalizer/M2mValueRuleByEditionTest.java",
+    # the rules both upstream compilers hold, asked of each edition's compile check
+    "src/test/java/com/legend/normalizer/BothUpstreamsRulesByEditionTest.java",
+    # the rules of an expression legend-pure's compiler alone holds
+    "src/test/java/com/legend/normalizer/PureOnlyRulesByEditionTest.java",
     # views follow the edition (2026-12-20): a store view checked as each edition checks one
     "src/test/java/com/legend/normalizer/ViewsByEditionTest.java",
     # L4 (2026-12-02, census C08): the texts only legend-pure writes, admitted by the code's edition

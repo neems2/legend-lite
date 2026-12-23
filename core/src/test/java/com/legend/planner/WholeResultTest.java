@@ -38,7 +38,7 @@ class WholeResultTest {
             ###Relational
             Database s::DB ( Table T ( ID INTEGER PRIMARY KEY, NAME VARCHAR(20) ) )
             ###Mapping
-            Mapping m::M ( m::P: Relational { ~mainTable [s::DB] T name: T.NAME } )
+            Mapping m::M ( m::P: Relational { ~mainTable [s::DB] T name: [s::DB]T.NAME } )
             ###Connection
             RelationalDatabaseConnection s::Conn
             {

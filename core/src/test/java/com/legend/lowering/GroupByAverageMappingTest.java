@@ -32,8 +32,8 @@ class GroupByAverageMappingTest {
               *g::Acct : Relational {
                 ~groupBy([g::DB] T.K)
                 ~mainTable [g::DB] T
-                k: T.K,
-                avgQty: average(T.QTY)
+                k: [g::DB]T.K,
+                avgQty: average([g::DB]T.QTY)
               }
             )
             ###Connection

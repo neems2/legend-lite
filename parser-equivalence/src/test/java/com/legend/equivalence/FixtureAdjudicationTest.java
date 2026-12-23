@@ -189,8 +189,11 @@ class FixtureAdjudicationTest {
                                 // of CompileKind.ASSOCIATION_PROPERTIES;
                                 // still no parse error, so still printed
                                 // there, and still refused a phase before
-                                // the engine refuses it)
-                    "ElementParserTest.java", 4,
+                                // the engine refuses it);
+                                // 4 to 3, 2026-12-22: the association's
+                                // bare join is read as the engine reads it
+                                // and refused by the mapping's check
+                    "ElementParserTest.java", 3,
                     // 2026-12-19 (the crash fixes after compile parity, REVIEWED against the pin): the test of that
                     // compile error, an association of one property and one of three, each of which the engine's
                     // parser reads and its compiler refuses ("Expected 2 properties for an association",

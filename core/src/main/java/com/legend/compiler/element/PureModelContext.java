@@ -308,6 +308,11 @@ public final class PureModelContext implements ModelContext {
     }
 
     @Override
+    public void requireTypeVariables(String fqn, List<com.legend.protocol.spec.ValueSpecification> values) {
+        classifier.requireTypeVariables(fqn, values);
+    }
+
+    @Override
     public Optional<TypedClass> findClass(String fqn) {
         TypedClass cached = classCache.get(fqn);
         if (cached != null) {

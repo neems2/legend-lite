@@ -57,6 +57,7 @@ class JsonM2MIntegrationTest {
             }
 
             ###Mapping
+            import model::*;
             Mapping model::PersonM2MMapping
             (
                 Person: Pure

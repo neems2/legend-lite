@@ -64,7 +64,7 @@ class DecimalKindsTest {
                 ###Mapping
                 Mapping m::M (
                   m::Price: Relational { ~mainTable [s::DB] T
-                    id: T.ID, a: T.A, b: T.B, na: T.NA, nb: T.NB, fa: T.FA, fb: T.FB }
+                    id: [s::DB]T.ID, a: [s::DB]T.A, b: [s::DB]T.B, na: [s::DB]T.NA, nb: [s::DB]T.NB, fa: [s::DB]T.FA, fb: [s::DB]T.FB }
                 )
                 ###Connection
                 RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }

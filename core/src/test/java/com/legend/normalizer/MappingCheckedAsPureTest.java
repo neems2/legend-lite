@@ -147,7 +147,7 @@ class MappingCheckedAsPureTest {
                     "~filter [w::DB] Adults",
                     "~filter [w::DB] NoFilter"),
             new Probe("n8_unknown_enum_value", "an enumeration mapping of a value the enumeration does not have",
-                    true, "EnumerationMapping 'KM' maps value 'Z' which enumeration 'w::Kind' does not declare",
+                    true, "Can't find enum value 'Z' in enumeration 'w::Kind'",
                     "A: 'a', B: 'b'",
                     "A: 'a', Z: 'z'"),
             new Probe("t1_varchar_to_date", "a VARCHAR column for a StrictDate property",

@@ -301,11 +301,7 @@ public final class DatabaseProtocolParser implements TokenStreamCursor {
             }
             columns.add(new Protocol.PDbColumn(colName, nullable, type,
                     List.of(), List.of(), spanOf(cS, pos - 1)));
-            // columnDefinition (COMMA columnDefinition)* — a next column
-            // WITHOUT the comma refuses (invention audit family 3)
-            if (!match(TokenType.COMMA) && peek() != TokenType.PAREN_CLOSE) {
-                throw error("Unexpected token '" + safeText() + "'");
-            }
+            separator();
         }
         expect(TokenType.PAREN_CLOSE);
         return new Protocol.PDbTable(name, columns, List.of(), List.of(),
@@ -322,13 +318,12 @@ public final class DatabaseProtocolParser implements TokenStreamCursor {
         List<Protocol.PDbColumn> columns = new ArrayList<>();
         List<Protocol.PMilestoning> milestoning = new ArrayList<>();
         List<String> primaryKey = new ArrayList<>();
+        // milestoneSpec? before the columns, and nowhere else
+        if (peek() == TokenType.VALID_STRING && "milestoning".equals(text())) {
+            advance();
+            parseMilestoning(milestoning);
+        }
         while (!atEnd() && peek() != TokenType.PAREN_CLOSE) {
-            if (peek() == TokenType.VALID_STRING
-                    && "milestoning".equals(text())) {
-                advance();
-                parseMilestoning(milestoning);
-                continue;
-            }
             int cS = pos;
             // columnDefinition: documentation? relationalIdentifier
             // stereotypes? taggedValues? identifier ... (4.145.0)
@@ -353,14 +348,7 @@ public final class DatabaseProtocolParser implements TokenStreamCursor {
             columns.add(new Protocol.PDbColumn(colName, nullable,
                     type, colDec.stereotypes(), colDec.taggedValues(),
                     spanOf(cS, pos - 1)));
-            // columnDefinition (COMMA columnDefinition)* — a next column
-            // WITHOUT the comma refuses (invention audit family 3); the
-            // milestoning block may follow the last column comma-free
-            if (!match(TokenType.COMMA) && peek() != TokenType.PAREN_CLOSE
-                    && !(peek() == TokenType.VALID_STRING
-                            && "milestoning".equals(text()))) {
-                throw error("Unexpected token '" + safeText() + "'");
-            }
+            separator();
         }
         expect(TokenType.PAREN_CLOSE);
         return new Protocol.PDbTable(name, columns, milestoning, primaryKey,
@@ -481,7 +469,7 @@ public final class DatabaseProtocolParser implements TokenStreamCursor {
                     kv.put(key, safeText());
                     advance();
                 }
-                match(TokenType.COMMA);
+                separator();
             }
             validateMilestoningKeys(kind, keyOrder);
             int argsEnd = pos - 1;                  // last token inside ( )
@@ -495,7 +483,7 @@ public final class DatabaseProtocolParser implements TokenStreamCursor {
             SourceInfo span = "business".equals(kind) || snapshot
                     ? plusOneCols(spanOf(argsStart, argsEnd))
                     : plusOneCols(spanOf(s, pos - 1));
-            match(TokenType.COMMA);
+            separator();
             switch (kind) {
                 case "business" -> {
                     if (kv.containsKey("BUS_SNAPSHOT_DATE")) {
@@ -525,6 +513,20 @@ public final class DatabaseProtocolParser implements TokenStreamCursor {
             }
         }
         expect(TokenType.PAREN_CLOSE);
+    }
+
+    /** The comma between two items of a parenthesized list, which both upstream grammars require and allow after no last
+     *  one. */
+    private void separator() {
+        if (peek() == TokenType.PAREN_CLOSE) {
+            return;
+        }
+        if (!match(TokenType.COMMA)) {
+            throw error("Unexpected token '" + safeText() + "'. Valid alternatives: [',', ')']");
+        }
+        if (peek() == TokenType.PAREN_CLOSE) {
+            throw error("Unexpected token ')'");
+        }
     }
 
     /** The engine's ordered milestoning key grammar, enforced — an
@@ -668,7 +670,7 @@ public final class DatabaseProtocolParser implements TokenStreamCursor {
             }
             mappings.add(new Protocol.PViewColumnMapping(colName, op,
                     spanOf(mS, pos - 1)));
-            match(TokenType.COMMA);
+            separator();
         }
         expect(TokenType.PAREN_CLOSE);
         return new Protocol.PDbView(name, mappings, dec.stereotypes(),

@@ -64,7 +64,7 @@ class FallbackLedgerTest {
             // of a relation-function set's properties, moved from the type-checker into the normalizer: refused by
             // its name elsewhere, nothing to type beneath it)
             Map.entry("M2mTypings.java", 3),
-            Map.entry("MappingNormalizer.java", 9),
+            Map.entry("MappingNormalizer.java", 8),
             // 2026-12-16, PR #323, the normalizer on demand: the mapping's record walks the sets as the expansion does
             // (MappingReferences), and where the expansion's walk takes a miss as its answer -- a class the target or
             // owner is not, so nothing to walk beneath it; a direct ~filter the database lacks, refused by name just

@@ -67,6 +67,10 @@ final class MappingValidation {
         // walls the whole mapping through the pre-pass's own catch, exactly
         // as the engine rejects the mapping.
         MappingClosures.Closure closure = MappingClosures.of(model).closure(md.qualifiedName());
+        if (md.unnamedDatabase() != null) {
+            throw new ModelException(LegendCompileException.Phase.MODEL, com.legend.error.CompileKind.UNNAMED_DATABASE,
+                    List.of(md.unnamedDatabase().what(), md.unnamedDatabase().written()), md.qualifiedName());
+        }
         // a class the mapping maps by several sets has exactly one root among them, counted over the sets AS
         // WRITTEN (ModelBuilder.classMappingRoots, the rule's one implementation: the builder asks it too, where
         // its index cannot hold the mapping). No root at all loaded until 2026-12-19, and the class was refused
@@ -127,12 +131,16 @@ final class MappingValidation {
         // when it compiles the mapping, used or not ("Can't find enumeration 'w::NoSuchEnum'", the engine runner,
         // 2026-12-17, PR #333); lite let it through until then. The mapping's own error, so thrown in both builds, as
         // the duplicate ids above
+        // each value it maps is one of the enumeration's, and each source value that is an enumeration's names one too
         for (com.legend.model.EnumerationMapping em : md.enumerationMappings()) {
-            if (model.findEnum(em.enumName()).isEmpty()
-                    && !com.legend.builtin.Prelude.enumFqns().contains(em.enumName())
-                    && com.legend.builtin.Pure.findNativeEnum(em.enumName()).isEmpty()) {
-                throw new ModelException(LegendCompileException.Phase.MODEL, com.legend.error.CompileKind.MISSING,
-                        List.of("enumeration", em.enumName()), md.qualifiedName());
+            com.legend.model.EnumDefinition target = enumeration(em.enumName(), model, md);
+            for (com.legend.model.EnumerationMapping.EnumValueMapping value : em.valueMappings()) {
+                requireValue(target, value.enumValue(), md);
+                for (com.legend.model.EnumerationMapping.SourceValue source : value.sourceValues()) {
+                    if (source instanceof com.legend.model.EnumerationMapping.SourceValue.EnumRef ref) {
+                        requireValue(enumeration(ref.enumPath(), model, md), ref.enumValueName(), md);
+                    }
+                }
             }
         }
         Map<String, ModelException> invalid = new LinkedHashMap<>();
@@ -150,6 +158,24 @@ final class MappingValidation {
             }
         }
         return new Findings(invalid, Map.of(), inOrder.isEmpty() ? null : inOrder.get(0), null);
+    }
+
+    private static com.legend.model.EnumDefinition enumeration(String path, ModelBuilder model,
+            LegacyMappingDefinition md) {
+        return model.findEnum(path)
+                .or(() -> com.legend.builtin.Prelude.enumFqns().contains(path)
+                        ? java.util.Optional.of(com.legend.builtin.Prelude.enumOf(path)) : java.util.Optional.empty())
+                .or(() -> com.legend.builtin.Pure.findNativeEnum(path))
+                .orElseThrow(() -> new ModelException(LegendCompileException.Phase.MODEL,
+                        com.legend.error.CompileKind.MISSING, List.of("enumeration", path), md.qualifiedName()));
+    }
+
+    private static void requireValue(com.legend.model.EnumDefinition enumeration, String value,
+            LegacyMappingDefinition md) {
+        if (!enumeration.values().contains(value)) {
+            throw new ModelException(LegendCompileException.Phase.MODEL, com.legend.error.CompileKind.MISSING_MEMBER,
+                    List.of("enum value", value, "enumeration", enumeration.qualifiedName()), md.qualifiedName());
+        }
     }
 
     /**

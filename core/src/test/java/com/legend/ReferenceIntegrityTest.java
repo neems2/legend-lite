@@ -328,9 +328,13 @@ class ReferenceIntegrityTest {
         // in a form legend-engine's grammar reads (defaultValueExpression: an enum value, a new instance, a literal)
         refused("Class a::B\n{\n  e: a::E[1] = a::Missing.A;\n}\n", "unknown enumeration 'a::Missing'");
         refused("Class a::B\n{\n  c: a::C[1] = ^a::Missing();\n}\n", "unknown class 'a::Missing'");
-        // lite's words, naming what was written (legend-pure: "Default value for property: 'x' / Type Error: ...")
-        refused("Class a::B\n{\n  x: Integer[1] = 'a';\n}\n",
-                "in default value of property 'x' of a::B: declares return type Integer but body returns String");
+        // lite's words, naming what was written (legend-pure: "Default value for property: 'x' / Type Error: ...");
+        // legend-engine checks no default's type, so its edition compiles the class (register S90, amended)
+        String wrong = "Class a::B\n{\n  x: Integer[1] = 'a';\n}\n";
+        refusedAsText(wrong, "in default value of property 'x' of a::B: declares return type Integer but body returns String");
+        assertEquals(List.of(), Compiler.compileFailures(ModelReader.read(com.legend.json.Json.parse(ProtocolEmitter.emit(
+                PmcdParser.parseModel(BASE + wrong)), new com.legend.json.Json.Config(4096))),
+                com.legend.compiler.spec.edition.Edition.ENGINE), "the JSON");
         accepted("Class a::B\n{\n  x: Integer[1] = 5;\n  b: Boolean[1] = false;\n  e: a::E[1] = a::E.A;\n}\n");
     }
 
