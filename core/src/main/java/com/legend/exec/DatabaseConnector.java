@@ -86,6 +86,12 @@ public interface DatabaseConnector {
      *  rule 1, the orchestrator's check of 2026-11-10). Each connector answers. */
     boolean takesTransactions();
 
+    /** Whether {@code failure} refuses a statement, which has then changed nothing, because another session is changing the
+     *  same table: on a database that has it wait for no other, the runner does, and sends it again. */
+    default boolean lostItsTurn(SQLException failure) {
+        return false;
+    }
+
     /** The rows a read of typed rows asks this database's driver to hold at a time ({@code Statement.setFetchSize}),
      *  where asking is what makes the driver read an answer as a cursor, row by row, rather than whole into memory
      *  before its first row; 0 where it is not asked: its driver reads as a cursor already, asking changes nothing, or

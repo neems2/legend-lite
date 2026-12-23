@@ -17,23 +17,13 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
-/** Snowflake's {@link BatchLanding}: the file is sent to a stage of the session's own and copied from there. It keeps a
- *  column's NOT NULL and nothing of a key, and rounds a number with a fraction into a column of whole ones: both are asked
- *  of the file's rows. */
-final class SnowflakeBatchLanding extends BatchLanding {
-
-    private static final List<SqlDdl.ColumnType.Kind> FLOATING = List.of(SqlDdl.ColumnType.Kind.FLOAT,
-            SqlDdl.ColumnType.Kind.DOUBLE, SqlDdl.ColumnType.Kind.REAL);
+/** Snowflake's {@link BatchLanding}: the file is sent to a stage of the session's own and copied from there. */
+final class SnowflakeBatchLanding extends TextsBatchLanding {
 
     private static final String DIGITS = "\"lite_digits\"";
 
-    /** JavaScript rounds a tie away from zero, where the other databases round it to the even digit. */
     private static final String MAKE_DIGITS = "CREATE OR REPLACE TEMPORARY FUNCTION " + DIGITS + "(X DOUBLE) RETURNS VARCHAR"
-            + " LANGUAGE JAVASCRIPT STRICT IMMUTABLE AS $$"
-            + " var x = X + 0; if (!isFinite(x)) return isNaN(x) ? 'nan' : x > 0 ? 'inf' : '-inf';"
-            + " var s = x.toExponential(16), all = x.toExponential(100), n = s.indexOf('e') - 1, e = s.slice(n + 2);"
-            + " if (/^50*e/.test(all.slice(n + 1)) && '02468'.includes(all[n])) s = all.slice(0, n + 1) + 'e' + e;"
-            + " return e.length < 3 ? s.slice(0, n + 3) + '0' + e[1] : s; $$";
+            + " LANGUAGE JAVASCRIPT STRICT IMMUTABLE AS $$ " + DIGITS_IN_JAVASCRIPT + " $$";
 
     SnowflakeBatchLanding(Snowflake dialect) {
         super(dialect);
@@ -45,16 +35,12 @@ final class SnowflakeBatchLanding extends BatchLanding {
         return List.of();
     }
 
+    /** {@inheritDoc} A table of the session's own is in a schema too. */
     @Override
     public List<String> enters(SqlDdl.@Nullable CreateSchema schema) {
-        return List.of("USE SCHEMA " + (schema == null ? dialect.storedName(defaultSchema(), true)
-                : dialect.storedName(schema.schema(), schema.quoted())));
-    }
-
-    /** {@inheritDoc} Yes, a session's own table too. */
-    @Override
-    public boolean dropEndsTransaction() {
-        return true;
+        return Stream.concat(super.enters(schema).stream(), Stream.of("USE SCHEMA " + (schema == null
+                ? dialect.storedName(defaultSchema(), true) : dialect.storedName(schema.schema(), schema.quoted()))))
+                .toList();
     }
 
     @Override
@@ -93,8 +79,7 @@ final class SnowflakeBatchLanding extends BatchLanding {
             Map<String, Written> dates) {
         List<SqlDdl.Column> columns = staged.columns();
         String file = dialect.storedName(staged.table() + "_file", false);
-        SqlDdl.CreateTable read = new SqlDdl.CreateTable(null, staged.table() + "_read", NameQuoting.BARE, columns.stream().map(
-                c -> column(c, new SqlDdl.ColumnType.Plain(SqlDdl.ColumnType.Kind.VARCHAR), false)).toList(), true);
+        SqlDdl.CreateTable read = texts(staged);
         String format = "(TYPE = CSV COMPRESSION = GZIP FIELD_DELIMITER = " + literal(String.valueOf(delimiter))
                 + " FIELD_OPTIONALLY_ENCLOSED_BY = " + literal(String.valueOf(quote)) + " ESCAPE_UNENCLOSED_FIELD = NONE"
                 + " EMPTY_FIELD_AS_NULL = TRUE NULL_IF = ('') SKIP_BLANK_LINES = FALSE ERROR_ON_COLUMN_COUNT_MISMATCH = TRUE"
@@ -104,71 +89,22 @@ final class SnowflakeBatchLanding extends BatchLanding {
             then.add("SELECT CASE WHEN COUNT(CASE WHEN " + IntStream.range(0, columns.size()).mapToObj(i -> "$" + (i + 1)
                     + " = " + literal(columns.get(i).name())).collect(Collectors.joining(" AND ")) + " AND $"
                     + (columns.size() + 1) + " IS NULL THEN 1 END) = 1 THEN NULL ELSE " + raise(RaiseKind.FILE_HEADER_DIFFERS,
-                            columns.stream().map(SqlDdl.Column::name).collect(Collectors.joining(", ")))
-                    + " END FROM @" + file + " WHERE METADATA$FILE_ROW_NUMBER = 1");
+                            names(columns)) + " END FROM @" + file + " WHERE METADATA$FILE_ROW_NUMBER = 1");
             then.add("COPY INTO " + named(read) + " FROM @" + file + " FILE_FORMAT = " + format + "1) ON_ERROR = ABORT_STATEMENT");
-            then.add("INSERT INTO " + named(staged) + " SELECT v.*" + (digest == null ? "" : ", " + md5(digest.of()))
-                    + " FROM (SELECT " + columns.stream().map(c -> value(c, dates) + " AS " + name(c))
-                            .collect(Collectors.joining(", ")) + " FROM " + named(read) + ") v");
-            List<SqlDdl.Column> key = columns.stream().filter(SqlDdl.Column::primaryKey).toList();
-            if (!key.isEmpty()) {
-                then.add("SELECT CASE WHEN COUNT(*) > COUNT(DISTINCT " + key.stream().map(this::name).collect(
-                        Collectors.joining(", ")) + ") THEN " + raise(RaiseKind.FILE_KEY_TWICE, key.stream().map(
-                                SqlDdl.Column::name).collect(Collectors.joining(", "))) + " END FROM " + named(staged));
-            }
+            then.addAll(converting(named(read), staged, digest, dates));
             return new Reading.FromTheSession("@" + file, then, List.of());
         }, (made, sites) -> new Reading.FromTheSession(made.statement(), made.then(), sites));
         List<String> make = new ArrayList<>(List.of("CREATE TEMPORARY STAGE " + file + " FILE_FORMAT = " + format + "0)",
-                dialect.render(read), dialect.render(new SqlDdl.CreateTable(null, staged.table(), staged.quoting(),
-                        Stream.concat(columns.stream(), digest == null ? Stream.of() : Stream.of(digest.column())).map(c ->
-                                column(c, c.type(), c.primaryKey() || c.notNull())).toList(), true))));
-        if (digest != null && digest.of().stream().anyMatch(c -> c.type() instanceof SqlDdl.ColumnType.Plain p
-                && FLOATING.contains(p.kind()))) {
+                dialect.render(read), dialect.render(values(staged, digest))));
+        if (ofDoubles(digest)) {
             make.add(MAKE_DIGITS);
         }
         return new Staging(make, reading);
     }
 
-    /** A column of the session's own, its name's case kept. */
-    private static SqlDdl.Column column(SqlDdl.Column c, SqlDdl.ColumnType type, boolean notNull) {
-        return new SqlDdl.Column(c.name(), true, type, notNull, false);
-    }
-
-    /** A staged column's value. Of one that has none and must, the database does not always say which column it is. */
-    private String value(SqlDdl.Column c, Map<String, Written> dates) {
-        String value = typed(c, dates);
-        return c.primaryKey() || c.notNull() ? either(name(c) + " IS NOT NULL", value, c, RaiseKind.FILE_VALUE_MISSING)
-                : value;
-    }
-
-    private String typed(SqlDdl.Column c, Map<String, Written> dates) {
-        String value = fromText(c, dates);
-        if (value != null) {
-            return value;
-        }
-        return switch (c.type()) {
-            case SqlDdl.ColumnType.Plain p -> switch (p.kind()) {
-                case BIGINT -> whole(c, Long.MIN_VALUE, Long.MAX_VALUE);
-                case INTEGER -> whole(c, Integer.MIN_VALUE, Integer.MAX_VALUE);
-                case SMALLINT -> whole(c, Short.MIN_VALUE, Short.MAX_VALUE);
-                case TINYINT -> whole(c, Byte.MIN_VALUE, Byte.MAX_VALUE);
-                case VARCHAR -> name(c);
-                case FLOAT, DOUBLE, REAL, BIT, DATE, TIMESTAMP, TIME, TIMESTAMP_NS, TIMESTAMP_FINEST, JSON, OTHER, DISTINCT,
-                        ARRAY, OBJECT -> converted(c);
-            };
-            case SqlDdl.ColumnType.Sized s -> converted(c);
-            case SqlDdl.ColumnType.Scaled s -> converted(c);
-        };
-    }
-
-    private String converted(SqlDdl.Column c) {
-        return "CAST(" + name(c) + " AS " + dialect.ddlType(c.type()) + ")";
-    }
-
-    private String whole(SqlDdl.Column c, long least, long most) {
-        String number = "TRY_TO_NUMBER(" + name(c) + ", 38, 0)";
-        return either(name(c) + " IS NULL OR " + matches(name(c), "^[+-]?[0-9]+$") + " AND " + number + " BETWEEN " + least
-                + " AND " + most, number, c, RaiseKind.FILE_NUMBER_NOT_WHOLE);
+    @Override
+    String number(String text) {
+        return "TRY_TO_NUMBER(" + text + ", 38, 0)";
     }
 
     @Override
@@ -230,35 +166,13 @@ final class SnowflakeBatchLanding extends BatchLanding {
         return "TRY_TO_TIMESTAMP_NTZ(" + text + ", " + words(format) + ")";
     }
 
-    /** {@inheritDoc} It writes every number with its leading zeros: one without is written by itself. */
     @Override
-    String write(String value, List<Field> format) {
-        List<String> parts = new ArrayList<>();
-        List<Field> run = new ArrayList<>();
-        for (Field f : format) {
-            if (f.bare()) {
-                write(value, run, parts);
-                parts.add("CAST(CAST(TO_CHAR(" + value + ", " + words(List.of(f)) + ") AS INTEGER) AS VARCHAR)");
-            } else {
-                run.add(f);
-            }
-        }
-        write(value, run, parts);
-        return "(" + String.join(" || ", parts) + ")";
+    String written(String value, List<Field> format) {
+        return "TO_CHAR(" + value + ", " + words(format) + ")";
     }
 
-    private void write(String value, List<Field> run, List<String> parts) {
-        if (!run.isEmpty()) {
-            parts.add(run.stream().allMatch(f -> f.part() instanceof DateFmt.Text) ? literal(run.stream().map(f ->
-                    ((DateFmt.Text) f.part()).s()).collect(Collectors.joining()))
-                    : "TO_CHAR(" + value + ", " + words(run) + ")");
-            run.clear();
-        }
-    }
-
-    /** {@inheritDoc} The same: it reads one with or without them. */
     @Override
-    String bare(String word) {
-        return word;
+    String withoutZeros(String number) {
+        return "CAST(CAST(" + number + " AS INTEGER) AS VARCHAR)";
     }
 }

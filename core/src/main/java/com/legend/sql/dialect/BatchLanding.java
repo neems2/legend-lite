@@ -15,6 +15,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -36,16 +37,22 @@ public abstract class BatchLanding {
      *  refuses the second load. */
     public abstract List<String> locks(String ingest, List<SqlDdl.CreateTable> tables);
 
-    /** The statements that put the session in {@code schema}, made just before, or in {@link #defaultSchema} where that is
-     *  null: where a table of the session's own is in one too. None where it is in none. */
+    /** The statements that make {@code schema}, the tables', where it is missing, and that put the session where they and its
+     *  own are; null: the one a bare name is in. */
     public List<String> enters(SqlDdl.@Nullable CreateSchema schema) {
-        return List.of();
+        return schema == null ? List.of() : List.of(dialect.render(schema));
     }
 
-    /** Whether dropping a table ends the transaction the drop is in, and with it the batch: its own tables then go when its
-     *  session does. */
-    public boolean dropEndsTransaction() {
-        return false;
+    /** {@code changes}, a batch's statements from the first that changes a row of a table it keeps, in the one text that
+     *  makes all of them or none; null where they are sent each by itself, in their session's transaction. */
+    public @Nullable RenderedStatement whole(List<Supplier<RenderedStatement>> changes) {
+        return null;
+    }
+
+    /** Whether a batch drops the tables of its session's own once it has read them. Where it does not, its session is its
+     *  alone, and they go with it. */
+    public boolean dropsItsOwn() {
+        return true;
     }
 
     /** The statements that make {@code table} where it is missing, and {@code made}, an empty one of the session's own
@@ -77,8 +84,8 @@ public abstract class BatchLanding {
         }
     }
 
-    /** The schema of a table whose name says none. */
-    public abstract String defaultSchema();
+    /** The schema of a table whose name says none; null where that is the connection's to say. */
+    public abstract @Nullable String defaultSchema();
 
     /** The most bytes of UTF-8 the database keeps of a name: a longer one is cut, so two can become one. */
     public abstract int longestName();
@@ -89,7 +96,7 @@ public abstract class BatchLanding {
 
     /** The statement that raises where {@code table}'s columns are not {@code made}'s, in name or in type:
      *  {@code made} is a temporary table of the model's own columns, so the database compares two tables of its own,
-     *  and no type's spelling is read back. */
+     *  and no type's spelling is read back, unless its own is the dialect's. */
     public final RenderedStatement asDeclared(SqlDdl.CreateTable table, SqlDdl.CreateTable made) {
         String name = table.schema() == null ? table.table() : table.schema() + "." + table.table();
         return dialect.collectingRaises(() -> {
@@ -192,8 +199,8 @@ public abstract class BatchLanding {
         if (zone != null) {
             value = inUtc(value, literal(zone));
         }
-        String within = value + (day ? " BETWEEN DATE '0001-01-01' AND DATE '9999-12-31'"
-                : " BETWEEN TIMESTAMP '0001-01-01 00:00:00' AND TIMESTAMP '9999-12-31 23:59:59.999999'");
+        String within = value + " BETWEEN " + (day ? dialect.dateLit("0001-01-01") + " AND " + dialect.dateLit("9999-12-31")
+                : dialect.timestampLit("0001-01-01T00:00:00") + " AND " + dialect.timestampLit("9999-12-31T23:59:59.999999"));
         return either("CASE WHEN " + text + " IS NULL THEN true WHEN " + asWritten + " THEN " + within + " ELSE false END",
                 value, c, RaiseKind.FILE_DATE_WRITTEN_OTHERWISE, written.words());
     }
@@ -202,7 +209,7 @@ public abstract class BatchLanding {
      *  line of CSV, the columns by name, a null as nothing, each text in quotes, and each number with a fraction in the
      *  seventeen digits that tell it from any other. */
     final String md5(List<SqlDdl.Column> columns) {
-        return "md5(" + line(columns.stream().sorted(Comparator.comparing(SqlDdl.Column::name)).map(c -> switch (c.type()) {
+        return md5(line(columns.stream().sorted(Comparator.comparing(SqlDdl.Column::name)).map(c -> switch (c.type()) {
             case SqlDdl.ColumnType.Sized s -> quoted(c);
             case SqlDdl.ColumnType.Scaled s -> asText(c);
             case SqlDdl.ColumnType.Plain p -> switch (p.kind()) {
@@ -212,7 +219,12 @@ public abstract class BatchLanding {
                 case TIME, TIMESTAMP_NS, TIMESTAMP_FINEST, JSON, OTHER, DISTINCT, ARRAY, OBJECT ->
                         throw new IllegalStateException("no dataset has a column of the type " + p.kind());
             };
-        }).toList()) + ")";
+        }).toList()));
+    }
+
+    /** The MD5 of {@code text}, in lower-case hex. */
+    String md5(String text) {
+        return "md5(" + text + ")";
     }
 
     /** {@code c}'s value, which is no text and no double, as {@link #md5} writes it: a time with no zero at its end past
@@ -238,8 +250,13 @@ public abstract class BatchLanding {
         String[] all = new String[facts.length + 1];
         all[0] = c.name();
         System.arraycopy(facts, 0, all, 1, facts.length);
-        return "CASE WHEN " + holds + " THEN " + value + " ELSE CAST(" + raise(kind, all) + " AS "
-                + dialect.ddlType(c.type()) + ") END";
+        return "CASE WHEN " + holds + " THEN " + value + " ELSE " + raised(raise(kind, all), dialect.ddlType(c.type()))
+                + " END";
+    }
+
+    /** {@code raise} where a value of {@code type} is wanted. */
+    String raised(String raise, String type) {
+        return "CAST(" + raise + " AS " + type + ")";
     }
 
     /** Whether {@code text} matches {@code pattern}, one every database here reads alike. */

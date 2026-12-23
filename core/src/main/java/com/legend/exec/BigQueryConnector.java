@@ -3,11 +3,17 @@
 
 package com.legend.exec;
 
+import com.legend.base.Nullable;
+import com.legend.executionplan.AuthenticationSpec;
+import com.legend.executionplan.ConnectionSpecification;
 import com.legend.executionplan.DatabaseType;
 
+import java.sql.SQLException;
+import java.util.Properties;
+import java.util.function.UnaryOperator;
 
-/** BigQuery's sessions: the platform opens no declared connection to it yet (its sessions are the test harnesses');
- *  a session handed to execution is checked against its driver's product name. */
+/** BigQuery's sessions: a declared connection's project and dataset, signed in to by Google's application default
+ *  credentials. Its driver is the one of whoever runs on it. */
 final class BigQueryConnector implements DatabaseConnector {
 
     static final BigQueryConnector INSTANCE = new BigQueryConnector();
@@ -26,9 +32,37 @@ final class BigQueryConnector implements DatabaseConnector {
         return "Google BigQuery";
     }
 
+    /** {@inheritDoc} The address legend-engine makes of them ({@code BigQueryManager.buildURL}), in a session, which a
+     *  table of its own needs. */
     @Override
     public Sessions.Opening opening(com.legend.executionplan.Connection def) {
-        return DatabaseConnector.notOpened(def);
+        return switch (def.specification()) {
+            case ConnectionSpecification.BigQuery b -> new Sessions.Opening.Url(
+                    "jdbc:bigquery://https://www.googleapis.com/bigquery/v2:443;ProjectId=" + part(def, b.projectId())
+                            + ";DefaultDataset=" + part(def, b.defaultDataset()) + ";EnableSession=1;");
+            default -> DatabaseConnector.refused(def);
+        };
+    }
+
+    /** {@code named}, which the address holds as it is: one that would end its property is refused. */
+    private static String part(com.legend.executionplan.Connection def, String named) {
+        if (named.contains(";")) {
+            throw new IllegalArgumentException("connection '" + def.qualifiedName() + "' names '" + named
+                    + "', which is no project or dataset of BigQuery's");
+        }
+        return named;
+    }
+
+    /** {@inheritDoc} With the credentials the environment holds, which the driver looks for as every client of Google's
+     *  does. */
+    @Override
+    public @Nullable Properties signsIn(AuthenticationSpec auth, UnaryOperator<String> secret) {
+        if (!(auth instanceof AuthenticationSpec.GCPApplicationDefaultCredentials)) {
+            return null;
+        }
+        Properties signed = new Properties();
+        signed.setProperty("OAuthType", "3");
+        return signed;
     }
 
     /** {@inheritDoc} No: {@code BigQuery} is a server. */
@@ -43,10 +77,18 @@ final class BigQueryConnector implements DatabaseConnector {
         return false;
     }
 
-    /** {@inheritDoc} Yes: its driver takes autocommit off, a commit and a rollback. */
+    /** {@inheritDoc} No: its driver takes one, but one whose program dies, or is told to stop, holds the tables it changed
+     *  against every other until its session ends, which is a day after its last statement. A text that begins one ends it
+     *  too, whatever becomes of its program. */
     @Override
     public boolean takesTransactions() {
-        return true;
+        return false;
+    }
+
+    /** {@inheritDoc} It has the second of two that change one table fail at once. */
+    @Override
+    public boolean lostItsTurn(SQLException failure) {
+        return String.valueOf(failure.getMessage()).contains("due to concurrent update");
     }
 
     /** {@inheritDoc} The dialect's {@code dropsDecimalTrailingZeros} until D72 (2026-10-30), carried: The driver hands an ARRAY as a java.sql.Array and a STRUCT as a java.sql.Struct (measured:

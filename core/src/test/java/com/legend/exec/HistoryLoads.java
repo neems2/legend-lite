@@ -190,25 +190,25 @@ abstract class HistoryLoads {
         /** {@code sql}'s rows as the database writes them. */
         private List<List<String>> texts(String sql) {
             try (Sessions.Session session = session(this, false)) {
-                return Fixture.on(session, type()).texts(sql);
+                return HistoryLoads.this.texts(session, asked(sql));
             }
         }
 
         /** The database changed by hand. */
         void change(String sql) {
             try (Sessions.Session session = session(this, true)) {
-                Fixture.on(session, type()).execute(sql);
+                Fixture.on(session, type()).execute(asked(sql));
             }
         }
 
         /** Every table the database holds, with its every row. */
         List<String> everything() {
             List<String> all = new ArrayList<>();
-            for (List<String> table : texts("SELECT '\"' || table_schema || '\".\"' || table_name || '\"' FROM"
-                    + " information_schema.tables WHERE " + (database.own() == null
-                            ? "table_schema NOT IN ('information_schema', 'pg_catalog')"
-                            : "table_schema LIKE '" + database.own() + "%'") + " ORDER BY 1")) {
-                all.addAll(held(table.getFirst(), rows("SELECT * FROM " + table.getFirst()).stream().sorted().toList()));
+            for (List<String> table : texts("SELECT table_schema, table_name FROM information_schema.tables WHERE "
+                    + (database.own() == null ? "table_schema NOT IN ('information_schema', 'pg_catalog')"
+                            : "table_schema LIKE '" + database.own() + "%'") + " ORDER BY 1, 2")) {
+                String named = "\"" + String.join("\".\"", table) + "\"";
+                all.addAll(held(named, rows("SELECT * FROM " + named).stream().sorted().toList()));
             }
             return all;
         }
@@ -229,6 +229,16 @@ abstract class HistoryLoads {
     /** A session on {@code p}'s database, to ask it or {@code toChange} it by hand. */
     Sessions.Session session(Project p, boolean toChange) {
         return toChange ? PlanSessions.shared().openToChange(p.target) : PlanSessions.shared().open(p.target);
+    }
+
+    /** The rows {@code sql} answers on {@code session}, each cell as the database writes it. */
+    List<List<String>> texts(Sessions.Session session, String sql) {
+        return Fixture.on(session, type()).texts(sql);
+    }
+
+    /** {@code sql}, a statement of these tests' own, as the database takes it. */
+    String asked(String sql) {
+        return sql;
     }
 
     /** The member {@code name} of {@code column}, which holds an object, as a text. */

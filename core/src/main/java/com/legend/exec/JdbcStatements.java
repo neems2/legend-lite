@@ -330,13 +330,23 @@ final class JdbcStatements implements Statements {
         return out;
     }
 
+    /** How long a statement that lost its turn waits before it is sent again. */
+    private static final java.time.Duration TURN = java.time.Duration.ofSeconds(3);
+
     @Override
     public boolean execute(PlannedSql statement) {
         act();   // THE WALL's rule 3, per act (2026-11-06)
-        try {
-            return send(c, statement, Send.TEXT_EXECUTE, Bind.NOTHING, JdbcStatements::executedOf);
-        } catch (SQLException e) {
-            throw failed(e, statement);
+        while (true) {
+            try {
+                return send(c, statement, Send.TEXT_EXECUTE, Bind.NOTHING, JdbcStatements::executedOf);
+            } catch (SQLException e) {
+                if (declared == null || !declared.lostItsTurn(e)) {
+                    throw failed(e, statement);
+                }
+            }
+            long again = System.nanoTime() + TURN.toNanos();
+            new Wait().until(() -> System.nanoTime() - again >= 0 ? true : null, com.legend.base.RunScope.waitControl(), null,
+                    "a turn at a table");
         }
     }
 
