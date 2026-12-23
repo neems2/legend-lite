@@ -83,8 +83,6 @@ final class MilestoningChecks {
     private final boolean followed;
     /** The model, or null where no class of it is temporal: no read is milestoned then. */
     private final @com.legend.base.Nullable ModelBuilder temporal;
-    /** Each class's strategy, asked once a compile check, not once a read (it climbs the class's hierarchy). */
-    private final Map<String, Optional<MilestoningStrategy>> strategies = new HashMap<>();
 
     /** The rules one compile check holds over {@code specs}' model: {@code engines} legend-engine's own, {@code pures}
      *  legend-pure's own. */
@@ -386,8 +384,7 @@ final class MilestoningChecks {
     }
 
     private Optional<MilestoningStrategy> strategy(String classFqn) {
-        return temporal == null ? Optional.empty() : strategies.computeIfAbsent(classFqn,
-                fqn -> Optional.ofNullable(Temporal.strategyOf(specs.ctx(), fqn)));
+        return temporal == null ? Optional.empty() : Optional.ofNullable(Temporal.strategyOf(specs.ctx(), classFqn));
     }
 
     /** The class of {@code classFqn}'s hierarchy that declares {@code property} or that an association gives it to, in
