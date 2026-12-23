@@ -3,6 +3,7 @@
 
 package com.legend.exec;
 
+import com.legend.base.PoolSettings;
 import com.legend.base.RunControl;
 import com.legend.base.RunScope;
 import com.legend.executionplan.ExecutionPlan;
@@ -44,9 +45,9 @@ class KeptDatabaseIdleCloseTest {
      *  closed only when the test runs its evictor (no evictor thread). */
     @BeforeEach
     void pooled() {
-        pool = new ConnectionPool(new ConnectionPool.Settings(ConnectionPool.Settings.DEFAULT.connections(),
-                Duration.ofMillis(1), ConnectionPool.Settings.DEFAULT.lifetime(), Duration.ZERO,
-                ConnectionPool.Settings.DEFAULT.most()));
+        pool = new ConnectionPool(new PoolSettings(PoolSettings.DEFAULT.connections(),
+                Duration.ofMillis(1), PoolSettings.DEFAULT.lifetime(), Duration.ZERO,
+                PoolSettings.DEFAULT.databases()));
         was = ConnectionPool.use(pool);
     }
 

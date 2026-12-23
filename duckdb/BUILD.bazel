@@ -34,6 +34,10 @@ junit_test(
     name = "duckdb_test",
     size = "small",
     memory_mb = 512,
+    # every core (2026-12-23): one of its cases keeps eight threads busy while DuckDB runs. Counted as one CPU, it
+    # starved what ran beside it on the 4-core Windows runner: //python:edge_test took 54 and 60 s there, 15 s beside
+    # others, and //python:planned_test, 5 to 7 s on the nights before, ran out of its 60 s twice
+    tags = ["cpu:4"],
     srcs = glob(["src/test/java/com/legend/duckdb/*.java"]),
     # (its library, and the native access its downcalls need, every junit_test's: tools/junit/defs.bzl)
     data = [":duckdb"],

@@ -3,6 +3,7 @@
 
 package com.legend.exec;
 
+import com.legend.base.PoolSettings;
 import com.legend.base.RunControl;
 import com.legend.base.RunScope;
 import org.junit.jupiter.api.AfterEach;
@@ -47,8 +48,8 @@ class CommonsConnectionPoolTest {
 
     @BeforeEach
     void pooled() {
-        pool = new ConnectionPool(settings(ConnectionPool.Settings.DEFAULT.connections(),
-                ConnectionPool.Settings.DEFAULT.idle()));
+        pool = new ConnectionPool(settings(PoolSettings.DEFAULT.connections(),
+                PoolSettings.DEFAULT.idle()));
         was = ConnectionPool.use(pool);
     }
 
@@ -58,19 +59,39 @@ class CommonsConnectionPoolTest {
         ConnectionPool.use(was);
     }
 
-    private static ConnectionPool.Settings settings(int connections, Duration idle) {
-        return settings(connections, idle, ConnectionPool.Settings.DEFAULT.most());
+    private static PoolSettings settings(int connections, Duration idle) {
+        return settings(connections, idle, PoolSettings.DEFAULT.databases());
     }
 
-    private static ConnectionPool.Settings settings(int connections, Duration idle, int most) {
-        return new ConnectionPool.Settings(connections, idle, ConnectionPool.Settings.DEFAULT.lifetime(),
+    private static PoolSettings settings(int connections, Duration idle, int most) {
+        return new PoolSettings(connections, idle, PoolSettings.DEFAULT.lifetime(),
                 Duration.ZERO, most);
     }
 
-    private void repooled(ConnectionPool.Settings settings) {
+    private void repooled(PoolSettings settings) {
         pool.close();
         pool = new ConnectionPool(settings);
         ConnectionPool.use(pool);
+    }
+
+    /** The process's pool has the settings in force as it is first borrowed from. */
+    @Test
+    void theProcessPoolHasTheSettingsInForce() {
+        PoolSettings before = PoolSettings.set(settings(1, PoolSettings.DEFAULT.idle()));
+        ConnectionPool mine = ConnectionPool.use(null);
+        try {
+            ConnectionPool process = ConnectionPool.inUse();
+            assertSame(process, ConnectionPool.inUse());
+            ConnectionPool.Key key = ConnectionPool.Key.of("one handle", List.of());
+            process.borrow(HANDLES, key, new Handles(), null);
+            com.legend.error.Busy busy = assertThrows(com.legend.error.Busy.class, () -> process.borrow(HANDLES, key,
+                    new Handles(), new RunControl().busyAfter(Duration.ZERO)));
+            assertTrue(busy.getMessage().contains("in other requests' use (1)"), busy.getMessage());
+            process.close();
+        } finally {
+            ConnectionPool.use(mine);
+            PoolSettings.set(before);
+        }
     }
 
     /** A pool's name no other test's pool has: the pool reads a URL only as a key (the opener opens). */
@@ -155,7 +176,7 @@ class CommonsConnectionPoolTest {
     @Test
     void aFullPoolServesItsWaitersInTheOrderTheyAsked_andRefusesOnePastTheBusyWait() throws Exception {
         String url = poolUrl("full");
-        repooled(settings(1, ConnectionPool.Settings.DEFAULT.idle()));
+        repooled(settings(1, PoolSettings.DEFAULT.idle()));
         ConnectionPool.Lent<Connection> held = pool.borrow(JDBC, key(url, "", List.of()), IN_PROCESS, RunScope.waitControl());
         List<Integer> served = Collections.synchronizedList(new ArrayList<>());
         List<Thread> waiters = new ArrayList<>();
@@ -221,7 +242,7 @@ class CommonsConnectionPoolTest {
      *  back (no {@code invalidateObject}, no capacity reused on return). */
     @Test
     void aConnectionClosedWhileAnotherWaitsIsOpenedAgainByTheWaiterOnItsOwnThread() throws Exception {
-        repooled(settings(1, ConnectionPool.Settings.DEFAULT.idle()));
+        repooled(settings(1, PoolSettings.DEFAULT.idle()));
         String url = poolUrl("replaced");
         List<Thread> openedOn = Collections.synchronizedList(new ArrayList<>());
         ConnectionPool.Opener<Connection, SQLException> opener = () -> {

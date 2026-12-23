@@ -4,6 +4,7 @@
 package com.legend.exec;
 
 import com.legend.base.Nullable;
+import com.legend.base.PoolSettings;
 import com.legend.base.RunControl;
 
 import org.apache.commons.pool2.BaseKeyedPooledObjectFactory;
@@ -47,13 +48,13 @@ import java.util.concurrent.atomic.AtomicReference;
  *
  * <p>The rules, by the kind's shape: a {@link Shape#DATABASE} one a key, lent one request at a time (the borrow is the
  * request's turn), alive where it answers so, never closed for its age; a {@link Shape#CONNECTIONS} up to
- * {@link Settings#connections} a key, each closed past {@link Settings#lifetime} when it comes back or is found idle,
- * and asked whether it is alive only when idle longer than {@link #ALIVE_WITHOUT_CHECK}. Either: one idle past
- * {@link Settings#idle} closed by the evictor (the library's daemon thread); a dead one closed and opened again by its
- * borrower. At most {@link Settings#most} things of the {@link Shape#DATABASE} kinds are kept at once, a bound of
- * this class's own, never the library's ({@code maxTotal} stays -1: at its bound the library closes 15% + 1 of every
- * idle thing for a borrower whose own key is full): past it, the idle one unused longest is closed, its place given
- * back empty; where every one is lent, more stay kept until one is not, and no request is refused for the count.
+ * {@link PoolSettings#connections} a key, each closed past {@link PoolSettings#lifetime} when it comes back or is found
+ * idle, and asked whether it is alive only when idle longer than {@link #ALIVE_WITHOUT_CHECK}. Either: one idle past
+ * {@link PoolSettings#idle} closed by the evictor (the library's daemon thread); a dead one closed and opened again by
+ * its borrower. At most {@link PoolSettings#databases} things of the {@link Shape#DATABASE} kinds are kept at once, a
+ * bound of this class's own, never the library's ({@code maxTotal} stays -1: at its bound the library closes 15% + 1 of
+ * every idle thing for a borrower whose own key is full): past it, the idle one unused longest is closed, its place
+ * given back empty; where every one is lent, more stay kept until one is not, and no request is refused for the count.
  */
 public final class ConnectionPool {
 
@@ -62,7 +63,7 @@ public final class ConnectionPool {
         /** One a key, lent one request at a time (an in-memory database: the borrow is the request's turn on it) or
          *  joined by any number (a database file), never closed for its age. */
         DATABASE,
-        /** Up to {@link Settings#connections} a key, each serving at most {@link Settings#lifetime} (a server
+        /** Up to {@link PoolSettings#connections} a key, each serving at most {@link PoolSettings#lifetime} (a server
          *  database's connections). */
         CONNECTIONS
     }
@@ -135,52 +136,39 @@ public final class ConnectionPool {
         void giveBack(boolean reusable);
     }
 
-    /** How many connections a key holds, how long a thing stays idle, how long a connection serves, how often the
-     *  evictor runs (none: zero), and how many things of the {@link Shape#DATABASE} kinds are kept at once. */
-    public record Settings(int connections, Duration idle, Duration lifetime, Duration evictEvery, int most) {
-
-        /** 100 connections a key (legend-engine's pool size, {@code legend.relational.maxPoolSize}), 10 minutes idle,
-         *  30 minutes a connection (HikariCP's), 64 databases kept (each holds an engine's threads and memory), evicted
-         *  every minute. */
-        public static final Settings DEFAULT = new Settings(100, Duration.ofMinutes(10), Duration.ofMinutes(30),
-                Duration.ofMinutes(1), 64);
-
-        public Settings {
-            if (connections < 1 || most < 1 || idle.isNegative() || lifetime.isNegative() || evictEvery.isNegative()) {
-                throw new IllegalArgumentException("a pool's settings: one connection a key and one database kept at"
-                        + " least, and no duration less than none; not " + connections + ", " + most + ", " + idle
-                        + ", " + lifetime + ", " + evictEvery);
-            }
-        }
-    }
-
     /** How long a connection given back is lent again without asking whether it is alive (HikariCP's 500 ms). */
     static final Duration ALIVE_WITHOUT_CHECK = Duration.ofMillis(500);
 
-    private final Settings settings;
+    private final PoolSettings settings;
     private final ConcurrentHashMap<Kind<?>, Pooled<?>> pools = new ConcurrentHashMap<>();
     /** How many things of the {@link Shape#DATABASE} kinds are kept, lent or idle, less those a borrower has taken on
      *  to close ({@link #capped}). */
     private final AtomicInteger staying = new AtomicInteger();
 
-    /** The process's one pool, with {@link Settings#DEFAULT}: what every session exec opens borrows from. */
-    private static final AtomicReference<ConnectionPool> PROCESS =
-            new AtomicReference<>(new ConnectionPool(Settings.DEFAULT));
+    /** The process's one pool, what every session exec opens borrows from; none until the first ({@link #inUse}). */
+    private static final AtomicReference<@Nullable ConnectionPool> PROCESS = new AtomicReference<>();
 
     /** A pool of its own with {@code settings}: a test's, used alone or put in the process's place ({@link #use}). */
-    ConnectionPool(Settings settings) {
+    ConnectionPool(PoolSettings settings) {
         this.settings = settings;
     }
 
-    /** The pool exec borrows from: the process's one. */
+    /** The pool exec borrows from: the process's one, made here by the first that asks, with the settings then in
+     *  force ({@link PoolSettings#inForce}). */
     static ConnectionPool inUse() {
-        return PROCESS.get();
+        ConnectionPool pool = PROCESS.get();
+        if (pool != null) {
+            return pool;
+        }
+        ConnectionPool made = new ConnectionPool(PoolSettings.inForce());
+        ConnectionPool first = PROCESS.compareAndExchange(null, made);
+        return first == null ? made : first;
     }
 
-    /** {@code pool} borrowed from in the process's pool's place, from now on, and the one it replaces given back: a
-     *  test's, to borrow with settings of its own. */
-    static ConnectionPool use(ConnectionPool pool) {
-        return PROCESS.getAndSet(java.util.Objects.requireNonNull(pool, "pool"));
+    /** {@code pool} borrowed from in the process's pool's place, from now on (null: one made anew), and the one it
+     *  replaces given back: a test's, to borrow with settings of its own. */
+    static @Nullable ConnectionPool use(@Nullable ConnectionPool pool) {
+        return PROCESS.getAndSet(pool);
     }
 
     /**
@@ -223,8 +211,8 @@ public final class ConnectionPool {
         }
     }
 
-    /** While more than {@link Settings#most} things of the {@link Shape#DATABASE} kinds are kept, lent or idle, the
-     *  idle one unused longest closed, its place given back empty; one lent meanwhile passed
+    /** While more than {@link PoolSettings#databases} things of the {@link Shape#DATABASE} kinds are kept, lent or
+     *  idle, the idle one unused longest closed, its place given back empty; one lent meanwhile passed
      *  over for the next. Where every one is lent, more stay kept until one is not: a request is never refused for the
      *  count (the server's {@code --max-queries} bounds the requests that hold one).
      *
@@ -232,7 +220,7 @@ public final class ConnectionPool {
      *  goes on: closing keeps pace with opening however many open at once, and none is counted by two. What it
      *  could not close (every other one lent) is counted again, for the next that opens one. */
     private void capped() {
-        int most = settings.most();
+        int most = settings.databases();
         int over = staying.getAndUpdate(n -> Math.min(n, most)) - most;
         if (over <= 0) {
             return;
@@ -303,7 +291,7 @@ public final class ConnectionPool {
     /** One kind's library pool, and how many of its things each key has open. */
     private static final class Pooled<T> {
         private final Kind<T> kind;
-        private final Settings settings;
+        private final PoolSettings settings;
         private final @Nullable Duration lifetime;
         private final GenericKeyedObjectPool<Borrowing, Slot<T>> pool;
         private final ConcurrentHashMap<Key, Integer> open = new ConcurrentHashMap<>();
@@ -319,7 +307,7 @@ public final class ConnectionPool {
         private final AtomicInteger staying;
         private final Runnable capped;
 
-        Pooled(Kind<T> kind, Settings settings, AtomicInteger staying, Runnable capped) {
+        Pooled(Kind<T> kind, PoolSettings settings, AtomicInteger staying, Runnable capped) {
             this.kind = kind;
             this.settings = settings;
             this.staying = staying;

@@ -291,7 +291,7 @@ wins.
       clashing then is refused in DuckDB's words.
     - Only this: a plan that changes its database, in a transaction exec opened, refused by DuckDB for a clash, told by
       DuckDB's own kind for the error and, since a COMMIT that failed for any reason carries that kind, by the words it
-      opens with, from a closed list (`DuckException.clash`; proposed by the contributor, awaiting the owner's ruling).
+      opens with, from a closed list (`DuckException.clash`).
       Not a read, not another failure, not a transaction its caller holds.
     - Nothing is applied twice or told twice: the refused transaction left nothing behind, and an answer is held until
       its commit. Exec writes no text for it: what is sent again is the plan's.

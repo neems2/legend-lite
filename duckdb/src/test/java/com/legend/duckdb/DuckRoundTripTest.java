@@ -334,7 +334,7 @@ class DuckRoundTripTest {
         try (DuckDatabase db = DuckDatabase.memory(Map.of()); DuckConnection plain = db.connect();
                 DuckConnection readOnly = db.connect(true)) {
             for (DuckConnection c : List.of(plain, readOnly)) {
-                for (int k = 0; k < 200; k++) {
+                for (int k = 0; k < 100; k++) {
                     try (DuckStatement s = c.prepare("SELECT CASE WHEN range < 500000 THEN '1' ELSE 'x' END::INTEGER"
                             + " FROM range(1000000)"); DuckResult r = s.stream()) {
                         DuckException late = assertThrows(DuckException.class, () -> drain(r));

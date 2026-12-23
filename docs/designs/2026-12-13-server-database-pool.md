@@ -139,7 +139,8 @@ What changes from the page above:
   `aConnectionOfOneIdentityIsNeverLentToAnother`.
 - **A request waits for a connection in `exec.Wait`,** as for every kept thing: in the order it asked, its wait
   stopped with its run and ended busy after the wait its door named: lite's own HTTP door names the server's
-  `--busy-wait`, a second by default, and a request at legend-engine's door waits its turn (the user, 2026-12-15:
+  `--busy-wait` (30 seconds by default since 2026-12-23, `docs/designs/2026-12-20-commons-pool.md`, (i); a second until
+  then), and a request at legend-engine's door waits its turn (the user, 2026-12-15:
   "Everything else is fine", to this as put to them). The pool has no lock, condition or loop of its own
   (`OneWaitGuardTest`).
 - **A connection found dead or past its lifetime when taken is closed, and the request opens one in its place.**

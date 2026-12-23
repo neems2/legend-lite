@@ -2108,6 +2108,9 @@ class SystemArchitectureTest {
             // pool, for every process that runs exec (a test swaps its own in and closes it)
             java.util.Map.entry("com.legend.exec.ConnectionPool.PROCESS", StaticKind.RESOURCE),
             java.util.Map.entry("com.legend.base.EngineShare.WAYS", StaticKind.RESOURCE),
+            // 2026-12-23 (docs/designs/2026-12-20-commons-pool.md, the follow-up): that pool's settings, set where a
+            // server starts, read as the pool is made; the default's in a process that sets none
+            java.util.Map.entry("com.legend.base.PoolSettings.IN_FORCE", StaticKind.RESOURCE),
             // the boot model compiled once; a bare name's referents and a built call's names over the platform's tables
             java.util.Map.entry("com.legend.Compiler.BOOT", StaticKind.CACHE),
             // a library's text compiled once a process, by its content (the timeseries branch's A5, docs/TS_V1_PROGRAM

@@ -3,6 +3,7 @@
 
 package com.legend.exec;
 
+import com.legend.base.PoolSettings;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.testbackend.Fixture;
 import org.junit.jupiter.api.AfterEach;
@@ -42,7 +43,7 @@ class SharedDuckDbFilesTest {
     /** Idle after a millisecond; its evictor runs only where the test runs it. */
     @BeforeEach
     void pooled() {
-        pool = new ConnectionPool(new ConnectionPool.Settings(100, Duration.ofMillis(1), Duration.ofMinutes(30),
+        pool = new ConnectionPool(new PoolSettings(100, Duration.ofMillis(1), Duration.ofMinutes(30),
                 Duration.ZERO, 64));
         was = ConnectionPool.use(pool);
     }

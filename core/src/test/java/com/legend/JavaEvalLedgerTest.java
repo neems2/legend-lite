@@ -644,6 +644,10 @@ class JavaEvalLedgerTest {
                     // by its kind, given back, found dead, idle or past its lifetime. It counts them; nothing is sent,
                     // evaluated, produced or compared
                     "ConnectionPool.java",
+                    // 2026-12-23 (docs/designs/2026-12-20-commons-pool.md, the follow-up): the sockets of a server
+                    // database's connections, which the system probes; made and handed to the driver, which connects
+                    // them. Nothing is sent, evaluated, produced or compared
+                    "KeptAlive.java",
                     // the dialect program's Phase 5 (2026-10-16, docs/DIALECT_LEAK_CENSUS_AND_PLAN_2026_10_12.md):
                     // each database's sessions in a connector of its own -- its driver's product name, the URL a
                     // declared connection opens, its private in-memory instance -- and Connectors the one place

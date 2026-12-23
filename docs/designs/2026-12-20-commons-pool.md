@@ -2,9 +2,9 @@
 
 **Signed off:** the user, 2026-12-23: "All approved", their answer to the ten departures then open; (g) and (l) they had
 approved earlier that day ("Yes"). Two numbers they left to the contributor, who settled them the same day: (i)'s wait,
-30 seconds, and (k)'s connections, 100.
-
-**Awaiting the owner's ruling:** (f) and (l) as the contributor changed them since, and (m), new. Each says what is asked.
+30 seconds, and (k)'s connections, 100. Then (f) and (l) as the contributor had changed them since ("Yes on the
+changes"), and (m), with the follow-up, (n) and (o): "Approve and merge it, then we open follow up - maybe follow-up we
+make everything configurable but leave [the contributor's] defaults with a big warning and fix the network keepalive?"
 
 Each departure's reasons, the measurements and the tests are in `docs/records/commons-pool-2026-12-20.md`, under the same
 letters.
@@ -44,8 +44,8 @@ facts - and our suggestion and why".
 - **(c)** A stop ends a waiting borrow by an interrupt, confined to the library's wait: never in a driver's call.
 - **(d)** A failure to close a thing given back is dropped: the request's answer is already produced.
 - **(e)** A request that waits while another makes the database can be answered busy; the keeper waited out the make.
-- **(f)** The cap of 64 is exec's own, beside the library's. *Changed, to rule:* each borrower that opens one closes as
-  many as the count is over by, where one closed at a time and the count grew while requests came.
+- **(f)** The cap of 64 is exec's own, beside the library's. Each borrower that opens one closes as many as the count is
+  over by.
 - **(g)** A file is opened once, read-write, and requests on it run at once; a read's transactions are read-only. While
   lite keeps a file it may write, no other program opens it. A session a program's own SQL ran on is never lent again.
 - **(h)** A thread that borrows an in-memory database it already holds is refused at once: it would wait on itself.
@@ -55,22 +55,42 @@ facts - and our suggestion and why".
 - **(k)** 100 connections a key, legend-engine's default: at 100k requests a minute of 50 ms each, a key needs about 83.
   `--max-queries` bounds them first on a server.
 - **(l)** A write DuckDB refused for a clash is run again, six times at most, 0.3 to 1.3 seconds in all; its transaction
-  was rolled back whole. *Changed, to rule:* a clash is told by DuckDB's kind for the error and a closed list of the words
-  it opens with, where the ruling said "never by its text": DuckDB gives every failed commit the same kind.
-- **(m)** *New, to rule:* a read on a connection to a URL fails once the network has given it nothing for the time its
-  run had left when it took the connection, and ten seconds more (JDBC's `setNetworkTimeout`). On a network gone silent
-  the driver's cancel never arrives, so the request was never answered and kept its place. D21 stays as it is. Each
-  driver's open is bounded by its connector, and `DriverTimeoutsTest` holds every driver to both. To rule: the ten
-  seconds, and the two drivers that test names as still waiting.
+  was rolled back whole. A clash is told by DuckDB's kind for the error and a closed list of the words it opens with:
+  DuckDB gives every failed commit the same kind.
+- **(m)** A read on a connection to a URL fails once the network has given it nothing for the time its run had left when
+  it took the connection, and ten seconds more (JDBC's `setNetworkTimeout`). On a network gone silent the driver's
+  cancel never arrives, so the request was never answered and kept its place. D21 stays as it is. Each driver's open is
+  bounded by its connector, and `DriverTimeoutsTest` holds every driver to both, but the two it names as still waiting.
+- **(n)** What the pool keeps is the server's settings: `--max-connections` (100), `--max-databases` (64),
+  `--database-idle` (600 seconds) and `--connection-lifetime` (1,800), beside `--busy-wait` (30). Every default is as it
+  was, and a start warns of what they allow: one PostgreSQL database that slows down or stops answering takes every
+  place, and queries on all the others wait. The warning goes once its connections are at most half of `--max-queries`
+  and the wait for one is 5 seconds or less; both, since a query that waits for a connection has a place too.
+- **(o)** The operating system probes the connections of PostgreSQL, MariaDB and MySQL while nothing arrives on them
+  (TCP keepalive, `exec.KeptAlive`): a query the database has received ends 25 seconds after its network or machine is
+  gone. (m) stays behind it, for a database that hangs on a machine that still answers, and for a query Linux is still
+  trying to deliver (below).
 
 ## What it will not do
 
 - MongoDB and the HTTP warehouses stay as they are. PostgreSQL's reads are not held read-only.
-- (m) bounds a wait to read, never one to write, and only a run its deadline cancels: a server's request, not the load
-  command. A request whose client left, or whose server is stopping, frees its place no sooner than its deadline would.
-  Over TLS, which PostgreSQL's driver uses wherever the server offers it, the wait is twice the bound: Java's TLS socket
-  waits as long again as it closes. A request lost at its start is then answered 20 minutes on, at the default deadline.
-  H2 over TCP and Snowflake's login still wait. The bound on a read is shown on PostgreSQL and Trino.
+- (n) limits PostgreSQL alone, the one server database whose connections are pooled: any other has one opened for each
+  query. And it keeps places free of requests at lite's own API alone: one at legend-engine's door waits its turn with
+  no limit.
+- (o) A network gone for more than 10 seconds may end a query that would have outlived it. A new query on a database
+  that is gone still has its place for the 10 seconds its open may take.
+- (o) does not end a query sent as the network went, or just after: Linux probes nothing while it waits for an
+  acknowledgement, so that query waits for (m)'s bound. On a busy server those are most of the last ones, a connection
+  given back within the last half second being lent unasked. The kernel's `net.ipv4.tcp_retries2` where the server runs
+  ends them sooner, and `--help` says so: 6 in about 25 seconds, 8 in about 100, the least RFC 1122 recommends. Java has
+  no option for it on one socket. Asking each connection whether it is alive before every query would leave few, for a
+  round trip a query: not done.
+- Where (o) does not end the wait first: (m) bounds a wait to read, never one to write, and only a run its deadline
+  cancels: a server's request, not the load command. A request whose client left, or whose server is stopping, frees its
+  place no sooner than its deadline would. Over TLS, which PostgreSQL's driver uses wherever the server offers it, the
+  wait is twice the bound: Java's TLS socket waits as long again as it closes. A request lost at its start is then
+  answered 20 minutes on, at the default deadline. H2 over TCP and Snowflake's login still wait. The bound on a read is
+  shown on PostgreSQL and Trino.
 - (l) promises no turns: many clients on one row may run out of tries.
 
 ## The proof
@@ -79,9 +99,13 @@ facts - and our suggestion and why".
 - Files and clashes: `KeptDuckDbFilesTest`, `SharedDuckDbFilesTest`, `DuckDbClashedWritesTest`.
 - (m): `SilentNetworkPostgresTest`, on a real server whose network goes silent; `DriverTimeoutsTest`, every driver on a
   server that accepts and never answers.
+- (n): `BusyTest`, the settings and the warning; `CommonsConnectionPoolTest`, the pool made with them. (o):
+  `DriverTimeoutsTest`, the probes in force on each driver's own connection. Both measured by hand on a network really
+  cut: the record's "The follow-up".
 - Tests that moved or went, for the owner: `KeeperTest` (its cases are the pool's), one case of `RunStopTest` (no run
   waits for a file now), `KeptDuckDbFilesTest` rewritten, `BusyTest`'s default.
 
 ## Tier and landing
 
-One pull request, #412: a `core/` review, every per-push lane, and the owner's approving review.
+One pull request, #412: a `core/` review, every per-push lane, and the owner's approving review. (n) and (o): the
+follow-up, a pull request of its own, reviewed the same way.

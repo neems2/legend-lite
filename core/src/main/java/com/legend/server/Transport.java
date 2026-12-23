@@ -169,7 +169,9 @@ public interface Transport {
                     + processors + (processors == 1 ? " processor" : " processors");
         }
 
-        private static long whole(String flag, String given, long least, long most) {
+        /** {@code given}, the whole number from {@code least} to {@code most} a flag names, or refused by the flag's
+         *  name. */
+        static long whole(String flag, String given, long least, long most) {
             String text = given.strip();
             if (!text.matches("[+]?[0-9]+")) {
                 throw new IllegalArgumentException(flag + " takes a whole number from " + least + " to " + most
