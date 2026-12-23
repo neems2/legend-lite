@@ -43,7 +43,8 @@ class RootPackageTest {
         compiles("function foo(s: String[1]): String[1] { $s + 'x' }\nfunction a::g(): String[1] { foo('y') }");
         compiles("Class A { v: Integer[1]; }\nfunction foo(x: A[1]): Integer[1] { $x.v }\n"
                 + "function a::g(x: A[1]): Integer[1] { foo($x) }");
-        compiles("function foo(s: String[1]): String[1] { 'root' }\nfunction a::foo(i: Integer[1]): Integer[1] { $i }\n"
+        compiles("###Pure\nimport a::*;\nfunction foo(s: String[1]): String[1] { 'root' }\n"
+                + "function a::foo(i: Integer[1]): Integer[1] { $i }\n"
                 + "function a::g(): String[1] { foo('y') }\nfunction a::h(): Integer[1] { foo(1) }");
     }
 
