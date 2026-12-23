@@ -511,9 +511,10 @@ abstract class HistorySnapshots {
                 ###Mapping
                 Mapping t::Books
                 (
-                  t::Book: Relational { ~mainTable [t::Store] BOOKS name: BOOKS.NAME, from: BOOKS.LAKE_IN_ID,
+                  t::Book: Relational { ~mainTable [t::Store] BOOKS name: [t::Store] BOOKS.NAME,
+                    from: [t::Store] BOOKS.LAKE_IN_ID,
                     lines: [t::Store] @BookLines }
-                  t::Line: Relational { ~mainTable [t::Store] LINES qty: LINES.QTY }
+                  t::Line: Relational { ~mainTable [t::Store] LINES qty: [t::Store] LINES.QTY }
                 )
 
                 ###Connection
