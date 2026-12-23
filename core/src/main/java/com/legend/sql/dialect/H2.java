@@ -1228,7 +1228,7 @@ public class H2 extends AnsiSqlRenderer {
             case VAR_POP -> h2Aggregate(writer, "VAR_POP", r);
             case MEDIAN -> h2Aggregate(writer, "MEDIAN", r);
             case MODE -> h2Aggregate(writer, "MODE", r);
-            case STRING_AGG -> h2Aggregate(writer, "STRING_AGG", r);
+            case STRING_AGG -> stringAgg(writer, r);
             case LIST -> r.args().size() == 1 && !r.distinct() ? listOfValues(writer, r)
                     : h2Aggregate(writer, "LIST", r);
             // the reducer's single order key IS the within-group order (a descending percentile); none = ascending
@@ -1307,6 +1307,11 @@ public class H2 extends AnsiSqlRenderer {
         } else {
             writer.list(r.args());
         }
+        return withinOrder(writer, r);
+    }
+
+    /** An ordered aggregate's {@code ORDER BY} and its closing parenthesis, each key's NULL placement written. */
+    private SqlWriter withinOrder(SqlWriter writer, com.legend.sql.SqlAgg.Reducer r) {
         return writer.append(" ORDER BY ").join(r.orderBy(), ", ", (w, k) -> w.expr(k.expr(), 0)
                 .append(k.ascending() ? " ASC" : " DESC")
                 .append(k.nullOrder() == null
@@ -1314,6 +1319,19 @@ public class H2 extends AnsiSqlRenderer {
                         : k.nullOrder() == com.legend.sql.SqlSelect.SortKey.NullOrder.NULLS_FIRST
                                 ? " NULLS FIRST" : " NULLS LAST"))
                 .append(")");
+    }
+
+    /** STRING_AGG, its separator a query's parameter written as a bare placeholder: H2 reads the separator when it
+     *  prepares the statement, before a value is bound, and the typed placeholder every other parameter is written as
+     *  ({@link #placeholder}, {@code CAST(? AS VARCHAR)}) it read as no separator at all ({@code joinStrings($s)} with
+     *  {@code '-'} answered {@code xx}: PR #362's audit, M1, 2026-12-19), where the bare one is read as bound. */
+    private SqlWriter stringAgg(SqlWriter writer, com.legend.sql.SqlAgg.Reducer r) {
+        if (!(r.args().size() == 2 && r.args().get(1) instanceof SqlExpr.PlanParam separator)) {
+            return h2Aggregate(writer, "STRING_AGG", r);
+        }
+        writer.append("STRING_AGG(").append(r.distinct() ? "DISTINCT " : "").expr(r.args().get(0), 0).append(", ")
+                .bind(scalarBind(separator));
+        return r.orderBy().isEmpty() ? writer.append(")") : withinOrder(writer, r);
     }
 
     /** Pure's first() over a group is ANY non-empty value (empties

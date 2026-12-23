@@ -147,101 +147,49 @@ final class Windows {
      * Window position accepts COMPOSED aggregates (wavg = SUM(v*w)/SUM(w),
      * hashCode = HASH(LIST(x))): every bare reducer inside the value
      * expression gets the SAME window spec.
+     *
+     * <p>The walk is the one structural contract, {@link SqlExpr#children()} and {@link SqlExpr#withChildren}, so a
+     * reducer is reached in every carrier that can hold one: a list's elements, a membership's needle and list, a
+     * list's reduction, a compacted list, a checked value, a lambda's body. Until 2026-12-19 the walk kept its own list
+     * of carriers and took a membership, a list's reduction, a compacted list and a checked value for leaves, "no
+     * reducer can hide below": {@code [$y->sum(), 100]->contains(300)} over a window left its sum bare, one row on
+     * SQLite and a binder error on DuckDB, on main as on PR #362 (its third round). A lambda's body was a leaf too,
+     * "over its own parameters", but a list function may read its list again there: removeDuplicates keeps each
+     * value's first place by its position in the list ({@code EqForm.firstOfEach}), and that copy's sum was left bare,
+     * a binder error on DuckDB (PR #362's third audit, S1). A reducer in a lambda's body reads the select's rows, as
+     * every reducer does, and is the window's. What the walk does not enter: a subquery, which owns its scope (the
+     * contract does not descend into one); a call already windowed, which keeps its spec.
      */
     static SqlExpr windowize(SqlExpr e, List<SqlExpr> partitionBy,
             List<SqlSelect.SortKey> orderBy,
             SqlExpr.WindowCall.@com.legend.base.Nullable Frame frame) {
-        return switch (e) {
-            case SqlAgg.Reducer r -> {
-                if (r.fn() == SqlAgg.Fn.EMA && orderBy.isEmpty()) {
-                    throw unordered();
-                }
-                yield new SqlExpr.WindowCall(r, partitionBy, orderBy, frame);
+        if (e instanceof SqlAgg.Reducer r) {
+            if (r.fn() == SqlAgg.Fn.EMA && orderBy.isEmpty()) {
+                throw unordered();
             }
-            case SqlExpr.Call c -> new SqlExpr.Call(c.fn(), c.args().stream()
-                    .map(x -> windowize(x, partitionBy, orderBy, frame)).toList());
-            case SqlExpr.Cast c ->
-                    new SqlExpr.Cast(windowize(c.value(), partitionBy, orderBy, frame),
-                            c.target(), c.reason());
-            // A reducer under a CASE arm must window too (audit: the first
-            // agg recipe that guards with CASE would render bare).
-            case SqlExpr.Case cs -> new SqlExpr.Case(
-                    cs.whens().stream().map(w -> new SqlExpr.Case.When(
-                            windowize(w.condition(), partitionBy, orderBy, frame),
-                            windowize(w.then(), partitionBy, orderBy, frame))).toList(),
-                    cs.otherwise() == null ? null
-                            : windowize(cs.otherwise(), partitionBy, orderBy, frame), cs.reason());
-            // Composite carriers: a reducer anywhere inside must window
-            // (audit 15: the open default let these render bare aggregates).
-            case SqlExpr.ArrayLit a -> new SqlExpr.ArrayLit(a.elements().stream()
-                    .map(x -> windowize(x, partitionBy, orderBy, frame)).toList());
-            case SqlExpr.StructLit s -> new SqlExpr.StructLit(s.fields().stream()
-                    .map(f -> new SqlExpr.StructLit.Field(f.name(),
-                            windowize(f.value(), partitionBy, orderBy, frame),
-                            f.declared()))
-                    .toList());
-            case SqlExpr.StructGet g -> new SqlExpr.StructGet(
-                    windowize(g.source(), partitionBy, orderBy, frame), g.field());
-            case SqlExpr.JsonObject j -> new SqlExpr.JsonObject(j.kv().stream()
-                    .map(x -> windowize(x, partitionBy, orderBy, frame)).toList());
-            case SqlExpr.JsonArray j -> new SqlExpr.JsonArray(j.elements().stream()
-                    .map(x -> windowize(x, partitionBy, orderBy, frame)).toList());
-            case SqlExpr.FoldCall f -> new SqlExpr.FoldCall(
-                    windowize(f.source(), partitionBy, orderBy, frame), f.lambda(),
-                    windowize(f.init(), partitionBy, orderBy, frame),
-                    f.accIsList(), f.homogeneous());
-            // Ordered-set / array aggregates are not expressible as OVER()
-            // window functions in this IR — bare emission would silently
-            // change grouping semantics; the shape stays loud until built.
-            case SqlExpr.OrderedListAgg ignored ->
-                    throw new com.legend.error.NotImplementedException(
-                            "ordered list aggregate in window position");
-            case SqlExpr.JsonArrayAgg ignored ->
-                    throw new com.legend.error.NotImplementedException(
-                            "json array aggregate in window position");
-            // Subqueries own their scope: a reducer inside aggregates THERE,
-            // never over this window. Already-windowed calls keep their spec.
-            case SqlExpr.Exists x -> x;
-            case SqlExpr.ScalarSubquery s -> s;
-            case SqlExpr.InSubquery i -> i;
-            case SqlExpr.Quantified q -> q;
-            case SqlExpr.CheckedDefects cd -> cd;
-            case SqlExpr.CheckedChildValue cv -> cv;
-            case SqlExpr.CheckedOne co -> co;
-            case SqlExpr.CompactList cl -> cl;
-            case SqlExpr.Tagged tg -> tg;   // no reducer inside: a selection over literal candidates
-            // a raise's operands are windowed as the call's arguments are (a reducer among them, its window)
-            case SqlExpr.RaiseText rt -> new SqlExpr.RaiseText(rt.kind(), rt.operands().stream()
-                    .map(x -> windowize(x, partitionBy, orderBy, frame)).toList());
-            case SqlExpr.TaggedList tl -> tl;   // no reducer of this select inside: literal channels, or its own subqueries
-            case SqlExpr.WindowCall w -> w;
-            case SqlExpr.Lambda l -> l;
-            case SqlExpr.Group g -> new SqlExpr.Group(
-                    windowize(g.inner(), partitionBy, orderBy, frame));
-            // Leaves: no reducer can hide below.
-            case SqlExpr.PlanParam ignored -> e;
-            case SqlExpr.KeyCell ignored -> e;
-            case SqlExpr.Column ignored -> e;
-            case SqlExpr.StoredRead ignored -> e;   // a column read: no reducer inside
-            case SqlExpr.RowOrder ignored -> e;
-            case SqlExpr.ReduceCollection ignored -> e;
-            case SqlExpr.Membership ignored -> e;
-            case SqlExpr.Star ignored -> e;
-            case SqlExpr.StarExcept ignored -> e;
-            case SqlExpr.StringLit ignored -> e;
-            case SqlExpr.IntLit ignored -> e;
-            case SqlExpr.FloatLit ignored -> e;
-            case SqlExpr.DecimalLit ignored -> e;
-            case SqlExpr.BoolLit ignored -> e;
-            case SqlExpr.NullLit ignored -> e;
-            case SqlExpr.DateLit ignored -> e;
-            case SqlExpr.TimestampLit ignored -> e;
-            case SqlExpr.TimeLit ignored -> e;
-            case SqlExpr.FormatLit ignored -> e;
-            case SqlExpr.DatePartLit ignored -> e;
-            case SqlExpr.JsonKindLit ignored -> e;
-            case SqlExpr.TypeNameLit ignored -> e;
-        };
+            return new SqlExpr.WindowCall(r, partitionBy, orderBy, frame);
+        }
+        if (e instanceof SqlExpr.WindowCall) {
+            return e;
+        }
+        // Ordered-set / array aggregates are not expressible as OVER()
+        // window functions in this IR — bare emission would silently
+        // change grouping semantics; the shape stays loud until built.
+        if (e instanceof SqlExpr.OrderedListAgg) {
+            throw new com.legend.error.NotImplementedException("ordered list aggregate in window position");
+        }
+        if (e instanceof SqlExpr.JsonArrayAgg) {
+            throw new com.legend.error.NotImplementedException("json array aggregate in window position");
+        }
+        List<SqlExpr> children = e.children();
+        List<SqlExpr> windowed = new java.util.ArrayList<>(children.size());
+        boolean changed = false;
+        for (SqlExpr c : children) {
+            SqlExpr w = windowize(c, partitionBy, orderBy, frame);
+            changed |= w != c;
+            windowed.add(w);
+        }
+        return changed ? e.withChildren(windowed) : e;
     }
 
 

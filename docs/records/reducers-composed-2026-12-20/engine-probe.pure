@@ -1,0 +1,575 @@
+// PR #362's questions to legend-engine 4.145.0 (tools/engine-runner, on DuckDB): a reducer inside an addition, in a
+// window and in a group; a reducer over values that read no row (asked first on 2026-12-19); and a list of two or more
+// values holding a reducer's value, read as a list by a function (asked on 2026-12-20, after the user's option A). Each
+// service's expected rows are Pure's answer over R: group a holds 10, 20 and 30, group b 100 and 200. engine-report.tsv,
+// beside this file, is the runner's report of the run.
+###Pure
+Class demo::Row
+{
+  id: Integer[1];
+  g: String[1];
+  n: Integer[1];
+}
+
+###Relational
+Database demo::DB
+(
+  Table R (ID INTEGER PRIMARY KEY, G VARCHAR(4), N INTEGER)
+)
+
+###Mapping
+Mapping demo::M
+(
+  demo::Row: Relational
+  {
+    ~primaryKey ( [demo::DB]R.ID )
+    ~mainTable [demo::DB]R
+    id: [demo::DB]R.ID,
+    g: [demo::DB]R.G,
+    n: [demo::DB]R.N
+  }
+)
+
+###Connection
+RelationalDatabaseConnection demo::Conn
+{ store: demo::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+
+###Runtime
+Runtime demo::RT { mappings: [ demo::M ]; connections: [ demo::DB: [ env: demo::Conn ] ]; }
+
+###Data
+Data demo::Seed
+{
+  Relational
+  #{
+    default.R:
+      'ID,G,N\n' +
+      '1,a,10\n' +
+      '2,a,20\n' +
+      '3,a,30\n' +
+      '4,b,100\n' +
+      '5,b,200\n';
+  }#
+}
+
+###Service
+Service demo::WinSum
+{
+  pattern: '/demo/winsum';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Row.all()->project(~[id:x|$x.id, g:x|$x.g, n:x|$x.n])->extend(over(~g, ~id->ascending(), unbounded()->rows(0)), ~s:{p,w,r|$r.n}:y|$y->sum())->sort(~id->ascending());
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    WinSum_suite:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json';
+            data: '[ {"id":1,"g":"a","n":10,"s":10}, {"id":2,"g":"a","n":20,"s":30}, {"id":3,"g":"a","n":30,"s":60}, {"id":4,"g":"b","n":100,"s":100}, {"id":5,"g":"b","n":200,"s":300} ]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::WinSumPlus
+{
+  pattern: '/demo/winsumplus';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Row.all()->project(~[id:x|$x.id, g:x|$x.g, n:x|$x.n])->extend(over(~g, ~id->ascending(), unbounded()->rows(0)), ~s:{p,w,r|$r.n}:y|$y->sum() + 1)->sort(~id->ascending());
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    WinSumPlus_suite:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json';
+            data: '[ {"id":1,"g":"a","n":10,"s":11}, {"id":2,"g":"a","n":20,"s":31}, {"id":3,"g":"a","n":30,"s":61}, {"id":4,"g":"b","n":100,"s":101}, {"id":5,"g":"b","n":200,"s":301} ]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::WinSumTimes
+{
+  pattern: '/demo/winsumtimes';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Row.all()->project(~[id:x|$x.id, g:x|$x.g, n:x|$x.n])->extend(over(~g, ~id->ascending(), unbounded()->rows(0)), ~s:{p,w,r|$r.n}:y|$y->sum() * 2)->sort(~id->ascending());
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    WinSumTimes_suite:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json';
+            data: '[ {"id":1,"g":"a","n":10,"s":20}, {"id":2,"g":"a","n":20,"s":60}, {"id":3,"g":"a","n":30,"s":120}, {"id":4,"g":"b","n":100,"s":200}, {"id":5,"g":"b","n":200,"s":600} ]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::GroupSumPlus
+{
+  pattern: '/demo/groupsumplus';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Row.all()->project(~[id:x|$x.id, g:x|$x.g, n:x|$x.n])->groupBy(~g, ~s:x|$x.n:y|$y->sum() + 1)->sort(~g->ascending());
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    GroupSumPlus_suite:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json';
+            data: '[ {"g":"a","s":61}, {"g":"b","s":301} ]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::GroupOneElementPlus
+{
+  pattern: '/demo/grouponeelementplus';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Row.all()->project(~[id:x|$x.id, g:x|$x.g, n:x|$x.n])->groupBy(~g, ~s:x|$x.n:y|[$y->sum()]->plus())->sort(~g->ascending());
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    GroupOneElementPlus_suite:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json';
+            data: '[ {"g":"a","s":60}, {"g":"b","s":300} ]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::GroupConstantJoined
+{
+  pattern: '/demo/groupconstantjoined';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Row.all()->project(~[id:x|$x.id, g:x|$x.g, n:x|$x.n])->groupBy(~g, ~s:x|$x.n->toString():y|'z'->joinStrings())->sort(~g->ascending());
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    GroupConstantJoined_suite:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json';
+            data: '[ {"g":"a","s":"z"}, {"g":"b","s":"z"} ]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::GroupSumMax
+{
+  pattern: '/demo/groupsummax';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Row.all()->project(~[id:x|$x.id, g:x|$x.g, n:x|$x.n])->groupBy(~g, ~s:x|$x.n:y|$y->sum()->max(100))->sort(~g->ascending());
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    GroupSumMax_suite:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json';
+            data: '[ {"g":"a","s":100}, {"g":"b","s":300} ]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::GroupListMax
+{
+  pattern: '/demo/grouplistmax';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Row.all()->project(~[id:x|$x.id, g:x|$x.g, n:x|$x.n])->groupBy(~g, ~s:x|$x.n:y|[$y->sum(), 100]->max())->sort(~g->ascending());
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    GroupListMax_suite:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json';
+            data: '[ {"g":"a","s":100}, {"g":"b","s":300} ]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::GroupCountListMax
+{
+  pattern: '/demo/groupcountlistmax';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Row.all()->project(~[id:x|$x.id, g:x|$x.g, n:x|$x.n])->groupBy(~g, ~s:x|$x.n:y|[$y->count(), 0]->max())->sort(~g->ascending());
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    GroupCountListMax_suite:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json';
+            data: '[ {"g":"a","s":3}, {"g":"b","s":2} ]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::GroupListMedian
+{
+  pattern: '/demo/grouplistmedian';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Row.all()->project(~[id:x|$x.id, g:x|$x.g, n:x|$x.n])->groupBy(~g, ~s:x|$x.n:y|[$y->sum(), 100]->median())->sort(~g->ascending());
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    GroupListMedian_suite:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json';
+            data: '[ {"g":"a","s":80.0}, {"g":"b","s":200.0} ]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::GroupListContains
+{
+  pattern: '/demo/grouplistcontains';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Row.all()->project(~[id:x|$x.id, g:x|$x.g, n:x|$x.n])->groupBy(~g, ~s:x|$x.n:y|[$y->sum(), 100]->contains(300))->sort(~g->ascending());
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    GroupListContains_suite:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json';
+            data: '[ {"g":"a","s":false}, {"g":"b","s":true} ]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::GroupListJoined
+{
+  pattern: '/demo/grouplistjoined';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Row.all()->project(~[id:x|$x.id, g:x|$x.g, n:x|$x.n])->groupBy(~g, ~s:x|$x.n:y|[$y->sum()->toString(), 'a']->joinStrings(','))->sort(~g->ascending());
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    GroupListJoined_suite:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json';
+            data: '[ {"g":"a","s":"60,a"}, {"g":"b","s":"300,a"} ]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::GroupListOfExtremesMin
+{
+  pattern: '/demo/grouplistofextremesmin';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Row.all()->project(~[id:x|$x.id, g:x|$x.g, n:x|$x.n])->groupBy(~g, ~s:x|$x.n:y|[$y->max()->toOne(), $y->min()->toOne()]->min())->sort(~g->ascending());
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    GroupListOfExtremesMin_suite:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json';
+            data: '[ {"g":"a","s":10}, {"g":"b","s":100} ]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::GroupListAverage
+{
+  pattern: '/demo/grouplistaverage';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Row.all()->project(~[id:x|$x.id, g:x|$x.g, n:x|$x.n])->groupBy(~g, ~s:x|$x.n:y|[$y->sum(), 1]->average())->sort(~g->ascending());
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    GroupListAverage_suite:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json';
+            data: '[ {"g":"a","s":30.5}, {"g":"b","s":150.5} ]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::GroupListDistinctSize
+{
+  pattern: '/demo/grouplistdistinctsize';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Row.all()->project(~[id:x|$x.id, g:x|$x.g, n:x|$x.n])->groupBy(~g, ~s:x|$x.n:y|[$y->sum(), 300]->removeDuplicates()->size())->sort(~g->ascending());
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    GroupListDistinctSize_suite:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json';
+            data: '[ {"g":"a","s":2}, {"g":"b","s":1} ]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::GroupListSortAt
+{
+  pattern: '/demo/grouplistsortat';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Row.all()->project(~[id:x|$x.id, g:x|$x.g, n:x|$x.n])->groupBy(~g, ~s:x|$x.n:y|[$y->count(), 0]->sort()->at(1))->sort(~g->ascending());
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    GroupListSortAt_suite:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json';
+            data: '[ {"g":"a","s":3}, {"g":"b","s":2} ]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::WinListMax
+{
+  pattern: '/demo/winlistmax';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Row.all()->project(~[id:x|$x.id, g:x|$x.g, n:x|$x.n])->extend(over(~g), ~s:{p,w,r|$r.n}:y|[$y->sum(), 100]->max())->sort(~id->ascending());
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    WinListMax_suite:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json';
+            data: '[ {"id":1,"g":"a","n":10,"s":100}, {"id":2,"g":"a","n":20,"s":100}, {"id":3,"g":"a","n":30,"s":100}, {"id":4,"g":"b","n":100,"s":300}, {"id":5,"g":"b","n":200,"s":300} ]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::WinListContains
+{
+  pattern: '/demo/winlistcontains';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::Row.all()->project(~[id:x|$x.id, g:x|$x.g, n:x|$x.n])->extend(over(~g), ~s:{p,w,r|$r.n}:y|[$y->sum(), 100]->contains(300))->sort(~id->ascending());
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    WinListContains_suite:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json';
+            data: '[ {"id":1,"g":"a","n":10,"s":false}, {"id":2,"g":"a","n":20,"s":false}, {"id":3,"g":"a","n":30,"s":false}, {"id":4,"g":"b","n":100,"s":true}, {"id":5,"g":"b","n":200,"s":true} ]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}

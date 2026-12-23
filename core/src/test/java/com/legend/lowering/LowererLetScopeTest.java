@@ -80,6 +80,126 @@ class LowererLetScopeTest {
         assertEquals(List.of("4", "9", "16"), values("|let x = 10; let z = [1, 2, 3]->map(x | $x + 1); $z->map(x | $x * $x);"));
     }
 
+    private static final String STORELESS = StorelessRuntime.with("", Databases.PLATFORM);
+
+    /** A relation's rows, each its cells joined by "|". */
+    private static List<String> rows(Lean.Result r) {
+        return r.rows().stream().map(row -> String.join("|", row.stream().map(String::valueOf).toList())).toList();
+    }
+
+    private static List<String> rows(String query) throws Exception {
+        try (Sessions.Session c = TestBackends.platform().openSession()) {
+            return rows(Lean.run(STORELESS, query, StorelessRuntime.RUNTIME, c));
+        }
+    }
+
+    /**
+     * A let's value in a reducer's or a window function's constant place is read there, as a literal is: the query's
+     * lets are substituted before the lowering (G½, {@code UserCallInliner}), a Boolean one choosing the aggregate's
+     * flavor as a literal does. The baseline of the parameter's case below, which was dropped there until 2026-12-19.
+     * Each query written whole, so the parser equivalence corpus reads it.
+     */
+    @Test
+    void aLetInAReducersOrAWindowsConstantPlaceIsReadThere() throws Exception {
+        String joined = """
+                |let s = '-';
+                #TDS
+                    grp, code
+                    A, x
+                    A, x
+                    B, y
+                #->groupBy(~[grp], ~[codes: x | $x.code : y | $y->joinStrings($s)])->sort(~grp->ascending());
+                """;
+        assertEquals(List.of("A|x-x", "B|y"), rows(joined.strip()));
+        String quartile = """
+                |let p = 0.25;
+                #TDS
+                    grp, px
+                    A, 1.0
+                    A, 3.0
+                    B, 2.0
+                #->groupBy(~[grp], ~[q: x | $x.px : y | $y->percentile($p, true, true)])->sort(~grp->ascending());
+                """;
+        assertEquals(List.of("A|1.5", "B|2.0"), rows(quartile.strip()));
+        String lagged = """
+                |let n = 2;
+                #TDS
+                    id, px
+                    1, 1.0
+                    2, 2.0
+                    3, 3.0
+                #->extend(over(~id->ascending()), ~prev: {p, w, r | $p->lag($r, $n).px})->sort(~id->ascending());
+                """;
+        assertEquals(List.of("1|1.0|null", "2|2.0|null", "3|3.0|1.0"), rows(lagged.strip()));
+        String population = """
+                |let b = false;
+                #TDS
+                    grp, px
+                    A, 1.0
+                    A, 3.0
+                #->groupBy(~[grp], ~[v: x | $x.px : y | $y->variance($b)]);
+                """;
+        assertEquals(List.of("A|1.0"), rows(population.strip()));
+    }
+
+    /**
+     * A query's parameter in the same places is bound there, as lite's execute route binds every parameter (2026-12-19,
+     * found beside PR #337's third review round: both argument loops took every variable for the reducer's own
+     * collection or the window's own p, w and r, and dropped it; joinStrings($s) answered "xx").
+     */
+    @Test
+    void aQueryParameterInAReducersOrAWindowsConstantPlaceIsBoundThere() {
+        String joined = """
+                {s: String[1] | #TDS
+                    grp, code
+                    A, x
+                    A, x
+                    B, y
+                #->groupBy(~[grp], ~[codes: x | $x.code : y | $y->joinStrings($s)])->sort(~grp->ascending())}
+                """;
+        assertEquals(List.of("A|x-x", "B|y"),
+                rows(Lean.service(STORELESS, joined.strip(), StorelessRuntime.RUNTIME, java.util.Map.of("s", "-"))));
+        String quartile = """
+                {p: Float[1] | #TDS
+                    grp, px
+                    A, 1.0
+                    A, 3.0
+                    B, 2.0
+                #->groupBy(~[grp], ~[q: x | $x.px : y | $y->percentile($p, true, true)])->sort(~grp->ascending())}
+                """;
+        assertEquals(List.of("A|1.5", "B|2.0"),
+                rows(Lean.service(STORELESS, quartile.strip(), StorelessRuntime.RUNTIME, java.util.Map.of("p", 0.25))));
+        String lagged = """
+                {n: Integer[1] | #TDS
+                    id, px
+                    1, 1.0
+                    2, 2.0
+                    3, 3.0
+                #->extend(over(~id->ascending()), ~prev: {p, w, r | $p->lag($r, $n).px})->sort(~id->ascending())}
+                """;
+        assertEquals(List.of("1|1.0|null", "2|2.0|null", "3|3.0|1.0"),
+                rows(Lean.service(STORELESS, lagged.strip(), StorelessRuntime.RUNTIME, java.util.Map.of("n", 2L))));
+    }
+
+    /** A reducer's Boolean argument chooses its SQL aggregate when the query is planned (variance's bias correction,
+     *  percentile's ascending and continuous), where a query parameter's value is not read: refused by name, where it
+     *  was dropped and the aggregate took its default flavor. */
+    @Test
+    void aReducersBooleanArgumentGivenByAQueryParameterIsRefusedByName() {
+        String parameter = """
+                {b: Boolean[1] | #TDS
+                    grp, px
+                    A, 1.0
+                    A, 3.0
+                #->groupBy(~[grp], ~[v: x | $x.px : y | $y->variance($b)])}
+                """;
+        com.legend.error.ModelException refused = org.junit.jupiter.api.Assertions.assertThrows(
+                com.legend.error.ModelException.class,
+                () -> Compiler.query(Compiler.compileModel(STORELESS), parameter.strip()).plan(StorelessRuntime.RUNTIME));
+        org.junit.jupiter.api.Assertions.assertTrue(refused.getMessage().contains(
+                "'s Boolean argument $b chooses its SQL aggregate when the query is planned"), refused.getMessage());
+    }
+
     @Test
     void planParameterIsNotTheLambdaParameter() {
         // a plan parameter x bound into the query scope, then a lambda whose binder is also x: before the fix the
