@@ -3,6 +3,7 @@
 
 package com.legend.server;
 
+import com.legend.base.PoolSettings;
 import com.legend.json.Json;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -13,9 +14,13 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -26,7 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * wait of two seconds, and a request for an in-memory database another holds waits them, then is answered 503 with
  * {@code Retry-After: 1}, a second whatever the wait, and the kind {@code busy}; once the other lets it go, the same
  * request is answered. The server's other routes are not held meanwhile: {@code /health} answers while the request
- * waits. The setting itself is read by name, refused out of its range.
+ * waits. The setting itself is read by name, refused out of its range; and so is what the server keeps open to its
+ * databases, whose default a start warns of.
  */
 final class BusyTest {
 
@@ -97,6 +103,52 @@ final class BusyTest {
                     e.getMessage());
         }
         assertTrue(LegendHttpServer.USAGE.contains("--busy-wait SECONDS"), LegendHttpServer.USAGE);
+    }
+
+    @Test
+    @DisplayName("--max-connections, --max-databases, --database-idle, --connection-lifetime: 100, 64, 600 s and 1800 s"
+            + " where none is named; a value that is no whole number in its range refused by name")
+    void whatIsKeptOpenIsASetting() {
+        PoolSettings unnamed = LegendHttpServer.kept(null, null, null, null);
+        assertEquals(PoolSettings.DEFAULT, unnamed);
+        assertEquals(new PoolSettings(100, Duration.ofSeconds(600), Duration.ofSeconds(1800), Duration.ofMinutes(1),
+                64), unnamed);
+        assertEquals(new PoolSettings(3, Duration.ofSeconds(5), Duration.ofSeconds(6), unnamed.evictEvery(), 4),
+                LegendHttpServer.kept("3", " 4 ", "+5", "6"));
+        for (String flag : List.of("--max-connections", "--max-databases", "--database-idle",
+                "--connection-lifetime")) {
+            String most = flag.startsWith("--max-") ? "10000" : "86400";
+            for (String refused : List.of("0", "-1", most + "0", "1.5", "many", "", "99999999999999999999")) {
+                IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> LegendHttpServer.kept(
+                        flag.equals("--max-connections") ? refused : null,
+                        flag.equals("--max-databases") ? refused : null,
+                        flag.equals("--database-idle") ? refused : null,
+                        flag.equals("--connection-lifetime") ? refused : null), flag + " " + refused);
+                assertTrue(e.getMessage().startsWith(flag + " "), e.getMessage());
+                assertTrue(e.getMessage().endsWith("from 1 to " + most + ", not " + refused), e.getMessage());
+            }
+            assertTrue(LegendHttpServer.USAGE.contains("  " + flag + " "), flag);
+        }
+    }
+
+    @Test
+    @DisplayName("a start warns where one PostgreSQL database may take every place, as it may by default")
+    void aStartWarnsWhereOneDatabaseCanTakeEveryPlace() {
+        String warned = warning("16", null, null);
+        assertTrue(warned != null && warned.startsWith("WARNING: ") && warned.contains("16 queries")
+                && warned.contains("100 connections") && warned.contains("30 s"), warned);
+        assertTrue(warned.endsWith("--max-connections 8 --busy-wait 1"), warned);
+        assertNull(warning("16", "8", "1"), "what it advises");
+        assertNull(warning("16", "15", "5"));
+        assertNotNull(warning("16", "16", "1"), "as many connections as places");
+        assertNotNull(warning("16", "8", "6"), "few connections, and a long wait for one, which has a place too");
+        assertNull(warning("1", null, null), "no place to keep free");
+    }
+
+    private static @com.legend.base.Nullable String warning(String queries,
+            @com.legend.base.Nullable String connections, @com.legend.base.Nullable String busyWait) {
+        return LegendHttpServer.oneDatabaseTakesAll(Transport.Limits.named(queries, null, null, null, null),
+                LegendHttpServer.kept(connections, null, null, null), LegendHttpServer.busyWait(busyWait));
     }
 
     /** {@code query/run}'s request for the table's ids, as JSON. */

@@ -3,6 +3,7 @@
 
 package com.legend.exec;
 
+import com.legend.base.PoolSettings;
 import com.legend.executionplan.PlannedSql;
 import com.legend.model.ConnectionDefinition;
 import com.legend.testbackend.TestBackend;
@@ -62,9 +63,9 @@ class ServerPoolPostgresTest {
     private static final String AS_OPENED = "autocommit true; settings set TimeZone,application_name; temporary tables 0";
 
     /** The keeper's limits, the evictor run by the test. */
-    private static final ConnectionPool.Settings LIMITS = new ConnectionPool.Settings(
-            ConnectionPool.Settings.DEFAULT.connections(), ConnectionPool.Settings.DEFAULT.idle(),
-            ConnectionPool.Settings.DEFAULT.lifetime(), Duration.ZERO, ConnectionPool.Settings.DEFAULT.most());
+    private static final PoolSettings LIMITS = new PoolSettings(
+            PoolSettings.DEFAULT.connections(), PoolSettings.DEFAULT.idle(),
+            PoolSettings.DEFAULT.lifetime(), Duration.ZERO, PoolSettings.DEFAULT.databases());
 
     private ConnectionPool was;
     private ConnectionPool pool;
@@ -75,7 +76,7 @@ class ServerPoolPostgresTest {
     }
 
     /** A pool with {@code settings} installed, in place of the test's last. */
-    private void pooled(ConnectionPool.Settings settings) {
+    private void pooled(PoolSettings settings) {
         if (pool != null) {
             pool.close();
         }
@@ -306,7 +307,7 @@ class ServerPoolPostgresTest {
 
     @Test
     void aFullPoolAnswersBusyAfterItsWait() throws SQLException {
-        pooled(new ConnectionPool.Settings(1, LIMITS.idle(), LIMITS.lifetime(), Duration.ZERO, LIMITS.most()));
+        pooled(new PoolSettings(1, LIMITS.idle(), LIMITS.lifetime(), Duration.ZERO, LIMITS.databases()));
         String url = database();
         // the request's door names its wait before busy on its run's control (D13, ruled 2026-12-15)
         try (Sessions.Session held = borrow(url);
@@ -326,8 +327,8 @@ class ServerPoolPostgresTest {
 
     @Test
     void aConnectionPastItsLifetimeIsClosedWhenGivenBack() throws SQLException {
-        pooled(new ConnectionPool.Settings(LIMITS.connections(), LIMITS.idle(), Duration.ZERO, Duration.ZERO,
-                LIMITS.most()));
+        pooled(new PoolSettings(LIMITS.connections(), LIMITS.idle(), Duration.ZERO, Duration.ZERO,
+                LIMITS.databases()));
         String url = database();
         int first;
         try (Sessions.Session b = borrow(url)) {
@@ -341,8 +342,8 @@ class ServerPoolPostgresTest {
 
     @Test
     void theEvictorClosesAConnectionIdlePastTheIdleClose() throws Exception {
-        pooled(new ConnectionPool.Settings(LIMITS.connections(), Duration.ofMillis(300), LIMITS.lifetime(),
-                Duration.ZERO, LIMITS.most()));
+        pooled(new PoolSettings(LIMITS.connections(), Duration.ofMillis(300), LIMITS.lifetime(),
+                Duration.ZERO, LIMITS.databases()));
         String url = database();
         try (Sessions.Session b = borrow(url)) {
             assertEquals("1", one(b.connection(), "SELECT 1"));
@@ -360,7 +361,7 @@ class ServerPoolPostgresTest {
      *  driver's NIO channel); the connection held is untouched. */
     @Test
     void aStopEndsABorrowsWaitAndLeavesNoInterrupt() throws Exception {
-        pooled(new ConnectionPool.Settings(1, LIMITS.idle(), LIMITS.lifetime(), Duration.ZERO, LIMITS.most()));
+        pooled(new PoolSettings(1, LIMITS.idle(), LIMITS.lifetime(), Duration.ZERO, LIMITS.databases()));
         String url = database();
         com.legend.base.RunControl control = new com.legend.base.RunControl();
         try (Sessions.Session held = borrow(url);
@@ -423,7 +424,7 @@ class ServerPoolPostgresTest {
     /** Requests waiting for a full pool are served in the order they asked. */
     @Test
     void waitersAreServedInTheOrderTheyAsked() throws Exception {
-        pooled(new ConnectionPool.Settings(1, LIMITS.idle(), LIMITS.lifetime(), Duration.ZERO, LIMITS.most()));
+        pooled(new PoolSettings(1, LIMITS.idle(), LIMITS.lifetime(), Duration.ZERO, LIMITS.databases()));
         String url = database();
         List<Integer> served = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
         List<Thread> waiters = new java.util.ArrayList<>();

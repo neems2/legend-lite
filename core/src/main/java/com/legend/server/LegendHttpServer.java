@@ -181,6 +181,52 @@ public class LegendHttpServer {
         return java.time.Duration.ofSeconds(Long.parseLong(text));
     }
 
+    /** Nothing is kept unused, and no connection used, for longer than this. */
+    static final java.time.Duration LONGEST_KEPT = java.time.Duration.ofDays(1);
+
+    /** What the server keeps open to its databases, each setting as written on its command line, or null where it names
+     *  none ({@link com.legend.base.PoolSettings#DEFAULT}'s); one that is no whole number in its range is refused by
+     *  name, the server not started. */
+    static com.legend.base.PoolSettings kept(@com.legend.base.Nullable String connections,
+            @com.legend.base.Nullable String databases, @com.legend.base.Nullable String idle,
+            @com.legend.base.Nullable String lifetime) {
+        com.legend.base.PoolSettings unnamed = com.legend.base.PoolSettings.DEFAULT;
+        long longest = LONGEST_KEPT.toSeconds();
+        return new com.legend.base.PoolSettings(
+                connections == null ? unnamed.connections()
+                        : (int) Transport.Limits.whole("--max-connections", connections, 1, Transport.Limits.MOST),
+                idle == null ? unnamed.idle()
+                        : java.time.Duration.ofSeconds(Transport.Limits.whole("--database-idle", idle, 1, longest)),
+                lifetime == null ? unnamed.lifetime() : java.time.Duration.ofSeconds(
+                        Transport.Limits.whole("--connection-lifetime", lifetime, 1, longest)),
+                unnamed.evictEvery(),
+                databases == null ? unnamed.databases()
+                        : (int) Transport.Limits.whole("--max-databases", databases, 1, Transport.Limits.MOST));
+    }
+
+    /** The longest wait before busy a start does not warn of. While one database has every connection it may, each
+     *  query waiting for one has a place, and queries on the others wait about twice this long for theirs (measured:
+     *  docs/records/commons-pool-2026-12-20.md, "The follow-up"). */
+    private static final java.time.Duration SHORT_BUSY_WAIT = java.time.Duration.ofSeconds(5);
+
+    /** What a start warns of where one PostgreSQL database may take every place a query runs in, or null where it may
+     *  not: its connections fewer than the places, and the wait for one short. (Of a server's one place none can be
+     *  kept free: nothing is said.) */
+    static @com.legend.base.Nullable String oneDatabaseTakesAll(Transport.Limits limits,
+            com.legend.base.PoolSettings kept, java.time.Duration busyWait) {
+        int places = limits.queries();
+        if (places == 1 || kept.connections() < places && busyWait.compareTo(SHORT_BUSY_WAIT) <= 0) {
+            return null;
+        }
+        return "WARNING: ONE POSTGRESQL DATABASE CAN TAKE THIS WHOLE SERVER.\n"
+                + "  " + places + " queries run at once (--max-queries). One PostgreSQL database may have "
+                + kept.connections() + (kept.connections() == 1 ? " connection" : " connections")
+                + " (--max-connections),\n  and a query waiting for one has its place meanwhile, for up to "
+                + busyWait.toSeconds() + " s (--busy-wait). If that database slows down\n  or stops answering, queries"
+                + " on every other database wait too. To keep places free for them, for example:\n"
+                + "    --max-connections " + places / 2 + " --busy-wait 1";
+    }
+
     /**
      * The pages allowed to call this server: any loopback origin ({@code http[s]://localhost},
      * {@code 127.0.0.1} or {@code [::1]}, any port), plus the exact origins listed.
@@ -841,7 +887,9 @@ public class LegendHttpServer {
             legend-lite server: [PORT] [--query-store DIR] [--sources DIR]... [--engine NAME] [--query-log FILE]
                                 [--write-stall SECONDS] [--keep-alive SECONDS] [--max-queries N] [--max-control N]
                                 [--max-body MIB] [--stop-wait SECONDS] [--run-deadline SECONDS]
-                                [--busy-wait SECONDS] [--duckdb-library FILE] [--help]
+                                [--busy-wait SECONDS] [--max-connections N] [--max-databases N]
+                                [--database-idle SECONDS] [--connection-lifetime SECONDS]
+                                [--duckdb-library FILE] [--help]
               PORT                the port to listen on (or $PORT; 8080 by default)
               --query-store DIR   the saved queries' directory (DataCube's saved pages in DIR/dataCube)
               --sources DIR       a folder a model's file: sources may read, repeatable (or $LEGEND_LITE_SOURCE_DIRS,
@@ -884,7 +932,23 @@ public class LegendHttpServer {
                                   requests hold (an in-memory database, or every connection of a server's pool)
                                   before it is refused: a 503, kind busy, with Retry-After: 1 (30 by default; 0
                                   to 3600, 0 refusing at once). A request at legend-engine's door is never refused so:
-                                  it waits its turn, until its run is stopped
+                                  it waits its turn, until its run is stopped. While it waits, either has its place
+                                  among --max-queries
+              --max-connections N the most connections open at once to one PostgreSQL database (100 by default; 1
+                                  to 10000). WARNING: by default one PostgreSQL database that slows down or stops
+                                  answering can take every place, and queries on every other database wait. To keep
+                                  places free for them, set this to half of --max-queries and --busy-wait to 1: both,
+                                  as a query waiting for a connection has a place too. That holds for lite's own API
+                                  alone, legend-engine's door having no such wait; and any other server database has
+                                  a connection opened for each query, with no limit
+              --max-databases N   the most DuckDB files and in-memory databases kept open (64 by default; 1 to
+                                  10000); past it the one unused longest is let go
+              --database-idle SECONDS
+                                  how long a connection, a DuckDB file or an in-memory database that no request uses
+                                  stays open, looked for once a minute (600 by default; 1 to 86400)
+              --connection-lifetime SECONDS
+                                  how long a PostgreSQL connection is used before a new one takes its place (1800 by
+                                  default; 1 to 86400)
               --duckdb-library FILE
                                   DuckDB's C library, through which the server reads every DuckDB database: the
                                   native library DuckDB's JDBC jar carries for this platform
@@ -894,8 +958,8 @@ public class LegendHttpServer {
             legend-lite load --help says how to land a delivery's files on a deployment's history target, which starts
             no server.
             A DuckDB database file a connection names is kept open between requests, to read and write, until no
-            request has used it for 10 minutes, more than 64 databases are kept (the one unused longest is let go
-            first) or the process ends: while it is kept no other program can open it, and a file replaced on disk
+            request has used it for --database-idle, more than --max-databases are kept (the one unused longest is let
+            go first) or the process ends: while it is kept no other program can open it, and a file replaced on disk
             is read as it was until it is let go. Requests use the file at the same time; a write that another's
             clashed with (both changed one row) is run again, 6 times at the most, and refused after that. A file the
             server may not write is opened to read only, and other programs may read it too. A file kept open has
@@ -1039,6 +1103,10 @@ public class LegendHttpServer {
         String stopWait = null;
         String runDeadline = null;
         String busyWait = null;
+        String maxConnections = null;
+        String maxDatabases = null;
+        String databaseIdle = null;
+        String connectionLifetime = null;
         String library = null;
         for (int i = 0; i < args.length; i++) {
             if ("--help".equals(args[i]) || "-h".equals(args[i])) {
@@ -1077,6 +1145,15 @@ public class LegendHttpServer {
                 // how long a request at lite's own door waits for a kept database in use before it is answered busy
                 // (the serving path's D13; a setting since the user's ruling of 2026-12-15), read as the limits are
                 busyWait = args[++i];
+            } else if ("--max-connections".equals(args[i]) && i + 1 < args.length) {
+                // what is kept open to the databases (kept), each setting read as the limits are
+                maxConnections = args[++i];
+            } else if ("--max-databases".equals(args[i]) && i + 1 < args.length) {
+                maxDatabases = args[++i];
+            } else if ("--database-idle".equals(args[i]) && i + 1 < args.length) {
+                databaseIdle = args[++i];
+            } else if ("--connection-lifetime".equals(args[i]) && i + 1 < args.length) {
+                connectionLifetime = args[++i];
             } else if ("--duckdb-library".equals(args[i]) && i + 1 < args.length) {
                 // the in-process database's C library (the serving path's step 8f, 2026-12-14): its connector loads it
                 // on the first session that needs it, from the file the property names
@@ -1117,23 +1194,25 @@ public class LegendHttpServer {
         LegendHttpServer server;
         Transport.Limits limits;
         java.time.Duration busy;
+        com.legend.base.PoolSettings kept;
         try {
             limits = Transport.Limits.named(maxQueries, maxControl, maxBody, stopWait, runDeadline);
             busy = busyWait(busyWait);
+            kept = kept(maxConnections, maxDatabases, databaseIdle, connectionLifetime);
             server = new LegendHttpServer(Origins.fromEnv(System.getenv("LEGEND_LITE_ALLOWED_ORIGINS")), queryStore,
                     sources, mount,
                     transport.at(new Transport.Listen(address, port, Transport.Listen.stall(writeStall),
                             Transport.Listen.keepAlive(keepAlive), limits)), busy);
         } catch (IllegalArgumentException refused) {
             // a startup setting that names no folder, a --write-stall that is no whole number of seconds from 1 to
-            // 29, a --keep-alive out of its range, a limit out of its range, or a --busy-wait out of its: refused by
-            // name, the server not started
+            // 29, or another setting out of its range: refused by name, the server not started
             System.err.println("ERROR: " + refused.getMessage());
             System.exit(2);
             return;
         }
         // the in-process databases' memory shared as many ways as queries run at once (a budget per engine, step 6)
         com.legend.base.EngineShare.set(limits.queries());
+        com.legend.base.PoolSettings.set(kept);
         server.start();
         // what is in force, said once: each default is read from this machine (Transport.Limits)
         // (a DuckDB file kept open is opened with its access mode alone, so its engine keeps DuckDB's own limit: the
@@ -1142,6 +1221,15 @@ public class LegendHttpServer {
                 + " of the memory one would take alone (a DuckDB file kept open keeps DuckDB's own limit); lite's"
                 + " API answers busy after " + busy.toSeconds() + " s of waiting for a kept database in use"
                 + " (--busy-wait)");
+        System.out.println("Kept open: " + kept.connections() + " connections to one PostgreSQL database at most"
+                + " (--max-connections), each used for " + kept.lifetime().toSeconds() + " s at most"
+                + " (--connection-lifetime); " + kept.databases() + " DuckDB files and in-memory databases at most"
+                + " (--max-databases); each closed once unused for " + kept.idle().toSeconds() + " s"
+                + " (--database-idle)");
+        String warning = oneDatabaseTakesAll(limits, kept, busy);
+        if (warning != null) {
+            System.err.println(warning);
+        }
 
         System.out.println();
         System.out.println("======================================");
