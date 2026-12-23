@@ -86,7 +86,6 @@ pure-fixture#0b54cd2331de	turned-away	TestDSLCompilation#testParameters	compiles
 pure-fixture#e86c30484d7d	missing-check	TestDSLCompilation#testParameters	PureCompilationException: Error finding match for function 'nameWithTitle'. Incorrect number of parameters, function expects 1 parameters (function.pure:3:12)
 pure-fixture#0b1e8d3c1210	missing-check	TestDSLCompilation#testSimple	PureCompilationException: Type argument mismatch for the class Firm<T> (expected 1, got 0): Firm (file.pure:4:12)
 pure-fixture#251f1b3e5bec	missing-check	TestDSLCompilation#testVisibility	PureCompilationException: a::Person is not accessible in Root (function.pure:3:16)
-pure-fixture#1ef5433d1b82	missing-check	TestEnumerationMapping#testInvalidEnum	PureCompilationException: The enum value 'NOT_A_VAL' can't be found in the enumeration test::TestEnumeration (mapping.pure:8:5)
 pure-fixture#f2c6babe9a18	missing-check	TestFormat#testEveryPatternInTheString	PureCompilationException: Invalid format control character 'Q' in format string: yyyy-Q (testFunc.pure:3:5)
 pure-fixture#49c0081d5f43	missing-check	TestFormat#testOptionalSectionThatMeansNothing	PureCompilationException: Unmatched ']' in format string: HH] (testFunc.pure:3:5)
 pure-fixture#a4dd6286af3f	missing-check	TestFormat#testOptionalSectionThatMeansNothing	PureCompilationException: Missing closing bracket for optional section in format string: ?[HH:mm (testFunc.pure:3:5)
@@ -139,12 +138,9 @@ pure-fixture#9eb8e49572c5	missing-check	TestGenerics#testGenericWithGeneralizati
 pure-fixture#2ffa41900277	turned-away	TestGetAllValidator#testGetAllWithTemporalVariableParamWithDateSupplied	compiles
 pure-fixture#70058fa006fd	turned-away	TestGetAllVersionsInRangeValidator#testAllVersionsInRangeForBusinessTemporal	compiles
 pure-fixture#2a84408e5143	turned-away	TestGetAllVersionsInRangeValidator#testAllVersionsInRangeForProcessingTemporal	compiles
-pure-fixture#832a9a60e71d	missing-check	TestGraphDSLCompilation#testGraphPropertyParameters	PureCompilationException: The system can't find a match for the property / qualified property: nameWithTitle() (function.pure:3:20)
 pure-fixture#b87f123fc2c3	missing-check	TestGraphDSLCompilation#testGraphPropertyParameters	PureCompilationException: The system can't find a match for the property / qualified property: nameWithTitle(_:Integer[1]) (function.pure:3:20)
 pure-fixture#1259306d50cd	missing-check	TestGraphDSLCompilation#testMultipleParameters	PureCompilationException: The system can't find a match for the property / qualified property: nameWithPrefixAndSuffix(_:String[1],_:Integer[2]) (function.pure:3:20)
-pure-fixture#2a7af57964c5	missing-check	TestGraphDSLCompilation#testMultipleParameters	PureCompilationException: The system can't find a match for the property / qualified property: nameWithPrefixAndSuffix(_:String[1]) (function.pure:3:20)
 pure-fixture#b192f9a3ba98	missing-check	TestGraphDSLCompilation#testMultipleParameters	PureCompilationException: The system can't find a match for the property / qualified property: nameWithPrefixAndSuffix(_:String[1],_:Any[2]) (function.pure:3:20)
-pure-fixture#00cb67e0642c	missing-check	TestGraphDSLCompilation#testVariables	PureCompilationException: The system can't find a match for the property / qualified property: nameWithPrefixAndSuffix(_:String[1]) (function.pure:4:20)
 pure-fixture#06fb0fb516f0	missing-check	TestGraphDSLCompilation#testVariables	PureCompilationException: The system can't find a match for the property / qualified property: nameWithPrefixAndSuffix(_:String[1],_:Any[2]) (function.pure:4:20)
 pure-fixture#210f09eb3b99	missing-check	TestGraphDSLCompilation#testVariables	PureCompilationException: The system can't find a match for the property / qualified property: nameWithPrefixAndSuffix(_:String[1],_:Integer[2]) (function.pure:4:20)
 pure-fixture#87e10b6d5231	turned-away	TestInstanceCollectionType#testClassesWithAndWithoutGenerics	compiles
@@ -162,20 +158,15 @@ pure-fixture#d365ecc1d8cc	turned-away	TestInstanceCollectionType#testClassesWith
 pure-fixture#db0c322178da	turned-away	TestInstanceCollectionType#testClassesWithGenerics	compiles
 pure-fixture#ebdd62d83e1d	turned-away	TestInstanceCollectionType#testClassesWithGenerics	compiles
 pure-fixture#7caec2d18855	missing-check	TestMappingGrammar#testIncludeWithMultipleSubstitutionsForOneStore	PureCompilationException: Store substitution error: multiple substitutions for test::db1 (mapping2.pure:5:12)
-pure-fixture#c5e5922b621c	missing-check	TestMappingGrammar#testIncludeWithStoreSubstitutionFromNonStore	PureCompilationException: Store substitution error: test::db2 is not a Store (mapping2.pure:5:12)
-pure-fixture#2d77992948d9	missing-check	TestMappingGrammar#testIncludeWithStoreSubstitutionToNonStore	PureCompilationException: Store substitution error: test::db2 is not a Store (mapping2.pure:5:12)
 pure-fixture#3611b71e74ba	missing-check	TestMappingGrammar#testIncludeWithStoreSubstitutionWithoutStoreInclude	PureCompilationException: Store substitution error: test::db2 does not include test::db1 (mapping2.pure:5:12)
 pure-fixture#955a072304fc	missing-check	TestMappingGrammar#testIncludeWithStoreSubstitutionsForSubstitutedStore	PureCompilationException: Store substitution error: test::db2 appears both as an original and a substitute (mapping2.pure:5:12)
 pure-fixture#7a0164748d78	missing-check	TestMappingGrammar#testMappingJoinError	PureCompilationException: Mapping error: the join [db]@myJoin does not connect from the source table [db]personTb to the target table [db]firmTb; instead it connects to [db]otherTb (mapping.pure:14:37)
 pure-fixture#adeae5aad951	missing-check	TestMappingInheritanceValidOnlyForClassMappings#testMappingInheritanceInValidForAssociationMapping	PureParserException: Mapping Inheritance feature is applicable only for Class Mappings, not applicable for Association Mappings. (test.pure:10:7)
 pure-fixture#a356897ec33d	missing-check	TestMatching#testMatchingWithNotEnoughTypeParameters	PureCompilationException: Error finding match for function 'func': Type argument mismatch for Class<T>; got: Class (fromString.pure:7:5)
-pure-fixture#bd2f68f74b2d	missing-check	TestMatching#testTooManyMatches	PureCompilationException: Too many matches for func(_:Integer[1]):  test::pkg1::func(Integer[1]):Integer[1]  test::pkg2::func(Integer[1]):Integer[1] (fromString2.pure:5:3)
 pure-fixture#acd093863724	turned-away	TestMilestonedPropertyUsageInFunctionExpressions#testAllVersionsInRangePropertyUsageForBusinessTemporal	compiles
 pure-fixture#fcd699f72e09	turned-away	TestMilestonedPropertyUsageInFunctionExpressions#testAllVersionsInRangePropertyUsageForProcessingTemporal	compiles
 pure-fixture#39a6f29af889	missing-check	TestModelJoinMapping#testModelJoinMappingMissingClassMapping	PureCompilationException: ModelJoin: no class mapping found for type 'MJFirmX' in mapping (mapping.pure:26:4)
 pure-fixture#a12bfa9b0161	missing-check	TestModelJoinMapping#testModelJoinMappingWrongParamNameFails	PureCompilationException: The property 'x' is unknown in the Element 'Firm_Person' (mapping.pure:46:4)
-pure-fixture#20ee4c2de0c0	missing-check	TestModelMapping#testLocalPropertyTypeError	PureCompilationException: Type Error: 'Integer' not a subtype of 'String' (mapping.pure:8:44)
-pure-fixture#6cb86775708e	missing-check	TestModelMapping#testLocalPropertyWithInvalidType	PureUnresolvedIdentifierException: Strixng has not been defined! (mapping.pure:8:17)
 pure-fixture#115da328adb3	missing-check	TestModelMapping#testM2MMappingWithInvalidEnumerationMapping	PureCompilationException: Property : [state] is of type : [my::State] but enumeration mapping : [OptionMapping] is defined on enumeration : [my::Option]. (mapping.pure:10:7)
 pure-fixture#a896532d1a2d	missing-check	TestModelMapping#testMappingWithMergeInvalidParameter	PureCompilationException: Merge validation function for class: Person has an invalid parameter. All parameters must be a src class of a merged set (mapping.pure:24:14)
 pure-fixture#28a707cc0aa2	missing-check	TestModelMapping#testMappingWithMergeInvalidReturn	PureCompilationException: Merge validation function for class: Person does not return Boolean (mapping.pure:23:14)
@@ -210,13 +201,6 @@ pure-fixture#ee1b28f89d40	turned-away	TestPureRuntimeClass_FunctionExpressionPar
 pure-fixture#d604ff977a56	turned-away	TestPureRuntimeClass_FunctionExpressionParam#testPureRuntimeClassUsedInNew	compiles
 pure-fixture#42073a92a52a	turned-away	TestPureRuntimeClass_FunctionExpressionParam#testPureRuntimeClassUsedInNewOther	compiles
 pure-fixture#d4ad9bf18ea7	turned-away	TestPureRuntimeClass_FunctionExpressionParam#testPureRuntimeClassUsedInNewOther	compiles
-pure-fixture#1356a03aaa5d	missing-check	TestPureRuntimeEnumerationMapping#testPureEnumerationMapping_EnumValueWithTypoShouldNotCompile	PureCompilationException: The enum value 'CONTRACT' can't be found in the enumeration test::EmployeeType (testMapping.pure:7:9)
-pure-fixture#98dec33f0797	missing-check	TestPureRuntimeEnumerationMapping#testStabilityOnDeletionForComplexEumToEnumMapping	PureUnresolvedIdentifierException: SourceEnum has not been defined! (mappingCode.pure:8:11)
-pure-fixture#1cca2b8fa5ae	missing-check	TestPureRuntimeEnumerationMapping#testStabilityOnDeletionForHybridEumToEnumMapping	PureUnresolvedIdentifierException: SourceEnum2 has not been defined! (mappingCode.pure:8:11)
-pure-fixture#1c147464d60f	missing-check	TestPureRuntimeEnumerationMapping#testStabilityOnDeletionForSimpleEumToEnumMapping	PureUnresolvedIdentifierException: SourceEnum has not been defined! (mappingCode.pure:8:11)
-pure-fixture#73f30583d849	missing-check	TestPureRuntimeEnumerationMapping#testStabilityOnUpdationForComplexEumToEnumMapping	PureCompilationException: The enum value 'C' can't be found in the enumeration my::SourceEnum (mappingCode.pure:9:41)
-pure-fixture#47e78af71d48	missing-check	TestPureRuntimeEnumerationMapping#testStabilityOnUpdationForHybridEumToEnumMapping	PureCompilationException: The enum value 'R' can't be found in the enumeration my::SourceEnum2 (mappingCode.pure:12:24)
-pure-fixture#29643675f8d7	missing-check	TestPureRuntimeEnumerationMapping#testStabilityOnUpdationForSimpleEumToEnumMapping	PureCompilationException: The enum value 'B' can't be found in the enumeration my::SourceEnum (mappingCode.pure:9:26)
 pure-fixture#a19f98ce15b9	missing-check	TestPureRuntimeFunction_All#testPureRuntimeFunctionLambdaWithinIf2	PureUnresolvedIdentifierException: A has not been defined! (userId.pure:1:53)
 pure-fixture#cf360ae9cbf6	missing-check	TestPureRuntimeInlineEmbeddedMapping#testRemoveInlineKeyword	PureCompilationException: Invalid Inline mapping found: 'firm' mapping has not inline set defined, please use: firm() Inline[setid]. (source4.pure:13:9)
 pure-fixture#8fbd7e0182ef	turned-away	TestPureRuntimeMeasure#testMeasureAsFunctionParameterTypeIncremental	compiles
@@ -275,17 +259,17 @@ pure-fixture#4abe1d2a777d	missing-check	TestServiceURL#testReturnTypeError	PureC
 pure-fixture#bc12df434bcf	missing-check	TestServiceURL#testZeroToManyServiceUrlParameter	PureCompilationException: Parameter multiplicity issue. A service function parameter specified in the URI has to be String[1] (fromString.pure:1:56)
 pure-fixture#3a5da5049f11	missing-check	TestSimpleGrammar#testBusinessSnapshotDateColumnType	PureCompilationException: Column set as BUS_SNAPSHOT_DATE can only be of type : [Date] (test.pure:9:8)
 pure-fixture#9bad04fab06a	turned-away	TestSimpleGrammar#testBusinessSnapshotMilestoningSyntax	compiles
+pure-fixture#ca345a1879ef	turned-away	TestSimpleGrammar#testBusinessSnapshotMilestoningSyntax	compiles	milestoning-block-comma
 pure-fixture#2935894e2405	missing-check	TestSimpleGrammar#testDuplicateFiltersCauseError	PureCompilationException: More than one Filter found with the name 'myFilter': Filter names must be unique within a database (testStore.pure:11:8)
 pure-fixture#5bb1c4ad16de	missing-check	TestSimpleGrammar#testDuplicateJoinsCauseError	PureCompilationException: More than one Join found with the name 'Employee_Firm': Join names must be unique within a database (testStore.pure:20:6)
 pure-fixture#5559f64c7d48	missing-check	TestSimpleGrammar#testDuplicateTablesCauseError	PureCompilationException: More than one Table found with the name 'employeeTable': Table names must be unique within a database (testStore1.pure:8:10)
 pure-fixture#65be2b05ac8a	missing-check	TestSimpleGrammar#testDuplicateTablesCauseError	PureCompilationException: More than one Table found with the name 'employeeTable': Table names must be unique within a schema (testStore2.pure:10:13)
-pure-fixture#268b5047a64a	missing-check	TestSimpleGrammar#testLocalPropertyWithInvalidType	PureUnresolvedIdentifierException: Strixng has not been defined! (testSource.pure:11:15)
-pure-fixture#6b53b35fd29b	missing-check	TestSimpleGrammar#testMappingErrorClass	PureUnresolvedIdentifierException: PersonErr has not been defined! (testSource.pure:32:5)
-pure-fixture#ffb6792235f9	missing-check	TestSimpleGrammar#testOutIsInclusiveSyntax	PureParserException: expected: 'INFINITY_DATE' found: '<EOF>' (database.pure:7:92)
+pure-fixture#9b54a9cbc5b2	turned-away	TestSimpleGrammar#testOutIsInclusiveSyntax	compiles	milestoning-block-comma
 pure-fixture#d7db5992b212	missing-check	TestSimpleGrammar#testProcessingSnapshotDateColumnType	PureCompilationException: Column set as PROCESSING_SNAPSHOT_DATE can only be of type : [Date] (test.pure:9:8)
 pure-fixture#1d7229165c24	turned-away	TestSimpleGrammar#testProcessingSnapshotMilestoningSyntax	compiles
+pure-fixture#35ebbd10d656	turned-away	TestSimpleGrammar#testProcessingSnapshotMilestoningSyntax	compiles	milestoning-block-comma
 pure-fixture#7a16b53d4acf	missing-check	TestSimpleGrammar#testSelfJoinError	PureCompilationException: A self join can only contain 1 table, found 2 (testStoreWithError.pure:24:8)
-pure-fixture#2f0d9fa32e90	missing-check	TestSimpleGrammar#testThruIsInclusiveSyntax	PureParserException: expected: 'INFINITY_DATE' found: '<EOF>' (database.pure:7:83)
+pure-fixture#e56eadaaf448	turned-away	TestSimpleGrammar#testThruIsInclusiveSyntax	compiles	milestoning-block-comma
 pure-fixture#cadb6626c392	missing-check	TestStoreSubstitutionValidator#testInValidDirectStoreSubstitution	PureCompilationException: Store Substitution Error in mapping [a::PersonFirmMapping1] as [a::PersonFirmDatabase5] does not exist in included mapping [a::PersonFirmMapping234] (mapping.pure:6:15)
 pure-fixture#7243a64ad045	missing-check	TestStoreSubstitutionValidator#testInValidDoubleStoreSubstitution	PureCompilationException: Store Substitution Error in mapping [a::PersonFirmMapping1] as [a::PersonFirmDatabase5] does not exist in included mapping [a::PersonFirmMapping234] (mapping.pure:6:15)
 pure-fixture#5ba0afa8cc1a	missing-check	TestStoreSubstitutionValidator#testInValidNestedStoreSubstitution	PureCompilationException: Store Substitution Error in mapping [a::PersonFirmMapping1] as [a::PersonFirmDatabase5] does not exist in included mapping [a::PersonFirmMapping234] (mapping.pure:6:15)
@@ -316,5 +300,3 @@ pure-fixture#d60b69f82bf5	turned-away	TestTypeResolutionForIf#testIfWithGenerics
 pure-fixture#c756e3dce8d9	missing-check	TestVariableScope#testImmutableFunctionVariable	PureCompilationException: 's' has already been defined! (fromString.pure:3:5)
 pure-fixture#04a3c2722e3f	missing-check	TestVariableScope#testImmutableLetVariable	PureCompilationException: 'a' has already been defined! (fromString.pure:4:5)
 pure-fixture#f73e1b48a47e	missing-check	TestXStoreMapping#testXStoreMappingNaturalPropertyError	PureCompilationException: Can't find the property 'ixd' in the class Firm (mapping.pure:34:36)
-pure-fixture#2351388a2fea	missing-check	TestXStoreMapping#testXStoreMappingTypeError	PureUnresolvedIdentifierException: Strixng has not been defined! (mapping.pure:27:15)
-pure-fixture#66313ef529d0	missing-check	TestXStoreMapping#testXStoreMappingTypeError	PureUnresolvedIdentifierException: Strixng has not been defined! (mapping.pure:38:35)

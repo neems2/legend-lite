@@ -69,7 +69,8 @@ final class PureCompileParityTest {
     // body refused before for its name alone, compiled now where legend-pure refuses it for its own reason)
     // 180 (2026-12-22): legend-pure's rules of a milestoned class (a hierarchy's stereotypes, the dates of all() and of a
     // read): its 41 rows leave
-    private static final int MISSING_CHECKS = 180;
+    // 158 (2026-12-23): main merged with the rules both upstream compilers hold (PR #440): 22 leave
+    private static final int MISSING_CHECKS = 158;
 
     /** Models legend-pure compiles and lite refuses, no ruling. Down-only. */
     // 142 (2026-12-21): the measure's first count (23 fewer than the first try's 165: the snapshot's platform rule,
@@ -86,7 +87,9 @@ final class PureCompileParityTest {
     private static final int CRASHES = 0;
 
     /** Rows that are a difference the user ruled, each naming its register row. A row more is a ruling more. */
-    private static final int RULED = 0;
+    // 4 (2026-12-23): a milestoning block's key after a missing comma, which legend-pure's parser drops with no message
+    // and lite refuses (milestoning-block-comma, PR #440)
+    private static final int RULED = 4;
 
     /** The fewest plain rows judged: a harvest that lost its compile tests fails here, never reads as parity. */
     // 1,700 (2026-12-21): the first harvest's 1,730 plain rows, less a margin for a bump's small moves
