@@ -31,6 +31,20 @@ public interface MappingExpansion {
      *  mapping, is not written yet). */
     List<String> mappedClasses();
 
+    /** The sets the expansion writes, each class and set id (a set lite cannot write is among them), in its order: the
+     *  mapping's own, and an included mapping's where its include replaces a store. */
+    List<BoundSet> boundSets();
+
+    /** The associations the expansion writes a binding of. */
+    List<String> boundAssociations();
+
+    /** A set an expansion writes. */
+    record BoundSet(String classFqn, String setId) {
+    }
+
+    /** The mapping's includes, as written. */
+    List<MappingInclude> includes();
+
     /** The stores its includes substitute, each original and replacement in declaration order, which phase F checks
      *  are stores while the expansion waits. */
     List<String> substitutedStores();

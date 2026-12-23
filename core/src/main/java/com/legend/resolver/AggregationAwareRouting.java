@@ -170,11 +170,7 @@ public final class AggregationAwareRouting {
      *  record item 35: the set a query was routed to is a product fact, StoreResolver#routedSets; moved to the edge
      *  2026-11-18, J40, while legend-engine's activity text was its one reader). */
     public static @com.legend.base.Nullable String mainSet(ModelContext ctx, String mappingFqn, String classFqn) {
-        var md = ctx.findMapping(mappingFqn).orElse(null);
-        if (md == null) {
-            return null;
-        }
-        for (var cb : md.classBindingsWithIncludes(classFqn, ctx::findMapping)) {
+        for (var cb : com.legend.compiler.element.MappingSets.of(ctx).ofClass(mappingFqn, classFqn)) {
             if (cb instanceof MappingDefinition.ClassBinding.Relational rb
                     && rb.source() instanceof MappingDefinition.RelationalSource.Table t
                     && t.aggregationAwareMain()) {
@@ -188,11 +184,7 @@ public final class AggregationAwareRouting {
      * includes closed), or empty. */
     public static List<MappingDefinition.ClassBinding.AggregateViewFacts> viewsOf(
             ModelContext ctx, String mappingFqn, String classFqn) {
-        var md = ctx.findMapping(mappingFqn).orElse(null);
-        if (md == null) {
-            return List.of();
-        }
-        for (var cb : md.classBindingsWithIncludes(classFqn, ctx::findMapping)) {
+        for (var cb : com.legend.compiler.element.MappingSets.of(ctx).ofClass(mappingFqn, classFqn)) {
             if (cb instanceof MappingDefinition.ClassBinding.Relational rb
                     && !rb.aggregateViews().isEmpty()) {
                 return rb.aggregateViews();

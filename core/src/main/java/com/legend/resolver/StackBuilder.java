@@ -904,23 +904,12 @@ final class StackBuilder {
     /** The key-thread fact of the operation: on this mapping, else on the
      * include that defines the operation. */
     private List<KeyThread> keyThreads(String mappingFqn, String classFqn) {
-        ArrayDeque<String> work = new ArrayDeque<>();
-        Set<String> seen = new LinkedHashSet<>();
-        work.add(mappingFqn);
-        while (!work.isEmpty()) {
-            String m = work.poll();
-            if (!seen.add(m)) {
-                continue;
-            }
+        for (String m : com.legend.compiler.element.MappingSets.of(ctx).writers(mappingFqn, classFqn)) {
+            ctx.findMapping(m);
             List<KeyThread> ts = ctx.unionKeyThreads(m, classFqn);
             if (ts != null) {
                 return ts;
             }
-            ctx.findMapping(m).ifPresent(md -> {
-                for (MappingInclude inc : md.includes()) {
-                    work.add(inc.mappingPath());
-                }
-            });
         }
         return List.of();
     }

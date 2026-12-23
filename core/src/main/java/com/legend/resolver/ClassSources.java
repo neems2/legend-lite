@@ -667,24 +667,7 @@ public final class ClassSources {
      * so the first match is the answer. */
     MappingDefinition.@com.legend.base.Nullable ClassBinding findBindingBySetId(
             MappingDefinition mapping, String setId, java.util.Set<String> seen) {
-        if (!seen.add(mapping.qualifiedName())) {
-            return null;
-        }
-        MappingDefinition.ClassBinding own = mapping.bindings().withSetId(setId);
-        if (own != null) {
-            return own;
-        }
-        for (MappingInclude inc : mapping.includes()) {
-            MappingDefinition included = ctx.findMapping(inc.mappingPath()).orElse(null);
-            if (included == null) {
-                continue;
-            }
-            MappingDefinition.ClassBinding found = findBindingBySetId(included, setId, seen);
-            if (found != null) {
-                return found;
-            }
-        }
-        return null;
+        return com.legend.compiler.element.MappingSets.of(ctx).withId(mapping.qualifiedName(), setId);
     }
 
     /** A binding's set id — {@link com.legend.model.SetId}, the one rule. */
@@ -694,24 +677,7 @@ public final class ClassSources {
 
     MappingDefinition.@com.legend.base.Nullable ClassBinding findBindingByFunction(
             MappingDefinition mapping, String functionFqn, java.util.Set<String> seen) {
-        if (!seen.add(mapping.qualifiedName())) {
-            return null;
-        }
-        MappingDefinition.ClassBinding own = mapping.bindings().realizedBy(functionFqn);
-        if (own != null) {
-            return own;
-        }
-        for (MappingInclude inc : mapping.includes()) {
-            MappingDefinition included = ctx.findMapping(inc.mappingPath()).orElse(null);
-            if (included == null) {
-                continue;
-            }
-            MappingDefinition.ClassBinding found = findBindingByFunction(included, functionFqn, seen);
-            if (found != null) {
-                return found;
-            }
-        }
-        return null;
+        return com.legend.compiler.element.MappingSets.of(ctx).realizedBy(mapping.qualifiedName(), functionFqn);
     }
 
     /** ARM ORDER = the engine's cross-store BATCH order: the relational
@@ -1496,29 +1462,7 @@ public final class ClassSources {
      * binding still counts as "binds"; the loud path is {@link #get}).
      */
     public boolean binds(String mappingFqn, String classFqn) {
-        return ctx.findMapping(mappingFqn)
-                .map(m -> bindsIn(m, classFqn, new LinkedHashSet<>()))
-                .orElse(false);
-    }
-
-    private boolean bindsIn(MappingDefinition mapping, String classFqn,
-                            LinkedHashSet<String> visited) {
-        if (!visited.add(mapping.qualifiedName())) {
-            return false;
-        }
-        if (!mapping.bindings().ofClass(classFqn).isEmpty()) {
-            return true;
-        }
-        for (MappingInclude inc : mapping.includes()) {
-            MappingDefinition inner = ctx.findMapping(inc.mappingPath()).orElseThrow(() ->
-                    new MappingResolutionException("mapping '" + mapping.qualifiedName()
-                            + "' includes unknown mapping '" + inc.mappingPath()
-                            + "' (a silently-unresolved include hid class bindings)"));
-            if (bindsIn(inner, classFqn, visited)) {
-                return true;
-            }
-        }
-        return false;
+        return !com.legend.compiler.element.MappingSets.of(ctx).ofClass(mappingFqn, classFqn).isEmpty();
     }
 
     /**
@@ -1639,6 +1583,13 @@ public final class ClassSources {
                                                        String classFqn,
                                                        @com.legend.base.Nullable String setId,
                                                        LinkedHashSet<String> visited) {
+        if (visited.isEmpty()) {
+            return com.legend.compiler.element.MappingSets.of(ctx).once(mapping.qualifiedName(), classFqn, setId, () -> {
+                LinkedHashSet<String> v = new LinkedHashSet<>();
+                v.add("");
+                return findBinding(mapping, classFqn, setId, v);
+            });
+        }
         List<MappingDefinition.ClassBinding> local = new ArrayList<>();
         for (MappingDefinition.ClassBinding cb : mapping.bindings().ofClass(classFqn)) {
             if (setId == null || setId.equals(com.legend.model.SetId.of(cb))) {
@@ -1692,7 +1643,8 @@ public final class ClassSources {
         // the old "ambiguously mapped" wall here was ours alone.
         MappingDefinition.ClassBinding last = null;
         for (MappingInclude inc : mapping.includes()) {
-            if (visited.contains(inc.mappingPath())) {
+            if (visited.contains(inc.mappingPath())
+                    || !com.legend.compiler.element.MappingSets.of(ctx).mayWrite(inc.mappingPath(), classFqn)) {
                 continue;
             }
             MappingDefinition inner = ctx.findMapping(inc.mappingPath()).orElseThrow(() ->

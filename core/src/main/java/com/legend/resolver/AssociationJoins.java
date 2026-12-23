@@ -650,27 +650,7 @@ final class AssociationJoins {
      * declaration order — the class-binding resolution's exact rule). */
     private java.util.Optional<com.legend.model.MappingDefinition.AssociationBinding>
             associationBindingInClosure(String mappingFqn, String assocFqn) {
-        java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>();
-        Set<String> seen = new LinkedHashSet<>();
-        queue.add(mappingFqn);
-        while (!queue.isEmpty()) {
-            String fqn = queue.poll();
-            if (!seen.add(fqn)) {
-                continue;
-            }
-            var m = ctx.findMapping(fqn);
-            if (m.isEmpty()) {
-                continue;
-            }
-            var hit = m.get().associationBinding(assocFqn);
-            if (hit != null) {
-                return java.util.Optional.of(hit);
-            }
-            for (var inc : m.get().includes()) {
-                queue.add(inc.mappingPath());
-            }
-        }
-        return java.util.Optional.empty();
+        return com.legend.compiler.element.MappingSets.of(ctx).association(mappingFqn, assocFqn);
     }
 
     /** The recursive nav materializer (set once by the resolver after
@@ -713,8 +693,8 @@ final class AssociationJoins {
         if (declared != null) {
             members.addAll(declared);
         }
-        for (var cb : md.classBindingsWithIncludes(
-                ctx.subtree(unionTarget.classFqn()), ctx::findMapping)) {
+        for (var cb : com.legend.compiler.element.MappingSets.of(ctx).ofClasses(md.qualifiedName(),
+                ctx.subtree(unionTarget.classFqn()))) {
             members.add(cb.classFqn());
         }
         for (String m : members) {

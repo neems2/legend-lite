@@ -52,6 +52,7 @@ public final class SpecCompiler {
             java.util.Collections.newSetFromMap(new IdentityHashMap<>());
 
     private final ModelContext ctx;
+    private final TypedBodies.Table kept;
 
     /** A compiler of lite's own edition. */
     public SpecCompiler(ModelContext ctx) {
@@ -67,18 +68,21 @@ public final class SpecCompiler {
     /** A compiler of code in more than one edition (P4, 2026-12-02): the query in the admitted edition, each function's
      *  body in its package's ({@link com.legend.compiler.spec.edition.Editions}). */
     public SpecCompiler(ModelContext ctx, com.legend.compiler.spec.edition.Editions editions) {
-        this(ctx, editions, com.legend.compiler.spec.edition.EditionRules.crossTypes(editions.admitted()));
+        this(ctx, editions, com.legend.compiler.spec.edition.EditionRules.crossTypes(editions.admitted()),
+                TypedBodies.of(ctx, editions));
     }
 
     /** A compiler whose comparisons across types are {@code crossTypes}'s, in lite's edition otherwise: the type-checker's
      *  own tests drive its setting through here ({@code CrossTypeRuleTest}). A door hands an edition, never a setting. */
     SpecCompiler(ModelContext ctx, CrossTypeRule crossTypes) {
         this(ctx, com.legend.compiler.spec.edition.Editions.all(com.legend.compiler.spec.edition.Edition.LITE),
-                crossTypes);
+                crossTypes, new TypedBodies.Table());
     }
 
-    private SpecCompiler(ModelContext ctx, com.legend.compiler.spec.edition.Editions editions, CrossTypeRule crossTypes) {
+    private SpecCompiler(ModelContext ctx, com.legend.compiler.spec.edition.Editions editions, CrossTypeRule crossTypes,
+            TypedBodies.Table kept) {
         this.ctx = ctx;
+        this.kept = kept;
         // the edition's M2M rules, read where the compile check reads them, for the typer to check a handed-on value
         this.typer = new Typer(ctx, new InferenceKernel(ctx), editions, java.util.Objects.requireNonNull(crossTypes),
                 () -> mappingChecks().upstreamRules()
@@ -118,7 +122,10 @@ public final class SpecCompiler {
      */
     public CompiledFunction compile(TypedFunction fn) {
         com.legend.base.RunScope.planning("type a spec");
-        CompiledFunction cached = memo.get(fn);
+        CompiledFunction cached = kept.bodies().get(fn);
+        if (cached == null) {
+            cached = memo.get(fn);
+        }
         if (cached != null) {
             return cached;
         }
@@ -129,6 +136,7 @@ public final class SpecCompiler {
                     + fn.qualifiedName() + "': " + wall);
         }
         CompiledFunction cf;
+        boolean models = ctx.findFunction(fn.qualifiedName()).stream().anyMatch(f -> f == fn);
         // a relational set's function: the one body the typer leaves a refused property in (Env#withSetFunction),
         // each added here as it is written
         List<TypedRefusal> refused = relationalSetFunction(fn) ? new java.util.ArrayList<>() : null;
@@ -173,10 +181,10 @@ public final class SpecCompiler {
                     ? new TypeInferenceException(frameOf(fn), tie) : e);
             if (framed != cf.body()) {
                 cf = new CompiledFunction(fn, framed);
-                refusing.add(fn);
+                (models ? kept.refusing() : refusing).add(fn);
             }
         }
-        memo.put(fn, cf);
+        (models ? kept.bodies() : memo).put(fn, cf);
         return cf;
     }
 
@@ -191,7 +199,7 @@ public final class SpecCompiler {
     /** The properties the typer refused in {@code compiled}, a relational set's function this compiler compiled,
      *  in order ({@link TypedRefusal}); none in a function that holds none, which is not walked. */
     public List<TypedRefusal> refusals(CompiledFunction compiled) {
-        return refusing.contains(compiled.signature()) ? TypedRefusal.in(compiled.body()) : List.of();
+        return refusing.contains(compiled.signature()) || kept.refusing().contains(compiled.signature()) ? TypedRefusal.in(compiled.body()) : List.of();
     }
 
     /** Where a body's error is: its function -- or, for a property's default and a function's condition, what was
@@ -240,9 +248,10 @@ public final class SpecCompiler {
         List<CompiledFunction> compiled = new ArrayList<>();
         Deque<TypedFunction> work = new ArrayDeque<>();
         work.add(root);
+        java.util.Set<TypedFunction> seen = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
         while (!work.isEmpty()) {
             TypedFunction fn = work.poll();
-            if (memo.containsKey(fn)) {
+            if (!seen.add(fn)) {
                 continue;                       // already compiled — dedup + cycle break
             }
             CompiledFunction cf = compile(fn);  // compiles fn's body (flat, signature-based)

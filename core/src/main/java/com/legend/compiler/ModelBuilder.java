@@ -1216,6 +1216,11 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
         return Collections.unmodifiableCollection(records.values());
     }
 
+    /** A legacy mapping's record, run or waiting; none for a clean-sheet mapping. */
+    public Optional<com.legend.model.MappingExpansion> record(String mappingFqn) {
+        return Optional.ofNullable(records.get(mappingFqn));
+    }
+
     /** Whether {@code mappingFqn}'s functions are an expansion's: a legacy mapping's, written at the first lookup
      *  that needs them. A clean-sheet mapping has no expansion: its functions are the user's own code, lifted into
      *  the model where it is normalized. */

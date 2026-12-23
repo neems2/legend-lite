@@ -136,6 +136,11 @@ final class ResolvedMapping {
     }
 
     LegacyMappingDefinition surface() { return surface; }
+
+    /** The mapping the expansion synthesizes, as the record checked it. */
+    LegacyMappingDefinition expansionMapping() {
+        return java.util.Objects.requireNonNull(expansionMapping, "the mapping's record is written before its expansion");
+    }
     Map<String, MappingDefinition.ClassBinding.DeclaredKeys> declaredKeys() { return declaredKeys; }
 
     /** The validation's recorded reason for {@code cm}'s set, else null. */

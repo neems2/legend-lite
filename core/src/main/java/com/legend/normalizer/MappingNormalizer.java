@@ -300,6 +300,23 @@ public final class MappingNormalizer {
         }
 
         @Override
+        public List<com.legend.model.MappingExpansion.BoundSet> boundSets() {
+            return pp.expansionMapping().classMappings().stream().map(cm ->
+                    new com.legend.model.MappingExpansion.BoundSet(cm.className(), ResolvedMapping.idOf(cm))).toList();
+        }
+
+        @Override
+        public List<com.legend.model.MappingInclude> includes() {
+            return pp.includes();
+        }
+
+        @Override
+        public List<String> boundAssociations() {
+            return pp.expansionMapping().associationMappings().stream()
+                    .map(com.legend.model.AssociationMapping::associationName).toList();
+        }
+
+        @Override
         public List<String> substitutedStores() {
             return substitutedStores;
         }
