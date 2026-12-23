@@ -139,9 +139,10 @@ final class BusyTest {
                 && warned.contains("100 connections") && warned.contains("30 s"), warned);
         assertTrue(warned.endsWith("--max-connections 8 --busy-wait 1"), warned);
         assertNull(warning("16", "8", "1"), "what it advises");
-        assertNull(warning("16", "15", "5"));
-        assertNotNull(warning("16", "16", "1"), "as many connections as places");
+        assertNull(warning("16", "8", "5"));
+        assertNotNull(warning("16", "9", "1"), "more connections than half the places");
         assertNotNull(warning("16", "8", "6"), "few connections, and a long wait for one, which has a place too");
+        assertNull(warning("3", "1", "1"), "what it advises where the places are odd");
         assertNull(warning("1", null, null), "no place to keep free");
     }
 

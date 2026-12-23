@@ -667,7 +667,7 @@ warning and fix the network keepalive?"
 What changed in the code named above: `ConnectionPool.Settings` is `com.legend.base.PoolSettings`, since the server's
 library reaches no exec (`EngineShare` is handed over the same way), and the process's pool is made as it is first
 borrowed from, with the settings the server set as it started. `DEFAULT` holds the numbers it held. What stays fixed:
-the evictor's minute, and the probes' times.
+the evictor's minute, the half second a connection given back is lent again unasked, and the probes' times.
 
 **The probes** (`exec.KeptAlive`): the first after 10 seconds without an answer, then every 5, the connection failed at
 the third unanswered: 25 seconds. The system's own first is after two hours, so a driver's switch alone finds nothing.
@@ -689,6 +689,36 @@ somebody else asks a quick read of a DuckDB file at lite's own API.
 
 A query that sends nothing for 45 seconds on a network that works is answered as before: PostgreSQL, PostgreSQL over TLS
 and MariaDB.
+
+**The probes do not end a query Linux is still trying to deliver.** It sends no probe while bytes it sent are
+unacknowledged (`tcp_keepalive_timer` in the kernel's `net/ipv4/tcp_timer.c`); it sends those again, for about 15
+minutes. A query sent as the network goes is such a one, and so is one on a connection lent within half a second of its
+last use, which is not asked whether it is alive: on a busy server, most of the last ones. (m)'s bound ends them: with a
+deadline of 30 seconds, at 40 s, and at 80 s over TLS; at the default deadline that is 10 minutes, and 20. People asking
+short queries of PostgreSQL without a pause, the network then cut, nobody asking that database anything new after a
+second: how many of them still waited 90 seconds on, and how long a quick read of a DuckDB file waited, asked a second
+after the cut (a number a run):
+
+| | 16 places, 12 people: waiting | 4 places, 8 people: waiting | 4 places: a quick read of a DuckDB file |
+|---|---|---|---|
+| `main` | 7 | 8, 3 | none in 90 s, 50 s |
+| with the probes: the defaults | 5, 9; over TLS 6 | 8, 8 | none in 90 s, none in 90 s |
+| the same, `net.ipv4.tcp_retries2=6` | 0; over TLS 0 | 0, 0; over TLS 0 | 26 s, 36 s; over TLS 34 s |
+| with the probes, half the places and 1 s | not run | 2, 1 | 2 s, 2 s |
+| with the probes, each connection asked before every query (a build in scratch) | 1; over TLS 0 | 0, 0 | 20 s, 20 s |
+
+With 4 places and 4 people, a run each: 3 with the probes, none with the kernel's setting too, 1 with each connection
+asked before every query.
+
+- `net.ipv4.tcp_retries2` is 15 by default. At 6 Linux gives up after about 25 seconds; at 8, the least RFC 1122
+  recommends, after about 100: with 16 places the last of the 12 were answered at 107 s, and at 106 s over TLS. On
+  `main` at 6, without the probes, one of the 12 still waited: a query the database had received.
+- It holds for every connection made where the server runs. A container has its own (its network namespace's), and
+  Kubernetes does not count it among its safe settings: a cluster's administrator has to allow it.
+- Java has no option for it on one socket (`TCP_USER_TIMEOUT` is in neither `StandardSocketOptions` nor
+  `ExtendedSocketOptions`, Java 25).
+- Asking each connection before every query costs a round trip: 0.3 ms of the shortest query's 8.5 ms, the database on
+  the same machine (medians of 1,200 on each build, in turn). Not done: the half second is the contributor's number.
 
 **The probes alone do not keep a server free while clients go on asking for the database that is gone**: each new query
 has a place while it waits for a connection, and then for the 10 seconds its open may take. Clients of the dead database
@@ -712,7 +742,16 @@ places, clients that wait:
 | 5 s | 11.2 s | 14.6 s |
 | 10 s | 21.5 s | 29.4 s |
 
-The start warns past 5 seconds, or where the connections are not fewer than the places.
+And it follows the places left over; 16 places, clients that wait:
+
+| Connections and wait | the quick read: median | slowest |
+|---|---|---|
+| 8, 5 s | 2.7 s | 4.7 s |
+| 12, 5 s | 7.3 s | 9.4 s |
+| 15, 5 s | 11.6 s | 23.3 s |
+| 15, 1 s | 4.5 s | 4.9 s |
+
+The start warns past 5 seconds, or where the connections are more than half the places.
 
 **What the settings do not cover:** PostgreSQL's connections alone are pooled; MariaDB, MySQL, Trino and Snowflake have
 one opened for each query, with no limit. A request at legend-engine's door waits for a connection until its run is

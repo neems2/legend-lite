@@ -64,11 +64,12 @@ facts - and our suggestion and why".
 - **(n)** What the pool keeps is the server's settings: `--max-connections` (100), `--max-databases` (64),
   `--database-idle` (600 seconds) and `--connection-lifetime` (1,800), beside `--busy-wait` (30). Every default is as it
   was, and a start warns of what they allow: one PostgreSQL database that slows down or stops answering takes every
-  place, and queries on all the others wait. The warning goes once its connections are fewer than `--max-queries` and
-  the wait for one is 5 seconds or less; both, since a query that waits for a connection has a place too.
+  place, and queries on all the others wait. The warning goes once its connections are at most half of `--max-queries`
+  and the wait for one is 5 seconds or less; both, since a query that waits for a connection has a place too.
 - **(o)** The operating system probes the connections of PostgreSQL, MariaDB and MySQL while nothing arrives on them
-  (TCP keepalive, `exec.KeptAlive`): a network or a machine gone is found in 25 seconds. (m) stays behind it, for a
-  database that hangs on a machine that still answers.
+  (TCP keepalive, `exec.KeptAlive`): a query the database has received ends 25 seconds after its network or machine is
+  gone. (m) stays behind it, for a database that hangs on a machine that still answers, and for a query Linux is still
+  trying to deliver (below).
 
 ## What it will not do
 
@@ -78,6 +79,12 @@ facts - and our suggestion and why".
   no limit.
 - (o) A network gone for more than 10 seconds may end a query that would have outlived it. A new query on a database
   that is gone still has its place for the 10 seconds its open may take.
+- (o) does not end a query sent as the network went, or just after: Linux probes nothing while it waits for an
+  acknowledgement, so that query waits for (m)'s bound. On a busy server those are most of the last ones, a connection
+  given back within the last half second being lent unasked. The kernel's `net.ipv4.tcp_retries2` where the server runs
+  ends them sooner, and `--help` says so: 6 in about 25 seconds, 8 in about 100, the least RFC 1122 recommends. Java has
+  no option for it on one socket. Asking each connection whether it is alive before every query would leave few, for a
+  round trip a query: not done.
 - Where (o) does not end the wait first: (m) bounds a wait to read, never one to write, and only a run its deadline
   cancels: a server's request, not the load command. A request whose client left, or whose server is stopping, frees its
   place no sooner than its deadline would. Over TLS, which PostgreSQL's driver uses wherever the server offers it, the

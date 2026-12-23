@@ -205,17 +205,18 @@ public class LegendHttpServer {
     }
 
     /** The longest wait before busy a start does not warn of. While one database has every connection it may, each
-     *  query waiting for one has a place, and queries on the others wait about twice this long for theirs (measured:
-     *  docs/records/commons-pool-2026-12-20.md, "The follow-up"). */
+     *  query waiting for one has a place, and queries on the others wait for theirs: with half the places left them, up
+     *  to three times this long (measured: docs/records/commons-pool-2026-12-20.md, "The follow-up"). */
     private static final java.time.Duration SHORT_BUSY_WAIT = java.time.Duration.ofSeconds(5);
 
     /** What a start warns of where one PostgreSQL database may take every place a query runs in, or null where it may
-     *  not: its connections fewer than the places, and the wait for one short. (Of a server's one place none can be
+     *  not: its connections half the places at most, and the wait for one short. (Of a server's one place none can be
      *  kept free: nothing is said.) */
     static @com.legend.base.Nullable String oneDatabaseTakesAll(Transport.Limits limits,
             com.legend.base.PoolSettings kept, java.time.Duration busyWait) {
         int places = limits.queries();
-        if (places == 1 || kept.connections() < places && busyWait.compareTo(SHORT_BUSY_WAIT) <= 0) {
+        int half = places / 2;
+        if (places == 1 || kept.connections() <= half && busyWait.compareTo(SHORT_BUSY_WAIT) <= 0) {
             return null;
         }
         return "WARNING: ONE POSTGRESQL DATABASE CAN TAKE THIS WHOLE SERVER.\n"
@@ -224,7 +225,7 @@ public class LegendHttpServer {
                 + " (--max-connections),\n  and a query waiting for one has its place meanwhile, for up to "
                 + busyWait.toSeconds() + " s (--busy-wait). If that database slows down\n  or stops answering, queries"
                 + " on every other database wait too. To keep places free for them, for example:\n"
-                + "    --max-connections " + places / 2 + " --busy-wait 1";
+                + "    --max-connections " + half + " --busy-wait 1";
     }
 
     /**
@@ -964,6 +965,12 @@ public class LegendHttpServer {
             clashed with (both changed one row) is run again, 6 times at the most, and refused after that. A file the
             server may not write is opened to read only, and other programs may read it too. A file kept open has
             DuckDB's own memory limit, not the share an in-memory database is given.
+            A query on PostgreSQL, MariaDB or MySQL ends about 25 seconds after the network to it, or its machine, is
+            gone, unless Linux is still trying to deliver it: a query sent as the network went, or just after, waits
+            for --run-deadline and longer, and has its place among --max-queries meanwhile. The kernel setting
+            net.ipv4.tcp_retries2 where the server runs ends those sooner, and holds for every connection made there:
+            6 is about 25 seconds, 8 about 100, the least RFC 1122 recommends. (A container has its own: docker run
+            --sysctl net.ipv4.tcp_retries2=6.)
             Environment: LEGEND_LITE_BIND (the listen address, loopback by default), LEGEND_LITE_ALLOWED_ORIGINS (the
             pages beside loopback that may call it), LEGEND_LITE_SOURCE_DIRS (as
             --sources).""";

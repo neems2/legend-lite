@@ -14,8 +14,10 @@ import java.net.SocketOption;
  * The sockets of a server database's connections, which the operating system probes while nothing arrives on them.
  * Where the network or the server's machine is gone, a read fails about 25 seconds after the last answer; it would wait
  * for its run's deadline and longer ({@code Sessions}). The probes ask the machine, never the database: a query that
- * takes long is left alone, and so is one whose database hangs on a machine that answers. A driver makes one by this
- * class's name (its {@code socketFactory}) and connects it.
+ * takes long is left alone, and so is one whose database hangs on a machine that answers. Linux sends none while it
+ * waits for an acknowledgement, so a query sent into a network already gone still waits as long, or as the kernel's
+ * {@code tcp_retries2} says: Java has no option for it on one socket. A driver makes one by this class's name (its
+ * {@code socketFactory}) and connects it.
  */
 public final class KeptAlive extends javax.net.SocketFactory {
 
