@@ -415,7 +415,7 @@ public final class HistoryPlanner {
                         l.milestone(IngestWords.LAKE_OUT_ID), IngestWords.OPEN_BATCH_ID)).forEach(s ->
                                 effect("a table's making", s));
                 steps.add(new ExecutionPlan.Check(PlanMaker.sql(landing.asDeclared(kept, model), dialect, target)));
-                if (landing.dropsItsOwn()) {
+                if (landing.comparesTwoTables()) {
                     drop(model.table());
                 }
             }

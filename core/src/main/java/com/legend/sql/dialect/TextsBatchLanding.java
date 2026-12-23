@@ -39,6 +39,12 @@ abstract class TextsBatchLanding extends BatchLanding {
         return false;
     }
 
+    /** {@inheritDoc} No: it writes a type one way. */
+    @Override
+    public final boolean comparesTwoTables() {
+        return false;
+    }
+
     /** The table of the session's own that {@code staged}'s file is read into: its columns, each a text. */
     static SqlDdl.CreateTable texts(SqlDdl.CreateTable staged) {
         return new SqlDdl.CreateTable(null, staged.table() + "_read", NameQuoting.BARE, staged.columns().stream().map(c ->
