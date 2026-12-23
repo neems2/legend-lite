@@ -205,7 +205,12 @@ and 33, but for what each says is left.
       so a filter that compares the column with it found no row.
     - *Why:* Snowflake runs a subquery that reads no row around it first, and writes its value into the statement as
       text: ten digits of a FLOAT. A decimal, a date-time and a text keep every digit, and so does a joined value.
-    - *Fix:* there the subquery answers the Float's full text, read back as a Float (`SubqueryFloatsAsText`).
+    - *Fix:* there the subquery answers the Float's full text, read back as a Float (`SubqueryFloatsAsText`). 1,119
+      doubles of every size come back exactly, the largest and the smallest too. `LookedUpValuesTest` holds every
+      database to it, the warehouses in the nightly and by `run-cloud`.
+    - *Cost:* the 230 statements tuned for Snowflake (these spikes', the pricing library's, the time series gallery's)
+      hold no such value, and their SQL is unchanged. Over 15 million rows, one such value took at most 11 ms more to
+      compile and ten took 17 ms, less than the runs vary by, and neither took longer to run.
     - *Left:* 34 and 35.
 34. **On Snowflake a list's Float beside rows keeps sixteen digits, and some need seventeen.** `first`, `at`, `average`,
     `sum`, `percentile` and every fold read a list, and Snowflake writes the list into the statement as text too (33).
@@ -218,6 +223,8 @@ and 33, but for what each says is left.
     - *Measured:* the SQL by hand, in the shape lite writes.
     - *Fix:* an aggregate and a count of its rows, which raises on a second one. Snowflake takes that, and it kept every
       digit (measured).
+36. **On SQLite a value looked up that matches two rows is the first of them.** SQLite answers a subquery of many rows
+    with its first. DuckDB, H2, Snowflake, Databricks and BigQuery refuse it (`LookedUpValuesTest.twoRowsAreRefused`).
 
 ## To check
 
