@@ -405,7 +405,7 @@ own_corpus.matched:src/test/java/com/legend/normalizer/AssociationSetIdTest.java
 
 own_corpus.matched:src/test/java/com/legend/normalizer/AssociationViewJoinTest.java	7
 
-own_corpus.matched:src/test/java/com/legend/normalizer/BothUpstreamsRulesByEditionTest.java	37
+own_corpus.matched:src/test/java/com/legend/normalizer/BothUpstreamsRulesByEditionTest.java	39
 
 own_corpus.matched:src/test/java/com/legend/normalizer/CompileCheckGateByEditionTest.java	35
 
