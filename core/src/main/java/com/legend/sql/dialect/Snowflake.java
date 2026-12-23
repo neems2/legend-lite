@@ -250,7 +250,7 @@ public class Snowflake extends AnsiSqlRenderer {
                 new SelectLayers(n -> n.toUpperCase(java.util.Locale.ROOT)),
                 new LongRowsFramesAsRanges("Snowflake", 1000, OVER_NUMBERS),
                 new ConstantKeysAsExpressions(), new RootNumericTypes(),
-                new RowLookupsAsAggregates(), new SubqueryFloatsAsText(),
+                new RowLookupsAsAggregates(true), new SubqueryFloatsAsText(),
                 new LevelsComputedOnce(n -> quotedIdentifier(n, '"') ? n : n.toUpperCase(java.util.Locale.ROOT)));
     }
 

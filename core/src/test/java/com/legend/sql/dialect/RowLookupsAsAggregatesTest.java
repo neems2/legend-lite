@@ -22,7 +22,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Which looked-up values Snowflake is given as aggregates ({@link RowLookupsAsAggregates}). The answers are Snowflake's to give. */
+/** Which looked-up values Snowflake and Databricks are given as aggregates ({@link RowLookupsAsAggregates}). The answers are theirs to give. */
 class RowLookupsAsAggregatesTest {
 
     private static final String PRICES = "#TDS{k:Integer[1], x:Float[1], s:String[1]\n1, 0.1, a\n2, 0.2, b}#";
@@ -40,7 +40,7 @@ class RowLookupsAsAggregatesTest {
 
     /** How many of {@code type}'s values for {@code query} count their rows. */
     private static int counted(DatabaseType type, String query) {
-        return planned(type, query).split("CASE WHEN COUNT\\(\\*\\) > 1 THEN ", -1).length - 1;
+        return planned(type, query).split("CASE WHEN COUNT\\(\\*\\) > 1L? THEN ", -1).length - 1;
     }
 
     @Test
@@ -53,9 +53,19 @@ class RowLookupsAsAggregatesTest {
                 ROWS + "->filter(r|$r.y > " + price + ")",
                 ROWS + "->groupBy(~[id], ~[v: r|$r.y * " + price + " : y|$y->sum()])")) {
             assertEquals(1, counted(DatabaseType.Snowflake, query), query);
+            assertEquals(1, counted(DatabaseType.Databricks, query), query);
         }
         String sql = planned(DatabaseType.Snowflake, ROWS + "->extend(~v: r|" + price + ")");
         assertTrue(sql.contains("ELSE MAX(\"_tds1\".\"x\") END"), sql);
+    }
+
+    /** Databricks raises for a key no row has where the subquery raises, so it raises outside. */
+    @Test
+    void onDatabricksWhatRaisesStandsOutsideTheSubquery() {
+        String sql = planned(DatabaseType.Databricks, ROWS + "->extend(~v: r|" + lookup("$p.k == $r.id", "x") + ")")
+                .replaceAll("\\s+", " ");
+        assertTrue(sql.matches(".*\\(coalesce\\(\\(SELECT CASE WHEN COUNT\\(\\*\\) > 1L THEN NULL ELSE named_struct\\('value', MAX\\(.*"
+                + " AS `t0`\\), raise_error\\([^`]*\\).`value` AS `v` FROM .*"), sql);
     }
 
     private static SqlSelect select(String table, SqlExpr value) {
@@ -90,7 +100,7 @@ class RowLookupsAsAggregatesTest {
     @Test
     void noOtherDatabaseNeedsIt() {
         for (DatabaseType type : Databases.relational()) {
-            int expected = type == DatabaseType.Snowflake ? 1 : 0;
+            int expected = type == DatabaseType.Snowflake || type == DatabaseType.Databricks ? 1 : 0;
             assertEquals(expected, counted(type, ROWS + "->extend(~v: r|" + lookup("$p.k == $r.id", "x") + ")"), type.name());
         }
     }

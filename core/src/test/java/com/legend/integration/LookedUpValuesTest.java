@@ -117,10 +117,11 @@ class LookedUpValuesTest extends AbstractDatabaseTest {
         assertNull(one("|#TDS{id\n1}#->extend(~v: r|" + lookup("$q.k == 99") + ")->select(~v)"));
     }
 
+    /** The key is worked out from two columns: Databricks passes over a doubled key no plain column has by itself. */
     @Test
     void aKeyThatIsThereTwiceIsNothingToARowOfAnotherKey() {
-        assertEquals(Arrays.asList(0.5, null), beside("|#TDS{id:Integer[1]\n1\n3}#->extend(~v: r|"
-                + lookup(DOUBLED, "$q.k == $r.id", "x") + ")"));
+        assertEquals(Arrays.asList(0.5, null), beside("|#TDS{id:Integer[1], m:Integer[1]\n1, 0\n2, 1}#->extend(~v: r|"
+                + lookup(DOUBLED, "$q.k == $r.id + $r.m", "x") + ")->select(~[id, v])"));
     }
 
     @Test

@@ -20,10 +20,14 @@ import com.legend.sql.TypeFact;
 import java.util.List;
 
 /**
- * A VALUE LOOKED UP FOR THE ROW AROUND IT, as an aggregate. Snowflake answers a subquery that reads the row around it
- * only where an aggregate makes it one row ("Unsupported subquery type cannot be evaluated"). So the subquery counts
- * its rows: it is the one row's value, and a second row raises, as it does in a subquery that reads no row around it.
- * Snowflake judges the count once the answers have met their rows, so what no row looks up raises nothing.
+ * A VALUE LOOKED UP FOR THE ROW AROUND IT, as an aggregate. Snowflake and Databricks answer a subquery that reads the row
+ * around it only where an aggregate makes it one row ("Unsupported subquery type cannot be evaluated"; "Correlated scalar
+ * subqueries must be aggregated to return at most one row"). So the subquery counts its rows: it is the one row's value,
+ * and a second row raises, as it does in a subquery that reads no row around it.
+ *
+ * <p>What no row looks up raises nothing, however many rows it has. Snowflake judges the count once the answers have met
+ * their rows. Databricks may work an answer out for a key no row has, so there the subquery only says that it has no one
+ * value, and what raises stands outside it.
  *
  * <p>Left as they are, and refused as before: a value itself worked out from the row around it, whose aggregate Snowflake
  * fails on, and rows grouped, sorted or cut.
@@ -31,6 +35,13 @@ import java.util.List;
 final class RowLookupsAsAggregates extends SqlRewriter {
 
     private static final String VALUE = "value";
+
+    /** Whether the database works an answer out only for a row that asks. */
+    private final boolean onlyAsked;
+
+    RowLookupsAsAggregates(boolean onlyAsked) {
+        this.onlyAsked = onlyAsked;
+    }
 
     @Override
     protected SqlExpr expr(SqlExpr e) {
@@ -46,14 +57,31 @@ final class RowLookupsAsAggregates extends SqlRewriter {
             several = SqlExpr.Call.of(SqlFn.OR, several, aboveOne(aggregate(SqlAgg.Fn.COUNT,
                     List.of(SqlExpr.Call.of(SqlFn.IS_NULL, value)), true)));
         }
-        SqlExpr raise = SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.SIZE_NOT_MULTIPLICITY,
-                List.of(new SqlExpr.StringLit("[1]"), count)));
-        SqlExpr only = new SqlExpr.Case(List.of(new SqlExpr.Case.When(several, raise)),
-                aggregate(ordered(t.type()) ? SqlAgg.Fn.MAX : SqlAgg.Fn.ANY_VALUE, List.of(value), false),
-                SqlExpr.Reason.RAISE);
+        SqlExpr first = aggregate(ordered(t.type()) ? SqlAgg.Fn.MAX : SqlAgg.Fn.ANY_VALUE, List.of(value), false);
+        if (onlyAsked) {
+            return over(s, either(several, raise(count), first), t.type());
+        }
+        // inside a struct, for the one value may be empty too
+        SqlExpr held = new SqlExpr.StructLit(List.of(new SqlExpr.StructLit.Field(VALUE, first, t.type())));
+        SqlType struct = new SqlType.Struct(List.of(new SqlType.Struct.Field(VALUE, t.type())));
+        return new SqlExpr.StructGet(SqlExpr.Call.of(SqlFn.COALESCE, over(s, either(several, new SqlExpr.NullLit(), held),
+                struct), raise(over(s, count, SqlType.Scalar.BIGINT))), VALUE);
+    }
+
+    /** {@code e}, an aggregate of the rows {@code s} keeps. */
+    private static SqlExpr over(SqlSelect s, SqlExpr e, SqlType type) {
         return new SqlExpr.ScalarSubquery(new SqlSelect(
-                List.of(new SqlSelect.Projection(only, VALUE, new OutputCol(VALUE, t.type(), true))), false, s.from(),
-                s.where(), List.of(), null, null, List.of(), null, null, List.of()));
+                List.of(new SqlSelect.Projection(e, VALUE, new OutputCol(VALUE, type, true))), false, s.from(), s.where(),
+                List.of(), null, null, List.of(), null, null, List.of()));
+    }
+
+    private static SqlExpr either(SqlExpr when, SqlExpr then, SqlExpr otherwise) {
+        return new SqlExpr.Case(List.of(new SqlExpr.Case.When(when, then)), otherwise, SqlExpr.Reason.RAISE);
+    }
+
+    private static SqlExpr raise(SqlExpr size) {
+        return SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.SIZE_NOT_MULTIPLICITY,
+                List.of(new SqlExpr.StringLit("[1]"), size)));
     }
 
     private static SqlExpr aggregate(SqlAgg.Fn fn, List<SqlExpr> args, boolean distinct) {

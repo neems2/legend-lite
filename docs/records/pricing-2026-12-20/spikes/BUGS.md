@@ -26,7 +26,7 @@ how the spike got past it. Evidence is in this folder's README and scripts. Fixe
     `project` the same property is empty.
     - *Measured:* DuckDB and Snowflake.
     - *Why:* in a graph fetch lite writes the two as a list and takes its product, which passes over an empty element.
-    - *Fix:* the plain `*` that `project` writes, since each side is one value.
+    - *Fix:* the plain `*` that `project` writes, since each side is one value. Databricks refuses the list (35).
 38. **`distinct()->toOne()` of looked-up values answers the whole list, with no error.** In a column,
     `filter(r | ..)->map(r | $r.name)->distinct()->toOne()` answers `[A]` for the text `A`, a `length()` after it is 3,
     and three different names come back as `[A, B, C]`.
@@ -122,6 +122,13 @@ how the spike got past it. Evidence is in this folder's README and scripts. Fixe
 
 27. **On Snowflake a query that answers a list of decimals is refused.** `range(1, 5)->map(x | $x * 1.50D)` stops with
     "an UNNEST Snowflake cannot place reached the writer"; DuckDB and BigQuery answer it.
+
+40. **On Databricks a sum of values looked up by the row's own key is refused.** `filter(p | $p.k == $r.k)->map(p |
+    $p.x)->sum()` in a column stops with "Correlated scalar subqueries can only be used in filters, aggregations,
+    projections". `max`, `size` and `first` there run.
+    - *Why:* lite gathers the values into a list and sums its elements as rows (`explode`), and Databricks takes no
+      subquery that reads the row around it there.
+    - *Fix:* sum the rows themselves, as `max` does.
 
 ## Slow
 
@@ -239,23 +246,31 @@ how the spike got past it. Evidence is in this folder's README and scripts. Fixe
     - *Measured:* a filter that compares a column with its own value taken from such a list found no row for
       1918.6466666666665 (the SQL by hand, on a sample table). Some three doubles in ten need the seventeenth digit.
     - *Fix:* carry the list's Floats as 33 carries one. It lengthens every such list, so its cost comes first.
-35. **On Snowflake a value looked up by the row's own key was refused.** *Fixed.* A column that reads
-    `filter(p | $p.k == $r.k)->map(p | $p.x)->toOne()` stopped with "Unsupported subquery type cannot be evaluated". So
-    did such a value in a filter, a formula or a group's sum, and in a graph fetch an object inside an object and a
-    computed property that reads one.
-    - *Why:* Snowflake answers a subquery that reads the row around it only where an aggregate makes it one row.
+35. **On Snowflake and Databricks a value looked up by the row's own key was refused.** *Fixed.* A column that reads
+    `filter(p | $p.k == $r.k)->map(p | $p.x)->toOne()` stopped with "Unsupported subquery type cannot be evaluated" on
+    the one and "Correlated scalar subqueries must be aggregated to return at most one row" on the other. So did such a
+    value in a filter, a formula or a group's sum, and in a graph fetch an object inside an object and a computed
+    property that reads one. BigQuery always answered the ones `LookedUpValuesTest` asks for.
+    - *Why:* both answer a subquery that reads the row around it only where an aggregate makes it one row.
     - *Fix:* there the subquery is the one row's value as an aggregate, and a count of its rows refuses a second
-      (`RowLookupsAsAggregates`). Of 25 refused queries tried on the account, 19 now answer as DuckDB does, one is
-      refused for its two rows as DuckDB refuses it, and 5 are left. `LookedUpValuesTest` and `LookedUpRowsTest` hold
-      Snowflake to it, in the nightly and by `run-cloud`.
-    - *Cost:* none for what ran before: it changes only what Snowflake refused, and the 230 statements of 33 are the
-      same byte for byte. 15 million rows, each looking up one of 1.5 million keys, take 0.34 s against 0.22 s for the
-      join written by hand, with the same time to compile.
-    - *Left, refused as before,* each with a way round checked on the account:
+      (`RowLookupsAsAggregates`). Databricks may work the count out for keys no row has, so there the error stands
+      outside the subquery: written inside, a doubled key nobody asked for stopped four of seven lookups.
+    - *Measured:* 53 queries on both accounts, against DuckDB. Snowflake refused 33 of them: 26 now answer as DuckDB
+      does, 2 are refused for their two rows as DuckDB refuses them, and 5 are left. Databricks refused 32: 28 answer,
+      2 are refused for their two rows, and 2 are left. `LookedUpValuesTest` holds the warehouses to it, and
+      `LookedUpRowsTest` Snowflake, in the nightly and by `run-cloud`.
+    - *Cost:* none for what ran before: it changes only what the two refused, and the 230 statements of 33 are the same
+      byte for byte. On Snowflake 15 million rows, each looking up one of 1.5 million keys, take 0.34 s against 0.22 s
+      for the join written by hand, with the same time to compile. On Databricks 7.5 million rows and 750,000 keys take
+      0.69 s against 0.63 s.
+    - *Left on Snowflake, refused as before,* each with a way round checked on the account:
       - a value worked out inside the lookup from the row around it too, `map(p | $p.x * $r.y)`: multiply outside it;
       - a lookup whose filter holds another by the same row: make the inner one a column first;
       - `limit(1)` or `distinct()` between the filter and `toOne()`: `first()`, or the `distinct()` before the filter.
-    - *Two rows whose values are both empty* give an empty value there, where DuckDB refuses them.
+    - *Left on Databricks, refused as before:* an object inside an object inside an object ("Unsupported correlated
+      subquery"), and a computed property that multiplies by a looked-up value (37's list, which Databricks allows no
+      subquery in).
+    - *Two rows whose values are both empty* give an empty value on Snowflake, where DuckDB refuses them.
 36. **On SQLite a value looked up that matches two rows is the first of them.** SQLite answers a subquery of many rows
     with its first. DuckDB, H2, Snowflake, Databricks and BigQuery refuse it (`LookedUpValuesTest.twoRowsAreRefused`).
 
