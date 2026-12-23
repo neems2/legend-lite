@@ -47,7 +47,11 @@ public sealed interface ConnectionSpecification
     /** The schema {@code spec} puts a table in whose name says none; null where it names none, and its database's own
      *  default is that. */
     static @com.legend.base.Nullable String defaultSchema(ConnectionSpecification spec) {
-        return spec instanceof BigQuery b ? b.defaultDataset() : spec instanceof Trino t ? t.schema() : null;
+        return switch (spec) {
+            case BigQuery b -> b.defaultDataset();
+            case Trino t -> t.schema();
+            default -> null;
+        };
     }
 
     /**

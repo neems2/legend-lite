@@ -163,6 +163,9 @@ class ConnectorsTest {
                     + " connector opens it, through the plan runner";
             case Snowflake -> spec instanceof ConnectionSpecification.Snowflake
                     ? "url jdbc:snowflake://a.r.snowflakecomputing.com/?allowUnderscoresInHost=true&db=d&warehouse=w" : refused;
+            case BigQuery -> spec instanceof ConnectionSpecification.BigQuery
+                    ? "url jdbc:bigquery://https://www.googleapis.com/bigquery/v2:443;ProjectId=p;DefaultDataset=d;"
+                            + "EnableSession=1;" : refused;
             default -> "refused: connections to database type '" + type + "' are not implemented (connection '" + Q
                     + "')";
         };

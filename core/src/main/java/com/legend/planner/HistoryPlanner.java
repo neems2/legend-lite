@@ -403,11 +403,11 @@ public final class HistoryPlanner {
         private void makeTables() {
             ddl(lock);
             ddl(metadata);
-            steps.add(new Act.Change(new SqlDml.InsertSelect(lock.schema(), LOCK, lock.quoting(), List.of("ingest", "batch_id"), Set.of(),
-                    select(new SqlSource.Dual(), not(new SqlExpr.Exists(select(read(lock, "__l"), ofIngest(),
-                            List.of(one())))), List.of(value("ingest", SqlType.Scalar.VARCHAR, text(ingest)),
-                                    value("batch_id", SqlType.Scalar.BIGINT, new SqlExpr.IntLit(0)))))).alone(dialect,
-                                            target));
+            SqlSelect first = select(new SqlSource.Dual(), not(new SqlExpr.Exists(select(read(lock, "__l"), ofIngest(),
+                    List.of(one())))), List.of(value("ingest", SqlType.Scalar.VARCHAR, text(ingest)),
+                            value("batch_id", SqlType.Scalar.BIGINT, new SqlExpr.IntLit(0))));
+            steps.add(new Act.Change(new SqlDml.InsertSelect(lock.schema(), LOCK, lock.quoting(), List.of("ingest",
+                    "batch_id"), Set.of(), first)).alone(dialect, target));
             for (Landing l : landings) {
                 SqlDdl.CreateTable kept = kept(l);
                 SqlDdl.CreateTable model = temporary(MADE + (landings.indexOf(l) + 1), kept.columns());

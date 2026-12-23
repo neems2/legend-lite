@@ -4,43 +4,51 @@
 package com.legend.exec;
 
 import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
 import com.legend.testbackend.TestSessions;
-import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
 
-import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** {@link HistoryLoads} on BigQuery ({@code BigQueryBackend}). */
 class HistoryLoadsBigQueryTest extends HistoryLoadsOnAnAccount {
 
-    private static Sessions.@com.legend.base.Nullable Session held;
-
     /** {@inheritDoc} One in which a setting lasts from one statement to the next. */
     @Override
     Sessions.Session held() {
-        try {
-            held = held != null ? held : TestSessions.over(TestBackends.of(type()).openSystem());
-            return held;
-        } catch (SQLException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    @AfterAll
-    static void closes() throws SQLException {
-        if (held != null) {
-            TestSessions.connectionOf(held).close();
-        }
+        return TestBackends.heldSystem(type());
     }
 
     @Override
     DatabaseType type() {
         return DatabaseType.BigQuery;
+    }
+
+    /** A load is in the part of the world its connection's dataset is in, where an ingest of no dataset group lands. The
+     *  suite's own session is in another, so one that is in none asks. */
+    @Test
+    void aDatasetIsLoadedWhereItIs() throws Exception {
+        Sessions.Session anywhere = TestBackends.of(type()).openSession();
+        Fixture account = Fixture.on(anywhere, type());
+        String own = OWN + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
+        account.execute("CREATE SCHEMA " + own + " OPTIONS (location = 'EU')");
+        try {
+            Project p = new Project(new Db(connection(own), null), "t::There", "[ T( ID: Varchar(3), N: BigInt ); ]");
+            assertEquals(List.of("T,1,false,2,2,0,0"), p.load(null, "T", "ID,N\na,1\nb,2\n"));
+            assertEquals(List.of(List.of("a", "1", "1"), List.of("b", "2", "1")), texts(anywhere, "SELECT ID, N, LAKE_IN_ID"
+                    + " FROM " + own + ".T ORDER BY ID"));
+        } finally {
+            account.execute("DROP SCHEMA " + own + " CASCADE");
+        }
     }
 
     /** {@inheritDoc} The tests spell its tables' names as they like. */

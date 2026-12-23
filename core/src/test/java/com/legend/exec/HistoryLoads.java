@@ -7,6 +7,7 @@ import com.legend.Compiler;
 import com.legend.Execution;
 import com.legend.base.RunControl;
 import com.legend.compiler.element.ModelContext;
+import com.legend.error.DataError;
 import com.legend.executionplan.DataRef;
 import com.legend.executionplan.DataStores;
 import com.legend.executionplan.ExecutionPlan;
@@ -22,6 +23,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.io.StringWriter;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -53,6 +56,9 @@ abstract class HistoryLoads {
     Path dir;
 
     private int files;
+
+    /** How the files a test delivers are written. */
+    private Charset encoding = StandardCharsets.UTF_8;
 
     abstract DatabaseType type();
 
@@ -146,7 +152,7 @@ abstract class HistoryLoads {
             Map<String, DataRef> named = new HashMap<>();
             Map<String, Path> delivered = new HashMap<>();
             for (int i = 0; i < delivery.length; i += 2) {
-                Path file = Files.writeString(dir.resolve(delivery[i] + "-" + ++files + ".csv"), delivery[i + 1]);
+                Path file = Files.writeString(dir.resolve(delivery[i] + "-" + ++files + ".csv"), delivery[i + 1], encoding);
                 DataRef ref = DataStores.reference(file, DataRef.Csv.DEFAULT);
                 named.put(delivery[i], ref);
                 delivered.put(ref.digest(), file);
@@ -694,6 +700,16 @@ abstract class HistoryLoads {
         Project p = new Project(database(), "t::One", two ? "[ T( ID: Varchar(3), N: BigInt ); ]" : "[ T( ID: Varchar(3) ); ]");
         p.load(null, "T", file);
         return p.rows(two ? "SELECT id, n FROM t" : "SELECT id FROM t");
+    }
+
+    /** A file in another encoding than UTF-8 is refused by its name, and none of its letters read as others. */
+    @Test
+    void aFileIsInUtf8() throws Exception {
+        Project p = new Project(database(), "t::One", "[ T( NAME: String ); ]");
+        encoding = StandardCharsets.ISO_8859_1;
+        String said = String.valueOf(assertThrows(DataError.class, () -> p.load(null, "T", "NAME\nJos\u00e9\n")).getMessage());
+        assertTrue(said.startsWith("the file 'T-"), said);
+        assertEquals(List.of(), p.everything());
     }
 
     /** Several loads at once, the first ever among them: each lands whole under a number of its own or is refused and

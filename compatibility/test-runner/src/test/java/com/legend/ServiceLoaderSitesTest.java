@@ -94,7 +94,10 @@ class ServiceLoaderSitesTest {
                     Set.of("com.legend.exec.MongoDbConnector")),
             Map.entry("libpostgres_cells.jar!/META-INF/services/com.legend.exec.DriverCells",
                     Set.of("com.legend.exec.PostgresCells")),
-            // 2026-12-23: Snowflake's upload of a file (docs/designs/2026-12-22-lakehouse-end-to-end.md), as Postgres's copy
+            // 2026-12-23: a cloud database's upload of a file (docs/designs/2026-12-22-lakehouse-end-to-end.md), as Postgres's
+            // copy
+            Map.entry("libbigquery_cells.jar!/META-INF/services/com.legend.exec.DriverCells",
+                    Set.of("com.legend.exec.BigQueryCells")),
             Map.entry("libsnowflake_cells.jar!/META-INF/services/com.legend.exec.DriverCells",
                     Set.of("com.legend.exec.SnowflakeCells")),
             // the tab's TeaVM resource supplier (the prelude for the browser)
