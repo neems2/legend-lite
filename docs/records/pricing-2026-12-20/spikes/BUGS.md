@@ -2,8 +2,8 @@
 
 The user, 2026-12-21: "We should definitely fix all of these bugs … Let's write down list of bugs so we don't lose
 them". Each is to be fixed in lite as a product change, with its own tests; the spike's workaround is named only to say
-how the spike got past it. Evidence is in this folder's README and scripts. Fixed so far: 6, 10, 12, 16, 17, 25 and
-32, but for what each says is left.
+how the spike got past it. Evidence is in this folder's README and scripts. Fixed so far: 6, 10, 12, 16, 17, 25, 32
+and 33, but for what each says is left.
 
 ## Wrong answers
 
@@ -197,7 +197,18 @@ how the spike got past it. Evidence is in this folder's README and scripts. Fixe
       first. On SQLite so does a union's branch that draws; MySQL computes a union first by itself.
     - *Measured:* DuckDB, H2, Postgres, MariaDB, Trino, ClickHouse and MongoDB drew once without it. MariaDB must not
       have it: `SELECT DISTINCT RAND() .. LIMIT n` answers one row there, not one a draw.
-    - *Not checked:* Snowflake, Databricks and BigQuery.
+    - *Checked by hand on 2026-12-23:* Snowflake, Databricks and BigQuery draw once without it.
+33. **On Snowflake a Float looked up for a whole statement was rounded to ten digits, with no error.** *Fixed.* It is
+    how lite reads one value beside rows: `filter(p | $p.k == 2)->map(p | $p.x)->toOne()`, a column's `max()`, `erf` of
+    a query's value, each alone or in a `let`.
+    - *What happened:* on a table of Snowflake's own samples, 1918.6466666666665 looked up came back as 1918.646666667,
+      so a filter that compares the column with it found no row.
+    - *Why:* Snowflake runs a subquery that reads no row around it first, and writes its value into the statement as
+      text: ten digits of a FLOAT. A decimal, a date-time and a text keep every digit, and so does a joined value.
+    - *Fix:* there the subquery answers the Float's full text, read back as a Float (`SubqueryFloatsAsText`).
+    - *Left:* a list is written as text too, sixteen digits a Float, so one taken from a list beside rows can differ in
+      its seventeenth. And a value looked up by the row's own key is refused on a table ("Unsupported subquery type
+      cannot be evaluated"); an aggregate with a count of its rows runs there (measured).
 
 ## To check
 
@@ -229,6 +240,10 @@ how the spike got past it. Evidence is in this folder's README and scripts. Fixe
 
 ## Database limits, not lite bugs
 
+- Databricks does not finish `erf(erf(erf(0.5)))`, three deep on a number written in the query (cancelled after ten
+  minutes, 2026-12-23). Lite's SQL is 5,755 characters. Most likely its optimizer writes a constant's formula into every
+  place that reads it, and each `erf` reads the one below it 44 times. Two deep takes 0.3 s, and three deep on a column
+  0.4 s.
 - SQLite allows no subquery over the recursion's rows in a recursive step. Lite writes a filter on a window that way
   on SQLite (it has no QUALIFY), so SQLite refused the corrected tree ("circular reference"). It ran a window in a
   recursive step when nothing filtered on it (the tree's first form).
