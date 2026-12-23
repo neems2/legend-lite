@@ -265,6 +265,11 @@ public interface ModelContext extends StoreLookups {
      *  (C3b, docs/PLAN_EXECUTION_SPLIT_AND_DATABASE_OWNER_2026_10_03.md). */
     boolean isModelConnection(String fqn);
 
+    /** The mappings of the {@code ModelChainConnection}s the declared runtime {@code runtimeFqn} binds, in their order:
+     *  where a class the runtime's own mappings do not bind is read from. None for a runtime that binds no chain, and
+     *  for a name that is no declared runtime. */
+    java.util.List<String> chainMappings(@com.legend.base.Nullable String runtimeFqn);
+
     /** Every {@code ###Relational} Database the model declares — what a server keys a database's identity by
      *  (its stores' shape), read from the compiled model so the server parses once. */
     java.util.stream.Stream<com.legend.model.DatabaseDefinition> databases();

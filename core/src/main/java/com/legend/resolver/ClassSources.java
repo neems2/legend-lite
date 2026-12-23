@@ -1720,17 +1720,20 @@ public final class ClassSources {
             @com.legend.base.Nullable String runtimeFqn,
             java.util.List<String> chainMappings, String classFqn,
             @com.legend.base.Nullable String exclude) {
+        // the chain the query's own runtime value carries, else the one the declared runtime binds
+        List<String> declaredChain = chainMappings.isEmpty() ? ctx.chainMappings(runtimeFqn) : List.of();
         if (explicitMapping != null) {
             // MAPPING CHAIN (XStore leg slice 1): a class the explicit
-            // mapping does NOT bind resolves through the runtime value's
+            // mapping does NOT bind resolves through the runtime's
             // ModelChainConnection mappings — the M2M ~src route (engine:
             // the ModelStore's connection IS another mapping). Exactly-one
             // binder, loud otherwise; no chain = the explicit mapping's
             // own downstream wall stays.
-            if (!chainMappings.isEmpty()
+            List<String> chain = chainMappings.isEmpty() ? declaredChain : chainMappings;
+            if (!chain.isEmpty()
                     && (!binds(explicitMapping, classFqn)
                             || explicitMapping.equals(exclude))) {
-                List<String> chainBinders = chainMappings.stream()
+                List<String> chainBinders = chain.stream()
                         .distinct()
                         .filter(m -> !m.equals(exclude) && binds(m, classFqn))
                         .toList();
@@ -1740,7 +1743,7 @@ public final class ClassSources {
                 throw new MappingResolutionException("class '" + classFqn
                         + "' is not mapped in '" + explicitMapping
                         + "' and its ModelChainConnection "
-                        + chainMappings + " has "
+                        + chain + " has "
                         + chainBinders.size() + " binders — chain dispatch"
                         + " needs exactly one", classFqn);
             }
@@ -1793,6 +1796,17 @@ public final class ClassSources {
                 .distinct()   // a runtime listing a mapping twice is not ambiguity
                 .filter(m -> !m.equals(exclude) && binds(m, classFqn))
                 .toList();
+        List<String> chainBinders = List.of();
+        if (binders.isEmpty() && !declaredChain.isEmpty()) {
+            // the runtime's own mappings first, as an explicit mapping is; a class none of them binds is read
+            // through its ModelChainConnection's
+            chainBinders = declaredChain.stream()
+                    .filter(m -> !m.equals(exclude) && binds(m, classFqn))
+                    .toList();
+            if (chainBinders.size() == 1) {
+                return chainBinders.get(0);
+            }
+        }
         if (binders.size() != 1) {
             // a poisoned class mapping (per-class normalization failure)
             // explains a ZERO-binder miss — surface the recorded reason,
@@ -1813,6 +1827,10 @@ public final class ClassSources {
                     ctx.findMapping(m).ifPresent(def -> def.includes().forEach(inc ->
                             queue.add(inc.mappingPath())));
                 }
+            }
+            if (binders.isEmpty() && !declaredChain.isEmpty()) {
+                why.append("; its ModelChainConnection ").append(declaredChain).append(" has ")
+                        .append(chainBinders.size()).append(" binders, and chain dispatch needs exactly one");
             }
             throw new MappingResolutionException("runtime '" + runtimeFqn
                     + "' has " + binders.size() + " mappings binding class '"

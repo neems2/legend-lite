@@ -288,6 +288,9 @@ final class GraphEmission {
             }
             TypedSpec binding = cs.bindings().get(node.property());
             if (binding == null) {
+                // a binding the mapping gives and the composition could not make is refused by its reason: only a
+                // property the mapping leaves out reads as unmapped below
+                cs.throwIfDeferred(node.property());
                 // DERIVED (qualified) leaf: the class's parameterless
                 // derived property inlines through its lifted body
                 // function ($this reads substitute to the row bindings) —
