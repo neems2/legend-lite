@@ -253,16 +253,26 @@ how the spike got past it. Evidence is in this folder's README and scripts. Fixe
     property that reads one. BigQuery always answered the ones `LookedUpValuesTest` asks for.
     - *Why:* both answer a subquery that reads the row around it only where an aggregate makes it one row.
     - *Fix:* there the subquery is the one row's value as an aggregate, and a count of its rows refuses a second
-      (`RowLookupsAsAggregates`). Databricks may work the count out for keys no row has, so there the error stands
-      outside the subquery: written inside, a doubled key nobody asked for stopped four of seven lookups.
+      (`RowLookupsAsAggregates`).
+      - Snowflake takes a key's rows for none where any aggregate of theirs is empty (`EXPLAIN` shows the filter), and
+        two rows with empty values came back as an empty value. So a value that may be empty is counted inside a list of
+        its own. 2,004 doubles of every size, decimals of 38 digits and times to the nanosecond come back exactly.
+      - Databricks may work the count out for keys no row has, so there the error stands outside the subquery: written
+        inside, a doubled key nobody asked for stopped four of seven lookups.
     - *Measured:* 53 queries on both accounts, against DuckDB. Snowflake refused 33 of them: 26 now answer as DuckDB
       does, 2 are refused for their two rows as DuckDB refuses them, and 5 are left. Databricks refused 32: 28 answer,
       2 are refused for their two rows, and 2 are left. `LookedUpValuesTest` holds the warehouses to it, and
       `LookedUpRowsTest` Snowflake, in the nightly and by `run-cloud`.
     - *Cost:* none for what ran before: it changes only what the two refused, and the 230 statements of 33 are the same
-      byte for byte. On Snowflake 15 million rows, each looking up one of 1.5 million keys, take 0.34 s against 0.22 s
-      for the join written by hand, with the same time to compile. On Databricks 7.5 million rows and 750,000 keys take
-      0.69 s against 0.63 s.
+      byte for byte. Against a join written by hand, 15 million rows on Snowflake and 7.5 million on Databricks, compile
+      time the same:
+
+      | | a join | a lookup | a lookup whose value may be empty |
+      |---|---|---|---|
+      | Snowflake, 1.5 million keys | 0.24 s | 0.30 s | 0.73 s |
+      | Snowflake, 25 keys, the key worked out | 0.11 s | 0.63 s | 0.97 s |
+      | Databricks, 750,000 keys | 0.63 s | 0.69 s | 0.69 s |
+
     - *Left on Snowflake, refused as before,* each with a way round checked on the account:
       - a value worked out inside the lookup from the row around it too, `map(p | $p.x * $r.y)`: multiply outside it;
       - a lookup whose filter holds another by the same row: make the inner one a column first;
@@ -270,7 +280,6 @@ how the spike got past it. Evidence is in this folder's README and scripts. Fixe
     - *Left on Databricks, refused as before:* an object inside an object inside an object ("Unsupported correlated
       subquery"), and a computed property that multiplies by a looked-up value (37's list, which Databricks allows no
       subquery in).
-    - *Two rows whose values are both empty* give an empty value on Snowflake, where DuckDB refuses them.
 36. **On SQLite a value looked up that matches two rows is the first of them.** SQLite answers a subquery of many rows
     with its first. DuckDB, H2, Snowflake, Databricks and BigQuery refuse it (`LookedUpValuesTest.twoRowsAreRefused`).
 

@@ -57,15 +57,27 @@ final class RowLookupsAsAggregates extends SqlRewriter {
             several = SqlExpr.Call.of(SqlFn.OR, several, aboveOne(aggregate(SqlAgg.Fn.COUNT,
                     List.of(SqlExpr.Call.of(SqlFn.IS_NULL, value)), true)));
         }
-        SqlExpr first = aggregate(ordered(t.type()) ? SqlAgg.Fn.MAX : SqlAgg.Fn.ANY_VALUE, List.of(value), false);
         if (onlyAsked) {
-            return over(s, either(several, raise(count), first), t.type());
+            return over(s, either(several, raise(count), kept(value)), t.type());
         }
         // inside a struct, for the one value may be empty too
-        SqlExpr held = new SqlExpr.StructLit(List.of(new SqlExpr.StructLit.Field(VALUE, first, t.type())));
+        SqlExpr held = new SqlExpr.StructLit(List.of(new SqlExpr.StructLit.Field(VALUE, any(value), t.type())));
         SqlType struct = new SqlType.Struct(List.of(new SqlType.Struct.Field(VALUE, t.type())));
+        // how many rows there are is not asked again: the lookups inside this one would double at each level
+        SqlExpr notAsked = new SqlExpr.Cast(new SqlExpr.NullLit(), SqlType.Scalar.BIGINT, SqlExpr.Reason.RAISE);
         return new SqlExpr.StructGet(SqlExpr.Call.of(SqlFn.COALESCE, over(s, either(several, new SqlExpr.NullLit(), held),
-                struct), raise(over(s, count, SqlType.Scalar.BIGINT))), VALUE);
+                struct), raise(notAsked)), VALUE);
+    }
+
+    /** The one row's {@code value}. Snowflake takes a key's rows for none where any aggregate of theirs is empty, so a value
+     *  that may be empty is held in a list of its own, which is not. */
+    private static SqlExpr kept(SqlExpr value) {
+        return value.type() instanceof TypeFact.Typed v && !v.nullable() ? any(value)
+                : SqlExpr.Call.of(SqlFn.LIST_AT, any(new SqlExpr.ArrayLit(List.of(value))), new SqlExpr.IntLit(1));
+    }
+
+    private static SqlExpr any(SqlExpr value) {
+        return aggregate(SqlAgg.Fn.ANY_VALUE, List.of(value), false);
     }
 
     /** {@code e}, an aggregate of the rows {@code s} keeps. */
@@ -108,10 +120,5 @@ final class RowLookupsAsAggregates extends SqlRewriter {
         SqlExpr value = s.projections().getFirst().expr();
         return !(value instanceof SqlExpr.Star) && !(value instanceof SqlExpr.StarExcept)
                 && !SelectMerge.levelled(value) && !OuterReads.in(value, s.from());
-    }
-
-    /** Whether the type has a MAX. An ANY_VALUE may be the empty one of two values, and Snowflake then forgets their count. */
-    private static boolean ordered(SqlType type) {
-        return type instanceof SqlType.Scalar s && s != SqlType.Scalar.JSON || type instanceof SqlType.Decimal;
     }
 }

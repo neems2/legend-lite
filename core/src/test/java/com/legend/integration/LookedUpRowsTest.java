@@ -11,12 +11,16 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * A table's row found by a key of another's: for a column, as an object inside an object, and for a computed property. It
  * makes tables, so of the warehouses Snowflake alone runs it, in a schema of its own.
  */
 class LookedUpRowsTest extends AbstractDatabaseTest {
+
+    /** The join a person's primary address is found by. */
+    private String primary = "Person_PrimaryAddress";
 
     @BeforeEach
     void setUp() {
@@ -35,7 +39,8 @@ class LookedUpRowsTest extends AbstractDatabaseTest {
     @Override
     protected String getCompletePureModelWithRuntime() {
         return super.getCompletePureModelWithRuntime().replaceFirst("age: Integer\\[1];",
-                "$0 city() { \\$this.primaryAddress.city->toOne() }: String[1];");
+                "$0 city() { \\$this.primaryAddress.city->toOne() }: String[1];")
+                .replace("[store::PersonDatabase]@Person_PrimaryAddress", "[store::PersonDatabase]@" + primary);
     }
 
     private List<Object> firstCells(String query) {
@@ -57,6 +62,13 @@ class LookedUpRowsTest extends AbstractDatabaseTest {
                 "{\"firstName\":\"Jane\",\"primaryAddress\":{\"city\":\"Chicago\"}}",
                 "{\"firstName\":\"Bob\",\"primaryAddress\":{\"city\":\"Detroit\"}}"),
                 firstCells("|model::Person.all()->graphFetch(" + tree + ")->serialize(" + tree + ")"));
+    }
+
+    @Test
+    void twoRowsForOneObjectAreRefused() {
+        primary = "Person_Address";   // John has two addresses
+        String tree = "#{model::Person{firstName, primaryAddress{city}}}#";
+        assertThrows(RuntimeException.class, () -> firstCells("|model::Person.all()->graphFetch(" + tree + ")->serialize(" + tree + ")"));
     }
 
     @Test

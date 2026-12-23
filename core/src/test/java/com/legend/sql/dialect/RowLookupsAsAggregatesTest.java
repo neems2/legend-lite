@@ -56,7 +56,15 @@ class RowLookupsAsAggregatesTest {
             assertEquals(1, counted(DatabaseType.Databricks, query), query);
         }
         String sql = planned(DatabaseType.Snowflake, ROWS + "->extend(~v: r|" + price + ")");
-        assertTrue(sql.contains("ELSE MAX(\"_tds1\".\"x\") END"), sql);
+        assertTrue(sql.contains("ELSE ANY_VALUE(\"_tds1\".\"x\") END"), sql);
+    }
+
+    /** Snowflake takes a key's rows for none where an aggregate of theirs is empty. */
+    @Test
+    void onSnowflakeAValueThatMayBeEmptyIsInAListOfItsOwn() {
+        String sql = planned(DatabaseType.Snowflake, ROWS + "->extend(~v: r|" + lookup("$p.k == $r.id", "x").replace("x:Float[1]",
+                "x:Float[0..1]").replace("0.1, a", "null, a") + ")");
+        assertTrue(sql.contains("ELSE CAST(GET(ANY_VALUE(ARRAY_CONSTRUCT(\"_tds1\".\"x\")), 1 - 1) AS DOUBLE) END"), sql);
     }
 
     /** Databricks raises for a key no row has where the subquery raises, so it raises outside. */
@@ -64,7 +72,7 @@ class RowLookupsAsAggregatesTest {
     void onDatabricksWhatRaisesStandsOutsideTheSubquery() {
         String sql = planned(DatabaseType.Databricks, ROWS + "->extend(~v: r|" + lookup("$p.k == $r.id", "x") + ")")
                 .replaceAll("\\s+", " ");
-        assertTrue(sql.matches(".*\\(coalesce\\(\\(SELECT CASE WHEN COUNT\\(\\*\\) > 1L THEN NULL ELSE named_struct\\('value', MAX\\(.*"
+        assertTrue(sql.matches(".*\\(coalesce\\(\\(SELECT CASE WHEN COUNT\\(\\*\\) > 1L THEN NULL ELSE named_struct\\('value', ANY_VALUE\\(.*"
                 + " AS `t0`\\), raise_error\\([^`]*\\).`value` AS `v` FROM .*"), sql);
     }
 

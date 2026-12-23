@@ -84,21 +84,28 @@ class LookedUpValuesTest extends AbstractDatabaseTest {
 
     @Test
     void eachRowFindsTheValueOfItsOwnKey() {
-        // the last id is no key
-        String ids = IntStream.rangeClosed(0, VALUES.size()).mapToObj(String::valueOf).collect(Collectors.joining("\n"));
+        // beside the values' own keys, one whose value may be empty and is, and an id that is no key
+        String mayBeEmpty = TABLE.replace("x:Float[1]", "x:Float[0..1]").replace("}#", "\n" + VALUES.size() + ", null}#");
+        String ids = IntStream.rangeClosed(0, VALUES.size() + 1).mapToObj(String::valueOf).collect(Collectors.joining("\n"));
         List<Object> found = new ArrayList<>(VALUES);
-        found.add(null);
-        assertEquals(found, beside("|#TDS{id:Integer[1]\n" + ids + "}#->extend(~v: r|" + lookup("$q.k == $r.id") + ")"));
+        found.addAll(Arrays.asList(null, null));
+        for (String table : List.of(TABLE, mayBeEmpty)) {
+            assertEquals(found, beside("|#TDS{id:Integer[1]\n" + ids + "}#->extend(~v: r|" + lookup(table, "$q.k == $r.id", "x") + ")"));
+        }
     }
 
     @Test
     void aValueOfAnyKindIsFoundByKey() {
-        String kinds = "#TDS{k:Integer[1], n:Integer[1], d:Decimal[1], s:String[1], b:Boolean[1], day:StrictDate[1]\n"
-                + "1, 5, 1.5, a, true, 2026-01-01\n2, 6, 2.5, b, false, 2026-01-02}#";
-        for (String kind : List.of("n", "d", "s", "b", "day")) {
-            List<Object> found = beside("|#TDS{id:Integer[1]\n1\n2}#->extend(~v: r|" + lookup(kinds, "$q.k == $r.id", kind) + ")");
-            assertEquals(List.of(one("|" + kinds + "->filter(q|$q.k == 1)->select(~" + kind + ")"),
-                    one("|" + kinds + "->filter(q|$q.k == 2)->select(~" + kind + ")")), found, kind);
+        String kinds = "#TDS{k:Integer[1], n:Integer[1], d:Decimal[1], s:String[1], b:Boolean[1], day:StrictDate[1], at:DateTime[1]\n"
+                + "1, 5, 1.5, a, true, 2026-01-01, 2026-01-01T10:20:30.123456\n"
+                + "2, 6, 2.5, b, false, 2026-01-02, 2026-01-02T10:20:30.123456}#";
+        String mayBeEmpty = kinds.replace("[1]", "[0..1]").replace("k:Integer[0..1]", "k:Integer[1]").replace("}#", "\n3, null, null, null, null, null, null}#");
+        for (String kind : List.of("n", "d", "s", "b", "day", "at")) {
+            List<Object> found = Arrays.asList(one("|" + kinds + "->filter(q|$q.k == 1)->select(~" + kind + ")"),
+                    one("|" + kinds + "->filter(q|$q.k == 2)->select(~" + kind + ")"), null);
+            for (String table : List.of(kinds, mayBeEmpty)) {
+                assertEquals(found, beside("|#TDS{id:Integer[1]\n1\n2\n3}#->extend(~v: r|" + lookup(table, "$q.k == $r.id", kind) + ")"), kind);
+            }
         }
     }
 
@@ -128,7 +135,10 @@ class LookedUpValuesTest extends AbstractDatabaseTest {
     void twoRowsAreRefused() {
         assertThrows(RuntimeException.class, () -> one("|#TDS{id\n1}#->extend(~v: r|" + lookup("$q.k < 2") + ")->select(~v)"),
                 "two rows for one value");
-        assertThrows(RuntimeException.class, () -> beside("|#TDS{id:Integer[1]\n1\n2}#->extend(~v: r|"
-                + lookup(DOUBLED, "$q.k == $r.id", "x") + ")"), "two rows for one of the keys");
+        for (String two : List.of("1.5\n2, 2.5", "1.5\n2, 1.5", "1.5\n2, null", "null\n2, 1.5", "null\n2, null")) {
+            String table = "#TDS{k:Integer[1], x:Float[0..1]\n1, 0.5\n2, " + two + "}#";
+            assertThrows(RuntimeException.class, () -> beside("|#TDS{id:Integer[1]\n1\n2}#->extend(~v: r|"
+                    + lookup(table, "$q.k == $r.id", "x") + ")"), "two rows for one of the keys: " + two);
+        }
     }
 }
