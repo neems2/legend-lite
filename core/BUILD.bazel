@@ -1162,6 +1162,18 @@ _CORE_LANES = {
             "itsValuesFromMinusSevenToSeven",
             "ofANaNItIsANaN",
         ]
+    ] + [
+        "--select-method=com.legend.integration.OuterRowReadsTest#" + m
+        for m in [
+            "aGroupsSumAndCountAreReadInsideALookup",
+            "aLookupInAGroupReadsTheGroupsRow",
+            "aRankIsReadInsideALookup",
+            "aSumOfTheRowAroundItAloneIsRefusedByName",
+        ] + ([
+            # Databricks and Snowflake take no sum over a subquery's rows and the row around it
+            "aSumOverAWholeTableReadsTheRowAroundIt",
+            "aSumReadsTheRowAroundIt",
+        ] if cloud == "bigquery" else [])
     ] + (["--select-class=com.legend.integration.LookedUpRowsTest"] if cloud == "snowflake" else []),
     tags = [
         # an account's, as pct/BUILD.bazel's cloud lanes, which say why

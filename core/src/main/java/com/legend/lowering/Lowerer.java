@@ -67,6 +67,7 @@ import com.legend.error.LegendCompileException;
 import com.legend.error.ModelException;
 import com.legend.error.NotImplementedException;
 import com.legend.sql.Conditions;
+import com.legend.sql.OuterReads;
 import com.legend.sql.OutputCol;
 import com.legend.sql.SqlAgg;
 import com.legend.sql.SqlExpr;
@@ -1471,8 +1472,8 @@ public final class Lowerer {
                 // NOT this scope's variable: the UnfoldableRef SIGNAL
                 // lets scopedResolver continue outward (a hard throw
                 // severed the whole enclosing chain behind lateral).
-                throw new UnfoldableRef(
-                        name == null ? "<whole variable>" : name);
+                throw UnfoldableRef.ofAnother(
+                        name == null ? "<whole variable>" : name, false);
             }
             return r;
         });
@@ -1773,14 +1774,14 @@ public final class Lowerer {
         java.util.Map<TypedAggCol, CalendarAgg.Ctx> calCtx =
                 new java.util.IdentityHashMap<>();
         SqlSelect base = CalendarAgg.joinCalendars(base0, g.aggs(), calCtx,
-                spec -> scalar(spec, (v, name) -> resolveOrThrow(base0, name)),
+                (a, spec) -> scalar(spec, rowOf(base0, a.map())),
                 () -> aliasCounter++);
         List<OutputCol> contract = outputsOf(g.info());
         List<SqlExpr> keys = new ArrayList<>(g.keys().size());
         List<SqlSelect.Projection> ps = new ArrayList<>();
         for (TypedGroupBy.GroupKey k : g.keys()) {
             SqlExpr e = k.fn().isPresent()
-                    ? scalar(LambdaBinding.last(k.fn().get()), (v, name) -> resolveOrThrow(base, name))
+                    ? scalar(LambdaBinding.last(k.fn().get()), rowOf(base, k.fn().get()))
                     : resolveOrThrow(base, k.column());
             // an enum-DECODE key groups on its RAW source (C1.4, engine
             // parity); the projection keeps the decoded name
@@ -2090,6 +2091,7 @@ public final class Lowerer {
             if (Windows.holdsEma(av)) {
                 throw Windows.unordered();
             }
+            refuseOfOuterRowsAlone(av, OuterReads.aliases(base.from()), a.name());
             // §3b: the obligation sees through wrapping Calls
             if (Fold.orderUnionAggregateExpr(base, av)
                     instanceof Fold.OrderedAggExpr oa) {
@@ -2100,6 +2102,19 @@ public final class Lowerer {
                     Fold.named(contract, a.name())));
         }
         return new AggCols(base, ps);
+    }
+
+    /** An aggregate that reads a row around its group and none of its own rows is that row's select's in SQL, taken over
+     *  its table. */
+    private static void refuseOfOuterRowsAlone(SqlExpr e, java.util.Set<String> own, String column) {
+        if (e instanceof SqlAgg.Reducer) {
+            java.util.Set<String> read = OuterReads.of(e);
+            if (!read.isEmpty() && java.util.Collections.disjoint(read, own)) {
+                throw new com.legend.error.NotImplementedException("the aggregate '" + column + "' is over the outer row's"
+                        + " value alone: take it outside the group, times the group's count() where it is a sum");
+            }
+        }
+        e.children().forEach(c -> refuseOfOuterRowsAlone(c, own, column));
     }
 
     /**
@@ -2193,7 +2208,7 @@ public final class Lowerer {
         List<SqlSelect.SortKey> aggOrder = new ArrayList<>(a.order().size());
         for (TypedAggCol.AggOrder o : a.order()) {
             aggOrder.add(new SqlSelect.SortKey(
-                    scalar(LambdaBinding.last(o.key()), (v, name) -> resolveOrThrow(base, name)),
+                    scalar(LambdaBinding.last(o.key()), rowOf(base, o.key())),
                     o.ascending(), Sorts.nullsOf(new TypedSort.TypedSortKey("", o.ascending(),
                             o.nullOrder()), false), null));
         }
@@ -2245,8 +2260,8 @@ public final class Lowerer {
                         "descending percentile over a rowMapper body"
                         + " has no lowering");
             }
-            SqlExpr first = scalar(rm.args().get(0), (v, name) -> resolveOrThrow(base, name));
-            SqlExpr second = scalar(rm.args().get(1), (v, name) -> resolveOrThrow(base, name));
+            SqlExpr first = scalar(rm.args().get(0), rowOf(base, a.map()));
+            SqlExpr second = scalar(rm.args().get(1), rowOf(base, a.map()));
             if (fn == SqlAgg.Fn.WAVG) {
                 // Weighted average: SUM(v*w)/SUM(w) — no single SQL reducer.
                 return SqlExpr.Call.of(SqlFn.DIVIDE,
@@ -2289,13 +2304,12 @@ public final class Lowerer {
         if (calendar != null
                 && CalendarAgg.calendarCallOf(mapBody)
                         instanceof TypedNativeCall calCall) {
-            SqlExpr calVal = scalar(calCall.args().get(3),
-                    (v, name) -> resolveOrThrow(base, name));
+            SqlExpr calVal = scalar(calCall.args().get(3), rowOf(base, a.map()));
             return new SqlAgg.Reducer(fn,
                     List.of(CalendarAgg.caseValue(calCall, calendar, calVal)),
                     false, java.util.List.of());
         }
-        SqlExpr value = scalar(mapBody, (v, name) -> resolveOrThrow(base, name));
+        SqlExpr value = scalar(mapBody, rowOf(base, a.map()));
         if (valueCast != null) {
             value = CastPolicy.castByPolicy(value,
                     valueCast.source().info().type(), valueCast.target(), valueCast.wire());
@@ -2408,7 +2422,7 @@ public final class Lowerer {
     private SqlSelect computedColumns(SqlSelect base, List<TypedFuncCol> columns,
                                       ExprType info,
                                       boolean keepExisting) {
-        String[] miss = new String[2];
+        Miss[] miss = new Miss[1];
         SqlSelect a1 = tryComputedColumns(base, columns, info, keepExisting,
                 miss);
         SqlSelect a2 = a1 != null ? a1 : tryComputedColumns(isolate(base),
@@ -2416,18 +2430,27 @@ public final class Lowerer {
         if (a2 != null) {
             return a2;
         }
+        Miss m = miss[0];
+        if (m != null && m.read.enclosing() && !enclosing.isEmpty()) {
+            // the enclosing boundary's to cure, as a predicate's is (predicateOrThrow)
+            throw UnfoldableRef.ofAnother(m.read.column(), true);
+        }
         throw new IsolationWall("extend/project columns "
                 + columns.stream().map(TypedFuncCol::name).toList()
                 + " reference names unresolvable even after isolation"
-                + (miss[0] == null ? "" : " [col='" + miss[0] + "' ref='" + miss[1] + "']")
+                + (m == null ? "" : " [col='" + m.column + "' ref='" + m.read.column() + "']")
                 + " over " + base.projections().stream().map(SqlSelect.Projection::alias).toList());
+    }
+
+    /** A computed column, and the read of it that would not fold. */
+    private record Miss(String column, Resolution.Unfoldable read) {
     }
 
     /** One pass; null when any column's refs would not fold against {@code base}. */
     private @com.legend.base.Nullable SqlSelect tryComputedColumns(SqlSelect base, List<TypedFuncCol> columns,
                                          ExprType info,
                                          boolean keepExisting,
-                                         String[] miss) {
+                                         Miss[] miss) {
         // E2 (JAVA_EVICTION_PLAN): a TO-MANY scalar funcCol EXPLODES ROWS
         // IN SQL — the engine's scalar-stream rule (one row per element,
         // row-major; an EMPTY stream keeps one parent row with a NULL
@@ -2515,8 +2538,7 @@ public final class Lowerer {
                             Fold.named(byContract, contract, c.name())));
                 }
                 case Resolution.Unfoldable u -> {
-                    miss[0] = c.name();
-                    miss[1] = u.column();   // the caller reports the miss
+                    miss[0] = new Miss(c.name(), u);   // the caller reports the miss
                     return null;
                 }
             }
@@ -2678,7 +2700,7 @@ public final class Lowerer {
             // IQ island, 2026-10-15 (the corpus lane): a miss of an ENCLOSING row's read (its column computed over its
             // row set, a window's, which no scope may write in place) is the enclosing boundary's to cure: it isolates
             // its select, the column becomes a plain one, and the correlated read resolves
-            case Resolution.Unfoldable u when u.enclosing() -> throw new UnfoldableRef(u.column(), true);
+            case Resolution.Unfoldable u when u.enclosing() -> throw UnfoldableRef.ofAnother(u.column(), true);
             case Resolution.Unfoldable u -> throw new IsolationWall(
                     op + " predicate references column '" + u.column()
                             + "', unresolvable even after isolation [param="
@@ -2699,7 +2721,7 @@ public final class Lowerer {
                 ? scopedResolver(select, ownVar)
                 : (v, name) -> {
                     if (v != null && !v.equals(ownVar)) {
-                        throw new UnfoldableRef(name == null ? "<whole variable>" : name);
+                        throw UnfoldableRef.ofAnother(name == null ? "<whole variable>" : name, false);
                     }
                     return projectionExprOrThrow(select, name);
                 };
@@ -2721,7 +2743,7 @@ public final class Lowerer {
                 // beside the own row's window column $r1.rn) was resolved against this select by name -- the inner
                 // window in the outer row's place, ROW_NUMBER() <= ROW_NUMBER(), every row counted. A miss: the
                 // caller isolates and resolves it as the enclosing row's
-                throw new UnfoldableRef(name == null ? "<whole variable>" : name);
+                throw UnfoldableRef.ofAnother(name == null ? "<whole variable>" : name, false);
             }
             SqlExpr resolved = projectionExprOrThrow(select, name);
             if (resolved instanceof SqlExpr.WindowCall) {
@@ -2734,7 +2756,9 @@ public final class Lowerer {
         };
     }
 
-    /** A post-aggregation ref: the projection's expression, computed or not. */
+    /** A post-aggregation ref: the projection's expression, computed or not. One computed over the select's rows is
+     *  not written into a subquery, where it may be taken over the subquery's (a COUNT(*) is, and on H2 a SUM): the
+     *  select is isolated, and the subquery reads its column. */
     private SqlExpr projectionExprOrThrow(SqlSelect select, @com.legend.base.Nullable String column) {
         if (column == null) {
             // a bare-variable read has no projection to substitute
@@ -2742,6 +2766,9 @@ public final class Lowerer {
         }
         for (SqlSelect.Projection p : select.projections()) {
             if (column.equals(p.outputName())) {
+                if (correlatedReads > 0 && (SqlAgg.aggregatesSelect(p.expr()) || Fold.containsWindow(p.expr()))) {
+                    throw new UnfoldableRef(column);
+                }
                 return p.expr();
             }
         }
@@ -2831,11 +2858,8 @@ public final class Lowerer {
                 // row's rn, and at the root threw "no row scope")
                 throw new UnfoldableRef(name == null ? "<whole variable>" : name);
             }
-            for (var outer : outers) {
-                if (attempt(() -> correlated(() -> outer.resolve(var, name)))
-                        instanceof Resolution.Resolved found) {
-                    return found.expr();
-                }
+            if (ofAnEnclosingRow(outers, var, name) instanceof SqlExpr found) {
+                return found;
             }
             // audit 23 C-c: NO own-select last resort for non-own vars —
             // the silent self-correlation resolved an outer row's read
@@ -2847,8 +2871,32 @@ public final class Lowerer {
             // let name = 'ok'; ...filter(f|$f.legalName == $name) -- escaped
             // predicateOrThrow as the signal, past the plan's IllegalState
             // fallback that binds it as a parameter)
-            throw new UnfoldableRef(name == null ? "<whole variable>" : name, !outers.isEmpty());
+            throw UnfoldableRef.ofAnother(name == null ? "<whole variable>" : name, !outers.isEmpty());
         };
+    }
+
+    /** {@code name} of the enclosing row {@code var}, in {@code outers} from the nearest out; null where none is that
+     *  row's. The scope that owns the row ends the search: where it cannot give the column in place, its boundary
+     *  isolates its select, and no row further out has it. */
+    private @com.legend.base.Nullable SqlExpr ofAnEnclosingRow(List<ColumnResolver> outers,
+            @com.legend.base.Nullable String var, @com.legend.base.Nullable String name) {
+        for (ColumnResolver outer : outers) {
+            switch (attempt(() -> correlated(() -> outer.resolve(var, name)))) {
+                case Resolution.Resolved found -> {
+                    return found.expr();
+                }
+                case Resolution.Unfoldable u when u.own() -> throw UnfoldableRef.ofAnother(u.column(), true);
+                case Resolution.Unfoldable u -> {
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The scope of {@code of}, a lambda over a row of {@code base} that is no fold's: a miss is its caller's to cure. A
+     *  window's lambda has its row last, after the partition and the window. */
+    ColumnResolver rowOf(SqlSelect base, TypedLambda of) {
+        return scopedResolver(base, of.parameters().isEmpty() ? null : of.parameters().getLast(), Fold.Budget.unbounded());
     }
 
     /**
@@ -2885,6 +2933,9 @@ public final class Lowerer {
             try {
                 return build.apply(isolate(base));
             } catch (UnfoldableRef second) {
+                if (second.enclosing() && !enclosing.isEmpty()) {
+                    throw second;
+                }
                 throw new IsolationWall(op + " reference '"
                         + second.getMessage() + "' cannot be resolved even after"
                         + " isolation");
@@ -3587,11 +3638,8 @@ public final class Lowerer {
             if (var != null && !var.equals(leftVar) && !var.equals(rightVar)) {
                 // neither side's row: an ENCLOSING row (a correlated
                 // subquery's join) — never a same-named column of a side
-                for (var outer : outers) {
-                    if (attempt(() -> correlated(() -> outer.resolve(var, prop)))
-                            instanceof Resolution.Resolved found) {
-                        return found.expr();
-                    }
+                if (ofAnEnclosingRow(outers, var, prop) instanceof SqlExpr found) {
+                    return found;
                 }
                 throw new IsolationWall("join condition reads '$" + var
                         + "', neither of its sides nor an enclosing row");
@@ -3639,7 +3687,7 @@ public final class Lowerer {
             List<OutputCol> contract = outputsOf(w.info());
             List<SqlSelect.Projection> ps = new ArrayList<>(starProjections(b));
             for (TypedFuncCol c : w.columns()) {
-                SqlExpr e = windowScalar(LambdaBinding.last(c.fn()), b, over);
+                SqlExpr e = windowScalar(LambdaBinding.last(c.fn()), b, over, rowOf(b, c.fn()));
                 ps.add(new SqlSelect.Projection(e, c.name(),
                         Fold.named(contract, c.name())));
             }
@@ -3753,7 +3801,7 @@ public final class Lowerer {
      * ({@code $p->lag($r).SALARY}); anything else lowers as an ordinary scalar
      * whose window-native subterms recurse through this method.
      */
-    private SqlExpr windowScalar(TypedSpec body, SqlSelect base, Over over) {
+    private SqlExpr windowScalar(TypedSpec body, SqlSelect base, Over over, ColumnResolver row) {
         switch (body) {
             case TypedPropertyAccess p when p.source() instanceof TypedNativeCall call
                     && Windows.lookup(call.callee()) != null -> {
@@ -3835,7 +3883,7 @@ public final class Lowerer {
             }
             case TypedNativeCall call -> {
                 List<SqlExpr> args = call.args().stream()
-                        .map(a -> windowScalar(a, base, over)).toList();
+                        .map(a -> windowScalar(a, base, over, row)).toList();
                 return written(call, args);
             }
             // The EMPTY collection is no run: none, the scalar rule's NULL (2026-10-26: an if's |[] arm in a window
@@ -3848,30 +3896,30 @@ public final class Lowerer {
             // its elements stay on the WINDOW channel; the arithmetic rule
             // folds the literal run to the operator chain.
             case TypedCollection c -> {
-                return listLiteral(c, e -> windowScalar(e, base, over));
+                return listLiteral(c, e -> windowScalar(e, base, over, row));
             }
             // Thunk lambdas (if branches) stay on the WINDOW channel — their
             // bodies may hold lag/lead property accesses that plain scalar
             // lowering cannot place.
             case TypedLambda l when l.parameters().isEmpty() -> {
-                return new SqlExpr.Lambda(l.parameters(), windowScalar(LambdaBinding.last(l), base, over));
+                return new SqlExpr.Lambda(l.parameters(), windowScalar(LambdaBinding.last(l), base, over, row));
             }
             // Casts keep the channel too (window bodies end in ->cast(@Date)).
             case TypedCast c -> {
-                return cast(c, windowScalar(c.source(), base, over));
+                return cast(c, windowScalar(c.source(), base, over, row));
             }
             // if(cond, |then, |else) in a window body: CASE WHEN whose arms
             // stay on the window channel (lead/lag accesses inside branches).
             case TypedIf i -> {
                 return LeanRules.ofCase(new SqlExpr.Case(
                         List.of(new SqlExpr.Case.When(
-                                asCondition(i.condition(), () -> windowScalar(i.condition(), base, over)),
-                                windowScalar(PureSql.thunkBody(i.thenBranch()), base, over))),
-                        i.elseBranch().map(e -> windowScalar(PureSql.thunkBody(e), base, over))
+                                asCondition(i.condition(), () -> windowScalar(i.condition(), base, over, row)),
+                                windowScalar(PureSql.thunkBody(i.thenBranch()), base, over, row))),
+                        i.elseBranch().map(e -> windowScalar(PureSql.thunkBody(e), base, over, row))
                                 .orElse(new SqlExpr.NullLit()), SqlExpr.Reason.USER));
             }
             default -> {
-                return scalar(body, (v, name) -> resolveOrThrow(base, name));
+                return scalar(body, row);
             }
         }
     }
@@ -5510,7 +5558,7 @@ public final class Lowerer {
         return (v, name) -> {
             SqlExpr r = columns.resolve(v, name);
             if (r == null) {
-                throw new UnfoldableRef(name == null ? "<whole variable>" : name);
+                throw UnfoldableRef.ofAnother(name == null ? "<whole variable>" : name, false);
             }
             return r;
         };

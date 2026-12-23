@@ -171,7 +171,7 @@ final class Sorts {
         // column): behind the subselect it is a plain output column.
         SqlSelect fin1 = base;
         if (Resolution.attempt(() -> lw.scalar(LambdaBinding.last(sb.key()),
-                (v, name) -> lw.resolveOrThrow(fin1, name)))
+                lw.rowOf(fin1, sb.key())))
                 instanceof Resolution.Resolved r) {
             // TDS/collection sortBy = the engine-drop-in surface: NO null
             // placement (backend default), per the corpus expected values
@@ -180,7 +180,7 @@ final class Sorts {
         }
         SqlSelect iso = lw.isolate(base);
         SqlExpr key = lw.scalar(LambdaBinding.last(sb.key()),
-                (v, name) -> lw.resolveOrThrow(iso, name));
+                lw.rowOf(iso, sb.key()));
         return iso.withOrderBy(List.of(
                 new SqlSelect.SortKey(key, sb.ascending(), null, null)));
     }

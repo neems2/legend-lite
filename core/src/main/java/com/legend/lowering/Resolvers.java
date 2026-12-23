@@ -37,8 +37,9 @@ final class Resolvers {
     sealed interface Resolution {
         record Resolved(SqlExpr expr) implements Resolution { }
 
-        /** {@code enclosing}: the miss is an enclosing row's read, the enclosing boundary's to cure. */
-        record Unfoldable(String column, boolean enclosing) implements Resolution { }
+        /** {@code own}: the scope asked owns the variable, so that no other scope has it. {@code enclosing}: the miss is
+         *  an enclosing row's read, the enclosing boundary's to cure. */
+        record Unfoldable(String column, boolean own, boolean enclosing) implements Resolution { }
 
         /** The EXPRESSION-LEVEL {@link UnfoldableRef} catch site: run
          * the attempt, name the outcome. */
@@ -47,7 +48,7 @@ final class Resolvers {
                 return new Resolved(attemptFn.get());
             } catch (UnfoldableRef e) {
                 return new Unfoldable(Objects.requireNonNull(
-                        e.getMessage(), "UnfoldableRef column"), e.enclosing());
+                        e.getMessage(), "UnfoldableRef column"), e.own(), e.enclosing());
             }
         }
     }
@@ -59,17 +60,30 @@ final class Resolvers {
      * (docs/DESIGN_DEBT.md).
      */
     static final class UnfoldableRef extends RuntimeException {
+        private final boolean own;
+
         /** An enclosing row's read missed (2026-10-16, the landing's review: told apart by the signal itself, where
          *  a count of misses also counted the ones a nested attempt had cured). */
         private final boolean enclosing;
 
+        /** {@code column} of the scope's own row, which it cannot give in place. */
         UnfoldableRef(String column) {
-            this(column, false);
+            this(column, true, false);
         }
 
-        UnfoldableRef(String column, boolean enclosing) {
+        private UnfoldableRef(String column, boolean own, boolean enclosing) {
             super(column);
+            this.own = own;
             this.enclosing = enclosing;
+        }
+
+        /** {@code column} of a row around the scope's, the {@code enclosing} boundary's to cure where there is one. */
+        static UnfoldableRef ofAnother(String column, boolean enclosing) {
+            return new UnfoldableRef(column, false, enclosing);
+        }
+
+        boolean own() {
+            return own;
         }
 
         boolean enclosing() {
