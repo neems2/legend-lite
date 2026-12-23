@@ -7,6 +7,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -15,7 +17,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-/** A Float one query reads for another is the Float it read, to its last digit. It makes no table, so the warehouses run it too. */
+/**
+ * A value one query reads for another: a Float to its last digit, and for each row the value of its own key. It makes no
+ * table, so the warehouses run it too.
+ */
 class LookedUpValuesTest extends AbstractDatabaseTest {
 
     /** Seventeen digits, a third, a large, a small and a negative one, and the ends of a double's range. */
@@ -24,6 +29,8 @@ class LookedUpValuesTest extends AbstractDatabaseTest {
 
     private static final String TABLE = "#TDS{k:Integer[1], x:Float[1]\n" + IntStream.range(0, VALUES.size())
             .mapToObj(k -> k + ", " + VALUES.get(k)).collect(Collectors.joining("\n")) + "}#";
+
+    private static final String DOUBLED = "#TDS{k:Integer[1], x:Float[1]\n1, 0.5\n2, 1.5\n2, 2.5}#";
 
     @BeforeEach
     void setUp() {
@@ -38,7 +45,11 @@ class LookedUpValuesTest extends AbstractDatabaseTest {
     }
 
     private static String lookup(String rows) {
-        return TABLE + "->filter(q|" + rows + ")->map(q|$q.x)->toOne()";
+        return lookup(TABLE, rows, "x");
+    }
+
+    private static String lookup(String table, String rows, String column) {
+        return table + "->filter(q|" + rows + ")->map(q|$q." + column + ")->toOne()";
     }
 
     /** The one value of the one row that {@code query} answers. */
@@ -46,6 +57,11 @@ class LookedUpValuesTest extends AbstractDatabaseTest {
         var rows = executeRelation(query).rows();
         assertEquals(1, rows.size(), query);
         return rows.getFirst().getFirst();
+    }
+
+    /** What {@code query} answers beside each id, in the order of the ids. */
+    private List<Object> beside(String query) {
+        return executeRelation(query + "->sort(ascending(~id))").rows().stream().map(r -> r.get(1)).toList();
     }
 
     @Test
@@ -67,13 +83,51 @@ class LookedUpValuesTest extends AbstractDatabaseTest {
     }
 
     @Test
+    void eachRowFindsTheValueOfItsOwnKey() {
+        // the last id is no key
+        String ids = IntStream.rangeClosed(0, VALUES.size()).mapToObj(String::valueOf).collect(Collectors.joining("\n"));
+        List<Object> found = new ArrayList<>(VALUES);
+        found.add(null);
+        assertEquals(found, beside("|#TDS{id:Integer[1]\n" + ids + "}#->extend(~v: r|" + lookup("$q.k == $r.id") + ")"));
+    }
+
+    @Test
+    void aValueOfAnyKindIsFoundByKey() {
+        String kinds = "#TDS{k:Integer[1], n:Integer[1], d:Decimal[1], s:String[1], b:Boolean[1], day:StrictDate[1]\n"
+                + "1, 5, 1.5, a, true, 2026-01-01\n2, 6, 2.5, b, false, 2026-01-02}#";
+        for (String kind : List.of("n", "d", "s", "b", "day")) {
+            List<Object> found = beside("|#TDS{id:Integer[1]\n1\n2}#->extend(~v: r|" + lookup(kinds, "$q.k == $r.id", kind) + ")");
+            assertEquals(List.of(one("|" + kinds + "->filter(q|$q.k == 1)->select(~" + kind + ")"),
+                    one("|" + kinds + "->filter(q|$q.k == 2)->select(~" + kind + ")")), found, kind);
+        }
+    }
+
+    @Test
+    void aFormulaAFilterAndASumReadEachRowsOwnValue() {
+        String prices = "#TDS{k:String[1], from:Integer[1], to:Integer[1], x:Float[1]\nA, 1, 5, 0.5\nA, 5, 9, 2.0\nB, 1, 9, 4.0}#";
+        String trades = "|#TDS{id:Integer[1], k:String[1], day:Integer[1], n:Float[1]\n1, A, 2, 10.0\n2, A, 7, 10.0\n3, B, 7, 10.0}#";
+        String price = lookup(prices, "$q.k == $t.k && ($q.from <= $t.day) && ($q.to > $t.day)", "x");
+        assertEquals(List.of(5.0, 20.0, 40.0), beside(trades + "->extend(~v: t|$t.n * " + price + ")->select(~[id, v])"));
+        assertEquals(List.of("A", "B"), beside(trades + "->filter(t|" + price + " > 1.0)->select(~[id, k])"));
+        assertEquals(List.of(25.0, 40.0), beside(trades + "->groupBy(~[k], ~[v: t|$t.n * " + price + " : y|$y->sum()])->rename(~k, ~id)"));
+    }
+
+    @Test
     void noRowIsNoValue() {
         assertNull(one("|#TDS{id\n1}#->extend(~v: r|" + lookup("$q.k == 99") + ")->select(~v)"));
+    }
+
+    @Test
+    void aKeyThatIsThereTwiceIsNothingToARowOfAnotherKey() {
+        assertEquals(Arrays.asList(0.5, null), beside("|#TDS{id:Integer[1]\n1\n3}#->extend(~v: r|"
+                + lookup(DOUBLED, "$q.k == $r.id", "x") + ")"));
     }
 
     @Test
     void twoRowsAreRefused() {
         assertThrows(RuntimeException.class, () -> one("|#TDS{id\n1}#->extend(~v: r|" + lookup("$q.k < 2") + ")->select(~v)"),
                 "two rows for one value");
+        assertThrows(RuntimeException.class, () -> beside("|#TDS{id:Integer[1]\n1\n2}#->extend(~v: r|"
+                + lookup(DOUBLED, "$q.k == $r.id", "x") + ")"), "two rows for one of the keys");
     }
 }

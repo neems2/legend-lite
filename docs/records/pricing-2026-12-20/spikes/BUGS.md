@@ -2,8 +2,8 @@
 
 The user, 2026-12-21: "We should definitely fix all of these bugs … Let's write down list of bugs so we don't lose
 them". Each is to be fixed in lite as a product change, with its own tests; the spike's workaround is named only to say
-how the spike got past it. Evidence is in this folder's README and scripts. Fixed so far: 6, 10, 12, 16, 17, 25, 32
-and 33, but for what each says is left.
+how the spike got past it. Evidence is in this folder's README and scripts. Fixed so far: 6, 10, 12, 16, 17, 25, 32,
+33 and 35, but for what each says is left.
 
 ## Wrong answers
 
@@ -21,6 +21,24 @@ and 33, but for what each says is left.
    - *Fix:* finish S20 on those lanes, writing a Float literal as a DOUBLE. It may change some tests' printed
      answers, which go to the user first.
    - *Spike's workaround:* the seeds compute their Floats from a column (`$x.g - $x.g`).
+37. **In a graph fetch a computed property takes a missing value for one.** `worth() { $this.amt *
+    $this.rates->filter(r | ..)->toOne().rate }` answers 300.0 for an amount of 300 with no rate, with no error. In a
+    `project` the same property is empty.
+    - *Measured:* DuckDB and Snowflake.
+    - *Why:* in a graph fetch lite writes the two as a list and takes its product, which passes over an empty element.
+    - *Fix:* the plain `*` that `project` writes, since each side is one value.
+38. **`distinct()->toOne()` of looked-up values answers the whole list, with no error.** In a column,
+    `filter(r | ..)->map(r | $r.name)->distinct()->toOne()` answers `[A]` for the text `A`, a `length()` after it is 3,
+    and three different names come back as `[A, B, C]`.
+    - *Measured:* DuckDB. Snowflake refuses the query.
+    - *Why:* `distinct` makes the rows a list, and the `toOne` after it still takes them for rows, which the database
+      would count.
+    - *Fix:* the list's one element, and an error for more, as lite does for any other list.
+39. **On Snowflake a list inside an object is `null` where it has no rows.** `graphFetch(#{Trade{id, rates{rate}}}#)`
+    answers `"rates":null` for a trade with no rates; DuckDB answers `"rates":[]`.
+    - *Why:* the list is a subquery that reads the row around it, and Snowflake gives such a subquery no value at all
+      where no row matches, not the empty list its `ARRAY_AGG` gives elsewhere.
+    - *Fix:* an empty list in its place, as DuckDB's SQL has.
 
 ## Correct programs refused
 
@@ -215,18 +233,29 @@ and 33, but for what each says is left.
       longer now. An option price over three such values takes 0.4 s to compile worked out in steps, before and after.
       Written as one formula, which reads them 634 times, it took 4.3 to 4.5 s and now takes 6.3 to 7.3 s. A `WITH` for
       each does not help (6.5 s): Snowflake writes it back into every read.
-    - *Left:* 34 and 35.
+    - *Left:* 34.
 34. **On Snowflake a list's Float beside rows keeps sixteen digits, and some need seventeen.** `first`, `at`, `average`,
     `sum`, `percentile` and every fold read a list, and Snowflake writes the list into the statement as text too (33).
     - *Measured:* a filter that compares a column with its own value taken from such a list found no row for
       1918.6466666666665 (the SQL by hand, on a sample table). Some three doubles in ten need the seventeenth digit.
     - *Fix:* carry the list's Floats as 33 carries one. It lengthens every such list, so its cost comes first.
-35. **On Snowflake a value looked up by the row's own key is refused on a table.** A column that reads
-    `filter(p | $p.k == $r.k)->map(p | $p.x)->toOne()` stops with "Unsupported subquery type cannot be evaluated". Over
-    rows written in the query it runs, so no test sees it.
-    - *Measured:* the SQL by hand, in the shape lite writes.
-    - *Fix:* an aggregate and a count of its rows, which raises on a second one. Snowflake takes that, and it kept every
-      digit (measured).
+35. **On Snowflake a value looked up by the row's own key was refused.** *Fixed.* A column that reads
+    `filter(p | $p.k == $r.k)->map(p | $p.x)->toOne()` stopped with "Unsupported subquery type cannot be evaluated". So
+    did such a value in a filter, a formula or a group's sum, and in a graph fetch an object inside an object and a
+    computed property that reads one.
+    - *Why:* Snowflake answers a subquery that reads the row around it only where an aggregate makes it one row.
+    - *Fix:* there the subquery is the one row's value as an aggregate, and a count of its rows refuses a second
+      (`RowLookupsAsAggregates`). Of 25 refused queries tried on the account, 19 now answer as DuckDB does, one is
+      refused for its two rows as DuckDB refuses it, and 5 are left. `LookedUpValuesTest` and `LookedUpRowsTest` hold
+      Snowflake to it, in the nightly and by `run-cloud`.
+    - *Cost:* none for what ran before: it changes only what Snowflake refused, and the 230 statements of 33 are the
+      same byte for byte. 15 million rows, each looking up one of 1.5 million keys, take 0.34 s against 0.22 s for the
+      join written by hand, with the same time to compile.
+    - *Left, refused as before,* each with a way round checked on the account:
+      - a value worked out inside the lookup from the row around it too, `map(p | $p.x * $r.y)`: multiply outside it;
+      - a lookup whose filter holds another by the same row: make the inner one a column first;
+      - `limit(1)` or `distinct()` between the filter and `toOne()`: `first()`, or the `distinct()` before the filter.
+    - *Two rows whose values are both empty* give an empty value there, where DuckDB refuses them.
 36. **On SQLite a value looked up that matches two rows is the first of them.** SQLite answers a subquery of many rows
     with its first. DuckDB, H2, Snowflake, Databricks and BigQuery refuse it (`LookedUpValuesTest.twoRowsAreRefused`).
 

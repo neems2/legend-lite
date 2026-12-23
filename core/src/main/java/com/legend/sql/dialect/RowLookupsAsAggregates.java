@@ -1,0 +1,89 @@
+// Copyright 2026 Legend Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+package com.legend.sql.dialect;
+
+import com.legend.sql.OuterReads;
+import com.legend.sql.OutputCol;
+import com.legend.sql.RaiseKind;
+import com.legend.sql.SqlAgg;
+import com.legend.sql.SqlExpr;
+import com.legend.sql.SqlFn;
+import com.legend.sql.SqlQuery;
+import com.legend.sql.SqlRewriter;
+import com.legend.sql.SqlSelect;
+import com.legend.sql.SqlSource;
+import com.legend.sql.SqlType;
+import com.legend.sql.SqlTyping;
+import com.legend.sql.TypeFact;
+
+import java.util.List;
+
+/**
+ * A VALUE LOOKED UP FOR THE ROW AROUND IT, as an aggregate. Snowflake answers a subquery that reads the row around it
+ * only where an aggregate makes it one row ("Unsupported subquery type cannot be evaluated"). So the subquery counts
+ * its rows: it is the one row's value, and a second row raises, as it does in a subquery that reads no row around it.
+ * Snowflake judges the count once the answers have met their rows, so what no row looks up raises nothing.
+ *
+ * <p>Left as they are, and refused as before: a value itself worked out from the row around it, whose aggregate Snowflake
+ * fails on, and rows grouped, sorted or cut.
+ */
+final class RowLookupsAsAggregates extends SqlRewriter {
+
+    private static final String VALUE = "value";
+
+    @Override
+    protected SqlExpr expr(SqlExpr e) {
+        if (!(e instanceof SqlExpr.ScalarSubquery one) || !(one.type() instanceof TypeFact.Typed t)
+                || !(one.subquery() instanceof SqlSelect s) || oneRow(s) || !valueOfEachRow(s) || !OuterReads.in(s)) {
+            return e;
+        }
+        SqlExpr value = s.projections().getFirst().expr();
+        SqlExpr count = aggregate(SqlAgg.Fn.COUNT, s.distinct() ? List.of(value) : List.of(), s.distinct());
+        SqlExpr several = aboveOne(count);
+        if (s.distinct()) {
+            // an empty value is one of the distinct ones, and COUNT passes over it
+            several = SqlExpr.Call.of(SqlFn.OR, several, aboveOne(aggregate(SqlAgg.Fn.COUNT,
+                    List.of(SqlExpr.Call.of(SqlFn.IS_NULL, value)), true)));
+        }
+        SqlExpr raise = SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.SIZE_NOT_MULTIPLICITY,
+                List.of(new SqlExpr.StringLit("[1]"), count)));
+        SqlExpr only = new SqlExpr.Case(List.of(new SqlExpr.Case.When(several, raise)),
+                aggregate(ordered(t.type()) ? SqlAgg.Fn.MAX : SqlAgg.Fn.ANY_VALUE, List.of(value), false),
+                SqlExpr.Reason.RAISE);
+        return new SqlExpr.ScalarSubquery(new SqlSelect(
+                List.of(new SqlSelect.Projection(only, VALUE, new OutputCol(VALUE, t.type(), true))), false, s.from(),
+                s.where(), List.of(), null, null, List.of(), null, null, List.of()));
+    }
+
+    private static SqlExpr aggregate(SqlAgg.Fn fn, List<SqlExpr> args, boolean distinct) {
+        return new SqlAgg.Reducer(fn, args, distinct, List.of());
+    }
+
+    private static SqlExpr aboveOne(SqlExpr count) {
+        return SqlExpr.Call.of(SqlFn.GREATER, count, new SqlExpr.IntLit(1));
+    }
+
+    /** Whether {@code q} is one row whatever it reads: an aggregate, or a value of no rows. */
+    private static boolean oneRow(SqlQuery q) {
+        return SqlTyping.oneRowAggregate(q) || q instanceof SqlSelect s && s.where() == null
+                && (s.from() instanceof SqlSource.Dual
+                        || s.from() instanceof SqlSource.Subselect below && oneRow(below.inner()));
+    }
+
+    /** Whether {@code s} answers a value of each row it keeps, worked out from that row alone. */
+    private static boolean valueOfEachRow(SqlSelect s) {
+        if (s.projections().size() != 1 || !s.groupBy().isEmpty() || s.having() != null || s.qualify() != null
+                || !s.orderBy().isEmpty() || s.limit() != null || s.offset() != null) {
+            return false;
+        }
+        SqlExpr value = s.projections().getFirst().expr();
+        return !(value instanceof SqlExpr.Star) && !(value instanceof SqlExpr.StarExcept)
+                && !SelectMerge.levelled(value) && !OuterReads.in(value, s.from());
+    }
+
+    /** Whether the type has a MAX. An ANY_VALUE may be the empty one of two values, and Snowflake then forgets their count. */
+    private static boolean ordered(SqlType type) {
+        return type instanceof SqlType.Scalar s && s != SqlType.Scalar.JSON || type instanceof SqlType.Decimal;
+    }
+}

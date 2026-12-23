@@ -22,6 +22,11 @@ public final class OuterReads {
         return query(q, Set.of());
     }
 
+    /** Whether {@code e}, a term of a select over {@code from}, reads a row around that select. */
+    public static boolean in(SqlExpr e, SqlSource from) {
+        return expr(e, aliases(from));
+    }
+
     /** {@code own}: the query's own sources in reach of {@code q}. */
     private static boolean query(SqlQuery q, Set<String> own) {
         return switch (q) {

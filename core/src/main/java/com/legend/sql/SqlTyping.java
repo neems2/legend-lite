@@ -1146,7 +1146,7 @@ public final class SqlTyping {
      * whole select single-row the moment one aggregate appears outside
      * a window. Everything else stays at the safe zero-rows-is-NULL
      * default. */
-    private static boolean oneRowAggregate(SqlQuery sub) {
+    public static boolean oneRowAggregate(SqlQuery sub) {
         if (!(sub instanceof SqlSelect s)
                 || !s.groupBy().isEmpty()
                 || s.having() != null || s.qualify() != null
