@@ -197,9 +197,11 @@ class BothUpstreamsRulesByEditionTest {
         String set = "*m::F: Pure { ~src m::K name: $src.f }";
         String union = "*m::F: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }"
                 + " m::F[a]: Pure { ~src m::K name: $src.f } m::F[b]: Pure { ~src m::K name: $src.f }";
-        compiles(handedOn("$src.k", set), handedOn("$src.k", union), handedOn("$src.same", ""),
+        compiles(handedOn("$src.k", set), handedOn("$src.k", union),
                 handedOn("$src.k", "include m::J") + "Mapping m::J ( " + set + " )\n");
         for (Edition edition : List.of(Edition.ENGINE, Edition.LITE)) {
+            // legend-pure alone refuses an object of the property's own class that no set takes
+            assertEquals(List.of(), failures(edition, handedOn("$src.same", "")), edition.name());
             refusedOn(edition, "'String' is not in the class hierarchy of 'm::K'", handedOn("$src.f", set));
             refusedOn(edition, "'String' is not in the class hierarchy of 'm::K'", handedOn("$src.f", union));
         }
