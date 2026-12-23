@@ -63,6 +63,12 @@ class ErrorShapeGuardrailTest {
             Map.entry("FunctionCompiler.java", 1),
             // (HandleStore.java's 2, the D5 carrier's tunnel: gone 2026-12-13 with the class, PR #276's step 6 -- the
             // one keeper, exec.Keeper, keeps the in-memory databases it kept, with no carrier and no broad catch)
+            // 0 -> 1 (2026-12-20, the pool hazards' sweep fix): Keeper.attempted, SystemDatabase.endTurns's shape -- each
+            // step of the keeper's sweep is taken whatever the one before it threw (a driver's close failing unchecked),
+            // and the first failure is rethrown with the later ones suppressed, never dropped; the sweep's thread hands
+            // it to its uncaught-exception handler and goes on. Until then one such failure ended the thread, started
+            // once, and nothing kept was closed idle again for the process's life
+            Map.entry("Keeper.java", 1),
             // step 3 (reviewed 2026-10-09, docs/EXECUTION_PLAN_BOUNDARY_2026_10_05.md §9; the audit's S5): the runner's
             // shared sessions close a connection whose setup failed, whatever the failure, and rethrow it as it is, a
             // failed close suppressed on it -- a narrowed list would leak the connection on the next kind

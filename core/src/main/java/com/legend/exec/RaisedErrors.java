@@ -198,10 +198,13 @@ public final class RaisedErrors {
     }
 
     /** A failed open's or close's error (no statement, so no site it can name) as the
-     *  {@link com.legend.error.DataError} the platform tells: its raise unwrapped. Here since D70 (2026-10-30; the plan
-     *  sessions' until then): the one class that constructs from a {@code SQLException}. */
-    static com.legend.error.DataError dataError(java.sql.SQLException e) {
-        return dataErrorOf(unwrapped(e, List.of()));
+     *  {@link com.legend.error.DataError} the platform tells: its raise unwrapped; a connection's failure where
+     *  {@code closed} says the driver reports its connection closed after it ({@link Sessions#closedAfter}). Here
+     *  since D70 (2026-10-30; the plan sessions' until then): the one class that constructs from a
+     *  {@code SQLException}. */
+    static com.legend.error.DataError dataError(java.sql.SQLException e, java.util.function.BooleanSupplier closed) {
+        java.sql.SQLException un = unwrapped(e, List.of());
+        return dataErrorOf(un, closed.getAsBoolean());
     }
 
     /** A failure whose text is {@code message} (a driver that reports no {@code SQLException}: MongoDB's) as the
@@ -227,6 +230,15 @@ public final class RaisedErrors {
     /** {@code un} as the platform's typed error: a site's raise by its kind and its planned words (phase D's Phase 2;
      *  K10a, 2026-11-17: the product's sentence alone, the site's message -- never the plan's upstream words), any other failure by its text. */
     static com.legend.error.DataError dataErrorOf(java.sql.SQLException un) {
+        return dataErrorOf(un, false);
+    }
+
+    /** {@link #dataErrorOf(java.sql.SQLException)} of a failure after which its driver reported the connection it
+     *  failed on closed ({@code closed}; {@link Sessions#closedAfter}): the database's own failure is then a connection's,
+     *  whatever its SQLSTATE -- the database ended the session (PostgreSQL's FATAL 57P01, "terminating connection due
+     *  to administrator command", which PgJDBC raises as a plain {@code PSQLException} and then reports closed;
+     *  measured 2026-12-20 on 42.7.11, the backend killed idle and mid-query). */
+    static com.legend.error.DataError dataErrorOf(java.sql.SQLException un, boolean closed) {
         if (un instanceof Raised r && r.site() != null) {
             ExecutionPlan.Site site = r.site();
             return new com.legend.error.DataError(com.legend.result.RaiseWords.record(site), positionOf(un), un);
@@ -239,16 +251,24 @@ public final class RaisedErrors {
         // no envelope: the database's own failure (phase D's Phase 2, item 4, 2026-11-16), its message verbatim and its
         // SQLSTATE; a connection lost (SQLSTATE class 08) a connection's failure
         String own = String.valueOf(un.getMessage());
-        return com.legend.error.DataError.database(lost(un) ? com.legend.error.ErrorKind.CONNECTION_ERROR
+        return com.legend.error.DataError.database(closed || lost(un) ? com.legend.error.ErrorKind.CONNECTION_ERROR
                 : com.legend.error.ErrorKind.DATABASE_ERROR, un.getSQLState(), own, own, un);
     }
 
-    /** Whether {@code e} is a connection's failure: JDBC's own types of the SQLSTATE class 08 (connection exception),
-     *  which the driver chooses -- exec reads the type, never the text. */
+    /** Whether {@code e} is a connection's failure: SQLSTATE class 08 (connection exception), by JDBC's own types of it
+     *  or by the SQLSTATE the driver gave -- exec reads the type and the code, never the text. A driver that raises
+     *  its plain {@code SQLException} for one is read by its code (PgJDBC's 08006, "An I/O error occurred while
+     *  sending to the backend", and 08003, a connection it closed: until 2026-12-20 both were DATABASE_ERROR, told to
+     *  the caller as its query's fault). */
     private static boolean lost(java.sql.SQLException e) {
-        return e instanceof java.sql.SQLNonTransientConnectionException
-                || e instanceof java.sql.SQLTransientConnectionException;
+        if (e instanceof java.sql.SQLNonTransientConnectionException
+                || e instanceof java.sql.SQLTransientConnectionException) {
+            return true;
+        }
+        String state = e.getSQLState();
+        return state != null && state.startsWith("08");
     }
+
 
     /** A session's open or close that failed (phase D's Phase 2, item 4, 2026-11-16): {@code CONNECTION_ERROR}, the
      *  database's own message verbatim and its SQLSTATE; no statement ran, so no raise can be in it. */
@@ -259,10 +279,15 @@ public final class RaisedErrors {
     }
 
     /** A failed statement's error, its sites the plan's for it, with the raise the session holds read back where the
-     *  error carries none ({@link #unwrapped(java.sql.SQLException, List, java.util.function.Supplier)}). */
+     *  error carries none ({@link #unwrapped(java.sql.SQLException, List, java.util.function.Supplier)}); a
+     *  connection's failure where {@code closed}, asked once the raise was looked for, says the driver reports the
+     *  connection it failed on closed after it ({@link Sessions#closedAfter}: the JDBC read is the session owner's, so
+     *  this class names JDBC's types and performs nothing on them). */
     static com.legend.error.DataError dataError(java.sql.SQLException e, List<ExecutionPlan.Site> sites,
-            java.util.function.Supplier<@com.legend.base.Nullable String> held) {
-        return dataErrorOf(unwrapped(e, sites, held));
+            java.util.function.Supplier<@com.legend.base.Nullable String> held,
+            java.util.function.BooleanSupplier closed) {
+        java.sql.SQLException un = unwrapped(e, sites, held);
+        return dataErrorOf(un, closed.getAsBoolean());
     }
 
 }

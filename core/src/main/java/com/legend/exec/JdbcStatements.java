@@ -75,7 +75,7 @@ final class JdbcStatements implements Statements {
     /** {@link #failed(SQLException)} of a statement whose plan declares {@code sites}: a token it raised read through
      *  them (phase D's Phase 2, 2026-11-16). */
     private com.legend.error.DataError failed(SQLException e, List<ExecutionPlan.Site> sites) {
-        return turned(RaisedErrors.dataError(e, sites, () -> heldBy(e)));
+        return turned(RaisedErrors.dataError(e, sites, () -> heldBy(e), () -> Sessions.closedAfter(c, e)));
     }
 
     /** {@link #failed(SQLException)} of the plan's {@code statement}: a token it raised read through its sites. */
@@ -308,7 +308,7 @@ final class JdbcStatements implements Statements {
         try {
             otherwise = send(c, read, Send.TEXT_QUERY, Bind.NOTHING, a -> texts(rowsOf(a)));
         } catch (SQLException e) {
-            throw RaisedErrors.dataError(e);
+            throw RaisedErrors.dataError(e, () -> Sessions.closedAfter(c, e));
         }
         if (!otherwise.isEmpty()) {
             throw new com.legend.error.NotImplementedException("the session's database does not have the settings the"

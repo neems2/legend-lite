@@ -121,6 +121,27 @@ class RaisedKindTest {
         assertNull(users.databaseMessage());
     }
 
+    /** A connection lost is CONNECTION_ERROR by its SQLSTATE where the driver raises its plain SQLException for it
+     *  (PgJDBC's 08006 and 08003), and by the driver's word where the database ended the session with a code of its own
+     *  (PostgreSQL's FATAL 57P01): the driver reports its connection closed after it. A failure on a connection the
+     *  driver keeps open is the database's own, whatever its code (2026-12-20: until then each was DATABASE_ERROR, the
+     *  caller's query blamed). The driver's word as a driver gives it: RaiseReadBackTest, on H2, and
+     *  ServerPoolPostgresTest, on PgJDBC. */
+    @Test
+    void aConnectionLostIsAConnectionErrorByItsCodeOrByTheDriversWord() {
+        var io = RaisedErrors.dataErrorOf(
+                new java.sql.SQLException("An I/O error occurred while sending to the backend.", "08006"));
+        assertEquals(ErrorKind.CONNECTION_ERROR, io.kind());
+        assertEquals("08006", io.sqlState());
+        assertEquals(ErrorKind.CONNECTION_ERROR, RaisedErrors.dataErrorOf(
+                new java.sql.SQLException("This connection has been closed.", "08003")).kind());
+        var fatal = new java.sql.SQLException("FATAL: terminating connection due to administrator command", "57P01");
+        assertEquals(ErrorKind.CONNECTION_ERROR, RaisedErrors.dataErrorOf(fatal, true).kind());
+        assertEquals(ErrorKind.DATABASE_ERROR, RaisedErrors.dataErrorOf(fatal, false).kind());
+        assertEquals(ErrorKind.DATABASE_ERROR, RaisedErrors.dataErrorOf(
+                new java.sql.SQLException("ERROR: canceling statement due to user request", "57014")).kind());
+    }
+
     @Test
     void anEdgeSentenceOrAUsersMessageIsAsWritten() {
         var edge = assertInstanceOf(RaisedErrors.Raised.class,
