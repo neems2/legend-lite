@@ -35,6 +35,8 @@ import com.legend.platform.CoreFn;
 import com.legend.protocol.spec.AppliedFunction;
 import com.legend.protocol.spec.CDate;
 import com.legend.protocol.spec.CLatestDate;
+import com.legend.protocol.spec.CString;
+import com.legend.protocol.spec.LambdaFunction;
 import com.legend.protocol.spec.PackageableElementPtr;
 import com.legend.protocol.spec.PathLiteral;
 import com.legend.protocol.spec.ValueSpecification;
@@ -104,27 +106,30 @@ final class MilestoningChecks {
     /** Refuse the first thing in {@code tf}'s typed body the rules refuse. A relational set's or association's function
      *  holds no Pure of the user's; an M2M set's reads an extent lite wrote, with no dates, which is no call of theirs. */
     void check(TypedFunction tf, List<TypedSpec> body) {
+        List<ValueSpecification> text = tf.body().orElse(List.of());
         if (tf.definition() instanceof com.legend.model.FunctionDefinition fd && fd.synthesizedFrom() != null) {
             if (fd.synthesizedFrom().relationalLanguage()) {
                 return;
             }
             if (fd.synthesizedFrom().hat() == SynthHat.CLASS) {
-                typed(body, extentOf(body.get(body.size() - 1)));
+                check(text, extentOf(text.get(text.size() - 1)), body, extentOf(body.get(body.size() - 1)));
                 return;
             }
         }
-        check(tf.body().orElse(List.of()), body);
+        check(text, body);
     }
 
     /** The same over a program of the user's own, {@code text}, typed as {@code body}. */
     void check(List<ValueSpecification> text, List<TypedSpec> body) {
-        if (followed) {
-            text.forEach(this::writtenDates);
-        }
-        typed(body, null);
+        check(text, null, body, null);
     }
 
-    private void typed(List<TypedSpec> body, @com.legend.base.Nullable TypedGetAll lites) {
+    /** {@code written}, typed as {@code lites}: the extent lite wrote. */
+    private void check(List<ValueSpecification> text, @com.legend.base.Nullable ValueSpecification written,
+            List<TypedSpec> body, @com.legend.base.Nullable TypedGetAll lites) {
+        if (followed) {
+            writtenDates(text, Map.of(), written);
+        }
         if (pures || (engines && temporal != null)) {
             for (TypedSpec spec : body) {
                 walk(spec, Map.of(), lites);
@@ -141,13 +146,23 @@ final class MilestoningChecks {
         };
     }
 
+    private static ValueSpecification extentOf(ValueSpecification text) {
+        if (text instanceof AppliedFunction call) {
+            CoreFn form = ResolvedNames.form(call).orElse(null);
+            if (form == CoreFn.MAP || form == CoreFn.FILTER) {
+                return extentOf(call.parameters().get(0));
+            }
+        }
+        return text;
+    }
+
     /** {@code vars}: what reaches each lambda variable in scope, one of which nothing is known left out; {@code lites}:
      *  the extent lite wrote. */
     private void walk(TypedSpec spec, Map<String, Reach> vars, @com.legend.base.Nullable TypedGetAll lites) {
         switch (spec) {
             case TypedGetAll all -> {
                 if (pures && all != lites) {
-                    extent(all, lites);
+                    extent(all);
                 }
                 dates(all.milestoning(), vars, lites);
             }
@@ -251,7 +266,7 @@ final class MilestoningChecks {
     }
 
     /** {@code all()}, {@code allVersions()} and {@code allVersionsInRange()}: the dates their class's strategy takes. */
-    private void extent(TypedGetAll all, @com.legend.base.Nullable TypedGetAll lites) {
+    private void extent(TypedGetAll all) {
         if (all.forEachDate()) {
             return;
         }
@@ -267,21 +282,69 @@ final class MilestoningChecks {
             } else if (all.milestoning().stream().anyMatch(TypedCLatestDate.class::isInstance)) {
                 throw refusal(CompileKind.ALL_VERSIONS_IN_RANGE_LATEST);
             }
-        } else if (!followed || lites != null) {
+        } else if (!followed) {
             allDates(all.classFqn(), all.milestoning().size());
         }
     }
 
     /** legend-pure counts a date of {@code all()} written as a constant or a variable, and none given as a call
-     *  (GetAllValidator). Asked of the text, which has the variable where the typed body may have a let's value. */
-    private void writtenDates(ValueSpecification text) {
-        if (text instanceof AppliedFunction call && !call.parameters().isEmpty()
-                && call.parameters().get(0) instanceof PackageableElementPtr extent
-                && ResolvedNames.form(call).orElse(null) == CoreFn.GET_ALL) {
-            allDates(extent.fullPath(), (int) call.parameters().stream().filter(d -> d instanceof CDate
-                    || d instanceof CLatestDate || d instanceof Variable).count());
+     *  (GetAllValidator). Asked of the text, which has the variable where the typed body may have a let's value.
+     *  {@code classes}: the lets in scope that hold a class; {@code lites}: the extent lite wrote. */
+    private void writtenDates(List<ValueSpecification> statements, Map<String, String> classes,
+            @com.legend.base.Nullable ValueSpecification lites) {
+        Map<String, String> scope = classes;
+        int last = statements.size() - 1;
+        for (int i = 0; i <= last; i++) {
+            ValueSpecification statement = statements.get(i);
+            writtenDates(statement, scope, lites);
+            CString let = i < last ? SourceSubst.letName(statement) : null;
+            if (let != null) {
+                scope = holding(scope, let.value(), classIn(((AppliedFunction) statement).parameters().get(1), scope));
+            }
         }
-        text.children().forEach(this::writtenDates);
+    }
+
+    private void writtenDates(ValueSpecification text, Map<String, String> classes,
+            @com.legend.base.Nullable ValueSpecification lites) {
+        if (text instanceof LambdaFunction lambda) {
+            Map<String, String> scope = classes;
+            for (Variable parameter : lambda.parameters()) {
+                scope = holding(scope, parameter.name(), null);
+            }
+            writtenDates(lambda.body(), scope, lites);
+            return;
+        }
+        if (text instanceof AppliedFunction call && call != lites && !call.parameters().isEmpty()) {
+            List<ValueSpecification> given = call.parameters();
+            String extent = classIn(given.get(0), classes);
+            if (extent != null && ResolvedNames.form(call).orElse(null) == CoreFn.GET_ALL) {
+                allDates(extent, (int) given.subList(1, given.size()).stream().filter(d -> d instanceof CDate
+                        || d instanceof CLatestDate || d instanceof Variable).count());
+            }
+        }
+        for (ValueSpecification child : text.children()) {
+            writtenDates(child, classes, lites);
+        }
+    }
+
+    /** The class {@code value} names, itself or by a let that holds it. */
+    private static @com.legend.base.Nullable String classIn(ValueSpecification value, Map<String, String> classes) {
+        return value instanceof PackageableElementPtr named ? named.fullPath()
+                : value instanceof Variable let ? classes.get(let.name()) : null;
+    }
+
+    private static Map<String, String> holding(Map<String, String> classes, String name,
+            @com.legend.base.Nullable String held) {
+        if (held == null && !classes.containsKey(name)) {
+            return classes;
+        }
+        Map<String, String> out = new HashMap<>(classes);
+        if (held == null) {
+            out.remove(name);
+        } else {
+            out.put(name, held);
+        }
+        return out;
     }
 
     /** {@code all()} of {@code classFqn} given {@code dates} dates. */

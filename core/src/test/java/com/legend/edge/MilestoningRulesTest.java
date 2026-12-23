@@ -259,7 +259,12 @@ class MilestoningRulesTest {
                 "[1, 2]->map(x|let e = today(); m::A.all($e);)", "NOT_TEMPORAL_ALL_DATES ok ok TEMPORAL_ALL_DATES",
                 "{|let e = $d->adjust(1, DurationUnit.DAYS); m::A->getAll($e);}->eval()",
                 "NOT_TEMPORAL_ALL_DATES ok ok TEMPORAL_ALL_DATES",
-                "if(true, |let e = $d; m::A.all($e)->size();, |0)", "NOT_TEMPORAL_ALL_DATES ok ok TEMPORAL_ALL_DATES"};
+                "if(true, |let e = $d; m::A.all($e)->size();, |0)", "NOT_TEMPORAL_ALL_DATES ok ok TEMPORAL_ALL_DATES",
+                // the class a let holds
+                "let c = m::A; $c->getAll();", "ok TEMPORAL_ALL_DATES TEMPORAL_ALL_DATES TEMPORAL_ALL_DATES",
+                "let b = m::A; let c = $b; $c->getAll(%2015);", "NOT_TEMPORAL_ALL_DATES ok ok TEMPORAL_ALL_DATES",
+                "{|let c = m::A; let e = today(); $c->getAll($e);}->eval()", "NOT_TEMPORAL_ALL_DATES ok ok TEMPORAL_ALL_DATES",
+                "let c = m::A; [1]->map(x|$c->getAll(%2015)->size());", "NOT_TEMPORAL_ALL_DATES ok ok TEMPORAL_ALL_DATES"};
         for (int i = 0; i < rows.length; i += 2) {
             for (Edition edition : List.of(Edition.PURE, Edition.LITE)) {
                 assertEquals(rows[i + 1], extents(edition, rows[i]), edition + " " + rows[i]);
@@ -363,6 +368,10 @@ class MilestoningRulesTest {
         }
         assertEquals("context", answer(Edition.PURE, m2m("n: $src.tgt.name")));
         assertEquals("TEMPORAL_ALL_DATES", answer(Edition.PURE, m2m("n: m::T.all().name->first()")));
+        for (String line : List.of("n: m::T->getAll(today()).name->first()", "~filter m::T->getAll(today())->isEmpty() n: 'x'")) {
+            assertEquals("ok", answer(Edition.LITE, m2m(line)), line);
+            assertEquals("TEMPORAL_ALL_DATES", answer(Edition.PURE, m2m(line)), line);
+        }
     }
 
     private static String m2m(String line) {
