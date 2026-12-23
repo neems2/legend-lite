@@ -1,6 +1,7 @@
 # On Snowflake and Databricks, a lookup is a join (2026-12-23)
 
-Not yet signed off.
+**Signed off:** the user, 2026-12-23: "Do it" (to "Do you approve the design ..., so I can start with the key lookups in
+PR #456?").
 
 ## The problem
 
@@ -110,9 +111,8 @@ million on Databricks. "Over 25" was cancelled there.
   program that wants it writes `asOfJoin`, which lite already sends to Snowflake as its own ASOF join.
 - **Drop the count where the model says a key is unique.** Neither database enforces a key, and the count costs 0.1 to
   0.4 s on 15 million trades.
-- **Answer every lookup.** These stay refused, as today: on Snowflake, one whose rows are first cut or made distinct
-  (`limit(1)`, `distinct()`); on both, one keyed by two of the rows around it, one keyed by a list's element, and one
-  inside a join's own condition.
+- **Answer every lookup.** These stay refused, as today: on Snowflake, one whose rows are first cut (`limit(1)`); on
+  both, one keyed by two of the rows around it, one keyed by a list's element, and one inside a join's own condition.
 
 ## The proof
 
@@ -130,3 +130,9 @@ Two PRs, so that each stays small, both tier 2 (`core/`), each with its own revi
 
 1. **The keys** (rules 1, 2 and 4), in #456, in place of what it holds now. Lookups by day stay refused, as today.
 2. **The days** (rule 3).
+
+## Changed since the sign-off
+
+- A lookup of `distinct()` rows is answered too, on both databases. This page had it stay refused on Snowflake.
+- A key that is itself looked up, and has two rows, is an error for the row that asks even where the lookup's other
+  conditions leave it no row to compare the key with.

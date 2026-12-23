@@ -109,14 +109,67 @@ class LookedUpValuesTest extends AbstractDatabaseTest {
         }
     }
 
+    private static final String PRICES = "#TDS{k:String[1], day:Integer[1], x:Float[1], w:String[1]\nA, 2, 0.5, one\nA, 7, 2.0, two\n"
+            + "B, 2, 3.0, three\nB, 7, 4.0, four}#";
+    private static final String TRADES = "|#TDS{id:Integer[1], k:String[1], day:Integer[1], n:Float[1]\n1, A, 2, 10.0\n2, A, 7, 10.0\n"
+            + "3, B, 7, 10.0\n4, C, 7, 10.0}#";
+    private static final String PRICE = lookup(PRICES, "$q.k == $t.k && ($q.day == $t.day)", "x");
+
     @Test
     void aFormulaAFilterAndASumReadEachRowsOwnValue() {
-        String prices = "#TDS{k:String[1], from:Integer[1], to:Integer[1], x:Float[1]\nA, 1, 5, 0.5\nA, 5, 9, 2.0\nB, 1, 9, 4.0}#";
-        String trades = "|#TDS{id:Integer[1], k:String[1], day:Integer[1], n:Float[1]\n1, A, 2, 10.0\n2, A, 7, 10.0\n3, B, 7, 10.0}#";
-        String price = lookup(prices, "$q.k == $t.k && ($q.from <= $t.day) && ($q.to > $t.day)", "x");
-        assertEquals(List.of(5.0, 20.0, 40.0), beside(trades + "->extend(~v: t|$t.n * " + price + ")->select(~[id, v])"));
-        assertEquals(List.of("A", "B"), beside(trades + "->filter(t|" + price + " > 1.0)->select(~[id, k])"));
-        assertEquals(List.of(25.0, 40.0), beside(trades + "->groupBy(~[k], ~[v: t|$t.n * " + price + " : y|$y->sum()])->rename(~k, ~id)"));
+        assertEquals(Arrays.asList(5.0, 20.0, 40.0, null), beside(TRADES + "->extend(~v: t|$t.n * " + PRICE + ")->select(~[id, v])"));
+        assertEquals(List.of(10.0, 10.0), beside(TRADES + "->filter(t|" + PRICE + " > 1.0)->select(~[id, n])"));
+        assertEquals(Arrays.asList(25.0, 40.0, null), beside(TRADES + "->groupBy(~[k], ~[v: t|$t.n * " + PRICE
+                + " : y|$y->sum()])->rename(~k, ~id)"));
+    }
+
+    @Test
+    void severalValuesOfOneLookupAreOfTheSameRow() {
+        String name = lookup(PRICES, "$q.k == $t.k && ($q.day == $t.day)", "w");
+        assertEquals(List.of(List.of(1L, 0.5, "one"), List.of(2L, 2.0, "two"), List.of(3L, 4.0, "four")), executeRelation(TRADES
+                + "->filter(t|$t.k != 'C')->extend(~[v: t|" + PRICE + ", w: t|" + name + "])->select(~[id, v, w])->sort(ascending(~id))").rows());
+    }
+
+    @Test
+    void aValueIsWorkedOutFromBothRows() {
+        assertEquals(Arrays.asList(5.0, 20.0, 40.0, null), beside(TRADES + "->extend(~v: t|" + PRICES
+                + "->filter(q|$q.k == $t.k && ($q.day == $t.day))->map(q|$q.x * $t.n)->toOne())->select(~[id, v])"));
+    }
+
+    @Test
+    void aSumIsHeldAgainstItsGroupsOwnLimit() {
+        String limit = lookup("#TDS{k:String[1], most:Float[1]\nA, 15.0\nB, 15.0\nD, 1.0}#", "$q.k == $g.k", "most");
+        assertEquals(List.of(20.0), beside(TRADES + "->groupBy(~[k], ~[s: t|$t.n : y|$y->sum()])->filter(g|$g.s > " + limit
+                + ")->rename(~k, ~id)"));
+        assertEquals(List.of(300.0, 150.0), beside(TRADES + "->filter(t|$t.k != 'C')->groupBy(~[k], ~[s: t|$t.n : y|$y->sum()])->extend(~v: g|$g.s * "
+                + limit + ")->rename(~k, ~id)->select(~[id, v])"));
+    }
+
+    @Test
+    void aKeyMayBeLookedUpItself() {
+        String heads = "#TDS{head:String[1], desk:String[1]\nAnn, one\nBob, two\nCyd, four}#";
+        String name = lookup(PRICES, "$q.k == $t.k && ($q.day == $t.day)", "w");
+        assertEquals(Arrays.asList("Ann", "Bob", "Cyd", null), beside(TRADES + "->extend(~v: t|" + heads + "->filter(h|$h.desk == " + name
+                + ")->map(h|$h.head)->toOne())->select(~[id, v])"));
+    }
+
+    /** The latest price of a key, and the sum of its prices. */
+    @Test
+    void theRowsLookedInMayBeWorkedOutThemselves() {
+        String latest = PRICES + "->extend(over(~k, ~day->descending()), ~n: {p,w,r|$p->rowNumber($r)})->filter(q|$q.n == 1)";
+        assertEquals(Arrays.asList(2.0, 2.0, 4.0, null), beside(TRADES + "->extend(~v: t|" + lookup(latest, "$q.k == $t.k", "x")
+                + ")->select(~[id, v])"));
+        String sums = PRICES + "->groupBy(~[k], ~[x: q|$q.x : y|$y->sum()])";
+        assertEquals(Arrays.asList(2.5, 2.5, 7.0, null), beside(TRADES + "->extend(~v: t|" + lookup(sums, "$q.k == $t.k", "x")
+                + ")->select(~[id, v])"));
+    }
+
+    /** What no row asks for may be there twice, or hold what cannot be read. */
+    @Test
+    void theOtherRowsDoNoHarm() {
+        String texts = "#TDS{k:Integer[1], m:Integer[1], s:String[1]\n1, 0, 5\n2, 0, 6\n2, 0, 7\n3, 0, none}#";
+        assertEquals(Arrays.asList(5L, null), beside("|#TDS{id:Integer[1], m:Integer[1]\n1, 0\n4, 0}#->extend(~v: r|" + texts
+                + "->filter(q|$q.k == $r.id + $r.m)->map(q|$q.s->parseInteger())->toOne())->select(~[id, v])"));
     }
 
     @Test
@@ -140,5 +193,10 @@ class LookedUpValuesTest extends AbstractDatabaseTest {
             assertThrows(RuntimeException.class, () -> beside("|#TDS{id:Integer[1]\n1\n2}#->extend(~v: r|"
                     + lookup(table, "$q.k == $r.id", "x") + ")"), "two rows for one of the keys: " + two);
         }
+        // of what a key is worked out from
+        String twice = lookup("#TDS{m:Integer[1], y:Integer[1]\n5, 1\n5, 2}#", "$q.m == $r.m", "y");
+        String key = "#TDS{k:Integer[1], x:Integer[1]\n1, 10}#->filter(p|$p.k == $r.id)->map(p|$p.x + " + twice + ")->toOne()";
+        assertThrows(RuntimeException.class, () -> beside("|#TDS{id:Integer[1], m:Integer[1]\n1, 5}#->extend(~v: r|"
+                + "#TDS{k:Integer[1], s:String[1]\n11, a\n12, b}#->filter(o|$o.k == " + key + ")->map(o|$o.s)->toOne())->select(~[id, v])"));
     }
 }

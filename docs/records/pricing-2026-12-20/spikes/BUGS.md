@@ -39,6 +39,18 @@ how the spike got past it. Evidence is in this folder's README and scripts. Fixe
     - *Why:* the list is a subquery that reads the row around it, and Snowflake gives such a subquery no value at all
       where no row matches, not the empty list its `ARRAY_AGG` gives elsewhere.
     - *Fix:* an empty list in its place, as DuckDB's SQL has.
+41. **A lookup inside a lookup can read another row's column, with no error.** `trades->groupBy(~[id, k], ~[v: t |
+    R->groupBy(~[k], ~[x: q | $q.x : y | $y->sum()])->extend(~y: d | S->filter(z | $z.k == $d.k)->map(z | $z.z *
+    $d.x)->toOne())->filter(q | $q.k == $t.k)->map(q | $q.y)->toOne() : y | $y->sum()])` takes the trade's `x` for
+    `$d.x`, the total of `R`: 1000 where 60 is right.
+    - *Measured:* DuckDB; lite's SQL reads the wrong table, so on every database.
+    - *Why:* the total cannot be written inside the inner lookup, so lite goes on to look for `$d.x` in the rows further
+      out, and there a group's sum finds a column by its name alone, whoever's it is.
+    - *Near it:* in a filter after a group, `map(q | $g.n)` in a lookup counts the lookup's rows for the group's, with no
+      error, and on H2 a sum does so too; a column after a group whose lookup multiplies by the group's sum is not
+      planned ("reference names unresolvable even after isolation"); a window's column compared in there is refused.
+    - *Fix:* a group or a window that is read from inside becomes a level of its own, and a row's column is looked for in
+      that row alone. Found by the random programs of 35.
 
 ## Correct programs refused
 
@@ -129,6 +141,11 @@ how the spike got past it. Evidence is in this folder's README and scripts. Fixe
     - *Why:* lite gathers the values into a list and sums its elements as rows (`explode`), and Databricks takes no
       subquery that reads the row around it there.
     - *Fix:* sum the rows themselves, as `max` does.
+42. **On Databricks a table sorted and then made distinct is refused.** `->sort(~x->ascending())->distinct()` stops with
+    "[UNRESOLVED_COLUMN.WITH_SUGGESTION] A column .. with name `_tds0`.`x` cannot be resolved". Snowflake and DuckDB
+    answer it.
+    - *Why:* lite writes both in one select, and Databricks sorts what the DISTINCT leaves, whose `x` is no longer the
+      table's.
 
 ## Slow
 
@@ -246,40 +263,34 @@ how the spike got past it. Evidence is in this folder's README and scripts. Fixe
     - *Measured:* a filter that compares a column with its own value taken from such a list found no row for
       1918.6466666666665 (the SQL by hand, on a sample table). Some three doubles in ten need the seventeenth digit.
     - *Fix:* carry the list's Floats as 33 carries one. It lengthens every such list, so its cost comes first.
-35. **On Snowflake and Databricks a value looked up by the row's own key was refused.** *Fixed.* A column that reads
-    `filter(p | $p.k == $r.k)->map(p | $p.x)->toOne()` stopped with "Unsupported subquery type cannot be evaluated" on
-    the one and "Correlated scalar subqueries must be aggregated to return at most one row" on the other. So did such a
-    value in a filter, a formula or a group's sum, and in a graph fetch an object inside an object and a computed
-    property that reads one. BigQuery always answered the ones `LookedUpValuesTest` asks for.
+35. **On Snowflake and Databricks a value looked up by the row's own key was refused.** *Fixed for a key; a lookup by day
+    comes next.* A column that reads `filter(p | $p.k == $r.k)->map(p | $p.x)->toOne()` stopped with "Unsupported
+    subquery type cannot be evaluated" on the one and "Correlated scalar subqueries must be aggregated to return at most
+    one row" on the other. So did such a value in a filter, a formula or a group's sum, and in a graph fetch an object
+    inside an object and a computed property that reads one. BigQuery always answered them.
     - *Why:* both answer a subquery that reads the row around it only where an aggregate makes it one row.
-    - *Fix:* there the subquery is the one row's value as an aggregate, and a count of its rows refuses a second
-      (`RowLookupsAsAggregates`).
-      - Snowflake takes a key's rows for none where any aggregate of theirs is empty (`EXPLAIN` shows the filter), and
-        two rows with empty values came back as an empty value. So a value that may be empty is counted inside a list of
-        its own. 2,004 doubles of every size, decimals of 38 digits and times to the nanosecond come back exactly.
-      - Databricks may work the count out for keys no row has, so there the error stands outside the subquery: written
-        inside, a doubled key nobody asked for stopped four of seven lookups.
-    - *Measured:* 53 queries on both accounts, against DuckDB. Snowflake refused 33 of them: 26 now answer as DuckDB
-      does, 2 are refused for their two rows as DuckDB refuses them, and 5 are left. Databricks refused 32: 28 answer,
-      2 are refused for their two rows, and 2 are left. `LookedUpValuesTest` holds the warehouses to it, and
-      `LookedUpRowsTest` Snowflake, in the nightly and by `run-cloud`.
-    - *Cost:* none for what ran before: it changes only what the two refused, and the 230 statements of 33 are the same
-      byte for byte. Against a join written by hand, 15 million rows on Snowflake and 7.5 million on Databricks, compile
-      time the same:
+    - *Fix:* the rows are joined, grouped by the key with a count of them, once for all the values read there
+      (`LookupsAsJoins`; `docs/designs/2026-12-23-lookups-as-joins.md`). A second row for a key is an error for the row
+      that asks, and only for that one.
+    - *Measured:* 66 queries on both accounts, against DuckDB. Every lookup by key answers as DuckDB does or is refused
+      for its two rows, those over 15 million orders with 500,000 doubled keys no order has too, in each of eight places a
+      value can be read.
+    - *And random programs,* against a plain evaluation of the same program in Java: lookups in lookups, before and after
+      a group, in tables filtered, joined, unioned, grouped, ranked or made distinct first. 4,700 on the accounts and
+      15,000 on DuckDB: none wrong, and the 34 that were refused are 41's and 42's.
+    - *Cost:* none for what ran before: it changes only what the two refused, and the 230 statements of 33 hold no such
+      join. What it takes, 15 million rows on Snowflake and 7.5 million on Databricks, lite's SQL beside a join by hand:
 
-      | | a join | a lookup | a lookup whose value may be empty |
-      |---|---|---|---|
-      | Snowflake, 1.5 million keys | 0.24 s | 0.30 s | 0.73 s |
-      | Snowflake, 25 keys, the key worked out | 0.11 s | 0.63 s | 0.97 s |
-      | Databricks, 750,000 keys | 0.63 s | 0.69 s | 0.69 s |
+      | | by hand, nothing checked | lite |
+      |---|---|---|
+      | Snowflake, one value, 25 keys | 0.23 s | 0.26 s |
+      | Snowflake, ten values, 1.5 million keys | 0.55 s | 0.79 s |
+      | Databricks, one value, 25 keys | 0.60 s | 0.70 s |
+      | Databricks, ten values, 750,000 keys | 0.78 s | 1.10 s |
 
-    - *Left on Snowflake, refused as before,* each with a way round checked on the account:
-      - a value worked out inside the lookup from the row around it too, `map(p | $p.x * $r.y)`: multiply outside it;
-      - a lookup whose filter holds another by the same row: make the inner one a column first;
-      - `limit(1)` or `distinct()` between the filter and `toOne()`: `first()`, or the `distinct()` before the filter.
-    - *Left on Databricks, refused as before:* an object inside an object inside an object ("Unsupported correlated
-      subquery"), and a computed property that multiplies by a looked-up value (37's list, which Databricks allows no
-      subquery in).
+    - *Left, refused as before:* on both, a lookup by more than equal keys (a day between two dates), one whose two keys
+      are of two types, and one that reads two of the rows around it; on Snowflake, one with `limit(1)` before `toOne()`
+      (`first()` in place of both runs); on Databricks a sum of many looked-up values (40).
 36. **On SQLite a value looked up that matches two rows is the first of them.** SQLite answers a subquery of many rows
     with its first. DuckDB, H2, Snowflake, Databricks and BigQuery refuse it (`LookedUpValuesTest.twoRowsAreRefused`).
 
@@ -313,6 +324,9 @@ how the spike got past it. Evidence is in this folder's README and scripts. Fixe
 
 ## Database limits, not lite bugs
 
+- DuckDB refuses some lookups in lookups for a doubled key that no row asks for ("More than one row returned by a
+  subquery"): it works the inner one out for every row of the outer's table (2 in 100 of 35's random programs). The joins
+  of 35 do not, one more reason to write them there too.
 - Databricks does not finish `erf(erf(erf(0.5)))`, three deep on a number written in the query (cancelled after ten
   minutes, 2026-12-23). Lite's SQL is 5,755 characters. Most likely its optimizer writes a constant's formula into every
   place that reads it, and each `erf` reads the one below it 44 times. Two deep takes 0.3 s, and three deep on a column
