@@ -249,8 +249,11 @@ class PlannedSqlTest {
             // the desk's model home; the market world's crypto feed (K2: a public WebSocket, OTHER_HTTP_KEPT); and the
             // live DuckDB's connections, each a DuckDbEngine the tab's DuckDbInTab.connect makes (the live market's host
             // and stage A's measurement)
-            Map.entry("datacube/demo/deephaven/market/desk.ts", List.of("modelHome.connect(")),
-            Map.entry("datacube/demo/market-sim/local-host.ts", List.of("o.duck.connect(")),
+            // (2026-12-23, the swaps desk, docs/designs/2026-12-23-swaps-desk.md: the host the two desks share asks the
+            // model home, where the trading desk's own did, and each desk's world connects the tab's DuckDB)
+            Map.entry("datacube/demo/live-desk.ts", List.of("modelHome.connect(")),
+            Map.entry("datacube/demo/market-sim/local-host.ts", List.of("duck.connect(")),
+            Map.entry("datacube/demo/swaps/local-host.ts", List.of("duck.connect(")),
             Map.entry("datacube/demo/market-sim/market.ts", List.of("feed.connect(", "this.feed.connect(")),
             Map.entry("datacube/demo/market-sim/measure/measure.ts", List.of("tab.connect(")),
             Map.entry("datacube/demo/torture.mjs", List.of("db.connect(")),
@@ -258,6 +261,9 @@ class PlannedSqlTest {
             Map.entry("datacube/demo/verify-real-data.mjs", List.of("db.connect(")),
             Map.entry("datacube/demo/verify-remote.mjs", List.of("db.connect(")),
             Map.entry("datacube/src/app/datacube-app.ts", List.of("modelHome.connect(", "modelHome.connect(")),
+            // 2026-12-22 (step 1 of docs/designs/2026-12-22-lakehouse-end-to-end.md): the picker's Models and Tables read the
+            // projects of the model home, no database
+            Map.entry("datacube/src/app/project-picks.ts", List.of("modelHome.connect(")),
             // (2026-12-18, phase 1 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md; on claude/deephaven-3-browser since 2026-11-14, measured):
             // sources.ts's anonymous connect named, the model home's (D5: projects from the model home's releases)
             Map.entry("datacube/src/app/sources.ts", List.of("modelHome.connect(", "modelHome.connect(", "on.connect(", "on.connect(")),
@@ -313,6 +319,9 @@ class PlannedSqlTest {
             Map.entry("datacube/demo/engine.ts", List.of("fetch(input")),
             Map.entry("datacube/demo/page-config.ts", List.of("fetch(url")),
             Map.entry("datacube/demo/planners.ts", List.of("fetch(health")),
+            // 2026-12-23 (the swaps desk, docs/designs/2026-12-23-swaps-desk.md; the trading desk's since that day too): a
+            // desk's saved page, a file of the site's
+            Map.entry("datacube/demo/live-desk.ts", List.of("fetch(desk.page")),
             Map.entry("datacube/demo/verify-calc-vocabulary.mjs", List.of("fetch(`${ENGINE}/api/server/v1/info`")),
             Map.entry("datacube/demo/verify-engine-differential.mjs", List.of("fetch(`${ENGINE}/api/server/v1/info`")),
             Map.entry("datacube/demo/verify-engine.mjs", List.of("fetch(`${API}${path}`")),

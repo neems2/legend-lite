@@ -25,7 +25,7 @@ final class GetAllChecker {
     static TypedSpec check(Typer t, AppliedFunction af, Env env) {
         Application a = t.checkGeneric(resolveClassRef(af, env), env);
         return new TypedGetAll(classOf(af, a).fullPath(),
-                a.args().subList(1, a.args().size()), false, false, a.out());
+                a.args().subList(1, a.args().size()), false, false, a.out(), null);
     }
 
     /** The class {@code af}, typed as {@code a}, is the extent of. One given as a value ({@code $class->getAll()} over
@@ -69,7 +69,7 @@ final class GetAllChecker {
     static TypedSpec checkVersions(Typer t, AppliedFunction af, Env env) {
         Application a = t.checkGeneric(resolveClassRef(af, env), env);
         return new TypedGetAll(classOf(af, a).fullPath(),
-                a.args().subList(1, a.args().size()), true, false, a.out());
+                a.args().subList(1, a.args().size()), true, false, a.out(), null);
     }
 
     /** {@code Class->getAllForEachDate(dates)}: the per-date extent —
@@ -81,6 +81,6 @@ final class GetAllChecker {
     static TypedSpec checkForEachDate(Typer t, AppliedFunction af, Env env) {
         Application a = t.checkGeneric(resolveClassRef(af, env), env);
         return new TypedGetAll(classOf(af, a).fullPath(),
-                a.args().subList(1, a.args().size()), false, true, a.out());
+                a.args().subList(1, a.args().size()), false, true, a.out(), null);
     }
 }
