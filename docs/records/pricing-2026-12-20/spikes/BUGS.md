@@ -211,6 +211,10 @@ and 33, but for what each says is left.
     - *Cost:* the 230 statements tuned for Snowflake (these spikes', the pricing library's, the time series gallery's)
       hold no such value, and their SQL is unchanged. Over 15 million rows, one such value took at most 11 ms more to
       compile and ten took 17 ms, less than the runs vary by, and neither took longer to run.
+    - *Where it costs:* lite writes a looked-up value's query again at each read (12), and each copy is 317 characters
+      longer now. An option price over three such values takes 0.4 s to compile worked out in steps, before and after.
+      Written as one formula, which reads them 634 times, it took 4.3 to 4.5 s and now takes 6.3 to 7.3 s. A `WITH` for
+      each does not help (6.5 s): Snowflake writes it back into every read.
     - *Left:* 34 and 35.
 34. **On Snowflake a list's Float beside rows keeps sixteen digits, and some need seventeen.** `first`, `at`, `average`,
     `sum`, `percentile` and every fold read a list, and Snowflake writes the list into the statement as text too (33).
