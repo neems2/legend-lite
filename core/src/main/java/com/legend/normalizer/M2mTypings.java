@@ -64,24 +64,20 @@ final class M2mTypings {
             // hands on to another set at its cast (MappingNormalizer.m2mPropertyValue): one pass, nothing listed here
             boolean typed = written.function() != null && typedWithoutRefusal.test(written.function());
             for (ClassMapping.Pure.PropertyBinding pb : pcm.propertyBindings()) {
-                if (pb.local()) {
-                    // the set's function carries a local property's value and not the type it is declared of
-                    if (pb.localType() != null) {
-                        out.add(new PropertyTyping(pb.propertyName(), overSource(pcm.sourceClass(), pb.expression()),
-                                List.of(pb.localType().type()), pb.explode() ? MANY : pb.localType().multiplicity(),
-                                false));
-                    }
+                // a local property is checked as a declared one, by the type its line writes: the set's function takes
+                // its value and not that type
+                ClassMapping.Pure.LocalType local = pb.localType();
+                if (local == null && (typed || pb.local())) {
                     continue;
                 }
-                if (typed) {
-                    continue;
-                }
-                TypeExpression type = model.knowledge().propertyType(target, pb.propertyName());
+                TypeExpression type = local != null ? new TypeExpression.NameRef(local.type())
+                        : model.knowledge().propertyType(target, pb.propertyName());
                 if (type == null) {
                     // a property the class does not have: the record's own refusal
                     continue;
                 }
-                Multiplicity declared = multiplicity(target, pb.propertyName(), model);
+                Multiplicity declared = local != null ? local.multiplicity()
+                        : multiplicity(target, pb.propertyName(), model);
                 if (declared == null) {
                     continue;
                 }

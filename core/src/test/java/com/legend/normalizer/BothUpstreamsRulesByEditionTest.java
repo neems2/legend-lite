@@ -5,7 +5,11 @@ package com.legend.normalizer;
 
 import com.legend.Compiler;
 import com.legend.compiler.spec.edition.Edition;
+import com.legend.json.Json;
 import com.legend.parser.GrammarLevel;
+import com.legend.parser.PmcdParser;
+import com.legend.protocol.ModelReader;
+import com.legend.protocol.ProtocolEmitter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -178,6 +182,54 @@ class BothUpstreamsRulesByEditionTest {
         refused("'String' is not in the class hierarchy of 'm::E'", local("m::E[1]", "$src.sname"));
         refused("'StrictDate' is not in the class hierarchy of 'DateTime'", local("DateTime[1]", "$src.day"));
         refused("Multiplicity error: [1] doesn't subsume [*]", local("String[1]", "$src.snames"));
+    }
+
+    /** A mapping whose set of {@code m::P} declares {@code +loc: m::F[1]} of {@code value}, over a source with an object
+     *  of another class ({@code k}), many of it, and one of {@code m::F} itself. */
+    private static String handedOn(String value, String rest) {
+        return "Class m::K { f: String[1]; }\nClass m::T { f: String[1]; k: m::K[1]; ks: m::K[*]; same: m::F[1]; }\n"
+                + mapping(rest + " *m::P[p]: Pure { ~src m::T name: $src.f, +loc: m::F[1]: " + value + " }");
+    }
+
+    @Test
+    @DisplayName("a mapping's own property hands its value on as a declared one does: of the source class its set reads")
+    void localPropertiesHandedOn() {
+        String set = "*m::F: Pure { ~src m::K name: $src.f }";
+        String union = "*m::F: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }"
+                + " m::F[a]: Pure { ~src m::K name: $src.f } m::F[b]: Pure { ~src m::K name: $src.f }";
+        compiles(handedOn("$src.k", set), handedOn("$src.k", union), handedOn("$src.same", ""),
+                handedOn("$src.k", "include m::J") + "Mapping m::J ( " + set + " )\n");
+        for (Edition edition : List.of(Edition.ENGINE, Edition.LITE)) {
+            refusedOn(edition, "'String' is not in the class hierarchy of 'm::K'", handedOn("$src.f", set));
+            refusedOn(edition, "'String' is not in the class hierarchy of 'm::K'", handedOn("$src.f", union));
+        }
+        refusedOn(Edition.PURE, "'m::K' is not 'String'", handedOn("$src.f", set));
+        assertEquals(List.of(), failures(Edition.PURE, handedOn("$src.f", union)), "legend-pure asks a union's value nothing");
+        refused("Multiplicity error: [1] doesn't subsume [*]", handedOn("$src.ks", set));
+    }
+
+    @Test
+    @DisplayName("a mapping's own property of an enumeration, read through an enumeration mapping, takes its source values")
+    void localPropertiesTransformed() {
+        // as legend-engine writes it in JSON; lite's text reader does not read a transformer on such a line
+        String line = "+loc: m::E[1]: $src.";
+        for (Edition edition : Edition.values()) {
+            assertEquals(List.of(), transformed(edition, line + "sname"), edition.name());
+        }
+        for (Edition edition : List.of(Edition.ENGINE, Edition.LITE)) {
+            assertTrue(String.valueOf(transformed(edition, line + "day")).contains(
+                    "'StrictDate' is not in the class hierarchy of 'String'"), edition.name());
+        }
+        assertEquals(List.of(), transformed(Edition.PURE, line + "day"), "legend-pure asks a transformer's value nothing");
+    }
+
+    private static List<RuntimeException> transformed(Edition edition, String line) {
+        String json = ProtocolEmitter.emit(PmcdParser.parseModel(mapping("m::E: EnumerationMapping X { a: 'A', b: 'B' }"
+                + " *m::P[p]: Pure { ~src m::S name: $src.sname, " + line + " }")));
+        String named = json.replace("\"explodeProperty\":false,\"localMappingProperty\"",
+                "\"enumMappingId\":\"X\",\"explodeProperty\":false,\"localMappingProperty\"");
+        assertTrue(!named.equals(json), "the local property's line names X");
+        return Compiler.compileFailures(ModelReader.read(Json.parse(named, new Json.Config(4096))), edition);
     }
 
     private static String lines(String body) {
