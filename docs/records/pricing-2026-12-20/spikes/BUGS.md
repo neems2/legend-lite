@@ -206,9 +206,18 @@ and 33, but for what each says is left.
     - *Why:* Snowflake runs a subquery that reads no row around it first, and writes its value into the statement as
       text: ten digits of a FLOAT. A decimal, a date-time and a text keep every digit, and so does a joined value.
     - *Fix:* there the subquery answers the Float's full text, read back as a Float (`SubqueryFloatsAsText`).
-    - *Left:* a list is written as text too, sixteen digits a Float, so one taken from a list beside rows can differ in
-      its seventeenth. And a value looked up by the row's own key is refused on a table ("Unsupported subquery type
-      cannot be evaluated"); an aggregate with a count of its rows runs there (measured).
+    - *Left:* 34 and 35.
+34. **On Snowflake a list's Float beside rows keeps sixteen digits, and some need seventeen.** `first`, `at`, `average`,
+    `sum`, `percentile` and every fold read a list, and Snowflake writes the list into the statement as text too (33).
+    - *Measured:* a filter that compares a column with its own value taken from such a list found no row for
+      1918.6466666666665 (the SQL by hand, on a sample table). Some three doubles in ten need the seventeenth digit.
+    - *Fix:* carry the list's Floats as 33 carries one. It lengthens every such list, so its cost comes first.
+35. **On Snowflake a value looked up by the row's own key is refused on a table.** A column that reads
+    `filter(p | $p.k == $r.k)->map(p | $p.x)->toOne()` stops with "Unsupported subquery type cannot be evaluated". Over
+    rows written in the query it runs, so no test sees it.
+    - *Measured:* the SQL by hand, in the shape lite writes.
+    - *Fix:* an aggregate and a count of its rows, which raises on a second one. Snowflake takes that, and it kept every
+      digit (measured).
 
 ## To check
 
