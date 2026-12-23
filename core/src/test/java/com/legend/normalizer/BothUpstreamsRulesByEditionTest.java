@@ -142,6 +142,24 @@ class BothUpstreamsRulesByEditionTest {
     }
 
     @Test
+    @DisplayName("a milestoning block's key is read or refused, never dropped as legend-pure's parser drops it")
+    void milestoningKeys() {
+        for (String dates : List.of("business(BUS_FROM = F, BUS_THRU = E%s THRU_IS_INCLUSIVE = true)",
+                "business(BUS_FROM = F, BUS_THRU = E%s INFINITY_DATE = %%9999-12-31)",
+                "business(BUS_FROM = F, BUS_THRU = E, THRU_IS_INCLUSIVE = true%s INFINITY_DATE = %%9999-12-31)",
+                "processing(PROCESSING_IN = F, PROCESSING_OUT = E%s OUT_IS_INCLUSIVE = true)",
+                "processing(PROCESSING_IN = F, PROCESSING_OUT = E%s INFINITY_DATE = %%9999-12-31)")) {
+            String table = "Table T ( milestoning( " + dates + " ) F DATE, E DATE )";
+            compiles(database(table.formatted(",")));
+            refused("Valid alternatives: [',', ')']", database(table.formatted("")));
+        }
+        for (String dates : List.of("business(BUS_SNAPSHOT_DATE = F, )", "processing(PROCESSING_SNAPSHOT_DATE = F, )",
+                "business(BUS_FROM = F, BUS_THRU = E, INFINITY_DATE = %9999-12-31, )")) {
+            refused("Unexpected token ')'", database("Table T ( milestoning( " + dates + " ) F DATE, E DATE )"));
+        }
+    }
+
+    @Test
     @DisplayName("an enumeration mapping's enumerations and their values are declared, whichever side names them")
     void enumerationMappings() {
         compiles(mapping("m::E: EnumerationMapping X { a: 'A', b: ['B', 'C'] }"),
