@@ -30,7 +30,6 @@ final class StoreRelations {
     /** Whether a tabular function is one of the relations counted: legend-engine's rule, legend-pure's names tables and
      *  views alone. */
     private final boolean functions;
-    private final Map<String, Map<String, Integer>> closures = new HashMap<>();
 
     StoreRelations(ModelBuilder model, boolean functions) {
         this.model = model;
@@ -65,8 +64,9 @@ final class StoreRelations {
         // where the database's own closure declares no relation twice, a reference naming no other finds none twice; it
         // may where it includes a database or writes a schema in two blocks
         Set<String> schemas = new HashSet<>(Set.of("default"));
+        Map<String, Map<String, Integer>> counted = new HashMap<>();
         boolean ownTwice = (!db.includes().isEmpty() || !db.schemas().stream().allMatch(s -> schemas.add(s.name())))
-                && closure(db.qualifiedName()).values().stream().anyMatch(n -> n > 1);
+                && counted.computeIfAbsent(db.qualifiedName(), this::closure).values().stream().anyMatch(n -> n > 1);
         for (RelationalOperation op : ops) {
             for (RelationalOperation o : op.descendants()) {
                 if (!(o instanceof RelationalOperation.ColumnRef cr) || cr.databaseName() == null && !ownTwice) {
@@ -76,7 +76,7 @@ final class StoreRelations {
                 int dot = cr.table().lastIndexOf('.');
                 String schema = dot < 0 ? "default" : cr.table().substring(0, dot);
                 String table = dot < 0 ? cr.table() : cr.table().substring(dot + 1);
-                int found = closure(target).getOrDefault(key(schema, table), 0);
+                int found = counted.computeIfAbsent(target, this::closure).getOrDefault(key(schema, table), 0);
                 if (found > 1) {
                     return new ModelException(LegendCompileException.Phase.MODEL,
                             CompileKind.RELATION_FOUND_MORE_THAN_ONCE,
@@ -90,10 +90,6 @@ final class StoreRelations {
     /** How many of {@code dbFqn}'s closure declare each relation, by schema and name: the top level once a database,
      *  each schema block once. */
     private Map<String, Integer> closure(String dbFqn) {
-        Map<String, Integer> known = closures.get(dbFqn);
-        if (known != null) {
-            return known;
-        }
         Map<String, Integer> counts = new HashMap<>();
         Set<String> seen = new HashSet<>();
         ArrayDeque<String> todo = new ArrayDeque<>(List.of(dbFqn));
@@ -121,7 +117,6 @@ final class StoreRelations {
             }
             todo.addAll(d.includes());
         }
-        closures.put(dbFqn, counts);
         return counts;
     }
 
