@@ -85,10 +85,12 @@ final class BigQueryConnector implements DatabaseConnector {
         return false;
     }
 
-    /** {@inheritDoc} It has the second of two that change one table fail at once. */
+    /** {@inheritDoc} It has the second of two that change one table at once fail, and one that changes it a sixth time
+     *  within ten seconds. */
     @Override
     public boolean lostItsTurn(SQLException failure) {
-        return String.valueOf(failure.getMessage()).contains("due to concurrent update");
+        String said = String.valueOf(failure.getMessage());
+        return said.contains("due to concurrent update") || said.contains("table update operations");
     }
 
     /** {@inheritDoc} The dialect's {@code dropsDecimalTrailingZeros} until D72 (2026-10-30), carried: The driver hands an ARRAY as a java.sql.Array and a STRUCT as a java.sql.Struct (measured:

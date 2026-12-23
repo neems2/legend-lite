@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.Supplier;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -42,9 +42,9 @@ final class BigQueryBatchLanding extends TextsBatchLanding {
     /** {@inheritDoc} One text ends its own transaction, whatever becomes of its program; one opened by a statement of its own
      *  would hold its tables until its session ends. */
     @Override
-    public RenderedStatement whole(List<Supplier<RenderedStatement>> changes) {
+    public RenderedStatement whole(List<Function<SqlDialect, RenderedStatement>> changes) {
         return dialect.collectingRaises(() -> new RenderedStatement("BEGIN BEGIN TRANSACTION; " + changes.stream().map(c -> {
-            RenderedStatement change = c.get();
+            RenderedStatement change = c.apply(dialect);
             if (!change.binds().isEmpty()) {
                 throw new IllegalStateException("a batch's change binds a value: " + change.sql());
             }
@@ -123,12 +123,20 @@ final class BigQueryBatchLanding extends TextsBatchLanding {
         return "SAFE_CAST(" + text + " AS INT64)";
     }
 
-    /** {@inheritDoc} A number of a scale is rounded to it here: a cast names no scale. */
+    /** {@inheritDoc} A number of a scale is rounded to it here: a cast names no scale. One to a Boolean reads two words. */
     @Override
     String converted(String text, SqlDdl.ColumnType type) {
         String as = " AS " + unsized(dialect.ddlType(type)) + ")";
+        if (type instanceof SqlDdl.ColumnType.Plain p && p.kind() == SqlDdl.ColumnType.Kind.BIT) {
+            return "CASE WHEN " + among(text, TRUE) + " THEN TRUE WHEN " + among(text, FALSE)
+                    + " THEN FALSE ELSE CAST(" + text + as + " END";
+        }
         return type instanceof SqlDdl.ColumnType.Scaled s ? "CAST(ROUND(CAST(" + text + " AS BIGNUMERIC), " + s.scale() + ")" + as
                 : "CAST(" + text + as;
+    }
+
+    private String among(String text, List<String> words) {
+        return "LOWER(" + text + ") IN (" + words.stream().map(this::literal).collect(Collectors.joining(", ")) + ")";
     }
 
     /** {@inheritDoc} By way of a text: raised where a time is wanted, it is another error than its own. */

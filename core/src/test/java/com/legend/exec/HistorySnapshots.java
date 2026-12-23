@@ -93,12 +93,16 @@ abstract class HistorySnapshots {
                             Collectors.joining());
             assertEquals(List.of("main," + pass + ",false," + counts[pass - 1]), p.loadMaybeEmpty(null, "main",
                     header + marked + "\n" + rows), name + " " + pass);
-            // a time's seconds as each driver writes them
             assertEquals(lines(data.resolve("expected/batch_id_based/" + name + "/expected_pass" + pass + ".csv")).stream()
-                    .map(l -> l.replaceFirst(",DIGEST\\w+", "").replace(":00.0,", ":00,")).sorted().toList(),
-                    p.rows("SELECT " + header + ", lake_in_id, lake_out_id FROM main").stream()
-                            .map(l -> l.replace(":00.0,", ":00,")).sorted().toList(), name + " " + pass);
+                    .map(l -> asEachDriver(l.replaceFirst(",DIGEST\\w+", ""))).sorted().toList(), p.rows("SELECT " + header
+                            + ", lake_in_id, lake_out_id FROM main").stream().map(HistorySnapshots::asEachDriver).sorted()
+                                    .toList(), name + " " + pass);
         }
+    }
+
+    /** A driver writes a time's seconds, and a decimal's last digits, only where they are not zero; another always. */
+    private static String asEachDriver(String line) {
+        return line.replace(":00.0,", ":00,").replaceAll("\\.0+(?=,|$)", "");
     }
 
     private static List<String> lines(Path file) throws IOException {
@@ -194,7 +198,7 @@ abstract class HistorySnapshots {
             String file = "ID,N\n0," + i + "\n" + i + "," + i + "\n";
             loads.add(p.planned(null, "COMPARED", file, "OVERWRITTEN", file));
         }
-        int landed = HistoryLoads.together(loads).size() / 2;
+        int landed = on.together(loads).size() / 2;
         on.landed(landed);
         List<String> batches = IntStream.rangeClosed(1, landed).mapToObj(b -> b + "," + (b < landed ? b : 999999999) + ",2,1,0,0")
                 .toList();
@@ -376,10 +380,9 @@ abstract class HistorySnapshots {
         String some = none + "2026-12-21,1\n2026-12-22,1\n";
         List<String> kept = List.of();
         for (int landed = 0; landed <= 1; landed++) {
-            assertTrue(HistoryLoads.refused("all", () -> p.load(null, "ALL_OF", none, "PARTS", some)).contains(
-                    "the snapshot of ALL_OF is empty: say that it may be (--may-be-empty ALL_OF)"));
-            assertTrue(HistoryLoads.refused("parts", () -> p.load(null, "ALL_OF", some, "PARTS", none)).contains(
-                    "the snapshot of PARTS is empty"));
+            HistoryLoads.refusedSaying("the snapshot of ALL_OF is empty: say that it may be (--may-be-empty ALL_OF)",
+                    () -> p.load(null, "ALL_OF", none, "PARTS", some));
+            HistoryLoads.refusedSaying("the snapshot of PARTS is empty", () -> p.load(null, "ALL_OF", some, "PARTS", none));
             assertEquals(kept, p.everything());
             p.load("day", "ALL_OF", some, "PARTS", some);
             kept = p.everything();
@@ -454,9 +457,8 @@ abstract class HistorySnapshots {
 
     static void refusesTheOld(String dataset, HistoryLoads.Project p, String... delivery) {
         List<String> landed = p.everything();
-        assertTrue(HistoryLoads.refused(dataset, () -> p.loadMaybeEmpty(null, delivery)).contains("the file for " + dataset
-                + " landed before, and its rows or how it is read have changed since: to land it again, give it an id of its"
-                + " own (--request)"));
+        HistoryLoads.refusedSaying("the file for " + dataset + " landed before, and its rows or how it is read have changed since:"
+                + " to land it again, give it an id of its own (--request)", () -> p.loadMaybeEmpty(null, delivery));
         assertEquals(landed, p.everything());
     }
 

@@ -159,7 +159,7 @@ abstract class HistoryIncrementals {
         for (int i = 1; i <= 6; i++) {
             loads.add(p.planned(null, "T", "ID,N\n0," + i + "\n" + i + "," + i + "\n"));
         }
-        int landed = HistoryLoads.together(loads).size();
+        int landed = on.together(loads).size();
         on.landed(landed);
         assertEquals(IntStream.rangeClosed(1, landed).mapToObj(b -> b + "," + (b < landed ? b : 999999999)).toList(),
                 p.rows("SELECT lake_in_id, lake_out_id FROM t WHERE id = 0 ORDER BY lake_in_id"));
@@ -247,8 +247,8 @@ abstract class HistoryIncrementals {
         p.load(null, "T", "ID,N,GONE\n1,1,\n2,1,N\n");
         assertEquals(List.of("T,2,false,2,0,0,1"), p.load(null, "T", "ID,N,GONE\n1,1,anything\n2,1,Y\n"));
         for (String header : List.of("ID,N", "GONE,ID,N", "ID,N,gone")) {
-            assertTrue(HistoryLoads.refused(header, () -> p.load(null, "T", header + "\n7,7" + (header.length() > 4 ? ",7" : "")
-                    + "\n")).contains("the file 'T-"), header);
+            HistoryLoads.refusedSaying("the file 'T-",
+                    () -> p.load(null, "T", header + "\n7,7" + (header.length() > 4 ? ",7" : "") + "\n"));
         }
         assertEquals(List.of("1,1,1,999999999", "2,1,1,1"), p.rows("SELECT id, n, lake_in_id, lake_out_id FROM t ORDER BY id"));
         // its own two columns and its history's three

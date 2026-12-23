@@ -433,11 +433,10 @@ abstract class HistoryLoads {
         p.load("eod", "A", "ID\n1\n", "B", "ID\n2\n");
         List<String> landed = p.everything();
         String words = "the request eod has landed with other files";
-        assertTrue(refused("another file", () -> p.load("eod", "A", "ID\n1\n", "B", "ID\n3\n")).contains(words));
-        assertTrue(refused("each other's", () -> p.load("eod", "A", "ID\n2\n", "B", "ID\n1\n")).contains(words));
+        refusedSaying(words, () -> p.load("eod", "A", "ID\n1\n", "B", "ID\n3\n"));
+        refusedSaying(words, () -> p.load("eod", "A", "ID\n2\n", "B", "ID\n1\n"));
         Project more = new Project(database, "t::Two", "[ A( ID: BigInt ); B( ID: BigInt ); C( ID: BigInt ); ]");
-        assertTrue(refused("one more", () -> more.load("eod", "A", "ID\n1\n", "B", "ID\n2\n", "C", "ID\n9\n"))
-                .contains(words));
+        refusedSaying(words, () -> more.load("eod", "A", "ID\n1\n", "B", "ID\n2\n", "C", "ID\n9\n"));
         assertEquals(landed, p.everything());
         assertEquals(List.of("A,2,false,1,1,0,0", "B,2,false,1,1,0,0"), p.load("eod-2", "A", "ID\n1\n", "B", "ID\n3\n"));
     }
@@ -466,7 +465,7 @@ abstract class HistoryLoads {
         for (String second : List.of("N,ID,AT\n1,a,\n", "ID,N\na,1\n", "", "ID,N,AT\na,1\n", "ID,N,AT\na,1,,x\n",
                 "ID,N,AT\na,x,\n", "ID,N,AT\na,1.7,\n", "ID,N,AT\na,9223372036854775808,\n", "ID,N,AT\na,1,2026-02-30\n",
                 "ID,N,AT\n,1,\n", "ID,N,AT\na,1,\na,2,\n")) {
-            assertTrue(refused(second, () -> p.load(null, "FIRST", "ID\n1\n", "SECOND", second)).contains("the file 'SECOND-"));
+            refusedSaying("the file 'SECOND-", () -> p.load(null, "FIRST", "ID\n1\n", "SECOND", second));
             assertEquals(landed, p.everything(), second);
         }
     }
@@ -487,8 +486,7 @@ abstract class HistoryLoads {
             String name = datasets.replaceAll(".*\\[ |'", "");
             // a file of its own, and one the first ingest has landed, whose request has the same id
             for (String file : List.of("ID\n3\n", "ID\n2\n")) {
-                assertTrue(refused(datasets, () -> other.load(null, name, file)).contains(
-                        "the table trades holds another ingest's rows"), datasets);
+                refusedSaying("the table trades holds another ingest's rows", () -> other.load(null, name, file));
                 assertEquals(landed, first.everything(), datasets);
             }
         }
@@ -506,8 +504,8 @@ abstract class HistoryLoads {
         Project added = new Project(database, "t::Other", "[ Orders( ID: BigInt ); Trades" + columns);
         List<String> before = first.everything();
         for (int batch = 2; batch <= 4; batch++) {
-            assertTrue(refused("added", () -> added.load(null, "Orders", "ID\n", "Trades", "ID\n3\n")).contains(
-                    "the table trades holds another ingest's rows"));
+            refusedSaying("the table trades holds another ingest's rows",
+                    () -> added.load(null, "Orders", "ID\n", "Trades", "ID\n3\n"));
             assertEquals(before, first.everything());
             new Project(database, "t::Other", "[ Orders" + columns).load(null, "Orders", "ID\n" + batch + "\n");
             before = first.everything();
@@ -524,14 +522,13 @@ abstract class HistoryLoads {
         Project first = new Project(database(), "t::First", "[ Trades( ID: BigInt ); ]");
         first.load(null, "Trades", "ID\n1\n");
         first.change("UPDATE batch_metadata SET additional_metadata = NULL");
-        assertTrue(refused("nobody's", () -> first.load(null, "Trades", "ID\n9\n")).contains(
-                "the table trades holds another ingest's rows"));
+        refusedSaying("the table trades holds another ingest's rows", () -> first.load(null, "Trades", "ID\n9\n"));
         // rows no batch says anything of: numbered from 1 again, a delivery that landed would land twice
         first.change("DELETE FROM batch_metadata");
         List<String> before = first.rows("SELECT * FROM Trades ORDER BY 1");
         for (String file : List.of("ID\n1\n", "ID\n9\n")) {
-            assertTrue(refused("unrecorded", () -> first.load(null, "Trades", file)).contains(
-                    "the table trades holds rows that no batch in batch_metadata brought"));
+            refusedSaying("the table trades holds rows that no batch in batch_metadata brought",
+                    () -> first.load(null, "Trades", file));
             assertEquals(before, first.rows("SELECT * FROM Trades ORDER BY 1"));
         }
     }
@@ -673,6 +670,12 @@ abstract class HistoryLoads {
         });
     }
 
+    /** {@code load} is refused, and {@code words} are among what it says. */
+    static void refusedSaying(String words, Callable<?> load) {
+        String said = refused(words, load);
+        assertTrue(said.contains(words), said);
+    }
+
     static String refused(String what, Callable<?> load) {
         return said(String.valueOf(assertThrows(RuntimeException.class, load::call, what).getMessage()));
     }
@@ -701,7 +704,7 @@ abstract class HistoryLoads {
         Project p = new Project(database(), "t::One", "[ T( ID: BigInt ); ]");
         Planned planned = p.planned(null, "T", "ID\n1\n");
         Files.writeString(planned.files().values().iterator().next(), "ID\n2\n");
-        assertTrue(refused("another file", () -> planned.run(new RunControl())).contains("T-1.csv"));
+        refusedSaying("T-1.csv", () -> planned.run(new RunControl()));
         assertEquals(List.of(), p.everything());
     }
 
@@ -729,7 +732,7 @@ abstract class HistoryLoads {
      *  than it is written (the register's history-target). */
     static final Map<String, List<String>> READERS_OWN = Map.of("\uFEFFID,N\na,1\n", List.of("a,1"),
             "ID,N\n\na,1\n", List.of("a,1"), "ID,N\na,1,\n", List.of("a,1"), "ID,N\na,1.0\n", List.of("a,1"),
-            "ID\na\n\\.\nb\n", List.of("a", "\\.", "b"),
+            "ID\na\n\\.\nb\n", List.of("\\.", "a", "b"),
             "ID\r\n\\.\r\nb\r\n", List.of("\\.", "b"), "ID,N\n5\",1\n6\",2\n", List.of("5\",1", "6\",2"),
             "ID,N\n\"a\" ,1\n", List.of("a,1"));
 
@@ -737,7 +740,7 @@ abstract class HistoryLoads {
         boolean two = file.contains(",");
         Project p = new Project(database(), "t::One", two ? "[ T( ID: Varchar(3), N: BigInt ); ]" : "[ T( ID: Varchar(3) ); ]");
         p.load(null, "T", file);
-        return p.rows(two ? "SELECT id, n FROM t" : "SELECT id FROM t");
+        return p.rows(two ? "SELECT id, n FROM t" : "SELECT id FROM t").stream().sorted().toList();
     }
 
     /** A file in another encoding than UTF-8 is refused by its name, and none of its letters read as others. */
@@ -780,14 +783,18 @@ abstract class HistoryLoads {
         assertEquals(List.of("1,1"), p.rows("SELECT count(*), max(lake_in_id) FROM t"));
     }
 
+    /** What is said of each of several loads at once that is refused. */
+    final List<String> refusals = Collections.synchronizedList(new ArrayList<>());
+
     /** What {@code loads}, begun at once, each say they did, in order: nothing of one that is refused. */
-    static List<String> together(List<Planned> loads) throws Exception {
+    final List<String> together(List<Planned> loads) throws Exception {
         List<Callable<List<String>>> runs = new ArrayList<>();
         for (Planned load : loads) {
             runs.add(() -> {
                 try {
                     return load.run(new RunControl());
                 } catch (RuntimeException refused) {
+                    refusals.add(String.valueOf(refused.getMessage()));
                     return List.of();
                 }
             });

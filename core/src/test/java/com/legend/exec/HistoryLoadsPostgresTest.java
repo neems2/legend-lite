@@ -57,7 +57,7 @@ class HistoryLoadsPostgresTest extends HistoryLoads {
 
     @Override
     void landed(int loads) {
-        assertEquals(6, loads, "each waited for the one before it");
+        assertEquals(6, loads, () -> "each waited for the one before it: " + refusals);
     }
 
     @Test

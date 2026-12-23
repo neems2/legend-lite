@@ -195,9 +195,19 @@ class StoreWritesTest {
     }
 
     @Test
+    void bigQueryWritesTheStandardInsertAndUpdate() {
+        BigQuery bq = new BigQuery();
+        assertEquals("INSERT INTO `T` (`ID`, `NAME`, `AGE`) SELECT `s`.`ID` AS `ID`, `s`.`NAME` AS `NAME`, `s`.`AGE` AS `AGE`"
+                + " FROM `SRC` AS `s`;", oneLine(bq.render(insert())));
+        assertEquals("UPDATE `T` AS `t0` SET `AGE` = `t0`.`AGE` + 1 WHERE `t0`.`ID` > 1;", oneLine(bq.render(update())));
+        refuses(bq, delete());
+        refuses(bq, merge());
+    }
+
+    @Test
     void everyOtherDialectRefusesEachWrite() {
         for (SqlDialect d : List.<SqlDialect>of(new SQLite(), new MariaDb(), new MySql(), new Trino(), new ClickHouse(),
-                new Databricks(), new BigQuery())) {
+                new Databricks())) {
             for (SqlDml dml : List.<SqlDml>of(insert(), update(), delete(), merge())) {
                 refuses(d, dml);
             }

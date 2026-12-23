@@ -330,23 +330,39 @@ final class JdbcStatements implements Statements {
         return out;
     }
 
-    /** How long a statement that lost its turn waits before it is sent again. */
+    /** How long a statement that lost its turn waits before it is sent again: at first, and at most. */
     private static final java.time.Duration TURN = java.time.Duration.ofSeconds(3);
+    private static final java.time.Duration LONGEST_TURN = java.time.Duration.ofSeconds(24);
+
+    /** A statement's sending. */
+    private interface Sending<T> {
+        T sent() throws SQLException;
+    }
+
+    /** {@code statement}'s answer, sent again while it loses its turn at a table: each time after twice as long, for a
+     *  database may count how often one is changed. */
+    private <T> T inItsTurn(Sending<T> statement) throws SQLException {
+        for (java.time.Duration wait = TURN;; wait = wait.compareTo(LONGEST_TURN) < 0 ? wait.multipliedBy(2) : wait) {
+            try {
+                return statement.sent();
+            } catch (SQLException e) {
+                if (declared == null || !declared.lostItsTurn(e)) {
+                    throw e;
+                }
+            }
+            long again = System.nanoTime() + wait.toNanos();
+            new Wait().until(() -> System.nanoTime() - again >= 0 ? true : null, com.legend.base.RunScope.waitControl(), null,
+                    "a turn at a table");
+        }
+    }
 
     @Override
     public boolean execute(PlannedSql statement) {
         act();   // THE WALL's rule 3, per act (2026-11-06)
-        while (true) {
-            try {
-                return send(c, statement, Send.TEXT_EXECUTE, Bind.NOTHING, JdbcStatements::executedOf);
-            } catch (SQLException e) {
-                if (declared == null || !declared.lostItsTurn(e)) {
-                    throw failed(e, statement);
-                }
-            }
-            long again = System.nanoTime() + TURN.toNanos();
-            new Wait().until(() -> System.nanoTime() - again >= 0 ? true : null, com.legend.base.RunScope.waitControl(), null,
-                    "a turn at a table");
+        try {
+            return inItsTurn(() -> send(c, statement, Send.TEXT_EXECUTE, Bind.NOTHING, JdbcStatements::executedOf));
+        } catch (SQLException e) {
+            throw failed(e, statement);
         }
     }
 
@@ -355,7 +371,7 @@ final class JdbcStatements implements Statements {
             throws IOException {
         act();   // THE WALL's rule 3, per act (2026-11-06)
         try {
-            return send(c, statement, Send.UPDATE, st -> bindAll(st, slots, values), JdbcStatements::countOf);
+            return inItsTurn(() -> send(c, statement, Send.UPDATE, st -> bindAll(st, slots, values), JdbcStatements::countOf));
         } catch (SQLException e) {
             throw naming(e, failed(e, statement), slots);
         }

@@ -106,7 +106,7 @@ class HistoryLoadsBigQueryTest extends HistoryLoadsOnAnAccount {
 
     @Override
     Set<String> refused() {
-        return Set.of("\uFEFFID,N\na,1\n", "ID,N\n\na,1\n", "ID,N\na,1,\n", "ID,N\na,1.0\n", "ID,N\n\"a\" ,1\n");
+        return Set.of("\uFEFFID,N\na,1\n", "ID,N\n\na,1\n", "ID,N\na,1,\n", "ID,N\na,1.0\n");
     }
 
     @Override

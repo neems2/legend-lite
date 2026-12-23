@@ -45,7 +45,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Supplier;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 /**
@@ -380,8 +380,8 @@ public final class HistoryPlanner {
         /** The batch's {@link #acts}, all or none: in the one text its database takes them in, or each by itself in its
          *  session's transaction. */
         private void act() {
-            RenderedStatement whole = landing.whole(acts.stream().<Supplier<RenderedStatement>>map(a -> () -> a.written(
-                    dialect)).toList());
+            RenderedStatement whole = landing.whole(acts.stream().<Function<SqlDialect, RenderedStatement>>map(
+                    a -> a::written).toList());
             if (whole == null) {
                 acts.forEach(a -> steps.add(a.alone(dialect, target)));
             } else {
@@ -501,7 +501,7 @@ public final class HistoryPlanner {
                 case Change.Append a -> add(l, null);
                 case Change.Milestoned m -> {
                     close(l, m);
-                    add(l, !m.compares() ? null : held(m, not(new SqlExpr.Exists(select(read(kept(l), "__t"), and(open(),
+                    add(l, !m.compares() ? null : held(l, m, not(new SqlExpr.Exists(select(read(kept(l), "__t"), and(open(),
                             same(l.key())), List.of(one()))))));
                 }
             }
@@ -529,7 +529,7 @@ public final class HistoryPlanner {
         private void close(Landing l, Change.Milestoned m) {
             SqlExpr ended = inScope(l, m, open());
             if (m.compares()) {
-                ended = and(ended, not(isStaged(l, held(m, same(Stream.concat(l.key().stream(), Stream.of(l.milestone(
+                ended = and(ended, not(isStaged(l, held(l, m, same(Stream.concat(l.key().stream(), Stream.of(l.milestone(
                         IngestWords.LAKE_DIGEST))).toList())))));
             }
             write(new SqlDml.Update(l.table().schema(), l.table().table(), l.table().quoting(), "__t", Map.of(), List.of(
@@ -545,15 +545,43 @@ public final class HistoryPlanner {
         }
 
         /** {@code row} is true of the staged row {@code __s}, which is not marked deleted. */
-        private static SqlExpr held(Change.Milestoned m, SqlExpr row) {
-            return m.deletes() == null ? row : and(row, not(marked(m.deletes())));
+        private static SqlExpr held(Landing l, Change.Milestoned m, SqlExpr row) {
+            return m.deletes() == null ? row : and(row, not(marked(l, m.deletes())));
         }
 
         /** The staged row {@code __s} is marked deleted: its field is one of the values, each read as one of the field's
          *  type. */
-        private static SqlExpr marked(Protocol.PIngestDeleteIndicator deletes) {
-            return SqlExpr.Call.of(SqlFn.COALESCE, deletes.deleteValues().stream().map(v -> EqSame.ofThePlansOwn(staged(
-                    deletes.deleteField()), text(v))).reduce(Batch::or).orElseThrow(), new SqlExpr.BoolLit(false));
+        private static SqlExpr marked(Landing l, Protocol.PIngestDeleteIndicator deletes) {
+            String field = deletes.deleteField();
+            SqlDdl.ColumnType type = l.brought().stream().filter(c -> c.name().equals(field)).findFirst().orElseThrow().type();
+            return SqlExpr.Call.of(SqlFn.COALESCE, deletes.deleteValues().stream().map(v -> EqSame.ofThePlansOwn(staged(field),
+                    written(v, type))).reduce(Batch::or).orElseThrow(), new SqlExpr.BoolLit(false));
+        }
+
+        /** {@code value}, which the model writes as a text, as one of {@code type}: read by the database, which may know
+         *  fewer words for true and false than a file writes. */
+        private static SqlExpr written(String value, SqlDdl.ColumnType type) {
+            SqlType as = switch (type) {
+                case SqlDdl.ColumnType.Sized s -> SqlType.Scalar.VARCHAR;
+                case SqlDdl.ColumnType.Scaled s -> new SqlType.Decimal(s.precision(), s.scale());
+                case SqlDdl.ColumnType.Plain p -> switch (p.kind()) {
+                    case BIGINT, INTEGER, SMALLINT, TINYINT -> SqlType.Scalar.BIGINT;
+                    case FLOAT, DOUBLE, REAL -> SqlType.Scalar.DOUBLE;
+                    case BIT -> SqlType.Scalar.BOOLEAN;
+                    case DATE -> SqlType.Scalar.DATE;
+                    case TIMESTAMP -> SqlType.Scalar.TIMESTAMP;
+                    case VARCHAR -> SqlType.Scalar.VARCHAR;
+                    case TIME, TIMESTAMP_NS, TIMESTAMP_FINEST, JSON, OTHER, DISTINCT, ARRAY, OBJECT ->
+                        throw new IllegalStateException("no column of an ingest is a " + p.kind());
+                };
+            };
+            if (as == SqlType.Scalar.VARCHAR) {
+                return text(value);
+            }
+            String word = value.toLowerCase(Locale.ROOT);
+            return as != SqlType.Scalar.BOOLEAN || !BatchLanding.TRUE.contains(word) && !BatchLanding.FALSE.contains(word)
+                    ? new SqlExpr.Cast(text(value), as, SqlExpr.Reason.DECLARED)
+                    : new SqlExpr.BoolLit(BatchLanding.TRUE.contains(word));
         }
 
         /** {@code l}'s snapshot has no rows. */
@@ -643,11 +671,11 @@ public final class HistoryPlanner {
                     updated = SqlExpr.Call.of(SqlFn.MINUS, again, inner("__k", "same"));
                 }
                 if (m.deletes() != null) {
-                    brought.add(counted("held", oneWhere(not(marked(m.deletes())))));
+                    brought.add(counted("held", oneWhere(not(marked(l, m.deletes())))));
                     inserted = inner("__c", "held");
                 }
                 changes = tally("__k", new SqlSource.Join(read(kept(l), "__t"), staged(l), SqlSource.Join.Kind.LEFT,
-                        held(m, same(l.key()))), inScope(l, m, open()), kept);
+                        held(l, m, same(l.key()))), inScope(l, m, open()), kept);
                 inserted = SqlExpr.Call.of(SqlFn.MINUS, inserted, again);
                 terminated = SqlExpr.Call.of(SqlFn.MINUS, inner("__k", "kept"), again);
             }

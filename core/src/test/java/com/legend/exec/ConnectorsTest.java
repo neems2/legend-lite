@@ -321,6 +321,39 @@ class ConnectorsTest {
         }
     }
 
+    /** What BigQuery refuses because others change the same table is sent again; what it refuses otherwise is not. */
+    @Test
+    void aStatementThatLosesItsTurnIsSentAgain() throws Exception {
+        java.util.Iterator<String> refusals = List.of(
+                "Transaction is aborted due to concurrent update against table t.batch_lock",
+                "Job exceeded rate limits: Your table exceeded quota for table update operations", "Syntax error").iterator();
+        java.util.concurrent.Callable<Object> refused = () -> {
+            throw new java.sql.SQLException(refusals.next());
+        };
+        java.util.Iterator<java.util.concurrent.Callable<Object>> answers = List.<java.util.concurrent.Callable<Object>>of(
+                refused, () -> false, refused, () -> 1, refused).iterator();
+        java.sql.PreparedStatement sent = standIn(java.sql.PreparedStatement.class, Map.of("execute", () -> answers.next().call(),
+                "executeUpdate", () -> answers.next().call()));
+        Connection c = standIn(Connection.class, Map.of("createStatement", () -> sent, "prepareStatement", () -> sent,
+                "getMetaData", () -> standIn(java.sql.DatabaseMetaData.class, Map.of("getDatabaseProductName",
+                        () -> "Google BigQuery"))));
+        com.legend.executionplan.PlannedSql sql = com.legend.testbackend.Unplanned.sql("SELECT 1");
+        try (var run = com.legend.base.RunScope.enter()) {
+            JdbcStatements session = new JdbcStatements(c, new SessionState());
+            session.check(new ExecutionPlan.Target(new ExecutionPlan.Database.Platform(
+                    com.legend.planner.ConnectionPlans.type(DatabaseType.BigQuery), null), List.of(), List.of(), null, null, null));
+            assertEquals(false, session.execute(sql));
+            assertEquals(1, session.update(sql, List.of(), List.of()));
+            assertThrows(com.legend.error.DataError.class, () -> session.execute(sql));
+        }
+    }
+
+    /** One that answers the methods named, and nothing to any other. */
+    private static <T> T standIn(Class<T> type, Map<String, java.util.concurrent.Callable<?>> answers) {
+        return type.cast(java.lang.reflect.Proxy.newProxyInstance(ConnectorsTest.class.getClassLoader(), new Class<?>[] {type},
+                (proxy, method, args) -> answers.containsKey(method.getName()) ? answers.get(method.getName()).call() : null));
+    }
+
     /** The driver facts each connector answers ({@code DatabaseConnector.decoding}; D72, 2026-10-30, the facts
      *  the dialect's four hooks held until then, carried: the D72 audit asked that they be pinned, since nothing had
      *  pinned the hooks). Positional, so a swapped argument shows here. The eleven JDBC connectors; MongoDB's

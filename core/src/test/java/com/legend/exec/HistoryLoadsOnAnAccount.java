@@ -120,7 +120,7 @@ abstract class HistoryLoadsOnAnAccount extends HistoryLoads {
 
     @Override
     void landed(int loads) {
-        assertEquals(6, loads, "each waited for the one before it");
+        assertEquals(6, loads, () -> "each waited for the one before it: " + refusals);
     }
 
     /** Those of the {@link #READERS_OWN} that the database's reader refuses. */

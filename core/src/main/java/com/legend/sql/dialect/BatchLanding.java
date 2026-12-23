@@ -15,7 +15,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Supplier;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -25,6 +25,10 @@ import java.util.stream.Collectors;
  * ({@code planner.HistoryPlanner}). One for each use, as its dialect is.
  */
 public abstract class BatchLanding {
+
+    /** The words, in any case, by which a file and its model write true and false. */
+    public static final List<String> TRUE = List.of("true", "t", "yes", "y", "1");
+    public static final List<String> FALSE = List.of("false", "f", "no", "n", "0");
 
     final AnsiSqlRenderer dialect;
 
@@ -43,9 +47,10 @@ public abstract class BatchLanding {
         return schema == null ? List.of() : List.of(dialect.render(schema));
     }
 
-    /** {@code changes}, a batch's statements from the first that changes a row of a table it keeps, in the one text that
-     *  makes all of them or none; null where they are sent each by itself, in their session's transaction. */
-    public @Nullable RenderedStatement whole(List<Supplier<RenderedStatement>> changes) {
+    /** {@code changes}, a batch's statements from the first that changes a row of a table it keeps, each as the dialect it
+     *  is given writes it, in the one text that makes all of them or none; null where they are sent each by itself, in
+     *  their session's transaction. */
+    public @Nullable RenderedStatement whole(List<Function<SqlDialect, RenderedStatement>> changes) {
         return null;
     }
 
