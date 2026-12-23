@@ -34,9 +34,14 @@ public final class ResolvedNames {
     public static List<com.legend.model.NativeFunctionDefinition> declaredNatives(AppliedFunction af) {
         List<com.legend.model.NativeFunctionDefinition> out = new ArrayList<>();
         for (String fqn : referents(af)) {
-            out.addAll(com.legend.builtin.Pure.nativeFunctionsAt(fqn));
+            out.addAll(nativesAt(fqn));
         }
         return out;
+    }
+
+    /** The catalog natives of one referent: none of the root package's, where the platform declares nothing. */
+    static List<com.legend.model.NativeFunctionDefinition> nativesAt(String referent) {
+        return referent.contains("::") ? com.legend.builtin.Pure.nativeFunctionsAt(referent) : List.of();
     }
 
     /** Whether the call names {@code fqn} (exactly, or among its referents). */
@@ -48,16 +53,16 @@ public final class ResolvedNames {
      *  referents: the exact FQN, or a bare name's — beside a referent no form owns, the argument types decide:
      *  ReceiverOwnedFunctions). A full name no form owns is read as written (the lite desugar's exact spellings); a bare
      *  name with no referent at all, by its spelling — the form's own syntax; a bare name whose referents no form owns
-     *  is no form, whatever its spelling. */
+     *  is no form, whatever its spelling (one that is its own referent is the root package's function). */
     public static java.util.Optional<com.legend.platform.CoreFn> form(AppliedFunction af) {
-        List<String> refs = referents(af);
-        for (String fqn : refs) {
+        for (String fqn : referents(af)) {
             java.util.Optional<com.legend.platform.CoreFn> owner = com.legend.platform.CoreFn.owning(fqn);
             if (owner.isPresent()) {
                 return owner;
             }
         }
-        return refs.isEmpty() || refs.contains(af.function())
+        // the record is empty for a full name and for a name nothing declares, and only for them
+        return af.referents().isEmpty()
                 ? com.legend.platform.CoreFn.of(af.function()) : java.util.Optional.empty();
     }
 }

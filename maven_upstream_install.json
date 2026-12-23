@@ -15,6 +15,7 @@
     "org.duckdb:duckdb_jdbc": -622549018,
     "org.eclipse.collections:eclipse-collections": 2133615162,
     "org.eclipse.collections:eclipse-collections-api": 1883127623,
+    "org.eclipse.collections:eclipse-collections-testutils": 6909324,
     "org.finos.legend.engine:legend-engine": -1155963668,
     "org.finos.legend.engine:legend-engine-extensions-collection-generation": -994770113,
     "org.finos.legend.engine:legend-engine-language-pure-compiler": -133708392,
@@ -52,19 +53,19 @@
     "org.finos.legend.engine:legend-engine-xt-relationalStore-sqlPlanning-pure": -828058501,
     "org.finos.legend.pure:legend-pure-m2-dsl-diagram-grammar": 1535987477,
     "org.finos.legend.pure:legend-pure-m2-dsl-diagram-pure": -504227254,
-    "org.finos.legend.pure:legend-pure-m2-dsl-graph-grammar": 1502706448,
+    "org.finos.legend.pure:legend-pure-m2-dsl-graph-grammar": 908097493,
     "org.finos.legend.pure:legend-pure-m2-dsl-graph-pure": -116987857,
-    "org.finos.legend.pure:legend-pure-m2-dsl-mapping-grammar": -1489950576,
+    "org.finos.legend.pure:legend-pure-m2-dsl-mapping-grammar": -619453333,
     "org.finos.legend.pure:legend-pure-m2-dsl-mapping-pure": -1950209361,
-    "org.finos.legend.pure:legend-pure-m2-dsl-path-grammar": -542517225,
+    "org.finos.legend.pure:legend-pure-m2-dsl-path-grammar": -1223377222,
     "org.finos.legend.pure:legend-pure-m2-dsl-path-pure": -1285554040,
     "org.finos.legend.pure:legend-pure-m2-dsl-store-grammar": 2038517795,
     "org.finos.legend.pure:legend-pure-m2-dsl-store-pure": 1509843964,
-    "org.finos.legend.pure:legend-pure-m2-dsl-tds-grammar": 486394437,
+    "org.finos.legend.pure:legend-pure-m2-dsl-tds-grammar": 185858387,
     "org.finos.legend.pure:legend-pure-m2-dsl-tds-pure": 1171713306,
-    "org.finos.legend.pure:legend-pure-m2-store-relational-grammar": 2041855093,
+    "org.finos.legend.pure:legend-pure-m2-store-relational-grammar": -833461891,
     "org.finos.legend.pure:legend-pure-m2-store-relational-pure": -502191894,
-    "org.finos.legend.pure:legend-pure-m3-core": -1588194618,
+    "org.finos.legend.pure:legend-pure-m3-core": 1160491135,
     "org.finos.legend.pure:legend-pure-m3-precisePrimitives": 225642464,
     "org.finos.legend.pure:legend-pure-m4": -826928313,
     "org.finos.legend.pure:legend-pure-runtime-java-engine-compiled": 1321928006,
@@ -142,6 +143,7 @@
     "org.commonjava.mimeparse:mimeparse": -1544711133,
     "org.eclipse.collections:eclipse-collections": 69974131,
     "org.eclipse.collections:eclipse-collections-api": 1623590875,
+    "org.eclipse.collections:eclipse-collections-testutils": -1227780231,
     "org.finos.legend.engine:legend-engine-configuration-contract-extension-pure": -899563533,
     "org.finos.legend.engine:legend-engine-configuration-plan-generation-serialization": -109607663,
     "org.finos.legend.engine:legend-engine-executionPlan-dependencies": 295936319,
@@ -441,19 +443,25 @@
     "org.finos.legend.pure:legend-pure-m2-dsl-diagram-grammar": -1829537059,
     "org.finos.legend.pure:legend-pure-m2-dsl-diagram-pure": -1377769586,
     "org.finos.legend.pure:legend-pure-m2-dsl-graph-grammar": -436928558,
+    "org.finos.legend.pure:legend-pure-m2-dsl-graph-grammar:jar:tests": -1725828028,
     "org.finos.legend.pure:legend-pure-m2-dsl-graph-pure": 686656937,
     "org.finos.legend.pure:legend-pure-m2-dsl-mapping-grammar": 1675669988,
+    "org.finos.legend.pure:legend-pure-m2-dsl-mapping-grammar:jar:tests": -1706856852,
     "org.finos.legend.pure:legend-pure-m2-dsl-mapping-pure": -656659103,
     "org.finos.legend.pure:legend-pure-m2-dsl-path-grammar": -1595798719,
+    "org.finos.legend.pure:legend-pure-m2-dsl-path-grammar:jar:tests": 1776082104,
     "org.finos.legend.pure:legend-pure-m2-dsl-path-pure": 395627978,
     "org.finos.legend.pure:legend-pure-m2-dsl-store-grammar": 2085859857,
     "org.finos.legend.pure:legend-pure-m2-dsl-store-pure": 964127787,
     "org.finos.legend.pure:legend-pure-m2-dsl-tds-grammar": 1178331415,
+    "org.finos.legend.pure:legend-pure-m2-dsl-tds-grammar:jar:tests": 852649688,
     "org.finos.legend.pure:legend-pure-m2-dsl-tds-pure": -97289838,
     "org.finos.legend.pure:legend-pure-m2-store-relational-grammar": -2029532276,
+    "org.finos.legend.pure:legend-pure-m2-store-relational-grammar:jar:tests": 1906103713,
     "org.finos.legend.pure:legend-pure-m2-store-relational-pure": -1937052034,
     "org.finos.legend.pure:legend-pure-m3-bootstrap-generator": 2005976131,
     "org.finos.legend.pure:legend-pure-m3-core": -1396457682,
+    "org.finos.legend.pure:legend-pure-m3-core:jar:tests": -644588450,
     "org.finos.legend.pure:legend-pure-m3-precisePrimitives": -417752446,
     "org.finos.legend.pure:legend-pure-m4": 554953675,
     "org.finos.legend.pure:legend-pure-runtime-java-engine-compiled": -1364721245,
@@ -819,6 +827,12 @@
     "org.eclipse.collections:eclipse-collections-api": {
       "shasums": {
         "jar": "18e623235a8e8871e6e489bf55a25d9d448ceb740b854dd4c8c3a925a1dff125"
+      },
+      "version": "10.2.0"
+    },
+    "org.eclipse.collections:eclipse-collections-testutils": {
+      "shasums": {
+        "jar": "c85ad49854a74e2a8c1f6eaa42a9c0d18b9351583c8e2ac35f083af4de41d954"
       },
       "version": "10.2.0"
     },
@@ -2582,7 +2596,8 @@
     },
     "org.finos.legend.pure:legend-pure-m2-dsl-graph-grammar": {
       "shasums": {
-        "jar": "d0413e3c24e7dd5b3ce0f9456ffd6ad7f43b6b7dd9161083c5d3de7babf2e6ab"
+        "jar": "d0413e3c24e7dd5b3ce0f9456ffd6ad7f43b6b7dd9161083c5d3de7babf2e6ab",
+        "tests": "fd361d8ac815376d311a3a092f8e11a0bc8868f2e0dbee9eb2955d625b5aa1f0"
       },
       "version": "5.99.0"
     },
@@ -2594,7 +2609,8 @@
     },
     "org.finos.legend.pure:legend-pure-m2-dsl-mapping-grammar": {
       "shasums": {
-        "jar": "90ae68c0e3676d5259bdb3158e3566dfe64bffdb7e1303e9b3994a0c81dfd7e4"
+        "jar": "90ae68c0e3676d5259bdb3158e3566dfe64bffdb7e1303e9b3994a0c81dfd7e4",
+        "tests": "91679a2519a16c760b511f26f8871502a45d22c343c70d51e8d6efd7eec5d877"
       },
       "version": "5.99.0"
     },
@@ -2606,7 +2622,8 @@
     },
     "org.finos.legend.pure:legend-pure-m2-dsl-path-grammar": {
       "shasums": {
-        "jar": "d96554dd0ea35adffd68b039108a3d18fafaec4a1775ed523a4b8b2f975a3e92"
+        "jar": "d96554dd0ea35adffd68b039108a3d18fafaec4a1775ed523a4b8b2f975a3e92",
+        "tests": "00c8417af5be133c8c1c0aeeef4ac142625930d01512c96e525eb0135d5b32ce"
       },
       "version": "5.99.0"
     },
@@ -2630,7 +2647,8 @@
     },
     "org.finos.legend.pure:legend-pure-m2-dsl-tds-grammar": {
       "shasums": {
-        "jar": "35c84e5b28f63f77840820cb24f5848e704864e6789b9eea14d81c5cb889de1f"
+        "jar": "35c84e5b28f63f77840820cb24f5848e704864e6789b9eea14d81c5cb889de1f",
+        "tests": "f044041f85668c389051896f9094f92d0340409430b5c78a6750b17854e138f6"
       },
       "version": "5.99.0"
     },
@@ -2642,7 +2660,8 @@
     },
     "org.finos.legend.pure:legend-pure-m2-store-relational-grammar": {
       "shasums": {
-        "jar": "9c624b9c70cc18b15f1458c12a2ec53ae786cc5ceeded6cc1021c899c9a510de"
+        "jar": "9c624b9c70cc18b15f1458c12a2ec53ae786cc5ceeded6cc1021c899c9a510de",
+        "tests": "d0e201ce258a8fe98e4178a0af8f999e33239ef937edf9d09165ce3df2840bf4"
       },
       "version": "5.99.0"
     },
@@ -2660,7 +2679,8 @@
     },
     "org.finos.legend.pure:legend-pure-m3-core": {
       "shasums": {
-        "jar": "38a6558acbfb22886e7bce87f538600f5d0ab6dd58dfe99d6fb909ab409fab93"
+        "jar": "38a6558acbfb22886e7bce87f538600f5d0ab6dd58dfe99d6fb909ab409fab93",
+        "tests": "bad4b84ff20d20c1dad3e8aca24c76f3ce7c23f17d08237840268a44b4387d9e"
       },
       "version": "5.99.0"
     },
@@ -2932,6 +2952,11 @@
       "org.codehaus.janino:commons-compiler"
     ],
     "org.eclipse.collections:eclipse-collections": [
+      "org.eclipse.collections:eclipse-collections-api"
+    ],
+    "org.eclipse.collections:eclipse-collections-testutils": [
+      "junit:junit",
+      "org.eclipse.collections:eclipse-collections",
       "org.eclipse.collections:eclipse-collections-api"
     ],
     "org.finos.legend.engine:legend-engine-configuration-contract-extension-pure": [
@@ -7472,6 +7497,14 @@
       "org.finos.legend.pure:legend-pure-m3-core",
       "org.finos.legend.pure:legend-pure-m4"
     ],
+    "org.finos.legend.pure:legend-pure-m2-dsl-graph-grammar:jar:tests": [
+      "org.antlr:antlr4-runtime",
+      "org.eclipse.collections:eclipse-collections",
+      "org.eclipse.collections:eclipse-collections-api",
+      "org.finos.legend.pure:legend-pure-m2-dsl-graph-pure",
+      "org.finos.legend.pure:legend-pure-m3-core",
+      "org.finos.legend.pure:legend-pure-m4"
+    ],
     "org.finos.legend.pure:legend-pure-m2-dsl-graph-pure": [
       "org.eclipse.collections:eclipse-collections",
       "org.eclipse.collections:eclipse-collections-api",
@@ -7479,6 +7512,15 @@
       "org.finos.legend.pure:legend-pure-m4"
     ],
     "org.finos.legend.pure:legend-pure-m2-dsl-mapping-grammar": [
+      "org.antlr:antlr4-runtime",
+      "org.eclipse.collections:eclipse-collections",
+      "org.eclipse.collections:eclipse-collections-api",
+      "org.finos.legend.pure:legend-pure-m2-dsl-mapping-pure",
+      "org.finos.legend.pure:legend-pure-m2-dsl-store-pure",
+      "org.finos.legend.pure:legend-pure-m3-core",
+      "org.finos.legend.pure:legend-pure-m4"
+    ],
+    "org.finos.legend.pure:legend-pure-m2-dsl-mapping-grammar:jar:tests": [
       "org.antlr:antlr4-runtime",
       "org.eclipse.collections:eclipse-collections",
       "org.eclipse.collections:eclipse-collections-api",
@@ -7495,6 +7537,14 @@
       "org.finos.legend.pure:legend-pure-m4"
     ],
     "org.finos.legend.pure:legend-pure-m2-dsl-path-grammar": [
+      "org.antlr:antlr4-runtime",
+      "org.eclipse.collections:eclipse-collections",
+      "org.eclipse.collections:eclipse-collections-api",
+      "org.finos.legend.pure:legend-pure-m2-dsl-path-pure",
+      "org.finos.legend.pure:legend-pure-m3-core",
+      "org.finos.legend.pure:legend-pure-m4"
+    ],
+    "org.finos.legend.pure:legend-pure-m2-dsl-path-grammar:jar:tests": [
       "org.antlr:antlr4-runtime",
       "org.eclipse.collections:eclipse-collections",
       "org.eclipse.collections:eclipse-collections-api",
@@ -7529,6 +7579,15 @@
       "org.finos.legend.pure:legend-pure-m3-core",
       "org.finos.legend.pure:legend-pure-m4"
     ],
+    "org.finos.legend.pure:legend-pure-m2-dsl-tds-grammar:jar:tests": [
+      "io.deephaven:deephaven-csv",
+      "org.antlr:antlr4-runtime",
+      "org.eclipse.collections:eclipse-collections",
+      "org.eclipse.collections:eclipse-collections-api",
+      "org.finos.legend.pure:legend-pure-m2-dsl-tds-pure",
+      "org.finos.legend.pure:legend-pure-m3-core",
+      "org.finos.legend.pure:legend-pure-m4"
+    ],
     "org.finos.legend.pure:legend-pure-m2-dsl-tds-pure": [
       "org.eclipse.collections:eclipse-collections",
       "org.eclipse.collections:eclipse-collections-api",
@@ -7536,6 +7595,19 @@
       "org.finos.legend.pure:legend-pure-m4"
     ],
     "org.finos.legend.pure:legend-pure-m2-store-relational-grammar": [
+      "org.antlr:antlr4-runtime",
+      "org.eclipse.collections:eclipse-collections",
+      "org.eclipse.collections:eclipse-collections-api",
+      "org.finos.legend.pure:legend-pure-m2-dsl-mapping-grammar",
+      "org.finos.legend.pure:legend-pure-m2-dsl-mapping-pure",
+      "org.finos.legend.pure:legend-pure-m2-dsl-store-grammar",
+      "org.finos.legend.pure:legend-pure-m2-dsl-store-pure",
+      "org.finos.legend.pure:legend-pure-m2-store-relational-pure",
+      "org.finos.legend.pure:legend-pure-m3-core",
+      "org.finos.legend.pure:legend-pure-m3-precisePrimitives",
+      "org.finos.legend.pure:legend-pure-m4"
+    ],
+    "org.finos.legend.pure:legend-pure-m2-store-relational-grammar:jar:tests": [
       "org.antlr:antlr4-runtime",
       "org.eclipse.collections:eclipse-collections",
       "org.eclipse.collections:eclipse-collections-api",
@@ -7562,6 +7634,23 @@
       "org.finos.legend.pure:legend-pure-m4"
     ],
     "org.finos.legend.pure:legend-pure-m3-core": [
+      "com.fasterxml.jackson.core:jackson-annotations",
+      "com.fasterxml.jackson.core:jackson-core",
+      "com.fasterxml.jackson.core:jackson-databind",
+      "com.googlecode.json-simple:json-simple",
+      "commons-codec:commons-codec",
+      "commons-io:commons-io",
+      "io.prometheus:simpleclient",
+      "junit:junit",
+      "org.antlr:antlr4-runtime",
+      "org.apache.commons:commons-lang3",
+      "org.eclipse.collections:eclipse-collections",
+      "org.eclipse.collections:eclipse-collections-api",
+      "org.finos.legend.pure:legend-pure-m3-bootstrap-generator",
+      "org.finos.legend.pure:legend-pure-m4",
+      "org.slf4j:slf4j-api"
+    ],
+    "org.finos.legend.pure:legend-pure-m3-core:jar:tests": [
       "com.fasterxml.jackson.core:jackson-annotations",
       "com.fasterxml.jackson.core:jackson-core",
       "com.fasterxml.jackson.core:jackson-databind",
@@ -10064,6 +10153,9 @@
       "org.eclipse.collections.api.tuple",
       "org.eclipse.collections.api.tuple.primitive"
     ],
+    "org.eclipse.collections:eclipse-collections-testutils": [
+      "org.eclipse.collections.impl.test"
+    ],
     "org.finos.legend.engine:legend-engine-configuration-contract-extension-pure": [
       "org.finos.legend.pure.code.core",
       "org.finos.legend.pure.generated"
@@ -11860,6 +11952,10 @@
       "org.finos.legend.pure.m2.inlinedsl.graph.unbinder",
       "org.finos.legend.pure.m2.inlinedsl.graph.validator"
     ],
+    "org.finos.legend.pure:legend-pure-m2-dsl-graph-grammar:jar:tests": [
+      "org.finos.legend.pure.m2.inlinedsl.graph",
+      "org.finos.legend.pure.m2.inlinedsl.graph.incremental"
+    ],
     "org.finos.legend.pure:legend-pure-m2-dsl-graph-pure": [
       "org.finos.legend.pure.code.core",
       "org.finos.legend.pure.m2.inlinedsl.graph",
@@ -11876,6 +11972,12 @@
       "org.finos.legend.pure.m2.dsl.mapping.serialization.grammar.v1.validator",
       "org.finos.legend.pure.m2.dsl.mapping.serialization.grammar.v1.walker",
       "org.finos.legend.pure.m2.dsl.mapping.serialization.runtime.binary.reference"
+    ],
+    "org.finos.legend.pure:legend-pure-m2-dsl-mapping-grammar:jar:tests": [
+      "org.finos.legend.pure.m2.dsl.mapping",
+      "org.finos.legend.pure.m2.dsl.mapping.serialization.compiler.reference.v1",
+      "org.finos.legend.pure.m2.dsl.mapping.test",
+      "org.finos.legend.pure.m2.dsl.mapping.test.incremental"
     ],
     "org.finos.legend.pure:legend-pure-m2-dsl-mapping-pure": [
       "org.finos.legend.pure.code.core",
@@ -11895,6 +11997,12 @@
       "org.finos.legend.pure.m2.inlinedsl.path.serialization.grammar",
       "org.finos.legend.pure.m2.inlinedsl.path.unloader",
       "org.finos.legend.pure.m2.inlinedsl.path.validation"
+    ],
+    "org.finos.legend.pure:legend-pure-m2-dsl-path-grammar:jar:tests": [
+      "org.finos.legend.pure.m2.inlinedsl.path",
+      "org.finos.legend.pure.m2.inlinedsl.path.incremental",
+      "org.finos.legend.pure.m2.inlinedsl.path.inference",
+      "org.finos.legend.pure.m2.inlinedsl.path.milestoning"
     ],
     "org.finos.legend.pure:legend-pure-m2-dsl-path-pure": [
       "org.finos.legend.pure.code.core",
@@ -11923,6 +12031,9 @@
       "org.finos.legend.pure.m2.inlinedsl.tds.unloader",
       "org.finos.legend.pure.m2.inlinedsl.tds.validation"
     ],
+    "org.finos.legend.pure:legend-pure-m2-dsl-tds-grammar:jar:tests": [
+      "org.finos.legend.pure.m2.inlinedsl.tds"
+    ],
     "org.finos.legend.pure:legend-pure-m2-dsl-tds-pure": [
       "org.finos.legend.pure.code.core",
       "org.finos.legend.pure.m2.inlinedsl.tds",
@@ -11938,6 +12049,12 @@
       "org.finos.legend.pure.m2.relational.serialization.grammar.v1.unloader",
       "org.finos.legend.pure.m2.relational.serialization.grammar.v1.validator",
       "org.finos.legend.pure.m2.relational.serialization.runtime.binary.reference"
+    ],
+    "org.finos.legend.pure:legend-pure-m2-store-relational-grammar:jar:tests": [
+      "org.finos.legend.pure.m2.relational",
+      "org.finos.legend.pure.m2.relational.incremental",
+      "org.finos.legend.pure.m2.relational.serialization.compiler.reference.v1",
+      "org.finos.legend.pure.m2.relational.serialization.grammar.v1.antlr"
     ],
     "org.finos.legend.pure:legend-pure-m2-store-relational-pure": [
       "org.finos.legend.pure.code.core",
@@ -12087,6 +12204,96 @@
       "org.finos.legend.pure.m3.tools.matcher",
       "org.finos.legend.pure.m3.tools.test",
       "org.finos.legend.pure.m3.tools.tree"
+    ],
+    "org.finos.legend.pure:legend-pure-m3-core:jar:tests": [
+      "org.finos.legend.pure.m3",
+      "org.finos.legend.pure.m3.coreinstance",
+      "org.finos.legend.pure.m3.coreinstance.helper",
+      "org.finos.legend.pure.m3.coreinstance.lazy.generator",
+      "org.finos.legend.pure.m3.coreinstance.lazy.simple",
+      "org.finos.legend.pure.m3.generator.bootstrap",
+      "org.finos.legend.pure.m3.generator.compiler",
+      "org.finos.legend.pure.m3.generator.par",
+      "org.finos.legend.pure.m3.navigation.graph",
+      "org.finos.legend.pure.m3.navigation.property",
+      "org.finos.legend.pure.m3.pct",
+      "org.finos.legend.pure.m3.serialization.compiler",
+      "org.finos.legend.pure.m3.serialization.compiler.element",
+      "org.finos.legend.pure.m3.serialization.compiler.element.v1",
+      "org.finos.legend.pure.m3.serialization.compiler.element.v2",
+      "org.finos.legend.pure.m3.serialization.compiler.file",
+      "org.finos.legend.pure.m3.serialization.compiler.file.v1",
+      "org.finos.legend.pure.m3.serialization.compiler.metadata",
+      "org.finos.legend.pure.m3.serialization.compiler.metadata.v1",
+      "org.finos.legend.pure.m3.serialization.compiler.metadata.v2",
+      "org.finos.legend.pure.m3.serialization.compiler.metadata.v3",
+      "org.finos.legend.pure.m3.serialization.compiler.reference",
+      "org.finos.legend.pure.m3.serialization.compiler.reference.v1",
+      "org.finos.legend.pure.m3.serialization.compiler.strings",
+      "org.finos.legend.pure.m3.serialization.compiler.strings.v0",
+      "org.finos.legend.pure.m3.serialization.compiler.strings.v1",
+      "org.finos.legend.pure.m3.serialization.compiler.strings.v2",
+      "org.finos.legend.pure.m3.serialization.compiler.strings.v3",
+      "org.finos.legend.pure.m3.serialization.filesystem",
+      "org.finos.legend.pure.m3.serialization.filesystem.genericrepository",
+      "org.finos.legend.pure.m3.serialization.filesystem.genericrepository.config",
+      "org.finos.legend.pure.m3.serialization.filesystem.repository",
+      "org.finos.legend.pure.m3.serialization.filesystem.usercodestorage.classpath",
+      "org.finos.legend.pure.m3.serialization.filesystem.usercodestorage.composite",
+      "org.finos.legend.pure.m3.serialization.grammar.v1",
+      "org.finos.legend.pure.m3.serialization.runtime",
+      "org.finos.legend.pure.m3.serialization.runtime.binary",
+      "org.finos.legend.pure.m3.serialization.runtime.config",
+      "org.finos.legend.pure.m3.serialization.runtime.pattern",
+      "org.finos.legend.pure.m3.tests",
+      "org.finos.legend.pure.m3.tests.elements._class",
+      "org.finos.legend.pure.m3.tests.elements._enum",
+      "org.finos.legend.pure.m3.tests.elements.association",
+      "org.finos.legend.pure.m3.tests.elements.function",
+      "org.finos.legend.pure.m3.tests.elements.function.functionMatching",
+      "org.finos.legend.pure.m3.tests.elements.function.inference",
+      "org.finos.legend.pure.m3.tests.elements.namespace",
+      "org.finos.legend.pure.m3.tests.elements.primitive",
+      "org.finos.legend.pure.m3.tests.elements.profile",
+      "org.finos.legend.pure.m3.tests.elements.property",
+      "org.finos.legend.pure.m3.tests.elements.relation",
+      "org.finos.legend.pure.m3.tests.elements.valueSpec.collection",
+      "org.finos.legend.pure.m3.tests.elements.valueSpec.literal",
+      "org.finos.legend.pure.m3.tests.function",
+      "org.finos.legend.pure.m3.tests.function.base",
+      "org.finos.legend.pure.m3.tests.function.base.collection",
+      "org.finos.legend.pure.m3.tests.function.base.io",
+      "org.finos.legend.pure.m3.tests.function.base.lang",
+      "org.finos.legend.pure.m3.tests.function.base.measure",
+      "org.finos.legend.pure.m3.tests.function.base.meta",
+      "org.finos.legend.pure.m3.tests.generictype",
+      "org.finos.legend.pure.m3.tests.imports",
+      "org.finos.legend.pure.m3.tests.incremental",
+      "org.finos.legend.pure.m3.tests.incremental._class",
+      "org.finos.legend.pure.m3.tests.incremental._package",
+      "org.finos.legend.pure.m3.tests.incremental.association",
+      "org.finos.legend.pure.m3.tests.incremental.enumeration",
+      "org.finos.legend.pure.m3.tests.incremental.extendedPrimitive",
+      "org.finos.legend.pure.m3.tests.incremental.function",
+      "org.finos.legend.pure.m3.tests.incremental.imports",
+      "org.finos.legend.pure.m3.tests.incremental.measure",
+      "org.finos.legend.pure.m3.tests.incremental.milestoning",
+      "org.finos.legend.pure.m3.tests.incremental.profile",
+      "org.finos.legend.pure.m3.tests.incremental.projection",
+      "org.finos.legend.pure.m3.tests.incremental.treepath",
+      "org.finos.legend.pure.m3.tests.lineinfo",
+      "org.finos.legend.pure.m3.tests.milestoning",
+      "org.finos.legend.pure.m3.tests.multiplicity",
+      "org.finos.legend.pure.m3.tests.navigation",
+      "org.finos.legend.pure.m3.tests.packageablelement",
+      "org.finos.legend.pure.m3.tests.projection",
+      "org.finos.legend.pure.m3.tests.tools",
+      "org.finos.legend.pure.m3.tests.tools.locks",
+      "org.finos.legend.pure.m3.tests.treepath",
+      "org.finos.legend.pure.m3.tests.validation",
+      "org.finos.legend.pure.m3.tests.validation.milestoning",
+      "org.finos.legend.pure.m3.tests.validation.milestoning.functionExpression",
+      "org.finos.legend.pure.m3.tools"
     ],
     "org.finos.legend.pure:legend-pure-m3-precisePrimitives": [
       "org.finos.legend.pure.code.core"
@@ -12522,6 +12729,7 @@
       "org.commonjava.mimeparse:mimeparse",
       "org.eclipse.collections:eclipse-collections",
       "org.eclipse.collections:eclipse-collections-api",
+      "org.eclipse.collections:eclipse-collections-testutils",
       "org.finos.legend.engine:legend-engine-configuration-contract-extension-pure",
       "org.finos.legend.engine:legend-engine-configuration-plan-generation-serialization",
       "org.finos.legend.engine:legend-engine-executionPlan-dependencies",
@@ -12821,19 +13029,25 @@
       "org.finos.legend.pure:legend-pure-m2-dsl-diagram-grammar",
       "org.finos.legend.pure:legend-pure-m2-dsl-diagram-pure",
       "org.finos.legend.pure:legend-pure-m2-dsl-graph-grammar",
+      "org.finos.legend.pure:legend-pure-m2-dsl-graph-grammar:jar:tests",
       "org.finos.legend.pure:legend-pure-m2-dsl-graph-pure",
       "org.finos.legend.pure:legend-pure-m2-dsl-mapping-grammar",
+      "org.finos.legend.pure:legend-pure-m2-dsl-mapping-grammar:jar:tests",
       "org.finos.legend.pure:legend-pure-m2-dsl-mapping-pure",
       "org.finos.legend.pure:legend-pure-m2-dsl-path-grammar",
+      "org.finos.legend.pure:legend-pure-m2-dsl-path-grammar:jar:tests",
       "org.finos.legend.pure:legend-pure-m2-dsl-path-pure",
       "org.finos.legend.pure:legend-pure-m2-dsl-store-grammar",
       "org.finos.legend.pure:legend-pure-m2-dsl-store-pure",
       "org.finos.legend.pure:legend-pure-m2-dsl-tds-grammar",
+      "org.finos.legend.pure:legend-pure-m2-dsl-tds-grammar:jar:tests",
       "org.finos.legend.pure:legend-pure-m2-dsl-tds-pure",
       "org.finos.legend.pure:legend-pure-m2-store-relational-grammar",
+      "org.finos.legend.pure:legend-pure-m2-store-relational-grammar:jar:tests",
       "org.finos.legend.pure:legend-pure-m2-store-relational-pure",
       "org.finos.legend.pure:legend-pure-m3-bootstrap-generator",
       "org.finos.legend.pure:legend-pure-m3-core",
+      "org.finos.legend.pure:legend-pure-m3-core:jar:tests",
       "org.finos.legend.pure:legend-pure-m3-precisePrimitives",
       "org.finos.legend.pure:legend-pure-m4",
       "org.finos.legend.pure:legend-pure-runtime-java-engine-compiled",
@@ -14686,6 +14900,11 @@
         "org.finos.legend.pure.m2.inlinedsl.graph.antlr.GraphDSL"
       ]
     },
+    "org.finos.legend.pure:legend-pure-m2-dsl-graph-grammar:jar:tests": {
+      "org.finos.legend.pure.m3.serialization.filesystem.repository.CodeRepositoryProvider": [
+        "org.finos.legend.pure.m2.inlinedsl.graph.GraphCodeTestRepositoryProvider"
+      ]
+    },
     "org.finos.legend.pure:legend-pure-m2-dsl-graph-pure": {
       "org.finos.legend.pure.m3.serialization.filesystem.repository.CodeRepositoryProvider": [
         "org.finos.legend.pure.code.core.GraphCodeRepositoryProvider"
@@ -14781,6 +15000,12 @@
       ],
       "org.finos.legend.pure.m3.serialization.grammar.Parser": [
         "org.finos.legend.pure.m3.serialization.grammar.m3parser.antlr.M3AntlrParser"
+      ]
+    },
+    "org.finos.legend.pure:legend-pure-m3-core:jar:tests": {
+      "org.finos.legend.pure.m3.serialization.filesystem.repository.CodeRepositoryProvider": [
+        "org.finos.legend.pure.m3.serialization.filesystem.genericrepository.config.TestGenericRepositoryProvider",
+        "org.finos.legend.pure.m3.serialization.filesystem.genericrepository.config.TestOtherGenericRepositoryProvider"
       ]
     },
     "org.finos.legend.pure:legend-pure-m3-precisePrimitives": {

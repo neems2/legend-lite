@@ -139,6 +139,12 @@ public final class NameUniverse {
         return false;
     }
 
+    /** Whether {@code name} is the full name of a member of some package: a root element's is spelled as any bare
+     *  name is. */
+    public boolean containsPackaged(String name) {
+        return !bare(name) && contains(name);
+    }
+
     /** Whether {@code name}, a member, is a FUNCTION (a class, an enumeration, a store or a profile of that name is
      *  not). A layer that holds the name but was made without its names' kinds cannot answer, and no answer is
      *  guessed for it: refused, naming the name. */
@@ -315,7 +321,11 @@ public final class NameUniverse {
      *  qualified name is answered by {@link #qualifiedCut}; a name with a lone colon joins it to the separator, and
      *  is asked the old way). */
     private boolean indexedOnly(String name) {
-        return !probed && name.indexOf(':') < 0;
+        return !probed && bare(name);
+    }
+
+    private static boolean bare(String name) {
+        return name.indexOf(':') < 0;
     }
 
     /** Where a QUALIFIED {@code name}'s last {@code ::} is, when every layer is indexed; else -1. Every {@code ::} of

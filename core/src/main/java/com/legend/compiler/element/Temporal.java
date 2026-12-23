@@ -75,6 +75,25 @@ public final class Temporal {
                         && strat != MilestoningStrategy.BUSINESS;
     }
 
+    /** The strategies {@code cd}'s own stereotypes write, in the order of {@link MilestoningStrategy}; none for a class
+     *  that writes no temporal stereotype, whatever its superclasses write. */
+    static java.util.Set<MilestoningStrategy> written(com.legend.model.ClassDefinition cd) {
+        java.util.Set<MilestoningStrategy> out = java.util.EnumSet.noneOf(MilestoningStrategy.class);
+        for (var st : cd.stereotypes()) {
+            MilestoningStrategy s = MilestoningStrategy.ofStereotypeOrNull(st.profileName(), st.stereotypeName());
+            if (s != null) {
+                out.add(s);
+            }
+        }
+        return out;
+    }
+
+    /** Whether a class of {@code model} writes a temporal stereotype: where none does, no class is temporal (one is
+     *  through its own stereotype or a superclass's). */
+    public static boolean anyTemporal(com.legend.compiler.ModelBuilder model) {
+        return model.classes().anyMatch(cd -> !cd.stereotypes().isEmpty() && !written(cd).isEmpty());
+    }
+
     // (anyTemporalGetAll, whether any extent a query body fetched was temporally stamped -- legend-engine's gate on its
     // EXISTS-as-a-join shape, shouldBuildExistsPredicate: deleted 2026-12-02, the one-edition program's L2, census C12e,
     // with the shape; every door writes the EXISTS as lowered)

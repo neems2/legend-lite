@@ -53,6 +53,7 @@ same bytes.
 | 9 | `//tools/reference:ref_imports` | (report) | each source's import groups, as legend-pure's compiler uses them | upstream jars only | becomes a committed bump report; prove determinism |
 | 10 | `//parser-equivalence:pmcd_reachability_census` | (report) | which upstream protocol classes are reachable from a model | upstream jars, plus our roster | commit the upstream half (reachability); the "uncovered" worklist becomes an on-demand report |
 | 11 | `//spec:native_declarations` | (report) | upstream declarations of natives | upstream, plus our membership list | widen to every upstream native (the catalog); then commit |
+| 12 | `//parser-equivalence:gen_pure_fixtures` | pure-compile-fixtures.jsonl | every model legend-pure's own compile tests compile, with legend-pure's verdict, from its published tests-jars (six modules, each its own program, `:gen_pure_fixtures_<module>`); read by PureCompileParityTest, the PURE edition's measure | upstream only | clean (2026-12-21) |
 
 **Items 5 to 8 (option (a), the user's decision): the basic split now.**
 - Pure.java keeps its hand-written parts: the Lite extensions, legend-lite's own natives, the hand code. The

@@ -349,7 +349,7 @@ public final class NameResolver {
      *  relation::map) is every one of them, the signature picks; a type name
      *  keeps the group's first-match rule. A qualified name is itself. */
     private static List<String> resolveCallCandidates(String name, Scope scope) {
-        if (name == null || name.isEmpty() || scope.knownFqns().contains(name)
+        if (name == null || name.isEmpty() || scope.knownFqns().containsPackaged(name)
                 || scope.typeParams().contains(name)) {
             return resolveNameMulti(name, scope, "call");
         }
@@ -603,9 +603,6 @@ public final class NameResolver {
     /** A call's names as the resolver decides them: the spelling it leaves (bare, or qualified to the one function
      *  found) and the record ({@link AppliedFunction#referents}). */
     public record CallNames(String function, List<String> referents, boolean found) {
-        public CallNames(String function, List<String> referents) {
-            this(function, referents, true);
-        }
     }
 
     /** THE DECISION for a call name (one place; the call arm and {@link #builtCallNames} share it). CALL position:
@@ -675,6 +672,14 @@ public final class NameResolver {
         boolean nothingFound = matches.size() == 1 && matches.get(0).equals(name);
         List<String> platform = prelude && bare && nothingFound ? BareNames.referents(name, arity) : List.of();
         List<String> all = platform.isEmpty() ? matches : platform;
+        if (bare && known.contains(name)) {
+            // the root package's own of the name, which every bare call sees beside the others (legend-pure's
+            // FunctionExpressionMatcher adds the root to the packages it searches)
+            List<String> withRoot = new ArrayList<>(nothingFound ? platform : all);
+            withRoot.removeIf(fqn -> BareNames.platformsTakesMore(fqn, arity));
+            withRoot.add(name);
+            return new CallNames(name, withRoot, true);
+        }
         String fn = !nothingFound && all.size() == 1 ? all.get(0) : name;
         List<String> candidates = nothingFound ? platform : (all.size() > 1 ? all : List.<String>of());
         return new CallNames(fn, candidates, !nothingFound || !platform.isEmpty());

@@ -516,14 +516,20 @@ public final class SpecCompiler {
         // and legend-pure's own on its edition and lite's
         boolean pureOnlyToo = mappings.upstreamRules()
                 != com.legend.compiler.spec.edition.EditionRules.UpstreamRules.LEGEND_ENGINES;
-        if (engineOnlyToo) {
-            ctx.index().ifPresent(index -> com.legend.compiler.element.EngineRules.check(index, boot)
-                    .forEach((element, e) -> {
-                        if (counts(e, everyFunction)) {
-                            mappingFailures.putIfAbsent(element, e);
-                        }
-                    }));
-        }
+        ctx.index().ifPresent(index -> {
+            java.util.Map<String, com.legend.error.ModelException> refused = new java.util.LinkedHashMap<>();
+            if (engineOnlyToo) {
+                refused.putAll(com.legend.compiler.element.EngineRules.check(index, boot));
+            }
+            if (pureOnlyToo) {
+                com.legend.compiler.element.PureRules.check(index, boot).forEach(refused::putIfAbsent);
+            }
+            refused.forEach((element, e) -> {
+                if (counts(e, everyFunction)) {
+                    mappingFailures.putIfAbsent(element, e);
+                }
+            });
+        });
         // a mapping's ModelJoins as legend-engine compiles them (legend-pure has no ModelJoin: every edition)
         java.util.Map<String, com.legend.model.MappingExpansion> recordsByMapping = new java.util.HashMap<>();
         ctx.index().ifPresent(index -> {
@@ -601,8 +607,8 @@ public final class SpecCompiler {
         // (each handed-on value at its cast: the one pass), so legend-engine's per-property rule is not typed again
         // for those (MappingExpansion.propertyTypings)
         java.util.Set<String> typedWithoutRefusal = new java.util.HashSet<>();
-        // legend-engine's rule of a milestoned association end read with no date, over this check's bodies
-        MilestonedEndChecks ends = new MilestonedEndChecks(this);
+        // each upstream's own rules of a milestoned class's dates, over this check's bodies
+        MilestoningChecks dates = new MilestoningChecks(this, engineOnlyToo, pureOnlyToo);
         java.util.TreeSet<String> ordered = new java.util.TreeSet<>(fqns);
         ordered.removeAll(checkViews(boot, pureOnlyToo, everyFunction, mappingFailures));
         ordered.addAll(written.keySet());
@@ -651,13 +657,11 @@ public final class SpecCompiler {
                     } else {
                         typedAny = true;
                         if (engineOnlyToo) {
-                            // legend-engine's rule of in() and the quantified comparisons over a relation, and of a
-                            // milestoned association end read with no date
-                            refusalOf(tf.id().qualified(), walls, everyFunction, () -> {
-                                RelationQuantifierChecks.check(compiled.body(), this);
-                                ends.check(compiled.body());
-                            });
+                            // legend-engine's rule of in() and the quantified comparisons over a relation
+                            refusalOf(tf.id().qualified(), walls, everyFunction,
+                                    () -> RelationQuantifierChecks.check(compiled.body(), this));
                         }
+                        refusalOf(tf.id().qualified(), walls, everyFunction, () -> dates.check(tf, compiled.body()));
                     }
                 } catch (RuntimeException e) {
                     refusedAny = true;
@@ -689,7 +693,7 @@ public final class SpecCompiler {
                 if (!boot.contains(record.mappingFqn()) && !walls.containsKey(record.mappingFqn())
                         && !refusedMappings.contains(record.mappingFqn())) {
                     refusalOf(record.mappingFqn(), walls, everyFunction, () -> M2mChecks.check(record, this,
-                            engineOnlyToo, ends, typedWithoutRefusal::contains));
+                            engineOnlyToo, dates, typedWithoutRefusal::contains));
                 }
             }
         });
