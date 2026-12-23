@@ -676,6 +676,7 @@ public final class NameResolver {
             // the root package's own of the name, which every bare call sees beside the others (legend-pure's
             // FunctionExpressionMatcher adds the root to the packages it searches)
             List<String> withRoot = new ArrayList<>(nothingFound ? platform : all);
+            withRoot.removeIf(fqn -> BareNames.platformsTakesMore(fqn, arity));
             withRoot.add(name);
             return new CallNames(name, withRoot, true);
         }

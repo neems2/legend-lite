@@ -2,13 +2,13 @@ package com.legend.compiler.spec;
 
 import com.legend.builtin.Pure;
 import com.legend.compiler.ModelBuilder;
+import com.legend.compiler.ResolvedNames;
 import com.legend.compiler.element.MilestoningStrategy;
 import com.legend.compiler.element.Property;
 import com.legend.compiler.element.Temporal;
 import com.legend.compiler.element.TypedClass;
 import com.legend.compiler.element.TypedFunction;
 import com.legend.compiler.element.type.Type;
-import com.legend.compiler.spec.typed.TypedCDate;
 import com.legend.compiler.spec.typed.TypedCLatestDate;
 import com.legend.compiler.spec.typed.TypedFilter;
 import com.legend.compiler.spec.typed.TypedFuncCol;
@@ -31,7 +31,14 @@ import com.legend.error.ModelException;
 import com.legend.model.AssociationDefinition;
 import com.legend.model.FunctionId;
 import com.legend.model.SynthHat;
+import com.legend.platform.CoreFn;
+import com.legend.protocol.spec.AppliedFunction;
+import com.legend.protocol.spec.CDate;
+import com.legend.protocol.spec.CLatestDate;
+import com.legend.protocol.spec.PackageableElementPtr;
 import com.legend.protocol.spec.PathLiteral;
+import com.legend.protocol.spec.ValueSpecification;
+import com.legend.protocol.spec.Variable;
 
 import java.util.HashMap;
 import java.util.List;
@@ -102,19 +109,22 @@ final class MilestoningChecks {
                 return;
             }
             if (fd.synthesizedFrom().hat() == SynthHat.CLASS) {
-                check(body, extentOf(body.get(body.size() - 1)));
+                typed(body, extentOf(body.get(body.size() - 1)));
                 return;
             }
         }
-        check(body, null);
+        check(tf.body().orElse(List.of()), body);
     }
 
-    /** The same over a program of the user's own. */
-    void check(List<TypedSpec> body) {
-        check(body, null);
+    /** The same over a program of the user's own, {@code text}, typed as {@code body}. */
+    void check(List<ValueSpecification> text, List<TypedSpec> body) {
+        if (followed) {
+            text.forEach(this::writtenDates);
+        }
+        typed(body, null);
     }
 
-    private void check(List<TypedSpec> body, @com.legend.base.Nullable TypedGetAll lites) {
+    private void typed(List<TypedSpec> body, @com.legend.base.Nullable TypedGetAll lites) {
         if (pures || (engines && temporal != null)) {
             for (TypedSpec spec : body) {
                 walk(spec, Map.of(), lites);
@@ -137,7 +147,7 @@ final class MilestoningChecks {
         switch (spec) {
             case TypedGetAll all -> {
                 if (pures && all != lites) {
-                    extent(all);
+                    extent(all, lites);
                 }
                 dates(all.milestoning(), vars, lites);
             }
@@ -241,27 +251,43 @@ final class MilestoningChecks {
     }
 
     /** {@code all()}, {@code allVersions()} and {@code allVersionsInRange()}: the dates their class's strategy takes. */
-    private void extent(TypedGetAll all) {
-        MilestoningStrategy strategy = strategy(all.classFqn()).orElse(null);
-        String name = com.legend.protocol.Protocol.splitFqn(all.classFqn())[1];
+    private void extent(TypedGetAll all, @com.legend.base.Nullable TypedGetAll lites) {
         if (all.forEachDate()) {
             return;
         }
         if (all.versionSweep()) {
+            MilestoningStrategy strategy = strategy(all.classFqn()).orElse(null);
             if (all.milestoning().isEmpty()) {
                 if (strategy == null) {
-                    throw refusal(CompileKind.ALL_VERSIONS_NOT_TEMPORAL, name);
+                    throw refusal(CompileKind.ALL_VERSIONS_NOT_TEMPORAL,
+                            com.legend.protocol.Protocol.splitFqn(all.classFqn())[1]);
                 }
             } else if (strategy == null || strategy == MilestoningStrategy.BITEMPORAL) {
                 throw refusal(CompileKind.ALL_VERSIONS_IN_RANGE_TYPE);
             } else if (all.milestoning().stream().anyMatch(TypedCLatestDate.class::isInstance)) {
                 throw refusal(CompileKind.ALL_VERSIONS_IN_RANGE_LATEST);
             }
-            return;
+        } else if (!followed || lites != null) {
+            allDates(all.classFqn(), all.milestoning().size());
         }
-        // legend-pure counts the dates written as a constant or a variable
-        long dates = all.milestoning().stream().filter(d -> d instanceof TypedCDate || d instanceof TypedCLatestDate
-                || d instanceof TypedVariable).count();
+    }
+
+    /** legend-pure counts a date of {@code all()} written as a constant or a variable, and none given as a call
+     *  (GetAllValidator). Asked of the text, which has the variable where the typed body may have a let's value. */
+    private void writtenDates(ValueSpecification text) {
+        if (text instanceof AppliedFunction call && !call.parameters().isEmpty()
+                && call.parameters().get(0) instanceof PackageableElementPtr extent
+                && ResolvedNames.form(call).orElse(null) == CoreFn.GET_ALL) {
+            allDates(extent.fullPath(), (int) call.parameters().stream().filter(d -> d instanceof CDate
+                    || d instanceof CLatestDate || d instanceof Variable).count());
+        }
+        text.children().forEach(this::writtenDates);
+    }
+
+    /** {@code all()} of {@code classFqn} given {@code dates} dates. */
+    private void allDates(String classFqn, int dates) {
+        MilestoningStrategy strategy = strategy(classFqn).orElse(null);
+        String name = com.legend.protocol.Protocol.splitFqn(classFqn)[1];
         if (strategy == null && dates != 0) {
             throw refusal(CompileKind.NOT_TEMPORAL_ALL_DATES, name);
         }

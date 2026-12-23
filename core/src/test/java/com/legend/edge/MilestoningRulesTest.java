@@ -233,6 +233,16 @@ class MilestoningRulesTest {
                 row(Edition.LITE, "let t = #{m::O { selfAllVersions { tgt { name } } }}#;"));
     }
 
+    /** {@code extent} of a class of no strategy, then of each. */
+    private static String extents(Edition edition, String extent) {
+        List<String> answers = new ArrayList<>();
+        for (char s : "nbpt".toCharArray()) {
+            answers.add(answer(edition, "Class " + STEREOTYPE.get(s) + "m::A { id: Integer[1]; }\n"
+                    + "function m::f(d: Date[1]): Any[*] { " + extent + " }"));
+        }
+        return String.join(" ", answers);
+    }
+
     @Test
     @DisplayName("all() takes its class's dates, allVersions() and a range a class that has them")
     void extents() {
@@ -244,16 +254,21 @@ class MilestoningRulesTest {
                 "m::A.all(%2015, %latest)", "NOT_TEMPORAL_ALL_DATES TEMPORAL_ALL_DATES TEMPORAL_ALL_DATES ok",
                 "m::A->getAll(%2015)", "NOT_TEMPORAL_ALL_DATES ok ok TEMPORAL_ALL_DATES",
                 "m::A.allVersions()", "ALL_VERSIONS_NOT_TEMPORAL ok ok ok",
-                "m::A->getAllVersionsInRange(%2015, %2016)", "ALL_VERSIONS_IN_RANGE_TYPE ok ok ALL_VERSIONS_IN_RANGE_TYPE"};
+                "m::A->getAllVersionsInRange(%2015, %2016)", "ALL_VERSIONS_IN_RANGE_TYPE ok ok ALL_VERSIONS_IN_RANGE_TYPE",
+                // the date a lambda's let holds, however it is worked out
+                "[1, 2]->map(x|let e = today(); m::A.all($e);)", "NOT_TEMPORAL_ALL_DATES ok ok TEMPORAL_ALL_DATES",
+                "{|let e = $d->adjust(1, DurationUnit.DAYS); m::A->getAll($e);}->eval()",
+                "NOT_TEMPORAL_ALL_DATES ok ok TEMPORAL_ALL_DATES",
+                "if(true, |let e = $d; m::A.all($e)->size();, |0)", "NOT_TEMPORAL_ALL_DATES ok ok TEMPORAL_ALL_DATES"};
         for (int i = 0; i < rows.length; i += 2) {
             for (Edition edition : List.of(Edition.PURE, Edition.LITE)) {
-                List<String> answers = new ArrayList<>();
-                for (char s : "nbpt".toCharArray()) {
-                    answers.add(answer(edition, "Class " + STEREOTYPE.get(s) + "m::A { id: Integer[1]; }\n"
-                            + "function m::f(d: Date[1]): Any[*] { " + rows[i] + " }"));
-                }
-                assertEquals(rows[i + 1], String.join(" ", answers), edition + " " + rows[i]);
+                assertEquals(rows[i + 1], extents(edition, rows[i]), edition + " " + rows[i]);
             }
+        }
+        // a date given as a call is one, but to legend-pure's compiler
+        for (String given : List.of("m::A->getAll(today())", "m::A->getAll($d->adjust(1, DurationUnit.DAYS))")) {
+            assertEquals("NOT_TEMPORAL_ALL_DATES ok ok TEMPORAL_ALL_DATES", extents(Edition.LITE, given), given);
+            assertEquals("ok TEMPORAL_ALL_DATES TEMPORAL_ALL_DATES TEMPORAL_ALL_DATES", extents(Edition.PURE, given), given);
         }
         String bitemporal = "Class <<temporal.bitemporal>> m::A { id: Integer[1]; }\nfunction m::f(): Any[*] { m::A.all(%2015) }";
         assertEquals("The type A is  [bitemporal], [processingDate,businessDate] should be supplied as a parameter to all()",

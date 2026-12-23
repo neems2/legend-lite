@@ -51,7 +51,7 @@ final class M2mChecks {
         try {
             List<com.legend.compiler.spec.typed.TypedSpec> body = specs.typeQueryBody(typing.program());
             typed = body.get(body.size() - 1).info();
-            dates.check(body);
+            dates.check(List.of(typing.program()), body);
         } catch (LegendCompileException e) {
             throw ModelException.attributed(e, record.mappingFqn());
         }

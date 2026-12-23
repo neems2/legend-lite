@@ -57,4 +57,38 @@ class RootPackageTest {
         compiles("function filter(s: String[1]): String[1] { $s }\n"
                 + "function a::platforms(): Integer[*] { [1, 2]->filter(x|$x > 1) }");
     }
+
+    @Test
+    void namedAsALanguageFormItIsCalledWithItsOwnNumberOfArguments() {
+        for (String form : List.of("map", "filter", "groupBy", "match", "if", "take", "cast", "flatten", "graphFetch")) {
+            compiles("Class a::P { v: Integer[1]; }\nfunction form(p: a::P[1]): Integer[1] { $p.v }\nfunction a::own(p: a::P[1]): Integer[1] { $p->form() }"
+                    .replace("form(", form + "("));
+        }
+        compiles("function map(s: String[1]): String[1] { $s }\nfunction a::own(): String[1] { map('x') }\n"
+                + "function a::platforms(): Integer[*] { [1, 2]->map(x|$x + 1) }");
+        compiles("function groupBy(s: String[1], i: Integer[1]): String[1] { $s }\nfunction a::own(): String[1] { groupBy('x', 1) }\n"
+                + "function a::platforms(): Any[*] { [1, 2]->groupBy(x|$x > 1) }");
+    }
+
+    @Test
+    void aPathsStepIsAPropertyWhateverFunctionHasItsName() {
+        String classes = "Class <<temporal.businesstemporal>> a::A { tgt: a::T[0..1]; q(s: String[1]) { $s }: String[1]; }\n"
+                + "Class <<temporal.businesstemporal>> a::T { name: String[1]; }\n";
+        String paths = "function a::g(): Any[*] { a::A.all(%2015)->map(#/a::A/tgt(%2016)/name#) }\n"
+                + "function a::h(): Any[*] { a::A.all(%2015)->map(#/a::A/q('x')#) }\n";
+        for (String function : List.of("tgt(p: String[1], d: Date[1]): Integer[1] { 1 }", "tgt(p: a::A[1], d: Date[1]): Integer[1] { 1 }",
+                "q(p: a::A[1], s: String[1]): Integer[1] { 1 }")) {
+            compiles(classes + "function " + function + "\n" + paths);
+            for (Edition edition : Edition.values()) {
+                assertEquals("", failures(edition, "###Pure\nimport b::*;\n" + classes + "function b::" + function + "\n" + paths),
+                        edition + " " + function);
+            }
+        }
+        for (Edition edition : Edition.values()) {
+            assertEquals("in function 'a::i': no qualified property 'z' with 1 argument(s) on 'a::A' (a dot call with arguments is a"
+                            + " qualified-property call; a function is called with ->)",
+                    failures(edition, "###Pure\nimport b::*;\n" + classes + "function b::z(p: a::A[1], s: String[1]): Integer[1] { 1 }\n"
+                            + "function a::i(): Any[*] { a::A.all(%2015)->map(#/a::A/z('x')#) }\n"), edition.name());
+        }
+    }
 }

@@ -210,7 +210,7 @@ own_corpus.matched:src/test/java/com/legend/edge/PureMeaningPostgresTest.java	3
 
 own_corpus.matched:src/test/java/com/legend/edge/PureOnlyTextsEditionTest.java	9
 
-own_corpus.matched:src/test/java/com/legend/edge/RootPackageTest.java	19
+own_corpus.matched:src/test/java/com/legend/edge/RootPackageTest.java	34
 
 own_corpus.matched:src/test/java/com/legend/equalitymeasure/EqualityMeasure.java	2
 

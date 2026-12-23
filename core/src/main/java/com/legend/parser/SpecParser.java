@@ -3061,8 +3061,8 @@ public final class SpecParser implements TokenStreamCursor {
                 seg = seg.substring(0, bang);
             }
             // DATED segment prop(%d) / prop(%d1, %d2) / prop(%latest):
-            // desugars to the milestoned property-FUNCTION call the Typer
-            // already handles ($x.prop(%d)) — args re-parse as expressions
+            // desugars to the dot call $x.prop(%d), a property's and never a
+            // function's of that name — args re-parse as expressions
             // dated segment prop(args): whole seg = word '(' no-')' ')'
             int open = seg.indexOf('(');
             boolean isDatedSeg = open > 0 && seg.endsWith(")")
@@ -3103,7 +3103,7 @@ public final class SpecParser implements TokenStreamCursor {
                 pieces.add(new com.legend.protocol.spec.PathLiteral.Segment(
                         datedName, cursor, cursor + lead + seg.length() - 1,
                         wireArgs, unsupported));
-                body = new AppliedFunction(datedName, args);
+                body = new AppliedFunction(datedName, args, List.of(), null, true);
                 continue;
             }
             if (!isWord(seg)) {
