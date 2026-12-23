@@ -46,11 +46,14 @@ final class PostgresConnector implements DatabaseConnector {
     /** {@inheritDoc} A login that has not answered within 10 seconds ends, the run's failure (PgJDBC's
      *  {@code loginTimeout}, in seconds; by default it waits forever: on the pool trial's network gone quiet,
      *  2026-12-13, results/29, an open was still waiting at 60 seconds, where HikariCP's, which sets it, ended at 5).
-     *  The TCP connect's own bound is the driver's ({@code connectTimeout}: 10 seconds by default). */
+     *  The TCP connect's own bound is the driver's ({@code connectTimeout}: 10 seconds by default). Its sockets are
+     *  {@link KeptAlive}'s, whose probes the driver turns off unless {@code tcpKeepAlive} asks for them. */
     @Override
     public java.util.Properties serverAccess() {
         java.util.Properties access = new java.util.Properties();
         access.setProperty("loginTimeout", String.valueOf(OPENS_WITHIN.toSeconds()));
+        access.setProperty("socketFactory", KeptAlive.class.getName());
+        access.setProperty("tcpKeepAlive", "true");
         return access;
     }
 

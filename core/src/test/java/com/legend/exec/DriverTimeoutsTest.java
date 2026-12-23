@@ -12,14 +12,18 @@ import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.model.ConnectionSpecification;
 import com.legend.planner.ConnectionPlans;
 import com.legend.testbackend.Fixture;
+import jdk.net.ExtendedSocketOptions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -39,7 +43,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * server that accepts and never answers, by a run with a second left, and its open and first read end. A new database
  * does not compile here until its row says how its server is reached, and a connector that begins to open one fails
  * until it does; a driver known to wait is named with why, and leaves the list once it ends. A network lost after a
- * driver has signed in is another test's, on a real server ({@code SilentNetworkPostgresTest}).
+ * driver has signed in is another test's, on a real server ({@code SilentNetworkPostgresTest}); that the system looks
+ * for one is this class's.
  */
 class DriverTimeoutsTest {
 
@@ -151,6 +156,56 @@ class DriverTimeoutsTest {
                 silent.close();
             }
         }
+    }
+
+    /** The system probes a server database's connection while nothing arrives on it, where {@link KeptAlive} makes its
+     *  sockets: they have the probes' times on every platform, and Linux, which lists a connection's next probe, says
+     *  the driver left them on. */
+    @Test
+    void aServersQuietConnectionIsProbed() throws Exception {
+        try (Socket made = new KeptAlive().createSocket()) {
+            assertTrue(made.getKeepAlive());
+            assertEquals(KeptAlive.QUIET, made.getOption(ExtendedSocketOptions.TCP_KEEPIDLE));
+            assertEquals(KeptAlive.BETWEEN, made.getOption(ExtendedSocketOptions.TCP_KEEPINTERVAL));
+            assertEquals(KeptAlive.UNANSWERED, made.getOption(ExtendedSocketOptions.TCP_KEEPCOUNT));
+        }
+        for (DatabaseType type : List.of(DatabaseType.Postgres, DatabaseType.MariaDB, DatabaseType.MySQL)) {
+            assertEquals(KeptAlive.class.getName(), connector(type).serverAccess().getProperty("socketFactory"));
+            if (System.getProperty("os.name").equals("Linux")) {
+                assertProbed(type);
+            }
+        }
+    }
+
+    private static void assertProbed(DatabaseType type) throws Exception {
+        try (Silent silent = Silent.server()) {
+            int port = silent.listening.getLocalPort();
+            FutureTask<Void> reading = new FutureTask<>(() -> read(type, server(type, port)), null);
+            Thread.ofPlatform().daemon().start(reading);
+            long end = System.nanoTime() + DatabaseConnector.OPENS_WITHIN.dividedBy(2).toNanos();
+            Duration next = nextProbe(port);
+            while (next == null && System.nanoTime() - end < 0) {
+                Thread.sleep(10);
+                next = nextProbe(port);
+            }
+            assertTrue(next != null && next.toSeconds() <= KeptAlive.QUIET, type + "'s next probe is in " + next);
+        }
+    }
+
+    /** How soon Linux probes this process's connection to {@code port}, or null while no probe is due. */
+    private static @com.legend.base.Nullable Duration nextProbe(int port) throws IOException {
+        for (Path table : List.of(Path.of("/proc/self/net/tcp"), Path.of("/proc/self/net/tcp6"))) {
+            // a machine without IPv6 has no table of its connections
+            for (String row : Files.exists(table) ? Files.readAllLines(table) : List.<String>of()) {
+                // its number, its own address, the other's, its state, its queues, its timer: 02 and the hundredths of
+                // a second left where a probe is due
+                String[] of = row.strip().split("\\s+");
+                if (of[2].endsWith(String.format(Locale.ROOT, ":%04X", port)) && of[5].startsWith("02:")) {
+                    return Duration.ofMillis(10 * Long.parseLong(of[5].substring(3), 16));
+                }
+            }
+        }
+        return null;
     }
 
     private static boolean ofItsDriver(Throwable failure) {
