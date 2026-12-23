@@ -134,5 +134,5 @@ Two PRs, so that each stays small, both tier 2 (`core/`), each with its own revi
 ## Changed since the sign-off
 
 - A lookup of `distinct()` rows is answered too, on both databases. This page had it stay refused on Snowflake.
-- A key that is itself looked up, and has two rows, is an error for the row that asks even where the lookup's other
-  conditions leave it no row to compare the key with.
+- Where a key is itself looked up, one more join counts the rows that meet the lookup's other conditions: two rows for that
+  key are an error only for a trade with a row to compare it with. It takes 0.01 to 0.3 s on 15 million trades.

@@ -27,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
@@ -49,6 +50,9 @@ import java.util.function.UnaryOperator;
  * asks, and that a key has several rows is an error there. The row's key beside the count holds it there: without it
  * Snowflake may work the value out before it has the row, and raise for a key no row has. A condition on the rows looked in
  * is asked of them all.
+ *
+ * <p>Where a key is looked up itself, the rows that meet the conditions before it are counted in a join of their own: that
+ * the key has several rows is an error only where there is a row to compare it with.
  *
  * <p>A lookup that is no {@link Lookup} is left as it is, and refused as before.
  */
@@ -96,7 +100,7 @@ final class LookupsAsJoins extends SqlRewriter {
             }
             SqlSource from = s.from();
             for (Joined j : joins.values()) {
-                from = new SqlSource.Join(from, j.source(), SqlSource.Join.Kind.LEFT, all(conditions(j)));
+                from = new SqlSource.Join(from, j.source(), SqlSource.Join.Kind.LEFT, j.on.isEmpty() ? TRUE : all(conditions(j)));
             }
             return terms(starred(at), this::checked, this::checked).withFrom(from);
         }
@@ -114,11 +118,27 @@ final class LookupsAsJoins extends SqlRewriter {
             }
             Map<String, String> places = l.places();
             Lookup at = l.renamed(places);
-            Joined j = joins.computeIfAbsent(at.withValue(new SqlExpr.NullLit()),
-                    rows -> new Joined(named("__l"), rows, places));
+            Joined j = join(at.withValue(new SqlExpr.NullLit()), places);
             SqlExpr stands = SqlExpr.Column.of(FOUND, new OutputCol("" + found.size(), t.type(), true));
             found.put(stands, new Found(j, j.read(at.value())));
             return stands;
+        }
+
+        /** The join of {@code rows}; before it, where a condition is looked up itself, the one of the rows without the last
+         *  such condition. */
+        private Joined join(Lookup rows, Map<String, String> places) {
+            Joined j = joins.get(rows);
+            if (j == null) {
+                Lookup.Asks last = rows.asks().stream().filter(a -> looksUp(a.around())).reduce((a, b) -> b).orElse(null);
+                Joined before = last == null ? null : join(rows.without(last), places);
+                j = new Joined(named("__l"), rows, places, before, last);
+                joins.put(rows, j);
+            }
+            return j;
+        }
+
+        private boolean looksUp(SqlExpr e) {
+            return OuterReads.of(e).contains(FOUND);
         }
 
         /** {@code e}, each value in it as the row that asks reads it: an error where its key has several rows. */
@@ -126,26 +146,57 @@ final class LookupsAsJoins extends SqlRewriter {
             return written(e, f -> {
                 Set<SqlExpr.Case.When> errors = new LinkedHashSet<>();
                 errors(f.join, List.of(), errors);
-                return ofOneRow(f, checked(f.value), errors);
+                return ofOneRow(f, checked(tied(f)), errors);
             });
         }
 
-        /** The errors of the values {@code e} reads, for a row that {@code asks}. */
+        /** The errors of the values {@code e} reads, for a row that {@code asks}. One in a branch of a CASE is asked for by
+         *  the rows that take it. */
         private void errors(SqlExpr e, List<SqlExpr> asks, Set<SqlExpr.Case.When> to) {
-            written(e, f -> {
-                errors(f.join, asks, to);
-                errors(f.value, both(asks, List.of(oneRow(f.join))), to);
-                return f.value;
-            });
+            switch (e) {
+                case SqlExpr.Case c -> {
+                    List<SqlExpr> at = asks;
+                    List<SqlExpr.Case.When> before = new ArrayList<>();
+                    for (SqlExpr.Case.When w : c.whens()) {
+                        errors(w.condition(), at, to);
+                        SqlExpr condition = unchecked(w.condition());
+                        errors(w.then(), both(at, List.of(condition)), to);
+                        if (!ofSeveralRows(w.then())) {
+                            before.add(new SqlExpr.Case.When(condition, new SqlExpr.BoolLit(false)));
+                            at = both(asks, List.of(new SqlExpr.Case(List.copyOf(before), TRUE, SqlExpr.Reason.RAISE)));
+                        }
+                    }
+                    if (c.otherwise() != null) {
+                        errors(c.otherwise(), at, to);
+                    }
+                }
+                case SqlExpr.Call c when ofSeveralRows(c) -> to.add(new SqlExpr.Case.When(all(asks), c));
+                case SqlExpr.Call c -> c.args().forEach(a -> errors(a, asks, to));
+                case SqlExpr.Cast c -> errors(c.value(), asks, to);
+                case SqlExpr.Group g -> errors(g.inner(), asks, to);
+                default -> written(e, f -> {
+                    errors(f.join, asks, to);
+                    errors(tied(f), both(asks, List.of(oneRow(f.join))), to);
+                    return f.value;
+                });
+            }
         }
 
         /** The error of a key with several rows in {@code j}, after those of what its key is looked up by. */
         private void errors(Joined j, List<SqlExpr> asks, Set<SqlExpr.Case.When> to) {
             List<SqlExpr> here = both(asks, ofTheRowAlone(j));
-            j.on.forEach(c -> errors(c, here, to));
+            errorsBefore(j, here, to);
             to.add(new SqlExpr.Case.When(all(both(both(List.of(SqlExpr.Call.of(SqlFn.GREATER, j.count, ONE)), held(j)), here)),
                     SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.SIZE_NOT_MULTIPLICITY,
                             List.of(new SqlExpr.StringLit("[1]"), j.count)))));
+        }
+
+        /** The errors of what {@code j}'s row is found by, each asked for where a row meets the conditions before it. */
+        private void errorsBefore(Joined j, List<SqlExpr> asks, Set<SqlExpr.Case.When> to) {
+            if (j.before != null && j.last != null) {
+                errorsBefore(j.before, asks, to);
+                errors(j.last.around(), both(asks, List.of(SqlExpr.Call.of(SqlFn.GREATER, j.before.count, new SqlExpr.IntLit(0)))), to);
+            }
         }
 
         /** What holds {@code j}'s row to the row that asks, true of any it is joined to: its conditions; and where they read
@@ -165,7 +216,8 @@ final class LookupsAsJoins extends SqlRewriter {
 
         /** The conditions of {@code j} on the row alone: where one fails it looks nothing up, its keys neither. */
         private List<SqlExpr> ofTheRowAlone(Joined j) {
-            return j.rows.asked().stream().filter(c -> written(c, f -> f.value) == c).toList();
+            return j.rows.asks().stream().filter(a -> a instanceof Lookup.OfTheRow && !looksUp(a.around()))
+                    .map(Lookup.Asks::around).toList();
         }
 
         private List<SqlExpr> conditions(Joined j) {
@@ -176,9 +228,14 @@ final class LookupsAsJoins extends SqlRewriter {
          *  row that asks has its error by then. */
         private SqlExpr unchecked(SqlExpr e) {
             return written(e, f -> {
-                SqlExpr value = unchecked(f.value);
+                SqlExpr value = unchecked(errorsAs(f.value, w -> null));
                 return f.join.holds(value) ? value : ofOneRow(f, value, Set.of());
             });
+        }
+
+        /** {@code f}'s value, the errors of the lookups inside its row held to the row that asks as its own is. */
+        private SqlExpr tied(Found f) {
+            return errorsAs(f.value, w -> new SqlExpr.Case.When(all(both(List.of(w.condition()), held(f.join))), w.then()));
         }
 
         /** {@code value}, {@code f}'s, after its {@code errors}: where the key has no row, a column of the join is empty by
@@ -201,11 +258,31 @@ final class LookupsAsJoins extends SqlRewriter {
         }
     }
 
+    /** {@code e}, each error of a lookup in it as {@code as} gives it, or without it. */
+    private static SqlExpr errorsAs(SqlExpr e, Function<SqlExpr.Case.When, SqlExpr.Case.@Nullable When> as) {
+        return new Each(x -> {
+            if (!(x instanceof SqlExpr.Case c) || c.whens().stream().noneMatch(w -> ofSeveralRows(w.then()))) {
+                return x;
+            }
+            List<SqlExpr.Case.When> whens = c.whens().stream().map(w -> ofSeveralRows(w.then()) ? as.apply(w) : w)
+                    .filter(Objects::nonNull).toList();
+            return !whens.isEmpty() ? new SqlExpr.Case(whens, c.otherwise(), c.reason())
+                    : c.otherwise() != null ? c.otherwise() : new SqlExpr.NullLit();
+        }).of(e);
+    }
+
+    private static boolean ofSeveralRows(SqlExpr e) {
+        return e instanceof SqlExpr.Call c && c.fn() == SqlFn.ERROR && c.args().getFirst() instanceof SqlExpr.RaiseText t
+                && t.kind() == RaiseKind.SIZE_NOT_MULTIPLICITY;
+    }
+
     /** A value looked up: what it is of the columns of {@code join}. */
     private record Found(Joined join, SqlExpr value) {
     }
 
     private static final SqlExpr ONE = new SqlExpr.IntLit(1);
+
+    private static final SqlExpr TRUE = new SqlExpr.BoolLit(true);
 
     /** The alias of the values looked up, no source's. */
     private static final String FOUND = "?";
@@ -219,21 +296,30 @@ final class LookupsAsJoins extends SqlRewriter {
 
         private final Lookup rows;
 
+        /** The rows that meet the conditions but {@code last}, the last one looked up itself; null where none is. */
+        final @Nullable Joined before;
+        final Lookup.@Nullable Asks last;
+
         /** The first lookup's names for the rows' sources, by their places. */
         private final Map<String, String> names = new HashMap<>();
         private final Map<SqlExpr, SqlExpr> read = new HashMap<>();
         private final List<SqlSelect.Projection> columns = new ArrayList<>();
         private final Set<String> taken = new HashSet<>();
 
-        Joined(String alias, Lookup rows, Map<String, String> places) {
+        Joined(String alias, Lookup rows, Map<String, String> places, @Nullable Joined before, Lookup.@Nullable Asks last) {
             this.alias = alias;
             this.rows = rows;
+            this.before = before;
+            this.last = last;
             places.forEach((name, place) -> names.put(place, name));
-            for (Lookup.Key k : rows.keys()) {
-                read.putIfAbsent(k.inside(), column("k", k.inside(), k.inside().type()));
-                on.add(SqlExpr.Call.of(k.equality(), read.get(k.inside()), k.around()));
+            for (Lookup.Asks a : rows.asks()) {
+                if (a instanceof Lookup.Key k) {
+                    read.putIfAbsent(k.inside(), column("k", k.inside(), k.inside().type()));
+                    on.add(SqlExpr.Call.of(k.equality(), read.get(k.inside()), k.around()));
+                } else {
+                    on.add(a.around());
+                }
             }
-            on.addAll(rows.asked());
             count = column("n", aggregate(SqlAgg.Fn.COUNT, List.of()), new TypeFact.Typed(SqlType.Scalar.BIGINT));
         }
 

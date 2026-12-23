@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class LookupsAsJoinsTest {
 
     private static final String RATES = "#TDS{ccy:String[1], rate:Float[1], words:String[1]\nUSD, 1.0, 1\nEUR, 1.1, 2}#";
+    private static final String OTHERS = RATES.replace("rate:", "x:").replace("words:", "other:");
     private static final String TRADES = "|#TDS{id:Integer[1], ccy:String[1], amount:Float[1]\n1, USD, 10.0\n2, EUR, 20.0}#";
 
     private static String planned(DatabaseType type, String query) {
@@ -96,35 +97,65 @@ class LookupsAsJoinsTest {
         }
     }
 
-    /** The second join's condition reads the first's value as it is: the trade's own value has the first's error. */
+    /** The others found by {@code key}, for a trade. */
+    private static String others(String filter) {
+        return brief(planned(DatabaseType.Snowflake, TRADES + "->extend(~v: t|" + OTHERS + "->filter(q|" + filter + ")->map(q|$q.x)->toOne())"));
+    }
+
+    /** The last join's condition reads the first's value as it is: the trade's own value has the first's error, where there is
+     *  a row to compare the key with. */
     @Test
     void aKeyThatIsLookedUpIsAJoinBefore() {
-        String sql = brief(planned(DatabaseType.Snowflake, TRADES + "->extend(~v: t|" + RATES.replace("rate:", "x:").replace("words:", "other:")
-                + "->filter(q|$q.ccy == " + lookup("$r.ccy == $t.ccy", "$r.words") + ")->map(q|$q.x)->toOne())"));
-        assertEquals(2, joins(sql), sql);
-        assertTrue(sql.endsWith(" ON \"__l1\".\"k\" = \"__l0\".\"words\""), sql);
-        assertTrue(sql.contains("CASE WHEN \"__l0\".\"n\" > 1 AND \"__l0\".\"k\" = \"_tds0\".\"ccy\" THEN ERROR"
-                + " WHEN \"__l1\".\"n\" > 1 AND \"__l1\".\"k\" = \"__l0\".\"words\" AND (\"__l0\".\"n\" IS NULL OR \"__l0\".\"k\" = \"_tds0\".\"ccy\")"
-                + " THEN ERROR ELSE \"__l1\".\"x\" END AS \"v\""), sql);
+        String sql = others("$q.ccy == " + lookup("$r.ccy == $t.ccy", "$r.words"));
+        assertEquals(3, joins(sql), sql);
+        assertTrue(sql.endsWith(" LEFT OUTER JOIN ( SELECT COUNT(*) AS \"n\" FROM ROWS AS \"_tds1\"(\"ccy\", \"x\", \"other\") ) AS \"__l1\" ON TRUE"
+                + " LEFT OUTER JOIN ( SELECT \"_tds1\".\"ccy\" AS \"k\", COUNT(*) AS \"n\", ANY_VALUE(\"_tds1\".\"x\") AS \"x\""
+                + " FROM ROWS AS \"_tds1\"(\"ccy\", \"x\", \"other\") GROUP BY \"_tds1\".\"ccy\" ) AS \"__l2\" ON \"__l2\".\"k\" = \"__l0\".\"words\""), sql);
+        assertTrue(sql.contains("CASE WHEN \"__l0\".\"n\" > 1 AND \"__l0\".\"k\" = \"_tds0\".\"ccy\" AND \"__l1\".\"n\" > 0 THEN ERROR"
+                + " WHEN \"__l2\".\"n\" > 1 AND \"__l2\".\"k\" = \"__l0\".\"words\" AND (\"__l0\".\"n\" IS NULL OR \"__l0\".\"k\" = \"_tds0\".\"ccy\")"
+                + " THEN ERROR ELSE \"__l2\".\"x\" END AS \"v\""), sql);
+    }
+
+    @Test
+    void aKeyIsLookedUpWhereTheRowTakesItsBranch() {
+        String sql = others("$q.ccy == if($t.id == 1, |'EUR', |" + lookup("$r.ccy == $t.ccy", "$r.words") + ")");
+        assertTrue(sql.contains("CASE WHEN \"__l0\".\"n\" > 1 AND \"__l0\".\"k\" = \"_tds0\".\"ccy\" AND \"__l1\".\"n\" > 0"
+                + " AND CASE WHEN \"_tds0\".\"id\" = 1 THEN FALSE ELSE TRUE END THEN ERROR"), sql);
+    }
+
+    /** Of two, the second is asked for where a row has the first. */
+    @Test
+    void keysAreLookedUpInTheirOrder() {
+        String sql = others("($q.x > 1.0) && ($q.other == " + lookup("$r.ccy == $t.ccy", "$r.words") + ") && ($q.ccy == "
+                + lookup("$r.words == $t.ccy", "$r.ccy") + ")");
+        assertEquals(5, joins(sql), sql);
+        assertTrue(sql.contains("CASE WHEN \"__l0\".\"n\" > 1 AND \"__l0\".\"k\" = \"_tds0\".\"ccy\" AND \"__l2\".\"n\" > 0 THEN ERROR"
+                + " WHEN \"__l1\".\"n\" > 1 AND \"__l1\".\"k\" = \"_tds0\".\"ccy\" AND \"__l3\".\"n\" > 0 THEN ERROR"), sql);
+        assertTrue(sql.contains(" AS \"__l3\" ON \"__l3\".\"k\" = \"__l0\".\"words\" LEFT OUTER JOIN "), sql);
+    }
+
+    /** The error of a lookup inside the row found is the trade's too: no join's condition has it. */
+    @Test
+    void noConditionOfAJoinFails() {
+        String sql = others("$q.ccy == " + lookup("$r.ccy == $t.ccy", OTHERS + "->filter(q|$q.ccy == $r.words)->map(q|$q.other)->toOne()"));
+        assertFalse(sql.substring(sql.lastIndexOf(" ON ")).contains("ERROR"), sql);
+        assertTrue(sql.contains(" AND \"__l1\".\"n1\" > 1 AND \"__l1\".\"k1\" = \"__l1\".\"words\" AND \"__l1\".\"k\" = \"_tds0\".\"ccy\" THEN ERROR"), sql);
     }
 
     @Test
     void aLookupMayBeTheValueOfAnotherOfTheSameRows() {
         String same = lookup("$r.ccy == $t.ccy", lookup("$r.ccy == $t.ccy", "$r.words"));
-        String sql = brief(planned(DatabaseType.Snowflake, TRADES + "->extend(~v: t|" + RATES.replace("rate:", "x:").replace("words:", "other:")
-                + "->filter(q|$q.ccy == " + same + ")->map(q|$q.x)->toOne())"));
-        assertEquals(2, joins(sql), sql);
-        assertTrue(sql.endsWith(" ON \"__l1\".\"k\" = \"__l0\".\"words\""), sql);
+        String sql = others("$q.ccy == " + same);
+        assertEquals(3, joins(sql), sql);
+        assertTrue(sql.endsWith(" ON \"__l2\".\"k\" = \"__l0\".\"words\""), sql);
     }
 
     /** A trade may be found by the desk's key with no desk of its own: that the desk's join has its row is not asked. */
     @Test
     void theErrorOfAKeyIsHeldToItsRowByWhatIsTrueOfAnyRow() {
-        String sql = brief(planned(DatabaseType.Snowflake, TRADES + "->extend(~v: t|" + RATES.replace("rate:", "x:").replace("words:", "other:")
-                + "->filter(q|($t.amount > 5.0) && ($q.ccy == if($t.amount > 15.0, |" + lookup("$r.ccy == $t.ccy", "$r.words")
-                + ", |'EUR')))->map(q|$q.x)->toOne())"));
-        assertTrue(sql.contains(" WHEN \"__l1\".\"n\" > 1 AND \"__l1\".\"k\" = CASE WHEN \"_tds0\".\"amount\" > "), sql);
-        assertFalse(sql.contains("AND \"__l0\".\"k\" = \"_tds0\".\"ccy\" AND \"__l1\".\"k\""), sql);
+        String sql = others("($t.amount > 5.0) && ($q.ccy == if($t.amount > 15.0, |" + lookup("$r.ccy == $t.ccy", "$r.words") + ", |'EUR'))");
+        assertTrue(sql.matches(".* WHEN \"__l2\"\\.\"n\" > 1 AND \"_tds0\"\\.\"amount\" > CAST\\(5\\.0 [^=]* AND \"__l2\"\\.\"k\" = CASE WHEN .*"), sql);
+        assertFalse(sql.contains("AND \"__l0\".\"k\" = \"_tds0\".\"ccy\" AND \"__l2\".\"k\""), sql);
         // the inner key is asked of by a trade whose own condition holds
         assertTrue(sql.contains("CASE WHEN \"__l0\".\"n\" > 1 AND \"__l0\".\"k\" = \"_tds0\".\"ccy\" AND \"_tds0\".\"amount\" > CAST(5.0 "), sql);
     }
@@ -202,7 +233,7 @@ class LookupsAsJoinsTest {
                 + "->filter(q|$q.ccy == $r.words)->map(q|$q.x)->toOne())->toOne()";
         for (String value : List.of(byLookup, more)) {
             String sql = planned(DatabaseType.Snowflake, TRADES + "->extend(~v: t|" + value + ")");
-            assertEquals(2, joins(sql), sql);
+            assertEquals(value.equals(byLookup) ? 3 : 2, joins(sql), sql);
             assertFalse(sql.contains("(SELECT"), sql);
         }
     }

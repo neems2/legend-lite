@@ -39,18 +39,19 @@ how the spike got past it. Evidence is in this folder's README and scripts. Fixe
     - *Why:* the list is a subquery that reads the row around it, and Snowflake gives such a subquery no value at all
       where no row matches, not the empty list its `ARRAY_AGG` gives elsewhere.
     - *Fix:* an empty list in its place, as DuckDB's SQL has.
-41. **A lookup inside a lookup can read another row's column, with no error.** `trades->groupBy(~[id, k], ~[v: t |
-    R->groupBy(~[k], ~[x: q | $q.x : y | $y->sum()])->extend(~y: d | S->filter(z | $z.k == $d.k)->map(z | $z.z *
-    $d.x)->toOne())->filter(q | $q.k == $t.k)->map(q | $q.y)->toOne() : y | $y->sum()])` takes the trade's `x` for
-    `$d.x`, the total of `R`: 1000 where 60 is right.
+41. **A sum that reads the row around it can read its own row instead, with no error.** `trades->extend(~v: t |
+    book->filter(q | $q.k == $t.k)->aggregate(~y: q | $q.x * $t.x : y | $y->sum())->map(q | $q.y)->toOne())` multiplies
+    the book's `x` by itself where both tables have an `x`: 20 where 600 is right. With another name for the trade's column
+    it is refused ("aggregate reference 'n' cannot be resolved even after isolation"). Written `map(q | $q.x *
+    $t.x)->sum()` it is right.
     - *Measured:* DuckDB; lite's SQL reads the wrong table, so on every database.
-    - *Why:* the total cannot be written inside the inner lookup, so lite goes on to look for `$d.x` in the rows further
-      out, and there a group's sum finds a column by its name alone, whoever's it is.
-    - *Near it:* in a filter after a group, `map(q | $g.n)` in a lookup counts the lookup's rows for the group's, with no
-      error, and on H2 a sum does so too; a column after a group whose lookup multiplies by the group's sum is not
-      planned ("reference names unresolvable even after isolation"); a window's column compared in there is refused.
-    - *Fix:* a group or a window that is read from inside becomes a level of its own, and a row's column is looked for in
-      that row alone. Found by the random programs of 35.
+    - *Why:* a group's keys, sums and orders, and a window's columns, look a column up by its name alone, whoever's it is.
+    - *So too* a lookup inside a lookup, inside a group's sum: it took the trade's `x` for the inner table's total (1000
+      where 60 is right). In a filter after a group, `map(q | $g.n)` in a lookup counts the lookup's rows for the group's,
+      and on H2 a sum does so too. A column after a group whose lookup multiplies by the group's sum is not planned
+      ("reference names unresolvable even after isolation"), and a window's column compared in there is refused.
+    - *Fix:* a row's column is looked for in that row alone, and a group or a window that is read from inside becomes a
+      level of its own. Found by the random programs of 35.
 
 ## Correct programs refused
 
@@ -276,8 +277,8 @@ how the spike got past it. Evidence is in this folder's README and scripts. Fixe
       for its two rows, those over 15 million orders with 500,000 doubled keys no order has too, in each of eight places a
       value can be read.
     - *And random programs,* against a plain evaluation of the same program in Java: lookups in lookups, before and after
-      a group, in tables filtered, joined, unioned, grouped, ranked or made distinct first. 4,700 on the accounts and
-      15,000 on DuckDB: none wrong, and the 34 that were refused are 41's and 42's.
+      a group, in tables filtered, joined, unioned, grouped, ranked or made distinct first. 1,200 on the accounts and 7,600
+      on DuckDB with the final code: one wrong, which is 41's, and the few refused are 41's and 42's.
     - *Cost:* none for what ran before: it changes only what the two refused, and the 230 statements of 33 hold no such
       join. What it takes, 15 million rows on Snowflake and 7.5 million on Databricks, lite's SQL beside a join by hand:
 
@@ -324,9 +325,11 @@ how the spike got past it. Evidence is in this folder's README and scripts. Fixe
 
 ## Database limits, not lite bugs
 
-- DuckDB refuses some lookups in lookups for a doubled key that no row asks for ("More than one row returned by a
-  subquery"): it works the inner one out for every row of the outer's table (2 in 100 of 35's random programs). The joins
-  of 35 do not, one more reason to write them there too.
+- DuckDB refuses some lookups for a doubled key that no row asks for ("More than one row returned by a subquery"): it works
+  one inside another lookup out for every row of the outer's table, and one in a branch of an `if` for the rows that take
+  the other (4 in 100 of 35's random programs). BigQuery refuses a doubled key that is itself looked up where there is no
+  row to compare it with ("Scalar subquery produced more than one element"). The joins of 35 do neither, one more reason
+  to write them there too.
 - Databricks does not finish `erf(erf(erf(0.5)))`, three deep on a number written in the query (cancelled after ten
   minutes, 2026-12-23). Lite's SQL is 5,755 characters. Most likely its optimizer writes a constant's formula into every
   place that reads it, and each `erf` reads the one below it 44 times. Two deep takes 0.3 s, and three deep on a column

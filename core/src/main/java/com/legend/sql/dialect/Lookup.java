@@ -21,10 +21,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * A VALUE LOOKED UP BY KEY FOR A ROW AROUND IT, read off the subquery that asks for it, {@code (SELECT value FROM rows
@@ -32,32 +34,51 @@ import java.util.Set;
  *
  * @param rows  what it looks in
  * @param kept  the conditions on those rows alone
- * @param keys  what finds its row
- * @param asked the conditions on the row around alone
+ * @param asks  its conditions that read the row around, in the order they are written: keys, at least one, find its row
  * @param value worked out from the row found, and from the row around it
  */
-record Lookup(SqlSource rows, List<SqlExpr> kept, List<Key> keys, List<SqlExpr> asked, SqlExpr value) {
+record Lookup(SqlSource rows, List<SqlExpr> kept, List<Asks> asks, SqlExpr value) {
 
-    /** {@code inside}, of a row looked in, equals {@code around}, of the row around. */
-    record Key(SqlExpr inside, SqlFn equality, SqlExpr around) {
+    /** A condition that reads the row around. */
+    sealed interface Asks {
+        SqlExpr around();
     }
 
-    /** A select's conditions apart: on its own rows, a key's, on the row around. */
-    private record Where(List<SqlExpr> kept, List<Key> keys, List<SqlExpr> asked) {
+    /** {@code inside}, of a row looked in, equals {@code around}, of the row around. */
+    record Key(SqlExpr inside, SqlFn equality, SqlExpr around) implements Asks {
+    }
+
+    /** {@code around}, a condition on the row around alone. */
+    record OfTheRow(SqlExpr around) implements Asks {
+    }
+
+    /** A select's conditions apart: on its own rows, and with the row around. */
+    private record Where(List<SqlExpr> kept, List<Asks> asks) {
+        List<Key> keys() {
+            return keysOf(asks);
+        }
+    }
+
+    private static List<Key> keysOf(List<Asks> asks) {
+        return asks.stream().filter(Key.class::isInstance).map(Key.class::cast).toList();
+    }
+
+    List<Key> keys() {
+        return keysOf(asks);
     }
 
     /** {@code s}'s conditions; null where one compares its rows with the row around other than by a key. */
     private static @Nullable Where where(SqlSelect s) {
         Set<String> inside = OuterReads.aliases(s.from());
-        Where at = new Where(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        Where at = new Where(new ArrayList<>(), new ArrayList<>());
         for (SqlExpr c : s.where() == null ? List.<SqlExpr>of() : Conditions.conjunctsAsWritten(s.where())) {
             Set<String> read = OuterReads.of(c);
             if (inside.containsAll(read)) {
                 at.kept.add(c);
             } else if (Collections.disjoint(inside, read)) {
-                at.asked.add(c);
+                at.asks.add(new OfTheRow(c));
             } else if (key(c, inside) instanceof Key key) {
-                at.keys.add(key);
+                at.asks.add(key);
             } else {
                 return null;
             }
@@ -78,18 +99,17 @@ record Lookup(SqlSource rows, List<SqlExpr> kept, List<Key> keys, List<SqlExpr> 
         Where where = where(s);
         SqlExpr value = s.projections().getFirst().expr();
         Set<String> inside = OuterReads.aliases(s.from());
-        if (where == null || where.keys.isEmpty() || !OuterReads.of(s.from()).isEmpty() || unnamed(value, inside)) {
+        if (where == null || where.keys().isEmpty() || !OuterReads.of(s.from()).isEmpty() || unnamed(value, inside)) {
             return null;
         }
         Set<String> read = new HashSet<>(OuterReads.of(value));
         read.removeAll(inside);
         boolean ofItsRow = read.isEmpty() && SqlExpr.raisesNothing(value);
-        where.keys.forEach(k -> read.addAll(OuterReads.of(k.around)));
-        where.asked.forEach(a -> read.addAll(OuterReads.of(a)));
+        where.asks.forEach(a -> read.addAll(OuterReads.of(a.around())));
         if (!around.containsAll(read) || s.distinct() && !ofItsRow) {
             return null;
         }
-        Lookup l = new Lookup(s.from(), where.kept, where.keys, where.asked, value);
+        Lookup l = new Lookup(s.from(), where.kept, where.asks, value);
         return s.distinct() ? l.ofDistinctRows(Stars.sources(s.from()).getFirst().alias() + "__d") : l;
     }
 
@@ -99,13 +119,15 @@ record Lookup(SqlSource rows, List<SqlExpr> kept, List<Key> keys, List<SqlExpr> 
             return null;
         }
         List<SqlSelect.Projection> columns = new ArrayList<>();
-        List<Key> at = new ArrayList<>();
-        for (Key k : keys) {
-            at.add(new Key(column(columns, k.inside, (TypeFact.Typed) k.inside.type(), alias), k.equality, k.around));
-        }
+        List<Asks> at = ofRows(k -> column(columns, k.inside, (TypeFact.Typed) k.inside.type(), alias));
         SqlExpr one = column(columns, value, t, alias);
         SqlSelect level = SqlSelect.starOf(rows).withWhere(all(kept)).withProjections(columns).withDistinct();
-        return new Lookup(new SqlSource.Subselect(level, alias, null), List.of(), at, asked, one);
+        return new Lookup(new SqlSource.Subselect(level, alias, null), List.of(), at, one);
+    }
+
+    /** What it asks, each key's side of the rows as {@code inside} gives it. */
+    private List<Asks> ofRows(Function<Key, SqlExpr> inside) {
+        return asks.stream().map(a -> a instanceof Key k ? new Key(inside.apply(k), k.equality, k.around) : a).toList();
     }
 
     private static SqlExpr column(List<SqlSelect.Projection> columns, SqlExpr e, TypeFact.Typed t, String alias) {
@@ -134,21 +156,23 @@ record Lookup(SqlSource rows, List<SqlExpr> kept, List<Key> keys, List<SqlExpr> 
     /** The lookup, each of its rows' sources by the name {@code names} gives it. */
     Lookup renamed(Map<String, String> names) {
         SqlSelect at = (SqlSelect) AliasPrefix.renamed(asSelect(), a -> names.getOrDefault(a, a));
-        List<Key> keyed = new ArrayList<>();
-        for (int i = 0; i < keys.size(); i++) {
-            keyed.add(new Key(at.groupBy().get(i), keys.get(i).equality, keys.get(i).around));
-        }
-        return new Lookup(at.from(), at.where() == null ? List.of() : Conditions.conjunctsAsWritten(at.where()), keyed,
-                asked, at.projections().getFirst().expr());
+        Iterator<SqlExpr> inside = at.groupBy().iterator();
+        return new Lookup(at.from(), at.where() == null ? List.of() : Conditions.conjunctsAsWritten(at.where()),
+                ofRows(k -> inside.next()), at.projections().getFirst().expr());
     }
 
     Lookup withValue(SqlExpr of) {
-        return new Lookup(rows, kept, keys, asked, of);
+        return new Lookup(rows, kept, asks, of);
+    }
+
+    /** The lookup, one condition less. */
+    Lookup without(Asks one) {
+        return new Lookup(rows, kept, asks.stream().filter(a -> a != one).toList(), value);
     }
 
     /** The value over the rows by their keys. */
     SqlSelect asSelect() {
-        return SqlSelect.starOf(rows).withWhere(all(kept)).withGroupBy(keys.stream().map(Key::inside).toList())
+        return SqlSelect.starOf(rows).withWhere(all(kept)).withGroupBy(keys().stream().map(Key::inside).toList())
                 .withProjections(List.of(new SqlSelect.Projection(value, null, null)));
     }
 
@@ -280,18 +304,22 @@ record Lookup(SqlSource rows, List<SqlExpr> kept, List<Key> keys, List<SqlExpr> 
     private static SqlSelect keysLifted(SqlSelect q, SqlSource.Subselect level, SqlSelect below) {
         Where where = where(below);
         Set<String> inside = OuterReads.aliases(below.from());
-        if (where == null || where.keys.isEmpty()
+        if (where == null || where.keys().isEmpty()
                 || !below.projections().stream().allMatch(p -> inside.containsAll(OuterReads.of(p.expr())))) {
             return q;
         }
         List<SqlSelect.Projection> columns = new ArrayList<>(below.projections().isEmpty()
                 ? List.of(new SqlSelect.Projection(new SqlExpr.Star(null), null, null)) : below.projections());
-        List<SqlExpr> above = new ArrayList<>(where.asked);
-        for (Key k : where.keys) {
-            TypeFact.Typed t = (TypeFact.Typed) k.inside.type();
-            OutputCol column = new OutputCol("__k" + columns.size(), t.type(), t.nullable());
-            columns.add(new SqlSelect.Projection(k.inside, column.name(), column));
-            above.add(SqlExpr.Call.of(k.equality, SqlExpr.Column.of(level.alias(), column), k.around));
+        List<SqlExpr> above = new ArrayList<>();
+        for (Asks a : where.asks) {
+            if (a instanceof Key k) {
+                TypeFact.Typed t = (TypeFact.Typed) k.inside.type();
+                OutputCol column = new OutputCol("__k" + columns.size(), t.type(), t.nullable());
+                columns.add(new SqlSelect.Projection(k.inside, column.name(), column));
+                above.add(SqlExpr.Call.of(k.equality, SqlExpr.Column.of(level.alias(), column), k.around));
+            } else {
+                above.add(a.around());
+            }
         }
         if (q.where() != null) {
             above.add(q.where());

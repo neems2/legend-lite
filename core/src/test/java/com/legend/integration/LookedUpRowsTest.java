@@ -55,6 +55,16 @@ class LookedUpRowsTest extends AbstractDatabaseTest {
                 + city + ")->sort(ascending(~ID))->select(~city)"));
     }
 
+    /** John has two addresses, which is nothing to a lookup with no row to compare one with. */
+    @Test
+    void aKeyWithNoRowToCompareItWithIsNotLookedUp() {
+        String addresses = "#>{store::PersonDatabase.T_ADDRESS}#->filter(";
+        String own = addresses + "a|$a.PERSON_ID == $p.ID)->map(a|$a.CITY)->toOne()";
+        String street = addresses + "b|($b.CITY == 'Miami') && ($b.CITY == " + own + "))->map(b|$b.STREET)->toOne()";
+        assertEquals(Arrays.asList(null, null, null), firstCells("|#>{store::PersonDatabase.T_PERSON}#->extend(~street: p|" + street
+                + ")->select(~street)"));
+    }
+
     @Test
     void anObjectInsideAnotherIsIt() {
         String tree = "#{model::Person{firstName, primaryAddress{city}}}#";
