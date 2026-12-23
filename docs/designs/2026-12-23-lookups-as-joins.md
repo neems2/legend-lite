@@ -48,7 +48,8 @@ LEFT JOIN (
 1. **Lookups of the same rows share the join.** It brings back the columns they read, and how many rows there were.
 2. **The join never fails; the trade that asks does.** The error, and any work on the columns, is in the trade's own
    value, so a bad or doubled row that nobody asks for does no harm. The error also reads the trade's key. Without that,
-   Snowflake can join the rates to a third table first, and raise for a key no trade has (measured).
+   Snowflake can join the rates to a third table first, and raise for a key no trade has: it did in four of the eight
+   places tried, and with it in none.
 3. **A condition that is more than equal keys is answered once for each different question.** Trades share currencies
    and days: 15 million of them ask 60,150 different questions.
 
@@ -62,9 +63,14 @@ LEFT JOIN (
    ```
 
    The trades' own filter goes into the list of questions. Where the trades are a subquery, both read it from one
-   `WITH`.
+   `WITH`, as lite writes any rows a statement reads twice. Neither database lost a trade that way, even where the
+   trades were cut by a limit or drawn at random (measured).
+
+   Keys of two types go this way too. A Float can equal two different whole numbers, and with the rates grouped by the
+   whole number the trade would come out twice, with no error (measured). Lite refuses to compare the two in a program,
+   but a join declared in a store can.
 4. **Lookups nest.** One keyed by another's value joins after it. An object inside a looked-up object joins inside that
-   object's lookup.
+   object's lookup. One read after a group (a filter on a sum) joins the groups, not the trades.
 
 `ExistsJoins` also joins grouped keys, for ClickHouse, but only for an `EXISTS` in a filter: it brings back no value and
 counts nothing.
@@ -112,12 +118,15 @@ million on Databricks. "Over 25" was cancelled there.
 
 - The 53 lookup queries already compared with DuckDB, on both databases: DuckDB's answer, or its error for two rows, but
   for those listed above as refused.
-- Bad and doubled rows that nobody asks for, with the value read in a column, a filter, a group and a join's key, over
-  tables large enough for the database to reorder the joins.
+- Bad and doubled rows that nobody asks for, with the value read in the same eight places (a column, a filter, a group's
+  key, a join's key, another lookup's key), over tables large enough for the database to reorder the joins.
 - The table above, measured again with lite writing the SQL.
 - `LookedUpValuesTest` and `LookedUpRowsTest` on every database, a focused test for each rule, and `run-cloud`.
 - The 230 time series statements tuned for Snowflake do not change by a letter.
 
 ## Tier and landing
 
-Tier 2 (`core/`), in PR #456, in place of what it holds now, with a new review of the whole change.
+Two PRs, so that each stays small, both tier 2 (`core/`), each with its own review and `run-cloud`:
+
+1. **The keys** (rules 1, 2 and 4), in #456, in place of what it holds now. Lookups by day stay refused, as today.
+2. **The days** (rule 3).
