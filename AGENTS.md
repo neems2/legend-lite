@@ -146,6 +146,12 @@ its own system tables, no other Pure bodies; residue is named, never ported.
 never history (no dates, PR numbers or "the user said"); a comment the code makes stale is deleted, never reworded;
 reviews ignore comments; old comments are not swept. A guard's dated notes are records, not comments, and stay.
 
+**The shared-list rule** `[CONVENTION]` ([ruling](docs/decisions/shared-list-rule.md)). Add no new shared list and no
+new typed total. A shared list is one file unrelated changes each add to (an allowlist, a ledger, recorded results, a
+log); a typed total is a number they each retype; either makes pull requests clash that have nothing to do with each
+other. A new list is a folder, one file an entry, as `docs/register/` is; a new total is computed from what it counts.
+*Test:* would two unrelated changes both edit this file? Then split it.
+
 ## The map
 
 **The authoritative spec** is `core/README.md`: folder layout, per-package contracts, open decisions. The layers'
