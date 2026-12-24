@@ -51,13 +51,13 @@ final class JdbcDecode {
     }
 
     /** A JSON cell's text as a session that reads its database itself hands it (DuckDB's, through its C library:
-     *  {@code DuckDbDecode}): the carrier its JDBC driver's own node object was ({@link DriverCells}), read where that
+     *  {@code ArrowDecode}): the carrier its JDBC driver's own node object was ({@link DriverCells}), read where that
      *  was -- a JSON slot's text, a Variant's, a structure's under a class -- and refused where that was refused (a
      *  text slot reads the database's text, never this). */
     record JsonText(String text) {
     }
 
-    /** A list's elements as a session that reads its database itself hands them (DuckDB's: {@code DuckDbDecode}),
+    /** A list's elements as a session that reads its database itself hands them (one read through ADBC: {@code ArrowDecode}),
      *  each the object its JDBC driver's array held: read where a driver's {@link java.sql.Array} is. */
     record Items(List<Object> items) {
     }
@@ -196,9 +196,11 @@ final class JdbcDecode {
                         }
                     }
                     case TEMPORAL -> {
-                        Batch.Unit unit = connector != null && named && timestampSlot[i]
-                                && reported == java.sql.Types.TIMESTAMP && driver.javaTime()
-                                ? connector.timestampUnit(typeName(md, i)) : null;
+                        Batch.Unit unit = null;
+                        if (connector != null && timestampSlot[i] && reported == java.sql.Types.TIMESTAMP
+                                && driver.javaTime()) {
+                            unit = named ? connector.timestampUnit(typeName(md, i)) : connector.timestampUnit();
+                        }
                         if (heldAsCells(type) && unit != null) {
                             fills[i] = Fill.TIMESTAMP;
                             told.set(i, unit);
@@ -458,7 +460,7 @@ final class JdbcDecode {
     }
 
     /** {@link #decode(Object, ExecutionPlan.Column, DatabaseConnector.Decoding)} with {@code c}'s slot kind
-     *  {@code kind} already read (a reader's: this class's, and {@code DuckDbDecode}'s). */
+     *  {@code kind} already read (a reader's: this class's, and {@code ArrowDecode}'s). */
     static @com.legend.base.Nullable Object decode(@com.legend.base.Nullable Object v, ExecutionPlan.Column c,
             Kind kind, DatabaseConnector.Decoding driver) throws SQLException {
         if (v == null) {
@@ -702,12 +704,32 @@ final class JdbcDecode {
         return (Object[]) a.getArray();
     }
 
+    /** A list as its items: a driver's Array, a list read through ADBC, or one inside ClickHouse's Tuple, which its
+     *  driver hands as a java.util.List (channel B's testHeadComplex and testFirstComplex, 2026-10-20); null for any
+     *  other value. */
+    private static Object @com.legend.base.Nullable [] listed(Object v) throws SQLException {
+        return switch (v) {
+            case java.sql.Array a -> items(a);
+            case Items i -> i.items().toArray();
+            case List<?> l -> l.toArray();
+            default -> null;
+        };
+    }
+
+    /** A struct as its attributes, in order: a driver's Struct, or the Object[] a struct read through ADBC is, and
+     *  ClickHouse's Tuple by its driver (the legacy executor's ClickHouse.normalize; channel B's find, head and zip
+     *  tests, 2026-10-20); null for any other value. */
+    private static Object @com.legend.base.Nullable [] attributes(Object v) throws SQLException {
+        return switch (v) {
+            case java.sql.Struct s -> s.getAttributes();
+            case Object[] tuple -> tuple;
+            default -> null;
+        };
+    }
+
     private static Object array(Object v, ExecutionPlan.Column c, DatabaseConnector.Decoding driver) throws SQLException {
         ExecutionPlan.Column element = com.legend.result.RowDecode.element(c);
-        // a driver's Array, or a list inside ClickHouse's Tuple, which its driver hands as a java.util.List (channel
-        // B's testHeadComplex and testFirstComplex, 2026-10-20)
-        Object[] items = v instanceof java.sql.Array a ? items(a)
-                : v instanceof List<?> l ? l.toArray() : v instanceof Items i ? i.items().toArray() : null;
+        Object[] items = listed(v);
         if (items != null) {
             List<Object> out = new ArrayList<>(items.length);
             for (Object item : items) {
@@ -733,10 +755,7 @@ final class JdbcDecode {
             throws SQLException {
         List<ExecutionPlan.Column> fields = com.legend.result.RowDecode.fields(c);
         Map<String, Object> out = new LinkedHashMap<>();
-        // a struct's attributes in order: a driver's Struct, or ClickHouse's Tuple, which its driver hands as the
-        // Object[] of its fields (the legacy executor's ClickHouse.normalize; channel B's find, head and zip tests,
-        // 2026-10-20)
-        Object[] attrs = v instanceof java.sql.Struct s ? s.getAttributes() : v instanceof Object[] tuple ? tuple : null;
+        Object[] attrs = attributes(v);
         if (attrs != null) {
             if (attrs.length != fields.size()) {
                 throw new IllegalStateException("column '" + c.name() + "': a struct cell of " + attrs.length
@@ -780,10 +799,11 @@ final class JdbcDecode {
         }
         // a map carried as its entries: a list of (key, value) structs, or of JSON objects {"key", "value"}
         // (Postgres's jsonb[]; found by channel B on Postgres, step 9, 2026-10-19)
-        if (v instanceof java.sql.Array a) {
-            for (Object entry : items(a)) {
-                if (entry instanceof java.sql.Struct s && s.getAttributes().length == 2) {
-                    Object[] attrs = s.getAttributes();
+        Object[] entries = listed(v);
+        if (entries != null) {
+            for (Object entry : entries) {
+                Object[] attrs = entry == null ? null : attributes(entry);
+                if (attrs != null && attrs.length == 2) {
                     out.put(decode(attrs[0], key, driver), decode(attrs[1], value, driver));
                     continue;
                 }

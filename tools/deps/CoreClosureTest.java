@@ -41,7 +41,7 @@ class CoreClosureTest {
             "bson",
             "bson_record_codec",
             // (duckdb_jdbc left with the serving path's phase 6, 2026-12-15 (built as PR #276's step 8): the product
-            // reads DuckDB through its C library, //duckdb, which exec reaches and which reaches no jar; DuckDB's JDBC
+            // reads DuckDB through ADBC, //adbc, which exec reaches and which reaches no jar; DuckDB's JDBC
             // driver is the tests'. This closed list is the guard that no product class opens DuckDB by JDBC: the
             // driver is in no jar the server is given)
             "h2",

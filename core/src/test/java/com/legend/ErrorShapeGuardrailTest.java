@@ -76,8 +76,9 @@ class ErrorShapeGuardrailTest {
             // 0 -> 2 (2026-12-14, the serving path's step 8, PR #276): JdbcStatements' shape, twice, in its twin over
             // DuckDB's C library -- a script's own transaction (inTransaction) and a keyed plan's snapshot each roll back
             // whatever the work's failure, a failed rollback suppressed on it, and rethrow it as it is; a narrowed list
-            // would leave a shared session in an open transaction
-            Map.entry("DuckDbStatements.java", 2),
+            // would leave a shared session in an open transaction. Renamed 2026-12-20: every database's read through
+            // ADBC (AdbcStatements), DuckDB's own twin deleted
+            Map.entry("AdbcStatements.java", 2),
             // 4 = the derived/implicit-child PROBE-AND-FALLBACK set
             // (reviewed): navHeadRelation's assoc probe, hopJoin's
             // assoc-vs-slot probe, inlineDerivedCalls' compilable-callee
@@ -376,7 +377,12 @@ class ErrorShapeGuardrailTest {
         return REFUSALS_WITHOUT_A_FEATURE;
     }
 
-    private static final int REFUSALS_WITHOUT_A_FEATURE = 602;
+    // 602 -> 608 (2026-12-24, the ADBC route, docs/designs/2026-12-20-any-database-through-adbc.md, merged with this
+    // guard): seven refusals of a driver's, none of a feature legend-engine has, so the catalog holds no id for them -- a
+    // library not given or not loaded, a null of a type its bind has none for, a pool whose driver answers no question of
+    // a connection's life, an error or settings to read back, a snapshot no statement sets. Three more moved here from
+    // DuckDbDecode and DuckDbStatements, which held four
+    private static final int REFUSALS_WITHOUT_A_FEATURE = 608;
 
     private static final Pattern REFUSAL = Pattern.compile("new (?:com\\.legend\\.error\\.)?NotImplementedException\\("
             + "(?!\\s*(?:CatalogFeature\\.[A-Z0-9_]+|(?:\\w+\\.)?feature(?:\\(\\))?),)");

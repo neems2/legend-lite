@@ -94,6 +94,9 @@ test_suite(
         "//core:lite_api_conformance_test",
         # the planner on java.base alone (P3-19): seconds
         "//core:planner_on_java_base_test",
+        # PostgreSQL through its pinned ADBC driver, each cell held against its JDBC driver's, on the embedded Postgres 16
+        # (by hand until 2026-12-21, when the build brought the driver: tools/adbc)
+        "//core:postgres_adbc_test",
         "//core:postgres_arm_test",
         # what the pricing library says a book of trades is worth, on the embedded Postgres 16
         "//core:pricing_postgres_test",
@@ -243,6 +246,8 @@ test_suite(
         "//tools/ci:shards_test",
         # the late shards' wait, decided on planted job lists (the CI clean sheet's landing audit, 2026-12-08)
         "//tools/ci:stage_wait_test",
+        # ADBC's binding stands on //base alone (2026-12-20)
+        "//tools/deps:adbc_closure_test",
         # the apps' own plan-and-run sites, a shrink-only census (the C5-T audit's MUST 2, 2026-11-15)
         "//tools/deps:app_runs_test",
         # every module a browser bundle reads is one it declares, by esbuild's own metafile, every package's bundles
@@ -425,8 +430,10 @@ test_suite(
 test_suite(
     name = "warehouse_jvm",
     tests = [
-        # DuckDB's binding, the warehouse's and core's (the serving path's step 8, 8c, PR #276): its own rules and a
-        # round trip through the library
+        # ADBC's binding, core's (2026-12-20): its own rules and a round trip through DuckDB's library
+        "//adbc:adbc_test",
+        # DuckDB's own binding, the warehouse's (the serving path's step 8, 8c, PR #276): its own rules and a round trip
+        # through the library
         "//duckdb:duckdb_test",
         "//warehouse:sqlapi_wasm_build_test",
         "//warehouse:tests",
@@ -854,6 +861,8 @@ test_suite(
         # 2026-12-09, on P0's pull request: "First byte, run-ahead, speed and concurrency move to a target of their own
         # that the nightly runs, gated on Linux x86_64, and that PR shards don't"): nightly_reports
         "//core:arrow_scorecard_timing_test",
+        # Databricks through its ADBC driver, whose library is given by hand, on a real account (2026-12-20)
+        "//core:databricks_adbc_test",
         # an ingest's files landed as history on a Snowflake account: its credentials and its cost
         "//core:history_loads_snowflake_test",
         "//core:history_milestoned_loads_snowflake_test",
@@ -876,6 +885,9 @@ test_suite(
         # hand at its two heaps, in no per-push lane
         "//core:seam_benchmark",
         "//core:seam_benchmark_small_heap",
+        # Snowflake through its ADBC driver on a real account (2026-12-20): manual, the driver's library given by hand
+        # (-Dlegend.adbc.snowflake) and no build rule's yet; it needs the account (LEGENDLITE_PCT_CLOUD_PROPERTIES)
+        "//core:snowflake_adbc_test",
         "//core:ts_documents_snowflake_test",
         # the exponential average's two forms on Snowflake (docs/designs/2026-12-11-ts-exponential-averages-recursive.md):
         # manual, the account's credentials and its cost
@@ -1248,10 +1260,14 @@ test_suite(
     tags = ["manual"],
     tests = [
         "//core:answer_snapshot",
+        # Databricks through its ADBC driver, whose library is given by hand, on a real account (2026-12-20)
+        "//core:databricks_adbc_test",
         "//core:identifier_escaping_cloud_probe",
         "//core:iq_corpus_test",
         "//core:pg_regress_corpus_test",
         "//core:product_raise_probe",
+        # Snowflake through its ADBC driver, whose library is given by hand, on a real account (2026-12-20)
+        "//core:snowflake_adbc_test",
         # the Deephaven server's benches and hand tools (phase 5's third unit of
         # docs/designs/2026-12-18-deephaven-landing-phase-5.md, 2026-12-19: the cube's and the board's tests left for the
         # `deephaven` lane once their base checks passed and the user ruled their ticks' budgets): by hand

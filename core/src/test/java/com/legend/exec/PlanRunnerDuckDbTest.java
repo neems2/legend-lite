@@ -38,8 +38,8 @@ class PlanRunnerDuckDbTest {
                 settings, null);
         try (Sessions.Session session = com.legend.testbackend.TestBackends.of(DatabaseType.DuckDB).openSession();
                 var run = com.legend.base.RunScope.enter()) {
-            // the session's own statements, as the product reads DuckDB (its C library's since the serving path's
-            // phase 6, 2026-12-15; the JDBC implementation's until then)
+            // the session's own statements, as the product reads DuckDB (through no JDBC driver since the
+            // serving path's phase 6, 2026-12-15)
             Statements st = session.statements();
             com.legend.error.NotImplementedException refused = org.junit.jupiter.api.Assertions.assertThrows(
                     com.legend.error.NotImplementedException.class, () -> st.check(withSettings));

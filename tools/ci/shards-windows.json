@@ -219,13 +219,13 @@
   },
   {
    "key": "shard-02",
-   "title": "shard-02: checks 97, datacube 79, ui 6",
+   "title": "shard-02: checks 98, datacube 79, ui 6",
    "stage": "early",
    "noc": false,
    "est_s": 666,
    "waits_for": [],
    "lanes": {
-    "checks": 97,
+    "checks": 98,
     "datacube": 79,
     "ui": 6
    },
@@ -410,7 +410,8 @@
     "//tools/iq-oracle:tools_build_test",
     "//tools/junit:tools_build_test",
     "//tools/teavm:data_offsets_test",
-    "//warehouse:update_reachability_metadata_test"
+    "//warehouse:update_reachability_metadata_test",
+    "//tools/deps:adbc_closure_test"
    ]
   },
   {
@@ -515,13 +516,13 @@
   },
   {
    "key": "shard-05",
-   "title": "shard-05: core 23, pct_channel_b 3, pct_duckdb 3, parser_equivalence 1, pct_h2 1",
+   "title": "shard-05: core 24, pct_channel_b 3, pct_duckdb 3, parser_equivalence 1, pct_h2 1",
    "stage": "early",
    "noc": true,
    "est_s": 714,
    "waits_for": [],
    "lanes": {
-    "core": 23,
+    "core": 24,
     "pct_channel_b": 3,
     "pct_duckdb": 3,
     "parser_equivalence": 1,
@@ -558,7 +559,8 @@
     "//spec:spec_tests",
     "//test-runner:runner_tests_integration",
     "//test-runner:runner_tests_resolver",
-    "//tools/metrics:tools_build_test"
+    "//tools/metrics:tools_build_test",
+    "//core:postgres_adbc_test"
    ]
   },
   {
@@ -1035,7 +1037,8 @@
     "//warehouse:postgres_live_native",
     "//warehouse:sqlapi_wasm_build_test",
     "//warehouse:tests",
-    "//warehouse:tests_native"
+    "//warehouse:tests_native",
+    "//adbc:adbc_test"
    ],
    "est_s": null,
    "waits_for": [
@@ -1238,6 +1241,7 @@
    "//tools/ci:night_test",
    "//tools/ci:shards_test",
    "//tools/ci:stage_wait_test",
+   "//tools/deps:adbc_closure_test",
    "//tools/deps:app_runs_test",
    "//tools/deps:bundle_inputs_test",
    "//tools/deps:core_closure_test",
@@ -1342,6 +1346,7 @@
    "//core:keyed_expansion_conformance_test",
    "//core:lite_api_conformance_test",
    "//core:planner_on_java_base_test",
+   "//core:postgres_adbc_test",
    "//core:postgres_arm_test",
    "//core:pricing_postgres_test",
    "//core:pure_meaning_postgres_test",
@@ -1801,6 +1806,7 @@
    "//studio:workspace_test"
   ],
   "warehouse": [
+   "//adbc:adbc_test",
    "//datacube:headless_test",
    "//datacube:jupyterlab_test",
    "//datacube:marimo_test",
@@ -1831,6 +1837,7 @@
   ]
  },
  "unmeasured": [
+  "//adbc:adbc_test",
   "//core:arrow_scorecard_heap_test",
   "//core:arrow_scorecard_test",
   "//core:commons_connection_pool_test",
@@ -1839,6 +1846,7 @@
   "//core:driver_timeouts_test",
   "//core:history_loads_postgres_test",
   "//core:history_loads_test",
+  "//core:postgres_adbc_test",
   "//core:pricing_postgres_test",
   "//core:ts_ewma_forms_postgres_test",
   "//core:ts_ewma_forms_test",
@@ -1863,6 +1871,7 @@
   "//python:ty_test",
   "//query-store:context_test",
   "//sdlc-server:released_versions_test",
+  "//tools/deps:adbc_closure_test",
   "//tools/format:format_test_Python_with_ruff",
   "//tools/guards:classpath_test",
   "//tools/guards:markdown_inputs_test",

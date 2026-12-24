@@ -129,6 +129,8 @@ junit_test(
     ("arrow_ipc", "//arrow_ipc"),
     # DuckDB's binding (the serving path's step 8, 8c): //base alone, held by DuckBindingClosureTest below
     ("duckdb", "//duckdb"),
+    # the ADBC binding (2026-12-20): //base alone, held by AdbcBindingClosureTest below
+    ("adbc", "//adbc"),
 ]]
 
 junit_test(
@@ -156,6 +158,22 @@ junit_test(
     data = [":duckdb_closure"],
     jvm_flags = ["-Dclosure.duckdb_closure=$(rlocationpath :duckdb_closure)"],
     select = ["--select-class=com.legend.tools.deps.DuckBindingClosureTest"],
+    deps = [
+        "//testing",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)
+
+# THE ADBC BINDING STANDS ON //base ALONE (2026-12-20): core's sessions call it and it names no database, so no driver's jar
+# reaches it (a driver is a library loaded from a path). AdbcBindingClosureTest.
+junit_test(
+    name = "adbc_closure_test",
+    memory_mb = 512,
+    size = "small",
+    srcs = ["AdbcBindingClosureTest.java"],
+    data = [":adbc_closure"],
+    jvm_flags = ["-Dclosure.adbc_closure=$(rlocationpath :adbc_closure)"],
+    select = ["--select-class=com.legend.tools.deps.AdbcBindingClosureTest"],
     deps = [
         "//testing",
         "@maven_test//:org_junit_jupiter_junit_jupiter_api",

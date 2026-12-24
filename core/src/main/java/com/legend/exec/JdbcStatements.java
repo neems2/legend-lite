@@ -586,13 +586,14 @@ final class JdbcStatements implements Statements {
     }
 
     /** {@inheritDoc} JDBC: auto-commit off for the work, at the snapshot's isolation (the database's own kept for
-     *  {@code TRANSACTION}), committed after it, rolled back if it fails, the connection's settings restored. A
+     *  {@code TRANSACTION}), committed after it, rolled back if it fails, the connection's settings restored. Its driver
+     *  sets that isolation, and sets back the one it read before: a snapshot's own statement is not sent here. A
      *  transaction a caller holds (a run's turn on the system catalog, L4b; a harness's attempt) is joined as it is,
      *  and is the snapshot then -- never committed here (the runners' rule, {@code PlanRunner}'s sequence). */
     @Override
     public void inSnapshot(ExecutionPlan.Keyed.Snapshot snapshot, Work work) throws IOException {
         act();   // THE WALL's rule 3, per act (2026-11-06)
-        if (snapshot == ExecutionPlan.Keyed.Snapshot.NONE || !ownsTransaction()) {
+        if (snapshot.level() == ExecutionPlan.Keyed.Snapshot.Level.NONE || !ownsTransaction()) {
             work.run();
             return;
         }
@@ -602,12 +603,12 @@ final class JdbcStatements implements Statements {
         @com.legend.base.Nullable Integer isolation;
         try {
             autoCommit = c.getAutoCommit();
-            isolation = switch (snapshot) {
+            isolation = switch (snapshot.level()) {
                 case REPEATABLE_READ, SERIALIZABLE -> c.getTransactionIsolation();
                 case TRANSACTION, NONE -> null;
             };
             c.setAutoCommit(false);
-            switch (snapshot) {
+            switch (snapshot.level()) {
                 case REPEATABLE_READ -> c.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
                 case SERIALIZABLE -> c.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
                 case TRANSACTION, NONE -> {

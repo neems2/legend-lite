@@ -643,8 +643,32 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
 
         /** How the two statements see one state of the data: a transaction at the isolation that makes its reads one
          *  snapshot ({@code TRANSACTION} where every transaction is one, the database's own isolation kept), or
-         *  {@code NONE} where the database has no transaction across statements, a difference the register names. */
-        public enum Snapshot { TRANSACTION, REPEATABLE_READ, SERIALIZABLE, NONE }
+         *  {@code NONE} where the database has no transaction across statements, a difference the register names.
+         *  {@code statement} (since 2026-12-21): the statement that sets that isolation for the transaction it opens and
+         *  no other, as the dialect wrote it (PostgreSQL's), sent first in it; null where none is needed, or where the
+         *  database sets one for a session alone, which its driver is asked to set and set back. */
+        public record Snapshot(Level level, @com.legend.base.Nullable String statement) {
+            public Snapshot {
+                Objects.requireNonNull(level, "level");
+                if (statement != null && (level == Level.TRANSACTION || level == Level.NONE)) {
+                    throw new IllegalArgumentException("a statement that sets an isolation, for a snapshot that asks none ("
+                            + level + "): " + statement);
+                }
+            }
+
+            public enum Level { TRANSACTION, REPEATABLE_READ, SERIALIZABLE, NONE }
+
+            /** Each level with no statement to set it. */
+            public static final Snapshot TRANSACTION = new Snapshot(Level.TRANSACTION, null);
+            public static final Snapshot REPEATABLE_READ = new Snapshot(Level.REPEATABLE_READ, null);
+            public static final Snapshot SERIALIZABLE = new Snapshot(Level.SERIALIZABLE, null);
+            public static final Snapshot NONE = new Snapshot(Level.NONE, null);
+
+            /** The statement that sets it, as the plan holds it: what a session sends ({@link PlannedSql}); null for none. */
+            public @com.legend.base.Nullable PlannedSql planned() {
+                return statement == null ? null : PlannedSql.fromPlan(statement);
+            }
+        }
     }
 
     /** A column of a plan's typed rows, with its three type facts

@@ -196,8 +196,12 @@ public final class PlanJson {
      *  is refused by its version, as every older one is.
      *  65 since 2026-12-22 (docs/designs/2026-12-22-lakehouse-end-to-end.md, signed by the user that day, step 2): a
      *  file's delivery may be {@code copies}, its bytes sent after a statement to a database on another machine, which a
-     *  v64 reader does not know. */
-    public static final int VERSION = 65;
+     *  v64 reader does not know.
+     *  66 since 2026-12-22 (docs/designs/2026-12-20-any-database-through-adbc.md, PostgreSQL's item 8): a keyed result
+     *  may carry {@code snapshotStatement}, the statement that sets its {@code snapshot}'s isolation for the transaction
+     *  its two statements run in (PostgreSQL's), written only where the dialect has one; a v65 reader would pass it
+     *  over, so a v65 plan is refused by its version, as every older one is. */
+    public static final int VERSION = 66;
 
     private PlanJson() {
     }
@@ -657,7 +661,11 @@ public final class PlanJson {
                 o.put("outputs", outputs);
                 o.put("perKeyAt", k.perKeyAt());
                 o.put("body", sql(k.body()));
-                o.put("snapshot", k.snapshot().name());
+                o.put("snapshot", k.snapshot().level().name());
+                // the statement that sets its isolation, written where the database has one (PostgreSQL's)
+                if (k.snapshot().statement() != null) {
+                    o.put("snapshotStatement", k.snapshot().statement());
+                }
                 o.put("maxColumns", k.maxColumns());
                 o.put("shape", k.shape().name());
             }
@@ -1338,7 +1346,9 @@ public final class PlanJson {
                         admitted, keyFields,
                         outputs, o.getInt("perKeyAt"),
                         readSql(o.getObj("body")),
-                        named(ExecutionPlan.Keyed.Snapshot.class, o.getString("snapshot"), "keyed snapshot"),
+                        new ExecutionPlan.Keyed.Snapshot(
+                                named(ExecutionPlan.Keyed.Snapshot.Level.class, o.getString("snapshot"), "keyed snapshot"),
+                                o.has("snapshotStatement") ? o.getString("snapshotStatement") : null),
                         o.getOr("maxColumns", null) == null ? null : o.getInt("maxColumns"),
                         named(TdsResult.Shape.class, o.getString("shape"), "keyed result shape"));
             }

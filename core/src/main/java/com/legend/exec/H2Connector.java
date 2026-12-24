@@ -63,6 +63,13 @@ public final class H2Connector implements DatabaseConnector, DatabaseConnector.N
         return "H2";
     }
 
+    /** {@inheritDoc} Microseconds, whatever digits H2 declares: it types every timestamp literal {@code TIMESTAMP(9)}, and
+     *  a count of nanoseconds ends in 2262. A cell of finer digits keeps them all in its carrier, which Arrow refuses. */
+    @Override
+    public com.legend.result.Batch.@com.legend.base.Nullable Unit timestampUnit(String typeName) {
+        return typeName.equals("TIMESTAMP") ? com.legend.result.Batch.Unit.MICROSECOND : null;
+    }
+
     @Override
     public Sessions.Opening opening(com.legend.executionplan.Connection def) {
         ConnectionSpecification spec = def.specification();

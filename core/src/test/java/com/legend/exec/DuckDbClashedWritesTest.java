@@ -84,7 +84,7 @@ class DuckDbClashedWritesTest {
 
     /** The other request's change, made and not yet committed. */
     private void othersChange(String sql) {
-        DuckDbTestSessions.begin(other);
+        AdbcTestSessions.begin(other);
         on(other).execute(sql);
     }
 
@@ -102,7 +102,7 @@ class DuckDbClashedWritesTest {
     private String run(String query, Sessions.Session session, java.util.function.IntConsumer meanwhile)
             throws Exception {
         StringWriter answer = new StringWriter();
-        Sessions.Session watched = DuckDbTestSessions.watching(session, new DuckDbTestSessions.Watch() {
+        Sessions.Session watched = AdbcTestSessions.watching(session, new AdbcTestSessions.Watch() {
             @Override
             public void sent(String text) {
                 if (text.matches("(?s)(UPDATE|INSERT|MERGE|DELETE)\\b.*")) {
@@ -134,7 +134,7 @@ class DuckDbClashedWritesTest {
         othersChange("UPDATE T SET N = N + 10 WHERE ID = 1");
         String answer = run(ADD_ONE, tried -> {
             if (tried == 2) {
-                DuckDbTestSessions.commit(other);
+                AdbcTestSessions.commit(other);
             }
         });
         assertEquals(3, sent.size(), "refused twice");
@@ -148,7 +148,7 @@ class DuckDbClashedWritesTest {
         DataError refused = assertThrows(DataError.class, () -> run(ADD_ONE, tried -> { }));
         assertTrue(refused.getMessage().contains("Conflict on update"), refused.getMessage());
         assertEquals(7, sent.size(), "tried once, and six times again");
-        DuckDbTestSessions.commit(other);
+        AdbcTestSessions.commit(other);
         assertEquals("[[1, 10], [2, 0]]", table("T"));
     }
 
@@ -160,7 +160,7 @@ class DuckDbClashedWritesTest {
         othersChange("INSERT INTO T VALUES (5, 7)");
         String answer = run(program, sentSoFar -> {
             if (sentSoFar == 1) {
-                DuckDbTestSessions.commit(other);
+                AdbcTestSessions.commit(other);
             }
         });
         assertEquals(4, sent.size(), "two changes, twice");
@@ -196,10 +196,10 @@ class DuckDbClashedWritesTest {
     void aWriteInTheCallersTransactionIsNotRunAgain() {
         othersChange("UPDATE T SET N = N + 10 WHERE ID = 1");
         try (Sessions.Session session = open()) {
-            DuckDbTestSessions.begin(session);
+            AdbcTestSessions.begin(session);
             assertThrows(DataError.class, () -> run(ADD_ONE, session, tried -> { }));
             assertEquals(1, sent.size());
-            DuckDbTestSessions.rollback(session);
+            AdbcTestSessions.rollback(session);
         }
     }
 
@@ -240,13 +240,13 @@ class DuckDbClashedWritesTest {
                 Statements st = mine.statements();
                 DataError refused = assertThrows(DataError.class, () -> st.inTransaction(() -> {
                     st.execute(PlannedSql.fromPlan(m.mine()));
-                    DuckDbTestSessions.commit(other);
+                    AdbcTestSessions.commit(other);
                     return null;
                 }), m.toString());
                 assertEquals(m.clash(), st.clashed(refused), m + ": " + refused.getMessage());
             } finally {
-                if (DuckDbTestSessions.transactionOpen(other)) {
-                    DuckDbTestSessions.rollback(other);
+                if (AdbcTestSessions.transactionOpen(other)) {
+                    AdbcTestSessions.rollback(other);
                 }
             }
         }

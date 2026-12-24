@@ -137,7 +137,7 @@ class ConnectorsTest {
         Function<String, String> server = prefix -> spec instanceof ConnectionSpecification.StaticDatasource s
                 ? "url " + prefix + s.host() + ":" + s.port() + "/" + s.database() : refused;
         return switch (type) {
-            // its file by path: read through its C library, no JDBC URL (the serving path's phase 6, 2026-12-15)
+            // its file by path: read through its ADBC driver, no JDBC URL (2026-12-20)
             case DuckDB -> fileOrHeld.apply("");
             case SQLite -> fileOrHeld.apply("jdbc:sqlite:");
             case H2 -> switch (spec) {
@@ -274,10 +274,10 @@ class ConnectorsTest {
                 // failure (JdbcStatements.held)
                 DatabaseConnector connector = Connectors.of(com.legend.planner.ConnectionPlans.type(type));
                 if (type == DatabaseType.DuckDB) {
-                    // DuckDB's is read through its C library (the serving path's phase 6, 2026-12-15): a session with no
+                    // DuckDB's is read through ADBC (2026-12-20): a session with no
                     // JDBC connection, and a JDBC one refused by name
                     try (Sessions.Session s = connector.privateSession(com.legend.testbackend.TestBackends.settings(type))) {
-                        assertNotNull(DuckDbSessions.duckOf(s));
+                        assertNotNull(AdbcSessions.adbcOf(s));
                     }
                     assertThrows(IllegalStateException.class,
                             () -> connector.openPrivate(com.legend.testbackend.TestBackends.settings(type)));

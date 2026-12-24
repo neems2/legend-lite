@@ -91,7 +91,7 @@ public final class TestBackends {
     }
 
     /** A DuckDB database in {@code file}, as the session a test holds (the tests' contract, T): read through
-     *  DuckDB's C library, as the product reads it. */
+     *  ADBC, as the product reads it. */
     public static Sessions.Session platformFileSession(java.nio.file.Path file) {
         return DuckDbBackend.fileSession(file);
     }

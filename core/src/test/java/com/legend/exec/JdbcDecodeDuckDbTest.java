@@ -170,7 +170,10 @@ class JdbcDecodeDuckDbTest {
                 // kinds a cell carries: a list read whole holds their carriers
                 {"StrictDate", "DATE", "DATE", "DATE '2024-01-02' + i::INTEGER"},
                 {"Integer", "HUGEINT", "HUGEINT", "170141183460469231731687303715884105727 - i"},
-                {"Integer", "UBIGINT", "UBIGINT", "18446744073709551615 - i"}};
+                {"Integer", "UBIGINT", "UBIGINT", "18446744073709551615 - i"},
+                // whole numbers held as decimals of no places: in 64 bits, and some past them among the others
+                {"Integer", "BIGINT", "DECIMAL(38,0)", "1000000007 * (5 - i)"},
+                {"Integer", "BIGINT", "DECIMAL(38,0)", "9223372036854775803::DECIMAL(38,0) + i"}};
         for (String[] k : kinds) {
             String item = "(" + k[3] + ")::" + k[2];
             cases.add(Case.of("SELECT CASE WHEN i % 5 = 1 THEN NULL WHEN i % 5 = 2 THEN [] ELSE [" + item + ", NULL, "
@@ -216,6 +219,10 @@ class JdbcDecodeDuckDbTest {
                 JdbcDecodeCases.col("m", "meta::pure::metamodel::type::Any", "MAP<BIGINT, VARCHAR>")));
         cases.add(Case.of("SELECT MAP {'k': [i, i + 1], 'e': []} AS m FROM range(11) t(i)",
                 JdbcDecodeCases.col("m", "meta::pure::metamodel::type::Any", "MAP<VARCHAR, ARRAY<BIGINT>>")));
+        // a map held as its entries, a list of (key, value) structs
+        cases.add(Case.of("SELECT CASE WHEN i % 4 = 1 THEN NULL WHEN i % 4 = 2 THEN [] ELSE [{'key': 'a', 'value': i},"
+                + " {'key': 'b', 'value': NULL}] END AS m FROM range(11) t(i) ORDER BY i",
+                JdbcDecodeCases.opt("m", "meta::pure::metamodel::type::Any", "MAP<VARCHAR, BIGINT>")));
         // beside columns of other kinds, and no rows at all
         cases.add(Case.of("SELECT i AS k, [i] AS l, 'x' || i AS s, {'name': 'n', 'age': i} AS st, MAP {'a': i} AS m"
                 + " FROM range(11) t(i)",
@@ -457,9 +464,9 @@ class JdbcDecodeDuckDbTest {
 
     private static final String ANY = "meta::pure::metamodel::type::Any";
 
-    /** Every kind of column DuckDB 2.0.1 answers (its C library's type ids, each at least once), with the values
-     *  at each kind's ends: a bare NULL is DuckDB 2's all-NULL column ("NULL", type id 36; 1.5 answered an INTEGER),
-     *  and a zoned timestamp in nanoseconds its type id 42. */
+    /** Every kind of column DuckDB 2.0.1 answers (its type ids, each at least once), with the values at each kind's
+     *  ends: a bare NULL is DuckDB 2's all-NULL column ("NULL", type id 36; 1.5 answered an INTEGER), and a zoned
+     *  timestamp in nanoseconds its type id 42. */
     private static final List<Kind> KINDS = List.of(
             new Kind("true", "Boolean", "BOOLEAN"), new Kind("NULL", "Integer", "INTEGER"),
             // each kind's least value in parentheses: DuckDB 2 reads -128::TINYINT as -(128::TINYINT), which overflows
@@ -482,6 +489,13 @@ class JdbcDecodeDuckDbTest {
             new Kind("-12.500::DECIMAL(9,3)", "Decimal", "DECIMAL(9,3)"),
             new Kind("-12.500::DECIMAL(18,3)", "Decimal", "DECIMAL(18,3)"),
             new Kind("-12.5000000000::DECIMAL(38,10)", "Decimal", "DECIMAL(38,10)"),
+            // an Integer's slot over a decimal of no places (Snowflake's every integer is one), past 64 bits too
+            new Kind("(-12)::DECIMAL(4,0)", "Integer", "BIGINT"),
+            new Kind("999999999999999999::DECIMAL(18,0)", "Integer", "BIGINT"),
+            new Kind("(-9223372036854775808)::DECIMAL(38,0)", "Integer", "BIGINT"),
+            new Kind("9223372036854775808::DECIMAL(38,0)", "Integer", "HUGEINT"),
+            new Kind("(-99999999999999999999999999999999999999)::DECIMAL(38,0)", "Integer", "HUGEINT"),
+            new Kind("-12.0::DECIMAL(4,1)", "Integer", "BIGINT"),
             new Kind("'café'", "String", "VARCHAR"), new Kind("''", "String", "VARCHAR"),
             new Kind("'ab'::BLOB", "String", "VARCHAR"), new Kind("'\\xAA\\x00'::BLOB", "String", "VARCHAR"),
             new Kind("DATE '2024-01-02'", "StrictDate", "DATE"), new Kind("DATE '0044-03-15'", "StrictDate", "DATE"),
@@ -497,6 +511,15 @@ class JdbcDecodeDuckDbTest {
             new Kind("TIMESTAMPTZ '2024-01-02 10:30:00+02'", "DateTime", "TIMESTAMP"),
             new Kind("TIMESTAMPTZ_NS '2024-01-02 10:30:00.123456789+02'", ANY, null),
             new Kind("INTERVAL '1' DAY", "String", "VARCHAR"),
+            new Kind("INTERVAL (-14) MONTH", "String", "VARCHAR"),
+            new Kind("INTERVAL (-90) MINUTE", "String", "VARCHAR"),
+            // two timestamps' difference is days and a time of one day, so it never wraps
+            new Kind("TIMESTAMP '9999-12-31 23:00:00' - TIMESTAMP '0001-01-01 00:30:00'", "String", "VARCHAR"),
+            // the last whole hour 64 bits of nanoseconds hold, and times past them each way
+            new Kind("INTERVAL 2562047 HOUR", "String", "VARCHAR"),
+            new Kind("INTERVAL 3000000 HOUR", "String", "VARCHAR"),
+            new Kind("INTERVAL 640511947 HOUR", "String", "VARCHAR"),
+            new Kind("INTERVAL (-3000000) HOUR", "String", "VARCHAR"),
             new Kind("'6ba7b810-9dad-11d1-80b4-00c04fd430c8'::UUID", "String", "VARCHAR"),
             new Kind("'b'::ENUM('a','b')", "String", "VARCHAR"), new Kind("'101'::BIT", "String", "VARCHAR"),
             new Kind("'{\"k\": 1}'::JSON", "meta::pure::metamodel::variant::Variant", "JSON"),
@@ -552,12 +575,20 @@ class JdbcDecodeDuckDbTest {
     private static final String NOT_READ = "REFUSED NotImplementedException: DuckDB's %s cell is not read: cast it in"
             + " the SQL to a type the plan reads";
 
+    /** An interval whose time DuckDB's driver wraps: Arrow counts it in nanoseconds, DuckDB in microseconds. */
+    private static final String PAST_ITS_NANOS = NOT_READ.formatted("INTERVAL (its time past 292 years)");
+
+    /** WRONG, and all the driver leaves to read: 640511947 hours wrap to the very nanoseconds of this time. It fails the
+     *  day the driver refuses or keeps them (docs/designs/2026-12-20-any-database-through-adbc.md). */
+    private static final String WRAPPED_WHOLE = "String -00:00:13.693952; ";
+
     /**
      * WHERE THE PRODUCT'S READ DOES NOT ANSWER WHAT DUCKDB'S JDBC DRIVER'S READ ANSWERED, each by name: the column
-     * and the way it is declared, and what the product's read answers there. Every one is a refusal by name of what
+     * and the way it is declared, and what the product's read answers there. Every one but {@link #WRAPPED_WHOLE} is a
+     * refusal by name of what
      * that driver answered in a form of its own: its text of a list, a struct or a map under a text slot; a UNION's
      * member and a VARIANT's value read as the column; a GEOMETRY, and DuckDB 2's zoned timestamp in nanoseconds
-     * (TIMESTAMPTZ_NS), as its text (and, where that driver refused one for its kind, the refusal in other words). A
+     * (TIMESTAMPTZ_NS), as its text; an interval of more time than DuckDB's driver hands whole (and, where that driver refused one for its kind, the refusal in other words). A
      * row here the two reads agree on fails the test, as does a difference that is no row.
      */
     private static final Map<String, String> DIFFERENCES = Map.ofEntries(
@@ -581,6 +612,23 @@ class JdbcDecodeDuckDbTest {
                     + " read: cast it in the SQL to a type the plan reads"),
             Map.entry("union_value(n := 1) as Float", "REFUSED NotImplementedException: DuckDB's UNION cell is not"
                     + " read: cast it in the SQL to a type the plan reads"),
+            // (2026-12-20, DuckDB read through ADBC: Arrow names no boolean here, where the JDBC driver's type code was
+            // BIT, the wire table's Boolean, and the cell then refused as none)
+            Map.entry("'101'::BIT as Any", "REFUSED NotImplementedException: a raw grid's column 'v' of the database's"
+                    + " type BIT: no Pure type is named for it (WireTypes)"),
+            Map.entry("INTERVAL 640511947 HOUR as itself", WRAPPED_WHOLE),
+            Map.entry("INTERVAL 640511947 HOUR as text", WRAPPED_WHOLE),
+            Map.entry("INTERVAL 640511947 HOUR as Integer", "REFUSED NumberFormatException: For input string: \":00:\""),
+            Map.entry("INTERVAL 640511947 HOUR as Float",
+                    "REFUSED NumberFormatException: For input string: \"-00:00:13.693952\""),
+            Map.entry("INTERVAL 3000000 HOUR as itself", PAST_ITS_NANOS),
+            Map.entry("INTERVAL 3000000 HOUR as text", PAST_ITS_NANOS),
+            Map.entry("INTERVAL 3000000 HOUR as Integer", PAST_ITS_NANOS),
+            Map.entry("INTERVAL 3000000 HOUR as Float", PAST_ITS_NANOS),
+            Map.entry("INTERVAL (-3000000) HOUR as itself", PAST_ITS_NANOS),
+            Map.entry("INTERVAL (-3000000) HOUR as text", PAST_ITS_NANOS),
+            Map.entry("INTERVAL (-3000000) HOUR as Integer", PAST_ITS_NANOS),
+            Map.entry("INTERVAL (-3000000) HOUR as Float", PAST_ITS_NANOS),
             Map.entry("1::VARIANT as text", NOT_READ.formatted("VARIANT")),
             Map.entry("1::VARIANT as Integer", NOT_READ.formatted("VARIANT")),
             Map.entry("1::VARIANT as Float", NOT_READ.formatted("VARIANT")),
@@ -596,8 +644,8 @@ class JdbcDecodeDuckDbTest {
 
     /**
      * THE PRODUCT'S READ ANSWERS WHAT DUCKDB'S JDBC DRIVER'S READ ANSWERED (the serving path's phase 6, 2026-12-15:
-     * DuckDB's sessions are its C library's, read by {@code DuckDbDecode}; the audit of PR #316, M5, asked for this
-     * test). Every kind of column DuckDB answers ({@link #KINDS}), declared each way a plan declares one
+     * DuckDB's sessions were its C library's then; they are read through its ADBC driver, by {@code ArrowDecode},
+     * since 2026-12-20; the audit of PR #316, M5, asked for this test). Every kind of column DuckDB answers ({@link #KINDS}), declared each way a plan declares one
      * ({@link #declared}), is read through DuckDB's JDBC driver ({@code JdbcDecode}) and through the product's
      * session: the same cell of the same Java class, or the same refusal in the same words, but where
      * {@link #DIFFERENCES} names what the product's read answers instead.

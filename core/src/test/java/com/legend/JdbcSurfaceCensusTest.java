@@ -217,7 +217,7 @@ class JdbcSurfaceCensusTest {
                     + " 2026-12-23: whether a driver takes an address, as not every database's is part of the program",
                     Act.CHECKS, Act.OPENS, Act.TRANSACTS, Act.CLOSES),
             // (Keeper.java's row left 2026-12-20, docs/designs/2026-12-20-commons-pool.md: its file holder is
-            // DuckDB's C library, and a server database's pool, its one JDBC, is a library's now, exec's, in every
+            // DuckDB's ADBC driver, and a server database's pool, its one JDBC, is a library's now, exec's, in every
             // process)
             // (exec's pool, ConnectionPool, Commons Pool's, holds no JDBC: what is kept is checked and closed by its
             // kind, a connection's named by Sessions, 2026-12-20)
@@ -230,11 +230,13 @@ class JdbcSurfaceCensusTest {
                     + " driver's Connection (the raise recovery went to the plan with C2, 2026-11-12: the dialect"
                     + " declares it, the target carries it); each connector opens"),
             row("core/src/main/java/com/legend/exec/DuckDbConnector.java",
-                    "the in-process database's private instance and a kept file's holder, through DuckDB's C library"
-                    + " (the serving path's step 8, 2026-12-14: never its JDBC driver), and that library loaded once"
-                    + " from the file the server names; java.sql only for the connector contract's JDBC opener, which"
-                    + " it refuses by name",
-                    Act.OPENS, Act.LOADS),
+                    "the in-process database's private instance and a kept file's holder, through DuckDB's ADBC"
+                    + " driver (2026-12-20; its C interface since the serving path's step 8, 2026-12-14: never its JDBC"
+                    + " driver), each file's one engine in the process held through AdbcDatabases, which loads the driver"
+                    + " (LOADS left with it, CLOSES came: a hold let go, 2026-12-20; OPENS left 2026-12-23, exec's pool: a"
+                    + " session on a kept file is AdbcSessions' to open, on its own hold); java.sql only for the"
+                    + " connector contract's JDBC opener, which it refuses by name",
+                    Act.CLOSES),
             row("core/src/main/java/com/legend/exec/H2Connector.java",
                     "the private instance and the named in-memory databases (DriverManager)", Act.OPENS),
             row("core/src/main/java/com/legend/exec/SqliteConnector.java",
@@ -286,10 +288,10 @@ class JdbcSurfaceCensusTest {
                     + " Snowflake's sessions alone, and ended from the run's control by closing what it reads (2026-12-23,"
                     + " docs/designs/2026-12-22-lakehouse-end-to-end.md; DriverCells)",
                     Act.CHECKS, Act.OPENS, Act.SENDS, Act.CLOSES),
-            row("core/src/main/java/com/legend/exec/DuckDbDecode.java",
-                    "DuckDB's cells read from its C library's vectors by the plan's columns, one carrier conversion"
-                    + " each (the serving path's step 8, 2026-12-14; JdbcDecode's reads, held equal by"
-                    + " JdbcDecodeDuckDbTest): java.sql only for the type numbers WireTypes keys a column by, the"
+            row("core/src/main/java/com/legend/exec/ArrowDecode.java",
+                    "the cells of a database read through ADBC, from its driver's Arrow vectors by the plan's columns,"
+                    + " one carrier conversion each (2026-12-20; DuckDB's alone, DuckDbDecode, since the serving path's"
+                    + " step 8; JdbcDecode's reads, held equal by JdbcDecodeDuckDbTest): java.sql only for the type numbers WireTypes keys a column by, the"
                     + " SQLException a decode fails with as JdbcDecode's does, and a timestamp's text as"
                     + " java.sql.Timestamp writes it",
                     Act.DECODES),

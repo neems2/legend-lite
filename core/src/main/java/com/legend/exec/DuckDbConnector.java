@@ -10,11 +10,11 @@ import java.sql.Connection;
 import java.sql.SQLException;
 
 /** DuckDB's sessions: a file or an in-memory database, which lives exactly as long as its one connection
- *  ({@link Sessions.Opening.Held}). Read through DuckDB's C library ({@code //duckdb}; the serving path's phase 6,
- *  ruling D16, 2026-12-15), never its JDBC driver: a session is the binding's connection
- *  ({@link DuckDbSessions#owned(com.legend.duckdb.DuckConnection)}), a file is opened by its path, and the library is
- *  loaded once, from the file the property {@value #LIBRARY} names (the server's {@code --duckdb-library} sets it),
- *  else the one beside the jar this class is in (D18: never unpacked from a jar). */
+ *  ({@link Sessions.Opening.Held}). Read through ADBC (2026-12-20; until then through DuckDB's own C interface, its
+ *  private vector layout decoded by a class of its own), whose driver is DuckDB's library itself: what DuckDB adds to
+ *  the one route of every database is {@link DuckDbRoute}. The library is loaded once, from the file the property
+ *  {@value #LIBRARY} names (the server's {@code --duckdb-library} sets it), else the one beside the jar this class is
+ *  in (D18: never unpacked from a jar). */
 final class DuckDbConnector implements DatabaseConnector {
 
     static final DuckDbConnector INSTANCE = new DuckDbConnector();
@@ -66,15 +66,13 @@ final class DuckDbConnector implements DatabaseConnector {
         return true;
     }
 
-    /** {@inheritDoc} The file opened through DuckDB's C library with no setting of the caller's, so read-write
-     *  (DuckDB's default), as every other opening of it in this process, which shares its engine: no other program
-     *  opens the file while it is kept. A file this process may not write (its permission, a read-only mount) is
-     *  opened read-only instead, decided as it is opened (opened read-write, DuckDB refuses it: "Permission denied");
-     *  a write to it fails. A file that is not there is made for a session that writes, and refused for one that reads,
-     *  before DuckDB would make it. */
+    /** {@inheritDoc} The file opened with no {@code access_mode} of the caller's, so read-write (DuckDB's default), as
+     *  every other opening of it in this process, which shares its engine: no other program opens the file while it is
+     *  kept. A file this process may not write (its permission, a read-only mount) is opened read-only instead, decided
+     *  as it is opened (opened read-write, DuckDB refuses it: "Permission denied"); a write to it fails. A file that is
+     *  not there is made for a session that writes, and refused for one that reads, before DuckDB would make it. */
     @Override
     public OpenFile keepFile(String path, boolean writes) {
-        library();
         java.nio.file.Path file = java.nio.file.Path.of(path);
         boolean there = java.nio.file.Files.exists(file);
         if (!there && !writes) {
@@ -82,37 +80,123 @@ final class DuckDbConnector implements DatabaseConnector {
             throw com.legend.error.DataError.database(com.legend.error.ErrorKind.CONNECTION_ERROR, null, own, own,
                     new java.nio.file.NoSuchFileException(path));
         }
-        java.util.Map<String, String> mode = !there || java.nio.file.Files.isWritable(file) ? java.util.Map.of()
-                : java.util.Map.of("access_mode", "READ_ONLY");
-        try {
-            return new DuckDbSessions.OpenFile(com.legend.duckdb.DuckDatabase.file(path, mode));
-        } catch (com.legend.duckdb.DuckException e) {
-            throw DuckDbSessions.connectionError(e);
+        return new Kept(held(path, !there || java.nio.file.Files.isWritable(file) ? java.util.Map.of()
+                : java.util.Map.of("access_mode", "READ_ONLY")));
+    }
+
+    /** A DuckDB file open in this process: opening it is what costs, a connection to it almost nothing. Each session on
+     *  it holds the engine for itself, so the file stays the one open here while any is on it. */
+    private record Kept(AdbcDatabases.Hold hold) implements OpenFile {
+        @Override
+        public Sessions.Session connect(boolean writes) {
+            return AdbcSessions.Link.on(hold.again(), !writes, DuckDbRoute.INSTANCE).session();
+        }
+
+        @Override
+        public void close() {
+            hold.close();
         }
     }
 
-    /** DuckDB's library loaded, once a process: the file {@value #LIBRARY} names, else the one beside this class's jar
-     *  under its platform's name (D18: the server's jar ships with it beside it); refused by name where there is
-     *  neither (a product reads DuckDB through no other library). */
-    static void library() {
-        if (com.legend.duckdb.Duck.loaded()) {
-            return;
-        }
-        String file = System.getProperty(LIBRARY);
-        java.nio.file.Path path = file == null || file.strip().isEmpty()
-                ? besideTheJar()
-                : java.nio.file.Path.of(file).toAbsolutePath();   // a relative name, against the working folder
-        if (path == null) {
-            throw new com.legend.error.NotImplementedException("DuckDB's library is not given: put "
-                    + com.legend.duckdb.DuckLibrary.resourceName() + " (the native library DuckDB's JDBC jar carries)"
-                    + " beside the server's jar, or name it with --duckdb-library FILE (-D" + LIBRARY + "=FILE)");
-        }
+    /**
+     * {@code path}'s engine opened with {@code settings}, held: THE PROCESS'S ONE ENGINE ON THE FILE
+     * ({@link AdbcDatabases}). DuckDB's ADBC driver opens a file anew each time it is asked, and two engines on one file
+     * in one process are not kept apart by DuckDB's lock on it, which is the process's: so an opening of a file open
+     * already shares its engine, however either path is spelled, and one with other settings is refused, as DuckDB's own
+     * instance cache refused it.
+     */
+    static AdbcDatabases.Hold held(String path, java.util.Map<String, String> settings) {
+        java.util.Map<String, String> named = new java.util.LinkedHashMap<>(settings);
+        named.put("path", path);
+        return AdbcDatabases.hold(driver(), real(java.nio.file.Path.of(path)), "DuckDB's file " + path, options(named));
+    }
+
+    /** The file itself, whichever way its path is written: a file not made yet is its folder's. */
+    private static java.nio.file.Path real(java.nio.file.Path path) {
         try {
-            com.legend.duckdb.DuckLibrary.load(path);
-        } catch (java.io.IOException | IllegalArgumentException e) {
-            throw new com.legend.error.NotImplementedException("DuckDB's library " + path + " is not loaded: "
-                    + e.getMessage());
+            if (java.nio.file.Files.exists(path)) {
+                return path.toRealPath();
+            }
+            java.nio.file.Path whole = path.toAbsolutePath().normalize();
+            java.nio.file.Path folder = whole.getParent();
+            java.nio.file.Path name = whole.getFileName();
+            return folder == null || name == null || !java.nio.file.Files.exists(folder)
+                    ? whole   // the opening refuses it
+                    : folder.toRealPath().resolve(name);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException("where the database file " + path + " is", e);
         }
+    }
+
+    /** A DuckDB database opened with {@code settings} (its {@code path}, else one in memory, and DuckDB's own
+     *  settings), its opener's alone. */
+    static com.legend.adbc.AdbcDatabase database(java.util.Map<String, String> settings) {
+        return AdbcDatabases.opened(driver(), options(settings));
+    }
+
+    /**
+     * Every DuckDB database lite opens carries these, as the binding's and Python's do
+     * (docs/designs/2026-12-20-duckdb-2.md): new files a DuckDB 1 still opens, and {@code projection_pullup} off, which
+     * loses rows of a query lite writes. DuckDB's ADBC driver hands each option but {@code path} to
+     * {@code duckdb_set_config}.
+     */
+    static final java.util.Map<String, String> FIXED_SETTINGS = java.util.Map.of(
+            "storage_compatibility_version", "v0.10.2",
+            "disabled_optimizers", "projection_pullup");
+
+    /** The database's fixed settings ({@link #FIXED_SETTINGS}), {@code settings}, and what its Arrow is read under:
+     *  every type of a column kept what it is ({@link DuckDbRoute#LOSSLESS}), a chunk of any size of text
+     *  ({@link DuckDbRoute#LARGE_BUFFERS}). */
+    private static java.util.Map<String, String> options(java.util.Map<String, String> settings) {
+        for (String name : FIXED_SETTINGS.keySet()) {
+            if (settings.containsKey(name)) {
+                throw new IllegalArgumentException("the setting " + name + " is every DuckDB database's"
+                        + " (DuckDbConnector.FIXED_SETTINGS): an opener names none of them");
+            }
+        }
+        java.util.Map<String, String> options = new java.util.LinkedHashMap<>(FIXED_SETTINGS);
+        options.putAll(settings);
+        options.put(DuckDbRoute.LOSSLESS, "true");
+        options.put(DuckDbRoute.LARGE_BUFFERS, "true");
+        return options;
+    }
+
+    /** DuckDB's library as the ADBC driver it is, loaded once a process: the file {@value #LIBRARY} names, else the one
+     *  beside this class's jar under its platform's name (D18: the server's jar ships with it beside it); refused by
+     *  name where there is neither (a product reads DuckDB through no other library). */
+    private static com.legend.adbc.AdbcDriver driver() {
+        java.nio.file.Path named = AdbcDatabases.named(LIBRARY);
+        java.nio.file.Path path = named != null ? named : besideTheJar();
+        if (path == null) {
+            throw new com.legend.error.NotImplementedException("DuckDB's library is not given: put " + libraryName()
+                    + " (the native library DuckDB's JDBC jar carries) beside the server's jar, or name it with"
+                    + " --duckdb-library FILE (-D" + LIBRARY + "=FILE)");
+        }
+        return AdbcDatabases.driver("DuckDB", path, DuckDbRoute.ENTRY_POINT);
+    }
+
+    /** A chip as Java names it, and as DuckDB's library's name does. */
+    private static final java.util.Map<String, String> CHIPS = java.util.Map.of("aarch64", "arm64",
+            "arm64", "arm64", "amd64", "amd64", "x86_64", "amd64");
+
+    /** The name DuckDB's JDBC jar gives its library on this platform (//duckdb:library's file). */
+    private static String libraryName() {
+        String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+        String arch = System.getProperty("os.arch", "").toLowerCase(java.util.Locale.ROOT);
+        if (os.contains("mac") && "arm64".equals(CHIPS.get(arch))) {
+            // DuckDB's jar carries none for Intel macOS
+            return "libduckdb_java.so_macos_arm64";
+        }
+        if (os.contains("linux")) {
+            String chip = CHIPS.get(arch);
+            if (chip != null) {
+                return "libduckdb_java.so_linux_" + chip;
+            }
+        }
+        if (os.contains("windows")) {
+            return "libduckdb_java.so_windows_amd64";
+        }
+        throw new com.legend.error.NotImplementedException("DuckDB has no library for " + os + "/" + arch);
     }
 
     /** The library beside the jar this class was loaded from, under its platform's name; null where there is none (a
@@ -132,7 +216,7 @@ final class DuckDbConnector implements DatabaseConnector {
         if (folder == null || !java.nio.file.Files.isRegularFile(jar)) {
             return null;
         }
-        java.nio.file.Path beside = folder.resolve(com.legend.duckdb.DuckLibrary.resourceName());
+        java.nio.file.Path beside = folder.resolve(libraryName());
         return java.nio.file.Files.isRegularFile(beside) ? beside : null;
     }
 
@@ -141,20 +225,19 @@ final class DuckDbConnector implements DatabaseConnector {
         return true;
     }
 
-    /** {@inheritDoc} Refused: DuckDB's private instance is a session through its C library ({@link #privateSession}),
+    /** {@inheritDoc} Refused: DuckDB's private instance is a session through ADBC ({@link #privateSession}),
      *  never a JDBC connection. */
     @Override
     public Connection openPrivate(com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) throws SQLException {
-        throw new IllegalStateException("DuckDB's private instance is a session read through its C library"
+        throw new IllegalStateException("DuckDB's private instance is a session read through ADBC"
                 + " (privateSession), never a JDBC connection");
     }
 
-    /** {@inheritDoc} An in-memory DuckDB through its C library, its one connection the session's: the database lives
-     *  exactly as long as that connection. */
+    /** {@inheritDoc} An in-memory DuckDB, its one connection the session's: the database lives exactly as long as
+     *  that connection. */
     @Override
     public Sessions.Session privateSession(com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) {
         DatabaseConnector.noSettings(type(), settings);
-        library();
         // a budget per engine (the serving path's step 6): its share of the machine's memory where the server shares
         // it, and a folder of its own to spill to past it; its threads the database's own (the machine's cores:
         // measured 2026-12-13, a heavy query 1.4 to 3.4 times faster on 4 than on 1, and 64 idle engines' threads 33 MB)
@@ -164,12 +247,7 @@ final class DuckDbConnector implements DatabaseConnector {
         if (memory > 0) {
             budget.put("memory_limit", memory + "B");
         }
-        try (com.legend.duckdb.DuckDatabase database = com.legend.duckdb.DuckDatabase.memory(budget)) {
-            // the opening let go at once: the engine lives as long as its one connection
-            return DuckDbSessions.owned(database.connect());
-        } catch (com.legend.duckdb.DuckException e) {
-            throw DuckDbSessions.connectionError(e);
-        }
+        return AdbcSessions.alone(database(budget), DuckDbRoute.INSTANCE, null);
     }
 
     /** The memory an in-process engine may take, in bytes: four fifths of the machine's memory (what DuckDB takes for
@@ -227,8 +305,8 @@ final class DuckDbConnector implements DatabaseConnector {
         return new DatabaseConnector.Decoding(true, false, false, true, false, true);
     }
 
-    /** {@inheritDoc} 0: no fetch size is asked of DuckDB: its session streams every answer a chunk at a time through
-     *  its C library (the serving path's phase 6). */
+    /** {@inheritDoc} 0: no fetch size is asked of DuckDB: its session streams every answer a chunk at a time (the
+     *  serving path's phase 6). */
     @Override
     public int fetchRows() {
         return 0;

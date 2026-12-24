@@ -495,7 +495,7 @@ public final class PlanRunner {
     }
 
     private static int rank(ExecutionPlan.Keyed.Snapshot s) {
-        return switch (s) {
+        return switch (s.level()) {
             case NONE -> 0;
             case TRANSACTION -> 1;
             case REPEATABLE_READ -> 2;

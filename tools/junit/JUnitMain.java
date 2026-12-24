@@ -130,7 +130,7 @@ public final class JUnitMain {
 
     public static void main(String[] args) throws Exception {
         pinTempDirectory();
-        pinDuckDbLibrary();
+        pinNativeLibraries();
         watchHeap();
         int code = 4;
         try {
@@ -490,24 +490,37 @@ public final class JUnitMain {
         System.setProperty("java.io.tmpdir", tmp);
     }
 
+    /** What the BUILD file adds to a native library's property where it gives the library's runfiles path. */
+    private static final String RLOCATION = ".rlocation";
+
     /**
-     * DuckDB's C library, the file the product's DuckDB sessions are read through in a test (the serving path's
-     * step 8, 2026-12-14). A test's own JDBC connection to DuckDB is DuckDB's driver, which loads the copy of the
-     * library its jar carries: another engine in the same process, sharing no database with the product's sessions
-     * (the audit of PR #316, 2026-12-15: no JDBC over the product's sessions was brought over). Every test is handed its runfiles path ({@code junit_test}'s
-     * {@code legend.duckdb.library.rlocation}); the product names a file ({@code legend.duckdb.library}, as the server's
-     * {@code --duckdb-library} sets it), set here to the file that path resolves to, before any test runs.
+     * The native libraries the product reads a database through, each the file a property names: DuckDB's C library
+     * ({@code legend.duckdb.library}, as the server's {@code --duckdb-library} sets it; the serving path's step 8,
+     * 2026-12-14), and an ADBC driver's ({@code legend.adbc.<database>}; 2026-12-21,
+     * docs/designs/2026-12-20-any-database-through-adbc.md). A target gives a library's runfiles path, as the same name
+     * and {@code .rlocation}: every test is given DuckDB's ({@code junit_test}), and a test that reads through a driver
+     * that driver's. The property is set here to the file the path resolves to, before any test runs; a file already
+     * named (by {@code --jvmopt}) stands. A test's own JDBC connection to DuckDB is DuckDB's driver, which loads the copy
+     * of the library its jar carries: another engine in the same process, sharing no database with the product's
+     * sessions (the audit of PR #316, 2026-12-15: no JDBC over the product's sessions was brought over).
      */
-    private static void pinDuckDbLibrary() throws IOException {
-        String rlocation = System.getProperty("legend.duckdb.library.rlocation");
-        if (rlocation == null || System.getProperty("legend.duckdb.library") != null) {
-            return;
+    private static void pinNativeLibraries() throws IOException {
+        for (String given : System.getProperties().stringPropertyNames()) {
+            if (!given.endsWith(RLOCATION)) {
+                continue;
+            }
+            String library = given.substring(0, given.length() - RLOCATION.length());
+            if (!library.equals("legend.duckdb.library") && !library.startsWith("legend.adbc.")
+                    || System.getProperty(library) != null) {
+                continue;
+            }
+            String rlocation = System.getProperty(given);
+            String found = com.google.devtools.build.runfiles.Runfiles.preload().unmapped().rlocation(rlocation);
+            if (found == null || !Files.exists(Path.of(found))) {
+                throw new IllegalStateException(library + "'s file is not in this test's runfiles: " + rlocation);
+            }
+            System.setProperty(library, found);
         }
-        String found = com.google.devtools.build.runfiles.Runfiles.preload().unmapped().rlocation(rlocation);
-        if (found == null || !Files.exists(Path.of(found))) {
-            throw new IllegalStateException("DuckDB's library is not in this test's runfiles: " + rlocation);
-        }
-        System.setProperty("legend.duckdb.library", found);
     }
 
     /**

@@ -2093,6 +2093,13 @@ class SystemArchitectureTest {
             java.util.Map.entry("com.legend.exec.SystemDatabase.CURRENT", StaticKind.RESOURCE),
             // a private in-memory database's unique name
             java.util.Map.entry("com.legend.exec.H2Connector.PRIVATE_IDS", StaticKind.RESOURCE),
+            // 2026-12-20, any database read through ADBC (docs/designs/2026-12-20-any-database-through-adbc.md): the
+            // drivers' libraries, each loaded once a process (a native library is the process's), and the databases open
+            // through them, each once and closed with its last connection -- DuckDB's driver opens a file anew each time,
+            // and two engines on one file in one process are not kept apart by its lock. Until that day the process's
+            // DuckDB files were shared by the engine's own instance cache, held by //duckdb, which this register never saw
+            java.util.Map.entry("com.legend.exec.AdbcDatabases.DRIVERS", StaticKind.RESOURCE),
+            java.util.Map.entry("com.legend.exec.AdbcDatabases.OPEN", StaticKind.RESOURCE),
             // (Keeper.FILES, SWEEPING, KINDS and LIMITS, the one keeper's, D27 and D35, PR #276: left 2026-12-20 with the
             // keeper, docs/designs/2026-12-20-commons-pool.md; its files, in-memory
             // databases, sweep and limits are the process's one pool's, ConnectionPool.PROCESS below)
@@ -2107,6 +2114,10 @@ class SystemArchitectureTest {
             // what exec keeps open across requests: the process's one pool, Commons Pool's keyed
             // pool, for every process that runs exec (a test swaps its own in and closes it)
             java.util.Map.entry("com.legend.exec.ConnectionPool.PROCESS", StaticKind.RESOURCE),
+            // 2026-12-23, any database read through ADBC (docs/designs/2026-12-20-any-database-through-adbc.md, the pool
+            // closed as its process ends): whether the pool's shutdown hook is registered, once a process (a cloud
+            // database's session outlived the process until then)
+            java.util.Map.entry("com.legend.exec.ConnectionPool.AT_THE_END", StaticKind.RESOURCE),
             java.util.Map.entry("com.legend.base.EngineShare.WAYS", StaticKind.RESOURCE),
             // the boot model compiled once; a bare name's referents and a built call's names over the platform's tables
             java.util.Map.entry("com.legend.Compiler.BOOT", StaticKind.CACHE),
@@ -2412,10 +2423,10 @@ class SystemArchitectureTest {
             "com.legend.error.."};
 
     /** The plan's records that carry statement text: a statement, a target (its session statements), its settings and
-     *  error read-back, a keyed node and its regions, an effect's script, a load and its steps, a test plan's
-     *  savepoint. */
+     *  error read-back, a keyed node, its snapshot (the statement that sets it, since 2026-12-21) and its regions, an
+     *  effect's script, a load and its steps, a test plan's savepoint. */
     static final String TEXT_CARRYING_RECORD = "com\\.legend\\.(executionplan\\.ExecutionPlan\\$(Sql|Target"
-            + "|DatabaseSettings|Setting|RaiseReadBack|Keyed|Region|Effect\\$Script|Load|LoadStep(\\$.*)?)"
+            + "|DatabaseSettings|Setting|RaiseReadBack|Keyed(\\$Snapshot)?|Region|Effect\\$Script|Load|LoadStep(\\$.*)?)"
             + "|testexecutionplan\\.TestPlan\\$Verdicts\\$Savepoint)";
 
     /** The plan's text readers: a plan, or one of its records, made from JSON text. */

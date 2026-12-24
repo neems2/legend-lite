@@ -572,7 +572,7 @@ public final class ProgramRunner {
      *  session owns its transaction; else one transaction where the program changes the database; else no bracket. */
     private static void bracketed(Shape shape, Statements st, Statements.Work work) throws IOException {
         ExecutionPlan.Keyed.Snapshot snapshot = shape.snapshot();
-        if (snapshot != null && snapshot != ExecutionPlan.Keyed.Snapshot.NONE && st.ownsTransaction()) {
+        if (snapshot != null && snapshot.level() != ExecutionPlan.Keyed.Snapshot.Level.NONE && st.ownsTransaction()) {
             st.inSnapshot(snapshot, work);
         } else if (shape.changes()) {
             try {

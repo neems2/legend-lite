@@ -210,6 +210,9 @@ public final class PeRatchets {
                     + " new test file): its connections and runtimes, whose database type and seeded rows are %s the test"
                     + " fills per database, as PricingTablesTest's; the model it compiles is the projects' own files, and it"
                     + " has no other element",
+            "own_corpus.rejected:src/test/java/com/legend/exec/SameOnEveryDatabase.java 0 -> 3 (2026-12-23, PR #435, a new"
+                    + " test file): its model is joined from pieces around each database's connection, so the reference"
+                    + " parser reads three fragments, never the model; it has no other element",
             "own_corpus.rejected:src/test/java/com/legend/exec/HistoryLoads.java 0 -> 1, a new test file (2026-12-22, step"
                     + " 2 of docs/designs/2026-12-22-lakehouse-end-to-end.md, signed by the user that day): its one model"
                     + " template, whose ingest, datasets and database are each a %s a test fills, which the reference"

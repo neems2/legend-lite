@@ -306,27 +306,38 @@ class WriterCarriageGuardTest {
                     // text tests of the plan's slot and Pure type names (DECIMAL(p,s), Decimal(p,s)), never a cell
                     Map.entry("startsWith(\"\")", 2),
                     Map.entry("endsWith(\"\")", 1))),
-            // DuckDB's carriers read from its vectors through its C library (the serving path's phase 6, 2026-12-15;
-            // its decode from step 8, PR #276), each the conversion DuckDB's JDBC driver made before it: a DECIMAL
-            // from its unscaled integer and its type's scale (BigDecimal.valueOf x3, new BigDecimal x1 for a
-            // HUGEINT's; scale x7, the type's declared scale read: six for a cell's value, and one to say whether a
-            // column's decimals are at the column's own scale, so the batch's buffer holds them, as JdbcDecode's
-            // typed fill reads it); a TIMESTAMP_MS/_NS/microsecond count as its seconds and nanoseconds
-            // (Math.floorDiv and floorMod, x6); a tagged column's tag as the int it is (intValue). 2026-12-15, the
-            // audit of PR #316 (M5: the C read made equal to the JDBC driver's): a BIGNUM cell read as the whole
-            // number its bytes hold, its sign and its magnitude (new BigInteger x1), as that driver answered it
-            Map.entry("DuckDbDecode.java", Map.ofEntries(
-                    Map.entry("BigDecimal.valueOf", 3),
-                    Map.entry("new BigDecimal", 1),
+            // the carriers of a database read through ADBC, from its driver's Arrow vectors (2026-12-20; DuckDB's alone,
+            // from its own vectors, since the serving path's phase 6, 2026-12-15), each the conversion a JDBC driver made
+            // before it: a DECIMAL from its unscaled integer and its type's scale (BigDecimal.valueOf x1, new BigDecimal
+            // x2 for one past 64 bits and for one of 256; scale x4, the type's declared scale read: three for a cell's
+            // value, and one to say whether a column's decimals are at the column's own scale, so the batch's buffer holds
+            // them, as JdbcDecode's typed fill reads it); a timestamp's count as its seconds and nanoseconds, a date's
+            // milliseconds as its day, a place among values as the int it is (Math.floorDiv x2, floorMod, toIntExact); a
+            // tagged column's tag as the int it is (intValue); a decimal of 256 bits from its bytes (new BigInteger x1).
+            // 2026-12-20 (Snowflake's ADBC driver, docs/designs/2026-12-20-any-database-through-adbc.md): a whole number
+            // answered as a DECIMAL of no places, past 64 bits, as its exact carrier (toBigIntegerExact x1, as JdbcDecode's),
+            // and the type's declared scale read once more, to say that a column is one (scale 4 -> 5)
+            Map.entry("ArrowDecode.java", Map.ofEntries(
+                    Map.entry("toBigIntegerExact", 1),
+                    Map.entry("BigDecimal.valueOf", 1),
+                    Map.entry("new BigDecimal", 2),
                     Map.entry("new BigInteger", 1),
-                    Map.entry("scale", 7),
-                    Map.entry("Math.", 6),
+                    Map.entry("scale", 5),
+                    Map.entry("Math.", 4),
                     Map.entry("intValue", 1))),
-            // a parameter bound through DuckDB's C library (the serving path's step 8, 2026-12-14): a date as its epoch
-            // day and a date-time as its epoch microseconds, an overflow refused (Math.toIntExact x2, addExact,
-            // multiplyExact); a list parameter's date-time finer than its database keeps refused, never cut (S181), and
-            // a date-time's microseconds (getNano x2)
-            Map.entry("DuckDbStatements.java", Map.of("Math.", 4, "getNano", 2)),
+            // a parameter bound through ADBC (2026-12-20; through DuckDB's C library since the serving path's step 8,
+            // 2026-12-14): a date as its epoch day and a date-time as its epoch microseconds, an overflow refused
+            // (Math.toIntExact x2, addExact, multiplyExact); a list parameter's date-time finer than its database keeps
+            // refused, never cut (S181), and a date-time's microseconds (getNano x2)
+            Map.entry("AdbcStatements.java", Map.of("Math.", 4, "getNano", 2)),
+            // 2026-12-20: a column's declared type, never a cell: a decimal column's scale, at least 0 (Math.max)
+            Map.entry("AdbcRoute.java", Map.of("Math.", 1, "scale", 1)),
+            // 2026-12-20, what DuckDB adds to the route through ADBC: a BIGNUM cell read as the whole number its bytes
+            // hold (new BigInteger; DuckDbDecode's until now), and an interval's text as DuckDB writes it, its time of
+            // day's sign written before it (Math.abs; the binding's, //duckdb's intervalText, until now)
+            Map.entry("DuckDbRoute.java", Map.of("Math.", 1, "new BigInteger", 1)),
+            // 2026-12-20: the name of DuckDB's library file on this platform, by the JVM's os.name
+            Map.entry("DuckDbConnector.java", Map.of("contains(\"\")", 3)),
             Map.entry("MongoDbDecode.java", Map.ofEntries(
                     // MongoDB's carriers (a BSON number as its slot's carrier; Decimal128 as its exact decimal, its
                     // integral form as its integer; a negative zero's sign read, negate)

@@ -149,8 +149,17 @@ class FixtureWriteCensusTest {
      *  rebuilt with a lock for each ingest): the test that a load waits for its own ingest's alone holds that ingest's
      *  lock in a session of its own, by an UPDATE that changes nothing and is rolled back. 977 -> 975 (2026-12-23,
      *  the parity climb): NullSemanticsTest's table and rows are its model's, loaded by the product's own row load
-     *  (testbackend.Fixture.seed), for the two tables its navigations read beside it. */
-    private static final int CEILING = 975;
+     *  (testbackend.Fixture.seed), for the two tables its navigations read beside it.
+     *  975 -> 982 (2026-12-20, every database through its ADBC driver,
+     *  docs/designs/2026-12-20-any-database-through-adbc.md): what a session through a driver leaves on its database, or
+     *  does not, which is a connection's state and no model's data: the tables two pooled connections share and a
+     *  rolled-back row (AdbcConnectorDuckDbTest, 5), a write that fails leaving nothing (DuckDbStreamedFailureTest, 1),
+     *  a temporary table rolled back with its request on PostgreSQL (PostgresAdbcTest, 1). 982 -> 984 (2026-12-20,
+     *  the same design, Snowflake's driver): a connection given back with a transaction open, whose row is rolled back
+     *  and whose temporary table is not (SnowflakeAdbcTest, 2). 984 -> 987 (2026-12-21, the same design, PostgreSQL's
+     *  item 8): a dynamic pivot's two reads see one state while another connection commits between them, which no plan's
+     *  data can do: the table both connections read, the rows committed, its drop (PostgresAdbcTest, 3). */
+    private static final int CEILING = 987;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
     private static final Map<String, Integer> PINNED = Map.ofEntries(
@@ -198,6 +207,13 @@ class FixtureWriteCensusTest {
             // 2026-12-22, requests sharing a DuckDB file (proposed on PR #412; the ceiling's note)
             Map.entry("core/src/test/java/com/legend/exec/SharedDuckDbFilesTest.java", 10),
             Map.entry("core/src/test/java/com/legend/exec/DuckDbClashedWritesTest.java", 8),
+            // 2026-12-20, every database through its ADBC driver: what a session leaves on its database (the ceiling's
+            // note)
+            Map.entry("core/src/test/java/com/legend/exec/AdbcConnectorDuckDbTest.java", 5),
+            Map.entry("core/src/test/java/com/legend/exec/DuckDbStreamedFailureTest.java", 1),
+            // 1 -> 4 (2026-12-21, a pivot's snapshot: the ceiling's note)
+            Map.entry("core/src/test/java/com/legend/exec/PostgresAdbcTest.java", 4),
+            Map.entry("core/src/test/java/com/legend/exec/SnowflakeAdbcTest.java", 2),
             // 2026-12-13, the serving path's step 6 (PR #276): a pooled connection shown released after a request left
             // a temporary table with a row, on a database of the test's own (the ceiling's note)
             // 3 -> 4 (2026-12-13, the pool rebuilt: the CEILING's note)

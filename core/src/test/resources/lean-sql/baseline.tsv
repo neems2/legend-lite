@@ -2190,14 +2190,14 @@ channel_a	Postgres	TypedIf	7	569	12046	0	0	5
 channel_a	Postgres	TypedJoin	4	1600	24530	0	0	0
 channel_a	Postgres	TypedLimit	12	2010	32487	5	60	0
 channel_a	Postgres	TypedMatch	17	870	30117	0	0	0
-channel_a	Postgres	TypedPivot	15	11155	177294	15	472	0
+channel_a	Postgres	TypedPivot	15	11155	177714	15	472	0
 channel_a	Postgres	TypedProject	16	8342	143335	15	305	1
 channel_a	Postgres	TypedRename	1	151	3278	0	0	0
 channel_a	Postgres	TypedSelect	8	2573	48298	1	257	0
 channel_a	Postgres	TypedSlice	7	1656	17421	6	319	0
 channel_a	Postgres	TypedSort	17	23979	131558	116	7767	0
 channel_a	Postgres	TypedWrite	1	274	5423	2	0	0
-channel_a	Postgres	let	237	224713	2123980	446	57672	7
+channel_a	Postgres	let	237	224713	2124260	446	57672	7
 channel_a	Postgres	meta::pure::functions::boolean::and_Boolean_1__Boolean_1__Boolean_1_	0	0	5375	0	0	0
 channel_a	Postgres	meta::pure::functions::boolean::between_Date_$0_1$__Date_$0_1$__Date_$0_1$__Boolean_1_	21	3213	46952	0	0	0
 channel_a	Postgres	meta::pure::functions::boolean::between_Number_$0_1$__Number_$0_1$__Number_$0_1$__Boolean_1_	26	1870	54148	0	0	0
@@ -3709,7 +3709,7 @@ core	MySQL	meta::pure::functions::collection::removeDuplicates_T_MANY__T_MANY_	1
 core	MySQL	meta::pure::functions::collection::sort_T_m__T_m_	1	40331	92067	102	23958	0
 core	Postgres	TypedProject	34	1787	53180	0	0	0
 core	Postgres	TypedSelect	5	702	15663	0	60	0
-core	Postgres	TypedSort	2	786	13882	1	0	0
+core	Postgres	TypedSort	2	786	13952	1	0	0
 core	Postgres	let	102	6343	64177	0	0	0
 core	Postgres	meta::pure::functions::boolean::equal_Any_MANY__Any_MANY__Boolean_1_	1	5482	51900	27	2127	0
 core	Postgres	meta::pure::functions::collection::removeDuplicates_T_MANY__Function_1__T_MANY_	1	4416	34687	24	1870	0

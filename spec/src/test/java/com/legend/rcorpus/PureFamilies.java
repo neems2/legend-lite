@@ -33,8 +33,9 @@ public final class PureFamilies {
     /** The families that are the corpus's tests in other folders. The model-to-model tests come first: a file belongs to
      *  the first family whose folder holds it. */
     private static final Map<String, Path> FOLDERS = folders();
-    /** A comment, or a String: neither declares a test, whatever it holds. */
-    private static final Pattern NOT_CODE = Pattern.compile("'(?:[^'\\\\]|\\\\.)*'|/\\*.*?\\*/|//[^\\n]*", Pattern.DOTALL);
+    /** A comment, or a String: neither declares a test, whatever it holds. A String's characters are matched possessively
+     *  ({@code *+}): the plain loop recurses for each one, and a long String overflows a 1 MB stack. */
+    private static final Pattern NOT_CODE = Pattern.compile("'(?:[^'\\\\]|\\\\.)*+'|/\\*.*?\\*/|//[^\\n]*", Pattern.DOTALL);
     /** A test function's stereotypes and name, in a file's text without its Strings. */
     private static final Pattern TEST = Pattern.compile("\\bfunction\\s*<<([^>]*\\btest\\.Test\\b[^>]*)>>\\s*"
             + "(?:\\{[^{}]*\\}\\s*)?([\\w:]+)\\s*\\(");

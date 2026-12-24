@@ -153,10 +153,13 @@ class TestsHoldSessionsCensusTest {
      *  moves where exec's opener answers a session, not a connection (phase 6, PR #316).
      *  2026-12-15, phase 6 (PR #316): exec's opener answers a session, and the count reads the wrap that makes one
      *  from a test's own connections instead ({@code TestSessions.opening}). PCT's stays 1: on a server lane its
-     *  backend still wraps the lane's system connections that way ({@code PctBackend}), the one left to move. */
+     *  backend still wraps the lane's system connections that way ({@code PctBackend}), the one left to move.
+     *  2026-12-21, every database through its ADBC driver (docs/designs/2026-12-20-any-database-through-adbc.md): PCT's 1
+     *  to 0. A server lane's sessions are opened by its backend ({@code TestBackend.openSystemSession}), so they are what
+     *  the product's connector reads the database through, JDBC or ADBC. */
     private static final Map<String, Integer> HOLDING = Map.of(
             "core/src/test/java", 0,
-            "pct/src/test", 1,
+            "pct/src/test", 0,
             "spec/src", 0);
 
     /** The files named as holding JDBC by design, as this run reads them: the implementation's tests and the

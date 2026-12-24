@@ -1309,12 +1309,12 @@ public final class PlanMaker {
     /** The plan's snapshot for a keyed result's two reads, as its database declares it ({@link
      *  SqlDialect#keysSnapshot}). */
     private static ExecutionPlan.Keyed.Snapshot snapshotOf(SqlDialect.KeysSnapshot keysSnapshot) {
-        return switch (keysSnapshot) {
-            case TRANSACTION -> ExecutionPlan.Keyed.Snapshot.TRANSACTION;
-            case REPEATABLE_READ -> ExecutionPlan.Keyed.Snapshot.REPEATABLE_READ;
-            case SERIALIZABLE -> ExecutionPlan.Keyed.Snapshot.SERIALIZABLE;
-            case NONE -> ExecutionPlan.Keyed.Snapshot.NONE;
-        };
+        return new ExecutionPlan.Keyed.Snapshot(switch (keysSnapshot.level()) {
+            case TRANSACTION -> ExecutionPlan.Keyed.Snapshot.Level.TRANSACTION;
+            case REPEATABLE_READ -> ExecutionPlan.Keyed.Snapshot.Level.REPEATABLE_READ;
+            case SERIALIZABLE -> ExecutionPlan.Keyed.Snapshot.Level.SERIALIZABLE;
+            case NONE -> ExecutionPlan.Keyed.Snapshot.Level.NONE;
+        }, keysSnapshot.statement());
     }
 
     /**

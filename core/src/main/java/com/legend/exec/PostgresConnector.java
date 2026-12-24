@@ -29,6 +29,13 @@ final class PostgresConnector implements DatabaseConnector {
         return false;
     }
 
+    /** {@inheritDoc} Microseconds: PostgreSQL holds no finer one, so none loses a digit, and the years 1 and 9999 are
+     *  within what a 64-bit count of them holds. */
+    @Override
+    public com.legend.result.Batch.Unit timestampUnit() {
+        return com.legend.result.Batch.Unit.MICROSECOND;
+    }
+
     @Override
     public String jdbcProduct() {
         return "PostgreSQL";

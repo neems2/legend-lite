@@ -83,8 +83,8 @@ final class MongoDbStatements implements Statements {
     @Override
     public void inSnapshot(ExecutionPlan.Keyed.Snapshot snapshot, Work work) throws IOException {
         com.legend.base.RunScope.statement("a statement");   // THE WALL's rule 3, per act (2026-11-06)
-        if (snapshot != ExecutionPlan.Keyed.Snapshot.NONE) {
-            throw new IllegalStateException("a " + snapshot + " snapshot asked of a MongoDB session: its keyed plans"
+        if (snapshot.level() != ExecutionPlan.Keyed.Snapshot.Level.NONE) {
+            throw new IllegalStateException("a " + snapshot.level() + " snapshot asked of a MongoDB session: its keyed plans"
                     + " take none");
         }
         work.run();

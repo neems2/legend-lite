@@ -43,7 +43,7 @@ public interface DatabaseConnector {
     }
 
     /** {@link #openPrivate}'s instance as a session, owned: closing it closes the instance. A database read through a
-     *  library of its own gives its own session (DuckDB's, through its C library: {@code DuckDbConnector}). */
+     *  library of its own gives its own session (DuckDB's, through its ADBC driver: {@code DuckDbConnector}). */
     default Sessions.Session privateSession(com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings) throws SQLException {
         return Sessions.owned(openPrivate(settings));
     }
@@ -134,6 +134,12 @@ public interface DatabaseConnector {
         return null;
     }
 
+    /** {@link #timestampUnit(String)} for a connector whose driver is asked no type's name ({@link #namesResultTypes}):
+     *  the one unit its database holds every timestamp in. Null where it has more than one, or says none. */
+    default com.legend.result.Batch.@com.legend.base.Nullable Unit timestampUnit() {
+        return null;
+    }
+
     /** {@link #decoding}'s six facts, the reader's five in the order it reads them, then the binder's (the
      *  connector's own record since the D72 audit: the decoder's package-private class had held it, a
      *  type no caller outside exec could name). */
@@ -146,7 +152,8 @@ public interface DatabaseConnector {
      *  reports as {@code BIGINT}, and what a timestamp's unit is named by ({@link #timestampUnit}). No where the
      *  driver answers a name by a statement of its own to the database, which is not the plan's (the execution
      *  tenet: exec sends only the plan's statements): the connector then says that every column its driver reports
-     *  {@code BIGINT} holds a signed 64-bit integer, and it names no timestamp unit. Yes, by default. */
+     *  {@code BIGINT} holds a signed 64-bit integer, and its timestamps' unit is the one it names for them all
+     *  ({@link #timestampUnit()}). Yes, by default. */
     default boolean namesResultTypes() {
         return true;
     }
@@ -197,6 +204,15 @@ public interface DatabaseConnector {
      *  both). None, by default: the driver's own. */
     default java.util.Properties serverAccess() {
         return new java.util.Properties();
+    }
+
+    /** A session on the SERVER database {@code url} reaches, its state holding {@code settings}: from the pool where its
+     *  connections are {@link #pooled}, one the pool opens set up by {@code opening}, else on a connection of its own. By
+     *  its JDBC driver, unless the connector reads its database another way ({@link AdbcConnector}). */
+    default Sessions.Session session(Sessions.Opening.Url url,
+            com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings,
+            java.util.List<com.legend.executionplan.PlannedSql> opening) {
+        return Sessions.byJdbc(url, this, settings, opening);
     }
 
     /** Who a connection to a SERVER database this connector opens by URL opens as (the serving path's end-to-end

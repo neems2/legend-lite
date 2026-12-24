@@ -167,6 +167,12 @@ public final class ConnectionPool {
     private static final AtomicReference<ConnectionPool> PROCESS =
             new AtomicReference<>(new ConnectionPool(Settings.DEFAULT));
 
+    /** Whether the process is ending ({@link #ending}). */
+    private final AtomicBoolean ending = new AtomicBoolean();
+
+    /** Whether the end of the process has its close, registered with the first kind of connections kept. */
+    private static final AtomicBoolean AT_THE_END = new AtomicBoolean();
+
     /** A pool of its own with {@code settings}: a test's, used alone or put in the process's place ({@link #use}). */
     ConnectionPool(Settings settings) {
         this.settings = settings;
@@ -290,6 +296,29 @@ public final class ConnectionPool {
         }
     }
 
+    /**
+     * The process ends: every idle connection closed now, and each lent one as it is given back; a request may still
+     * open one. A server database keeps a connection's session until it is closed, and one reached over HTTP (a cloud's)
+     * sees no socket go: its session, with its temporary tables, would stay until the server finds it idle. None lent is
+     * closed under its request: a driver's connection released beneath the answer it reads is not safe.
+     */
+    void ending() {
+        ending.set(true);
+        pools.values().forEach(Pooled::idleConnectionsClosed);
+    }
+
+    private void endsWithTheProcess() {
+        if (AT_THE_END.getAndSet(true)) {
+            return;
+        }
+        try {
+            Runtime.getRuntime().addShutdownHook(Thread.ofPlatform().name("legend-lite pool's close")
+                    .unstarted(() -> inUse().ending()));
+        } catch (IllegalStateException e) {
+            ending.set(true);   // the process is ending already
+        }
+    }
+
     /** Everything closed, and no more lent: a test's. */
     void close() {
         pools.values().forEach(Pooled::closed);
@@ -297,7 +326,12 @@ public final class ConnectionPool {
 
     @SuppressWarnings("unchecked")
     private <T> Pooled<T> pooled(Kind<T> kind) {
-        return (Pooled<T>) pools.computeIfAbsent(kind, k -> new Pooled<>(kind, settings, staying, this::capped));
+        return (Pooled<T>) pools.computeIfAbsent(kind, k -> {
+            if (kind.shape() == Shape.CONNECTIONS) {
+                endsWithTheProcess();
+            }
+            return new Pooled<>(kind, settings, staying, this::capped, ending);
+        });
     }
 
     /** One kind's library pool, and how many of its things each key has open. */
@@ -318,12 +352,14 @@ public final class ConnectionPool {
         private final ConcurrentHashMap<Key, Thread> holders = new ConcurrentHashMap<>();
         private final AtomicInteger staying;
         private final Runnable capped;
+        private final AtomicBoolean ending;
 
-        Pooled(Kind<T> kind, Settings settings, AtomicInteger staying, Runnable capped) {
+        Pooled(Kind<T> kind, Settings settings, AtomicInteger staying, Runnable capped, AtomicBoolean ending) {
             this.kind = kind;
             this.settings = settings;
             this.staying = staying;
             this.capped = capped;
+            this.ending = ending;
             boolean connections = kind.shape() == Shape.CONNECTIONS;
             this.lifetime = connections ? settings.lifetime() : null;
             int perKey = connections ? settings.connections() : 1;
@@ -489,6 +525,16 @@ public final class ConnectionPool {
                 idleSince.put(key, System.nanoTime());
             }
             back(borrowing, slot);
+            if (ending.get()) {
+                idleConnectionsClosed();
+            }
+        }
+
+        /** Where this kind is connections, its idle ones closed now, their places dropped. */
+        void idleConnectionsClosed() {
+            if (kind.shape() == Shape.CONNECTIONS) {
+                pool.clear();
+            }
         }
 
         /** {@code slot} given back to the library, a failure dropped (the library frees the place's count in its own

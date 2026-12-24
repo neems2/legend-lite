@@ -21,21 +21,39 @@ import java.util.List;
  *
  * <p>It holds JDBC by design, one of the tests' contract's named holders (the tests' contract, T, 2026-12-15: a test
  * holds a product session; the referees and the JDBC implementation's own tests are the list). A test hands it its
- * session ({@link #on}) and it answers on the connection beneath, so a case's own transaction
- * ({@code TestSessions.begin}) covers the referee's statement and the product's alike, as when the test held the
- * connection itself. Upstream's fixture on the same database is {@link PostgresSeed}.
+ * session ({@link #on}) and it answers by pgjdbc on the same database: on the connection beneath, or on one of its own
+ * where the session is read through ADBC ({@code TestSessions.refereeOn}, 2026-12-21). Its own statements' transaction is
+ * its own too ({@link #begin}). Upstream's fixture on the same database is {@link PostgresSeed}.
  */
-public final class PostgresReferee {
+public final class PostgresReferee implements AutoCloseable {
 
+    private final TestSessions.RefereeConnection on;
     private final Connection pg;
 
-    private PostgresReferee(Connection pg) {
-        this.pg = pg;
+    private PostgresReferee(TestSessions.RefereeConnection on) {
+        this.on = on;
+        this.pg = on.connection();
     }
 
-    /** The referee on {@code session}'s own connection: a session a test backend opened on Postgres. */
-    public static PostgresReferee on(Sessions.Session session) {
-        return new PostgresReferee(TestSessions.connectionOf(session));
+    /** The referee on {@code session}'s database: a session a test backend opened on Postgres. */
+    public static PostgresReferee on(Sessions.Session session) throws SQLException {
+        return new PostgresReferee(TestSessions.refereeOn(session));
+    }
+
+    /** What the referee writes from here is undone by {@link #rollback}. */
+    public void begin() throws SQLException {
+        pg.setAutoCommit(false);
+    }
+
+    /** What the referee wrote since {@link #begin}, rolled back; each statement commits again. */
+    public void rollback() throws SQLException {
+        pg.rollback();
+        pg.setAutoCommit(true);
+    }
+
+    @Override
+    public void close() throws SQLException {
+        on.close();
     }
 
     /** What Postgres answers {@code sql}: its rows, or its error. */

@@ -51,6 +51,20 @@ abstract class CloudBackend implements TestBackend {
     /** The runtime's connection declaration: the coordinates as they are, the credential by reference. */
     abstract String specificationAndAuth(Properties p);
 
+    /** The session's coordinates and credentials, each by its name in the file after {@code name()}'s and a dot. */
+    final java.util.Map<String, String> settings() {
+        synchronized (CloudBackend.class) {
+            java.util.Map<String, String> out = new java.util.TreeMap<>();
+            Properties p = properties();
+            for (String name : p.stringPropertyNames()) {
+                if (name.startsWith(name() + ".")) {
+                    out.put(name.substring(name().length() + 1), p.getProperty(name));
+                }
+            }
+            return out;
+        }
+    }
+
     /** {@code name()}'s property {@code key}, as a Pure string literal. */
     final String quoted(Properties p, String key) {
         return "'" + required(p, name() + "." + key).replace("\\", "\\\\").replace("'", "\\'") + "'";

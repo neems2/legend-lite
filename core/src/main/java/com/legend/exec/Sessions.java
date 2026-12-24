@@ -206,8 +206,8 @@ public final class Sessions {
     }
 
     /**
-     * A session read through a library of its database's own, never a JDBC driver (DuckDB's C library, the serving
-     * path's step 8, D16: {@code DuckDbSessions}, its database's own file): it has no JDBC connection --
+     * A session read through a library of its database's own, never a JDBC driver (a database's ADBC driver,
+     * {@code AdbcSessions}): it has no JDBC connection --
      * {@link #connection()} refuses by name -- and every act on it is its statements' or its own. Exec reaches such a
      * database through this class alone, naming none.
      */
@@ -637,7 +637,7 @@ public final class Sessions {
 
     /** {@link #check(Session, DatabaseType)} of the driver's connection (the seam's): a DuckDB target is met on one
      *  only where a server speaks for DuckDB over a wire (the warehouse's PostgreSQL protocol); the product opens every
-     *  DuckDB database of its own through its C library ({@link Library}). */
+     *  DuckDB database of its own through its ADBC driver ({@link Library}). */
     static void check(Connection session, DatabaseType declared) {
         checkProduct(product(session), declared);
     }
@@ -820,6 +820,13 @@ public final class Sessions {
             session.state().settingsHeld(settings);
             return session;
         }
+        return connector.session(url, settings, opening);
+    }
+
+    /** {@link DatabaseConnector#session} by {@code connector}'s JDBC driver. */
+    static Session byJdbc(Opening.Url url, DatabaseConnector connector,
+            com.legend.executionplan.ExecutionPlan.@com.legend.base.Nullable DatabaseSettings settings,
+            java.util.List<com.legend.executionplan.PlannedSql> opening) {
         try {
             if (connector.pooled()) {
                 Session session = pooled(url.url(), connector, SERVER_CONNECTIONS, opening);

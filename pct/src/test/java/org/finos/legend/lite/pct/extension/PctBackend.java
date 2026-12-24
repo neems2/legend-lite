@@ -87,7 +87,7 @@ public final class PctBackend {
      * harness's own session, as the legacy route's did ({@code PctExecuteNative} opened one per case, a cloud lane's
      * the suite's held one): where the backend holds a session ({@link TestBackend#held}: a cloud's, the one the
      * merge-base's route ran every case on), on it; else a NEW session per plan, opened as the lane's SYSTEM session
-     * ({@link TestBackend#openSystem}), checked by the runner against the plan's target and given the target's
+     * ({@link TestBackend#openSystemSession}), checked by the runner against the plan's target and given the target's
      * session statements as any session is, and closed after. (A plan whose session statements made the system
      * metamodel store's own tables took a new session beside a held one, round 14, until B4, 2026-11-11: the store is
      * the process's in-process catalog.) The platform cannot open it itself: the storeless
@@ -105,8 +105,7 @@ public final class PctBackend {
         }
         // the lane's rule as exec's data (2026-11-09, the user's question "why do we have any callbacks?": a function of
         // this harness's chose the session inside the run until then)
-        return com.legend.exec.PlanSessions.lane(held(backend),
-                com.legend.testbackend.TestSessions.opening(backend::openSystem));
+        return com.legend.exec.PlanSessions.lane(held(backend), backend::openSystemSession);
     }
 
     /**
@@ -133,8 +132,7 @@ public final class PctBackend {
         // the lane's rule as exec's data (as planSessions's): the held session where the backend holds one, else a new
         // system session per query
         com.legend.exec.Sessions.@com.legend.base.Nullable Session held = held(backend);
-        return held == null ? new com.legend.exec.SessionSource.Fresh(
-                com.legend.testbackend.TestSessions.opening(backend::openSystem))
+        return held == null ? new com.legend.exec.SessionSource.Fresh(backend::openSystemSession)
                 : com.legend.exec.SessionSource.given(held);
     }
 

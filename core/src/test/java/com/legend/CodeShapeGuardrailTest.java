@@ -126,8 +126,9 @@ class CodeShapeGuardrailTest {
             // stops them all closes the parts, set once; one instance a file sent
             "CsvParts.closed",
             // 2026-12-14, the serving path's step 8 (PR #276): the same two facts in JdbcStatements' twin over DuckDB's
-            // C library, learned at check as they are there
-            "DuckDbStatements.driver", "DuckDbStatements.declared",
+            // C library, learned at check as they are there; since 2026-12-20 that twin is every database's read
+            // through ADBC
+            "AdbcStatements.driver", "AdbcStatements.declared",
             "Lowerer.dbTimeZone",
             // 2026-12-22 (docs/designs/2026-12-21-erf.md): what the target's dialect says of its database (sql.TargetFacts),
             // builder-style, set once by the planner's lowerer factories before lower(), as the time zone is; in the place

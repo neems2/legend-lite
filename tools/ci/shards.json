@@ -293,17 +293,17 @@
   },
   {
    "key": "shard-11",
-   "title": "shard-11: core 9, servers 4, pct_more 2, pct_channel_b 1, stress 2",
+   "title": "shard-11: core 10, servers 4, pct_more 2, stress 2, pct_channel_b 1",
    "stage": "early",
    "noc": true,
    "est_s": 294,
    "waits_for": [],
    "lanes": {
-    "core": 9,
+    "core": 10,
     "servers": 4,
     "pct_more": 2,
-    "pct_channel_b": 1,
-    "stress": 2
+    "stress": 2,
+    "pct_channel_b": 1
    },
    "targets": [
     "//core:commons_connection_pool_test",
@@ -326,7 +326,8 @@
     "//scripts/corpus:update_parity_1_test",
     "//scripts/corpus:update_parity_2_test",
     "//scripts/corpus:update_pure_tests_test",
-    "//third_party/teavm_classlib:tests"
+    "//third_party/teavm_classlib:tests",
+    "//core:postgres_adbc_test"
    ]
   },
   {
@@ -686,13 +687,13 @@
   },
   {
    "key": "shard-20",
-   "title": "shard-20: checks 38, datacube 38, ui 6, corpora 3, browser 1",
+   "title": "shard-20: checks 39, datacube 38, ui 6, corpora 3, browser 1",
    "stage": "early",
    "noc": false,
    "est_s": 197,
    "waits_for": [],
    "lanes": {
-    "checks": 38,
+    "checks": 39,
     "datacube": 38,
     "ui": 6,
     "corpora": 3,
@@ -784,7 +785,8 @@
     "//tools/guards:shrink_only_test",
     "//tools/guards:workflows_test",
     "//tools/js:lock_matches_package_json_test",
-    "//tools/teavm:data_offsets_test"
+    "//tools/teavm:data_offsets_test",
+    "//tools/deps:adbc_closure_test"
    ]
   },
   {
@@ -1456,7 +1458,8 @@
     "//warehouse:postgres_live_native",
     "//warehouse:sqlapi_wasm_build_test",
     "//warehouse:tests",
-    "//warehouse:tests_native"
+    "//warehouse:tests_native",
+    "//adbc:adbc_test"
    ],
    "est_s": null,
    "waits_for": [
@@ -1680,6 +1683,7 @@
    "//tools/ci:night_test",
    "//tools/ci:shards_test",
    "//tools/ci:stage_wait_test",
+   "//tools/deps:adbc_closure_test",
    "//tools/deps:app_runs_test",
    "//tools/deps:bundle_inputs_test",
    "//tools/deps:core_closure_test",
@@ -1784,6 +1788,7 @@
    "//core:keyed_expansion_conformance_test",
    "//core:lite_api_conformance_test",
    "//core:planner_on_java_base_test",
+   "//core:postgres_adbc_test",
    "//core:postgres_arm_test",
    "//core:pricing_postgres_test",
    "//core:pure_meaning_postgres_test",
@@ -2355,6 +2360,7 @@
    "//studio:workspace_test"
   ],
   "warehouse": [
+   "//adbc:adbc_test",
    "//datacube:headless_test",
    "//datacube:jupyterlab_test",
    "//datacube:marimo_test",
@@ -2385,12 +2391,14 @@
   ]
  },
  "unmeasured": [
+  "//adbc:adbc_test",
   "//core:commons_connection_pool_test",
   "//core:core_tests_deephaven",
   "//core:deephaven_messages_test",
   "//core:driver_timeouts_test",
   "//core:history_loads_postgres_test",
   "//core:history_loads_test",
+  "//core:postgres_adbc_test",
   "//core:pricing_postgres_test",
   "//core:ts_ewma_forms_clickhouse_test",
   "//core:ts_ewma_forms_postgres_test",
@@ -2418,6 +2426,7 @@
   "//python:ty_test",
   "//query-store:context_test",
   "//sdlc-server:released_versions_test",
+  "//tools/deps:adbc_closure_test",
   "//tools/format:format_test_Python_with_ruff",
   "//tools/python:uv_lock_check"
  ]

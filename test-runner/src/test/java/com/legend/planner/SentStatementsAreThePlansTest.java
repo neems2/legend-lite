@@ -293,6 +293,9 @@ class SentStatementsAreThePlansTest {
             case ExecutionPlan.Sequence q -> q.steps().forEach(step -> nodeTexts(step, out));
             case ExecutionPlan.TdsResult t -> sqlTexts(t.sql(), out);
             case ExecutionPlan.Keyed k -> {
+                if (k.snapshot().statement() != null) {
+                    out.add(k.snapshot().statement());
+                }
                 sqlTexts(k.keys(), out);
                 sqlTexts(k.body(), out);
             }
