@@ -1303,6 +1303,10 @@ final class SourceQueries {
                 }
                 ClassSources.PureSet to = sources.pureSet(java.util.Objects.requireNonNull(set).mappingFqn(),
                         cast.classFqn(), cast.targetSetId(), context);
+                if (to == null && Type.asClassType(p.n().info().type()) instanceof Type.ClassType value) {
+                    to = sources.unionAsOne(java.util.Objects.requireNonNull(set).mappingFqn(), cast.classFqn(),
+                            value.fqn(), context);
+                }
                 if (to == null) {
                     if (Type.asClassType(p.n().info().type()) instanceof Type.ClassType is
                             && sources.ctx().isSubtype(is.fqn(), cast.classFqn())) {

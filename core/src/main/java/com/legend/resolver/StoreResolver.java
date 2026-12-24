@@ -479,11 +479,11 @@ public final class StoreResolver {
                 .map(com.legend.builtin.NativeFn.ResolverForm::classWrite).orElse(false)) {
             return resolveNode(classWrite(cw, context), context);
         }
-        if (n instanceof TypedSerialize fetch && UnionFetch.extent(fetch) instanceof TypedGetAll all) {
-            List<ClassSources.Member> members = sources.unionWithPureMembers(all.classFqn(), context, this::dispatch);
-            if (members != null) {
-                return UnionFetch.together(members.stream().map(m -> (TypedSerializeGraph) resolveNode(
-                        UnionFetch.member(fetch, m.rows() == null ? m.setId() : held(m.rows())), context)).toList());
+        if (anchors.spaceOf(n) == Space.ANCHORED) {
+            TypedSpec union = new UnionQueries(sources, this::dispatch, this::resolveNode, () -> freshVarCounter++).of(n,
+                    context);
+            if (union != null) {
+                return union;
             }
         }
         TypedSpec over = n.children().isEmpty() ? null : n.children().get(0);
@@ -3074,7 +3074,8 @@ public final class StoreResolver {
             // the routing, a fact of the resolution (census C15, 2026-12-03): the view chosen, else the main set
             routedSets.add(aggSet != null ? aggSet : mainSet);
         }
-        ClassSource cs = sources.get(dispatch(fctx, g.classFqn()), g.classFqn(), aggSet, fctx);
+        ClassSource cs = sources.get(dispatch(fctx, g.classFqn()), g.classFqn(), aggSet != null ? aggSet : g.setId(),
+                fctx);
         if (fctx.extentFrame() != null) {
             // rung 12: the chain ranges over a PLANNED class frame — the pipeline
             // IS the frame's CTE for every reader (a count, a property read, a filter)
@@ -3232,7 +3233,7 @@ public final class StoreResolver {
             return null;
         }
         ClassSource held = g.setId() == null ? null : correlatedSources.get(g.setId());
-        return held != null ? held : sources.get(dispatch(context, g.classFqn()), g.classFqn(), null, context);
+        return held != null ? held : sources.get(dispatch(context, g.classFqn()), g.classFqn(), g.setId(), context);
     }
 
     private static TypedLambda lambdaOver(TypedVariable self, TypedSpec body) {

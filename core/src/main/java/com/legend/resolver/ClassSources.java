@@ -820,12 +820,12 @@ public final class ClassSources {
         return null;
     }
 
+    /** SPIKE: a member of a union: its set, the class that maps, and the properties it maps. */
+    record Member(String classFqn, String setId, boolean pure, java.util.Set<String> maps) {}
+
     /** The members of the union {@code classFqn} is mapped by in {@code context}, in the union's order; null where it
      *  is mapped by one set, or by a union with none mapped in Pure. */
-    /** A member of a union: its set's id, and its rows where it is not mapped in Pure. */
-    record Member(String setId, @com.legend.base.Nullable ClassSource rows) {}
-
-    @com.legend.base.Nullable List<Member> unionWithPureMembers(String classFqn, StoreResolver.Context context,
+    @com.legend.base.Nullable List<Member> unionWithPure(String classFqn, StoreResolver.Context context,
             java.util.function.BiFunction<StoreResolver.Context, String, String> dispatch) {
         if (context.isNone()) {
             return null;
@@ -836,18 +836,181 @@ public final class ClassSources {
         } catch (MappingResolutionException unmapped) {
             return null;   // whatever reads the class says so
         }
+        return unionIn(mapping, classFqn, context);
+    }
+
+    @com.legend.base.Nullable List<Member> unionIn(String mapping, String classFqn, StoreResolver.Context context) {
         MappingDefinition in = ctx.findMapping(mapping).orElse(null);
-        List<String> members = in == null || findBinding(in, classFqn, new LinkedHashSet<>()) != null ? null
-                : ctx.mixedUnionMembers(mapping, classFqn);
-        return members == null || in == null ? null : mixedArmOrder(mapping, classFqn, members).stream()
-                .map(id -> new Member(id, findBinding(in, classFqn, id, new LinkedHashSet<>())
-                        instanceof MappingDefinition.ClassBinding.Pure ? null : get(mapping, classFqn, id, context)))
-                .toList();
+        List<String> ids = in == null || findBinding(in, classFqn, new LinkedHashSet<>()) != null ? null
+                : in.withIncludes(ctx::findMapping).stream().map(m -> ctx.mixedUnionMembers(m.qualifiedName(), classFqn))
+                        .filter(Objects::nonNull).findFirst().orElse(null);
+        if (ids == null && System.getenv("SPIKE_ALL_UNIONS") != null && in != null
+                && findBinding(in, classFqn, new LinkedHashSet<>()) instanceof MappingDefinition.ClassBinding.Operation op
+                && op.memberSetIds().size() > 1 && !op.merge()) {
+            ids = op.memberSetIds();
+        }
+        if (ids == null) {
+            return null;
+        }
+        List<Member> out = new ArrayList<>();
+        for (boolean pure : new boolean[] {false, true}) {   // the relational members first, as they are today
+            for (String id : ids) {
+                MappingDefinition.ClassBinding set = com.legend.compiler.element.MappingIncludes.bindings(ctx,
+                        Objects.requireNonNull(in)).stream()
+                        .filter(b -> id.equals(setIdOf(b))).findFirst().orElseThrow(() -> new NotImplementedException(
+                                "UNION SPIKE: the member set '" + id + "' of '" + classFqn + "' is not realized"));
+                if (set instanceof MappingDefinition.ClassBinding.Pure == pure) {
+                    PureSet p = pure ? pureSet(mapping, set.classFqn(), id, context) : null;
+                    out.add(new Member(set.classFqn(), id, p != null, p != null ? p.ctor().properties().keySet()
+                            : get(mapping, set.classFqn(), id, context).bindings().keySet()));
+                }
+            }
+        }
+        return out;
     }
 
     /** No source is a Pure set's rows: a query over its class is its source's query. */
     boolean rowsOfAPureSet(ClassSource source) {
         return false;
+    }
+
+
+    /** SPIKE: the union {@code classFqn} is mapped by, as one set for an object of {@code value}: its members that map
+     *  from the object's class. Where they are several, each keeps other objects than the rest, so the set's ~filter is
+     *  any of theirs and each line is that of the member that keeps the object. Null where the class is no union; a
+     *  union that is no such set is refused. */
+    @com.legend.base.Nullable PureSet unionAsOne(String mapping, String classFqn, String value,
+            StoreResolver.Context context) {
+        List<Member> members = unionIn(mapping, classFqn, context);
+        if (members == null) {
+            return null;
+        }
+        List<PureSet> sets = new ArrayList<>();
+        for (Member m : members) {
+            PureSet set = m.pure() ? pureSet(mapping, m.classFqn(), m.setId(), context) : null;
+            if (set != null && ctx.isSubtype(value, set.from().fqn())) {
+                sets.add(set);
+            } else if (set == null || ctx.isSubtype(set.from().fqn(), value)) {
+                throw unionUnsolved("an object given to a union with a member that is " + (set == null ? "relational"
+                        : "mapped from a subclass of the object's"));
+            }
+        }
+        if (sets.isEmpty()) {
+            throw unionUnsolved("an object no member of its union maps from");
+        }
+        if (sets.size() == 1) {
+            return sets.get(0);
+        }
+        PureSet one = sets.get(0);
+        TypedVariable src = new TypedVariable(one.srcVar(), ExprType.one(one.from()));
+        List<TypedSpec> keeps = new ArrayList<>();
+        for (PureSet set : sets) {
+            if (!(set.extent() instanceof TypedFilter f) || !(f.source() instanceof TypedGetAll all)
+                    || !(sets.get(0).extent() instanceof TypedFilter g) || !all.equals(g.source())) {
+                throw unionUnsolved("an object given to a union whose members may each keep it");
+            }
+            keeps.add(com.legend.compiler.spec.typed.TypedSubst.apply(f.predicate().body().get(0),
+                    Map.of(f.predicate().parameters().get(0), src)));
+        }
+        for (int i = 0; i < keeps.size(); i++) {
+            for (int j = i + 1; j < keeps.size(); j++) {
+                if (!apart(keeps.get(i), keeps.get(j))) {
+                    throw unionUnsolved("an object given to a union whose members may each keep it");
+                }
+            }
+        }
+        java.util.Set<String> names = new LinkedHashSet<>();
+        sets.forEach(set -> names.addAll(set.ctor().properties().keySet()));
+        Map<String, TypedSpec> lines = new LinkedHashMap<>();
+        for (String property : names) {
+            List<TypedSpec> each = new ArrayList<>();
+            for (PureSet set : sets) {
+                TypedSpec line = set.ctor().properties().get(property);
+                each.add(line == null ? null : com.legend.compiler.spec.typed.TypedSubst.apply(line,
+                        Map.of(set.srcVar(), src)));
+            }
+            lines.put(property, chosen(property, each, keeps));
+        }
+        TypedFilter first = (TypedFilter) one.extent();
+        TypedSpec any = null;
+        var or = ctx.findFunction("meta::pure::functions::boolean::or").stream()
+                .filter(f -> f.parameters().size() == 2).findFirst().orElseThrow();
+        for (TypedSpec k : keeps) {
+            any = any == null ? k : new com.legend.compiler.spec.typed.TypedNativeCall(or, List.of(any, k),
+                    ExprType.one(Type.Primitive.BOOLEAN));
+        }
+        TypedLambda kept = new TypedLambda(List.of(one.srcVar()), List.of(Objects.requireNonNull(any)),
+                first.predicate().info(), first.predicate().quoted());
+        return new PureSet(mapping, classFqn, null, new TypedFilter(first.source(), kept, first.info(), first.stamp()),
+                one.srcVar(), new TypedNewInstance(classFqn, lines, one.ctor().info(), one.ctor().evaluation()),
+                one.from());
+    }
+
+    private static NotImplementedException unionUnsolved(String what) {
+        return new NotImplementedException(com.legend.error.CatalogFeature.M2M_NESTED_SET, "UNION SPIKE, not solved: "
+                + what);
+    }
+
+    /** The line of whichever of the members keeps the object; one line where all are the same. */
+    private static TypedSpec chosen(String property, List<TypedSpec> lines, List<TypedSpec> keeps) {
+        if (lines.stream().distinct().count() == 1) {
+            return lines.get(0);
+        }
+        TypedSpec said = lines.stream().filter(Objects::nonNull).findFirst().orElseThrow();
+        if (Type.asClassType(said.info().type()) instanceof Type.ClassType || lines.stream().anyMatch(l -> l != null
+                && !(l.info().multiplicity() instanceof com.legend.compiler.element.type.Multiplicity.Bounded b
+                        && b.isToOne()))) {
+            return new com.legend.compiler.spec.typed.TypedRefusal(property, "", unionUnsolved("the object or list '"
+                    + property + "', which the union's members write differently"), said.info());
+        }
+        ExprType info = new ExprType(said.info().type(),
+                com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE);
+        TypedSpec out = new com.legend.compiler.spec.typed.TypedCollection(List.of(), info);
+        for (int i = lines.size() - 1; i >= 0; i--) {
+            TypedSpec line = lines.get(i);
+            if (line != null) {
+                out = new com.legend.compiler.spec.typed.TypedIf(keeps.get(i), line, java.util.Optional.of(out), info);
+            }
+        }
+        return out;
+    }
+
+    /** Whether no object can satisfy both: each asks one path to be another literal. */
+    private static boolean apart(TypedSpec a, TypedSpec b) {
+        List<TypedSpec> of = new ArrayList<>();
+        List<TypedSpec> and = new ArrayList<>();
+        conjuncts(a, of);
+        conjuncts(b, and);
+        for (TypedSpec x : of) {
+            for (TypedSpec y : and) {
+                if (x instanceof com.legend.compiler.spec.typed.TypedNativeCall p
+                        && y instanceof com.legend.compiler.spec.typed.TypedNativeCall q
+                        && (com.legend.builtin.Pure.AT_BOOLEAN_EQUAL.contains(p.callee().id())
+                                || p.callee().qualifiedName().startsWith("meta::legend::lite::equal"))
+                        && p.callee().id().equals(q.callee().id()) && p.args().size() == 2
+                        && p.args().get(0).equals(q.args().get(0)) && literal(p.args().get(1))
+                        && literal(q.args().get(1)) && !p.args().get(1).equals(q.args().get(1))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean literal(TypedSpec n) {
+        return n instanceof com.legend.compiler.spec.typed.TypedCString
+                || n instanceof com.legend.compiler.spec.typed.TypedCInteger
+                || n instanceof com.legend.compiler.spec.typed.TypedCBoolean
+                || n instanceof com.legend.compiler.spec.typed.TypedEnumValue;
+    }
+
+    private static void conjuncts(TypedSpec n, List<TypedSpec> out) {
+        if (n instanceof com.legend.compiler.spec.typed.TypedNativeCall c
+                && com.legend.builtin.Pure.AT_BOOLEAN_AND.contains(c.callee().id())) {
+            c.args().forEach(x -> conjuncts(x, out));
+        } else {
+            out.add(n);
+        }
     }
 
     /** ARM ORDER = the engine's cross-store BATCH order: the relational
@@ -1486,7 +1649,8 @@ public final class ClassSources {
         if (!visited.add(mapping.qualifiedName())) {
             return false;
         }
-        if (!mapping.bindings().ofClass(classFqn).isEmpty()) {
+        if (!mapping.bindings().ofClass(classFqn).isEmpty()
+                || ctx.mixedUnionMembers(mapping.qualifiedName(), classFqn) != null) {
             return true;
         }
         for (MappingInclude inc : mapping.includes()) {

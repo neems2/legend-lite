@@ -416,6 +416,7 @@ final class GraphEmission {
                 rowVar, new ExprType(rowType,
                         com.legend.compiler.element.type.Multiplicity.Bounded.ONE));
         List<TypedFuncCol> leaves = new ArrayList<>();
+        List<TypedFuncCol> said = new ArrayList<>();
         List<TypedSerializeGraph.Child> children = new ArrayList<>();
         List<TypedSerializeGraph.SubTypePatch> subTypePatches = new ArrayList<>();
         for (TypedGraphTree node : tree) {
@@ -428,7 +429,8 @@ final class GraphEmission {
                                     in.classFqn(), in.info(), true, in.subTypePatches(), List.of(), null, false,
                                     in.checkedConstraints()))));
                 } else if (valued().held(node.value())) {
-                    leaves.add(new TypedFuncCol(node.property(), valued().ofRow(node.value())));
+                    (node.property().startsWith(UnionQueries.KEY) ? said : leaves)
+                            .add(new TypedFuncCol(node.property(), valued().ofRow(node.value())));
                 } else {
                     children.add(answered(node, valued().child(this, cs, node,
                             java.util.Objects.requireNonNull(hops.get(node)), rowVar, rowType, context)));
@@ -625,7 +627,7 @@ final class GraphEmission {
         // DECLARATION order (serial union); DuckDB's aggregation is scan-
         // ordered. The member WITNESS columns (row-type column order =
         // declaration order) become ORDER keys — TRUE-first per member.
-        List<TypedFuncCol> orderKeys = new ArrayList<>();
+        List<TypedFuncCol> orderKeys = new ArrayList<>(said);
         if (arrayWrap) {
             for (Type.Column c : rowType.columns()) {
                 if (com.legend.model.ClassMapping
