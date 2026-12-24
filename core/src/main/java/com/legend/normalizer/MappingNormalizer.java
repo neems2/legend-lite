@@ -1418,6 +1418,7 @@ public final class MappingNormalizer {
         // Terminal: map(src | ^Class(...)).
         Variable srcBind = new Variable("src");
         Map<String, KeyExpression> fields = new LinkedHashMap<>();
+        Map<String, KeyExpression> exploded = new LinkedHashMap<>();
         ClassDefinition tgt = MissProbe.knownMiss(model.knowledge().hierarchyClass(pcm.className()));
         for (ClassMapping.Pure.PropertyBinding pb : pcm.propertyBindings()) {
             // Audit 21a: the parsed mappingLine heads are honored or
@@ -1435,13 +1436,10 @@ public final class MappingNormalizer {
                         model.knowledge().propertyType(tgt, pb.propertyName()) != null));
                 continue;
             }
-            if (pb.explode()) {
-                // a gap of lite's, refused when a query needs it (the normalizer on demand, 2026-12-16)
-                throw new NotImplementedException(
-                        CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "M2M explosion '" + pb.propertyName() + "*' is a"
-                      + " roadmap feature (index-aligned zip fan-out — one"
-                      + " target instance per source element); mapping="
-                      + md.qualifiedName());
+            if (pb.explode() && m2mTargetClass(pb, tgt, model) != null) {
+                throw new NotImplementedException(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "M2M explosion '"
+                        + pb.propertyName() + "*' of a list of objects is not supported yet; mapping="
+                        + md.qualifiedName());
             }
             if (pb.enumMappingId() != null) {
                 // parsed and RECORDED (the mft/testExplosion corpus
@@ -1456,13 +1454,55 @@ public final class MappingNormalizer {
             }
             String keyName = M2mRouteGuards.m2mBindingKey(pb, tgt, md,
                     b -> model.knowledge().propertyType(tgt, b) != null);
-            fields.put(keyName,
-                    new KeyExpression(m2mPropertyValue(pb, tgt, md, model), false, false));
+            KeyExpression value = new KeyExpression(m2mPropertyValue(pb, tgt, md, model), false, false);
+            fields.put(keyName, value);
+            if (pb.explode()) {
+                exploded.put(keyName, value);
+            }
         }
-        return Calls.platform("map", List.of(source,
-                new LambdaFunction(List.of(srcBind),
-                                   List.of(buildNewInstance(pcm.className(), fields)))));
+        return Calls.platform("map", List.of(source, new LambdaFunction(List.of(srcBind),
+                List.of(exploded.isEmpty() ? buildNewInstance(pcm.className(), fields)
+                        : eachExploded(pcm.className(), fields, exploded, ResolvedMapping.idOf(pcm))))));
     }
+
+    /** One instance for each value of the {@code exploded} properties' lists ({@code prop*: $src.values}): the list of
+     *  one, or the positions of several, which hold as many values each. */
+    private static ValueSpecification eachExploded(String className, Map<String, KeyExpression> fields,
+            Map<String, KeyExpression> exploded, String setId) {
+        Variable each = new Variable(EACH);
+        Map.Entry<String, KeyExpression> head = exploded.entrySet().iterator().next();
+        ValueSpecification first = head.getValue().value();
+        if (exploded.size() == 1) {
+            fields.put(head.getKey(), head.getValue().withValue(each));
+            return Calls.platform("map", List.of(first,
+                    new LambdaFunction(List.of(each), List.of(buildNewInstance(className, fields)))));
+        }
+        ValueSpecification size = Calls.platform("size", List.of(first));
+        ValueSpecification positions = Calls.platform("range", List.of(size));
+        for (Map.Entry<String, KeyExpression> e : exploded.entrySet()) {
+            ValueSpecification values = e.getValue().value();
+            fields.put(e.getKey(), e.getValue().withValue(Calls.platform("at", List.of(values, each))));
+            if (values != first) {
+                ValueSpecification other = Calls.platform("size", List.of(values));
+                ValueSpecification words = Calls.platform("joinStrings", List.of(new PureCollection(List.of(
+                        new CString("Explode properties do not have the same size. " + head.getKey() + " has size "),
+                        Calls.platform("toString", List.of(size)),
+                        new CString(" and property " + e.getKey() + " has size "),
+                        Calls.platform("toString", List.of(other)), new CString(" in set " + setId))),
+                        new CString("")));
+                LambdaFunction none = new LambdaFunction(List.of(), List.of(new PureCollection(List.of())));
+                LambdaFunction all = new LambdaFunction(List.of(), List.of(positions));
+                positions = Calls.platform("if", List.of(Calls.platform("equal", List.of(size, other)), all,
+                        new LambdaFunction(List.of(), List.of(Calls.platform("if", List.of(
+                                Calls.platform("fail", List.of(words)), all, none))))));
+            }
+        }
+        return Calls.platform("map", List.of(positions,
+                new LambdaFunction(List.of(each), List.of(buildNewInstance(className, fields)))));
+    }
+
+    /** What an exploded set's instances are made of, one each: a value of its list, or a position in its lists. */
+    private static final String EACH = "exploded$each";
 
     /** The class an M2M binding's value constructs: the property's declared class (the base property's for the
      *  synthetic milestoned {@code <p>AllVersions} sweep), null when the property is not class-typed — ONE answer,

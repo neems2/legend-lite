@@ -1044,6 +1044,11 @@ public final class ClassSources {
         }
         TypedLambda mapper = map.mapper();
         TypedSpec mapperBody = mapper.body().get(mapper.body().size() - 1);
+        // an exploded model-to-model set makes an instance of each value of a list: map(src | list->map(each | ^Class(...)))
+        TypedMap exploded = mapperBody instanceof TypedMap each && each.mapper().parameters().size() == 1 ? each : null;
+        if (exploded != null) {
+            mapperBody = exploded.mapper().body().get(exploded.mapper().body().size() - 1);
+        }
         if (!(mapperBody instanceof TypedNewInstance ctor)
                 || mapper.parameters().size() != 1) {
             throw new IllegalStateException("resolver bug: map terminal for '"
@@ -1069,10 +1074,11 @@ public final class ClassSources {
                     // stamped here, where they are still the mapping's own code, before they are substituted into
                     // the source's rows
                     return composeModelToModel(mappingFqn, classFqn, binding, outsideStore(pipeline), mapper,
-                            (TypedNewInstance) outsideStore(ctor), src, context, value);
+                            (TypedNewInstance) outsideStore(ctor),
+                            exploded == null ? null : (TypedMap) outsideStore(exploded), src, context, value);
                 }
                 return composeModelToModel(mappingFqn, classFqn, binding,
-                        pipeline, mapper, ctor, src, context, value);
+                        pipeline, mapper, ctor, exploded, src, context, value);
             }
             throw new IllegalStateException("resolver bug: mapping pipeline for '"
                     + classFqn + "' in '" + mappingFqn + "' types as "
@@ -1245,8 +1251,8 @@ public final class ClassSources {
      */
     private ClassSource composeModelToModel(String mappingFqn, String classFqn,
             MappingDefinition.ClassBinding binding, TypedSpec pipeline,
-            TypedLambda mapper, TypedNewInstance ctor, Type.ClassType srcType,
-            StoreResolver.Context context, @com.legend.base.Nullable ClassSource value) {
+            TypedLambda mapper, TypedNewInstance ctor, @com.legend.base.Nullable TypedMap exploded,
+            Type.ClassType srcType, StoreResolver.Context context, @com.legend.base.Nullable ClassSource value) {
         // Ops between the extent and the constructor: instance-space
         // FILTERS compose (their predicates substitute through the
         // upstream bindings like everything else); other ops are loud.
@@ -1307,6 +1313,20 @@ public final class ClassSources {
                                     Multiplicity.Bounded.ONE)),
                     composedPipeline.info(), TypedFilter.Stamp.NONE /* composed pipeline body */);
         }
+        Type.RelationType rowType = inner.rowType();
+        java.util.function.UnaryOperator<TypedSpec> ofEach = java.util.function.UnaryOperator.identity();
+        if (exploded != null) {
+            TypedSpec list = substituteSourceReads(exploded.source(), srcVar, inner, classFqn, mappingFqn, false);
+            Type.Column perValue = new Type.Column(EACH, list.info().type(), Multiplicity.Bounded.ONE);
+            composedPipeline = eachOf(composedPipeline, inner, list, perValue);
+            List<Type.Column> columns = new ArrayList<>(rowType.columns());
+            columns.add(perValue);
+            rowType = new Type.RelationType(columns);
+            TypedSpec read = new TypedPropertyAccess(new TypedVariable(inner.rowVar(), ExprType.one(rowType)), EACH,
+                    ExprType.one(perValue.type()));
+            String each = exploded.mapper().parameters().get(0);
+            ofEach = n -> readingEach(n, each, read);
+        }
         Map<String, TypedSpec> composed = new LinkedHashMap<>();
         for (Map.Entry<String, TypedSpec> e : ctor.properties().entrySet()) {
             if (readsUnmapped(e.getValue(), srcVar, inner)) {
@@ -1319,8 +1339,8 @@ public final class ClassSources {
             // NORMALIZE (synthM2M's deep property check), so it composes
             // as an extra binding column here.
             try {
-                composed.put(e.getKey(), substituteSourceReads(e.getValue(),
-                        srcVar, inner, classFqn, mappingFqn));
+                composed.put(e.getKey(), ofEach.apply(substituteSourceReads(e.getValue(),
+                        srcVar, inner, classFqn, mappingFqn)));
             } catch (NotImplementedException wall) {
                 // refused where a query reads the property: one no query
                 // reads must not sink the class's others
@@ -1361,8 +1381,33 @@ public final class ClassSources {
         // audit 24 F4: the composition's FRAME IDENTITY — the deep source
         // class (jsonSources key); two sets sharing it share the frame
         return new ClassSource(mappingFqn, classFqn, setIdOf(binding),
-                composedPipeline, inner.rowVar(), composed, inner.rowType(),
+                composedPipeline, inner.rowVar(), composed, rowType,
                 inner, context);
+    }
+
+    /** The column an exploded set's pipeline holds a value of its list in, a row each. */
+    private static final String EACH = "exploded$each";
+
+    /** {@code rows} once for each value of {@code list}, which reads them, the value in {@code column}. */
+    private TypedSpec eachOf(TypedSpec rows, ClassSource inner, TypedSpec list, Type.Column column) {
+        Type.RelationType values = new Type.RelationType(List.of(column));
+        TypedSpec flat = new com.legend.compiler.spec.typed.TypedCollectionRelation(list, column.name(),
+                ExprType.one(Type.relation(values)));
+        TypedLambda perRow = new TypedLambda(List.of(inner.rowVar()), List.of(flat), ExprType.one(new Type.FunctionType(
+                List.of(new Type.Param(inner.rowType(), Multiplicity.Bounded.ONE)),
+                new Type.Param(Type.relation(values), Multiplicity.Bounded.ONE))));
+        List<Type.Column> columns = new ArrayList<>(
+                java.util.Objects.requireNonNull(Type.relationSchema(rows.info().type())).columns());
+        columns.add(column);
+        return new TypedNativeCall(ctx.findFunction(com.legend.builtin.Pure.LATERAL__RELATION_1__FUNCTION_1
+                .qualifiedName()).get(0), List.of(rows, perRow),
+                ExprType.one(Type.relation(new Type.RelationType(columns))));
+    }
+
+    /** {@code n} with the variable {@code each} read from its column. */
+    private static TypedSpec readingEach(TypedSpec n, String each, TypedSpec read) {
+        return n instanceof TypedVariable v && v.name().equals(each) ? read
+                : n.mapChildren(c -> readingEach(c, each, read));
     }
 
     /** Whether {@code transform} passes on, as it is, a stored property of the source that the source's own mapping
