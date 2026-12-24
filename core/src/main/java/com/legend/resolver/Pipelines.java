@@ -1211,6 +1211,8 @@ public final class Pipelines {
             case TypedCollection c -> c.withChildren(c.elements().stream().map(e ->
                                     rewriteRowReads(e, rowVar, prefixes, stripped, varRewrite))
                                     .toList());
+            case com.legend.compiler.spec.typed.TypedRunTimeComparison rc ->
+                    rc.mapChildren(c -> rewriteRowReads(c, rowVar, prefixes, stripped, varRewrite));
             case TypedIf i ->
                     new TypedIf(
                             rewriteRowReads(i.condition(), rowVar, prefixes, stripped, varRewrite),
