@@ -129,7 +129,7 @@ final class CastChecker {
 
     /** A StrictTime property mapped to a column of text, by the function the code's edition gives a declared type:
      *  lite's and legend-pure's a cast of the text to the time, which raises for text that is none; legend-engine's the
-     *  type alone, the text as written in a query that holds no time of its own ({@code planner.TimesInText}). */
+     *  type alone, the text as written in a query that holds no time of its own ({@link TimesInText}). */
     static TypedSpec declaredTime(Typer t, TypedSpec text, com.legend.compiler.element.type.ExprType time) {
         var declared = t.model().findFunctionById(com.legend.model.FunctionId.of(
                 com.legend.builtin.Pure.TYPE_AS_DECLARED__ANY_01).qualified());

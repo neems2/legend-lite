@@ -10,6 +10,7 @@ import com.legend.builtin.NativeFn;
 import com.legend.compiler.element.ModelContext;
 import com.legend.compiler.spec.ResultEnvelopeSplice;
 import com.legend.compiler.spec.SpecCompiler;
+import com.legend.compiler.spec.TimesInText;
 import com.legend.compiler.spec.UserCallInliner;
 import com.legend.compiler.spec.typed.FreeVars;
 import com.legend.compiler.spec.typed.TypedCBoolean;

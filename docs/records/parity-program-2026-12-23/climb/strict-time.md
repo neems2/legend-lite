@@ -22,7 +22,7 @@ text, as legend-engine does.
 
 **A query that holds a time.** Legend-engine runs none: asked eight queries that write one, even one that only projects
 `%09:00:00`, it failed every time (F63). So legend-engine's edition reads the property as the time in the whole of such a
-query, as the other editions do, and as the text in the whole of any other (`planner.TimesInText`, once a statement, after
+query, as the other editions do, and as the text in the whole of any other (`compiler.spec.TimesInText`, once a statement, after
 its store is resolved). Two earlier shapes of this read the text as a time only where the lowering put it beside one, and
 two reviews found containers that rule did not look inside (a mixed list, `list(...)`, a map).
 

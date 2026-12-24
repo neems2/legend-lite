@@ -1,7 +1,7 @@
 // Copyright 2026 Legend Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-package com.legend.planner;
+package com.legend.compiler.spec;
 
 import com.legend.builtin.Pure;
 import com.legend.compiler.element.type.Type;
@@ -24,13 +24,13 @@ import java.util.Set;
  * value computed -- legend-engine cannot run at all, so there the property is read as the time it is, at every read. The
  * choice is the statement's, never a comparison's: text and a time never meet in one.
  */
-final class TimesInText {
+public final class TimesInText {
 
     private TimesInText() {
     }
 
     /** {@code resolved}, a statement's body after its store is resolved, with its times in text read as it reads them. */
-    static List<TypedSpec> settled(List<TypedSpec> resolved) {
+    public static List<TypedSpec> settled(List<TypedSpec> resolved) {
         if (resolved.stream().noneMatch(s -> s.anyNode(n -> true, TimesInText::inText)) || !holdsATime(resolved)) {
             return resolved;
         }

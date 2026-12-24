@@ -15,6 +15,7 @@ import com.legend.compiler.element.type.PlatformTypes;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.SpecCompiler;
 import com.legend.compiler.spec.StatementEffects;
+import com.legend.compiler.spec.TimesInText;
 import com.legend.compiler.spec.UserCallInliner;
 import com.legend.compiler.spec.typed.ExecutionContext;
 import com.legend.compiler.spec.typed.TypedCString;
