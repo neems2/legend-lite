@@ -701,7 +701,8 @@ final class GraphEmission {
             Type.RelationType rowType, String rowVar,
             java.util.function.Function<@com.legend.base.Nullable TypedSpec, TypedSpec> toRow) {
         List<TypedFuncCol> keys = new ArrayList<>();
-        for (String pk : RelationalRootForm.primaryKeyColumns(
+        List<String> places = JsonSourceFrame.places(pipeline).stream().map(Type.Column::name).toList();
+        for (String pk : !places.isEmpty() ? places : RelationalRootForm.primaryKeyColumns(
                 cs.classFqn(), pipeline, cs.mappingFqn(), ctx)) {
             Type.Column col = rowType.columns().stream()
                     .filter(c -> c.name().equals(pk)
@@ -952,7 +953,7 @@ final class GraphEmission {
      *  read in the one the context names for it. */
     private ClassSource stepTarget(ClassSource cs, TypedNavigate step, StoreResolver.Context context) {
         String target = ((TypedGetAll) step.target()).classFqn();
-        return !step.routes().isEmpty() || sources.binds(cs.mappingFqn(), target)
+        return !step.routes().isEmpty() || sources.bindsTarget(cs, step)
                 ? sources.stepTarget(cs, target, step)
                 : sources.get(dispatch.apply(context, target), target, ClassSources.lineSet(step), cs.context());
     }

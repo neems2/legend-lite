@@ -11,26 +11,34 @@ are `stress::NJ_*` in `99-nested-services.pure`.
   there twice, and one list holds the same object twice.
 - **Each is a graph fetch by four routes:** the JSON given as the service's test data; the connection's own; over a second
   mapping that copies the objects; beneath one. A chain reads its connection's JSON, and two more give it as test data.
+  Where a test gives the data its connection holds another record, so an engine that read the wrong one would answer
+  wrongly: legend-engine reads the test's, beneath a chain too.
 - **Each is a projection too,** then kept by a value, sorted and cut, and counted by value, where the rows tell those
   apart: 115 services, one of them to a Relation.
 - **The answers** are computed in the same file from the records and each line's own Python. A projection's rows are what
   legend-engine answers of the same projection over a relational source: a row for each value, and one where there is
   none.
 - **On legend-engine** 123 of the 127 graph fetches answer the same. The other four filter in the query over a chain
-  (F179). It refuses every projection over a JSON connection (F178), so no engine checks those 115: the calculator alone
-  does.
+  (F179). It refuses every projection over a JSON connection (F178), so no engine judges those 115. The same shapes over
+  tables stand in for it: `climb/nested-json-over-tables` holds the generator and each service on both engines.
 
-**What lite does with them** (2026-12-24, DuckDB): refuses all 242.
+**What lite does with them** (2026-12-24, DuckDB): answers 201 of 242 and refused every one before. An object a record
+holds is a row of its own, and its property a step to it as a join is (step 3 of
+`docs/designs/2026-12-23-model-to-model-as-source-queries.md`). Each of the other 41 fails over tables too:
 
-| Tests | Cause |
-|---|---|
-| 124 | a line that reads a list of nested objects (`m5-m2m-transform-over-a-to-many`) |
-| 98 | a line that reads a nested object, or a filter or a map in a line (`m5-m2m-transform`) |
-| 13 | a projection two steps past a nested object |
-| 2 | a query's filter through a model-to-model object (`m5-m2m-nested-set`) |
-| 2 | a model-to-model object used as a whole value, in a query's filter over a chain |
-| 2 | the test runner: a JSON document is taken for a runtime of one JSON connection, not for a chain of mappings |
-| 1 | the first of a list fetched over a chain (`q-graph-fetch`) |
+| Tests | Lite | Cause |
+|---|---|---|
+| 16 | wrong | a list of values keeps a null where an object has none, or where a firm has no staff |
+| 4 | wrong | `joinStrings` of no values, fetched, is null and not `''` |
+| 2 | wrong | a `~filter` two lists down shares the projection's join, so its rows are fewer; legend-engine does the same over tables |
+| 8 | refused | the size of a list two steps down |
+| 3 | refused | a child's own size, projected |
+| 4 | refused | the first of a list, projected; legend-engine over tables gives every one |
+| 4 | refused | a `sortBy` in a line, projected; legend-engine fails on it over tables |
 
-    before: features in scope 197: right in lite 190; pairs right in lite 1953 of 2004; tests 6793
-    after:  features in scope 214: right in lite 190; pairs right in lite 1953 of 2080; tests 7035
+Five projections' expected rows were wrong and are corrected: `climb/nested-json-findings.md` lists them, with the rest
+of what this step found.
+
+**legend-engine's own model-to-model tests** (`//spec:model_to_model_verdicts`): 10 more answer the same and none is lost.
+19 went from refused to a wrong answer: 12 are a checked fetch without its source record, as 24 were already; 4 read a
+dated class off an object that keeps no dates, which lite takes for none; 3 raise in the database.

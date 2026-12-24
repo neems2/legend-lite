@@ -153,7 +153,10 @@ final class ListEncodings {
     /** {@code valuesIn(json, @T, @[m])}: a list property's values in a JSON document (Pure.Lite.VALUES_IN). */
     static SqlExpr valuesIn(com.legend.compiler.spec.typed.TypedNativeCall n, SqlExpr json) {
         var type = n.info().type();
-        SqlExpr elements = CastPolicy.lower(new com.legend.compiler.spec.typed.TypedCast(n.args().get(0), type,
+        boolean asHeld = com.legend.compiler.element.type.PlatformTypes.isVariant(type);
+        // an array is asked for its elements only where it is one, so a cast says enough
+        SqlExpr elements = asHeld ? new SqlExpr.Cast(json, new SqlType.Array(SqlType.Scalar.JSON), SqlExpr.Reason.USER)
+                : CastPolicy.lower(new com.legend.compiler.spec.typed.TypedCast(n.args().get(0), type,
                 new com.legend.compiler.element.type.ExprType(type,
                         com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_MANY),
                 com.legend.builtin.Pure.AT_VARIANT_CONVERT_TO_MANY.get(0)), json, true);
@@ -162,7 +165,7 @@ final class ListEncodings {
                         new com.legend.compiler.element.type.ExprType(type,
                                 com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE),
                         com.legend.compiler.spec.typed.TypedCast.PURE_CAST), json, false), false));
-        if (!com.legend.compiler.element.type.PlatformTypes.isVariant(type)) {
+        if (!asHeld) {
             elements = Scalars.guarded(n, SqlExpr.Call.of(SqlFn.LESS, size(new SqlExpr.CompactList(elements)),
                     size(elements)), new SqlExpr.RaiseText(com.legend.sql.RaiseKind.CAST_IMPOSSIBLE,
                     List.of(new SqlExpr.StringLit("null"), new SqlExpr.StringLit(type.typeName()))), elements);

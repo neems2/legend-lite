@@ -833,6 +833,11 @@ public final class PureModelContext implements ModelContext {
     }
 
     @Override
+    public java.util.List<String> associationProperties(String classFqn) {
+        return model.associationProperties(classFqn);
+    }
+
+    @Override
     public java.util.Optional<com.legend.model.AssociationDefinition.AssociationEndDefinition>
             findAssociationEnd(String ownerClassFqn, String propName) {
         return model.findAssociationEnd(ownerClassFqn, propName);
