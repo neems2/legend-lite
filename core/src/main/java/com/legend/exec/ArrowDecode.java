@@ -292,11 +292,12 @@ final class ArrowDecode {
             return t.kind() == ArrowField.Kind.INTEGER || t.kind() == ArrowField.Kind.UNSIGNED && t.width() <= 32;
         }
 
-        /** The unit a timestamp's column of no zone is answered in, the column's own (ruling D20); null for any other
-         *  type. */
+        /** The unit a timestamp's column is answered in, the column's own (ruling D20); null for any other type. One of a
+         *  zone is counted from the epoch at UTC whatever zone it names, which is the wall clock its cells are read as
+         *  ({@code JdbcDecode}'s rule of a zoned value). */
         private static Batch.@com.legend.base.Nullable Unit unitOf(ArrowField t) {
             ArrowField.Unit unit = t.unit();
-            if (t.kind() != ArrowField.Kind.TIMESTAMP || t.zone() != null || unit == null) {
+            if (t.kind() != ArrowField.Kind.TIMESTAMP || unit == null) {
                 return null;
             }
             return switch (unit) {

@@ -73,6 +73,33 @@ final class ArrowCarriedLayoutsDuckDbTest {
         }
     }
 
+    /** A timestamp of a zone is held in its column's unit, as one of none is, and read as its wall clock at UTC: the years 1
+     *  and 9999 are in microseconds' range. */
+    @Test
+    void aZonedTimestampKeepsItsColumnsUnit() throws Exception {
+        List<ExecutionPlan.Column> columns = List.of(JdbcDecodeCases.opt("z", "DateTime", "TIMESTAMP"),
+                JdbcDecodeCases.opt("n", "DateTime", "TIMESTAMP"));
+        try (AdbcDatabase db = DuckDbConnector.database(Map.of()); AdbcConnection c = db.connect();
+                AdbcStatement s = c.statement()) {
+            s.sql("SELECT v::TIMESTAMPTZ AS z, (v::TIMESTAMPTZ AT TIME ZONE 'UTC') AS n FROM (VALUES"
+                    + " ('0001-01-01 00:00:00.000001+00'), ('1969-12-31 23:59:59.999999+00'),"
+                    + " ('2024-01-02 10:30:00.123456+02'), (NULL), ('9999-12-31 23:59:59.999999+00')) t(v)");
+            try (AdbcResult r = s.query(); ArrowChunk chunk = r.next()) {
+                assertNotNull(chunk);
+                assertNotNull(r.fields().get(0).zone());
+                assertNull(r.fields().get(1).zone());
+                ArrowDecode.Reader reader = new ArrowDecode.Reader(columns, columns, r.fields(),
+                        DuckDbConnector.INSTANCE.decoding(), DuckDbRoute.INSTANCE);
+                assertEquals(List.of(com.legend.result.Batch.Unit.MICROSECOND, com.legend.result.Batch.Unit.MICROSECOND),
+                        reader.empty().units());
+                List<List<Object>> rows = read(r, chunk, columns);
+                assertEquals(5, rows.size());
+                rows.forEach(row -> assertEquals(row.get(1), row.get(0)));
+                assertEquals("2024-01-02T08:30:00.123456000", String.valueOf(rows.get(2).get(0)));
+            }
+        }
+    }
+
     @Test
     void aNullStructOverAFieldThatIsNotNullIsReadNull() throws Exception {
         List<ExecutionPlan.Column> columns = List.of(
