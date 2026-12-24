@@ -19,6 +19,7 @@ its type. SQLite, which has no time type, refuses the property by name. A Byte i
 on H2.
 
 **What is left.** A BINARY column, which lite types as a Byte too, still fails where its cell is read. The cast was not measured on
-Postgres, MariaDB, Trino or the warehouses.
+Postgres, MariaDB, Trino or the warehouses. Two shapes over text are still refused at compile: a join that ends in a
+view's column, and a `case` with an arm of `sqlNull()`.
 
 **Tests.** `StrictTimeMappingIntegrationTest`.
