@@ -62,6 +62,9 @@ public final class KnowledgeLayer {
     /** The memoized derivation {@code key} over this index: computed on
      * first ask, the same object after. A pure function of the index. */
     public <T> T derived(Class<T> key, java.util.function.Function<ModelBuilder, T> derive) {
+        // SPIKE: a memo over the mappings (and the runtimes): what is found in it may be any of theirs
+        IndexReads.whole("K:Mapping");
+        IndexReads.whole("K:Runtime");
         Object v = derived.get(key);
         if (v == null) {
             v = derive.apply(model);
@@ -146,6 +149,10 @@ public final class KnowledgeLayer {
     private java.util.Set<String> reach(String cls) {
         java.util.Set<String> known = reach.get(cls);
         if (known != null) {
+            if (IndexReads.on) {
+                // the walk kept: every class on it was read
+                known.forEach(IndexReads::element);
+            }
             return known;
         }
         java.util.Set<String> out = new java.util.HashSet<>();

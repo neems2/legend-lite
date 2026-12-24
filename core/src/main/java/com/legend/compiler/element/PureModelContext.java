@@ -63,6 +63,8 @@ public final class PureModelContext implements ModelContext {
     private final Map<com.legend.model.DatabaseDefinition.TableDefinition, TypedTable> tableCache;
     /** {@link #derived}: graph-lifetime facts, shared with overlays. */
     private final Map<Class<?>, Object> derivedCache;
+    /** SPIKE (the delta's fast path): what each typed element kept here read of the index when it was made. */
+    private final Map<String, com.legend.compiler.IndexReads.Frame> keptReads = new HashMap<>();
     /** DRIVER-SUPPLIED execution elements (PHASE_K_EXECUTION.md §4):
      * an overlay VIEW resolves exactly these two fqns to the supplied
      * records; null on ordinary contexts. */
@@ -273,6 +275,19 @@ public final class PureModelContext implements ModelContext {
         Reach memo = derived(Reach.class, c -> new Reach());
         Walked known = memo.of.get(cls);
         if (known != null) {
+            if (com.legend.compiler.IndexReads.on) {
+                // the walk kept: every class on it was read (one that failed to compile has no reads kept: anything)
+                for (String c : known.classes()) {
+                    if (classCache.containsKey(c)) {
+                        com.legend.compiler.IndexReads.replay(keptReads.get("class " + c));
+                    } else {
+                        com.legend.compiler.IndexReads.element(c);
+                    }
+                }
+                if (known.failure() != null) {
+                    com.legend.compiler.IndexReads.whole("*");
+                }
+            }
             return known;
         }
         java.util.Set<String> out = new java.util.HashSet<>();
@@ -304,6 +319,10 @@ public final class PureModelContext implements ModelContext {
         // another derived fact (ConcurrentHashMap forbids the recursion);
         // a rare double derivation of a pure function is harmless. The
         // derivation sees the BASE graph, never an overlay view.
+        if (key != Reach.class) {
+            // SPIKE: a memo this cannot follow (the walk of supers notes its own reads)
+            com.legend.compiler.IndexReads.whole("*");
+        }
         Object hit = derivedCache.get(key);
         if (hit == null) {
             hit = Objects.requireNonNull(derive.apply(this), "derived fact");
@@ -317,13 +336,24 @@ public final class PureModelContext implements ModelContext {
     public Optional<TypedClass> findClass(String fqn) {
         TypedClass cached = classCache.get(fqn);
         if (cached != null) {
+            if (com.legend.compiler.IndexReads.on) {
+                com.legend.compiler.IndexReads.replay(keptReads.get("class " + fqn));
+            }
             return Optional.of(cached);
         }
-        return classifier.classDef(fqn).map(def -> {
-            TypedClass typed = classes.compile(def);
-            classCache.put(fqn, typed);
-            return typed;
-        });
+        com.legend.compiler.IndexReads.Frame reads = com.legend.compiler.IndexReads.push();
+        try {
+            return classifier.classDef(fqn).map(def -> {
+                TypedClass typed = classes.compile(def);
+                classCache.put(fqn, typed);
+                if (reads != null) {
+                    keptReads.put("class " + fqn, reads);
+                }
+                return typed;
+            });
+        } finally {
+            com.legend.compiler.IndexReads.pop(reads);
+        }
     }
 
     @Override
@@ -412,6 +442,8 @@ public final class PureModelContext implements ModelContext {
     public Optional<TypedEnum> findEnum(String fqn) {
         TypedEnum cached = enumCache.get(fqn);
         if (cached != null) {
+            // its values are its element's own (or the catalog's)
+            com.legend.compiler.IndexReads.element(fqn);
             return Optional.of(cached);
         }
         // A typed enum is its name + values — zero compilation logic, so no
@@ -445,11 +477,22 @@ public final class PureModelContext implements ModelContext {
     public List<TypedFunction> findFunction(String fqn) {
         List<TypedFunction> cached = functionCache.get(fqn);
         if (cached != null) {
+            if (com.legend.compiler.IndexReads.on) {
+                com.legend.compiler.IndexReads.replay(keptReads.get("function " + fqn));
+            }
             return cached;
         }
-        List<TypedFunction> result = functions.compileAll(fqn);
-        functionCache.put(fqn, result);
-        return result;
+        com.legend.compiler.IndexReads.Frame reads = com.legend.compiler.IndexReads.push();
+        try {
+            List<TypedFunction> result = functions.compileAll(fqn);
+            functionCache.put(fqn, result);
+            if (reads != null) {
+                keptReads.put("function " + fqn, reads);
+            }
+            return result;
+        } finally {
+            com.legend.compiler.IndexReads.pop(reads);
+        }
     }
 
     @Override

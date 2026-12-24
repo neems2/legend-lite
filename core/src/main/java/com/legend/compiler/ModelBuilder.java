@@ -344,6 +344,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
 
     /** Every element's path, in registration order, the boot layer's among them where it joined this index. */
     public Stream<String> elementPaths() {
+        IndexReads.whole("*");
         return elementOrder.stream().map(symbols::nameOf);
     }
 
@@ -570,6 +571,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     /** Element FQNs registered more than once (see field doc; the refusal's kind,
      * {@code CompileKind.DUPLICATE_ELEMENT}, is ModelIntegrity's: J10, 2026-11-17). */
     public java.util.Set<String> duplicateElements() {
+        IndexReads.whole("*");
         return java.util.Collections.unmodifiableSet(duplicateElements);
     }
 
@@ -641,6 +643,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     /** The type variables a declared primitive extension declares; empty when {@code fqn} declares none or is not
      *  a declared primitive extension. */
     public List<com.legend.protocol.ParameterDefinition> primitiveTypeVariables(String fqn) {
+        IndexReads.element(fqn);
         return primitiveTypeVariables.getOrDefault(fqn, List.of());
     }
 
@@ -658,13 +661,16 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      * simple {@code @ExtendedInteger} under a wildcard import never
      * qualified, so findPrimitiveExtension never matched). */
     public java.util.Set<String> primitiveExtensionFqns() {
+        IndexReads.whole("*");
         return primitiveExtensions.keySet();
     }
 
     public java.util.Optional<com.legend.compiler.element.type.Type.Primitive> findPrimitiveExtension(String name) {
+        IndexReads.element(name);
         String cur = name;
         for (int hops = 0; hops < 16; hops++) {
             String base = primitiveExtensions.get(cur);
+            IndexReads.element(cur);
             if (base == null) {
                 return java.util.Optional.empty();
             }
@@ -871,6 +877,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     /** {@link #functionsSoFar()} as of the moment {@code met} ({@link #functionsMet}): the functions met before it,
      *  expanding nothing. */
     public List<Function> functionsMetBefore(int met) {
+        IndexReads.whole("*");
         List<Function> out = new ArrayList<>();
         functionsSoFar().forEach(f -> {
             if (metBefore(f, met)) {
@@ -883,12 +890,14 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     /** The functions whose engine signature id is exactly {@code qualifiedId}, met before the moment {@code met}, in
      *  the order met; expanding nothing. */
     public List<Function> functionsWithId(String qualifiedId, int met) {
+        noteFunctions(functionsById.get(qualifiedId));
         return metBefore(functionsById.get(qualifiedId), met);
     }
 
     /** The overloads at {@code fqn} met before the moment {@code met}, in the order met; expanding nothing. */
     public List<Function> functionsAt(String fqn, int met) {
         int id = symbols.resolveId(fqn);
+        IndexReads.function(fqn, this);
         return metBefore(id == SymbolTable.UNRESOLVED ? null : idGet(functions, id), met);
     }
 
@@ -986,6 +995,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      * never a scan of every class (UnionSynthesis's inheritance members
      * scanned the whole universe per class per call). */
     public List<String> directSubclasses(String fqn) {
+        IndexReads.whole("K:Class");
         Map<String, List<String>> index = directSubclasses;
         if (index == null) {
             index = new HashMap<>();
@@ -1011,6 +1021,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
 
     /** O(1). Returns {@link ClassDefinition} for {@code fqn}, if any. */
     public Optional<ClassDefinition> findClass(@com.legend.base.Nullable String fqn) {
+        IndexReads.element(fqn);
         if (fqn == null) {
             return Optional.empty();
         }
@@ -1024,6 +1035,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
 
     /** O(1). Returns {@link AssociationDefinition} for {@code fqn}, if any. */
     public Optional<AssociationDefinition> findAssociation(String fqn) {
+        IndexReads.element(fqn);
         return Optional.ofNullable(idGet(associations, symbols.resolveId(fqn)));
     }
 
@@ -1042,6 +1054,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      */
     public Optional<TypeExpression> findAssociationProperty(String ownerClassFqn,
                                                             String propName) {
+        IndexReads.whole("K:Association");
         return findAssociationEnd(ownerClassFqn, propName)
                 .map(AssociationDefinition.AssociationEndDefinition::targetClass);
     }
@@ -1061,6 +1074,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      */
     public Optional<AssociationDefinition> findAssociationOf(String ownerClassFqn,
                                                              String propName) {
+        IndexReads.whole("K:Association");
         // INHERITANCE (real pure): an association end injects onto the
         // named class AND its subclasses (extends-family: AE's 'e' end on
         // A serves B extends A). Nearest class wins; ambiguity stays loud
@@ -1120,6 +1134,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      * which refuses the ambiguity). */
     public Optional<AssociationDefinition.AssociationEndDefinition> findAssociationEnd(
             String ownerClassFqn, String propName) {
+        IndexReads.whole("K:Association");
         List<InjectedEnd> ends = injectedEnds(ownerClassFqn, propName);
         return ends.isEmpty() ? Optional.empty() : Optional.of(ends.get(ends.size() - 1).end());
     }
@@ -1151,16 +1166,19 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
 
     /** O(1). Returns {@link EnumDefinition} for {@code fqn}, if any. */
     public Optional<EnumDefinition> findEnum(String fqn) {
+        IndexReads.element(fqn);
         return Optional.ofNullable(idGet(enums, symbols.resolveId(fqn)));
     }
 
     /** O(1). Returns {@link ProfileDefinition} for {@code fqn}, if any. */
     public Optional<ProfileDefinition> findProfile(String fqn) {
+        IndexReads.element(fqn);
         return Optional.ofNullable(idGet(profiles, symbols.resolveId(fqn)));
     }
 
     /** O(1). Returns the {@code Measure} element at {@code fqn}, if any. */
     public Optional<com.legend.model.MeasureDefinition> findMeasure(String fqn) {
+        IndexReads.element(fqn);
         return Optional.ofNullable(idGet(measures, symbols.resolveId(fqn)));
     }
 
@@ -1168,6 +1186,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     /** O(1). Returns {@link DatabaseDefinition} for {@code fqn}, if any. */
     @Override
     public Optional<DatabaseDefinition> findDatabase(@com.legend.base.Nullable String fqn) {
+        IndexReads.element(fqn);
         if (fqn == null) {
             return Optional.empty();
         }
@@ -1189,6 +1208,11 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      */
     public Optional<MappingDefinition> findMapping(String fqn) {
         expandIfWaiting(fqn);
+        if (expandsOnDemand(fqn)) {
+            IndexReads.replay(expansionReads.get(fqn));
+        } else {
+            IndexReads.element(fqn);
+        }
         return Optional.ofNullable(idGet(mappings, symbols.resolveId(fqn)));
     }
 
@@ -1213,6 +1237,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
 
     /** Every legacy mapping's expansion, run or waiting, in element order. */
     public java.util.Collection<com.legend.model.MappingExpansion> records() {
+        IndexReads.whole("K:Mapping");
         return Collections.unmodifiableCollection(records.values());
     }
 
@@ -1248,16 +1273,19 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
 
     /** The mappings expanded in this index so far, in the order they were. */
     public Set<String> expandedMappings() {
+        IndexReads.whole("*");
         return Collections.unmodifiableSet(expandedMappings);
     }
 
     /** The mappings still waiting for their expansion, in element order. */
     public Set<String> waitingMappings() {
+        IndexReads.whole("*");
         return Collections.unmodifiableSet(waiting.keySet());
     }
 
     /** The expansions still waiting, in element order: the records phase F checks while they wait. */
     public java.util.Collection<com.legend.model.MappingExpansion> waitingExpansions() {
+        IndexReads.whole("*");
         return Collections.unmodifiableCollection(waiting.values());
     }
 
@@ -1277,6 +1305,14 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
         }
         com.legend.model.MappingExpansion.Expanded e;
         boolean written = false;
+        IndexReads.Frame reads = IndexReads.push();
+        if (reads != null) {
+            // what phase E worked out for every mapping before any is expanded is read here unseen: any mapping's or
+            // database's text may be in it
+            reads.names.add(mappingFqn);
+            reads.whole.addAll(PREPASS_KINDS);
+            expansionReads.put(mappingFqn, reads);
+        }
         try {
             e = x.expand();
             written = true;
@@ -1287,6 +1323,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
             expandedMappings.add(mappingFqn);
             throw failure;
         } finally {
+            IndexReads.pop(reads);
             if (!written && !failedExpansions.containsKey(mappingFqn)) {
                 // a bug: the mapping waits again, so its next use raises the bug again rather than finding no mapping
                 waiting.put(mappingFqn, x);
@@ -1304,6 +1341,24 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
 
     /** The mapping whose expansion lifts {@code functionName} ({@code <mapping>$<hat>$...}: the reserved sigil
      *  after the mapping's path) expanded first, when it waits. */
+    /** SPIKE (the delta's fast path): the kinds of element phase E's work for every mapping may hold. */
+    public static final java.util.Set<String> PREPASS_KINDS = new java.util.HashSet<>(
+            java.util.Arrays.asList(System.getProperty("delta.prepass", "K:Mapping,K:Database,K:Association").split(",")));
+    private final Map<String, IndexReads.Frame> expansionReads = new HashMap<>();
+
+    /** SPIKE: what {@code mappingFqn}'s expansion read, or null where none was noted. */
+    IndexReads.Frame expansionReads(String mappingFqn) {
+        return expansionReads.get(mappingFqn);
+    }
+
+    private void noteFunctions(@com.legend.base.Nullable List<Function> hit) {
+        if (hit != null && IndexReads.on) {
+            for (Function f : hit) {
+                IndexReads.function(f.qualifiedName(), this);
+            }
+        }
+    }
+
     private void expandOwnerOf(String functionName) {
         if (waiting.isEmpty()) {
             return;
@@ -1323,6 +1378,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      * {@code ParsedModel}); {@code MappingNormalizer} is the sole consumer.
      */
     public Optional<LegacyMappingDefinition> findLegacyMapping(String fqn) {
+        IndexReads.element(fqn);
         return Optional.ofNullable(idGet(legacyMappings, symbols.resolveId(fqn)));
     }
 
@@ -1339,22 +1395,26 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
 
     /** O(1). Returns {@link ServiceDefinition} for {@code fqn}, if any. */
     public Optional<ServiceDefinition> findService(String fqn) {
+        IndexReads.element(fqn);
         return Optional.ofNullable(idGet(services, symbols.resolveId(fqn)));
     }
 
     /** O(1). Returns the {@code ###Data} element for {@code fqn}, if any. */
     public Optional<com.legend.model.DataDefinition> findData(String fqn) {
+        IndexReads.element(fqn);
         return Optional.ofNullable(idGet(dataElements, symbols.resolveId(fqn)));
     }
 
     /** O(1). Returns the {@code ###DataSpace} element for {@code fqn}, if any (the graph a Cypher island's
      *  {@code USE} names, docs/CYPHER_STUDY_2026_10_15.md §12.45). */
     public Optional<com.legend.model.DataSpaceDefinition> findDataSpace(String fqn) {
+        IndexReads.element(fqn);
         return Optional.ofNullable(idGet(dataSpaces, symbols.resolveId(fqn)));
     }
 
     /** O(1). Returns {@link RuntimeDefinition} for {@code fqn}, if any. */
     public Optional<RuntimeDefinition> findRuntime(@com.legend.base.Nullable String fqn) {
+        IndexReads.element(fqn);
         if (fqn == null) {
             return Optional.empty();
         }
@@ -1363,27 +1423,32 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
 
     /** O(1). Returns {@link ConnectionDefinition} for {@code fqn}, if any. */
     public Optional<ConnectionDefinition> findConnection(String fqn) {
+        IndexReads.element(fqn);
         return Optional.ofNullable(idGet(connections, symbols.resolveId(fqn)));
     }
 
 
     /** The Json or Xml model connection {@code fqn} names, if any. */
     public Optional<com.legend.model.ModelConnectionDefinition> findModelConnection(String fqn) {
+        IndexReads.element(fqn);
         return Optional.ofNullable(modelConnections.get(fqn));
     }
 
     /** The named Json and Xml model connections, in registration order. */
     public java.util.Collection<com.legend.model.ModelConnectionDefinition> modelConnections() {
+        IndexReads.whole("*");
         return Collections.unmodifiableCollection(modelConnections.values());
     }
 
     /** The named model chain connections, in registration order. */
     public java.util.Collection<com.legend.model.ModelChainConnectionDefinition> modelChainConnections() {
+        IndexReads.whole("*");
         return Collections.unmodifiableCollection(modelChainConnections.values());
     }
 
     /** The relational mappers, in registration order. */
     public java.util.Collection<com.legend.model.RelationalMapperDefinition> relationalMappers() {
+        IndexReads.whole("*");
         return Collections.unmodifiableCollection(relationalMappers.values());
     }
 
@@ -1394,16 +1459,19 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
 
     /** The execution environments, in registration order. */
     public java.util.Collection<com.legend.model.ExecutionEnvironmentDefinition> executionEnvironments() {
+        IndexReads.whole("*");
         return Collections.unmodifiableCollection(executionEnvironments.values());
     }
 
     /** The persistences, in registration order. */
     public java.util.Collection<com.legend.model.PersistenceDefinition> persistences() {
+        IndexReads.whole("*");
         return Collections.unmodifiableCollection(persistences.values());
     }
 
     /** The persistence contexts, in registration order. */
     public java.util.Collection<com.legend.model.PersistenceContextDefinition> persistenceContexts() {
+        IndexReads.whole("*");
         return Collections.unmodifiableCollection(persistenceContexts.values());
     }
 
@@ -1420,6 +1488,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     /** The classes binding {@code fqn}'s model unit holds (legend-engine's meta::pure::model::unit::resolve): each
      *  class it includes, and every class of each package it includes (sub-packages too), but those it excludes. */
     public java.util.Set<String> bindingClasses(String fqn) {
+        IndexReads.element(fqn);
         String[] unit = bindingUnits.get(fqn);
         java.util.Set<String> out = new java.util.LinkedHashSet<>();
         if (unit == null) {
@@ -1467,6 +1536,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     }
 
     public java.util.Optional<com.legend.model.ModelChainConnectionDefinition> findModelChainConnection(String fqn) {
+        IndexReads.element(fqn);
         return java.util.Optional.ofNullable(modelChainConnections.get(fqn));
     }
 
@@ -1476,6 +1546,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      */
     public List<Function> findFunction(String fqn) {
         expandOwnerOf(fqn);
+        IndexReads.function(fqn, this);
         List<Function> hit = idGet(functions, symbols.resolveId(fqn));
         return hit == null ? List.of() : Collections.unmodifiableList(hit);
     }
@@ -1486,6 +1557,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     public List<Function> findFunctionById(String qualifiedId) {
         expandOwnerOf(qualifiedId);
         List<Function> hit = functionsById.get(qualifiedId);
+        noteFunctions(hit);
         return hit == null ? List.of() : Collections.unmodifiableList(hit);
     }
 
@@ -1507,6 +1579,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      */
     public Optional<FilterDefinition> findFilter(@com.legend.base.Nullable String dbFqn,
             String filterName) {
+        IndexReads.whole("K:Database");
         return findFilter(dbFqn, filterName, null);
     }
 
@@ -1546,6 +1619,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      */
     public Optional<JoinDefinition> findJoin(@com.legend.base.Nullable String dbFqn,
             String joinName) {
+        IndexReads.whole("K:Database");
         return findJoin(dbFqn, joinName, null);
     }
 
@@ -1594,6 +1668,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      */
     @Override
     public Optional<ViewDefinition> findView(String dbFqn, String viewName) {
+        IndexReads.whole("K:Database");
         return indexedView(dbFqn, viewName, null).map(IndexedView::definition);
     }
 
@@ -1604,6 +1679,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     @Override
     public Optional<DatabaseDefinition.TableDefinition> findTableDefinition(String dbFqn,
             String name) {
+        IndexReads.whole("K:Database");
         return findTableDefinition(dbFqn, name, null);
     }
 
@@ -1659,6 +1735,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      *  includes not consulted), by {@link TableIndex}'s spelling rules. */
     @Override
     public Optional<DatabaseDefinition.TableDefinition> findOwnTableDefinition(String dbFqn, String name) {
+        IndexReads.whole("K:Database");
         TableIndex tables = tablesByDb.get(symbols.resolveId(dbFqn));
         return tables == null ? Optional.empty() : Optional.ofNullable(tables.find(name));
     }
@@ -1667,6 +1744,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      *  none) is the bare spelling, any other schema the dotted one. */
     public Optional<ViewDefinition> findView(String dbFqn, @com.legend.base.Nullable String schema,
             String viewName) {
+        IndexReads.whole("K:Database");
         return findView(dbFqn, schema == null || "default".equals(schema)
                 ? viewName : schema + "." + viewName);
     }
@@ -1678,6 +1756,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     /** The views {@code dbFqn} itself declares (no include closure), in
      *  declaration order: top-level views, then each schema's. */
     public List<IndexedView> viewsOf(String dbFqn) {
+        IndexReads.whole("K:Database");
         int id = symbols.resolveId(dbFqn);
         return id == SymbolTable.UNRESOLVED ? List.of()
                 : viewsInOrder.getOrDefault(id, List.of());
@@ -1693,6 +1772,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      * column whose chain does not start at the root).
      */
     public String viewMainTable(String dbFqn, ViewDefinition view) {
+        IndexReads.whole("K:Database");
         return com.legend.compiler.element.ViewRecord.mainTable(this, dbFqn, view);
     }
 
@@ -1709,6 +1789,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     /** The view reached as {@code viewName} from {@code dbFqn} (include
      *  closure, like {@link #findTable}), whatever spelling reached it. */
     public Optional<ViewLift> viewLift(String dbFqn, String viewName) {
+        IndexReads.whole("K:Database");
         return indexedView(dbFqn, viewName, null).map(IndexedView::lift);
     }
 
@@ -1777,16 +1858,19 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
 
     /** All {@link ClassDefinition}s in ingest order. Sparse slots filtered out. */
     public Stream<ClassDefinition> classes() {
+        IndexReads.whole("K:Class");
         return inOrder(classes);
     }
 
     /** All {@link AssociationDefinition}s in ingest order. */
     public Stream<AssociationDefinition> associations() {
+        IndexReads.whole("K:Association");
         return inOrder(associations);
     }
 
     /** All function overloads (user + Phase-E lifted) in ingest order: every waiting mapping expanded first. */
     public Stream<Function> functions() {
+        IndexReads.whole("*");
         expandAll();
         return functionsSoFar();
     }
@@ -1795,26 +1879,31 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      *  functions are not among them (the element names, the declaration table, phase F's integrity check -- none of
      *  which reads a mapping's functions). */
     public Stream<Function> functionsSoFar() {
+        IndexReads.whole("*");
         return inOrder(functions).flatMap(List::stream);
     }
 
     /** All {@link DatabaseDefinition}s in ingest order. */
     public Stream<DatabaseDefinition> databases() {
+        IndexReads.whole("K:Database");
         return inOrder(databases);
     }
 
     /** All {@code ###DataProduct} data products in ingest order. */
     public Stream<com.legend.model.DataProductDefinition> dataProducts() {
+        IndexReads.whole("*");
         return inOrder(dataProducts);
     }
 
     /** All {@code ###Data} elements in ingest order. */
     public Stream<com.legend.model.DataDefinition> dataElements() {
+        IndexReads.whole("*");
         return inOrder(dataElements);
     }
 
     /** All canonical {@link MappingDefinition}s in ingest order (Phase F): every waiting mapping expanded first. */
     public Stream<MappingDefinition> mappings() {
+        IndexReads.whole("*");
         expandAll();
         return mappingsSoFar();
     }
@@ -1822,17 +1911,20 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     /** The compiled mappings indexed so far, expanding nothing (phase F's integrity check: a waiting mapping's record
      *  was checked in phase E). */
     public Stream<MappingDefinition> mappingsSoFar() {
+        IndexReads.whole("*");
         return inOrder(mappings);
     }
 
     /** All legacy {@link LegacyMappingDefinition}s in ingest order (resolution time). */
     public Stream<LegacyMappingDefinition> legacyMappings() {
+        IndexReads.whole("K:Mapping");
         return inOrder(legacyMappings);
     }
 
     /** Every legacy mapping's set whose effective id is {@code setId}, with its mapping: the mappings in ingest order,
      *  each one's sets in its own order. A lookup ({@link #legacySetsById}), not a scan. */
     public List<LegacySet> legacySetsWithId(String setId) {
+        IndexReads.whole("K:Mapping");
         Map<String, List<LegacySet>> idx = legacySetsById;
         if (idx == null) {
             Map<String, List<LegacySet>> built = new HashMap<>();
@@ -1850,62 +1942,74 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
 
     /** All {@link EnumDefinition}s in ingest order. */
     public Stream<EnumDefinition> enums() {
+        IndexReads.whole("K:Enum");
         return inOrder(enums);
     }
 
     /** All Measure elements in ingest order. */
     public Stream<com.legend.model.MeasureDefinition> measures() {
+        IndexReads.whole("*");
         return inOrder(measures);
     }
 
     /** All {@link RuntimeDefinition}s in ingest order. */
     public Stream<RuntimeDefinition> runtimes() {
+        IndexReads.whole("*");
         return inOrder(runtimes);
     }
 
     /** All {@link ServiceDefinition}s in ingest order (the integrity pass's references). */
     public Stream<ServiceDefinition> services() {
+        IndexReads.whole("*");
         return inOrder(services);
     }
 
     /** O(1). Returns the {@code ###Lakehouse} ingest for {@code fqn}, if any (its database is
      *  {@link #findDatabase}'s, under the same name). */
     public Optional<com.legend.model.IngestDefinition> findIngest(String fqn) {
+        IndexReads.element(fqn);
         return Optional.ofNullable(idGet(ingests, symbols.resolveId(fqn)));
     }
 
     /** All ingests in ingest order. */
     public Stream<com.legend.model.IngestDefinition> ingests() {
+        IndexReads.whole("*");
         return inOrder(ingests);
     }
 
     /** O(1). Returns the {@code ###Lakehouse} deployment for {@code fqn}, if any. */
     public Optional<com.legend.model.DeploymentDefinition> findDeployment(String fqn) {
+        IndexReads.element(fqn);
         return Optional.ofNullable(idGet(deployments, symbols.resolveId(fqn)));
     }
 
     /** O(1). Returns the {@code ###DataProduct} data product for {@code fqn}, if any. */
     public Optional<com.legend.model.DataProductDefinition> findDataProduct(String fqn) {
+        IndexReads.element(fqn);
         return Optional.ofNullable(idGet(dataProducts, symbols.resolveId(fqn)));
     }
 
     /** All deployments in ingest order. */
     public Stream<com.legend.model.DeploymentDefinition> deployments() {
+        IndexReads.whole("*");
         return inOrder(deployments);
     }
 
     /** Each ingest whose database could not be made, and why. */
     public java.util.Map<String, String> ingestErrors() {
+        IndexReads.whole("*");
         return java.util.Collections.unmodifiableMap(ingestErrors);
     }
 
     /** All data spaces in ingest order (the integrity pass's references). */
     public Stream<com.legend.model.DataSpaceDefinition> dataSpaces() {
+        IndexReads.whole("*");
         return inOrder(dataSpaces);
     }
 
     /** All registered relational connections in ingest order, a runtime's hoisted inline ones among them. */
     public Stream<ConnectionDefinition> connections() {
+        IndexReads.whole("*");
         return inOrder(connections);
     }
 

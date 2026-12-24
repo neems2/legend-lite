@@ -754,11 +754,12 @@ public final class SpecCompiler {
                 com.legend.compiler.delta.Reads.Frame frame = null;
                 if (reads != null) {
                     unit = (mappingFunction != null ? "written " : "") + tf.id().qualified();
-                    own = com.legend.compiler.delta.Reads.TRUST ? 1 : reads.fingerprint(tf);
-                    if (reads.stands(unit, own) != null) {
+                    long[] ownOut = new long[1];
+                    if (reads.stands(unit, () -> reads.fingerprint(tf), ownOut) != null) {
                         typedAny = true;
                         continue;
                     }
+                    own = ownOut[0];
                     typer.forget();
                     frame = reads.push();
                 }
@@ -810,7 +811,13 @@ public final class SpecCompiler {
                     if (frame != null) {
                         reads.pop(frame);
                         if (clean) {
-                            reads.keep(unit, own, frame, Boolean.TRUE);
+                            // the unit itself: its function's element, or what lifted the function
+                            com.legend.compiler.IndexReads.Frame ownFrom = com.legend.compiler.IndexReads.push();
+                            if (ownFrom != null) {
+                                com.legend.compiler.IndexReads.function(tf.qualifiedName(), ctx.index().orElseThrow());
+                                com.legend.compiler.IndexReads.pop(ownFrom);
+                            }
+                            reads.keep(unit, own, frame, Boolean.TRUE, ownFrom);
                         }
                     }
                 }

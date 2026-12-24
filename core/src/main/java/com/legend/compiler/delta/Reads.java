@@ -32,6 +32,8 @@ public final class Reads {
         boolean answered;
         long fp;
         boolean unusable;
+        /** The elements this answer was made from, noted at the index (the fast path). */
+        com.legend.compiler.IndexReads.Frame from;
 
         Token(String key, String question, java.util.function.Function<ModelContext, Object> again) {
             this.key = key;
@@ -62,12 +64,24 @@ public final class Reads {
     }
 
     /** A unit's result kept between checks: clean, with what it read. */
-    public record Kept(long own, Token[] tokens, Object result) {
+    public record Kept(long own, Token[] tokens, Object result, java.util.Set<String> names,
+            java.util.Set<String> whole) {
+    }
+
+    /** What an edit changed, by the text of each element (the fast path's measure of sameness). */
+    public static final class Edit {
+        /** Whether the elements are the same ones in the same order: no name appeared, went or moved. */
+        public boolean sameNames;
+        public final java.util.Set<String> changedNames = new java.util.HashSet<>();
+        public final java.util.Set<String> changedKinds = new java.util.HashSet<>();
     }
 
     /** What is held between two checks. */
     public static final class State {
         public final Map<String, Kept> units = new HashMap<>();
+        /** Each element's key, name, kind and the hash of its text and imports, in the text's order. */
+        public java.util.List<String[]> elements = List.of();
+        public long[] elementHashes = new long[0];
         public long global;
         public int tokens;
     }
@@ -97,6 +111,19 @@ public final class Reads {
     public final Map<String, Integer> poisons = new java.util.TreeMap<>();
     public final Map<String, Integer> staleBy = new java.util.TreeMap<>();
     public boolean explain;
+    public int unitsFast;
+    public int crossChecked;
+    public final List<String> crossViolations = new ArrayList<>();
+    public final Map<String, Integer> slowBecause = new java.util.TreeMap<>();
+    /** -Ddelta.fast=false: no fast path. -Ddelta.cross=true: each unit the fast path lets stand is asked the slow
+     *  way too, and a disagreement is a violation. */
+    public static final boolean FAST = !"false".equals(System.getProperty("delta.fast"));
+    public static final boolean CROSS = Boolean.getBoolean("delta.cross");
+    private Edit edit;
+
+    public void edit(Edit edit) {
+        this.edit = edit;
+    }
     /** By question: how many were asked again, and the nanoseconds it took (asking and fingerprinting). */
     public final Map<String, long[]> askedAgain = new java.util.TreeMap<>();
     public final Map<String, Long> sections = new java.util.LinkedHashMap<>();
@@ -247,6 +274,7 @@ public final class Reads {
         frame.tokens.add(t);
         Object answer;
         depth++;
+        com.legend.compiler.IndexReads.Frame from = com.legend.compiler.IndexReads.push();
         try {
             answer = call(method, args);
         } catch (Throwable raised) {
@@ -255,6 +283,14 @@ public final class Reads {
             throw raised;
         } finally {
             depth--;
+            com.legend.compiler.IndexReads.pop(from);
+            if (from != null) {
+                if (t.from == null) {
+                    t.from = from;
+                } else {
+                    t.from.add(from);
+                }
+            }
         }
         if (answer instanceof java.util.stream.Stream<?> s) {
             List<?> all = s.toList();
@@ -288,6 +324,24 @@ public final class Reads {
             }
             frame.tokens.add(t);
             note(t, answer);
+            if (t.from == null && com.legend.compiler.IndexReads.on) {
+                // a table keeps its rows: the answer is of the declarations at this id or name, whoever asked first
+                com.legend.compiler.IndexReads.Frame from = com.legend.compiler.IndexReads.push();
+                try {
+                    com.legend.compiler.ModelBuilder index = target.index().orElseThrow();
+                    if (about instanceof com.legend.model.FunctionId id) {
+                        com.legend.model.Function declared = target.declarations().get(id);
+                        if (declared != null) {
+                            com.legend.compiler.IndexReads.function(declared.qualifiedName(), index);
+                        }
+                    } else {
+                        com.legend.compiler.IndexReads.function((String) about, index);
+                    }
+                } finally {
+                    com.legend.compiler.IndexReads.pop(from);
+                }
+                t.from = from;
+            }
         }
 
         @Override
@@ -326,8 +380,37 @@ public final class Reads {
     }
 
     /** The result kept for unit {@code key} when it stands for the new model, else null: the unit is checked. */
-    public Object stands(String key, long own) {
+    public Object stands(String key, java.util.function.LongSupplier ownOf, long[] ownOut) {
         unitsSeen++;
+        Kept fastKept = allStale || TRUST || !FAST || edit == null ? null : before.units.get(key);
+        if (fastKept != null && fastKept.names != null) {
+            String slow = slowReason(fastKept);
+            if (slow == null) {
+                unitsFast++;
+                if (CROSS) {
+                    crossChecked++;
+                    long own = ownOf.getAsLong();
+                    String stale = own != fastKept.own ? "the unit itself" : null;
+                    for (int i = 0; stale == null && i < fastKept.tokens.length; i++) {
+                        if (!same(fastKept.tokens[i])) {
+                            stale = fastKept.tokens[i].key;
+                        }
+                    }
+                    if (stale != null) {
+                        crossViolations.add(key + " <- " + stale);
+                        ownOut[0] = own;
+                        staleBy.merge("cross-check", 1, Integer::sum);
+                        return null;
+                    }
+                }
+                unitsReused++;
+                after.units.put(key, fastKept);
+                return fastKept.result;
+            }
+            slowBecause.merge(slow, 1, Integer::sum);
+        }
+        long own = TRUST ? 1 : ownOf.getAsLong();
+        ownOut[0] = own;
         Kept kept = allStale ? null : before.units.get(key);
         if (kept == null) {
             stale(before == null ? "first check" : allStale ? "a global fact" : "no result kept");
@@ -357,6 +440,30 @@ public final class Reads {
         unitsReused++;
         after.units.put(key, kept);
         return kept.result;
+    }
+
+    /** Why {@code kept} cannot stand by the elements' texts alone, or null when it can. */
+    private String slowReason(Kept kept) {
+        if (!edit.sameNames) {
+            return "a name appeared, went or moved";
+        }
+        if (edit.changedNames.isEmpty()) {
+            return null;
+        }
+        if (kept.whole.contains("*")) {
+            return "read something unattributed";
+        }
+        for (String kind : edit.changedKinds) {
+            if (kept.whole.contains(kind)) {
+                return "read every " + kind.substring(2);
+            }
+        }
+        for (String name : edit.changedNames) {
+            if (kept.names.contains(name)) {
+                return "read a changed element";
+            }
+        }
+        return null;
     }
 
     private void stale(String why) {
@@ -390,14 +497,28 @@ public final class Reads {
 
     /** Keep unit {@code key}'s clean result with what {@code f} read; a unit that read what this cannot follow is
      *  not kept. */
-    public void keep(String key, long own, Frame f, Object result) {
+    public void keep(String key, long own, Frame f, Object result, com.legend.compiler.IndexReads.Frame ownFrom) {
         unitsChecked++;
         if (f.poisoned || own == Fp.OPAQUE) {
             unitsNotKept++;
             poisons.merge(f.poisoned ? String.valueOf(f.poison) : "the unit itself is opaque", 1, Integer::sum);
             return;
         }
-        after.units.put(key, new Kept(own, f.tokens.toArray(new Token[0]), result));
+        java.util.Set<String> names = null;
+        java.util.Set<String> whole = null;
+        if (ownFrom != null) {
+            names = new java.util.HashSet<>(ownFrom.names);
+            whole = new java.util.HashSet<>(ownFrom.whole);
+            for (Token t : f.tokens) {
+                if (t.from == null) {
+                    whole.add("*");
+                } else {
+                    names.addAll(t.from.names);
+                    whole.addAll(t.from.whole);
+                }
+            }
+        }
+        after.units.put(key, new Kept(own, f.tokens.toArray(new Token[0]), result, names, whole));
     }
 
     /** The check is over: every answer noted in it is fingerprinted and let go. */

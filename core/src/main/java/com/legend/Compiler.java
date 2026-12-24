@@ -1213,24 +1213,87 @@ public final class Compiler {
             com.legend.compiler.spec.edition.Edition edition, DeltaCheck held) {
         long t0 = System.nanoTime();
         ModelContext ctx;
+        com.legend.model.ParsedModel parsed;
+        com.legend.compiler.IndexReads.on = com.legend.compiler.delta.Reads.FAST;
         try {
-            ctx = compileModel(model, com.legend.parser.GrammarLevel.LEGEND_LITE);
-        } catch (com.legend.error.LegendCompileException | com.legend.error.NotImplementedException e) {
-            held.buildNanos = System.nanoTime() - t0;
-            held.checkNanos = 0;
-            return java.util.List.of(e);
+            try {
+                parsed = ModelFromText.parse(model, com.legend.parser.GrammarLevel.LEGEND_LITE);
+                ctx = buildPositioned(parsed);
+            } catch (com.legend.error.LegendCompileException | com.legend.error.NotImplementedException e) {
+                held.buildNanos = System.nanoTime() - t0;
+                held.checkNanos = 0;
+                return java.util.List.of(e);
+            }
+            long t1 = System.nanoTime();
+            com.legend.compiler.delta.Reads reads = new com.legend.compiler.delta.Reads(ctx, held.state);
+            // what the edit changed, by each element's text (the fast path): the hash of its text up to the next
+            // element and of its imports
+            java.util.List<String[]> elements = new java.util.ArrayList<>();
+            java.util.List<com.legend.model.PackageableElement> inOrder = new java.util.ArrayList<>(parsed.elements());
+            boolean placed = true;
+            for (com.legend.model.PackageableElement el : inOrder) {
+                placed &= parsed.elementOffsets().get(com.legend.model.ParsedModel.keyOf(el)) != null;
+            }
+            long[] hashes = new long[inOrder.size()];
+            if (placed) {
+                inOrder.sort(java.util.Comparator.<com.legend.model.PackageableElement>comparingInt(
+                        el -> parsed.elementOffsets().get(com.legend.model.ParsedModel.keyOf(el))));
+                for (int i = 0; i < inOrder.size(); i++) {
+                    com.legend.model.PackageableElement el = inOrder.get(i);
+                    String key = com.legend.model.ParsedModel.keyOf(el);
+                    int from = parsed.elementOffsets().get(key);
+                    int to = i + 1 < inOrder.size()
+                            ? parsed.elementOffsets().get(com.legend.model.ParsedModel.keyOf(inOrder.get(i + 1)))
+                            : model.length();
+                    long h = 1125899906842597L;
+                    for (int c = from; c < to; c++) {
+                        h = 31 * h + model.charAt(c);
+                    }
+                    h = 31 * h + String.valueOf(parsed.elementImports().get(key)).hashCode();
+                    hashes[i] = h;
+                    elements.add(new String[] {key, el.qualifiedName(), "K:" + kindOf(el)});
+                }
+            }
+            com.legend.compiler.delta.Reads.Edit edit = new com.legend.compiler.delta.Reads.Edit();
+            com.legend.compiler.delta.Reads.State before = held.state;
+            edit.sameNames = placed && before != null && before.elements.size() == elements.size();
+            for (int i = 0; edit.sameNames && i < elements.size(); i++) {
+                String[] was = before.elements.get(i);
+                String[] is = elements.get(i);
+                edit.sameNames = was[0].equals(is[0]) && was[2].equals(is[2]);
+                if (edit.sameNames && before.elementHashes[i] != hashes[i]) {
+                    edit.changedNames.add(is[1]);
+                    edit.changedKinds.add(is[2]);
+                }
+            }
+            reads.edit(edit);
+            reads.global(edition.ordinal() + 1);
+            java.util.Map<String, RuntimeException> walls = new SpecCompiler(reads.context(), edition).withReads(reads)
+                    .checkEveryBody(boot().functionsById().keySet(), bootFqns());
+            reads.finish();
+            held.state = reads.after();
+            held.state.elements = placed ? elements : java.util.List.of();
+            held.state.elementHashes = hashes;
+            held.last = reads;
+            held.buildNanos = t1 - t0;
+            held.checkNanos = System.nanoTime() - t1;
+            return java.util.List.copyOf(walls.values());
+        } finally {
+            com.legend.compiler.IndexReads.on = false;
         }
-        long t1 = System.nanoTime();
-        com.legend.compiler.delta.Reads reads = new com.legend.compiler.delta.Reads(ctx, held.state);
-        reads.global(edition.ordinal() + 1);
-        java.util.Map<String, RuntimeException> walls = new SpecCompiler(reads.context(), edition).withReads(reads)
-                .checkEveryBody(boot().functionsById().keySet(), bootFqns());
-        reads.finish();
-        held.state = reads.after();
-        held.last = reads;
-        held.buildNanos = t1 - t0;
-        held.checkNanos = System.nanoTime() - t1;
-        return java.util.List.copyOf(walls.values());
+    }
+
+    private static String kindOf(com.legend.model.PackageableElement el) {
+        String k = el.getClass().getSimpleName();
+        return switch (k) {
+            case "ClassDefinition" -> "Class";
+            case "AssociationDefinition" -> "Association";
+            case "EnumDefinition" -> "Enum";
+            case "DatabaseDefinition" -> "Database";
+            case "LegacyMappingDefinition", "MappingDefinition" -> "Mapping";
+            case "RuntimeDefinition" -> "Runtime";
+            default -> k;
+        };
     }
 
     private static java.util.List<String> messages(java.util.List<RuntimeException> failures) {

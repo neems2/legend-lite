@@ -437,6 +437,8 @@ public final class Shadow {
         long reused;
         int withFailures;
         int reachedBodies;
+        long fast;
+        int crossViolations;
         int bodyFailures;
         long failures;
     }
@@ -460,6 +462,8 @@ public final class Shadow {
         Map<String, Tally> tallies = new TreeMap<>();
         List<String> current = pristine;
         int differences = 0;
+        int crossTotal = 0;
+        Map<String, Integer> slow = new TreeMap<>();
         for (int n = 0; n < edits; n++) {
             String kind;
             List<String> next;
@@ -469,7 +473,12 @@ public final class Shadow {
                 next = pristine;
             } else {
                 kind = kinds[fuzz.rnd.nextInt(kinds.length)];
-                next = fuzz.edit(current, kind);
+                try {
+                    next = fuzz.edit(current, kind);
+                } catch (RuntimeException e) {
+                    // an edit the text has no place for, after earlier edits: another is tried
+                    next = null;
+                }
                 if (next == null) {
                     n--;
                     continue;
@@ -501,6 +510,20 @@ public final class Shadow {
             if (held.last != null && deltaRaised == null && held.checkNanos > 0) {
                 t.units += held.last.unitsSeen;
                 t.reused += held.last.unitsReused;
+                t.fast += held.last.unitsFast;
+                t.crossViolations += held.last.crossViolations.size();
+                held.last.slowBecause.forEach((why, c) -> slow.merge(kind + ": " + why, c, Integer::sum));
+                if (!held.last.crossViolations.isEmpty()) {
+                    crossTotal += held.last.crossViolations.size();
+                    System.out.println("CROSS-CHECK at edit " + n + " (" + kind + "): the fast path let "
+                            + held.last.crossViolations.size() + " units stand that the answers say changed, e.g. "
+                            + held.last.crossViolations.subList(0, Math.min(3, held.last.crossViolations.size())));
+                    Path p = outDir.resolve("cross-" + seed + "-" + n + "-" + kind);
+                    Files.createDirectories(p);
+                    Files.writeString(p.resolve("model.pure"), text);
+                    Files.writeString(p.resolve("before.pure"), String.join("\n", current));
+                    Files.writeString(p.resolve("violations.txt"), String.join("\n", held.last.crossViolations));
+                }
             }
             if (deltaRaised == null && held.checkNanos > 0) {
                 t.reachedBodies++;
@@ -539,11 +562,12 @@ public final class Shadow {
             }
             current = next;
             if ((n + 1) % 50 == 0) {
-                System.out.println("... " + (n + 1) + " edits, " + differences + " differences");
+                System.out.println("... " + (n + 1) + " edits, " + differences + " differences, " + crossTotal
+                        + " cross-check violations");
             }
         }
         System.out.println("kind | edits | differences | both raised | reached the body check | of those with body failures | with failures (mean count) | full ms | delta ms"
-                + " | delta's check ms | units re-checked %");
+                + " | delta's check ms | units re-checked % | units stood by the fast path % | cross-check violations");
         Tally all = new Tally();
         for (Map.Entry<String, Tally> e : tallies.entrySet()) {
             Tally t = e.getValue();
@@ -558,17 +582,22 @@ public final class Shadow {
             all.reused += t.reused;
             all.withFailures += t.withFailures;
             all.reachedBodies += t.reachedBodies;
+            all.fast += t.fast;
+            all.crossViolations += t.crossViolations;
             all.bodyFailures += t.bodyFailures;
             all.failures += t.failures;
         }
         row("ALL", all);
+        System.out.println("why units went the slow way (kind of edit: reason = units):");
+        slow.forEach((why, c) -> System.out.println("   " + why + " = " + c));
         System.out.println("state held: " + (held.state == null ? 0 : held.state.units.size()) + " units");
     }
 
     static void row(String kind, Tally t) {
-        System.out.printf("%s | %d | %d | %d | %d | %d | %d (%.1f) | %.0f | %.0f | %.0f | %.1f%n", kind, t.edits,
+        System.out.printf("%s | %d | %d | %d | %d | %d | %d (%.1f) | %.0f | %.0f | %.0f | %.1f | %.1f | %d%n", kind, t.edits,
                 t.differences, t.bothRaised, t.reachedBodies, t.bodyFailures, t.withFailures, t.withFailures == 0 ? 0.0 : (double) t.failures / t.withFailures,
                 t.fullNanos / 1e6 / t.edits, t.deltaNanos / 1e6 / t.edits, t.deltaCheckNanos / 1e6 / t.edits,
-                t.units == 0 ? 0.0 : 100.0 * (t.units - t.reused) / t.units);
+                t.units == 0 ? 0.0 : 100.0 * (t.units - t.reused) / t.units,
+                t.units == 0 ? 0.0 : 100.0 * t.fast / t.units, t.crossViolations);
     }
 }
