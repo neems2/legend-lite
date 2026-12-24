@@ -1021,12 +1021,6 @@ final class GraphEmission {
                 // a child the typer refused, which this fetch reads: its refusal, at use
                 throw refused.atUse();
             }
-            // DATED fetch over a NON-TEMPORAL channel: [] at any date
-            var edc = datedNonTemporalChild(cs, node, inner, context,
-                    parentRowVar, parentRowType);
-            if (edc != null) {
-                return edc;
-            }
             // A NAVIGATE-SLOT read ($row.<alias>, the relational
             // association injected into the source pipeline): the slot's
             // TypedNavigate carries the raw target and the join predicate.
@@ -1208,62 +1202,6 @@ final class GraphEmission {
                 navCond,
                 toMany, node, parentRowVar, parentRowType, context,
                 cMat.slotPrefixes());
-    }
-
-    /** DATED fetch over a NON-TEMPORAL channel (nonMilestonedSource ->
-     * milestoned target): the produced instances carry NO business
-     * validity — the engine serializes [] at any date (the AllVersions
-     * fetch still serves the rows). The child emits with a FALSE
-     * correlation; null when not this shape. */
-    private TypedSerializeGraph.@com.legend.base.Nullable Child
-            datedNonTemporalChild(ClassSource cs, TypedGraphTree node,
-            TypedSpec inner, StoreResolver.Context context,
-            String parentRowVar, Type.RelationType parentRowType) {
-        if (!(!node.args().isEmpty() && !node.sweep()
-                    && inner instanceof TypedPropertyAccess pdt
-                    && pdt.source() instanceof TypedVariable pvt
-                    && pvt.name().equals(cs.rowVar())
-                    && Type.asClassType(pdt.info().type()) instanceof Type.ClassType pdc
-                    && com.legend.compiler.element.Temporal.strategyOf(
-                            ctx, pdc.fqn()) == null
-                    && ctx.findProperty(cs.classFqn(), node.property())
-                            .map(pp -> Type.asClassType(pp.type())
-                                    instanceof Type.ClassType tcc
-                                    && com.legend.compiler.element.Temporal
-                                            .strategyOf(ctx, tcc.fqn())
-                                            != null)
-                            .orElse(false))) {
-            return null;
-        }
-                var declP = ctx.findProperty(cs.classFqn(), node.property())
-                        .orElseThrow();
-                String ccFqn = ((Type.ClassType) declP.type()).fqn();
-                ClassSource ecs = sources.get(
-                        dispatch.apply(context, ccFqn), ccFqn, context);
-                Pipelines.Materialized eMat = Pipelines.materialize(
-                        ecs.pipeline(), java.util.Set.of(), ccFqn);
-                var one0 = com.legend.compiler.element.type
-                        .Multiplicity.Bounded.ONE;
-                Type.RelationType eRow = Type.requireRelationSchema(eMat.pipeline().info().type());
-                TypedLambda never = new TypedLambda(
-                        java.util.List.of("p_ec", "t_ec"),
-                        java.util.List.of(new com.legend.compiler.spec.typed
-                                .TypedCBoolean(false,
-                                        new ExprType(Type.Primitive.BOOLEAN,
-                                                one0))),
-                        new ExprType(new Type.FunctionType(
-                                java.util.List.of(
-                                        new Type.Param(parentRowType, one0),
-                                        new Type.Param(eRow, one0)),
-                                new Type.Param(Type.Primitive.BOOLEAN, one0)),
-                                one0));
-                boolean eMany = !(declP.multiplicity()
-                        instanceof com.legend.compiler.element.type
-                                .Multiplicity.Bounded eb
-                        && Integer.valueOf(1).equals(eb.upper()));
-                return correlatedGraphChild(ecs, eMat.pipeline(), eRow,
-                        never, eMany, node, parentRowVar, parentRowType,
-                        context, eMat.slotPrefixes());
     }
 
     /**

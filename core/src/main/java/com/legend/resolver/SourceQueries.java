@@ -493,6 +493,9 @@ final class SourceQueries {
         TypedVariable v = new TypedVariable("_g" + fresh.getAsInt(), ExprType.one(set.from()));
         Val value = property(t, set, v);
         String key = t.alias() != null ? t.alias() : sources.graphKey(set.classFqn(), t);
+        if (empty(base(value)) && sources.ctx().findProperty(set.classFqn(), t.property()).isPresent()) {
+            return nothing(t, key, set, v);
+        }
         if (value instanceof Mapped m) {
             List<TypedGraphTree> kids = t.children().isEmpty() ? sources.scalarTree(m.set()) : t.children();
             return TypedGraphTree.of(key, over(v, m.child()), m.set().classFqn(), tree(kids, m.set(), checked));
@@ -506,6 +509,22 @@ final class SourceQueries {
             throw new Cannot("an object of the source class with no tree");
         }
         return TypedGraphTree.of(key, over(v, n), cls, t.children());
+    }
+
+    private static boolean empty(TypedSpec n) {
+        return n instanceof TypedCollection c && c.elements().isEmpty()
+                || n instanceof com.legend.compiler.spec.typed.TypedCast cast && empty(cast.source());
+    }
+
+    /** A property whose transform is {@code []}: no value, and no object whatever its tree. */
+    private TypedGraphTree nothing(TypedGraphTree t, String key, ClassSources.PureSet set, TypedVariable v) {
+        var p = sources.ctx().findProperty(set.classFqn(), t.property()).orElseThrow();
+        if (!(p.multiplicity() instanceof Multiplicity.Bounded b) || !b.isToOne()) {
+            throw new Cannot("an empty list written as one");
+        }
+        Type type = Type.asClassType(p.type()) instanceof Type.ClassType ? Type.Primitive.STRING : p.type();
+        return TypedGraphTree.of(key, over(v, new TypedCollection(List.of(),
+                new ExprType(type, Multiplicity.Bounded.ZERO_ONE))), null, List.of());
     }
 
     private Val property(TypedGraphTree t, ClassSources.PureSet set, TypedVariable v) {

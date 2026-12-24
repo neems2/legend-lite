@@ -1389,7 +1389,21 @@ final class Substitution {
     private boolean listValue(TypedSpec source) {
         return !Type.isRelation(source.info().type())
                 && !(Type.asClassType(source.info().type()) instanceof Type.ClassType)
-                && pathOf(source, target.userVar()) == null;
+                && (pathOf(source, target.userVar()) == null || heldList(source));
+    }
+
+    /** Whether {@code source} reads a list its own row holds as one value, as a document's: no navigation, a row an
+     *  element, but a value whose elements are its own. */
+    private boolean heldList(TypedSpec source) {
+        if (!(source instanceof TypedPropertyAccess pa) || !(pa.source() instanceof TypedVariable v)
+                || !v.name().equals(target.userVar())) {
+            return false;
+        }
+        TypedSpec held = target.bindings().get(pa.property());
+        return held != null && !(Pipelines.unwrapToOne(held) instanceof TypedPropertyAccess)
+                && !(Type.asClassType(held.info().type()) instanceof Type.ClassType)
+                && held.info().multiplicity() instanceof com.legend.compiler.element.type.Multiplicity.Bounded many
+                && many.isMany();
     }
 
     /** A LIST VALUE's map (a computed, many-valued String[*] — the
@@ -1405,7 +1419,7 @@ final class Substitution {
                 && m.source().info().multiplicity() instanceof
                         com.legend.compiler.element.type.Multiplicity.Bounded mb
                 && mb.isMany()
-                && pathOf(m.source(), target.userVar()) == null;
+                && (pathOf(m.source(), target.userVar()) == null || heldList(m.source()));
     }
 
     /** ->map(l|...) over a navigation IS the auto-map spelling
@@ -1928,6 +1942,10 @@ final class Substitution {
                         target.existsSubs().get(pp.get(0)));
             }
         }
+        if (n instanceof TypedNativeCall one && one.args().size() == 1
+                && com.legend.builtin.Pure.isToOneCall(one.callee().qualifiedName()) && heldList(one.args().get(0))) {
+            return one.mapChildren(this::rewrite);
+        }
         List<String> path = pathOf(n, target.userVar());
         if (path != null && path.size() >= 2) {
             return absentWith(n, path.size() == 2 ? rewritePath(path.get(0), path.get(1), n) : rewriteMultiHop(path, n));
@@ -2003,6 +2021,7 @@ final class Substitution {
                         && !c.args().isEmpty()
                         && c.args().get(0) instanceof TypedMap rm
                         && !Type.isRelation(rm.source().info().type())
+                        && !heldList(rm.source())
                         && pathOf(rm.mapper().body().get(0),
                                 rm.mapper().parameters().get(0)) == null) {
                     throw new NotImplementedException(

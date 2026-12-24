@@ -70,4 +70,37 @@ class ModelToModelOverJsonTest {
                 "t::T.all(%2020-10-15)->graphFetch(#{t::T{vehicleName, personName}}#)"
                         + "->serialize(#{t::T{vehicleName, personName}}#)", "t::R"));
     }
+
+    private static final String LISTS = """
+            ###Pure
+            Class t::S { n: String[1]; xs: Integer[*]; one: String[*]; }
+            Class t::Part { a: String[1]; }
+            Class t::T { n: String[1]; twice: Integer[*]; first: String[1]; none: String[0..1]; part: t::Part[0..1]; }
+            ###Relational
+            Database t::DB ( )
+            ###Mapping
+            Mapping t::M ( *t::T: Pure { ~src t::S n: $src.n, twice: $src.xs->map(x|$x + $x), first: $src.one->toOne(), none: [],
+              part: []->cast(@t::S) } t::Part: Pure { ~src t::S a: $src.n } )
+            ###Connection
+            RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+            ###Runtime
+            Runtime t::R { mappings: [t::M]; connections: [ t::DB: [ c: t::C ], ModelStore: [ j: #{ JsonModelConnection { class: t::S;
+              url: 'data:application/json,[{"n":"a","xs":[1,2],"one":["x"]},{"n":"b","xs":[],"one":"y"}]'; } }# ] ]; }
+            """;
+
+    /** A list a document holds is a value: a map reads each of its elements, and toOne() its one. */
+    @Test
+    void aDocumentsListIsAValueOfItsElements() {
+        assertEquals("[[{\"n\":\"a\",\"twice\":[2,4],\"first\":\"x\"}], [{\"n\":\"b\",\"twice\":[],\"first\":\"y\"}]]",
+                rows(LISTS, "t::T.all()->graphFetch(#{t::T{n,twice,first}}#)->serialize(#{t::T{n,twice,first}}#)", "t::R"));
+        // the source's own query reads it the same
+        assertEquals("[[a, 6], [b, 0]]", rows(LISTS, "t::S.all()->project(~[n: s|$s.n, t: s|$s.xs->map(x|$x + $x)->sum()])"
+                + "->sort(~n->ascending())", "t::R"));
+    }
+
+    @Test
+    void aPropertyMappedToNothingIsNull() {
+        assertEquals("[[{\"n\":\"a\",\"none\":null,\"part\":null}]]", rows(LISTS, "t::T.all()->filter(t|$t.n == 'a')"
+                + "->graphFetch(#{t::T{n,none,part{a}}}#)->serialize(#{t::T{n,none,part{a}}}#)", "t::R"));
+    }
 }
