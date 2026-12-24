@@ -1,0 +1,5 @@
+# strict-time-over-text
+
+| id | kind | legend-pure / legend-engine | lite | why, decided by | evidence | owner |
+|---|---|---|---|---|---|---|
+| strict-time-over-text | outcome (a StrictTime property mapped to a text column; PROPOSED 2026-12-24, waits on the owner's word) | legend-engine's store has no column type for a time of day, so a StrictTime property reads a VARCHAR; it answers the column's text and never reads a time out of it (`17:30`, `7:30:00` and `noon` as written), and cannot compare the property at all (F63) | lite reads the time out of the text by a cast to the database's TIME (S63): the seconds left out are 0 (`17:30` answers `17:30:00`), an hour is written with two digits, and text that is no time raises | the property is declared a StrictTime, so its value is one: equality with `%17:30:00` compares times, as legend-pure's does; a text in the `HH:MM:SS` form answers alike on both | `StrictTimeMappingIntegrationTest`; legend-engine 4.145.0 asked over the five texts, 2026-12-24 | |

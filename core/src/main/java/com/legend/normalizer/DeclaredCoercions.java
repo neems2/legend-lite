@@ -31,7 +31,20 @@ import java.util.Set;
  */
 final class DeclaredCoercions {
 
+    private static final String STRICT_TIME = "StrictTime";
+
     private DeclaredCoercions() {
+    }
+
+    /** Whether a {@code declared} property reads its value out of a text column: a time of day, which legend-engine's
+     *  store has no column type for. */
+    private static boolean timeInText(String declared, String colKind) {
+        return STRICT_TIME.equals(declared) && "String".equals(colKind);
+    }
+
+    private static ValueSpecification castAsDeclared(ValueSpecification read, String declared) {
+        return Calls.exact(Pure.Lite.CAST_AS_DECLARED, List.of(read,
+                new TypeAnnotation.Named(new TypeExpression.NameRef(declared))));
     }
 
     /**
@@ -54,16 +67,14 @@ final class DeclaredCoercions {
             String propName, @com.legend.base.Nullable String ownerClassFqn, ModelBuilder model) {
         String simple = declaredPlatformKind(propName, ownerClassFqn, model);
         if (simple == null || !Set.of("Float", "Integer", "Decimal",
-                "Number", "DateTime", "StrictDate", "Date", "Boolean")
+                "Number", "DateTime", "StrictDate", "Date", "Boolean", STRICT_TIME)
                         .contains(simple)) {
             return value;
         }
         // a WIRE coercion (the engine runtime converts on the wire and
         // its SQL/plan text never spells it) — castAsDeclared casts at
         // execution, reads bare in the engine-text funnel
-        return Calls.exact(Pure.Lite.CAST_AS_DECLARED, List.of(value,
-                new TypeAnnotation.Named(
-                        new TypeExpression.NameRef(simple))));
+        return castAsDeclared(value, simple);
     }
 
     /**
@@ -144,6 +155,9 @@ final class DeclaredCoercions {
             // the code's edition gives its function (the confirming audit's S4; RULINGS item 17)
             return Calls.exact(Pure.Lite.TYPE_AS_DECLARED, List.of(read));
         }
+        if (timeInText(declared, colKind)) {
+            return castAsDeclared(read, declared);
+        }
         return Calls.exact(Pure.Lite.TYPE_AS_DECLARED, List.of(read,
                 new TypeAnnotation.Named(
                         new TypeExpression.NameRef(declared))));
@@ -206,10 +220,13 @@ final class DeclaredCoercions {
         if ("String".equals(declared)) {
             return asDeclaredText(read);
         }
-        if ("Boolean".equals(declared)) {
-            return Calls.exact(Pure.Lite.CAST_AS_DECLARED, List.of(read,
-                    new TypeAnnotation.Named(
-                            new TypeExpression.NameRef(declared))));
+        if ("Boolean".equals(declared) || timeInText(declared, colKind)) {
+            return castAsDeclared(read, declared);
+        }
+        // a Byte is the column's whole number as it is
+        if ("Byte".equals(declared) && "Integer".equals(colKind)) {
+            return Calls.exact(Pure.Lite.TYPE_AS_DECLARED, List.of(read,
+                    new TypeAnnotation.Named(new TypeExpression.NameRef(declared))));
         }
         boolean cast = switch (declared) {
             case "DateTime" -> "StrictDate".equals(colKind);

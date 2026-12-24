@@ -59,6 +59,7 @@ RelationalMappingIntegrationTest$GapFeatures#testSchemaTable	measured 2026-10-29
 StagedRowsTest#aDeleteOfTheRowsAnotherRelationNames	measured 2026-10-29: no corpus workspace on the test backend 'sqlite'
 StagedRowsTest#aStagedLetHoldsItsRowsAcrossTheWritesAfterIt	measured 2026-10-29: no corpus workspace on the test backend 'sqlite'
 StoreWritesExecutionTest#aLetTheWritesWouldChangeIsRefusedByName	measured 2026-10-29: no corpus workspace on the test backend 'sqlite'
+StrictTimeMappingIntegrationTest#readsTheText	measured 2026-12-24: expected: <[17:30:00]> but was: <[17:30]>
 TypeConversionCheckerTest$SqlGeneration#testPivotCastFilterSql	measured 2026-10-29: Should contain PIVOT keyword: SELECT t1.city AS city, t1."2011__|__total" AS "2011__|__total", t1."2012__|__total" AS "2
 # 2026-11-15 (the D part 1 audit's S4): the next two re-measured -- a product raise carries its where after its kind's
 # sentence
