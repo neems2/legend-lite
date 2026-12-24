@@ -5,7 +5,7 @@ Model-to-model over a JSON record with objects inside it: the services of 99-nes
 Each SHAPE is what one mapping reads of the nested objects, asked for as a graph by four ROUTES: the mapping over a
 service's test data, over the JSON its connection holds, over a second mapping that copies the objects, and beneath one.
 Each is a projection too, which legend-engine refuses over a JSON connection (F178): its rows are what legend-engine
-answers of the same projection over a relational source, a row for each value and one where there is none. The expected
+answers of the same projection over a relational source, a row for each value and one where a step has none. The expected
 answers are computed here, from RECORDS and each line's own Python; no engine is asked and the Pure is never read.
 """
 from __future__ import annotations

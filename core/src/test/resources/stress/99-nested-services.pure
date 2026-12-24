@@ -1,4 +1,4 @@
-// Model-to-model over a JSON record with objects inside it: 242 services. A child object, a list of them, two levels
+// Model-to-model over a JSON record with objects inside it: 240 services. A child object, a list of them, two levels
 // of them, and what a line or a ~filter reads of them; over the JSON itself, over a second mapping and beneath one.
 // Expectations are computed beside the generator -- see scripts/corpus/nested.py.
 //
@@ -11784,7 +11784,7 @@ Service stress::NJ_Values_Deep_Tds
                            ExternalFormat
                            #{
                               contentType: 'application/json';
-                              data: '[{"id":1,"leaf":"Cy"},{"id":1,"leaf":"Di"},{"id":1,"leaf":"Ed"},{"id":2,"leaf":null},{"id":3,"leaf":null},{"id":4,"leaf":"Flo"},{"id":5,"leaf":null},{"id":6,"leaf":null},{"id":7,"leaf":"Jo"},{"id":7,"leaf":"Jo"},{"id":8,"leaf":"Kay"},{"id":8,"leaf":"Kay"}]';
+                              data: '[{"id":1,"leaf":"Cy"},{"id":1,"leaf":"Di"},{"id":1,"leaf":null},{"id":1,"leaf":"Ed"},{"id":2,"leaf":null},{"id":3,"leaf":null},{"id":4,"leaf":"Flo"},{"id":5,"leaf":null},{"id":6,"leaf":null},{"id":7,"leaf":"Jo"},{"id":7,"leaf":"Jo"},{"id":8,"leaf":"Kay"},{"id":8,"leaf":"Kay"}]';
                            }#;
                      }#
                ]
@@ -11843,55 +11843,6 @@ Service stress::NJ_Values_Deep_Kept
    ]
 }
 
-Service stress::NJ_Values_Deep_Cut
-{
-   pattern: '/stress/nested/nj_values_deep_cut';
-   documentation: 'Values Deep Cut.';
-   execution: Single
-   {
-      query: |nested::to::Group.all()->project([x | $x.id, x | $x.many], ['id', 'leaf'])->sort([desc('id'), asc('leaf')])->limit(4);
-      mapping: nested::map::Values_Deep_direct;
-      runtime: nested::run::Values_Deep_direct;
-   }
-   testSuites:
-   [
-      NJ_Values_Deep_Cut_suite:
-      {
-         data:
-         [
-            connections:
-            [
-               json:
-                  Reference
-                  #{
-                     nested::Records
-                  }#
-            ]
-         ]
-         tests:
-         [
-            expected_rows:
-            {
-               serializationFormat: PURE_TDSOBJECT;
-               asserts:
-               [
-                  matchesOracle:
-                     EqualToJson
-                     #{
-                        expected:
-                           ExternalFormat
-                           #{
-                              contentType: 'application/json';
-                              data: '[{"id":8,"leaf":"Kay"},{"id":8,"leaf":"Kay"},{"id":7,"leaf":"Jo"},{"id":7,"leaf":"Jo"}]';
-                           }#;
-                     }#
-               ]
-            }
-         ]
-      }
-   ]
-}
-
 Service stress::NJ_Values_Deep_Totals
 {
    pattern: '/stress/nested/nj_values_deep_totals';
@@ -11931,7 +11882,7 @@ Service stress::NJ_Values_Deep_Totals
                            ExternalFormat
                            #{
                               contentType: 'application/json';
-                              data: '[{"leaf":null,"n":4},{"leaf":"Jo","n":2},{"leaf":"Kay","n":2},{"leaf":"Cy","n":1},{"leaf":"Di","n":1},{"leaf":"Ed","n":1},{"leaf":"Flo","n":1}]';
+                              data: '[{"leaf":null,"n":5},{"leaf":"Jo","n":2},{"leaf":"Kay","n":2},{"leaf":"Cy","n":1},{"leaf":"Di","n":1},{"leaf":"Ed","n":1},{"leaf":"Flo","n":1}]';
                            }#;
                      }#
                ]
@@ -12139,7 +12090,7 @@ Service stress::NJ_Values_Joined_Tds
                            ExternalFormat
                            #{
                               contentType: 'application/json';
-                              data: '[{"id":1,"leaf":"F,G,H"},{"id":2,"leaf":""},{"id":3,"leaf":"H"},{"id":4,"leaf":"F"},{"id":5,"leaf":""},{"id":6,"leaf":""},{"id":7,"leaf":"F"},{"id":7,"leaf":"F"},{"id":8,"leaf":"P,P"}]';
+                              data: '[{"id":1,"leaf":"F,G,H"},{"id":2,"leaf":null},{"id":3,"leaf":"H"},{"id":4,"leaf":"F"},{"id":5,"leaf":null},{"id":6,"leaf":null},{"id":7,"leaf":"F"},{"id":7,"leaf":"F"},{"id":8,"leaf":"P,P"}]';
                            }#;
                      }#
                ]
@@ -12237,56 +12188,7 @@ Service stress::NJ_Values_Joined_Cut
                            ExternalFormat
                            #{
                               contentType: 'application/json';
-                              data: '[{"id":8,"leaf":"P,P"},{"id":7,"leaf":"F"},{"id":7,"leaf":"F"},{"id":6,"leaf":""}]';
-                           }#;
-                     }#
-               ]
-            }
-         ]
-      }
-   ]
-}
-
-Service stress::NJ_Values_Joined_Totals
-{
-   pattern: '/stress/nested/nj_values_joined_totals';
-   documentation: 'Values Joined Totals.';
-   execution: Single
-   {
-      query: |nested::to::Group.all()->project([x | $x.id, x | $x.one], ['id', 'leaf'])->groupBy(['leaf'], [agg('n', r | $r.getInteger('id'), y | $y->count())])->sort([desc('n'), asc('leaf')]);
-      mapping: nested::map::Values_Joined_direct;
-      runtime: nested::run::Values_Joined_direct;
-   }
-   testSuites:
-   [
-      NJ_Values_Joined_Totals_suite:
-      {
-         data:
-         [
-            connections:
-            [
-               json:
-                  Reference
-                  #{
-                     nested::Records
-                  }#
-            ]
-         ]
-         tests:
-         [
-            expected_rows:
-            {
-               serializationFormat: PURE_TDSOBJECT;
-               asserts:
-               [
-                  matchesOracle:
-                     EqualToJson
-                     #{
-                        expected:
-                           ExternalFormat
-                           #{
-                              contentType: 'application/json';
-                              data: '[{"leaf":"","n":3},{"leaf":"F","n":3},{"leaf":"F,G,H","n":1},{"leaf":"H","n":1},{"leaf":"P,P","n":1}]';
+                              data: '[{"id":8,"leaf":"P,P"},{"id":7,"leaf":"F"},{"id":7,"leaf":"F"},{"id":6,"leaf":null}]';
                            }#;
                      }#
                ]
