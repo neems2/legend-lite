@@ -900,11 +900,7 @@ final class MixedEncoding {
      * bare empty carrier. Same-kind or non-Any ifs emit raw branches. */
     static SqlExpr lubCase(Type lub, TypedSpec thenB,
             @com.legend.base.Nullable TypedSpec elseB, SqlExpr cond,
-            SqlExpr thenLowered, SqlExpr elseLowered) {
-        List<SqlExpr> arms = elseB == null ? List.of(thenLowered, elseLowered)
-                : CastPolicy.timesAlike(List.of(thenB, elseB), List.of(thenLowered, elseLowered));
-        SqlExpr thenS = arms.get(0);
-        SqlExpr elseS = arms.get(1);
+            SqlExpr thenS, SqlExpr elseS) {
         boolean mixed = lub instanceof Type.ClassType ifCt
                 && PlatformTypes.isAny(ifCt)
                 && elseB != null

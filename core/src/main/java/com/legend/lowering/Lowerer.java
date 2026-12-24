@@ -2589,9 +2589,11 @@ public final class Lowerer {
             case TypedIf i -> {
                 TypedSpec thenB = PureSql.thunkBody(i.thenBranch());
                 TypedSpec elseB = i.elseBranch().map(PureSql::thunkBody).orElse(null);
-                yield LeanRules.ofCase(MixedEncoding.lubCase(i.info().type(), thenB, elseB,
-                        asCondition(i.condition(), () -> overReducers(base, a, i.condition())),
-                        overReducers(base, a, thenB), elseB == null ? new SqlExpr.NullLit() : overReducers(base, a, elseB)));
+                SqlExpr condition = asCondition(i.condition(), () -> overReducers(base, a, i.condition()));
+                List<SqlExpr> arms = arms(thenB, overReducers(base, a, thenB), elseB,
+                        elseB == null ? new SqlExpr.NullLit() : overReducers(base, a, elseB));
+                yield LeanRules.ofCase(MixedEncoding.lubCase(i.info().type(), thenB, elseB, condition, arms.get(0),
+                        arms.get(1)));
             }
             // whether a group holds a value: their count
             case TypedNativeCall c when c.args().size() == 1 && theCollection(a, c.args().get(0))
@@ -2637,6 +2639,13 @@ public final class Lowerer {
     private static boolean readsTheCollection(TypedAggCol a, TypedSpec e) {
         return a.reduce().parameters().stream()
                 .anyMatch(p -> com.legend.compiler.spec.typed.VarUse.reads(e, p));
+    }
+
+    /** An {@code if}'s two values as its one CASE holds them; {@code elseB} null where it has no else. */
+    private static List<SqlExpr> arms(TypedSpec thenB, SqlExpr then, @com.legend.base.Nullable TypedSpec elseB,
+            SqlExpr otherwise) {
+        List<SqlExpr> values = List.of(then, otherwise);
+        return elseB == null ? values : CastPolicy.timesAlike(List.of(thenB, elseB), values);
     }
 
     /** The list literal a collection lowers to — ONE construction site;
@@ -3848,12 +3857,12 @@ public final class Lowerer {
             // stay on the window channel (lead/lag accesses inside branches).
             case TypedIf i -> {
                 SqlExpr condition = asCondition(i.condition(), () -> windowScalar(i.condition(), base, over));
-                List<TypedSpec> arms = i.elseBranch().map(e -> List.of(i.thenBranch(), e)).orElse(List.of(i.thenBranch()))
-                        .stream().map(PureSql::thunkBody).toList();
-                List<SqlExpr> values = CastPolicy.timesAlike(arms,
-                        arms.stream().map(arm -> windowScalar(arm, base, over)).toList());
-                return LeanRules.ofCase(new SqlExpr.Case(List.of(new SqlExpr.Case.When(condition, values.get(0))),
-                        values.size() > 1 ? values.get(1) : new SqlExpr.NullLit(), SqlExpr.Reason.USER));
+                TypedSpec thenB = PureSql.thunkBody(i.thenBranch());
+                TypedSpec elseB = i.elseBranch().map(PureSql::thunkBody).orElse(null);
+                List<SqlExpr> arms = arms(thenB, windowScalar(thenB, base, over), elseB,
+                        elseB == null ? new SqlExpr.NullLit() : windowScalar(elseB, base, over));
+                return LeanRules.ofCase(new SqlExpr.Case(List.of(new SqlExpr.Case.When(condition, arms.get(0))),
+                        arms.get(1), SqlExpr.Reason.USER));
             }
             default -> {
                 return scalar(body, (v, name) -> resolveOrThrow(base, name));
@@ -4647,11 +4656,11 @@ public final class Lowerer {
                         .map(PureSql::thunkBody).orElse(null);
                 // Any-LUB branch alignment (variant carrier) lives in
                 // MixedEncoding.lubCase — the mixed-kind discipline.
-                yield LeanRules.ofFlatCase(MixedEncoding.lubCase(i.info().type(), thenB, elseB,
-                        asCondition(i.condition(), () -> scalar(i.condition(), columns)),
-                        scalar(thenB, columns),
-                        elseB == null ? new SqlExpr.NullLit()
-                                : scalar(elseB, columns)));
+                SqlExpr condition = asCondition(i.condition(), () -> scalar(i.condition(), columns));
+                List<SqlExpr> arms = arms(thenB, scalar(thenB, columns), elseB,
+                        elseB == null ? new SqlExpr.NullLit() : scalar(elseB, columns));
+                yield LeanRules.ofFlatCase(MixedEncoding.lubCase(i.info().type(), thenB, elseB, condition, arms.get(0),
+                        arms.get(1)));
             }
 
             // An enum VALUE in scalar position renders as its name string
