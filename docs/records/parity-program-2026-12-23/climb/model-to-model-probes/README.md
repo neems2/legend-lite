@@ -6,7 +6,7 @@ this branch. One file an area: associations between sets (`a2`), dates (`b`), un
 (`j`), passed-on objects, filters and aggregates (`k`). `answers/` holds what each side said; a line that starts `!!`
 is a refusal.
 
-## The spike (2026-12-24, 88f5d98e), with the old code and both stopgaps deleted
+## The spike (2026-12-24, 88f5d98e to 17f25035), with the old code and both stopgaps deleted
 
 The design it measures: `docs/designs/2026-12-24-model-to-model-whole.md`. `answers/<file>_spike.txt` holds what it
 said; `answers/<file>_main.txt` is `main`'s. Columns: the same answer as `main`; answered here and refused on
@@ -39,6 +39,12 @@ The 11 that differ or are lost, each an answer `main` has and the design changes
 
 `m_unmapped.txt` (4 queries, not among the 425) asks about a property with no line; `answers/m_spike.txt`.
 
+**The builder asks the resolver nothing (17f25035).** At 88f5d98e `GraphEmission` called the resolver back, through
+an interface, for a child whose objects need a query of their own. At 17f25035 the resolver resolves those children
+first and hands them to the builder, and the interface is gone. Run again on it: the 425 probes (every answer the
+same text), the 252 model-to-model Pure tests (48 pass, none moved), the stress rows (none moved), the two corpus
+families and `core_tests_integration` (the same two).
+
 **Other measures on the same head, DuckDB.**
 
 - Legend-engine's own Pure tests (`scripts/corpus/parity/pure-rows.tsv`): model to model 48 of 231 (`main` 28),
@@ -58,9 +64,11 @@ The 11 that differ or are lost, each an answer `main` has and the design changes
   284, limit 250); `CarrierPurityRatchetTest` (`new SqlExpr.ArrayLit(` 50 sites, pin 48: the empty list of a leaf);
   `NoSaltedIterationOrderTest` (a `Set.copyOf`); `ObservabilityGuardrailTest` (`SPIKE_ALL_UNIONS`);
   `ShadowWalkerCensusTest` (`collectInheritanceMembers` 3, pin 2, in `UnionSynthesis`); `TypedSpecChildrenTest`
-  (no dummy for `TypedGraphTree.Rule`); `OneSeamScoreboardTest` M7 (`SqlExpr.JsonArrayAgg.Key`, 4 rows),
-  `SystemEditionReadsLedgerTest` and `IdentityGuardrailTest` (210, pin 207), the last three reported red on the
-  merged base before this work.
+  (no dummy for `TypedGraphTree.Rule`). Three more were raised by this lane's first build (1b1ac30a):
+  `OneSeamScoreboardTest` M7 (4 rows), `SystemEditionReadsLedgerTest` and `IdentityGuardrailTest`. With the
+  nested-JSON lane's fix applied (fdfa4e51): M7 is clean; the edition ledger and the scoreboard's M2 are one read
+  below `main`'s pins and ask for them to go down; `IdentityGuardrailTest` is `NAME_COMPARE` 209 against 207, the
+  two extra sites in `UnionQueries` and `ClassSources.apart`, the union spike's.
 - SQL size: `lean_sql_corpus_duckdb`, family `XStore::milestoning`, 27,275 to 27,717 characters: a list read from a
   JSON payload is `to_json(list(x ORDER BY the record's place))` where `main` writes `json_group_array(x)`.
   `lean_sql_baseline_test`: SQLite `TypedPropertyAccess` 5,510 to 5,528 (`m::P.all()->first()->toOne().id`), cause

@@ -39,7 +39,13 @@ SQL
 A node of the tree becomes one of two things. Where its line is one property of the source, it is **the source's own
 node under the class's key**, and the builder cannot tell it from a hand-written fetch. Otherwise it is **a node that
 holds its line's value**: a value of the row; the row's own object under a key; or the objects a navigation reaches,
-which the builder gets by asking the resolver for a query of their own. Nothing else builds JSON.
+which are read by a query of their own. Nothing else builds JSON.
+
+**Three parts, and calls go one way.** `SourceQueries` writes the query and the tree over the source; it asks only
+what a mapping says. The resolver reads the rows, and resolves each child that needs a query of its own as it resolves
+any query, before the builder runs. `GraphEmission` then emits: it is handed the row, the row's values and the built
+children, and asks the resolver nothing. The spike first had the builder call the resolver back; that interface is
+deleted, and no measure below moved. (Two classes that call each other is how the first build grew a second builder.)
 
 ### Part by part
 
@@ -58,7 +64,8 @@ Probes: 425 queries no test asks, run on `main` (ce1cc607) and on the spike, Duc
 | A checked fetch | the class's constraints are rules on its node, each written over the source as a line is | 9 / 4 / 0 | **partly: the source record is not built** (44 of legend-engine's tests; 37 are right but for it) |
 | Dates | the query's date is the source's; a line of `p` is its value at the date asked; a line of `pAllVersions` gives versions, picked by their own dates; an object with no dates is the same at every date | 23 / 25 / 0; legend-engine's 13 dated tests: 5 to 9 | solved. Not: dates held inside a JSON record (4 tests) |
 | Nested JSON | an object in a record is a row of its own, reached as a join is (`nested-json-findings.md`) | its own page; the stress tests below | solved there; 22 answers differ from the calculator, listed there |
-| Subtypes (`@type`, a subtype's tree, `instanceOf`, `match`) | none yet | 19 of legend-engine's tests | not solved, not tried here |
+| Subtypes (`@type`, a subtype's tree, `instanceOf`, `match`) | an object is of the class its `@type` names, where that is the connection's class or a subclass of it | measured on legend-engine, not built (`JSON-OBJECT-TYPES.md`, branch `claude/evidence-json-object-types`); 19 of legend-engine's tests | not solved, not tried here |
+| JSON held in a table's column (a `Binding`) | the nested-JSON frame, its row the table's row and key in place of a record and its place | not tried; 124 of legend-engine's 156 semi-structured tests do not pass | not solved: see below |
 | One source object making many (`p*`), several lines for one property, a merge | step 4 of the first page | 20 tests | not solved; being tried apart |
 | Typed objects in place of JSON text | the tree of nodes names no JSON; only the lowering writes text | not tried | stays open: see below |
 
@@ -106,7 +113,17 @@ Each needs your word before it lands (the dev loop's step 6). All move towards P
   the same row. Not tried.
 - A required property with no line, read by a constraint: the defect is right, its words are lite's relational ones
   ("data not available") where legend-engine names the property.
-- The rows of the table marked "not": subtypes; step 4; dates in a JSON record; the lines listed in row 2.
+- The rows of the table marked "not": subtypes; step 4; dates in a JSON record; the lines listed in row 2. For
+  subtypes, two answers are yours to rule when they are built: a `@type` that names nothing usable (legend-engine
+  reads the connection's class and says nothing, Pure raises) and a `null` one (legend-engine fails, Pure reads the
+  connection's class). Keeping both answers, by the code's edition, would be a new read of the edition.
+- **JSON in a table's column.** Lite reads an object inside a JSON document two ways today: a runtime's record
+  through a frame of its own (the nested-JSON page), a table's column as an embedded property (`BoundDocument`), which
+  reads plain values and cannot give a list one row an element. Read from the code, the frame is the one way for
+  both: what is missing for a column is the frame's source (the column's value) and key (the row's), and
+  legend-engine's own words for it (`extractFromSemiStructured`, `explodeSemiStructured`). It would replace drafts
+  #486, #521, #565 and #567, each a piece of this. Not tried: one probe a kind (an object, a list, a list two steps
+  down, `exists`, a filter on a leaf) is to be run on the nested-JSON lane before it is called solved.
 - Out of this design: XML (12 tests), units of measure (6), a model connection of objects (7). 58 more fail on
   something else: 48 outside model to model (a function lite lacks, a serialize option, a mapping held in a
   variable, a test's own form) and 10 small ones inside it, each listed in the record.
@@ -124,10 +141,10 @@ The measures are the table and the totals above; the evidence is in
 `docs/records/parity-program-2026-12-23/climb/model-to-model-probes/` (the probes, both sides' answers, every count
 here) with `union-findings.md` and `nested-json-findings.md` beside it.
 
-- **Ledgers.** Three guards are red on the spike: `OneSeamScoreboardTest` (M7), `SystemEditionReadsLedgerTest`,
-  `IdentityGuardrailTest` (210, pinned 207). The coordinating session reported all three red on the base the spike was
-  merged onto, before this work. The first's rows are for code that is the same on `main`; I have not separated what
-  the spike adds to the other two. The build must end at `main`'s numbers; where it cannot, I come back to you first.
+- **Ledgers: none that rises only on your word rises.** This lane's first build had raised three; a five-line fix
+  from the nested-JSON lane is applied. `SystemEditionReadsLedgerTest` and `OneSeamScoreboardTest` now end one read
+  below `main`'s pins, which go down at landing. `IdentityGuardrailTest` is 209 against a pin of 207: both extra name
+  comparisons are in the union spike's code and go in its build.
 - **Guards the spike trips, each fixed in the build and none by moving a pin:** two methods over 250 lines
   (`GraphEmission.buildGraphNode0`, `StoreResolver.resolveRows`); an empty list written as an array literal in the
   lowering, which must be a node of its own; one unordered set; the union spike's debug switch and one more walk of a
@@ -157,3 +174,5 @@ with the probes turned into tests, one pull request a step in the order of decis
    It is the largest single gap against legend-engine's own tests.
 4. **The relational derived-property evaluators**: replace them by the value node in a step of its own, judged by the
    relational corpus. Recommended: yes, after the above lands, so one change is judged at a time.
+5. **JSON in a table's column**: in this design, or a page of its own once probed? Recommended: its own page, after
+   the five probes; this one says only that the frame is meant to be the one way.
