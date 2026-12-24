@@ -122,6 +122,10 @@ class DatedJoinChainTest {
     void aUnionsSetsReadThemToo() {
         assertEquals("[[v1, Ann], [v2, Bob]]", Lean.run(MODEL, "m::Zone.all(%2020-06-01)->project(~[n: z|$z.name,"
                 + " p: z|$z.people.name])->sort(~n->ascending())", "m::R", session).rows().toString());
+        for (var at : java.util.Map.of("%2020-06-01", "[[v1, 1], [v2, 1]]", "%2022-06-01", "[[v1, 0], [v2, 2]]").entrySet()) {
+            assertEquals(at.getValue(), Lean.run(MODEL, "m::Zone.all(" + at.getKey() + ")->project(~[n: z|$z.name,"
+                    + " p: z|$z.people->size()])->sort(~n->ascending())", "m::R", session).rows().toString());
+        }
         assertEquals("[[v2]]", Lean.run(MODEL, "m::Zone.all(%2022-06-01)->filter(z|$z.people->exists(p|$p.name == 'Ann'))"
                 + "->project(~[n: z|$z.name])", "m::R", session).rows().toString());
         assertEquals("[{\"name\":\"v1\",\"people\":[{\"name\":\"Ann\"}]},{\"name\":\"v2\",\"people\":[{\"name\":\"Bob\"}]}]",

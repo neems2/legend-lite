@@ -2360,19 +2360,8 @@ public final class StoreResolver {
             String corrTp = cas.targetPrefix();
             Type.RelationType corrJoinedRow = cas.joinedRow();
             TypedSpec subSource = cas.subSource();
-            List<String> keyCols = cas.keyCols();
+            List<String> keyCols = CorrelatedSubselects.columnsOf(cas.keys());
             Type.RelationType keyRow = cas.keyRow();
-            // UNION-mapped parent: equi-keys split per member (ID ->
-            // ID_0/ID_1) — group by ALL split columns, join back on OR
-            // of same-name pairs (engine unionBase model, task #27 U4)
-            List<String> keyCols2 = CorrelatedSubselects
-                    .expandSplitKeys(java.util.Objects.requireNonNull(keyCols, "keyCols"), keyRow);
-            // a STACK parent's keys are per-member columns (a thread's key
-            // is NULL in the other arms) whatever their spelling: the
-            // join-back is the OR of the pairs, never their conjunction
-            boolean splitKeys = !keyCols2.equals(keyCols)
-                    || Pipelines.containsConcatenate(cs.pipeline());
-            keyCols = keyCols2;
             CorrelatedSubselects.ParentCopy pc = cas.pc();
             List<TypedGroupBy.GroupKey>
                     keys = new ArrayList<>();
@@ -2416,9 +2405,8 @@ public final class StoreResolver {
             // targetPrefix set) already carries the association condition
             // INSIDE — the outer joins back on parent-key equality only.
             TypedLambda backCond = cas.targetPrefix() == null ? aj.condition()
-                    : assocMaterial.pkEqualityCond(keyCols, keyCols,
-                            Type.requireRelationSchema(withJoins.info().type()), subRow,
-                            splitKeys);
+                    : assocMaterial.sameObjectCond(cas.keys(), Map.of(),
+                            Type.requireRelationSchema(withJoins.info().type()), subRow);
             withJoins = new TypedJoin(withJoins,
                     sub, AssociationJoins.leftKind(), java.util.Objects.requireNonNull(backCond, "backCond"),
                     Optional.of(prefix), null,
@@ -2800,14 +2788,15 @@ public final class StoreResolver {
             tPipe = synthetics.applyToPipe(headKey, tPipe, (p, pred) ->
                     CorrelatedSubselects.predFilteredPipe(p, target, mat.slotPrefixes(),
                             mat.subNavs(), pred));
-            AssociationJoins.AssocJoin aj = new AssociationJoins.AssocJoin(
+            AssociationJoins.AssocJoin aj = corrSubs.reached(temporal, headKey, temporal.root(), cs,
+                    new AssociationJoins.AssocJoin(
                     AssociationJoins.prefixFor(headKey, cs), target, tPipe,
                     Type.requireRelationSchema(tPipe.info().type()),
                     AssociationJoins.withOuterDatedWindow(temporal, cs, target,
                             headKey, nav.predicate(), tPipe),
                     mat.slotPrefixes(), mat.subNavs(),
                     synthetics.correlatedPred(headKey), null,
-                    synthetics.isInnerValueHead(headKey));
+                    synthetics.isInnerValueHead(headKey)));
             assocJoins.add(aj);
             joinsByChain.put(headKey, aj);
             assocs.put(headKey, new Substitution.AssocSub(aj.prefix(),

@@ -970,6 +970,35 @@ final class StackBuilder {
 
     /** The key-thread fact of the operation: on this mapping, else on the
      * include that defines the operation. */
+    /** The columns an object of a stack is known by, one list for each set; empty where not every set has a key; null
+     *  where {@code cs} is no stack. */
+    @com.legend.base.Nullable List<List<String>> keysBySet(ClassSource cs) {
+        List<KeyThread> threads = keyThreads(cs.mappingFqn(), cs.classFqn());
+        Type.RelationType row = Type.requireRelationSchema(cs.pipeline().info().type());
+        if (threads.isEmpty() || threads.stream().anyMatch(t -> columnOf(row, t.name()) == null)) {
+            return null;
+        }
+        Map<Integer, List<String>> own = new java.util.TreeMap<>();
+        for (KeyThread t : threads) {
+            own.computeIfAbsent(t.ordinal(), o -> new ArrayList<>()).add(t.name());
+        }
+        TypedSpec at = cs.pipeline();
+        while (!(at instanceof TypedConcatenate) && !at.children().isEmpty()) {
+            at = at.children().get(0);
+        }
+        int sets = 1;
+        while (at instanceof TypedConcatenate both) {
+            sets++;
+            at = both.left();
+        }
+        if (sets > 1 && threads.stream().anyMatch(KeyThread::shared)) {
+            // the sets may each give one row of the table, and its key does not tell the two apart
+            throw new NotImplementedException("a count or an inner condition over a navigation of class '" + cs.classFqn()
+                    + "', a union of several sets over one table, is not supported yet");
+        }
+        return sets == 1 || own.size() == sets ? List.copyOf(own.values()) : List.of();
+    }
+
     private List<KeyThread> keyThreads(String mappingFqn, String classFqn) {
         ArrayDeque<String> work = new ArrayDeque<>();
         Set<String> seen = new LinkedHashSet<>();

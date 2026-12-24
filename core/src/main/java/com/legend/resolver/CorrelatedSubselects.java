@@ -214,8 +214,10 @@ final class CorrelatedSubselects {
                         List.of(finBody), finCond.info())));
     }
 
+    /** {@code keys}: the columns the subselect is grouped by, one list for each way a parent's row is known (a
+     *  stack's sets each have their own; the others' are null in its row). */
     record CorrAggSub(TypedSpec subSource,
-            @com.legend.base.Nullable List<String> keyCols,
+            List<List<String>> keys,
             Type.RelationType keyRow,
             @com.legend.base.Nullable String targetPrefix,
             @com.legend.base.Nullable String rowVar,
@@ -233,7 +235,7 @@ final class CorrelatedSubselects {
             // — duplicate root rows double the group; constraint8 golden);
             // the chained shape already re-joins the parent inside.
             if (tKeys != null && !filterPosition) {
-                return new CorrAggSub(aj.targetPipeline(), tKeys,
+                return new CorrAggSub(aj.targetPipeline(), List.of(tKeys),
                         aj.targetRow(), null, null, null, null);
             }
             if (tKeys == null) {
@@ -248,9 +250,10 @@ final class CorrelatedSubselects {
         // and an OR / range condition has no equi keys at all. The condition
         // rides WHOLE inside the join; FK keys stay the fallback for PK-less
         // parents.
-        List<String> keyCols = parentKeyColumns(cs);
+        aj = reached(temporal, head, temporal.root(), cs, aj);
+        List<List<String>> keyCols = parentKeys(cs);
         if (keyCols.isEmpty()) {
-            keyCols = parentEquiKeys(aj.condition(), head);
+            keyCols = List.of(parentEquiKeys(aj.condition(), head));
         }
         ParentCopy pc = java.util.Objects.requireNonNull(
                 parentCopyFor(cs, corrAgg));
@@ -322,11 +325,9 @@ final class CorrelatedSubselects {
         // each other's correlation scope (testVariableReferenceWith-
         // NestedFilterMultiple: 15 rows for 7 people). FK keys stay the
         // fallback for PK-less parents.
-        List<String> pkKeys = RelationalRootForm.primaryKeyColumns(
-                cs.classFqn(), cs.pipeline(), cs.mappingFqn(),
-                sources.ctx());
-        List<String> keyCols = !pkKeys.isEmpty() ? pkKeys
-                : parentEquiKeys(aj.condition(), aj.prefix());
+        List<List<String>> pkKeys = parentKeys(cs);
+        List<List<String>> keys = !pkKeys.isEmpty() ? pkKeys
+                : List.of(parentEquiKeys(aj.condition(), aj.prefix()));
         List<TypedLambda> allCorrs = new ArrayList<>();
         if (aj.corrSubPred() != null) {
             allCorrs.add(aj.corrSubPred());
@@ -399,24 +400,21 @@ final class CorrelatedSubselects {
         List<com.legend.compiler.spec.typed.TypedFuncCol> pCols =
                 new ArrayList<>();
         List<Type.Column> subColsX = new ArrayList<>();
-        List<String> subKeys = new ArrayList<>();
-        java.util.Objects.requireNonNull(keyCols,
-                "chained agg sub requires equi keys");
-        for (int ki = 0; ki < keyCols.size(); ki++) {
-            String k = keyCols.get(ki);
+        Map<String, String> subKeys = new LinkedHashMap<>();
+        for (String k : columnsOf(keys)) {
             var col = pcRow.columns().stream()
                     .filter(c -> c.name().equals(k)).findFirst()
                     .orElseThrow(() -> new IllegalStateException(
                             "resolver bug: equi-key column '" + k
                                     + "' missing from the parent"
                                     + " copy row"));
-            String pk = "_pk" + ki;
+            String pk = "_pk" + subKeys.size();
             // audit 23 #75: a physical column literally named _pk<i> on
             // the parent-copy row would collide with the projected key
             while (hasCol(pcRow, pk)) {
                 pk = "_" + pk;
             }
-            subKeys.add(pk);
+            subKeys.put(k, pk);
             pCols.add(projectedCol(pk, cjVar, cjInfo, k,
                     new ExprType(col.type(), col.multiplicity())));
             subColsX.add(new Type.Column(pk, col.type(),
@@ -434,8 +432,7 @@ final class CorrelatedSubselects {
                         com.legend.compiler.element.type.Multiplicity
                                 .Bounded.ONE));
         return new ExplodingSub(subPipe, subRowX,
-                assocMaterial.pkEqualityCond(keyCols, subKeys,
-                        leftRowT, subRowX));
+                assocMaterial.sameObjectCond(keys, subKeys, leftRowT, subRowX));
     }
 
 
@@ -484,11 +481,21 @@ private static @com.legend.base.Nullable List<String> parentEquiKeys(@com.legend
     record ParentCopy(Pipelines.Materialized mat,
             Map<String, Substitution.SubNav> subNavs) {}
 
-    /** The parent's declared ~primaryKey columns, deduplicated; empty for a
-     *  PK-less parent (the caller falls back to the condition's keys). */
-    private List<String> parentKeyColumns(ClassSource cs) {
-        return RelationalRootForm.primaryKeyColumns(cs.classFqn(), cs.pipeline(),
+    /** The columns an object of the parent is known by: its primary key, or for a stack each set's. Empty for a
+     *  parent without one (the caller falls back to the condition's keys). */
+    private List<List<String>> parentKeys(ClassSource cs) {
+        List<List<String>> bySet = sources.stacks().keysBySet(cs);
+        if (bySet != null) {
+            return bySet;
+        }
+        List<String> own = RelationalRootForm.primaryKeyColumns(cs.classFqn(), cs.pipeline(),
                 cs.mappingFqn(), sources.ctx());
+        return own.isEmpty() ? List.of() : List.of(own);
+    }
+
+    /** Every column of {@code keys}, once. */
+    static List<String> columnsOf(List<List<String>> keys) {
+        return keys.stream().flatMap(List::stream).distinct().toList();
     }
 
 
@@ -804,43 +811,6 @@ private static @com.legend.base.Nullable List<String> targetEquiKeysOrNull(Typed
         return groups;
     }
 
-    /** UNION-split key expansion: a key absent from the row but present
-     * as per-member variants (k_0, k_1, …) expands to ALL of them — the
-     * grouped subselect groups by every split column and joins back on
-     * OR of pairs (task #27 U4). Keys found verbatim pass through. */
-    static List<String> expandSplitKeys(List<String> keys,
-            Type.RelationType row) {
-        List<String> out = new ArrayList<>();
-        for (String k : keys) {
-            if (row.columns().stream().anyMatch(
-                    c -> c.name().equals(k))) {
-                out.add(k);
-                continue;
-            }
-            // A REAL member split mints k_0..k_{n-1} for every union member
-            // — contiguous from 0, at least two. Any-digit-suffix matching
-            // absorbed a PHYSICAL column named ID_2 as a split key and
-            // grouped by it (text-surgery audit §1.1 #6); the shape check
-            // stands in for provenance until split names are threaded from
-            // UnionSynthesis's own mint.
-            List<String> split = new ArrayList<>();
-            for (int i = 0; ; i++) {
-                String cand = k + "_" + i;
-                if (row.columns().stream()
-                        .noneMatch(c -> c.name().equals(cand))) {
-                    break;
-                }
-                split.add(cand);
-            }
-            if (split.size() >= 2) {
-                out.addAll(split);
-            } else {
-                out.add(k);
-            }
-        }
-        return out;
-    }
-
     private CorrAggSub chainedAggSubSource(TemporalFrame temporal, ClassSource cs, String head,
             AssociationJoins.AssocJoin aj) {
         TypedLambda cond = aj.condition();
@@ -850,11 +820,12 @@ private static @com.legend.base.Nullable List<String> targetEquiKeysOrNull(Typed
         for (TypedSpec b : cond.body()) {
             collectAliasReads(b, srcVar, slots, condSlots);
         }
-        List<String> keyCols = new ArrayList<>(parentKeyColumns(cs));   // the parent's PK first (see corrAggSubSource)
+        List<List<String>> keyCols = new ArrayList<>(parentKeys(cs));   // the parent's PK first (see corrAggSubSource)
+        boolean known = !keyCols.isEmpty();
         if (!keyCols.isEmpty()) {
             // the condition rides whole inside the join; nothing to mine
         } else if (condSlots.isEmpty()) {
-            List<String> ks = parentKeysLenient(cond.body()
+            List<List<String>> ks = parentKeysLenient(cond.body()
                     .get(cond.body().size() - 1), srcVar);
             if (ks == null || ks.isEmpty()) {
                 throw new NotImplementedException("aggregate over navigation '"
@@ -867,7 +838,7 @@ private static @com.legend.base.Nullable List<String> targetEquiKeysOrNull(Typed
             var slotSteps = Pipelines.slotSteps(cs.pipeline());
             for (String alias : condSlots) {
                 var slot = slotSteps.get(alias);
-                List<String> ks = slot == null ? null
+                List<List<String>> ks = slot == null ? null
                         : parentKeysLenient(slot.condition().body()
                                 .get(slot.condition().body().size() - 1),
                                 slot.condition().parameters().get(0));
@@ -881,7 +852,8 @@ private static @com.legend.base.Nullable List<String> targetEquiKeysOrNull(Typed
                 keyCols.addAll(ks);
             }
         }
-        keyCols = new ArrayList<>(new LinkedHashSet<>(keyCols));
+        List<List<String>> keys = known || Pipelines.containsConcatenate(cs.pipeline())
+                ? List.copyOf(new LinkedHashSet<>(keyCols)) : List.of(columnsOf(keyCols));
         // The head's navigate step: materialize the parent pipeline with
         // the condition's mid slots demanded AND the head's navigate join
         // flattened onto it (materialize rewrites the predicate's slot
@@ -901,7 +873,7 @@ private static @com.legend.base.Nullable List<String> targetEquiKeysOrNull(Typed
             String corrTp = mat2.slotPrefixes().get(headAlias);
             Type.RelationType joinedRow =
                     Type.requireRelationSchema(mat2.pipeline().info().type());
-            return new CorrAggSub(mat2.pipeline(), keyCols, joinedRow,
+            return new CorrAggSub(mat2.pipeline(), keys, joinedRow,
                     corrTp, "_cj", joinedRow, null);
         }
         // ASSOCIATION-route head (no navigate step; the OR'd condition
@@ -933,29 +905,34 @@ private static @com.legend.base.Nullable List<String> targetEquiKeysOrNull(Typed
                         com.legend.compiler.element.type.Multiplicity
                                 .Bounded.ONE),
                 false /* resolver-synth */);
-        return new CorrAggSub(joined, keyCols, jRow, corrTp, "_cj", jRow, null);
+        return new CorrAggSub(joined, keys, jRow, corrTp, "_cj", jRow, null);
     }
 
-    /** Parent-side equi keys, OR-tolerant: descends and/or; every `equal`
+    /** Parent-side equi keys, one list for each way the condition holds:
+     * an `or` holds by either side, an `and` by both; every `equal`
      * contributes its bare parent-side column when the other operand does
      * not reference the parent row. Returns null on any unrecognized
      * conjunct (slot-shaped reads are NOT bare — the caller's chase or
      * wall handles them). */
-    private static @com.legend.base.Nullable List<String> parentKeysLenient(TypedSpec n,
+    private static @com.legend.base.Nullable List<List<String>> parentKeysLenient(TypedSpec n,
             String parentVar) {
         if (!(n instanceof TypedNativeCall c)) {
             return null;
         }
         String q = Comparisons.name(c.callee().qualifiedName());
-        if (q.equals("meta::pure::functions::boolean::and")
-                || q.equals("meta::pure::functions::boolean::or")) {
-            List<String> out = new ArrayList<>();
+        boolean both = q.equals("meta::pure::functions::boolean::and");
+        if (both || q.equals("meta::pure::functions::boolean::or")) {
+            List<List<String>> out = both ? List.of(List.of()) : new ArrayList<>();
             for (TypedSpec a : c.args()) {
-                List<String> ks = parentKeysLenient(a, parentVar);
+                List<List<String>> ks = parentKeysLenient(a, parentVar);
                 if (ks == null) {
                     return null;
                 }
-                out.addAll(ks);
+                if (both) {
+                    out = out.stream().flatMap(l -> ks.stream().map(r -> columnsOf(List.of(l, r)))).toList();
+                } else {
+                    out.addAll(ks);
+                }
             }
             return out;
         }
@@ -966,10 +943,10 @@ private static @com.legend.base.Nullable List<String> targetEquiKeysOrNull(Typed
             String aCol = bareColumnOn(a, parentVar);
             String bCol = bareColumnOn(b, parentVar);
             if (aCol != null && !referencesVar(b, parentVar)) {
-                return List.of(aCol);
+                return List.of(List.of(aCol));
             }
             if (bCol != null && !referencesVar(a, parentVar)) {
-                return List.of(bCol);
+                return List.of(List.of(bCol));
             }
             return null;
         }
@@ -1601,7 +1578,7 @@ record CompositeChain(TypedSpec pipeline,
     }
 
     /** The join of the navigation {@code head}, the tables on its way joined in; {@code from} is the parent's date. */
-    private AssociationJoins.AssocJoin reached(TemporalFrame temporal, String head, TemporalContext from,
+    AssociationJoins.AssocJoin reached(TemporalFrame temporal, String head, TemporalContext from,
             ClassSource parent, AssociationJoins.AssocJoin join) {
         if (join.condition() == null) {
             return join;

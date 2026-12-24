@@ -793,6 +793,24 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **To write a service both take,** give `get` the service's parameter as its first key, or make the service a `Single`.
 - **Measured:** legend-engine 4.145.0, 2026-12-24.
 
+### 58. A navigation through a chain of joins that stops on the way reaches nothing (the parity program, 2026-12-24; for the user's ruling, registers `join-chain-emptiness`, `join-chain-empty-row`)
+- **You write** a class property mapped through several joins (`unit: @Person_Dept > @Dept_Unit`), and the data has rows
+  on the way that lead nowhere: a department with no unit, or with nobody in it.
+- **legend-engine** asks `isEmpty()` of the first join alone, so a person whose department has no unit is said to have
+  one. And a navigation to many gives an extra empty row for each department with nobody in it.
+- **Lite** says such a person has no unit, in every edition, and leaves the extra rows out behind another navigation
+  (`$p.unit.people.name`) and in every count.
+- **The same in both:** a navigation to many straight from the class the query reads (`$u.people.name` over `Unit.all()`)
+  still has the extra rows.
+- **Measured:** legend-engine 4.145.0, 2026-12-24 (F143, F144 in `docs/UPSTREAM_FINDINGS.md`).
+
+### 59. Navigating on from a chain with `(INNER)` joins gives the object's own values (the parity program, 2026-12-24; for the user's ruling, register `inner-join-chain-navigated-on`)
+- **You write** a class property mapped through several joins with `(INNER)` in the chain, and a query that navigates on
+  from it: `$p.division.people.name`.
+- **legend-engine** answers another object's rows for some objects, with no error.
+- **Lite** answers the object's own, the same as without `(INNER)`, in every edition.
+- **Measured:** legend-engine 4.145.0, 2026-12-24 (F145).
+
 ## Gaps lite has today (not differences by design)
 
 - **H2 functions lite does not write yet** are refused by name, never answered wrongly: `greatest`, `least`, `mode`,

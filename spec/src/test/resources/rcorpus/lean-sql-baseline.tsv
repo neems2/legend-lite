@@ -108,7 +108,7 @@ corpus	DuckDB	meta::relational::tests::mapping::include	0	0	0	0	0	0
 corpus	DuckDB	meta::relational::tests::mapping::inheritance::cross	0	0	0	0	0	0
 corpus	DuckDB	meta::relational::tests::mapping::inheritance::milestoned	0	0	0	0	0	0
 corpus	DuckDB	meta::relational::tests::mapping::inheritance::relational	1	535	6506	1	0	1
-corpus	DuckDB	meta::relational::tests::mapping::inheritance::relational::multiJoins	1	941	16299	1	16	0
+corpus	DuckDB	meta::relational::tests::mapping::inheritance::relational::multiJoins	1	778	13538	1	0	0
 corpus	DuckDB	meta::relational::tests::mapping::inheritance::relational::selfJoin	0	0	0	0	0	0
 corpus	DuckDB	meta::relational::tests::mapping::inheritance::relational::union	0	0	0	0	0	1
 corpus	DuckDB	meta::relational::tests::mapping::innerjoin::isolation	2	1416	35905	5	0	0
@@ -165,9 +165,9 @@ corpus	DuckDB	meta::relational::tests::mapping::sqlFunction::upper	2	140	8054	0	
 corpus	DuckDB	meta::relational::tests::mapping::subType	1	272	5339	1	0	0
 corpus	DuckDB	meta::relational::tests::mapping::tree	12	10589	204269	47	0	0
 corpus	DuckDB	meta::relational::tests::mapping::union	22	17433	357163	63	826	1
-corpus	DuckDB	meta::relational::tests::mapping::union::biTemporal	3	5474	109383	10	16	0
+corpus	DuckDB	meta::relational::tests::mapping::union::biTemporal	3	3521	65436	4	16	0
 corpus	DuckDB	meta::relational::tests::mapping::union::extend	12	11194	229726	42	640	0
-corpus	DuckDB	meta::relational::tests::mapping::union::multipleChainedJoins	17	49408	1067285	111	3328	0
+corpus	DuckDB	meta::relational::tests::mapping::union::multipleChainedJoins	17	41363	856626	84	3280	0
 corpus	DuckDB	meta::relational::tests::mapping::union::optimized	8	6118	107300	16	448	0
 corpus	DuckDB	meta::relational::tests::mapping::union::partial	6	6922	91408	12	102	0
 corpus	DuckDB	meta::relational::tests::mapping::union::relation	16	4948	107865	20	0	0
@@ -421,7 +421,7 @@ corpus	H2	meta::relational::tests::mapping::include	0	0	0	0	0	0
 corpus	H2	meta::relational::tests::mapping::inheritance::cross	0	0	0	0	0	0
 corpus	H2	meta::relational::tests::mapping::inheritance::milestoned	0	0	0	0	0	0
 corpus	H2	meta::relational::tests::mapping::inheritance::relational	1	571	7089	1	0	1
-corpus	H2	meta::relational::tests::mapping::inheritance::relational::multiJoins	1	1033	16994	1	16	0
+corpus	H2	meta::relational::tests::mapping::inheritance::relational::multiJoins	1	854	14201	1	0	0
 corpus	H2	meta::relational::tests::mapping::inheritance::relational::selfJoin	0	0	0	0	0	0
 corpus	H2	meta::relational::tests::mapping::inheritance::relational::union	0	0	0	0	0	1
 corpus	H2	meta::relational::tests::mapping::innerjoin::isolation	2	1588	37221	5	0	0
@@ -478,9 +478,9 @@ corpus	H2	meta::relational::tests::mapping::sqlFunction::upper	2	154	9104	0	0	0
 corpus	H2	meta::relational::tests::mapping::subType	1	300	5906	1	0	0
 corpus	H2	meta::relational::tests::mapping::tree	12	11727	212657	47	0	0
 corpus	H2	meta::relational::tests::mapping::union	22	19761	372839	63	800	1
-corpus	H2	meta::relational::tests::mapping::union::biTemporal	3	6122	111922	10	16	0
+corpus	H2	meta::relational::tests::mapping::union::biTemporal	3	3893	67597	4	16	0
 corpus	H2	meta::relational::tests::mapping::union::extend	12	12718	238696	42	640	0
-corpus	H2	meta::relational::tests::mapping::union::multipleChainedJoins	17	54306	1085768	111	3328	0
+corpus	H2	meta::relational::tests::mapping::union::multipleChainedJoins	17	45817	874221	84	3280	0
 corpus	H2	meta::relational::tests::mapping::union::optimized	8	6802	112728	16	448	0
 corpus	H2	meta::relational::tests::mapping::union::partial	6	7408	95446	12	102	0
 corpus	H2	meta::relational::tests::mapping::union::relation	16	5616	117319	20	0	0

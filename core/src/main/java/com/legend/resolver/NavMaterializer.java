@@ -494,7 +494,8 @@ final class NavMaterializer {
                     .requireRelationSchema(pipe.info().type());
             // the prefix bumps against the MATERIALIZED row: a plain slot
             // demand of the same head already rides it under head_
-            AssociationJoins.AssocJoin aj = new AssociationJoins.AssocJoin(
+            AssociationJoins.AssocJoin aj = corrSubs.reached(temporal, subChain, hopCtx, t,
+                    new AssociationJoins.AssocJoin(
                     AssociationJoins.prefixFor(head, leftRow), target, tPipe,
                     com.legend.compiler.element.type.Type.requireRelationSchema(
                             tPipe.info().type()),
@@ -502,7 +503,7 @@ final class NavMaterializer {
                             subChain, nav.predicate(), tPipe),
                     mat.slotPrefixes(), mat.subNavs(),
                     synthetics.correlatedPred(head), null,
-                    synthetics.isInnerValueHead(head));
+                    synthetics.isInnerValueHead(head)));
             CorrelatedSubselects.ExplodingSub ex =
                     corrSubs.explodingSubselect(t, aj, leftRow);
             List<com.legend.compiler.element.type.Type.Column> cols =

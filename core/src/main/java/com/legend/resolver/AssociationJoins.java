@@ -2072,65 +2072,46 @@ final class AssociationJoins {
         return n;
     }
 
-    /** {@code λ(s,t). AND_k s.k == t.k} — the parent-key join-back of the
-     * correlated aggregated subselect (key names preserved on both sides). */
-    TypedLambda pkEqualityCond(List<String> keys,
-            Type.RelationType srcRow, Type.RelationType subRow) {
-        return pkEqualityCond(keys, keys, srcRow, subRow);
-    }
-
-    /** As above with the sub-side key columns RENAMED ({@code subKeys}
-     * aligned with {@code keys}) — the exploding subselect projects parent
-     * keys under collision-proof aliases. */
-    TypedLambda pkEqualityCond(List<String> keys, List<String> subKeys,
-            Type.RelationType srcRow, Type.RelationType subRow) {
-        return pkEqualityCond(keys, subKeys, srcRow, subRow, false);
-    }
-
-    /** {@code orCombine}: UNION-split key pairs (ID_0/ID_1 — each NULL
-     * off-member) join back on OR of same-name equalities; NULL=NULL is
-     * not true in SQL, so exactly the member's own pair matches (the
-     * engine's unionBase join-back — task #27 U4). */
-    TypedLambda pkEqualityCond(List<String> keys, List<String> subKeys,
-            Type.RelationType srcRow, Type.RelationType subRow,
-            boolean orCombine) {
-        var eqFns = ctx.findFunction("meta::pure::functions::boolean::equal")
+    private com.legend.compiler.element.TypedFunction booleanOfTwo(String name) {
+        var fns = ctx.findFunction("meta::pure::functions::boolean::" + name)
                 .stream().filter(f -> f.parameters().size() == 2).toList();
-        var andFns = ctx.findFunction("meta::pure::functions::boolean::"
-                + (orCombine ? "or" : "and"))
-                .stream().filter(f -> f.parameters().size() == 2).toList();
-        if (eqFns.size() != 1 || andFns.size() != 1) {
-            throw new IllegalStateException("resolver bug: expected one 2-arg"
-                    + " boolean::equal and boolean::and/or");
+        if (fns.size() != 1) {
+            throw new IllegalStateException("resolver bug: expected one 2-arg boolean::" + name);
         }
+        return fns.get(0);
+    }
+
+    private static TypedSpec keyRead(String var, Type.RelationType row, String name, Type.Column col) {
+        return new com.legend.compiler.spec.typed.TypedPropertyAccess(
+                new com.legend.compiler.spec.typed.TypedVariable(var, new ExprType(row,
+                        com.legend.compiler.element.type.Multiplicity.Bounded.ONE)),
+                name, new ExprType(col.type(), col.multiplicity()));
+    }
+
+    /** The rows of one object on both sides: they agree on every column of one of {@code keys}' lists. A stack has a
+     *  list for each of its sets, and its columns are null in another set's row, so that a row meets its own set's
+     *  alone. {@code subNames}: what the right side calls a key, where not the same. */
+    TypedLambda sameObjectCond(List<List<String>> keys, Map<String, String> subNames,
+            Type.RelationType srcRow, Type.RelationType subRow) {
         var boolOne = new ExprType(Type.Primitive.BOOLEAN,
                 com.legend.compiler.element.type.Multiplicity.Bounded.ONE);
         TypedSpec acc = null;
-        for (int ki = 0; ki < keys.size(); ki++) {
-            String k = keys.get(ki);
-            String sk = subKeys.get(ki);
-            var sCol = srcRow.columns().stream()
-                    .filter(c -> c.name().equals(k)).findFirst()
-                    .orElseThrow(() -> new IllegalStateException(
-                            "resolver bug: parent key '" + k
-                            + "' missing from the source row"));
-            TypedSpec eq = new TypedNativeCall(eqFns.get(0), List.of(
-                    new com.legend.compiler.spec.typed.TypedPropertyAccess(
-                            new com.legend.compiler.spec.typed.TypedVariable("s",
-                                    new ExprType(srcRow,
-                                            com.legend.compiler.element.type
-                                                    .Multiplicity.Bounded.ONE)),
-                            k, new ExprType(sCol.type(), sCol.multiplicity())),
-                    new com.legend.compiler.spec.typed.TypedPropertyAccess(
-                            new com.legend.compiler.spec.typed.TypedVariable("t",
-                                    new ExprType(subRow,
-                                            com.legend.compiler.element.type
-                                                    .Multiplicity.Bounded.ONE)),
-                            sk, new ExprType(sCol.type(), sCol.multiplicity()))),
-                    boolOne);
-            acc = acc == null ? eq
-                    : new TypedNativeCall(andFns.get(0), List.of(acc, eq), boolOne);
+        for (List<String> own : keys) {
+            TypedSpec all = null;
+            for (String k : own) {
+                var col = srcRow.columns().stream()
+                        .filter(c -> c.name().equals(k)).findFirst()
+                        .orElseThrow(() -> new IllegalStateException(
+                                "resolver bug: parent key '" + k
+                                + "' missing from the source row"));
+                TypedSpec eq = new TypedNativeCall(booleanOfTwo("equal"), List.of(
+                        keyRead("s", srcRow, k, col), keyRead("t", subRow, subNames.getOrDefault(k, k), col)), boolOne);
+                all = all == null ? eq : new TypedNativeCall(booleanOfTwo("and"), List.of(all, eq), boolOne);
+            }
+            java.util.Objects.requireNonNull(all, "a key of no column");
+            acc = acc == null ? all : new TypedNativeCall(booleanOfTwo("or"), List.of(acc, all), boolOne);
         }
+        java.util.Objects.requireNonNull(acc, "an object known by no key");
         return new com.legend.compiler.spec.typed.TypedLambda(
                 List.of("s", "t"), List.of(acc),
                 new ExprType(
