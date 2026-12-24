@@ -67,6 +67,73 @@ public final class ClassSources {
         return ctx;
     }
 
+    /** An association between two sets, one of them mapped in Pure at least, as one between the classes their rows
+     *  are read from: {@code condition} is the mapping's own, each property of a Pure set written as its transform. */
+    record SourceLink(com.legend.model.AssociationDefinition association, String owner, String property,
+            com.legend.compiler.element.Property end, TypedLambda condition, ClassSource target) {}
+
+    private final Map<String, SourceLink> sourceLinks = new LinkedHashMap<>();
+    private final Map<List<Object>, SourceLink> linksAsked = new java.util.HashMap<>();
+
+    /** The link asked for by {@code key}, made once. Its property is a name of its own on {@code owner}. */
+    SourceLink sourceLink(List<Object> key, String owner, String property, String targetClass, Multiplicity many,
+            com.legend.model.AssociationDefinition real, java.util.function.Supplier<TypedLambda> condition,
+            java.util.function.Supplier<ClassSource> target) {
+        SourceLink known = linksAsked.get(key);
+        if (known != null) {
+            return known;
+        }
+        String name = property;
+        for (int n = 0; ctx.findProperty(owner, name).isPresent() || sourceLinks.containsKey(owner + "." + name); n++) {
+            name = property + "_" + n;
+        }
+        var association = real.between(name, property, owner, targetClass);
+        SourceLink link = new SourceLink(association, owner, name,
+                new com.legend.compiler.element.Property.Stored(name, new Type.ClassType(targetClass), many),
+                condition.get(), target.get());
+        sourceLinks.put(owner + "." + name, link);
+        linksAsked.put(key, link);
+        return link;
+    }
+
+    private @com.legend.base.Nullable SourceLink sourceLink(String classFqn, String property) {
+        if (sourceLinks.isEmpty()) {
+            return null;
+        }
+        SourceLink own = sourceLinks.get(classFqn + "." + property);
+        if (own != null) {
+            return own;
+        }
+        for (SourceLink l : sourceLinks.values()) {
+            if (l.property().equals(property) && ctx.isSubtype(classFqn, l.owner())) {
+                return l;
+            }
+        }
+        return null;
+    }
+
+    /** The link {@code association} is, null where it is the model's own. */
+    @com.legend.base.Nullable SourceLink linkOf(com.legend.model.AssociationDefinition association) {
+        for (SourceLink l : sourceLinks.values()) {
+            if (l.association() == association) {
+                return l;
+            }
+        }
+        return null;
+    }
+
+    /** The association {@code property} of {@code classFqn} is an end of: a link's, or the model's. */
+    java.util.Optional<com.legend.model.AssociationDefinition> associationOf(String classFqn, String property) {
+        SourceLink link = sourceLink(classFqn, property);
+        return link != null ? java.util.Optional.of(link.association()) : ctx.findAssociationOf(classFqn, property);
+    }
+
+    /** The property {@code name} of {@code classFqn}: a link's, or the model's. */
+    java.util.Optional<com.legend.compiler.element.Property> propertyOf(String classFqn, String name) {
+        SourceLink link = sourceLink(classFqn, name);
+        return link != null ? java.util.Optional.of(link.end()) : ctx.findProperty(classFqn, name);
+    }
+
     /** tree id -> (store table -> rows): the resolver's constructed
      * instances, read as inline rows under their tree's scope. */
     private java.util.function.Function<String, Map<String, List<List<String>>>>
@@ -498,7 +565,7 @@ public final class ClassSources {
     @com.legend.base.Nullable String classAtHop(ClassSource cs, List<String> path, int upto) {
         String cur = cs.classFqn();
         for (int i = 0; i < upto; i++) {
-            var pr = ctx.findProperty(cur, SyntheticHeads.realHead(path.get(i))).orElse(null);
+            var pr = propertyOf(cur, SyntheticHeads.realHead(path.get(i))).orElse(null);
             if (pr == null || !(pr.type() instanceof Type.ClassType ct)) {
                 return null;
             }
@@ -1062,8 +1129,10 @@ public final class ClassSources {
 
     /** The key a node is written under. */
     String graphKey(String classFqn, com.legend.compiler.spec.typed.TypedGraphTree t) {
+        // a qualified property's value is written under its call; its objects under its name
         boolean call = ctx.findProperty(classFqn, t.property()).orElse(null)
-                instanceof com.legend.compiler.element.Property.Derived;
+                instanceof com.legend.compiler.element.Property.Derived d
+                && !(Type.asClassType(d.type()) instanceof Type.ClassType);
         return call || !t.args().isEmpty() ? GraphEmission.callKey(t) : t.property();
     }
 
@@ -1079,7 +1148,7 @@ public final class ClassSources {
         return out;
     }
 
-    private TypedSpec callsInlined(TypedSpec n) {
+    TypedSpec callsInlined(TypedSpec n) {
         return n instanceof TypedUserCall uc && uc.callee().body().isPresent()
                 ? inlined(n) : n.mapChildren(this::callsInlined);
     }

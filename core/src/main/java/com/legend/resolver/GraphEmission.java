@@ -238,7 +238,7 @@ final class GraphEmission {
         for (TypedGraphTree node : tree) {
             if (node.subTypeFqn() == null
                     && !cs.bindings().containsKey(node.property())
-                    && ctx.findAssociationOf(cs.classFqn(), node.property()).isPresent()) {
+                    && sources.associationOf(cs.classFqn(), node.property()).isPresent()) {
                 AssociationJoins.ParentSide ps = assocMaterial.associationParentSide(cs, node.property());
                 if (ps != null) {
                     pipeline = StackBuilder.demandForCondition(pipeline, ps.cond(), ps.parentParam());
@@ -279,7 +279,7 @@ final class GraphEmission {
             }
             if (!node.children().isEmpty()
                     || (!cs.bindings().containsKey(node.property())
-                            && ctx.findAssociationOf(cs.classFqn(), node.property())
+                            && sources.associationOf(cs.classFqn(), node.property())
                                     .isPresent())
                     || isDerivedClassProp(cs, node)
                     || isPlainClassProp(cs, node)) {
@@ -1093,7 +1093,7 @@ final class GraphEmission {
         }
         AssociationJoins.AssocJoin aj = assocMaterial.associationJoin(temporal,
                 cs, node.property(), context, /*forExists*/ true, childLeaves);
-        var assoc = ctx.findAssociationOf(cs.classFqn(), node.property()).orElseThrow();
+        var assoc = sources.associationOf(cs.classFqn(), node.property()).orElseThrow();
         var end = assoc.property1().propertyName().equals(node.property())
                 ? assoc.property1() : assoc.property2();
         // a version SWEEP (<base>AllVersions) is MANY regardless of the
@@ -1780,7 +1780,7 @@ final class GraphEmission {
                 // shares the parent's row — the association correlates
                 // against it (correlatedGraphChild rewrites the source
                 // param onto the parent row var; same-table sets align)
-                var embAssoc = ctx.findAssociationOf(childClass,
+                var embAssoc = sources.associationOf(childClass,
                         c.property());
                 if (embAssoc.isPresent()) {
                     ClassSource embSrc = sources.get(cs.mappingFqn(), childClass, cs.context());

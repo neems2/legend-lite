@@ -491,7 +491,7 @@ public final class StoreResolver {
         TypedSpec over = n.children().isEmpty() ? null : n.children().get(0);
         if (over != null && anchors.spaceOf(n) == Space.ANCHORED
                 && objectSpace(over instanceof TypedGraphFetch gf0 ? gf0.source() : over)) {
-            SourceQueries.Written w = new SourceQueries(sources, () -> freshVarCounter++, this::held,
+            SourceQueries.Written w = new SourceQueries(sources, assocMaterial, () -> freshVarCounter++, this::held,
                     this::dispatch, RoutingContext.spineContext(n, context, this::fromContext)).of(n);
             if (w != null) {
                 return resolveNode(w.query(), w.context());
@@ -1249,7 +1249,7 @@ public final class StoreResolver {
                 // (legalentity_view_0, never the physical table's group)
                 ViewFrames.frameNameOf(ctx, aj.target()),
                 joinInfo0, false /* resolver-synth */);
-        boolean toOneHop = !ctx.findProperty(src.classFqn(),
+        boolean toOneHop = !sources.propertyOf(src.classFqn(),
                 SyntheticHeads.realHead(hop))
                 .map(pr -> pr.multiplicity().isMany()).orElse(true);
         TypedSpec joined;
@@ -2484,13 +2484,13 @@ public final class StoreResolver {
                                 context, pipe2));
                 continue;
             }
-            var assocOpt = ctx.findAssociationOf(cs.classFqn(), SyntheticHeads.realHead(head));
+            var assocOpt = sources.associationOf(cs.classFqn(), SyntheticHeads.realHead(head));
             if (assocOpt.isEmpty()) {
                 continue;   // not an association — plain unmapped (loud later)
             }
             // EMBEDDED-ONLY coverage: no root binding for the target
             // class — property mappings override the association
-            var hprop = ctx.findProperty(cs.classFqn(),
+            var hprop = sources.propertyOf(cs.classFqn(),
                     SyntheticHeads.realHead(head)).orElse(null);
             if (hprop != null && Type.asClassType(hprop.type()) instanceof Type.ClassType hct
                     && !sources.binds(cs.mappingFqn(), hct.fqn())) {
@@ -3853,7 +3853,7 @@ public final class StoreResolver {
         Set<String> assocEnds = new LinkedHashSet<>(assocs.keySet());
         for (List<String> path : paths) {
             if (!cs.bindings().containsKey(path.get(0))
-                    && ctx.findAssociationOf(cs.classFqn(), path.get(0)).isPresent()) {
+                    && sources.associationOf(cs.classFqn(), path.get(0)).isPresent()) {
                 assocEnds.add(path.get(0));
             }
         }
@@ -4158,7 +4158,7 @@ public final class StoreResolver {
         CorrelatedSubselects.NestedMaterials nm = corrSubs
                 .nestedAssocMaterials(temporal, context, t, targetPipe,
                         innerPaths, innerFullPaths,
-                        (cls, prop) -> !ctx.findAssociationOf(cls, prop)
+                        (cls, prop) -> !sources.associationOf(cls, prop)
                                 .isEmpty(), preJoins);
         Map<String, Substitution.AssocSub> nestedAssocs = nm.assocs();
         TypedSpec pipe = nm.pipe();
@@ -4237,7 +4237,7 @@ public final class StoreResolver {
      *  refused every other, as unmapped or by the reason its transform is not supported. */
     public List<String> mappedProperties(String mappingFqn, String runtimeFqn, String classFqn) {
         Context c = new Context(mappingFqn, runtimeFqn);
-        List<String> read = new SourceQueries(sources, () -> freshVarCounter++, this::held, this::dispatch, c)
+        List<String> read = new SourceQueries(sources, assocMaterial, () -> freshVarCounter++, this::held, this::dispatch, c)
                 .readable(classFqn);
         if (read != null) {
             return read.stream().filter(p -> ctx.findProperty(classFqn, p).isPresent()).toList();
