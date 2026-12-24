@@ -78,7 +78,7 @@ It prints the load's lines, then the lines `refresh` prints for `md::Views`. (No
   `load` or a `refresh` has done its own work, the same run goes on to `refresh` each marked ingest whose views read
   a dataset of the command's ingest, its own views among them, and then those whose views read theirs: each ingest
   once in a run, after the ingests its views read. Two marked ingests whose views read each other have no such order
-  and are refused by name. An ingest that is not marked is refreshed by hand, as in step 4.
+  and are refused when the model is compiled. An ingest that is not marked is refreshed by hand, as in step 4.
 - **It is `refresh`, called.** Each is a batch of the view's own ingest, by step 4's rules, after the load's batch
   has landed, and never part of the load's transaction. So a view cannot undo a delivery. A view that fails is named,
   the run ends with 1 and the load stays landed.
@@ -93,10 +93,10 @@ With phase 1 alone, a view of trades and prices is recomputed when trades land, 
 when prices land.
 
 - **`waitFor=EverySource`,** beside `autoTrigger=true`, lite's own word: a triggered refresh is held until every
-  ingest its views read has landed a batch that their last refresh did not read. The view's record says what it read.
-  A load that holds a view says which ingest it waits for, and ends with 0. A `refresh` by hand is never held.
-- **It is declared, not programmed** (choice 1). Upstream's `barrier`, a function whose meaning is not public, and
-  `barrierGenerator` stay refused by name.
+  ingest its views read has landed a batch that their last refresh did not read (the view's record says which it
+  read). A load says which ingest a held view waits for; a held view is not behind, so the run can still end with
+  0. A `refresh` by hand is never held.
+- **It is declared, not programmed** (choice 1): upstream's `barrier` function stays refused by name.
 
 ## Phase 3: watermarks for readers (later, on the user's go)
 
@@ -133,11 +133,11 @@ trades::EndOfDay#7,trades::Views,41
      this is asked of step 2e's read.
   2. *A rule is judged by a query at the watermark:* `publish` runs each rule as a reader at the watermark about to
      be published would. Its verdict is about exactly the rows such a reader gets, whatever lands meanwhile.
-  3. *A view in a watermark was computed from that watermark's batches.* Where an availability names a view's ingest
-     and an ingest that view reads, `publish` compares, in SQL, the batch the view's record says it read with the
-     batch about to be published. Where they differ no watermark is published, and the view that is behind is named.
-     An availability that names a view's ingest and an ingest it reads only through other views names their ingests
-     too, or is refused by name.
+  3. *A view in a watermark was computed from that watermark's batches.* For each view of an ingest it names,
+     `publish` checks, in SQL, that no dataset the view reads has landed a batch after the one the view's record
+     names and up to the one about to be published, its own ingest's datasets among them. Otherwise no watermark is
+     published, and the view that is behind is named. An availability that names a view's ingest and an ingest it
+     reads only through other views names their ingests too, or is refused by name.
   4. *One availability publishes one watermark at a time:* `publish` holds a lock of the availability's own, kept as
      the loader keeps an ingest's. Two at once take turns on Postgres; on DuckDB the second is refused at once.
 - **Which rules it may name:** a relation rule or a comparison that reads only datasets of the availability's own
@@ -177,7 +177,7 @@ Each phase on DuckDB and Postgres with every pull request; a cloud database with
   again, one watermark from two at once. A read at each of two watermarks gives back the rows saved at its batches,
   with `latest()` and with a filter on `LAKE_OUT_ID`, before and after a later load; an id that is not there raises.
   A bad row holds the watermark and the corrected batch publishes it; a load between `refresh` and `publish` holds
-  it, naming the view. Each refusal by name. The lookup's time is reported beside step 2e's read at a batch.
+  it, naming the view, one that reads its own ingest too. Each refusal by name. The lookup's time is reported.
 
 ## For the user to choose
 
