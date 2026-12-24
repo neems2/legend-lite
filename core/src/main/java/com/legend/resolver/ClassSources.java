@@ -313,7 +313,7 @@ public final class ClassSources {
 
     /** {@code frame}, and those its steps go to. */
     private ClassSource withHeld(ClassSource frame) {
-        JsonSourceFrame.objects(ctx, frame.classFqn()).forEach((property, of) -> held.put(heldBy(frame.mappingFqn(),
+        JsonSourceFrame.objects(ctx, frame.mappingFqn(), frame.classFqn()).forEach((property, of) -> held.put(heldBy(frame.mappingFqn(),
                 of.fqn(), JsonSourceFrame.heldId(frame, property), frame.context()),
                 () -> withHeld(JsonSourceFrame.held(ctx, frame, property))));
         return frame;

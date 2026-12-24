@@ -140,6 +140,9 @@ public interface ModelContext extends StoreLookups {
     Optional<com.legend.model.AssociationDefinition.AssociationEndDefinition>
             findAssociationEnd(String ownerClassFqn, String propName);
 
+    /** The names of the properties associations give {@code classFqn} itself, not a class it extends. */
+    java.util.Set<String> associationProperties(String classFqn);
+
     /** The association at {@code fqn}, if any (its ends in declaration order: the Cypher seam reads the first as
      *  the relationship's forward direction, docs/CYPHER_STUDY_2026_10_15.md §12.17). */
     Optional<com.legend.model.AssociationDefinition> findAssociation(String fqn);
