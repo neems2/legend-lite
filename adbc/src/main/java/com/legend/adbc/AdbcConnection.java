@@ -14,6 +14,11 @@ import java.util.concurrent.atomic.AtomicReference;
  * An ADBC connection ({@code AdbcConnection}), used by one thread at a time; only a statement's cancel may come from
  * another. It commits each statement itself until {@link #setAutoCommit} says otherwise, and a transaction then spans
  * statements until {@link #commit} or {@link #rollback}, the next beginning at once (ADBC's rule for every driver).
+ *
+ * <p>On a read-only one every transaction is {@code READ ONLY}, a statement's of its own too, and its database refuses a
+ * change in it. ADBC's option for it ({@code adbc.connection.readonly}) is one few drivers offer, and auto-commit off has
+ * a driver begin a transaction that writes: so this class begins and ends a read-only connection's by SQL's own
+ * statements, and the driver is told of none.
  */
 public final class AdbcConnection implements AutoCloseable {
 
@@ -24,16 +29,20 @@ public final class AdbcConnection implements AutoCloseable {
     private final Arena arena = Arena.ofShared();
     private final MemorySegment handle = arena.allocate(Adbc.HANDLE_BYTES, 8);
     private final AtomicBoolean closed = new AtomicBoolean();
+    private final boolean readOnly;
     private volatile boolean autoCommit = true;
+    /** Whether a transaction this class began is open, a read-only connection's: its caller's, or one statement's. */
+    private boolean inTransaction;
     /** The answer still being read on it, or null. */
     private final AtomicReference<@Nullable AdbcResult> streaming = new AtomicReference<>();
 
-    private AdbcConnection(AdbcDriver driver) {
+    private AdbcConnection(AdbcDriver driver, boolean readOnly) {
         this.driver = driver;
+        this.readOnly = readOnly;
     }
 
-    static AdbcConnection open(AdbcDriver driver, MemorySegment database) throws AdbcException {
-        AdbcConnection c = new AdbcConnection(driver);
+    static AdbcConnection open(AdbcDriver driver, MemorySegment database, boolean readOnly) throws AdbcException {
+        AdbcConnection c = new AdbcConnection(driver, readOnly);
         boolean opened = false;
         try {
             MemorySegment handle = c.handle;
@@ -62,6 +71,35 @@ public final class AdbcConnection implements AutoCloseable {
         if (streaming.get() != null) {
             throw new IllegalStateException("a statement sent on an ADBC connection whose answer before is still open:"
                     + " one answer at a time on a connection");
+        }
+    }
+
+    /** Before a driver is given or runs a statement: a read-only connection's transaction begun, where none is open. */
+    void begin() throws AdbcException {
+        if (readOnly && !inTransaction) {
+            control("START TRANSACTION READ ONLY");
+            inTransaction = true;
+        }
+    }
+
+    /** A statement over: the transaction begun for it alone ended, kept where the statement was {@code whole} (a
+     *  temporary table it made stays), else rolled back, since it may have failed unseen past what was read of it. */
+    void ended(boolean whole) throws AdbcException {
+        if (autoCommit) {
+            end(whole ? "COMMIT" : "ROLLBACK");
+        }
+    }
+
+    private void end(String how) throws AdbcException {
+        if (inTransaction) {
+            inTransaction = false;
+            control(how);
+        }
+    }
+
+    private void control(String sql) throws AdbcException {
+        try (AdbcStatement st = AdbcStatement.open(driver, this, handle)) {
+            st.control(sql);
         }
     }
 
@@ -116,17 +154,29 @@ public final class AdbcConnection implements AutoCloseable {
             return;
         }
         free();
-        option(AUTOCOMMIT, Boolean.toString(on));
+        if (readOnly) {
+            end(on ? "COMMIT" : "ROLLBACK");   // its caller's; or that of a statement not closed yet
+        } else {
+            option(AUTOCOMMIT, Boolean.toString(on));
+        }
         autoCommit = on;
     }
 
     public void commit() throws AdbcException {
         free();
+        if (readOnly) {
+            end("COMMIT");
+            return;
+        }
         Adbc.check("ConnectionCommit", e -> (int) driver.connectionCommit.invokeExact(handle, e));
     }
 
     public void rollback() throws AdbcException {
         free();
+        if (readOnly) {
+            end("ROLLBACK");
+            return;
+        }
         Adbc.check("ConnectionRollback", e -> (int) driver.connectionRollback.invokeExact(handle, e));
     }
 

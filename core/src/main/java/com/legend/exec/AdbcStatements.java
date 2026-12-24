@@ -298,6 +298,16 @@ final class AdbcStatements implements Statements {
     }
 
     @Override
+    public boolean clashed(com.legend.error.DataError failure) {
+        for (Throwable t = failure; t != null; t = t.getCause()) {
+            if (t instanceof AdbcException e) {
+                return route.clashed(e);
+            }
+        }
+        return false;
+    }
+
+    @Override
     public boolean ownsTransaction() {
         com.legend.base.RunScope.opening("a transaction bracket");   // the owner's act: refused while planning
         return c.autoCommit();

@@ -116,10 +116,11 @@ class JdbcSurfaceCensusTest {
         CHECKS("\\.getDatabaseProduct\\w*\\(|\\.getDatabaseM\\w+Version\\(|\\.getDriver\\w*\\("
                 + "|\\.get(Tables|Columns|Schemas|Catalogs|URL)\\("),
         /** Sends a statement (created, prepared or a call; executed in any form), a pipeline or a command, or a file's
-         *  bytes after one (Postgres's own driver call, 2026-12-22: JDBC has none). */
+         *  bytes (Postgres's own driver call after a statement, 2026-12-22, and Snowflake's to a stage, 2026-12-23: JDBC
+         *  has none). */
         SENDS("\\.createStatement\\(|\\.prepareStatement\\(|\\.prepareCall\\("
                 + "|\\.execute(Query|Update|Batch|LargeUpdate|LargeBatch)?\\(|\\.aggregate\\(|\\.runCommand\\("
-                + "|\\.copyIn\\("),
+                + "|\\.copyIn\\(|\\.uploadStream\\("),
         /** Takes part in a bulk load: declares it, finds the engine's loader, performs it (an appender), hands rows
          *  to it -- or refuses it by name (the seam's method spelled: a refusal is this act's spelling too, so the
          *  row says which). */
@@ -212,10 +213,14 @@ class JdbcSurfaceCensusTest {
                     + " connection enters as an owned session (closed with it) or a borrowed one, a session is shared"
                     + " as a view, and the handle stores ask it whether a kept session is still open. It executes"
                     + " nothing. CHECKS left 2026-11-05: no plan names a server version (one H2), so no session's"
-                    + " version is read; a handed session's database is its connector's product read",
-                    Act.OPENS, Act.TRANSACTS, Act.CLOSES),
-            // Keeper.java's row, deleted 2026-12-20 (a pool keeps a Link, JDBC's or ADBC's): it names no JDBC type, and
-            // a pooled JDBC connection is opened, asked whether it is alive and closed by Sessions' JdbcLink
+                    + " version is read; a handed session's database is its connector's product read. CHECKS again"
+                    + " 2026-12-23: whether a driver takes an address, as not every database's is part of the program",
+                    Act.CHECKS, Act.OPENS, Act.TRANSACTS, Act.CLOSES),
+            // (Keeper.java's row left 2026-12-20, docs/designs/2026-12-20-commons-pool.md: its file holder is
+            // DuckDB's ADBC driver, and a server database's pool, its one JDBC, is a library's now, exec's, in every
+            // process)
+            // (exec's pool, ConnectionPool, Commons Pool's, holds no JDBC: what is kept is checked and closed by its
+            // kind, a connection's named by Sessions, 2026-12-20)
             row("core/src/main/java/com/legend/exec/Connectors.java",
                     "which database a session is on, the driver's product name (the dialect program's Phase 5,"
                     + " 2026-10-16); the connectors found by ServiceLoader",
@@ -228,9 +233,10 @@ class JdbcSurfaceCensusTest {
                     "the in-process database's private instance and a kept file's holder, through DuckDB's ADBC"
                     + " driver (2026-12-20; its C interface since the serving path's step 8, 2026-12-14: never its JDBC"
                     + " driver), each file's one engine in the process held through AdbcDatabases, which loads the driver"
-                    + " (LOADS left with it, CLOSES came: a hold let go, 2026-12-20); java.sql only for the connector"
-                    + " contract's JDBC opener, which it refuses by name",
-                    Act.OPENS, Act.CLOSES),
+                    + " (LOADS left with it, CLOSES came: a hold let go, 2026-12-20; OPENS left 2026-12-23, exec's pool: a"
+                    + " session on a kept file is AdbcSessions' to open, on its own hold); java.sql only for the"
+                    + " connector contract's JDBC opener, which it refuses by name",
+                    Act.CLOSES),
             row("core/src/main/java/com/legend/exec/H2Connector.java",
                     "the private instance and the named in-memory databases (DriverManager)", Act.OPENS),
             row("core/src/main/java/com/legend/exec/SqliteConnector.java",
@@ -277,6 +283,11 @@ class JdbcSurfaceCensusTest {
                     + " connection beneath the session's and stopped from the run's control (2026-12-22,"
                     + " docs/designs/2026-12-22-lakehouse-end-to-end.md step 2: Postgres is on another machine)",
                     Act.DECODES, Act.OPENS, Act.SENDS, Act.CANCELS),
+            row("core/src/main/snowflake/com/legend/exec/SnowflakeCells.java",
+                    "a file's bytes sent to a stage by the driver's own call beneath the session's connection, on"
+                    + " Snowflake's sessions alone, and ended from the run's control by closing what it reads (2026-12-23,"
+                    + " docs/designs/2026-12-22-lakehouse-end-to-end.md; DriverCells)",
+                    Act.CHECKS, Act.OPENS, Act.SENDS, Act.CLOSES),
             row("core/src/main/java/com/legend/exec/ArrowDecode.java",
                     "the cells of a database read through ADBC, from its driver's Arrow vectors by the plan's columns,"
                     + " one carrier conversion each (2026-12-20; DuckDB's alone, DuckDbDecode, since the serving path's"

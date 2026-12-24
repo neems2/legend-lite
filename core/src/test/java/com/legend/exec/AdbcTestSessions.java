@@ -52,10 +52,10 @@ public final class AdbcTestSessions {
 
     /** {@link #server(DatabaseType, String, Beneath)} by {@code connector}, a test's own. */
     static Sessions.Session server(AdbcConnector connector, String url, @com.legend.base.Nullable Beneath beneath) {
-        Link link = connector.connect(url);
-        return AdbcSessions.owned(connectionOf(link.lent()), () -> {
+        AdbcSessions.Link link = connector.connect(url);
+        return AdbcSessions.owned(link.connection(), () -> {
             try {
-                link.close();
+                link.hold().close();
             } finally {
                 if (beneath != null) {
                     beneath.close();
@@ -225,6 +225,11 @@ public final class AdbcTestSessions {
         @Override
         public <T> T inTransaction(java.util.function.Supplier<T> work) {
             return inner.inTransaction(work);
+        }
+
+        @Override
+        public boolean clashed(com.legend.error.DataError failure) {
+            return inner.clashed(failure);
         }
 
         @Override

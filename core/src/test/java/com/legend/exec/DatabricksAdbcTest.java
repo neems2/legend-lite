@@ -170,9 +170,9 @@ final class DatabricksAdbcTest {
                     jdbc.statements().execute(statement);
                 }
             }
-            Link link = ADBC.connect("databricks:the test account");
+            AdbcSessions.Link link = ADBC.connect("databricks:the test account");
             link.setUp(opening);
-            adbc = link.owned();
+            adbc = link.session();
         }
         return List.of(jdbc, adbc);
     }

@@ -260,8 +260,12 @@ final class SnowflakeAdbcTest {
     /** Today's session, one for every test: a login of its driver's takes seconds. */
     private static Sessions.Session jdbc;
 
+    /** The process's pool, back in its place at the end. */
+    private static ConnectionPool processes;
+
     @BeforeAll
     static void bothAreOpened() {
+        processes = ConnectionPool.use(new ConnectionPool(ConnectionPool.Settings.DEFAULT));
         assertTrue(AdbcDatabases.named(ADBC.library()) != null, "name Snowflake's ADBC driver's library: --jvmopt=-D"
                 + ADBC.library() + "=FILE");
         jdbc = TestBackends.of(SNOWFLAKE).openSystemSession();
@@ -274,18 +278,17 @@ final class SnowflakeAdbcTest {
      *  on the server, with its temporary tables, until the server finds it idle. */
     @AfterAll
     static void bothAreClosed() {
-        Keeper.Limits was = Keeper.limits();
-        Keeper.limits(new Keeper.Limits(java.time.Duration.ZERO, was.most(), was.connections(), was.lifetime()));
-        Keeper.sweep();
-        Keeper.limits(was);
+        ConnectionPool own = ConnectionPool.use(processes);
+        own.close();
         if (jdbc != null) {
             jdbc.close();
         }
-        assertEquals(0, Keeper.pooled(ACCOUNT) + Keeper.pooled(NOWHERE), "no session left on the account");
+        assertEquals(0, own.open(AdbcSessions.CONNECTIONS, ACCOUNT) + own.open(AdbcSessions.CONNECTIONS, NOWHERE),
+                "no session left on the account");
     }
 
     private static Sessions.Session adbc() {
-        return Sessions.pooled(ACCOUNT, ADBC, OPENING);
+        return AdbcSessions.pooled(ACCOUNT, ADBC, OPENING);
     }
 
     private static Fixture on(Sessions.Session s) {
@@ -659,11 +662,11 @@ final class SnowflakeAdbcTest {
             }
         };
         String first;
-        try (Sessions.Session s = Sessions.pooled(NOWHERE, nowhere, OPENING)) {
+        try (Sessions.Session s = AdbcSessions.pooled(NOWHERE, nowhere, OPENING)) {
             first = one(s, "SELECT CURRENT_SESSION()");
         }
         Thread.sleep(600);
-        try (Sessions.Session s = Sessions.pooled(NOWHERE, nowhere, OPENING)) {
+        try (Sessions.Session s = AdbcSessions.pooled(NOWHERE, nowhere, OPENING)) {
             assertEquals(first, one(s, "SELECT CURRENT_SESSION()"), "kept, whatever schema it is in");
         }
     }

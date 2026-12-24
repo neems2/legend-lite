@@ -183,6 +183,11 @@ final class DuckDbBackend extends InProcessBackend {
     }
 
     @Override
+    public java.util.Optional<Boolean> holdsNaN() {
+        return java.util.Optional.of(true);
+    }
+
+    @Override
     public DatabaseType type() {
         return DatabaseType.DuckDB;
     }

@@ -44,15 +44,22 @@ final class DuckDbStreamedFailureTest {
         return Fixture.on(s, ConnectionDefinition.DatabaseType.DuckDB);
     }
 
+    /** On a session of its own, and on one that reads a file many share, whose every transaction is read-only. */
     @Test
-    void itsFailureIsTheStatementsOwnEveryTime() throws Exception {
-        try (Sessions.Session s = memory()) {
-            for (int i = 0; i < RUNS; i++) {
-                DataError late = failed(s, LATE);
-                assertEquals(ITS_OWN, late.getMessage());
+    void itsFailureIsTheStatementsOwnEveryTime(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder)
+            throws Exception {
+        String file = folder.resolve("read.duckdb").toString();
+        DuckDbTestSessions.file(file).close();
+        try (Sessions.Session own = memory(); Sessions.Session reads = AdbcSessions.Link.on(
+                DuckDbConnector.held(file, java.util.Map.of()), true, DuckDbRoute.INSTANCE).session()) {
+            for (Sessions.Session s : List.of(own, reads)) {
+                for (int i = 0; i < RUNS; i++) {
+                    DataError late = failed(s, LATE);
+                    assertEquals(ITS_OWN, late.getMessage());
+                }
+                assertTrue(java.util.Objects.requireNonNull(AdbcSessions.adbcOf(s)).autoCommit());
+                assertEquals("1", on(s).texts("SELECT '1'").get(0).get(0), "the session is usable after the failures");
             }
-            assertTrue(java.util.Objects.requireNonNull(AdbcSessions.adbcOf(s)).autoCommit());
-            assertEquals("1", on(s).texts("SELECT '1'").get(0).get(0), "the session is usable after the failures");
         }
     }
 

@@ -23,6 +23,8 @@ public final class AdbcResult implements AutoCloseable {
     private final List<ArrowField> fields;
     private @Nullable ArrowChunk open;
     private boolean closed;
+    /** Whether its last chunk was read. */
+    private boolean ended;
 
     /** The count the driver gave with it ({@link #whole}), and the rows read of it so far. */
     private final long told;
@@ -80,7 +82,8 @@ public final class AdbcResult implements AutoCloseable {
         array.set(ADDRESS, Adbc.ARRAY_RELEASE, MemorySegment.NULL);
         Adbc.pull(stream, Adbc.STREAM_GET_NEXT, array, "the driver's answer ended in a failure", statement.reason(), statement::cancelled);
         if (array.get(ADDRESS, Adbc.ARRAY_RELEASE).equals(MemorySegment.NULL)) {
-            return null;   // the stream's end
+            ended = true;
+            return null;
         }
         ArrowChunk chunk = new ArrowChunk(array, fields);
         open = chunk;
@@ -95,7 +98,7 @@ public final class AdbcResult implements AutoCloseable {
             return;
         }
         closed = true;
-        statement.answered(this);
+        statement.answered(this, ended);
         if (open != null) {
             open.close();
         }

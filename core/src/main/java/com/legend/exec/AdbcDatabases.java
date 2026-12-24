@@ -82,13 +82,24 @@ final class AdbcDatabases {
             this.database = database;
         }
 
-        /** A connection of its own to the database. */
-        AdbcConnection connect() {
+        /** A connection of its own to the database, where {@code readOnly} one it refuses a change. */
+        AdbcConnection connect(boolean readOnly) {
             try {
-                return database.connect();
+                return database.connect(readOnly);
             } catch (AdbcException e) {
                 throw AdbcSessions.connectionError(e);
             }
+        }
+
+        /** Another hold on the database, taken while this one is held and let go apart from it. */
+        Hold again() {
+            shared.waits.change(() -> shared.state.updateAndGet(s -> {
+                if (!held.get()) {
+                    throw new IllegalStateException("a defect: " + name + " held again by a hold let go");
+                }
+                return s.holding(1);
+            }));
+            return new Hold(shared, name, database);
         }
 
         /** This hold let go, once; the database closed where it was the last. */

@@ -45,10 +45,15 @@ public final class AdbcDatabase implements AutoCloseable {
 
     /** A new connection to it, the caller's to close before this database. */
     public AdbcConnection connect() throws AdbcException {
+        return connect(false);
+    }
+
+    /** {@link #connect()}, where {@code readOnly} one whose database refuses it a change ({@link AdbcConnection}). */
+    public AdbcConnection connect(boolean readOnly) throws AdbcException {
         if (closed.get()) {
             throw new AdbcException(0, null, "the ADBC database is closed");
         }
-        return AdbcConnection.open(driver, handle);
+        return AdbcConnection.open(driver, handle, readOnly);
     }
 
     /** Released ({@code DatabaseRelease}), once. */

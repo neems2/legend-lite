@@ -97,6 +97,12 @@ interface AdbcRoute {
         return String.valueOf(failure.getMessage());
     }
 
+    /** Whether {@code failure} is the database refusing a transaction only because another changed the same thing first
+     *  ({@link Statements#clashed}). No, by default. */
+    default boolean clashed(AdbcException failure) {
+        return false;
+    }
+
     /** Whether {@code failure}, of a statement no caller cancelled, is an interrupt the database raised of itself in place
      *  of the failure the statement met: that failure is then asked for again ({@link AdbcStatements}). */
     default boolean interruptedItself(AdbcException failure) {

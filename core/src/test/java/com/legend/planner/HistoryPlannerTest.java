@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -40,6 +41,12 @@ class HistoryPlannerTest {
               store: t::DB; type: Postgres; specification: Static { name: 'lake'; host: 'lake.test'; port: 5432; };
               auth: Test;
             }
+            RelationalDatabaseConnection t::Cloud
+            {
+              store: t::DB; type: Snowflake;
+              specification: Snowflake { name: 'LAKE'; account: 'a'; warehouse: 'w'; region: 'r'; cloudType: 'aws'; };
+              auth: SnowflakePublic { publicUserName: 'u'; privateKeyVaultReference: 'K'; passPhraseVaultReference: 'P'; };
+            }
             RelationalDatabaseConnection t::InMemory
             {
               store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test;
@@ -58,6 +65,8 @@ class HistoryPlannerTest {
             }
             """;
 
+    private static final List<String> KEEPING = List.of("t::File", "t::Server", "t::Cloud");
+
     private static final String TRADES = "TRADES( ID: Varchar(20)[1], QTY: BigInt ) pk=[ ID ];";
 
     private static ModelContext model(String ingests, String deploys, String history) {
@@ -67,6 +76,15 @@ class HistoryPlannerTest {
 
     private static String appended(String datasets) {
         return "Ingest t::Trades Delta<CSV> writeMode=AppendOnly [ " + datasets + " ]";
+    }
+
+    private static String snapshots(String datasets) {
+        return "Ingest t::Trades Snapshot<CSV> writeMode=BatchMilestoned [ " + datasets + " ]";
+    }
+
+    private static String deltas(String datasets) {
+        return "Ingest t::Trades Delta<CSV> deleteIndicator=DeleteIndicator(deleteField='GONE', deleteValues=['Y'])"
+                + " writeMode=BatchMilestoned [ " + datasets + " ]";
     }
 
     private static List<String> problems(String ingest, String history) {
@@ -81,7 +99,7 @@ class HistoryPlannerTest {
     @Test
     void aHistoryTargetKeepsEveryRowOnADatabaseThatOutlastsItsProgram() {
         String trades = appended(TRADES);
-        for (String on : List.of("t::File", "t::Server")) {
+        for (String on : KEEPING) {
             assertEquals(List.of(), problems(trades, on));
             assertEquals(List.of(), problems(trades, on + " keep [ appended: all, milestoned: versions ]"));
         }
@@ -98,14 +116,39 @@ class HistoryPlannerTest {
 
     @Test
     void whatNoHistoryTargetLandsYetIsRefusedByName() {
-        String only = "is no appended delta of CSV files with its columns written out";
-        refused(appended(TRADES).replace("AppendOnly", "BatchMilestoned"), "t::File", only);
+        String only = "is not one a history target lands so far: CSV files (Delta<CSV>, Snapshot<CSV>), appended or"
+                + " milestoned (writeMode=AppendOnly, writeMode=BatchMilestoned), with its columns written out";
         refused(appended(TRADES).replace("<CSV>", "<JSON>"), "t::File", only);
+        refused(snapshots(TRADES).replace("<CSV>", "<Parquet>"), "t::File", only);
+        refused(deltas(TRADES).replace("<CSV>", "<Parquet>"), "t::File", only);
+        for (String ingest : List.of(appended(TRADES), snapshots(TRADES))) {
+            refused(ingest.replaceFirst("writeMode=\\w+", ""), "t::File", only);
+        }
         refused(appended(TRADES).replace("Delta<CSV>", "Snapshot<CSV>"), "t::File",
                 "a snapshot keeps its history in a dataset declared BatchMilestoned");
-        refused(appended(TRADES.replace(";", " ingestPartitionColumns=[ QTY ];")), "t::File", "partition");
-        refused(appended(TRADES.replace("QTY", "lake_batch_id")), "t::File",
-                "declares the column lake_batch_id, which its history adds");
+        String partitioned = TRADES.replace(";", " ingestPartitionColumns=[ QTY ];");
+        for (String ingest : List.of(snapshots(partitioned), deltas(partitioned))) {
+            refused(ingest, "t::File", "is partitioned by [QTY] (ingestPartitionColumns), which its key [ID] does not hold: a"
+                    + " key could be current in two partitions at once (add it to pk)");
+            for (String on : KEEPING) {
+                assertEquals(List.of(), problems(ingest.replace("[ ID ]", "[ ID, QTY ]"), on));
+            }
+        }
+        for (String on : KEEPING) {
+            // a batch that is appended ends no row, whatever its partitions
+            assertEquals(List.of(), problems(appended(partitioned), on));
+        }
+        for (String added : List.of("lake_in_id", "LAKE_OUT_ID")) {
+            refused(appended(TRADES.replace("QTY", added)), "t::File",
+                    "declares the column " + added + ", which its history adds");
+            refused(deltas(TRADES).replace("GONE", added), "t::File",
+                    "declares the column " + added + ", which its history adds");
+        }
+        for (String on : KEEPING) {
+            refused(deltas(TRADES.replace("QTY", "'Gone'")), on, "has no column 'GONE', the field its ingest's delete indicator"
+                    + " reads, but Gone, the same name to a database: write the field as the column is");
+            assertEquals(List.of(), problems(deltas(TRADES.replace("QTY", "GONE")), on));
+        }
         for (String group : List.of("", " datasetGroup=main")) {
             refused(appended(TRADES.replace("TRADES", "BATCH_LOCK")).replace(" [", group + " ["), "t::File",
                     "is named as a table of lite's own");
@@ -116,7 +159,7 @@ class HistoryPlannerTest {
         }
         assertEquals(List.of(), problems(appended(TRADES).replace(" [", " datasetGroup=main ["), "t::Server"));
         for (String ingest : List.of(appended(TRADES.replace("TRADES", "'" + "A".repeat(62) + "é'")),
-                appended(TRADES.replace("QTY", "A".repeat(64))),
+                appended(TRADES.replace("QTY", "A".repeat(64))), deltas(TRADES).replace("GONE", "A".repeat(64)),
                 appended(TRADES).replace(" [", " datasetGroup=" + "A".repeat(64) + " ["))) {
             refused(ingest, "t::Server", ", of which a Postgres database keeps the first 63 bytes");
             assertEquals(List.of(), problems(ingest, "t::File"));
@@ -151,7 +194,7 @@ class HistoryPlannerTest {
         refused.put("columnOverrides=[ColumnOverride(column='DAY', timeZone='UTC')]", "it holds no Timestamp");
         refused.put("columnOverrides=[ColumnOverride(column='DAY', dateFormat='yy')]", "its dateFormat 'yy' says 'yy'");
         refused.forEach((said, words) -> {
-            for (String on : List.of("t::File", "t::Server")) {
+            for (String on : KEEPING) {
                 refused(trades.replace("CSV", "CSV(" + said + ")"), on, words);
             }
         });
@@ -169,8 +212,13 @@ class HistoryPlannerTest {
 
     private static void refusedLoad(ModelContext ctx, String ingest, Map<String, DataRef> files, String request,
             String words) {
+        refusedLoad(ctx, ingest, files, Set.of(), request, words);
+    }
+
+    private static void refusedLoad(ModelContext ctx, String ingest, Map<String, DataRef> files, Set<String> mayBeEmpty,
+            String request, String words) {
         String said = String.valueOf(assertThrows(IllegalArgumentException.class, () -> HistoryPlanner.load(ctx, "t::D",
-                ingest, files, request)).getMessage());
+                ingest, files, mayBeEmpty, request)).getMessage());
         assertTrue(said.contains(words), words + " in: " + said);
     }
 
@@ -182,6 +230,8 @@ class HistoryPlannerTest {
         refusedLoad(ctx, "t::Trades", Map.of("TRADES", a), null,
                 "one file for each dataset the deployment t::D lands of it, [TRADES, NOTES], and was given [TRADES]");
         refusedLoad(ctx, "t::Other", both, null, "the deployment t::D lands no dataset of t::Other");
+        refusedLoad(ctx, "t::Trades", both, Set.of("NOTE"), null, "a load of t::Trades lands [TRADES, NOTES], and was told"
+                + " that [NOTE] may be empty");
         refusedLoad(ctx, "t::Trades", both, " ", "a load's request id is 1 to 64 characters");
         refusedLoad(ctx, "t::Trades", both, "x".repeat(65), "a load's request id is 1 to 64 characters");
         refusedLoad(ctx, "t::Trades", Map.of("TRADES", a, "NOTES", new DataRef(DataRef.Namespace.HOST, "b.parquet",
@@ -196,15 +246,48 @@ class HistoryPlannerTest {
      *  the caller gives none, is theirs. */
     @Test
     void theSamePlanForTheSameDelivery() {
-        for (String on : List.of("t::File", "t::Server")) {
-            ModelContext ctx = model(appended(TRADES.replace("QTY: BigInt", "DAY: StrictDate")), "t::Trades", on);
-            ExecutionPlan plan = HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", file("a.csv", "a")), null);
-            PlanJson.requireRoundTrip(plan);
-            assertTrue(plan.writes());
-            assertEquals(plan, HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", file("a.csv", "a")), null));
-            assertNotEquals(plan, HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", file("a.csv", "b")),
-                    null));
+        String trades = TRADES.replace("QTY: BigInt", "DAY: StrictDate");
+        for (String on : KEEPING) {
+            for (String ingest : List.of(appended(trades), deltas(trades), snapshots(trades), snapshots(trades.replace(";",
+                    " preprocessors=[ OverwriteOnSnapshot ];")))) {
+                ModelContext ctx = model(ingest, "t::Trades", on);
+                ExecutionPlan plan = load(ctx, "a", Set.of());
+                PlanJson.requireRoundTrip(plan);
+                assertTrue(plan.writes());
+                assertEquals(plan, load(ctx, "a", Set.of()));
+                assertNotEquals(plan, load(ctx, "b", Set.of()));
+                // only a snapshot is refused for being empty
+                assertEquals(ingest.contains("Snapshot<"), !plan.equals(load(ctx, "a", Set.of("TRADES"))), ingest);
+            }
         }
+    }
+
+    /** Where every statement costs a trip and holds back other loads, a batch is sent as few: one text that makes its files'
+     *  places, each file, and one text that lands them all or none. A file whose rows are not compared with those kept is
+     *  read straight into its table. */
+    @Test
+    void aBatchIsOneTextAfterItsFilesWhereEachStatementIsATrip() {
+        String two = TRADES + " NOTES( ID: Varchar(20)[1] ) pk=[ ID ];";
+        for (String ingest : List.of(appended(two), snapshots(two.replace(";", " preprocessors=[ OverwriteOnSnapshot ];")),
+                snapshots(two), deltas(two))) {
+            boolean compares = !ingest.contains("AppendOnly") && !ingest.contains("Overwrite");
+            ExecutionPlan plan = HistoryPlanner.load(model(ingest, "t::Trades", "t::Cloud"), "t::D", "t::Trades", Map.of(
+                    "TRADES", file("a.csv", "a"), "NOTES", file("b.csv", "b")), Set.of(), null);
+            List<ExecutionPlan.Node> steps = ((ExecutionPlan.Sequence) plan.root()).steps();
+            assertEquals(2, steps.size());
+            assertEquals(List.of("Statement", "File", "File"), ((ExecutionPlan.Load) steps.get(0)).steps().stream().map(s ->
+                    s.getClass().getSimpleName()).toList());
+            String text = ((ExecutionPlan.TdsResult) steps.get(1)).sql().statement();
+            assertEquals(1, text.split("BEGIN TRANSACTION;", -1).length - 1, ingest);
+            for (String table : List.of("TRADES", "NOTES")) {
+                assertEquals(compares ? 0 : 1, text.split("COPY INTO \"" + table + "\" ", -1).length - 1, ingest);
+            }
+            assertEquals(2, text.split("COPY INTO ", -1).length - 1, "each file is read once: " + ingest);
+        }
+    }
+
+    private static ExecutionPlan load(ModelContext ctx, String digest, Set<String> mayBeEmpty) {
+        return HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", file("a.csv", digest)), mayBeEmpty, null);
     }
 
     /** A query on a deployment with a history target alone runs there, and a page lists its tables with why it opens

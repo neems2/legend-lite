@@ -100,6 +100,11 @@ final class AdbcConnectorDuckDbTest {
         return Sessions.open(new Sessions.Opening.Url(url), SERVER, null, false, OPENING);
     }
 
+    /** How many connections the pool holds to {@code url}, lent and idle. */
+    private static int kept(String url) {
+        return ConnectionPool.inUse().open(AdbcSessions.CONNECTIONS, url);
+    }
+
     private static Fixture on(Sessions.Session s) {
         return Fixture.on(s, ConnectionDefinition.DatabaseType.DuckDB);
     }
@@ -124,13 +129,13 @@ final class AdbcConnectorDuckDbTest {
                 assertNotSame(first, connection(b), "two requests at once, a connection each");
                 assertEquals("7", one(b, "SELECT n FROM t"), "to one database");
             }
-            assertEquals(2, Keeper.pooled(url));
+            assertEquals(2, kept(url));
         }
         try (Sessions.Session again = borrow(url)) {
             assertSame(first, connection(again), "the one given back last is lent first");
             assertEquals("Asia/Tokyo", one(again, "SELECT current_setting('TimeZone')"), "set up for its life");
         }
-        assertEquals(2, Keeper.pooled(url), "both kept");
+        assertEquals(2, kept(url), "both kept");
     }
 
     @Test
@@ -153,29 +158,31 @@ final class AdbcConnectorDuckDbTest {
     @Test
     void aDeadConnectionIsReplaced_andTheDatabaseGoesWithItsLast() throws Exception {
         String url = url("dead");
-        AdbcConnection dead;
-        try (Sessions.Session held = borrow(url)) {
-            on(held).execute("CREATE TABLE t AS SELECT 1 AS n");
-            try (Sessions.Session s = borrow(url)) {
-                dead = connection(s);
-            }
-            dead.close();          // behind the pool's back, as a connection killed
-            Thread.sleep(600);     // past the half second a connection just given back is lent unasked
-            try (Sessions.Session s = borrow(url)) {
-                assertNotSame(dead, connection(s));
-                assertEquals("1", one(s, "SELECT n FROM t"));
-            }
-        }
-        Keeper.Limits was = Keeper.limits(new Keeper.Limits(java.time.Duration.ZERO, Keeper.Limits.DEFAULT.most(),
-                Keeper.Limits.DEFAULT.connections(), Keeper.Limits.DEFAULT.lifetime()));
+        ConnectionPool.Settings settings = ConnectionPool.Settings.DEFAULT;
+        ConnectionPool was = ConnectionPool.use(new ConnectionPool(new ConnectionPool.Settings(settings.connections(),
+                java.time.Duration.ofMillis(1), settings.lifetime(), java.time.Duration.ZERO, settings.most())));
         try {
-            Keeper.sweep();        // idle for longer than none: every connection of the pool's closed
+            AdbcConnection dead;
+            try (Sessions.Session held = borrow(url)) {
+                on(held).execute("CREATE TABLE t AS SELECT 1 AS n");
+                try (Sessions.Session s = borrow(url)) {
+                    dead = connection(s);
+                }
+                dead.close();          // behind the pool's back, as a connection killed
+                Thread.sleep(600);     // past the half second a connection just given back is lent unasked
+                try (Sessions.Session s = borrow(url)) {
+                    assertNotSame(dead, connection(s));
+                    assertEquals("1", one(s, "SELECT n FROM t"));
+                }
+            }
+            Thread.sleep(10);
+            ConnectionPool.inUse().evict();     // each idle longer than the pool keeps one: closed
+            assertEquals(0, kept(url));
+            try (Sessions.Session s = borrow(url)) {
+                assertThrows(com.legend.error.DataError.class, () -> one(s, "SELECT n FROM t"), "a database opened anew");
+            }
         } finally {
-            Keeper.limits(was);
-        }
-        assertEquals(0, Keeper.pooled(url));
-        try (Sessions.Session s = borrow(url)) {
-            assertThrows(com.legend.error.DataError.class, () -> one(s, "SELECT n FROM t"), "a database opened anew");
+            ConnectionPool.use(was).close();
         }
     }
 

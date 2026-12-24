@@ -246,11 +246,11 @@ final class PostgresAdbcTest {
     }
 
     private static Sessions.Session jdbc() {
-        return Sessions.pooled(jdbcUrl, PostgresConnector.INSTANCE, OPENING);
+        return Sessions.open(new Sessions.Opening.Url(jdbcUrl), PostgresConnector.INSTANCE, null, false, OPENING);
     }
 
     private static Sessions.Session adbc() {
-        return Sessions.pooled(uri, ADBC, OPENING);
+        return AdbcSessions.pooled(uri, ADBC, OPENING);
     }
 
     private static Fixture on(Sessions.Session s) {
@@ -558,7 +558,7 @@ final class PostgresAdbcTest {
         String held = "SELECT coalesce(current_setting('lite.held', true), '')";
         List<String> lent = new ArrayList<>();
         Error planted = new Error("the work's own");
-        try (Sessions.Session s = Sessions.pooled(serializable, ADBC, OPENING); var run = com.legend.base.RunScope.enter()) {
+        try (Sessions.Session s = AdbcSessions.pooled(serializable, ADBC, OPENING); var run = com.legend.base.RunScope.enter()) {
             Statements st = s.statements();
             st.check(TARGET);
             assertEquals(planted, assertThrows(Error.class, () -> st.inSnapshot(PIVOTS, () -> {
@@ -569,7 +569,7 @@ final class PostgresAdbcTest {
             assertEquals("", alone(st, held), "rolled back");
             lent.add(alone(st, own));
         }
-        try (Sessions.Session s = Sessions.pooled(serializable, ADBC, OPENING); var run = com.legend.base.RunScope.enter()) {
+        try (Sessions.Session s = AdbcSessions.pooled(serializable, ADBC, OPENING); var run = com.legend.base.RunScope.enter()) {
             Statements st = s.statements();
             st.check(TARGET);
             lent.add(alone(st, own));
@@ -580,7 +580,7 @@ final class PostgresAdbcTest {
                     at(ExecutionPlan.Keyed.Snapshot.Level.REPEATABLE_READ, "NO SUCH"), () -> ran[0] = true));
             assertFalse(ran[0], "its statement refused: the work never ran outside its snapshot");
         }
-        try (Sessions.Session s = Sessions.pooled(serializable, ADBC, OPENING)) {
+        try (Sessions.Session s = AdbcSessions.pooled(serializable, ADBC, OPENING)) {
             lent.add(one(s, own));
         }
         assertTrue(lent.get(0).endsWith(" serializable"), lent.toString());

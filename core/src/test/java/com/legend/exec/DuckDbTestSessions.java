@@ -34,16 +34,10 @@ public final class DuckDbTestSessions {
         return AdbcSessions.owned(connection, beneath == null ? null : beneath::close, DuckDbRoute.INSTANCE, folder);
     }
 
-    /** A session on the file {@code path}, in no mode asked for (DuckDB's default), on the process's one engine on it;
-     *  its holder let go with it. Refused where the file is open in a mode. */
+    /** A session on the file {@code path}, on the process's one engine on it, which it holds. */
     public static Sessions.Session file(String path) {
-        Keeper.Holder holder = DuckDbConnector.file(path, "AUTOMATIC");
-        try {
-            return owned(java.util.Objects.requireNonNull(AdbcSessions.adbcOf(holder.connect())), holder::close, null);
-        } catch (RuntimeException e) {
-            holder.close();
-            throw e;
-        }
+        return AdbcSessions.Link.on(DuckDbConnector.held(path, java.util.Map.of()), false, DuckDbRoute.INSTANCE)
+                .session();
     }
 
     /** {@code sql}, a harness's own statement, run on {@code c}; its rows' texts ({@code CAST(... AS VARCHAR)}'s, or a

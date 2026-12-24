@@ -319,6 +319,46 @@ class AdbcRoundTripTest {
         }
     }
 
+    /** A read-only connection reads as any other, each statement what was committed before it, and is refused a change to
+     *  its database, in auto-commit and in a transaction of its caller's. A temporary table is its own to make. */
+    @Test
+    void aReadOnlyConnectionReads_andIsRefusedAChange() throws Exception {
+        try (AdbcDatabase database = driver.open(Map.of("arrow_lossless_conversion", "true"));
+                AdbcConnection writer = database.connect(); AdbcConnection c = database.connect(true)) {
+            update(writer, "CREATE TABLE t(v BIGINT)");
+            update(writer, "INSERT INTO t SELECT range FROM range(5000)");
+            for (String change : List.of("INSERT INTO t VALUES (1)", "UPDATE t SET v = 1", "DELETE FROM t",
+                    "DROP TABLE t", "CREATE TABLE u(v BIGINT)", "SELECT 1; DELETE FROM t", "DELETE FROM t; SELECT 1")) {
+                AdbcException refused = assertThrows(AdbcException.class, () -> rows(c, change), change);
+                assertTrue(refused.getMessage().contains("launched in read-only mode"), refused.getMessage());
+            }
+            assertEquals(5000L, count(c, "t"));
+            try (AdbcStatement st = c.statement()) {
+                st.sql("SELECT v FROM t");
+                try (AdbcResult r = st.query(); ArrowChunk first = r.next()) {
+                    assertEquals(0L, count(writer, "t WHERE v < 0"), "let go before its end");
+                }
+            }
+            update(writer, "DELETE FROM t WHERE v = 0");
+            assertEquals(4999L, count(c, "t"), "no transaction is left open between its statements");
+            update(c, "CREATE TEMP TABLE mine AS SELECT 7::BIGINT AS v");
+            assertEquals(1L, count(c, "mine"));
+
+            c.setAutoCommit(false);
+            assertEquals(4999L, count(c, "t"));
+            update(writer, "DELETE FROM t WHERE v = 1");
+            assertEquals(4999L, count(c, "t"), "one transaction, what it first read");
+            assertThrows(AdbcException.class, () -> update(c, "DELETE FROM t"));
+            c.rollback();
+            c.setAutoCommit(true);
+            assertEquals(4998L, count(c, "t"));
+        }
+    }
+
+    private static long count(AdbcConnection c, String from) throws AdbcException {
+        return (Long) rows(c, "SELECT count(*)::BIGINT FROM " + from).get(0).get(0);
+    }
+
     @Test
     void theCurrentSchemaIsAskedOfTheDatabase() throws Exception {
         connected(c -> {

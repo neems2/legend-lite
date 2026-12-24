@@ -53,6 +53,38 @@ final class DuckDbRoute implements AdbcRoute {
         return !failure.cancelled() && INTERRUPTED.equals(failure.getMessage());
     }
 
+    /** What the driver writes before DuckDB's own words where the COMMIT it sends for its caller fails. */
+    private static final String ITS_COMMIT = "Failed to execute query \"COMMIT\": ";
+
+    @Override
+    public String message(AdbcException failure) {
+        String said = AdbcRoute.super.message(failure);
+        return said.startsWith(ITS_COMMIT) ? said.substring(ITS_COMMIT.length()) : said;
+    }
+
+    /** How DuckDB's words begin where a transaction met another's change: to the same row, to the same table or name in
+     *  the catalog, or a key the other took. */
+    private static final List<String> CLASHES = List.of("Conflict on ", "Transaction conflict: ",
+            "Catalog write-write conflict ", "Attempting to modify table ",
+            "PRIMARY KEY or UNIQUE constraint violation: ");
+
+    /** {@inheritDoc} DuckDB has no write wait for another: the later of two on one row fails, as it runs or as it
+     *  commits. Its driver gives the failure no kind but in its words, which open with it; and a COMMIT that failed for
+     *  any reason, a log it cannot write too, is of that kind. So the words are read, and any not known here are no
+     *  clash. */
+    @Override
+    public boolean clashed(AdbcException failure) {
+        String words = message(failure);
+        String kind = "TransactionContext Error: ";
+        if (!words.startsWith(kind)) {
+            return false;
+        }
+        String cause = words.substring(kind.length());
+        String commit = "Failed to commit: ";
+        String met = cause.startsWith(commit) ? cause.substring(commit.length()) : cause;
+        return CLASHES.stream().anyMatch(met::startsWith);
+    }
+
     @Override
     public DatabaseConnector connector() {
         return DuckDbConnector.INSTANCE;

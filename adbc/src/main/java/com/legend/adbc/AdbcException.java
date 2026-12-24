@@ -37,11 +37,6 @@ public final class AdbcException extends Exception {
         return sqlState;
     }
 
-    /** Whether it is the connection that failed: SQLSTATE's class 08, a connection exception. */
-    public boolean connectionLost() {
-        return sqlState != null && sqlState.startsWith("08");
-    }
-
     /** Whether the statement ended because it was cancelled ({@link AdbcStatement#cancel}). */
     public boolean cancelled() {
         return cancelled;

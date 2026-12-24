@@ -9,6 +9,7 @@ import com.legend.adbc.AdbcException;
 import com.legend.base.Nullable;
 import com.legend.executionplan.PlannedSql;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -31,12 +32,20 @@ final class AdbcSessions {
      *  closing the session closes the connection, then that. */
     static Sessions.Session owned(AdbcConnection connection, @Nullable Beneath beneath, AdbcRoute route,
             Sessions.@Nullable FileFolder folder) {
-        return new Native(connection, beneath, true, route, folder);
+        return new Native(connection, route, folder, state -> {
+            try {
+                connection.close();
+            } finally {
+                if (beneath != null) {
+                    beneath.close();
+                }
+            }
+        });
     }
 
     /** A session over the {@code connection} its caller keeps: closing it closes nothing. */
     static Sessions.Session borrowed(AdbcConnection connection, AdbcRoute route, Sessions.@Nullable FileFolder folder) {
-        return new Native(connection, null, false, route, folder);
+        return new Native(connection, route, folder, state -> { });
     }
 
     /** A session on the one connection of {@code database}, made for it alone: closing the session closes both. */
@@ -54,36 +63,31 @@ final class AdbcSessions {
         }
     }
 
-    /** A connection of its own to the server database {@code hold} holds, as a pool keeps one ({@link AdbcConnector});
-     *  the hold let go with it. */
-    static Link link(AdbcDatabases.Hold hold, AdbcRoute route) {
-        boolean connected = false;
-        try {
-            Link link = new AdbcLink(hold.connect(), hold, route);
-            connected = true;
-            return link;
-        } finally {
-            if (!connected) {
-                hold.close();
+    /** A connection to a database many share, and its own hold on that database, let go after it. */
+    record Link(AdbcConnection connection, AdbcDatabases.Hold hold, AdbcRoute route) {
+
+        /** One on what {@code hold} holds, where {@code readOnly} one its database refuses a change; {@code hold} is its
+         *  own from now on, let go where it does not open. */
+        static Link on(AdbcDatabases.Hold hold, boolean readOnly, AdbcRoute route) {
+            boolean connected = false;
+            try {
+                Link link = new Link(hold.connect(readOnly), hold, route);
+                connected = true;
+                return link;
+            } finally {
+                if (!connected) {
+                    hold.close();
+                }
             }
         }
-    }
 
-    /** A connection through ADBC as a pool keeps one. */
-    private record AdbcLink(AdbcConnection connection, AdbcDatabases.Hold hold, AdbcRoute route) implements Link {
-
-        @Override
-        public Sessions.Session lent() {
-            return borrowed(connection, route, null);
+        /** A session that owns it. */
+        Sessions.Session session() {
+            return owned(connection, hold::close, route, null);
         }
 
-        @Override
-        public Sessions.Session owned() {
-            return AdbcSessions.owned(connection, hold::close, route, null);
-        }
-
-        @Override
-        public void setUp(List<PlannedSql> opening) {
+        /** Set up as the pool opens it, outside any transaction, by {@code opening}, its target's session statements. */
+        void setUp(List<PlannedSql> opening) {
             AdbcStatements.setUp(connection, route, opening);
             try {
                 route.ask(connection);
@@ -98,11 +102,9 @@ final class AdbcSessions {
             }
         }
 
-        /** {@inheritDoc} The database's answer to a question its driver sends it
-         *  ({@link AdbcRoute#ask}): a failure is no. How long it waits on a network gone quiet is the
-         *  driver's own (an option of its connection's, where it has one). */
-        @Override
-        public boolean alive() {
+        /** Whether its database answers what its driver sends it ({@link AdbcRoute#ask}); a failure answers no. How long
+         *  it waits on a network gone quiet is the driver's own ({@link AdbcConnector#options}). */
+        private boolean alive() {
             try {
                 route.ask(connection);
                 return true;
@@ -111,26 +113,66 @@ final class AdbcSessions {
             }
         }
 
-        @Override
-        public void endTransaction() {
-            try {
-                if (!connection.autoCommit()) {
-                    connection.rollback();
-                    connection.setAutoCommit(true);
-                }
-            } catch (AdbcException e) {
-                throw connectionError(e);
+        /** An open transaction rolled back, and each statement its own again; nothing else is sent. */
+        private void endTransaction() throws AdbcException {
+            if (!connection.autoCommit()) {
+                connection.rollback();
+                connection.setAutoCommit(true);
             }
         }
 
-        @Override
-        public void close() {
+        void close() throws AdbcException {
             try {
                 connection.close();
-            } catch (AdbcException | IllegalStateException e) {
-                throw new com.legend.error.DataError("the connection did not close: " + e.getMessage(), e);
             } finally {
                 hold.close();
+            }
+        }
+    }
+
+    /** Server databases' connections through ADBC, as the pool keeps them. */
+    static final ConnectionPool.Kind<Link> CONNECTIONS = new ConnectionPool.Kind<>(
+            "connection of the database this request reads", ConnectionPool.Shape.CONNECTIONS, Link::alive, Link::close);
+
+    /** A session on a connection from the pool of the server database {@code url} reaches ({@link Sessions#pooled}'s
+     *  rules): one the pool opens is set up by {@code opening}, which holds for its life. */
+    static Sessions.Session pooled(String url, AdbcConnector connector, List<PlannedSql> opening) {
+        List<String> texts = opening.stream().map(PlannedSql::text).toList();
+        List<String> rest = new ArrayList<>(List.of(connector.type().name(), connector.identity()));
+        rest.addAll(texts);
+        ConnectionPool.Lent<Link> borrowed = ConnectionPool.inUse().<Link, RuntimeException>borrow(CONNECTIONS,
+                ConnectionPool.Key.of(url, rest), () -> openedForPool(url, connector, opening),
+                com.legend.base.RunScope.waitControl());
+        Link link = borrowed.held();
+        Sessions.Session session = new Native(link.connection(), link.route(), null, state -> {
+            boolean ended = false;
+            try {
+                link.endTransaction();
+                ended = true;
+            } catch (AdbcException e) {
+                // not as it was lent: never lent again
+            } finally {
+                borrowed.giveBack(ended && !state.sentProgramsOwnSql());
+            }
+        });
+        session.state().connectionOpenedWith(texts);
+        return session;
+    }
+
+    private static Link openedForPool(String url, AdbcConnector connector, List<PlannedSql> opening) {
+        Link made = connector.connect(url);
+        boolean setUp = false;
+        try {
+            made.setUp(opening);
+            setUp = true;
+            return made;
+        } finally {
+            if (!setUp) {
+                try {
+                    made.close();
+                } catch (AdbcException e) {
+                    // the setup's failure is the one thrown
+                }
             }
         }
     }
@@ -149,23 +191,26 @@ final class AdbcSessions {
                 e);
     }
 
+    /** What closing a session does, its {@code state} as its request left it. */
+    @FunctionalInterface
+    private interface Ending {
+        void of(SessionState state) throws AdbcException;
+    }
+
     /** A session through ADBC. It has no JDBC connection ({@link Sessions.Library}): every act on it is its
      *  statements' or its own. */
     private static final class Native extends Sessions.Library {
         private final AdbcConnection c;
-        private final @Nullable Beneath beneath;
-        private final boolean owning;
         private final AdbcRoute route;
         private final Sessions.@Nullable FileFolder folder;
+        private final Ending ending;
         private final SessionState state = new SessionState();
 
-        Native(AdbcConnection c, @Nullable Beneath beneath, boolean owning, AdbcRoute route,
-                Sessions.@Nullable FileFolder folder) {
+        Native(AdbcConnection c, AdbcRoute route, Sessions.@Nullable FileFolder folder, Ending ending) {
             this.c = c;
-            this.beneath = beneath;
-            this.owning = owning;
             this.route = route;
             this.folder = folder;
+            this.ending = ending;
         }
 
         @Override
@@ -209,20 +254,9 @@ final class AdbcSessions {
 
         @Override
         public void close() {
-            if (!owning) {
-                return;
-            }
             try {
-                try {
-                    c.close();
-                } finally {
-                    if (beneath != null) {
-                        beneath.close();
-                    }
-                }
+                ending.of(state);
             } catch (AdbcException | IllegalStateException e) {
-                // a DataError as a kept file's holder's close is: the keeper drops one as a session that closed, and
-                // its sweep goes on
                 throw new com.legend.error.DataError(product() + "'s connection did not close: " + e.getMessage(), e);
             }
         }
