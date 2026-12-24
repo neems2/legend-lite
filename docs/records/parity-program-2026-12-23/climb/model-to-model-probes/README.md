@@ -1,10 +1,75 @@
 # Model to model: the same questions asked of `main` and of this branch (working material)
 
 425 queries over mapped classes that no test in the repository asks, each run on DuckDB on `main` (ce1cc60778) and on
-this branch (d1bf1eea). One file an area: associations between sets (`a2`), dates (`b`), unions (`c`), checked fetches
+this branch. One file an area: associations between sets (`a2`), dates (`b`), unions (`c`), checked fetches
 (`d`), chains of mappings (`e`), JSON sources (`f`), lists (`g`), kinds of property (`h`), the source's own queries
 (`j`), passed-on objects, filters and aggregates (`k`). `answers/` holds what each side said; a line that starts `!!`
 is a refusal.
+
+## The spike (2026-12-24, 88f5d98e), with the old code and both stopgaps deleted
+
+The design it measures: `docs/designs/2026-12-24-model-to-model-whole.md`. `answers/<file>_spike.txt` holds what it
+said; `answers/<file>_main.txt` is `main`'s. Columns: the same answer as `main`; answered here and refused on
+`main`; refused on both; answered differently; answered on `main` and refused here.
+
+| file | area | same | more | both refuse | differ | lost |
+|---|---|---|---|---|---|---|
+| `a2` | associations between two mapped classes | 44 | 22 | 3 | 0 | 0 |
+| `b` | dates | 23 | 25 | 8 | 3 | 0 |
+| `c` | unions | 11 | 13 | 8 | 2 | 0 |
+| `d` | checked fetches | 9 | 4 | 3 | 0 | 0 |
+| `e` | chains of mappings | 10 | 10 | 2 | 0 | 0 |
+| `f` | JSON sources | 10 | 15 | 15 | 1 | 0 |
+| `g` | lists | 23 | 2 | 5 | 1 | 0 |
+| `h` | kinds of line | 50 | 16 | 11 | 0 | 0 |
+| `j` | the source's own queries | 12 | 8 | 2 | 1 | 2 |
+| `k` | passed-on objects, filters, aggregates | 28 | 18 | 4 | 1 | 0 |
+| | all 425 | 220 | 133 | 61 | 9 | 2 |
+
+The 11 that differ or are lost, each an answer `main` has and the design changes:
+
+- `D/t_vs_dated_w_passed`, `D/dt_vs_passed`, `D/dv_w_passed`: a dated key holds that date's versions; `main` writes
+  every version under it.
+- `U/mixed_own`, `U/mixed_parts`: a union with a relational member; `main` leaves that member's object and list
+  empty.
+- `J/miss_many`, `G/t_miss`: a list property with no line is `[]`; `main` writes `null`.
+- `V/words`: a list property given one value is `["a"]`; `main` writes `"a"`.
+- `JS/toone`, `JS/toone_many`, `JS/toone_filter`: `toOne()` of a list in a JSON record. `main` answers the whole
+  list; here it is the one value, and an error where there are several. No mapping is involved.
+
+`m_unmapped.txt` (4 queries, not among the 425) asks about a property with no line; `answers/m_spike.txt`.
+
+**Other measures on the same head, DuckDB.**
+
+- Legend-engine's own Pure tests (`scripts/corpus/parity/pure-rows.tsv`): model to model 48 of 231 (`main` 28),
+  mapping features 260 (`main` 253), graph fetch 1 (`main` 0); no row left `same`. The 183 model-to-model tests that
+  do not pass, by cause: `pure-tests-not-passing.md`.
+- The stress corpus (`stress-rows.tsv`): 6,902 of 7,049 right (`main` 6,514 of 7,035). Against `main`: 374 refused
+  rows are now right, 22 nested-JSON rows now answer and differ from the calculator (`nested-json-findings.md`), no
+  row left `same`.
+- Legend-engine's relational tests: `meta::pure::graphFetch::tests::XStore` 26 of 30 and
+  `…::m2m2r::milestoning` 5 of 7, the roster unchanged (the two that fail there pass a mapping in a variable to
+  `from()`).
+- The core's tests: `core_tests_integration` 2,391 of 2,393, and the same on H2 and SQLite; `core_tests_resolver`,
+  `_normalizer`, `_lowering`, `_architecture` pass. The two: `GraphFetchCheckedIntegrationTest
+  .aConstraintOnAnUnmappedPropertyIsRefused` and `LineSetRowsTest.aUnionsMembersRouteApart` expect a refusal and get
+  an answer (on H2 the first is refused by the dialect, not by name).
+- Guards that object: `CodeShapeGuardrailTest` (`GraphEmission.buildGraphNode0` 276 lines, `StoreResolver.resolveRows`
+  284, limit 250); `CarrierPurityRatchetTest` (`new SqlExpr.ArrayLit(` 50 sites, pin 48: the empty list of a leaf);
+  `NoSaltedIterationOrderTest` (a `Set.copyOf`); `ObservabilityGuardrailTest` (`SPIKE_ALL_UNIONS`);
+  `ShadowWalkerCensusTest` (`collectInheritanceMembers` 3, pin 2, in `UnionSynthesis`); `TypedSpecChildrenTest`
+  (no dummy for `TypedGraphTree.Rule`); `OneSeamScoreboardTest` M7 (`SqlExpr.JsonArrayAgg.Key`, 4 rows),
+  `SystemEditionReadsLedgerTest` and `IdentityGuardrailTest` (210, pin 207), the last three reported red on the
+  merged base before this work.
+- SQL size: `lean_sql_corpus_duckdb`, family `XStore::milestoning`, 27,275 to 27,717 characters: a list read from a
+  JSON payload is `to_json(list(x ORDER BY the record's place))` where `main` writes `json_group_array(x)`.
+  `lean_sql_baseline_test`: SQLite `TypedPropertyAccess` 5,510 to 5,528 (`m::P.all()->first()->toOne().id`), cause
+  not found; Snowflake `TypedCollectionRelation` shrinks, 10,659 to 10,333.
+
+**Found on the way, on `main` and not about mapped classes.** A relational graph fetch ignores a date written on a
+node below a dated node: `Src{vs(%2020-06-01){w(%2021-06-01){lab}}}` answers `w` as of 2020-06-01. Not fixed here.
+
+## Before the spike (d1bf1eea)
 
 | | queries |
 |---|---|

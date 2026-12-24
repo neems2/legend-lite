@@ -1,0 +1,41 @@
+P	J/leaf	[[{"k":1,"loud":"A","opt":"o","dflt":"o","joined":"p-q","n":3,"first":"p"}], [{"k":2,"loud":"B","opt":null,"dflt":"none","joined":"","n":1,"first":null}]]
+P	J/lists	!! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary): TypedFilter[source=TypedPropertyAccess[source=TypedVariable[name=_g5, info=ExprType[type=ClassType[fqn=t::S], multiplicity=Bounded[lower=1, upper=1]]], property=tags, info=ExprType[type=STRING, multiplicity=Bounded[lower…
+P	J/miss	[[{"k":1,"miss":null}], [{"k":2,"miss":null}]]
+P	J/miss_many	[[{"k":1,"missMany":[]}], [{"k":2,"missMany":[]}]]
+P	J/col	[[{"k":1,"col":"RED"}]]
+P	J/own	[[{"k":1,"own":{"k":10,"loud":"a?"}}], [{"k":2,"own":{"k":20,"loud":"b?"}}]]
+P	J/own_lists	[[{"k":1,"own":{"tags":["p","q"],"deep":{"n":3}}}], [{"k":2,"own":{"tags":[],"deep":{"n":1}}}]]
+P	J/assoc	[[{"k":1,"xs":[{"txt":"x"},{"txt":"y"}]}], [{"k":2,"xs":[{"txt":"z"}]}]]
+P	J/assoc_own	[[{"k":1,"own":{"k":10},"xs":[{"txt":"x"},{"txt":"y"}]}], [{"k":2,"own":{"k":20},"xs":[{"txt":"z"}]}]]
+P	J/assoc_in_own	!! TypeInferenceException: in function 't::M$assoc$t::OX': no overload of 'meta::pure::functions::math::times' structurally matches the argument types (ExprType[type=ClassType[fqn=meta::pure::metamodel::type::Any], multiplicity=Bounded[lower=2, upper=2]]); [TypedParameter[name=ints, type=INTEGER, multiplicity=Bounded[lower=0, upper=null]]]; [TypedParameter[name=decimal, type=DECIMAL, multiplicity=Bounded[lower=0, upper=null]]]; [TypedParameter[name=ints, type=FLOAT, multiplicity=Bounded[lower=0, upper=null]]]; [TypedParameter[name=numbers, type=NUMBER, multiplicity=Bounded[lower=0, upper=null]]]
+P	J/assoc_pure	[[{"k":1,"ps":[{"txt":"a"}]}], [{"k":2,"ps":[{"txt":"b"}]}]]
+P	J/assoc_pure_own	[[{"k":1,"ps":[{"txt":"a","own":{"loud":"a?"}}]}], [{"k":2,"ps":[{"txt":"b","own":{"loud":"b?"}}]}]]
+P	J/rel_to_pure	[[{"txt":"x","ts":[{"k":1}]}], [{"txt":"y","ts":[{"k":1}]}], [{"txt":"z","ts":[{"k":2}]}]]
+P	J/rel_to_pure_own	[[{"txt":"x","ts":[{"k":1,"own":{"loud":"a?"}}]}], [{"txt":"y","ts":[{"k":1,"own":{"loud":"a?"}}]}], [{"txt":"z","ts":[{"k":2,"own":{"loud":"b?"}}]}]]
+P	J/rel_to_pure_tags	[[{"txt":"x","ts":[{"k":1,"tags":["p","q"]}]}], [{"txt":"y","ts":[{"k":1,"tags":["p","q"]}]}], [{"txt":"z","ts":[{"k":2,"tags":[]}]}]]
+P	J/assoc_lists	[[{"tags":["p","q"],"xs":[{"txt":"x"},{"txt":"y"}]}], [{"tags":[],"xs":[{"txt":"z"}]}]]
+P	J/derived	[[{"k":1,"up()":"A!"}], [{"k":2,"up()":"B!"}]]
+P	J/project	[[1, A, a?, 3], [2, B, b?, 1]]
+P	J/project_tags	[[1, [p, q]], [2, []]]
+P	J/project_joined	[[1, p,q], [2, ]]
+P	J/project_size	[[1, 2], [2, 0]]
+P	J/project_first	[[1, p], [2, null]]
+P	J/project_twice_sum	[[1, 12], [2, 10]]
+P	J/project_assoc	[[1, x], [1, y], [2, z]]
+P	J/project_assoc_own	[[a?, x], [a?, y], [b?, z]]
+P	J/filter_tag	[[{"k":1,"own":{"loud":"a?"}}]]
+P	J/filter_exists	[[1]]
+P	J/filter_own	[[{"k":2}]]
+P	J/src	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 't::S' (of 1 candidates); class-query dispatch needs exactly one
+P	J/src_project_map	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 't::S' (of 1 candidates); class-query dispatch needs exactly one
+P	J/src_project_filter	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 't::S' (of 1 candidates); class-query dispatch needs exactly one
+P	J/src_take	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 't::S' (of 1 candidates); class-query dispatch needs exactly one
+P	J/src_drop	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 't::S' (of 1 candidates); class-query dispatch needs exactly one
+P	J/src_slice	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 't::S' (of 1 candidates); class-query dispatch needs exactly one
+P	J/src_toone	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 't::S' (of 1 candidates); class-query dispatch needs exactly one
+P	J/src_toone_many	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 't::S' (of 1 candidates); class-query dispatch needs exactly one
+P	J/src_sum	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 't::S' (of 1 candidates); class-query dispatch needs exactly one
+P	J/src_max	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 't::S' (of 1 candidates); class-query dispatch needs exactly one
+P	J/src_at	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 't::S' (of 1 candidates); class-query dispatch needs exactly one
+P	J/src_map_path	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 't::S' (of 1 candidates); class-query dispatch needs exactly one
+P	J/src_map_const	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 't::S' (of 1 candidates); class-query dispatch needs exactly one

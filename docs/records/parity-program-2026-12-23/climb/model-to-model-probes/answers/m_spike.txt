@@ -1,0 +1,8 @@
+P	V/unmapped_many	[[{"k":1,"um":null,"uo":null,"words":["a"]}], [{"k":2,"um":null,"uo":null,"words":["b"]}], [{"k":3,"um":null,"uo":null,"words":["c"]}]]
+S	V/unmapped_many	SELECT CAST(json_object('k', t0.K, 'um', NULL, 'uo', NULL, 'words', coalesce([t0.NAME], CAST([] AS VARCHAR[]))) AS VARCHAR) AS result FROM S AS t0 ORDER BY t0.K NULLS LAST
+P	V/unmapped_class	[[{"k":1,"uc":null}], [{"k":2,"uc":null}], [{"k":3,"uc":null}]]
+S	V/unmapped_class	SELECT CAST(json_object('k', t0.K, 'uc', NULL) AS VARCHAR) AS result FROM S AS t0 ORDER BY t0.K NULLS LAST
+P	V/unmapped_filter	[[1, null], [2, null], [3, null]]
+S	V/unmapped_filter	SELECT t0.K AS k, CAST(NULL AS VARCHAR) AS uo FROM S AS t0 WHERE NULL IS NULL
+P	V/unmapped_size	[[1, 0], [2, 0], [3, 0]]
+S	V/unmapped_size	SELECT t0.K AS k, CASE WHEN NULL IS NULL THEN 0 ELSE 1 END AS n FROM S AS t0
