@@ -206,8 +206,7 @@ loader makes each view at every start, the server keeps it ticking, and lite's c
 
 - **What it means.** `autoTrigger=true` on an ingest with views is upstream's field with lite's meaning: after its own
   work, a `load` or a `refresh` goes on to the views of marked ingests, its own among them, that read a dataset of the
-  command's ingest, directly or through other views whether those are current or not, and refreshes those that are
-  behind.
+  command's ingest, directly or through other views, current or not, and refreshes those that are behind.
 - **Its order is over views, where the dependency is.** A view is recomputed at most once in a run, after the views it
   reads, and the views of one ingest that are ready together are one `refresh`, one batch: an ingest is refreshed again
   in a run only where some of its views read another ingest's views that read its own. No view reads itself (step 2), so
