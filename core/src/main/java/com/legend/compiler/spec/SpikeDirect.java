@@ -56,6 +56,9 @@ final class SpikeDirect {
     static final String IF = "meta::pure::functions::lang::if";
 
     static final class C {
+        final Map<ValueSpecification, TypedSpec> joins = new java.util.HashMap<>();
+        boolean inJoins;
+        @com.legend.base.Nullable List<com.legend.compiler.spec.typed.TypedRefusal> met;
         Typer t;
         ModelContext ctx;
         TypedFunction trustOne, equal, and, or, not, nav3, nav4, nav5, route, typeAs;
@@ -137,6 +140,8 @@ final class SpikeDirect {
         List<com.legend.compiler.spec.typed.TypedRefusal> met = new ArrayList<>();
         try {
             c.scope = Env.empty().withSetFunction(met);
+            c.met = met;
+            c.inJoins = false;
             TypedSpec body = c.t.inFunctionScope(fn, build);
             if (!met.isEmpty()) {
                 why = "a refused property";
@@ -268,7 +273,34 @@ final class SpikeDirect {
 
     // ---- rows
 
+    static final boolean SHARE = !"false".equals(System.getProperty("legend.spike.share"));
+
+    /** The rows a set maps. Its joins, the rows under its own filter, are typed once for every set that writes
+     *  them the same, and each other set takes them with identities of its own. */
     static TypedSpec rows(ValueSpecification v, Env scope, C c) {
+        if (!SHARE || c.inJoins || !(v instanceof AppliedFunction af) || af.function().equals("tableReference")
+                || af.function().equals("filter")) {
+            return rowsHere(v, scope, c);
+        }
+        TypedSpec known = c.joins.get(v);
+        if (known != null) {
+            return ExtendedSet.own(known);
+        }
+        TypedSpec typed;
+        c.inJoins = true;
+        try {
+            typed = rowsHere(v, scope, c);
+        } finally {
+            c.inJoins = false;
+        }
+        if (c.met != null && c.met.isEmpty()
+                && !typed.anyNode(node -> node instanceof com.legend.compiler.spec.typed.TypedRefusal)) {
+            c.joins.put(v, typed);
+        }
+        return typed;
+    }
+
+    static TypedSpec rowsHere(ValueSpecification v, Env scope, C c) {
         if (v instanceof AppliedFunction af) {
             String f = af.function();
             int n = af.parameters().size();
