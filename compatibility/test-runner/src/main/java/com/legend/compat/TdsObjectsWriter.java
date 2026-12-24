@@ -21,22 +21,35 @@ import java.util.List;
  * column as the cell itself where its column is to-one ({@code null} for no row), as the array of its cells
  * otherwise. A graph fetch's objects are {@link PureV1Writer#objects}'. Until this writer the runner assembled the
  * same tree in Java from a materialized side; now the body's last statement streams through it as any answer does.
+ * {@link #rowsOfValues}: a relation's rows as legend-engine's default serialization holds them under
+ * {@code result.rows}, each {@code {"values":[...]}} in column order, which a mapping's legacy test compares.
  * A writer: it spells, decides nothing.
  */
 public final class TdsObjectsWriter implements ResultSink {
 
     private final Writer out;
     private final ExecutionPlan.TdsResult.Shape shape;
+    private final boolean values;
     private List<ExecutionPlan.Column> columns = List.of();
     private boolean toOne;
     private long rows;
 
     public TdsObjectsWriter(Writer out, ExecutionPlan.TdsResult.Shape shape) {
+        this(out, shape, false);
+    }
+
+    private TdsObjectsWriter(Writer out, ExecutionPlan.TdsResult.Shape shape, boolean values) {
         if (shape == ExecutionPlan.TdsResult.Shape.OBJECTS) {
             throw new IllegalArgumentException("a graph fetch's objects are PureV1Writer.objects' to write");
         }
         this.out = out;
         this.shape = shape;
+        this.values = values;
+    }
+
+    /** A relation's rows, each its cells under {@code values} in column order. */
+    public static TdsObjectsWriter rowsOfValues(Writer out) {
+        return new TdsObjectsWriter(out, ExecutionPlan.TdsResult.Shape.RELATION, true);
     }
 
     @Override
@@ -67,13 +80,14 @@ public final class TdsObjectsWriter implements ResultSink {
                 b.append(rows == 0 ? "" : ",")
                         .append(Json.toCompact(Presenter.engine(batch.get(r, 0), columns.get(0))));
             } else {
-                b.append(rows == 0 ? "" : ",").append('{');
+                b.append(rows == 0 ? "" : ",").append(values ? "{\"values\":[" : "{");
                 for (int i = 0; i < columns.size(); i++) {
                     ExecutionPlan.Column c = columns.get(i);
-                    b.append(i == 0 ? "" : ",").append('"').append(Json.escape(Presenter.presentedName(c.name())))
-                            .append("\":").append(Json.toCompact(Presenter.engine(batch.get(r, i), c)));
+                    b.append(i == 0 ? "" : ",")
+                            .append(values ? "" : '"' + Json.escape(Presenter.presentedName(c.name())) + "\":")
+                            .append(Json.toCompact(Presenter.engine(batch.get(r, i), c)));
                 }
-                b.append('}');
+                b.append(values ? "]}" : "}");
             }
             rows++;
         }

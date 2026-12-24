@@ -320,6 +320,8 @@ own_corpus.matched:src/test/java/com/legend/integration/JsonM2MIntegrationTest.j
 
 own_corpus.matched:src/test/java/com/legend/integration/JsonMappingIntegrationTest.java	39
 
+own_corpus.matched:src/test/java/com/legend/integration/LegacyMappingTestsTest.java	6
+
 own_corpus.matched:src/test/java/com/legend/integration/LegendLiteGapTest.java	24
 
 own_corpus.matched:src/test/java/com/legend/integration/LetSharingTest.java	5

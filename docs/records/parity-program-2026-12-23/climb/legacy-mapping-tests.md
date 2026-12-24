@@ -8,7 +8,7 @@ form legend-engine keeps beside a mapping's test suites, was not run: four of le
 query over the mapping, its one input given to its store (`Relational CSV`, the blocks a `LocalH2` connection's
 `testDataSetupCSV` holds) or to the model store (`Object JSON`, the source class's document), and the answer's values
 compared with the JSON the test expects. The values are a graph fetch's objects, or a relation's rows as legend-engine's
-default format holds them, `{"values":[...]}` each (`TdsRowValuesWriter`). The comparison is that runner's
+default format holds them, `{"values":[...]}` each (`TdsObjectsWriter.rowsOfValues`). The comparison is that runner's
 (`EqualToJson.diffInOrder`, `JsonNodeComparator.MISSING_BEFORE_NULL`): both sides read as lists, one value a list of
 one; arrays in order; a field that is null is no missing field; numbers by value. A `\n` the expected text writes is a
 line break, as there.
