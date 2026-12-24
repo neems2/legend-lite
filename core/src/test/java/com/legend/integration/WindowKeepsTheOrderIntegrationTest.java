@@ -85,6 +85,22 @@ class WindowKeepsTheOrderIntegrationTest {
         }
     }
 
+    @Test
+    @DisplayName("two sort columns dropped past a limit, and the first one's name given to another column")
+    void theStatementsOwnOrder() {
+        String sorted = "->extend(~w: r|10 - $r.id)->sort([~id->descending(), ~v->ascending()])";
+        String renamed = "->select(~[s, w, t])->extend(~id: r|$r.w)";
+        for (var asked : List.of(
+                List.of(sorted + "->limit(4)->extend(~t: r|1:y|$y->sum())" + renamed,
+                        "[[B, -2, 4, -2], [A, -1, 4, -1], [B, 0, 4, 0], [A, 1, 4, 1]]"),
+                List.of(sorted + "->limit(4)->extend(~t: r|$r.v + 1)" + renamed,
+                        "[[B, -2, 13, -2], [A, -1, 12, -1], [B, 0, 11, 0], [A, 1, 10, 1]]"),
+                List.of(sorted + "->select(~[s, w])->extend(~id: r|$r.w)",
+                        "[[B, -2, -2], [A, -1, -1], [B, 0, 0], [A, 1, 1], [A, 2, 2]]"))) {
+            assertEquals(asked.get(1), rows(ACROSS_TEN, asked.get(0)), asked.get(0));
+        }
+    }
+
     // ids that sort one way as numbers and another as text
     private static final String ACROSS_TEN = "|#TDS\n  id:Integer, s:String, v:Integer\n  8, A, 8\n  9, A, 9\n  10, B, 10\n"
             + "  11, A, 11\n  12, B, 12\n#";

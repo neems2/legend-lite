@@ -56,6 +56,11 @@ public final class Render {
             OutputCol outCol = out == null ? null : inner.outputs().stream()
                     .filter(oc -> oc.name().equals(out)).findFirst()
                     .orElse(null);
+            // (a name that shows another value since is no output of the key's: where the key can ride hidden, it does)
+            if (out != null && outCol != null && k.expr().type() instanceof com.legend.sql.TypeFact.Typed
+                    && !inner.projections().isEmpty() && !inner.distinct() && Sorts.takenByAnother(inner, k, out)) {
+                outCol = null;
+            }
             if (outCol == null) {
                 if (!(k.expr().type() instanceof com.legend.sql.TypeFact.Typed typed)) {
                     throw new com.legend.error.NotImplementedException(what + " over an ordered relation whose sort"

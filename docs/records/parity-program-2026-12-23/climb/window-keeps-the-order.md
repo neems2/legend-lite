@@ -32,12 +32,13 @@ reversed or in text's order. A key is carried out by its name only where the nam
   BY` to every rename over a sorted relation, and the lean SQL pins of `TypedExtend` and of two corpus families rise
   with it, so it waits for a decision on those pins.
 
-- The statement's own order has the same reading by name (`Render.liftOrder`): with no limit between,
-  `->extend(~w: r|10 - $r.id)->sort([~id->descending(), ~v->ascending()])->select(~[s, w])->extend(~id: r|$r.w)`
-  orders by the new `id`. The check above was tried there and refused six corpus queries (`typed rows over an ordered
-  relation whose sort key is not an output column`): at that point a key's expression and the column shown under its
-  name differ in ordinary queries too, so the statement's order needs another way to know its column. Not this
-  change's code; nor are the other places that find a key by its name alone: a sort over a sorted relation
-  (`Sorts.carried`) and a relation's rows numbered in their order (`SideOrdinal.outputOf`, `windowKey`).
+- The statement's own order reads a key by its name too (`Render.liftOrder`). Where the name shows another value
+  since and the key can ride as a hidden column, it does now: `->sort([~id->descending(), ~v->ascending()])->limit(4)`
+  under an aggregate, then `->select(~[s, w, t])->extend(~id: r|$r.w)`, answered its rows reversed once the order was
+  carried out of the limit. Where a hidden column cannot be added (a `DISTINCT` select, a select of all columns, a
+  key with no type of its own) the name is read as before: the check there refused six corpus queries, whose key
+  and shown column differ in ordinary ways.
+- The other places that find a key by its name alone: a sort over a sorted relation (`Sorts.carried`) and a
+  relation's rows numbered in their order (`SideOrdinal.outputOf`, `windowKey`). Not this change's code.
 
 **Test.** `WindowKeepsTheOrderIntegrationTest`. Found by the review of PR #533.
