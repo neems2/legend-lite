@@ -47,6 +47,10 @@ public final class RelationalRootForm {
                 }
             }
         }
+        List<Type.Column> frame = JsonSourceFrame.places(source);
+        if (!frame.isEmpty()) {
+            return frame.stream().map(Type.Column::name).toList();
+        }
         TypedSpec cur = source;
         TypedTableReference tref = null;
         while (tref == null) {

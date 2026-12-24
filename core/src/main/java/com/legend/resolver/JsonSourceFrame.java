@@ -14,6 +14,7 @@ import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.TypedCast;
 import com.legend.compiler.spec.typed.TypedCollectionRelation;
 import com.legend.compiler.spec.typed.TypedCString;
+import com.legend.compiler.spec.typed.TypedFilter;
 import com.legend.compiler.spec.typed.TypedFuncCol;
 import com.legend.compiler.spec.typed.TypedGetAll;
 import com.legend.compiler.spec.typed.TypedLambda;
@@ -147,8 +148,9 @@ final class JsonSourceFrame {
         while (!from.children().isEmpty()) {
             from = from.children().get(0);
         }
+        Type.RelationType row = Type.requireRelationSchema(rows.info().type());
         return from instanceof TypedSourceUrl json && json.records()
-                ? places(Type.requireRelationSchema(rows.info().type())) : List.of();
+                || row.columns().stream().anyMatch(c -> c.name().equals(FRAME_ORDINAL)) ? places(row) : List.of();
     }
 
     static List<Type.Column> places(Type.RelationType row) {
@@ -319,6 +321,56 @@ final class JsonSourceFrame {
         return source(ctx, of.mappingFqn(), ctx.findClass(cls.fqn()).orElseThrow(),
                 heldId(of.setId(), of.classFqn(), property),
                 new TypedProject(rows, columns, ExprType.one(Type.relation(rowType))), rowType, of.context());
+    }
+
+    /** SPIKE: the frame of the object a table's column holds, one row a row of {@code rows} whose column holds one:
+     *  the record is the column's value, its place the row's primary key. */
+    static ClassSource ofColumn(ModelContext ctx, String mappingFqn, String classFqn, String setId, TypedSpec of,
+            String rowVar, TypedSpec document, Type.Column key, StoreResolver.Context context) {
+        TypedSpec rows = own(of);
+        var one = Multiplicity.Bounded.ONE;
+        Type variant = new Type.ClassType(PlatformTypes.VARIANT);
+        Type.RelationType table = Type.requireRelationSchema(rows.info().type());
+        TypedVariable r = new TypedVariable(rowVar, ExprType.one(table));
+        TypedSpec there = new TypedFilter(rows, lambda(List.of(r), new TypedNativeCall(new Callees(ctx).isNotEmpty(),
+                List.of(document.withInfo(new ExprType(variant, Multiplicity.Bounded.ZERO_ONE))),
+                ExprType.one(Type.Primitive.BOOLEAN))), rows.info(), TypedFilter.Stamp.NONE);
+        Type.RelationType rowType = new Type.RelationType(List.of(new Type.Column("data", variant, one),
+                new Type.Column(FRAME_ORDINAL, key.type(), one)));
+        TypedSpec held = new TypedProject(there, List.of(
+                new TypedFuncCol("data", lambda(List.of(r), document.withInfo(ExprType.one(variant))), null),
+                new TypedFuncCol(FRAME_ORDINAL, lambda(List.of(r), column(r, key.name(), key.type())), null)),
+                ExprType.one(Type.relation(rowType)));
+        return source(ctx, mappingFqn, ctx.findClass(classFqn).orElseThrow(), setId, held, rowType, context);
+    }
+
+    /** A set's own rows, without what it joins. */
+    private static TypedSpec own(TypedSpec rows) {
+        return switch (rows) {
+            case TypedNavigate step -> own(step.source());
+            case com.legend.compiler.spec.typed.TypedJoin j -> own(j.left());
+            case TypedFilter f when own(f.source()) != f.source() -> own(f.source());
+            default -> rows;
+        };
+    }
+
+    /** SPIKE: {@code rows} with a step under {@code slot} to that frame. */
+    static TypedNavigate stepToColumn(ModelContext ctx, TypedSpec rows, String slot, Type.ClassType cls, String setId,
+            Type.Column key) {
+        var one = Multiplicity.Bounded.ONE;
+        Type.RelationType row = Type.requireRelationSchema(rows.info().type());
+        List<Type.Column> columns = new ArrayList<>(row.columns());
+        columns.add(new Type.Column(slot, cls, one));
+        TypedVariable r = new TypedVariable("r_record", ExprType.one(row));
+        TypedVariable h = new TypedVariable("r_held", ExprType.one(new Type.RelationType(List.of(
+                new Type.Column("data", new Type.ClassType(PlatformTypes.VARIANT), one),
+                new Type.Column(FRAME_ORDINAL, key.type(), one)))));
+        return new TypedNavigate(rows, Optional.of(slot), new TypedGetAll(cls.fqn(), List.of(), false, false,
+                new ExprType(cls, Multiplicity.Bounded.ZERO_MANY), setId), lambda(List.of(r, h),
+                new TypedNativeCall(Objects.requireNonNull(new Callees(ctx).equal()), List.of(
+                        column(r, key.name(), key.type()), column(h, FRAME_ORDINAL, key.type())),
+                        ExprType.one(Type.Primitive.BOOLEAN))),
+                TypedNavigate.Form.PRE_MAP, ExprType.one(Type.relation(new Type.RelationType(columns))));
     }
 
     /** A frame's rows, below its steps. */

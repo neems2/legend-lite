@@ -1676,8 +1676,30 @@ public final class ClassSources {
             pipeline = nested.get(0);
         }
 
+        // SPIKE: an object a column holds is reached as one a record holds is: a step to a frame of the column's values
+        String rowVar = mapper.parameters().get(0);
+        Type.Column key = identity.size() != 1 ? null : rowType.columns().stream().filter(c -> c.name().equals(
+                identity.get(0)) || RelationalRootForm.stripQ(c.name()).equals(identity.get(0))).findFirst().orElse(null);
+        TypedSpec rows = pipeline;
+        for (var b : key == null ? List.<Map.Entry<String, TypedSpec>>of() : List.copyOf(bindings.entrySet())) {
+            TypedSpec document = Pipelines.unwrapToOne(b.getValue()) instanceof TypedNewInstance held
+                    ? DocumentInstance.document(held) : null;
+            if (key == null || document == null || com.legend.model.ClassMapping.isSubTypeColumn(b.getKey())) {
+                continue;
+            }
+            Type.ClassType cls = new Type.ClassType(((TypedNewInstance) Pipelines.unwrapToOne(b.getValue())).classFqn());
+            Type.Column by = key;
+            String setId = "\u0000column " + classFqn + "." + b.getKey();
+            this.held.put(heldBy(mappingFqn, cls.fqn(), setId, context), () -> withHeld(JsonSourceFrame.ofColumn(ctx,
+                    mappingFqn, cls.fqn(), setId, rows, rowVar, document, by, context)));
+            String slot = "u_doc_" + b.getKey();
+            pipeline = JsonSourceFrame.stepToColumn(ctx, pipeline, slot, cls, setId, key);
+            rowType = Type.requireRelationSchema(pipeline.info().type());
+            bindings.put(b.getKey(), new TypedPropertyAccess(new TypedVariable(rowVar, ExprType.one(rowType)), slot,
+                    ExprType.one(cls)));
+        }
         return new ClassSource(mappingFqn, classFqn, setIdOf(binding),
-                pipeline, mapper.parameters().get(0), bindings, rowType, false, context);
+                pipeline, rowVar, bindings, rowType, false, context);
     }
 
     /** {@code n}, a set's own rows, each table read on the connection of the store the mapping substitutes for its
