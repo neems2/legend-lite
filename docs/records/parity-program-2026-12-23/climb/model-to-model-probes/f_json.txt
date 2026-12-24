@@ -1,0 +1,117 @@
+@@seed J
+E|1|1|x
+E|2|1|y
+E|3|2|z
+@@model J
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; tags: String[*]; nums: Integer[*]; opt: String[0..1]; when: StrictDate[0..1]; col: t::Col[0..1]; }
+Enum t::Col { RED, BLUE }
+Class t::T { k: Integer[1]; loud: String[1]; own: t::O[1]; tags: String[*]; twice: Integer[*]; first: String[0..1]; joined: String[1]; n: Integer[1]; opt: String[0..1]; dflt: String[1]; miss: String[0..1]; missMany: String[*]; col: String[0..1]; kept: String[*]; up() { $this.loud + '!' }: String[1]; }
+Class t::O { k: Integer[1]; loud: String[1]; tags: String[*]; deep: t::O2[1]; }
+Class t::O2 { n: Integer[1]; }
+Class t::X { txt: String[1]; }
+Class t::P { txt: String[1]; own: t::O[0..1]; }
+Association t::TX { ts: t::T[*]; xs: t::X[*]; }
+Association t::OX { os: t::O[*]; oxs: t::X[*]; }
+Association t::TP { ts2: t::T[*]; ps: t::P[*]; }
+###Relational
+Database t::DB ( Table E (ID INTEGER PRIMARY KEY, KEY INTEGER NOT NULL, TXT VARCHAR(20) NOT NULL) )
+###Mapping
+Mapping t::M
+(
+  *t::T[t]: Pure { ~src t::S k: $src.k, loud: $src.name->toUpper(), own[o]: $src, tags: $src.tags, twice: $src.nums->map(n|$n * 2), first: $src.tags->first(), joined: $src.tags->joinStrings('-'), n: $src.nums->size(), opt: $src.opt, dflt: if($src.opt->isEmpty(), |'none', |$src.opt->toOne()), col: $src.col->toOne()->toString(), kept: $src.tags->filter(x|$x != 'q') }
+  *t::O[o]: Pure { ~src t::S k: $src.k * 10, loud: $src.name + '?', tags: $src.tags, deep[o2]: $src }
+  *t::O2[o2]: Pure { ~src t::S n: $src.nums->size() }
+  *t::X[x]: Relational { ~mainTable [t::DB]E +key: Integer[1]: [t::DB]E.KEY, txt: [t::DB]E.TXT }
+  *t::P[p]: Pure { ~src t::S +pk: Integer[1]: $src.k, txt: $src.name, own[o]: $src }
+  t::TX: XStore { xs[t, x]: $this.k == $that.key, ts[x, t]: $this.key == $that.k }
+  t::OX: XStore { oxs[o, x]: $this.k == $that.key * 10 }
+  t::TP: XStore { ps[t, p]: $this.k == $that.pk }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+JsonModelConnection t::Js { class: t::S; url: 'data:application/json,[{"k":1,"name":"a","tags":["p","q"],"nums":[1,2,3],"opt":"o","when":"2020-01-02","col":"RED"},{"k":2,"name":"b","tags":[],"nums":[5]}]'; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ ModelStore: [ j: t::Js ], t::DB: [ c: t::C ] ]; }
+@@q J leaf t::RT
+t::T.all()->graphFetch(#{t::T{k,loud,opt,dflt,joined,n,first}}#)->serialize(#{t::T{k,loud,opt,dflt,joined,n,first}}#)
+@@q J lists t::RT
+t::T.all()->graphFetch(#{t::T{k,tags,twice,kept}}#)->serialize(#{t::T{k,tags,twice,kept}}#)
+@@q J miss t::RT
+t::T.all()->graphFetch(#{t::T{k,miss}}#)->serialize(#{t::T{k,miss}}#)
+@@q J miss_many t::RT
+t::T.all()->graphFetch(#{t::T{k,missMany}}#)->serialize(#{t::T{k,missMany}}#)
+@@q J col t::RT
+t::T.all()->filter(t|$t.k == 1)->graphFetch(#{t::T{k,col}}#)->serialize(#{t::T{k,col}}#)
+@@q J own t::RT
+t::T.all()->graphFetch(#{t::T{k,own{k,loud}}}#)->serialize(#{t::T{k,own{k,loud}}}#)
+@@q J own_lists t::RT
+t::T.all()->graphFetch(#{t::T{k,own{tags,deep{n}}}}#)->serialize(#{t::T{k,own{tags,deep{n}}}}#)
+@@q J assoc t::RT
+t::T.all()->graphFetch(#{t::T{k,xs{txt}}}#)->serialize(#{t::T{k,xs{txt}}}#)
+@@q J assoc_own t::RT
+t::T.all()->graphFetch(#{t::T{k,own{k},xs{txt}}}#)->serialize(#{t::T{k,own{k},xs{txt}}}#)
+@@q J assoc_in_own t::RT
+t::T.all()->graphFetch(#{t::T{k,own{k,oxs{txt}}}}#)->serialize(#{t::T{k,own{k,oxs{txt}}}}#)
+@@q J assoc_pure t::RT
+t::T.all()->graphFetch(#{t::T{k,ps{txt}}}#)->serialize(#{t::T{k,ps{txt}}}#)
+@@q J assoc_pure_own t::RT
+t::T.all()->graphFetch(#{t::T{k,ps{txt,own{loud}}}}#)->serialize(#{t::T{k,ps{txt,own{loud}}}}#)
+@@q J rel_to_pure t::RT
+t::X.all()->graphFetch(#{t::X{txt,ts{k}}}#)->serialize(#{t::X{txt,ts{k}}}#)
+@@q J rel_to_pure_own t::RT
+t::X.all()->graphFetch(#{t::X{txt,ts{k,own{loud}}}}#)->serialize(#{t::X{txt,ts{k,own{loud}}}}#)
+@@q J rel_to_pure_tags t::RT
+t::X.all()->graphFetch(#{t::X{txt,ts{k,tags}}}#)->serialize(#{t::X{txt,ts{k,tags}}}#)
+@@q J assoc_lists t::RT
+t::T.all()->graphFetch(#{t::T{tags,xs{txt}}}#)->serialize(#{t::T{tags,xs{txt}}}#)
+@@q J derived t::RT
+t::T.all()->graphFetch(#{t::T{k,up()}}#)->serialize(#{t::T{k,up()}}#)
+@@q J project t::RT
+t::T.all()->project(~[k: t|$t.k, l: t|$t.loud, o: t|$t.own.loud, d: t|$t.own.deep.n])->sort(~k->ascending())
+@@q J project_tags t::RT
+t::T.all()->project(~[k: t|$t.k, g: t|$t.tags])->sort([~k->ascending(), ~g->ascending()])
+@@q J project_joined t::RT
+t::T.all()->project(~[k: t|$t.k, g: t|$t.tags->joinStrings(',')])->sort(~k->ascending())
+@@q J project_size t::RT
+t::T.all()->project(~[k: t|$t.k, g: t|$t.tags->size()])->sort(~k->ascending())
+@@q J project_first t::RT
+t::T.all()->project(~[k: t|$t.k, g: t|$t.tags->first()])->sort(~k->ascending())
+@@q J project_twice_sum t::RT
+t::T.all()->project(~[k: t|$t.k, g: t|$t.twice->sum()])->sort(~k->ascending())
+@@q J project_assoc t::RT
+t::T.all()->project(~[k: t|$t.k, x: t|$t.xs.txt])->sort([~k->ascending(), ~x->ascending()])
+@@q J project_assoc_own t::RT
+t::T.all()->project(~[k: t|$t.own.loud, x: t|$t.xs.txt])->sort([~k->ascending(), ~x->ascending()])
+@@q J filter_tag t::RT
+t::T.all()->filter(t|$t.tags->contains('q'))->graphFetch(#{t::T{k,own{loud}}}#)->serialize(#{t::T{k,own{loud}}}#)
+@@q J filter_exists t::RT
+t::T.all()->filter(t|$t.tags->exists(x|$x == 'q'))->project(~[k: t|$t.k])
+@@q J filter_own t::RT
+t::T.all()->filter(t|$t.own.k > 10)->graphFetch(#{t::T{k}}#)->serialize(#{t::T{k}}#)
+@@q J src t::RT
+t::S.all()->graphFetch(#{t::S{k,name,tags,nums,opt,when,col}}#)->serialize(#{t::S{k,name,tags,nums,opt,when,col}}#)
+@@q J src_project_map t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.nums->map(n|$n + 1)->sum()])->sort(~k->ascending())
+@@q J src_project_filter t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.tags->filter(n|$n != 'q')->joinStrings(',')])->sort(~k->ascending())
+@@q J src_take t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.nums->take(2)->sum()])->sort(~k->ascending())
+@@q J src_drop t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.nums->drop(1)->sum()])->sort(~k->ascending())
+@@q J src_slice t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.nums->slice(0,2)->sum()])->sort(~k->ascending())
+@@q J src_toone t::RT
+t::S.all()->filter(s|$s.k == 2)->project(~[k: s|$s.k, g: s|$s.nums->toOne()])
+@@q J src_toone_many t::RT
+t::S.all()->filter(s|$s.k == 1)->project(~[k: s|$s.k, g: s|$s.nums->toOne()])
+@@q J src_sum t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.nums->sum()])->sort(~k->ascending())
+@@q J src_max t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.nums->max()])->sort(~k->ascending())
+@@q J src_at t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.nums->at(0)])->sort(~k->ascending())
+@@q J src_map_path t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.nums->map(n|$n)])->sort([~k->ascending(), ~g->ascending()])
+@@q J src_map_const t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.nums->map(n|1)->sum()])->sort(~k->ascending())

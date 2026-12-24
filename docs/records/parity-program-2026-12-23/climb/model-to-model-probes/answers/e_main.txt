@@ -1,0 +1,22 @@
+P	C/b_all	!! NotImplementedException: graph child 'view' of class 't::B' is mapped as an embedded/join-slot/otherwise/M2M binding — only association children are supported yet (H4b/H5c)
+P	C/b_project	[[1, La, X, A], [1, La, Y, A], [2, Lb, Z, B]]
+P	C/c_leaf	!! NotImplementedException: scalar lowering not yet implemented for TypedNewInstanceCast
+P	C/c_kids	[[{"k":1,"kids":[{"txt":"<X>"},{"txt":"<Y>"}]}], [{"k":2,"kids":[{"txt":"<Z>"}]}]]
+P	C/c_view	!! NotImplementedException: graph child 'view' of class 't::C' is mapped as an embedded/join-slot/otherwise/M2M binding — only association children are supported yet (H4b/H5c)
+P	C/c_words	!! IllegalStateException: expected a table type (Relation<schema>), got t::AE
+P	C/c_derived	[[{"k":1,"twice()":2}], [{"k":2,"twice()":4}]]
+P	C/c_project	!! NotImplementedException: scalar lowering not yet implemented for TypedNewInstanceCast
+P	C/c_project_kids	[[1, <X>], [1, <Y>], [2, <Z>]]
+P	C/c_project_view	!! IllegalStateException: resolver bug: association-leaf rewrite hit TypedNewInstanceCast, outside the normalizer's emission vocabulary
+P	C/c_filter_kids	[[2]]
+P	C/c_filter_title	[[{"k":1,"kids":[{"txt":"<X>"},{"txt":"<Y>"}]}]]
+P	C/c_assoc	!! IllegalStateException: resolver bug: row-read rewrite hit TypedRunTimeComparison, outside the normalizer's emission vocabulary
+P	C/c_assoc_view	!! NotImplementedException: graph child 'view' of class 't::C' is mapped as an embedded/join-slot/otherwise/M2M binding — only association children are supported yet (H4b/H5c)
+P	C/c_assoc_pure	!! IllegalStateException: resolver bug: row-read rewrite hit TypedRunTimeComparison, outside the normalizer's emission vocabulary
+P	C/c_assoc_pure_own	!! IllegalStateException: resolver bug: row-read rewrite hit TypedRunTimeComparison, outside the normalizer's emission vocabulary
+P	C/c_assoc_project	[[1, x], [1, y], [2, z]]
+P	C/c_groupby	[[big, 1], [small, 2]]
+P	C/c_sort_limit	!! NotImplementedException: graph child 'view' of class 't::C' is mapped as an embedded/join-slot/otherwise/M2M binding — only association children are supported yet (H4b/H5c)
+P	C/d_all	!! NotImplementedException: graph child 'kids' of class 't::D' is mapped as an embedded/join-slot/otherwise/M2M binding — only association children are supported yet (H4b/H5c)
+P	C/d_project	[[1, la!, <X>], [1, la!, <Y>], [2, lb!, <Z>]]
+P	C/c_chained_from	[[1, La!], [2, Lb!]]

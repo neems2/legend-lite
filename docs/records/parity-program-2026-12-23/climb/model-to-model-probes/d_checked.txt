@@ -1,0 +1,90 @@
+@@seed K
+F|1|Good|5
+F|2||0
+F|3|Three|-1
+P|1|Ann|1|10
+P|2|Bob|1|-2
+P|3||2|5
+P|4|Dan|null|7
+A|1|1|Main
+A|2|1|
+A|3|3|Side
+@@model K
+###Pure
+Class t::SF { id: Integer[1]; legal: String[1]; n: Integer[1]; ps: t::SP[*]; as: t::SA[*]; }
+Class t::SP { id: Integer[1]; name: String[1]; age: Integer[1]; f: t::SF[0..1]; }
+Class t::SA { street: String[1]; }
+Class t::Base [ baseN: $this.n > 0 ] { n: Integer[1]; }
+Class t::Mid extends t::Base [ midLegal(~externalId: 'EXT-1' ~function: $this.legal != '' ~enforcementLevel: Warn ~message: 'legal of ' + $this.id->toString()) ] { id: Integer[1]; legal: String[1]; }
+Class t::Firm extends t::Mid [ firmId: $this.id < 3 ] { people: t::Person[*]; addresses: t::Address[*]; me: t::FirmView[0..1]; boss: t::Person[0..1]; }
+Class t::FirmView [ viewLegal: $this.legal != '' ] { legal: String[1]; inner: t::FirmInner[0..1]; }
+Class t::FirmInner [ innerN: $this.n > 0 ] { n: Integer[1]; }
+Class t::Person [ named: $this.name != '', old: $this.age > 0 ] { name: String[1]; age: Integer[1]; firm: t::Firm[0..1]; }
+Class t::Address [ street: $this.street != '' ] { street: String[1]; }
+Class t::Reach [ allNamed: $this.people->forAll(p|$p.name != ''), someOld: $this.people->exists(p|$p.age > 6), two: $this.people->size() < 3 ] { id: Integer[1]; people: t::Person[*]; }
+Class t::ReachOne [ firmLegal: $this.firm.legal != '' ] { name: String[1]; firm: t::Firm[0..1]; }
+Class t::Lost [ kept: $this.gone->isNotEmpty() ] { id: Integer[1]; gone: String[0..1]; }
+Class t::Derived [ up: $this.loud() != 'GOOD' ] { legal: String[1]; loud() { $this.legal->toUpper() }: String[1]; }
+Class t::Listed [ short: $this.names->size() < 2, noBob: $this.names->forAll(n|$n != 'Bob') ] { id: Integer[1]; names: String[*]; }
+###Relational
+Database t::DB
+(
+  Table F (ID INTEGER PRIMARY KEY, LEGAL VARCHAR(20) NOT NULL, N INTEGER NOT NULL)
+  Table P (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, FID INTEGER, AGE INTEGER NOT NULL)
+  Table A (ID INTEGER PRIMARY KEY, FID INTEGER NOT NULL, STREET VARCHAR(20) NOT NULL)
+  Join FP (F.ID = P.FID)
+  Join FA (F.ID = A.FID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::SF: Relational { ~mainTable [t::DB]F id: [t::DB]F.ID, legal: [t::DB]F.LEGAL, n: [t::DB]F.N, ps: [t::DB]@FP, as: [t::DB]@FA }
+  *t::SP: Relational { ~mainTable [t::DB]P id: [t::DB]P.ID, name: [t::DB]P.NAME, age: [t::DB]P.AGE, f: [t::DB]@FP }
+  *t::SA: Relational { ~mainTable [t::DB]A street: [t::DB]A.STREET }
+  *t::Firm: Pure { ~src t::SF id: $src.id, legal: $src.legal, n: $src.n, people: $src.ps, addresses: $src.as, me[fv]: $src }
+  *t::FirmView[fv]: Pure { ~src t::SF legal: $src.legal, inner[fi]: $src }
+  *t::FirmInner[fi]: Pure { ~src t::SF n: $src.n }
+  *t::Person: Pure { ~src t::SP name: $src.name, age: $src.age, firm: $src.f }
+  *t::Address: Pure { ~src t::SA street: $src.street }
+  *t::Reach: Pure { ~src t::SF id: $src.id, people: $src.ps }
+  *t::ReachOne: Pure { ~src t::SP name: $src.name, firm: $src.f }
+  *t::Lost: Pure { ~src t::SF id: $src.id }
+  *t::Derived: Pure { ~src t::SF legal: $src.legal }
+  *t::Listed: Pure { ~src t::SF id: $src.id, names: $src.ps.name }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q K inherited t::RT
+t::Firm.all()->graphFetchChecked(#{t::Firm{id}}#)->serialize(#{t::Firm{id}}#)
+@@q K inherited_full t::RT
+t::Firm.all()->graphFetchChecked(#{t::Firm{id,legal,n}}#)->serialize(#{t::Firm{id,legal,n}}#)
+@@q K child_many t::RT
+t::Firm.all()->graphFetchChecked(#{t::Firm{id,people{name}}}#)->serialize(#{t::Firm{id,people{name}}}#)
+@@q K child_two t::RT
+t::Firm.all()->graphFetchChecked(#{t::Firm{id,people{name},addresses{street}}}#)->serialize(#{t::Firm{id,people{name},addresses{street}}}#)
+@@q K whole_source_child t::RT
+t::Firm.all()->graphFetchChecked(#{t::Firm{id,me{legal}}}#)->serialize(#{t::Firm{id,me{legal}}}#)
+@@q K whole_source_two t::RT
+t::Firm.all()->graphFetchChecked(#{t::Firm{id,me{legal,inner{n}}}}#)->serialize(#{t::Firm{id,me{legal,inner{n}}}}#)
+@@q K person_firm t::RT
+t::Person.all()->graphFetchChecked(#{t::Person{name,firm{legal}}}#)->serialize(#{t::Person{name,firm{legal}}}#)
+@@q K person_only t::RT
+t::Person.all()->graphFetchChecked(#{t::Person{name}}#)->serialize(#{t::Person{name}}#)
+@@q K reach_many t::RT
+t::Reach.all()->graphFetchChecked(#{t::Reach{id}}#)->serialize(#{t::Reach{id}}#)
+@@q K reach_many_written t::RT
+t::Reach.all()->graphFetchChecked(#{t::Reach{id,people{name}}}#)->serialize(#{t::Reach{id,people{name}}}#)
+@@q K reach_one t::RT
+t::ReachOne.all()->graphFetchChecked(#{t::ReachOne{name}}#)->serialize(#{t::ReachOne{name}}#)
+@@q K lost t::RT
+t::Lost.all()->graphFetchChecked(#{t::Lost{id}}#)->serialize(#{t::Lost{id}}#)
+@@q K derived_constraint t::RT
+t::Derived.all()->graphFetchChecked(#{t::Derived{legal}}#)->serialize(#{t::Derived{legal}}#)
+@@q K listed t::RT
+t::Listed.all()->graphFetchChecked(#{t::Listed{id}}#)->serialize(#{t::Listed{id}}#)
+@@q K filtered t::RT
+t::Firm.all()->filter(f|$f.id == 2)->graphFetchChecked(#{t::Firm{id,people{name}}}#)->serialize(#{t::Firm{id,people{name}}}#)
+@@q K sf_inherited t::RT
+t::SF.all()->graphFetchChecked(#{t::SF{id}}#)->serialize(#{t::SF{id}}#)

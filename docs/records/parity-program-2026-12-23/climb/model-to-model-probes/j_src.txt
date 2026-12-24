@@ -1,0 +1,62 @@
+@@model JS
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; tags: String[*]; nums: Integer[*]; opt: String[0..1]; fl: Float[*]; }
+Class t::T { k: Integer[1]; kept: String[*]; sorted: Integer[*]; dist: Integer[*]; some: Integer[*]; both: String[*]; last: Integer[0..1]; }
+###Relational
+Database t::DB ( )
+###Mapping
+Mapping t::M ( *t::T: Pure { ~src t::S k: $src.k, kept: $src.tags->filter(x|$x != 'q'), sorted: $src.nums->sort(), dist: $src.nums->removeDuplicates(), some: $src.nums->take(2), both: $src.tags->concatenate($src.name), last: $src.nums->last() } )
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ j: #{ JsonModelConnection { class: t::S; url: 'data:application/json,[{"k":1,"name":"a","tags":["p","q"],"nums":[3,1,1],"opt":"o","fl":[1.5,2.5]},{"k":2,"name":"b","tags":[],"nums":[5]}]'; } }# ] ]; }
+@@q JS kept t::RT
+t::T.all()->graphFetch(#{t::T{k,kept}}#)->serialize(#{t::T{k,kept}}#)
+@@q JS sorted t::RT
+t::T.all()->graphFetch(#{t::T{k,sorted}}#)->serialize(#{t::T{k,sorted}}#)
+@@q JS dist t::RT
+t::T.all()->graphFetch(#{t::T{k,dist}}#)->serialize(#{t::T{k,dist}}#)
+@@q JS some t::RT
+t::T.all()->graphFetch(#{t::T{k,some}}#)->serialize(#{t::T{k,some}}#)
+@@q JS both t::RT
+t::T.all()->graphFetch(#{t::T{k,both}}#)->serialize(#{t::T{k,both}}#)
+@@q JS last t::RT
+t::T.all()->graphFetch(#{t::T{k,last}}#)->serialize(#{t::T{k,last}}#)
+@@q JS src t::RT
+t::S.all()->graphFetch(#{t::S{k,name,tags,nums,opt}}#)->serialize(#{t::S{k,name,tags,nums,opt}}#)
+@@q JS map_sum t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.nums->map(n|$n + 1)->sum()])->sort(~k->ascending())
+@@q JS filter_join t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.tags->filter(n|$n != 'q')->joinStrings(',')])->sort(~k->ascending())
+@@q JS take t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.nums->take(2)->sum()])->sort(~k->ascending())
+@@q JS drop t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.nums->drop(1)->sum()])->sort(~k->ascending())
+@@q JS slice t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.nums->slice(0,2)->sum()])->sort(~k->ascending())
+@@q JS toone t::RT
+t::S.all()->filter(s|$s.k == 2)->project(~[k: s|$s.k, g: s|$s.nums->toOne()])
+@@q JS toone_many t::RT
+t::S.all()->filter(s|$s.k == 1)->project(~[k: s|$s.k, g: s|$s.nums->toOne()])
+@@q JS sum t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.nums->sum()])->sort(~k->ascending())
+@@q JS max t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.nums->max()])->sort(~k->ascending())
+@@q JS at t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.nums->at(0)])->sort(~k->ascending())
+@@q JS map_path t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.nums->map(n|$n)])->sort(~k->ascending())
+@@q JS map_const t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.nums->map(n|1)->sum()])->sort(~k->ascending())
+@@q JS map_list t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.nums->map(n|$n * 2)])->sort(~k->ascending())
+@@q JS exists t::RT
+t::S.all()->filter(s|$s.nums->exists(n|$n > 4))->project(~[k: s|$s.k])
+@@q JS filter_map t::RT
+t::S.all()->filter(s|$s.nums->map(n|$n * 2)->contains(10))->project(~[k: s|$s.k])
+@@q JS groupby t::RT
+t::S.all()->groupBy([s|$s.name], [agg(s|$s.nums->sum(), y|$y->sum())], ['n','t'])->sort('n')
+@@q JS empty t::RT
+t::S.all()->filter(s|$s.tags->isEmpty())->project(~[k: s|$s.k])
+@@q JS toone_filter t::RT
+t::S.all()->filter(s|$s.nums->toOne() == 5)->project(~[k: s|$s.k])

@@ -1,0 +1,69 @@
+P	XK/plain_assoc	[[{"k":1,"extras":[{"txt":"x"},{"txt":"y"}]}], [{"k":2,"extras":[{"txt":"z"}]}], [{"k":3,"extras":[]}]]
+P	XK/own_and_assoc	[[{"k":1,"own":{"loud":"A"},"extras":[{"txt":"x"},{"txt":"y"}]}], [{"k":2,"own":{"loud":"B"},"extras":[{"txt":"z"}]}], [{"k":3,"own":{"loud":"C"},"extras":[]}]]
+P	XK/parts_and_assoc	[[{"k":1,"parts":[{"txt":"x"},{"txt":"y"}],"extras":[{"txt":"x"},{"txt":"y"}]}], [{"k":2,"parts":[{"txt":"z"}],"extras":[{"txt":"z"}]}], [{"k":3,"parts":[],"extras":[]}]]
+P	XK/words_and_assoc	[[{"k":1,"words":["x","y"],"extras":[{"txt":"x"},{"txt":"y"}]}], [{"k":2,"words":["z"],"extras":[{"txt":"z"}]}], [{"k":3,"words":[],"extras":[]}]]
+P	XK/assoc_target_join_prop	!! IsolationWall: filter predicate references column 'EG_LABEL', unresolvable even after isolation [param=tgtRow2; pred=TypedNativeCall[callee=TypedFunction[qualifiedName=meta::pure::functions::boolean::equal, typeParameters=[], multiplicityParameters=[], parameters=[TypedParameter[name=left, type=ClassType[fqn=meta::pure::metamodel::type::Any], multiplicity=Bounded[lower=0, upper=null]], TypedParameter[name=right, type=ClassType[fqn=meta::pure::metamodel::type::Any], multiplicity=Bounded[lower=0, upper=null]]], returnType=BOOLEAN, returnMultiplicity=Bounded[lower=1, upper=1], body=Optional.empty, isNative=true, definition=NativeFunctionDefinition[qualifiedName=meta::pure::functions::boolean...
+P	XK/assoc_target_join_prop_and_own	[[{"k":1,"own":{"k":1},"labelled":[{"txt":"x","glabel":"a"},{"txt":"z","glabel":"a"}]}], [{"k":2,"own":{"k":2},"labelled":[{"txt":"y","glabel":"b"}]}], [{"k":3,"own":{"k":3},"labelled":[]}]]
+P	XK/assoc_leaf_join_prop	[[{"k":1,"extras":[{"txt":"x","glabel":"a"},{"txt":"y","glabel":"b"}]}], [{"k":2,"extras":[{"txt":"z","glabel":"a"}]}], [{"k":3,"extras":[]}]]
+P	XK/assoc_grandchild	[[{"k":1,"extras":[{"txt":"x","g":{"label":"a"}},{"txt":"y","g":{"label":"b"}}]}], [{"k":2,"extras":[{"txt":"z","g":{"label":"a"}}]}], [{"k":3,"extras":[]}]]
+P	XK/assoc_grandchild_own	[[{"own":{"loud":"A"},"extras":[{"txt":"x","g":{"label":"a"}},{"txt":"y","g":{"label":"b"}}]}], [{"own":{"loud":"B"},"extras":[{"txt":"z","g":{"label":"a"}}]}], [{"own":{"loud":"C"},"extras":[]}]]
+P	XK/assoc_to_one	[[{"k":1,"one":{"txt":"x"}}], [{"k":2,"one":{"txt":"z"}}], [{"k":3,"one":null}]]
+P	XK/assoc_to_one_own	[[{"k":1,"own":{"k":1},"one":{"txt":"x"}}], [{"k":2,"own":{"k":2},"one":{"txt":"z"}}], [{"k":3,"own":{"k":3},"one":null}]]
+P	XK/pure_target_leaf	[[{"k":1,"pures":[{"txt":"x"},{"txt":"y"}]}], [{"k":2,"pures":[{"txt":"z"}]}], [{"k":3,"pures":[]}]]
+P	XK/pure_target_object	!! NotImplementedException: property 'inner' of 't::P2' is not supported: its model-to-model set in 't::M' gives it an object, read here as a row's value
+P	XK/pure_target_self_object	!! NotImplementedException: property 'me' of 't::P2' is not supported: its model-to-model set in 't::M' gives it an object, read here as a row's value
+P	XK/pure_target_object_own	!! NotImplementedException: property 'inner' of 't::P2' is not supported: its model-to-model set in 't::M' gives it an object, read here as a row's value
+P	XK/rel_to_pure_leaf	[[{"txt":"x","ts":[{"k":1}]}], [{"txt":"y","ts":[{"k":1}]}], [{"txt":"z","ts":[{"k":2}]}]]
+P	XK/rel_to_pure_object	!! NotImplementedException: property 'own' of 't::T' is not supported: its model-to-model set in 't::M' gives it an object, read here as a row's value
+P	XK/rel_to_pure_list	!! NotImplementedException: property 'parts' of 't::T' is not supported: its model-to-model set in 't::M' gives it a list, read here as a row's value
+P	XK/rel_to_pure_words	!! NotImplementedException: property 'words' of 't::T' is not supported: its model-to-model set in 't::M' gives it a list, read here as a row's value
+P	XK/rel_to_pure_join_cond	!! IllegalStateException: resolver bug: undemanded navigation — consumed expression reads STRIPPED join slot 'EG' (the demand scan and the rewrite disagreed)
+P	XK/there_and_back	[[{"k":1,"extras":[{"txt":"x","ts":[{"k":1}]},{"txt":"y","ts":[{"k":1}]}]}], [{"k":2,"extras":[{"txt":"z","ts":[{"k":2}]}]}], [{"k":3,"extras":[]}]]
+P	XK/there_and_back_own	!! NotImplementedException: property 'own' of 't::T' is not supported: its model-to-model set in 't::M' gives it an object, read here as a row's value
+P	XK/own_assoc_nested	[[{"k":1,"own":{"k":1,"ownExtras":[{"txt":"x"},{"txt":"y"}]}}], [{"k":2,"own":{"k":2,"ownExtras":[{"txt":"z"}]}}], [{"k":3,"own":{"k":3,"ownExtras":[]}}]]
+P	XK/derived_leaf_assoc	[[{"k":1,"extraTxt()":"x"}], [{"k":2,"extraTxt()":"z"}], [{"k":3,"extraTxt()":null}]]
+P	XK/derived_leaf_assoc_own	!! NotImplementedException: property 'own' of 't::T' is not supported: its model-to-model set in 't::M' gives it an object, read here as a row's value
+P	XK/derived_leaf_agg	[[{"k":1,"count()":2}], [{"k":2,"count()":1}], [{"k":3,"count()":0}]]
+P	XK/derived_leaf_agg_own	!! NotImplementedException: property 'own' of 't::T' is not supported: its model-to-model set in 't::M' gives it an object, read here as a row's value
+P	XK/derived_child_assoc	[[{"k":1,"long":[{"txt":"y"}]}], [{"k":2,"long":[{"txt":"z"}]}], [{"k":3,"long":[]}]]
+P	XK/derived_child_assoc_own	!! NotImplementedException: property 'own' of 't::T' is not supported: its model-to-model set in 't::M' gives it an object, read here as a row's value
+P	XK/via_derived_cond	[[{"k":1,"viaDerived":[{"txt":"x"},{"txt":"y"}]}], [{"k":2,"viaDerived":[{"txt":"z"}]}], [{"k":3,"viaDerived":[]}]]
+P	XK/via_derived_cond_own	[[{"own":{"k":1},"viaDerived":[{"txt":"x"},{"txt":"y"}]}], [{"own":{"k":2},"viaDerived":[{"txt":"z"}]}], [{"own":{"k":3},"viaDerived":[]}]]
+P	XK/two_conds	!! IsolationWall: filter predicate references column 'EG_LABEL', unresolvable even after isolation [param=tgtRow2; pred=TypedNativeCall[callee=TypedFunction[qualifiedName=meta::pure::functions::boolean::and, typeParameters=[], multiplicityParameters=[], parameters=[TypedParameter[name=first, type=BOOLEAN, multiplicity=Bounded[lower=1, upper=1]], TypedParameter[name=second, type=BOOLEAN, multiplicity=Bounded[lower=1, upper=1]]], returnType=BOOLEAN, returnMultiplicity=Bounded[lower=1, upper=1], body=Optional.empty, isNative=true, definition=NativeFunctionDefinition[qualifiedName=meta::pure::functions::boolean::and, typeParameters=[], multiplicityParameters=[], parameters=[ParameterDefinition[n...
+P	XK/two_conds_own	!! IsolationWall: filter predicate references column 'EG_LABEL', unresolvable even after isolation [param=tgtRow2; pred=TypedNativeCall[callee=TypedFunction[qualifiedName=meta::pure::functions::boolean::and, typeParameters=[], multiplicityParameters=[], parameters=[TypedParameter[name=first, type=BOOLEAN, multiplicity=Bounded[lower=1, upper=1]], TypedParameter[name=second, type=BOOLEAN, multiplicity=Bounded[lower=1, upper=1]]], returnType=BOOLEAN, returnMultiplicity=Bounded[lower=1, upper=1], body=Optional.empty, isNative=true, definition=NativeFunctionDefinition[qualifiedName=meta::pure::functions::boolean::and, typeParameters=[], multiplicityParameters=[], parameters=[ParameterDefinition[n...
+P	XK/filter_then_assoc	[[{"k":2,"own":{"k":2},"extras":[{"txt":"z"}]}], [{"k":3,"own":{"k":3},"extras":[]}]]
+P	XK/filter_by_assoc	[[{"k":2}]]
+P	XK/filter_by_assoc_own	!! NotImplementedException: property 'own' of 't::T' is not supported: its model-to-model set in 't::M' gives it an object, read here as a row's value
+P	XK/sort_limit_assoc	[[{"k":1,"own":{"k":1},"extras":[{"txt":"x"},{"txt":"y"}]}], [{"k":2,"own":{"k":2},"extras":[{"txt":"z"}]}]]
+P	XK/project_assoc	[[1, x], [1, y], [2, z], [3, null]]
+P	XK/project_assoc_to_one	[[1, x], [2, z], [3, null]]
+P	XK/project_assoc_join_leaf	[[1, a], [1, b], [2, a], [3, null]]
+P	XK/project_assoc_pure	[[1, x], [1, y], [2, z], [3, null]]
+P	XK/project_rel_to_pure	[[x, 1], [y, 1], [z, 2]]
+P	XK/project_assoc_and_own	!! NotImplementedException: property 'own' of 't::T' is not supported: its model-to-model set in 't::M' gives it an object, read here as a row's value
+P	XK/project_assoc_and_parts	!! NotImplementedException: multi-hop navigation parts.g.label through an embedded/slot head is not supported yet [assocs=[one]; head subNavs=-; head binding=TypedRefusal]
+P	XK/project_count	!! IllegalStateException: resolver bug: equi-key column 'K' missing from the grouping row
+P	XK/project_count_and_own	!! IllegalStateException: resolver bug: equi-key column 'K' missing from the grouping row
+P	XK/project_filter_exists	[[2]]
+P	XK/project_filter_exists_own	!! NotImplementedException: property 'own' of 't::T' is not supported: its model-to-model set in 't::M' gives it an object, read here as a row's value
+P	XK/groupby_assoc	[[1, 2], [2, 1], [3, 0]]
+P	XK/nav_root	[[{"txt":"x"}], [{"txt":"y"}], [{"txt":"z"}]]
+P	XK/nav_root_project	[[x], [y], [z], [null]]
+P	XK/nav_root_own	[[{"loud":"A","ownExtras":[{"txt":"x"},{"txt":"y"}]}], [{"loud":"B","ownExtras":[{"txt":"z"}]}], [{"loud":"C","ownExtras":[]}]]
+P	XK/nav_root_parts	!! NotImplementedException: a graph over a class mapped in Pure reads a child through g of t::SE, which is no join, which is not supported yet
+P	XK/bridge_unmapped	!! NotImplementedException: property 'parts' of 't::T' is not supported: its model-to-model set in 't::M' gives it a list, read here as a row's value
+P	XK/rel_project_own	!! NotImplementedException: multi-hop navigation ts.own.loud through an embedded/slot head is not supported yet [assocs=[ts]; head subNavs=[]; head binding=ABSENT]
+P	XK/rel_filter_pure	[[x], [y]]
+P	XK/rel_count_pure	[[x, 1], [y, 1], [z, 1]]
+P	XK/project_assoc_exists	[[1, true], [2, false], [3, false]]
+P	XK/project_assoc_join	!! IllegalStateException: resolver bug: equi-key column 'K' missing from the grouping row
+P	XK/project_assoc_filter	[[1, y], [2, z], [3, null]]
+P	XK/project_assoc_two_hops	[[1, a], [1, b], [2, a], [3, null]]
+P	XK/project_assoc_back	[[1, a], [1, a], [2, b], [3, null]]
+P	XK/groupby_by_assoc	[[x, 1], [y, 1], [z, 2], [null, 3]]
+P	XK/derived_extra	[[1, x], [2, z], [3, null]]
+P	XK/derived_count	!! IllegalStateException: resolver bug: equi-key column 'K' missing from the grouping row
+P	XK/derived_join	!! NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing a to-many navigation is not supported yet
+P	XK/sort_by_assoc	[[1], [2], [3]]
+P	XK/filter_assoc_leaf	[[2, b]]
+P	XK/filter_assoc_empty	[[3]]

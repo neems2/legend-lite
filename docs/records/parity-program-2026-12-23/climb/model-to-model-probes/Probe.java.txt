@@ -1,0 +1,113 @@
+import com.legend.Compiler;
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
+import com.legend.testbackend.TestBackends;
+import com.legend.testing.Lean;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Runs every query of a probe file on one lane and writes each answer, or the refusal, on a line of its own. */
+public final class Probe {
+    record Q(String model, String name, String runtime, String text) {}
+
+    public static void main(String[] ignored) throws Exception {
+        String lane = System.getenv("PROBE_LANE");
+        boolean sql = "1".equals(System.getenv("PROBE_SQL"));
+        String only = System.getenv("PROBE_ONLY");
+        Map<String, String> models = new LinkedHashMap<>();
+        Map<String, Map<String, List<List<String>>>> seeds = new LinkedHashMap<>();
+        List<Q> queries = new ArrayList<>();
+        for (String file : System.getenv("PROBE_FILES").split(",")) {
+            String kind = null;
+            String[] head = null;
+            StringBuilder body = new StringBuilder();
+            List<String> lines = new ArrayList<>(Files.readAllLines(Path.of(file)));
+            lines.add("@@end");
+            for (String line : lines) {
+                if (!line.startsWith("@@")) {
+                    body.append(line).append('\n');
+                    continue;
+                }
+                if (kind != null) {
+                    String text = body.toString();
+                    switch (kind) {
+                        case "model" -> models.put(head[1], text);
+                        case "seed" -> {
+                            Map<String, List<List<String>>> rows = new LinkedHashMap<>();
+                            for (String row : text.split("\n")) {
+                                if (row.isBlank()) {
+                                    continue;
+                                }
+                                String[] cells = row.split("\\|", -1);
+                                List<List<String>> at = rows.computeIfAbsent(cells[0].trim(), k -> new ArrayList<>());
+                                if (cells.length > 1) {
+                                    List<String> values = new ArrayList<>();
+                                    for (int i = 1; i < cells.length; i++) {
+                                        String c = cells[i].trim();
+                                        values.add(c.equals("null") ? null : c);
+                                    }
+                                    at.add(values);
+                                }
+                            }
+                            seeds.put(head[1], rows);
+                        }
+                        case "q" -> queries.add(new Q(head[1], head[2], head[3], text.trim()));
+                        default -> throw new IllegalStateException(kind);
+                    }
+                }
+                body.setLength(0);
+                head = line.substring(2).split(" +");
+                kind = head[0].equals("end") ? null : head[0];
+            }
+        }
+        String at = null;
+        Sessions.Session session = null;
+        for (Q q : queries) {
+            if (only != null && !(q.model() + "/" + q.name()).matches(only)) {
+                continue;
+            }
+            String model = models.get(q.model());
+            if (!q.model().equals(at)) {
+                if (session != null) {
+                    session.close();
+                }
+                session = (lane == null || lane.equals("duckdb") ? TestBackends.platform() : TestBackends.named(lane)).openSession();
+                at = q.model();
+                if (seeds.containsKey(at)) {
+                    try (Fixture f = Fixture.on(session)) {
+                        String store = model.substring(model.indexOf("###Relational"));
+                        int end = store.indexOf("###", 5);
+                        f.seed(Compiler.parseModel(end < 0 ? store : store.substring(0, end)).elements(), seeds.get(at));
+                    }
+                }
+            }
+            String said;
+            try {
+                said = Lean.run(model, q.text(), q.runtime(), session).rows().toString();
+            } catch (Throwable t) {
+                Throwable c = t;
+                said = "!! " + c.getClass().getSimpleName() + ": " + String.valueOf(c.getMessage()).replaceAll("\\s+", " ");
+                if ("1".equals(System.getenv("PROBE_TRACE"))) {
+                    t.printStackTrace(System.out);
+                }
+            }
+            System.out.println("P\t" + q.model() + "/" + q.name() + "\t" + (said.length() > 700 ? said.substring(0, 700) + "..." : said));
+            if (sql) {
+                try {
+                    System.out.println("S\t" + q.model() + "/" + q.name() + "\t" + ((com.legend.executionplan.ExecutionPlan.TdsResult)
+                            Compiler.query(Compiler.compileModel(model), q.text()).executionPlan(q.runtime()).root()).sql().statement()
+                            .replaceAll("\\s+", " "));
+                } catch (Throwable t) {
+                    System.out.println("S\t" + q.model() + "/" + q.name() + "\t(no sql) " + t.getClass().getSimpleName());
+                }
+            }
+        }
+        if (session != null) {
+            session.close();
+        }
+    }
+}
