@@ -69,10 +69,34 @@ class WindowKeepsTheOrderIntegrationTest {
         }
     }
 
+    @Test
+    @DisplayName("a sort column shown since as its text, or as another value: the order stays the number's")
+    void aNameShowingAnotherValue() {
+        String text = "->sort(~id->descending())->project(~[id: x|$x.id->toString(), s: x|$x.s, v: x|$x.v])->limit(4)";
+        String negated = "->limit(6)->sort([~id->descending(), ~v->ascending()])->project(~[id: x|0 - $x.id, s: x|$x.s])"
+                + "->rename(~id, ~k)";
+        for (var asked : List.of(
+                List.of(text, "[[12, B, 12], [11, A, 11], [10, B, 10], [9, A, 9]]"),
+                List.of(text + "->extend(~t: r|1:y|$y->sum())",
+                        "[[12, B, 12, 4], [11, A, 11, 4], [10, B, 10, 4], [9, A, 9, 4]]"),
+                List.of(negated, "[[-12, B], [-11, A], [-10, B], [-9, A], [-8, A]]"),
+                List.of(negated + "->limit(4)", "[[-12, B], [-11, A], [-10, B], [-9, A]]"))) {
+            assertEquals(asked.get(1), rows(ACROSS_TEN, asked.get(0)), asked.get(0));
+        }
+    }
+
+    // ids that sort one way as numbers and another as text
+    private static final String ACROSS_TEN = "|#TDS\n  id:Integer, s:String, v:Integer\n  8, A, 8\n  9, A, 9\n  10, B, 10\n"
+            + "  11, A, 11\n  12, B, 12\n#";
+
     private static String rows(String query) {
+        return rows(SORTED, query);
+    }
+
+    private static String rows(String relation, String query) {
         var backend = LaneFloor.backend();
         try (Sessions.Session connection = backend.openSession()) {
-            return Lean.run(backend.withStorelessRuntime(""), SORTED + query, StorelessRuntime.RUNTIME, connection).rows()
+            return Lean.run(backend.withStorelessRuntime(""), relation + query, StorelessRuntime.RUNTIME, connection).rows()
                     .toString();
         }
     }

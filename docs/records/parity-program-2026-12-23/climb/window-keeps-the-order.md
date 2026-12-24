@@ -9,14 +9,15 @@ stayed inside. A plain `extend` carries it out (`Sorts.isolateOrdered`); the two
 **What changed.** They do.
 
 **A sort column renamed since.** `->sort(~id->descending())->rename(~id, ~k)->limit(4)` under a window's column, or
-under a plain one (on `main` too), failed with `withProjections(p, out): 3 projections for 5 outputs`. A sort's key
-names the column it sorts by, and a rename left it the old name: the order was carried out under a name the relation
-no longer shows. The rename renames the key with its column, and the carried key takes the name it was found by.
+under a plain one (on `main` too), failed with `withProjections(p, out): 3 projections for 5 outputs`. The order was
+carried out of the subquery by the name the relation now shows the column under, `k`, and written with the key's old
+name, `id`, which the statement then looked for among its columns. The carried key takes the name it was found by.
 
-**A sort column dropped, and its name given to another.** `->sort(~id->descending())->select(~[s, v])->extend(~id:
-r|0 - $r.v)->limit(4)` under a window's column or a plain one answered its rows in the reverse of the order asked: the
-order was carried out by the name `id`, which by then showed another column. A key is read again by its name only
-where the name still shows the key's own value (`Sorts.takenByAnother`); elsewhere it is not carried out by name.
+**A name that shows another value since.** A sort's key keeps the name of the column it sorted by. That column can be
+dropped and its name given to another (`->select(~[s, v])->extend(~id: r|0 - $r.v)`), or shown as its text
+(`->project(~[id: x|$x.id->toString(), ...])`): carried out by that name, the order was the other value's, the rows
+reversed or in text's order. A key is carried out by its name only where the name still shows the key's own value
+(`Sorts.takenByAnother`); where it does not, the order is not carried out by name, as when the column is gone.
 
 **What is left, each as on `main`.**
 
@@ -36,6 +37,7 @@ where the name still shows the key's own value (`Sorts.takenByAnother`); elsewhe
   orders by the new `id`. The check above was tried there and refused six corpus queries (`typed rows over an ordered
   relation whose sort key is not an output column`): at that point a key's expression and the column shown under its
   name differ in ordinary queries too, so the statement's order needs another way to know its column. Not this
-  change's code.
+  change's code; nor are the other places that find a key by its name alone: a sort over a sorted relation
+  (`Sorts.carried`) and a relation's rows numbered in their order (`SideOrdinal.outputOf`, `windowKey`).
 
 **Test.** `WindowKeepsTheOrderIntegrationTest`. Found by the review of PR #533.

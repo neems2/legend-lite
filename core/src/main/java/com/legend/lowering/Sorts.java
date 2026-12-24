@@ -124,8 +124,8 @@ final class Sorts {
         return switch (shown) {
             case SqlExpr.Column c when key instanceof SqlExpr.Column of ->
                     java.util.Objects.equals(c.table(), of.table()) && c.name().equals(of.name());
-            // (a cast or a parenthesis the select writes around the value shows the same value)
-            case SqlExpr.Cast cast when !shown.equals(key) -> sameValue(cast.value(), key);
+            // (a parenthesis around the value shows the same value; a conversion of it shows another, which sorts
+            // another way)
             case SqlExpr.Group group when !shown.equals(key) -> sameValue(group.inner(), key);
             default -> shown.equals(key);
         };
