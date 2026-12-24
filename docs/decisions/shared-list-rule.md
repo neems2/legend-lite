@@ -14,7 +14,8 @@
 - **What exists is not covered:** an entry added to an existing list is not a new list. Splitting the existing lists and
   totals takes a design of its own.
 
-**Why.** Measured 2026-12-24, by replaying the merges of `main` into a branch. The register clashed in 21 of 152 such
-merges before it became one file a row (2026-12-09) and in 3 of 213 after; the gates' log in 19 of 152, then 1 of 213.
-From 1 to 24 December 251 files clashed in such merges, 117 of them shared lists, recorded results or guard tests. Three
-new lists landed on 2026-12-23 (`scripts/corpus/parity/`), and two of them had clashed within a day.
+**Why.** Measured 2026-12-24, by replaying every merge of `main` into a branch since 2026-08-14 (463). The register
+clashed in 21 of the 151 before 2026-12-09, the day it became one file a row, and in 4 of the 312 from that day on; the
+gates' log, split the same day, in 19, then 2. From 1 to 24 December 251 files clashed in such merges, 117 of them
+shared lists, recorded results or guard tests. Three new lists landed on 2026-12-23 (`scripts/corpus/parity/`), and two
+of them had clashed within a day.
