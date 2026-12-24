@@ -967,7 +967,7 @@ public final class ClassSources {
                 first.predicate().info(), first.predicate().quoted());
         return new PureSet(mapping, classFqn, null, new TypedFilter(first.source(), kept, first.info(), first.stamp()),
                 one.srcVar(), new TypedNewInstance(classFqn, lines, one.ctor().info(), one.ctor().evaluation()),
-                one.from());
+                one.from(), one.versions());
     }
 
     private static NotImplementedException unionUnsolved(String what) {
@@ -1217,7 +1217,7 @@ public final class ClassSources {
 
     /** A set mapped in Pure, as the function that realizes it. */
     record PureSet(String mappingFqn, String classFqn, @com.legend.base.Nullable String setId, TypedSpec extent,
-            String srcVar, TypedNewInstance ctor, Type.ClassType from) {}
+            String srcVar, TypedNewInstance ctor, Type.ClassType from, java.util.Set<String> versions) {}
 
     @com.legend.base.Nullable PureSet pureSet(String mappingFqn, String classFqn,
             @com.legend.base.Nullable String setId, StoreResolver.Context context) {
@@ -1250,7 +1250,8 @@ public final class ClassSources {
                 : callsInlined(v)));
         ctor = new TypedNewInstance(ctor.classFqn(), transforms, ctor.info(), ctor.evaluation());
         return new PureSet(mappingFqn, classFqn, setIdOf(set), extent, map.mapper().parameters().get(0), ctor,
-                (Type.ClassType) Objects.requireNonNull(Type.asClassType(map.source().info().type())));
+                (Type.ClassType) Objects.requireNonNull(Type.asClassType(map.source().info().type())),
+                set instanceof MappingDefinition.ClassBinding.Pure pure ? java.util.Set.copyOf(pure.versions()) : java.util.Set.of());
     }
 
     /** The source a JSON connection gives the class a set maps from. */

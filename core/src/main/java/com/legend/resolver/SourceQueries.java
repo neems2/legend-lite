@@ -937,7 +937,8 @@ final class SourceQueries {
         TypedSpec read;
         if (com.legend.compiler.element.Temporal.strategyOf(sources.ctx(),
                 ((Type.ClassType) java.util.Objects.requireNonNull(Type.asClassType(from.info().type()))).fqn()) == null) {
-            read = every || System.getenv("SPIKE_UNDATED_NONE") == null ? from : none(from);
+            // every version of an object that keeps no dates is the one, with no date to be picked by
+            read = every || !set.versions().contains(property) ? from : none(from);
         } else {
             String named = from instanceof TypedPropertyAccess pa ? pa.property()
                     : ((TypedMilestonedAccess) from).property();
