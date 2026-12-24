@@ -34,6 +34,32 @@ import java.util.Optional;
  */
 public record IngestDefinition(String qualifiedName, Protocol.PIngest ingest) implements PackageableElement {
 
+    /** The record a history target keeps of every batch it lands, a row for each dataset in each batch: legend-engine's
+     *  loader's table, by its name and its nine columns, which {@code #I{ingest.DATASET|metadata}#} reads
+     *  (docs/designs/2026-12-22-lakehouse-end-to-end.md, step 2). Its key is a table and its batch. It sits in the schema
+     *  its ingest's tables are in. */
+    public static final DatabaseDefinition.TableDefinition BATCH_RECORDS = new DatabaseDefinition.TableDefinition(
+            "batch_metadata", List.of(
+                    new DatabaseDefinition.ColumnDefinition("table_name", new RelationalDataType.Varchar(255), true, true),
+                    new DatabaseDefinition.ColumnDefinition("batch_start_ts_utc", new RelationalDataType.Timestamp(), false,
+                            false),
+                    new DatabaseDefinition.ColumnDefinition("batch_end_ts_utc", new RelationalDataType.Timestamp(), false,
+                            false),
+                    new DatabaseDefinition.ColumnDefinition("batch_status", new RelationalDataType.Varchar(32), false, false),
+                    new DatabaseDefinition.ColumnDefinition("table_batch_id", new RelationalDataType.BigInt(), true, true),
+                    new DatabaseDefinition.ColumnDefinition("ingest_request_id", new RelationalDataType.Varchar(64), false,
+                            false),
+                    new DatabaseDefinition.ColumnDefinition("batch_source_info", new RelationalDataType.Json(), false, false),
+                    new DatabaseDefinition.ColumnDefinition("additional_metadata", new RelationalDataType.Json(), false,
+                            false),
+                    new DatabaseDefinition.ColumnDefinition("batch_statistics", new RelationalDataType.Json(), false,
+                            false)));
+
+    /** The members of a batch record's {@code additional_metadata} that say whose rows its table holds: the ingest, by
+     *  its full name, and the dataset, by its own. */
+    public static final String RECORDED_INGEST = "ingest";
+    public static final String RECORDED_DATASET = "dataset";
+
     /** Where a dataset made by a read of another table finds that table: the store's tables through its includes. */
     @FunctionalInterface
     public interface TableLookup {
@@ -133,14 +159,13 @@ public record IngestDefinition(String qualifiedName, Protocol.PIngest ingest) im
             }
             List<String> keyOf = key;
             for (String k : keyOf) {
-                if (read.stream().noneMatch(c -> c.name().equals(k))) {
-                    throw new IllegalArgumentException(where + "'s key '" + k + "' is not one of its columns");
-                }
+                tellsRows(read, k, where + "'s key '" + k + "'");
             }
             for (String p : d.ingestPartitionColumns()) {
-                if (read.stream().noneMatch(c -> c.name().equals(p))) {
-                    throw new IllegalArgumentException(where + "'s partition '" + p + "' is not one of its columns");
-                }
+                tellsRows(read, p, where + "'s partition '" + p + "'");
+            }
+            for (String s : d.storageLayoutClusterColumns()) {
+                tellsRows(read, s, where + " is sorted by '" + s + "' (storageLayoutClusterColumns), which");
             }
             if (milestoned && keyOf.isEmpty()) {
                 throw new IllegalArgumentException(where + " is batch milestoned and names no key (pk=[ ... ], or the"
@@ -192,6 +217,18 @@ public record IngestDefinition(String qualifiedName, Protocol.PIngest ingest) im
 
     private static final String PRECISE = "meta::pure::precisePrimitives::";
 
+
+    /** {@code name} is one of {@code columns} that rows are told or sorted by: a document is written in many ways, and one
+     *  database compares it by its text where another compares what it says. */
+    private static void tellsRows(List<DatabaseDefinition.ColumnDefinition> columns, String name, String as) {
+        DatabaseDefinition.ColumnDefinition column = columns.stream().filter(c -> c.name().equals(name)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(as + " is not one of its columns"));
+        if (column.dataType() instanceof RelationalDataType.SemiStructured
+                || column.dataType() instanceof RelationalDataType.Json) {
+            throw new IllegalArgumentException(as + " is a document (Variant), which rows are not told or sorted by");
+        }
+    }
+
     /**
      * A written column's table type: Legend's precise primitives (meta::pure::precisePrimitives) as their relational
      * types, and the Pure types that name one exactly -- {@code Boolean} a BIT, {@code StrictDate} a DATE, {@code
@@ -236,10 +273,12 @@ public record IngestDefinition(String qualifiedName, Protocol.PIngest ingest) im
             case "Timestamp", "DateTime" -> n.length == 0 ? new RelationalDataType.Timestamp() : null;
             case "Date", "StrictDate" -> n.length == 0 ? new RelationalDataType.Date_() : null;
             case "Boolean" -> n.length == 0 ? new RelationalDataType.Bit() : null;
+            case "Variant", "meta::pure::metamodel::variant::Variant" ->
+                    n.length == 0 ? new RelationalDataType.SemiStructured() : null;
             case "String" -> n.length == 0 ? new RelationalDataType.Varchar(Integer.MAX_VALUE) : null;
             default -> throw new IllegalArgumentException(where + "'s column '" + c.name() + "' is typed " + bare
                     + ", which names no table type: write TinyInt, SmallInt, Int, BigInt, Float4, Double,"
-                    + " Varchar(n), Decimal(p, s), Numeric(p, s), Timestamp, StrictDate, Boolean or String");
+                    + " Varchar(n), Decimal(p, s), Numeric(p, s), Timestamp, StrictDate, Boolean, Variant or String");
         };
         if (t == null) {
             throw new IllegalArgumentException(where + "'s column '" + c.name() + "' writes " + bare + " with "

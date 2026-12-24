@@ -408,7 +408,28 @@ final class Substitution {
                     Type.@com.legend.base.Nullable RelationType readRowType,
                     Map<String, String> targetMilestoneColumns,
                     Map<String, SubNav> subNavs,
-                    boolean filteredTarget) {
+                    boolean filteredTarget,
+                    @com.legend.base.Nullable ClassSource target) {
+
+        /** This head, of the source {@code target} whose rows ride the composed pipeline: what a flatten of it
+         *  re-roots on ({@link NavProvenance}). */
+        AssocSub of(ClassSource target) {
+            return new AssocSub(prefix, targetRowVar, targetBindings, targetClassFqn, targetSlotAliases,
+                    targetSlotPrefixes, readVar, readRowType, targetMilestoneColumns, subNavs, filteredTarget, target);
+        }
+
+        AssocSub(String prefix, String targetRowVar,
+                 Map<String, TypedSpec> targetBindings, String targetClassFqn,
+                 Set<String> targetSlotAliases,
+                 Map<String, String> targetSlotPrefixes,
+                 @com.legend.base.Nullable String readVar,
+                 Type.@com.legend.base.Nullable RelationType readRowType,
+                 Map<String, String> targetMilestoneColumns,
+                 Map<String, SubNav> subNavs, boolean filteredTarget) {
+            this(prefix, targetRowVar, targetBindings, targetClassFqn,
+                    targetSlotAliases, targetSlotPrefixes, readVar,
+                    readRowType, targetMilestoneColumns, subNavs, filteredTarget, null);
+        }
 
         AssocSub(String prefix, String targetRowVar,
                  Map<String, TypedSpec> targetBindings, String targetClassFqn,
@@ -793,7 +814,7 @@ final class Substitution {
         // consumed by the SUBTYPE_KEY switch arm instead
         if (n instanceof TypedPropertyAccess pa0
                 && pa0.source() instanceof TypedNativeCall sc
-                && com.legend.builtin.NativeFn.SubtypeForm.of(sc.callee().id()).orElse(null) == com.legend.builtin.NativeFn.SubtypeForm.SUB_TYPE
+                && com.legend.builtin.NativeFn.SubtypeForm.isDowncast(sc.callee().id())
                 && !sc.args().isEmpty()
                 && Type.asClassType(sc.info().type()) instanceof Type.ClassType sct) {
             // IDENTITY cast (subType(@Product) over a Product-typed nav —
@@ -857,6 +878,7 @@ final class Substitution {
                 var partial = embeddedPartialOf(
                         target.bindings().get(headPath.get(0)));
                 if (partial != null && predLeavesIn(pl, partial)) {
+                    DocumentInstance.notWhole(partial, headPath.get(0));
                     return rewriteEmbeddedExists(pl, partial);
                 }
             }
@@ -1291,7 +1313,7 @@ final class Substitution {
                 }
             }
             if (cur != null) {
-                return renameRowVar(cur);
+                return renameRowVar(DocumentInstance.notWhole(cur, path.get(path.size() - 1)));
             }
             // HEAD-JOIN + EMBEDDED TAIL ($p.employees.address.name — the
             // assoc TARGET maps 'address' as an embedded ctor): walk the
@@ -1399,22 +1421,24 @@ final class Substitution {
     /**
      * A FUNCTION IS NOT APPLIED TO NO VALUE (the user's ruling of 2026-11-28, "Yes fix all map family"):
      * {@code applied} is {@code m}'s function with its parameter read as {@code m}'s source, the auto-map
-     * spelling. Where the source is ONE VALUE that may hold nothing (a primitive property declared {@code [0..1]}),
-     * that answers a value for an object whose property is empty wherever the function does not hang on its
-     * parameter alone: {@code $r.i->map(x | 7)} answered 7, {@code $r.s->map(x | $x + $r.s2->toOne())} answered
-     * {@code s2}'s text (measured 2026-11-28 on DuckDB, H2 and SQLite; Pure's map over no element is no element).
-     * So the application answers only where the source holds a value. A class's navigation is the property path it
-     * always was (empty where the object is absent), and a value that always holds one is applied as before: no
-     * statement of theirs grows.
+     * spelling. Where the source is a value that may hold nothing (a primitive property declared {@code [0..1]}, or
+     * one read through a navigation to many, a row an element), that answers a value for an object whose property is
+     * empty wherever the function does not hang on its parameter alone: {@code $r.i->map(x | 7)} answered 7. So the
+     * application answers only where the source holds a value. A class's navigation is applied as before (a property
+     * path is empty where the object is absent; another body is not: a KNOWN GAP), and so is a value that always holds
+     * one: no statement of theirs grows.
      */
     private TypedSpec appliedWhereItHoldsAValue(TypedMap m, TypedSpec applied) {
         TypedFunction holdsAValue = target.regs().isNotEmptyCallee();
         if (Type.asClassType(m.source().info().type()) instanceof Type.ClassType
                 || !(m.source().info().multiplicity()
                         instanceof com.legend.compiler.element.type.Multiplicity.Bounded held)
-                || held.lower() != 0 || held.upper() == null || held.upper() != 1) {
+                || held.lower() != 0 || pathOf(applied, target.userVar()) != null) {
             return applied;
         }
+        // (a navigation to many is read a row an element, so the element there is asked, not the navigation)
+        TypedSpec element = m.source().withInfo(new com.legend.compiler.element.type.ExprType(m.source().info().type(),
+                com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE));
         if (holdsAValue == null) {
             // (a scope built with no callees -- a nested filter's own, an association's join condition: their
             // registries carry none, and a missing isNotEmpty is how other rewrites here know to stand aside
@@ -1429,7 +1453,7 @@ final class Substitution {
                 ? (b.upper() != null && b.upper() == 1 ? com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE
                         : new com.legend.compiler.element.type.Multiplicity.Bounded(0, b.upper()))
                 : applied.info().multiplicity();
-        return new com.legend.compiler.spec.typed.TypedIf(new TypedNativeCall(holdsAValue, List.of(m.source()),
+        return new com.legend.compiler.spec.typed.TypedIf(new TypedNativeCall(holdsAValue, List.of(element),
                 com.legend.compiler.element.type.ExprType.one(Type.Primitive.BOOLEAN)), applied,
                 java.util.Optional.empty(), new com.legend.compiler.element.type.ExprType(applied.info().type(),
                         answered));
@@ -1910,7 +1934,7 @@ final class Substitution {
         if (prop != null) {
             TypedSpec headArm = rewriteHeadProp(prop, n);
             if (headArm != null) {
-                return headArm;
+                return absentWith(n, headArm);
             }
         }
         // XStore property-space LOCAL read (route A):
@@ -2455,7 +2479,7 @@ final class Substitution {
                             + target.classFqn() + "' is not mapped in mapping '"
                             + target.mappingFqn() + "'", target.classFqn());
                 }
-                return renameRowVar(leafExpr);
+                return renameRowVar(DocumentInstance.notWhole(leafExpr, leaf));
             }
             // OTHERWISE per-leaf dispatch (V1 §D.5): leaf in the embedded
             // partial => parent-alias read, no join; any other leaf =>
@@ -3140,7 +3164,7 @@ final class Substitution {
      * registries never saw the scan) stays loud. */
     private @com.legend.base.Nullable TypedSpec subTypeLeafRead(TypedPropertyAccess pa) {
         if (!(pa.source() instanceof TypedNativeCall nc)
-                || com.legend.builtin.NativeFn.SubtypeForm.of(nc.callee().id()).orElse(null) != com.legend.builtin.NativeFn.SubtypeForm.SUB_TYPE
+                || !com.legend.builtin.NativeFn.SubtypeForm.isDowncast(nc.callee().id())
                 || nc.args().isEmpty()
                 || !(nc.args().get(0) instanceof TypedVariable v)
                 || !v.name().equals(target.userVar())
