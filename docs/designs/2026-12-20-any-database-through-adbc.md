@@ -173,6 +173,31 @@ settled before PostgreSQL's connector is switched: the bound is the driver's to 
 **Still JDBC's alone**, and part of what each cloud waits for: the sign-in a request brings (`DatabaseConnector.signsIn`, JDBC
 properties), and Snowflake's loads, which send a file by its JDBC driver's own call (`SnowflakeCells`).
 
+## One set of queries, one answer (2026-12-23)
+
+Each driver's Arrow has its own habits: an integer as an int64 or a decimal of 38 digits, a timestamp in micro- or
+nanoseconds, of a zone or none, a text with offsets of 32 bits or 64. `SameOnEveryDatabase` holds what is left of them after
+the reader to one answer: 35 queries over the same six rows (the smallest and largest of each type, nulls, no rows, the years 1
+and 9999, a surrogate pair), each planned by lite for the database asked, its columns, slots, units, kinds of cell and rows
+compared with the answer written beside it. The Arrow streams of the 34 that answer rows were compared with pyarrow too, once.
+
+| Asked | Same | Otherwise |
+|---|---|---|
+| DuckDB, ADBC | 33 of 35 | a Float of 301 digits as text; the words of an INTEGER overflow |
+| PostgreSQL, ADBC | 34 | the words of that overflow |
+| PostgreSQL, JDBC | 34 | the same, its timestamps in microseconds since this branch |
+| Snowflake, ADBC | 34 | an average's digits |
+| Databricks, ADBC | 25 as run; 33 expected with its unit fixed | an average's digits; a sum of BIGINTs past 64 bits, an error; its timestamps' unit, in 8 queries, since fixed |
+| H2, JDBC | 31, but for the unit | that overflow; an average of 12 digits; a Decimal times a Float in decimals; a length in UTF-16 units (S439). Timestamps in nanoseconds: H2 holds them, and its connector names no unit |
+
+No difference left is a driver's. Two are lite's SQL on a database, which its JDBC road sends too, and are not this design's to
+change:
+
+- **An average is a decimal's on Databricks and Snowflake.** Lite writes legend-engine's `avg(1.0 * x)`, and `1.0` is a
+  `DECIMAL(2,1)` there: the average of 3, 5 and 6 is `4.66667` on Databricks and `4.6666667` on Snowflake before it is cast
+  to a DOUBLE, where the others say `4.666666666666667`.
+- **A sum of BIGINTs is a BIGINT on Databricks**, and fails past 64 bits where the others widen it.
+
 ## Snowflake on the product path: what is left
 
 1. **Who holds its credential**: the product opens no cloud connection by either driver. The design of 2026-12-14 leaves it
@@ -271,8 +296,10 @@ change kept: every lane's sessions read through ADBC, each lane told to be so by
    change that counts no row (`DROP TABLE`) is 0, where the driver says "unknown"; a failure is told in the server's words,
    without the driver's own and the whole statement, which it puts around them.
 4. **The bound parameter's memory** (above): upstream's fix, or a limit ruled on.
-5. **A timestamp's unit.** Arrow's is microseconds where JDBC's read fills nanoseconds: an answer's schema moves, which is
-   the owner's to rule (D20, register S125).
+5. **A timestamp's unit: nothing left.** PostgreSQL holds microseconds. Its connector now says so for JDBC's read too
+   (`DatabaseConnector.timestampUnit()`), so either road answers `timestamp[us]` and the years 1 and 9999, which JDBC's
+   nanoseconds refused in Arrow. That moves the schema of the product's Arrow answers from PostgreSQL today, by D20's own
+   rule; PROPOSED, for the owner to see.
 6. **Its library: pinned for the tests (2026-12-21), not shipped.** `tools/adbc/drivers.bzl` holds each driver's archive by
    its hash, and `@adbc_drivers//:postgresql` is this platform's library, given to the one test that reads through it:
    `adbc-driver-postgresql` 1.13.0, from PyPI, for macOS, Linux and Windows, each on x86-64 and Arm. Windows on Arm has no
@@ -326,7 +353,9 @@ makes and changes no table; it sets its own session's zone, ANSI mode and time l
   failure is told in the server's words alone, where JDBC's puts the statement, its id and a code around them.
 - **A date-time is read by the rule there is:** Databricks' `TIMESTAMP` comes as an instant, its zone `UTC`, and a `DateTime` slot
   reads its wall clock at UTC. That is JDBC's answer because the session's zone is UTC, which lite's own setup sets; the reader
-  does not check the zone the column names. It keeps microseconds, and the dialect refuses a finer value already (S181).
+  does not check the zone the column names. It keeps microseconds, and the dialect refuses a finer value already (S181). Its
+  column's unit was lost on the way for having a zone, and Arrow then refused the years 1 and 9999: fixed in the reader,
+  for every database, and not yet asked of the account again.
 - **A stop** ends the statement in its client at once (3.0 s after it was sent, the stop being asked at 3 s) and its connection
   serves the next. That the server stopped too was not seen.
 
