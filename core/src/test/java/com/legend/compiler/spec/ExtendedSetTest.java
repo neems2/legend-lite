@@ -39,7 +39,7 @@ class ExtendedSetTest {
             Class m::Segregated extends m::Cash { }
             Class m::Owner { name: String[1]; }
             Class m::Named extends m::Owner { }
-            Class m::Ledger { id: String[1]; kind: StrictTime[0..1]; balance: Float[0..1]; owner: m::Owner[0..1]; }
+            Class m::Ledger { id: String[1]; kind: String[0..1]; balance: StrictTime[0..1]; owner: m::Owner[0..1]; }
             ###Relational
             Database m::DB
             (
@@ -151,28 +151,28 @@ class ExtendedSetTest {
 
     @Test
     void aSetOfAnotherClassIsCheckedAgainstItsOwnClass() {
-        // m::Ledger is no subclass of m::Account, and its kind is a StrictTime: the parent's value is refused for it
+        // m::Ledger is no subclass of m::Account, and its balance is a StrictTime: the parent's value is refused for it
         String model = model("""
                    *m::Ledger[ledger] extends [base]: Relational { ~filter [m::DB]Open }
                 """);
         List<String> errors = Compiler.compileErrors(model);
         assertEquals(1, errors.size(), errors.toString());
         assertTrue(errors.get(0).contains("m::M$class$m::Ledger") && errors.get(0).contains(
-                "property 'kind' of 'm::Ledger': expected StrictTime, got String"), errors.get(0));
+                "property 'balance' of 'm::Ledger': expected StrictTime, got Float"), errors.get(0));
         assertNoDifference(Compiler.compileModel(model), 1);
     }
 
     @Test
     void aPropertyRefusedInTheParentIsRefusedInTheChildsOwnWords() {
-        // the parent maps a string column to a StrictTime property: refused there, and in the child in its own words
+        // the parent maps a number column to a StrictTime property: refused there, and in the child in its own words
         String model = with(model(CASH), "balance: [m::DB]ACCOUNT.BALANCE,",
-                "balance: [m::DB]ACCOUNT.BALANCE, cutoff: [m::DB]ACCOUNT.KIND,");
+                "balance: [m::DB]ACCOUNT.BALANCE, cutoff: [m::DB]ACCOUNT.BALANCE,");
         List<String> errors = Compiler.compileErrors(model);
         assertEquals(2, errors.size(), errors.toString());
         assertTrue(errors.stream().anyMatch(e -> e.contains("m::M$class$m::Account") && e.contains(
-                "property 'cutoff' of 'm::Account': expected StrictTime, got String")), errors.toString());
+                "property 'cutoff' of 'm::Account': expected StrictTime, got Float")), errors.toString());
         assertTrue(errors.stream().anyMatch(e -> e.contains("m::M$class$m::Cash") && e.contains(
-                "property 'cutoff' of 'm::Cash': expected StrictTime, got String")), errors.toString());
+                "property 'cutoff' of 'm::Cash': expected StrictTime, got Float")), errors.toString());
 
         ModelContext ctx = Compiler.compileModel(model);
         SpecCompiler compiler = new SpecCompiler(ctx);
