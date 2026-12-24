@@ -213,22 +213,37 @@ among them: 282 plan on at least one, and 273 of those give one header wherever 
 its type shows (`if(c, |1, |2.5)`, `coalesce(2.5)`, `pair(1, 2.5)`): a DECIMAL on Snowflake, BigQuery and ClickHouse, a DOUBLE
 elsewhere, as S20 records until their lanes measure it.
 
-**H2 is read by its JDBC driver, its timestamps in the unit their column holds.** H2 has no native ADBC driver. Its connector
-names microseconds for a `TIMESTAMP` of six digits or fewer, what H2 makes of a plain one, so a stored column holds the years 1
-and 9999; and nanoseconds for a finer one. H2 types a timestamp literal `TIMESTAMP(9)`, and what `dateadd` makes of one, so
-those stay nanoseconds, of 1678 to 2261. No digit is cut. This moves the unit of H2's Arrow answers; PROPOSED, by D20's rule.
+**H2 is read by its JDBC driver, its timestamps in the unit its driver says their column holds.** Neither Arrow's list of ADBC
+drivers nor the ADBC driver foundry's has one for H2, which is a Java library. Two bridges of Arrow's go from JDBC to Arrow, both
+in Java and over `arrow-vector`: `arrow-jdbc`, and `adbc-driver-jdbc` on top of it, which is no C library, so `//adbc` cannot
+load it. Both read a timestamp by `getTime()`, whole milliseconds, by default; the second's settings are fixed. So H2 stays with
+`JdbcDecode`. Its connector names:
 
-**A variant is its JSON text**, a `utf8` column on every database, with `legend.type` saying Variant. Lite drops the space between
-tokens; the text is otherwise the database's, so equal documents may differ as text: PostgreSQL's `jsonb` orders the keys and
-writes `1e3` as `1000`; DuckDB reads a number out of a document as a double (`2.50` as `2.5`) and writes a date-time with a space
-for the `T`.
+- microseconds for a `TIMESTAMP` of six digits or fewer, what H2 makes of a plain one: a stored column holds the years 1 and 9999;
+- nanoseconds for more, of 1678 to 2261. H2 says nine digits of a timestamp literal, of a `#TDS` column, and of what `dateadd`
+  answers, a six-digit column's too. So `%9999-12-31T00:00:00` written in a query is still refused as Arrow there.
 
-Three gaps found on the way are lite's, not this design's:
+No digit is cut. This moves the unit of H2's Arrow answers; PROPOSED, by D20's rule.
+
+**A variant is its JSON text**, a `utf8` column on every database, with `legend.type` saying Variant. A missing key is a null; a
+JSON null is the text `null`. Lite drops the space between tokens; the text is otherwise the database's, so equal documents may
+differ as text:
+
+- PostgreSQL's `jsonb` orders the keys, and writes `1e3` as `1000`; H2 writes it `1E3`.
+- DuckDB writes `1.50D->toVariant()` as `1.5`, and `2.50` read out of a document as `2.5`; H2 and PostgreSQL keep the zero.
+- DuckDB writes a date-time with a space for the `T`.
+
+Snowflake and Databricks store a parsed variant too, so the two variants among the last 10 queries are the likeliest to differ
+there.
+
+Four gaps found on the way are lite's, not this design's:
 
 - **A list of numbers has no Arrow:** refused on DuckDB and H2, on `main` too, and on PostgreSQL by either driver,
   `RowDecode.element` typing the element as the list.
 - **`newMap(...)->toVariant()` is an object on DuckDB** (`{"b":1,"a":2}`) **and a list of entries on PostgreSQL**
   (`[{"key":"b","value":1},...]`), by lite's SQL there.
+- **A time literal is sent to Databricks** (`TIME '10:30:00.123'`), whose dialect says it has no such type; what its server
+  answers is not yet known.
 - **A `#TDS` column annotated `Decimal` is typed `DECIMAL(38,0)`** (`TdsChecker.annotatedType`): PostgreSQL's cast to it rounds
   `1.25` to `1`, silently; DuckDB and H2 answer `1.25` as JSON and refuse it as Arrow, on `main` too.
 
