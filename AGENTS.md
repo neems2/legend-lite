@@ -149,8 +149,9 @@ reviews ignore comments; old comments are not swept. A guard's dated notes are r
 **The shared-list rule** `[CONVENTION]` ([ruling](docs/decisions/shared-list-rule.md)). Add no new shared list and no
 new typed total. A shared list is one file unrelated changes each add to (an allowlist, a ledger, recorded results, a
 log); a typed total is a number they each retype; either makes pull requests clash that have nothing to do with each
-other. A new list is a folder, one file an entry, as `docs/register/` is; a new total is computed from what it counts.
-*Test:* would two unrelated changes both edit this file? Then split it.
+other. Make a folder instead, one file an entry, as `docs/register/` is; a total is the sum of its entries. A guard's
+limit is never computed from the code it limits. *Test:* would two unrelated changes both edit this new file? The lists
+and totals that exist are not covered: splitting them takes a design.
 
 ## The map
 
