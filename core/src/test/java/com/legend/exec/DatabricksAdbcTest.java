@@ -688,4 +688,12 @@ final class DatabricksAdbcTest {
         assertTrue(assertThrows(AdbcException.class, () -> c.setAutoCommit(false)).notOffered());
         assertTrue(c.autoCommit());
     }
+
+    /** What it answers is what every database answers ({@link SameOnEveryDatabase}). */
+    @Test
+    void itAnswersAsEveryDatabase() throws Exception {
+        SameOnEveryDatabase.ask(new SameOnEveryDatabase.On("type: Databricks; specification: Databricks { hostname: 'h';"
+                + " port: '443'; protocol: 'https'; httpPath: 'p'; }; auth: ApiToken { apiToken: 't'; };",
+                Map.of("BIT", "BOOLEAN"), false, Map.of()), adbc);
+    }
 }

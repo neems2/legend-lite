@@ -740,4 +740,15 @@ final class SnowflakeAdbcTest {
             }
         }
     }
+
+    /** What it answers is what every database answers ({@link SameOnEveryDatabase}). */
+    @Test
+    void itAnswersAsEveryDatabase() throws Exception {
+        try (Sessions.Session s = adbc()) {
+            SameOnEveryDatabase.ask(new SameOnEveryDatabase.On("type: Snowflake; specification: Snowflake { name: 'D';"
+                    + " account: 'acct'; warehouse: 'wh'; region: 'us-east-1'; }; auth: SnowflakePublic { publicUserName: 'u';"
+                    + " privateKeyVaultReference: 'vault/k'; passPhraseVaultReference: 'vault/pp'; };",
+                    Map.of("BIT", "BOOLEAN"), false, Map.of()), s);
+        }
+    }
 }
