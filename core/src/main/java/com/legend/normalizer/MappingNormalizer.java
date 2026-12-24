@@ -2684,7 +2684,8 @@ public final class MappingNormalizer {
         ValueSpecification partial = materializeEmbedded(oe.propertyName(),
                 oe.embedded(), rowBind, tableScope, defaultTable, pipeline,
                 ownerClassFqn, md, model, null);
-        ValueSpecification fallback = new AppliedProperty(rowBind, oe.propertyName());
+        ValueSpecification fallback = new AppliedProperty(rowBind,
+                JoinChainEmission.navSlotFor(pipeline, oe.propertyName()));
         return Calls.exact(Pure.Lite.OTHERWISE, List.of(partial, fallback));
     }
 
