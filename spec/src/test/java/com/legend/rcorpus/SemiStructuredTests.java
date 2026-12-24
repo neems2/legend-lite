@@ -227,8 +227,15 @@ final class SemiStructuredTests {
     private static String body(Call c, String name) {
         String function = c.function().substring(0, c.function().indexOf("__"));
         // upstream sorts the rows and trims the header's names, on both sides
-        String[] lines = SECONDS.matcher(c.expected()).replaceAll("$1").split("\n");
+        // a last line's break, which upstream's reader does not ask for, is written where the text leaves it out
+        String text = SECONDS.matcher(c.expected()).replaceAll("$1");
+        String[] lines = (text.endsWith("\n") ? text : text + "\n").split("\n", -1);
         lines[0] = Arrays.stream(lines[0].split(",")).map(String::trim).collect(Collectors.joining(","));
+        // each line after the first is marked, on both sides: Pure's split drops an empty text, and a row whose one
+        // cell is empty is an empty line
+        for (int i = 1; i < lines.length; i++) {
+            lines[i] = "|" + lines[i];
+        }
         String expected = Arrays.stream(lines).sorted().map(SemiStructuredTests::literal).collect(Collectors.joining(", "));
         // the data is on the runtime the query itself names, where a test body's data is read
         return "function <<meta::pure::profiles::test.Test>> " + name + "(): Boolean[1]\n{\n"
@@ -240,7 +247,7 @@ final class SemiStructuredTests {
                 + "  let result = meta::pure::router::execute(|" + function + "()->from(" + c.mapping()
                 + ", $runtime), " + c.mapping() + ", $runtime, []);\n"
                 + "  meta::pure::functions::asserts::assertEquals([" + expected
-                + "], $result.values->toOne()->meta::relational::tests::csv::toCSV()->split('\\n')->sort());\n}\n";
+                + "], $result.values->toOne()->meta::relational::tests::csv::toCSV()->replace('\\n', '\\n|')->split('\\n')->sort());\n}\n";
     }
 
     private static String literal(String text) {

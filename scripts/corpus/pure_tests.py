@@ -33,8 +33,8 @@ DATABASE_RAISES = re.compile(r"^DataError: .*\b[A-Z][A-Za-z ]* Error: ")
 # other one is a difference of its own
 EXPLAINED = {
     # as a service, legend-engine answers lite's names
-    'AssertFailed: expected: ["1,O", "2,O", "3,C", "Id,Entity Type"],'
-    ' actual: ["1,Organization", "2,Organization", "3,Company", "Id,Entity Type"]':
+    'AssertFailed: expected: ["Id,Entity Type", "|", "|1,O", "|2,O", "|3,C"],'
+    ' actual: ["Id,Entity Type", "|", "|1,Organization", "|2,Organization", "|3,Company"]':
         "the expected text is the database's stored codes, printed before the enumeration is applied",
 }
 XML = "::modelToModel::test::xmlStore::"

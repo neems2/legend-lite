@@ -26,8 +26,8 @@ import java.util.Set;
  * The instance a JSON {@code Binding} reads out of one value, as Pure: {@code ^Body(ref = get(doc, 'ref')->to(@String),
  * dates = ^Dates(...))}, each property a key of the document. It reads its owner's row, as an embedded mapping does.
  *
- * <p>A property it does not read is left out, so a query of it is refused: one of many values, an enumeration, a class
- * inside itself, and a data type a document's value does not decide ({@code Date}, {@code Number}).
+ * <p>A property it does not read is left out, so a query of it is refused: one of many values, a class inside
+ * itself, and a data type a document's value does not decide ({@code Date}, {@code Number}).
  */
 final class BoundDocument {
 

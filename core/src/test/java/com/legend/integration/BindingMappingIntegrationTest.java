@@ -83,7 +83,7 @@ class BindingMappingIntegrationTest {
                             {"@type": "Special", "ref": "A-1", "qty": 7, "px": 1.5, "live": true, "must": "x", "side": "BUY",
                              "dates": {"@type": "Exact", "trade": "2024-06-03", "stamp": "2024-06-03T09:30:15"}, "tags": ["p", "q"],
                              "legs": [{"hop": "H1"}, {"hop": "H2"}]}""", "{\"text\": \"hello\"}"),
-                    java.util.Arrays.asList("2", "1", "{\"ref\": null, \"qty\": 0, \"live\": false, \"dates\": {}}", "{}"),
+                    java.util.Arrays.asList("2", "1", "{\"ref\": null, \"side\": \"HOLD\", \"qty\": 0, \"live\": false, \"dates\": {}}", "{}"),
                     java.util.Arrays.asList("3", "2", null, null)),
             "BOOK", List.of(List.of("1"), List.of("2"), List.of("3")));
 
@@ -206,9 +206,9 @@ class BindingMappingIntegrationTest {
     }
 
     @Test
-    @DisplayName("what is not read yet is refused: a to-many, an enumeration, a class inside itself, a format but JSON")
+    @DisplayName("what is not read yet is refused: a to-many, a class inside itself, a format but JSON")
     void refusesWhatItDoesNotRead() {
-        for (String property : List.of("tags", "legs.hop", "side", "parent.ref")) {
+        for (String property : List.of("tags", "legs.hop", "parent.ref")) {
             String refusal = refusal(MODEL, "b::Deal.all()->project([d|$d.body." + property + "], ['v'])");
             assertTrue(refusal.contains("is not mapped") || refusal.contains("is not supported yet"), refusal);
         }
@@ -248,6 +248,16 @@ class BindingMappingIntegrationTest {
         assertEquals("[[1, Special], [1, null], [2, null], [3, null]]", answer(
                 "b::Book.all()->project([k|$k.id, k|$k.first->toOne()->typeName()], ['book', 'type'])"
                         + "->sort([asc('book'), asc('type')])"));
+    }
+
+    @Test
+    @DisplayName("an enumeration's key is read as the text the document holds, a value it does not declare too")
+    void readsAnEnumeration() {
+        assertEquals("[[1, BUY, true], [2, HOLD, false], [3, null, false]]", answer(
+                "b::Deal.all()->sortBy(d|$d.id)->project([d|$d.id, d|$d.body.side, d|$d.body.side == b::Side.BUY],"
+                        + " ['id', 'side', 'buy'])"));
+        assertEquals("[[1]]", answer(
+                "b::Deal.all()->filter(d|$d.body.side == b::Side.BUY)->project([d|$d.id], ['id'])"));
     }
 
     @Test

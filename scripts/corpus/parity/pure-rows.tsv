@@ -439,7 +439,7 @@ semi-structured	meta::relational::tests::semistructured::simple::relationFunctio
 semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testFilterWithSemiStructuredProperty	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testGroupByOnEnumProperty	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testGroupByWithSemiStructuredProperty	same	same	
-semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testIfElseLogicOnEnumProperties	same	wrong	a value differs
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testIfElseLogicOnEnumProperties	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testIsEmptyCheckOnSemiStructuredPrimitivePropertyAccess	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testIsEmptyCheckOnSemiStructuredPropertyAccessAfterAt	same	refused	a navigation of several steps into a document
 semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testMultipleSemiStructuredPropertyAccess	same	same	
@@ -460,7 +460,7 @@ semi-structured	meta::relational::tests::semistructured::simple::testFilterWithS
 semi-structured	meta::relational::tests::semistructured::simple::testFilterWithSemiStructuredPropertyAccessAtNestedProperty	same	refused	a navigation of several steps into a document
 semi-structured	meta::relational::tests::semistructured::simple::testGroupByOnEnumProperty	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::testGroupByWithSemiStructuredProperty	same	same	
-semi-structured	meta::relational::tests::semistructured::simple::testIfElseLogicOnEnumProperties	same	wrong	a value differs
+semi-structured	meta::relational::tests::semistructured::simple::testIfElseLogicOnEnumProperties	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::testIsEmptyCheckOnSemiStructuredPrimitivePropertyAccess	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::testIsEmptyCheckOnSemiStructuredPropertyAccessAfterAt	same	refused	a navigation of several steps into a document
 semi-structured	meta::relational::tests::semistructured::simple::testMultipleSemiStructuredPropertyAccess	same	same	

@@ -13,8 +13,11 @@ mappings read it as they read an embedded property.
 
 **What is refused, by name.** Whether the object is there (`isEmpty`, `exists`), and a graph fetch of it: an embedded
 instance is there on every row, this one only where its document is (`DocumentInstance`). A model-to-model line that asks
-it is refused alike. Also a to-many property, an
-enumeration, a class inside itself, `Date` and `Number`, a set with a `~groupBy`, and a Binding whose content is not JSON.
+it is refused alike. Also a to-many property, a
+class inside itself, `Date` and `Number`, a set with a `~groupBy`, and a Binding whose content is not JSON.
+
+**An enumeration's property** (added after, 13 of legend-engine's semi-structured tests): the text the document holds, one
+the enumeration does not declare too, as legend-engine answers when run.
 
 **What is left.** `SD_Flatten` and `SD_FlattenLegs`: a Binding's to-many, one row an element. A set reads a row of its own
 table or a joined one's; an element is a row of neither, so it needs a lateral join in the resolver, with its own design.
