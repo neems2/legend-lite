@@ -152,15 +152,19 @@ class LegendLiteGapTest {
     void m2mLocalPropertyCollision() {
         // legend-engine 4.145.0 compiles each; the query of the first fails there ("Found 2 property mappings"), and of
         // the second answers the Integer for the String property
-        for (String lines : java.util.List.of("localTag: $src.k, +localTag: String[0..1]: 'from-m2m'",
-                "+localTag: Integer[1]: 7")) {
-            refusedWhenUsed("a colliding local mapping property", "local mapping property", """
-                    Class demo::Src { k: String[1]; }
-                    Class demo::Tgt { k: String[1]; localTag: String[0..1]; }
-                    ###Mapping
-                    Mapping demo::M ( demo::Tgt: Pure { ~src demo::Src k: $src.k, LINES } )
-                    """.replace("LINES", lines), "demo::M", "demo::Tgt");
-        }
+        refusedWhenUsed("a local written beside the property", "local mapping property", """
+                Class demo::Src { k: String[1]; }
+                Class demo::Tgt { k: String[1]; localTag: String[0..1]; }
+                ###Mapping
+                Mapping demo::M ( demo::Tgt: Pure { ~src demo::Src k: $src.k, localTag: $src.k,
+                    +localTag: String[0..1]: 'from-m2m' } )
+                """, "demo::M", "demo::Tgt");
+        refusedWhenUsed("a local of another type", "local mapping property", """
+                Class demo::Src { k: String[1]; }
+                Class demo::Tgt { k: String[1]; localTag: String[0..1]; }
+                ###Mapping
+                Mapping demo::M ( demo::Tgt: Pure { ~src demo::Src k: $src.k, +localTag: Integer[1]: 7 } )
+                """, "demo::M", "demo::Tgt");
     }
 
     @Test

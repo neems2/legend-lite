@@ -5410,15 +5410,20 @@ class MappingNormalizerTest {
     void m2mLocalProperty_ofADeclaredName_isTheProperty_unlessWrittenBesideIt() {
         // legend-engine reads a mapping by the property's name: a query of the class's 'name' answers the local's value,
         // and fails where the mapping writes both
-        assertEquals("", localName("+name: String[1]: $src.x"));
-        assertTrue(localName("name: $src.x, +name: String[1]: $src.x").contains("local mapping property"));
-        assertTrue(localName("+name: Integer[1]: 7").contains("local mapping property"));
-    }
-
-    private static String localName(String lines) {
-        return poisonReasons(com.legend.testing.Own.model("Class model::T { name: String[1]; } "
-                + "Class model::S { x: String[1]; } \n###Mapping\nMapping my::M ( *model::T: Pure { ~src model::S "
-                + lines + " } )"));
+        assertEquals("", poisonReasons(com.legend.testing.Own.model("Class model::T { name: String[1]; } "
+                + "Class model::S { x: String[1]; } "
+                + "\n###Mapping\nMapping my::M ( "
+                + "  *model::T: Pure { ~src model::S +name: String[1]: $src.x } )")));
+        assertTrue(poisonReasons(com.legend.testing.Own.model("Class model::T { name: String[1]; } "
+                + "Class model::S { x: String[1]; } "
+                + "\n###Mapping\nMapping my::M ( "
+                + "  *model::T: Pure { ~src model::S name: $src.x, +name: String[1]: $src.x } )"))
+                .contains("local mapping property"));
+        assertTrue(poisonReasons(com.legend.testing.Own.model("Class model::T { name: String[1]; } "
+                + "Class model::S { x: String[1]; } "
+                + "\n###Mapping\nMapping my::M ( "
+                + "  *model::T: Pure { ~src model::S +name: Integer[1]: 7 } )"))
+                .contains("local mapping property"));
     }
 
     @Test
