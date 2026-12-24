@@ -80,7 +80,7 @@ final class GraphEmission {
             BiFunction<StoreResolver.Context, String,
                     String> dispatch,
             IntSupplier freshVar, @com.legend.base.Nullable CheckedObject checked,
-            @com.legend.base.Nullable Valued valued) {
+            @com.legend.base.Nullable Built built) {
         this.ctx = ctx;
         this.sources = sources;
         this.assocMaterial = assocMaterial;
@@ -88,26 +88,22 @@ final class GraphEmission {
         this.dispatch = dispatch;
         this.freshVar = freshVar;
         this.checked = checked;
-        this.valued = valued;
+        this.built = built == null ? Built.NONE : built;
     }
 
-    /** What reads a node whose value is an expression of its object: the resolver, by the row its chain read. */
-    interface Valued {
-        /** Whether {@code value} is a value of the row its chain read. */
-        boolean held(TypedLambda value);
+    /** What the resolver built of a tree before this emits it: each value of the row, over the row, and each child
+     *  whose objects a query of its own reads. This emits them; it asks the resolver nothing. */
+    record Built(Map<TypedLambda, TypedLambda> ofRow, Map<TypedGraphTree, TypedSerializeGraph.Child> children) {
+        static final Built NONE = new Built(Map.of(), Map.of());
 
-        /** {@code value}, a value of the row's own object, over the row. */
-        TypedLambda ofRow(TypedLambda value);
-
-        /** The join the value of {@code node}, objects or a list, starts at. */
-        HopJoin hop(GraphEmission em, ClassSource cs, TypedGraphTree node, StoreResolver.Context context);
-
-        /** The child {@code node} is, its rows those {@code hop} matches to the row {@code rowVar}. */
-        TypedSerializeGraph.Child child(GraphEmission em, ClassSource cs, TypedGraphTree node, HopJoin hop,
-                String rowVar, Type.RelationType rowType, StoreResolver.Context context);
-
-        /** This, for a row no chain of its own read: it has no values of its own. */
-        Valued below();
+        TypedLambda ofRow(TypedLambda value) {
+            TypedLambda row = ofRow.get(value);
+            if (row == null) {
+                throw new NotImplementedException(CatalogFeature.M2M_NESTED_SET, "a graph over a class mapped in Pure"
+                        + " reads a value of an object that no query of its own reads, which is not supported yet");
+            }
+            return row;
+        }
     }
 
     /** How a node's objects are written where the resolver wrote their tree: the class they are written as, null for
@@ -120,19 +116,11 @@ final class GraphEmission {
         }
     }
 
-    private final @com.legend.base.Nullable Valued valued;
+    private final Built built;
 
     TemporalFrame temporal() {
         return temporal;
     }
-
-    private Valued valued() {
-        if (valued == null) {
-            throw new IllegalStateException("resolver bug: a node with a value where no chain reads one");
-        }
-        return valued;
-    }
-
 
     /**
      * The implicit-serialize tree for a BARE class root: one leaf per
@@ -286,6 +274,16 @@ final class GraphEmission {
                 slotPrefixes, stripped, rowVar, tree, context, arrayWrap, info, written);
     }
 
+    /** {@code pipeline}, widened by what the children of {@code tree} this builds itself match their parents by: the
+     *  row {@link #buildGraphNode} will read, for the resolver to build its own children over. */
+    TypedSpec demanded(ClassSource cs, TypedSpec pipeline, List<TypedGraphTree> tree, boolean checked,
+            @com.legend.base.Nullable Written written) {
+        GraphEmission em = checking(checked && written == null ? CheckedObject.root() : null);
+        CheckedObject.Checks checks = em.checked == null || written != null ? null
+                : em.checked.checks(cs, tree, ctx, em::constraintBodies);
+        return demandAssociationParentKeys(cs, pipeline, checks == null ? tree : withReads(tree, checks.read()));
+    }
+
     /** THE DEMAND SEAM for a graph node's row (F-O, 2026-09-16): an
      * ASSOCIATION child's condition reads the parent's physical key
      * columns off THIS row — a routed (union) node projects only what its
@@ -371,24 +369,6 @@ final class GraphEmission {
         return held != null && inTheRow(body, fn.parameters().get(0), held);
     }
 
-    /** The joins the valued children of {@code tree} start at, the row widened to hold what they match by. */
-    private TypedSpec valuedHops(ClassSource cs, List<TypedGraphTree> tree, StoreResolver.Context context,
-            Map<TypedGraphTree, HopJoin> hops, TypedSpec pipeline) {
-        for (TypedGraphTree node : tree) {
-            if (node.value() == null) {
-                continue;
-            }
-            if (ownObject(node.value())) {
-                pipeline = valuedHops(cs, node.children(), context, new java.util.IdentityHashMap<>(), pipeline);
-            } else if (!valued().held(node.value())) {
-                HopJoin hop = valued().hop(this, cs, node, context);
-                hops.put(node, hop);
-                pipeline = StackBuilder.demandForCondition(pipeline, hop.cond(), 0);
-            }
-        }
-        return pipeline;
-    }
-
     private static TypedSerializeGraph.Child answered(TypedGraphTree node, TypedSerializeGraph.Child child) {
         return node.defectsOnly() ? new TypedSerializeGraph.Child(child.property(), child.node(), true) : child;
     }
@@ -408,8 +388,6 @@ final class GraphEmission {
         CheckedObject.Checks checks = checked == null || written != null ? null
                 : checked.checks(cs, tree, ctx, this::constraintBodies);
         pipeline = demandAssociationParentKeys(cs, pipeline, checks == null ? tree : withReads(tree, checks.read()));
-        Map<TypedGraphTree, HopJoin> hops = new java.util.IdentityHashMap<>();
-        pipeline = valuedHops(cs, tree, context, hops, pipeline);
         final TypedSpec row = pipeline;
         var rowType = Type.requireRelationSchema(pipeline.info().type());
         java.util.function.Function<@com.legend.base.Nullable TypedSpec, TypedSpec> toRow = v -> new TypedVariable(
@@ -428,12 +406,17 @@ final class GraphEmission {
                             new TypedSerializeGraph(in.source(), in.rowVar(), in.leaves(), in.nested(), false, false,
                                     in.classFqn(), in.info(), true, in.subTypePatches(), List.of(), null, false,
                                     in.checkedConstraints()))));
-                } else if (valued().held(node.value())) {
+                } else if (built.ofRow().containsKey(node.value())) {
                     (node.property().startsWith(UnionQueries.KEY) ? said : leaves)
-                            .add(new TypedFuncCol(node.property(), valued().ofRow(node.value())));
+                            .add(new TypedFuncCol(node.property(), built.ofRow(node.value())));
                 } else {
-                    children.add(answered(node, valued().child(this, cs, node,
-                            java.util.Objects.requireNonNull(hops.get(node)), rowVar, rowType, context)));
+                    TypedSerializeGraph.Child child = built.children().get(node);
+                    if (child == null) {
+                        throw new NotImplementedException(CatalogFeature.M2M_NESTED_SET, "a graph over a class mapped"
+                                + " in Pure reads the computed child '" + node.property() + "' below a child read off"
+                                + " its parent's rows, which is not supported yet");
+                    }
+                    children.add(answered(node, child));
                 }
                 continue;
             }
@@ -664,8 +647,8 @@ final class GraphEmission {
             for (TypedGraphTree.Rule r : written.rules()) {
                 TypedLambda message = r.message();
                 by.add(new TypedSerializeGraph.CheckedConstraint(r.id(), r.externalId(),
-                        new TypedFuncCol("constraint$" + r.id(), valued().ofRow(r.predicate())),
-                        message == null ? null : new TypedFuncCol("constraintMsg$" + r.id(), valued().ofRow(message)),
+                        new TypedFuncCol("constraint$" + r.id(), built.ofRow(r.predicate())),
+                        message == null ? null : new TypedFuncCol("constraintMsg$" + r.id(), built.ofRow(message)),
                         r.level(), r.definer()));
             }
             return new TypedSerializeGraph(node.source(), node.rowVar(), node.leaves(), node.nested(),
@@ -786,12 +769,12 @@ final class GraphEmission {
     /** This emitter reading each navigation {@code dated} names at its dates; itself where none is. */
     GraphEmission at(Map<String, TemporalFrame.TemporalSpec> specs, boolean dated) {
         return !dated ? this : new GraphEmission(ctx, sources, assocMaterial, temporal.withSpecs(specs), dispatch,
-                freshVar, checked, valued);
+                freshVar, checked, built);
     }
 
     private GraphEmission checking(@com.legend.base.Nullable CheckedObject object) {
         return java.util.Objects.equals(object, checked) ? this
-                : new GraphEmission(ctx, sources, assocMaterial, temporal, dispatch, freshVar, object, valued);
+                : new GraphEmission(ctx, sources, assocMaterial, temporal, dispatch, freshVar, object, built);
     }
 
     /** A constraint's function and its message's. */
@@ -1471,7 +1454,7 @@ final class GraphEmission {
         TemporalFrame childFrame = temporal.nestedFrame(target.classFqn(),
                 node.property());
         GraphEmission em = new GraphEmission(ctx, sources, assocMaterial, childFrame == null ? temporal : childFrame,
-                dispatch, freshVar, checked, valued == null ? null : valued.below());
+                dispatch, freshVar, checked, Built.NONE);
         Set<String> childStripped = new LinkedHashSet<>(
                 Pipelines.slotAliases(target.pipeline()));
         childStripped.removeAll(slotPrefixes.keySet());
