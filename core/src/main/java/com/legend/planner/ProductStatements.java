@@ -159,11 +159,12 @@ public final class ProductStatements {
         StepAfterInlining.checked(body);
         // the stamp on the model's and the mappings' code its audience's own Java runs, read off the body's shape
         com.legend.resolver.StampedCode outside = stampedCode(body, ctx, runtime);
-        body = BodyPlanner.resolver(specs, env, outside).resolve(body, runtime);   // Phase H
+        com.legend.resolver.StoreResolver resolver = BodyPlanner.resolver(specs, env, outside);
+        body = resolver.resolve(body, runtime);   // Phase H
         // the SQL is for this runtime's session: the runtime decided first (no runtime is refused there, by name),
         // then every store the statement touches must be bound to it (C3b)
         Compiler.executesOn(ctx, runtime);
-        body = CrossStoreGuard.check(body, ctx, runtime);
+        body = CrossStoreGuard.check(body, ctx, runtime, resolver.classRows());
         // one session per statement: none reads the system metamodel store beside a user store (the walk's route
         // refuses it alike, SystemRoutes.of)
         Set<String> stores = SystemRoutes.stores(body);

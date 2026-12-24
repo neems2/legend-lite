@@ -422,8 +422,27 @@ public final class DeploymentPlanner {
      *  whoever reads it. A connection the model does not declare keeps none. */
     static boolean keepsAnAppendedKey(ModelContext ctx, String connection) {
         return ctx.findConnection(connection).map(c -> targetOf(c) == Target.TAB).orElse(false)
-                && ctx.deployments().noneMatch(d -> d.deployment().history() != null
-                        && d.deployment().history().connection().equals(connection));
+                && !historyTarget(ctx, connection);
+    }
+
+    /** Whether {@code connection} is on a history target, which keeps every row a batch brings: the connection a
+     *  deployment names as its own, or another to the same database. */
+    static boolean historyTarget(ModelContext ctx, String connection) {
+        return ctx.deployments().anyMatch(d -> d.deployment().history() != null
+                && sameDatabase(ctx, connection, d.deployment().history().connection()));
+    }
+
+    /** Whether two connections name one database: one connection, or two of one type and one specification, of a
+     *  database that outlasts the program that opens it (two in a program's memory are two databases). */
+    private static boolean sameDatabase(ModelContext ctx, String one, String other) {
+        if (one.equals(other)) {
+            return true;
+        }
+        ConnectionDefinition a = ctx.findConnection(one).orElse(null);
+        ConnectionDefinition b = ctx.findConnection(other).orElse(null);
+        return a != null && b != null && a.databaseType() == b.databaseType()
+                && a.specification().equals(b.specification())
+                && !Check.inMemory(ConnectionPlans.of(a).specification(), a.databaseType());
     }
 
     /** The one Kafka connection {@code d}'s sources bind {@code store} to, if there is exactly one. */

@@ -395,6 +395,59 @@ abstract class HistoryLoads {
                 "and in a plain read: the dataset's key is no key of the table a history target keeps");
     }
 
+    /** A class's rows are told apart by the model's key, and the table a history target keeps of an appended dataset
+     *  holds a key as often as a batch brought it. A class read over one is refused by name there, whatever it asks;
+     *  the dataset's own rows are read. */
+    @Test
+    void aClassIsNotReadOverAnAppendedTable() throws Exception {
+        Db database = database();
+        Project p = new Project(database, "t::One", "Delta<CSV> writeMode=AppendOnly", "[ T( ID: BigInt[1] ) pk=[ ID ];"
+                + " I( PID: BigInt[1], QTY: BigInt[1] ) pk=[ PID, QTY ]; ]", """
+
+                ###Pure
+                Class t::P { id: Integer[1]; items: t::Item[*]; }
+                Class t::Item { qty: Integer[1]; }
+
+                ###Relational
+                Database t::Store ( include Ingest t::One Join Items(T.ID = I.PID) )
+
+                ###Mapping
+                Mapping t::M
+                (
+                  t::P: Relational { ~mainTable [t::Store] T id: T.ID, items: [t::Store] @Items }
+                  t::Item: Relational { ~mainTable [t::Store] I qty: I.QTY }
+                )
+
+                ###Runtime
+                Runtime t::OnKept { mappings: [ t::M ]; connections: [ t::Store: [ kept: t::Kept ] ]; }
+                """.replace("T.ID", database.table("T") + ".ID").replace("I.PID", database.table("I") + ".PID")
+                .replace("I.QTY", database.table("I") + ".QTY").replace("] T id", "] " + database.table("T") + " id")
+                .replace("] I qty", "] " + database.table("I") + " qty")
+                + "\n###Connection\nRelationalDatabaseConnection t::Kept { store: t::Store; " + database.body()
+                + " }\n");
+        p.load(null, "T", "ID\n1\n2\n", "I", "PID,QTY\n1,10\n1,20\n2,5\n");
+        p.load(null, "T", "ID\n1\n", "I", "PID,QTY\n");
+        String totals = "|t::P.all()->project(~[id: x|$x.id, n: x|$x.items->filter(i|$i.qty > $x.id).qty->sum()])";
+        String told = "the class %s is read through the mapping t::M from the dataset t::One.%s, which is append-only:"
+                + " its table on %s keeps every arrival, so the model's key does not identify a row. The dataset's own"
+                + " rows are read there by #I{t::One.%s}#";
+        // ID 1 came in two batches: each of its rows would be given 60, the 30 of its items once for each of them
+        assertEquals(told.formatted("t::P", "T", "deployment 't::Deployed'", "T"),
+                refused(totals, () -> p.query(totals + "->from(t::M, t::OnKept)")));
+        // on a runtime of another connection to the database the deployment keeps its history in
+        assertEquals(told.formatted("t::P", "T", "runtime 't::OnKept'", "T"),
+                refused(totals, () -> p.query(totals, "t::OnKept")));
+        // whatever it asks: nothing where a query meets its target says which reads told a class's rows apart
+        String own = "|t::Item.all()->project(~[qty: x|$x.qty])";
+        assertEquals(told.formatted("t::Item", "I", "runtime 't::OnKept'", "I"),
+                refused(own, () -> p.query(own, "t::OnKept")));
+        assertEquals(List.of("ID", "1", "1", "2"), p.query("|#I{t::One.T}#->sort(~ID->ascending())"));
+        assertEquals(List.of("PID,QTY", "1,10", "1,20", "2,5"), p.query("|#I{t::One.I}#->sort([~PID->ascending(),"
+                + " ~QTY->ascending()])", "t::OnKept"));
+        assertEquals(List.of("ID,n", "1,2", "1,2", "2,1"), p.query("|#I{t::One.T}#->extend(over(~ID),"
+                + " ~n:{p,w,r|1}:y|$y->count())->sort(~ID->ascending())", "t::OnKept"), "its rows of one key are counted");
+    }
+
     /** The call that reads a relation's datasets as they were at {@code batch} of the ingest a vector writes
      *  {@code ingest}. */
     static String at(String ingest, int batch) {

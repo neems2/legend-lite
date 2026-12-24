@@ -1086,9 +1086,10 @@ public final class Compiler {
         java.util.function.Consumer<com.legend.compiler.spec.typed.TypedAccessPointRead> served =
                 read -> com.legend.planner.DataProducts.served(ctx, read, runtimeFqn);
         body = new com.legend.compiler.spec.UserCallInliner(specs, null, served).inlineBody(body);
-        body = new com.legend.resolver.StoreResolver(ctx, specs, com.legend.resolver.StampedCode.NONE, served)
-                .resolve(body, runtimeFqn, explicitMappingFqn);
-        body = CrossStoreGuard.check(body, ctx, runtimeFqn);
+        com.legend.resolver.StoreResolver resolver =
+                new com.legend.resolver.StoreResolver(ctx, specs, com.legend.resolver.StampedCode.NONE, served);
+        body = resolver.resolve(body, runtimeFqn, explicitMappingFqn);
+        body = CrossStoreGuard.check(body, ctx, runtimeFqn, resolver.classRows());
         // D91: equal() over keyed instances is the key relation on every lane
         // every object carries its identity and its class (docs/OBJECT_IDENTITY_2026_10_20.md §3.1)
         com.legend.lowering.Lowerer lw = new com.legend.lowering.Lowerer(

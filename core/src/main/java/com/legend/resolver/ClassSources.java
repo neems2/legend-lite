@@ -184,12 +184,24 @@ public final class ClassSources {
      *  resolver's, too. */
     public ClassSources(ModelContext ctx, SpecCompiler specs, StampedCode outside,
             java.util.function.@com.legend.base.Nullable Consumer<TypedAccessPointRead> served) {
+        this(ctx, specs, outside, served, new ArrayList<>());
+    }
+
+    /** {@code classRows}: its resolver's ({@link StoreResolver#classRows}). */
+    ClassSources(ModelContext ctx, SpecCompiler specs, StampedCode outside,
+            java.util.function.@com.legend.base.Nullable Consumer<TypedAccessPointRead> served,
+            List<StoreResolver.ClassRows> classRows) {
         this.ctx = Objects.requireNonNull(ctx, "ctx");
         this.specs = Objects.requireNonNull(specs, "specs");
         this.outside = Objects.requireNonNull(outside, "outside");
         this.served = served;
         this.stacks = new StackBuilder(ctx, this);
+        this.classRows = classRows;
     }
+
+    /** Each table a set's own relation reads, with the class whose rows it gives: a resolution's, and that of every
+     *  resolution nested in it. */
+    private final List<StoreResolver.ClassRows> classRows;
 
     /** The leaf arms of a stack source (null for a non-stack source). */
     @com.legend.base.Nullable List<ClassSource> stackLeaves(ClassSource cs) {
@@ -358,7 +370,13 @@ public final class ClassSources {
             @com.legend.base.Nullable ClassSource value) {
         String scope = context.constructedScope();
         ClassSource built = build(mapping, classFqn, set, context.withConstructedScope(null), value);
-        return scope == null ? built : scoped(built, scope, context);
+        ClassSource read = scope == null ? built : scoped(built, scope, context);
+        read.pipeline().eachNode(n -> {
+            if (n instanceof com.legend.compiler.spec.typed.TypedTableReference table) {
+                classRows.add(new StoreResolver.ClassRows(classFqn, mapping.qualifiedName(), table));
+            }
+        });
+        return read;
     }
 
     /** The set of {@code setId}, or the class's root where it is null and where no mapping writes such a set; null
@@ -1257,7 +1275,7 @@ public final class ClassSources {
         // across instances — no corpus shape does; a cycle dies by stack,
         // loudly, not silently.
         if (anchoredInFlow(pipeline)) {
-            var nested = new StoreResolver(ctx, specs, outside, served)
+            var nested = new StoreResolver(ctx, specs, outside, served, classRows)
                     .resolve(java.util.List.of(pipeline), null, mappingFqn);
             pipeline = nested.get(0);
         }

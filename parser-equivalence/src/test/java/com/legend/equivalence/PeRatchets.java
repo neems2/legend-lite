@@ -220,6 +220,11 @@ public final class PeRatchets {
                     + " day): the class, the mapping and the runtime a test reads its history by, over a database that"
                     + " includes the ingest of HistoryLoads's template, its connection a %s the test fills; lite's own"
                     + " declared grammar (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)",
+            "own_corpus.rejected:src/test/java/com/legend/exec/HistoryLoads.java 1 -> 2 (2026-12-24, a class read over an"
+                    + " append-only dataset on a history target, refused by name: the finding of PR #561's review;"
+                    + " register: class-over-an-appended-table): the classes, the mapping and the runtime that test"
+                    + " reads by, over a database that includes the template's ingest, as HistorySnapshots's; lite's own"
+                    + " declared grammar (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)",
             "own_corpus.rejected:src/test/java/com/legend/server/LoadCommandTest.java 0 -> 2, a new test file (2026-12-22,"
                     + " the load command, step 2 of docs/designs/2026-12-22-lakehouse-end-to-end.md, signed by the user"
                     + " that day): its model's two files, a ###Lakehouse ingest and the Deployments that land it, lite's"

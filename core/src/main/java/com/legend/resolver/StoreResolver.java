@@ -167,12 +167,20 @@ public final class StoreResolver {
     public StoreResolver(ModelContext ctx, SpecCompiler specs, StampedCode outside,
             java.util.function.@com.legend.base.Nullable Consumer<
                     com.legend.compiler.spec.typed.TypedAccessPointRead> served) {
+        this(ctx, specs, outside, served, new ArrayList<>());
+    }
+
+    /** {@code classRows}: the record a resolution nested in another adds to, the other's. */
+    StoreResolver(ModelContext ctx, SpecCompiler specs, StampedCode outside,
+            java.util.function.@com.legend.base.Nullable Consumer<
+                    com.legend.compiler.spec.typed.TypedAccessPointRead> served, List<ClassRows> classRows) {
         this.ctx = Objects.requireNonNull(ctx, "ctx");
         this.callees = new Callees(this.ctx);
         this.specs = Objects.requireNonNull(specs, "specs");
         this.outside = Objects.requireNonNull(outside, "outside");
         this.served = served;
-        this.sources = new ClassSources(ctx, specs, outside, served);
+        this.classRows = classRows;
+        this.sources = new ClassSources(ctx, specs, outside, served, classRows);
         this.constructed = new ConstructedInstances(ctx, sources);
         sources.setConstructedRows(constructed::rowsFor, constructed::parametersFor);
         this.synthetics = new SyntheticHeads(ctx);
@@ -197,7 +205,21 @@ public final class StoreResolver {
 
     /** A resolver for a resolution nested in this one: made as this one was, its per-chain state its own. */
     private StoreResolver nested() {
-        return new StoreResolver(ctx, specs, outside, served);
+        return new StoreResolver(ctx, specs, outside, served, classRows);
+    }
+
+    /** A table {@code mappingFqn} reads as rows of {@code classFqn}: one its set's own relation reads. */
+    public record ClassRows(String classFqn, String mappingFqn,
+            com.legend.compiler.spec.typed.TypedTableReference table) {
+    }
+
+    private final List<ClassRows> classRows;
+
+    /** THE TABLES THIS RESOLUTION READ AS A CLASS'S ROWS, each with the class, in the order read: what the place a
+     *  statement runs on is asked about, since a class's rows are told apart by their table's key
+     *  ({@code planner.CrossStoreGuard}). */
+    public List<ClassRows> classRows() {
+        return List.copyOf(classRows);
     }
 
     public List<TypedSpec> resolve(List<TypedSpec> body) { return resolve(body, null); }

@@ -1125,8 +1125,11 @@ final class ArchitectureTest {
             "lowering.ObjectSites#<init>()", "com.legend.Compiler",
             "lowering.ObjectSites#idOf(java.lang.Object)", "com.legend.Compiler",
             "lowering.PlatformRegistrations#current()", "com.legend.Compiler",
+            // 2026-12-24 (a class read over an append-only dataset on a history target, refused by name: the finding of
+            // PR #561's review): the same entry with one more parameter, the tables its resolution read as a class's
+            // rows
             "planner.CrossStoreGuard#check(java.util.List, com.legend.compiler.element.ModelContext, "
-                    + "java.lang.String)", "com.legend.Compiler",
+                    + "java.lang.String, java.util.List)", "com.legend.Compiler",
             // the same road's data product access points, each served on the runtime or refused by name (2026-12-22, step
             // 1 of docs/designs/2026-12-22-lakehouse-end-to-end.md)
             "planner.DataProducts#served(com.legend.compiler.element.ModelContext, "

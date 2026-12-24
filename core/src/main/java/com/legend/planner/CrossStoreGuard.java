@@ -6,6 +6,7 @@ package com.legend.planner;
 import com.legend.compiler.element.ModelContext;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedTableReference;
+import com.legend.resolver.StoreResolver;
 
 import java.util.List;
 import java.util.TreeMap;
@@ -28,9 +29,11 @@ public final class CrossStoreGuard {
 
     /** {@code body}, checked against where it runs, as that place keeps the tables it reads: a table's key is a fact
      *  of the table as its target keeps it, and an appended dataset's holds only where its table is made with it
-     *  ({@link DeploymentPlanner#keepsAnAppendedKey}). Elsewhere a read of one carries no key. */
+     *  ({@link DeploymentPlanner#keepsAnAppendedKey}). Elsewhere a read of one carries no key. {@code classRows}: the
+     *  tables its resolution read as a class's rows ({@code StoreResolver.classRows}); one of an appended dataset is
+     *  refused by name on a history target, where a key is held as often as it came. */
     public static List<TypedSpec> check(List<TypedSpec> body, ModelContext ctx,
-            @com.legend.base.Nullable String runtimeFqn) {
+            @com.legend.base.Nullable String runtimeFqn, List<StoreResolver.ClassRows> classRows) {
         // a statement executes only after Compiler.executesOn decided its session, which refuses
         // no runtime and an undefined one first (C3b: these were silent passes; measured unreached
         // 2026-10-03 across both corpora, the core tests, PCT and Channel B)
@@ -41,6 +44,9 @@ public final class CrossStoreGuard {
         if (ctx.findDeployment(runtimeFqn).isPresent()) {
             onDeployment(body, ctx, runtimeFqn);
             var on = ctx.findDeployment(runtimeFqn).orElseThrow().deployment();
+            if (on.live() == null) {
+                toldApartByTheirKey(body, ctx, runtimeFqn, classRows);
+            }
             return on.live() != null && DeploymentPlanner.keepsAnAppendedKey(ctx, on.live().connection()) ? body
                     : appendedWithoutKeys(body, ctx);
         }
@@ -115,8 +121,34 @@ public final class CrossStoreGuard {
                     + "' — multi-connection execution is not modeled"
                     + " (one session connection per query)");
         }
+        if (distinct.stream().anyMatch(c -> DeploymentPlanner.historyTarget(ctx, c))) {
+            toldApartByTheirKey(body, ctx, runtimeFqn, classRows);
+        }
         return distinct.stream().allMatch(c -> DeploymentPlanner.keepsAnAppendedKey(ctx, c)) ? body
                 : appendedWithoutKeys(body, ctx);
+    }
+
+    /** Refuses, by name, a class whose rows {@code body} reads from an appended dataset's table on {@code place}, a
+     *  history target: a class's rows are told apart by the model's key, and that table holds a key as often as a
+     *  batch brought it. */
+    private static void toldApartByTheirKey(List<TypedSpec> body, ModelContext ctx, String place,
+            List<StoreResolver.ClassRows> classRows) {
+        if (classRows.isEmpty()) {
+            return;
+        }
+        var read = tables(body);
+        for (StoreResolver.ClassRows rows : classRows) {
+            TypedTableReference table = rows.table();
+            if (appended(ctx, table) && read.stream().anyMatch(t -> t.connectedStore().equals(table.connectedStore())
+                    && t.table().equals(table.table()))) {
+                String dataset = String.valueOf(DataProducts.datasetOf(ctx, table.connectedStore(), table.table()));
+                throw new com.legend.error.NotImplementedException("the class " + rows.classFqn() + " is read through"
+                        + " the mapping " + rows.mappingFqn() + " from the dataset " + dataset + ", which is"
+                        + " append-only: its table on " + DeploymentPlanner.place(ctx, place) + " keeps every arrival,"
+                        + " so the model's key does not identify a row. The dataset's own rows are read there by #I{"
+                        + dataset + "}#");
+            }
+        }
     }
 
     /** {@code body} with each read of an appended dataset's table carrying no key: a batch may bring a key again, and

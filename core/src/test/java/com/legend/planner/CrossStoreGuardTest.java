@@ -63,7 +63,7 @@ class CrossStoreGuardTest {
     }
 
     private static void check(String runtime, TypedSpec... body) {
-        CrossStoreGuard.check(List.of(body), CTX, runtime);
+        CrossStoreGuard.check(List.of(body), CTX, runtime, List.of());
     }
 
     @Test

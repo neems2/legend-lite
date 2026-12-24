@@ -702,6 +702,42 @@ class DeploymentPlannerTest {
         assertTrue(planOn(ctx, counted, "t::OnLake").contains("COUNT(*) OVER (PARTITION BY t0.ID) AS n"));
     }
 
+    /** A class's rows are told apart by the model's key, and a history target keeps of an appended dataset a table that
+     *  holds a key as often as a batch brought it: a class read over one is refused by name on a runtime of that
+     *  target's connection (on its deployment: {@code HistoryLoads.aClassIsNotReadOverAnAppendedTable}). A tab, which
+     *  makes the table with its key, answers it, and so does a Deephaven server; a class over a milestoned dataset,
+     *  whose table holds a version a row, is read on all of them, and so are the appended dataset's own rows. */
+    @Test
+    void aClassIsReadOverAnAppendedDatasetWhereItsTableKeepsItsKey() {
+        String onServer = RUNTIMES.substring(RUNTIMES.indexOf("Runtime t::OnServer\n"),
+                RUNTIMES.indexOf("Runtime t::OnTab"));
+        com.legend.compiler.element.ModelContext ctx = Compiler.compileModel(STORES + DEPLOYMENT + QUERIED + onServer
+                + """
+                ###Pure
+                Class t::Trade { id: String[1]; }
+                ###Mapping
+                Mapping t::OverFeed
+                (
+                  t::Trade: Relational { ~mainTable [t::DB] TRADES id: [t::DB] TRADES.ID }
+                  t::Quote: Relational { ~mainTable [t::DB] QUOTES sym: [t::DB] QUOTES.SYM }
+                )
+                """);
+        String trades = "|t::Trade.all()->project(~[id: t|$t.id])->from(t::OverFeed, %s)";
+        String quotes = "|t::Quote.all()->project(~[sym: q|$q.sym])->from(t::OverFeed, %s)";
+        assertEquals("the class t::Trade is read through the mapping t::OverFeed from the dataset t::Feed.TRADES, which"
+                + " is append-only: its table on runtime 't::OnLake' keeps every arrival, so the model's key does not"
+                + " identify a row. The dataset's own rows are read there by #I{t::Feed.TRADES}#", assertThrows(
+                        com.legend.error.NotImplementedException.class, () -> planOn(ctx, trades.formatted("t::OnLake"),
+                                "t::OnLake")).getMessage());
+        assertTrue(planOn(ctx, quotes.formatted("t::OnLake"), "t::OnLake").contains("QUOTES"));
+        assertTrue(planOn(ctx, "|#I{t::Feed.TRADES}#", "t::OnLake").contains("TRADES"));
+        for (String[] on : new String[][] {{"t::InTabDeployment", "t::OnTab"}, {"t::OnTab", "t::OnTab"},
+                {"t::TapeOnServer", "t::OnServer"}, {"t::OnServer", "t::OnServer"}}) {
+            assertTrue(planOn(ctx, trades.formatted(on[1]), on[0]).contains("TRADES"), on[0]);
+            assertTrue(planOn(ctx, quotes.formatted(on[1]), on[0]).contains("QUOTES"), on[0]);
+        }
+    }
+
     /** A mapping whose store is substituted by the deployment's reads the datasets the deployment loads. */
     @Test
     void aSubstitutedStoresTablesAreTheDeploymentsDatasets() {
