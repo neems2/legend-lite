@@ -112,6 +112,16 @@ final class SpikeDirect {
             why = "not rows mapped to one construction";
             return null;
         }
+        return guarded(fn, () -> build(p, c));
+    }
+
+    /** The set's function built from its record, no Pure read; null where the record holds a shape this does not
+     *  build, and the set is then typed from its written Pure. */
+    CompiledFunction fromRecord(TypedFunction fn, com.legend.model.SetBody set, Object origin) {
+        return guarded(fn, () -> build(set, origin, c));
+    }
+
+    private CompiledFunction guarded(TypedFunction fn, java.util.function.Supplier<TypedSpec> build) {
         if (c.trustOne == null) {
             c.trustOne = fn(c.ctx, Pure.Lite.TRUST_ONE, 1);
             c.equal = fn(c.ctx, EQUAL, 2);
@@ -127,7 +137,7 @@ final class SpikeDirect {
         List<com.legend.compiler.spec.typed.TypedRefusal> met = new ArrayList<>();
         try {
             c.scope = Env.empty().withSetFunction(met);
-            TypedSpec body = c.t.inFunctionScope(fn, () -> build(p, c));
+            TypedSpec body = c.t.inFunctionScope(fn, build);
             if (!met.isEmpty()) {
                 why = "a refused property";
                 return null;
@@ -139,6 +149,53 @@ final class SpikeDirect {
             why = e.getClass().getSimpleName() + ": " + m.substring(0, Math.min(70, m.length())).replaceAll("'[^']*'", "'..'");
             return null;
         }
+    }
+
+    static TypedSpec build(com.legend.model.SetBody set, Object origin, C c) {
+        Env scope = c.scope;
+        TypedSpec source = rows(set.rows(), scope, c);
+        Type.RelationType rows = Type.relationSchema(source.info().type());
+        if (rows == null) {
+            throw new IllegalStateException("rows of no relation");
+        }
+        ExprType rowType = new ExprType(rows, ONE);
+        TypedVariable row = new TypedVariable("row", rowType);
+        Env env = scope.with("row", rowType);
+        Map<String, TypedSpec> properties = new LinkedHashMap<>();
+        for (com.legend.model.SetBody.Line line : set.lines()) {
+            TypedSpec value;
+            Property prop;
+            if (line instanceof com.legend.model.SetBody.Read read) {
+                ValueSpecification converted = set.source().converted(read.column());
+                prop = declared(set, line, c);
+                if (converted != null) {
+                    value = expr(converted, env, c);
+                } else {
+                    Type.Column col = c.column(rows, read.column().column());
+                    if (col == null) {
+                        throw new IllegalStateException("a read of no column");
+                    }
+                    value = new TypedPropertyAccess(row, read.column().column(), new ExprType(col.type(), col.multiplicity()));
+                    if (prop.multiplicity().equals(ONE)) {
+                        value = new TypedNativeCall(c.trustOne, List.of(value), new ExprType(value.info().type(), ONE), null);
+                    }
+                }
+            } else {
+                com.legend.model.SetBody.Written written = (com.legend.model.SetBody.Written) line;
+                if (written.local()) {
+                    properties.put(line.property(), c.t.synthRecordField(written.value(), env));
+                    continue;
+                }
+                value = expr(written.value(), env, c);
+                prop = declared(set, line, c);
+            }
+            c.t.fits("property", new ExprType(prop.type(), prop.multiplicity()), value.info());
+            properties.put(line.property(), value);
+        }
+        ExprType one = new ExprType(new Type.ClassType(set.classFqn()), ONE);
+        TypedNewInstance made = new TypedNewInstance(set.classFqn(), properties, one, Evaluation.of(origin));
+        TypedLambda mapper = new TypedLambda(List.of("row"), List.of(made), lambdaInfo(List.of(rows), one));
+        return new TypedMap(source, mapper, new ExprType(one.type(), Multiplicity.Bounded.ZERO_MANY));
     }
 
     String why = "";
@@ -192,6 +249,11 @@ final class SpikeDirect {
         return new TypedMap(source, mapper, new ExprType(one.type(), Multiplicity.Bounded.ZERO_MANY));
     }
 
+    static Property declared(com.legend.model.SetBody set, com.legend.model.SetBody.Line line, C c) {
+        return c.ctx.findProperty(set.classFqn(), line.property()).orElseThrow(
+                () -> new IllegalStateException("no declared property (a generated or AllVersions one)"));
+    }
+
     static ExprType lambdaInfo(List<Type> params, ExprType result) {
         List<Type.Param> ps = new ArrayList<>();
         for (Type p : params) ps.add(new Type.Param(p, ONE));
@@ -216,15 +278,7 @@ final class SpikeDirect {
             }
             if (f.equals("filter") && n == 2 && af.parameters().get(1) instanceof LambdaFunction lam
                     && lam.parameters().size() == 1 && lam.body().size() == 1) {
-                TypedSpec src = rows(af.parameters().get(0), scope, c);
-                Type.RelationType row = Type.relationSchema(src.info().type());
-                if (row == null) throw new IllegalStateException("a filter over no relation");
-                String name = lam.parameters().get(0).name();
-                TypedSpec cond = expr(lam.body().get(0), scope.with(name, new ExprType(row, ONE)), c);
-                if (!cond.info().equals(BOOL)) throw new IllegalStateException("a filter's condition of type " + cond.info());
-                TypedLambda pred = new TypedLambda(List.of(name), List.of(cond), lambdaInfo(List.of(row), BOOL));
-                return new TypedFilter(src, pred, new ExprType(new Type.GenericType(PlatformTypes.RELATION, List.of(row), List.of()), ONE),
-                        TypedFilter.Stamp.NONE);
+                return filter(rows(af.parameters().get(0), scope, c), lam, scope, c);
             }
             if (f.equals(Pure.Lite.LEGACY_NAVIGATE)) {
                 if (n == 3 && af.parameters().get(1) instanceof ColSpec cs && cs.function1() != null
@@ -247,6 +301,20 @@ final class SpikeDirect {
     }
 
     /** The class extent a navigate's slot is of, typed once a class. */
+    static TypedSpec filter(TypedSpec src, LambdaFunction lam, Env scope, C c) {
+        if (lam.parameters().size() != 1 || lam.body().size() != 1) {
+            throw new IllegalStateException("a filter of no one-row condition");
+        }
+        Type.RelationType row = Type.relationSchema(src.info().type());
+        if (row == null) throw new IllegalStateException("a filter over no relation");
+        String name = lam.parameters().get(0).name();
+        TypedSpec cond = expr(lam.body().get(0), scope.with(name, new ExprType(row, ONE)), c);
+        if (!cond.info().equals(BOOL)) throw new IllegalStateException("a filter's condition of type " + cond.info());
+        TypedLambda pred = new TypedLambda(List.of(name), List.of(cond), lambdaInfo(List.of(row), BOOL));
+        return new TypedFilter(src, pred, new ExprType(new Type.GenericType(PlatformTypes.RELATION, List.of(row), List.of()), ONE),
+                TypedFilter.Stamp.NONE);
+    }
+
     static TypedSpec extent(ColSpec cs, C c) {
         ValueSpecification body = cs.function1().body().get(0);
         if (cs.function1().body().size() == 1 && body instanceof AppliedFunction all && all.parameters().size() == 1
@@ -265,16 +333,24 @@ final class SpikeDirect {
     }
 
     static TypedSpec navigate(AppliedFunction af, ColSpec cs, LambdaFunction condLam, Env env, C c) {
-        int arity = af.parameters().size();
-        TypedFunction sig = arity == 4 ? c.nav4 : c.nav5;
+        return navigate(rows(af.parameters().get(0), env, c), cs, af.parameters().get(2), condLam,
+                af.parameters().size() == 5 ? ((CString) af.parameters().get(4)).value() : null, env, c);
+    }
+
+    static TypedSpec navigate(TypedSpec source, ColSpec cs, ValueSpecification targetRows, LambdaFunction condLam,
+            @com.legend.base.Nullable String setId, Env env, C c) {
+        if (cs.function1() == null || !cs.function1().parameters().isEmpty() || condLam.parameters().size() != 2
+                || condLam.body().size() != 1) {
+            throw new IllegalStateException("a navigate of no slot and two-row condition");
+        }
+        TypedFunction sig = setId == null ? c.nav4 : c.nav5;
         Bindings b = new Bindings();
-        TypedSpec source = rows(af.parameters().get(0), env, c);
         c.t.kernel().unify(sig.parameters().get(0).type(), source.info().type(), b);
         c.t.kernel().unifyMult(sig.parameters().get(0).multiplicity(), source.info().multiplicity(), source.info().type(), b);
         TypedSpec ext = extent(cs, c);
         Type target = ext.info().type();
         if (!(target instanceof Type.ClassType)) throw new IllegalStateException("a slot of no class");
-        TypedSpec tgtRows = rows(af.parameters().get(2), env, c);
+        TypedSpec tgtRows = rows(targetRows, env, c);
         c.t.kernel().unify(sig.parameters().get(2).type(), tgtRows.info().type(), b);
         c.t.kernel().unifyMult(sig.parameters().get(2).multiplicity(), tgtRows.info().multiplicity(), tgtRows.info().type(), b);
         b.bindType(schemaVar(sig), new Type.RelationType(List.of(new Type.Column(cs.name(), target, ONE))));
@@ -286,7 +362,7 @@ final class SpikeDirect {
         TypedLambda pred = new TypedLambda(List.of(s, t), List.of(cond), lambdaInfo(List.of(sRow, tRow), BOOL));
         ExprType out = c.t.kernel().resolveOutput(sig.returnType(), sig.returnMultiplicity(), b);
         TypedSpec extent = ext instanceof TypedGetAll all
-                ? all.ofSet(arity == 5 ? ((CString) af.parameters().get(4)).value() : SetId.defaultFor(all.classFqn())) : ext;
+                ? all.ofSet(setId != null ? setId : SetId.defaultFor(all.classFqn())) : ext;
         return new TypedNavigate(source, Optional.of(cs.name()), extent, pred, Optional.empty(), cs.alias(),
                 TypedNavigate.Form.PRE_MAP, out);
     }

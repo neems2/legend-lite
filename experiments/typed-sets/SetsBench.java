@@ -18,5 +18,6 @@ public final class SetsBench {
         System.out.println("failures " + failures + "; first " + ms[0] + " ms, warm median " + warm[warm.length / 2]
                 + " ms, fastest " + warm[0] + " ms");
         SpecCompiler.SHADOW_STATS.forEach((k, v) -> System.out.println(v + "\t" + k));
+        com.legend.model.SetBody.REFUSED.forEach((k, v) -> System.out.println(v / reps + "\twritten: " + k));
     }
 }

@@ -1037,9 +1037,10 @@ public final class MappingNormalizer {
         // cannot distinguish same-named duplicates (audit 11: textual PM
         // order silently decided the outcome), so no map-driven pre-rewrite
         // happens here.
+        Recording rec = RECORDS && cm instanceof ClassMapping.Relational ? new Recording() : null;
         ValueSpecification body = switch (cm) {
             case ClassMapping.Pure pcm       -> synthM2M(md, pcm, model);
-            case ClassMapping.Relational rcm -> synthRelational(md, rcm, model, ledger);
+            case ClassMapping.Relational rcm -> synthRelational(md, rcm, model, ledger, rec);
             case ClassMapping.Union u        -> UnionSynthesis.synthUnion(md, u, model, ledger);
             case ClassMapping.Inheritance ih -> UnionSynthesis.synthInheritance(md, ih, model, ledger);
             case ClassMapping.RelationFunction rf -> synthRelationFunction(md, rf, model);
@@ -1049,10 +1050,68 @@ public final class MappingNormalizer {
                 List.of(), List.of(), List.of(),
                 new TypeExpression.NameRef(cm.className()),
                 Multiplicity.Concrete.ZERO_MANY,
-                List.of(body),
+                rec != null && rec.set != null
+                        ? rec.body(md, (ClassMapping.Relational) cm, model, ledger) : List.of(body),
                 List.of(), List.of())
                 .withSynthesizedFrom(provenance(cm, new FunctionDefinition.Synthesized(
                         SynthHat.CLASS, md.qualifiedName(), cm.className())));
+    }
+
+    static final boolean RECORDS = !"false".equals(System.getProperty("legend.spike.records"));
+
+    /** Spike: a relational set's lines taken as records while its rows are written, where a set is held as its
+     *  record ({@link com.legend.model.SetBody}). */
+    static final class Recording {
+        final List<com.legend.model.SetBody.Line> lines = new ArrayList<>();
+        final Set<String> names = new java.util.HashSet<>();
+        boolean twice;
+        @com.legend.base.Nullable String set;
+        @com.legend.base.Nullable ValueSpecification rows;
+        @com.legend.base.Nullable Variable row;
+
+        void add(com.legend.model.SetBody.Line line) {
+            twice |= !names.add(line.property());
+            lines.add(line);
+        }
+
+        List<ValueSpecification> body(ResolvedMapping md, ClassMapping.Relational written, ModelBuilder model,
+                MappingLedger ledger) {
+            String cls = java.util.Objects.requireNonNull(set);
+            ValueSpecification source = java.util.Objects.requireNonNull(rows);
+            Variable rowBind = java.util.Objects.requireNonNull(row);
+            return new com.legend.model.SetBody(cls, source, lines,
+                    new com.legend.model.SetBody.Source() {
+                        @Override
+                        public List<ValueSpecification> written() {
+                            ClassDefinition cd = MissProbe.knownMiss(model.knowledge().hierarchyClass(cls));
+                            Map<String, KeyExpression> fields = new LinkedHashMap<>();
+                            for (com.legend.model.SetBody.Line line : lines) {
+                                if (line instanceof com.legend.model.SetBody.Read read) {
+                                    ValueSpecification as = DeclaredCoercions.coerceColumnToDeclared(
+                                            new AppliedProperty(rowBind, read.column().column()), read.column(), cls,
+                                            model, ledger);
+                                    fields.put(line.property(), declaredValue(cd, line.property(),
+                                            new KeyExpression(as, false, false), model));
+                                } else {
+                                    com.legend.model.SetBody.Written w = (com.legend.model.SetBody.Written) line;
+                                    fields.put(line.property(), new KeyExpression(w.value(), false, w.local()));
+                                }
+                            }
+                            return List.of(Calls.platform("map", List.of(source,
+                                    new LambdaFunction(List.of(rowBind), List.of(buildNewInstance(cls, fields))))));
+                        }
+
+                        @Override
+                        public @com.legend.base.Nullable ValueSpecification converted(PropertyMapping.Column column) {
+                            ValueSpecification read = new AppliedProperty(rowBind, column.column());
+                            ValueSpecification as = DeclaredCoercions.coerceColumnToDeclared(read, column, cls,
+                                    model, ledger);
+                            return as == read ? null : declaredValue(
+                                    MissProbe.knownMiss(model.knowledge().hierarchyClass(cls)), column.propertyName(),
+                                    new KeyExpression(as, false, false), model).value();
+                        }
+                    });
+        }
     }
 
     /**
@@ -1572,6 +1631,14 @@ public final class MappingNormalizer {
                                                      ClassMapping.Relational rcm,
                                                      ModelBuilder model,
                                                      MappingLedger ledger) {
+        return synthRelational(md, rcm, model, ledger, null);
+    }
+
+    static ValueSpecification synthRelational(ResolvedMapping md,
+                                                     ClassMapping.Relational rcm,
+                                                     ModelBuilder model,
+                                                     MappingLedger ledger,
+                                                     @com.legend.base.Nullable Recording rec) {
         // JSON-source: synthesized by ModelBuilder cross-baking from a
         // RuntimeDefinition's JsonModelConnection. mainTable is null;
         // sourceUrl carries the inline VARIANT subquery source.
@@ -1605,9 +1672,9 @@ public final class MappingNormalizer {
         DatabaseDefinition.ViewDefinition view = model.findView(
                 vMain.database(), vMain.table()).orElseGet(MissProbe::miss);
         if (view != null) {
-            return synthViewBackedMapping(md, rcm, view, model, ledger);
+            return synthViewBackedMapping(md, rcm, view, model, ledger, rec);
         }
-        return synthTableBackedMapping(md, rcm, model, ledger, null);
+        return synthTableBackedMapping(md, rcm, model, ledger, null, rec);
     }
 
     /**
@@ -1992,7 +2059,8 @@ public final class MappingNormalizer {
                                                             ClassMapping.Relational rcm,
                                                             DatabaseDefinition.ViewDefinition view,
                                                             ModelBuilder model,
-                                                            MappingLedger ledger) {
+                                                            MappingLedger ledger,
+                                                            @com.legend.base.Nullable Recording rec) {
         String mainDb = java.util.Objects.requireNonNull(rcm.mainTable(),
                 "view-backed set without ~mainTable").database();
         // a view reached as a relation is an IDENTITY-CARRYING FRAME — a
@@ -2008,7 +2076,7 @@ public final class MappingNormalizer {
         String viewName = rcm.mainTable().table();
         ValueSpecification viewSource = md.views().body(view);
         ClassMapping.Relational overView = ViewRelation.throughFrame(rcm, view, viewName, md);
-        return synthTableBackedMapping(md, overView, model, ledger, viewSource);
+        return synthTableBackedMapping(md, overView, model, ledger, viewSource, rec);
     }
 
 
@@ -2027,7 +2095,18 @@ public final class MappingNormalizer {
                                                               ClassMapping.Relational rcm,
                                                               ModelBuilder model,
                                                               MappingLedger ledger,
-                                                              @com.legend.base.Nullable ValueSpecification sourceOverride) {
+                                                              @com.legend.base.Nullable ValueSpecification sourceOverride,
+                                                              @com.legend.base.Nullable Recording rec) {
+        if (rec != null) {
+            RelationalParts recorded = synthTableBackedParts(md, rcm, model, ledger, sourceOverride, rec);
+            if (!rec.twice) {
+                rec.set = rcm.className();
+                rec.rows = recorded.pipeline();
+                rec.row = recorded.rowBind();
+                return recorded.pipeline();
+            }
+            com.legend.model.SetBody.refused("a property mapped twice");
+        }
         RelationalParts parts = synthTableBackedParts(md, rcm, model, ledger, sourceOverride);
         return Calls.platform("map", List.of(parts.pipeline(),
                 new LambdaFunction(List.of(parts.rowBind()),
@@ -2045,6 +2124,14 @@ public final class MappingNormalizer {
                                                              ClassMapping.Relational written,
                                                              ModelBuilder model, MappingLedger ledger,
                                                               @com.legend.base.Nullable ValueSpecification sourceOverride) {
+        return synthTableBackedParts(md, written, model, ledger, sourceOverride, null);
+    }
+
+    static RelationalParts synthTableBackedParts(ResolvedMapping md,
+                                                             ClassMapping.Relational written,
+                                                             ModelBuilder model, MappingLedger ledger,
+                                                              @com.legend.base.Nullable ValueSpecification sourceOverride,
+                                                              @com.legend.base.Nullable Recording rec) {
         ClassMapping.Relational rcm = UnionSynthesis.readLines(md, written, model);
         // A mapping ~filter with an EXPLICIT (INNER) join type row-explodes:
         // the engine swaps the main table for a subselect that joins the
@@ -2065,7 +2152,7 @@ public final class MappingNormalizer {
                     rcm.mainTable(), null, rcm.distinct(), rcm.groupBy(),
                     rcm.primaryKey(), rcm.propertyMappings(), null,
                     rcm.propertyTargetSets(), rcm.aggregation());
-            return synthTableBackedParts(md, noFilter, model, ledger, innerSrc);
+            return synthTableBackedParts(md, noFilter, model, ledger, innerSrc, rec);
         }
 
         var mMain = java.util.Objects.requireNonNull(rcm.mainTable(),
@@ -2233,8 +2320,20 @@ public final class MappingNormalizer {
                 // property, which lite's edition refused at compile, a gap of lite's failing a compile)
                 continue;
             }
+            if (rec != null && rcm.groupBy().isEmpty() && pm instanceof PropertyMapping.Column col
+                    && RelOpTranslator.columnRead(col.table(), col.column(), tableScope, mainTable, p.view())
+                            instanceof AppliedProperty read && read.receiver() == rowBind) {
+                rec.add(new com.legend.model.SetBody.Read(col.propertyName(), col));
+                continue;
+            }
             CtorField cf = translatePmToField(pm, rowBind, tableScope, mainTable, p,
                     rcm.className(), md, model, !rcm.groupBy().isEmpty());
+            if (rec != null) {
+                rec.add(new com.legend.model.SetBody.Written(cf.name(), declaredValue(
+                        MissProbe.knownMiss(model.knowledge().hierarchyClass(rcm.className())), cf.name(),
+                        new KeyExpression(cf.value(), false, cf.isLocal()), model).value(), cf.isLocal()));
+                continue;
+            }
             again = putField(fields, again, rcm.propertyMappings(), pm, cf, rcm.className(), model);
         }
         return new RelationalParts(p.expr, rowBind, fields, again);
@@ -3225,7 +3324,15 @@ public final class MappingNormalizer {
                                                             ModelBuilder model) {
         ClassDefinition cd = MissProbe.knownMiss(model.knowledge().hierarchyClass(classFqn));
         Map<String, KeyExpression> wrapped = new LinkedHashMap<>();
-        fields.forEach((name, key) -> {
+        fields.forEach((name, key) -> wrapped.put(name, declaredValue(cd, name, key, model)));
+        return buildNewInstance(classFqn, wrapped, again);
+    }
+
+    /** A field's value as the construction holds it: converted and trusted to be one where the property's
+     *  declaration asks. */
+    static KeyExpression declaredValue(@com.legend.base.Nullable ClassDefinition cd, String name, KeyExpression key,
+            ModelBuilder model) {
+        {
             ClassDefinition.PropertyDefinition prop =
                     cd == null ? null : model.knowledge().propertyDef(cd, name);
             boolean toOneDeclared = prop != null
@@ -3260,12 +3367,11 @@ public final class MappingNormalizer {
                         || af.function().equals(Pure.Lite.LEGACY_NAVIGATE)
                         || af.function().equals(Pure.Lite.OTHERWISE)
                         || AppliedFunction.isNew(af));
-            wrapped.put(name, toOneDeclared && !exempt
+            return toOneDeclared && !exempt
                     ? new KeyExpression(Calls.exact(com.legend.builtin.Pure.Lite.TRUST_ONE, List.of(v)),
                             key.isAdd(), key.isLocal())
-                    : new KeyExpression(v, key.isAdd(), key.isLocal()));
-        });
-        return buildNewInstance(classFqn, wrapped, again);
+                    : new KeyExpression(v, key.isAdd(), key.isLocal());
+        }
     }
 
     /** {@code case(cond,'true','false')} bound to a Boolean property
