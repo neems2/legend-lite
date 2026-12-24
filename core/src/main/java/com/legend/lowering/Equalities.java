@@ -395,10 +395,8 @@ final class Equalities {
      *  emission left with track L's L2, 2026-10-29: a mixed value is tagged). */
     static List<SqlExpr> wired(TypedNativeCall n, List<SqlExpr> sides) {
         return VariantShapes.alignLiteralToJson(n.args(), List.of(
-                CastPolicy.besideATime(n.args().get(0),
-                        CastPolicy.comparisonWireOperand(n.args().get(0), sides.get(0), n.args().get(1)), sides.get(1)),
-                CastPolicy.besideATime(n.args().get(1),
-                        CastPolicy.comparisonWireOperand(n.args().get(1), sides.get(1), n.args().get(0)), sides.get(0))));
+                CastPolicy.comparisonWireOperand(n.args().get(0), sides.get(0), n.args().get(1), sides.get(1)),
+                CastPolicy.comparisonWireOperand(n.args().get(1), sides.get(1), n.args().get(0), sides.get(0))));
     }
 
     /** One value against a value the SQL carries as a list: the value as the list of it, so the two are compared as

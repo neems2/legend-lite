@@ -255,7 +255,14 @@ final class CastPolicy {
      * case-string IN string-list, bare ID = 4); a literal matching the
      * cast TARGET keeps the cast ($i.active == true passes cast). */
     static SqlExpr comparisonWireOperand(TypedSpec typed,
-            SqlExpr lowered, TypedSpec other) {
+            SqlExpr lowered, TypedSpec other, SqlExpr otherLowered) {
+        // a declared time held as its column's text (legend-engine's typeAsDeclared) is read as the time it is beside a
+        // time, or a list of times; two held as text compare as the texts, as legend-engine compares two such columns
+        if (typed.info().type() == Type.Primitive.STRICT_TIME && holds(lowered, SqlType.Scalar.VARCHAR)
+                && (holds(otherLowered, SqlType.Scalar.TIME)
+                        || holds(otherLowered, new SqlType.Array(SqlType.Scalar.TIME)))) {
+            return new SqlExpr.Cast(lowered, SqlType.Scalar.TIME, SqlExpr.Reason.CARRIER);
+        }
         TypedSpec t = typed;
         while (t instanceof TypedNativeCall nc && !nc.args().isEmpty()
                 && com.legend.builtin.Pure.isToOneCall(nc.callee().qualifiedName())) {
@@ -269,15 +276,6 @@ final class CastPolicy {
             return sc.value();
         }
         return lowered;
-    }
-
-    /** {@code side} of a comparison with {@code other}: a declared time held as its column's text (legend-engine's
-     *  typeAsDeclared) is read as the time it is beside a time, or a list of times; beside another held as text it is
-     *  compared as the text, as legend-engine compares two such columns. */
-    static SqlExpr besideATime(TypedSpec typed, SqlExpr side, SqlExpr other) {
-        return typed.info().type() == Type.Primitive.STRICT_TIME && holds(side, SqlType.Scalar.VARCHAR)
-                && (holds(other, SqlType.Scalar.TIME) || holds(other, new SqlType.Array(SqlType.Scalar.TIME)))
-                ? new SqlExpr.Cast(side, SqlType.Scalar.TIME, SqlExpr.Reason.CARRIER) : side;
     }
 
     private static boolean holds(SqlExpr e, SqlType type) {
