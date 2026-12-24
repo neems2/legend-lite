@@ -4,7 +4,7 @@ The rest of step 4 of `docs/designs/2026-12-23-model-to-model-as-source-queries.
 over `claude/parity-model-to-model` (`1a1473489e`). **A spike, not for merging.**
 
 **The result.** All four parts fit the source's query, and none needed a second mechanism. What is left out is listed
-under each.
+under each. A fifth question, JSON held in a table's column, is answered yes: the same navigation reads it.
 
 | Part | The rule | legend-engine's tests now right | Not right yet |
 |---|---|---|---|
@@ -12,8 +12,9 @@ under each.
 | 2. Explosion | a set over the elements of the list the lines read; the rest is read of the element's owner | 14 of 29 | 15 |
 | 3. Several lines | the lines' values put together, line by line | 5 of 7 | 2 |
 | 4. Subtypes | a read of `@type` | 12: 8 of the 12 at the root, 4 of an object inside a record | listed below |
+| 5. JSON in a column | the column's value is a record, the row's primary key its place | 10 more of 156, 1 lost: 32 to 41 | 115 |
 
-35 tests that legend-engine answers are right that were not. 40 more it refuses (a table over JSON) are answered, with
+In parts 1 to 4, 35 tests that legend-engine answers are right that were not. 40 more it refuses (a table over JSON) are answered, with
 nothing to judge them. None that was right is lost: the stress tests against main's rows, the Pure tests and the 425
 probes against the branch this sits on.
 
@@ -90,9 +91,42 @@ class, as Pure reads it, where legend-engine fails.
   expected answers lite's test runner cannot parse.
 - Over tables the resolver's own forms still answer these. I did not touch or try them.
 
+## 5. JSON held in a table's column
+
+**Yes, one mechanism serves both.** `body: Binding b : [db]T.DOC` becomes a step to a frame whose records are the column's
+values. Below that nothing is new: the frames of its objects and lists are the ones a JSON document has.
+
+| Asked of a column (DuckDB, `json-column.txt`) | |
+|---|---|
+| an object, one inside it, and a missing one | right |
+| a list, a list of plain values, a list two steps down | right, in order |
+| `exists` on a list, `isEmpty` of the object, `size` | right |
+| a filter on a leaf, a leaf two steps down, a group | right |
+| a model-to-model mapping over it | right but for the defect below, which a document and tables have too |
+| `exists` on a list two steps down | refused, by the resolver's own code for hops |
+
+It gives `SD_Flatten` and `SD_FlattenLegs`, which the work on Bindings left out, and takes away its refusals of `isEmpty`
+and of a fetch. No stress test is lost. About 90 lines; `BoundDocument`'s embedded instance could then go.
+
+**What stands in the way of the rest of upstream's 156:**
+
+- **A key.** The frame finds its row by the table's primary key, one column of it. A relation function has none (35
+  tests fail there), nor do some tables. Reading the column of the row at hand would need no key.
+- **A column reached through a join.** The frame takes the set's own table only (the 1 test lost).
+- **`extractFromSemiStructured` and `explodeSemiStructured`** are the store's language, not a Binding. I did not try them.
+  An explode is a row an element too, so its list could be this frame, joined on.
+- `match` and `typeName()` on a value of a column (13): part 4's rule covers a record's object and was not switched on
+  here. The other 65 or so I have not sorted; 13 of them have test data lite's runner cannot parse.
+
+## A defect the base branch has
+
+A child two steps away whose line joins a list comes back once a value, with no error. Over tables, `hops: $src.body.legs`
+with `ats: $src.stops.at->joinStrings('+')` gives `h1` twice (`a`, then `b`) and not `a+b` once, and one empty object where
+there is none. One step away it is right. `1a1473489e` answers the same.
+
 ## What it adds
 
-`SourceQueries` grows by about 700 lines, `JsonSourceFrame` by 100, and the rest is under 200. One new kind of value
+For parts 1 to 4 `SourceQueries` grows by about 700 lines, `JsonSourceFrame` by 100, and the rest is under 200. One new kind of value
 (`Several`), one place in the lowering that joins lists under one key, and hidden columns of a JSON frame: its keys, its
 class, and a row for each value of a plain list. The merge and the owner are both `SourceLink`s, which associations use.
 

@@ -125,3 +125,37 @@ P	Z/LnUnion	[[{"name":"F","kids":[{"n":"x","m":null},{"n":"y","m":null},{"n":"x2
 P	Z/LnOneBoth	!! NotImplementedException: property 'one' of 't::Root' is not supported: its transform in 'm::Ln3' reads a cast outside a transform
 P	Z/LnOneNone	!! NotImplementedException: property 'one' of 't::Root' is not supported: its transform in 'm::Ln3' reads a cast outside a transform
 P	Z/LnVals	[[{"name":"F","vals":["x","y"]}]]
+P	C/leaf	[[1, R1, d1], [2, R2, null], [3, null, null]]
+P	C/object	[[{"id":1,"body":{"ref":"R1","dates":{"trade":"d1"}}}], [{"id":2,"body":{"ref":"R2","dates":null}}], [{"id":3,"body":null}]]
+P	C/list	[[{"id":1,"body":{"ref":"R1","legs":[{"hop":"h1"},{"hop":"h2"}]}}], [{"id":2,"body":{"ref":"R2","legs":[]}}], [{"id":3,"body":null}]]
+P	C/plain_list	[[{"id":1,"body":{"tags":["p","q"]}}], [{"id":2,"body":{"tags":[]}}], [{"id":3,"body":null}]]
+P	C/list2	[[{"id":1,"body":{"legs":[{"hop":"h1","stops":[{"at":"a","n":1},{"at":"b","n":null}]},{"hop":"h2","stops":[{"at":"c","n":null}]}]}}], [{"id":2,"body":{"legs":[]}}], [{"id":3,"body":null}]]
+P	C/project_list	[[1, h2], [2, null], [1, h1], [3, null]]
+P	C/project_list2	[[1, h1, b], [2, null, null], [1, h1, a], [1, h2, c], [3, null, null]]
+P	C/exists	[[{"id":1}]]
+P	C/exists2	!! NotImplementedException: milestone column 'u_doc_body_legs_stops' is not on the substitution row
+P	C/empty	[[{"id":3}]]
+P	C/filter_leaf	[[{"id":1}]]
+P	C/filter_child	[[{"id":1,"body":{"ref":"R1"}}]]
+P	C/size	[[1, 2], [2, 0], [3, 0]]
+P	C/groupby	[[R1, 1], [R2, 1], [null, 1]]
+P	C/m2m	[[{"id":1,"ref":"R1","n":2,"hops":[{"hop":"h1","ats":"a"},{"hop":"h1","ats":"b"},{"hop":"h2","ats":"c"}]}], [{"id":2,"ref":"R2","n":0,"hops":[{"hop":null,"ats":null}]}], [{"id":3,"ref":null,"n":0,"hops":[]}]]
+P	C/m2m_values	[[{"id":1,"ats":["a","b","c"]}], [{"id":2,"ats":[null]}], [{"id":3,"ats":[]}]]
+P	C/m2m_project	[[1, h2], [1, h1]]
+P	J/leaf	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 's::Doc' (of 1 candidates); class-query dispatch needs exactly one
+P	J/object	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 's::Doc' (of 1 candidates); class-query dispatch needs exactly one
+P	J/list	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 's::Doc' (of 1 candidates); class-query dispatch needs exactly one
+P	J/plain_list	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 's::Doc' (of 1 candidates); class-query dispatch needs exactly one
+P	J/list2	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 's::Doc' (of 1 candidates); class-query dispatch needs exactly one
+P	J/project_list	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 's::Doc' (of 1 candidates); class-query dispatch needs exactly one
+P	J/project_list2	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 's::Doc' (of 1 candidates); class-query dispatch needs exactly one
+P	J/exists	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 's::Doc' (of 1 candidates); class-query dispatch needs exactly one
+P	J/exists2	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 's::Doc' (of 1 candidates); class-query dispatch needs exactly one
+P	J/empty	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 's::Doc' (of 1 candidates); class-query dispatch needs exactly one
+P	J/filter_leaf	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 's::Doc' (of 1 candidates); class-query dispatch needs exactly one
+P	J/filter_child	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 's::Doc' (of 1 candidates); class-query dispatch needs exactly one
+P	J/size	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 's::Doc' (of 1 candidates); class-query dispatch needs exactly one
+P	J/groupby	!! MappingResolutionException: runtime 't::RT' has 0 mappings binding class 's::Doc' (of 1 candidates); class-query dispatch needs exactly one
+P	J/m2m	[[{"id":1,"ref":"R1","n":2,"hops":[{"hop":"h1","ats":"a"},{"hop":"h1","ats":"b"},{"hop":"h2","ats":"c"}]}], [{"id":2,"ref":"R2","n":0,"hops":[{"hop":null,"ats":null}]}], [{"id":3,"ref":null,"n":0,"hops":[]}]]
+P	J/m2m_values	[[{"id":1,"ats":["a","b","c"]}], [{"id":2,"ats":[null]}], [{"id":3,"ats":[]}]]
+P	J/m2m_project	[[1, h2], [1, h1]]
