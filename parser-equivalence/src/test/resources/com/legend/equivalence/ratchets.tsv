@@ -857,7 +857,7 @@ own_corpus.rejected:src/test/java/com/legend/integration/JsonMappingIntegrationT
 
 own_corpus.rejected:src/test/java/com/legend/integration/JsonPayloadFormsTest.java	1
 
-own_corpus.rejected:src/test/java/com/legend/integration/LegendLiteGapTest.java	3
+own_corpus.rejected:src/test/java/com/legend/integration/LegendLiteGapTest.java	1
 
 own_corpus.rejected:src/test/java/com/legend/integration/LetSharingTest.java	1
 

@@ -5427,6 +5427,33 @@ class MappingNormalizerTest {
     }
 
     @Test
+    @DisplayName("m2mLocalProperty_withAMarker_isRefusedAsAnOrdinaryLineIs")
+    void m2mLocalProperty_withAMarker_isRefusedAsAnOrdinaryLineIs() {
+        ParsedModel parsed = com.legend.testing.Own.model("Class model::T { name: String[1]; } "
+                + "Class model::S { x: String[1]; } "
+                + "\n###Mapping\nMapping my::M ( "
+                + "  *model::T: Pure { ~src model::S +name: String[1]: $src.x } )");
+        assertTrue(poisonReasons(withFirstLine(parsed, true, null)).contains("explosion"));
+        assertTrue(poisonReasons(withFirstLine(parsed, false, "Codes")).contains("Codes"));
+    }
+
+    /** {@code parsed} with the first line of its Pure set marked as exploding, or as read through an enumeration
+     *  mapping. */
+    private static ParsedModel withFirstLine(ParsedModel parsed, boolean explode,
+            @com.legend.base.Nullable String enumMappingId) {
+        LegacyMappingDefinition mapping = firstMapping(parsed);
+        var set = (com.legend.model.ClassMapping.Pure) mapping.classMappings().get(0);
+        var line = set.propertyBindings().get(0);
+        var marked = new com.legend.model.ClassMapping.Pure(set.className(), set.setId(), set.extendsSetId(), set.root(),
+                set.sourceClass(), set.filter(), List.of(new com.legend.model.ClassMapping.Pure.PropertyBinding(
+                        line.propertyName(), line.expression(), line.sourceSetId(), line.targetSetId(), explode,
+                        line.local(), enumMappingId, line.localType())));
+        List<PackageableElement> elements = new java.util.ArrayList<>(parsed.elements());
+        elements.set(elements.indexOf(mapping), mapping.withClassMappings(List.of(marked)));
+        return new ParsedModel(elements, parsed.imports());
+    }
+
+    @Test
     @DisplayName("m2mExplosion_poisonsAccurately_evenWhenMultiplicityWouldPass")
     void m2mExplosion_poisonsAccurately_evenWhenMultiplicityWouldPass() {
         // 'name*' over a [1]-shaped expression: before audit 21a the marker

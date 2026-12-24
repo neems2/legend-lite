@@ -171,23 +171,6 @@ class LegendLiteGapTest {
                 ###Mapping
                 Mapping demo::M ( demo::Tgt: Pure { ~src demo::Src k: $src.k, +localTag: String[0..1]: $src.v } )
                 """, "demo::M", "demo::Tgt");
-        refusedWhenUsed("a local that explodes", "M2M explosion", """
-                Class demo::Src { k: String[1]; }
-                Class demo::Tgt { k: String[1]; localTag: String[*]; }
-                ###Mapping
-                Mapping demo::M ( demo::Tgt: Pure { ~src demo::Src k: $src.k, +localTag*: String[*]: ['p', 'q'] } )
-                """, "demo::M", "demo::Tgt");
-        refusedWhenUsed("a local read through an enumeration mapping", "M2M enum transformer", """
-                Enum demo::Side { BUY, SELL }
-                Class demo::Src { k: String[1]; code: String[0..1]; }
-                Class demo::Tgt { k: String[1]; side: demo::Side[0..1]; }
-                ###Mapping
-                Mapping demo::M
-                (
-                  demo::Side: EnumerationMapping Codes { BUY: ['B'], SELL: ['S'] }
-                  demo::Tgt: Pure { ~src demo::Src k: $src.k, +side: EnumerationMapping Codes: demo::Side[0..1]: $src.code }
-                )
-                """, "demo::M", "demo::Tgt");
     }
 
     @Test
