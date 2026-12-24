@@ -31,6 +31,15 @@ public interface MappingExpansion {
      *  mapping, is not written yet). */
     List<String> mappedClasses();
 
+    /** Every class the expanded mapping binds a set of: its own sets' and those it takes from its includes. */
+    java.util.Set<String> boundClasses();
+
+    /** The mappings it includes, as written, in order. */
+    List<MappingInclude> includes();
+
+    /** The associations its association mappings map, in declaration order. */
+    List<String> mappedAssociations();
+
     /** The stores its includes substitute, each original and replacement in declaration order, which phase F checks
      *  are stores while the expansion waits. */
     List<String> substitutedStores();

@@ -86,6 +86,23 @@ class ExpansionOnDemandTest {
     }
 
     @Test
+    @DisplayName("a query through a mapping that includes others expands the mappings that map what it reads")
+    void aQueryThroughIncludesExpandsOnlyTheMappingsThatMapWhatItReads() {
+        PureModelContext ctx = (PureModelContext) Compiler.compileModel(MODEL.replace("###Connection",
+                "Mapping w::Both ( include w::PersonMapping include w::FirmMapping )\n###Connection")
+                .replace("Runtime w::FirmRT", "Runtime w::BothRT { mappings: [w::Both];"
+                        + " connections: [ w::DB: [ c1: w::Conn ] ]; }\nRuntime w::FirmRT"));
+        String viaIncludes = Compiler.query(ctx, "|w::Person.all()->project(~[name: p|$p.name])").plan("w::BothRT")
+                .sql();
+        assertEquals(List.of("w::Both", "w::PersonMapping"), List.copyOf(ctx.expandedMappings()),
+                "a class's lookup expanded a mapping of the closure that does not map it");
+        assertEquals(Compiler.query(compiled(), "|w::Person.all()->project(~[name: p|$p.name])").plan("w::PersonRT")
+                .sql(), viaIncludes);
+        Compiler.query(ctx, "|w::Firm.all()->project(~[legalName: f|$f.legalName])").plan("w::BothRT");
+        assertEquals(List.of("w::Both", "w::PersonMapping", "w::FirmMapping"), List.copyOf(ctx.expandedMappings()));
+    }
+
+    @Test
     @DisplayName("what the record is asked for a compile check expands nothing; lite's own check expands every mapping")
     void theCompileCheckExpandsAMappingInLitesEditionAlone() {
         // the normalizer on demand (the design's amendment of 2026-12-18, the compile check by edition): the

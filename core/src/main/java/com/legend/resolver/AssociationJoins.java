@@ -652,6 +652,18 @@ final class AssociationJoins {
         java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>();
         Set<String> seen = new LinkedHashSet<>();
         queue.add(mappingFqn);
+        var rootMapping = ctx.findMapping(queue.peek());
+        if (rootMapping.isPresent()) {
+            List<String> mapsIt = com.legend.compiler.element.MappingIncludes.mappingsOfAssociation(ctx,
+                    rootMapping.get(), assocFqn);
+            if (mapsIt.isEmpty()) {
+                return java.util.Optional.empty();
+            }
+            if (mapsIt.size() == 1) {
+                return java.util.Optional.ofNullable(
+                        ctx.findMapping(mapsIt.get(0)).orElseThrow().associationBinding(assocFqn));
+            }
+        }
         while (!queue.isEmpty()) {
             String fqn = queue.poll();
             if (!seen.add(fqn)) {

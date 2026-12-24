@@ -1246,6 +1246,11 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
                 || idGet(mappings, symbols.resolveId(fqn)) != null;
     }
 
+    /** The expansion {@code fqn} waits for, or null: its record's includes and mapped classes, read without expanding. */
+    public com.legend.model.@com.legend.base.Nullable MappingExpansion waitingExpansion(String fqn) {
+        return waiting.get(fqn);
+    }
+
     /** The mappings expanded in this index so far, in the order they were. */
     public Set<String> expandedMappings() {
         return Collections.unmodifiableSet(expandedMappings);
@@ -1279,6 +1284,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
         boolean written = false;
         try {
             e = x.expand();
+            requireRecorded(x, e.mapping());
             written = true;
             expandedMappings.add(mappingFqn);
         } catch (com.legend.error.NotImplementedException | com.legend.error.LegendCompileException failure) {
@@ -1299,6 +1305,29 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
         for (FunctionDefinition fn : e.functions()) {
             elementOrder.add(intern(fn.qualifiedName()));
             appendFunction(fn);
+        }
+    }
+
+    /** The record named everything its expansion binds: a lookup by class or by association reads the record to
+     *  choose the mappings it expands, so a binding the record does not name would never be found. */
+    private static void requireRecorded(com.legend.model.MappingExpansion record, MappingDefinition expanded) {
+        Set<String> classes = record.boundClasses();
+        for (MappingDefinition.ClassBinding cb : expanded.classBindings()) {
+            if (!classes.contains(cb.classFqn())) {
+                throw new IllegalStateException("normalizer bug: the record of mapping '" + expanded.qualifiedName()
+                        + "' does not name class '" + cb.classFqn() + "', which its expansion binds");
+            }
+        }
+        List<String> associations = record.mappedAssociations();
+        for (MappingDefinition.AssociationBinding ab : expanded.associationBindings()) {
+            if (!associations.contains(ab.associationFqn())) {
+                throw new IllegalStateException("normalizer bug: the record of mapping '" + expanded.qualifiedName()
+                        + "' does not name association '" + ab.associationFqn() + "', which its expansion binds");
+            }
+        }
+        if (!record.includes().equals(expanded.includes())) {
+            throw new IllegalStateException("normalizer bug: the record of mapping '" + expanded.qualifiedName()
+                    + "' and its expansion include different mappings");
         }
     }
 

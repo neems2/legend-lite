@@ -107,6 +107,12 @@ public interface ModelContext extends StoreLookups {
      */
     Optional<com.legend.model.MappingDefinition> findMapping(String fqn);
 
+    /** The expansion the mapping {@code fqn} still waits for, or null: what its record says of it, read without
+     *  expanding it. */
+    default com.legend.model.@com.legend.base.Nullable MappingExpansion waitingMapping(String fqn) {
+        return null;
+    }
+
     /** Whether {@code fqn} names a mapping, expanding nothing: the check that a name is a mapping (a query's
      *  {@code from}, a runtime's), which needs no binding table (the normalizer on demand: {@link #findMapping}
      *  expands a mapping waiting for its expansion). */
