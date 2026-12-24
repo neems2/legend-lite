@@ -3457,8 +3457,7 @@ public final class StoreResolver {
 
     /** What {@code chain}'s objects are read from, where they are its own class's; null where it navigates. */
     private @com.legend.base.Nullable ClassSource rowsRead(TypedSpec chain, Context context) {
-        if (!(rootOf(chain) instanceof TypedGetAll g) || !(Type.asClassType(chain.info().type()) instanceof Type.ClassType c)
-                || !c.fqn().equals(g.classFqn())) {
+        if (!(rootOf(chain) instanceof TypedGetAll g) || !chain.info().type().equals(g.info().type())) {
             return null;
         }
         ClassSource held = g.setId() == null ? null : correlatedSources.get(g.setId());
