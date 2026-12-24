@@ -126,10 +126,7 @@ final class ListEncodings {
         // source builds such slots: any other list is read as it is, and no statement that has no such source
         // grows (compacting every mapped list where it is built added a filter to statements that never read the
         // slots: the SQL size pins, the slice's first round).
-        if (CollectionLanes.buildsEmptySlots(m.source()) && !(mSrc instanceof SqlExpr.CompactList)
-                && !(mSrc instanceof SqlExpr.TaggedList)) {
-            mSrc = new SqlExpr.CompactList(mSrc);
-        }
+        mSrc = CollectionLanes.withoutEmptySlots(m.source(), mSrc);
         // requireBounded: a VAR stamp surviving to lowering stays LOUD
         // (the Lowerer.isMany contract this call replaced)
         boolean mToOne = !mult.requireBounded("lowering").isMany();
@@ -382,8 +379,9 @@ final class ListEncodings {
      * lists pass; the STAMP decides ({@code toOne} = the caller's
      * Stamps.toOne read). Moved from Scalars (file-length guard). */
     static SqlExpr concatSide(boolean toOne, SqlExpr e) {
+        boolean list = e.type() instanceof com.legend.sql.TypeFact.Typed held && held.type() instanceof SqlType.Array;
         if (e instanceof SqlExpr.NullLit
-                || !(toOne || e instanceof SqlExpr.Case)) {
+                || !(toOne || e instanceof SqlExpr.Case && !list)) {
             return e;
         }
         // (the empty side typed as the one-element side: Postgres spells no untyped empty list)
