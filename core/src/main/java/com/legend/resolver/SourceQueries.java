@@ -1950,6 +1950,32 @@ final class SourceQueries {
             this.env.put("\u0000transform", new Plain(new TypedVariable("", ExprType.one(Type.Primitive.BOOLEAN))));
         }
 
+        private void lines(TypedSpec n, List<TypedSpec> out) {
+            if (concatenates(n)) {
+                n.children().forEach(k -> lines(k, out));
+            } else {
+                out.add(n);
+            }
+        }
+
+        /** Of a property's several lines, those to a set the class's root is or puts together, where any is: the others
+         *  are no value of the property. */
+        private List<TypedSpec> toTheRoot(TypedSpec all, List<TypedSpec> lines) {
+            List<TypedSpec> kept = new ArrayList<>();
+            for (TypedSpec line : lines) {
+                if (Pipelines.unwrapToOne(line) instanceof TypedNewInstanceCast c && c.targetSetId() != null) {
+                    Set<String> root = sources.rootSets(java.util.Objects.requireNonNull(set).mappingFqn(),
+                            java.util.Objects.requireNonNull(Type.asClassType(all.info().type())) instanceof
+                                    Type.ClassType of ? of.fqn() : c.classFqn(), context);
+                    if (root != null && !root.contains(c.targetSetId())) {
+                        continue;
+                    }
+                }
+                kept.add(line);
+            }
+            return kept.isEmpty() ? lines : kept;
+        }
+
         Val of(TypedSpec e) {
             TypedSpec n = e instanceof TypedNativeCall c && Pipelines.unwrapToOne(c) instanceof TypedNewInstanceCast in
                     ? in : e;
@@ -1991,7 +2017,9 @@ final class SourceQueries {
                 return seen(p.n(), to);
             }
             if (concatenates(n)) {
-                return together(n.children().stream().map(this::of).toList());
+                List<TypedSpec> lines = new ArrayList<>();
+                lines(n, lines);
+                return together(toTheRoot(n, lines).stream().map(this::of).toList());
             }
             return eval(n, env);
         }

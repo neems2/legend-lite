@@ -1234,6 +1234,20 @@ public final class ClassSources {
                 .filter(Objects::nonNull).findFirst()).orElse(null);
     }
 
+    /** SPIKE: the ids of the sets {@code classFqn}'s root is, or puts together; null where it has no root. */
+    java.util.@com.legend.base.Nullable Set<String> rootSets(String mappingFqn, String classFqn,
+            StoreResolver.Context context) {
+        List<Member> members = unionIn(mappingFqn, classFqn, context);
+        if (members != null) {
+            return members.stream().map(Member::setId).collect(java.util.stream.Collectors.toSet());
+        }
+        MappingDefinition mapping = ctx.findMapping(mappingFqn).orElse(null);
+        MappingDefinition.ClassBinding root = mapping == null ? null
+                : findBinding(mapping, classFqn, new LinkedHashSet<>());
+        return root == null ? null : root instanceof MappingDefinition.ClassBinding.Operation op
+                ? java.util.Set.copyOf(op.memberSetIds()) : java.util.Set.of(setIdOf(root));
+    }
+
     /** SPIKE: a merge's condition, as compiled. */
     CompiledFunction mergeCondition(String fqn) {
         return compileConstraintFn(fqn);
