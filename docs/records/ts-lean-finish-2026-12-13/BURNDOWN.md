@@ -211,6 +211,31 @@ where a first run moved past the noise:
   Postgres. Left as a follow-up of its own (every reader at once, with its tests), not forced into this step;
 - the paragraph for Snowflake users is in the guide for quants, "Declaring your table's key".
 
+**C5 (2026-12-14): the documents' shapes, fixed where it was sound.** Each measured on Snowflake against main, every
+statement whose SQL changed, best of 5 (best of 9 where a first run moved):
+- **A line's second check, decided** (merged; `docs/designs/2026-12-13-ts-line-check-once.md`, amended a third time,
+  signed off by the user 2026-12-14). The library's ramp checks its line before it numbers the rows, under the row
+  number's window, and `KeyedCounts` reads a check so shielded as a fact of its rows: a later count of the same line is
+  1 and its check is dropped. The gallery's 25 went from 16.73 s to 15.70 s (lead_lag A −15%, B −20%, Sharpe −5% to
+  −11%), the documents' 6 from 4.82 s to 4.35 s (spec-02 −29%, guide-03 −15%, spec-15 −9%), nothing slower; every
+  answer the same, every #TS suite green. Removing the second check outright would have saved 3.6 s, and was not exact:
+  DuckDB moved the answer's not-null filter into the first check's filter and skipped it where that filter was FALSE, so
+  a line of several rows a date answered nothing where it is refused (`TsIslandTest`'s D8 caught it). What no database
+  moves a filter below is a window, so the first check must run under one.
+- **reversion B and C, left for a step of their own**: their ramp's check and row number are one select when
+  `KeyedCounts` runs, and only the last pass (`SelectLayers`) writes the check below the window; deciding their second
+  check there is about 1.5 s more (reversion B 2.94 s, reversion C 1.59 s).
+- **A calendar window in one frame** (not merged). spec-15's 1-year max, min and volatility join each line to itself,
+  because the library's functions over a calendar period call its window from a body generic in the date's type, which
+  Pure resolves to the join form; the one-frame form for a line of dates is there but never reached. Measured on a
+  probe that took the frame everywhere: spec-15 2.87 s to 2.33 s (−19%), but spec-01 0.82 s to 1.03 s (+25%, in two
+  runs), and the change itself is a second copy of 26 library functions, past the library's size budget. A finding.
+- **spec-15's lines lined up and spec-16's last date**: each a change to how the #TS translator compiles a shape (one
+  union and a forward fill where today each line is unioned, grouped and joined; the trailing windows on the one date
+  answered where today every date is computed). The user, 2026-12-14: "Follow-up after TS". Their hand versions:
+  spec-15 0.38 s against 2.73 s, spec-16 0.51 s (as of its date) against 2.89 s.
+- **spec-02's check in three copies**: its −29% above came from the second check; what is left is a finding.
+
 **A filter written after a window is written under it (found while testing C1, 2026-12-13), not this program's.**
 `->extend(over(~dept, ~ID->ascending()), ~n:{p,w,r|$p->lag($r).ID})->filter(x|$x.salary > 85.0)` over the island's
 EMP table puts the filter in the window's own WHERE, which runs before the window, so the window reads only the rows the

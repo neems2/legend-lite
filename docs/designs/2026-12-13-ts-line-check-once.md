@@ -166,3 +166,43 @@ The measurement found three things the first amendment did not foresee, each now
 The targets, as measured and accepted: nothing slower beyond the noise but spec-02, +0.07 s, whose check runs in the
 three copies of each line the answer's grid reads (a finding of the plan); lead_lag A and B at 1.86 s and 1.82 s, from
 3.7 s, the rest left to the plan's step C3 (declared keys).
+
+## Amended 2026-12-14 (third): the ramp's check under its window, and a later check of the same line decided
+
+**Signed off:** the user, 2026-12-14: "Sign off and land (Recommended)", answering "The spike for the line check (C5)
+is done. The safe version moves the ramp's duplicate-date check below its row-number window, and lets lite drop a later
+check of the same line. It passes every #TS suite, including the refusal test that caught the first attempt, and the
+gallery's answers are unchanged. It saves about 1.5 s on Snowflake: lead_lag −15–20%, spec-02 −29%, Sharpe −5–11%,
+nothing slower. It does not reach reversion B and C (about 1.5 s more): their check only moves below the window in the
+last SQL pass, after this rule runs. Sign off the amendment to C2's design and land this, with reversion B and C as a
+separate step?"
+
+The plan's step C5 (`docs/records/ts-lean-finish-2026-12-13/BURNDOWN.md`). A line checked in a step of its own and
+checked again above it pays for the second check: removing it saves 3.6 s on Snowflake (29 gallery statements 21.5 s to
+18.5 s, reversion B -30%). Removing it outright was not exact: a test caught it (TsIslandTest's D8 refusal). With the
+second check gone, DuckDB moved the answer's not-null filter into the first check's own filter, AND'ed, and skipped the
+check where the filter was FALSE: a line of several rows a date answered nothing where it is refused. The second
+check's window had been what made the first one run on every row: no database moves a filter below a window.
+
+The change, in two parts:
+- **The library checks before it numbers.** `line::helpers::ramped` and `line::lead_lag` wrote the check in one
+  condition with the ramp's row filter, `if(once(n), |rn > w, |false)`, so SQLite could not filter on the row number
+  first. They now filter the check, then number the rows and filter on the number: the check runs on every row, under
+  the row number's window. The check drops no row, so every row number, and every answer, is the same.
+- **`KeyedCounts` reads such a check as a fact of the rows.** A select whose filter keeps a row only where its line's
+  count over (key, date) is 1 (`CASE WHEN COUNT(*) OVER (PARTITION BY key, date) > 1 THEN <raise> ...`, or a CASE TRUE
+  only where such a check is) is unique on (key, date), but only where the select reading it computes a window no
+  filter above can be moved below (a row number, a lag, a count of a value: anything but a count of rows, which the
+  pass may fold). A later count of the same line over those rows is then 1, and its check is decided and dropped. A
+  filter of the window's partition passes it, and in the same way passes every check above: the rows it drops reach no
+  check, with or without the second one. Never a check proving itself; a running count proves nothing.
+
+Measured on its spike, against main 1e63cd95f2, every statement whose SQL changed, best of 5 (best of 9 where a first
+run moved): the gallery's 25 went from 16.73 s to 15.70 s (lead_lag A -15%, B -20%, the Sharpe statements -5% to -11%,
+volatility A and C -12%), the documents' 6 from 4.82 s to 4.35 s (spec-02 -29%, guide-03 -15%, spec-15 -9%), the
+island's Sharpe 4.29 s to 4.27 s; nothing slower. The answers are the same (the 216 statements the gallery's comparison
+reads on DuckDB), and every #TS suite passes, the D8 refusals among them on DuckDB, H2 and SQLite.
+
+What it does not reach: reversion B and C. Their ramp's check and row number are still one step when the pass runs; the
+last pass (`SelectLayers`) writes the check below the window only after. Deciding their second check there is a
+separate step, measured on its own.
