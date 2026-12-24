@@ -220,6 +220,8 @@ own_corpus.matched:src/test/java/com/legend/edge/PureMeaningPostgresTest.java	3
 
 own_corpus.matched:src/test/java/com/legend/edge/PureOnlyTextsEditionTest.java	9
 
+own_corpus.matched:src/test/java/com/legend/edge/StrictTimeTextEditionsTest.java	5
+
 own_corpus.matched:src/test/java/com/legend/equalitymeasure/EqualityMeasure.java	2
 
 own_corpus.matched:src/test/java/com/legend/error/RefusalFeatureTest.java	16
