@@ -26,6 +26,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -186,6 +187,15 @@ final class PostgresAdbcTest {
         @Override
         public AdbcRoute route() {
             return route;
+        }
+
+        /** libpq's own names for the bounds its JDBC driver is opened with: the whole open's, and the keepalive that
+         *  finds a dead network under a read. */
+        @Override
+        public Map<String, String> options(String url) {
+            return Map.of("uri", url + (url.contains("?") ? "&" : "?") + "connect_timeout=" + OPENS_WITHIN.toSeconds()
+                    + "&keepalives_idle=" + ASKED_AFTER.toSeconds() + "&keepalives_interval=" + ASKED_EVERY.toSeconds()
+                    + "&keepalives_count=" + UNANSWERED);
         }
 
         @Override
@@ -716,5 +726,43 @@ final class PostgresAdbcTest {
 
     private static String one(Sessions.Session s, String sql) {
         return on(s).texts(sql).get(0).get(0);
+    }
+
+    /** On a server that accepts and never answers, its open ends within the connector's bound. */
+    @Test
+    void itsOpenEndsOnAServerThatNeverAnswers() throws Exception {
+        try (com.legend.testing.SilentNetwork network = new com.legend.testing.SilentNetwork(
+                EmbeddedPostgres.shared().port())) {
+            network.silence();
+            String silent = uri.replace(":" + EmbeddedPostgres.shared().port() + "/", ":" + network.port() + "/");
+            assertTrue(!silent.equals(uri), "the server is reached through the network");
+            long asked = System.nanoTime();
+            assertThrows(RuntimeException.class, () -> ADBC.connect(silent).close());
+            java.time.Duration took = java.time.Duration.ofNanos(System.nanoTime() - asked);
+            assertTrue(took.compareTo(DatabaseConnector.OPENS_WITHIN.multipliedBy(2)) < 0, "ended after " + took);
+        }
+    }
+
+    /** A connection lost under its query is the environment's failure, told as one. */
+    @Test
+    void aConnectionLostUnderItsQueryIsToldAsOne() throws Exception {
+        try (com.legend.testing.SilentNetwork network = new com.legend.testing.SilentNetwork(
+                EmbeddedPostgres.shared().port())) {
+            String through = uri.replace(":" + EmbeddedPostgres.shared().port() + "/", ":" + network.port() + "/");
+            try (Sessions.Session s = ADBC.connect(through).session()) {
+                Thread cut = Thread.ofPlatform().start(() -> {
+                    try {
+                        Thread.sleep(500);
+                        network.close();
+                    } catch (InterruptedException | java.io.IOException e) {
+                        throw new IllegalStateException(e);
+                    }
+                });
+                com.legend.error.DataError lost = assertThrows(com.legend.error.DataError.class,
+                        () -> one(s, "SELECT pg_sleep(30)"));
+                cut.join();
+                assertEquals(com.legend.error.ErrorKind.CONNECTION_ERROR, lost.kind(), lost.getMessage());
+            }
+        }
     }
 }

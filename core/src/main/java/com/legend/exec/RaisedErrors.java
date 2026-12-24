@@ -220,7 +220,7 @@ public final class RaisedErrors {
     /** {@code e} told by {@code message}, the database's own words for it ({@link AdbcRoute#message}). */
     static com.legend.error.DataError dataError(com.legend.adbc.AdbcException e, String message,
             List<ExecutionPlan.Site> sites) {
-        return dataError(message, e.sqlState(), lost(e.sqlState()), e, sites);
+        return dataError(message, e.sqlState(), lost(e.sqlState()) || e.unreached(), e, sites);
     }
 
     private static com.legend.error.DataError dataError(String message, @com.legend.base.Nullable String sqlState,

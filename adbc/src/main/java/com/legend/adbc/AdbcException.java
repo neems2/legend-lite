@@ -42,6 +42,12 @@ public final class AdbcException extends Exception {
         return cancelled;
     }
 
+    /** Whether the driver could not reach its database: ADBC's status for a failed input or output, with no SQLSTATE, as
+     *  only the database gives one. */
+    public boolean unreached() {
+        return status == Adbc.STATUS_IO && sqlState == null;
+    }
+
     /** Whether the driver has no such thing as it was asked for: a function or an option it does not offer. */
     public boolean notOffered() {
         return status == Adbc.STATUS_NOT_IMPLEMENTED || status == Adbc.STATUS_NOT_FOUND;

@@ -36,6 +36,7 @@ final class Adbc {
 
     static final int STATUS_NOT_IMPLEMENTED = 2;
     static final int STATUS_NOT_FOUND = 3;
+    static final int STATUS_IO = 10;
     static final int STATUS_CANCELLED = 11;
 
     /** {@code AdbcDatabase}, {@code AdbcConnection}, {@code AdbcStatement}: the driver's data and the driver. */
