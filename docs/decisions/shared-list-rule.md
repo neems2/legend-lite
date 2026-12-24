@@ -1,7 +1,7 @@
 # The shared-list rule: no new shared lists, no new typed totals (2026-12-24)
 
-**Signed off:** the user, 2026-12-24, of "add no new shared lists or totals" as put to them with the measurements below:
-"We should definitely add agents.MD to not add new shared lists for sure".
+**Signed off:** the user, 2026-12-24, of a rule to "add no new shared lists or totals" as put to them: "We should
+definitely add agents.MD to not add new shared lists for sure".
 
 - **A shared list** is one file that unrelated changes each add to: an allowlist, a ledger, recorded results with a line
   a test, a log, a list of tests. Two changes that add a line in the same place clash, however different they are.
