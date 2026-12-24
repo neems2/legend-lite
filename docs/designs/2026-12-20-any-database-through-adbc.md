@@ -15,10 +15,10 @@ Adding a database to the serving path means one driver integration a database. O
 | PostgreSQL, MariaDB and the other server databases | JDBC, a row at a time, filled into the same batch |
 | Snowflake, Databricks | a dialect and a connector that refuses to open ("connections to database type 'Snowflake' are not implemented"); only test harnesses reach them, by JDBC |
 | SingleStore | an enumeration value (`MemSQL`): no dialect, no connector |
-| The pool | keeps `java.sql.Connection`, so a database read another way cannot be pooled |
+| The pool | kept `java.sql.Connection`, so a database read another way could not be pooled; since 2026-12-23 exec's pool keeps things of any kind (below) |
 | `DatabaseConnector` | facts of a database and facts of its JDBC driver in one interface |
 
-What stands above it is right and is kept: one batch (`result.Batch`), the writers on it, the keeper, the one wait, the
+What stands above it is right and is kept: one batch (`result.Batch`), the writers on it, exec's pool, the one wait, the
 run's control.
 
 ## What is proposed
@@ -32,7 +32,7 @@ exec.AdbcStatements    the one place a session through ADBC is sent a statement
 exec.ArrowDecode       an Arrow chunk into result.Batch, whole columns at a time, for every database
 exec.AdbcSessions      sessions over a connection: owned, borrowed, pooled
 exec.AdbcDatabases     a driver loaded once, a database open once in the process and closed with its last connection
-exec.Link              a server's connection as the pool keeps one: JDBC's or ADBC's
+exec.AdbcSessions.Link a connection as exec's pool keeps one, a kind of its own (CONNECTIONS), the same for every database
 exec.AdbcConnector     what a new database's connector says
 exec.AdbcRoute         what one database's answers hold that Arrow does not say
 ```
@@ -122,9 +122,9 @@ one shared database, its transaction rolled back as it is given back, and a dead
   mend: it can fail where it has no rows and a count of some.
 - **A pool's connections were not closed as its process ended**, whatever reads them. A server on a socket sees it go;
   Snowflake's session is a token over HTTP, so each stayed on the server, with its temporary tables, until the server found
-  it idle. Now the keeper registers one shutdown hook at its first pool: every idle connection is closed, and one given back
-  after it is closed, not kept. A lent one is never closed under its request (an ADBC connection released under the stream
-  it reads is not safe); a SIGKILL runs no hook (`KeeperTest.atTheEndEveryIdleConnectionIsClosed_aLentOneNever`).
+  it idle. Now exec's pool registers one shutdown hook at its first connection: every idle connection is closed, and one given
+  back after it is closed, not kept. A lent one is never closed under its request (an ADBC connection released under the stream
+  it reads is not safe); a SIGKILL runs no hook (`CommonsConnectionPoolTest.atTheEndEveryIdleConnectionIsClosed_aLentOneAsItComesBack`).
 - **It sends a key's passphrase to the server.** Given an encrypted private key and its passphrase, it uses the passphrase
   and then also sends it among the login's session parameters (it has no case for that option, and an option it does not
   know is a session parameter; read in its source, not seen on the wire). The test decrypts the key itself and gives the
@@ -139,6 +139,39 @@ one shared database, its transaction rolled back as it is given back, and a dead
   for every database, a value past them its exact carrier.
 - **Its driver is a Go library of 51 MB** and stays loaded for the life of the process. Its runtime leaves the JVM's
   signals to the JVM: null dereferences, full stacks and collections were tried with it loaded.
+
+## With exec's pool (2026-12-23)
+
+`main` has Commons Pool in exec since that day (`2026-12-20-commons-pool.md`, #412, and #475 for its (n)), in the keeper's
+place. It holds things of any kind and knows no JDBC, so it takes work away from this design: `exec.Link` and this branch's
+changes to the keeper are gone, and a server database's JDBC road is `main`'s, unchanged. ADBC is one kind of thing kept
+(`AdbcSessions.CONNECTIONS`), the same for every database, and its rules are the pool's. What they ask of a database read
+through ADBC, by the letters of that page, each PROPOSED:
+
+| The pool's rule | What it asks here | Where it stands |
+|---|---|---|
+| A connection is lent, set up once, asked if it is alive, let go when old | nothing of a new database but the route's question | done, for all |
+| (g) requests share a file, and one that reads changes nothing | a connection whose every transaction is `READ ONLY`. ADBC names an option for it (`adbc.connection.readonly`); DuckDB's library lists it nowhere, nor do the other three drivers. So the binding begins and ends such a connection's transactions by SQL's own statements, as `//duckdb` does, and leaves the driver's auto-commit alone, which would begin one that writes | done: `AdbcDatabase.connect(true)`. The statements are SQL's and name no database, but no plan holds them: the charter's A3, the owner's to rule |
+| (g) a session goes on when the pool lets go of its file | the process's one engine on the file held by each session, not by the pool alone: DuckDB's driver would open a second one | done: `AdbcDatabases.Hold.again` |
+| (l) a write refused for a clash is run again | to know a clash. DuckDB's driver gives a clash no status or SQLSTATE of its own, so it is read from the message, by the list `//duckdb` reads | done: `AdbcRoute.clashed`, no by default |
+| (m) every wait has a bound | ADBC has no call that bounds a read on an open connection, where JDBC has `setNetworkTimeout`. Each connector gives its driver's own, as options it opens with | PostgreSQL's below; Snowflake's (`login_timeout`, `request_timeout`, `client_timeout` under `adbc.snowflake.sql.client_option`) and Databricks' to be set and tried on an account |
+| (n) a dead network is found by a keepalive | the same: the driver's own options | the same |
+| Nothing | the pool's connections closed as the process ends, which it does not do. A cloud's session outlives its process | done, for both roads (below) |
+
+**PostgreSQL's bounds.** Its driver is libpq, which takes them in the URL (`connect_timeout`, `keepalives_idle`,
+`keepalives_interval`, `keepalives_count`), and its test's connector gives it `main`'s. Its open ends by that
+bound on a server that never answers (`PostgresAdbcTest.itsOpenEndsOnAServerThatNeverAnswers`). A connection lost under its query is told as the environment's failure: libpq gives it no
+SQLSTATE, and the driver gives it ADBC's status for input and output, which is now read (`AdbcException.unreached`).
+
+**What nothing bounds yet:** a read on a network that lost its server and closes nothing. JDBC's fails 10 seconds past the
+run's deadline (`setNetworkTimeout`). This driver's was still waiting after 40 seconds, its run stopped, since a cancel
+crosses the same network. Where packets are dropped the keepalive ends it, about 40 seconds after the last byte; where
+something still answers TCP (a proxy, a server that hangs), nothing does, and the request keeps its place in the pool. The
+cancel is a native call on a virtual thread, which holds that thread's carrier for as long as it waits. Both are to be
+settled before PostgreSQL's connector is switched: the bound is the driver's to offer, the thread is lite's to change.
+
+**Still JDBC's alone**, and part of what each cloud waits for: the sign-in a request brings (`DatabaseConnector.signsIn`, JDBC
+properties), and Snowflake's loads, which send a file by its JDBC driver's own call (`SnowflakeCells`).
 
 ## Snowflake on the product path: what is left
 
