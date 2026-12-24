@@ -12,7 +12,12 @@ says (`processTypeName`, `pureToSQLQuery.pure`), and only of a semi-structured v
 **What is refused, by name.** `typeName` of an object no document holds, and of a value that is no object. In a
 model-to-model line it is refused as the object read whole.
 
-**Of the 12:** 6 pass, over both kinds of mapping. The other 6 ask it of an element of a list, and wait for the lateral
-slot (#486).
+**Of the 12:** 6 pass, over both kinds of mapping. The other 6 are refused for their next cause: four navigate several
+steps into a document, and two read a property of an embedded object that the mapping does not hold.
+
+**Where legend-engine and Pure differ, not ruled yet** (`docs/register/type-name-of-a-document-object.md`). Pure's
+`typeName` is the name of the object's class. legend-engine reads the document's `@type` as text, so it answers null
+where the document writes none, and the document's own text where that is a path (`nd::Card`, not `Card`). Lite answers
+as legend-engine does until the owner rules.
 
 **Tests.** `BindingMappingIntegrationTest`.

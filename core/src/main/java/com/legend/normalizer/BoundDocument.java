@@ -91,8 +91,8 @@ final class BoundDocument {
         if (!keys.isEmpty()) {
             // legend-engine reads this key whatever the Binding's schema says
             keys.put(ClassMapping.TYPE_NAME_KEY, new KeyExpression(Calls.platform("to", List.of(
-                    Calls.platform("get", List.of(document, new CString("@type"))),
-                    new TypeAnnotation.Named(new TypeExpression.NameRef("String")))), false, true));
+                    Calls.platform("get", List.of(document, new CString("@type"))), Calls.type("String"))), false,
+                    true));
         }
         within.remove(classFqn);
         return keys;

@@ -558,6 +558,7 @@ ID__ANY_1	meta::pure::functions::meta::id	meta::pure::functions::meta::id(meta::
 INSTANCE_OF__ANY_1__TYPE_1	meta::pure::functions::meta::instanceOf	meta::pure::functions::meta::instanceOf(meta::pure::metamodel::type::Any[1],meta::pure::metamodel::type::Type[1])
 STEREOTYPE__PROFILE_1__STRING_1	meta::pure::functions::meta::stereotype	meta::pure::functions::meta::stereotype(meta::pure::metamodel::extension::Profile[1],meta::pure::metamodel::type::String[1])
 TYPE__ANY_1	meta::pure::functions::meta::type	meta::pure::functions::meta::type(meta::pure::metamodel::type::Any[*])
+TYPE_NAME__ANY_1	meta::pure::functions::meta::typeName	meta::pure::functions::meta::typeName(meta::pure::metamodel::type::Any[1])
 TO_ONE__T_MANY	meta::pure::functions::multiplicity::toOne	meta::pure::functions::multiplicity::toOne(T[*])
 TO_ONE__T_MANY__STRING_1	meta::pure::functions::multiplicity::toOne	meta::pure::functions::multiplicity::toOne(T[*],meta::pure::metamodel::type::String[1])
 TO_ONE_MANY__T_MANY	meta::pure::functions::multiplicity::toOneMany	meta::pure::functions::multiplicity::toOneMany(T[*])
