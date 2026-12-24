@@ -1337,9 +1337,11 @@ public final class NameResolver {
             }
             case ClassMapping.Union u -> {
                 String className = resolveName(u.className(), scope);
-                yield className.equals(u.className()) ? u
+                var condition = u.condition() == null ? null
+                        : (com.legend.protocol.spec.LambdaFunction) resolveVs(u.condition(), scope);
+                yield className.equals(u.className()) && condition == u.condition() ? u
                         : new ClassMapping.Union(className, u.setId(),
-                                u.extendsSetId(), u.root(), u.memberSetIds(), u.merge());
+                                u.extendsSetId(), u.root(), u.memberSetIds(), u.merge(), condition);
             }
             case ClassMapping.Inheritance ih -> {
                 String className = resolveName(ih.className(), scope);

@@ -295,7 +295,7 @@ final class AssociationSynthesis {
             case ClassMapping.Pure p -> new ClassMapping.Pure(p.className(), p.setId(), p.extendsSetId(), root,
                     p.sourceClass(), p.filter(), p.propertyBindings(), p.aggregateViews());
             case ClassMapping.Union u -> new ClassMapping.Union(u.className(), u.setId(), u.extendsSetId(), root,
-                    u.memberSetIds(), u.merge());
+                    u.memberSetIds(), u.merge(), u.condition());
             case ClassMapping.Inheritance i -> new ClassMapping.Inheritance(i.className(), i.setId(),
                     i.extendsSetId(), root);
             case ClassMapping.RelationFunction f -> new ClassMapping.RelationFunction(f.className(), f.setId(),

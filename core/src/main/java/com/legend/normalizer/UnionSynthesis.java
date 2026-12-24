@@ -9,6 +9,8 @@ import com.legend.compiler.SynthFqn;
 import com.legend.error.LegendCompileException;
 import com.legend.error.ModelException;
 import com.legend.error.NotImplementedException;
+import com.legend.model.FunctionDefinition;
+import com.legend.model.SynthHat;
 import com.legend.protocol.TypeExpression;
 import com.legend.model.AssociationMapping;
 import com.legend.model.ClassDefinition;
@@ -503,6 +505,18 @@ final class UnionSynthesis {
         }
     }
 
+    /** A merge's condition, as a function of an object of each source. */
+    static FunctionDefinition mergeCondition(ResolvedMapping md, ClassMapping.Union u) {
+        var condition = java.util.Objects.requireNonNull(u.condition());
+        return new FunctionDefinition(md.qualifiedName() + "$merge$" + u.className(), List.of(), List.of(),
+                condition.parameters().stream().map(v -> new FunctionDefinition.ParameterDefinition(v.name(),
+                        java.util.Objects.requireNonNull(v.type()), com.legend.protocol.Multiplicity.Concrete.PURE_ONE))
+                        .toList(), new com.legend.protocol.TypeExpression.NameRef("meta::pure::metamodel::type::Boolean"),
+                com.legend.protocol.Multiplicity.Concrete.PURE_ONE, condition.body(), List.of(), List.of())
+                .withSynthesizedFrom(new FunctionDefinition.Synthesized(SynthHat.ASSOC, md.qualifiedName(),
+                        u.className()));
+    }
+
     /**
      * An Operation UNION class mapping: the extent is UNION ALL of the
      * member sets. Each member synthesizes its own pipeline+fields; the
@@ -515,6 +529,14 @@ final class UnionSynthesis {
                                                 ClassMapping.Union u,
                                                 ModelBuilder model,
                                                 MappingLedger ledger) {
+        if (u.condition() != null) {
+            // SPIKE: the resolver makes one set of the members; found by the class, beside the unions
+            List<String> merged = new ArrayList<>(List.of(mergeCondition(md, u).qualifiedName()));
+            merged.addAll(u.memberSetIds());
+            ledger.mixedUnions.put("\u0000merge:" + u.className(), merged);
+            throw new NotImplementedException(com.legend.error.CatalogFeature.M2M_NESTED_SET,
+                    "a merge of Pure sets is read by a query over its class only; class=" + u.className());
+        }
         if (u.memberSetIds().isEmpty()) {
             throw new NotImplementedException(
                     "Operation union with no member sets; class="

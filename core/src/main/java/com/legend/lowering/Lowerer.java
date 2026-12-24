@@ -1845,7 +1845,30 @@ public final class Lowerer {
                     Fold.leafResultType(leaf)), this::nextAlias));
         }
         List<SqlExpr.CheckedDefects.Hoist> hoists = new ArrayList<>();
+        Map<String, List<SqlExpr>> together = new LinkedHashMap<>();
         for (var child : g.nested()) {
+            long parts = g.nested().stream().filter(c -> c.property().equals(child.property())).count();
+            if (parts > 1 && !child.defectsOnly()) {
+                // several lists under one key are one list
+                SqlExpr part;
+                enclosing.push(own);
+                try {
+                    part = child.node().inlineChild() ? inlineWrapped(fr, child.node(), hoists, List.of(child.property()))
+                            : new SqlExpr.ScalarSubquery(serializeGraph(child.node(), false));
+                } finally {
+                    enclosing.pop();
+                }
+                List<SqlExpr> each = together.computeIfAbsent(child.property(), k -> new ArrayList<>());
+                each.add(child.node().arrayWrap() ? SqlExpr.Call.of(SqlFn.VARIANT_ELEMENTS, part)
+                        : new SqlExpr.CompactList(new SqlExpr.ArrayLit(List.of(part))));
+                if (each.size() == parts) {
+                    kv.add(new SqlExpr.StringLit(child.property()));
+                    arrayProps.add(child.property());
+                    kv.add(SqlExpr.Call.of(SqlFn.TO_VARIANT, each.stream().reduce(
+                            (a, b) -> SqlExpr.Call.of(SqlFn.LIST_CONCAT, a, b)).orElseThrow()));
+                }
+                continue;
+            }
             if (child.defectsOnly()) {
                 enclosing.push(own);
                 try {

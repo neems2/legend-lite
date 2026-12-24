@@ -903,7 +903,7 @@ public final class ClassSources {
      *  from the object's class. Where they are several, each keeps other objects than the rest, so the set's ~filter is
      *  any of theirs and each line is that of the member that keeps the object. Null where the class is no union; a
      *  union that is no such set is refused. */
-    @com.legend.base.Nullable PureSet unionAsOne(String mapping, String classFqn, String value,
+    @com.legend.base.Nullable List<PureSet> unionAsOne(String mapping, String classFqn, String value,
             StoreResolver.Context context) {
         List<Member> members = unionIn(mapping, classFqn, context);
         if (members == null) {
@@ -923,7 +923,7 @@ public final class ClassSources {
             throw unionUnsolved("an object no member of its union maps from");
         }
         if (sets.size() == 1) {
-            return sets.get(0);
+            return sets;
         }
         PureSet one = sets.get(0);
         TypedVariable src = new TypedVariable(one.srcVar(), ExprType.one(one.from()));
@@ -931,7 +931,7 @@ public final class ClassSources {
         for (PureSet set : sets) {
             if (!(set.extent() instanceof TypedFilter f) || !(f.source() instanceof TypedGetAll all)
                     || !(sets.get(0).extent() instanceof TypedFilter g) || !all.equals(g.source())) {
-                throw unionUnsolved("an object given to a union whose members may each keep it");
+                return sets;   // each member keeps the object
             }
             keeps.add(com.legend.compiler.spec.typed.TypedSubst.apply(f.predicate().body().get(0),
                     Map.of(f.predicate().parameters().get(0), src)));
@@ -939,7 +939,7 @@ public final class ClassSources {
         for (int i = 0; i < keeps.size(); i++) {
             for (int j = i + 1; j < keeps.size(); j++) {
                 if (!apart(keeps.get(i), keeps.get(j))) {
-                    throw unionUnsolved("an object given to a union whose members may each keep it");
+                    return sets;
                 }
             }
         }
@@ -965,9 +965,9 @@ public final class ClassSources {
         }
         TypedLambda kept = new TypedLambda(List.of(one.srcVar()), List.of(Objects.requireNonNull(any)),
                 first.predicate().info(), first.predicate().quoted());
-        return new PureSet(mapping, classFqn, null, new TypedFilter(first.source(), kept, first.info(), first.stamp()),
-                one.srcVar(), new TypedNewInstance(classFqn, lines, one.ctor().info(), one.ctor().evaluation()),
-                one.from());
+        return List.of(new PureSet(mapping, classFqn, null,
+                new TypedFilter(first.source(), kept, first.info(), first.stamp()), one.srcVar(),
+                new TypedNewInstance(classFqn, lines, one.ctor().info(), one.ctor().evaluation()), one.from()));
     }
 
     private static NotImplementedException unionUnsolved(String what) {
@@ -1219,8 +1219,26 @@ public final class ClassSources {
     record PureSet(String mappingFqn, String classFqn, @com.legend.base.Nullable String setId, TypedSpec extent,
             String srcVar, TypedNewInstance ctor, Type.ClassType from) {}
 
+    /** SPIKE: sets made here, of several of the mapping's, by an id no mapping can write. */
+    final Map<String, PureSet> made = new LinkedHashMap<>();
+
+    /** SPIKE: the merge {@code classFqn} is mapped by: its condition's function, then its members; null where none. */
+    @com.legend.base.Nullable List<String> mergeOf(String mappingFqn, String classFqn) {
+        return ctx.findMapping(mappingFqn).flatMap(in -> in.withIncludes(ctx::findMapping).stream()
+                .map(m -> ctx.mixedUnionMembers(m.qualifiedName(), "\u0000merge:" + classFqn))
+                .filter(Objects::nonNull).findFirst()).orElse(null);
+    }
+
+    /** SPIKE: a merge's condition, as compiled. */
+    CompiledFunction mergeCondition(String fqn) {
+        return compileConstraintFn(fqn);
+    }
+
     @com.legend.base.Nullable PureSet pureSet(String mappingFqn, String classFqn,
             @com.legend.base.Nullable String setId, StoreResolver.Context context) {
+        if (setId != null && made.containsKey(setId)) {
+            return made.get(setId);
+        }
         MappingDefinition mapping = ctx.findMapping(mappingFqn).orElse(null);
         if (mapping == null) {
             return null;
@@ -1243,6 +1261,7 @@ public final class ClassSources {
         List<String> mappedAgain = set instanceof MappingDefinition.ClassBinding.Pure pure ? pure.mappedAgain()
                 : List.of();
         ctor.properties().forEach((k, v) -> transforms.put(k, mappedAgain.contains(k)
+                && !(Type.asClassType(v.info().type()) instanceof Type.ClassType)
                 ? new com.legend.compiler.spec.typed.TypedRefusal(k, classFqn, new NotImplementedException(
                         com.legend.error.CatalogFeature.M2M_TRANSFORM,
                         "its model-to-model set in '" + mappingFqn + "' maps it by more than one line, whose values"

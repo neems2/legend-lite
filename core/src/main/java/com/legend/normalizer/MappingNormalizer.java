@@ -424,6 +424,10 @@ public final class MappingNormalizer {
         for (ClassMapping cm : md.classMappings()) {
             if (cm instanceof ClassMapping.Union un) {
                 unionRooted.add(un.className());
+                if (un.condition() != null) {
+                    lifted.add(UnionSynthesis.mergeCondition(md, un));
+                    continue;
+                }
                 // MIXED-KIND (route b): resolver arms need PER-SET bindings
                 for (String sid : un.memberSetIds()) {
                     if (md.set(sid) instanceof ClassMapping.Pure) {
@@ -1445,6 +1449,14 @@ public final class MappingNormalizer {
                     b -> model.knowledge().propertyType(tgt, b) != null);
             ValueSpecification value = pb.enumMappingId() == null ? m2mPropertyValue(pb, tgt, md, model)
                     : m2mEnumeration(pb, pcm.className(), md, model);
+            // a property of several lines is all their values, line by line
+            KeyExpression had = fields.get(keyName);
+            if (had != null) {
+                boolean one = tgt != null && model.knowledge().propertyMultiplicity(tgt, pb.propertyName())
+                        instanceof com.legend.protocol.Multiplicity.Concrete m && Integer.valueOf(1).equals(m.upperBound());
+                value = Calls.platform("concatenate", List.of(had.value(), value));
+                value = one ? Calls.platform("toOne", List.of(value)) : value;
+            }
             fields.put(keyName, new KeyExpression(value, false, false));
         }
         return Calls.platform("map", List.of(source,
