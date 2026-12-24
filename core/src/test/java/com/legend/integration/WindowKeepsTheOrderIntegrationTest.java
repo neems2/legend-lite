@@ -55,6 +55,20 @@ class WindowKeepsTheOrderIntegrationTest {
         }
     }
 
+    @Test
+    @DisplayName("a sort column dropped, and its name given to another: the order stays the first column's")
+    void aNameTakenByAnotherColumn() {
+        String taken = "->sort(~id->descending())->select(~[s, v])->extend(~id: r|0 - $r.v)";
+        for (var asked : List.of(
+                List.of(taken + "->limit(4)", "[[B, 6, -6], [A, 5, -5], [B, 4, -4], [A, 3, -3]]"),
+                List.of(taken + "->limit(4)->extend(~t: r|1:y|$y->sum())",
+                        "[[B, 6, -6, 4], [A, 5, -5, 4], [B, 4, -4, 4], [A, 3, -3, 4]]"),
+                List.of(taken + "->limit(4)->extend(~z: r|$r.v + 1)",
+                        "[[B, 6, -6, 7], [A, 5, -5, 6], [B, 4, -4, 5], [A, 3, -3, 4]]"))) {
+            assertEquals(asked.get(1), rows(asked.get(0)), asked.get(0));
+        }
+    }
+
     private static String rows(String query) {
         var backend = LaneFloor.backend();
         try (Sessions.Session connection = backend.openSession()) {

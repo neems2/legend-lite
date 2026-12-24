@@ -94,7 +94,8 @@ final class Sorts {
      * of the projection of that very column (its alias, a fresh internal one
      * too), or the column's own through a star; null when there is none. */
     static @com.legend.base.Nullable String carriedName(SqlSelect src, SqlSelect.SortKey k) {
-        if (k.outputName() != null && Fold.resolveInto(src, k.outputName()) != null) {
+        if (k.outputName() != null && Fold.resolveInto(src, k.outputName()) != null
+                && !takenByAnother(src, k, k.outputName())) {
             return k.outputName();
         }
         if (!(k.expr() instanceof SqlExpr.Column col)) {
@@ -109,6 +110,25 @@ final class Sorts {
         return Fold.resolveInto(src, col.name()) instanceof SqlExpr.Column shown
                 && java.util.Objects.equals(shown.table(), col.table()) && shown.name().equals(col.name())
                 ? col.name() : null;
+    }
+
+    /** Whether {@code name}, in {@code src}, now shows a value other than {@code k}'s own: the column the key
+     *  sorted by was dropped, and another took its name. A key is read again by its name only where the name still
+     *  means its value. */
+    static boolean takenByAnother(SqlSelect src, SqlSelect.SortKey k, String name) {
+        SqlExpr shown = Fold.resolveInto(src, name);
+        return shown != null && !sameValue(shown, k.expr());
+    }
+
+    private static boolean sameValue(SqlExpr shown, SqlExpr key) {
+        return switch (shown) {
+            case SqlExpr.Column c when key instanceof SqlExpr.Column of ->
+                    java.util.Objects.equals(c.table(), of.table()) && c.name().equals(of.name());
+            // (a cast or a parenthesis the select writes around the value shows the same value)
+            case SqlExpr.Cast cast when !shown.equals(key) -> sameValue(cast.value(), key);
+            case SqlExpr.Group group when !shown.equals(key) -> sameValue(group.inner(), key);
+            default -> shown.equals(key);
+        };
     }
 
     /** A sort over a SORTED source COMPOSES: the new keys first, the
