@@ -1,0 +1,104 @@
+# Pure's extras in a mapping: what the spike found (2026-12-24)
+
+The rest of step 4 of `docs/designs/2026-12-23-model-to-model-as-source-queries.md`, on `claude/parity-corpus-growth`
+over `claude/parity-model-to-model` (`1a1473489e`). **A spike, not for merging.**
+
+**The result.** All four parts fit the source's query, and none needed a second mechanism. What is left out is listed
+under each.
+
+| Part | The rule | legend-engine's tests now right | Not right yet |
+|---|---|---|---|
+| 1. Merge | one set over the first member's source; each other source is reached by the merge's condition | 4 of 4 | none |
+| 2. Explosion | a set over the elements of the list the lines read; the rest is read of the element's owner | 14 of 29 | 15 |
+| 3. Several lines | the lines' values put together, line by line | 5 of 7 | 2 |
+| 4. Subtypes | a read of `@type` | 12: 8 of the 12 at the root, 4 of an object inside a record | listed below |
+
+35 tests that legend-engine answers are right that were not. 40 more it refuses (a table over JSON) are answered, with
+nothing to judge them. None that was right is lost: the stress tests against main's rows, the Pure tests and the 425
+probes against the branch this sits on.
+
+I also asked both engines the same 67 fetches (`pure-extras-probes/`). legend-engine answers 39 of them. Lite gives the
+same in 30, refuses 3, and differs in 6: five merges of several records, and a count in a derived property.
+
+What Pure's executor does is read from its source (`core/store/m2m/inMemory.pure`), not run.
+
+## 1. A merge
+
+`t.last` of a merge of `[p1, p2]` is `p2`'s line, over the object of `p2`'s source that the condition ties to `p1`'s.
+The tie is a link like an association's between two sets, so nothing after it knows of a merge. It works over JSON, over
+tables and beneath a chain; in a fetch, projection, filter, sort, cut, group and count; and nested, where a property's
+sets are merged too. The SQL is one left join a source.
+
+**For the owner: what a merge of several records is.** The three differ, and no upstream test has more than one record.
+
+| | legend-engine | Pure's executor | the spike |
+|---|---|---|---|
+| two records in each source | one object, of the first of each | refused: two map the same property | one object for each record of the first |
+| the condition is false, or a source has none | raises | does not look at the condition | the object, without that source's values |
+
+Two members that map one property are refused, as legend-engine and Pure refuse them.
+
+## 2. An explosion
+
+`full*: $src.emps.full` makes one `T` an employee. `$src.name` is then read through a link from the employee to its firm.
+A list of plain values (`note*: $src.notes`) is the same, a row a value. Right at a query's root and as a child.
+
+- **Not solved: two lists** (`full*: $src.emps.full, note*: $src.notes`). It needs the two matched by place.
+- **Not solved: a list written out** (`side*: [$src.side, $src.side]`, `testExplosionWithEnums`). It has no elements to
+  map over; each value would be a set of its own.
+- **Not solved: over tables, or over objects written in the query** (the 3 `testCartesianOnAssociation` tests). An
+  element finds its owner by the record's keys. A table has only the join, which would have to be read backwards.
+- The other 11: 8 cut the set (below), 2 read an enumeration of an absent address, and 1 checked fetch lacks its source
+  record, as 24 others do.
+
+| | legend-engine | Pure's executor | the spike |
+|---|---|---|---|
+| an empty list | no object | one object, without the value | no object |
+| an element without the value | keeps its place, null | dropped, so later values move up | keeps its place, null |
+| `first()`, `slice`, `drop` | cut the source's objects, then explode | cut the objects made | as Pure |
+
+The first two are legend-engine's because the rule gives them, and Pure's second one mixes up two people's values. The third
+fails those 8 tests. All three want the owner's word.
+
+## 3. Several lines, and an object given to a union
+
+`kids[k1]: $src.emps, kids[k2]: $src` is `[k1's, k2's]`. An object given to a union whose members may each keep it is the
+same thing, which the union spike left unsolved. What is asked of the whole is asked of each part and the answers put
+together: a list is concatenated, a count added, `exists` is or, `isEmpty` is and.
+
+- **Which lines count.** Where the class has a root, only lines to a set the root is or puts together. Both engines do
+  this; I found it by running one.
+- **Not solved: as a column.** `project(~[k: r|$r.kids.n])` needs one row a value over both parts, and one row for an
+  object with none in either. Also `first()`, a sort, `joinStrings`, a checked fetch, and a query that starts at them.
+- **Not solved: a property of one object** given by two lines. legend-engine raises if both give one. The 2 tests of "the
+  most specific wins" need this and a rule of their own.
+- **The SQL is not lean yet.** Each part's subquery is written four times, because its JSON is taken apart again to be
+  joined. The lists must be joined before they become JSON.
+- legend-engine counts 0 where a derived property counts such a property (`$this.kids->size()`), and 3 where a filter
+  does. Lite and Pure say 3.
+
+## 4. The class of an object
+
+`instanceOf(C)` is a read of `@type`, `cast(@C)` keeps the object and raises where it is not one, `match` is a chain of
+ifs. So filters, maps, `exists` and projections need nothing new. A record's frame also holds its subclasses' properties.
+It gives every row of lane 4's table (`JSON-OBJECT-TYPES.md`) but the last: `"@type": null` is read as the connection's
+class, as Pure reads it, where legend-engine fails.
+
+- Where two subclasses declare one property differently, each has a read of its own.
+- **Not solved:** `typeName()`, which lite does not carry (2 tests); a `match` that gives a list of plain values (1
+  refused, 1 answers `[null]` for none); a projection through one object a cast or a test keeps. The 4 checked fetches at the root have
+  expected answers lite's test runner cannot parse.
+- Over tables the resolver's own forms still answer these. I did not touch or try them.
+
+## What it adds
+
+`SourceQueries` grows by about 700 lines, `JsonSourceFrame` by 100, and the rest is under 200. One new kind of value
+(`Several`), one place in the lowering that joins lists under one key, and hidden columns of a JSON frame: its keys, its
+class, and a row for each value of a plain list. The merge and the owner are both `SourceLink`s, which associations use.
+
+One object under a property of many is now written as a list of one, as `testMultiLevelUnion` expects.
+
+## Not checked
+
+H2 and SQLite, the guards, and what the SQL costs over large sources. Explosions and subtypes beneath a chain were not
+tried. The pinned rows were not regenerated.

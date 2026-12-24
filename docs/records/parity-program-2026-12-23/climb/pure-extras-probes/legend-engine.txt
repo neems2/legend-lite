@@ -1,0 +1,68 @@
+SAME L/fetch 
+SAME L/fetch_deep 
+SAME L/union 
+ENGINE FAILS L/one java.lang.IllegalStateException: Found multiple objects for property 'one' of multiplicity with bound 1 at _pure.plan.root.n1.localGraph.GraphFetch_Node0_R_Impl.addOne(GraphFetch_Node0_R_Impl.java:54) at _pure.plan.root.n1.localGr 
+   lite   !! NotImplementedException: property 'one' of 't::R' is not supported: its transform in 't::M' reads a cast outside a transform
+SAME L/up 
+SAME L/part 
+SAME L/solo 
+DIFF L/derived 
+   lite   "!! NotImplementedException: a graph over a class mapped in Pure reads a child whose value does not start at a navigation: TypedFilter, which is not supported yet"
+   engine [{"name": "F", "olds()": []}, {"name": "G", "olds()": []}]
+DIFF L/derived_n 
+   lite   [{"name": "F", "n()": 3}, {"name": "G", "n()": 1}]
+   engine [{"name": "F", "n()": 0}, {"name": "G", "n()": 0}]
+SAME L/filter_exists 
+SAME L/filter_size 
+SAME L/filter_leaf 
+SAME L/filter_union 
+SAME L/empty 
+ENGINE FAILS L/hop java.lang.RuntimeException: Error initializing test suite session for 'hop_suite' <- caused by: Assert failure at (resource:/core/pure/mapping/modelToModel.pure line:299 column:4), "No connection available for source class - SE" 
+   lite   !! NotImplementedException: a query over a class mapped in Pure, 't::R', reads objects of several sets put together, sorted, cut or fetched, which is not supported yet
+ENGINE FAILS G/fetch java.lang.IllegalStateException: Merge Mapping Validation function for class: t::P returned false. Please ensure the input data returns true for the validation function at _pure.plan.root.n1.n1.localGraph.Execute.validate(Execute. 
+   lite   [[{"first":"a","last":"b","age":10}], [{"first":"aa","last":"bb","age":20}]]
+ENGINE FAILS G/nested java.lang.RuntimeException: Error initializing test suite session for 'nested_suite' <- caused by: Execution error at (resource:/core_java_platform_binding/legendJavaPlatformBinding/executionPlanNodes/graphFetch/inMemory/graphFetc 
+   lite   [[{"first":"a","addr":{"street":"s","post":"p"}}], [{"first":"aa","addr":{"street":null,"post":"pp"}}]]
+ENGINE FAILS G/kids java.lang.IllegalStateException: Merge Mapping Validation function for class: t::P returned false. Please ensure the input data returns true for the validation function at _pure.plan.root.n1.n1.localGraph.Execute.validate(Execute. 
+   lite   [[{"last":"b","kids":[{"t":"k1"},{"t":"k2"}]}], [{"last":"bb","kids":[]}]]
+ENGINE FAILS G/derived java.lang.IllegalStateException: Merge Mapping Validation function for class: t::P returned false. Please ensure the input data returns true for the validation function at _pure.plan.root.n1.n1.localGraph.Execute.validate(Execute. 
+   lite   [[{"full()":"a b"}], [{"full()":"aa bb"}]]
+ENGINE FAILS G/filter java.lang.IndexOutOfBoundsException: Index 0 out of bounds for length 0 at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100) at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditi 
+   lite   [[{"first":"aa","age":20}]]
+SAME G/nav 
+DIFF GX/fetch 
+   lite   [{"first": "a", "last": "b", "age": 10}, {"first": "aa", "last": "bbb", "age": 20}, {"first": "aa", "last": "bb", "age": 20}, {"first": "x", "last": null, "age": null}]
+   engine [{"first": "a", "last": "b", "age": 10}]
+ENGINE FAILS GX/nested java.lang.RuntimeException: Error initializing test suite session for 'nested_suite' <- caused by: Execution error at (resource:/core_java_platform_binding/legendJavaPlatformBinding/executionPlanNodes/graphFetch/inMemory/graphFetc 
+   lite   [[{"first":"a","addr":{"street":null,"post":null}}], [{"first":"aa","addr":{"street":"s","post":null}}], [{"first":"aa","addr":{"street":"s","post":null}}], [{"first":"x","addr":{"street":null,"post":null}}]]
+ENGINE FAILS GC/chain java.lang.RuntimeException: Error initializing test suite session for 'chain_suite' <- caused by: Execution error at (resource:/core_java_platform_binding/legendJavaPlatformBinding/executionPlanNodes/graphFetch/inMemory/graphFetch 
+   lite   [[{"full":"a-b","street":"s"}], [{"full":"aa-bb","street":null}]]
+ENGINE FAILS S/is java.lang.NullPointerException: Cannot invoke "String.equals(Object)" because "<local3>" is null at _pure.plan.root.n1.localGraph.n1.JsonDataReader_s_Loc.read_s_Loc(JsonDataReader_s_Loc.java:166) at _pure.plan.root.n1.localGraph.n 
+   lite   [[{"id":1,"isStreet":false}], [{"id":2,"isStreet":false}], [{"id":3,"isStreet":true}], [{"id":4,"isStreet":true}], [{"id":5,"isStreet":true}], [{"id":6,"isStreet":false}], [{"id":7,"isStreet":false}], [{"id":8,"isStreet":false}], [{"id":9,"isStreet":false}]]
+ENGINE FAILS S/cast java.lang.NullPointerException: Cannot invoke "String.equals(Object)" because "<local3>" is null at _pure.plan.root.n1.localGraph.n1.JsonDataReader_s_Loc.read_s_Loc(JsonDataReader_s_Loc.java:166) at _pure.plan.root.n1.localGraph.n 
+   lite   [[{"id":1,"street":"no"}], [{"id":2,"street":"no"}], [{"id":3,"street":"A"}], [{"id":4,"street":"B"}], [{"id":5,"street":"C"}], [{"id":6,"street":"no"}], [{"id":7,"street":"no"}], [{"id":8,"street":"no"}], [{"id":9,"street":"no"}]]
+ENGINE FAILS S/match java.lang.RuntimeException: Error initializing test suite session for 'match_suite' <- caused by: org.finos.legend.engine.shared.javaCompiler.JavaCompileException: 1 error compiling /_pure/functions/Functions__s.java /_pure/functi 
+   lite   [[{"id":1,"kind":"loc"}], [{"id":2,"kind":"loc"}], [{"id":3,"kind":"street A"}], [{"id":4,"kind":"street B"}], [{"id":5,"kind":"ave 7"}], [{"id":6,"kind":"bridge"}], [{"id":7,"kind":"loc"}], [{"id":8,"kind":"loc"}], [{"id":9,"kind":"loc"}]]
+ENGINE FAILS S/hard java.lang.RuntimeException: Error initializing test suite session for 'hard_suite' <- caused by: Execution error at (resource:/core/pure/graphFetch/graphFetchExecutionPlan.pure line:189 column:141), "Cast exception: StoreMappingRo 
+   lite   [[{"id":3,"hard":"A"}], [{"id":4,"hard":"B"}], [{"id":5,"hard":"C"}]]
+ENGINE FAILS S/hard_fails java.lang.RuntimeException: Error instantiating property 'hard' on Target class 't::T [t_T]' on Mapping 't::M'. class _pure.plan.root.n1.localGraph.n1.s_Loc_Impl cannot be cast to class _pure.app.s.Street (_pure.plan.root.n1.local 
+   lite   !! DataError: Cast exception: <computed> cannot be cast to Street
+ENGINE FAILS S/filter java.lang.RuntimeException: Error initializing test suite session for 'filter_suite' <- caused by: Execution error at (resource:/core/pure/graphFetch/graphFetchExecutionPlan.pure line:189 column:141), "Cast exception: StoreMapping 
+   lite   [[{"id":3}], [{"id":4}], [{"id":5}]]
+ENGINE FAILS S/in_one java.lang.RuntimeException: Error initializing test suite session for 'in_one_suite' <- caused by: org.finos.legend.engine.shared.javaCompiler.JavaCompileException: 7 errors compiling /_pure/functions/Functions__s.java, /_pure/pla 
+   lite   [[{"w":1,"loc":{"id":3,"kind":"street A","street":"A"}}], [{"w":2,"loc":null}]]
+ENGINE FAILS S/in_many java.lang.RuntimeException: Error initializing test suite session for 'in_many_suite' <- caused by: org.finos.legend.engine.shared.javaCompiler.JavaCompileException: 6 errors compiling /_pure/functions/Functions__s.java /_pure/fun 
+   lite   [[{"w":1,"locs":[{"id":4,"isStreet":true,"kind":"street B"},{"id":5,"isStreet":true,"kind":"ave 7"},{"id":6,"isStreet":false,"kind":"bridge"},{"id":1,"isStreet":false,"kind":"loc"}]}], [{"w":2,"locs":[]}]]
+SAME S/streets 
+SAME S/bridges 
+SAME S/n 
+ENGINE FAILS S/filter_in java.lang.RuntimeException: Error initializing test suite session for 'filter_in_suite' <- caused by: Execution error at (resource:/core/pure/graphFetch/graphFetchExecutionPlan.pure line:189 column:141), "Cast exception: StoreMapp 
+   lite   [[{"w":1}]]
+SAME E/fetch 
+ENGINE FAILS E/derived java.lang.IllegalStateException: Cannot cast a collection of size 0 to multiplicity [1] at org.finos.legend.engine.plan.dependencies.util.Library.toOne(Library.java:1188) at _pure.plan.root.n1.localGraph.GraphFetch_Node0_FE_Impl.g 
+   lite   [[{"both()":"F/x"}], [{"both()":"F/y"}], [{"both()":"H/z"}]]
+SAME E/child 
+SAME E/filter 
+SAME E/values 
+SAME N/vs 
+SAME N/fr 

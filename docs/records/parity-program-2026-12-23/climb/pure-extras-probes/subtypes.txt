@@ -1,0 +1,56 @@
+@@model S
+###Pure
+Class s::Loc { id: Integer[1]; place: String[0..1]; }
+Class s::Street extends s::Loc { street: String[0..1]; no: Integer[0..1]; }
+Class s::Ave extends s::Street { trees: Integer[0..1]; }
+Class s::Bridge extends s::Loc { span: Integer[0..1]; }
+Class s::Other { x: Integer[1]; }
+Class s::W { w: Integer[1]; loc: s::Loc[0..1]; locs: s::Loc[*]; }
+Class t::T { id: Integer[1]; isStreet: Boolean[1]; kind: String[1]; street: String[0..1]; hard: String[0..1]; }
+Class t::W { w: Integer[1]; loc: t::T[0..1]; locs: t::T[*]; streets: t::S[*]; bridges: t::S[*]; nStreets: Integer[1]; }
+Class t::S { n: String[0..1]; }
+function s::kind(l: s::Loc[1]): String[1] { $l->match([a: s::Ave[1]|'ave ' + $a.trees->toOne()->toString(), s: s::Street[1]|'street ' + $s.street->toOne(), b: s::Bridge[1]|'bridge', l: s::Loc[1]|'loc']) }
+###Mapping
+Mapping t::M (
+  *t::T: Pure { ~src s::Loc id: $src.id, isStreet: $src->instanceOf(s::Street), kind: s::kind($src), street: if($src->instanceOf(s::Street), |$src->cast(@s::Street).street, |'no'), hard: $src->cast(@s::Street).street }
+  *t::W: Pure { ~src s::W w: $src.w, loc: $src.loc, locs: $src.locs, streets[st]: $src.locs->filter(l|$l->instanceOf(s::Street))->cast(@s::Street), bridges[br]: $src.locs->map(l|$l->match([b: s::Bridge[1]|$b, a: Any[*]|[]])), nStreets: $src.locs->filter(l|$l->instanceOf(s::Street))->size() }
+  *t::S[st]: Pure { ~src s::Street n: $src.street }
+  t::S[br]: Pure { ~src s::Bridge n: $src.span->toOne()->toString() }
+)
+###Connection
+JsonModelConnection t::J1 { class: s::Loc; url: 'data:application/json,[{"id":1},{"id":2,"@type":"s::Loc"},{"id":3,"@type":"s::Street","street":"A"},{"id":4,"@type":"Street","street":"B"},{"id":5,"@type":"s::Ave","street":"C","trees":7},{"id":6,"@type":"s::Bridge","span":9},{"id":7,"@type":"s::Nothing"},{"id":8,"@type":"s::Other"},{"id":9,"@type":null}]'; }
+JsonModelConnection t::J2 { class: s::W; url: 'data:application/json,[{"w":1,"loc":{"id":3,"@type":"s::Street","street":"A"},"locs":[{"id":4,"@type":"Street","street":"B"},{"id":5,"@type":"s::Ave","street":"C","trees":7},{"id":6,"@type":"s::Bridge","span":9},{"id":1}]},{"w":2,"locs":[]}]'; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ ModelStore: [ a: t::J1, b: t::J2 ] ]; }
+@@q S is t::RT
+t::T.all()->graphFetch(#{t::T{id,isStreet}}#)->serialize(#{t::T{id,isStreet}}#)
+@@q S cast t::RT
+t::T.all()->graphFetch(#{t::T{id,street}}#)->serialize(#{t::T{id,street}}#)
+@@q S match t::RT
+t::T.all()->graphFetch(#{t::T{id,kind}}#)->serialize(#{t::T{id,kind}}#)
+@@q S project t::RT
+t::T.all()->project(~[id: t|$t.id, k: t|$t.kind, s: t|$t.street])
+@@q S hard t::RT
+t::T.all()->filter(t|$t.isStreet)->graphFetch(#{t::T{id,hard}}#)->serialize(#{t::T{id,hard}}#)
+@@q S hard_fails t::RT
+t::T.all()->graphFetch(#{t::T{id,hard}}#)->serialize(#{t::T{id,hard}}#)
+@@q S filter t::RT
+t::T.all()->filter(t|$t.isStreet)->graphFetch(#{t::T{id}}#)->serialize(#{t::T{id}}#)
+@@q S groupby t::RT
+t::T.all()->groupBy([t|$t.isStreet], [agg(t|$t.id, y|$y->size())], ['s','n'])
+@@q S in_one t::RT
+t::W.all()->graphFetch(#{t::W{w,loc{id,kind,street}}}#)->serialize(#{t::W{w,loc{id,kind,street}}}#)
+@@q S in_many t::RT
+t::W.all()->graphFetch(#{t::W{w,locs{id,isStreet,kind}}}#)->serialize(#{t::W{w,locs{id,isStreet,kind}}}#)
+@@q S streets t::RT
+t::W.all()->graphFetch(#{t::W{w,streets{n}}}#)->serialize(#{t::W{w,streets{n}}}#)
+@@q S bridges t::RT
+t::W.all()->graphFetch(#{t::W{w,bridges{n}}}#)->serialize(#{t::W{w,bridges{n}}}#)
+@@q S n t::RT
+t::W.all()->graphFetch(#{t::W{w,nStreets}}#)->serialize(#{t::W{w,nStreets}}#)
+@@q S project_in t::RT
+t::W.all()->project(~[w: t|$t.w, k: t|$t.locs.kind])
+@@q S project_streets t::RT
+t::W.all()->project(~[w: t|$t.w, k: t|$t.streets.n])
+@@q S filter_in t::RT
+t::W.all()->filter(t|$t.locs->exists(l|$l.isStreet))->graphFetch(#{t::W{w}}#)->serialize(#{t::W{w}}#)
