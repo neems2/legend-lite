@@ -11,6 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.legend.testing.Runfile;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -192,6 +194,74 @@ class AdbcRoundTripTest {
                 }
             }
         });
+    }
+
+    /** An array may be a slice of a longer one, which DuckDB's never is: a chunk made one, its columns and their parts
+     *  too, each by its own offset, is read as the rows it then holds, one at a time and whole. */
+    @Test
+    void aSliceIsReadFromWhereItBegins() throws Exception {
+        for (boolean lossless : new boolean[] {true, false}) {   // a boolean of a byte, and one of a bit
+            try (AdbcDatabase database = driver.open(Map.of("arrow_lossless_conversion", String.valueOf(lossless)));
+                    AdbcConnection c = database.connect(); AdbcStatement st = c.statement()) {
+                st.sql("SELECT i, i::INTEGER, i % 3 = 0, 'r' || i, (i / 4)::DECIMAL(10,2), i / 8, [i, i + 1],"
+                        + " CASE WHEN i % 5 = 1 THEN NULL ELSE i END, CASE WHEN i % 7 = 2 THEN NULL ELSE i % 2 = 0 END,"
+                        + " CASE WHEN i % 4 = 3 THEN NULL ELSE 'n' || i END,"
+                        + " CASE WHEN i % 6 = 4 THEN NULL ELSE {'x': i, 'y': 'y' || i} END, [i, i + 1]::BIGINT[2],"
+                        + " (CASE WHEN i % 2 = 0 THEN 'a' ELSE 'b' END)::ENUM('a', 'b') FROM range(200) t(i) ORDER BY i");
+                try (AdbcResult r = st.query(); ArrowChunk whole = java.util.Objects.requireNonNull(r.next())) {
+                    List<ArrowVector> before = columns(whole, r.fields().size());
+                    MemorySegment array = memory(whole);
+                    slice(array, 2, 200 - 5);
+                    before.forEach(v -> slice(memory(v), 3, 200 - 3));
+                    ArrowChunk sliced = new ArrowChunk(array, r.fields());   // whole's to release
+                    assertEquals(195, sliced.size());
+                    List<ArrowVector> after = columns(sliced, before.size());
+                    for (int row = 0; row < sliced.size(); row++) {
+                        for (int i = 0; i < before.size(); i++) {
+                            assertEquals(cell(before.get(i), row + 5), cell(after.get(i), row), "column " + i);
+                        }
+                    }
+                    for (int from : new int[] {0, 3, 8}) {
+                        for (int n : new int[] {1, 7, 8, 64, sliced.size() - from}) {
+                            copied(sliced, from, n);
+                        }
+                    }
+                    for (int nested : new int[] {6, 10, 11}) {
+                        ArrowVector part = after.get(nested).child(0);
+                        slice(memory(part), 1, 150);
+                        ArrowVector its = after.get(nested).child(0);
+                        for (int row = 0; row < 150; row++) {
+                            assertEquals(cell(part, row + 1), cell(its, row), "a part of column " + nested);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static List<ArrowVector> columns(ArrowChunk chunk, int n) {
+        List<ArrowVector> out = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            out.add(chunk.column(i));
+        }
+        return out;
+    }
+
+    /** The driver's own array under {@code read}, a chunk or a vector: the binding offers no write of it. */
+    private static MemorySegment memory(Object read) {
+        try {
+            java.lang.reflect.Field f = read.getClass().getDeclaredField("array");
+            f.setAccessible(true);
+            return (MemorySegment) f.get(read);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static void slice(MemorySegment array, long from, long length) {
+        assertEquals(0L, array.get(ValueLayout.JAVA_LONG, Adbc.ARRAY_OFFSET), "the driver's own is no slice");
+        array.set(ValueLayout.JAVA_LONG, Adbc.ARRAY_OFFSET, from);
+        array.set(ValueLayout.JAVA_LONG, Adbc.ARRAY_LENGTH, length);
     }
 
     private static void copied(ArrowChunk chunk, int from, int n) {
