@@ -93,7 +93,7 @@ class LookupsAsJoinsTest {
             // the group's sum inside the lookup is the group's
             sql = planned(type, TRADES + "->groupBy(~[ccy], ~[s: t|$t.amount : y|$y->sum()])->filter(t|" + lookup("$r.ccy == $t.ccy", "$r.rate * $t.s")
                     + " > 1.0)").replace('`', '"');
-            assertTrue(sql.contains(" THEN \"__l1\".\"rate\" * \"__g0\".\"c0\" END > "), sql);
+            assertTrue(sql.contains(" THEN \"__l0\".\"rate\" * \"t1\".\"s\" END > "), sql);
         }
     }
 

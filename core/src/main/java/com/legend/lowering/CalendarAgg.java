@@ -18,7 +18,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 import java.util.function.IntSupplier;
 
 /**
@@ -54,7 +54,7 @@ final class CalendarAgg {
      */
     static SqlSelect joinCalendars(SqlSelect base, List<TypedAggCol> aggs,
             Map<TypedAggCol, Ctx> ctxOut,
-            Function<TypedSpec, SqlExpr> lowerInBase, IntSupplier aliasCounter) {
+            BiFunction<TypedAggCol, TypedSpec, SqlExpr> lowerInBase, IntSupplier aliasCounter) {
         SqlSource from = base.from();
         Map<String, Ctx> byKey = new LinkedHashMap<>();
         for (TypedAggCol a : aggs) {
@@ -63,8 +63,8 @@ final class CalendarAgg {
                 continue;
             }
             String type = constString(c.args().get(1), "calendarType");
-            SqlExpr dateExpr = lowerInBase.apply(c.args().get(0));
-            SqlExpr endExpr = lowerInBase.apply(c.args().get(2));
+            SqlExpr dateExpr = lowerInBase.apply(a, c.args().get(0));
+            SqlExpr endExpr = lowerInBase.apply(a, c.args().get(2));
             String key = type + "|" + dateExpr + "|" + endExpr;
             Ctx ctx = byKey.get(key);
             if (ctx == null) {

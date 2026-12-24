@@ -3,7 +3,7 @@
 The user, 2026-12-21: "We should definitely fix all of these bugs … Let's write down list of bugs so we don't lose
 them". Each is to be fixed in lite as a product change, with its own tests; the spike's workaround is named only to say
 how the spike got past it. Evidence is in this folder's README and scripts. Fixed so far: 6, 10, 12, 16, 17, 25, 32,
-33 and 35, but for what each says is left.
+33, 35 and 41, but for what each says is left.
 
 ## Wrong answers
 
@@ -39,19 +39,28 @@ how the spike got past it. Evidence is in this folder's README and scripts. Fixe
     - *Why:* the list is a subquery that reads the row around it, and Snowflake gives such a subquery no value at all
       where no row matches, not the empty list its `ARRAY_AGG` gives elsewhere.
     - *Fix:* an empty list in its place, as DuckDB's SQL has.
-41. **A sum that reads the row around it can read its own row instead, with no error.** `trades->extend(~v: t |
-    book->filter(q | $q.k == $t.k)->aggregate(~y: q | $q.x * $t.x : y | $y->sum())->map(q | $q.y)->toOne())` multiplies
+41. **A sum that read the row around it could read its own row instead, with no error.** *Fixed.* `trades->extend(~v: t |
+    book->filter(q | $q.k == $t.k)->aggregate(~y: q | $q.x * $t.x : y | $y->sum())->map(q | $q.y)->toOne())` multiplied
     the book's `x` by itself where both tables have an `x`: 20 where 600 is right. With another name for the trade's column
-    it is refused ("aggregate reference 'n' cannot be resolved even after isolation"). Written `map(q | $q.x *
-    $t.x)->sum()` it is right.
-    - *Measured:* DuckDB; lite's SQL reads the wrong table, so on every database.
-    - *Why:* a group's keys, sums and orders, and a window's columns, look a column up by its name alone, whoever's it is.
+    it was refused ("aggregate reference 'n' cannot be resolved even after isolation"). Written `map(q | $q.x *
+    $t.x)->sum()` it was right.
+    - *Measured:* DuckDB; lite's SQL read the wrong table, so on every database.
+    - *Why:* a group's keys, sums and orders, and a window's columns, looked a column up by its name alone, whoever's it
+      was; and a row that could not give its column in place was passed over for one further out.
     - *So too* a lookup inside a lookup, inside a group's sum: it took the trade's `x` for the inner table's total (1000
-      where 60 is right). In a filter after a group, `map(q | $g.n)` in a lookup counts the lookup's rows for the group's,
-      and on H2 a sum does so too. A column after a group whose lookup multiplies by the group's sum is not planned
-      ("reference names unresolvable even after isolation"), and a window's column compared in there is refused.
-    - *Fix:* a row's column is looked for in that row alone, and a group or a window that is read from inside becomes a
-      level of its own. Found by the random programs of 35.
+      where 60 is right). In a filter after a group, `map(q | $g.n)` in a lookup counted the lookup's rows for the group's,
+      and on H2 a sum did so too. A column after a group whose lookup multiplies by the group's sum was not planned
+      ("reference names unresolvable even after isolation"), and a window's column compared in there was refused. A list made
+      of a group's count, `flatten([$g.n, 0], ~v)`, counted its own rows.
+    - *Fix:* a row's column is looked for in that row alone, and a group or a window that is read from inside is a level of
+      its own. 6,600 of 35's random programs, such sums among them, on DuckDB: none wrong.
+    - *Left, refused by the database where it was wrong before:* on Snowflake and Databricks a sum that reads the row
+      around it ("Unsupported subquery type cannot be evaluated"; "an aggregate function in a correlated predicate that has
+      both outer and local references"), written with `map(..)->sum()` too; taken outside, `$t.x * (the sum)`, it runs. On
+      DuckDB one that also looks a value up by its own row ("Referenced table .. not found"), which `map(..)->sum()`
+      answers. On H2 one over a whole table. An aggregate of the outer row's value alone, a count or a `joinStrings` as much
+      as a sum, lite refuses by name, for SQL takes it for the outer query's: where both tables have a column of that name,
+      `count()` was right by luck.
 
 ## Correct programs refused
 
@@ -291,7 +300,9 @@ how the spike got past it. Evidence is in this folder's README and scripts. Fixe
 
     - *Left, refused as before:* on both, a lookup by more than equal keys (a day between two dates), one whose two keys
       are of two types, and one that reads two of the rows around it; on Snowflake, one with `limit(1)` before `toOne()`
-      (`first()` in place of both runs); on Databricks a sum of many looked-up values (40).
+      (`first()` in place of both runs); on Databricks a sum of many looked-up values (40). And where a lookup's condition
+      on the row that asks reads a looked-up value behind `||` or `&&`, a doubled key is an error even if the other side
+      decides, as on DuckDB.
 36. **On SQLite a value looked up that matches two rows is the first of them.** SQLite answers a subquery of many rows
     with its first. DuckDB, H2, Snowflake, Databricks and BigQuery refuse it (`LookedUpValuesTest.twoRowsAreRefused`).
 
