@@ -324,6 +324,11 @@ final class SourceQueries {
                     TypedSpec date = ownDate(m, pa.property(), pa.info());
                     yield date != null ? where(m.when(), new Plain(date)) : read(m, pa.property());
                 }
+                if (empty(((Plain) s).n())) {
+                    // a property of nothing is nothing
+                    yield new Plain(new TypedCollection(List.of(), new ExprType(pa.info().type(),
+                            Multiplicity.Bounded.ZERO_ONE)));
+                }
                 Val to = linkedFrom(((Plain) s).n(), pa.property(), List.of(), false);
                 yield to != null ? to : new Plain(new TypedPropertyAccess(((Plain) s).n(), pa.property(),
                         through(((Plain) s).n(), pa.info())));
@@ -620,8 +625,22 @@ final class SourceQueries {
         if (cls == null && !t.children().isEmpty()) {
             throw new Cannot("a tree below a value of no class");
         }
+        if (cls == null && toOne(n) && ownValue(n, v) && t.args().isEmpty() && sources.ctx()
+                .findProperty(set.classFqn(), t.property())
+                .filter(p -> !(p.multiplicity() instanceof Multiplicity.Bounded b && b.isToOne())).isPresent()) {
+            // one value of a property that holds many is its list
+            value = new Plain(new TypedCollection(List.of(n), new ExprType(n.info().type(), Multiplicity.Bounded.ZERO_MANY)));
+        }
         return written(key, v, value, t.valueClass(), cls == null ? List.of() : plainTree(t.children(), cls),
                 t.rules(), t.defectsOnly());
+    }
+
+    /** Whether {@code n} reads of {@code v} only its own properties: nothing reached through another object. */
+    private static boolean ownValue(TypedSpec n, TypedVariable v) {
+        if (n instanceof TypedMilestonedAccess || n instanceof TypedPropertyAccess pa && pa.source() != v) {
+            return false;
+        }
+        return n.children().stream().allMatch(k -> ownValue(k, v));
     }
 
     /** The node of {@code value}, an expression over {@code v}: the source's own node where the value is one of its
@@ -630,7 +649,8 @@ final class SourceQueries {
             List<TypedGraphTree> kids, @com.legend.base.Nullable List<TypedGraphTree.Rule> rules, boolean defects) {
         TypedSpec n = value instanceof Mapped m ? m.child() : ((Plain) value).n();
         TypedSpec read = Pipelines.unwrapToOne(n);
-        boolean plain = (rules == null || rules.isEmpty()) && kids.stream().allMatch(SourceQueries::readOffItsRows);
+        boolean plain = (rules == null || rules.isEmpty()) && kids.stream().allMatch(SourceQueries::readOffItsRows)
+                && toOne(read) == toOne(n);
         if (plain && read instanceof TypedPropertyAccess pa && pa.source() == v) {
             return new TypedGraphTree(pa.property(), kids, key, List.of(), false, null, null, as, rules, defects);
         }
@@ -686,8 +706,10 @@ final class SourceQueries {
     private TypedGraphTree nothing(TypedGraphTree t, String key, ClassSources.PureSet set, TypedVariable v) {
         var p = sources.ctx().findProperty(set.classFqn(), t.property()).orElseThrow();
         Type type = Type.asClassType(p.type()) instanceof Type.ClassType ? Type.Primitive.STRING : p.type();
+        boolean one = p.multiplicity() instanceof Multiplicity.Bounded b && b.isToOne();
         return TypedGraphTree.of(key, over(v, new TypedCollection(List.of(),
-                new ExprType(type, Multiplicity.Bounded.ZERO_ONE))), null, List.of());
+                new ExprType(type, one ? Multiplicity.Bounded.ZERO_ONE : Multiplicity.Bounded.ZERO_MANY))), null,
+                List.of());
     }
 
     /** The key of a dated property written with no date, of objects read at one: the date it is read at, as the
@@ -742,9 +764,6 @@ final class SourceQueries {
         var p = sources.ctx().findProperty(set.classFqn(), t.property()).orElse(null);
         if (p == null || !(p.multiplicity() instanceof Multiplicity.Bounded b) || b.lower() > 0) {
             throw new Cannot("property " + t.property() + " has no transform");
-        }
-        if (Type.asClassType(p.type()) instanceof Type.ClassType) {
-            throw new Cannot("an unmapped class-typed property");
         }
         return new Plain(new TypedCollection(List.of(), new ExprType(p.type(), Multiplicity.Bounded.ZERO_ONE)));
     }
@@ -918,7 +937,7 @@ final class SourceQueries {
         TypedSpec read;
         if (com.legend.compiler.element.Temporal.strategyOf(sources.ctx(),
                 ((Type.ClassType) java.util.Objects.requireNonNull(Type.asClassType(from.info().type()))).fqn()) == null) {
-            read = every ? from : none(from);
+            read = every || System.getenv("SPIKE_UNDATED_NONE") == null ? from : none(from);
         } else {
             String named = from instanceof TypedPropertyAccess pa ? pa.property()
                     : ((TypedMilestonedAccess) from).property();
@@ -952,13 +971,13 @@ final class SourceQueries {
             if (to != null) {
                 return where(m.when(), to);
             }
-            throw unmapped(m.set(), property);
+            return unmapped(m.set(), property);
         }
         if (!passed.isEmpty() && passesOnADatedProperty(m.set(), e)) {
             return read(m, at(m.set(), property, passed, false));
         }
         if (mapped(m.set(), property, e) == null) {
-            throw unmapped(m.set(), property);   // it passes on a property its source's own mapping leaves out
+            return unmapped(m.set(), property);   // it passes on a property its source's own mapping leaves out
         }
         try {
             return read(m, e);
@@ -967,9 +986,14 @@ final class SourceQueries {
         }
     }
 
-    private static MappingResolutionException unmapped(ClassSources.PureSet set, String property) {
-        return new MappingResolutionException("property '" + property + "' of class '" + set.classFqn()
-                + "' is not mapped in mapping '" + set.mappingFqn() + "'", set.classFqn());
+    /** A property {@code set} gives no line is nothing. */
+    private Val unmapped(ClassSources.PureSet set, String property) {
+        var p = sources.ctx().findProperty(set.classFqn(), property).orElse(null);
+        if (p == null) {
+            throw new MappingResolutionException("property '" + property + "' of class '" + set.classFqn()
+                    + "' is not mapped in mapping '" + set.mappingFqn() + "'", set.classFqn());
+        }
+        return new Plain(new TypedCollection(List.of(), new ExprType(p.type(), Multiplicity.Bounded.ZERO_ONE)));
     }
 
     /** The transform {@code e} of {@code m}'s set, over what {@code m} is. */

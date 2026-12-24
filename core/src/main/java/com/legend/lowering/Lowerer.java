@@ -1829,6 +1829,13 @@ public final class Lowerer {
         return serializeGraph(g, streamRoot, false);
     }
 
+    /** Whether {@code leaf} is a list that holds nothing: written as the empty list, where one value at most is null. */
+    private static boolean noValues(TypedFuncCol leaf) {
+        return LambdaBinding.last(leaf.fn()) instanceof TypedCollection c && c.elements().isEmpty()
+                && !(c.info().multiplicity() instanceof com.legend.compiler.element.type.Multiplicity.Bounded b
+                        && b.isToOne());
+    }
+
     /** {@code rows}: an object a row, beside the keys that order them. */
     private SqlSelect serializeGraph(TypedSerializeGraph g, boolean streamRoot, boolean rows) {
         SqlSelect src = relation(g.source());
@@ -1840,6 +1847,10 @@ public final class Lowerer {
         java.util.Set<String> arrayProps = new java.util.LinkedHashSet<>();
         for (TypedFuncCol leaf : g.leaves()) {
             kv.add(new SqlExpr.StringLit(leaf.name()));
+            if (noValues(leaf)) {
+                kv.add(new SqlExpr.ArrayLit(List.of()));
+                continue;
+            }
             kv.add(GraphAggDecorrelate.apply(fr, Fold.jsonDateWrap(
                     envelopeScalar(leaf, fr[0], "serialize leaf"),
                     Fold.leafResultType(leaf)), this::nextAlias));
@@ -2036,6 +2047,10 @@ public final class Lowerer {
         List<SqlExpr> kv = new ArrayList<>(2 * (g.leaves().size() + g.nested().size()));
         for (TypedFuncCol leaf : g.leaves()) {
             kv.add(new SqlExpr.StringLit(leaf.name()));
+            if (noValues(leaf)) {
+                kv.add(new SqlExpr.ArrayLit(List.of()));
+                continue;
+            }
             switch (attempt(() -> scalar(LambdaBinding.last(leaf.fn()),
                     (v, name) -> resolveOrThrow(base, name)))) {
                 case Resolution.Resolved r -> kv.add(Fold.jsonDateWrap(

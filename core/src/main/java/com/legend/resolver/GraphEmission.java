@@ -364,7 +364,7 @@ final class GraphEmission {
             return false;
         }
         if (body.info().multiplicity() instanceof com.legend.compiler.element.type.Multiplicity.Bounded b
-                && b.isToOne()) {
+                && b.isToOne() || body instanceof com.legend.compiler.spec.typed.TypedCollection none && none.elements().isEmpty()) {
             return true;
         }
         ClassSource held = rows.get();
