@@ -62,6 +62,35 @@ final class SpikeDirect {
         final Map<String, TypedTableReference> tables = new HashMap<>();
         final Map<String, TypedSpec> extents = new HashMap<>();
         Env scope;
+        /** a row type's columns by name, once it has been asked a few times: a set's constructor reads its row once a line */
+        final IdentityHashMap<Type.RelationType, Map<String, Type.Column>> byName = new IdentityHashMap<>();
+        final IdentityHashMap<Type.RelationType, int[]> asked = new IdentityHashMap<>();
+
+        Type.Column column(Type.RelationType rel, String name) {
+            List<Type.Column> columns = rel.columns();
+            if (columns.size() > 8) {
+                Map<String, Type.Column> index = byName.get(rel);
+                if (index == null) {
+                    int[] n = asked.computeIfAbsent(rel, k -> new int[1]);
+                    if (++n[0] > 2) {
+                        index = new HashMap<>();
+                        for (Type.Column col : columns) {
+                            index.putIfAbsent(col.name(), col);
+                        }
+                        byName.put(rel, index);
+                    }
+                }
+                if (index != null) {
+                    return index.get(name);
+                }
+            }
+            for (Type.Column col : columns) {
+                if (col.name().equals(name)) {
+                    return col;
+                }
+            }
+            return null;
+        }
     }
 
     private final C c = new C();
@@ -444,15 +473,8 @@ final class SpikeDirect {
             return byTyper(v, env, c, "an enum value of no enumeration");
         }
         if (v instanceof AppliedProperty ap) {
-            if (!directRead(ap, env)) return byTyper(v, env, c, "a read that is no column's");
-            TypedSpec src = expr(ap.receiver(), env, c);
-            Type.RelationType rel = (Type.RelationType) src.info().type();
-            for (Type.Column col : rel.columns()) {
-                if (col.name().equals(ap.property())) {
-                    return new TypedPropertyAccess(src, ap.property(), new ExprType(col.type(), col.multiplicity()));
-                }
-            }
-            throw new IllegalStateException("unreachable");
+            TypedSpec read = read(ap, env, c);
+            return read != null ? read : byTyper(v, env, c, "a read that is no column's");
         }
         if (v instanceof AppliedFunction af) {
             String f = af.function();
@@ -505,25 +527,19 @@ final class SpikeDirect {
         return byTyper(v, env, c, v.getClass().getSimpleName());
     }
 
-    /** Whether {@code ap} reads a column of a row in scope, or of a row such a read gives (a joined sub-row). */
-    static boolean directRead(AppliedProperty ap, Env env) {
-        Type at = typeOfRead(ap.receiver(), env);
-        if (!(at instanceof Type.RelationType rel)) return false;
-        for (Type.Column col : rel.columns()) {
-            if (col.name().equals(ap.property())) return true;
-        }
-        return false;
-    }
-
-    static Type typeOfRead(ValueSpecification v, Env env) {
+    /** {@code v} read as a row in scope or a column of one (a joined sub-row's among them), or null where it is neither. */
+    static TypedSpec read(ValueSpecification v, Env env, C c) {
         if (v instanceof Variable var) {
             ExprType t = env.lookup(var.name()).orElse(null);
-            return t != null && t.multiplicity().equals(ONE) ? t.type() : null;
+            return t != null ? new TypedVariable(var.name(), t) : null;
         }
-        if (v instanceof AppliedProperty ap && typeOfRead(ap.receiver(), env) instanceof Type.RelationType rel) {
-            for (Type.Column col : rel.columns()) {
-                if (col.name().equals(ap.property())) return col.multiplicity().equals(ONE) ? col.type() : null;
+        if (v instanceof AppliedProperty ap) {
+            TypedSpec src = read(ap.receiver(), env, c);
+            if (src == null || !src.info().multiplicity().equals(ONE) || !(src.info().type() instanceof Type.RelationType rel)) {
+                return null;
             }
+            Type.Column col = c.column(rel, ap.property());
+            return col == null ? null : new TypedPropertyAccess(src, ap.property(), new ExprType(col.type(), col.multiplicity()));
         }
         return null;
     }

@@ -263,6 +263,7 @@ public final class SpecCompiler {
     static final String MODE = System.getProperty("legend.spike", "sets");
     static final boolean SPIKE = "sets".equals(MODE);
     static final boolean CEILING = "ceiling".equals(MODE);
+    static final boolean QUICK = "quick".equals(MODE);
     static final boolean FAST = "calls".equals(MODE);
     private @com.legend.base.Nullable SpikeDirect spike;
 
@@ -587,9 +588,10 @@ public final class SpecCompiler {
     public java.util.Map<String, RuntimeException> checkEveryBody(
             java.util.Set<com.legend.model.FunctionId> bootIds, com.legend.compiler.NameUniverse boot) {
         java.util.Map<String, RuntimeException> walls = new java.util.LinkedHashMap<>();
-        com.legend.compiler.spec.edition.EditionRules.MappingChecks mappings = mappingChecks();
+        com.legend.compiler.spec.edition.EditionRules.MappingChecks mappings = QUICK
+                ? com.legend.compiler.spec.edition.EditionRules.MappingChecks.NAMES : mappingChecks();
         boolean structure = mappings != com.legend.compiler.spec.edition.EditionRules.MappingChecks.NAMES;
-        boolean everyFunction = everyFunction();
+        boolean everyFunction = !QUICK && everyFunction();
         java.util.Set<String> expanded = null;
         while (everyFunction && expanded == null) {
             try {
