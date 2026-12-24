@@ -426,6 +426,23 @@ class JsonMappingIntegrationTest {
         }
 
         @Test
+        @DisplayName("a JSON null read as text is absent; the word null, a number and a boolean are their text")
+        void readsANullAsNothing() {
+            String model = DATABASE_ITEM_JSON + CONNECTION
+                    + "###Runtime\nRuntime test::R { mappings: []; connections: [ store::OrderDB: [ c: store::TestConnection ] ]; }";
+            try (Sessions.Session own = LaneFloor.backend().openSession(); Fixture tables = Fixture.on(own)) {
+                tables.seed(com.legend.Compiler.parseModel(DATABASE_ITEM_JSON).elements(), java.util.Map.of("T_ORDERS", java.util.List.of(), "T_ORDER_ITEMS",
+                        java.util.List.of(java.util.List.of("1", "1", "{\"v\": null}"),
+                                java.util.List.of("2", "1", "{\"v\": \"null\"}"), java.util.List.of("3", "1", "{}"),
+                                java.util.List.of("4", "1", "{\"v\": 7}"), java.util.List.of("5", "1", "{\"v\": true}"))));
+                assertEquals("[[null, none], [null, null], [null, none], [7, 7], [true, true]]", Lean.run(model,
+                        "|#>{store::OrderDB.T_ORDER_ITEMS}#->sort(ascending(~ID))->project(~["
+                                + "v: r|$r.DATA->get('v')->to(@String), w: r|$r.DATA->get('v')->to(@String)->coalesce('none')])",
+                        "test::R", own).rows().toString());
+            }
+        }
+
+        @Test
         @DisplayName("refuses a path legend-engine cannot read")
         void refusesAPathItCannotRead() {
             for (String path : java.util.List.of("legs[x]", "legs[0", "legs[0]hop", "legs[-1]")) {
@@ -539,6 +556,15 @@ class JsonMappingIntegrationTest {
                     mapped("array_size(" + array("legs[*]", "SEMISTRUCTURED") + ")", "Integer"));
             assertEquals(java.util.Arrays.asList("HP-2,HP-1", null, null, null, "HP-1"),
                     mapped("array_to_string(" + array("legs[*].hop", "VARCHAR") + ", ',')", "String"));
+            // the null stays a document through what thins, reorders or joins the array (the fifth order's legs)
+            String legs = array("legs", "SEMISTRUCTURED");
+            for (var counted : java.util.Map.of(
+                    "array_filter(" + legs + ", d | isNull(extractFromSemiStructured($d, 'hop', 'VARCHAR')))", 1L,
+                    "array_reverse(" + legs + ")", 2L,
+                    "array_concatenate(" + legs + ", " + legs + ")", 4L).entrySet()) {
+                assertEquals(counted.getValue(), mapped("array_size(" + counted.getKey() + ")", "Integer").get(4),
+                        counted.getKey());
+            }
         }
 
         @Test
