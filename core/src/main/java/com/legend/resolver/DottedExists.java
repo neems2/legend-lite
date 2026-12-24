@@ -118,7 +118,7 @@ final class DottedExists {
             // whole exploded chain itself (ChainedExists; engine: every
             // hop's join-tree node lives inside the exists subselect).
             boolean midToMany = path.size() == 2
-                    && !(ctx.findProperty(cs.classFqn(),
+                    && !(sources.propertyOf(cs.classFqn(),
                             SyntheticHeads.realHead(path.get(0)))
                             .map(pr -> pr.multiplicity())
                             .filter(mm -> mm instanceof com.legend.compiler
@@ -188,7 +188,7 @@ final class DottedExists {
                 StoreResolver.requireNoCorrelatedPred(synthetics, leafName, "exists-navigation");
                 tPipe = synthetics.applyToPipe(leafName, tp, (p, pred) ->
                         CorrelatedSubselects.predFilteredPipe(p, tt, tpx, pred));
-            } else if (ctx.findAssociationOf(parent.classFqn(), leaf)
+            } else if (sources.associationOf(parent.classFqn(), leaf)
                     .isPresent()) {
                 // the nested predicate's path HEADS demand target slots —
                 // without them, a slot-backed read inside the exists
@@ -211,13 +211,13 @@ final class DottedExists {
             }
             // audit 23 #75: a MISSING property must not silently default
             // to to-many semantics — the demand scan and G disagree
-            if (ctx.findProperty(parent.classFqn(), leaf).isEmpty()) {
+            if (sources.propertyOf(parent.classFqn(), leaf).isEmpty()) {
                 throw new IllegalStateException("resolver bug: exists-leaf"
                         + " property '" + leaf + "' is not declared on '"
                         + parent.classFqn() + "' — G admitted a read the"
                         + " model does not carry");
             }
-            boolean leafToMany = !(ctx.findProperty(parent.classFqn(), leaf)
+            boolean leafToMany = !(sources.propertyOf(parent.classFqn(), leaf)
                     .map(pr -> pr.multiplicity())
                     .filter(mm -> mm instanceof com.legend.compiler.element.type
                             .Multiplicity.Bounded bb

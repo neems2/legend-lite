@@ -55,6 +55,18 @@ public record AssociationDefinition(
         this(qualifiedName, property1, property2, derivedProperties, List.of(), List.of());
     }
 
+    /** This association read between two other classes: its end {@code end} reaches {@code targetClass} from
+     *  {@code ownerClass} under {@code name}, with the multiplicities it has here. */
+    public AssociationDefinition between(String name, String end, String ownerClass, String targetClass) {
+        boolean first = property1.propertyName().equals(end);
+        AssociationEndDefinition to = first ? property1 : property2;
+        AssociationEndDefinition back = first ? property2 : property1;
+        return new AssociationDefinition(qualifiedName + "." + name,
+                new AssociationEndDefinition(name, new TypeExpression.NameRef(targetClass), to.multiplicity()),
+                new AssociationEndDefinition(name + "_of", new TypeExpression.NameRef(ownerClass), back.multiplicity()),
+                List.of());
+    }
+
     /** The common two-end form (no qualified properties). */
     public AssociationDefinition(String qualifiedName,
                                  AssociationEndDefinition property1,

@@ -342,7 +342,7 @@ final class UnionQueries {
             TypedSpec from = of(c.perMember(), c.root(), id, members);
             List<TypedGraphTree> tree = forMember(s.tree(), id);
             if (!said.isEmpty()) {
-                tree = new ArrayList<>(id.pure() ? tree : itself(tree, from.info().type()));
+                tree = new ArrayList<>(tree);
                 for (TypedFuncCol k : read(said, c.root().classFqn(), id, members)) {
                     tree.add(TypedGraphTree.of(k.name(), k.fn(), null, List.of()));
                 }
@@ -363,26 +363,6 @@ final class UnionQueries {
             } else if (sources.ctx().isSubtype(m.classFqn(), t.subTypeFqn())) {
                 out.addAll(t.children());
             }
-        }
-        return out;
-    }
-
-    /** A relational member's tree, each node its value: the same tree, which can hold one more. */
-    private List<TypedGraphTree> itself(List<TypedGraphTree> nodes, Type of) {
-        List<TypedGraphTree> out = new ArrayList<>();
-        String cls = ((Type.ClassType) Objects.requireNonNull(Type.asClassType(of))).fqn();
-        for (TypedGraphTree t : nodes) {
-            var p = sources.ctx().findProperty(cls, t.property()).orElse(null);
-            if (!(p instanceof com.legend.compiler.element.Property.Stored) || !t.args().isEmpty() || t.subTypeFqn() != null) {
-                throw unsolved("a relational member's node " + t.property() + " beside a sort or a cut");
-            }
-            TypedVariable v = new TypedVariable("u_v" + fresh.getAsInt(), ExprType.one(of));
-            TypedSpec value = new TypedPropertyAccess(v, t.property(), new ExprType(p.type(), p.multiplicity()));
-            Type child = Type.asClassType(p.type());
-            out.add(TypedGraphTree.of(t.alias() != null ? t.alias() : t.property(), new TypedLambda(List.of(v.name()),
-                    List.of(value), ExprType.one(new Type.FunctionType(List.of(new Type.Param(of, Multiplicity.Bounded.ONE)),
-                    new Type.Param(p.type(), p.multiplicity())))), child == null ? null : ((Type.ClassType) child).fqn(),
-                    child == null ? List.of() : itself(t.children(), child)));
         }
         return out;
     }

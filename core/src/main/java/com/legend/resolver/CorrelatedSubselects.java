@@ -2286,7 +2286,7 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
         // TDSNull for the cars) — while a SUBTYPE-ONLY property lives under
         // the member-suffixed key (ClassMapping.subTypeColumn), as the
         // union keys its subtype-only scalars. Never a slot-table probe.
-        String read = sources.ctx().findProperty(navCt.fqn(), pa.property()).isPresent()
+        String read = sources.propertyOf(navCt.fqn(), pa.property()).isPresent()
                 ? pa.property() : stc;
         return new TypedPropertyAccess(
                 new TypedFilter(nav, witnessPred(navCt, wKey, isNotEmpty),

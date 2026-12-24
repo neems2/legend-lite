@@ -202,7 +202,7 @@ final class NavExistsMaterial {
                         instanceof com.legend.compiler.element.type
                                 .Multiplicity.Bounded nb
                         && Integer.valueOf(1).equals(nb.upper()))
-                : !(ctx.findProperty(cs.classFqn(), SyntheticHeads.realHead(head))
+                : !(sources.propertyOf(cs.classFqn(), SyntheticHeads.realHead(head))
                 .map(pr -> pr.multiplicity())
                 .filter(mm -> mm instanceof com.legend.compiler.element.type
                         .Multiplicity.Bounded bb

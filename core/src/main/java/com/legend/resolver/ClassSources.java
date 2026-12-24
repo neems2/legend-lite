@@ -68,6 +68,73 @@ public final class ClassSources {
         return ctx;
     }
 
+    /** An association between two sets, one of them mapped in Pure at least, as one between the classes their rows
+     *  are read from: {@code condition} is the mapping's own, each property of a Pure set written as its transform. */
+    record SourceLink(com.legend.model.AssociationDefinition association, String owner, String property,
+            com.legend.compiler.element.Property end, TypedLambda condition, ClassSource target) {}
+
+    private final Map<String, SourceLink> sourceLinks = new LinkedHashMap<>();
+    private final Map<List<Object>, SourceLink> linksAsked = new java.util.HashMap<>();
+
+    /** The link asked for by {@code key}, made once. Its property is a name of its own on {@code owner}. */
+    SourceLink sourceLink(List<Object> key, String owner, String property, String targetClass, Multiplicity many,
+            com.legend.model.AssociationDefinition real, java.util.function.Supplier<TypedLambda> condition,
+            java.util.function.Supplier<ClassSource> target) {
+        SourceLink known = linksAsked.get(key);
+        if (known != null) {
+            return known;
+        }
+        String name = property;
+        for (int n = 0; ctx.findProperty(owner, name).isPresent() || sourceLinks.containsKey(owner + "." + name); n++) {
+            name = property + "_" + n;
+        }
+        var association = real.between(name, property, owner, targetClass);
+        SourceLink link = new SourceLink(association, owner, name,
+                new com.legend.compiler.element.Property.Stored(name, new Type.ClassType(targetClass), many),
+                condition.get(), target.get());
+        sourceLinks.put(owner + "." + name, link);
+        linksAsked.put(key, link);
+        return link;
+    }
+
+    private @com.legend.base.Nullable SourceLink sourceLink(String classFqn, String property) {
+        if (sourceLinks.isEmpty()) {
+            return null;
+        }
+        SourceLink own = sourceLinks.get(classFqn + "." + property);
+        if (own != null) {
+            return own;
+        }
+        for (SourceLink l : sourceLinks.values()) {
+            if (l.property().equals(property) && ctx.isSubtype(classFqn, l.owner())) {
+                return l;
+            }
+        }
+        return null;
+    }
+
+    /** The link {@code association} is, null where it is the model's own. */
+    @com.legend.base.Nullable SourceLink linkOf(com.legend.model.AssociationDefinition association) {
+        for (SourceLink l : sourceLinks.values()) {
+            if (l.association() == association) {
+                return l;
+            }
+        }
+        return null;
+    }
+
+    /** The association {@code property} of {@code classFqn} is an end of: a link's, or the model's. */
+    java.util.Optional<com.legend.model.AssociationDefinition> associationOf(String classFqn, String property) {
+        SourceLink link = sourceLink(classFqn, property);
+        return link != null ? java.util.Optional.of(link.association()) : ctx.findAssociationOf(classFqn, property);
+    }
+
+    /** The property {@code name} of {@code classFqn}: a link's, or the model's. */
+    java.util.Optional<com.legend.compiler.element.Property> propertyOf(String classFqn, String name) {
+        SourceLink link = sourceLink(classFqn, name);
+        return link != null ? java.util.Optional.of(link.end()) : ctx.findProperty(classFqn, name);
+    }
+
     /** tree id -> (store table -> rows): the resolver's constructed
      * instances, read as inline rows under their tree's scope. */
     private java.util.function.Function<String, Map<String, List<List<String>>>>
@@ -521,7 +588,7 @@ public final class ClassSources {
     @com.legend.base.Nullable String classAtHop(ClassSource cs, List<String> path, int upto) {
         String cur = cs.classFqn();
         for (int i = 0; i < upto; i++) {
-            var pr = ctx.findProperty(cur, SyntheticHeads.realHead(path.get(i))).orElse(null);
+            var pr = propertyOf(cur, SyntheticHeads.realHead(path.get(i))).orElse(null);
             if (pr == null || !(pr.type() instanceof Type.ClassType ct)) {
                 return null;
             }
@@ -826,6 +893,12 @@ public final class ClassSources {
         return out;
     }
 
+    /** No source is a Pure set's rows: a query over its class is its source's query. */
+    boolean rowsOfAPureSet(ClassSource source) {
+        return false;
+    }
+
+
     /** SPIKE: the union {@code classFqn} is mapped by, as one set for an object of {@code value}: its members that map
      *  from the object's class. Where they are several, each keeps other objects than the rest, so the set's ~filter is
      *  any of theirs and each line is that of the member that keeps the object. Null where the class is no union; a
@@ -1070,17 +1143,6 @@ public final class ClassSources {
         }
     }
 
-    private java.util.function.@com.legend.base.Nullable BiFunction<PureSet, StoreResolver.Context, ClassSource>
-            pureSource;
-
-    private final java.util.Set<ClassSource> pureRows =
-            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-
-    /** Whether {@code source} is a set mapped in Pure, as its rows. */
-    boolean rowsOfAPureSet(ClassSource source) {
-        return pureRows.contains(source);
-    }
-
     /** Whether the set {@code context} reads {@code classFqn} by leaves the stored {@code property} out. */
     boolean leavesOut(String classFqn, String property, StoreResolver.Context context) {
         if (ctx.findAssociationOf(classFqn, property).isPresent()
@@ -1153,10 +1215,6 @@ public final class ClassSources {
         return null;
     }
 
-    void pureSetsBy(java.util.function.BiFunction<PureSet, StoreResolver.Context, ClassSource> how) {
-        this.pureSource = how;
-    }
-
     /** A set mapped in Pure, as the function that realizes it. */
     record PureSet(String mappingFqn, String classFqn, @com.legend.base.Nullable String setId, TypedSpec extent,
             String srcVar, TypedNewInstance ctor, Type.ClassType from) {}
@@ -1204,34 +1262,19 @@ public final class ClassSources {
                 : withHeld(JsonSourceFrame.frame(ctx, set.mappingFqn(), from, url, context));
     }
 
-    /** One constraint of a class or one it extends, over {@code $this}. */
-    record Constraint(String id, String level, String definer, Derived predicate,
-            @com.legend.base.Nullable Derived message) {}
-
-    List<Constraint> constraints(String classFqn) {
-        List<Constraint> out = new ArrayList<>();
-        java.util.ArrayDeque<String> work = new java.util.ArrayDeque<>(List.of(classFqn));
-        java.util.Set<String> seen = new LinkedHashSet<>();
-        while (!work.isEmpty()) {
-            String fqn = work.poll();
-            var tc = seen.add(fqn) ? ctx.findClass(fqn).orElse(null) : null;
-            if (tc == null) {
-                continue;
-            }
-            for (var con : tc.constraints()) {
-                out.add(new Constraint(con.name(), con.level()
-                        == com.legend.compiler.element.TypedConstraint.EnforcementLevel.WARN ? "Warn" : "Error", fqn,
-                        constraintBody(con.predicateFqn()), con.messageFqn().map(this::constraintBody).orElse(null)));
-            }
-            work.addAll(tc.superClassFqns());
-        }
-        return out;
-    }
-
-    private Derived constraintBody(String fqn) {
+    /** A constraint's function over {@code $this}, its calls inlined. */
+    Derived constraintBody(String fqn) {
         CompiledFunction cf = compileConstraintFn(fqn);
         return new Derived(cf.signature().parameters().get(0).name(), List.of(),
                 callsInlined(cf.body().get(cf.body().size() - 1)));
+    }
+
+    /** A constraint's function and its message's, as compiled. */
+    List<CompiledFunction> constraintFunctions(com.legend.compiler.element.TypedConstraint constraint) {
+        List<CompiledFunction> out = new ArrayList<>();
+        out.add(compileConstraintFn(constraint.predicateFqn()));
+        constraint.messageFqn().ifPresent(m -> out.add(compileConstraintFn(m)));
+        return out;
     }
 
     /** A qualified property's body, its calls inlined. */
@@ -1253,8 +1296,10 @@ public final class ClassSources {
 
     /** The key a node is written under. */
     String graphKey(String classFqn, com.legend.compiler.spec.typed.TypedGraphTree t) {
+        // a qualified property's value is written under its call; its objects under its name
         boolean call = ctx.findProperty(classFqn, t.property()).orElse(null)
-                instanceof com.legend.compiler.element.Property.Derived;
+                instanceof com.legend.compiler.element.Property.Derived d
+                && !(Type.asClassType(d.type()) instanceof Type.ClassType);
         return call || !t.args().isEmpty() ? GraphEmission.callKey(t) : t.property();
     }
 
@@ -1270,7 +1315,7 @@ public final class ClassSources {
         return out;
     }
 
-    private TypedSpec callsInlined(TypedSpec n) {
+    TypedSpec callsInlined(TypedSpec n) {
         return n instanceof TypedUserCall uc && uc.callee().body().isPresent()
                 ? inlined(n) : n.mapChildren(this::callsInlined);
     }
@@ -1443,12 +1488,11 @@ public final class ClassSources {
         TypedSpec pipeline = sealExtentWindows(map.source());
         Type.RelationType rowType = Type.relationSchema(pipeline.info().type());
         if (rowType == null) {
-            // a set mapped in Pure has no rows of its own: its rows are its source's query (the resolver plans it)
+            // a set mapped in Pure has no rows of its own: a query over its class is its source's query
             if (Type.asClassType(pipeline.info().type()) instanceof Type.ClassType) {
-                ClassSource rows = Objects.requireNonNull(pureSource).apply(Objects.requireNonNull(
-                        pureSet(mappingFqn, classFqn, setIdOf(binding), context)), context);
-                pureRows.add(rows);
-                return rows;
+                throw new NotImplementedException(com.legend.error.CatalogFeature.M2M_TRANSFORM, "class '" + classFqn
+                        + "' is mapped in Pure in '" + mappingFqn + "', and is read here as rows of its own, which is"
+                        + " not supported yet");
             }
             throw new IllegalStateException("resolver bug: mapping pipeline for '"
                     + classFqn + "' in '" + mappingFqn + "' types as "
