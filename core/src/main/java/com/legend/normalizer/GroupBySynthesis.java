@@ -164,7 +164,7 @@ final class GroupBySynthesis {
         for (PropertyMapping pm : rcm.propertyMappings()) {
             if (isAggregatePm(pm)) {
                 aggPms.add(pm);
-            } else if (!(pm instanceof PropertyMapping.Join) && pmAsRelationalOp(pm) == null) {
+            } else if (!(pm instanceof PropertyMapping.Join) && !embedded(pm) && pmAsRelationalOp(pm) == null) {
                 throw new NotImplementedException(
                         CatalogFeature.GROUP_BY, "PropertyMapping '" + pm.getClass().getSimpleName()
                       + "' for property '" + pm.propertyName()
@@ -248,6 +248,13 @@ final class GroupBySynthesis {
 
     static boolean isAggregatePm(PropertyMapping pm) {
         return pmAsRelationalOp(pm) instanceof RelationalOperation.FunctionCall fc && isGroupReducer(fc);
+    }
+
+    /** Whether {@code pm} maps an object inside its owner's row: no column of a grouped row, so no key and no
+     *  aggregate, and the typer refuses a read of it as it does any such line's. */
+    private static boolean embedded(PropertyMapping pm) {
+        return pm instanceof PropertyMapping.Embedded || pm instanceof PropertyMapping.InlineEmbedded
+                || pm instanceof PropertyMapping.OtherwiseEmbedded;
     }
 
     static @com.legend.base.Nullable RelationalOperation pmAsRelationalOp(PropertyMapping pm) {
