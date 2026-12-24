@@ -1001,7 +1001,7 @@ final class UnionSynthesis {
         Map<List<String>, List<Integer>> byTable = new LinkedHashMap<>();
         for (int o = 0; o < members.size(); o++) {
             if (members.get(o) instanceof ClassMapping.Relational mr
-                    && mr.mainTable() != null) {
+                    && mr.mainTable() != null && mr.groupBy().isEmpty()) {
                 String key = tableKey(mr, model);
                 if (key != null) {
                     byTable.computeIfAbsent(List.of(mr.mainTable().database(),
@@ -1050,8 +1050,8 @@ final class UnionSynthesis {
         List<com.legend.model.KeyThread> threads = new ArrayList<>();
         for (int o = 0; o < members.size(); o++) {
             if (!(members.get(o) instanceof ClassMapping.Relational mr)
-                    || mr.mainTable() == null) {
-                continue;   // a Relation(~func) member has no key table
+                    || mr.mainTable() == null || !mr.groupBy().isEmpty()) {
+                continue;   // a Relation(~func) member has no key table, and a grouped one's rows are not its table's
             }
             String db = mr.mainTable().database();
             String table = mr.mainTable().table();
