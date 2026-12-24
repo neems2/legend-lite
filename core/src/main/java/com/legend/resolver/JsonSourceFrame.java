@@ -124,13 +124,33 @@ final class JsonSourceFrame {
     }
 
     private static final String SET_ID = "json";
-    /** The column of an object's place among those its record holds under the property, one for each step down. */
+    /** The column of an object's place among those its record holds under the property, named by the way to it. */
     private static final String HELD_PLACE = "u_frame_at";
     private static final String HELD = "u_frame_held__";
 
     /** Whether {@code column} is one of those that say which record, and which object of it, a frame's row is. */
     static boolean isKey(String column) {
         return column.equals(FRAME_ORDINAL) || column.startsWith(HELD_PLACE);
+    }
+
+    /** The place of the objects held under {@code property} by the rows whose keys are {@code keys}. */
+    private static Type.Column place(List<Type.Column> keys, String property) {
+        String of = keys.get(keys.size() - 1).name();
+        return new Type.Column((of.equals(FRAME_ORDINAL) ? HELD_PLACE : of) + "_" + property, Type.Primitive.INTEGER,
+                Multiplicity.Bounded.ONE);
+    }
+
+    /** The columns of {@code row} that say where its objects stand in their lists: a frame's keys, under whatever
+     *  prefix a join gave them, each once. */
+    static List<Type.Column> places(Type.RelationType row) {
+        Map<String, Type.Column> out = new LinkedHashMap<>();
+        for (Type.Column c : row.columns()) {
+            int at = Math.max(c.name().indexOf(FRAME_ORDINAL), c.name().indexOf(HELD_PLACE));
+            if (at >= 0) {
+                out.putIfAbsent(c.name().substring(at), c);
+            }
+        }
+        return List.copyOf(out.values());
     }
 
     /** The id {@code of}'s step to the objects it holds under {@code property} goes to: no mapping can write it. */
@@ -159,7 +179,7 @@ final class JsonSourceFrame {
         TypedSpec records = records(of.pipeline());
         Type.RelationType record = Type.requireRelationSchema(records.info().type());
         List<Type.Column> keys = keys(record);
-        Type.Column place = new Type.Column(HELD_PLACE + keys.size() + "__", Type.Primitive.INTEGER, one);
+        Type.Column place = place(keys, property);
         Type.RelationType object = new Type.RelationType(List.of(new Type.Column(HELD, variant, one), place));
 
         TypedVariable r = new TypedVariable("r_record", ExprType.one(record));
@@ -222,7 +242,7 @@ final class JsonSourceFrame {
             List<Type.Column> keys = keys(rowType);
             List<Type.Column> held = new ArrayList<>(keys);
             held.add(0, new Type.Column("data", new Type.ClassType(PlatformTypes.VARIANT), one));
-            held.add(new Type.Column(HELD_PLACE + keys.size() + "__", Type.Primitive.INTEGER, one));
+            held.add(place(keys, o.getKey()));
             TypedVariable r = new TypedVariable("r_record", ExprType.one(rowType));
             TypedVariable h = new TypedVariable("r_held", ExprType.one(new Type.RelationType(held)));
             Callees callees = new Callees(ctx);

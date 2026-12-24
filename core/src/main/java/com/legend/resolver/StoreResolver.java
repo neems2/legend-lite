@@ -2845,7 +2845,7 @@ public final class StoreResolver {
     /** PHASE 1 — collect the op chain (terminal detection, native-shape
      * normalization, from() re-scoping), validate the fetch, construct
      * THE root temporal context, bind the class source. */
-    private OpChain collectOpChain(TypedSpec top, Context context) {
+    private OpChain collectOpChain(TypedSpec top, Context context, boolean objects) {
         // PRE-REWRITE (before the demand scan, ledger design): filtered
         // navigations consumed as bare collections lift into SYNTHETIC
         // 2-hop heads whose join target carries the predicate.
@@ -3056,7 +3056,8 @@ public final class StoreResolver {
         ClassSource correlated = g.setId() == null ? null : correlatedSources.get(g.setId());
         if (correlated != null) {
             Map<String, Substitution.AssocSub> fa = new LinkedHashMap<>();
-            ClassSource ccs = applyFlattenHops(correlated, flattenHops, flattenHopMany, flatSegs, ops, top, fctx, fa);
+            ClassSource ccs = applyFlattenHops(correlated, flattenHops, flattenHopMany, flatSegs, ops, top, fctx, fa,
+                    objects);
             return new OpChain(top, tree, implicitSerialize, ops, g, context,
                     castGate == null ? ccs : ccs.withCastGate(castGate), fa);
         }
@@ -3078,7 +3079,7 @@ public final class StoreResolver {
 
         Map<String, Substitution.AssocSub> flattenAssocs = new LinkedHashMap<>();
         cs = applyFlattenHops(cs, flattenHops, flattenHopMany, flatSegs, ops, top,
-                fctx, flattenAssocs);
+                fctx, flattenAssocs, objects);
         cs = castGate == null ? cs : cs.withCastGate(castGate);
         return new OpChain(top, tree, implicitSerialize, ops, g, context, cs,
                 flattenAssocs);
@@ -3092,7 +3093,7 @@ public final class StoreResolver {
     private ClassSource applyFlattenHops(ClassSource cs0, List<String> flattenHops,
             List<Boolean> flattenHopMany, List<List<TypedSpec>> flatSegs,
             List<TypedSpec> ops, TypedSpec top, Context fctx,
-            Map<String, Substitution.AssocSub> flattenAssocs) {
+            Map<String, Substitution.AssocSub> flattenAssocs, boolean objects) {
         ClassSource cs = cs0;
         for (int i = flattenHops.size() - 1; i >= 0; i--) {
             if (flattenHops.get(i).startsWith(ChainDispatch.CAST_HOP)) {
@@ -3119,7 +3120,7 @@ public final class StoreResolver {
                             ? Set.<String>of() : Set.of(flattenHops.get(i - 1)),
                     nextTails,
                     flattenAssocs, flatSegs.get(i),
-                    top instanceof TypedProject || top instanceof TypedGroupBy);
+                    !objects && (top instanceof TypedProject || top instanceof TypedGroupBy));
         }
         return cs;
     }
@@ -3355,7 +3356,7 @@ public final class StoreResolver {
         try {
             TypedProject p = (TypedProject) resolveChain(new TypedProject(chain, columns,
                     new ExprType(new Type.RelationType(cols),
-                            com.legend.compiler.element.type.Multiplicity.Bounded.ONE)), context, read::add);
+                            com.legend.compiler.element.type.Multiplicity.Bounded.ONE)), context, read::add, true);
             NodeFrame frame = read.get(0);
             for (TypedFuncCol c : p.columns()) {
                 leaves.put(c.name(), c.fn());
@@ -3632,19 +3633,24 @@ public final class StoreResolver {
             TypedSpec v = Pipelines.unwrapToOne(value);
             TypedSpec owner;
             TypedLambda read;
+            boolean always;
             if (v instanceof TypedPropertyAccess pa
                     && Type.asClassType(pa.source().info().type()) instanceof Type.ClassType) {
                 owner = pa.source();
                 TypedVariable o = new TypedVariable("_o" + freshVarCounter++, ExprType.one(owner.info().type()));
                 read = lambdaOver(o, new TypedPropertyAccess(o, pa.property(), new ExprType(pa.info().type(), one)));
+                always = ctx.findProperty(((Type.ClassType) java.util.Objects.requireNonNull(
+                        Type.asClassType(owner.info().type()))).fqn(), pa.property()).map(p -> !mayBeAbsent(p.multiplicity())).orElse(false);
             } else if (v instanceof TypedMap m
                     && Type.asClassType(m.source().info().type()) instanceof Type.ClassType) {
                 owner = m.source();
                 read = m.mapper();
+                always = !mayBeAbsent(read.functionType().result().multiplicity());
             } else {
                 throw unread("a to-many value of " + v.getClass().getSimpleName());
             }
-            return valuedNode(replaced(owner, h.hop(), root),
+            TypedSpec owners = replaced(owner, h.hop(), root);
+            return valuedNode(always ? owners : there(owners, read),
                     List.of(TypedGraphTree.of("value", read, null, List.of())), null, context, true, true,
                     new ExprType(value.info().type(), value.info().multiplicity()), checked);
         }
@@ -3663,6 +3669,20 @@ public final class StoreResolver {
         } finally {
             temporal = caller;
         }
+    }
+
+    private static boolean mayBeAbsent(com.legend.compiler.element.type.Multiplicity m) {
+        return !(m instanceof com.legend.compiler.element.type.Multiplicity.Bounded b && b.lower() > 0);
+    }
+
+    /** The objects of {@code owners} that have a value {@code read} reads. */
+    private TypedSpec there(TypedSpec owners, TypedLambda read) {
+        TypedSpec is = new TypedNativeCall(callees.isNotEmpty(), read.body(),
+                ExprType.one(Type.Primitive.BOOLEAN));
+        return new TypedFilter(owners, new TypedLambda(read.parameters(), List.of(is), ExprType.one(
+                new Type.FunctionType(read.functionType().params(), new Type.Param(Type.Primitive.BOOLEAN,
+                        com.legend.compiler.element.type.Multiplicity.Bounded.ONE)))), owners.info(),
+                TypedFilter.Stamp.NONE);
     }
 
     private static TypedSpec replaced(TypedSpec in, TypedSpec what, TypedSpec by) {
@@ -3685,12 +3705,14 @@ public final class StoreResolver {
             return valuedNode(chain, vz.tree(), null, context, true, false, chain.info(),
                     vz.source() instanceof TypedGraphFetch vc && vc.checked());
         }
-        return resolveChain(top, context, frame -> { });
+        return resolveChain(top, context, frame -> { }, false);
     }
 
-    /** {@code top} over its class's rows; {@code at} is handed the rows its lambdas were read over. */
-    private TypedSpec resolveChain(TypedSpec top, Context context, java.util.function.Consumer<NodeFrame> at) {
-        OpChain phase1 = collectOpChain(top, context);
+    /** {@code top} over its class's rows; {@code at} is handed the rows its lambdas were read over. {@code objects}: a
+     *  row of it is an object the chain reaches, and what reaches none has no row, as a table's has. */
+    private TypedSpec resolveChain(TypedSpec top, Context context, java.util.function.Consumer<NodeFrame> at,
+            boolean objects) {
+        OpChain phase1 = collectOpChain(top, context, objects);
         List<TypedSpec> ops = phase1.ops();
         top = DateSplit.splitDatedHeads(ops, phase1.top(), temporal, synthetics);
         List<TypedGraphTree> tree = phase1.tree();

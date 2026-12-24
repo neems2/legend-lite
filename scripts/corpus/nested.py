@@ -86,6 +86,8 @@ class Shape:
     filters: dict[str, Line] = field(default_factory=dict)
     # a filter of the query itself
     where: Line | None = None
+    # the values a projection of the path reads of a record, where they are not the object's: a row where a step has none
+    seen: Callable[[dict], list] | None = None
     # the lines of a second mapping over this one, each read of the object this one makes; and the routes it is for
     above: dict[str, dict[str, Line]] = field(default_factory=dict)
     routes: tuple[str, ...] = ("direct", "held", "over", "under")
@@ -155,9 +157,11 @@ SHAPES = [
         "$src.main.name->map(n | $n + '!')", lambda g: main(g)["name"] + "!" if main(g).get("name") else None)}}),
     Shape("Values", {"many": None}, "many", {"Group": {"many": Line("$src.firms.name", lambda g: names(g, "firms"))}}),
     Shape("Values_Deep", {"many": None}, "many", {"Group": {"many": Line("$src.firms.staff.who", lambda g: [
-        p["who"] for f in many(g, "firms") for p in many(f, "staff") if p["who"] is not None])}}),
+        p["who"] for f in many(g, "firms") for p in many(f, "staff") if p["who"] is not None])}},
+        seen=lambda g: [p["who"] for f in many(g, "firms") or [{}] for p in many(f, "staff") or [{"who": None}]]),
     Shape("Values_Joined", {"one": None}, "one", {"Group": {"one": Line(
-        "$src.firms.name->joinStrings(',')", lambda g: ",".join(names(g, "firms")))}}),
+        "$src.firms.name->joinStrings(',')", lambda g: ",".join(names(g, "firms")))}},
+        seen=lambda g: [",".join(names(g, "firms")) or None]),
     Shape("Values_Main", {"many": None}, "many", {"Group": {"many": Line("$src.main.staff.who", lambda g: [
         p["who"] for p in many(main(g), "staff") if p["who"] is not None])}}),
     Shape("Values_Sorted", {"many": None}, "many", {"Group": {"many": Line(
@@ -240,7 +244,8 @@ def leaves(o: dict, path: str) -> list:
 def rows(shape: Shape, form: str = "tds") -> tuple[str, list[dict]] | None:
     """What follows the projection of the shape's path, and its rows: a row a value, and one where there is none;
     then kept by a value, sorted and cut, or counted by value. None where the rows leave a form nothing to tell."""
-    out = [{"id": o["id"], "leaf": v} for o in objects(shape) for v in leaves(o, shape.path)]
+    out = [{"id": g["id"], "leaf": v} for g in RECORDS for v in shape.seen(g)] if shape.seen else [
+        {"id": o["id"], "leaf": v} for o in objects(shape) for v in leaves(o, shape.path)]
     if form in ("tds", "relation"):
         return "", out
     said = [r["leaf"] for r in out if r["leaf"] is not None]

@@ -521,7 +521,8 @@ final class GraphEmission {
             Type.RelationType rowType, String rowVar,
             java.util.function.Function<@com.legend.base.Nullable TypedSpec, TypedSpec> toRow) {
         List<TypedFuncCol> keys = new ArrayList<>();
-        for (String pk : RelationalRootForm.primaryKeyColumns(
+        List<String> places = JsonSourceFrame.places(rowType).stream().map(Type.Column::name).toList();
+        for (String pk : !places.isEmpty() ? places : RelationalRootForm.primaryKeyColumns(
                 cs.classFqn(), pipeline, cs.mappingFqn(), ctx)) {
             Type.Column col = rowType.columns().stream()
                     .filter(c -> c.name().equals(pk)
