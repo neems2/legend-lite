@@ -182,18 +182,20 @@ properties), and Snowflake's loads, which send a file by its JDBC driver's own c
 
 Each driver's Arrow has its own habits: an integer as an int64 or a decimal of 38 digits, a timestamp in micro- or
 nanoseconds, of a zone or none, a text with offsets of 32 bits or 64. `SameOnEveryDatabase` holds what is left of them after
-the reader to one answer: 35 queries over the same six rows (the smallest and largest of each type, nulls, no rows, the years 1
-and 9999, a surrogate pair), each planned by lite for the database asked, its columns, slots, units, kinds of cell and rows
-compared with the answer written beside it. The Arrow streams of the 34 that answer rows were compared with pyarrow too, once.
+the reader to one answer: 42 queries, 38 over the same six rows (the smallest and largest of each type, nulls, no rows, the
+years 1 and 9999, a surrogate pair) and 4 over none, each planned by lite for the database asked, its columns, slots, units,
+kinds of cell and rows compared with the answer written beside it. The Arrow streams of the first 35 were compared with
+pyarrow too, once. The last 7, of the rarer kinds of column (a time, a partial date, an enumeration, a pair, a map, a variant, a
+list, an instance, values of mixed types), are **not yet asked of Snowflake or Databricks**.
 
 | Asked | Same | Otherwise |
 |---|---|---|
-| DuckDB, ADBC | 33 of 35 | a Float of 301 digits as text; the words of an INTEGER overflow |
-| PostgreSQL, ADBC | 34 | the words of that overflow |
-| PostgreSQL, JDBC | 34 | the same, its timestamps in microseconds since this branch |
-| Snowflake, ADBC | 34 | an average's digits |
-| Databricks, ADBC | 25 as run; 33 expected with its unit fixed | an average's digits; a sum of BIGINTs past 64 bits, an error; its timestamps' unit, in 8 queries, since fixed |
-| H2, JDBC | 31, but for the unit | that overflow; an average of 12 digits; a Decimal times a Float in decimals; a length in UTF-16 units (S439). Timestamps in nanoseconds: H2 holds them, and its connector names no unit |
+| DuckDB, ADBC | 40 of 42 | a Float of 301 digits as text; the words of an INTEGER overflow |
+| PostgreSQL, ADBC | 41 | the words of that overflow |
+| PostgreSQL, JDBC | 41 | the same, its timestamps in microseconds since this branch |
+| Snowflake, ADBC | 34 of the first 35 | an average's digits |
+| Databricks, ADBC | 33 of the first 35 | an average's digits; a sum of BIGINTs past 64 bits, an error. Its first run found its timestamps' unit wrong in 8 queries; fixed, and asked again the same day |
+| H2, JDBC | 37, but for the unit | that overflow; no map; an average of 12 digits; a Decimal times a Float in decimals; a length in UTF-16 units (S439). Timestamps in nanoseconds: H2 holds them, and its connector names no unit |
 
 No difference left is a driver's. Two are lite's SQL on a database, which its JDBC road sends too, and are not this design's to
 change:
@@ -202,6 +204,19 @@ change:
   `DECIMAL(2,1)` there: the average of 3, 5 and 6 is `4.66667` on Databricks and `4.6666667` on Snowflake before it is cast
   to a DOUBLE, where the others say `4.666666666666667`.
 - **A sum of BIGINTs is a BIGINT on Databricks**, and fails past 64 bits where the others widen it.
+
+**A column's header is the plan's.** Its Arrow field (the type, and Pure's type, slot, precision and multiplicity as metadata)
+comes from the plan's column; a run adds a timestamp's unit alone, and types a raw SQL grid's columns, which are as the database
+reports them. So headers were compared by planning too: 282 queries for each of the eleven databases lite runs on, every kind
+of column `ArrowWriter` has among them. 273 give one header wherever they are answered. The other 9 hold a Float literal where
+its type shows (`if(c, |1, |2.5)`, `coalesce(2.5)`, `pair(1, 2.5)`): a DECIMAL on Snowflake, BigQuery and ClickHouse, a DOUBLE
+elsewhere, as S20 records until their lanes measure it.
+
+Two gaps found on the way are the same on every road, and not this design's:
+
+- **A list of numbers has no Arrow on any database:** refused, `RowDecode.element` typing the element as the list.
+- **A `#TDS` column annotated `Decimal` is typed `DECIMAL(38,0)`** (`TdsChecker.annotatedType`): PostgreSQL's cast to it rounds
+  `1.25` to `1`, silently; DuckDB and H2 answer `1.25` as JSON and refuse it as Arrow.
 
 ## Snowflake on the product path: what is left
 
@@ -360,7 +375,7 @@ makes and changes no table; it sets its own session's zone, ANSI mode and time l
   reads its wall clock at UTC. That is JDBC's answer because the session's zone is UTC, which lite's own setup sets; the reader
   does not check the zone the column names. It keeps microseconds, and the dialect refuses a finer value already (S181). Its
   column's unit was lost on the way for having a zone, and Arrow then refused the years 1 and 9999: fixed in the reader,
-  for every database, and not yet asked of the account again.
+  for every database, and asked of the account again (2026-12-23): green.
 - **A stop** ends the statement in its client at once (3.0 s after it was sent, the stop being asked at 3 s) and its connection
   serves the next. That the server stopped too was not seen.
 

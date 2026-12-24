@@ -89,7 +89,14 @@ final class SameOnEveryDatabase {
     static final String LONG_FLOAT = "->filter(r|$r.ID == 2)->select(~[ID, PRICE])"
             + "->extend(~T: r|$r.PRICE->toOne()->toString())";
 
-    /** Each query of the table, and its answer. */
+    /** A map, which H2 has none of. */
+    static final String MAP = "->filter(r|$r.ID == 1)->select(~[ID])->extend(~M: r|newMap([pair('a', $r.ID)]))";
+
+    /** A whole number or a Float: the column's type is the one the database computes a Float literal in (the register's S20). */
+    static final String WHOLE_OR_FLOAT = "->filter(r|$r.ID->in([1, 2]))->select(~[ID])->extend(~N: r|if($r.ID == 1, |1, |2.5))"
+            + "->sort(~ID->ascending())";
+
+    /** Each query, of the table or (from its {@code |}) of none, and its answer. */
     static final Map<String, String> ANSWERS = answers();
 
     private static Map<String, String> answers() {
@@ -327,6 +334,30 @@ final class SameOnEveryDatabase {
                 + "ble, T String VARCHAR String, B Boolean BOOLEAN Boolean, DAY StrictDate DATE StrictDate, AT DateTime"
                 + " TIMESTAMP MICROSECOND DateWithSubsecond [{\"ID\":1,\"I\":1,\"D\":1.50,\"F\":0.5,\"T\":\"x\",\"B\":t"
                 + "rue,\"DAY\":\"2024-01-02\",\"AT\":\"2024-01-02T03:04:05.123456000Z\"}]");
+        m.put("->filter(r|$r.ID == 1)->select(~[ID])->extend(~[TIME: r|%10:30:00.123, MONTH: r|%2024-01, KIND: r|same::Kind.B,"
+                + " PAIR: r|pair($r.ID, 'a'), VARIANT: r|$r.ID->toVariant(), EITHER: r|if($r.ID == 1, |1, |'a')])",
+                "ID Integer BIGINT Long, TIME StrictTime TIME TimeWithSubsecond, MONTH Date TEMPORAL_TEXT YearMonth, "
+                + "KIND same::Kind VARCHAR String, PAIR Pair<Integer, String> STRUCT<first BIGINT, second VARCHAR> Link"
+                + "edHashMap, VARIANT meta::pure::metamodel::variant::Variant JSON String, EITHER meta::pure::metamodel"
+                + "::type::Any JSON Long [{\"ID\":1,\"TIME\":\"10:30:00.123\",\"MONTH\":\"2024-01\",\"KIND\":\"B\",\"PA"
+                + "IR\":{\"first\":1,\"second\":\"a\"},\"VARIANT\":\"1\",\"EITHER\":1}]");
+        m.put(MAP,
+                "ID Integer BIGINT Long, M Map<String, Integer> MAP<VARCHAR,BIGINT> LinkedHashMap [{\"ID\":1,\"M\":{\""
+                + "a\":1}}]");
+        m.put(WHOLE_OR_FLOAT,
+                "ID Integer BIGINT Long, N Number DOUBLE Double [{\"ID\":1,\"N\":1.0},{\"ID\":2,\"N\":2.5}]");
+        m.put("|[1, 'a', true, %2024-01-02]",
+                "value meta::pure::metamodel::type::Any TAGGED<Integer BIGINT, String VARCHAR, Boolean BOOLEAN, Stric"
+                + "tDate DATE> Long|String|Boolean|StrictDate [{\"value\":1},{\"value\":\"a\"},{\"value\":true},{\"valu"
+                + "e\":\"2024-01-02\"}]");
+        m.put("|^same::Held(names=['x', 'y'], count=1, amount=1.50D, day=%2024-01-02, at=%2024-01-02T03:04:05)",
+                "value same::Held STRUCT<names ARRAY<VARCHAR>, count BIGINT, amount DECIMAL(3,2), day DATE, at TIMEST"
+                + "AMP, __id VARCHAR, __type VARCHAR> LinkedHashMap [{\"value\":{\"names\":[\"x\",\"y\"],\"count\":1,\""
+                + "amount\":1.50,\"day\":\"2024-01-02\",\"at\":\"2024-01-02T03:04:05.000000000Z\"}}]");
+        m.put("|list(['a', 'b'])",
+                "value List<String> ARRAY<VARCHAR> ArrayList [{\"value\":[\"a\",\"b\"]}]");
+        m.put("|%2024-01-02T03:04:05.123",
+                "value DateTime TEMPORAL_TEXT DateWithSubsecond [{\"value\":\"2024-01-02T03:04:05.123000000Z\"}]");
         return m;
     }
 
@@ -417,16 +448,14 @@ final class SameOnEveryDatabase {
     }
 
     private static String answered(On on, Sessions.Session session, String query) throws Exception {
-        var model = com.legend.Compiler.compileModel("###Relational\nDatabase same::DB ( Table T ( " + String.join(", ", COLUMNS)
+        var model = com.legend.Compiler.compileModel("Enum same::Kind { A, B }\nClass same::Held { names: String[*];"
+                + " count: Integer[1]; amount: Decimal[1]; day: StrictDate[1]; at: DateTime[1]; }\n###Relational\nDatabase same::DB ( Table T ( " + String.join(", ", COLUMNS)
                 + " ) )\n###Connection\nRelationalDatabaseConnection same::Conn { store: same::DB; " + on.connection() + " }\n"
                 + "###Runtime\nRuntime same::RT { mappings: []; connections: [ same::DB: [ c1: same::Conn ] ]; }\n");
-        var plan = com.legend.Compiler.query(model, "#>{same::DB.T}#" + query).plan("same::RT");
+        boolean ofTheTable = !query.startsWith("|");
+        var plan = com.legend.Compiler.query(model, (ofTheTable ? "#>{same::DB.T}#" : "") + query).plan("same::RT");
         ExecutionPlan.Sql sql = plan.statement();
-        // the table's rows are the statement's own: nothing is made in the database
-        java.util.regex.Matcher from = java.util.regex.Pattern.compile("FROM ([\"`]?)([Tt])\\1 AS").matcher(sql.statement());
-        assertTrue(from.find(), sql.statement());
-        PlannedSql sent = PlannedSql.fromPlan(from.replaceAll(java.util.regex.Matcher.quoteReplacement(
-                "FROM (" + rows(on, from.group(1), from.group(2).equals("t")) + ") AS")));
+        PlannedSql sent = PlannedSql.fromPlan(ofTheTable ? withRows(on, sql.statement()) : sql.statement());
         Read read = new Read();
         try (var run = com.legend.base.RunScope.enter()) {
             Statements st = session.statements();
@@ -444,6 +473,14 @@ final class SameOnEveryDatabase {
             read.end();
         }
         return read.told();
+    }
+
+    /** {@code sql} with the table's rows its own: nothing is made in the database. */
+    private static String withRows(On on, String sql) {
+        java.util.regex.Matcher from = java.util.regex.Pattern.compile("FROM ([\"`]?)([Tt])\\1 AS").matcher(sql);
+        assertTrue(from.find(), sql);
+        return from.replaceAll(java.util.regex.Matcher.quoteReplacement(
+                "FROM (" + rows(on, from.group(1), from.group(2).equals("t")) + ") AS"));
     }
 
     /** The rows as one SELECT a row, each cell cast to the type {@code on} holds its column in, the columns' names quoted

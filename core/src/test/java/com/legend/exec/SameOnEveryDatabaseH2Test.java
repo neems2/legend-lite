@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 final class SameOnEveryDatabaseH2Test {
 
     /** Its overflow; an average of 12 digits; a Decimal times a Float computed in decimals; a text's length in UTF-16
-     *  units (the register's S439). */
+     *  units (the register's S439); no map. */
     @Test
     void itAnswersAsEveryDatabase() throws Exception {
         Map<String, String> otherwise = new HashMap<>();
@@ -26,6 +26,7 @@ final class SameOnEveryDatabaseH2Test {
             }
         });
         otherwise.put(SameOnEveryDatabase.PAST_ITS_TYPE, "failed: Numeric value out of range");
+        otherwise.put(SameOnEveryDatabase.MAP, "failed: Function \"MAP_FROM_ENTRIES\" not found");
         try (Sessions.Session s = TestBackends.of(DatabaseType.H2).openSession()) {
             SameOnEveryDatabase.ask(new SameOnEveryDatabase.On("type: H2; specification: LocalH2 { }; auth: Test;",
                     Map.of("BIT", "BOOLEAN", "DOUBLE", "DOUBLE PRECISION"), true, otherwise), s);

@@ -741,8 +741,9 @@ final class SnowflakeAdbcTest {
         }
     }
 
-    /** What it answers is what every database answers ({@link SameOnEveryDatabase}), but an average's digits: lite asks it
-     *  of a decimal, which Snowflake averages to 7 of them. */
+    /** What it answers is what every database answers ({@link SameOnEveryDatabase}), but an average's digits (lite asks
+     *  it of a decimal, which Snowflake averages to 7 of them) and a Float literal's type, a decimal here (the register's
+     *  S20). */
     @Test
     void itAnswersAsEveryDatabase() throws Exception {
         try (Sessions.Session s = adbc()) {
@@ -750,7 +751,9 @@ final class SnowflakeAdbcTest {
                     + " account: 'acct'; warehouse: 'wh'; region: 'us-east-1'; }; auth: SnowflakePublic { publicUserName: 'u';"
                     + " privateKeyVaultReference: 'vault/k'; passPhraseVaultReference: 'vault/pp'; };",
                     Map.of("BIT", "BOOLEAN"), false,
-                    Map.of(SameOnEveryDatabase.AVERAGE, SameOnEveryDatabase.averaged("4.6666667"))), s);
+                    Map.of(SameOnEveryDatabase.AVERAGE, SameOnEveryDatabase.averaged("4.6666667"),
+                            SameOnEveryDatabase.WHOLE_OR_FLOAT, "ID Integer BIGINT Long, N Number DECIMAL(20,1) BigDecimal"
+                                    + " [{\"ID\":1,\"N\":1.0},{\"ID\":2,\"N\":2.5}]")), s);
         }
     }
 }
