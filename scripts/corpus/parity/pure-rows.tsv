@@ -433,13 +433,13 @@ semi-structured	meta::relational::tests::semistructured::nested::testNestedExplo
 semi-structured	meta::relational::tests::semistructured::parseJson::testParseJsonInMapping	same	refused	a model connection of objects as the source
 semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testCombinedPrimitiveAndSemiStructuredPropertyAccess	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testCombinedPrimitiveAndSemiStructuredPropertyAccessParallel	same	same	
-semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testFilterOnEnumPropertyWithEnumConst	same	refused	unnamed: MappingResolutionException: property 'entityType' of embedded 'firm' on class 'simple::model::Person
-semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testFilterOnEnumPropertyWithStringConst	same	refused	unnamed: MappingResolutionException: property 'entityType' of embedded 'firm' on class 'simple::model::Person
-semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testFilterOnEnumPropertyWithWithIfElseLogicEnum	same	refused	unnamed: MappingResolutionException: property 'entityType' of embedded 'firm' on class 'simple::model::Person
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testFilterOnEnumPropertyWithEnumConst	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testFilterOnEnumPropertyWithStringConst	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testFilterOnEnumPropertyWithWithIfElseLogicEnum	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testFilterWithSemiStructuredProperty	same	same	
-semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testGroupByOnEnumProperty	same	refused	unnamed: MappingResolutionException: property 'entityType' of embedded 'firm' on class 'simple::model::Person
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testGroupByOnEnumProperty	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testGroupByWithSemiStructuredProperty	same	same	
-semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testIfElseLogicOnEnumProperties	same	refused	unnamed: MappingResolutionException: property 'entityType' of embedded 'firm' on class 'simple::model::Person
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testIfElseLogicOnEnumProperties	same	wrong	a value differs
 semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testIsEmptyCheckOnSemiStructuredPrimitivePropertyAccess	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testIsEmptyCheckOnSemiStructuredPropertyAccessAfterAt	same	refused	a navigation of several steps into a document
 semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testMultipleSemiStructuredPropertyAccess	same	same	
@@ -447,20 +447,20 @@ semi-structured	meta::relational::tests::semistructured::simple::relationFunctio
 semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testNestedSemiStructuredPropertyAccess	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testSemiStructuredArrayElementAccessComplex	same	refused	a navigation of several steps into a document
 semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testSemiStructuredArrayElementAccessPrimitive	same	refused	unnamed: MappingResolutionException: property 'otherNames' of embedded 'firm' on class 'simple::model::Person
-semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testSemiStructuredDifferentDataTypePropertyAccess	same	refused	unnamed: MappingResolutionException: property 'entityType' of embedded 'firm' on class 'simple::model::Person
+semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testSemiStructuredDifferentDataTypePropertyAccess	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testSingleSemiStructuredPropertyAccess	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::testCombinedComplexAndSemiStructuredPropertyAccess	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::testCombinedComplexAndSemiStructuredPropertyAccessParallel	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::testCombinedPrimitiveAndSemiStructuredPropertyAccess	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::testCombinedPrimitiveAndSemiStructuredPropertyAccessParallel	same	same	
-semi-structured	meta::relational::tests::semistructured::simple::testFilterOnEnumPropertyWithEnumConst	same	refused	unnamed: MappingResolutionException: property 'entityType' of embedded 'firm' on class 'simple::model::Person
-semi-structured	meta::relational::tests::semistructured::simple::testFilterOnEnumPropertyWithStringConst	same	refused	unnamed: MappingResolutionException: property 'entityType' of embedded 'firm' on class 'simple::model::Person
-semi-structured	meta::relational::tests::semistructured::simple::testFilterOnEnumPropertyWithWithIfElseLogicEnum	same	refused	unnamed: MappingResolutionException: property 'entityType' of embedded 'firm' on class 'simple::model::Person
+semi-structured	meta::relational::tests::semistructured::simple::testFilterOnEnumPropertyWithEnumConst	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::testFilterOnEnumPropertyWithStringConst	same	same	
+semi-structured	meta::relational::tests::semistructured::simple::testFilterOnEnumPropertyWithWithIfElseLogicEnum	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::testFilterWithSemiStructuredProperty	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::testFilterWithSemiStructuredPropertyAccessAtNestedProperty	same	refused	a navigation of several steps into a document
-semi-structured	meta::relational::tests::semistructured::simple::testGroupByOnEnumProperty	same	refused	unnamed: MappingResolutionException: property 'entityType' of embedded 'firm' on class 'simple::model::Person
+semi-structured	meta::relational::tests::semistructured::simple::testGroupByOnEnumProperty	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::testGroupByWithSemiStructuredProperty	same	same	
-semi-structured	meta::relational::tests::semistructured::simple::testIfElseLogicOnEnumProperties	same	refused	unnamed: MappingResolutionException: property 'entityType' of embedded 'firm' on class 'simple::model::Person
+semi-structured	meta::relational::tests::semistructured::simple::testIfElseLogicOnEnumProperties	same	wrong	a value differs
 semi-structured	meta::relational::tests::semistructured::simple::testIsEmptyCheckOnSemiStructuredPrimitivePropertyAccess	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::testIsEmptyCheckOnSemiStructuredPropertyAccessAfterAt	same	refused	a navigation of several steps into a document
 semi-structured	meta::relational::tests::semistructured::simple::testMultipleSemiStructuredPropertyAccess	same	same	
@@ -468,11 +468,11 @@ semi-structured	meta::relational::tests::semistructured::simple::testMultipleSem
 semi-structured	meta::relational::tests::semistructured::simple::testNestedSemiStructuredPropertyAccess	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::testSemiStructuredArrayElementAccessComplex	same	refused	a navigation of several steps into a document
 semi-structured	meta::relational::tests::semistructured::simple::testSemiStructuredArrayElementAccessPrimitive	same	refused	unnamed: MappingResolutionException: property 'otherNames' of embedded 'firm' on class 'simple::model::Person
-semi-structured	meta::relational::tests::semistructured::simple::testSemiStructuredDifferentDataTypePropertyAccess	same	refused	unnamed: MappingResolutionException: property 'entityType' of embedded 'firm' on class 'simple::model::Person
+semi-structured	meta::relational::tests::semistructured::simple::testSemiStructuredDifferentDataTypePropertyAccess	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::testSemiStructuredPropertyAccessAtNestedProperty	same	refused	a navigation of several steps into a document
 semi-structured	meta::relational::tests::semistructured::simple::testSemiStructuredPropertyAccessAtNestedPropertyWithProjectFunctions	same	refused	a navigation of several steps into a document
 semi-structured	meta::relational::tests::semistructured::simple::testSingleSemiStructuredPropertyAccess	same	same	
-semi-structured	meta::relational::tests::semistructured::simple::testSortByOnEnumProperty	same	refused	unnamed: MappingResolutionException: property 'entityType' of embedded 'firm' on class 'simple::model::Person
+semi-structured	meta::relational::tests::semistructured::simple::testSortByOnEnumProperty	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::testSortByWithSemiStructuredProperty	same	same	
 semi-structured	meta::relational::tests::semistructured::typeFunctions::relationFunctionMapping::testSemiStructuredTypeNameFunctionUsageAfterArrayElementAccess	same	refused	unnamed: MappingResolutionException: property 'products' of embedded 'customer' on class 'typeFunctions::mode
 semi-structured	meta::relational::tests::semistructured::typeFunctions::relationFunctionMapping::testSemiStructuredTypeNameFunctionUsageAfterFlattenColSpec	same	refused	a navigation of several steps into a document

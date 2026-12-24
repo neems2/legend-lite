@@ -82,7 +82,7 @@ final class BoundDocument {
                         keys.put(p.name(), new KeyExpression(
                                 MappingNormalizer.buildNewInstanceToOne(type.name(), inner, model), false, false));
                     }
-                } else if (READ.contains(primitive)) {
+                } else if (READ.contains(primitive) || model.findEnum(type.name()).isPresent()) {
                     keys.put(p.name(), new KeyExpression(Calls.platform("to", List.of(at,
                             new TypeAnnotation.Named(new TypeExpression.NameRef(primitive)))), false, false));
                 }
