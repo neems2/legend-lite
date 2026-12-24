@@ -173,7 +173,7 @@ final class SourceQueries {
         if (e == null || sourceContext == null) {
             return e;
         }
-        if (ClassSources.sumsWhatMayBeNone(set, e)) {
+        if (sources.sumsWhatMayBeNone(set, e, context)) {
             throw new NotImplementedException(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "property '" + property
                     + "' of '" + set.classFqn() + "' is not supported: its transform in '" + set.mappingFqn()
                     + "' sums values of its source that may be none");
@@ -232,7 +232,8 @@ final class SourceQueries {
                             new TypedFilter(m.child(), bound(f.predicate(), m, m.child(), env), m.child().info(),
                                     f.stamp()));
                 }
-                yield withBase(s, base -> filter(base, bound(f.predicate(), s, base, env), base.info(), f.stamp()));
+                TypedLambda keep = s instanceof Mapped && env.isEmpty() ? sources.placed(f.predicate()) : f.predicate();
+                yield withBase(s, base -> filter(base, bound(keep, s, base, env), base.info(), f.stamp()));
             }
             case TypedSortBy sb -> {
                 Val s = eval(sb.source(), env);

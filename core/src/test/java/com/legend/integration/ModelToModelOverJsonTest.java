@@ -22,10 +22,14 @@ class ModelToModelOverJsonTest {
             ###Mapping
             Mapping t::M ( t::Name: Pure { ~src t::Src name: $src.c.name } )
             Mapping t::On ( t::Name: Pure { ~src t::Src name: $src.c.name + ' on ' + t::Day.FRIDAY.name } )
+            ###Relational
+            Database t::DB ( )
+            ###Connection
+            RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
             ###Runtime
-            Runtime t::R { mappings: [t::M]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: t::Src;
+            Runtime t::R { mappings: [t::M]; connections: [ t::DB: [ c: t::C ], ModelStore: [ j: #{ JsonModelConnection { class: t::Src;
               url: 'data:application/json,[{"f": 2.5, "c":"ROUGE"}]'; } }# ] ]; }
-            Runtime t::ROn { mappings: [t::On]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: t::Src;
+            Runtime t::ROn { mappings: [t::On]; connections: [ t::DB: [ c: t::C ], ModelStore: [ j: #{ JsonModelConnection { class: t::Src;
               url: 'data:application/json,[{"f": 2.5, "c":"ROUGE"}]'; } }# ] ]; }
             """;
     private static final String DATED = """
@@ -34,8 +38,12 @@ class ModelToModelOverJsonTest {
             Class t::S { name: String[1]; vehicleName: String[1]; }
             ###Mapping
             Mapping t::M ( *t::T: Pure { ~src t::S vehicleName: $src.vehicleName, personName: $src.name } )
+            ###Relational
+            Database t::DB ( )
+            ###Connection
+            RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
             ###Runtime
-            Runtime t::R { mappings: [t::M]; connections: [ ModelStore: [ j: #{ JsonModelConnection { class: t::S;
+            Runtime t::R { mappings: [t::M]; connections: [ t::DB: [ c: t::C ], ModelStore: [ j: #{ JsonModelConnection { class: t::S;
               url: 'data:application/json,[{"name" : "Ram", "vehicleName": "B"}]'; } }# ] ]; }
             """;
 

@@ -183,6 +183,12 @@ public final class ClassSources {
         return stacks.leavesOf(cs);
     }
 
+    /** A query's own filter on a class a model-to-model mapping makes, placed where the statement runs it. */
+    TypedLambda placed(TypedLambda predicate) {
+        return outside.filters()
+                ? (TypedLambda) com.legend.compiler.spec.edition.OutsideAStoreQuery.all(predicate, ctx) : predicate;
+    }
+
     /** Whether this resolution made {@code classFqn} through a model-to-model mapping. */
     boolean madeByModelToModel(String classFqn) {
         return composedClasses.contains(classFqn);
@@ -745,6 +751,26 @@ public final class ClassSources {
         return null;
     }
 
+    /** The members of the union {@code classFqn} is mapped by in {@code context}, in the union's order; null where it
+     *  is mapped by one set, or by a union with none mapped in Pure. */
+    @com.legend.base.Nullable List<ClassSource> unionWithPureMembers(String classFqn, StoreResolver.Context context,
+            java.util.function.BiFunction<StoreResolver.Context, String, String> dispatch) {
+        if (context.isNone()) {
+            return null;
+        }
+        String mapping;
+        try {
+            mapping = dispatch.apply(context, classFqn);
+        } catch (MappingResolutionException unmapped) {
+            return null;   // whatever reads the class says so
+        }
+        MappingDefinition in = ctx.findMapping(mapping).orElse(null);
+        List<String> members = in == null || findBinding(in, classFqn, new LinkedHashSet<>()) != null ? null
+                : ctx.mixedUnionMembers(mapping, classFqn);
+        return members == null ? null : mixedArmOrder(mapping, classFqn, members).stream()
+                .map(id -> get(mapping, classFqn, id, context)).toList();
+    }
+
     /** ARM ORDER = the engine's cross-store BATCH order: the relational
      * store's members first (declaration order within), the in-memory
      * (Pure) members after — both XStoreUnion fixture declaration orders
@@ -895,17 +921,18 @@ public final class ClassSources {
 
     /** Whether {@code transform} sums values of its source that may be none: Pure's sum of none is 0, the
      *  database's is no value. */
-    static boolean sumsWhatMayBeNone(PureSet set, TypedSpec transform) {
+    boolean sumsWhatMayBeNone(PureSet set, TypedSpec transform, StoreResolver.Context context) {
         if (transform instanceof TypedNativeCall c && !c.args().isEmpty()
                 && com.legend.builtin.Pure.AT_MATH_SUM.contains(c.callee().id())
                 && c.args().get(0).info().multiplicity() instanceof Multiplicity.Bounded b && b.lower() == 0
-                && readsVariable(c.args().get(0), set.srcVar()) && navigates(c.args().get(0), set.srcVar())) {
+                && readsVariable(c.args().get(0), set.srcVar())
+                && (contextOf(set, context) != null || navigates(c.args().get(0), set.srcVar()))) {
             return true;
         }
-        return transform.children().stream().anyMatch(k -> sumsWhatMayBeNone(set, k));
+        return transform.children().stream().anyMatch(k -> sumsWhatMayBeNone(set, k, context));
     }
 
-    /** Whether {@code n} reads through objects of the source: a list the source holds as a value sums to 0. */
+    /** Whether {@code n} reads through objects of the source: a list a document holds as a value sums to 0. */
     private static boolean navigates(TypedSpec n, String srcVar) {
         return Type.asClassType(n.info().type()) instanceof Type.ClassType
                 && !(n instanceof TypedVariable v && v.name().equals(srcVar))
@@ -951,6 +978,7 @@ public final class ClassSources {
         if (set == null || !mapsFromAClass(set)) {
             return null;
         }
+        composedClasses.add(classFqn);
         CompiledFunction cf = broughtIn(realizing(set));
         TypedMap map = (TypedMap) cf.body().get(cf.body().size() - 1);
         TypedNewInstance ctor = (TypedNewInstance) map.mapper().body().get(map.mapper().body().size() - 1);
@@ -1223,7 +1251,6 @@ public final class ClassSources {
         if (rowType == null) {
             // a set mapped in Pure has no rows of its own: its rows are its source's query (the resolver plans it)
             if (Type.asClassType(pipeline.info().type()) instanceof Type.ClassType) {
-                composedClasses.add(classFqn);
                 ClassSource rows = Objects.requireNonNull(pureSource).apply(Objects.requireNonNull(
                         pureSet(mappingFqn, classFqn, setIdOf(binding), context)), context);
                 pureRows.add(rows);

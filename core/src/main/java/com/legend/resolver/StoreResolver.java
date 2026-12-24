@@ -479,6 +479,14 @@ public final class StoreResolver {
                 .map(com.legend.builtin.NativeFn.ResolverForm::classWrite).orElse(false)) {
             return resolveNode(classWrite(cw, context), context);
         }
+        if (n instanceof TypedSerialize fetch && UnionFetch.extent(fetch) instanceof TypedGetAll all) {
+            List<ClassSource> members = sources.unionWithPureMembers(all.classFqn(), context, this::dispatch);
+            if (members != null) {
+                return UnionFetch.together(members.stream().map(m -> (TypedSerializeGraph) resolveNode(
+                        UnionFetch.member(fetch, sources.rowsOfAPureSet(m) ? java.util.Objects.requireNonNull(m.setId())
+                                : held(m)), context)).toList());
+            }
+        }
         TypedSpec over = n.children().isEmpty() ? null : n.children().get(0);
         if (over != null && anchors.spaceOf(n) == Space.ANCHORED
                 && objectSpace(over instanceof TypedGraphFetch gf0 ? gf0.source() : over)) {
@@ -3134,9 +3142,7 @@ public final class StoreResolver {
      *  2026-12-03). Placed after the substitution, so that the reads the earlier passes keyed by the filter's own nodes
      *  are found; the mapping's transforms it brought in are placed alike already. */
     private TypedLambda placedFilter(ClassSource cs, TypedLambda predicate) {
-        return outside.filters() && sources.madeByModelToModel(cs.classFqn())
-                ? (TypedLambda) com.legend.compiler.spec.edition.OutsideAStoreQuery.all(predicate, ctx)
-                : predicate;
+        return sources.madeByModelToModel(cs.classFqn()) ? sources.placed(predicate) : predicate;
     }
 
     private Map<String, TemporalFrame.TemporalSpec> collectChainSpecs(
@@ -3223,7 +3229,7 @@ public final class StoreResolver {
                 refused.put(e.getKey(), value);
                 continue;
             }
-            if (ClassSources.sumsWhatMayBeNone(set, value)) {
+            if (sources.sumsWhatMayBeNone(set, value, context)) {
                 refused.put(e.getKey(), new com.legend.compiler.spec.typed.TypedRefusal(e.getKey(), set.classFqn(),
                         new NotImplementedException(com.legend.error.CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY,
                                 "its transform in '" + set.mappingFqn() + "' sums values of its source that may be"
@@ -3336,7 +3342,7 @@ public final class StoreResolver {
             ExprType info, boolean checked) {
         List<TypedFuncCol> columns = new ArrayList<>();
         TypedVariable self = new TypedVariable("_n" + freshVarCounter++, ExprType.one(chain.info().type()));
-        List<NodePart> parts = lay(tree, self, self, columns, framed(chain), context);
+        List<NodePart> parts = lay(tree, self, self, columns, framed(chain), rowsRead(chain, context));
         List<Type.Column> cols = new ArrayList<>();
         for (TypedFuncCol c : columns) {
             var r = c.fn().functionType().result();
@@ -3393,7 +3399,7 @@ public final class StoreResolver {
 
     /** The parts of a tree over {@code self}: its to-one values are columns of the node's own row. */
     private List<NodePart> lay(List<TypedGraphTree> tree, TypedVariable self, TypedSpec at, List<TypedFuncCol> columns,
-            TemporalFrame dated, Context context) {
+            TemporalFrame dated, @com.legend.base.Nullable ClassSource rows) {
         List<NodePart> out = new ArrayList<>();
         for (TypedGraphTree t : tree) {
             TypedLambda v = t.value();
@@ -3405,7 +3411,7 @@ public final class StoreResolver {
             if (t.valueClass() == null) {
                 boolean many = !(body.info().multiplicity()
                         instanceof com.legend.compiler.element.type.Multiplicity.Bounded b && b.isToOne());
-                if (many) {
+                if (many && !(rows != null && inTheRow(body, self.name(), rows))) {
                     out.add(new ChildPart(t.property(), lambdaOver(self, body), t, null));
                     continue;
                 }
@@ -3422,7 +3428,7 @@ public final class StoreResolver {
                     throw unread("the source itself seen as a class with constraints");
                 }
                 out.add(new InlinePart(t.property(), t.valueClass(), lay(t.children(), self, at, columns, dated,
-                        context)));
+                        rows)));
                 continue;
             }
             out.add(new ChildPart(t.property(), lambdaOver(self, body), t, link(body, self, columns, dated)));
@@ -3430,13 +3436,43 @@ public final class StoreResolver {
         return out;
     }
 
-    /** The dates {@code chain}'s own class is read at. */
-    private TemporalFrame framed(TypedSpec chain) {
+    private static TypedSpec rootOf(TypedSpec chain) {
         TypedSpec root = chain;
         while (!(root instanceof TypedGetAll) && !root.children().isEmpty()) {
             root = root.children().get(0);
         }
-        return root instanceof TypedGetAll g ? TemporalFrame.rootFrame(ctx, sources, letBindings,
+        return root;
+    }
+
+    /** What {@code chain}'s objects are read from, where they are its own class's; null where it navigates. */
+    private @com.legend.base.Nullable ClassSource rowsRead(TypedSpec chain, Context context) {
+        if (!(rootOf(chain) instanceof TypedGetAll g) || !(Type.asClassType(chain.info().type()) instanceof Type.ClassType c)
+                || !c.fqn().equals(g.classFqn())) {
+            return null;
+        }
+        ClassSource held = g.setId() == null ? null : correlatedSources.get(g.setId());
+        return held != null ? held : sources.get(dispatch(context, g.classFqn()), g.classFqn(), null, context);
+    }
+
+    /** Whether the values {@code value} reads of {@code self} are held by its own row, a document's list, not joined. */
+    private static boolean inTheRow(TypedSpec value, String self, ClassSource rows) {
+        if (!(head(value, self) instanceof TypedPropertyAccess of)) {
+            return false;
+        }
+        TypedSpec b = rows.bindings().get(of.property());
+        if (b == null || Type.asClassType(b.info().type()) instanceof Type.ClassType) {
+            return false;
+        }
+        Set<String> joined = new LinkedHashSet<>(Pipelines.navSteps(rows.pipeline()).keySet());
+        joined.addAll(Pipelines.slotAliases(rows.pipeline()));
+        Set<String> read = new LinkedHashSet<>();
+        CorrelatedSubselects.collectAliasReads(b, rows.rowVar(), joined, read);
+        return read.isEmpty();
+    }
+
+    /** The dates {@code chain}'s own class is read at. */
+    private TemporalFrame framed(TypedSpec chain) {
+        return rootOf(chain) instanceof TypedGetAll g ? TemporalFrame.rootFrame(ctx, sources, letBindings,
                 g.forEachDate() ? List.of() : g.milestoning(), g.versionSweep(), g.classFqn()) : temporal;
     }
 

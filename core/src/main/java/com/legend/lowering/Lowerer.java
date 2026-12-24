@@ -1670,6 +1670,8 @@ public final class Lowerer {
             case TypedConcatenate c -> SqlSelect.starOf(
                     new SqlSource.Subselect(union(c), nextAlias(), null));
 
+            case TypedSerializeGraph g -> serializeGraph(g.asArrayWrapped(), false, true);
+
             case TypedExtendWindow w -> extendWindow(w);
 
             case TypedJoin j -> join(j);
@@ -1863,6 +1865,11 @@ public final class Lowerer {
 
     private SqlSelect serializeGraph(TypedSerializeGraph g,
             boolean streamRoot) {
+        return serializeGraph(g, streamRoot, false);
+    }
+
+    /** {@code rows}: an object a row, beside the keys that order them. */
+    private SqlSelect serializeGraph(TypedSerializeGraph g, boolean streamRoot, boolean rows) {
         SqlSelect src = relation(g.source());
         SqlSelect base0 = Fold.groupByFolds(src) ? src : isolate(src);
         SqlSelect[] fr = {base0};
@@ -1978,11 +1985,13 @@ public final class Lowerer {
         if (g.arrayWrap()) {
             List<SqlExpr.JsonArrayAgg.Key> okeys =
                     new ArrayList<>(g.orderKeys().size());
+            Map<String, SqlExpr> named = new LinkedHashMap<>();
             for (TypedFuncCol k : g.orderKeys()) {
                 if (!k.name().startsWith(TypedSerializeGraph.PK_ORDER_PREFIX)) {
                     // union WITNESS key: DESC (TRUE-first), load-bearing
                     okeys.add(new SqlExpr.JsonArrayAgg.Key(
                             envelopeScalar(k, fr[0], "envelope order key"), true));
+                    named.put(k.name(), okeys.get(okeys.size() - 1).expr());
                     continue;
                 }
                 // PK determinism key: ASC and BEST-EFFORT — an explicit
@@ -2013,7 +2022,11 @@ public final class Lowerer {
                 }
                 if (pkE != null) {
                     okeys.add(new SqlExpr.JsonArrayAgg.Key(pkE, false));
+                    named.put(k.name(), pkE);
                 }
+            }
+            if (rows) {
+                return StreamingGraphRoot.keyed(envelope, obj, g.orderKeys(), named, this::sqlTypeOf);
             }
             // UNION-MEMBER serial order (engine contract: union members
             // serialize in BRANCH DECLARATION order — the engine's stitch
