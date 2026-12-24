@@ -18,6 +18,9 @@ import java.util.function.Predicate;
  */
 final class Pipeline {
     ValueSpecification expr;
+    /** What the set's record holds of each condition written into {@link #expr}, by its lambda. */
+    final Map<com.legend.protocol.spec.LambdaFunction, com.legend.model.SetCondition> conditions =
+            new java.util.IdentityHashMap<>();
     final Map<String, String> aliasToTargetTable = new LinkedHashMap<>();
     final Set<String> classSlots = new HashSet<>();
     // Structural identity of each emitted physical sub-row hop: the

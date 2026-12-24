@@ -2041,7 +2041,8 @@ public final class MappingNormalizer {
     /** A synthesized relational body BEFORE its map terminal composes. {@code again}: the second binding of each
      *  property the set maps twice ({@link #putField}); empty for nearly every set. */
     record RelationalParts(ValueSpecification pipeline, Variable rowBind,
-                           Map<String, KeyExpression> fields, Map<String, KeyExpression> again) {
+                           Map<String, KeyExpression> fields, Map<String, KeyExpression> again,
+                           Map<LambdaFunction, com.legend.model.SetCondition> conditions) {
     }
 
     /** A binding as the set's record holds it, its column named where its value reads one column of the set's own
@@ -2069,7 +2070,7 @@ public final class MappingNormalizer {
         List<com.legend.model.SetBody.Line> lines = new ArrayList<>(declared.size() + again.size());
         declared.forEach((name, key) -> lines.add(line(name, key, parts.rowBind(), trusted.contains(name))));
         again.forEach((name, key) -> lines.add(new com.legend.model.SetBody.Line(name, key, null, false)));
-        return new com.legend.model.SetBody(classFqn, parts.pipeline(), parts.rowBind(), lines,
+        return new com.legend.model.SetBody(classFqn, parts.pipeline(), parts.rowBind(), lines, parts.conditions(),
                 () -> Calls.platform("map", List.of(parts.pipeline(),
                         new LambdaFunction(List.of(parts.rowBind()),
                                 List.of(buildNewInstance(classFqn, declared, again))))));
@@ -2305,7 +2306,7 @@ public final class MappingNormalizer {
                     rcm.className(), md, model, grouped);
             again = putField(fields, again, rcm.propertyMappings(), pm, cf, rcm.className(), model);
         }
-        return new RelationalParts(p.expr, rowBind, fields, again);
+        return new RelationalParts(p.expr, rowBind, fields, again, p.conditions);
     }
 
     /**
@@ -2811,8 +2812,12 @@ public final class MappingNormalizer {
                 ? ViewRelation.frameRewriteIfView(fd.condition(), mainDb, mainTable, md, model)
                 : ViewRelation.inlineViewRefs(fd.condition(), dbFqn, model);
         ValueSpecification cond = RelOpTranslator.translate(fcond, scope, null, rowBind, p.view());
-        return Calls.platform("filter", List.of(source,
-                new LambdaFunction(List.of(rowBind), List.of(cond))));
+        LambdaFunction condition = new LambdaFunction(List.of(rowBind), List.of(cond));
+        com.legend.model.SetCondition known = Conditions.of(fcond, scope, null, rowBind, List.of(rowBind));
+        if (known != null) {
+            p.conditions.put(condition, known);
+        }
+        return Calls.platform("filter", List.of(source, condition));
     }
 
     private static ValueSpecification applyJoinMediatedFilter(ValueSpecification source,

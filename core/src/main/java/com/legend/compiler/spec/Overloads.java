@@ -144,13 +144,19 @@ final class Overloads {
         if (shadow != null) {
             return shadow;
         }
-        TypedSpec call = rawGridOrSelf(CallNodes.mint(ctx.implementations(), a.chosen(), a.args(), a.out(), af.pos()),
-                env);
+        return applied(a.chosen(), a.args(), a.out(), af.pos(), env);
+    }
+
+    /** The call of {@code chosen} with {@code args} as typed and {@code out} its value: the node every generic call
+     *  ends in, compared as every call is. */
+    TypedSpec applied(TypedFunction chosen, List<TypedSpec> args, ExprType out,
+            com.legend.protocol.@com.legend.base.Nullable SourceInfo pos, Env env) {
+        TypedSpec call = rawGridOrSelf(CallNodes.mint(ctx.implementations(), chosen, args, out, pos), env);
         // the one equality (B3 step 5, the user's ruling of 2026-11-24): a comparison across types is what the door's
         // comparison setting says it is (CrossTypeRule; the edition program's step 2b, 2026-11-26) -- lite's the marker
         // its planner refuses, a compatibility door's the database's comparison or Pure's answer; in code the setting
         // does not read (an island's translation, a planning-time frame, a mapping's operation) it is the call
-        return t.compared(call, a.chosen(), a.args(), af.pos());
+        return t.compared(call, chosen, args, pos);
     }
 
     /** Leg 6a — the receiver's OWN qualified property SHADOWS an
@@ -1196,6 +1202,7 @@ final class Overloads {
 
     private TypedSpec typeLambdaHere(LambdaFunction lam, Type functionParamType, Bindings b, Env env) {
         Type.FunctionType ftype = extractFunctionType(functionParamType);
+        com.legend.model.SetCondition known = env.condition(lam);
         boolean multiStatement = false;
         // the objects a let splice evaluates apart (docs/OBJECT_IDENTITY_2026_10_20.md §4.4)
         java.util.Set<Object> untracked = java.util.Set.of();
@@ -1273,7 +1280,9 @@ final class Overloads {
             // whether SQL can sequence it is the lowering's question
             typedStmts.add(synth(st, lambdaScope));
         }
-        TypedSpec body = multiStatement ? synthBody(lam, lambdaScope)
+        TypedSpec fromRecord = known == null ? null
+                : ConditionChecker.check(t, this, known, names, scopeParams, lambdaScope);
+        TypedSpec body = fromRecord != null ? fromRecord : multiStatement ? synthBody(lam, lambdaScope)
                 : synth(lam.body().get(lam.body().size() - 1), lambdaScope);
         if (!untracked.isEmpty()) {
             body = com.legend.compiler.spec.typed.Evaluation.untrack(body, untracked);

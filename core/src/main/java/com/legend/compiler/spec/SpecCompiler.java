@@ -419,7 +419,7 @@ public final class SpecCompiler {
 
         Env scope = scopeOf(fn, refused);
         if (fromRecord && body instanceof com.legend.model.SetBody set) {
-            TypedSpec rows = typeBody(set.rows(), scope, Expected.infer());
+            TypedSpec rows = typeBody(set.rows(), scope.withSet(set), Expected.infer());
             return new CompiledFunction(fn, List.of(returning(fn, SetChecker.check(typer, set, rows, scope))));
         }
 

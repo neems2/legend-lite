@@ -397,6 +397,10 @@ final class JoinChainEmission {
             Joined joined = new Joined(hop.joinName(), joinCond, prevTable, prevAlias, targetTable,
                     RelOpTranslator.PipelineView.outside(md != null, p.names));
             LambdaFunction condLambda = new LambdaFunction(List.of(s, t), List.of(joined.on(s, t)));
+            com.legend.model.SetCondition known = joined.known(s, t);
+            if (known != null) {
+                p.conditions.put(condLambda, known);
+            }
 
             if (emitNavigate) {
                 ColSpec slot = new ColSpec(Objects.requireNonNull(slotAlias, "slotAlias"),
@@ -477,14 +481,23 @@ final class JoinChainEmission {
             return condition(row, target, row);
         }
 
+        /** {@link #on(Variable, Variable)} as the set's record holds it, where it holds one. */
+        com.legend.model.@com.legend.base.Nullable SetCondition known(Variable row, Variable target) {
+            return Conditions.of(on, scope(row, target), target, null, List.of(row, target));
+        }
+
         private ValueSpecification condition(Variable row, ValueSpecification target,
                 @com.legend.base.Nullable Variable rowBind) {
+            return RelOpTranslator.translate(on, scope(row, target), target, rowBind, view);
+        }
+
+        private Map<String, ValueSpecification> scope(Variable row, ValueSpecification target) {
             Map<String, ValueSpecification> scope = new LinkedHashMap<>();
             scope.put(fromTable, fromAlias == null ? row : new AppliedProperty(row, fromAlias));
             if (!toTable.equals(fromTable)) {
                 scope.put(toTable, target);
             }
-            return RelOpTranslator.translate(on, scope, target, rowBind, view);
+            return scope;
         }
 
         boolean readsWhatItLeaves(RelationalOperation op) {

@@ -23,19 +23,23 @@ public final class Env {
     /** The refusals of a relational set's function, as the typer writes each ({@link #withSetFunction}); null in
      *  any other body. */
     private final java.util.@com.legend.base.Nullable List<com.legend.compiler.spec.typed.TypedRefusal> setFunction;
+    /** The record of the relational set whose rows are being typed ({@link #withSet}); null anywhere else. */
+    private final com.legend.model.@com.legend.base.Nullable SetBody set;
 
     private Env(Map<String, ExprType> vars,
             Map<String, com.legend.protocol.spec.ValueSpecification> exprAliases,
             boolean lenientNew,
-            java.util.@com.legend.base.Nullable List<com.legend.compiler.spec.typed.TypedRefusal> setFunction) {
+            java.util.@com.legend.base.Nullable List<com.legend.compiler.spec.typed.TypedRefusal> setFunction,
+            com.legend.model.@com.legend.base.Nullable SetBody set) {
         this.vars = vars;
         this.exprAliases = exprAliases;
         this.lenientNew = lenientNew;
         this.setFunction = setFunction;
+        this.set = set;
     }
 
     public static Env empty() {
-        return new Env(Map.of(), Map.of(), false, null);
+        return new Env(Map.of(), Map.of(), false, null, null);
     }
 
     /** The names of the variables in scope (IQ island, 2026-10-14, review 5's m1: an #IQ{...}# island matches a host
@@ -60,9 +64,9 @@ public final class Env {
             Map<String, com.legend.protocol.spec.ValueSpecification> nextAliases =
                     new LinkedHashMap<>(exprAliases);
             nextAliases.remove(name);
-            return new Env(next, nextAliases, lenientNew, setFunction);
+            return new Env(next, nextAliases, lenientNew, setFunction, set);
         }
-        return new Env(next, exprAliases, lenientNew, setFunction);
+        return new Env(next, exprAliases, lenientNew, setFunction, set);
     }
 
     /** A {@code let} binding with its SYNTACTIC value alongside the type —
@@ -78,7 +82,7 @@ public final class Env {
         Map<String, com.legend.protocol.spec.ValueSpecification> nextAliases =
                 new LinkedHashMap<>(exprAliases);
         nextAliases.put(name, expr);
-        return new Env(next, nextAliases, lenientNew, setFunction);
+        return new Env(next, nextAliases, lenientNew, setFunction, set);
     }
 
     /** The let-bound SYNTAX for {@code name}, empty when the name is not a
@@ -106,7 +110,7 @@ public final class Env {
         Map<String, com.legend.protocol.spec.ValueSpecification> nextAliases =
                 new LinkedHashMap<>(exprAliases);
         nextAliases.put(name, expr);
-        return new Env(next, nextAliases, lenientNew, setFunction);
+        return new Env(next, nextAliases, lenientNew, setFunction, set);
     }
 
     /** Resolve {@code v} through the let-alias channel TRANSITIVELY: while
@@ -161,7 +165,7 @@ public final class Env {
      * {@code $class$}-marked synth functions; user-written ^new is
      * always validated. */
     public Env withLenientNew() {
-        return new Env(vars, exprAliases, true, setFunction);
+        return new Env(vars, exprAliases, true, setFunction, set);
     }
 
     public boolean lenientNew() {
@@ -177,11 +181,23 @@ public final class Env {
      *  this function's, each added as the typer writes it ({@link #refused}), so its compile knows whether its body
      *  holds any without walking it. */
     public Env withSetFunction(java.util.List<com.legend.compiler.spec.typed.TypedRefusal> refusals) {
-        return new Env(vars, exprAliases, true, java.util.Objects.requireNonNull(refusals, "refusals"));
+        return new Env(vars, exprAliases, true, java.util.Objects.requireNonNull(refusals, "refusals"), set);
     }
 
     public boolean setFunction() {
         return setFunction != null;
+    }
+
+    /** The rows of {@code set}: a condition its record holds is typed from the record. */
+    Env withSet(com.legend.model.SetBody set) {
+        return new Env(vars, exprAliases, lenientNew, setFunction, java.util.Objects.requireNonNull(set, "set"));
+    }
+
+    /** What the set's record holds of the condition {@code written}; null outside a set's rows and for a condition
+     *  it holds nothing of. */
+    com.legend.model.@com.legend.base.Nullable SetCondition condition(
+            com.legend.protocol.spec.LambdaFunction written) {
+        return set == null ? null : set.condition(written);
     }
 
     /** A property the typer refused in this set function's constructor. */

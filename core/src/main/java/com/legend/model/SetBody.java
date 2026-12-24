@@ -5,11 +5,14 @@ package com.legend.model;
 
 import com.legend.base.Nullable;
 import com.legend.protocol.spec.KeyExpression;
+import com.legend.protocol.spec.LambdaFunction;
 import com.legend.protocol.spec.ValueSpecification;
 import com.legend.protocol.spec.Variable;
 
 import java.util.AbstractList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.RandomAccess;
 import java.util.function.Supplier;
@@ -37,17 +40,19 @@ public final class SetBody extends AbstractList<ValueSpecification> implements R
     private final ValueSpecification rows;
     private final Variable row;
     private final List<Line> lines;
+    private final Map<LambdaFunction, SetCondition> conditions;
     private final Supplier<ValueSpecification> pure;
     private final Object construction = new Object();
     private volatile @Nullable List<ValueSpecification> written;
 
     /** {@code pure}: the body written as Pure, asked for once. */
     public SetBody(String classFqn, ValueSpecification rows, Variable row, List<Line> lines,
-            Supplier<ValueSpecification> pure) {
+            Map<LambdaFunction, SetCondition> conditions, Supplier<ValueSpecification> pure) {
         this.classFqn = Objects.requireNonNull(classFqn, "classFqn");
         this.rows = Objects.requireNonNull(rows, "rows");
         this.row = Objects.requireNonNull(row, "row");
         this.lines = List.copyOf(lines);
+        this.conditions = new IdentityHashMap<>(conditions);
         this.pure = Objects.requireNonNull(pure, "pure");
     }
 
@@ -64,6 +69,12 @@ public final class SetBody extends AbstractList<ValueSpecification> implements R
     /** The variable a line reads one row by. */
     public Variable row() {
         return row;
+    }
+
+    /** What the record holds of {@code condition}, a condition of the rows as its lambda is written there; null for
+     *  one it holds nothing of. */
+    public @Nullable SetCondition condition(LambdaFunction condition) {
+        return conditions.get(condition);
     }
 
     /** The instance's bindings, in the order the written body gives them. */
