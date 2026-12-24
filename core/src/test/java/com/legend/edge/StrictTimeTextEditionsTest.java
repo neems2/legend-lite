@@ -3,7 +3,10 @@
 
 package com.legend.edge;
 
+import com.legend.Compiler;
+import com.legend.compiler.spec.edition.Edition;
 import com.legend.exec.Sessions;
+import com.legend.sql.DialectCapability;
 import com.legend.testbackend.Fixture;
 import com.legend.testing.EdgeDoors;
 import com.legend.testing.LaneFloor;
@@ -40,6 +43,8 @@ class StrictTimeTextEditionsTest {
             Runtime t::R { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
             """;
 
+    private static final String DUCKDB = "type: DuckDB; specification: DuckDB { }; auth: Test;";
+
     private static final String CUTOFFS = "->sortBy(d|$d.id)->project(~[c: d|$d.cutoff, p: d|$d.parentCutoff])";
 
     /** {@code query}'s rows through {@code door}, over desks 1, 2, ... holding {@code cutoffs}, each the next one's parent. */
@@ -49,7 +54,7 @@ class StrictTimeTextEditionsTest {
             desks.add(Arrays.asList(Integer.toString(i + 1), i == 0 ? null : Integer.toString(i), cutoffs[i]));
         }
         try (Sessions.Session on = LaneFloor.backend().openSession(door.opens()); Fixture tables = Fixture.on(on)) {
-            tables.seed(com.legend.Compiler.parseModel(MODEL).elements(), Map.of("DESK", desks));
+            tables.seed(Compiler.parseModel(MODEL).elements(), Map.of("DESK", desks));
             return Lean.runAt(MODEL, "|t::Desk.all()" + query, "t::R", on, door).rows().stream()
                     .map(r -> r.stream().map(v -> v instanceof PureTimeLiteral at ? "%" + at.canonicalText() : v).toList())
                     .toList().toString();
@@ -101,29 +106,69 @@ class StrictTimeTextEditionsTest {
 
     private static final String SAME = "->filter(r|$r.c == %17:30:00)->sort(~i->ascending())->select(~[i])";
 
+    /** Queries that hold a time, each answering the desks whose property is 17:30:00. */
+    private static final List<String> BESIDE_A_TIME = List.of(
+            "->filter(d|$d.cutoff == %17:30:00)" + IDS,
+            "->filter(d|%17:30:00 == $d.cutoff)" + IDS,
+            "->filter(d|!($d.cutoff != %17:30:00))" + IDS,
+            "->filter(d|$d.cutoff->in([%17:30:00, %18:00:00]))" + IDS,
+            "->filter(d|$d.cutoff->contains(%17:30:00))" + IDS,
+            "->filter(d|[%17:30:00, %18:00:00]->contains($d.cutoff->toOne()))" + IDS,
+            "->filter(d|[$d.cutoff->toOne(), $d.cutoff->toOne()] == [%17:30:00, %17:30:00])" + IDS,
+            "->filter(d|[%17:30:00, %18:00:00]->indexOf($d.cutoff->toOne()) == 0)" + IDS,
+            "->filter(d|if($d.id == 9, |%18:00:00, |$d.cutoff->toOne()) == %17:30:00)" + IDS,
+            "->filter(d|$d.cutoff->defaultIfEmpty(%18:00:00) == %17:30:00)" + IDS,
+            "->filter(d|[$d.cutoff->toOne(), %18:00:00]->at(0) == %17:30:00)" + IDS,
+            "->filter(d|pair($d.cutoff->toOne(), 1) == pair(%17:30:00, 1))" + IDS,
+            "->filter(d|list([$d.cutoff->toOne()]) == list([%17:30:00]))" + IDS,
+            "->filter(d|$d.cutoff->toOne()->in([1, %17:30:00, 'a']))" + IDS,
+            "->filter(d|[1, %17:30:00, 'a']->contains($d.cutoff->toOne()))" + IDS,
+            "->filter(d|[1, $d.cutoff->toOne()] == [1, %17:30:00])" + IDS,
+            "->filter(d|$d.id < 4)->filter(d|newMap([pair($d.cutoff->toOne(), 1)])->get(%17:30:00) == 1)" + IDS,
+            "->filter(d|$d.id < 4)->filter(d|newMap([pair(%17:30:00, 1)])->get($d.cutoff->toOne()) == 1)" + IDS,
+            BOTH + "->extend(over(~i->ascending()), ~z: {p, w, r|if($r.i == 9, |%18:00:00, |$p->lag($r, 0).c->toOne())})"
+                    + "->filter(r|$r.z == %17:30:00)->sort(~i->ascending())->select(~[i])",
+            BOTH + SAME, BOTH + "->extend(~t: r|%17:30:00)->filter(r|$r.c == $r.t)->sort(~i->ascending())->select(~[i])");
+
+    /** The SQL {@code edition}'s code plans for {@code query}, or the sentence it is refused by, over a connection to
+     *  {@code database}. */
+    private static String sql(Edition edition, String database, String query) {
+        try {
+            return Compiler.query(Compiler.compileModel(MODEL.replace(DUCKDB, database)), query).inEdition(edition).plan("t::R")
+                    .sql();
+        } catch (DialectCapability refused) {
+            return refused.getMessage();
+        }
+    }
+
+    @Test
+    @DisplayName("in a query that holds a time, legend-engine's edition writes lite's SQL, whatever holds the two")
+    void litesSql() {
+        List<String> queries = new ArrayList<>(BESIDE_A_TIME);
+        queries.addAll(List.of("->project(~[c: d|$d.cutoff, t: d|%09:00:00])", "->filter(d|$d.cutoff == %17:30:00)" + BOTH,
+                ".cutoff->contains(%17:30:00)", "->filter(d|$d.id == 2).cutoff == %17:30:00",
+                "->map(d|$d.cutoff->toOne())->concatenate(%17:30:00)->distinct()->size()",
+                "->project(~[c: d|$d.cutoff])->concatenate(t::Desk.all()->project(~[c: d|%17:30:00]))->distinct()->size()"));
+        for (String database : List.of(DUCKDB, "type: H2; specification: LocalH2 { }; auth: DefaultH2;",
+                "type: Postgres; specification: DuckDB { }; auth: Test;", "type: MariaDB; specification: DuckDB { }; auth: Test;")) {
+            for (String query : queries) {
+                String asked = "|t::Desk.all()" + query;
+                String engines = sql(Edition.ENGINE, database, asked);
+                if (query.contains(") == pair(") || query.contains(") == list(")) {
+                    // (legend-engine's own equality of two containers: the operator differs, the values do not)
+                    assertEquals(engines.split("CUTOFF").length, engines.split("CUTOFF\"? AS TIME").length, database + engines);
+                } else {
+                    assertEquals(sql(Edition.LITE, database, asked), engines, database + asked);
+                }
+            }
+        }
+    }
+
     @Test
     @DisplayName("in a query that holds a time, which legend-engine cannot run, every edition reads the time")
     void besideATime() {
         for (Lean.Door door : List.of(Lean.Door.LITE, EdgeDoors.PURE, EdgeDoors.ENGINE)) {
-            for (String same : List.of("->filter(d|$d.cutoff == %17:30:00)" + IDS,
-                    "->filter(d|%17:30:00 == $d.cutoff)" + IDS,
-                    "->filter(d|!($d.cutoff != %17:30:00))" + IDS,
-                    "->filter(d|$d.cutoff->in([%17:30:00, %18:00:00]))" + IDS,
-                    "->filter(d|$d.cutoff->contains(%17:30:00))" + IDS,
-                    "->filter(d|[%17:30:00, %18:00:00]->contains($d.cutoff->toOne()))" + IDS,
-                    "->filter(d|[$d.cutoff->toOne(), $d.cutoff->toOne()] == [%17:30:00, %17:30:00])" + IDS,
-                    "->filter(d|[%17:30:00, %18:00:00]->indexOf($d.cutoff->toOne()) == 0)" + IDS,
-                    "->filter(d|if($d.id == 9, |%18:00:00, |$d.cutoff->toOne()) == %17:30:00)" + IDS,
-                    "->filter(d|$d.cutoff->defaultIfEmpty(%18:00:00) == %17:30:00)" + IDS,
-                    "->filter(d|[$d.cutoff->toOne(), %18:00:00]->at(0) == %17:30:00)" + IDS,
-                    "->filter(d|pair($d.cutoff->toOne(), 1) == pair(%17:30:00, 1))" + IDS,
-                    "->filter(d|list([$d.cutoff->toOne()]) == list([%17:30:00]))" + IDS,
-                    "->filter(d|$d.cutoff->toOne()->in([1, %17:30:00, 'a']))" + IDS,
-                    "->filter(d|[1, %17:30:00, 'a']->contains($d.cutoff->toOne()))" + IDS,
-                    "->filter(d|[1, $d.cutoff->toOne()] == [1, %17:30:00])" + IDS,
-                    BOTH + "->extend(over(~i->ascending()), ~z: {p, w, r|if($r.i == 9, |%18:00:00, |$p->lag($r, 0).c->toOne())})"
-                            + "->filter(r|$r.z == %17:30:00)->sort(~i->ascending())->select(~[i])",
-                    BOTH + SAME, BOTH + "->extend(~t: r|%17:30:00)->filter(r|$r.c == $r.t)->sort(~i->ascending())->select(~[i])")) {
+            for (String same : BESIDE_A_TIME) {
                 assertEquals("[[1], [3]]", rows(door, same, "17:30:00", "7:30:00", "17:30", null), door + same);
             }
             assertEquals("[[%17:30:00], [%17:30:00]]", rows(door, "->filter(d|$d.cutoff == %17:30:00)->project(~[c: d|$d.cutoff])",

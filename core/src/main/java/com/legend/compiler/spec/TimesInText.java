@@ -12,6 +12,7 @@ import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedVariable;
 import com.legend.model.FunctionId;
 
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,13 +30,14 @@ public final class TimesInText {
     private TimesInText() {
     }
 
-    /** {@code resolved}, a statement's body after its store is resolved, with its times in text read as it reads them. */
+    /** {@code resolved}, a statement's body once its store is resolved, with its times in text read as it reads them. */
     public static List<TypedSpec> settled(List<TypedSpec> resolved) {
         if (resolved.stream().noneMatch(s -> s.anyNode(n -> true, TimesInText::inText)) || !holdsATime(resolved)) {
             return resolved;
         }
-        return resolved.stream().map(s -> s.rewriteNodes(n -> true, n -> inText(n) ? asTheTime((TypedNativeCall) n) : n))
-                .toList();
+        List<TypedSpec> read = new ArrayList<>(resolved);
+        read.replaceAll(s -> s.rewriteNodes(n -> true, n -> inText(n) ? asTheTime((TypedNativeCall) n) : n));
+        return read;
     }
 
     private static boolean inText(TypedSpec n) {

@@ -8,6 +8,7 @@ import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.PlatformTypes;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.SpecCompiler;
+import com.legend.compiler.spec.TimesInText;
 import com.legend.compiler.spec.typed.TypedAggCol;
 import com.legend.compiler.spec.typed.TypedUserCall;
 import com.legend.compiler.spec.typed.TypedAggregate;
@@ -290,7 +291,7 @@ public final class StoreResolver {
             assertNoStoreOnlyEscapees(stmt);
         }
         out.replaceAll(settled);
-        return out;
+        return TimesInText.settled(out);
     }
 
     /** ENGINE ON-FORM post-pass (memory milestoning-onclause-seam): a

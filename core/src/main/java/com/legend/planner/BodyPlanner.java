@@ -15,7 +15,6 @@ import com.legend.compiler.element.type.PlatformTypes;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.SpecCompiler;
 import com.legend.compiler.spec.StatementEffects;
-import com.legend.compiler.spec.TimesInText;
 import com.legend.compiler.spec.UserCallInliner;
 import com.legend.compiler.spec.typed.ExecutionContext;
 import com.legend.compiler.spec.typed.TypedCString;
@@ -229,7 +228,7 @@ public final class BodyPlanner {
      *  not bind refused). Every execution path resolves through here (C3b: four of the five ran unchecked). */
     public static List<TypedSpec> resolvedToExecute(StoreResolver resolver,
             List<TypedSpec> body, PlanEnv env, @com.legend.base.Nullable String mappingFqn) {
-        List<TypedSpec> resolved = TimesInText.settled(resolver.resolve(body, env.runtimeFqn(), mappingFqn));
+        List<TypedSpec> resolved = resolver.resolve(body, env.runtimeFqn(), mappingFqn);
         // C2.2: stores bound to DIFFERENT connections cannot share
         // the one session connection — wall, never wrong-database rows
         return CrossStoreGuard.check(resolved, env.ctx(), env.runtimeFqn());

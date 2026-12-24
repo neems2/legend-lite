@@ -24,7 +24,12 @@ text, as legend-engine does.
 `%09:00:00`, it failed every time (F63). So legend-engine's edition reads the property as the time in the whole of such a
 query, as the other editions do, and as the text in the whole of any other (`compiler.spec.TimesInText`, once a statement, after
 its store is resolved). Two earlier shapes of this read the text as a time only where the lowering put it beside one, and
-two reviews found containers that rule did not look inside (a mixed list, `list(...)`, a map).
+two reviews found containers that rule did not look inside (a mixed list, `list(...)`, a map). The proof is that in such a
+query legend-engine's edition writes lite's SQL, on DuckDB, H2, Postgres and MariaDB, whatever holds the two.
+
+An assert's two sides are read apart, so the property's side is the text there: `assertEquals(%17:30:00, ...)` against it is
+not judged ("TimeWithSecond vs String"), and two lists that hold the two are not equal. An `assert(... == %17:30:00)` is
+one statement that holds a time, and is true.
 
 **What is left.** A BINARY column, which lite types as a Byte too, still fails where its cell is read. The cast was not measured on
 Postgres, MariaDB, Trino or the warehouses. Two shapes over text are still refused at compile: a join that ends in a
