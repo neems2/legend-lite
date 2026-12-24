@@ -360,7 +360,7 @@ own_corpus.matched:src/test/java/com/legend/integration/ServiceTestUnjudgedAsser
 
 own_corpus.matched:src/test/java/com/legend/integration/StreamingIntegrationTest.java	5
 
-own_corpus.matched:src/test/java/com/legend/integration/StrictTimeMappingIntegrationTest.java	5
+own_corpus.matched:src/test/java/com/legend/integration/StrictTimeMappingIntegrationTest.java	8
 
 own_corpus.matched:src/test/java/com/legend/integration/TimeseriesLibraryTest.java	17
 

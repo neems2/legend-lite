@@ -727,7 +727,7 @@ final class DuckDbDecode {
             case Duck.DECIMAL_T -> decimal(v, t, row);
             case Duck.VARCHAR -> t.json() ? new JdbcDecode.JsonText(v.getString(row)) : v.getString(row);
             case Duck.DATE -> LocalDate.ofEpochDay(v.getInt(row));
-            case Duck.TIME -> LocalTime.ofNanoOfDay(v.getLong(row) * 1_000L);
+            case Duck.TIME -> timeOfDay(v.getLong(row));
             case Duck.TIME_NS -> LocalTime.ofNanoOfDay(v.getLong(row));
             case Duck.BIGNUM -> bignum(v.getBytes(row));
             case Duck.TIMESTAMP -> micros(v.getLong(row));
@@ -929,6 +929,14 @@ final class DuckDbDecode {
             default -> throw new IllegalStateException("DuckDB's DECIMAL(" + t.width() + "," + t.scale()
                     + ") stored as type " + t.internal() + " is not read");
         };
+    }
+
+    /** A TIME's microseconds of the day. DuckDB reads 24:00:00, which is no time of a day. */
+    private static LocalTime timeOfDay(long micros) {
+        if (micros == 86_400_000_000L) {
+            throw new com.legend.error.DataError("the time 24:00:00 is past the last time of a day");
+        }
+        return LocalTime.ofNanoOfDay(micros * 1_000L);
     }
 
     /** A TIME WITH TIME ZONE: its microseconds of the day in the high 40 bits, and in the low 24 its offset, stored

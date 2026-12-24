@@ -1542,9 +1542,16 @@ public class SQLite extends AnsiSqlRenderer {
             // a time of day is its text: a date-time text's from its twelfth character, a date's midnight
             case TIME -> from == SqlType.Scalar.TIMESTAMP || from == SqlType.Scalar.TIMESTAMPTZ
                     ? w -> w.append("substr(").piece(value).append(", 12)")
-                    : from == SqlType.Scalar.DATE ? w -> w.append("'00:00:00'") : value;
+                    : from == SqlType.Scalar.DATE ? w -> w.append("'00:00:00'")
+                    : from == SqlType.Scalar.VARCHAR ? timeOfText() : value;
             case TEMPORAL_TEXT, DECIMAL_TEXT -> value;
         };
+    }
+
+    /** SQLite holds a time of day as its text, so text no time was read out of would compare as it is written:
+     *  {@code '17:30'} unequal to 17:30:00, and a word equal to no time where it is no time. */
+    private static SqlWriter.Piece timeOfText() {
+        throw new DialectCapability("a time of day read out of text reached SQLite, which has no time to read it as");
     }
 
     /** A value as text, as DuckDB's CAST to VARCHAR prints it. */

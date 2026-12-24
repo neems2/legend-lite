@@ -135,10 +135,11 @@ final class DeclaredCoercions {
             ModelBuilder model, MappingLedger ledger) {
         String declared = declaredPlatformKind(jtc.propertyName(),
                 ownerClassFqn, model);
-        if (declared == null
-                || !(jtc.terminalColumn()
-                        instanceof RelationalOperation.ColumnRef cr)) {
+        if (declared == null) {
             return read;
+        }
+        if (!(jtc.terminalColumn() instanceof RelationalOperation.ColumnRef cr)) {
+            return STRICT_TIME.equals(declared) ? castAsDeclared(read, declared) : read;
         }
         String db = cr.databaseName() != null ? cr.databaseName()
                 : jtc.database();
