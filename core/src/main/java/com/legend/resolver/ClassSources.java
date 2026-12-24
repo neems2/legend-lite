@@ -254,7 +254,7 @@ public final class ClassSources {
     /** A query's own filter on a class a model-to-model mapping makes, placed where the statement runs it. */
     TypedLambda placed(TypedLambda predicate) {
         return outside.filters()
-                ? (TypedLambda) com.legend.compiler.spec.edition.OutsideAStoreQuery.all(predicate, ctx) : predicate;
+                ? (TypedLambda) outsideStore(predicate) : predicate;
     }
 
     /** Whether this resolution made {@code classFqn} through a model-to-model mapping. */

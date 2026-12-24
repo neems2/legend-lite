@@ -1961,9 +1961,9 @@ public final class Lowerer {
             for (TypedFuncCol k : g.orderKeys()) {
                 if (!k.name().startsWith(TypedSerializeGraph.PK_ORDER_PREFIX)) {
                     // union WITNESS key: DESC (TRUE-first), load-bearing
-                    okeys.add(new SqlExpr.JsonArrayAgg.Key(
-                            envelopeScalar(k, fr[0], "envelope order key"), true));
-                    named.put(k.name(), okeys.get(okeys.size() - 1).expr());
+                    SqlExpr witness = envelopeScalar(k, fr[0], "envelope order key");
+                    okeys.add(new SqlExpr.JsonArrayAgg.Key(witness, true));
+                    named.put(k.name(), witness);
                     continue;
                 }
                 // PK determinism key: ASC and BEST-EFFORT — an explicit
