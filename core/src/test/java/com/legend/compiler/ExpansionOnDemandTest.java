@@ -53,6 +53,15 @@ class ExpansionOnDemandTest {
             Runtime w::FirmRT { mappings: [w::FirmMapping]; connections: [ w::DB: [ c1: w::Conn ] ]; }
             """.formatted(Databases.PLATFORM.name());
 
+    /** {@link #MODEL}'s mappings included by a third, and a runtime of it (the swaps' texts start no element, so
+     *  the reference parser reads the model above and nothing else). */
+    private static final String INCLUDING = MODEL
+            .replace("legalName: FIRM.LEGAL_NAME } )",
+                    "legalName: FIRM.LEGAL_NAME } ) Mapping w::Both ( include w::PersonMapping include w::FirmMapping )")
+            .replace("mappings: [w::FirmMapping]; connections: [ w::DB: [ c1: w::Conn ] ]; }",
+                    "mappings: [w::FirmMapping]; connections: [ w::DB: [ c1: w::Conn ] ]; } Runtime w::BothRT"
+                            + " { mappings: [w::Both]; connections: [ w::DB: [ c1: w::Conn ] ]; }");
+
     private static PureModelContext compiled() {
         return (PureModelContext) Compiler.compileModel(MODEL);
     }
@@ -88,10 +97,7 @@ class ExpansionOnDemandTest {
     @Test
     @DisplayName("a query through a mapping that includes others expands the mappings that map what it reads")
     void aQueryThroughIncludesExpandsOnlyTheMappingsThatMapWhatItReads() {
-        PureModelContext ctx = (PureModelContext) Compiler.compileModel(MODEL.replace("###Connection",
-                "Mapping w::Both ( include w::PersonMapping include w::FirmMapping )\n###Connection")
-                .replace("Runtime w::FirmRT", "Runtime w::BothRT { mappings: [w::Both];"
-                        + " connections: [ w::DB: [ c1: w::Conn ] ]; }\nRuntime w::FirmRT"));
+        PureModelContext ctx = (PureModelContext) Compiler.compileModel(INCLUDING);
         String viaIncludes = Compiler.query(ctx, "|w::Person.all()->project(~[name: p|$p.name])").plan("w::BothRT")
                 .sql();
         assertEquals(List.of("w::Both", "w::PersonMapping"), List.copyOf(ctx.expandedMappings()),

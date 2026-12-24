@@ -180,13 +180,7 @@ public final class MappingIncludes {
             byAssociation.computeIfAbsent(a, k -> new ArrayList<>()).add(name);
         }
         for (com.legend.model.MappingInclude inc : includes) {
-            String path = inc.mappingPath();
-            if (!path.contains("::") && name.contains("::")) {
-                String inPkg = name.substring(0, name.lastIndexOf("::")) + "::" + path;
-                if (ctx.hasMapping(inPkg)) {
-                    path = inPkg;
-                }
-            }
+            String path = MappingDefinition.includedPath(name, inc, ctx::hasMapping);
             if (!seen.add(path)) {
                 continue;
             }
