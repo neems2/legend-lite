@@ -614,11 +614,13 @@ final class SourceQueries {
         if (empty(base(value)) && sources.ctx().findProperty(set.classFqn(), t.property()).isPresent()) {
             return nothing(t, key, set, v);
         }
+        boolean list = t.args().isEmpty() && !t.sweep() && sources.ctx().findProperty(set.classFqn(), t.property())
+                .filter(p -> !(p.multiplicity() instanceof Multiplicity.Bounded b && b.isToOne())).isPresent();
         if (value instanceof Mapped m) {
             List<TypedGraphTree> asked = t.children().isEmpty() ? sources.scalarTree(m.set()) : t.children();
             Tree kids = tree(asked, m.set(), t.rules() != null ? t.rules() : under, m.at());
-            return written(key, v, value, t.valueClass() != null ? t.valueClass() : m.set().classFqn(), kids.nodes(),
-                    kids.rules(), t.defectsOnly());
+            return written(key, v, listed(value, list), t.valueClass() != null ? t.valueClass() : m.set().classFqn(),
+                    kids.nodes(), kids.rules(), t.defectsOnly());
         }
         TypedSpec n = ((Plain) value).n();
         String cls = Type.asClassType(n.info().type()) instanceof Type.ClassType c ? c.fqn() : null;
@@ -631,8 +633,20 @@ final class SourceQueries {
             // one value of a property that holds many is its list
             value = new Plain(new TypedCollection(List.of(n), new ExprType(n.info().type(), Multiplicity.Bounded.ZERO_MANY)));
         }
-        return written(key, v, value, t.valueClass(), cls == null ? List.of() : plainTree(t.children(), cls),
-                t.rules(), t.defectsOnly());
+        return written(key, v, cls == null ? value : listed(value, list), t.valueClass(),
+                cls == null ? List.of() : plainTree(t.children(), cls), t.rules(), t.defectsOnly());
+    }
+
+    /** {@code value}, one object, as the list of one a property of many holds; itself where it is the row's own
+     *  object, which the builder writes under its key as it is. */
+    private static Val listed(Val value, boolean list) {
+        TypedSpec n = value instanceof Mapped m ? m.child() : ((Plain) value).n();
+        if (!list || !toOne(n) || Pipelines.unwrapToOne(n) instanceof TypedVariable) {
+            return value;
+        }
+        TypedSpec many = n.withInfo(new ExprType(n.info().type(), Multiplicity.Bounded.ZERO_MANY));
+        return value instanceof Mapped m ? new Mapped(m.shown() == null ? many : m.base(), m.set(), m.when(),
+                m.shown() == null ? null : many, m.at()) : new Plain(many);
     }
 
     /** Whether {@code n} reads of {@code v} only its own properties: nothing reached through another object. */
@@ -649,8 +663,13 @@ final class SourceQueries {
             List<TypedGraphTree> kids, @com.legend.base.Nullable List<TypedGraphTree.Rule> rules, boolean defects) {
         TypedSpec n = value instanceof Mapped m ? m.child() : ((Plain) value).n();
         TypedSpec read = Pipelines.unwrapToOne(n);
+        // the source's own node is written as the source declares it: one that its class declares otherwise is held
         boolean plain = (rules == null || rules.isEmpty()) && kids.stream().allMatch(SourceQueries::readOffItsRows)
-                && toOne(read) == toOne(n);
+                && toOne(read) == toOne(n) && !(read instanceof TypedPropertyAccess pa
+                        && Type.asClassType(pa.source().info().type()) instanceof Type.ClassType of
+                        && toOne(n) != sources.ctx().findProperty(of.fqn(), pa.property())
+                                .map(p -> p.multiplicity() instanceof Multiplicity.Bounded b && b.isToOne())
+                                .orElse(toOne(n)));
         if (plain && read instanceof TypedPropertyAccess pa && pa.source() == v) {
             return new TypedGraphTree(pa.property(), kids, key, List.of(), false, null, null, as, rules, defects);
         }
