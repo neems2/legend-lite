@@ -98,7 +98,8 @@ public final class EngineEditionRows implements EditionRows {
         // a String property read through a JOIN from a column of another kind (the confirming audit's S4, 2026-12-05;
         // RULINGS item 17): legend-engine's own SQL reads the column bare there (testUnionForSQLQueryMerging.pure's
         // golden) -- the generic typeAsDeclared, the type alone; lite's and legend-pure's keep typeAsDeclared(value), a
-        // real cast to the text the property holds
+        // real cast to the text the property holds. A StrictTime property over text takes the same row (register
+        // strict-time-over-text): legend-engine holds the text as written, and the others cast it to the time
         m.put(FunctionId.of(Pure.TYPE_AS_DECLARED__ANY_01), FunctionId.of(Pure.TYPE_AS_DECLARED__ANY_01__T_1));
         return java.util.Collections.unmodifiableMap(m);
     }

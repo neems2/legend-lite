@@ -1,0 +1,101 @@
+// Copyright 2026 Legend Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+package com.legend.edge;
+
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
+import com.legend.testing.EdgeDoors;
+import com.legend.testing.LaneFloor;
+import com.legend.testing.Lean;
+import com.legend.values.PureTimeLiteral;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+/** A StrictTime property mapped to a column of text, in each edition: lite's and legend-pure's read the time, and refuse
+ *  text that is none; legend-engine's answers the text as written, and compares it as the time it is. */
+class StrictTimeTextEditionsTest {
+
+    private static final String MODEL = """
+            ###Pure
+            Class t::Desk { id: Integer[1]; cutoff: StrictTime[0..1]; parentCutoff: StrictTime[0..1]; }
+            ###Relational
+            Database t::DB ( Table DESK ( ID INTEGER PRIMARY KEY, PARENT INTEGER, CUTOFF VARCHAR(16) )
+               Join Parent(DESK.PARENT = {target}.ID) )
+            ###Mapping
+            Mapping t::M ( *t::Desk: Relational { ~mainTable [t::DB]DESK id: [t::DB]DESK.ID, cutoff: [t::DB]DESK.CUTOFF,
+               parentCutoff: [t::DB]@Parent | DESK.CUTOFF } )
+            ###Connection
+            RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+            ###Runtime
+            Runtime t::R { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+            """;
+
+    private static final String CUTOFFS = "->sortBy(d|$d.id)->project(~[c: d|$d.cutoff, p: d|$d.parentCutoff])";
+
+    /** {@code query}'s rows through {@code door}, over desks 1, 2, ... holding {@code cutoffs}, each the next one's parent. */
+    private static String rows(Lean.Door door, String query, String... cutoffs) {
+        List<List<String>> desks = new ArrayList<>();
+        for (int i = 0; i < cutoffs.length; i++) {
+            desks.add(Arrays.asList(Integer.toString(i + 1), i == 0 ? null : Integer.toString(i), cutoffs[i]));
+        }
+        try (Sessions.Session on = LaneFloor.backend().openSession(door.opens()); Fixture tables = Fixture.on(on)) {
+            tables.seed(com.legend.Compiler.parseModel(MODEL).elements(), Map.of("DESK", desks));
+            return Lean.runAt(MODEL, "|t::Desk.all()" + query, "t::R", on, door).rows().stream()
+                    .map(r -> r.stream().map(v -> v instanceof PureTimeLiteral at ? "%" + at.canonicalText() : v).toList())
+                    .toList().toString();
+        }
+    }
+
+    @Test
+    @DisplayName("lite's and legend-pure's editions answer the time, and refuse text that is none")
+    void aTime() {
+        for (Lean.Door door : List.of(Lean.Door.LITE, EdgeDoors.PURE)) {
+            assertEquals("[[%17:30:00, null], [%07:30:00, %17:30:00], [null, %07:30:00]]",
+                    rows(door, CUTOFFS, "17:30", "7:30:00", null));
+            assertThrows(RuntimeException.class, () -> rows(door, CUTOFFS, "noon"));
+        }
+    }
+
+    @Test
+    @DisplayName("legend-engine's edition holds the text as written, a word too, wherever a query reads it")
+    void theText() {
+        for (var asked : Map.of(
+                CUTOFFS, "[[17:30, null], [7:30:00, 17:30], [noon, 7:30:00], [null, noon]]",
+                "->sortBy(d|$d.id)->project(~[t: d|$d.cutoff->map(c|$c->toString() + 'x')])",
+                "[[17:30x], [7:30:00x], [noonx], [null]]",
+                "->project(~[c: d|$d.cutoff, i: d|$d.id])->sort(~c->ascending())",
+                "[[17:30, 1], [7:30:00, 2], [noon, 3], [null, 4]]",
+                "->project(~[c: d|$d.cutoff, i: d|$d.id])->groupBy(~[c], ~[n: r|$r.i : y|$y->count()])->sort(~c->ascending())",
+                "[[17:30, 1], [7:30:00, 1], [noon, 1], [null, 1]]",
+                "->project(~[c: d|$d.cutoff, i: d|$d.id])->rename(~c, ~k)->select(~[k])->distinct()->sort(~k->ascending())",
+                "[[17:30], [7:30:00], [noon], [null]]",
+                "->filter(d|$d.cutoff->isEmpty())->project(~[i: d|$d.id])", "[[4]]").entrySet()) {
+            assertEquals(asked.getValue(), rows(EdgeDoors.ENGINE, asked.getKey(), "17:30", "7:30:00", "noon", null),
+                    asked.getKey());
+        }
+    }
+
+    @Test
+    @DisplayName("every edition compares the time, which legend-engine cannot")
+    void compared() {
+        for (Lean.Door door : List.of(Lean.Door.LITE, EdgeDoors.PURE, EdgeDoors.ENGINE)) {
+            for (String same : List.of("->filter(d|$d.cutoff == %17:30:00)->sortBy(d|$d.id)->project(~[i: d|$d.id])",
+                    "->filter(d|!($d.cutoff != %17:30:00))->sortBy(d|$d.id)->project(~[i: d|$d.id])",
+                    "->filter(d|$d.cutoff->in([%17:30:00, %18:00:00]))->sortBy(d|$d.id)->project(~[i: d|$d.id])",
+                    "->project(~[i: d|$d.id, c: d|$d.cutoff])->filter(r|$r.c == %17:30:00)->sort(~i->ascending())"
+                            + "->select(~[i])")) {
+                assertEquals("[[1], [3]]", rows(door, same, "17:30:00", "07:30:00", "17:30:00", null), same);
+            }
+        }
+    }
+}

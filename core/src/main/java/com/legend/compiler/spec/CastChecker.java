@@ -127,6 +127,21 @@ final class CastChecker {
                 + " property as the column's type");
     }
 
+    /** A StrictTime property mapped to a column of text, by the function the code's edition gives a declared type:
+     *  lite's and legend-pure's a cast of the text to the time, which raises for text that is none; legend-engine's the
+     *  type alone, the text as written wherever a query reads it. */
+    static TypedSpec declaredTime(Typer t, TypedSpec text, com.legend.compiler.element.type.ExprType time) {
+        var declared = t.model().findFunctionById(com.legend.model.FunctionId.of(
+                com.legend.builtin.Pure.TYPE_AS_DECLARED__ANY_01).qualified());
+        TypedSpec own = t.doorsOwn(new com.legend.compiler.spec.typed.TypedNativeCall(declared.get(0),
+                java.util.List.of(text), time));
+        if (!(own instanceof com.legend.compiler.spec.typed.TypedNativeCall call)) {
+            throw new IllegalStateException("type-checker bug: a declared time's own function is no call: " + own);
+        }
+        return com.legend.builtin.Pure.TYPE_AS_DECLARED_ALONE.equals(call.callee().id()) ? call
+                : new TypedCast(text, time.type(), time, call.callee().id());
+    }
+
     /** {@code {..}->deactivate()->cast(@InstanceValue).values->at(0)
      * ->cast(@LambdaFunction<..>)} — the reflection round trip real pure
      * makes of a lambda literal (deactivate wraps it in an InstanceValue

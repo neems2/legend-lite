@@ -268,6 +268,11 @@ final class CastPolicy {
                 && !other.info().type().equals(tc.target())) {
             return sc.value();
         }
+        // a time held as its column's text (legend-engine's typeAsDeclared) is compared as the time it is
+        if (typed.info().type() == Type.Primitive.STRICT_TIME
+                && lowered.type() instanceof com.legend.sql.TypeFact.Typed held && held.type() == SqlType.Scalar.VARCHAR) {
+            return new SqlExpr.Cast(lowered, SqlType.Scalar.TIME, SqlExpr.Reason.CARRIER);
+        }
         return lowered;
     }
 

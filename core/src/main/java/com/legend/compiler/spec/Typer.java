@@ -1337,11 +1337,11 @@ final class Typer {
                 ExprType out = new ExprType(tr.target(),
                         ta.args().get(0).info().multiplicity());
                 if (com.legend.builtin.Pure.Lite.CAST_AS_DECLARED.equals(af.function())) {
-                    if (tr.target() == com.legend.compiler.element.type.Type.Primitive.STRICT_TIME
-                            && ta.args().get(0).info().type() != com.legend.compiler.element.type.Type.Primitive.STRING) {
+                    if (tr.target() == com.legend.compiler.element.type.Type.Primitive.STRICT_TIME) {
                         // a time of day is read out of text alone: any other value is as it is, and the property
                         // takes it or refuses it by its type
-                        yield ta.args().get(0);
+                        yield ta.args().get(0).info().type() == com.legend.compiler.element.type.Type.Primitive.STRING
+                                ? CastChecker.declaredTime(this, ta.args().get(0), out) : ta.args().get(0);
                     }
                     // a WIRE-flagged cast: every TypedCast consumer rides
                     // it unchanged; only the lowering treats it specially
