@@ -1429,8 +1429,8 @@ final class Substitution {
      * path is empty where the object is absent; another body is not: a KNOWN GAP), and so is a value that always holds
      * one: no statement of theirs grows.
      */
-    private TypedSpec appliedWhereItHoldsAValue(TypedMap m, TypedSpec applied) {
-        TypedFunction holdsAValue = target.regs().isNotEmptyCallee();
+    static TypedSpec appliedWhereItHoldsAValue(TypedMap m, TypedSpec applied,
+            @com.legend.base.Nullable TypedFunction holdsAValue) {
         if (Type.asClassType(m.source().info().type()) instanceof Type.ClassType
                 || !(m.source().info().multiplicity()
                         instanceof com.legend.compiler.element.type.Multiplicity.Bounded held)
@@ -1861,6 +1861,19 @@ final class Substitution {
                 "registries built without an equal callee").of().apply(membership);
     }
 
+    /** An element of a list literal. A joined text over no rows is read as no value; in the list it is the text of none. */
+    private TypedSpec element(TypedSpec n) {
+        TypedSpec value = rewrite(n);
+        String none = !target.aggReads().containsKey(n) || !(n instanceof TypedNativeCall c)
+                || !Pure.AT_STRING_JOIN_STRINGS.contains(c.callee().id()) ? null
+                : c.args().size() < 4 ? ""
+                : c.args().get(1) instanceof TypedCString before && c.args().get(3) instanceof TypedCString after
+                        ? before.value() + after.value() : null;
+        return none == null ? value : new TypedIf(
+                new TypedNativeCall(neCallee(), List.of(value), ExprType.one(Type.Primitive.BOOLEAN)), value,
+                Optional.of(new TypedCString(none, ExprType.one(Type.Primitive.STRING))), n.info());
+    }
+
     /** The grouped-subselect read a registered aggregate node becomes —
      * same ExprType as the node it replaces (discipline, plan risk #1);
      * {@code whenEmpty} is the reducer's value over an ABSENT group (the
@@ -2012,7 +2025,7 @@ final class Substitution {
                 }
                 yield c.mapChildren(this::rewrite);
             }
-            case TypedCollection c -> c.mapChildren(this::rewrite);
+            case TypedCollection c -> c.mapChildren(this::element);
             // ->cast(@T) over an object-space value: the cast rides, the
             // source substitutes (the in([...]) family spells casts over
             // property reads).
@@ -2045,7 +2058,7 @@ final class Substitution {
                     d.mapChildren(this::rewrite);
             case TypedMap m when objectSpaceFanOut(m) ->
                     rewrite(appliedWhereItHoldsAValue(m, inlineParam(withAggReads(m.mapper().body().get(0)),
-                            m.mapper().parameters().get(0), m.source())));
+                            m.mapper().parameters().get(0), m.source()), target.regs().isNotEmptyCallee()));
             // Literals: nothing to substitute.
             case TypedCString ignored -> n;
             case TypedCInteger ignored -> n;
