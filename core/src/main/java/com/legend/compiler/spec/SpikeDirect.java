@@ -369,7 +369,7 @@ final class SpikeDirect {
                 TypedNavigate.Form.PRE_MAP, out);
     }
 
-    record TypedRoute(TypedSpec target, TypedSpec rows, TypedLambda cond, List<String> reads, Type.RelationType row, String shape) { }
+    record TypedRoute(TypedSpec target, TypedSpec rows, TypedLambda cond, List<String> reads, Type.RelationType row, TypedSpec shape) { }
 
     static TypedSpec routes(AppliedFunction af, ColSpec cs, PureCollection list, Env env, C c) {
         TypedFunction sig = c.nav3;
@@ -401,10 +401,10 @@ final class SpikeDirect {
             TypedLambda cond = new TypedLambda(List.of(s, t), List.of(body), lambdaInfo(List.of(srcRow, row), BOOL));
             List<String> reads = new ArrayList<>();
             collectReads(body, t, reads);
-            String shape = String.valueOf(eraseReads(body, t, s));
+            TypedSpec shape = eraseReads(body, t, s);
             typed.add(new TypedRoute(rTarget, rRows, cond, reads, row, shape));
         }
-        List<String> shapes = new ArrayList<>();
+        List<TypedSpec> shapes = new ArrayList<>();
         List<Type.Column> keyCols = new ArrayList<>();
         List<TypedNavigate.Route> routes = new ArrayList<>();
         for (TypedRoute r : typed) {
@@ -424,10 +424,11 @@ final class SpikeDirect {
         String sParam = typed.get(0).cond().parameters().get(0);
         ExprType uInfo = new ExprType(urow, ONE);
         TypedSpec or = null;
-        Set<String> done = new HashSet<>();
+        List<TypedSpec> done = new ArrayList<>();
         for (int i = 0; i < typed.size(); i++) {
             TypedRoute r = typed.get(i);
-            if (!done.add(r.shape())) continue;
+            if (done.contains(r.shape())) continue;
+            done.add(r.shape());
             TypedSpec body = r.cond().body().get(0);
             TypedSpec re = repointReads(body, r.cond().parameters().get(1), "u", uInfo, r.reads(), routes.get(i).keyNames(), urow);
             re = renameVar(re, r.cond().parameters().get(0), sParam, new ExprType(srcRow, ONE));
@@ -525,6 +526,9 @@ final class SpikeDirect {
     // ---- expressions
 
     static TypedSpec byTyper(ValueSpecification v, Env env, C c, String kind) {
+        if (SpecCompiler.SHADOW) {
+            SpecCompiler.count("by the type-checker: " + kind);
+        }
         return c.t.synth(v, env);
     }
 

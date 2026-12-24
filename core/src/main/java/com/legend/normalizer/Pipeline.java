@@ -116,7 +116,8 @@ final class Pipeline {
             }
             @Override public boolean targetHasColumn(
                     @com.legend.base.Nullable String alias, String column) {
-                for (String c : aliasToTargetColumns.getOrDefault(alias, Set.of())) {
+                java.util.function.Supplier<Set<String>> columns = aliasToTargetColumns.get(alias);
+                for (String c : columns == null ? Set.<String>of() : columns.get()) {
                     if (c.equalsIgnoreCase(column)) {
                         return true;
                     }
@@ -136,5 +137,5 @@ final class Pipeline {
     /** Column names of each hoisted chain slot's TARGET relation (table
      * or view), recorded beside {@link #aliasToTargetTable} — the
      * terminal-column rebase reads them. */
-    final Map<String, Set<String>> aliasToTargetColumns = new LinkedHashMap<>();
+    final Map<String, java.util.function.Supplier<Set<String>>> aliasToTargetColumns = new LinkedHashMap<>();
 }
