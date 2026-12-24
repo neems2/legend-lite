@@ -149,9 +149,16 @@ public final class SpecCompiler {
         // a relational set's function: the one body the typer leaves a refused property in (Env#withSetFunction),
         // each added here as it is written
         List<TypedRefusal> refused = relationalSetFunction(fn) ? new java.util.ArrayList<>() : null;
+        if (CEILING && refused != null) {
+            return new CompiledFunction(fn, List.of());
+        }
         try {
             // flat: check() never re-enters compile(); a set that extends another asks for its parent's first
-            cf = refused != null && fromParent ? checkSet(fn, refused) : check(fn, refused);
+            if (SHADOW && refused != null && fromParent) {
+                shadow(fn);
+            }
+            CompiledFunction directly = refused != null && fromParent && SPIKE ? spike().tryBuild(fn, refused) : null;
+            cf = directly != null ? directly : refused != null && fromParent ? checkSet(fn, refused) : check(fn, refused);
         } catch (TypeInferenceException e) {
             // Positions stopgap: name the ENCLOSING FUNCTION (synth FQNs
             // encode owner+property, e.g. test::Person$prop$age) — the
@@ -210,6 +217,64 @@ public final class SpecCompiler {
      * parent's function raises (a parent's error is no error of a set that extends it); and where it maps rows of
      * another type than its parent's, so that a value typed for the parent's rows is not its own.
      */
+    static final boolean SHADOW = "true".equals(System.getProperty("legend.spike.shadow", "false"));
+    static final java.util.Map<String, Integer> SHADOW_STATS = new java.util.TreeMap<>();
+
+    static void count(String key) {
+        SHADOW_STATS.merge(key, 1, Integer::sum);
+    }
+
+    private void shadow(TypedFunction fn) {
+        CompiledFunction typed = null;
+        String raised = null;
+        try {
+            typed = check(fn, new java.util.ArrayList<>());
+        } catch (RuntimeException e) {
+            raised = e.getClass().getSimpleName();
+        }
+        List<TypedRefusal> met = new java.util.ArrayList<>();
+        CompiledFunction direct = spike().tryBuild(fn, met);
+        if (direct == null) {
+            count("fallback: " + spike().why);
+            return;
+        }
+        if (typed == null) {
+            count("WRONG: built where the typer raises " + raised);
+            System.err.println("WRONG raises: " + fn.qualifiedName());
+            return;
+        }
+        if (direct.body().equals(typed.body())) {
+            count("same");
+            return;
+        }
+        count("DIFFERENT");
+        String a = String.valueOf(typed.body()), b = String.valueOf(direct.body());
+        int i = 0;
+        while (i < a.length() && i < b.length() && a.charAt(i) == b.charAt(i)) {
+            i++;
+        }
+        if (SHADOW_STATS.getOrDefault("DIFFERENT", 0) <= 2) {
+            System.err.println("DIFFERENT " + fn.qualifiedName() + " at " + i + "\n  typer : "
+                    + a.substring(Math.max(0, i - 160), Math.min(a.length(), i + 200)) + "\n  direct: "
+                    + b.substring(Math.max(0, i - 160), Math.min(b.length(), i + 200)));
+        }
+    }
+
+    static final String MODE = System.getProperty("legend.spike", "sets");
+    static final boolean SPIKE = "sets".equals(MODE);
+    static final boolean CEILING = "ceiling".equals(MODE);
+    static final boolean FAST = "calls".equals(MODE);
+    private @com.legend.base.Nullable SpikeDirect spike;
+
+    private SpikeDirect spike() {
+        SpikeDirect s = spike;
+        if (s == null) {
+            s = new SpikeDirect(typer, ctx);
+            spike = s;
+        }
+        return s;
+    }
+
     private CompiledFunction checkSet(TypedFunction fn, List<TypedRefusal> refused) {
         TypedFunction parent = ExtendedSet.parentOf(fn, ctx);
         if (parent == null || raised.contains(parent)) {

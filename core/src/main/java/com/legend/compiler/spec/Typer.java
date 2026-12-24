@@ -934,7 +934,20 @@ final class Typer {
      * a core construct dispatches through the exhaustive {@code switch} in
      * {@link #applyCore}, anything else is a library call on the generic path.
      */
+    private @com.legend.base.Nullable SpikeFast spikeFast;
+
     private TypedSpec applyFunction(AppliedFunction af, Env env) {
+        if (SpecCompiler.FAST) {
+            SpikeFast sf = spikeFast;
+            if (sf == null) {
+                sf = new SpikeFast(this, ctx);
+                spikeFast = sf;
+            }
+            TypedSpec fast = sf.call(af, env);
+            if (fast != null) {
+                return fast;
+            }
+        }
         // (infix arithmetic types as the parser spells it — the engine's
         // n-ary carrier plus([a,b,c]) against upstream's plus(Number[*]) &
         // co.; the pairwise desugar and Pure.java's binary inventions are
