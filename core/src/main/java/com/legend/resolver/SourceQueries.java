@@ -1255,11 +1255,13 @@ final class SourceQueries {
         if (set == null) {
             return new Plain(g);
         }
-        StoreResolver.Context in = sources.contextOf(set, context);
+        Exploded explosion = explosions.get(set);
+        ClassSources.PureSet written = explosion == null ? set : explosion.written();
+        StoreResolver.Context in = sources.contextOf(written, context);
         TypedSpec extent = set.extent();
         if (in == null) {
             in = context;
-            extent = rooted(extent, held.apply(sources.jsonSource(set, context)));
+            extent = rooted(extent, held.apply(sources.jsonSource(written, context)));
         }
         if (sourceContext != null && !sourceContext.equals(in)) {
             throw new Cannot("two contexts");
@@ -1271,7 +1273,7 @@ final class SourceQueries {
         } else if (!datedClass) {
             extent = everyVersion(extent);
         }
-        TypedSpec base = ((Plain) evalIn(extent, envOf(set, SOURCE, new Plain(g)))).n();
+        TypedSpec base = ((Plain) evalIn(extent, envOf(written, SOURCE, new Plain(g)))).n();
         return new Mapped(base, set, datedClass && !g.versionSweep() && !g.forEachDate() ? g.milestoning()
                 : List.of());
     }
@@ -1517,7 +1519,107 @@ final class SourceQueries {
             @com.legend.base.Nullable String setId) {
         ClassSources.PureSet set = sources.pureSet(mappingFqn, classFqn, setId, context);
         List<String> merge = set != null ? null : sources.mergeOf(mappingFqn, classFqn);
-        return merge == null ? set : merged(mappingFqn, classFqn, merge);
+        return merge != null ? merged(mappingFqn, classFqn, merge)
+                : set == null || set.exploded().isEmpty() ? set : exploded(set);
+    }
+
+    // ---- an explosion -------------------------------------------------------
+
+    /** What an exploded set maps from as written, and the list whose elements its objects are of. */
+    private record Exploded(ClassSources.PureSet written, TypedSpec list) {}
+
+    private final Map<ClassSources.PureSet, Exploded> explosions = new java.util.IdentityHashMap<>();
+
+    /** {@code set}, whose exploded lines give each object one value of a list, as a set over the elements of the one
+     *  list of objects they all read: what else it reads of its source is read of the element's owner. */
+    private ClassSources.PureSet exploded(ClassSources.PureSet set) {
+        TypedSpec list = null;
+        for (String property : set.exploded()) {
+            TypedSpec from = many(java.util.Objects.requireNonNull(set.ctor().properties().get(property)), set.srcVar());
+            if (from == null) {
+                throw new Cannot("an exploded property that is not read off a list of its source's objects");
+            }
+            if (list != null && !list.equals(from)) {
+                throw new Cannot("exploded properties read off two lists");
+            }
+            list = from;
+        }
+        TypedSpec read = java.util.Objects.requireNonNull(list);
+        boolean plain = !(Type.asClassType(read.info().type()) instanceof Type.ClassType);
+        Type.ClassType element = plain ? new Type.ClassType(com.legend.compiler.element.type.PlatformTypes.ANY)
+                : (Type.ClassType) java.util.Objects.requireNonNull(Type.asClassType(read.info().type()));
+        // the values of a plain list, each a row
+        TypedSpec all = !plain ? read : new TypedPropertyAccess(((TypedPropertyAccess) read).source(),
+                JsonSourceFrame.EACH + ((TypedPropertyAccess) read).property(), new ExprType(element,
+                Multiplicity.Bounded.ZERO_MANY));
+        TypedVariable e = new TypedVariable("_e" + fresh.getAsInt(), ExprType.one(element));
+        TypedSpec one = !plain ? e : new TypedPropertyAccess(e, JsonSourceFrame.VALUE, ExprType.one(read.info().type()));
+        if (sources.contextOf(set, context) != null) {
+            throw new Cannot("an exploded set over a source that is no JSON");
+        }
+        ClassSource owners = sourceOf(set);
+        var link = sources.sourceLink(List.of("owner", set.mappingFqn(), set.classFqn(), String.valueOf(set.setId()),
+                context), element.fqn(), "owner", set.from().fqn(), Multiplicity.Bounded.ONE,
+                com.legend.model.AssociationDefinition.toOne("owner." + set.classFqn(), "owner", element.fqn(),
+                        set.from().fqn()), () -> sameKeys(element, set.from(), owners), () -> owners);
+        TypedSpec owner = new TypedPropertyAccess(e, link.property(), ExprType.one(set.from()));
+        Map<String, TypedSpec> lines = new java.util.LinkedHashMap<>();
+        set.ctor().properties().forEach((property, line) -> lines.put(property, set.exploded().contains(property)
+                ? com.legend.compiler.spec.typed.TypedSubst.apply(ofElement(line, read, one), Map.of(set.srcVar(), owner))
+                : com.legend.compiler.spec.typed.TypedSubst.apply(line, Map.of(set.srcVar(), owner))));
+        TypedVariable s = new TypedVariable(set.srcVar(), ExprType.one(set.from()));
+        TypedSpec extent = new TypedMap(set.extent(), over(s, all), new ExprType(element,
+                Multiplicity.Bounded.ZERO_MANY));
+        // an object of the source with no element makes none
+        TypedVariable x = new TypedVariable("_x" + fresh.getAsInt(), ExprType.one(element));
+        Type.Column key = JsonSourceFrame.keysOf(owners).get(0);
+        extent = new TypedFilter(extent, over(x, new TypedNativeCall(new Callees(sources.ctx()).isNotEmpty(),
+                List.of(new TypedPropertyAccess(x, JsonSourceFrame.KEY + key.name(), new ExprType(key.type(),
+                        Multiplicity.Bounded.ZERO_ONE))), ExprType.one(Type.Primitive.BOOLEAN))), extent.info(),
+                TypedFilter.Stamp.NONE);
+        ClassSources.PureSet out = new ClassSources.PureSet(set.mappingFqn(), set.classFqn(), set.setId(), extent,
+                e.name(), new TypedNewInstance(set.classFqn(), lines, set.ctor().info(), set.ctor().evaluation()),
+                element);
+        explosions.put(out, new Exploded(set, all));
+        return out;
+    }
+
+    /** The first list of objects {@code line} reads of {@code src}; null where it reads none. */
+    private static @com.legend.base.Nullable TypedSpec many(TypedSpec line, String src) {
+        if (line instanceof TypedPropertyAccess pa && !toOne(pa) && path(pa.source(), src)
+                && (Type.asClassType(pa.info().type()) instanceof Type.ClassType
+                        || many(pa.source(), src) == null && toOne(pa.source()))) {
+            TypedSpec below = many(pa.source(), src);
+            return below != null ? below : pa;
+        }
+        for (TypedSpec k : line.children()) {
+            TypedSpec found = many(k, src);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    private static TypedSpec ofElement(TypedSpec line, TypedSpec list, TypedSpec e) {
+        return line.equals(list) ? e : line.mapChildren(k -> ofElement(k, list, e));
+    }
+
+    private TypedLambda sameKeys(Type.ClassType element, Type.ClassType of, ClassSource owners) {
+        TypedVariable a = new TypedVariable("_a" + fresh.getAsInt(), ExprType.one(element));
+        TypedVariable b = new TypedVariable("_b" + fresh.getAsInt(), ExprType.one(of));
+        TypedSpec all = null;
+        for (Type.Column k : JsonSourceFrame.keysOf(owners)) {
+            String key = JsonSourceFrame.KEY + k.name();
+            all = and(all, new TypedNativeCall(java.util.Objects.requireNonNull(new Callees(sources.ctx()).equal()),
+                    List.of(new TypedPropertyAccess(a, key, ExprType.one(k.type())),
+                            new TypedPropertyAccess(b, key, ExprType.one(k.type()))),
+                    ExprType.one(Type.Primitive.BOOLEAN)));
+        }
+        return new TypedLambda(List.of(a.name(), b.name()), List.of(java.util.Objects.requireNonNull(all)),
+                ExprType.one(new Type.FunctionType(List.of(new Type.Param(element, Multiplicity.Bounded.ONE),
+                        new Type.Param(of, Multiplicity.Bounded.ONE)),
+                        new Type.Param(Type.Primitive.BOOLEAN, Multiplicity.Bounded.ONE))));
     }
 
     /** A set of a merge, and what its {@code $src} is of the merge's first source. */
@@ -1874,6 +1976,13 @@ final class SourceQueries {
                     // one mapped to another class by a set of sets
                     throw new Cannot(CatalogFeature.M2M_NESTED_SET,
                             "a target set that is not mapped in Pure: " + cast.classFqn());
+                }
+                Exploded explosion = explosions.get(to);
+                if (explosion != null) {
+                    // the elements of the object's own list
+                    TypedSpec list = com.legend.compiler.spec.typed.TypedSubst.apply(explosion.list(),
+                            Map.of(explosion.written().srcVar(), p.n()));
+                    return new Mapped(plain(list, envOf(explosion.written(), "\u0000transform", p)), to);
                 }
                 if (Type.asClassType(p.n().info().type()) instanceof Type.ClassType from
                         && !sources.ctx().isSubtype(from.fqn(), to.from().fqn())) {

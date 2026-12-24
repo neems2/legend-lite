@@ -172,10 +172,15 @@ final class JsonSourceFrame {
      *  own, those it inherits, and those an association gives it that {@code mappingFqn} does not map otherwise. */
     static Map<String, Type.ClassType> objects(ModelContext ctx, String mappingFqn, String classFqn) {
         Map<String, Type.ClassType> out = new LinkedHashMap<>();
+        if (classFqn.equals(PlatformTypes.ANY)) {
+            return out;   // a plain value
+        }
         for (Property p : properties(ctx, mappingFqn, classFqn)) {
             if (Type.asClassType(p.type()) instanceof Type.ClassType ct && !PlatformTypes.isVariant(ct)
                     && ctx.findClass(ct.fqn()).isPresent()) {
                 out.put(p.name(), ct);
+            } else if (p.multiplicity().isMany()) {
+                out.put(EACH + p.name(), new Type.ClassType(PlatformTypes.ANY));
             }
         }
         return out;
@@ -193,6 +198,19 @@ final class JsonSourceFrame {
         }
         return List.copyOf(out.values());
     }
+
+    /** What the property of a frame's object that is one of its keys starts with. */
+    static final String KEY = "u_key_";
+
+    /** The properties that say which object of its frame one is. */
+    static List<Type.Column> keysOf(ClassSource frame) {
+        return keys(frame.rowType());
+    }
+
+    /** What the property of an object that reaches each value of a plain list it holds, a row a value, starts with. */
+    static final String EACH = "u_each_";
+    /** The value such a row holds. */
+    static final String VALUE = "u_value";
 
     private static final String OF = "u_of_";
 
@@ -252,7 +270,9 @@ final class JsonSourceFrame {
     static ClassSource held(ModelContext ctx, ClassSource of, String property) {
         var one = Multiplicity.Bounded.ONE;
         Type variant = new Type.ClassType(PlatformTypes.VARIANT);
-        var p = properties(ctx, of.mappingFqn(), of.classFqn()).stream().filter(q -> q.name().equals(property))
+        boolean plain = property.startsWith(EACH);
+        String name = plain ? property.substring(EACH.length()) : property;
+        var p = properties(ctx, of.mappingFqn(), of.classFqn()).stream().filter(q -> q.name().equals(name))
                 .findFirst().orElseThrow();
         TypedSpec records = records(of.pipeline());
         Type.RelationType record = Type.requireRelationSchema(records.info().type());
@@ -263,7 +283,7 @@ final class JsonSourceFrame {
         TypedVariable r = new TypedVariable("r_record", ExprType.one(record));
         Type any = new Type.ClassType(PlatformTypes.ANY);
         TypedSpec objects = new TypedNativeCall(fn(ctx, com.legend.builtin.Pure.Lite.VALUES_IN, 3),
-                List.of(get(ctx, column(r, "data", variant), key(property)), new TypedTypeRef(variant, ExprType.one(variant)),
+                List.of(get(ctx, column(r, "data", variant), key(name)), new TypedTypeRef(variant, ExprType.one(variant)),
                         new TypedTypeRef(any, new ExprType(any, p.multiplicity()))),
                 new ExprType(variant, p.multiplicity()));
         List<Type.Column> both = new ArrayList<>(record.columns());
@@ -285,6 +305,16 @@ final class JsonSourceFrame {
             }
         }
         Type.RelationType rowType = new Type.RelationType(own);
+        if (plain) {
+            TypedVariable v = new TypedVariable("src_json", ExprType.one(rowType));
+            Map<String, TypedSpec> bindings = new LinkedHashMap<>();
+            bindings.put(VALUE, new TypedCast(get(ctx, column(v, "data", variant), "$"), p.type(),
+                    new ExprType(p.type(), Multiplicity.Bounded.ZERO_ONE), TypedCast.PURE_CAST));
+            keys(rowType).forEach(k -> bindings.put(KEY + k.name(), column(v, k.name(), k.type())));
+            return new ClassSource(of.mappingFqn(), PlatformTypes.ANY, heldId(of.setId(), of.classFqn(), property),
+                    new TypedProject(rows, columns, ExprType.one(Type.relation(rowType))), "src_json", bindings, rowType,
+                    false, of.context());
+        }
         Type.ClassType cls = (Type.ClassType) Objects.requireNonNull(Type.asClassType(p.type()));
         return source(ctx, of.mappingFqn(), ctx.findClass(cls.fqn()).orElseThrow(),
                 heldId(of.setId(), of.classFqn(), property),
@@ -340,6 +370,7 @@ final class JsonSourceFrame {
         Map<String, TypedSpec> bindings = plain(ctx, properties(ctx, mappingFqn, cls.qualifiedName()), each);
         steps.forEach((property, step) -> bindings.put(property, column(each, step.name(), step.type())));
         subclasses(ctx, cls.qualifiedName(), each, bindings);
+        keys(rowType).forEach(k -> bindings.put(KEY + k.name(), column(each, k.name(), k.type())));
         if (bindings.isEmpty()) {
             throw new NotImplementedException("JSON-sourced class '" + cls.qualifiedName()
                     + "' declares no properties — nothing to realize");

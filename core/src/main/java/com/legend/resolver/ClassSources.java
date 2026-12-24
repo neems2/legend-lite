@@ -1217,7 +1217,12 @@ public final class ClassSources {
 
     /** A set mapped in Pure, as the function that realizes it. */
     record PureSet(String mappingFqn, String classFqn, @com.legend.base.Nullable String setId, TypedSpec extent,
-            String srcVar, TypedNewInstance ctor, Type.ClassType from) {}
+            String srcVar, TypedNewInstance ctor, Type.ClassType from, List<String> exploded) {
+        PureSet(String mappingFqn, String classFqn, @com.legend.base.Nullable String setId, TypedSpec extent,
+                String srcVar, TypedNewInstance ctor, Type.ClassType from) {
+            this(mappingFqn, classFqn, setId, extent, srcVar, ctor, from, List.of());
+        }
+    }
 
     /** SPIKE: sets made here, of several of the mapping's, by an id no mapping can write. */
     final Map<String, PureSet> made = new LinkedHashMap<>();
@@ -1269,7 +1274,8 @@ public final class ClassSources {
                 : callsInlined(v)));
         ctor = new TypedNewInstance(ctor.classFqn(), transforms, ctor.info(), ctor.evaluation());
         return new PureSet(mappingFqn, classFqn, setIdOf(set), extent, map.mapper().parameters().get(0), ctor,
-                (Type.ClassType) Objects.requireNonNull(Type.asClassType(map.source().info().type())));
+                (Type.ClassType) Objects.requireNonNull(Type.asClassType(map.source().info().type())),
+                mappedAgain.stream().filter(k -> k.startsWith("*")).map(k -> k.substring(1)).toList());
     }
 
     /** The source a JSON connection gives the class a set maps from. */
