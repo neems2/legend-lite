@@ -172,10 +172,10 @@ emitter's results at that one expansion, so the emitter cannot run again for eac
 The end state is unchanged. The order is:
 
 - **2a. The operations take typed operands, and a call the normalizer writes names its operation.** Each operation of
-  step 2's list is split from the reading of its written call. The normalizer marks each call it writes as the
-  operation it chose; the type-checker reads such a call by typing its operands and calling the operation: no test
-  for an older spelling, no receiver's own property looked for, no search for an overload, which are rules for code a
-  person wrote. A table's row type is built once a table. A set that extends another is built whole, and step 1's
+  step 2's list is split from the reading of its written call. Each call the normalizer writes names the one
+  operation it chose, as its `legacyNavigate`, `joinSlot` and `trustOne` do today; the type-checker reads such a call
+  by typing its operands and calling the operation: no test for an older spelling, no receiver's own property looked
+  for, no search for an overload, which are rules for code a person wrote. A table's row type is built once a table. A set that extends another is built whole, and step 1's
   comparison (`ExtendedSet`, the typed parts held for a child) is deleted. By family, where the time is first: rows,
   the construction and its columns, values, then the join slot, the grouping, unions and associations. The Pure is
   still written.
@@ -183,7 +183,8 @@ The end state is unchanged. The order is:
   is its own design (it is also what a query needs, to stop typing a mapping's functions again for each query). The
   mark of 2a goes with the written calls.
 
-2a's mark is the one new mechanism, and it is deleted by 2b.
+How a call names its operation (a function of lite's own, as today's, or a mark on the call) is settled in 2a's
+first PR, with its reason; whichever it is goes with the written calls in 2b.
 
 ## What it will not do
 
