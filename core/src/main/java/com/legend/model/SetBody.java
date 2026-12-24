@@ -37,6 +37,8 @@ public final class SetBody extends AbstractList<ValueSpecification> {
     /** Spike's own counts: why a set was written as Pure and not held as its record. */
     public static final java.util.Map<String, Integer> REFUSED = new java.util.TreeMap<>();
 
+    private static final boolean TRACE = "true".equals(System.getProperty("legend.spike.trace"));
+
     public static void refused(String why) {
         REFUSED.merge(why, 1, Integer::sum);
     }
@@ -75,6 +77,10 @@ public final class SetBody extends AbstractList<ValueSpecification> {
     public List<ValueSpecification> written() {
         List<ValueSpecification> w = written;
         if (w == null) {
+            refused("(read as Pure after all)");
+            if (TRACE && REFUSED.getOrDefault("(read as Pure after all)", 0) <= 3) {
+                new RuntimeException("a recorded set read as Pure").printStackTrace();
+            }
             w = List.copyOf(source.written());
             written = w;
         }
