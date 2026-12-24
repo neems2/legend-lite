@@ -741,14 +741,16 @@ final class SnowflakeAdbcTest {
         }
     }
 
-    /** What it answers is what every database answers ({@link SameOnEveryDatabase}). */
+    /** What it answers is what every database answers ({@link SameOnEveryDatabase}), but an average's digits: lite asks it
+     *  of a decimal, which Snowflake averages to 7 of them. */
     @Test
     void itAnswersAsEveryDatabase() throws Exception {
         try (Sessions.Session s = adbc()) {
             SameOnEveryDatabase.ask(new SameOnEveryDatabase.On("type: Snowflake; specification: Snowflake { name: 'D';"
                     + " account: 'acct'; warehouse: 'wh'; region: 'us-east-1'; }; auth: SnowflakePublic { publicUserName: 'u';"
                     + " privateKeyVaultReference: 'vault/k'; passPhraseVaultReference: 'vault/pp'; };",
-                    Map.of("BIT", "BOOLEAN"), false, Map.of()), s);
+                    Map.of("BIT", "BOOLEAN"), false,
+                    Map.of(SameOnEveryDatabase.AVERAGE, SameOnEveryDatabase.averaged("4.6666667"))), s);
         }
     }
 }

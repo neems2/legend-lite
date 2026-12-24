@@ -689,11 +689,14 @@ final class DatabricksAdbcTest {
         assertTrue(c.autoCommit());
     }
 
-    /** What it answers is what every database answers ({@link SameOnEveryDatabase}). */
+    /** What it answers is what every database answers ({@link SameOnEveryDatabase}), but an average's digits, which lite
+     *  asks of a decimal and Databricks averages to 5 of them, and a sum of BIGINTs, which is one there. */
     @Test
     void itAnswersAsEveryDatabase() throws Exception {
         SameOnEveryDatabase.ask(new SameOnEveryDatabase.On("type: Databricks; specification: Databricks { hostname: 'h';"
                 + " port: '443'; protocol: 'https'; httpPath: 'p'; }; auth: ApiToken { apiToken: 't'; };",
-                Map.of("BIT", "BOOLEAN"), false, Map.of()), adbc);
+                Map.of("BIT", "BOOLEAN"), false,
+                Map.of(SameOnEveryDatabase.AVERAGE, SameOnEveryDatabase.averaged("4.66667"),
+                        SameOnEveryDatabase.PAST_A_LONG, "failed: [ARITHMETIC_OVERFLOW]")), adbc);
     }
 }

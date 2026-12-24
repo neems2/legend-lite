@@ -40,8 +40,8 @@ final class SameOnEveryDatabase {
     }
 
     /** A database asked: its connection as a model declares it, the types it holds the rows' columns in (by the model's
-     *  word), whether its timestamps come in nanoseconds (a JDBC driver's; an ADBC driver's come in the column's own
-     *  unit), and what it answers otherwise. */
+     *  word), whether its timestamps come in nanoseconds (where its connector names no unit of theirs), and what it
+     *  answers otherwise. */
     record On(String connection, Map<String, String> types, boolean nanoseconds, Map<String, String> otherwise) { }
 
     private static final String PAST = " [no Arrow: a date-time past a nanosecond timestamp's range]";
@@ -72,6 +72,18 @@ final class SameOnEveryDatabase {
 
     /** A whole number past its column's SQL type, as Pure has none: what each database says is {@link On#otherwise}'s. */
     static final String PAST_ITS_TYPE = "->select(~[ID])->extend(~TIMES: r|$r.ID * 1000000007)->sort(~ID->ascending())";
+
+    /** A sum of BIGINTs past 64 bits. */
+    static final String PAST_A_LONG = "->filter(r|$r.ID != 2)->extend(~K: r|'k')->groupBy(~[K], ~S: x|$x.BIG: y|$y->sum())";
+
+    /** An average no decimal holds whole: a database whose average is a decimal says as many digits as its type has. */
+    static final String AVERAGE = "->groupBy(~[G], ~[N: x|$x.ID: y|$y->count(), S: x|$x.ID: y|$y->sum(),"
+            + " A: x|$x.ID: y|$y->average()])->sort(~G->ascending())";
+
+    /** {@link #AVERAGE}'s answer with the average of three written {@code said}. */
+    static String averaged(String said) {
+        return String.valueOf(ANSWERS.get(AVERAGE)).replace("4.666666666666667", said);
+    }
 
     /** A Float of 301 digits as text. */
     static final String LONG_FLOAT = "->filter(r|$r.ID == 2)->select(~[ID, PRICE])"
@@ -185,8 +197,7 @@ final class SameOnEveryDatabase {
                 + "000000000000000000000000000000000000000000000000000000000000000000000000.0},{\"ID\":3,\"PRICE\":0.0,"
                 + "\"TWICE\":0.0,\"ROOT\":0.0},{\"ID\":5,\"PRICE\":0.0000001,\"TWICE\":0.0000002,\"ROOT\":0.00031622776"
                 + "601683794},{\"ID\":6,\"PRICE\":2.5,\"TWICE\":5.0,\"ROOT\":1.5811388300841898}]");
-        m.put("->groupBy(~[G], ~[N: x|$x.ID: y|$y->count(), S: x|$x.ID: y|$y->sum(), A: x|$x.ID: y|$y->average()])-"
-                + ">sort(~G->ascending())",
+        m.put(AVERAGE,
                 "G String VARCHAR String, N Integer BIGINT Long, S Integer HUGEINT Long, A Float DOUBLE Double [{\"G\""
                 + ":\"a\",\"N\":2,\"S\":3,\"A\":1.5},{\"G\":\"b\",\"N\":3,\"S\":14,\"A\":4.666666666666667},{\"G\":\"c\""
                 + ",\"N\":1,\"S\":4,\"A\":4.0}]");
@@ -202,7 +213,7 @@ final class SameOnEveryDatabase {
         m.put("->groupBy(~[G], ~[S: x|$x.BIG: y|$y->sum()])->sort(~G->ascending())",
                 "G String VARCHAR String, S Integer HUGEINT Long [{\"G\":\"a\",\"S\":-1},{\"G\":\"b\",\"S\":49},{\"G\""
                 + ":\"c\",\"S\":null}]");
-        m.put("->filter(r|$r.ID != 2)->extend(~K: r|'k')->groupBy(~[K], ~S: x|$x.BIG: y|$y->sum())",
+        m.put(PAST_A_LONG,
                 "K String VARCHAR String, S Integer HUGEINT BigInteger [{\"K\":\"k\",\"S\":9223372036854775856}]");
         m.put("->groupBy(~[G], ~[X: x|$x.AT: y|$y->max(), M: x|$x.DAY: y|$y->min()])->sort(~G->ascending())",
                 "G String VARCHAR String, X DateTime TIMESTAMP MICROSECOND DateWithSubsecond, M StrictDate DATE Stric"
@@ -406,10 +417,10 @@ final class SameOnEveryDatabase {
     }
 
     private static String answered(On on, Sessions.Session session, String query) throws Exception {
-        var model = com.legend.Compiler.compileModel("###Relational\nDatabase e::DB ( Table T ( " + String.join(", ", COLUMNS)
-                + " ) )\n###Connection\nRelationalDatabaseConnection e::Conn { store: e::DB; " + on.connection() + " }\n"
-                + "###Runtime\nRuntime e::RT { mappings: []; connections: [ e::DB: [ c1: e::Conn ] ]; }\n");
-        var plan = com.legend.Compiler.query(model, "#>{e::DB.T}#" + query).plan("e::RT");
+        var model = com.legend.Compiler.compileModel("###Relational\nDatabase same::DB ( Table T ( " + String.join(", ", COLUMNS)
+                + " ) )\n###Connection\nRelationalDatabaseConnection same::Conn { store: same::DB; " + on.connection() + " }\n"
+                + "###Runtime\nRuntime same::RT { mappings: []; connections: [ same::DB: [ c1: same::Conn ] ]; }\n");
+        var plan = com.legend.Compiler.query(model, "#>{same::DB.T}#" + query).plan("same::RT");
         ExecutionPlan.Sql sql = plan.statement();
         // the table's rows are the statement's own: nothing is made in the database
         java.util.regex.Matcher from = java.util.regex.Pattern.compile("FROM ([\"`]?)([Tt])\\1 AS").matcher(sql.statement());

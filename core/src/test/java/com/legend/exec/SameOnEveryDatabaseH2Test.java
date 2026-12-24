@@ -9,27 +9,13 @@ import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** {@link SameOnEveryDatabase} asked of the databases that run in this process: DuckDB through ADBC, H2 through JDBC. */
-final class SameOnEveryDatabaseTest {
-
-    /** Its overflow, and every digit of a long Float where the others write its shortest ones. */
-    @Test
-    void duckDbAnswersAsEveryDatabase() throws Exception {
-        String longFloat = String.valueOf(SameOnEveryDatabase.ANSWERS.get(SameOnEveryDatabase.LONG_FLOAT))
-                .replace("\"T\":\"-1" + "0".repeat(300),
-                        "\"T\":\"-1000000000000000052532413974404335021972656250" + "0".repeat(255));
-        try (Sessions.Session s = TestBackends.of(DatabaseType.DuckDB).openSession()) {
-            SameOnEveryDatabase.ask(new SameOnEveryDatabase.On("type: DuckDB; specification: DuckDB { }; auth: Test;",
-                    Map.of("BIT", "BOOLEAN"), false, Map.of(SameOnEveryDatabase.LONG_FLOAT, longFloat,
-                            SameOnEveryDatabase.PAST_ITS_TYPE,
-                            "failed: Out of Range Error: Overflow in multiplication of INT32")), s);
-        }
-    }
+/** {@link SameOnEveryDatabase} asked of H2, through its JDBC driver. */
+final class SameOnEveryDatabaseH2Test {
 
     /** Its overflow; an average of 12 digits; a Decimal times a Float computed in decimals; a text's length in UTF-16
      *  units (the register's S439). */
     @Test
-    void h2AnswersAsEveryDatabase() throws Exception {
+    void itAnswersAsEveryDatabase() throws Exception {
         Map<String, String> otherwise = new HashMap<>();
         SameOnEveryDatabase.ANSWERS.forEach((query, answer) -> {
             String its = answer.replace("\"A\":4.666666666666667", "\"A\":4.66666666667")
