@@ -108,11 +108,13 @@ T_Values_Totals	right	right
 T_Values_Deep	right	wrong	matchesOracle: $.values[0] expected {id=1, many=[Cy, Di, Ed]} has no equal element in the actual array (nearest actual {id=1, many=[Cy, Di, null, Ed]} differs: 
 T_Values_Deep_Tds	right	right	
 T_Values_Deep_Kept	right	right	
+T_Values_Deep_Cut	right	right	
 T_Values_Deep_Totals	right	right	
 T_Values_Joined	right	wrong	matchesOracle: $.values[1] expected {id=2, one=} has no equal element in the actual array (nearest actual {id=2, one=null} differs: $.values[1].one expected '',
 T_Values_Joined_Tds	right	right	
 T_Values_Joined_Kept	right	right	
 T_Values_Joined_Cut	right	right	
+T_Values_Joined_Totals	right	right	
 T_Values_Main	right	wrong	matchesOracle: $.values[1] expected {id=2, many=[]} has no equal element in the actual array (nearest actual {id=2, many=[null]} differs: $.values[1].many expec
 T_Values_Main_Tds	right	right	
 T_Values_Main_Kept	right	right	
