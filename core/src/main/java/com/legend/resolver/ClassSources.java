@@ -777,9 +777,12 @@ public final class ClassSources {
         return null;
     }
 
+    /** SPIKE: a member of a union: its set, the class that maps, and the properties it maps. */
+    record Member(String classFqn, String setId, boolean pure, java.util.Set<String> maps) {}
+
     /** The members of the union {@code classFqn} is mapped by in {@code context}, in the union's order; null where it
      *  is mapped by one set, or by a union with none mapped in Pure. */
-    @com.legend.base.Nullable List<ClassSource> unionWithPureMembers(String classFqn, StoreResolver.Context context,
+    @com.legend.base.Nullable List<Member> unionWithPure(String classFqn, StoreResolver.Context context,
             java.util.function.BiFunction<StoreResolver.Context, String, String> dispatch) {
         if (context.isNone()) {
             return null;
@@ -790,11 +793,32 @@ public final class ClassSources {
         } catch (MappingResolutionException unmapped) {
             return null;   // whatever reads the class says so
         }
+        return unionIn(mapping, classFqn, context);
+    }
+
+    @com.legend.base.Nullable List<Member> unionIn(String mapping, String classFqn, StoreResolver.Context context) {
         MappingDefinition in = ctx.findMapping(mapping).orElse(null);
-        List<String> members = in == null || findBinding(in, classFqn, new LinkedHashSet<>()) != null ? null
-                : ctx.mixedUnionMembers(mapping, classFqn);
-        return members == null ? null : mixedArmOrder(mapping, classFqn, members).stream()
-                .map(id -> get(mapping, classFqn, id, context)).toList();
+        List<String> ids = in == null || findBinding(in, classFqn, new LinkedHashSet<>()) != null ? null
+                : in.withIncludes(ctx::findMapping).stream().map(m -> ctx.mixedUnionMembers(m.qualifiedName(), classFqn))
+                        .filter(Objects::nonNull).findFirst().orElse(null);
+        if (ids == null) {
+            return null;
+        }
+        List<Member> out = new ArrayList<>();
+        for (boolean pure : new boolean[] {false, true}) {   // the relational members first, as they are today
+            for (String id : ids) {
+                MappingDefinition.ClassBinding set = com.legend.compiler.element.MappingIncludes.bindings(ctx,
+                        Objects.requireNonNull(in)).stream()
+                        .filter(b -> id.equals(setIdOf(b))).findFirst().orElseThrow(() -> new NotImplementedException(
+                                "UNION SPIKE: the member set '" + id + "' of '" + classFqn + "' is not realized"));
+                if (set instanceof MappingDefinition.ClassBinding.Pure == pure) {
+                    PureSet p = pure ? pureSet(mapping, set.classFqn(), id, context) : null;
+                    out.add(new Member(set.classFqn(), id, p != null, p != null ? p.ctor().properties().keySet()
+                            : get(mapping, set.classFqn(), id, context).bindings().keySet()));
+                }
+            }
+        }
+        return out;
     }
 
     /** ARM ORDER = the engine's cross-store BATCH order: the relational
@@ -1463,7 +1487,8 @@ public final class ClassSources {
         if (!visited.add(mapping.qualifiedName())) {
             return false;
         }
-        if (!mapping.bindings().ofClass(classFqn).isEmpty()) {
+        if (!mapping.bindings().ofClass(classFqn).isEmpty()
+                || ctx.mixedUnionMembers(mapping.qualifiedName(), classFqn) != null) {
             return true;
         }
         for (MappingInclude inc : mapping.includes()) {

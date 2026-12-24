@@ -454,7 +454,7 @@ final class SourceQueries {
         for (TypedGraphTree t : nodes) {
             out.add(t.value() == null ? node(t, set, checked) : again(t, set, checked));
         }
-        if (checked && nodes.stream().allMatch(t -> t.value() == null)) {
+        if (checked && nodes.stream().allMatch(t -> t.value() == null || t.property().startsWith(UnionQueries.KEY))) {
             for (ClassSources.Constraint c : sources.constraints(set.classFqn())) {
                 String key = String.join("\u0001", CONSTRAINT, c.id(), c.level(), c.definer());
                 out.add(rule(key, c.predicate(), set));

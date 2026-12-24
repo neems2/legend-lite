@@ -628,6 +628,12 @@ final class UnionSynthesis {
         // the ordered member enumeration is SHARED with route
         // classification (inheritanceMembers): ordinal alignment by
         // construction.
+        // SPIKE: a member mapped in Pure has no rows here; the resolver asks each member
+        LinkedHashSet<ClassMapping> chosen = new LinkedHashSet<>();
+        collectInheritanceMembers(md, ih.className(), model, chosen);
+        if (chosen.stream().anyMatch(m -> m instanceof ClassMapping.Pure)) {
+            ledger.mixedUnions.put(ih.className(), chosen.stream().map(ResolvedMapping::idOf).toList());
+        }
         List<ClassMapping.Relational> members =
                 inheritanceMembers(md, ih, model);
         if (members.isEmpty()) {

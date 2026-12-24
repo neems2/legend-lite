@@ -480,12 +480,11 @@ public final class StoreResolver {
                 .map(com.legend.builtin.NativeFn.ResolverForm::classWrite).orElse(false)) {
             return resolveNode(classWrite(cw, context), context);
         }
-        if (n instanceof TypedSerialize fetch && UnionFetch.extent(fetch) instanceof TypedGetAll all) {
-            List<ClassSource> members = sources.unionWithPureMembers(all.classFqn(), context, this::dispatch);
-            if (members != null) {
-                return UnionFetch.together(members.stream().map(m -> (TypedSerializeGraph) resolveNode(
-                        UnionFetch.member(fetch, sources.rowsOfAPureSet(m) ? java.util.Objects.requireNonNull(m.setId())
-                                : held(m)), context)).toList());
+        if (anchors.spaceOf(n) == Space.ANCHORED) {
+            TypedSpec union = new UnionQueries(sources, this::dispatch, this::resolveNode, () -> freshVarCounter++).of(n,
+                    context);
+            if (union != null) {
+                return union;
             }
         }
         TypedSpec over = n.children().isEmpty() ? null : n.children().get(0);
@@ -3069,7 +3068,8 @@ public final class StoreResolver {
             // the routing, a fact of the resolution (census C15, 2026-12-03): the view chosen, else the main set
             routedSets.add(aggSet != null ? aggSet : mainSet);
         }
-        ClassSource cs = sources.get(dispatch(fctx, g.classFqn()), g.classFqn(), aggSet, fctx);
+        ClassSource cs = sources.get(dispatch(fctx, g.classFqn()), g.classFqn(), aggSet != null ? aggSet : g.setId(),
+                fctx);
         if (fctx.extentFrame() != null) {
             // rung 12: the chain ranges over a PLANNED class frame — the pipeline
             // IS the frame's CTE for every reader (a count, a property read, a filter)
@@ -3212,6 +3212,10 @@ public final class StoreResolver {
     /** A set mapped in Pure as rows: its source's query, projected to each property the set gives one value of.
      *  A property it gives a list or an object of is refused where it is read. */
     private ClassSource pureSetSource(ClassSources.PureSet set, Context context) {
+        if (System.getenv("SPIKE_ROWS") == null) {
+            throw new NotImplementedException(com.legend.error.CatalogFeature.M2M_NESTED_SET, "SPIKE: the set '"
+                    + set.setId() + "' of '" + set.classFqn() + "', mapped in Pure, read as rows");
+        }
         Context in = sources.contextOf(set, context);
         TypedSpec extent = set.extent();
         if (in == null) {
@@ -3371,7 +3375,12 @@ public final class StoreResolver {
                     frame.m().stripped(), frame.rowVar(), List.of(), context, arrayWrap, info, false);
             List<TypedFuncCol> shown = new ArrayList<>();
             List<TypedSerializeGraph.CheckedConstraint> rules = new ArrayList<>();
+            List<TypedFuncCol> order = new ArrayList<>();
             for (TypedFuncCol l : built.leaves()) {
+                if (l.name().startsWith(UnionQueries.KEY)) {
+                    order.add(l);
+                    continue;
+                }
                 if (!l.name().startsWith(SourceQueries.CONSTRAINT)) {
                     shown.add(l);
                     continue;
@@ -3385,8 +3394,9 @@ public final class StoreResolver {
                     rules.add(new TypedSerializeGraph.CheckedConstraint(k[1], null, l, null, k[2], k[3]));
                 }
             }
+            order.addAll(env.orderKeys());
             return new TypedSerializeGraph(base[0], frame.rowVar(), shown, built.nested(), arrayWrap,
-                    bareValue, classFqn, info, false, List.of(), env.orderKeys(), null, false,
+                    bareValue, classFqn, info, false, List.of(), order, null, false,
                     checked && !bareValue ? rules : null);
         } finally {
             temporal = caller;
