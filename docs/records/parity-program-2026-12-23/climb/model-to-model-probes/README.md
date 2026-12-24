@@ -77,6 +77,19 @@ families and `core_tests_integration` (the same two).
 **Found on the way, on `main` and not about mapped classes.** A relational graph fetch ignores a date written on a
 node below a dated node: `Src{vs(%2020-06-01){w(%2021-06-01){lab}}}` answers `w` as of 2020-06-01. Not fixed here.
 
+**A wrong answer, with no error, found by the nested-JSON lane (`n_twostep.txt`, `answers/n_spike.txt`,
+`answers/n_main.txt`).** `t::D.all()->graphFetch(#{t::D{id,hops{hop,ats}}}#)`, where `hops: $src.body.legs` and
+`ats: $src.stops.at->joinStrings('+')`, gives `h1` twice (`a`, then `b`) where `a+b` once is right, and one empty
+object for a body with no legs. One step away (`$src.legs`) it is right. The source's own query has the same fault
+on `main`: `s::Body.all().legs->project(~[h: l|$l.hop, a: l|$l.stops.at->joinStrings('+')])` answers
+`[[h1, a], [h1, b], [h2, c], [null, null]]`. A projection over a navigation keeps a row for an owner with none and
+loses the aggregate of what is one step further; `main` refuses the model-to-model query, so it never showed there.
+
+**One object under a property of many (290e0ce0)** is written as a list of one, and `[]` for none
+(`N/one_object_in_a_list`). No probe of the 425 and none of the 252 Pure tests moved.
+
+**The stress corpus against `main` today** (9517ca25, the same 7,049 tests): `main` 6,528 right, the spike 6,902.
+
 ## Before the spike (d1bf1eea)
 
 | | queries |
