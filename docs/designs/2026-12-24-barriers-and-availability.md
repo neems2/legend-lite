@@ -127,7 +127,9 @@ trades::EndOfDay#7,trades::Prices,58
   and a `publish` refuse each other, as two loads do.
 - **One table of lite's own, `watermark`,** on a history target: a row for each ingest in each watermark, with the
   availability, its count, the batch and the time. A watermark's id is lite's own, the availability's name and its
-  count, since how upstream makes one is not public.
+  count, since how upstream makes one is not public. Which schema the table and the availability's lock sit in is
+  for the pull request that builds `publish`, tried by hand on both databases first: the signed page puts lite's own
+  tables beside an ingest's, and one availability can name ingests of several schemas.
 - **`forWatermarkId('<id>')`,** upstream's function called by its name, with a meaning of lite's: each dataset is read
   as of its ingest's batch in that watermark, by step 2e's rule, the batch looked up in `watermark` by the database.
   A dataset of an ingest the availability does not name is refused when the query is planned. A watermark that is

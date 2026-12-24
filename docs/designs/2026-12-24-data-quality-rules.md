@@ -109,13 +109,14 @@ FX,<32 hex characters>,quantityIsPositive,2,-5
 (`trades::OnPostgres` is the deployment of the signed page's example. The command is not built: this is what it would
 print.)
 
-- **A rule is checked** as upstream's compiler checks it (`DataQualityCompilerExtension`,
-  `DataQualityValidationUtils`), and no more: the class, its constraints and the tree's properties are there; a
-  rule's query gives a relation; a row rule's assertion takes a row and gives a Boolean; any other ends in one of the
-  two `assert…` functions; a rule's names are not repeated; a comparison's keys and columns are on both sides. Those
-  are a compile's errors. Two things fail no compile and are refused by name when the rule is run
-  (`docs/decisions/check-what-is-asked.md`): what upstream refuses only when it writes the query, a constraint on a
-  nested property for one; and what lite has not built ("What it will not do").
+- **A rule is checked** by edition, as every element is (`docs/decisions/check-what-is-asked.md`). Legend-engine's
+  edition checks at compile what its compiler checks (`DataQualityCompilerExtension`, `DataQualityValidationUtils`):
+  the class, its constraints and the tree's properties are there; a rule's query gives a relation; a row rule's
+  assertion takes a row and gives a Boolean; any other ends in one of the two `assert…` functions; a rule's names
+  are not repeated; a comparison's keys and columns are on both sides. Lite's edition checks those and, at compile
+  too, what upstream refuses only when it writes the query, a constraint on a nested property for one;
+  legend-engine's edition refuses that when the rule is first run. What lite has not built ("What it will not do")
+  fails no compile in any edition: it is refused by name when the rule is run.
 - **Where it runs.** A rule on a class runs where it says: its data space's execution context, or its mapping and
   runtime. A relation rule or a comparison whose query ends in `->from(…)` runs there. One that reads datasets or
   access points (`#I{…}#`, `#P{…}#`) names no place, and runs on the deployment its caller names, as a table opens
@@ -152,7 +153,8 @@ print.)
 
 - **Checked:** the models upstream's own compiler test accepts and refuses
   (`TestDataQualityCompilationFromGrammar`), accepted and refused by lite's compile; a broken rule fails a compile and
-  no query that does not reach it.
+  no query that does not reach it; a constraint on a nested property fails a compile in lite's edition, and in
+  legend-engine's the first run of the rule.
 - **Run, on DuckDB and Postgres with every pull request:** for each kind, a table with known breaks; the rule's rows
   are the rows of the query written by hand (the table at the top), and none when the data is clean. Several rules in
   one run. A comparison finds a changed row, one only in the source and one only in the target.
