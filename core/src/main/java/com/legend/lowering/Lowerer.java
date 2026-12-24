@@ -3031,7 +3031,18 @@ public final class Lowerer {
                     e instanceof SqlExpr.Column col ? col.name() : null)
                             ? null : c.name(), Fold.slot(c, sqlTypeOf(c.type()))));
         }
-        return base.withProjections(ps);
+        SqlSelect renamed = base.withProjections(ps);
+        if (renamed.orderBy().isEmpty()) {
+            return renamed;
+        }
+        // (a sort's key names the column it sorts by, which is called by its new name from here on)
+        List<SqlSelect.SortKey> keys = new ArrayList<>(renamed.orderBy().size());
+        for (SqlSelect.SortKey k : renamed.orderBy()) {
+            String now = r.renames().stream().filter(cr -> cr.from().equals(k.outputName())).map(TypedRename.ColRename::to)
+                    .findFirst().orElse(k.outputName());
+            keys.add(new SqlSelect.SortKey(k.expr(), k.ascending(), k.nullOrder(), now));
+        }
+        return renamed.withOrderBy(keys);
     }
 
     /** A raw grid's {@code columnNames} (its report's names, in the result's order) or {@code values} (its cells,

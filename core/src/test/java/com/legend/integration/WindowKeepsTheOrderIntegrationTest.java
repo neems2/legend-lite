@@ -40,6 +40,21 @@ class WindowKeepsTheOrderIntegrationTest {
         }
     }
 
+    @Test
+    @DisplayName("over a sort column renamed since, under a window's column and a plain one")
+    void aRenamedSortColumn() {
+        String renamed = "->sort(~id->descending())->rename(~id, ~k)";
+        String window = "->extend(over(~s), ~t: {p,w,r|$r.v}:y|$y->sum())";
+        for (var asked : List.of(
+                List.of(renamed + "->limit(4)" + window + "->select(~[k, t])", "[[6, 10], [5, 8], [4, 10], [3, 8]]"),
+                List.of(renamed + window + "->extend(over(~s), ~u: {p,w,r|$r.t}:y|$y->sum())->select(~[k, u])",
+                        "[[6, 36], [5, 27], [4, 36], [3, 27], [2, 36], [1, 27]]"),
+                List.of(renamed + "->limit(4)->extend(~z: r|$r.v + 1)->select(~[k, z])",
+                        "[[6, 7], [5, 6], [4, 5], [3, 4]]"))) {
+            assertEquals(asked.get(1), rows(asked.get(0)), asked.get(0));
+        }
+    }
+
     private static String rows(String query) {
         var backend = LaneFloor.backend();
         try (Sessions.Session connection = backend.openSession()) {

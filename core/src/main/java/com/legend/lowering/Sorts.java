@@ -53,6 +53,10 @@ final class Sorts {
      * #carriedName}); not an expression key nor a value {@code src} does not
      * show (IQ island, 2026-10-16, the landing's review). */
     static boolean keepsOrder(SqlSelect src) {
+        // (a database that reads names without regard to case binds a key read by one of two such names to the first)
+        if (!Fold.namesApartWithoutCase(src)) {
+            return false;
+        }
         for (SqlSelect.SortKey k : src.orderBy()) {
             if (carriedName(src, k) == null) {
                 return false;
@@ -80,7 +84,7 @@ final class Sorts {
                 // an isolation wall, named (the C5-J audit's nit, 2026-11-15: a sort's wall is a filter's)
                 throw new Lowerer.IsolationWall("sort key '" + name + "' cannot be resolved after isolation");
             }
-            keys.add(new SqlSelect.SortKey(c, k.ascending(), k.nullOrder(), k.outputName()));
+            keys.add(new SqlSelect.SortKey(c, k.ascending(), k.nullOrder(), name));
         }
         return base.withOrderBy(keys);
     }
