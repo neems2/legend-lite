@@ -95,7 +95,7 @@ DataQualityRelationValidation trades::TradeRules
 ```
 
 ```
-$ legend-lite check --model trades/ --rule trades::TradeRules --on trades::OnPostgres --rows 10
+java -jar server_deploy.jar check --model trades/ --deployment trades::OnPostgres --rule trades::TradeRules --rows 10
 rule,breaks
 quantityIsPositive,3
 everyTradeHasADesk,1
@@ -122,10 +122,10 @@ print.)
   access points (`#I{…}#`, `#P{…}#`) names no place, and runs on the deployment its caller names, as a table opens
   on one. Two places, or none, is refused by name; so is a comparison whose two sides are in two databases.
 - **Who asks.** A planner entry point takes a rule's name and gives its typed query, which the server and the apps
-  then plan and run as they do any query. And the server's program gains `check`, beside `load`: it takes the model,
-  the rules, the deployment where one is needed and how many rows to show; it prints each rule's count of breaks and
-  those rows as CSV; it ends with 0 when no rule has a break, 1 when one has or the run fails, 2 when its command line
-  is wrong. It signs in as `load` does.
+  then plan and run as they do any query. And the server's program gains `check`, beside `load` and through the same
+  door for commands on a deployment (step 3's): it takes the model, the rules, the deployment where one is needed and
+  how many rows to show; it prints each rule's count of breaks and those rows as CSV; it ends with 0 when no rule has
+  a break, 1 when one has or the run fails, 2 when its command line is wrong. It signs in as `load` does.
 - **The 15 helpers** (`rowsWithEmptyColumn`, `rowsWithValueOutsideRange`, `rowCountGreaterThan`, `relationEmpty`,
   the two `assert…` and the rest) become platform functions with upstream's signatures, verified against the pin.
 - **Where rules meet the Lakehouse.** After a load: a rule over `#I{…}#->latest()` judges the current rows, and with
