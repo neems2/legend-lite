@@ -203,23 +203,14 @@ up, and lite's check on connect names it (`docs/records/deephaven-matview-spike-
 
 ### What a refresh costs, tried by hand (2026-12-24)
 
-`LAST_QUOTE` above, and the same view as a snapshot, each written by hand as lite's loads write a batch, over a series
-landed in batches, whose times only went forward and never tied. After every batch the two held the same current rows,
-and each past batch of a view was its function over the batches its record named. Lite writes both functions above, read
-without `|incoming`, as one query today, on DuckDB and on Postgres.
+`LAST_QUOTE` above and the same view as a snapshot, each written by hand as lite's loads write a batch. After every
+batch the two held the same current rows.
 
 | | The series, and a batch of it | As a snapshot | Incremental, after one more batch | The newest row of each symbol, read from the series and from the view |
 |---|---|---|---|---|
 | DuckDB 2.0.1 | 100 million rows, 100,000 symbols; 100,000 rows | 3.0 to 3.5 s | 0.3 to 0.4 s | 1.3 s and 2 ms |
 | Postgres 16 | 10 million rows, 100,000 symbols; 100,000 rows | 9.7 to 11.6 s | 1.6 to 2.2 s | 10 s and 35 ms |
 | Snowflake, a Small warehouse | 1 billion rows, 1 million symbols; 1 million rows | 61 s the first time, with nothing kept to compare; a later one was not run | 5.7 s (a batch with a tenth of the symbols) to 11.2 s (all of them) | 66 s and 0.3 s |
-
-- **An incremental view stays cheap as its series grows, and a snapshot does not:** it reads everything each time.
-  Where the view itself is large, its compare on Snowflake also writes again every file a changed row is in: 8 minutes
-  for changes scattered over a table of one billion rows, 71 over ten billion (measured with the loads, 2026-12-23).
-- **Reading as of a batch is what keeps a view exact.** On Postgres a load of 1,000 rows was landed in the middle of a
-  refresh. Reading the rows as they were at that moment, the view took them in, though its record named the batch
-  before. Reading as of the batch, it did not.
 
 ## Step 3: the trigger, a load goes on to the views that read it
 
@@ -307,8 +298,11 @@ run. The brackets in the second are Pure's: it reads `a && b > 0` as `(a && b) >
 
 ## Step 5: watermarks for readers (on the user's go)
 
-**A watermark is a batch for each ingest, written down.** An availability names the ingests that make one picture.
-A command publishes a watermark when the picture is complete, and a query reads every dataset at it. (Not built.)
+**A watermark is a batch for each ingest, written down.** An availability names the ingests that make one picture,
+and optionally rules and a barrier. `publish` records a watermark when some ingest has a batch the last one does not
+have, the barrier holds, every view in it is in step and no rule has a break at those batches. A query then reads
+every dataset at it. The order is `load`, the refreshes it triggers, `check`, `publish`: a rule with a break holds
+the watermark, not the view. (Not built. Its detail is written when the user gives the go.)
 
 ```
 Availability trades::EndOfDay
@@ -322,33 +316,21 @@ trades::EndOfDay#7  {"trades__Trades": {"batchId": 103}, "trades__Prices": {"bat
 |#I{trades::Views.POSITIONS}#->forWatermarkId('trades::EndOfDay#7')
 ```
 
-- **The element** is lite's own under upstream's name: its ingests, and optionally its rules and its barrier. As
-  JSON it is upstream's `Availability`, its ingests in `extraIngestDefinitions`, its barrier in `barrier`.
-- **A watermark is published when** some ingest has a batch the last watermark does not have, its barrier holds
-  where it has one, every view in it is in step, and none of its rules has a break at those batches.
-- **Four things must hold, and the rest follows from them.**
-  1. *A read at a batch shows the table as it stood then:* its rows, and each row's `LAKE_IN_ID` and `LAKE_OUT_ID`
-     as they were. Every row such a read gives was open at that batch, so its `LAKE_OUT_ID` reads 999999999,
-     whatever has closed it since, and `latest()` gives the same rows whenever the query is run. The phase's page
-     says which rows such a read gives, not what those two columns show: this is asked of step 2e's read.
-  2. *A rule is judged by a query at the watermark:* `publish` runs each rule as a reader at the watermark about to
-     be published would. Its verdict is about exactly the rows such a reader gets, whatever lands meanwhile.
-  3. *A view in a watermark was computed from that watermark's batches.* For each view of an ingest it names,
-     `publish` checks, in SQL, that no dataset the view reads has landed a batch after the one the view's record
-     names and up to the one about to be published, its own ingest's datasets among them. Otherwise no watermark is
-     published, and the view that is behind is named. An availability that names a view's ingest and an ingest it
-     reads only through other views names their ingests too, or is refused by name.
-  4. *One availability publishes one watermark at a time:* `publish` holds a lock of the availability's own, kept as
-     the loader keeps an ingest's. Two at once take turns on Postgres; on DuckDB the second is refused at once.
-- **Which rules it may name:** a relation rule or a comparison that reads only datasets of the availability's own
-  ingests, names no place of its own and sets no batch of its own. Any other is refused by name.
-- **`publish`** is a command on a deployment's history target, as `load` is. It ends with 0 when the picture is
-  published, now or already, and with 1 when it is held, printing what holds it. It takes no ingest's lock, so on
-  Postgres it holds up no load; on DuckDB a load and a `publish` refuse each other, as two loads do.
-- **`forWatermarkId('<id>')`** is upstream's function with a meaning of lite's: each dataset is read as of its
-  ingest's batch in that watermark, looked up by the database. A watermark that is not there is an error.
-- **Where the trigger sits.** It neither waits for a watermark nor publishes one. The order is `load`, the refreshes
-  it triggers, `check`, `publish`; a rule with a break holds the watermark, not the view.
+Four things must hold, and the rest follows from them:
+
+1. *A read at a batch shows the table as it stood then:* its rows, and each row's `LAKE_IN_ID` and `LAKE_OUT_ID`
+   as they were. Every row such a read gives was open at that batch, so its `LAKE_OUT_ID` reads 999999999,
+   whatever has closed it since, and `latest()` gives the same rows whenever the query is run. The phase's page
+   says which rows such a read gives, not what those two columns show: this is asked of step 2e's read.
+2. *A rule is judged by a query at the watermark:* `publish` runs each rule as a reader at the watermark about to
+   be published would. Its verdict is about exactly the rows such a reader gets, whatever lands meanwhile.
+3. *A view in a watermark was computed from that watermark's batches.* For each view of an ingest it names,
+   `publish` checks, in SQL, that no dataset the view reads has landed a batch after the one the view's record
+   names and up to the one about to be published, its own ingest's datasets among them. Otherwise no watermark is
+   published, and the view that is behind is named. An availability that names a view's ingest and an ingest it
+   reads only through other views names their ingests too, or is refused by name.
+4. *One availability publishes one watermark at a time:* `publish` holds a lock of the availability's own, kept as
+   the loader keeps an ingest's. Two at once take turns on Postgres; on DuckDB the second is refused at once.
 
 ## What it will not do
 
@@ -452,18 +434,13 @@ to them on 2026-12-24. The last, found by this page's review, is not yet put to 
   does: any other is refused by name on a history target, with the word to write. Downside: legend-studio's own guide
   example, two such views in an append-only ingest, needs `writeMode=BatchMilestoned` on each before it lands there;
   the tab and Deephaven take it as it is.
-- **Not spoken to: a view reads each other ingest as of a named batch, written in its record.** Downside: the slower
-  read of a milestoned table's current rows on Postgres, above. *The other ways:* the rows as they are, which is
-  simplest and, as tried, lets a view hold rows its record does not name. Or holding each source's lock, which keeps
-  the read as it is today, makes every load of a source wait for the refresh, and on Snowflake needs whoever
-  refreshes to be allowed to write to the sources' lock tables.
-- **Not spoken to: a view reads datasets, not any table.** "Tables that already exist" is read as the tables of
-  datasets already landed, by the same deployment, on the same history target. A table lite did not load has no
-  batches, so a view over it could not be worked out again. Downside: such a view is refused by name until it is
-  asked for. A dataset made by a plain read of another store's table, which the user agreed on 2026-11-14
-  (`ingest-function-dataset`), stays what it is: a pull or a stream from its source, and no view.
-- **Not spoken to: an incremental view is for a history target alone.** The tab and Deephaven keep no batches to
-  read, so one is refused by name there. Downside: a model with such a view does not deploy to them.
+- **Not spoken to: a view reads each other ingest as of a named batch, written in its record.** Downside: a slower
+  read of a milestoned table's current rows on Postgres. Not chosen: the rows as they are, which as tried lets a view
+  hold rows its record does not name; or holding each source's lock, which makes every load of a source wait.
+- **Not spoken to: a view reads datasets its deployment has landed on the same target, not any table,** since a
+  table lite did not load has no batches. Downside: a view over any other table is refused by name until asked for.
+- **Not spoken to: an incremental view is for a history target alone.** Downside: a model with one does not deploy
+  to the tab or Deephaven, which keep no batches to read.
 - **Not yet answered: a barrier is a function** (step 4). A declared barrier, "every source has a new batch", was
   overruled: "barriers will need to have complex logic like wait for business date and other boolean logic". Step 4
   is written to that, each part as recommended:
