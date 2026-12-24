@@ -78,12 +78,12 @@ final class TimestampUnitDuckDbTest {
     /** DuckDB's four timestamp types, each its own unit; any other type names none, and its cells are carriers. */
     @Test
     void duckDbNamesAUnitForEachOfItsTimestampTypes() {
-        assertEquals(Batch.Unit.SECOND, DuckDbConnector.INSTANCE.timestampUnit("TIMESTAMP_S"));
-        assertEquals(Batch.Unit.MILLISECOND, DuckDbConnector.INSTANCE.timestampUnit("TIMESTAMP_MS"));
-        assertEquals(Batch.Unit.MICROSECOND, DuckDbConnector.INSTANCE.timestampUnit("TIMESTAMP"));
-        assertEquals(Batch.Unit.NANOSECOND, DuckDbConnector.INSTANCE.timestampUnit("TIMESTAMP_NS"));
-        assertNull(DuckDbConnector.INSTANCE.timestampUnit("TIMESTAMP WITH TIME ZONE"));
-        assertNull(DuckDbConnector.INSTANCE.timestampUnit("DATE"));
+        assertEquals(Batch.Unit.SECOND, DuckDbConnector.INSTANCE.timestampUnit("TIMESTAMP_S", 0));
+        assertEquals(Batch.Unit.MILLISECOND, DuckDbConnector.INSTANCE.timestampUnit("TIMESTAMP_MS", 0));
+        assertEquals(Batch.Unit.MICROSECOND, DuckDbConnector.INSTANCE.timestampUnit("TIMESTAMP", 0));
+        assertEquals(Batch.Unit.NANOSECOND, DuckDbConnector.INSTANCE.timestampUnit("TIMESTAMP_NS", 0));
+        assertNull(DuckDbConnector.INSTANCE.timestampUnit("TIMESTAMP WITH TIME ZONE", 0));
+        assertNull(DuckDbConnector.INSTANCE.timestampUnit("DATE", 0));
     }
 
     private static Told run(String query) throws Exception {

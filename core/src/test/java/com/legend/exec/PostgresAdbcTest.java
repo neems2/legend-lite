@@ -741,7 +741,9 @@ final class PostgresAdbcTest {
 
     private static final SameOnEveryDatabase.On SAME = new SameOnEveryDatabase.On("type: Postgres; specification: Static"
             + " { name: 'postgres'; host: 'h'; port: 5432; }; auth: Test;", Map.of("BIT", "BOOLEAN", "DOUBLE",
-            "DOUBLE PRECISION"), false, Map.of(SameOnEveryDatabase.PAST_ITS_TYPE, "failed: ERROR: integer out of range"));
+            "DOUBLE PRECISION"), Map.of(SameOnEveryDatabase.PAST_ITS_TYPE, "failed: ERROR: integer out of range",
+            SameOnEveryDatabase.DOCUMENT, "value meta::pure::metamodel::variant::Variant JSON String"
+                    + " [{\"value\":\"{\\\"a\\\":[1,2.50,null,\\\"x\\\"],\\\"b\\\":1}\"}]"));
 
     /** On a server that accepts and never answers, its open ends within the connector's bound. */
     @Test

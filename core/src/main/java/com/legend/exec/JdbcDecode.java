@@ -199,7 +199,8 @@ final class JdbcDecode {
                         Batch.Unit unit = null;
                         if (connector != null && timestampSlot[i] && reported == java.sql.Types.TIMESTAMP
                                 && driver.javaTime()) {
-                            unit = named ? connector.timestampUnit(typeName(md, i)) : connector.timestampUnit();
+                            unit = named ? connector.timestampUnit(typeName(md, i), md.getScale(i + 1))
+                                    : connector.timestampUnit();
                         }
                         if (heldAsCells(type) && unit != null) {
                             fills[i] = Fill.TIMESTAMP;

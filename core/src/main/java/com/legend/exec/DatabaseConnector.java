@@ -126,16 +126,18 @@ public interface DatabaseConnector {
     }
 
     /** The unit a result column holds a timestamp in, where the driver names the column's type {@code typeName}
-     *  (upper case): the column's own unit as this database answers it (the serving path's D20, ruled 2026-12-15),
-     *  which the batch's column is held in. A connector that names one says too that its driver reads that type as
-     *  a {@code java.time.LocalDateTime} exactly, from the first row ({@code JdbcDecode.Reader}). Null where this
-     *  connector names none: the column's cells are then its carriers. */
-    default com.legend.result.Batch.@com.legend.base.Nullable Unit timestampUnit(String typeName) {
+     *  (upper case) and reports {@code digits} of a second's fraction for it: the column's own unit as this database
+     *  answers it (the serving path's D20, ruled 2026-12-15), which the batch's column is held in. A connector that
+     *  names one says too that its driver reads that type as a {@code java.time.LocalDateTime} exactly, from the first
+     *  row ({@code JdbcDecode.Reader}). Null where this connector names none: the column's cells are then its
+     *  carriers. */
+    default com.legend.result.Batch.@com.legend.base.Nullable Unit timestampUnit(String typeName, int digits) {
         return null;
     }
 
-    /** {@link #timestampUnit(String)} for a connector whose driver is asked no type's name ({@link #namesResultTypes}):
-     *  the one unit its database holds every timestamp in. Null where it has more than one, or says none. */
+    /** {@link #timestampUnit(String, int)} for a connector whose driver is asked no type's name
+     *  ({@link #namesResultTypes}): the one unit its database holds every timestamp in. Null where it has more than
+     *  one, or says none. */
     default com.legend.result.Batch.@com.legend.base.Nullable Unit timestampUnit() {
         return null;
     }

@@ -750,7 +750,7 @@ final class SnowflakeAdbcTest {
             SameOnEveryDatabase.ask(new SameOnEveryDatabase.On("type: Snowflake; specification: Snowflake { name: 'D';"
                     + " account: 'acct'; warehouse: 'wh'; region: 'us-east-1'; }; auth: SnowflakePublic { publicUserName: 'u';"
                     + " privateKeyVaultReference: 'vault/k'; passPhraseVaultReference: 'vault/pp'; };",
-                    Map.of("BIT", "BOOLEAN"), false,
+                    Map.of("BIT", "BOOLEAN"),
                     Map.of(SameOnEveryDatabase.AVERAGE, SameOnEveryDatabase.averaged("4.6666667"),
                             SameOnEveryDatabase.WHOLE_OR_FLOAT, "ID Integer BIGINT Long, N Number DECIMAL(20,1) BigDecimal"
                                     + " [{\"ID\":1,\"N\":1.0},{\"ID\":2,\"N\":2.5}]")), s);

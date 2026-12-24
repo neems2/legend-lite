@@ -695,8 +695,10 @@ final class DatabricksAdbcTest {
     void itAnswersAsEveryDatabase() throws Exception {
         SameOnEveryDatabase.ask(new SameOnEveryDatabase.On("type: Databricks; specification: Databricks { hostname: 'h';"
                 + " port: '443'; protocol: 'https'; httpPath: 'p'; }; auth: ApiToken { apiToken: 't'; };",
-                Map.of("BIT", "BOOLEAN"), false,
+                Map.of("BIT", "BOOLEAN"),
                 Map.of(SameOnEveryDatabase.AVERAGE, SameOnEveryDatabase.averaged("4.66667"),
-                        SameOnEveryDatabase.PAST_A_LONG, "failed: [ARITHMETIC_OVERFLOW]")), adbc);
+                        SameOnEveryDatabase.PAST_A_LONG, "failed: [ARITHMETIC_OVERFLOW]",
+                        // lite's dialect gives it no type for a time: an error, in words its server has not been asked for
+                        SameOnEveryDatabase.TIME, "failed: ")), adbc);
     }
 }

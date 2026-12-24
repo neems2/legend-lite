@@ -40,17 +40,8 @@ final class SameOnEveryDatabase {
     }
 
     /** A database asked: its connection as a model declares it, the types it holds the rows' columns in (by the model's
-     *  word), whether its timestamps come in nanoseconds (where its connector names no unit of theirs), and what it
-     *  answers otherwise. */
-    record On(String connection, Map<String, String> types, boolean nanoseconds, Map<String, String> otherwise) { }
-
-    private static final String PAST = " [no Arrow: a date-time past a nanosecond timestamp's range]";
-
-    /** {@code answer} as a driver whose timestamps come in nanoseconds gives it: a stream of them holds 1678 to 2261. */
-    private static String inNanoseconds(String answer) {
-        boolean past = answer.contains("\"9999-12-31T") || answer.contains("\"1-01-01T");
-        return answer.replace("TIMESTAMP MICROSECOND", "TIMESTAMP NANOSECOND") + (past ? PAST : "");
-    }
+     *  word), and what it answers otherwise. */
+    record On(String connection, Map<String, String> types, Map<String, String> otherwise) { }
 
     private static final List<String> COLUMNS = List.of("ID INTEGER NOT NULL", "G VARCHAR(20) NOT NULL", "BIG BIGINT",
             "AMOUNT DECIMAL(18,3)", "WIDE DECIMAL(38,10)", "RATE DECIMAL(10,2)", "PRICE DOUBLE", "NAME VARCHAR(20)",
@@ -89,7 +80,21 @@ final class SameOnEveryDatabase {
     static final String LONG_FLOAT = "->filter(r|$r.ID == 2)->select(~[ID, PRICE])"
             + "->extend(~T: r|$r.PRICE->toOne()->toString())";
 
-    /** A map, which H2 has none of. */
+    /** A value of each kind written in the query. */
+    static final String LITERALS = "->filter(r|$r.ID == 1)->select(~[ID])->extend(~[I: r|1, D: r|1.50D, F: r|0.5,"
+            + " T: r|'x', B: r|true, DAY: r|%2024-01-02, AT: r|%2024-01-02T03:04:05.123456])";
+
+    /** A time of day. */
+    static final String TIME = "->filter(r|$r.ID == 1)->select(~[ID])->extend(~T: r|%10:30:00.123)";
+
+    /** A JSON document: PostgreSQL's {@code jsonb} keeps its keys in an order of its own. */
+    static final String DOCUMENT = "|'{\"b\": 1, \"a\": [1, 2.50, null, \"x\"]}'->fromJson()";
+
+    /** A date-time as a variant, whose text is the database's. */
+    static final String WHEN = "->filter(r|$r.ID == 1)->select(~[ID, AT])"
+            + "->extend(~V: r|$r.AT->toOne()->toVariant())->select(~[ID, V])";
+
+    /** A map. */
     static final String MAP = "->filter(r|$r.ID == 1)->select(~[ID])->extend(~M: r|newMap([pair('a', $r.ID)]))";
 
     /** A whole number or a Float: the column's type is the one the database computes a Float literal in (the register's S20). */
@@ -328,19 +333,23 @@ final class SameOnEveryDatabase {
                 + "\"a\",\"AMOUNT\":-0.001,\"S\":1234.566},{\"ID\":3,\"G\":\"b\",\"AMOUNT\":0.000,\"S\":0.000},{\"ID\":"
                 + "4,\"G\":\"c\",\"AMOUNT\":null,\"S\":null},{\"ID\":5,\"G\":\"b\",\"AMOUNT\":1.500,\"S\":1.500},{\"ID\""
                 + ":6,\"G\":\"b\",\"AMOUNT\":2.250,\"S\":3.750}]");
-        m.put("->filter(r|$r.ID == 1)->select(~[ID])->extend(~[I: r|1, D: r|1.50D, F: r|0.5, T: r|'x', B: r|true, D"
-                + "AY: r|%2024-01-02, AT: r|%2024-01-02T03:04:05.123456])",
+        m.put(LITERALS,
                 "ID Integer BIGINT Long, I Integer BIGINT Long, D Decimal DECIMAL(3,2) BigDecimal, F Float DOUBLE Dou"
                 + "ble, T String VARCHAR String, B Boolean BOOLEAN Boolean, DAY StrictDate DATE StrictDate, AT DateTime"
                 + " TIMESTAMP MICROSECOND DateWithSubsecond [{\"ID\":1,\"I\":1,\"D\":1.50,\"F\":0.5,\"T\":\"x\",\"B\":t"
                 + "rue,\"DAY\":\"2024-01-02\",\"AT\":\"2024-01-02T03:04:05.123456000Z\"}]");
-        m.put("->filter(r|$r.ID == 1)->select(~[ID])->extend(~[TIME: r|%10:30:00.123, MONTH: r|%2024-01, KIND: r|same::Kind.B,"
+        m.put("->filter(r|$r.ID == 1)->select(~[ID])->extend(~[MONTH: r|%2024-01, KIND: r|same::Kind.B,"
                 + " PAIR: r|pair($r.ID, 'a'), VARIANT: r|$r.ID->toVariant(), EITHER: r|if($r.ID == 1, |1, |'a')])",
-                "ID Integer BIGINT Long, TIME StrictTime TIME TimeWithSubsecond, MONTH Date TEMPORAL_TEXT YearMonth, "
+                "ID Integer BIGINT Long, MONTH Date TEMPORAL_TEXT YearMonth, "
                 + "KIND same::Kind VARCHAR String, PAIR Pair<Integer, String> STRUCT<first BIGINT, second VARCHAR> Link"
                 + "edHashMap, VARIANT meta::pure::metamodel::variant::Variant JSON String, EITHER meta::pure::metamodel"
-                + "::type::Any JSON Long [{\"ID\":1,\"TIME\":\"10:30:00.123\",\"MONTH\":\"2024-01\",\"KIND\":\"B\",\"PA"
+                + "::type::Any JSON Long [{\"ID\":1,\"MONTH\":\"2024-01\",\"KIND\":\"B\",\"PA"
                 + "IR\":{\"first\":1,\"second\":\"a\"},\"VARIANT\":\"1\",\"EITHER\":1}]");
+        m.put(TIME, "ID Integer BIGINT Long, T StrictTime TIME TimeWithSubsecond [{\"ID\":1,\"T\":\"10:30:00.123\"}]");
+        m.put(DOCUMENT, "value meta::pure::metamodel::variant::Variant JSON String"
+                + " [{\"value\":\"{\\\"b\\\":1,\\\"a\\\":[1,2.50,null,\\\"x\\\"]}\"}]");
+        m.put(WHEN, "ID Integer BIGINT Long, V meta::pure::metamodel::variant::Variant JSON String"
+                + " [{\"ID\":1,\"V\":\"\\\"2024-02-29T12:34:56.123456\\\"\"}]");
         m.put(MAP,
                 "ID Integer BIGINT Long, M Map<String, Integer> MAP<VARCHAR,BIGINT> LinkedHashMap [{\"ID\":1,\"M\":{\""
                 + "a\":1}}]");
@@ -366,9 +375,6 @@ final class SameOnEveryDatabase {
         Map<String, String> differ = new TreeMap<>();
         for (Map.Entry<String, String> asked : ANSWERS.entrySet()) {
             String expected = on.otherwise().getOrDefault(asked.getKey(), asked.getValue());
-            if (on.nanoseconds()) {
-                expected = inNanoseconds(expected);
-            }
             String answered;
             try {
                 answered = answered(on, session, asked.getKey());
@@ -413,8 +419,7 @@ final class SameOnEveryDatabase {
                 try {
                     arrow.batch(batch);
                 } catch (IllegalStateException e) {
-                    refused = String.valueOf(e.getMessage()).endsWith("a nanosecond timestamp holds (1678 to 2261)")
-                            ? PAST : " [no Arrow: " + e.getMessage() + "]";
+                    refused = " [no Arrow: " + e.getMessage() + "]";
                 }
             }
         }
@@ -449,8 +454,8 @@ final class SameOnEveryDatabase {
 
     private static String answered(On on, Sessions.Session session, String query) throws Exception {
         var model = com.legend.Compiler.compileModel("Enum same::Kind { A, B }\nClass same::Held { names: String[*];"
-                + " count: Integer[1]; amount: Decimal[1]; day: StrictDate[1]; at: DateTime[1]; }\n###Relational\nDatabase same::DB ( Table T ( " + String.join(", ", COLUMNS)
-                + " ) )\n###Connection\nRelationalDatabaseConnection same::Conn { store: same::DB; " + on.connection() + " }\n"
+                + " count: Integer[1]; amount: Decimal[1]; day: StrictDate[1]; at: DateTime[1]; }\n###Relational\n"
+                + "Database same::DB ( Table T ( " + String.join(", ", COLUMNS) + " ) )\n###Connection\nRelationalDatabaseConnection same::Conn { store: same::DB; " + on.connection() + " }\n"
                 + "###Runtime\nRuntime same::RT { mappings: []; connections: [ same::DB: [ c1: same::Conn ] ]; }\n");
         boolean ofTheTable = !query.startsWith("|");
         var plan = com.legend.Compiler.query(model, (ofTheTable ? "#>{same::DB.T}#" : "") + query).plan("same::RT");

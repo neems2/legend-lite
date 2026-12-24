@@ -63,6 +63,16 @@ public final class H2Connector implements DatabaseConnector, DatabaseConnector.N
         return "H2";
     }
 
+    /** {@inheritDoc} Microseconds for a TIMESTAMP of six digits, what H2 makes of a plain one, or fewer; nanoseconds
+     *  for a finer one, as H2 types every timestamp literal. */
+    @Override
+    public com.legend.result.Batch.@com.legend.base.Nullable Unit timestampUnit(String typeName, int digits) {
+        if (!typeName.equals("TIMESTAMP")) {
+            return null;
+        }
+        return digits <= 6 ? com.legend.result.Batch.Unit.MICROSECOND : com.legend.result.Batch.Unit.NANOSECOND;
+    }
+
     @Override
     public Sessions.Opening opening(com.legend.executionplan.Connection def) {
         ConnectionSpecification spec = def.specification();
