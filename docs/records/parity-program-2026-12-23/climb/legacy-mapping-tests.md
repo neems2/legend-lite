@@ -16,8 +16,8 @@ line break, as there.
 **How the rows moved.** EMIT: tests 147: same 95 to 99, refused 52 to 48. No other row moved.
 
 **Refused by name.** More or fewer than one input (legend-engine's own words); an input of `Relational SQL` or
-`Object XML`; test data with a quoted cell; an expected text with a single quote that is no JSON (legend-engine's
-legacy reader takes single-quoted text). A query that answers values is skipped by name.
+`Object XML`; test data with a quoted cell; an expected text single-quoted outside its texts (legend-engine's legacy
+reader takes that as JSON). A query that answers values is skipped by name.
 
 **Not here.** A service's legacy test (`test: Single { data; asserts: [ { [], res|... } ] }`): its asserts are Pure
 functions of the result, which this runner does not compute (one EMIT test).
