@@ -3327,7 +3327,7 @@ public final class StoreResolver {
         Map<String, AssociationJoins.AssocJoin> aggMaterials =
                 corrSubs.buildAggMaterials(temporal, cs, context, aggDemands,
                         chainMids);
-        TypedSpec keyWidenedPipe = Pipelines.widenPipeForJoinKeys(materializedPipe,
+        TypedSpec keyWidenedPipe = Pipelines.widenPipeForJoinKeys(materializedPipe, Pipelines.slotAliases(cs.pipeline()),
                 assocJoins, aggMaterials, existsSubs);
         if (keyWidenedPipe != materializedPipe) {
             m = new Pipelines.Materialized(keyWidenedPipe, m.slotPrefixes(),

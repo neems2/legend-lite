@@ -23,7 +23,8 @@ class JoinChainTest {
 
     private static final String MODEL = """
             ###Pure
-            Class m::Trade { id: Integer[1]; side: String[1]; place: String[0..1]; region: m::Region[0..1]; desk: m::Desk[0..1]; }
+            Class m::Trade { id: Integer[1]; side: String[1]; place: String[0..1]; region: m::Region[0..1]; kept: m::Region[0..1];
+              desk: m::Desk[0..1]; }
             Class m::Desk { id: Integer[1]; trades: m::Trade[*]; }
             Class m::Region { id: Integer[1]; name: String[1]; trades: m::Trade[*]; }
             ###Relational
@@ -46,6 +47,7 @@ class JoinChainTest {
                     id: [m::DB] TRADE.ID, side: [m::DB] TRADE.SIDE,
                     place: [m::DB] @InBook > [m::DB] @OfDesk > [m::DB] @InRegion | REGION.NAME,
                     region: [m::DB] @InBook > [m::DB] @OfDesk > [m::DB] @InRegion,
+                    kept: [m::DB] @InBook > (INNER) [m::DB] @OfDesk > (INNER) [m::DB] @InRegion,
                     desk: [m::DB] @InBook > [m::DB] @OfDesk
                 }
                 *m::Desk: Relational
@@ -69,13 +71,13 @@ class JoinChainTest {
     @BeforeEach
     void setUp() {
         session = LaneFloor.backend().openSession();
-        // trade 4's desk has no region, trade 5 no book; region 3 has a desk without a book, region 4 no desk
+        // trade 4's desk has no region, trade 5 no book; regions 1 and 3 have a desk without a book, region 4 no desk
         for (String sql : List.of("DROP TABLE IF EXISTS TRADE", "DROP TABLE IF EXISTS BOOK", "DROP TABLE IF EXISTS DESK",
                 "DROP TABLE IF EXISTS REGION", "CREATE TABLE TRADE (ID INTEGER, SIDE VARCHAR(4), BOOK INTEGER)",
                 "INSERT INTO TRADE VALUES (1, 'BUY', 1), (2, 'SELL', 1), (3, 'BUY', 2), (4, 'SELL', 3), (5, 'BUY', NULL)",
                 "CREATE TABLE BOOK (ID INTEGER, DESK INTEGER)", "INSERT INTO BOOK VALUES (1, 1), (2, 2), (3, 3)",
                 "CREATE TABLE DESK (ID INTEGER, REGION INTEGER)",
-                "INSERT INTO DESK VALUES (1, 1), (2, 2), (3, NULL), (4, 3)",
+                "INSERT INTO DESK VALUES (1, 1), (2, 2), (3, NULL), (4, 3), (5, 1)",
                 "CREATE TABLE REGION (ID INTEGER, NAME VARCHAR(20))",
                 "INSERT INTO REGION VALUES (1, 'EU'), (2, 'US'), (3, 'APAC'), (4, 'MEA')")) {
             try (Fixture f = Fixture.on(session)) {
@@ -96,6 +98,7 @@ class JoinChainTest {
             "$t.region->isEmpty() => false; false; false; true; true",
             "$t.desk.id => 1; 1; 2; 3; null",
             "$t.region.trades->count() => 2; 2; 1; 0; 0",
+            "$t.kept.trades->count() => 2; 2; 1; 0; 0",
             "$t.region.trades->filter(o|$o.side == 'SELL').id->max() => 2; 2; null; null; null"})
     void aTradeReadsItsRegion(String read, String answers) {
         assertEquals(answers, String.join("; ", Lean.run(MODEL, "m::Trade.all()->project(~[id: t|$t.id, v: t|" + read
@@ -122,6 +125,15 @@ class JoinChainTest {
             "$r.trades->size() > 1 => [1]"})
     void aRegionReadsItsTrades(String condition, String kept) {
         assertEquals(kept, ids("m::Region.all()->filter(r|" + condition + ")->project(~[id: r|$r.id])"));
+    }
+
+    @Test
+    void aRowOnTheWayThatReachesNothingIsNoObject() {
+        for (String way : List.of("region", "kept")) {
+            assertEquals("[[1, 1], [1, 2], [4, null]]", Lean.run(MODEL, "m::Trade.all()->filter(t|$t.id->in([1, 4]))"
+                    + "->project(~[id: t|$t.id, o: t|$t." + way + ".trades.id])->sort([~id->ascending(), ~o->ascending()])",
+                    "m::R", session).rows().toString(), way);
+        }
     }
 
     @Test

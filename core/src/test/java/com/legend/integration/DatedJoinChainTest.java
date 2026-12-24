@@ -22,6 +22,7 @@ class DatedJoinChainTest {
     private static final String MODEL = """
             ###Pure
             Class <<temporal.businesstemporal>> m::Division { id: Integer[1]; name: String[1]; people: m::Person[*]; }
+            Class <<temporal.businesstemporal>> m::Zone { name: String[1]; people: m::Person[*]; }
             Class m::Person { id: Integer[1]; name: String[1]; division: m::Division[0..1]; }
             ###Relational
             Database m::DB
@@ -35,6 +36,8 @@ class DatedJoinChainTest {
                 Join InDept(PERSON.DEPT = DEPT.ID)
                 Join OfUnit(DEPT.UNIT = UNIT.ID)
                 Join InDivision(UNIT.DIV = DIV.ID)
+                Filter First(DIV.ID = 1)
+                Filter Rest(DIV.ID > 1)
             )
             ###Mapping
             Mapping m::M
@@ -43,6 +46,19 @@ class DatedJoinChainTest {
                 {
                     ~mainTable [m::DB] DIV
                     id: [m::DB] DIV.ID, name: [m::DB] DIV.NAME, people: [m::DB] @InDivision > [m::DB] @OfUnit > [m::DB] @InDept
+                }
+                *m::Zone: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(za, zb) }
+                m::Zone[za]: Relational
+                {
+                    ~filter [m::DB] First
+                    ~mainTable [m::DB] DIV
+                    name: [m::DB] DIV.NAME, people: [m::DB] @InDivision > [m::DB] @OfUnit > [m::DB] @InDept
+                }
+                m::Zone[zb]: Relational
+                {
+                    ~filter [m::DB] Rest
+                    ~mainTable [m::DB] DIV
+                    name: [m::DB] DIV.NAME, people: [m::DB] @InDivision > [m::DB] @OfUnit > [m::DB] @InDept
                 }
                 *m::Person: Relational
                 {
@@ -100,6 +116,16 @@ class DatedJoinChainTest {
         assertEquals("[[1, 0], [2, 2]]", divisions("%2022-06-01", "$v.people->count()"));
         assertEquals("[[2]]", Lean.run(MODEL, "m::Division.all(%2022-06-01)->filter(v|$v.people->exists(p|$p.name == 'Ann'))"
                 + "->project(~[id: v|$v.id])", "m::R", session).rows().toString());
+    }
+
+    @Test
+    void aUnionsSetsReadThemToo() {
+        assertEquals("[[v1, Ann], [v2, Bob]]", Lean.run(MODEL, "m::Zone.all(%2020-06-01)->project(~[n: z|$z.name,"
+                + " p: z|$z.people.name])->sort(~n->ascending())", "m::R", session).rows().toString());
+        assertEquals("[[v2]]", Lean.run(MODEL, "m::Zone.all(%2022-06-01)->filter(z|$z.people->exists(p|$p.name == 'Ann'))"
+                + "->project(~[n: z|$z.name])", "m::R", session).rows().toString());
+        assertEquals("[{\"name\":\"v1\",\"people\":[{\"name\":\"Ann\"}]},{\"name\":\"v2\",\"people\":[{\"name\":\"Bob\"}]}]",
+                fetched("m::Zone.all(%2020-06-01)", "m::Zone", "name, people{name}"));
     }
 
     @Test

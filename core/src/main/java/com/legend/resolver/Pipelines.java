@@ -1733,8 +1733,9 @@ public final class Pipelines {
     /** 2a' JOIN-KEY WIDENING body (extracted from resolveObject): every
      * demanded join/exists condition's source-side key columns must
      * survive the mapping ~distinct narrowing select and the union
-     * projection (engine L5135 / partial-union goldens). */
-    static TypedSpec widenPipeForJoinKeys(TypedSpec materializedPipe,
+     * projection (engine L5135 / partial-union goldens). A join of the
+     * set's own ({@code slots}) is no column of its rows. */
+    static TypedSpec widenPipeForJoinKeys(TypedSpec materializedPipe, Set<String> slots,
             List<AssociationJoins.AssocJoin> assocJoins,
             Map<String, AssociationJoins.AssocJoin> aggMaterials,
             Map<String, Substitution.ExistsSub> existsSubs) {
@@ -1750,6 +1751,7 @@ public final class Pipelines {
         for (Substitution.ExistsSub ex : existsSubs.values()) {
             CorrelatedSubselects.collectParamColumnReads(ex.orientedCond(), joinKeyReads);
         }
+        joinKeyReads.removeAll(slots);
         if (joinKeyReads.isEmpty()) {
             return materializedPipe;
         }
