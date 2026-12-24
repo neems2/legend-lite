@@ -1584,8 +1584,7 @@ public final class ClassSources {
         if (!com.legend.compiler.element.MappingIncludes.hasUnresolvedInclude(ctx, root)) {
             // a class its record names may be bound by none of its sets: the bindings answer
             for (String name : mapsIt) {
-                if (!(name.equals(mappingFqn) ? root : ctx.findMapping(name).orElseThrow()).bindings()
-                        .ofClass(classFqn).isEmpty()) {
+                if (!ctx.findMapping(name).orElseThrow().bindings().ofClass(classFqn).isEmpty()) {
                     return true;
                 }
             }
@@ -1601,8 +1600,8 @@ public final class ClassSources {
         if (!visited.add(name)) {
             return false;
         }
-        if (mapsIt.contains(name) && !(name.equals(root.qualifiedName()) ? root
-                : ctx.findMapping(name).orElseThrow()).bindings().ofClass(classFqn).isEmpty()) {
+        if (mapsIt.contains(name)
+                && !ctx.findMapping(name).orElseThrow().bindings().ofClass(classFqn).isEmpty()) {
             return true;
         }
         for (String included : com.legend.compiler.element.MappingIncludes.includesOf(ctx, root, name)) {
@@ -1748,9 +1747,7 @@ public final class ClassSources {
                 return null;
             }
             if (mapsIt.size() == 1) {
-                String only = mapsIt.get(0);
-                return ownBinding(only.equals(mapping.qualifiedName()) ? mapping
-                        : ctx.findMapping(only).orElseThrow(), classFqn, setId);
+                return ownBinding(ctx.findMapping(mapsIt.get(0)).orElseThrow(), classFqn, setId);
             }
         }
         return findBinding(mapping, mapping.qualifiedName(), new java.util.HashSet<>(mapsIt), classFqn, setId,
@@ -1765,8 +1762,7 @@ public final class ClassSources {
             java.util.Set<String> mapsIt, String classFqn, @com.legend.base.Nullable String setId,
             LinkedHashSet<String> visited) {
         if (mapsIt.contains(name)) {
-            MappingDefinition.ClassBinding own = ownBinding(name.equals(root.qualifiedName()) ? root
-                    : ctx.findMapping(name).orElseThrow(), classFqn, setId);
+            MappingDefinition.ClassBinding own = ownBinding(ctx.findMapping(name).orElseThrow(), classFqn, setId);
             if (own != null) {
                 return own;
             }

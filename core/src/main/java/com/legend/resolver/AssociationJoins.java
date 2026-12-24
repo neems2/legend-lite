@@ -668,8 +668,7 @@ final class AssociationJoins {
                 continue;
             }
             if (mapsIt.contains(fqn)) {
-                var hit = (fqn.equals(mappingFqn) ? root : ctx.findMapping(fqn).orElseThrow())
-                        .associationBinding(assocFqn);
+                var hit = ctx.findMapping(fqn).orElseThrow().associationBinding(assocFqn);
                 if (hit != null) {
                     return java.util.Optional.of(hit);
                 }
