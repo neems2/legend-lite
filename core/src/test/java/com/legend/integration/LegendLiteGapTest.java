@@ -148,7 +148,7 @@ class LegendLiteGapTest {
     }
 
     @Test
-    @DisplayName("an M2M local property of a declared name, written beside it or of another type, is refused when used")
+    @DisplayName("an M2M local property of a declared name, written beside it, of another type or wider, is refused when used")
     void m2mLocalPropertyCollision() {
         // legend-engine 4.145.0 compiles each; the query of the first fails there ("Found 2 property mappings"), and of
         // the second answers the Integer for the String property
@@ -164,6 +164,29 @@ class LegendLiteGapTest {
                 Class demo::Tgt { k: String[1]; localTag: String[0..1]; }
                 ###Mapping
                 Mapping demo::M ( demo::Tgt: Pure { ~src demo::Src k: $src.k, +localTag: Integer[1]: 7 } )
+                """, "demo::M", "demo::Tgt");
+        refusedWhenUsed("a local of a wider multiplicity", "local mapping property", """
+                Class demo::Src { k: String[1]; v: String[0..1]; }
+                Class demo::Tgt { k: String[1]; localTag: String[1]; }
+                ###Mapping
+                Mapping demo::M ( demo::Tgt: Pure { ~src demo::Src k: $src.k, +localTag: String[0..1]: $src.v } )
+                """, "demo::M", "demo::Tgt");
+        refusedWhenUsed("a local that explodes", "M2M explosion", """
+                Class demo::Src { k: String[1]; }
+                Class demo::Tgt { k: String[1]; localTag: String[*]; }
+                ###Mapping
+                Mapping demo::M ( demo::Tgt: Pure { ~src demo::Src k: $src.k, +localTag*: String[*]: ['p', 'q'] } )
+                """, "demo::M", "demo::Tgt");
+        refusedWhenUsed("a local read through an enumeration mapping", "M2M enum transformer", """
+                Enum demo::Side { BUY, SELL }
+                Class demo::Src { k: String[1]; code: String[0..1]; }
+                Class demo::Tgt { k: String[1]; side: demo::Side[0..1]; }
+                ###Mapping
+                Mapping demo::M
+                (
+                  demo::Side: EnumerationMapping Codes { BUY: ['B'], SELL: ['S'] }
+                  demo::Tgt: Pure { ~src demo::Src k: $src.k, +side: EnumerationMapping Codes: demo::Side[0..1]: $src.code }
+                )
                 """, "demo::M", "demo::Tgt");
     }
 

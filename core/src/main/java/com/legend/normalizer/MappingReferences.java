@@ -859,17 +859,16 @@ final class MappingReferences {
         }
         ClassDefinition tgt = MissProbe.knownMiss(model.knowledge().hierarchyClass(pcm.className()));
         for (ClassMapping.Pure.PropertyBinding pb : pcm.propertyBindings()) {
+            if (pb.explode() || pb.enumMappingId() != null) {
+                return;
+            }
             if (pb.local()) {
                 // M2mRouteGuards.localField's collision: a gap of lite's (legend-engine compiles it)
-                com.legend.protocol.TypeExpression declared =
-                        model.knowledge().propertyType(tgt, pb.propertyName());
-                if (tgt != null && declared != null && !M2mRouteGuards.writesTheClasss(pcm, pb, declared)) {
+                if (tgt != null && model.knowledge().propertyType(tgt, pb.propertyName()) != null
+                        && !M2mRouteGuards.writesTheClasss(pcm, pb, tgt, model)) {
                     return;
                 }
                 continue;
-            }
-            if (pb.explode() || pb.enumMappingId() != null) {
-                return;
             }
             String undeclared = M2mRouteGuards.undeclaredBinding(pb, tgt, md,
                     b -> model.knowledge().propertyType(tgt, b) != null);

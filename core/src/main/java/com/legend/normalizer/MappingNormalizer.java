@@ -1418,23 +1418,6 @@ public final class MappingNormalizer {
         Map<String, KeyExpression> fields = new LinkedHashMap<>();
         ClassDefinition tgt = MissProbe.knownMiss(model.knowledge().hierarchyClass(pcm.className()));
         for (ClassMapping.Pure.PropertyBinding pb : pcm.propertyBindings()) {
-            // Audit 21a: the parsed mappingLine heads are honored or
-            // poisoned by DESIGN — never dropped. A local (+prop) is
-            // checked FIRST so a name collision with a real/inherited/
-            // association property can never silently retarget it (the
-            // engine keeps local mapping properties distinct).
-            if (pb.local()) {
-                // mapping-LOCAL property (the XStore assoc-key idiom):
-                // composes as an extra isLocal binding column, or as
-                // the class's own property where it is the one that
-                // writes it
-                com.legend.protocol.TypeExpression declared =
-                        model.knowledge().propertyType(tgt, pb.propertyName());
-                fields.put(pb.propertyName(), M2mRouteGuards.writesTheClasss(pcm, pb, declared)
-                        ? new KeyExpression(m2mPropertyValue(pb, tgt, md, model), false, false)
-                        : M2mRouteGuards.localField(pb, tgt, md, declared != null));
-                continue;
-            }
             if (pb.explode()) {
                 // a gap of lite's, refused when a query needs it (the normalizer on demand, 2026-12-16)
                 throw new NotImplementedException(
@@ -1453,6 +1436,14 @@ public final class MappingNormalizer {
                       + pb.enumMappingId() + "' on '" + pb.propertyName()
                       + "' is a roadmap feature (source-value decode on"
                       + " the M2M read); mapping=" + md.qualifiedName());
+            }
+            if (pb.local()) {
+                // an extra binding column, or the class's own property where it is the one that writes it
+                fields.put(pb.propertyName(), M2mRouteGuards.writesTheClasss(pcm, pb, tgt, model)
+                        ? new KeyExpression(m2mPropertyValue(pb, tgt, md, model), false, false)
+                        : M2mRouteGuards.localField(pb, tgt, md,
+                                model.knowledge().propertyType(tgt, pb.propertyName()) != null));
+                continue;
             }
             String keyName = M2mRouteGuards.m2mBindingKey(pb, tgt, md,
                     b -> model.knowledge().propertyType(tgt, b) != null);

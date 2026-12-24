@@ -26,7 +26,9 @@ class M2mLocalPropertyIntegrationTest {
             ###Pure
             Class l::Base { inherited: String[0..1]; }
             Class l::Src { k: String[1]; v: String[0..1]; }
-            Class l::Tgt extends l::Base { k: String[1]; tag: String[0..1]; }
+            Class l::Tgt extends l::Base { k: String[1]; tag: String[0..1]; kid: l::Kid[0..1]; }
+            Class l::Kid { name: String[1]; }
+            Association l::Buddy { left: l::Tgt[*]; right: l::Kid[0..1]; }
             ###Relational
             Database l::DB ( Table T ( K VARCHAR(8) PRIMARY KEY, V VARCHAR(8) ) )
             ###Mapping
@@ -38,9 +40,12 @@ class M2mLocalPropertyIntegrationTest {
                   ~src l::Src
                   k: $src.k,
                   +tag: String[0..1]: $src.v,
+                  +kid: l::Kid[1]: $src,
                   +inherited: String[0..1]: $src.k,
                   +onlyHere: String[1]: $src.k
                }
+               *l::Kid: Pure { ~src l::Src name: $src.k }
+               l::Buddy: XStore { right: $this.tag == $that.name }
             )
             ###Connection
             RelationalDatabaseConnection l::C { store: l::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
@@ -59,6 +64,19 @@ class M2mLocalPropertyIntegrationTest {
                     + "->project(~[k: t|$t.k, t: t|$t.tag, i: t|$t.inherited])", "l::R", connection).rows().toString());
             assertEquals("[[a]]", Lean.run(MODEL, "|l::Tgt.all()->filter(t|$t.tag == 'X')->project(~[k: t|$t.k])",
                     "l::R", connection).rows().toString());
+        }
+    }
+
+    @Test
+    @DisplayName("hands an object to its class's set, and is a cross-store key")
+    void isAnObjectAndAKey() {
+        try (Sessions.Session connection = LaneFloor.backend().openSession(); Fixture tables = Fixture.on(connection)) {
+            tables.seed(com.legend.Compiler.parseModel(MODEL).elements(), Map.of("T", List.of(
+                    List.of("a", "b"), Arrays.asList("b", null))));
+            assertEquals("[[a, a], [b, b]]", Lean.run(MODEL, "|l::Tgt.all()->sortBy(t|$t.k)"
+                    + "->project(~[k: t|$t.k, n: t|$t.kid.name])", "l::R", connection).rows().toString());
+            assertEquals("[[a, b], [b, null]]", Lean.run(MODEL, "|l::Tgt.all()->sortBy(t|$t.k)"
+                    + "->project(~[k: t|$t.k, n: t|$t.right.name])", "l::R", connection).rows().toString());
         }
     }
 }
