@@ -1,0 +1,51 @@
+P	V/words	[[{"k":1,"words":"a"}], [{"k":2,"words":"b"}], [{"k":3,"words":"c"}]]
+P	V/words_project	[[1, a], [2, b], [3, c]]
+P	V/konst	[[{"k":1,"konst":"c"}], [{"k":2,"konst":"c"}], [{"k":3,"konst":"c"}]]
+P	V/ones	!! NotImplementedException: property 'ones' of 't::T' is not supported: model-to-model binding node TypedFilter is not substitutable yet (H5 vocabulary)
+P	V/firstp	!! NotImplementedException: property 'firstp' of 't::T' is not supported: model-to-model binding node TypedSortBy is not substitutable yet (H5 vocabulary)
+P	V/filt	!! NotImplementedException: property 'filt' of 't::T' is not supported: model-to-model binding node TypedFilter is not substitutable yet (H5 vocabulary)
+P	V/filt1	!! NotImplementedException: property 'filt1' of 't::T' is not supported: model-to-model binding node TypedFilter is not substitutable yet (H5 vocabulary)
+P	V/kept	!! NotImplementedException: graph child 'kept' of class 't::T' is mapped as an embedded/join-slot/otherwise/M2M binding — only association children are supported yet (H4b/H5c)
+P	V/kept_many	[[{"k":1,"keptMany":[{"txt":"y"}]}], [{"k":2,"keptMany":[{"txt":"z"}]}], [{"k":3,"keptMany":[]}]]
+P	V/kept_one	[[{"k":1,"keptOne":null}], [{"k":2,"keptOne":{"label":"b"}}], [{"k":3,"keptOne":null}]]
+P	V/kept_project	!! NotImplementedException: navigation '$t.kept.loud' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+P	V/emps	[[{"k":1,"emps":[{"txt":"e5"},{"txt":"e6"}]}], [{"k":2,"emps":[{"txt":"e5"}]}], [{"k":3,"emps":[]}]]
+P	V/emp_txt	!! IllegalStateException: expected a table type (Relation<schema>), got t::SEmp
+P	V/emps_project	[[1, e5], [1, e6], [2, e5], [3, null]]
+P	V/srcs	!! NotImplementedException: graph child 'srcs' of class 't::T' is mapped as an embedded/join-slot/otherwise/M2M binding — only association children are supported yet (H4b/H5c)
+P	V/srcs_deep	!! NotImplementedException: graph child 'srcs' of class 't::T' is mapped as an embedded/join-slot/otherwise/M2M binding — only association children are supported yet (H4b/H5c)
+P	V/raw	[[{"k":1,"raw":[{"txt":"x","g":{"label":"a"}},{"txt":"y","g":{"label":"b"}}]}], [{"k":2,"raw":[{"txt":"z","g":{"label":"a"}}]}], [{"k":3,"raw":[]}]]
+P	V/rawg	[[{"k":1,"rawg":{"label":"a"}}], [{"k":2,"rawg":{"label":"b"}}], [{"k":3,"rawg":null}]]
+P	V/raw_project	[[1, x], [1, y], [2, z], [3, null]]
+P	V/two	!! NotImplementedException: property 'two' of 't::T' is not supported: model-to-model binding node TypedFilter is not substitutable yet (H5 vocabulary)
+P	V/deep_g	!! NotImplementedException: graph child 'deepG' of class 't::T' is mapped as an embedded/join-slot/otherwise/M2M binding — only association children are supported yet (H4b/H5c)
+P	V/bare_root	[[{"k":1}], [{"k":2}], [{"k":3}]]
+P	V/bare_nav	!! MappingResolutionException: property 'firstp' of class 't::T' is not mapped in mapping 't::M'
+P	V/childless	!! NotImplementedException: property 'filt' of 't::T' is not supported: model-to-model binding node TypedFilter is not substitutable yet (H5 vocabulary)
+P	V/childless_raw	[[{"k":1,"raw":[{"id":1,"key":1,"txt":"x"},{"id":2,"key":1,"txt":"y"}]}], [{"k":2,"raw":[{"id":3,"key":2,"txt":"z"}]}], [{"k":3,"raw":[]}]]
+P	V/alias	!! NotImplementedException: property 'filt' of 't::T' is not supported: model-to-model binding node TypedFilter is not substitutable yet (H5 vocabulary)
+P	V/twice	!! NotImplementedException: property 'filt' of 't::T' is not supported: model-to-model binding node TypedFilter is not substitutable yet (H5 vocabulary)
+P	V/dropped	!! NotImplementedException: property 'filt' of 't::T' is not supported: model-to-model binding node TypedFilter is not substitutable yet (H5 vocabulary)
+P	V/sliced	[[{"k":1,"raw":[{"txt":"x"},{"txt":"y"}]}], [{"k":2,"raw":[{"txt":"z"}]}]]
+P	V/sorted_desc	[[{"k":3,"raw":[]}], [{"k":2,"raw":[{"txt":"z"}]}], [{"k":1,"raw":[{"txt":"x"},{"txt":"y"}]}]]
+P	V/sort_by_nav	!! NotImplementedException: property 'label' of 't::SG' is not supported: a model-to-model transform reads it through a navigation, inside an expression (H5b)
+P	V/nm	[[{"k":1,"nm":"a"}], [{"k":2,"nm":"b"}], [{"k":3,"nm":null}]]
+P	V/first_root	[[{"k":1,"raw":[{"txt":"x"},{"txt":"y"}]}]]
+P	V/from_sub	[[2], [3]]
+P	V/concat_root	[[1], [3]]
+P	V/map_leaf	[[a], [b], [c]]
+P	V/map_leaf_nav	[[x], [y], [z]]
+P	V/map_filt	!! MappingResolutionException: property 'filt' of class 't::T' is not mapped in mapping 't::M'
+P	V/size_root	[[2]]
+P	V/exists_root	!! IllegalStateException: expected a table type (Relation<schema>), got t::SEmp
+P	V/isempty_root	[[true]]
+P	V/distinct_vals	!! NotImplementedException: navigation '$p.deepG.label' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+P	V/agg_vals	[[6]]
+P	V/old_project	[[1, x], [1, y], [2, z], [3, null]]
+P	V/let_q	[[2]]
+P	V/if_col	[[1, one], [2, b], [3, c]]
+P	V/nested_exists	[[1]]
+P	V/part_nested_exists	!! NotImplementedException: property 'filt' of 't::T' is not supported: model-to-model binding node TypedFilter is not substitutable yet (H5 vocabulary)
+P	V/agg_filter	[[1]]
+P	V/agg_col	[[1, 2, 2, x/y], [2, 1, 3, z], [3, 0, null, null]]
+P	V/part_agg_col	!! NotImplementedException: property 'filt' of 't::T' is not supported: model-to-model binding node TypedFilter is not substitutable yet (H5 vocabulary)
