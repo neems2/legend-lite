@@ -166,12 +166,14 @@ final class SpikeDirect {
             TypedSpec value;
             Property prop;
             if (line instanceof com.legend.model.SetBody.Read read) {
-                ValueSpecification converted = set.source().converted(read.column());
                 prop = declared(set, line, c);
+                Type.Column col = c.column(rows, read.column().column());
+                // a column of the property's own type is read as it is; any other asks the normalizer
+                ValueSpecification converted = col != null && col.type().equals(prop.type())
+                        ? null : set.source().converted(read.column());
                 if (converted != null) {
                     value = expr(converted, env, c);
                 } else {
-                    Type.Column col = c.column(rows, read.column().column());
                     if (col == null) {
                         throw new IllegalStateException("a read of no column");
                     }
