@@ -114,16 +114,17 @@ final class DuckDbConnector implements DatabaseConnector {
     /** The file itself, whichever way its path is written: a file not made yet is its folder's. */
     private static java.nio.file.Path real(java.nio.file.Path path) {
         try {
-            return path.toRealPath();
-        } catch (java.io.IOException notThere) {
+            if (java.nio.file.Files.exists(path)) {
+                return path.toRealPath();
+            }
             java.nio.file.Path whole = path.toAbsolutePath().normalize();
             java.nio.file.Path folder = whole.getParent();
             java.nio.file.Path name = whole.getFileName();
-            try {
-                return folder == null || name == null ? whole : folder.toRealPath().resolve(name);
-            } catch (java.io.IOException noFolder) {
-                return whole;   // the opening refuses it
-            }
+            return folder == null || name == null || !java.nio.file.Files.exists(folder)
+                    ? whole   // the opening refuses it
+                    : folder.toRealPath().resolve(name);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException("where the database file " + path + " is", e);
         }
     }
 
