@@ -400,7 +400,8 @@ public final class Lowerer {
      * ({@code Equalities.nullArms}, {@code NullSemantics.negate}).
      * Here, because every position passes here: a window's column and a reducer's input never pass {@link #scalar}.
      */
-    private SqlExpr written(TypedNativeCall call, List<SqlExpr> args) {
+    private SqlExpr written(TypedNativeCall call, List<SqlExpr> lowered) {
+        List<SqlExpr> args = CastPolicy.timesAlike(call.args(), lowered);
         if (CalendarAgg.calendarCallOf(call) != null) {
             // (a window's or a group's value has no place in the subquery that reads the calendar: read as a column)
             if (args.stream().anyMatch(CalendarAgg::overRows)) {
@@ -2642,7 +2643,7 @@ public final class Lowerer {
      *  the element lowering is the caller's channel (plain or window). */
     static SqlExpr listLiteral(TypedCollection c,
             java.util.function.Function<TypedSpec, SqlExpr> element) {
-        return new SqlExpr.ArrayLit(c.elements().stream().map(element).toList());
+        return new SqlExpr.ArrayLit(CastPolicy.timesAlike(c.elements(), c.elements().stream().map(element).toList()));
     }
 
     /** A statement's WHERE with {@code predicate} appended: conjunct order is no answer's. (The style's merge until
@@ -3846,12 +3847,13 @@ public final class Lowerer {
             // if(cond, |then, |else) in a window body: CASE WHEN whose arms
             // stay on the window channel (lead/lag accesses inside branches).
             case TypedIf i -> {
-                return LeanRules.ofCase(new SqlExpr.Case(
-                        List.of(new SqlExpr.Case.When(
-                                asCondition(i.condition(), () -> windowScalar(i.condition(), base, over)),
-                                windowScalar(PureSql.thunkBody(i.thenBranch()), base, over))),
-                        i.elseBranch().map(e -> windowScalar(PureSql.thunkBody(e), base, over))
-                                .orElse(new SqlExpr.NullLit()), SqlExpr.Reason.USER));
+                SqlExpr condition = asCondition(i.condition(), () -> windowScalar(i.condition(), base, over));
+                List<TypedSpec> arms = i.elseBranch().map(e -> List.of(i.thenBranch(), e)).orElse(List.of(i.thenBranch()))
+                        .stream().map(PureSql::thunkBody).toList();
+                List<SqlExpr> values = CastPolicy.timesAlike(arms,
+                        arms.stream().map(arm -> windowScalar(arm, base, over)).toList());
+                return LeanRules.ofCase(new SqlExpr.Case(List.of(new SqlExpr.Case.When(condition, values.get(0))),
+                        values.size() > 1 ? values.get(1) : new SqlExpr.NullLit(), SqlExpr.Reason.USER));
             }
             default -> {
                 return scalar(body, (v, name) -> resolveOrThrow(base, name));

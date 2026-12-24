@@ -18,7 +18,9 @@ its type. SQLite, which has no time type, refuses the property by name. A Byte i
 prints `17:30`, `7:30:00` and `noon` as they are written. Its edition's code does too, by the row a String property
 read through a join already has (the type alone). Lite's and legend-pure's code reads the time: `17:30:00`, `07:30:00`,
 and an error for `noon`. Beside a time every edition compares the time, which legend-engine cannot (F63); two such columns
-legend-engine's edition compares by their text, as legend-engine does.
+legend-engine's edition compares by their text, as legend-engine does. "Beside a time" is one rule for every call, list and
+`if` that puts the two together (`CastPolicy.timesAlike`), so `==`, `in`, `contains`, `indexOf`, a list, a pair and a
+default all read the text as the time there.
 
 **What is left.** A BINARY column, which lite types as a Byte too, still fails where its cell is read. The cast was not measured on
 Postgres, MariaDB, Trino or the warehouses. Two shapes over text are still refused at compile: a join that ends in a

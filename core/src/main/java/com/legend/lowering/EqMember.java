@@ -233,7 +233,7 @@ final class EqMember {
 
     /** The value sought, on the wire type the list gives it. */
     static SqlExpr inSought(TypedNativeCall n, List<SqlExpr> args) {
-        return CastPolicy.comparisonWireOperand(n.args().get(0), args.get(0), n.args().get(1), args.get(1));
+        return CastPolicy.comparisonWireOperand(n.args().get(0), args.get(0), n.args().get(1));
     }
 
     /** {@code in} over a MIXED list (track L, 2026-10-29), by {@code families}; null where the list is none. */

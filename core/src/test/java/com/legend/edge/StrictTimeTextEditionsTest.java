@@ -95,17 +95,46 @@ class StrictTimeTextEditionsTest {
         assertEquals("[[3], [5]]", rows(EdgeDoors.ENGINE, same, "17:30", "17:30:00", "17:30:00", "noon", "noon"));
     }
 
+    private static final String IDS = "->sortBy(d|$d.id)->project(~[i: d|$d.id])";
+
     @Test
     @DisplayName("every edition compares it with a time as the time it is, which legend-engine cannot")
     void compared() {
         for (Lean.Door door : List.of(Lean.Door.LITE, EdgeDoors.PURE, EdgeDoors.ENGINE)) {
-            for (String same : List.of("->filter(d|$d.cutoff == %17:30:00)->sortBy(d|$d.id)->project(~[i: d|$d.id])",
-                    "->filter(d|!($d.cutoff != %17:30:00))->sortBy(d|$d.id)->project(~[i: d|$d.id])",
-                    "->filter(d|$d.cutoff->in([%17:30:00, %18:00:00]))->sortBy(d|$d.id)->project(~[i: d|$d.id])",
+            for (String same : List.of("->filter(d|$d.cutoff == %17:30:00)" + IDS,
+                    "->filter(d|%17:30:00 == $d.cutoff)" + IDS,
+                    "->filter(d|!($d.cutoff != %17:30:00))" + IDS,
+                    "->filter(d|$d.cutoff->in([%17:30:00, %18:00:00]))" + IDS,
+                    "->filter(d|$d.cutoff->contains(%17:30:00))" + IDS,
+                    "->filter(d|[%17:30:00, %18:00:00]->contains($d.cutoff->toOne()))" + IDS,
+                    "->filter(d|[$d.cutoff->toOne(), $d.cutoff->toOne()] == [%17:30:00, %17:30:00])" + IDS,
+                    "->filter(d|[%17:30:00, %18:00:00]->indexOf($d.cutoff->toOne()) == 0)" + IDS,
+                    "->filter(d|if($d.id == 9, |%18:00:00, |$d.cutoff->toOne()) == %17:30:00)" + IDS,
+                    "->filter(d|$d.cutoff->defaultIfEmpty(%18:00:00) == %17:30:00)" + IDS,
+                    "->filter(d|[$d.cutoff->toOne(), %18:00:00]->at(0) == %17:30:00)" + IDS,
+                    "->filter(d|pair($d.cutoff->toOne(), 1) == pair(%17:30:00, 1))" + IDS,
+                    "->project(~[i: d|$d.id, c: d|$d.cutoff])->extend(over(~i->ascending()), ~z: {p, w, r|if($r.i == 9,"
+                            + " |%18:00:00, |$p->lag($r, 0).c->toOne())})->filter(r|$r.z == %17:30:00)"
+                            + "->sort(~i->ascending())->select(~[i])",
                     "->project(~[i: d|$d.id, c: d|$d.cutoff])->filter(r|$r.c == %17:30:00)->sort(~i->ascending())"
                             + "->select(~[i])")) {
-                assertEquals("[[1], [3]]", rows(door, same, "17:30:00", "07:30:00", "17:30:00", null), same);
+                assertEquals("[[1], [3]]", rows(door, same, "17:30:00", "7:30:00", "17:30", null), door + same);
             }
+        }
+    }
+
+    @Test
+    @DisplayName("a list of the property's values beside a time, or a list of times, is the list of the times they are")
+    void aListOfThem() {
+        for (Lean.Door door : List.of(Lean.Door.LITE, EdgeDoors.PURE, EdgeDoors.ENGINE)) {
+            for (String same : List.of(".cutoff->contains(%17:30:00)",
+                    "->filter(d|$d.id == 2).cutoff == %17:30:00",
+                    "->sortBy(d|$d.id)->map(d|$d.cutoff->toOne()) == [%07:30:00, %17:30:00]",
+                    "->sortBy(d|$d.id)->map(d|$d.cutoff->toOne())->concatenate(%18:00:00)"
+                            + " == [%07:30:00, %17:30:00, %18:00:00]")) {
+                assertEquals("[[true]]", rows(door, same, "7:30:00", "17:30"), door + same);
+            }
+            assertEquals("[[false]]", rows(door, "->filter(d|$d.id == 2).cutoff != %17:30:00", "7:30:00", "17:30"));
         }
     }
 }
