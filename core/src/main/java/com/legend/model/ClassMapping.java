@@ -58,6 +58,9 @@ public sealed interface ClassMapping permits ClassMapping.Relational,
         return "stc_" + classFqn.replace("::", "__") + "___";
     }
 
+    /** The key of an instance read out of a document that holds its {@code typeName()}: no property's name can be it. */
+    static final String TYPE_NAME_KEY = "typeName()";
+
     /** Whether {@code col} is a subtype-dispatch column (of any class). */
     static boolean isSubTypeColumn(String col) {
         return col.startsWith("stc_") && col.contains("___");

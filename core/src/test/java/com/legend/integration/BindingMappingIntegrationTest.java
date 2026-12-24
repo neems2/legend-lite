@@ -80,8 +80,8 @@ class BindingMappingIntegrationTest {
     private static final Map<String, List<List<String>>> ROWS = Map.of(
             "DEAL", List.of(
                     java.util.Arrays.asList("1", "1", """
-                            {"ref": "A-1", "qty": 7, "px": 1.5, "live": true, "must": "x", "side": "BUY",
-                             "dates": {"trade": "2024-06-03", "stamp": "2024-06-03T09:30:15"}, "tags": ["p", "q"],
+                            {"@type": "Special", "ref": "A-1", "qty": 7, "px": 1.5, "live": true, "must": "x", "side": "BUY",
+                             "dates": {"@type": "Exact", "trade": "2024-06-03", "stamp": "2024-06-03T09:30:15"}, "tags": ["p", "q"],
                              "legs": [{"hop": "H1"}, {"hop": "H2"}]}""", "{\"text\": \"hello\"}"),
                     java.util.Arrays.asList("2", "1", "{\"ref\": null, \"qty\": 0, \"live\": false, \"dates\": {}}", "{}"),
                     java.util.Arrays.asList("3", "2", null, null)),
@@ -226,12 +226,45 @@ class BindingMappingIntegrationTest {
         assertEquals("[[1, 7, 2024-06-03], [1, 7, 2024-06-03], [2, 0, null], [2, 0, null], [3, null, null],"
                 + " [3, null, null]]", rows(union, "b::Deal.all()->project([d|$d.id, d|$d.body.qty,"
                         + " d|$d.body.dates.trade], ['id', 'qty', 'trade'])->sort(asc('id'))").toString());
+        assertEquals("[[1, Special], [1, Special], [2, null], [2, null], [3, null], [3, null]]", rows(union,
+                "b::Deal.all()->project([d|$d.id, d|$d.body->toOne()->typeName()], ['id', 'type'])->sort(asc('id'))")
+                .toString());
         for (String query : List.of(
                 "b::Deal.all()->filter(d|$d.body.dates->isEmpty())->project([d|$d.id], ['id'])",
                 "b::Deal.all()->filter(d|$d.body->exists(b|$b.qty->isEmpty()))->project([d|$d.id], ['id'])",
                 "b::Deal.all()->graphFetch(#{b::Deal{id, body{qty}}}#)->serialize(#{b::Deal{id, body{qty}}}#)")) {
             assertTrue(refusal(union, query).contains("is read through a Binding"), query);
         }
+    }
+
+    @Test
+    @DisplayName("typeName() of a document's object is the type the document writes, and nothing where it writes none")
+    void readsTheTypeTheDocumentWrites() {
+        assertEquals("[[1, Special, Exact], [2, null, null], [3, null, null]]", answer(
+                "b::Deal.all()->sortBy(d|$d.id)->project([d|$d.id, d|$d.body->toOne()->typeName(),"
+                        + " d|$d.body.dates->toOne()->typeName()], ['id', 'type', 'dates'])"));
+        assertEquals("[[1]]", answer("b::Deal.all()->filter(d|$d.body->toOne()->typeName() == 'Special')"
+                + "->project([d|$d.id], ['id'])"));
+        assertEquals("[[1, Special], [1, null], [2, null], [3, null]]", answer(
+                "b::Book.all()->project([k|$k.id, k|$k.first->toOne()->typeName()], ['book', 'type'])"
+                        + "->sort([asc('book'), asc('type')])"));
+    }
+
+    @Test
+    @DisplayName("typeName() of anything else is refused by name")
+    void refusesTheTypeNameOfAnythingElse() {
+        for (String query : List.of("b::Deal.all()->project([d|$d->typeName()], ['v'])",
+                "b::Deal.all()->filter(d|$d->typeName() == 'Deal')->project([d|$d.id], ['id'])",
+                "b::Book.all()->project([k|$k.deals->toOne()->typeName()], ['v'])",
+                "b::Deal.all()->project([d|$d.id->typeName()], ['v'])", "|1->typeName()", "|'a'->typeName()")) {
+            String refusal = refusal(MODEL, query);
+            assertTrue(refusal.contains("typeName"), query + ": " + refusal);
+        }
+        // in a model-to-model line it is the object read whole, refused as any such read is
+        assertTrue(refusal(MODEL.replace("###Mapping\n", "###Pure\nClass b::Flat { t: String[1]; }\n\n"
+                + "###Mapping\n").replace("  *b::Book: Relational\n", "  *b::Flat: Pure { ~src b::Deal"
+                + " t: $src.body->toOne()->typeName() }\n  *b::Book: Relational\n"),
+                "b::Flat.all()->project([f|$f.t], ['t'])").contains("is read through a Binding"));
     }
 
     @Test

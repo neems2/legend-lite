@@ -8,6 +8,7 @@ import com.legend.compiler.ModelBuilder;
 import com.legend.compiler.element.type.PlatformTypes;
 import com.legend.compiler.spec.Calls;
 import com.legend.model.ClassDefinition;
+import com.legend.model.ClassMapping;
 import com.legend.protocol.Multiplicity;
 import com.legend.protocol.TypeExpression;
 import com.legend.protocol.spec.CString;
@@ -86,6 +87,12 @@ final class BoundDocument {
                             new TypeAnnotation.Named(new TypeExpression.NameRef(primitive)))), false, false));
                 }
             }
+        }
+        if (!keys.isEmpty()) {
+            // legend-engine reads this key whatever the Binding's schema says
+            keys.put(ClassMapping.TYPE_NAME_KEY, new KeyExpression(Calls.platform("to", List.of(
+                    Calls.platform("get", List.of(document, new CString("@type"))),
+                    new TypeAnnotation.Named(new TypeExpression.NameRef("String")))), false, true));
         }
         within.remove(classFqn);
         return keys;
