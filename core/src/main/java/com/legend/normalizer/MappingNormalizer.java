@@ -1425,12 +1425,14 @@ public final class MappingNormalizer {
             // engine keeps local mapping properties distinct).
             if (pb.local()) {
                 // mapping-LOCAL property (the XStore assoc-key idiom):
-                // composes as an extra isLocal binding column;
-                // collision with a declared property stays the audit
-                // 21a poison (M2mRouteGuards.localField)
-                fields.put(pb.propertyName(), M2mRouteGuards.localField(
-                        pb, tgt, md, model,
-                        model.knowledge().propertyType(tgt, pb.propertyName()) != null));
+                // composes as an extra isLocal binding column, or as
+                // the class's own property where it is the one that
+                // writes it
+                com.legend.protocol.TypeExpression declared =
+                        model.knowledge().propertyType(tgt, pb.propertyName());
+                fields.put(pb.propertyName(), M2mRouteGuards.writesTheClasss(pcm, pb, declared)
+                        ? new KeyExpression(m2mPropertyValue(pb, tgt, md, model), false, false)
+                        : M2mRouteGuards.localField(pb, tgt, md, declared != null));
                 continue;
             }
             if (pb.explode()) {

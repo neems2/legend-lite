@@ -297,7 +297,7 @@ own_corpus.matched:src/test/java/com/legend/integration/JsonM2MIntegrationTest.j
 
 own_corpus.matched:src/test/java/com/legend/integration/JsonMappingIntegrationTest.java	38
 
-own_corpus.matched:src/test/java/com/legend/integration/LegendLiteGapTest.java	28
+own_corpus.matched:src/test/java/com/legend/integration/LegendLiteGapTest.java	25
 
 own_corpus.matched:src/test/java/com/legend/integration/LetSharingTest.java	3
 
@@ -310,6 +310,8 @@ own_corpus.matched:src/test/java/com/legend/integration/M2MChainIntegrationTest.
 own_corpus.matched:src/test/java/com/legend/integration/M2MIntegrationTest.java	24
 
 own_corpus.matched:src/test/java/com/legend/integration/M2MRefusedTransformTest.java	10
+
+own_corpus.matched:src/test/java/com/legend/integration/M2mLocalPropertyIntegrationTest.java	9
 
 own_corpus.matched:src/test/java/com/legend/integration/MappingFidelityIntegrationTest.java	5
 
@@ -451,7 +453,7 @@ own_corpus.matched:src/test/java/com/legend/normalizer/MappingCheckedByEditionTe
 
 own_corpus.matched:src/test/java/com/legend/normalizer/MappingClosuresTest.java	11
 
-own_corpus.matched:src/test/java/com/legend/normalizer/MappingNormalizerTest.java	392
+own_corpus.matched:src/test/java/com/legend/normalizer/MappingNormalizerTest.java	389
 
 own_corpus.matched:src/test/java/com/legend/normalizer/MappingRecordTest.java	19
 
@@ -855,7 +857,7 @@ own_corpus.rejected:src/test/java/com/legend/integration/JsonMappingIntegrationT
 
 own_corpus.rejected:src/test/java/com/legend/integration/JsonPayloadFormsTest.java	1
 
-own_corpus.rejected:src/test/java/com/legend/integration/LegendLiteGapTest.java	1
+own_corpus.rejected:src/test/java/com/legend/integration/LegendLiteGapTest.java	2
 
 own_corpus.rejected:src/test/java/com/legend/integration/LetSharingTest.java	1
 
@@ -933,7 +935,7 @@ own_corpus.rejected:src/test/java/com/legend/normalizer/IncludeRulesTest.java	1
 
 own_corpus.rejected:src/test/java/com/legend/normalizer/LegacyCleanSheetConvergenceTest.java	4
 
-own_corpus.rejected:src/test/java/com/legend/normalizer/MappingNormalizerTest.java	5
+own_corpus.rejected:src/test/java/com/legend/normalizer/MappingNormalizerTest.java	6
 
 own_corpus.rejected:src/test/java/com/legend/normalizer/MappingRecordTest.java	2
 

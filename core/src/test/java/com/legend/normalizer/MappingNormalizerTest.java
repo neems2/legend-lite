@@ -5406,23 +5406,19 @@ class MappingNormalizerTest {
     // ====================================================================
 
     @Test
-    @DisplayName("m2mLocalProperty_poisonsAccurately_evenOnNameCollision")
-    void m2mLocalProperty_poisonsAccurately_evenOnNameCollision() {
-        // '+name' collides with a REAL declared property. Before audit 21a
-        // the local head was dropped at parse and the binding silently
-        // RETARGETED the class property (the engine keeps locals distinct).
-        // Now: designed poison, checked BEFORE declaration lookup.
-        ParsedModel parsed = com.legend.testing.Own.model(
-                "Class model::T { name: String[1]; } "
-                        + "Class model::S { x: String[1]; } "
-                        + "\n###Mapping\nMapping my::M ( "
-                        + "  *model::T: Pure { ~src model::S "
-                        + "    +name: String[1]: $src.x "
-                        + "  } "
-                        + ")");
-        String reason = poisonReasons(parsed);
-        assertTrue(reason.contains("local mapping property"),
-                () -> "Expected the designed local-property wall; got: " + reason);
+    @DisplayName("m2mLocalProperty_ofADeclaredName_isTheProperty_unlessWrittenBesideIt")
+    void m2mLocalProperty_ofADeclaredName_isTheProperty_unlessWrittenBesideIt() {
+        // legend-engine reads a mapping by the property's name: a query of the class's 'name' answers the local's value,
+        // and fails where the mapping writes both
+        assertEquals("", localName("+name: String[1]: $src.x"));
+        assertTrue(localName("name: $src.x, +name: String[1]: $src.x").contains("local mapping property"));
+        assertTrue(localName("+name: Integer[1]: 7").contains("local mapping property"));
+    }
+
+    private static String localName(String lines) {
+        return poisonReasons(com.legend.testing.Own.model("Class model::T { name: String[1]; } "
+                + "Class model::S { x: String[1]; } \n###Mapping\nMapping my::M ( *model::T: Pure { ~src model::S "
+                + lines + " } )"));
     }
 
     @Test

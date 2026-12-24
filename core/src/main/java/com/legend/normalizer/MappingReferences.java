@@ -861,7 +861,9 @@ final class MappingReferences {
         for (ClassMapping.Pure.PropertyBinding pb : pcm.propertyBindings()) {
             if (pb.local()) {
                 // M2mRouteGuards.localField's collision: a gap of lite's (legend-engine compiles it)
-                if (tgt != null && model.knowledge().propertyType(tgt, pb.propertyName()) != null) {
+                com.legend.protocol.TypeExpression declared =
+                        model.knowledge().propertyType(tgt, pb.propertyName());
+                if (tgt != null && declared != null && !M2mRouteGuards.writesTheClasss(pcm, pb, declared)) {
                     return;
                 }
                 continue;

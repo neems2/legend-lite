@@ -148,16 +148,19 @@ class LegendLiteGapTest {
     }
 
     @Test
-    @DisplayName("an M2M local property colliding with a declared one compiles, and its class is refused when used")
+    @DisplayName("an M2M local property of a declared name, written beside it or of another type, is refused when used")
     void m2mLocalPropertyCollision() {
-        // legend-engine 4.145.0 compiles it, a local being distinct from the declared property (the record's probe
-        // m2m-local-collision.pure, 2026-12-16); lite's binding table cannot hold both
-        refusedWhenUsed("a colliding local mapping property", "local mapping property", """
-                Class demo::Src { k: String[1]; }
-                Class demo::Tgt { k: String[1]; localTag: String[0..1]; }
-                ###Mapping
-                Mapping demo::M ( demo::Tgt: Pure { ~src demo::Src k: $src.k, +localTag: String[0..1]: 'from-m2m' } )
-                """, "demo::M", "demo::Tgt");
+        // legend-engine 4.145.0 compiles each; the query of the first fails there ("Found 2 property mappings"), and of
+        // the second answers the Integer for the String property
+        for (String lines : java.util.List.of("localTag: $src.k, +localTag: String[0..1]: 'from-m2m'",
+                "+localTag: Integer[1]: 7")) {
+            refusedWhenUsed("a colliding local mapping property", "local mapping property", """
+                    Class demo::Src { k: String[1]; }
+                    Class demo::Tgt { k: String[1]; localTag: String[0..1]; }
+                    ###Mapping
+                    Mapping demo::M ( demo::Tgt: Pure { ~src demo::Src k: $src.k, LINES } )
+                    """.replace("LINES", lines), "demo::M", "demo::Tgt");
+        }
     }
 
     @Test
@@ -255,15 +258,13 @@ class LegendLiteGapTest {
                 StressExclusions.EXCLUDED.containsKey("94-canonical-services.pure"),
                 "94-canonical-services.pure's services run on 55-canonical-store.pure's mappings: excluded with it");
         // 8115-m2m-gaps.pure and 94-gap-services.pure joined 2026-10-30 (the improvement plan's Phase 5,
-        // m2mEnumerationTransform and m2mComplexPropertyPassthrough): 94-gap's services run on 8115's and
-        // 75-surface-gaps.pure's mappings, so it falls with them exactly as 94-canonical-services.pure does with 55
-        assertEquals(StressExclusions.EXCLUDED.containsKey("75-surface-gaps.pure")
-                        || StressExclusions.EXCLUDED.containsKey("8115-m2m-gaps.pure"),
+        // m2mEnumerationTransform and m2mComplexPropertyPassthrough): 94-gap's services run on 8115's mappings, so it
+        // falls with it exactly as 94-canonical-services.pure does with 55
+        assertEquals(StressExclusions.EXCLUDED.containsKey("8115-m2m-gaps.pure"),
                 StressExclusions.EXCLUDED.containsKey("94-gap-services.pure"),
-                "94-gap-services.pure's services run on 8115-m2m-gaps.pure's and 75-surface-gaps.pure's mappings: "
-                        + "excluded with them");
+                "94-gap-services.pure's services run on 8115-m2m-gaps.pure's mappings: excluded with it");
         Set<String> documented = Set.of("29-money.pure", "55-canonical-store.pure",
-                "71-mapping-surface2.pure", "75-surface-gaps.pure", "94-canonical-services.pure",
+                "71-mapping-surface2.pure", "94-canonical-services.pure",
                 "8115-m2m-gaps.pure", "94-gap-services.pure", "74-path-surface.pure");
         assertEquals(documented, StressExclusions.EXCLUDED.keySet(),
                 "StressExclusions.EXCLUDED changed. Every excluded file must have a case in "

@@ -28,9 +28,9 @@ alone; it needs no M2M evaluator.
   to-many                  m2m::DealActivity reads whether a to-many end is empty
   local property           75-surface-gaps.pure's `+localTag`, through surface::GapPureSurface on a chain of its own
 
-lite refuses three of these when it builds the model, the enumeration transforms, the passthrough (8115-m2m-gaps.pure)
-and the local property (75-surface-gaps.pure), so it excludes their files, and their M2M services are written to
-94-gap-services.pure, which it excludes with them (the user's choice, 2026-10-30). Their twins, over the source mapping,
+lite does not serve two of these, the enumeration transforms and the passthrough (8115-m2m-gaps.pure), so it excludes
+their file, and their M2M services are written to 94-gap-services.pure, which it excludes with it (the user's choice,
+2026-10-30). Their twins, over the source mapping,
 are in 99-m2m-services.pure with the rest, and run in both engines.
 
 Each shape was probed on the pinned release first. Over a ModelChainConnection the engine inlines a TDS projection's
@@ -52,7 +52,7 @@ CONNECTION = "environment"
 GAP_PURE = "surface::GapPureSurface", "surface::GapPureRT"
 GAP_SOURCE = "surface::GapSourceMapping", "surface::GapSourceRT"
 GAP_DB, GAP_DATA, GAP_CONNECTION = "surface::GapDB", "surface::GapData", "gapEnv"
-GAP_MAPPINGS = {GAP_PURE[0], GAP_SOURCE[0], GAP_VIEWS[0]}
+GAP_MAPPINGS = {GAP_VIEWS[0]}
 
 
 def _upper(through_map=False):
@@ -432,8 +432,7 @@ NAMES = {s.name for s in SPECS}
 
 
 def is_gap(spec: Spec) -> bool:
-    """The services over a mapping in a file lite excludes (75-surface-gaps.pure, 8115-m2m-gaps.pure), which go with
-    it."""
+    """The services over a mapping in a file lite excludes (8115-m2m-gaps.pure), which go with it."""
     return spec.mapping in GAP_MAPPINGS
 
 
