@@ -29,9 +29,9 @@ final class Pipeline {
     final Map<List<String>, String> pathToSlot = new LinkedHashMap<>();
     /** The join of each physical sub-row slot. */
     final Map<String, JoinChainEmission.Joined> joined = new LinkedHashMap<>();
-    /** Class-typed navigate slots: property name -> MINTED alias (differs
-     * when the property name collides with a physical main-table column
-     * — the milestoningmap 'exchange' case). */
+    /** Class-typed navigate slots: owning class and property ({@link JoinChainEmission#navSlotFor}) -> MINTED alias
+     * (differs when the property name collides with a physical main-table column — the milestoningmap 'exchange' case —
+     * or with another owner's property of the name). */
     final Map<String, String> navSlotByProp = new LinkedHashMap<>();
     /** The main table's columns the properties' joins start from: a {@code ~distinct} set is distinct by them too. */
     final Set<String> joinKeys = new java.util.LinkedHashSet<>();

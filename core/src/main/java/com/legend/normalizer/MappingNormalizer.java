@@ -2359,15 +2359,8 @@ public final class MappingNormalizer {
     /** The lines of the one set {@code ie} inlines, read off its owner's row as an embedded mapping's are; none where
      *  the record refuses the line (no such set, or several). */
     private static List<PropertyMapping> inlinedLines(PropertyMapping.InlineEmbedded ie, ResolvedMapping md) {
-        List<ClassMapping.Relational> matches = new ArrayList<>();
-        for (LegacyMappingDefinition m : md.closure()) {
-            for (ClassMapping cm : m.classMappings()) {
-                if (cm instanceof ClassMapping.Relational rcm && Objects.equals(ResolvedMapping.idOf(rcm), ie.setId())) {
-                    matches.add(rcm);
-                }
-            }
-        }
-        return matches.size() == 1 ? matches.get(0).propertyMappings() : List.of();
+        ClassMapping.Relational set = md.inlinedSet(ie.setId());
+        return set == null ? List.of() : set.propertyMappings();
     }
 
     private static void distinctValue(PropertyMapping pm, ValueSpecification value, Variable rowBind, Pipeline p,
@@ -2564,7 +2557,7 @@ public final class MappingNormalizer {
                 String targetIfMapped = JoinChainEmission.classTypedTarget(ownerClassFqn,
                         j.propertyName(), model);
                 String slot = targetIfMapped != null
-                        ? JoinChainEmission.navSlotFor(pipeline, j.propertyName())
+                        ? JoinChainEmission.navSlotFor(pipeline, ownerClassFqn, j.propertyName())
                         : JoinChainEmission.slotFor(pipeline, j.joins());
                 yield new CtorField(j.propertyName(),
                         new AppliedProperty(rowBind, slot), false);
@@ -2685,7 +2678,7 @@ public final class MappingNormalizer {
                 oe.embedded(), rowBind, tableScope, defaultTable, pipeline,
                 ownerClassFqn, md, model, null);
         ValueSpecification fallback = new AppliedProperty(rowBind,
-                JoinChainEmission.navSlotFor(pipeline, oe.propertyName()));
+                JoinChainEmission.navSlotFor(pipeline, ownerClassFqn, oe.propertyName()));
         return Calls.exact(Pure.Lite.OTHERWISE, List.of(partial, fallback));
     }
 

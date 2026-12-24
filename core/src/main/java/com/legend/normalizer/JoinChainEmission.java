@@ -130,15 +130,7 @@ final class JoinChainEmission {
                 // STRUCTURAL hops hoist into the TOP pipeline exactly like
                 // a direct embedded block (firm() Inline[f1] where f1
                 // carries employees: @firmEmployees)
-                ClassMapping.Relational referenced = null;
-                for (ClassMapping cm : md.classMappings()) {
-                    if (cm instanceof ClassMapping.Relational r2
-                            && java.util.Objects.equals(
-                                    ResolvedMapping.idOf(r2), ie.setId())) {
-                        referenced = r2;
-                        break;
-                    }
-                }
+                ClassMapping.Relational referenced = md.inlinedSet(ie.setId());
                 ClassDefinition owner = model.knowledge().hierarchyClass(ownerClassFqn).orElseThrow(() -> new IllegalStateException("F7.8: class unresolved at JoinChainEmission#2 (this default NEVER fired on the corpus census; a miss here is a real model gap): " + ownerClassFqn));
                 TypeExpression propType = owner == null ? null
                         : model.knowledge().propertyType(owner, ie.propertyName());
@@ -317,8 +309,9 @@ final class JoinChainEmission {
             // their slot is the property, not a flattened chain.
             List<String> pathKey = emitNavigate ? null : List.copyOf(prefixPath);
             String navAlias = emitNavigate
-                    ? mintNavSlotAlias(p, model, mainDb, mainTable, Objects
-                            .requireNonNull(propName, "nav hop needs propName")) : null;
+                    ? mintNavSlotAlias(p, model, mainDb, mainTable,
+                            Objects.requireNonNull(ownerClassFqn, "nav hop needs its owner"),
+                            Objects.requireNonNull(propName, "nav hop needs propName")) : null;
             // A hop's declared join type ({@code > (INNER) @J}) is read by
             // NOTHING here, on purpose: the engine ISOLATES a property
             // mapping's chain in the property's own subquery, so an INNER hop
@@ -594,8 +587,8 @@ final class JoinChainEmission {
      * the property's navigate was never emitted — the old
      * {@code getOrDefault(prop, prop)} read bound the physical sub-row of a
      * same-named chain instead (audit 2026-09-15 P0-7). */
-    static String navSlotFor(Pipeline p, String propName) {
-        String slot = p.navSlotByProp.get(propName);
+    static String navSlotFor(Pipeline p, String ownerClassFqn, String propName) {
+        String slot = p.navSlotByProp.get(ownerClassFqn + "." + propName);
         if (slot == null) {
             throw new NotImplementedException("class-typed property '" + propName
                     + "' has no navigate slot on this pipeline — its join was never emitted");
@@ -744,8 +737,8 @@ final class JoinChainEmission {
      * the binding read uses the same name.
      */
     static String mintNavSlotAlias(Pipeline p, ModelBuilder model,
-            String mainDb, String mainTable, String propName) {
-        String known = p.navSlotByProp.get(propName);
+            String mainDb, String mainTable, String ownerClassFqn, String propName) {
+        String known = p.navSlotByProp.get(ownerClassFqn + "." + propName);
         if (known != null) {
             return known;
         }
@@ -772,7 +765,7 @@ final class JoinChainEmission {
         while (p.aliasToTargetTable.containsKey(alias)) {
             alias = alias + "_";
         }
-        p.navSlotByProp.put(propName, alias);
+        p.navSlotByProp.put(ownerClassFqn + "." + propName, alias);
         return alias;
     }
 
@@ -902,17 +895,9 @@ final class JoinChainEmission {
                 // author_impl reads @Book_Authorship | ...) — resolvable
                 // only with the enclosing mapping in hand
                 case PropertyMapping.InlineEmbedded ie -> {
-                    if (md != null) {
-                        for (var cm : md.classMappings()) {
-                            if (cm instanceof ClassMapping.Relational r2
-                                    && java.util.Objects.equals(
-                                            ResolvedMapping.idOf(r2),
-                                            ie.setId())) {
-                                collectJoinNavigationsInPms(
-                                        r2.propertyMappings(), out, md);
-                                break;
-                            }
-                        }
+                    ClassMapping.Relational referenced = md == null ? null : md.inlinedSet(ie.setId());
+                    if (referenced != null) {
+                        collectJoinNavigationsInPms(referenced.propertyMappings(), out, md);
                     }
                 }
                 // Join / Column / EnumeratedColumn: Join handled by
