@@ -1845,30 +1845,7 @@ public final class Lowerer {
                     Fold.leafResultType(leaf)), this::nextAlias));
         }
         List<SqlExpr.CheckedDefects.Hoist> hoists = new ArrayList<>();
-        Map<String, List<SqlExpr>> together = new LinkedHashMap<>();
         for (var child : g.nested()) {
-            long parts = g.nested().stream().filter(c -> c.property().equals(child.property())).count();
-            if (parts > 1 && !child.defectsOnly()) {
-                // several lists under one key are one list
-                SqlExpr part;
-                enclosing.push(own);
-                try {
-                    part = child.node().inlineChild() ? inlineWrapped(fr, child.node(), hoists, List.of(child.property()))
-                            : new SqlExpr.ScalarSubquery(serializeGraph(child.node(), false));
-                } finally {
-                    enclosing.pop();
-                }
-                List<SqlExpr> each = together.computeIfAbsent(child.property(), k -> new ArrayList<>());
-                each.add(child.node().arrayWrap() ? SqlExpr.Call.of(SqlFn.VARIANT_ELEMENTS, part)
-                        : new SqlExpr.CompactList(new SqlExpr.ArrayLit(List.of(part))));
-                if (each.size() == parts) {
-                    kv.add(new SqlExpr.StringLit(child.property()));
-                    arrayProps.add(child.property());
-                    kv.add(SqlExpr.Call.of(SqlFn.TO_VARIANT, each.stream().reduce(
-                            (a, b) -> SqlExpr.Call.of(SqlFn.LIST_CONCAT, a, b)).orElseThrow()));
-                }
-                continue;
-            }
             if (child.defectsOnly()) {
                 enclosing.push(own);
                 try {
@@ -1896,6 +1873,7 @@ public final class Lowerer {
                 enclosing.pop();
             }
         }
+        kv = oneList(kv, g.nested());
         // includeType: (typeKey, concrete-type) leads each object
         List<SqlExpr> baseKv = kv;
         if (g.typeKeyName() != null && g.classFqn() != null && !g.bareValue()) {
@@ -2085,7 +2063,41 @@ public final class Lowerer {
                 }
             }
         }
-        return new SqlExpr.JsonObject(kv);
+        return new SqlExpr.JsonObject(oneList(kv, g.nested()));
+    }
+
+    /** {@code kv} with the values of several {@code children} under one key put together as one list. */
+    private static List<SqlExpr> oneList(List<SqlExpr> kv, List<TypedSerializeGraph.Child> children) {
+        Map<String, List<TypedSerializeGraph.Child>> by = new LinkedHashMap<>();
+        children.stream().filter(c -> !c.defectsOnly()).forEach(c -> by.computeIfAbsent(c.property(),
+                k -> new ArrayList<>()).add(c));
+        if (by.values().stream().allMatch(c -> c.size() == 1)) {
+            return kv;
+        }
+        List<SqlExpr> out = new ArrayList<>();
+        Map<String, Integer> at = new LinkedHashMap<>();
+        Map<String, Integer> seen = new LinkedHashMap<>();
+        for (int i = 0; i < kv.size(); i += 2) {
+            String key = ((SqlExpr.StringLit) kv.get(i)).value();
+            List<TypedSerializeGraph.Child> parts = by.getOrDefault(key, List.of());
+            if (parts.size() < 2) {
+                out.add(kv.get(i));
+                out.add(kv.get(i + 1));
+                continue;
+            }
+            boolean list = parts.get(seen.merge(key, 1, Integer::sum) - 1).node().arrayWrap();
+            SqlExpr part = list ? SqlExpr.Call.of(SqlFn.VARIANT_ELEMENTS, kv.get(i + 1))
+                    : new SqlExpr.CompactList(new SqlExpr.ArrayLit(List.of(kv.get(i + 1))));
+            Integer had = at.putIfAbsent(key, out.size() + 1);
+            if (had == null) {
+                out.add(kv.get(i));
+                out.add(part);
+            } else {
+                out.set(had, SqlExpr.Call.of(SqlFn.LIST_CONCAT, out.get(had), part));
+            }
+        }
+        at.values().forEach(i -> out.set(i, SqlExpr.Call.of(SqlFn.TO_VARIANT, out.get(i))));
+        return out;
     }
 
     /** aggregate: whole-relation reduction — aggregates only, no GROUP BY clause. */

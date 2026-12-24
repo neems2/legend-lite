@@ -184,12 +184,58 @@ final class JsonSourceFrame {
     private static List<Property> properties(ModelContext ctx, String mappingFqn, String classFqn) {
         Map<String, Property> out = new LinkedHashMap<>();
         collect(ctx, mappingFqn, classFqn, out);
+        // an object may be of a subclass, whose properties its record then holds
+        for (String sub : ctx.subtree(classFqn)) {
+            Map<String, Property> its = new LinkedHashMap<>();
+            collect(ctx, mappingFqn, sub, its);
+            its.forEach((name, q) -> out.putIfAbsent(name, new Property.Stored(name, q.type(), q.multiplicity().isMany()
+                    ? Multiplicity.Bounded.ZERO_MANY : Multiplicity.Bounded.ZERO_ONE)));
+        }
         return List.copyOf(out.values());
+    }
+
+    private static final String OF = "u_of_";
+
+    /** The name an object of {@code classFqn} is asked {@code property} by: the property's own, but where classes of
+     *  its family declare it otherwise, the name of its declaring class's. */
+    static String asked(ModelContext ctx, String classFqn, String property) {
+        java.util.Set<String> up = new java.util.LinkedHashSet<>();
+        up(ctx, classFqn, up);
+        java.util.Set<String> family = new java.util.LinkedHashSet<>(up);
+        up.forEach(c -> family.addAll(ctx.subtree(c)));
+        java.util.Set<List<Object>> ways = new java.util.HashSet<>();
+        for (String c : family) {
+            own(ctx, c, property).ifPresent(q -> ways.add(List.of(q.type(), q.multiplicity().isMany())));
+        }
+        return ways.size() < 2 ? property : up.stream().filter(c -> own(ctx, c, property).isPresent()).findFirst()
+                .map(c -> OF + c.replace("::", "_") + "$$" + property).orElse(property);
+    }
+
+    private static void up(ModelContext ctx, String classFqn, java.util.Set<String> out) {
+        TypedClass cls = ctx.findClass(classFqn).orElseThrow();
+        if (!cls.isNative() && out.add(classFqn)) {
+            cls.superClassFqns().forEach(s -> up(ctx, s, out));
+        }
+    }
+
+    private static Optional<Property> own(ModelContext ctx, String classFqn, String property) {
+        return ctx.findClass(classFqn).orElseThrow().properties().stream().filter(q -> q instanceof Property.Stored
+                && q.name().equals(property)).findFirst();
+    }
+
+    /** The key a record holds the property asked by {@code name} under. */
+    private static String key(String name) {
+        return name.startsWith(OF) ? name.substring(name.indexOf("$$") + 2) : name;
     }
 
     private static void collect(ModelContext ctx, String mappingFqn, String classFqn, Map<String, Property> out) {
         TypedClass cls = ctx.findClass(classFqn).orElseThrow();
-        cls.properties().stream().filter(p -> p instanceof Property.Stored).forEach(p -> out.putIfAbsent(p.name(), p));
+        for (Property p : cls.properties()) {
+            if (p instanceof Property.Stored s) {
+                String name = asked(ctx, classFqn, p.name());
+                out.putIfAbsent(name, name.equals(p.name()) ? p : new Property.Stored(name, s.type(), s.multiplicity()));
+            }
+        }
         for (String name : ctx.associationProperties(classFqn)) {
             String of = ctx.findAssociationOf(classFqn, name).orElseThrow().qualifiedName();
             if (ctx.findMapping(mappingFqn).orElseThrow().withIncludes(ctx::findMapping).stream()
@@ -206,7 +252,8 @@ final class JsonSourceFrame {
     static ClassSource held(ModelContext ctx, ClassSource of, String property) {
         var one = Multiplicity.Bounded.ONE;
         Type variant = new Type.ClassType(PlatformTypes.VARIANT);
-        var p = ctx.findProperty(of.classFqn(), property).orElseThrow();
+        var p = properties(ctx, of.mappingFqn(), of.classFqn()).stream().filter(q -> q.name().equals(property))
+                .findFirst().orElseThrow();
         TypedSpec records = records(of.pipeline());
         Type.RelationType record = Type.requireRelationSchema(records.info().type());
         List<Type.Column> keys = keys(record);
@@ -216,7 +263,7 @@ final class JsonSourceFrame {
         TypedVariable r = new TypedVariable("r_record", ExprType.one(record));
         Type any = new Type.ClassType(PlatformTypes.ANY);
         TypedSpec objects = new TypedNativeCall(fn(ctx, com.legend.builtin.Pure.Lite.VALUES_IN, 3),
-                List.of(get(ctx, column(r, "data", variant), property), new TypedTypeRef(variant, ExprType.one(variant)),
+                List.of(get(ctx, column(r, "data", variant), key(property)), new TypedTypeRef(variant, ExprType.one(variant)),
                         new TypedTypeRef(any, new ExprType(any, p.multiplicity()))),
                 new ExprType(variant, p.multiplicity()));
         List<Type.Column> both = new ArrayList<>(record.columns());
@@ -292,12 +339,44 @@ final class JsonSourceFrame {
         TypedVariable each = new TypedVariable("src_json", ExprType.one(row));
         Map<String, TypedSpec> bindings = plain(ctx, properties(ctx, mappingFqn, cls.qualifiedName()), each);
         steps.forEach((property, step) -> bindings.put(property, column(each, step.name(), step.type())));
+        subclasses(ctx, cls.qualifiedName(), each, bindings);
         if (bindings.isEmpty()) {
             throw new NotImplementedException("JSON-sourced class '" + cls.qualifiedName()
                     + "' declares no properties — nothing to realize");
         }
         return new ClassSource(mappingFqn, cls.qualifiedName(), setId, pipeline, "src_json", bindings, row, false,
                 context);
+    }
+
+    /** Whether an object of {@code classFqn} is one of each of its subclasses, which its {@code @type} says by path or
+     *  by simple name: a value where it is, none where it is not. */
+    private static void subclasses(ModelContext ctx, String classFqn, TypedVariable row,
+            Map<String, TypedSpec> bindings) {
+        ExprType text = ExprType.one(Type.Primitive.STRING);
+        ExprType maybe = new ExprType(Type.Primitive.STRING, Multiplicity.Bounded.ZERO_ONE);
+        for (String sub : ctx.subtree(classFqn)) {
+            List<TypedSpec> names = new ArrayList<>();
+            List<String> its = new ArrayList<>(ctx.subtree(sub));
+            its.add(sub);
+            for (String is : its) {
+                names.add(new com.legend.compiler.spec.typed.TypedCString(is, text));
+                names.add(new com.legend.compiler.spec.typed.TypedCString(is.substring(is.lastIndexOf(':') + 1), text));
+            }
+            TypedSpec said = new TypedCast(get(ctx, column(row, "data", new Type.ClassType(PlatformTypes.VARIANT)),
+                    "@type"), Type.Primitive.STRING, maybe, TypedCast.PURE_CAST);
+            TypedSpec is = new TypedNativeCall(ctx.findFunction("meta::pure::functions::collection::in").stream()
+                    .filter(f -> f.parameters().size() == 2 && f.parameters().get(0).multiplicity()
+                            .equals(Multiplicity.Bounded.ZERO_ONE)).findFirst().orElseThrow(),
+                    List.of(said, new com.legend.compiler.spec.typed.TypedCollection(names,
+                            new ExprType(Type.Primitive.STRING, Multiplicity.Bounded.ZERO_MANY))),
+                    ExprType.one(Type.Primitive.BOOLEAN));
+            bindings.put(isA(sub), new com.legend.compiler.spec.typed.TypedIf(is, said, Optional.empty(), maybe));
+        }
+    }
+
+    /** The property that says whether an object is of the class {@code sub}. */
+    static String isA(String sub) {
+        return "u_is_" + sub.replace("::", "__");
     }
 
     /** Each property of {@code of} that holds plain values, a typed read of {@code row}'s record. */
@@ -310,7 +389,7 @@ final class JsonSourceFrame {
             if (Type.asClassType(p.type()) instanceof Type.ClassType ct && !PlatformTypes.isVariant(ct)) {
                 continue;
             }
-            TypedSpec v = get(ctx, column(row, "data", variant), p.name());
+            TypedSpec v = get(ctx, column(row, "data", variant), key(p.name()));
             if (p.multiplicity().isMany()) {
                 Type any = new Type.ClassType(PlatformTypes.ANY);
                 bindings.put(p.name(), new TypedNativeCall(fn(ctx, com.legend.builtin.Pure.Lite.VALUES_IN, 3),

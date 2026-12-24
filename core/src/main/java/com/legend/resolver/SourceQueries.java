@@ -438,8 +438,11 @@ final class SourceQueries {
                     yield date != null ? where(m.when(), new Plain(date)) : read(m, pa.property());
                 }
                 Val to = linkedFrom(((Plain) s).n(), pa.property(), List.of(), false);
-                yield to != null ? to : new Plain(new TypedPropertyAccess(((Plain) s).n(), pa.property(),
-                        through(((Plain) s).n(), pa.info())));
+                TypedSpec of = ((Plain) s).n();
+                String property = env.containsKey(JSON) && Type.asClassType(of.info().type()) instanceof Type.ClassType c
+                        && !pa.property().startsWith("u_") ? JsonSourceFrame.asked(sources.ctx(), c.fqn(), pa.property())
+                        : pa.property();
+                yield to != null ? to : new Plain(new TypedPropertyAccess(of, property, through(of, pa.info())));
             }
             case TypedMilestonedAccess ma -> {
                 Val s = eval(ma.source(), env);
@@ -457,6 +460,18 @@ final class SourceQueries {
                 yield to != null ? to : new Plain(new TypedMilestonedAccess(((Plain) s).n(), ma.property(), dates,
                         ma.sweep(), ma.info()));
             }
+            case TypedNativeCall c when env.containsKey(JSON) && c.args().size() == 2
+                    && com.legend.builtin.NativeFn.SubtypeForm.of(c.callee().id()).orElse(null)
+                            == com.legend.builtin.NativeFn.SubtypeForm.INSTANCE_OF
+                    && Substitution.typeTargetFqn(c.args().get(1)) instanceof String fqn ->
+                    new Plain(isA(plain(c.args().get(0), env), fqn));
+            case com.legend.compiler.spec.typed.TypedCast c when env.containsKey(JSON)
+                    && Type.asClassType(c.target()) instanceof Type.ClassType as
+                    && Type.asClassType(c.source().info().type()) instanceof Type.ClassType ->
+                    new Plain(cast(plain(c.source(), env), as));
+            case com.legend.compiler.spec.typed.TypedMatchRuntime m when env.containsKey(JSON) && m.extra().isEmpty()
+                    && m.dynamicArms().isEmpty()
+                    && Type.asClassType(m.input().info().type()) instanceof Type.ClassType -> match(m, env);
             case TypedNewInstanceCast c when c.source() instanceof TypedNewInstance made ->
                     new Plain(c.withChildren(List.of(made.mapChildren(k -> plain(k, env)))));
             case TypedNewInstanceCast c -> throw new Cannot("a cast outside a transform");
@@ -583,6 +598,18 @@ final class SourceQueries {
         TypedSpec base = base(s);
         TypedLambda l = m.mapper();
         TypedSpec body = base(b);
+        if (b instanceof Plain && Type.asClassType(body.info().type()) instanceof Type.ClassType) {
+            // the objects themselves, or those of them a test keeps
+            if (body instanceof TypedVariable v && v.name().equals(name)) {
+                return new Plain(base.withInfo(new ExprType(v.info().type(), base.info().multiplicity())));
+            }
+            if (body instanceof TypedFilter f && f.source() instanceof TypedVariable v && v.name().equals(name)) {
+                TypedSpec keep = renamed(f.predicate().body().get(0), f.predicate().parameters().get(0),
+                        new TypedVariable(name, ExprType.one(base.info().type())));
+                return new Plain(filter(base, typed(name, base, List.of(keep)), new ExprType(f.info().type(),
+                        base.info().multiplicity()), f.stamp()));
+            }
+        }
         TypedMap out = new TypedMap(base, typed(name, base, List.of(body), l),
                 new ExprType(b instanceof Mapped ? body.info().type() : m.info().type(), m.info().multiplicity()));
         if (b instanceof Mapped bm) {
@@ -597,13 +624,164 @@ final class SourceQueries {
 
     private Val choice(TypedIf i, Map<String, Val> env) {
         TypedSpec c = plain(i.condition(), env);
-        Val t = eval(LiteralFolds.unthunk(i.thenBranch()), env);
+        List<TypedSpec> known = new ArrayList<>();
+        conjuncts(c, known);
+        known.forEach(held0::push);
+        Val t;
+        try {
+            t = eval(LiteralFolds.unthunk(i.thenBranch()), env);
+        } finally {
+            known.forEach(k -> held0.pop());
+        }
         Val e = i.elseBranch().map(b -> eval(LiteralFolds.unthunk(b), env)).orElse(null);
+        if (t instanceof Plain p && Type.asClassType(p.n().info().type()) instanceof Type.ClassType && !empty(p.n())
+                && (e == null || e instanceof Plain q && empty(q.n()))) {
+            return new Plain(kept(p.n(), c));   // the objects, where the condition holds
+        }
         if (!(t instanceof Plain) || e != null && !(e instanceof Plain)) {
             throw new Cannot("an object chosen by an if");
         }
         return new Plain(new TypedIf(c, rethunk(i.thenBranch(), ((Plain) t).n()),
                 i.elseBranch().map(b -> rethunk(b, ((Plain) java.util.Objects.requireNonNull(e)).n())), i.info()));
+    }
+
+    // ---- the class of an object a JSON record holds ----------------------
+
+    /** In the environment of a set whose source is a JSON record's object. */
+    private static final String JSON = "\u0000json";
+    /** What is known to hold where a value is written. */
+    private final java.util.Deque<TypedSpec> held0 = new java.util.ArrayDeque<>();
+
+    private Map<String, Val> envOf(ClassSources.PureSet set, String name, Val value) {
+        Map<String, Val> env = new HashMap<>(Map.of(name, value));
+        boolean json;
+        try {
+            StoreResolver.Context in = sources.contextOf(set, context);
+            json = in == null || !sources.binds(dispatch.apply(in, set.from().fqn()), set.from().fqn());
+        } catch (MappingResolutionException unmapped) {
+            json = true;   // no mapping gives its objects: a record's holds them
+        }
+        if (json) {
+            env.put(JSON, value);
+        }
+        return env;
+    }
+
+    /** Whether {@code object} is of class {@code fqn}: what its {@code @type} says. */
+    private TypedSpec isA(TypedSpec object, String fqn) {
+        String is = ((Type.ClassType) java.util.Objects.requireNonNull(Type.asClassType(object.info().type()))).fqn();
+        ExprType bool = ExprType.one(Type.Primitive.BOOLEAN);
+        if (fqn.equals(com.legend.compiler.element.type.PlatformTypes.ANY) || is.equals(fqn)
+                || sources.ctx().isSubtype(is, fqn)) {
+            return new com.legend.compiler.spec.typed.TypedCBoolean(true, bool);
+        }
+        if (!sources.ctx().isSubtype(fqn, is)) {
+            return new com.legend.compiler.spec.typed.TypedCBoolean(false, bool);
+        }
+        return new TypedNativeCall(new Callees(sources.ctx()).isNotEmpty(), List.of(new TypedPropertyAccess(
+                Pipelines.unwrapToOne(object), JsonSourceFrame.isA(fqn), new ExprType(Type.Primitive.STRING, Multiplicity.Bounded.ZERO_ONE))), bool);
+    }
+
+    /** {@code objects} as objects of {@code as}: one that is not raises, but where a test before says each is. */
+    private TypedSpec cast(TypedSpec objects, Type.ClassType as) {
+        ExprType now = new ExprType(as, objects.info().multiplicity());
+        TypedSpec is = isA(objects, as.fqn());
+        if (is instanceof com.legend.compiler.spec.typed.TypedCBoolean b) {
+            return b.value() ? objects : objects.withInfo(now);
+        }
+        if (held0.contains(is) || Pipelines.unwrapToOne(objects) instanceof TypedFilter f && kept(f, as.fqn())) {
+            return objects.withInfo(now);
+        }
+        TypedVariable w = new TypedVariable("_w" + fresh.getAsInt(), ExprType.one(objects.info().type()));
+        ExprType bool = ExprType.one(Type.Primitive.BOOLEAN);
+        TypedSpec or = ChainDispatch.typeRaise(com.legend.sql.RaiseKind.CAST_IMPOSSIBLE,
+                com.legend.error.ErrorKind.COMPUTED, as.fqn().substring(as.fqn().lastIndexOf(':') + 1), bool);
+        return new TypedFilter(objects, over(w, new TypedIf(isA(w, as.fqn()),
+                new com.legend.compiler.spec.typed.TypedCBoolean(true, bool), java.util.Optional.of(or), bool)), now,
+                TypedFilter.Stamp.NONE);
+    }
+
+    /** Whether {@code f} keeps objects of class {@code fqn} only. */
+    private boolean kept(TypedFilter f, String fqn) {
+        List<TypedSpec> each = new ArrayList<>();
+        conjuncts(f.predicate().body().get(0), each);
+        TypedVariable v = new TypedVariable(f.predicate().parameters().get(0), ExprType.one(f.source().info().type()));
+        return each.contains(isA(v, fqn)) || f.source() instanceof TypedFilter g && kept(g, fqn);
+    }
+
+    /** {@code objects} where {@code when} holds, which may read them. */
+    private TypedSpec kept(TypedSpec objects, TypedSpec when) {
+        TypedVariable w = new TypedVariable("_w" + fresh.getAsInt(), ExprType.one(objects.info().type()));
+        List<TypedSpec> each = new ArrayList<>();
+        conjuncts(replaced(when, objects, w), each);
+        TypedSpec holds = null;
+        for (TypedSpec c : each) {
+            boolean there = c instanceof TypedNativeCall n && Pure.AT_COLLECTION_IS_NOT_EMPTY.contains(n.callee().id())
+                    && n.args().size() == 1 && Pipelines.unwrapToOne(n.args().get(0)).equals(w);
+            holds = there ? holds : and(holds, c);   // an object that is there is there
+        }
+        if (holds == null) {
+            return objects;
+        }
+        return new TypedFilter(objects, over(w, holds), new ExprType(objects.info().type(),
+                toOne(objects) ? Multiplicity.Bounded.ZERO_ONE : Multiplicity.Bounded.ZERO_MANY),
+                TypedFilter.Stamp.NONE);
+    }
+
+    private static TypedSpec replaced(TypedSpec in, TypedSpec what, TypedSpec by) {
+        TypedSpec n = Pipelines.unwrapToOne(in);
+        TypedSpec object = Pipelines.unwrapToOne(what);
+        boolean same = n.equals(object) || n.getClass() == object.getClass() && n.withInfo(object.info()).equals(object);
+        return same ? by : in.mapChildren(k -> replaced(k, what, by));
+    }
+
+    private Val match(com.legend.compiler.spec.typed.TypedMatchRuntime m, Map<String, Val> env) {
+        TypedSpec input = plain(m.input(), env);
+        ExprType bool = ExprType.one(Type.Primitive.BOOLEAN);
+        boolean objects = Type.asClassType(m.info().type()) instanceof Type.ClassType;
+        List<TypedSpec> whens = new ArrayList<>();
+        List<TypedSpec> values = new ArrayList<>();
+        for (var arm : m.arms()) {
+            TypedSpec is = isA(input, arm.typeFqn());
+            boolean any = arm.typeFqn().equals(com.legend.compiler.element.type.PlatformTypes.ANY);
+            Map<String, Val> in = new HashMap<>(env);
+            in.put(arm.param(), new Plain(any ? input : input.withInfo(new ExprType(new Type.ClassType(arm.typeFqn()),
+                    input.info().multiplicity()))));
+            held0.push(is);
+            try {
+                values.add(plain(arm.body(), in));
+            } finally {
+                held0.pop();
+            }
+            whens.add(is);
+            if (is instanceof com.legend.compiler.spec.typed.TypedCBoolean b && b.value()) {
+                break;
+            }
+        }
+        if (objects) {
+            List<Val> kept = new ArrayList<>();
+            TypedSpec before = null;
+            for (int i = 0; i < values.size(); i++) {
+                if (!empty(values.get(i))) {
+                    TypedSpec when = before == null ? whens.get(i)
+                            : java.util.Objects.requireNonNull(and(not(before), whens.get(i)));
+                    kept.add(new Plain(kept(values.get(i), when)));
+                }
+                var or = sources.ctx().findFunction("meta::pure::functions::boolean::or").stream()
+                        .filter(f -> f.parameters().size() == 2).findFirst().orElseThrow();
+                before = before == null ? whens.get(i)
+                        : new TypedNativeCall(or, List.of(before, whens.get(i)), bool);
+            }
+            return together(kept);
+        }
+        int last = values.size() - 1;
+        boolean total = whens.get(last) instanceof com.legend.compiler.spec.typed.TypedCBoolean b && b.value();
+        TypedSpec out = total ? values.get(last) : ChainDispatch.typeRaise(com.legend.sql.RaiseKind.MATCH_FAILURE, "row",
+                m.arms().stream().map(a -> a.typeFqn()).collect(java.util.stream.Collectors.joining(", ")), m.info());
+        for (int i = total ? last - 1 : last; i >= 0; i--) {
+            out = new TypedIf(whens.get(i), values.get(i), java.util.Optional.of(out), m.info());
+        }
+        return new Plain(out);
     }
 
     private static TypedSpec rethunk(TypedSpec was, TypedSpec now) {
@@ -619,8 +797,23 @@ final class SourceQueries {
     /** {@code nodes}, a tree of {@code set}'s class, written over the class the set maps from. {@code under} is how
      *  its objects are checked: a {@link CheckedObject} for the class's own constraints, the rules an earlier layer
      *  wrote, or null. */
-    private Tree tree(List<TypedGraphTree> nodes, ClassSources.PureSet set, @com.legend.base.Nullable Object under,
+    private Tree tree(List<TypedGraphTree> asked, ClassSources.PureSet set, @com.legend.base.Nullable Object under,
             List<TypedSpec> at) {
+        List<TypedGraphTree> nodes = new ArrayList<>();
+        for (TypedGraphTree t : asked) {
+            // one property asked twice, each time as another subtype's, is one node
+            int had = t.value() != null || t.children().stream().noneMatch(k -> k.subTypeFqn() != null) ? -1
+                    : nodes.stream().map(TypedGraphTree::property).toList().indexOf(t.property());
+            if (had < 0) {
+                nodes.add(t);
+                continue;
+            }
+            TypedGraphTree one = nodes.get(had);
+            List<TypedGraphTree> both = new ArrayList<>(one.children());
+            both.addAll(t.children());
+            nodes.set(had, new TypedGraphTree(one.property(), both, one.alias(), one.args(), one.sweep(),
+                    one.subTypeFqn(), null, one.valueClass(), one.rules(), one.defectsOnly()));
+        }
         List<TypedGraphTree> out = new ArrayList<>();
         if (under instanceof List<?> given) {
             for (TypedGraphTree t : nodes) {
@@ -747,7 +940,11 @@ final class SourceQueries {
     private List<TypedGraphTree> node(TypedGraphTree t, ClassSources.PureSet set, @com.legend.base.Nullable CheckedObject under,
             List<TypedSpec> at) {
         if (t.subTypeFqn() != null) {
-            throw new Cannot("a subtype's tree");
+            // the objects of one set are all of its class: the tree is theirs, or none of it is
+            if (!sources.ctx().isSubtype(set.classFqn(), t.subTypeFqn())) {
+                return List.of();
+            }
+            return tree(t.children(), set, under, at).nodes();
         }
         TypedVariable v = new TypedVariable("_g" + fresh.getAsInt(), ExprType.one(set.from()));
         List<TypedSpec> passed = t.args().isEmpty() && !t.sweep() ? passed(set, at, t.property()) : List.of();
@@ -772,8 +969,10 @@ final class SourceQueries {
         if (value instanceof Mapped m) {
             List<TypedGraphTree> asked = t.children().isEmpty() ? sources.scalarTree(m.set()) : t.children();
             Tree kids = tree(asked, m.set(), t.rules() != null ? t.rules() : under, m.at());
+            boolean list = sources.ctx().findProperty(set.classFqn(), t.property()).filter(p ->
+                    p.multiplicity().isMany()).isPresent();
             return List.of(written(key, v, value, t.valueClass() != null ? t.valueClass() : m.set().classFqn(),
-                    kids.nodes(), kids.rules(), t.defectsOnly()));
+                    kids.nodes(), kids.rules(), t.defectsOnly(), list));
         }
         TypedSpec n = ((Plain) value).n();
         String cls = Type.asClassType(n.info().type()) instanceof Type.ClassType c ? c.fqn() : null;
@@ -788,7 +987,21 @@ final class SourceQueries {
      *  properties and all below it is read off the rows that property reaches; else a node that holds the value. */
     private TypedGraphTree written(String key, TypedVariable v, Val value, @com.legend.base.Nullable String as,
             List<TypedGraphTree> kids, @com.legend.base.Nullable List<TypedGraphTree.Rule> rules, boolean defects) {
+        return written(key, v, value, as, kids, rules, defects, false);
+    }
+
+    private TypedGraphTree written(String key, TypedVariable v, Val value, @com.legend.base.Nullable String as,
+            List<TypedGraphTree> kids, @com.legend.base.Nullable List<TypedGraphTree.Rule> rules, boolean defects,
+            boolean list) {
         TypedSpec n = value instanceof Mapped m ? m.child() : ((Plain) value).n();
+        if (list && toOne(n)) {
+            // one object under a property of many is a list of one
+            String cls = as != null ? as : ((Type.ClassType) java.util.Objects.requireNonNull(
+                    Type.asClassType(n.info().type()))).fqn();
+            boolean own = Pipelines.unwrapToOne(n) instanceof TypedVariable;
+            TypedSpec many = own ? n : n.withInfo(new ExprType(n.info().type(), Multiplicity.Bounded.ZERO_MANY));
+            return new TypedGraphTree(key, kids, key, List.of(), own, null, over(v, many), cls, rules, defects);
+        }
         TypedSpec read = Pipelines.unwrapToOne(n);
         boolean plain = (rules == null || rules.isEmpty()) && kids.stream().allMatch(SourceQueries::readOffItsRows);
         if (plain && read instanceof TypedPropertyAccess pa && pa.source() == v) {
@@ -1058,7 +1271,7 @@ final class SourceQueries {
         } else if (!datedClass) {
             extent = everyVersion(extent);
         }
-        TypedSpec base = ((Plain) evalIn(extent, Map.of(SOURCE, new Plain(g)))).n();
+        TypedSpec base = ((Plain) evalIn(extent, envOf(set, SOURCE, new Plain(g)))).n();
         return new Mapped(base, set, datedClass && !g.versionSweep() && !g.forEachDate() ? g.milestoning()
                 : List.of());
     }
@@ -1386,7 +1599,7 @@ final class SourceQueries {
             all = and(all, plain(c, env));
         }
         if (set.extent() instanceof TypedFilter f) {
-            all = and(all, holds(b, f));
+            all = and(all, holds(b, f, set));
         }
         return new TypedLambda(List.of(a.name(), b.name()), List.of(java.util.Objects.requireNonNull(all)),
                 ExprType.one(new Type.FunctionType(List.of(new Type.Param(a.info().type(), Multiplicity.Bounded.ONE),
@@ -1440,7 +1653,7 @@ final class SourceQueries {
                 ? ma.dates() : List.of();
         if (to.extent() instanceof TypedFilter f) {
             TypedSpec shown = filtered(values, f, to);
-            return toOne(values) ? new Mapped(values, to, holds(values, f), shown, at) : new Mapped(shown, to, at);
+            return toOne(values) ? new Mapped(values, to, holds(values, f, to), shown, at) : new Mapped(shown, to, at);
         }
         return new Mapped(values, to, at);
     }
@@ -1599,11 +1812,11 @@ final class SourceQueries {
     }
 
     /** What the target set's own ~filter says of the one value it is given. */
-    private TypedSpec holds(TypedSpec value, TypedFilter f) {
-        Map<String, Val> in = new HashMap<>(Map.of("\u0000transform", new Plain(value)));
+    private TypedSpec holds(TypedSpec value, TypedFilter f, ClassSources.PureSet to) {
+        Map<String, Val> in = envOf(to, "\u0000transform", new Plain(value));
         in.put(f.predicate().parameters().get(0), new Plain(value));
         TypedSpec here = plain(f.predicate().body().get(0), in);
-        return f.source() instanceof TypedFilter g ? java.util.Objects.requireNonNull(and(holds(value, g), here))
+        return f.source() instanceof TypedFilter g ? java.util.Objects.requireNonNull(and(holds(value, g, to), here))
                 : here;
     }
 
@@ -1613,7 +1826,7 @@ final class SourceQueries {
         if (!(f.source() instanceof TypedFilter || f.source() instanceof TypedGetAll)) {
             throw new Cannot("a target set over " + f.source().getClass().getSimpleName());
         }
-        TypedLambda keep = inner(f.predicate(), new HashMap<>(Map.of("\u0000transform", new Plain(values))));
+        TypedLambda keep = inner(f.predicate(), envOf(to, "\u0000transform", new Plain(values)));
         Multiplicity m = of.info().multiplicity() instanceof Multiplicity.Bounded b && b.isToOne()
                 ? Multiplicity.Bounded.ZERO_ONE : Multiplicity.Bounded.ZERO_MANY;
         return filter(of, keep, new ExprType(of.info().type(), m), f.stamp());
@@ -1626,7 +1839,7 @@ final class SourceQueries {
 
         Transforms(ClassSources.PureSet set, TypedSpec source) {
             this.set = set;
-            this.env = new HashMap<>(Map.of(set.srcVar(), new Plain(source)));
+            this.env = envOf(set, set.srcVar(), new Plain(source));
         }
 
         Transforms(Map<String, Val> env) {
