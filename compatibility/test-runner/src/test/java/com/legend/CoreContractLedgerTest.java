@@ -249,7 +249,11 @@ class CoreContractLedgerTest {
     // they are written (5), and the CSV data and table made of them (2)
     // 1,460 -> 1,461 (2026-12-24, the parity program's climb, climb/refusals.md beside that record): a test's result carries
     // the feature the product refused it for (NotImplementedException#featureOf)
-    static final int CONTRACT_MEMBERS = 1461;
+    // 1,461 -> 1,472 (2026-12-24, the parity program's climb, climb/legacy-mapping-tests.md beside that record): the
+    // service test runner runs a mapping's legacy tests too, and reads their records (MappingTests#legacy; a test's
+    // name, query, input and expected output; an input's kind, format, target and data; 9), and the expected output
+    // is judged where an EqualToJson's is, as the assertion and the JSON document it is (their constructors, 2)
+    static final int CONTRACT_MEMBERS = 1472;
 
     /** Count 5's public face: the core's test-only units the test runner and compatibility call directly. Measured
      *  2026-11-30, as above: 240 (of 442 test-only units in all: the count 5 research's 769, less the collector's and
