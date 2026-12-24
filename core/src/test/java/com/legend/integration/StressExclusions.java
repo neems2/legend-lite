@@ -27,11 +27,6 @@ final class StressExclusions {
             "55-canonical-store.pure",
             "maps canonical::MonetaryTrade's amount to stress::Money~USD, so it falls "
                     + "with 29-money.pure: the Money measure's mapping and runtime alone.",
-            // 2026-12-16, the normalizer on demand: a gap of lite's is no model error, so the model builds; the class
-            // is refused when a query needs it, and the file's queries need it
-            "71-mapping-surface2.pure",
-            "M2M explosion 'part*' (one target instance per source collection element) "
-                    + "is a gap of lite's: the class is refused when a query needs it.",
             "75-surface-gaps.pure",
             "M2M local mapping property '+localTag' colliding with a declared property "
                     + "of the target class is a gap of lite's: the class is refused when a query needs it.",

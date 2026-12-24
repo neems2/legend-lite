@@ -5426,23 +5426,13 @@ class MappingNormalizerTest {
     }
 
     @Test
-    @DisplayName("m2mExplosion_poisonsAccurately_evenWhenMultiplicityWouldPass")
-    void m2mExplosion_poisonsAccurately_evenWhenMultiplicityWouldPass() {
-        // 'name*' over a [1]-shaped expression: before audit 21a the marker
-        // was dropped and this compiled SILENTLY (the corpus site was loud
-        // only via a [*]-into-[1] multiplicity accident). Now: designed
-        // poison naming the real feature gap.
-        ParsedModel parsed = com.legend.testing.Own.model(
-                "Class model::T { name: String[1]; } "
-                        + "Class model::S { x: String[1]; } "
-                        + "\n###Mapping\nMapping my::M ( "
-                        + "  *model::T: Pure { ~src model::S "
-                        + "    name*: $src.x "
-                        + "  } "
-                        + ")");
-        String reason = poisonReasons(parsed);
-        assertTrue(reason.contains("explosion"),
-                () -> "Expected the designed explosion wall; got: " + reason);
+    @DisplayName("an exploded property that holds several values is refused by name, one that holds one is not")
+    void m2mExplosionIntoSeveralValuesIsRefused() {
+        String model = "Class model::T { name: String[%s]; } Class model::S { x: String[*]; } "
+                + "\n###Mapping\nMapping my::M ( *model::T: Pure { ~src model::S name*: $src.x } )";
+        String reason = poisonReasons(com.legend.testing.Own.model(model.formatted("*")));
+        assertTrue(reason.contains("M2M explosion 'name*'"), reason);
+        assertEquals("", poisonReasons(com.legend.testing.Own.model(model.formatted("0..1"))));
     }
 
     @Test

@@ -1430,6 +1430,12 @@ public final class ClassSources {
     /** {@code rows} once for each value of {@code list}, which reads them, the value in {@code column}. */
     private TypedSpec eachOf(TypedSpec rows, ClassSource inner, TypedSpec list, Type.Column column) {
         Type.RelationType values = new Type.RelationType(List.of(column));
+        if (!list.info().multiplicity().isMany()) {   // one value, or none, is a list too
+            ExprType many = new ExprType(list.info().type(), Multiplicity.Bounded.ZERO_MANY);
+            list = new TypedNativeCall(ctx.findFunction(com.legend.builtin.Pure.CONCATENATE__T_MANY__T_MANY
+                    .qualifiedName()).stream().filter(f -> f.parameters().size() == 2).findFirst().orElseThrow(),
+                    List.of(list, new TypedCollection(List.of(), many)), many);
+        }
         TypedSpec flat = new com.legend.compiler.spec.typed.TypedCollectionRelation(list, column.name(),
                 ExprType.one(Type.relation(values)));
         TypedLambda perRow = new TypedLambda(List.of(inner.rowVar()), List.of(flat), ExprType.one(new Type.FunctionType(

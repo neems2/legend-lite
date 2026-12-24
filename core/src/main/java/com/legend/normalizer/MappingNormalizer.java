@@ -1432,10 +1432,10 @@ public final class MappingNormalizer {
                         model.knowledge().propertyType(tgt, pb.propertyName()) != null));
                 continue;
             }
-            if (pb.explode() && m2mTargetClass(pb, tgt, model) != null) {
+            if (pb.explode() && (m2mTargetClass(pb, tgt, model) != null || holdsSeveral(tgt, pb.propertyName(), model))) {
                 throw new NotImplementedException(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "M2M explosion '"
-                        + pb.propertyName() + "*' of a list of objects is not supported yet; mapping="
-                        + md.qualifiedName());
+                        + pb.propertyName() + "*' of a list of objects, or into a property that holds several values,"
+                        + " is not supported yet; mapping=" + md.qualifiedName());
             }
             if (pb.enumMappingId() != null) {
                 // parsed and RECORDED (the mft/testExplosion corpus
@@ -1459,6 +1459,12 @@ public final class MappingNormalizer {
         return Calls.platform("map", List.of(source, new LambdaFunction(List.of(srcBind),
                 List.of(exploded.isEmpty() ? buildNewInstance(pcm.className(), fields)
                         : eachExploded(pcm.className(), fields, exploded, ResolvedMapping.idOf(pcm))))));
+    }
+
+    private static boolean holdsSeveral(@com.legend.base.Nullable ClassDefinition owner, String property,
+            ModelBuilder model) {
+        return owner != null && M2mTypings.multiplicity(owner, property, model) instanceof Multiplicity.Concrete m
+                && (m.upperBound() == null || m.upperBound() > 1);
     }
 
     /** One instance for each value of the {@code exploded} properties' lists ({@code prop*: $src.values}): the list of

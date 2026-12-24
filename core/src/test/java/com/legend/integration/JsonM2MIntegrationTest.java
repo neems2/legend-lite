@@ -343,6 +343,41 @@ class JsonM2MIntegrationTest {
         assertRaises("null cannot be cast to String", bounded("*", "String", "[{\"v\":[null]}]", sizes));
     }
 
+    private String exploded(String lines, String document, String query) {
+        String model = """
+                ###Pure
+                Class m::S { n: String[1]; ps: String[*]; qs: Integer[*]; }
+                Class m::P { n: String[1]; p: String[0..1]; q: Integer[0..1]; size: Integer[0..1]; }
+                ###Mapping
+                Mapping m::M ( *m::P: Pure { ~src m::S n: $src.n, q: $src.qs->first() } )
+                ###Relational
+                Database m::DB ( )
+                ###Connection
+                RelationalDatabaseConnection m::C { store: m::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+                JsonModelConnection m::J { class: m::S; url: 'data:application/json,[]'; }
+                ###Runtime
+                Runtime m::RT { mappings: [ m::M ]; connections: [ m::DB: [ env: m::C ], ModelStore: [ json: m::J ] ]; }
+                """.replace("q: $src.qs->first()", lines).replace("[]'", document + "'");
+        return answer(model, "m::P.all()" + query + "->sort([~n->ascending(), ~p->ascending()])", "m::RT");
+    }
+
+    /** legend-engine's answers, run 2026-12-24, in a graph fetch; the projection of the same instances. */
+    @Test
+    @DisplayName("an exploded property (prop*:) makes one instance for each value of its list")
+    void testExplodedProperties() {
+        String two = "[{\"n\":\"a\",\"ps\":[\"x\",\"y\"],\"qs\":[1,2]},{\"n\":\"b\"},{\"n\":\"c\",\"ps\":\"z\",\"qs\":9}]";
+        String rows = "->project(~[n: p|$p.n, p: p|$p.p, q: p|$p.q])";
+        assertEquals("[[a, x, 1], [a, y, 1], [c, z, 9]]", exploded("p*: $src.ps, q: $src.qs->first()", two, rows));
+        assertEquals("[[a, x, 1], [a, y, 2], [c, z, 9]]", exploded("p*: $src.ps, q*: $src.qs", two, rows));
+        assertEquals("[[a, y, 2]]", exploded("p*: $src.ps, q*: $src.qs", two, "->filter(p|$p.q == 2)" + rows));
+        assertEquals("[[a, a, 2], [a, k, 2], [b, b, 0], [b, k, 0], [c, c, 1], [c, k, 1]]",
+                exploded("p*: [$src.n, 'k'], size: $src.ps->size()", two,
+                        "->project(~[n: p|$p.n, p: p|$p.p, s: p|$p.size])"));
+        assertEquals("[[a, x], [c, z]]", exploded("p*: $src.ps->first()", two, "->project(~[n: p|$p.n, p: p|$p.p])"));
+        assertRaises("Explode properties do not have the same size. p has size 2 and property q has size 1 in set m_P",
+                exploded("p*: $src.ps, q*: $src.qs", "[{\"n\":\"a\",\"ps\":[\"x\",\"y\"],\"qs\":[1]}]", rows));
+    }
+
     private static void assertRaises(String words, String answer) {
         assertTrue(answer.contains(words), answer);
     }

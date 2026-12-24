@@ -137,11 +137,12 @@ class LegendLiteGapTest {
     }
 
     @Test
-    @DisplayName("an M2M explosion (prop*:) compiles, and its class is refused when used")
+    @DisplayName("an M2M explosion (prop*:) of a list of objects compiles, and its class is refused when used")
     void m2mExplosion() {
         refusedWhenUsed("an M2M explosion", "M2M explosion", """
-                Class demo::Src { k: String[1]; parts: String[*]; }
-                Class demo::Tgt { k: String[1]; part: String[0..1]; }
+                Class demo::Part { n: String[1]; }
+                Class demo::Src { k: String[1]; parts: demo::Part[*]; }
+                Class demo::Tgt { k: String[1]; part: demo::Part[0..1]; }
                 ###Mapping
                 Mapping demo::M ( demo::Tgt: Pure { ~src demo::Src k: $src.k, part*: $src.parts } )
                 """, "demo::M", "demo::Tgt");
@@ -263,7 +264,7 @@ class LegendLiteGapTest {
                 "94-gap-services.pure's services run on 8115-m2m-gaps.pure's and 75-surface-gaps.pure's mappings: "
                         + "excluded with them");
         Set<String> documented = Set.of("29-money.pure", "55-canonical-store.pure",
-                "71-mapping-surface2.pure", "75-surface-gaps.pure", "94-canonical-services.pure",
+                "75-surface-gaps.pure", "94-canonical-services.pure",
                 "8115-m2m-gaps.pure", "94-gap-services.pure", "74-path-surface.pure");
         assertEquals(documented, StressExclusions.EXCLUDED.keySet(),
                 "StressExclusions.EXCLUDED changed. Every excluded file must have a case in "
