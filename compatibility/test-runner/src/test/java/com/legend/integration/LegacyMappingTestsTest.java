@@ -54,12 +54,6 @@ class LegacyMappingTestsTest {
                         data: [ <Relational, CSV, local::DB, 'default\\nT\\nID,NAME\\n1,a\\n2,b\\n'> ];
                         assert: '[{"values":[1]},\\n {"values":[2]}]';
                     ),
-                    aBreakInAText
-                    (
-                        query: |local::P.all()->project([x|$x.name], ['name']);
-                        data: [ <Relational, CSV, local::DB, 'default\nT\nID,NAME\n1,a\n'> ];
-                        assert: '[{"values":["a\nb"]}]';
-                    ),
                     objects
                     (
                         query: |local::P.all()->graphFetch(#{ local::P { name } }#)->serialize(#{ local::P { name } }#);
@@ -141,6 +135,14 @@ class LegacyMappingTestsTest {
         }
     }
 
+    /** The line break {@code brokenLines} writes between two rows, written inside a text instead. */
+    @Test
+    void aLineBreakInsideAnExpectedTextIsRefused() {
+        String inAText = MODEL.replace("[{\"values\":[1]},\\n {\"values\":[2]}]", "[{\"values\":[\"a\\nb\"]}]");
+        assertEquals("local::M.legacy.brokenLines: refused by name: the legacy test's expected output holds a line break"
+                + " inside a text, which legend-engine's legacy reader refuses", verdicts(inAText).get(3));
+    }
+
     @Test
     void aRelationQueryIsPlannedWithNoFlag() {
         assertEquals(List.of("local::M.legacy.aRelation"), verdicts(A_RELATION));
@@ -152,8 +154,6 @@ class LegacyMappingTestsTest {
         assertEquals(List.of("local::M.legacy.rows",
                 "local::M.legacy.otherOrder: assert: $[0].values[0] expected 'b', got 'a'",
                 "local::M.legacy.absent", "local::M.legacy.brokenLines",
-                "local::M.legacy.aBreakInAText: refused by name: the legacy test's expected output holds a line break"
-                        + " inside a text, which legend-engine's legacy reader refuses",
                 "local::M.legacy.objects",
                 "local::M.legacy.oneObject",
                 "local::M.legacy.twoInputs: refused by name: Only tests with one input data set are currently"
