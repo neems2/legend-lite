@@ -182,20 +182,21 @@ properties), and Snowflake's loads, which send a file by its JDBC driver's own c
 
 Each driver's Arrow has its own habits: an integer as an int64 or a decimal of 38 digits, a timestamp in micro- or
 nanoseconds, of a zone or none, a text with offsets of 32 bits or 64. `SameOnEveryDatabase` holds what is left of them after
-the reader to one answer: 42 queries, 38 over the same six rows (the smallest and largest of each type, nulls, no rows, the
-years 1 and 9999, a surrogate pair) and 4 over none, each planned by lite for the database asked, its columns, slots, units,
+the reader to one answer: 45 queries, 40 over the same six rows (the smallest and largest of each type, nulls, no rows, the
+years 1 and 9999, a surrogate pair) and 5 over none, each planned by lite for the database asked, its columns, slots, units,
 kinds of cell and rows compared with the answer written beside it. The Arrow streams of the first 35 were compared with
-pyarrow too, once. The last 7, of the rarer kinds of column (a time, a partial date, an enumeration, a pair, a map, a variant, a
-list, an instance, values of mixed types), are **not yet asked of Snowflake or Databricks**.
+pyarrow too, once. The last 10, of the rarer kinds of column (a time, a partial date, an enumeration, a pair, a map, variants, a
+list, an instance, values of mixed types), are **not yet asked of Snowflake or Databricks**: what their tests hold of those
+is a prediction.
 
 | Asked | Same | Otherwise |
 |---|---|---|
-| DuckDB, ADBC | 40 of 42 | a Float of 301 digits as text; the words of an INTEGER overflow |
-| PostgreSQL, ADBC | 41 | the words of that overflow |
-| PostgreSQL, JDBC | 41 | the same, its timestamps in microseconds since this branch |
+| DuckDB, ADBC | 42 of 45 | a Float of 301 digits as text; the words of an INTEGER overflow; a date-time in a variant |
+| PostgreSQL, ADBC | 43 | the words of that overflow; the order of a variant's keys |
+| PostgreSQL, JDBC | 43 | the same, its timestamps in microseconds since this branch |
 | Snowflake, ADBC | 34 of the first 35 | an average's digits |
 | Databricks, ADBC | 33 of the first 35 | an average's digits; a sum of BIGINTs past 64 bits, an error. Its first run found its timestamps' unit wrong in 8 queries; fixed, and asked again the same day |
-| H2, JDBC | 37, but for the unit | that overflow; no map; an average of 12 digits; a Decimal times a Float in decimals; a length in UTF-16 units (S439). Timestamps in nanoseconds: H2 holds them, and its connector names no unit |
+| H2, JDBC | 38 | that overflow; a map, which lite's SQL writes with a function H2 has not (`map_from_entries`); an average of 12 digits; a Decimal times a Float in decimals; a length in UTF-16 units (S439); a timestamp written or adjusted in the query, in nanoseconds |
 
 No difference left is a driver's. Two are lite's SQL on a database, which its JDBC road sends too, and are not this design's to
 change:
@@ -207,16 +208,29 @@ change:
 
 **A column's header is the plan's.** Its Arrow field (the type, and Pure's type, slot, precision and multiplicity as metadata)
 comes from the plan's column; a run adds a timestamp's unit alone, and types a raw SQL grid's columns, which are as the database
-reports them. So headers were compared by planning too: 282 queries for each of the eleven databases lite runs on, every kind
-of column `ArrowWriter` has among them. 273 give one header wherever they are answered. The other 9 hold a Float literal where
+reports them. So headers were compared by planning too, 331 queries for eleven databases, every kind of column `ArrowWriter` has
+among them: 282 plan on at least one, and 273 of those give one header wherever they plan. The other 9 hold a Float literal where
 its type shows (`if(c, |1, |2.5)`, `coalesce(2.5)`, `pair(1, 2.5)`): a DECIMAL on Snowflake, BigQuery and ClickHouse, a DOUBLE
 elsewhere, as S20 records until their lanes measure it.
 
-Two gaps found on the way are the same on every road, and not this design's:
+**H2 is read by its JDBC driver, its timestamps in the unit their column holds.** H2 has no native ADBC driver. Its connector
+names microseconds for a `TIMESTAMP` of six digits or fewer, what H2 makes of a plain one, so a stored column holds the years 1
+and 9999; and nanoseconds for a finer one. H2 types a timestamp literal `TIMESTAMP(9)`, and what `dateadd` makes of one, so
+those stay nanoseconds, of 1678 to 2261. No digit is cut. This moves the unit of H2's Arrow answers; PROPOSED, by D20's rule.
 
-- **A list of numbers has no Arrow on any database:** refused, `RowDecode.element` typing the element as the list.
+**A variant is its JSON text**, a `utf8` column on every database, with `legend.type` saying Variant. Lite drops the space between
+tokens; the text is otherwise the database's, so equal documents may differ as text: PostgreSQL's `jsonb` orders the keys and
+writes `1e3` as `1000`; DuckDB reads a number out of a document as a double (`2.50` as `2.5`) and writes a date-time with a space
+for the `T`.
+
+Three gaps found on the way are lite's, not this design's:
+
+- **A list of numbers has no Arrow:** refused on DuckDB and H2, on `main` too, and on PostgreSQL by either driver,
+  `RowDecode.element` typing the element as the list.
+- **`newMap(...)->toVariant()` is an object on DuckDB** (`{"b":1,"a":2}`) **and a list of entries on PostgreSQL**
+  (`[{"key":"b","value":1},...]`), by lite's SQL there.
 - **A `#TDS` column annotated `Decimal` is typed `DECIMAL(38,0)`** (`TdsChecker.annotatedType`): PostgreSQL's cast to it rounds
-  `1.25` to `1`, silently; DuckDB and H2 answer `1.25` as JSON and refuse it as Arrow.
+  `1.25` to `1`, silently; DuckDB and H2 answer `1.25` as JSON and refuse it as Arrow, on `main` too.
 
 ## Snowflake on the product path: what is left
 
