@@ -147,17 +147,19 @@ class FixtureWriteCensusTest {
      *  Snowflake): each test's own schema on the account, made and dropped, and how the suite's session is sent its
      *  rows (an ALTER SESSION), none of them a row (HistoryLoadsSnowflakeTest, 3). 976 -> 977 (2026-12-23, those loads
      *  rebuilt with a lock for each ingest): the test that a load waits for its own ingest's alone holds that ingest's
-     *  lock in a session of its own, by an UPDATE that changes nothing and is rolled back.
-     *  977 -> 984 (2026-12-20, every database through its ADBC driver,
+     *  lock in a session of its own, by an UPDATE that changes nothing and is rolled back. 977 -> 975 (2026-12-23,
+     *  the parity climb): NullSemanticsTest's table and rows are its model's, loaded by the product's own row load
+     *  (testbackend.Fixture.seed), for the two tables its navigations read beside it.
+     *  975 -> 982 (2026-12-20, every database through its ADBC driver,
      *  docs/designs/2026-12-20-any-database-through-adbc.md): what a session through a driver leaves on its database, or
      *  does not, which is a connection's state and no model's data: the tables two pooled connections share and a
      *  rolled-back row (AdbcConnectorDuckDbTest, 5), a write that fails leaving nothing (DuckDbStreamedFailureTest, 1),
-     *  a temporary table rolled back with its request on PostgreSQL (PostgresAdbcTest, 1). 984 -> 986 (2026-12-20,
+     *  a temporary table rolled back with its request on PostgreSQL (PostgresAdbcTest, 1). 982 -> 984 (2026-12-20,
      *  the same design, Snowflake's driver): a connection given back with a transaction open, whose row is rolled back
-     *  and whose temporary table is not (SnowflakeAdbcTest, 2). 986 -> 989 (2026-12-21, the same design, PostgreSQL's
+     *  and whose temporary table is not (SnowflakeAdbcTest, 2). 984 -> 987 (2026-12-21, the same design, PostgreSQL's
      *  item 8): a dynamic pivot's two reads see one state while another connection commits between them, which no plan's
      *  data can do: the table both connections read, the rows committed, its drop (PostgresAdbcTest, 3). */
-    private static final int CEILING = 989;
+    private static final int CEILING = 987;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
     private static final Map<String, Integer> PINNED = Map.ofEntries(
@@ -257,7 +259,6 @@ class FixtureWriteCensusTest {
             // (the note corrected after #278's third audit, 2026-12-13)
             Map.entry("core/src/test/java/com/legend/lowering/KnownConditionsTest.java", 1),
             Map.entry("core/src/test/java/com/legend/lowering/LowerRelationDuckDbTest.java", 20),
-            Map.entry("core/src/test/java/com/legend/lowering/NullSemanticsTest.java", 2),
             Map.entry("core/src/test/java/com/legend/lowering/OptionalCollectionNullDropTest.java", 2),
             Map.entry("core/src/test/java/com/legend/lowering/QuotedColumnNameTest.java", 2),
             Map.entry("core/src/test/java/com/legend/lowering/ScaleCostsDuckDbTest.java", 1),
