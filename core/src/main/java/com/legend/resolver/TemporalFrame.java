@@ -1593,6 +1593,51 @@ final class TemporalFrame {
         return new TypedFilter(pipe, pred, pipe.info(), TypedFilter.Stamp.NONE /* milestoning filter */);
     }
 
+    /** The date of the tables in the middle of the chain of joins {@code head} follows, whose class is dated by
+     *  {@code dim}: the head's own, else the date of the row it leaves from. */
+    private TemporalContext midContext(@com.legend.base.Nullable String head,
+            @com.legend.base.Nullable MilestoningStrategy dim, TemporalContext from) {
+        TemporalSpec spec = head == null ? null : specs.get(head);
+        if (spec == null || dim == null) {
+            return from;
+        }
+        // a spec that is not one date must not fall back to the row's: the explicit window would be ignored
+        if (spec.dates().size() != 1 || spec.sweep()) {
+            throw new com.legend.error.NotImplementedException("chained-PM mid table '" + head + "' carries a "
+                    + (spec.sweep() ? "version-sweep" : spec.dates().size() + "-date")
+                    + " chain spec — only single-date mid stamping is built");
+        }
+        return TemporalContext.single(dim, spec.dates().get(0));
+    }
+
+    /** What a table in the middle of the chain of joins {@code head} follows keeps of its versions:
+     *  {@link #midContext}'s, by the table's own milestoning. */
+    java.util.function.UnaryOperator<TypedSpec> midTables(@com.legend.base.Nullable String head,
+            String targetClassFqn, TemporalContext from) {
+        return table -> {
+            TemporalContext at = midContext(head, temporalStrategy(targetClassFqn), from);
+            for (MilestoningStrategy dim : List.of(MilestoningStrategy.PROCESSING, MilestoningStrategy.BUSINESS)) {
+                TypedSpec date = at.dateFor(dim);
+                if (date != null && singleVarChain(date) != null && tableHasBlock(table, dim)) {
+                    throw new com.legend.error.NotImplementedException(com.legend.error.CatalogFeature.JOIN_CHAIN,
+                            "a chain of joins through a milestoned table, at a date read from the row it leaves from,"
+                                    + " is not supported yet" + (head == null ? "" : ": '" + head + "'"));
+                }
+            }
+            return stampByOwnBlocks(table, at, "join target");
+        };
+    }
+
+    /** The date a row of {@code object} is read at: none where its class has none. */
+    TemporalContext dateOf(ClassSource object) {
+        return temporalStrategy(object.classFqn()) == null ? TemporalContext.NONE : root;
+    }
+
+    /** {@code pipeline}, its joined tables at the date of {@link #midContext}. */
+    TypedSpec atMidDate(TypedSpec pipeline, String head, String targetClassFqn) {
+        return filterMilestonedJoinTargets(pipeline, midContext(head, temporalStrategy(targetClassFqn), root));
+    }
+
     /**
      * ENGINE RULE: every milestoned TABLE alias in the generated query gets
      * the temporal filter for the query's temporal context — including
@@ -1643,30 +1688,8 @@ final class TemporalFrame {
                     // else the root context, exactly the physical-slot
                     // rule this replaces (audit 14 F1: target-class
                     // governance left spec-less mids unstamped).
-                    TemporalSpec midSpec = specs.get(midChain);
-                    MilestoningStrategy specDim = midPrefixToDim.get(j.prefix().orElseThrow());
-                    // audit 23 #75: a chain spec that EXISTS but is not
-                    // the single-date shape (range/pair or sweep) must
-                    // not silently fall back to the ROOT context — the
-                    // explicit spec's window would be ignored
-                    if (midSpec != null && specDim != null
-                            && (midSpec.dates().size() != 1
-                                    || midSpec.sweep())) {
-                        throw new com.legend.error.NotImplementedException(
-                                "chained-PM mid table '" + midChain
-                                + "' carries a "
-                                + (midSpec.sweep() ? "version-sweep"
-                                        : midSpec.dates().size() + "-date")
-                                + " chain spec — only single-date mid"
-                                + " stamping is built");
-                    }
-                    TemporalContext midCtx = midSpec != null
-                            && midSpec.dates().size() == 1 && !midSpec.sweep()
-                            && specDim != null
-                            ? TemporalContext.single(specDim,
-                                    midSpec.dates().get(0))
-                            : root;
-                    filtered = stampByOwnBlocks(right, midCtx, "join target");
+                    filtered = stampByOwnBlocks(right, midContext(midChain,
+                            midPrefixToDim.get(j.prefix().orElseThrow()), root), "join target");
                 } else if (navClass != null) {
                     // CLASS-typed navigate target: governed by the TARGET
                     // CLASS's temporality (a non-temporal class mapped to a
@@ -2480,10 +2503,9 @@ final class TemporalFrame {
                 deferOuterSlotWindows(js.target(), c, chainPrefix,
                         js.alias() + "_");
             }
-            return st == js.target() ? js
-                    : new com.legend.compiler.spec.typed.TypedJoinSlot(
-                            filterMilestonedJoinTargets(js.source(), c,
-                                    chainPrefix),
+            TypedSpec source = filterMilestonedJoinTargets(js.source(), c, chainPrefix);
+            return st == js.target() && source == js.source() ? js
+                    : new com.legend.compiler.spec.typed.TypedJoinSlot(source,
                             js.alias(), st, js.condition(), js.frameName(),
                             js.info());
         }

@@ -798,7 +798,8 @@ final class GraphEmission {
             }
             ClassSource t = stepTarget(cs, st, context);
             CorrelatedSubselects.CompositeChain way = corrSubs.reached(cs, st.predicate(),
-                    Pipelines.materialize(t.pipeline(), Set.of(), t.classFqn()).pipeline());
+                    Pipelines.materialize(t.pipeline(), Set.of(), t.classFqn()).pipeline(),
+                    temporal.midTables(null, t.classFqn(), temporal.dateOf(cs)));
             TypedLambda on = way.orientedCond();
             TypedSpec tPipe = StackBuilder.demandForCondition(way.pipeline(), on, 1);
             Type.RelationType tRow = Type.requireRelationSchema(tPipe.info().type());
@@ -931,7 +932,8 @@ final class GraphEmission {
             TypedPropertyAccess colRead,
             String parentRowVar, Type.RelationType parentRowType,
             java.util.function.UnaryOperator<TypedSpec> valueWrap) {
-        CorrelatedSubselects.CompositeChain way = corrSubs.reached(cs, join, target);
+        CorrelatedSubselects.CompositeChain way = corrSubs.reached(cs, join, target,
+                temporal.midTables(null, cs.classFqn(), temporal.dateOf(cs)));
         TypedLambda cond = way.orientedCond();
         TypedSpec targetPipeline = StackBuilder.demandForCondition(way.pipeline(), cond, 1);
         Type.RelationType targetRow = Type.requireRelationSchema(targetPipeline.info().type());
@@ -1273,7 +1275,8 @@ final class GraphEmission {
         // condition reads a SIBLING joinslot of the parent — pull the
         // bridge INTO the child pipeline, correlated outward by hop-1's
         // condition (same reorientation as the exists route, #70)
-        CorrelatedSubselects.CompositeChain way = corrSubs.reached(cs, navCond, childPipe);
+        CorrelatedSubselects.CompositeChain way = corrSubs.reached(cs, navCond, childPipe,
+                temporal.midTables(node.property(), childClass, temporal.dateOf(cs)));
         childPipe = way.pipeline();
         navCond = way.orientedCond();
         return correlatedGraphChild(child, childPipe,
@@ -2721,7 +2724,8 @@ final class GraphEmission {
             Pipelines.Materialized cMat = Pipelines.materialize(
                     target.pipeline(), Set.of(), rawTarget);
             CorrelatedSubselects.CompositeChain way = corrSubs.reached(cs, nav.pairedPredicate().orElse(nav.predicate()),
-                    tf.temporalTargetPipe(cs, target, headProp, cMat.pipeline()));
+                    tf.temporalTargetPipe(cs, target, headProp, cMat.pipeline()),
+                    tf.midTables(headProp, target.classFqn(), tf.dateOf(cs)));
             cond = way.orientedCond();
             targetPipeline = StackBuilder.demandForCondition(way.pipeline(), cond, 1);
             targetRow = Type.requireRelationSchema(targetPipeline.info().type());

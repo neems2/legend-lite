@@ -212,7 +212,8 @@ final class NavExistsMaterial {
                         .Multiplicity.Bounded bb
                         && Integer.valueOf(1).equals(bb.upper()))
                 .isPresent());
-        CorrelatedSubselects.CompositeChain way = corrNav == null ? corrSubs.reached(cs, navCond, tMat.pipeline())
+        CorrelatedSubselects.CompositeChain way = corrNav == null ? corrSubs.reached(cs, navCond, tMat.pipeline(),
+                        temporal.midTables(registerKey, t.classFqn(), temporal.root()))
                 : new CorrelatedSubselects.CompositeChain(tMat.pipeline(), navCond);
         StoreResolver.NestedScope navNs = scopeFn.scope(t, registerKey, way.pipeline());
         existsSubs.put(registerKey, new Substitution.ExistsSub(navNs.pipeline(),
