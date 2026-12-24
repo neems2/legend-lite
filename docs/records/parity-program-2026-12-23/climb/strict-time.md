@@ -17,7 +17,8 @@ its type. SQLite, which has no time type, refuses the property by name. A Byte i
 **By edition** (register `strict-time-over-text`). Legend-engine never reads the text: it answers, sorts, groups and
 prints `17:30`, `7:30:00` and `noon` as they are written. Its edition's code does too, by the row a String property
 read through a join already has (the type alone). Lite's and legend-pure's code reads the time: `17:30:00`, `07:30:00`,
-and an error for `noon`. Every edition compares the time, which legend-engine cannot (F63).
+and an error for `noon`. Beside a time every edition compares the time, which legend-engine cannot (F63); two such columns
+legend-engine's edition compares by their text, as legend-engine does.
 
 **What is left.** A BINARY column, which lite types as a Byte too, still fails where its cell is read. The cast was not measured on
 Postgres, MariaDB, Trino or the warehouses. Two shapes over text are still refused at compile: a join that ends in a

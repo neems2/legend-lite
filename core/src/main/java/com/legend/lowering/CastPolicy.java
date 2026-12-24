@@ -268,12 +268,20 @@ final class CastPolicy {
                 && !other.info().type().equals(tc.target())) {
             return sc.value();
         }
-        // a time held as its column's text (legend-engine's typeAsDeclared) is compared as the time it is
-        if (typed.info().type() == Type.Primitive.STRICT_TIME
-                && lowered.type() instanceof com.legend.sql.TypeFact.Typed held && held.type() == SqlType.Scalar.VARCHAR) {
-            return new SqlExpr.Cast(lowered, SqlType.Scalar.TIME, SqlExpr.Reason.CARRIER);
-        }
         return lowered;
+    }
+
+    /** {@code side} of a comparison with {@code other}: a declared time held as its column's text (legend-engine's
+     *  typeAsDeclared) is read as the time it is beside a time, or a list of times; beside another held as text it is
+     *  compared as the text, as legend-engine compares two such columns. */
+    static SqlExpr besideATime(TypedSpec typed, SqlExpr side, SqlExpr other) {
+        return typed.info().type() == Type.Primitive.STRICT_TIME && holds(side, SqlType.Scalar.VARCHAR)
+                && (holds(other, SqlType.Scalar.TIME) || holds(other, new SqlType.Array(SqlType.Scalar.TIME)))
+                ? new SqlExpr.Cast(side, SqlType.Scalar.TIME, SqlExpr.Reason.CARRIER) : side;
+    }
+
+    private static boolean holds(SqlExpr e, SqlType type) {
+        return e.type() instanceof com.legend.sql.TypeFact.Typed held && held.type().equals(type);
     }
 
 

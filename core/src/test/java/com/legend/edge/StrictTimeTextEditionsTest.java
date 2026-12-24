@@ -86,7 +86,17 @@ class StrictTimeTextEditionsTest {
     }
 
     @Test
-    @DisplayName("every edition compares the time, which legend-engine cannot")
+    @DisplayName("two such columns compare as times, and in legend-engine's edition as the texts they hold")
+    void comparedWithEachOther() {
+        String same = "->filter(d|$d.cutoff == $d.parentCutoff)->sortBy(d|$d.id)->project(~[i: d|$d.id])";
+        for (Lean.Door door : List.of(Lean.Door.LITE, EdgeDoors.PURE)) {
+            assertEquals("[[2], [3]]", rows(door, same, "17:30", "17:30:00", "17:30:00"));
+        }
+        assertEquals("[[3], [5]]", rows(EdgeDoors.ENGINE, same, "17:30", "17:30:00", "17:30:00", "noon", "noon"));
+    }
+
+    @Test
+    @DisplayName("every edition compares it with a time as the time it is, which legend-engine cannot")
     void compared() {
         for (Lean.Door door : List.of(Lean.Door.LITE, EdgeDoors.PURE, EdgeDoors.ENGINE)) {
             for (String same : List.of("->filter(d|$d.cutoff == %17:30:00)->sortBy(d|$d.id)->project(~[i: d|$d.id])",
