@@ -109,12 +109,13 @@ FX,<32 hex characters>,quantityIsPositive,2,-5
 (`trades::OnPostgres` is the deployment of the signed page's example. The command is not built: this is what it would
 print.)
 
-- **A rule is checked** as upstream's compiler checks it: the class, its constraints and the tree's properties are
-  there, and a constraint on a nested property is refused, as upstream's generator refuses it; a rule's query gives a
-  relation; a row rule's assertion takes a row and gives a Boolean; any other ends in one of the two `assert…`
-  functions; a rule's names are not repeated; a comparison's keys and columns are on both sides. Those are a
-  compile's errors. What lite has not built ("What it will not do") fails no compile: it is refused by name when the
-  rule is run (`docs/decisions/check-what-is-asked.md`).
+- **A rule is checked** as upstream's compiler checks it (`DataQualityCompilerExtension`,
+  `DataQualityValidationUtils`), and no more: the class, its constraints and the tree's properties are there; a
+  rule's query gives a relation; a row rule's assertion takes a row and gives a Boolean; any other ends in one of the
+  two `assert…` functions; a rule's names are not repeated; a comparison's keys and columns are on both sides. Those
+  are a compile's errors. Two things fail no compile and are refused by name when the rule is run
+  (`docs/decisions/check-what-is-asked.md`): what upstream refuses only when it writes the query, a constraint on a
+  nested property for one; and what lite has not built ("What it will not do").
 - **Where it runs.** A rule on a class runs where it says: its data space's execution context, or its mapping and
   runtime. A relation rule or a comparison whose query ends in `->from(…)` runs there. One that reads datasets or
   access points (`#I{…}#`, `#P{…}#`) names no place, and runs on the deployment its caller names, as a table opens
