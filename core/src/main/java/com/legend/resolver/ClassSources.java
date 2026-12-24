@@ -899,10 +899,17 @@ public final class ClassSources {
         if (transform instanceof TypedNativeCall c && !c.args().isEmpty()
                 && com.legend.builtin.Pure.AT_MATH_SUM.contains(c.callee().id())
                 && c.args().get(0).info().multiplicity() instanceof Multiplicity.Bounded b && b.lower() == 0
-                && readsVariable(c.args().get(0), set.srcVar())) {
+                && readsVariable(c.args().get(0), set.srcVar()) && navigates(c.args().get(0), set.srcVar())) {
             return true;
         }
         return transform.children().stream().anyMatch(k -> sumsWhatMayBeNone(set, k));
+    }
+
+    /** Whether {@code n} reads through objects of the source: a list the source holds as a value sums to 0. */
+    private static boolean navigates(TypedSpec n, String srcVar) {
+        return Type.asClassType(n.info().type()) instanceof Type.ClassType
+                && !(n instanceof TypedVariable v && v.name().equals(srcVar))
+                || n.children().stream().anyMatch(k -> navigates(k, srcVar));
     }
 
     private static boolean readsVariable(TypedSpec n, String name) {

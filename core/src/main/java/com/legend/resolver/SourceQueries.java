@@ -279,7 +279,10 @@ final class SourceQueries {
                 }
                 Val s = eval(src, env);
                 if (!(s instanceof Mapped m)) {
-                    throw new Cannot("a tree over a class not mapped in Pure");
+                    // the source's own objects, passed on as they are: a fetch of them
+                    TypedSpec own = base(s);
+                    yield new Plain(new TypedSerialize(new TypedGraphFetch(own, sz.tree(), own.info(), checked),
+                            sz.tree(), sz.config(), sz.info(), sz.readThroughExecuteValues()));
                 }
                 List<TypedGraphTree> tree = tree(sz.tree(), m.set(), checked);
                 TypedSpec out = new TypedSerialize(new TypedGraphFetch(m.base(), tree, m.base().info(), checked), tree,
@@ -296,18 +299,13 @@ final class SourceQueries {
                 Val s = eval(ma.source(), env);
                 List<TypedSpec> dates = ma.dates().stream().map(d -> plain(d, env)).toList();
                 if (s instanceof Mapped m) {
-                    // the source's own dated property, passed on: read at the same dates
-                    if (!(m.set().ctor().properties().get(ma.property()) instanceof TypedNewInstanceCast cast)
-                            || !(cast.source() instanceof TypedPropertyAccess pa)
-                            || !(pa.source() instanceof TypedVariable v) || !v.name().equals(m.set().srcVar())) {
-                        throw new Cannot("a dated read of a property that is not the source's own, passed on");
-                    }
-                    yield read(m, new TypedNewInstanceCast(cast.classFqn(), new TypedMilestonedAccess(pa.source(),
-                            pa.property(), dates, ma.sweep(), pa.info()), cast.info(), cast.targetSetId()));
+                    yield read(m, at(m.set(), ma.property(), dates, ma.sweep()));
                 }
                 yield new Plain(new TypedMilestonedAccess(((Plain) s).n(), ma.property(), dates, ma.sweep(),
                         ma.info()));
             }
+            case TypedNewInstanceCast c when c.source() instanceof TypedNewInstance made ->
+                    new Plain(c.withChildren(List.of(made.mapChildren(k -> plain(k, env)))));
             case TypedNewInstanceCast c -> throw new Cannot("a cast outside a transform");
             case TypedRefusal r -> throw r.atUse();
             case TypedIf i -> choice(i, env);
@@ -513,7 +511,7 @@ final class SourceQueries {
         TypedSpec e = mapped(set, t.property(), set.ctor().properties().get(t.property()));
         if (e != null) {
             if (!t.args().isEmpty() || t.sweep()) {
-                throw new Cannot("a transform read with arguments");
+                e = at(set, t.property(), t.args(), t.sweep());
             }
             try {
                 return new Transforms(set, v).of(e);
@@ -532,7 +530,11 @@ final class SourceQueries {
             return eval(d.body(), env);
         }
         if (sources.ctx().findAssociationOf(set.classFqn(), t.property()).isPresent()) {
-            throw new AsRows();   // an association between sets joins their rows
+            var end = sources.ctx().findProperty(set.classFqn(), t.property()).orElseThrow();
+            TypedSpec made = made(set, v);
+            ExprType to = new ExprType(end.type(), t.sweep() ? Multiplicity.Bounded.ZERO_MANY : end.multiplicity());
+            return new Plain(t.args().isEmpty() && !t.sweep() ? new TypedPropertyAccess(made, t.property(), to)
+                    : new TypedMilestonedAccess(made, t.property(), t.args(), t.sweep(), to));
         }
         var p = sources.ctx().findProperty(set.classFqn(), t.property()).orElse(null);
         if (p == null || !(p.multiplicity() instanceof Multiplicity.Bounded b) || b.lower() > 0) {
@@ -542,6 +544,28 @@ final class SourceQueries {
             throw new Cannot("an unmapped class-typed property");
         }
         return new Plain(new TypedCollection(List.of(), new ExprType(p.type(), Multiplicity.Bounded.ZERO_ONE)));
+    }
+
+    /** The object {@code set} makes of {@code v}, with each property it gives one value: what an association from it
+     *  is matched by. */
+    private TypedSpec made(ClassSources.PureSet set, TypedVariable v) {
+        Map<String, TypedSpec> values = new java.util.LinkedHashMap<>();
+        for (Map.Entry<String, TypedSpec> p : set.ctor().properties().entrySet()) {
+            if (!toOne(p.getValue()) || Type.asClassType(p.getValue().info().type()) instanceof Type.ClassType) {
+                continue;
+            }
+            try {
+                TypedSpec e = mapped(set, p.getKey(), p.getValue());
+                if (e != null && new Transforms(set, v).of(e) instanceof Plain value) {
+                    values.put(p.getKey(), value.n());
+                }
+            } catch (Cannot | AsRows | NotImplementedException refused) {
+                // refused where the association's condition reads it: the set's rows refuse it too
+            }
+        }
+        ExprType one = ExprType.one(new Type.ClassType(set.classFqn()));
+        return new TypedNewInstanceCast(set.classFqn(), new TypedNewInstance(set.classFqn(), values, one), one,
+                held.apply(sources.get(set.mappingFqn(), set.classFqn(), set.setId(), context)));
     }
 
     private static TypedLambda over(TypedVariable v, TypedSpec body) {
@@ -671,6 +695,43 @@ final class SourceQueries {
             case TypedFilter f -> new TypedFilter(dated(f.source(), g), f.predicate(), f.info(), f.stamp());
             default -> throw new Cannot("a dated extent over " + extent.getClass().getSimpleName());
         };
+    }
+
+    /** The transform of the dated {@code property}, a dated property of the source passed on, read at {@code dates} or
+     *  for every version. An object that keeps no dates is a version at none. */
+    private TypedSpec at(ClassSources.PureSet set, String property, List<TypedSpec> dates, boolean sweep) {
+        TypedSpec e = set.ctor().properties().get(property);
+        if (e instanceof TypedRefusal r) {
+            throw r.atUse();
+        }
+        if (!(e instanceof TypedNewInstanceCast cast)) {
+            throw new Cannot("a dated read of a property that is not the source's own, passed on");
+        }
+        TypedSpec from = cast.source();
+        boolean versions = from instanceof TypedMilestonedAccess ma && ma.sweep() && ma.dates().isEmpty();
+        TypedSpec of = from instanceof TypedPropertyAccess pa ? pa.source()
+                : versions ? ((TypedMilestonedAccess) from).source() : from;
+        if (of == from || !(of instanceof TypedVariable v) || !v.name().equals(set.srcVar())) {
+            throw new Cannot("a dated read of a property that is not the source's own, passed on");
+        }
+        boolean every = sweep && dates.isEmpty();
+        TypedSpec read;
+        if (com.legend.compiler.element.Temporal.strategyOf(sources.ctx(),
+                ((Type.ClassType) java.util.Objects.requireNonNull(Type.asClassType(from.info().type()))).fqn()) == null) {
+            read = every ? from : none(from);
+        } else {
+            String named = from instanceof TypedPropertyAccess pa ? pa.property()
+                    : ((TypedMilestonedAccess) from).property();
+            read = new TypedMilestonedAccess(of, named, dates, sweep, from.info());
+        }
+        return new TypedNewInstanceCast(cast.classFqn(), read, cast.info(), cast.targetSetId());
+    }
+
+    /** None of {@code objects}. */
+    private TypedSpec none(TypedSpec objects) {
+        TypedLambda never = typed("_w" + fresh.getAsInt(), objects, List.of(
+                new com.legend.compiler.spec.typed.TypedCBoolean(false, ExprType.one(Type.Primitive.BOOLEAN))));
+        return new TypedFilter(objects, never, objects.info(), TypedFilter.Stamp.NONE);
     }
 
     private static TypedSpec rooted(TypedSpec n, String id) {

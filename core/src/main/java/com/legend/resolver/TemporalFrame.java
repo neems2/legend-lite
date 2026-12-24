@@ -2664,6 +2664,21 @@ final class TemporalFrame {
         return out;
     }
 
+    /** The dates objects of {@code target} are read at where a navigation from {@code parent} names none: this
+     *  context's in the target's own dimension. */
+    List<TypedSpec> passedOn(String parent, String target) {
+        MilestoningStrategy kept = temporalStrategy(target);
+        if (kept == null || temporalStrategy(parent) == null) {
+            return List.of();
+        }
+        if (kept == MilestoningStrategy.BITEMPORAL) {
+            return root.processing() != null && root.business() != null
+                    ? List.of(root.processing(), root.business()) : List.of();
+        }
+        TypedSpec date = root.dateFor(kept);
+        return date == null ? List.of() : List.of(date);
+    }
+
     TypedSpec normalizeContextDate(TypedSpec d) {
         // let-bound variable date ($d after `let d = %2015-10-16`) —
         // resolve through the query-body env, transitively; a toOne wrap

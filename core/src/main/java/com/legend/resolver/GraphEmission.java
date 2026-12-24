@@ -602,6 +602,12 @@ final class GraphEmission {
         return out;
     }
 
+    /** This emitter reading each navigation {@code dated} names at its dates; itself where none is. */
+    GraphEmission at(Map<String, TemporalFrame.TemporalSpec> specs, boolean dated) {
+        return !dated ? this
+                : new GraphEmission(ctx, sources, assocMaterial, temporal.withSpecs(specs), dispatch, freshVar, checked);
+    }
+
     private GraphEmission checking(@com.legend.base.Nullable CheckedObject object) {
         return java.util.Objects.equals(object, checked) ? this
                 : new GraphEmission(ctx, sources, assocMaterial, temporal, dispatch, freshVar, object);
