@@ -326,7 +326,7 @@ own_corpus.matched:src/test/java/com/legend/integration/JsonM2MIntegrationTest.j
 
 own_corpus.matched:src/test/java/com/legend/integration/JsonMappingIntegrationTest.java	44
 
-own_corpus.matched:src/test/java/com/legend/integration/LegacyMappingTestsTest.java	6
+own_corpus.matched:src/test/java/com/legend/integration/LegacyMappingTestsTest.java	3
 
 own_corpus.matched:src/test/java/com/legend/integration/LegendLiteGapTest.java	24
 
@@ -919,6 +919,8 @@ own_corpus.rejected:src/test/java/com/legend/integration/JsonM2MChainIntegration
 own_corpus.rejected:src/test/java/com/legend/integration/JsonMappingIntegrationTest.java	2
 
 own_corpus.rejected:src/test/java/com/legend/integration/JsonPayloadFormsTest.java	1
+
+own_corpus.rejected:src/test/java/com/legend/integration/LegacyMappingTestsTest.java	1
 
 own_corpus.rejected:src/test/java/com/legend/integration/LegendLiteGapTest.java	1
 

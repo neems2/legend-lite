@@ -11,13 +11,15 @@ compared with the JSON the test expects. The values are a graph fetch's objects,
 default format holds them, `{"values":[...]}` each (`TdsObjectsWriter.rowsOfValues`). The comparison is that runner's
 (`EqualToJson.diffInOrder`, `JsonNodeComparator.MISSING_BEFORE_NULL`): both sides read as lists, one value a list of
 one; arrays in order; a field that is null is no missing field; numbers by value. A `\n` the expected text writes is a
-line break, as there.
+line break, as there. The query is planned with no execution context, as that runner plans it: a Relation's
+`substring` is the database's, where a test suite's has Pure's indexes.
 
 **How the rows moved.** EMIT: tests 147: same 95 to 99, refused 52 to 48. No other row moved.
 
 **Refused by name.** More or fewer than one input (legend-engine's own words); an input of `Relational SQL` or
 `Object XML`; test data with a quoted cell; an expected text single-quoted outside its texts (legend-engine's legacy
-reader takes that as JSON). A query that answers values is skipped by name.
+reader takes that as JSON), or with a line break inside a text (that reader refuses it). A query that answers values is
+skipped by name.
 
 **Not here.** A service's legacy test (`test: Single { data; asserts: [ { [], res|... } ] }`): its asserts are Pure
 functions of the result, which this runner does not compute (one EMIT test).

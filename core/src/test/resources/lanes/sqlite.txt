@@ -52,6 +52,7 @@ JsonM2MChainIntegrationTest$FileSource#testUnstructuredGraphFetch	measured 2026-
 JsonM2MChainIntegrationTest$FileSource#testUnstructuredProject	measured 2026-10-29: sourceUrl reached a dialect without an external-source encoding: file:///root/.cache/bazel/_bazel_root/e8817d619d2dbe750
 JsonM2MChainIntegrationTest$FileSource#testUnstructuredTwoHop	measured 2026-10-29: sourceUrl reached a dialect without an external-source encoding: file:///root/.cache/bazel/_bazel_root/e8817d619d2dbe750
 JsonM2MChainIntegrationTest$FileSource#testUnstructuredTwoHopFilter	measured 2026-10-29: sourceUrl reached a dialect without an external-source encoding: file:///root/.cache/bazel/_bazel_root/e8817d619d2dbe750
+LegacyMappingTestsTest#aRelationQueryIsPlannedWithNoFlag	measured 2026-12-24: expected: <[local::M.legacy.aRelation]> but was: <[local::M.legacy.aRelation: execute: legend-engine's answer for substring/3 at 13:70 is not yet checked on SQLite, so this query is refused]>
 LookedUpRowsTest#twoRowsForOneObjectAreRefused	measured 2026-12-23: Expected java.lang.RuntimeException to be thrown, but nothing was thrown.
 LookedUpValuesTest#twoRowsAreRefused	measured 2026-12-23: two rows for one value ==> Expected java.lang.RuntimeException to be thrown, but nothing was thrown.
 MergeOperationIntegrationTest#aConstraintOverItsRows	measured 2026-12-24: Cannot invoke "java.util.Map.get(Object)" because "d" is null: a defect that is not there is answered as null

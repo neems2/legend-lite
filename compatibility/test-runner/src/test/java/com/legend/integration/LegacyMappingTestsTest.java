@@ -54,6 +54,12 @@ class LegacyMappingTestsTest {
                         data: [ <Relational, CSV, local::DB, 'default\\nT\\nID,NAME\\n1,a\\n2,b\\n'> ];
                         assert: '[{"values":[1]},\\n {"values":[2]}]';
                     ),
+                    aBreakInAText
+                    (
+                        query: |local::P.all()->project([x|$x.name], ['name']);
+                        data: [ <Relational, CSV, local::DB, 'default\nT\nID,NAME\n1,a\n'> ];
+                        assert: '[{"values":["a\nb"]}]';
+                    ),
                     objects
                     (
                         query: |local::P.all()->graphFetch(#{ local::P { name } }#)->serialize(#{ local::P { name } }#);
@@ -102,19 +108,53 @@ class LegacyMappingTestsTest {
             )
             """;
 
-    @Test
-    void eachTestRunsOnItsOwnInput() {
-        List<String> verdicts;
-        try (ServiceTestRunner runner = new ServiceTestRunner(Compiler.compileModel(MODEL),
+    /** The first character of a text is at index 0 where no flag says otherwise, and legend-engine's legacy runner plans
+     *  with none, whatever the query answers: a Relation's substring is the database's too. */
+    private static final String A_RELATION = """
+            ###Pure
+            Class local::P { name: String[0..1]; }
+            ###Relational
+            Database local::DB ( Table T (ID INTEGER PRIMARY KEY, NAME VARCHAR(32)) )
+            ###Mapping
+            Mapping local::M
+            (
+                *local::P: Relational { ~mainTable [local::DB] T name: [local::DB] T.NAME }
+                MappingTests
+                [
+                    aRelation
+                    (
+                        query: |local::P.all()->project(~[n: x|$x.name->toOne()->substring(1, 2)]);
+                        data: [ <Relational, CSV, local::DB, 'default\\nT\\nID,NAME\\n1,abcd\\n'> ];
+                        assert: '[{"values":["ab"]}]';
+                    )
+                ]
+            )
+            """;
+
+    private static List<String> verdicts(String model) {
+        try (ServiceTestRunner runner = new ServiceTestRunner(Compiler.compileModel(model),
                 () -> ServiceSessions.of(LaneFloor.backend()), ServiceTestRunner.Sessions.FRESH_PER_TEST,
                 LaneFloor.backend().type())) {
-            verdicts = Own.model(MODEL).elements().stream().flatMap(e -> runner.run(e).stream())
+            return Own.model(model).elements().stream().flatMap(e -> runner.run(e).stream())
                     .map(r -> r.testable() + "." + r.suiteId() + "." + r.testId() + (r.pass() ? "" : ": " + r.reason()))
                     .toList();
         }
+    }
+
+    @Test
+    void aRelationQueryIsPlannedWithNoFlag() {
+        assertEquals(List.of("local::M.legacy.aRelation"), verdicts(A_RELATION));
+    }
+
+    @Test
+    void eachTestRunsOnItsOwnInput() {
+        List<String> verdicts = verdicts(MODEL);
         assertEquals(List.of("local::M.legacy.rows",
                 "local::M.legacy.otherOrder: assert: $[0].values[0] expected 'b', got 'a'",
-                "local::M.legacy.absent", "local::M.legacy.brokenLines", "local::M.legacy.objects",
+                "local::M.legacy.absent", "local::M.legacy.brokenLines",
+                "local::M.legacy.aBreakInAText: refused by name: the legacy test's expected output holds a line break"
+                        + " inside a text, which legend-engine's legacy reader refuses",
+                "local::M.legacy.objects",
                 "local::M.legacy.oneObject",
                 "local::M.legacy.twoInputs: refused by name: Only tests with one input data set are currently"
                         + " supported; 2 supplied",

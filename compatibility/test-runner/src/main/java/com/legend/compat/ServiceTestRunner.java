@@ -510,9 +510,9 @@ public final class ServiceTestRunner implements AutoCloseable {
                     + ", and this runner reads Relational CSV and Object JSON");
         }
         String expected = test.expectedOutput().replace("\\n", "\n");
-        if (singleQuoted(expected)) {
-            throw new Refused("the legacy test's expected output is single-quoted, which legend-engine's legacy reader"
-                    + " takes as JSON and this runner does not");
+        String unread = unreadAlike(expected);
+        if (unread != null) {
+            throw new Refused("the legacy test's expected output " + unread);
         }
         RuntimeDefinition runtime = new RuntimeDefinition(mapping, List.of(mapping), Map.of(), List.of(), List.of(),
                 Map.of());
@@ -520,8 +520,10 @@ public final class ServiceTestRunner implements AutoCloseable {
                 null, expected);
     }
 
-    /** Whether {@code json} holds a single quote outside its double-quoted texts. */
-    private static boolean singleQuoted(String json) {
+    /** Why legend-engine's legacy reader and this runner's do not read {@code json} alike, or null: a single quote
+     *  outside a text, which that reader takes as a text's quote; a line break or another control character inside
+     *  one, which that reader refuses and this one takes. */
+    private static @com.legend.base.Nullable String unreadAlike(String json) {
         boolean inText = false;
         for (int i = 0; i < json.length(); i++) {
             char c = json.charAt(i);
@@ -530,10 +532,12 @@ public final class ServiceTestRunner implements AutoCloseable {
             } else if (c == '"') {
                 inText = !inText;
             } else if (c == '\'' && !inText) {
-                return true;
+                return "is single-quoted, which legend-engine's legacy reader takes as JSON and this runner does not";
+            } else if (c < ' ' && inText) {
+                return "holds a line break inside a text, which legend-engine's legacy reader refuses";
             }
         }
-        return false;
+        return null;
     }
 
     /** A legacy input's tables: the blocks of its text between lines of dashes, each its schema's line, its table's and
@@ -742,8 +746,9 @@ public final class ServiceTestRunner implements AutoCloseable {
             com.legend.compiler.element.type.ExprType type;
             boolean relation;
             try {
-                com.legend.TypedQuery admitted = asRun(door, rt.ctx(), test.statements(),
-                        admit(door, rt.ctx(), resolved));
+                // legend-engine's legacy runner plans with no execution context, so with no flag of one
+                com.legend.TypedQuery admitted = test.expectedValues() != null ? admit(door, rt.ctx(), resolved)
+                        : asRun(door, rt.ctx(), test.statements(), admit(door, rt.ctx(), resolved));
                 type = admitted.resultType();
                 relation = answersRelation(admitted);
                 privateSession = policy == Sessions.FRESH_PER_TEST
