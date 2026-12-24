@@ -309,7 +309,7 @@ final class SourceQueries {
                         ma.info()));
             }
             case TypedNewInstanceCast c -> throw new Cannot("a cast outside a transform");
-            case TypedRefusal r -> throw new Cannot("a refused transform");
+            case TypedRefusal r -> throw r.atUse();
             case TypedIf i -> choice(i, env);
             case TypedNativeCall c -> call(c, env);
             case TypedLambda l -> new Plain(inner(l, env));

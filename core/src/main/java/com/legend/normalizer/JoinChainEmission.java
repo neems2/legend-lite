@@ -386,6 +386,9 @@ final class JoinChainEmission {
             HopTarget ht = hopTarget(joinCond, viewTarget, prevTable, hopDb,
                     hop.joinName(), propName, i, p, model, md);
             joinCond = ht.cond();
+            if (prevAlias == null) {
+                collectColumnsOf(mainTable, joinCond, p.joinKeys);
+            }
             String targetTable = ht.table();
             viewTarget = ht.view();
 
@@ -447,8 +450,9 @@ final class JoinChainEmission {
                         List.of(p.expr, slot, condLambda));
             }
             p.aliasToTargetTable.put(slotAlias, targetTable);
-            p.aliasToTargetColumns.put(slotAlias,
-                    targetColumnNames(hopDb, targetTable, viewTarget, model));
+            String columnsOfView = viewTarget;
+            p.aliasToTargetHasColumn.put(slotAlias,
+                    column -> targetHasColumn(hopDb, targetTable, columnsOfView, column, model));
             if (!emitNavigate) {
                 p.pathToSlot.put(pathKey, slotAlias);
                 p.joined.put(slotAlias, joined);
@@ -663,6 +667,9 @@ final class JoinChainEmission {
             DatabaseDefinition.JoinDefinition jd = model.findJoin(db, hop.joinName()).orElseThrow(() ->
                     MappingReferences.missedByRecord(MappingReferences.joinNotFound(hop.joinName(), db, propName,
                             md.qualifiedName())));
+            if (inArm || prevAlias == null) {
+                collectColumnsOf(mainTable, jd.operation(), p.joinKeys);   // each route starts from the set's table
+            }
             ValueSpecification rows;
             ValueSpecification cond;
             if (inArm) {
@@ -917,6 +924,13 @@ final class JoinChainEmission {
         }
     }
 
+    static void collectColumnsOf(String table, RelationalOperation op, Set<String> out) {
+        if (op instanceof RelationalOperation.ColumnRef c && MappingNormalizer.canonicalTable(c.table()).equals(table)) {
+            out.add(c.column());
+        }
+        op.children().forEach(child -> collectColumnsOf(table, child, out));
+    }
+
     static void collectJoinNavigations(RelationalOperation op,
                                               List<JoinNavSpec> out) {
         switch (op) {
@@ -1126,23 +1140,18 @@ final class JoinChainEmission {
                 new ColSpecArray(baseCols)));
     }
 
-    /** The declared column names of a hop's target relation — a view's
-     * column mappings, else the physical table's columns; empty when
-     * unknown (the terminal rebase then leaves the column where spelled). */
-    private static Set<String> targetColumnNames(String dbFqn, String targetTable,
-            @com.legend.base.Nullable String viewTarget, ModelBuilder model) {
-        Set<String> out = new java.util.LinkedHashSet<>();
+    /** Whether a hop's target relation declares {@code column} — among a view's column mappings, else the
+     * physical table's columns; false when the relation is unknown (the terminal rebase then leaves the column
+     * where spelled). */
+    private static boolean targetHasColumn(String dbFqn, String targetTable,
+            @com.legend.base.Nullable String viewTarget, String column, ModelBuilder model) {
         if (viewTarget != null) {
-            model.findView(dbFqn, viewTarget).ifPresent(v ->
-                    v.columnMappings().forEach(c -> out.add(c.name())));
-            return out;
+            return model.findView(dbFqn, viewTarget).stream().anyMatch(v ->
+                    v.columnMappings().stream().anyMatch(c -> c.name().equalsIgnoreCase(column)));
         }
         DatabaseDefinition.TableDefinition t =
                 model.knowledge().table(dbFqn, targetTable).orElseThrow(() -> MissProbe.neverFired("JoinChainEmission#3"));
-        if (t != null) {
-            t.columns().forEach(c -> out.add(c.name()));
-        }
-        return out;
+        return t != null && t.columns().stream().anyMatch(c -> c.name().equalsIgnoreCase(column));
     }
 
 

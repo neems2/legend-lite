@@ -35,6 +35,8 @@ import java.util.Map;
  *                   (LinkedHashMap: declaration order is load-bearing); a
  *                   {@code TypedRefusal} for a property that cannot be read
  * @param rowType    the pipeline's output row schema
+ * @param merged     whether any of its rows are a merge operation's, its own or those a navigation re-roots it on: a
+ *                   graph fetch of them, which would make one object of those the merge matches, is refused
  * @param context    what it was read in: the mapping and runtime, the chain,
  *                   the JSON connections, and the constructed tree whose
  *                   instances it reads as inline rows. Every navigation
@@ -52,6 +54,7 @@ public record ClassSource(
         Type.RelationType rowType,
         String composedPrefix,
         @com.legend.base.Nullable String castGate,
+        boolean merged,
         StoreResolver.Context context) {
 
     /** The setId of a resolver-built UNION source (an operation-set union
@@ -69,7 +72,13 @@ public record ClassSource(
      * do not conform were made to RAISE by the chain's gate filter. */
     public ClassSource withCastGate(@com.legend.base.Nullable String gate) {
         return new ClassSource(mappingFqn, classFqn, setId, pipeline, rowVar,
-                bindings, rowType, composedPrefix, gate, context);
+                bindings, rowType, composedPrefix, gate, merged, context);
+    }
+
+    /** This source, some of whose rows are a merge operation's. */
+    ClassSource asMerged() {
+        return new ClassSource(mappingFqn, classFqn, setId, pipeline, rowVar,
+                bindings, rowType, composedPrefix, castGate, true, context);
     }
 
     /** A FLATTENED (re-rooted) source: this class's own physical columns
@@ -78,7 +87,7 @@ public record ClassSource(
      * (the depth leg, 2026-09-02). Empty on a root source. */
     public ClassSource withComposedPrefix(String prefix) {
         return new ClassSource(mappingFqn, classFqn, setId, pipeline, rowVar,
-                bindings, rowType, prefix, castGate, context);
+                bindings, rowType, prefix, castGate, merged, context);
     }
 
     /** A source with no composed prefix and no cast gate. */
@@ -86,8 +95,8 @@ public record ClassSource(
             @com.legend.base.Nullable String setId,
             TypedSpec pipeline, String rowVar,
             Map<String, TypedSpec> bindings, Type.RelationType rowType,
-            StoreResolver.Context context) {
+            boolean merged, StoreResolver.Context context) {
         this(mappingFqn, classFqn, setId, pipeline, rowVar, bindings,
-                rowType, "", null, context);
+                rowType, "", null, merged, context);
     }
 }

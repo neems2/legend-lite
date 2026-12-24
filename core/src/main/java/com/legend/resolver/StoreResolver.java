@@ -276,6 +276,7 @@ public final class StoreResolver {
             }
             stmt = SubQueryLift.lift(stmt, context, letBindings, this::storeRooted, this::nested);
             out.add(ObjectReferenceDecode.rewrite(resolveNode(stmt, context), ctx, sources));
+            corrSubs.refuseTypeTestsOfUnsaidRows(stmt);
         }
         for (int i = 0; i < out.size(); i++) {
             out.set(i, onFormPass(out.get(i), callees.and()));
@@ -1122,7 +1123,7 @@ public final class StoreResolver {
                     t.rowVar(), prefix, src.rowVar(), rowInfo));
         }
         return new ClassSource(src.mappingFqn(), targetClass, t.setId(),
-                m.pipeline(), src.rowVar(), bindings, row, src.context())
+                m.pipeline(), src.rowVar(), bindings, row, src.merged() || t.merged(), src.context())
                 .withComposedPrefix(prefix);
     }
 
@@ -1310,7 +1311,8 @@ public final class StoreResolver {
                     aj.target().rowVar(), aj.prefix(), src.rowVar(), rowInfo));
         }
         return new ClassSource(src.mappingFqn(), aj.target().classFqn(),
-                aj.target().setId(), joined, src.rowVar(), bindings, row, src.context())
+                aj.target().setId(), joined, src.rowVar(), bindings, row, src.merged() || aj.target().merged(),
+                src.context())
                 .withComposedPrefix(aj.prefix());
     }
 
@@ -1349,10 +1351,7 @@ public final class StoreResolver {
             bindings.put(e.getKey(), FlattenOps.prefixBinding(b,
                     pre.targetRowVar(), pre.prefix(), src.rowVar(), rowInfo));
         }
-        // the hop's step by its slot alias (the prefix is the alias plus "_")
-        String preAlias = pre.prefix().endsWith("_")
-                ? pre.prefix().substring(0, pre.prefix().length() - 1) : pre.prefix();
-        ClassSource t = sources.stepTarget(src, pre.targetClassFqn(), ClassSources.stepOf(src, preAlias));
+        ClassSource t = java.util.Objects.requireNonNull(pre.target(), "a materialized head's source");
         // the hop's OWN materialized slots (SubNav children) become the
         // provenance of the hops/paths above it
         for (var ch : pre.subNavs().entrySet()) {
@@ -1360,7 +1359,7 @@ public final class StoreResolver {
                     ch.getValue(), t);
         }
         return new ClassSource(src.mappingFqn(), pre.targetClassFqn(),
-                t.setId(), innerized, src.rowVar(), bindings, row, src.context())
+                t.setId(), innerized, src.rowVar(), bindings, row, src.merged() || t.merged(), src.context())
                 .withComposedPrefix(pre.prefix());
     }
 
@@ -3285,7 +3284,13 @@ public final class StoreResolver {
             bindings.put(c.name(), new TypedPropertyAccess(row, c.name(), new ExprType(c.type(), c.multiplicity())));
         }
         return new ClassSource(set.mappingFqn(), set.classFqn(), set.setId(), rows, rowVar, bindings, rowType,
-                context);
+                mergedRows(set, in), context);
+    }
+
+    /** Whether the objects {@code set} maps from are a merge operation's, read in {@code in}. */
+    private boolean mergedRows(ClassSources.PureSet set, Context in) {
+        String from = set.from().fqn();
+        return sources.contextOf(set, in) != null && sources.get(dispatch(in, from), from, null, in).merged();
     }
 
     private TypedSpec rowsOf(TypedSpec extent, List<TypedFuncCol> columns, List<Type.Column> schema, Context in) {
@@ -3489,7 +3494,7 @@ public final class StoreResolver {
         TypedSpec filtered = new TypedFilter(pipe, corr, pipe.info(), TypedFilter.Stamp.CORRELATION);
         String id = "\u0000correlated" + freshVarCounter++;
         correlatedSources.put(id, new ClassSource(t.mappingFqn(), t.classFqn(), t.setId(), filtered, t.rowVar(),
-                t.bindings(), t.rowType(), t.composedPrefix(), t.castGate(), t.context()));
+                t.bindings(), t.rowType(), t.composedPrefix(), t.castGate(), t.merged(), t.context()));
         TypedSpec value = h.part().value().body().get(0);
         TypedSpec root = new TypedGetAll(t.classFqn(), List.of(), false, false,
                 new ExprType(new Type.ClassType(t.classFqn()),
@@ -3539,6 +3544,12 @@ public final class StoreResolver {
         return in == what ? by : in.mapChildren(k -> replaced(k, what, by));
     }
 
+    /** What a graph fetch reads of its root's own row: a checked one, what the root's constraints read too. */
+    private List<TypedGraphTree> readOfRoot(List<TypedGraphTree> tree, ClassSource root) {
+        return !checkedEnvelope ? tree : new GraphEmission(ctx, sources, assocMaterial, temporal, this::dispatch,
+                () -> freshVarCounter++).readOfRoot(root.classFqn(), tree);
+    }
+
     private TypedSpec resolveObject(TypedSpec top, Context context) {
         if (top instanceof TypedSerialize vz && valued(vz.tree())) {
             TypedSpec chain = vz.source() instanceof TypedGraphFetch vg ? vg.source() : vz.source();
@@ -3585,7 +3596,7 @@ public final class StoreResolver {
         if (tree != null) {
             // GRAPH terminal: LEAF paths feed slot demand; class-typed
             // children correlate — buildGraphNode materializes them
-            InnerDemand.treeDemandPaths(tree, cs0, ctx, projectionPaths);
+            InnerDemand.treeDemandPaths(readOfRoot(tree, cs0), cs0, ctx, projectionPaths);
         } else {
             for (TypedLambda fn : terminalLambdas(top)) {
                 for (TypedSpec b : fn.body()) {
