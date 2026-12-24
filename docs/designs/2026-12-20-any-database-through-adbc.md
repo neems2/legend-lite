@@ -49,6 +49,9 @@ A connector chooses its route once, in code: there is no runtime fallback from o
    whether it counts an answer's rows.
 4. A dialect, where it has none.
 
+Its driver speaks ADBC 1.1.0 and has a statement's cancel and its schema without a run: one that leaves out a function the
+binding calls is refused by name as it loads (`AdbcDriver.load`).
+
 `AdbcConnectorDuckDbTest` holds that this is all: a stand-in server of those lines gets its pool, one setup a connection,
 one shared database, its transaction rolled back as it is given back, and a dead connection replaced.
 
@@ -80,8 +83,10 @@ one shared database, its transaction rolled back as it is given back, and a dead
   1,000 and a wrapped one does not (`JdbcDecodeDuckDbTest`). **What it cannot see:** a wrap of 125 times 2^64 divides by
   1,000 too, so a time within 292 years of about 73,068 years, or of two, three or four times that, is still answered
   wrong (`INTERVAL 640511947 HOUR` as `-00:00:13.693952`). Months and days are counts of their own and never wrap, so two
-  timestamps' difference meets none of it (the same test). Whether that remainder is acceptable is the owner's; the
-  driver's to mend, by failing.
+  timestamps' difference meets none of it (the same test). Asked of DuckDB 2.0.1 directly, the export is `-13693952000`
+  nanoseconds, the bits of a true `-00:00:13.693952`, whatever its settings: no reader can tell them apart, so what is left is
+  to accept it, to refuse every interval that holds a time, or DuckDB's own fix, by failing. The owner's; the test holds the wrong
+  answer by name until then, and fails the day the driver is mended.
 - **DuckDB's driver refuses a chunk of more than 2 GiB of one column's text** unless it is asked for 64-bit places
   (`arrow_large_buffer_size`), so every DuckDB database lite opens asks for them. 1,200 rows of 2,000,000 letters were read so by
   hand, and refused without it.

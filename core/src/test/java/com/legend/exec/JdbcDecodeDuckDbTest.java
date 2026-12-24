@@ -518,6 +518,7 @@ class JdbcDecodeDuckDbTest {
             // the last whole hour 64 bits of nanoseconds hold, and times past them each way
             new Kind("INTERVAL 2562047 HOUR", "String", "VARCHAR"),
             new Kind("INTERVAL 3000000 HOUR", "String", "VARCHAR"),
+            new Kind("INTERVAL 640511947 HOUR", "String", "VARCHAR"),
             new Kind("INTERVAL (-3000000) HOUR", "String", "VARCHAR"),
             new Kind("'6ba7b810-9dad-11d1-80b4-00c04fd430c8'::UUID", "String", "VARCHAR"),
             new Kind("'b'::ENUM('a','b')", "String", "VARCHAR"), new Kind("'101'::BIT", "String", "VARCHAR"),
@@ -577,9 +578,14 @@ class JdbcDecodeDuckDbTest {
     /** An interval whose time DuckDB's driver wraps: Arrow counts it in nanoseconds, DuckDB in microseconds. */
     private static final String PAST_ITS_NANOS = NOT_READ.formatted("INTERVAL (its time past 292 years)");
 
+    /** WRONG, and all the driver leaves to read: 640511947 hours wrap to the very nanoseconds of this time. It fails the
+     *  day the driver refuses or keeps them (docs/designs/2026-12-20-any-database-through-adbc.md). */
+    private static final String WRAPPED_WHOLE = "String -00:00:13.693952; ";
+
     /**
      * WHERE THE PRODUCT'S READ DOES NOT ANSWER WHAT DUCKDB'S JDBC DRIVER'S READ ANSWERED, each by name: the column
-     * and the way it is declared, and what the product's read answers there. Every one is a refusal by name of what
+     * and the way it is declared, and what the product's read answers there. Every one but {@link #WRAPPED_WHOLE} is a
+     * refusal by name of what
      * that driver answered in a form of its own: its text of a list, a struct or a map under a text slot; a UNION's
      * member and a VARIANT's value read as the column; a GEOMETRY, and DuckDB 2's zoned timestamp in nanoseconds
      * (TIMESTAMPTZ_NS), as its text; an interval of more time than DuckDB's driver hands whole (and, where that driver refused one for its kind, the refusal in other words). A
@@ -610,6 +616,11 @@ class JdbcDecodeDuckDbTest {
             // BIT, the wire table's Boolean, and the cell then refused as none)
             Map.entry("'101'::BIT as Any", "REFUSED NotImplementedException: a raw grid's column 'v' of the database's"
                     + " type BIT: no Pure type is named for it (WireTypes)"),
+            Map.entry("INTERVAL 640511947 HOUR as itself", WRAPPED_WHOLE),
+            Map.entry("INTERVAL 640511947 HOUR as text", WRAPPED_WHOLE),
+            Map.entry("INTERVAL 640511947 HOUR as Integer", "REFUSED NumberFormatException: For input string: \":00:\""),
+            Map.entry("INTERVAL 640511947 HOUR as Float",
+                    "REFUSED NumberFormatException: For input string: \"-00:00:13.693952\""),
             Map.entry("INTERVAL 3000000 HOUR as itself", PAST_ITS_NANOS),
             Map.entry("INTERVAL 3000000 HOUR as text", PAST_ITS_NANOS),
             Map.entry("INTERVAL 3000000 HOUR as Integer", PAST_ITS_NANOS),
