@@ -922,6 +922,10 @@ final class SourceQueries {
                 }
                 ClassSources.PureSet to = sources.pureSet(java.util.Objects.requireNonNull(set).mappingFqn(),
                         cast.classFqn(), cast.targetSetId(), context);
+                if (to == null && Type.asClassType(p.n().info().type()) instanceof Type.ClassType value) {
+                    to = sources.unionAsOne(java.util.Objects.requireNonNull(set).mappingFqn(), cast.classFqn(),
+                            value.fqn(), context);
+                }
                 if (to == null) {
                     // the source's object passed on as it is, or one mapped to another class by a set of sets
                     throw new Cannot(cast.source().info().type().equals(cast.info().type())
