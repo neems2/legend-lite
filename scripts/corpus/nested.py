@@ -258,13 +258,13 @@ def rows(shape: Shape, form: str = "tds") -> tuple[str, list[dict]] | None:
     if form == "cut":
         # an order of the rows that no engine's place for a null decides
         ids = {r["id"] for r in out if r["leaf"] is None} & {r["id"] for r in out if r["leaf"] is not None}
-        if ids or len(out) < 5:
+        if (ids or len(out) < 5) and not shape.seen:
             return None
         ordered = sorted(sorted((r for r in out), key=lambda r: (r["leaf"] is not None, r["leaf"])),
                          key=lambda r: -r["id"])
         return "->sort([desc('id'), asc('leaf')])->limit(4)", ordered[:4]
     groups = {v: sum(r["leaf"] == v for r in out) for v in dict.fromkeys(r["leaf"] for r in out)}
-    if len(groups) < 2 or None in groups and list(groups.values()).count(groups[None]) > 1:
+    if len(groups) < 2 or None in groups and list(groups.values()).count(groups[None]) > 1 and not shape.seen:
         return None
     counted = sorted(((v, n) for v, n in groups.items() if v is not None), key=lambda g: g[0])
     counted = sorted([*counted, *((None, groups[None]) for _ in [0] if None in groups)], key=lambda g: -g[1])
