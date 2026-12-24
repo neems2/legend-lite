@@ -543,7 +543,7 @@ final class PostgresAdbcTest {
                         seen.add(alone(st, "SELECT pg_current_snapshot()::text"));
                     });
                     assertEquals(asked.getValue(), seen.get(0));
-                    assertEquals(asked.getKey() != ExecutionPlan.Keyed.Snapshot.TRANSACTION, seen.get(1).equals(seen.get(2)),
+                    assertEquals(!asked.getKey().equals(ExecutionPlan.Keyed.Snapshot.TRANSACTION), seen.get(1).equals(seen.get(2)),
                             asked.getKey() + " sees " + seen);
                     assertEquals("read committed", alone(st, level), "its own again");
                     Error planted = new Error("the work's own");
