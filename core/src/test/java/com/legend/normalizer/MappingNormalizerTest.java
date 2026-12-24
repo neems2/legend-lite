@@ -5406,23 +5406,51 @@ class MappingNormalizerTest {
     // ====================================================================
 
     @Test
-    @DisplayName("m2mLocalProperty_poisonsAccurately_evenOnNameCollision")
-    void m2mLocalProperty_poisonsAccurately_evenOnNameCollision() {
-        // '+name' collides with a REAL declared property. Before audit 21a
-        // the local head was dropped at parse and the binding silently
-        // RETARGETED the class property (the engine keeps locals distinct).
-        // Now: designed poison, checked BEFORE declaration lookup.
-        ParsedModel parsed = com.legend.testing.Own.model(
-                "Class model::T { name: String[1]; } "
-                        + "Class model::S { x: String[1]; } "
-                        + "\n###Mapping\nMapping my::M ( "
-                        + "  *model::T: Pure { ~src model::S "
-                        + "    +name: String[1]: $src.x "
-                        + "  } "
-                        + ")");
-        String reason = poisonReasons(parsed);
-        assertTrue(reason.contains("local mapping property"),
-                () -> "Expected the designed local-property wall; got: " + reason);
+    @DisplayName("m2mLocalProperty_ofADeclaredName_isTheProperty_unlessWrittenBesideIt")
+    void m2mLocalProperty_ofADeclaredName_isTheProperty_unlessWrittenBesideIt() {
+        // legend-engine reads a mapping by the property's name: a query of the class's 'name' answers the local's value,
+        // and fails where the mapping writes both
+        assertEquals("", poisonReasons(com.legend.testing.Own.model("Class model::T { name: String[1]; } "
+                + "Class model::S { x: String[1]; } "
+                + "\n###Mapping\nMapping my::M ( "
+                + "  *model::T: Pure { ~src model::S +name: String[1]: $src.x } )")));
+        assertTrue(poisonReasons(com.legend.testing.Own.model("Class model::T { name: String[1]; } "
+                + "Class model::S { x: String[1]; } "
+                + "\n###Mapping\nMapping my::M ( "
+                + "  *model::T: Pure { ~src model::S name: $src.x, +name: String[1]: $src.x } )"))
+                .contains("local mapping property"));
+        assertTrue(poisonReasons(com.legend.testing.Own.model("Class model::T { name: String[1]; } "
+                + "Class model::S { x: String[1]; } "
+                + "\n###Mapping\nMapping my::M ( "
+                + "  *model::T: Pure { ~src model::S +name: Integer[1]: 7 } )"))
+                .contains("local mapping property"));
+    }
+
+    @Test
+    @DisplayName("m2mLocalProperty_withAMarker_isRefusedAsAnOrdinaryLineIs")
+    void m2mLocalProperty_withAMarker_isRefusedAsAnOrdinaryLineIs() {
+        ParsedModel parsed = com.legend.testing.Own.model("Class model::T { name: String[1]; } "
+                + "Class model::S { x: String[1]; } "
+                + "\n###Mapping\nMapping my::M ( "
+                + "  *model::T: Pure { ~src model::S +name: String[1]: $src.x } )");
+        assertTrue(poisonReasons(withFirstLine(parsed, true, null)).contains("explosion"));
+        assertTrue(poisonReasons(withFirstLine(parsed, false, "Codes")).contains("Codes"));
+    }
+
+    /** {@code parsed} with the first line of its Pure set marked as exploding, or as read through an enumeration
+     *  mapping. */
+    private static ParsedModel withFirstLine(ParsedModel parsed, boolean explode,
+            @com.legend.base.Nullable String enumMappingId) {
+        LegacyMappingDefinition mapping = firstMapping(parsed);
+        var set = (com.legend.model.ClassMapping.Pure) mapping.classMappings().get(0);
+        var line = set.propertyBindings().get(0);
+        var marked = new com.legend.model.ClassMapping.Pure(set.className(), set.setId(), set.extendsSetId(), set.root(),
+                set.sourceClass(), set.filter(), List.of(new com.legend.model.ClassMapping.Pure.PropertyBinding(
+                        line.propertyName(), line.expression(), line.sourceSetId(), line.targetSetId(), explode,
+                        line.local(), enumMappingId, line.localType())));
+        List<PackageableElement> elements = new java.util.ArrayList<>(parsed.elements());
+        elements.set(elements.indexOf(mapping), mapping.withClassMappings(List.of(marked)));
+        return new ParsedModel(elements, parsed.imports());
     }
 
     @Test

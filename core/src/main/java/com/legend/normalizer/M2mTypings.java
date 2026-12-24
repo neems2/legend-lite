@@ -420,7 +420,7 @@ final class M2mTypings {
 
     /** The property's declared multiplicity: a stored property's (the class's or a supertype's), else an association
      *  end's that the class owns. */
-    private static @com.legend.base.Nullable Multiplicity multiplicity(ClassDefinition owner, String property,
+    static @com.legend.base.Nullable Multiplicity multiplicity(ClassDefinition owner, String property,
             ModelBuilder model) {
         Multiplicity stored = model.knowledge().propertyMultiplicity(owner, property);
         if (stored != null) {

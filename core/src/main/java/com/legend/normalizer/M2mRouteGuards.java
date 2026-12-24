@@ -110,25 +110,50 @@ final class M2mRouteGuards {
         return com.legend.model.SetId.isDefault(id, fqn);
     }
 
+    /** Whether a local property ({@code +localTag: String[0..1]: ...}) of {@code pcm} is the class's own property of
+     *  its name: a query reads a mapping by the property's name, so the local's value is the property's where nothing
+     *  else of the mapping writes it, and its type is the property's and its multiplicity within the property's. */
+    static boolean writesTheClasss(ClassMapping.Pure pcm, ClassMapping.Pure.PropertyBinding pb,
+            @com.legend.base.Nullable ClassDefinition tgt, ModelBuilder model) {
+        return tgt != null && pb.localType() != null
+                && model.knowledge().propertyType(tgt, pb.propertyName())
+                        instanceof com.legend.protocol.TypeExpression.NameRef type
+                && platformName(type.name()).equals(platformName(pb.localType().type()))
+                && within(pb.localType().multiplicity(), M2mTypings.multiplicity(tgt, pb.propertyName(), model))
+                && pcm.propertyBindings().stream().filter(b -> b.propertyName().equals(pb.propertyName())).count() == 1;
+    }
+
+    private static boolean within(com.legend.protocol.Multiplicity inner,
+            com.legend.protocol.@com.legend.base.Nullable Multiplicity outer) {
+        return inner instanceof com.legend.protocol.Multiplicity.Concrete i
+                && outer instanceof com.legend.protocol.Multiplicity.Concrete o
+                && i.lowerBound() >= o.lowerBound()
+                && (o.upperBound() == null || i.upperBound() != null && i.upperBound() <= o.upperBound());
+    }
+
+    private static String platformName(String type) {
+        String pkg = "meta::pure::metamodel::type::";
+        return type.startsWith(pkg) ? type.substring(pkg.length()) : type;
+    }
+
     /** Mapping-LOCAL property field (+prodId: String[1]: expr — engine
      * local-property semantics; the XStore assoc-key idiom): typed by its
      * own value via the isLocal KeyExpression, composed as an extra
-     * binding column. A local COLLIDING with a declared property stays
-     * the designed poison (audit 21a: the name-keyed binding table
-     * cannot hold both, and silent retargeting was the original bug). */
+     * binding column. One the class declares too, written twice, of
+     * another type or of a wider multiplicity, is refused: the name-keyed
+     * binding table cannot hold both (legend-engine compiles such a model, and fails the query of
+     * one written twice). */
     static com.legend.protocol.spec.KeyExpression localField(
             com.legend.model.ClassMapping.Pure.PropertyBinding pb,
             com.legend.model.@com.legend.base.Nullable ClassDefinition tgt,
-            ResolvedMapping md,
-            com.legend.compiler.ModelBuilder model, boolean collides) {
+            ResolvedMapping md, boolean collides) {
         if (tgt != null && collides) {
-            // a gap of lite's, refused when a query needs the class (legend-engine 4.145.0 compiles such a model:
-            // the normalizer on demand, 2026-12-16)
+            // a gap of lite's, refused when a query needs the class
             throw new com.legend.error.NotImplementedException(
                     "M2M local mapping property '+" + pb.propertyName()
-                  + "' collides with a declared property of '"
-                  + tgt.qualifiedName() + "' — locals are distinct (engine)"
-                  + " and the shared binding table cannot hold both;"
+                  + "' has the name of a declared property of '"
+                  + tgt.qualifiedName() + "' and is written beside it, or is of another"
+                  + " type: that is not supported by this platform yet;"
                   + " mapping=" + md.qualifiedName());
         }
         return new com.legend.protocol.spec.KeyExpression(
