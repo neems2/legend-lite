@@ -35,8 +35,10 @@ legend-engine 4.145.0, the pin: `legend-engine-xts-dataquality`. legend-studio a
 
 - **`DataQualityValidation`, on classes.** It declares a class, some of its constraints, the properties to show, a
   filter, and where it runs: a data space's execution context, or a mapping and a runtime. Its query: the class's
-  objects, filtered, then only those that break one of the constraints, fetched checked. A run answers JSON: each
-  such object with its defects.
+  objects, filtered, then only those that break one of the constraints it names, fetched checked. A run answers JSON:
+  each such object with its defects. A rule may name no constraint, and the generator then writes no such step
+  (`generateConstraintsNegatedORQuery`): a run answers every object the filter keeps, clean ones among them
+  (choice 5).
 - **`DataQualityRelationValidation`, on a relation.** It declares a query, and rules: a name, a description, an
   assertion and a type. A row rule (`ROW_LEVEL`) is the query's rows where the assertion is false. A rule on the whole
   relation, the default, has an assertion that must end in `assertRelationEmpty(~[columns])`, whose rows are the
@@ -49,9 +51,10 @@ legend-engine 4.145.0, the pin: `legend-engine-xts-dataquality`. legend-studio a
   compared columns, a full join on the keys, and the rows whose digests differ. A run answers rows: both sides' keys,
   `DIGEST_SOURCE` and `DIGEST_TARGET`. Each side may name a runtime of its own. With no columns named, every column
   is compared; with no keys, the join is on the digest itself.
-- **A rule fails only in that its run has rows.** Upstream runs one from an HTTP request (`pure/v1/dataquality/execute`
-  and `…/reconciliation`), and legend-studio shows the rows in a grid, with a limit on how many. A caller can pick
-  rules by name, ask for the count of all breaks (`DEFECT_COUNT`), and run the rule's query alone.
+- **A rule fails only in that its run has rows,** and a rule on a class that names no constraint always has them
+  (choice 5). Upstream runs one from an HTTP request (`pure/v1/dataquality/execute` and `…/reconciliation`), and
+  legend-studio shows the rows in a grid, with a limit on how many. A caller can pick rules by name, ask for the
+  count of all breaks (`DEFECT_COUNT`), and run the rule's query alone.
 - **Not public:** what a failing rule does to a load or a view; where breaks are kept (`persistenceStrategy` is in
   the grammar, and no kind of it is public); what `expectedMatch` does (it is declared, and nothing reads it); what
   runs a rule on a schedule. Where lite has to answer one of these, the answer is lite's own, a register row the user
@@ -111,12 +114,14 @@ print.)
 
 - **A rule is checked** by edition, as every element is (`docs/decisions/check-what-is-asked.md`). Legend-engine's
   edition checks at compile what its compiler checks (`DataQualityCompilerExtension`, `DataQualityValidationUtils`):
-  the class, its constraints and the tree's properties are there; a rule's query gives a relation; a row rule's
-  assertion takes a row and gives a Boolean; any other ends in one of the two `assert…` functions; a rule's names
-  are not repeated; a comparison's keys and columns are on both sides. Lite's edition checks those and, at compile
-  too, what upstream refuses only when it writes the query, a constraint on a nested property for one;
-  legend-engine's edition refuses that when the rule is first run. What lite has not built ("What it will not do")
-  fails no compile in any edition: it is refused by name when the rule is run.
+  the class and the tree's properties are there; a rule's query gives a relation; a row rule's assertion takes a row
+  and gives a Boolean; any other ends in one of the two `assert…` functions; a rule's names are not repeated; a
+  comparison's keys and columns are on both sides. It does not check a tree's constraints: its compiler drops a name
+  the class does not have (`resolveNodeConstraints`), and the rule runs without it (choice 5). Lite's edition checks
+  all of those and, at compile too, that each constraint a tree names is the class's, and what upstream refuses only
+  when it writes the query, a constraint on a nested property for one; legend-engine's edition refuses both when the
+  rule is first run. What lite has not built ("What it will not do") fails no compile in any edition: it is refused
+  by name when the rule is run.
 - **Where it runs.** A rule on a class runs where it says: its data space's execution context, or its mapping and
   runtime. A relation rule or a comparison whose query ends in `->from(…)` runs there. One that reads datasets or
   access points (`#I{…}#`, `#P{…}#`) names no place, and runs on the deployment its caller names, as a table opens
@@ -143,6 +148,8 @@ print.)
 - **Keep breaks anywhere:** `persistenceStrategy` stays refused, as it is today and as the open-source engine refuses
   it, having no kind of it. A caller keeps the rows it is given.
 - **`DQ_DEFECT_ID`**, a random id for each row of each run (choice 1).
+- **Count a rule on a class that names no constraint** (choice 5): `check` refuses it by name, and its query is
+  still given to whoever asks for it.
 - **In a comparison:** no keys; Float and Binary columns among those compared; `aggregatedHash: true`; and a digest
   column named by the rule: each refused by name when the comparison is run (choice 4). With no columns named, every
   column is compared, as upstream. `expectedMatch` is kept and changes nothing, as upstream.
@@ -153,12 +160,13 @@ print.)
 ## The proof
 
 - **Checked:** the models upstream's own compiler test accepts and refuses
-  (`TestDataQualityCompilationFromGrammar`), accepted and refused by lite's compile; a broken rule fails a compile and
-  no query that does not reach it; a constraint on a nested property fails a compile in lite's edition, and in
-  legend-engine's the first run of the rule.
+  (`TestDataQualityCompilationFromGrammar`), accepted and refused the same by a compile in legend-engine's edition; a
+  broken rule fails a compile and no query that does not reach it; a constraint the class does not have, and one on
+  a nested property, each fail a compile in lite's edition, and in legend-engine's the first run of the rule.
 - **Run, on DuckDB and Postgres with every pull request:** for each kind, a table with known breaks; the rule's rows
   are the rows of the query written by hand (the table at the top), and none when the data is clean. Several rules in
-  one run. A comparison finds a changed row, one only in the source and one only in the target.
+  one run. A comparison finds a changed row, one only in the source and one only in the target. A rule on a class
+  that names no constraint is refused by `check` by name, and its query answers every object.
 - **On a history target:** after a load a rule over `latest()` sees a bad row; after the corrected batch it does not.
 - **The command:** its three exit codes, its counts, its rows, and each refusal by name.
 - **Speed:** a row rule over 1,000,000 rows, its time in the pull request beside the hand-written query's.
@@ -199,6 +207,19 @@ print.)
    says, since it takes a Decimal's text as it is; a rule's author brings the two sides to one scale in its two
    queries. *Or* lite compares the values themselves, with no digest: right for both cases above, since both sides
    are in one database, but neither upstream's columns nor, for such values, its verdict: a difference by design.
+5. **A rule on a class whose tree names no constraint, or one the class does not have.** Upstream accepts both: its
+   compiler drops a name it does not find, and with no constraint left its generator leaves out the step that keeps
+   only the objects that break one. A run then answers every object the filter keeps: over five valid trades, a
+   `check` that counted its rows would say 5 breaks, on every run. *Recommended:* a rule never checks less than it
+   says. A name the class does not have is a compile error in lite's edition, and in legend-engine's it is refused by
+   name when the rule is first run. `check` refuses by name a rule that names no constraint; its query is still
+   upstream's, so an app shows what legend-studio shows. Downsides: two register rows; a model that legend-engine
+   runs with a misspelt name is refused here until the name is put right; a rule written only to list objects with
+   whatever defects they have is not counted by `check`. *Or* as upstream in both: a misspelt name is dropped in
+   silence, and `check` says every object of such a rule is a break. *Or* `check` counts, for every rule on a class,
+   only the objects that come back with a defect: that serves a rule with no constraint, by a second query upstream
+   does not write and a meaning of lite's own, in which a constraint the tree did not name counts too (lite's checked
+   fetch lists such a defect today, seen with the probe above; legend-engine's answer is not read yet).
 
 ## Tier and landing
 
@@ -207,4 +228,4 @@ Postgres, in order: (a) rules checked at compile, and the helpers; (b) the relat
 `check`; (c) rules on classes; (d) comparisons. `run-cloud` on (b) to (d), since MD5 and a full join are each
 database's own. New register rows, each ruled by the user before its pull request lands: what a run gives, its
 logical id among it (choice 1); a comparison in one database, with keys and no Float or Binary; a rule's place
-named by its caller.
+named by its caller; a constraint a class does not have, and a rule on a class that names none (choice 5).
