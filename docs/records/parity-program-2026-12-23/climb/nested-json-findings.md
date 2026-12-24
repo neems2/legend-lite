@@ -56,8 +56,11 @@ were not run. One difference shows: of two firms both named P, legend-engine ans
 ## Compared with main
 
 Both corpora were run on this branch and compared with main's committed rows, and with the base branch's: 7,047 stress
-tests (at `380c97c0aa`, before the last change to list order), and 334 of legend-engine's own Pure tests. Nothing that was right is lost. No separate set of untested shapes was
-compared, as the model-to-model session's 425 were.
+tests (at `380c97c0aa`, before the last change to list order), and 334 of legend-engine's own Pure tests. Nothing that was right is lost.
+
+The model-to-model session's 425 probe queries (`model-to-model-probes/`) were run here as well. Every answer is the same
+as on the base branch, so what main answers and this branch refuses is the base branch's loss, never this step's. Over
+JSON, 41 of the queries, that is one: a list property mapped to nothing (`J/miss_many`).
 
 ## legend-engine's own model-to-model tests
 
