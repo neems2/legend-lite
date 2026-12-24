@@ -3462,7 +3462,7 @@ public final class StoreResolver {
             return null;
         }
         ClassSource held = g.setId() == null ? null : correlatedSources.get(g.setId());
-        return held != null ? held : sources.get(dispatch(context, g.classFqn()), g.classFqn(), null, context);
+        return held != null ? held : sources.get(dispatch(context, g.classFqn()), g.classFqn(), g.setId(), context);
     }
 
     /** Whether the values {@code value} reads of {@code self} are held by its own row, a document's list, not joined. */

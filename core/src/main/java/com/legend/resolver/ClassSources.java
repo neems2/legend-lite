@@ -801,6 +801,11 @@ public final class ClassSources {
         List<String> ids = in == null || findBinding(in, classFqn, new LinkedHashSet<>()) != null ? null
                 : in.withIncludes(ctx::findMapping).stream().map(m -> ctx.mixedUnionMembers(m.qualifiedName(), classFqn))
                         .filter(Objects::nonNull).findFirst().orElse(null);
+        if (ids == null && System.getenv("SPIKE_ALL_UNIONS") != null && in != null
+                && findBinding(in, classFqn, new LinkedHashSet<>()) instanceof MappingDefinition.ClassBinding.Operation op
+                && op.memberSetIds().size() > 1 && !op.merge()) {
+            ids = op.memberSetIds();
+        }
         if (ids == null) {
             return null;
         }
