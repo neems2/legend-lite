@@ -1080,34 +1080,19 @@ public final class ClassSources {
                 : JsonSourceFrame.frame(ctx, set.mappingFqn(), from, url, context);
     }
 
-    /** One constraint of a class or one it extends, over {@code $this}. */
-    record Constraint(String id, String level, String definer, Derived predicate,
-            @com.legend.base.Nullable Derived message) {}
-
-    List<Constraint> constraints(String classFqn) {
-        List<Constraint> out = new ArrayList<>();
-        java.util.ArrayDeque<String> work = new java.util.ArrayDeque<>(List.of(classFqn));
-        java.util.Set<String> seen = new LinkedHashSet<>();
-        while (!work.isEmpty()) {
-            String fqn = work.poll();
-            var tc = seen.add(fqn) ? ctx.findClass(fqn).orElse(null) : null;
-            if (tc == null) {
-                continue;
-            }
-            for (var con : tc.constraints()) {
-                out.add(new Constraint(con.name(), con.level()
-                        == com.legend.compiler.element.TypedConstraint.EnforcementLevel.WARN ? "Warn" : "Error", fqn,
-                        constraintBody(con.predicateFqn()), con.messageFqn().map(this::constraintBody).orElse(null)));
-            }
-            work.addAll(tc.superClassFqns());
-        }
-        return out;
-    }
-
-    private Derived constraintBody(String fqn) {
+    /** A constraint's function over {@code $this}, its calls inlined. */
+    Derived constraintBody(String fqn) {
         CompiledFunction cf = compileConstraintFn(fqn);
         return new Derived(cf.signature().parameters().get(0).name(), List.of(),
                 callsInlined(cf.body().get(cf.body().size() - 1)));
+    }
+
+    /** A constraint's function and its message's, as compiled. */
+    List<CompiledFunction> constraintFunctions(com.legend.compiler.element.TypedConstraint constraint) {
+        List<CompiledFunction> out = new ArrayList<>();
+        out.add(compileConstraintFn(constraint.predicateFqn()));
+        constraint.messageFqn().ifPresent(m -> out.add(compileConstraintFn(m)));
+        return out;
     }
 
     /** A qualified property's body, its calls inlined. */

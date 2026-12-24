@@ -275,21 +275,24 @@ final class SourceQueries {
             }
             case TypedSerialize sz -> {
                 TypedSpec src = sz.source();
-                boolean checked = false;
-                if (src instanceof TypedGraphFetch gf) {
-                    checked = gf.checked();
-                    src = gf.source();
-                }
-                Val s = eval(src, env);
+                TypedGraphFetch fetch = src instanceof TypedGraphFetch gf ? gf : null;
+                boolean checked = fetch != null && fetch.checked();
+                Val s = eval(fetch != null ? fetch.source() : src, env);
                 if (!(s instanceof Mapped m)) {
-                    // the source's own objects, passed on as they are: a fetch of them
+                    // the source's own objects: a fetch of them, whatever of theirs a set mapped in Pure gives
                     TypedSpec own = base(s);
-                    yield new Plain(new TypedSerialize(new TypedGraphFetch(own, sz.tree(), own.info(), checked),
-                            sz.tree(), sz.config(), sz.info(), sz.readThroughExecuteValues()));
+                    List<TypedGraphTree> tree = Type.asClassType(own.info().type()) instanceof Type.ClassType c
+                            ? plainTree(sz.tree(), c.fqn()) : sz.tree();
+                    yield new Plain(new TypedSerialize(new TypedGraphFetch(own, tree, own.info(), checked,
+                            fetch == null ? null : fetch.as(), fetch == null ? null : fetch.rules()), tree,
+                            sz.config(), sz.info(), sz.readThroughExecuteValues()));
                 }
-                List<TypedGraphTree> tree = tree(sz.tree(), m.set(), checked);
-                TypedSpec out = new TypedSerialize(new TypedGraphFetch(m.base(), tree, m.base().info(), checked), tree,
-                        sz.config(), sz.info(), sz.readThroughExecuteValues());
+                Object under = fetch != null && fetch.rules() != null ? fetch.rules()
+                        : checked ? CheckedObject.root() : null;
+                Tree tree = tree(sz.tree(), m.set(), under);
+                TypedSpec out = new TypedSerialize(new TypedGraphFetch(m.base(), tree.nodes(), m.base().info(),
+                        checked, fetch != null && fetch.as() != null ? fetch.as() : m.set().classFqn(),
+                        tree.rules()), tree.nodes(), sz.config(), sz.info(), sz.readThroughExecuteValues());
                 yield new Plain(out);
             }
             case TypedPropertyAccess pa -> {
@@ -458,44 +461,117 @@ final class SourceQueries {
 
     // ---- a graph fetch's tree --------------------------------------------
 
-    private List<TypedGraphTree> tree(List<TypedGraphTree> nodes, ClassSources.PureSet set, boolean checked) {
+    /** A tree written over a set's source, and the rules its objects are checked by (null for none). */
+    private record Tree(List<TypedGraphTree> nodes, @com.legend.base.Nullable List<TypedGraphTree.Rule> rules) {}
+
+    /** {@code nodes}, a tree of {@code set}'s class, written over the class the set maps from. {@code under} is how
+     *  its objects are checked: a {@link CheckedObject} for the class's own constraints, the rules an earlier layer
+     *  wrote, or null. */
+    private Tree tree(List<TypedGraphTree> nodes, ClassSources.PureSet set, @com.legend.base.Nullable Object under) {
         List<TypedGraphTree> out = new ArrayList<>();
-        for (TypedGraphTree t : nodes) {
-            out.add(t.value() == null ? node(t, set, checked) : again(t, set, checked));
-        }
-        if (checked && nodes.stream().allMatch(t -> t.value() == null)) {
-            for (ClassSources.Constraint c : sources.constraints(set.classFqn())) {
-                String key = String.join("\u0001", CONSTRAINT, c.id(), c.level(), c.definer());
-                out.add(rule(key, c.predicate(), set));
-                if (c.message() != null) {
-                    out.add(rule(key + "\u0001message", c.message(), set));
-                }
+        if (under instanceof List<?> given) {
+            for (TypedGraphTree t : nodes) {
+                out.add(t.value() == null ? node(t, set, null) : again(t, set));
             }
+            List<TypedGraphTree.Rule> rules = new ArrayList<>();
+            for (Object r : given) {
+                rules.add(again((TypedGraphTree.Rule) r, set));
+            }
+            return new Tree(out, rules);
         }
-        return out;
+        CheckedObject object = (CheckedObject) under;
+        if (object == null) {
+            for (TypedGraphTree t : nodes) {
+                out.add(t.value() == null ? node(t, set, null) : again(t, set));
+            }
+            return new Tree(out, null);
+        }
+        CheckedObject.Checks checks = object.checks(set.classFqn(), nodes, sources.ctx(),
+                sources::constraintFunctions);
+        for (TypedGraphTree t : nodes) {
+            if (t.value() != null) {
+                out.add(again(t, set));
+                continue;
+            }
+            CheckedObject below = object.child(set.classFqn(), t.property(), true, checks.read(), sources.ctx());
+            String target = ConstraintReads.targetOf(set.classFqn(), t.property(), sources.ctx());
+            out.add(node(t, set, below != null && target != null
+                    && CheckedObject.constrained(target, below.added(), t.children(), sources.ctx()) ? below : null));
+        }
+        List<TypedGraphTree.Rule> rules = new ArrayList<>();
+        for (CheckedObject.Check check : checks.own()) {
+            var con = check.constraint();
+            rules.add(new TypedGraphTree.Rule(con.name(), con.externalId().orElse(null),
+                    con.level() == com.legend.compiler.element.TypedConstraint.EnforcementLevel.WARN ? "Warn" : "Error",
+                    check.definer(), rule(sources.constraintBody(con.predicateFqn()), set),
+                    con.messageFqn().map(f -> rule(sources.constraintBody(f), set)).orElse(null)));
+        }
+        // the objects only the constraints read: their defects are answered, their values are not
+        for (var read : checks.read().children().entrySet()) {
+            String property = read.getKey();
+            CheckedObject child = nodes.stream().anyMatch(t -> t.property().equals(property)) ? null
+                    : object.child(set.classFqn(), property, false, checks.read(), sources.ctx());
+            String target = ConstraintReads.targetOf(set.classFqn(), property, sources.ctx());
+            if (child == null || target == null
+                    || !CheckedObject.constrained(target, read.getValue(), List.of(), sources.ctx())) {
+                continue;
+            }
+            if (checks.read().dated(property)) {
+                throw new NotImplementedException(CatalogFeature.GRAPH_FETCH, "a checked graph fetch of '"
+                        + set.classFqn() + "' whose constraints read '" + property + "' at a date of their own");
+            }
+            TypedGraphTree built = node(new TypedGraphTree(property, List.of()), set, child);
+            if (!ruled(built)) {
+                continue;
+            }
+            if (child.shared()) {
+                throw new NotImplementedException(CatalogFeature.GRAPH_FETCH,
+                        "a checked graph fetch whose constraints read '" + property + "' of '" + set.classFqn()
+                                + "', where two objects may have the same one");
+            }
+            out.add(built.written(built.valueClass(), built.rules(), true));
+        }
+        return new Tree(out, rules);
     }
 
-    static final String CONSTRAINT = "\u0000constraint";
+    private static boolean ruled(TypedGraphTree node) {
+        return node.rules() != null && !node.rules().isEmpty() || node.children().stream().anyMatch(SourceQueries::ruled);
+    }
 
-    private TypedGraphTree rule(String key, ClassSources.Derived d, ClassSources.PureSet set) {
+    /** A constraint's function of an object {@code set} makes, over the object it makes it of. */
+    private TypedLambda rule(ClassSources.Derived d, ClassSources.PureSet set) {
         TypedVariable v = new TypedVariable("_g" + fresh.getAsInt(), ExprType.one(set.from()));
         Map<String, Val> env = new HashMap<>(Map.of("\u0000transform", new Plain(v), d.thisVar(), new Mapped(v, set)));
-        return TypedGraphTree.of(key, over(v, plain(d.body(), env)), null, List.of());
+        return over(v, plain(d.body(), env));
+    }
+
+    /** A rule an earlier layer wrote, read through the next mapping. */
+    private TypedGraphTree.Rule again(TypedGraphTree.Rule r, ClassSources.PureSet set) {
+        TypedLambda message = r.message();
+        return new TypedGraphTree.Rule(r.id(), r.externalId(), r.level(), r.definer(), again(r.predicate(), set),
+                message == null ? null : again(message, set));
+    }
+
+    private TypedLambda again(TypedLambda l, ClassSources.PureSet set) {
+        TypedVariable v = new TypedVariable("_g" + fresh.getAsInt(), ExprType.one(set.from()));
+        return over(v, plain(l.body().get(0), new HashMap<>(Map.of("\u0000transform", new Plain(v),
+                l.parameters().get(0), new Mapped(v, set)))));
     }
 
     /** A node an earlier layer wrote: its value, read through the next mapping. */
-    private TypedGraphTree again(TypedGraphTree t, ClassSources.PureSet set, boolean checked) {
+    private TypedGraphTree again(TypedGraphTree t, ClassSources.PureSet set) {
         TypedLambda l = java.util.Objects.requireNonNull(t.value());
         TypedVariable v = new TypedVariable("_g" + fresh.getAsInt(), ExprType.one(set.from()));
-        Val value = eval(l.body().get(0), new HashMap<>(Map.of(l.parameters().get(0), new Mapped(v, set))));
+        Val value = eval(l.body().get(0), new HashMap<>(Map.of("\u0000transform", new Plain(v),
+                l.parameters().get(0), new Mapped(v, set))));
         if (value instanceof Mapped m) {
-            return TypedGraphTree.of(t.property(), over(v, m.child()), t.valueClass(),
-                    tree(t.children(), m.set(), checked));
+            Tree kids = tree(t.children(), m.set(), t.rules());
+            return written(t.property(), v, value, t.valueClass(), kids.nodes(), kids.rules(), t.defectsOnly());
         }
-        return TypedGraphTree.of(t.property(), over(v, ((Plain) value).n()), t.valueClass(), t.children());
+        return written(t.property(), v, value, t.valueClass(), t.children(), t.rules(), t.defectsOnly());
     }
 
-    private TypedGraphTree node(TypedGraphTree t, ClassSources.PureSet set, boolean checked) {
+    private TypedGraphTree node(TypedGraphTree t, ClassSources.PureSet set, @com.legend.base.Nullable CheckedObject under) {
         if (t.subTypeFqn() != null) {
             throw new Cannot("a subtype's tree");
         }
@@ -506,18 +582,71 @@ final class SourceQueries {
             return nothing(t, key, set, v);
         }
         if (value instanceof Mapped m) {
-            List<TypedGraphTree> kids = t.children().isEmpty() ? sources.scalarTree(m.set()) : t.children();
-            return TypedGraphTree.of(key, over(v, m.child()), m.set().classFqn(), tree(kids, m.set(), checked));
+            List<TypedGraphTree> asked = t.children().isEmpty() ? sources.scalarTree(m.set()) : t.children();
+            Tree kids = tree(asked, m.set(), t.rules() != null ? t.rules() : under);
+            return written(key, v, value, t.valueClass() != null ? t.valueClass() : m.set().classFqn(), kids.nodes(),
+                    kids.rules(), t.defectsOnly());
         }
         TypedSpec n = ((Plain) value).n();
         String cls = Type.asClassType(n.info().type()) instanceof Type.ClassType c ? c.fqn() : null;
         if (cls == null && !t.children().isEmpty()) {
             throw new Cannot("a tree below a value of no class");
         }
-        if (cls != null && t.children().isEmpty()) {
-            throw new Cannot("an object of the source class with no tree");
+        return written(key, v, value, t.valueClass(), cls == null ? List.of() : plainTree(t.children(), cls),
+                t.rules(), t.defectsOnly());
+    }
+
+    /** The node of {@code value}, an expression over {@code v}: the source's own node where the value is one of its
+     *  properties and all below it is read off the rows that property reaches; else a node that holds the value. */
+    private TypedGraphTree written(String key, TypedVariable v, Val value, @com.legend.base.Nullable String as,
+            List<TypedGraphTree> kids, @com.legend.base.Nullable List<TypedGraphTree.Rule> rules, boolean defects) {
+        TypedSpec n = value instanceof Mapped m ? m.child() : ((Plain) value).n();
+        TypedSpec read = Pipelines.unwrapToOne(n);
+        boolean plain = (rules == null || rules.isEmpty()) && kids.stream().allMatch(SourceQueries::readOffItsRows);
+        if (plain && read instanceof TypedPropertyAccess pa && pa.source() == v) {
+            return new TypedGraphTree(pa.property(), kids, key, List.of(), false, null, null, as, rules, defects);
         }
-        return TypedGraphTree.of(key, over(v, n), cls, t.children());
+        String cls = as != null ? as : Type.asClassType(n.info().type()) instanceof Type.ClassType c ? c.fqn() : null;
+        return TypedGraphTree.of(key, over(v, n), cls, kids).written(cls, rules, defects);
+    }
+
+    /** Whether {@code node} is read off the rows its owner's property reaches with no value computed of them: a
+     *  plain node, and an object written under a key whose own nodes all are. */
+    private static boolean readOffItsRows(TypedGraphTree node) {
+        TypedLambda value = node.value();
+        return value == null || GraphEmission.ownObject(value) && (node.rules() == null || node.rules().isEmpty())
+                && node.children().stream().allMatch(SourceQueries::readOffItsRows);
+    }
+
+    /** {@code nodes}, a tree of the plain class {@code classFqn}: each association it reaches a set mapped in Pure
+     *  through is written over that set's source; the rest is as it was. */
+    private List<TypedGraphTree> plainTree(List<TypedGraphTree> nodes, String classFqn) {
+        if (context.isNone()) {
+            return nodes;
+        }
+        List<TypedGraphTree> out = new ArrayList<>();
+        boolean changed = false;
+        for (TypedGraphTree t : nodes) {
+            TypedGraphTree now = t;
+            if (t.value() == null && t.subTypeFqn() == null) {
+                TypedVariable v = new TypedVariable("_g" + fresh.getAsInt(), ExprType.one(new Type.ClassType(classFqn)));
+                Val to = linkedFrom(v, t.property(), t.args(), t.sweep());
+                String target = ConstraintReads.targetOf(classFqn, t.property(), sources.ctx());
+                if (to instanceof Mapped m) {
+                    Tree kids = tree(t.children().isEmpty() ? sources.scalarTree(m.set()) : t.children(), m.set(),
+                            null);
+                    now = written(t.alias() != null ? t.alias() : sources.graphKey(classFqn, t), v, to,
+                            m.set().classFqn(), kids.nodes(), kids.rules(), t.defectsOnly());
+                } else if (target != null && !t.children().isEmpty()) {
+                    List<TypedGraphTree> kids = plainTree(t.children(), target);
+                    now = kids == t.children() ? t : new TypedGraphTree(t.property(), kids, t.alias(), t.args(),
+                            t.sweep(), t.subTypeFqn(), null, t.valueClass(), t.rules(), t.defectsOnly());
+                }
+            }
+            changed |= now != t;
+            out.add(now);
+        }
+        return changed ? out : nodes;
     }
 
     private static boolean empty(TypedSpec n) {
@@ -528,9 +657,6 @@ final class SourceQueries {
     /** A property whose transform is {@code []}: no value, and no object whatever its tree. */
     private TypedGraphTree nothing(TypedGraphTree t, String key, ClassSources.PureSet set, TypedVariable v) {
         var p = sources.ctx().findProperty(set.classFqn(), t.property()).orElseThrow();
-        if (!(p.multiplicity() instanceof Multiplicity.Bounded b) || !b.isToOne()) {
-            throw new Cannot("an empty list written as one");
-        }
         Type type = Type.asClassType(p.type()) instanceof Type.ClassType ? Type.Primitive.STRING : p.type();
         return TypedGraphTree.of(key, over(v, new TypedCollection(List.of(),
                 new ExprType(type, Multiplicity.Bounded.ZERO_ONE))), null, List.of());
@@ -905,7 +1031,7 @@ final class SourceQueries {
     private @com.legend.base.Nullable Val linkedFrom(TypedSpec parent, String property, List<TypedSpec> dates,
             boolean sweep) {
         if (!(Type.asClassType(parent.info().type()) instanceof Type.ClassType c)
-                || sources.ctx().findAssociationOf(c.fqn(), property).isEmpty() || context.isNone()) {
+                || sources.associationOf(c.fqn(), property).isEmpty() || context.isNone()) {
             return null;
         }
         String mapping;
@@ -927,15 +1053,18 @@ final class SourceQueries {
     private @com.legend.base.Nullable Val linked(TypedSpec parent, String mappingFqn, String classFqn,
             ClassSources.@com.legend.base.Nullable PureSet from, String property, List<TypedSpec> dates,
             boolean sweep) {
-        var association = sources.ctx().findAssociationOf(classFqn, property).orElse(null);
+        var association = sources.associationOf(classFqn, property).orElse(null);
         if (association == null) {
             return null;
         }
         var end = association.property1().propertyName().equals(property) ? association.property1()
                 : association.property2();
         String targetClass = end.targetClassFqn();
-        AssociationJoins.PredMaterial pm = joins.propertyMaterial(mappingFqn, classFqn, association, property,
-                targetClass);
+        // a link an earlier layer wrote is read through this one as the mapping's own associations are
+        ClassSources.SourceLink earlier = sources.linkOf(association);
+        AssociationJoins.PredMaterial pm = earlier != null
+                ? new AssociationJoins.PredMaterial(earlier.condition(), false, true, null, null)
+                : joins.propertyMaterial(mappingFqn, classFqn, association, property, targetClass);
         if (pm == null) {
             return null;
         }
@@ -950,12 +1079,13 @@ final class SourceQueries {
         }
         String owner = from != null ? from.from().fqn() : classFqn;
         String target = to != null ? to.from().fqn() : targetClass;
-        var declared = sources.ctx().findProperty(classFqn, property).orElseThrow();
+        var declared = sources.propertyOf(classFqn, property).orElseThrow();
         ClassSources.SourceLink link = sources.sourceLink(
                 List.of(mappingFqn, classFqn, from == null ? "" : String.valueOf(from.setId()), property, context),
                 owner, property, target, declared.multiplicity(), association,
                 () -> condition(pm, owner, from, target, to),
-                () -> to == null ? sources.get(mappingFqn, targetClass, pm.targetSetId(), context) : sourceOf(to));
+                () -> to != null ? sourceOf(to) : earlier != null ? earlier.target()
+                        : sources.get(mappingFqn, targetClass, pm.targetSetId(), context));
         ExprType reached = new ExprType(new Type.ClassType(target),
                 sweep ? Multiplicity.Bounded.ZERO_MANY : declared.multiplicity());
         TypedSpec values = dates.isEmpty() && !sweep

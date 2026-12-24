@@ -1762,7 +1762,7 @@ public final class StoreResolver {
         // restores the caller's temporal frame on exit (T1.3 class kill)
         TemporalFrame caller = temporal;
         try {
-            return readThroughExecuteValues(top, resolveObject(top, context));
+            return readThroughExecuteValues(top, resolveRows(top, context));
         } finally {
             temporal = caller;
         }
@@ -2242,8 +2242,7 @@ public final class StoreResolver {
             List<TypedSpec> ops, TypedSpec top,
             @com.legend.base.Nullable List<TypedGraphTree> tree,
             Context context) {
-        return InnerDemand.inQueryReads(ops,
-                tree == null ? terminalLambdas(top) : List.of(),
+        return InnerDemand.inQueryReads(ops, lambdasOf(top),
                 chain -> resolveNode(chain, context));
     }
 
@@ -3159,12 +3158,11 @@ public final class StoreResolver {
                 temporal.collectTemporalSpecs(sb.key(), specs);
             }
         }
-        if (tree == null) {
-            for (TypedLambda fn : terminalLambdas(top)) {
-                temporal.collectTemporalSpecs(fn, specs);
-            }
-        } else {
-            temporal.collectTreeSweeps(tree, specs);
+        for (TypedLambda fn : lambdasOf(top)) {
+            temporal.collectTemporalSpecs(fn, specs);
+        }
+        if (tree != null) {
+            temporal.collectTreeSweeps(ofTheRow(tree), specs);
         }
         return specs;
     }
@@ -3316,126 +3314,9 @@ public final class StoreResolver {
                 g.forEachDate(), g.info(), id) : n.mapChildren(k -> rootedAt(k, id));
     }
 
-    private record NodeFrame(ClassSource cs, Pipelines.Materialized m, TypedSpec base, String rowVar) {}
-
     private final Map<String, ClassSource> correlatedSources = new LinkedHashMap<>();
-
-    private static boolean valued(List<TypedGraphTree> tree) {
-        return tree.stream().anyMatch(t -> t.value() != null);
-    }
-
-    private interface NodePart {}
-
-    private record LeafPart(String key, String column) implements NodePart {}
-
-    private record InlinePart(String key, @com.legend.base.Nullable String classFqn, List<NodePart> parts)
-            implements NodePart {}
-
-    private record ChildPart(String key, TypedLambda value, TypedGraphTree node,
-            @com.legend.base.Nullable Link link) implements NodePart {}
-
-    /** A child through an association of an object a Pure set makes: the association's join from the set's rows, each
-     *  column of them it reads a column of the node's own row. */
-    private record Link(TypedSpec hop, GraphEmission.HopJoin join, Map<String, String> columns) {}
-
-    private TypedSerializeGraph valuedNode(TypedSpec chain, List<TypedGraphTree> tree,
-            @com.legend.base.Nullable String classFqn, Context context, boolean arrayWrap, boolean bareValue,
-            ExprType info, boolean checked) {
-        List<TypedFuncCol> columns = new ArrayList<>();
-        TypedVariable self = new TypedVariable("_n" + freshVarCounter++, ExprType.one(chain.info().type()));
-        List<NodePart> parts = lay(tree, self, self, columns, framed(chain), rowsRead(chain, context));
-        List<Type.Column> cols = new ArrayList<>();
-        for (TypedFuncCol c : columns) {
-            var r = c.fn().functionType().result();
-            cols.add(new Type.Column(c.name(), r.type(), r.multiplicity()));
-        }
-        TemporalFrame caller = temporal;
-        List<NodeFrame> read = new ArrayList<>();
-        Map<String, TypedLambda> leaves = new LinkedHashMap<>();
-        try {
-            TypedProject p = (TypedProject) resolveChain(new TypedProject(chain, columns,
-                    new ExprType(new Type.RelationType(cols),
-                            com.legend.compiler.element.type.Multiplicity.Bounded.ONE)), context, read::add);
-            NodeFrame frame = read.get(0);
-            for (TypedFuncCol c : p.columns()) {
-                leaves.put(c.name(), c.fn());
-            }
-            TypedSpec[] base = {p.source()};
-            GraphEmission em = new GraphEmission(ctx, sources, assocMaterial, temporal, this::dispatch,
-                    () -> freshVarCounter++);
-            List<HeldChild> held = new ArrayList<>();
-            hold(parts, frame, base, leaves, em, context, held);
-            Type.RelationType row = Type.requireRelationSchema(base[0].info().type());
-            Built built = build(parts, leaves, frame, base[0], row, held, context, checked);
-            TypedSerializeGraph env = em.buildGraphNode(frame.cs(), base[0], frame.m().slotPrefixes(),
-                    frame.m().stripped(), frame.rowVar(), List.of(), context, arrayWrap, info, false);
-            List<TypedFuncCol> shown = new ArrayList<>();
-            List<TypedSerializeGraph.CheckedConstraint> rules = new ArrayList<>();
-            for (TypedFuncCol l : built.leaves()) {
-                if (!l.name().startsWith(SourceQueries.CONSTRAINT)) {
-                    shown.add(l);
-                    continue;
-                }
-                String[] k = l.name().split("\u0001");
-                if (k.length == 5) {
-                    var r = rules.remove(rules.size() - 1);
-                    rules.add(new TypedSerializeGraph.CheckedConstraint(r.id(), null, r.predicate(), l, r.level(),
-                            r.definerFqn()));
-                } else {
-                    rules.add(new TypedSerializeGraph.CheckedConstraint(k[1], null, l, null, k[2], k[3]));
-                }
-            }
-            return new TypedSerializeGraph(base[0], frame.rowVar(), shown, built.nested(), arrayWrap,
-                    bareValue, classFqn, info, false, List.of(), env.orderKeys(), null, false,
-                    checked && !bareValue ? rules : null);
-        } finally {
-            temporal = caller;
-        }
-    }
-
-    private record HeldChild(ChildPart part, ClassSource target, TypedLambda condition, TypedSpec hop,
-            List<TypedSpec> dates, boolean versions) {}
-
-    private record Built(List<TypedFuncCol> leaves, List<TypedSerializeGraph.Child> nested) {}
-
-    /** The parts of a tree over {@code self}: its to-one values are columns of the node's own row. */
-    private List<NodePart> lay(List<TypedGraphTree> tree, TypedVariable self, TypedSpec at, List<TypedFuncCol> columns,
-            TemporalFrame dated, @com.legend.base.Nullable ClassSource rows) {
-        List<NodePart> out = new ArrayList<>();
-        for (TypedGraphTree t : tree) {
-            TypedLambda v = t.value();
-            if (v == null) {
-                throw unread("a node with no value among valued ones");
-            }
-            TypedSpec body = com.legend.compiler.spec.typed.TypedSubst.apply(v.body().get(0),
-                    Map.of(v.parameters().get(0), at));
-            if (t.valueClass() == null) {
-                boolean many = !(body.info().multiplicity()
-                        instanceof com.legend.compiler.element.type.Multiplicity.Bounded b && b.isToOne());
-                if (many && !(rows != null && inTheRow(body, self.name(), rows))) {
-                    out.add(new ChildPart(t.property(), lambdaOver(self, body), t, null));
-                    continue;
-                }
-                String name = "l" + columns.size();
-                columns.add(new TypedFuncCol(name, lambdaOver(self, body), null));
-                out.add(new LeafPart(t.property(), name));
-                continue;
-            }
-            if (body == at || body instanceof TypedVariable) {
-                if (!valued(t.children())) {
-                    throw unread("the source itself, with a tree of its own class");
-                }
-                if (t.children().stream().anyMatch(c -> c.property().startsWith(SourceQueries.CONSTRAINT))) {
-                    throw unread("the source itself seen as a class with constraints");
-                }
-                out.add(new InlinePart(t.property(), t.valueClass(), lay(t.children(), self, at, columns, dated,
-                        rows)));
-                continue;
-            }
-            out.add(new ChildPart(t.property(), lambdaOver(self, body), t, link(body, self, columns, dated)));
-        }
-        return out;
-    }
+    /** The slots of a correlated source its correlation reads: joined whatever else the chain over it reads. */
+    private final Map<String, Set<String>> correlatedSlots = new LinkedHashMap<>();
 
     private static TypedSpec rootOf(TypedSpec chain) {
         TypedSpec root = chain;
@@ -3455,73 +3336,6 @@ public final class StoreResolver {
         return held != null ? held : sources.get(dispatch(context, g.classFqn()), g.classFqn(), null, context);
     }
 
-    /** Whether the values {@code value} reads of {@code self} are held by its own row, a document's list, not joined. */
-    private static boolean inTheRow(TypedSpec value, String self, ClassSource rows) {
-        if (!(head(value, self) instanceof TypedPropertyAccess of)) {
-            return false;
-        }
-        TypedSpec b = rows.bindings().get(of.property());
-        if (b == null || Type.asClassType(b.info().type()) instanceof Type.ClassType) {
-            return false;
-        }
-        Set<String> joined = new LinkedHashSet<>(Pipelines.navSteps(rows.pipeline()).keySet());
-        joined.addAll(Pipelines.slotAliases(rows.pipeline()));
-        Set<String> read = new LinkedHashSet<>();
-        CorrelatedSubselects.collectAliasReads(b, rows.rowVar(), joined, read);
-        return read.isEmpty();
-    }
-
-    /** The dates {@code chain}'s own class is read at. */
-    private TemporalFrame framed(TypedSpec chain) {
-        return rootOf(chain) instanceof TypedGetAll g ? TemporalFrame.rootFrame(ctx, sources, letBindings,
-                g.forEachDate() ? List.of() : g.milestoning(), g.versionSweep(), g.classFqn()) : temporal;
-    }
-
-    private @com.legend.base.Nullable Link link(TypedSpec value, TypedVariable self, List<TypedFuncCol> columns,
-            TemporalFrame dated) {
-        TypedSpec of = value instanceof TypedPropertyAccess pa ? pa.source()
-                : value instanceof TypedMilestonedAccess ma ? ma.source() : null;
-        if (!(of instanceof TypedNewInstanceCast cast) || !(cast.source() instanceof TypedNewInstance made)) {
-            return null;
-        }
-        ClassSource rows = java.util.Objects.requireNonNull(correlatedSources.get(cast.targetSetId()));
-        String through = value instanceof TypedMilestonedAccess ma ? ma.property()
-                : ((TypedPropertyAccess) value).property();
-        GraphEmission em = new GraphEmission(ctx, sources, assocMaterial, value instanceof TypedMilestonedAccess ma
-                ? dated.withSpecs(Map.of(through, new TemporalFrame.TemporalSpec(dated.normalizeContextDates(ma.dates()),
-                        ma.sweep()))) : dated, this::dispatch, () -> freshVarCounter++);
-        GraphEmission.HopJoin join = em.hopJoin(rows, through, rows.context());
-        if (join == null) {
-            throw unread("a child through " + through + " of " + rows.classFqn() + ", which is no join");
-        }
-        Map<String, String> read = new LinkedHashMap<>();
-        String row = join.cond().parameters().get(0);
-        for (TypedSpec b : join.cond().body()) {
-            b.eachNode(n -> {
-                if (n instanceof TypedPropertyAccess pa && pa.source() instanceof TypedVariable v
-                        && v.name().equals(row) && !read.containsKey(pa.property())) {
-                    TypedSpec is = made.properties().get(pa.property());
-                    if (is == null) {
-                        throw unread("the association " + through + " of " + rows.classFqn() + ", matched by "
-                                + pa.property());
-                    }
-                    String name = "k" + columns.size();
-                    columns.add(new TypedFuncCol(name, lambdaOver(self, is), null));
-                    read.put(pa.property(), name);
-                }
-            });
-        }
-        return new Link(value, join, read);
-    }
-
-    /** {@code n} with each column it reads of {@code row} written as what the node's own row says it is. */
-    private static TypedSpec linked(TypedSpec n, String row, Map<String, TypedSpec> columns) {
-        if (n instanceof TypedPropertyAccess pa && pa.source() instanceof TypedVariable v && v.name().equals(row)) {
-            return java.util.Objects.requireNonNull(columns.get(pa.property()));
-        }
-        return n.mapChildren(k -> linked(k, row, columns));
-    }
-
     private static TypedLambda lambdaOver(TypedVariable self, TypedSpec body) {
         return new TypedLambda(List.of(self.name()), List.of(body), ExprType.one(new Type.FunctionType(
                 List.of(new Type.Param(self.info().type(), self.info().multiplicity())),
@@ -3538,135 +3352,187 @@ public final class StoreResolver {
         return n.children().isEmpty() ? null : head(n.children().get(0), v);
     }
 
-    private void hold(List<NodePart> parts, NodeFrame frame, TypedSpec[] base, Map<String, TypedLambda> leaves,
-            GraphEmission em, Context context, List<HeldChild> out) {
-        for (NodePart part : parts) {
-            if (part instanceof InlinePart in) {
-                hold(in.parts(), frame, base, leaves, em, context, out);
-            } else if (part instanceof ChildPart c && c.link() != null) {
-                Link l = c.link();
-                TypedLambda cond = l.join().cond();
-                Map<String, TypedSpec> values = new LinkedHashMap<>();
-                l.columns().forEach((property, column) -> values.put(property,
-                        java.util.Objects.requireNonNull(leaves.get(column)).body().get(0)));
-                TypedLambda on = new TypedLambda(cond.parameters(), cond.body().stream()
-                        .map(b -> linked(b, cond.parameters().get(0), values)).toList(), cond.info(), cond.quoted());
-                ClassSource to = l.join().target();
-                List<TypedSpec> dates = l.hop() instanceof TypedMilestonedAccess ma
-                        ? temporal.normalizeContextDates(ma.dates())
-                        : temporal.passedOn(((TypedPropertyAccess) l.hop()).source().info().type() instanceof Type.ClassType
-                                from ? from.fqn() : to.classFqn(), to.classFqn());
-                out.add(new HeldChild(c, to, on, l.hop(), dates, l.hop() instanceof TypedMilestonedAccess ma
-                        && ma.sweep()));
-            } else if (part instanceof ChildPart c) {
-                TypedSpec hop = head(c.value().body().get(0), c.value().parameters().get(0));
-                if (hop == null) {
-                    throw unread("a child whose value does not start at a navigation: "
-                            + c.value().body().get(0).getClass().getSimpleName());
-                }
-                String through = hop instanceof TypedMilestonedAccess ma ? ma.property()
-                        : ((TypedPropertyAccess) hop).property();
-                List<TypedSpec> dates = hop instanceof TypedMilestonedAccess ma
-                        ? temporal.normalizeContextDates(ma.dates()) : List.of();
-                boolean versions = hop instanceof TypedMilestonedAccess ma && ma.sweep();
-                GraphEmission.HopJoin j = em.at(Map.of(through, new TemporalFrame.TemporalSpec(dates, versions)),
-                        hop instanceof TypedMilestonedAccess).hopJoin(frame.cs(), through, context);
-                if (j == null) {
-                    throw unread("a child through " + through + " of "
-                            + frame.cs().classFqn() + ", which is no join");
-                }
-                base[0] = StackBuilder.demandForCondition(base[0], j.cond(), 0);
-                if (!(hop instanceof TypedMilestonedAccess)) {
-                    dates = temporal.passedOn(frame.cs().classFqn(), j.target().classFqn());
-                }
-                out.add(new HeldChild(c, j.target(), j.cond(), hop, dates, versions));
-            }
-        }
-    }
-
-    private Built build(List<NodePart> parts, Map<String, TypedLambda> leaves, NodeFrame frame, TypedSpec base,
-            Type.RelationType row, List<HeldChild> held, Context context, boolean checked) {
-        List<TypedFuncCol> ls = new ArrayList<>();
-        List<TypedSerializeGraph.Child> cs = new ArrayList<>();
-        for (NodePart part : parts) {
-            switch (part) {
-                case LeafPart l -> ls.add(new TypedFuncCol(l.key(),
-                        java.util.Objects.requireNonNull(leaves.get(l.column()))));
-                case InlinePart in -> {
-                    Built b = build(in.parts(), leaves, frame, base, row, held, context, checked);
-                    cs.add(new TypedSerializeGraph.Child(in.key(), new TypedSerializeGraph(base, frame.rowVar(),
-                            b.leaves(), b.nested(), false, false, in.classFqn(), ExprType.one(row), true)));
-                }
-                case ChildPart c -> cs.add(new TypedSerializeGraph.Child(c.key(), child(held.stream()
-                        .filter(h -> h.part() == c).findFirst().orElseThrow(), frame, row, context, checked)));
-                default -> throw new IllegalStateException();
-            }
-        }
-        return new Built(ls, cs);
-    }
-
-    private TypedSerializeGraph child(HeldChild h, NodeFrame frame, Type.RelationType row, Context context,
-            boolean checked) {
-        var one = com.legend.compiler.element.type.Multiplicity.Bounded.ONE;
-        TypedLambda cond = h.condition();
-        ClassSource t = h.target();
-        TypedSpec pipe = StackBuilder.demandForCondition(t.pipeline(), cond, 1);
-        Type.RelationType targetRow = Type.requireRelationSchema(pipe.info().type());
-        List<TypedSpec> body = cond.body().stream().map(b -> Pipelines.rewriteRowReads(b, cond.parameters().get(0),
-                Map.of(), Set.of(), v -> new TypedVariable(frame.rowVar(), new ExprType(row, one)))).toList();
-        TypedLambda corr = new TypedLambda(List.of(cond.parameters().get(1)), body, new ExprType(new Type.FunctionType(
-                List.of(new Type.Param(targetRow, one)), new Type.Param(Type.Primitive.BOOLEAN, one)), one));
-        TypedSpec filtered = new TypedFilter(pipe, corr, pipe.info(), TypedFilter.Stamp.CORRELATION);
-        String id = "\u0000correlated" + freshVarCounter++;
-        correlatedSources.put(id, new ClassSource(t.mappingFqn(), t.classFqn(), t.setId(), filtered, t.rowVar(),
-                t.bindings(), t.rowType(), t.composedPrefix(), t.castGate(), t.merged(), t.context()));
-        TypedSpec value = h.part().value().body().get(0);
-        TypedSpec root = new TypedGetAll(t.classFqn(), h.dates(), h.versions(), false,
-                new ExprType(new Type.ClassType(t.classFqn()),
-                        com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_MANY), id);
-        TypedGraphTree node = h.part().node();
-        boolean many = !(value.info().multiplicity()
-                instanceof com.legend.compiler.element.type.Multiplicity.Bounded b && b.isToOne());
-        if (node.valueClass() == null) {
-            // the values of a to-many property: their owner's rows, one bare value a row
-            TypedSpec v = Pipelines.unwrapToOne(value);
-            TypedSpec owner;
-            TypedLambda read;
-            if (v instanceof TypedPropertyAccess pa
-                    && Type.asClassType(pa.source().info().type()) instanceof Type.ClassType) {
-                owner = pa.source();
-                TypedVariable o = new TypedVariable("_o" + freshVarCounter++, ExprType.one(owner.info().type()));
-                read = lambdaOver(o, new TypedPropertyAccess(o, pa.property(), new ExprType(pa.info().type(), one)));
-            } else if (v instanceof TypedMap m
-                    && Type.asClassType(m.source().info().type()) instanceof Type.ClassType) {
-                owner = m.source();
-                read = m.mapper();
-            } else {
-                throw unread("a to-many value of " + v.getClass().getSimpleName());
-            }
-            return valuedNode(replaced(owner, h.hop(), root),
-                    List.of(TypedGraphTree.of("value", read, null, List.of())), null, context, true, true,
-                    new ExprType(value.info().type(), value.info().multiplicity()), checked);
-        }
-        TypedSpec chain = replaced(value, h.hop(), root);
-        ExprType info = new ExprType(new Type.ClassType(node.valueClass()), value.info().multiplicity());
-        if (valued(node.children())) {
-            return valuedNode(chain, node.children(), node.valueClass(), context, many, false, info, checked);
-        }
-        TemporalFrame caller = temporal;
-        try {
-            TypedGraphFetch fetch = new TypedGraphFetch(chain, node.children(), chain.info(), checked);
-            TypedSerializeGraph g = (TypedSerializeGraph) resolveObject(new TypedSerialize(fetch, node.children(),
-                    Optional.empty(), ExprType.one(Type.Primitive.STRING)), context);
-            return many ? g : new TypedSerializeGraph(g.source(), g.rowVar(), g.leaves(), g.nested(), false,
-                    g.bareValue(), g.classFqn(), info, g.inlineChild(), g.subTypePatches(), List.of());
-        } finally {
-            temporal = caller;
-        }
-    }
-
     private static TypedSpec replaced(TypedSpec in, TypedSpec what, TypedSpec by) {
         return in == what ? by : in.mapChildren(k -> replaced(k, what, by));
+    }
+
+    /** The values a graph's row holds of its own object, each named as a column: those of {@code tree} and of the
+     *  objects written under a key over the same row, and what {@code rules} say of it. */
+    private void rowValues(List<TypedGraphTree> tree, @com.legend.base.Nullable List<TypedGraphTree.Rule> rules,
+            java.util.function.Supplier<@com.legend.base.Nullable ClassSource> rows, Map<TypedLambda, String> named,
+            List<TypedFuncCol> columns) {
+        java.util.function.Consumer<TypedLambda> held = fn -> {
+            String name = "v" + columns.size();
+            named.put(fn, name);
+            columns.add(new TypedFuncCol(name, fn, null));
+        };
+        if (rules != null) {
+            for (TypedGraphTree.Rule r : rules) {
+                held.accept(r.predicate());
+                if (r.message() != null) {
+                    held.accept(r.message());
+                }
+            }
+        }
+        for (TypedGraphTree t : tree) {
+            TypedLambda value = t.value();
+            if (value == null) {
+                continue;
+            }
+            if (GraphEmission.ownObject(value)) {
+                rowValues(t.children(), t.rules(), rows, named, columns);
+            } else if (GraphEmission.rowValue(t, rows)) {
+                held.accept(value);
+            }
+        }
+    }
+
+    /** The nodes of {@code tree} read off the row itself: its own, and those of the objects written under a key over
+     *  the same row. */
+    private static List<TypedGraphTree> ofTheRow(List<TypedGraphTree> tree) {
+        if (tree.stream().allMatch(t -> t.value() == null)) {
+            return tree;
+        }
+        List<TypedGraphTree> out = new ArrayList<>();
+        for (TypedGraphTree t : tree) {
+            if (t.value() == null) {
+                out.add(t);
+            } else if (GraphEmission.ownObject(t.value())) {
+                out.addAll(ofTheRow(t.children()));
+            }
+        }
+        return out;
+    }
+
+    /** The reader of a graph's nodes whose values are expressions: a value of the row by the chain that read the row,
+     *  a child by a chain of its own over the rows its value's first navigation reaches. */
+    private final class ValuedNodes implements GraphEmission.Valued {
+        private final Map<TypedLambda, String> named;
+        private final java.util.function.@com.legend.base.Nullable Function<TypedLambda, TypedLambda> rowValue;
+
+        ValuedNodes(Map<TypedLambda, String> named,
+                java.util.function.@com.legend.base.Nullable Function<TypedLambda, TypedLambda> rowValue) {
+            this.named = named;
+            this.rowValue = rowValue;
+        }
+
+        @Override
+        public boolean held(TypedLambda value) {
+            return rowValue != null && named.containsKey(value);
+        }
+
+        @Override
+        public TypedLambda ofRow(TypedLambda value) {
+            if (rowValue == null || !named.containsKey(value)) {
+                throw unread("a value of an object that no query of its own reads");
+            }
+            return rowValue.apply(value);
+        }
+
+        @Override
+        public GraphEmission.Valued below() {
+            return new ValuedNodes(Map.of(), null);
+        }
+
+        @Override
+        public GraphEmission.HopJoin hop(GraphEmission em, ClassSource cs, TypedGraphTree node, Context context) {
+            TypedLambda fn = Objects.requireNonNull(node.value());
+            TypedSpec hop = head(fn.body().get(0), fn.parameters().get(0));
+            if (hop == null) {
+                throw unread("a child whose value does not start at a navigation: "
+                        + fn.body().get(0).getClass().getSimpleName());
+            }
+            String through = hop instanceof TypedMilestonedAccess ma ? ma.property()
+                    : ((TypedPropertyAccess) hop).property();
+            List<TypedSpec> dates = hop instanceof TypedMilestonedAccess ma
+                    ? em.temporal().normalizeContextDates(ma.dates()) : List.of();
+            boolean versions = hop instanceof TypedMilestonedAccess ma && ma.sweep();
+            GraphEmission.HopJoin j = em.at(Map.of(through, new TemporalFrame.TemporalSpec(dates, versions)),
+                    hop instanceof TypedMilestonedAccess).hopJoin(cs, through, context);
+            if (j == null) {
+                throw unread("a child through " + through + " of " + cs.classFqn() + ", which is no join");
+            }
+            return j;
+        }
+
+        @Override
+        public TypedSerializeGraph.Child child(GraphEmission em, ClassSource cs, TypedGraphTree node,
+                GraphEmission.HopJoin j, String rowVar, Type.RelationType row, Context context) {
+            var one = com.legend.compiler.element.type.Multiplicity.Bounded.ONE;
+            TypedLambda fn = Objects.requireNonNull(node.value());
+            TypedSpec value = fn.body().get(0);
+            TypedSpec hop = Objects.requireNonNull(head(value, fn.parameters().get(0)));
+            List<TypedSpec> dates = hop instanceof TypedMilestonedAccess ma
+                    ? em.temporal().normalizeContextDates(ma.dates())
+                    : em.temporal().passedOn(cs.classFqn(), j.target().classFqn());
+            boolean versions = hop instanceof TypedMilestonedAccess ma && ma.sweep();
+            TypedLambda cond = j.cond();
+            ClassSource t = j.target();
+            TypedSpec pipe = StackBuilder.demandForCondition(t.pipeline(), cond, 1);
+            Type.RelationType targetRow = Type.requireRelationSchema(pipe.info().type());
+            List<TypedSpec> body = cond.body().stream().map(b -> Pipelines.rewriteRowReads(b, cond.parameters().get(0),
+                    Map.of(), Set.of(), v -> new TypedVariable(rowVar, new ExprType(row, one)))).toList();
+            TypedLambda corr = new TypedLambda(List.of(cond.parameters().get(1)), body, new ExprType(
+                    new Type.FunctionType(List.of(new Type.Param(targetRow, one)),
+                            new Type.Param(Type.Primitive.BOOLEAN, one)), one));
+            String id = "\u0000correlated" + freshVarCounter++;
+            correlatedSources.put(id, new ClassSource(t.mappingFqn(), t.classFqn(), t.setId(),
+                    new TypedFilter(pipe, corr, pipe.info(), TypedFilter.Stamp.CORRELATION), t.rowVar(), t.bindings(),
+                    t.rowType(), t.composedPrefix(), t.castGate(), t.merged(), t.context()));
+            correlatedSlots.put(id, j.targetSlots());
+            TypedSpec root = new TypedGetAll(t.classFqn(), dates, versions, false,
+                    new ExprType(new Type.ClassType(t.classFqn()),
+                            com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_MANY), id);
+            boolean many = !(value.info().multiplicity()
+                    instanceof com.legend.compiler.element.type.Multiplicity.Bounded b && b.isToOne());
+            if (node.valueClass() == null && !(Type.asClassType(value.info().type()) instanceof Type.ClassType)) {
+                // the values of a to-many property: their owner's rows, one bare value a row
+                TypedSpec v = Pipelines.unwrapToOne(value);
+                TypedSpec owner;
+                TypedLambda read;
+                if (v instanceof TypedPropertyAccess pa
+                        && Type.asClassType(pa.source().info().type()) instanceof Type.ClassType) {
+                    owner = pa.source();
+                    TypedVariable o = new TypedVariable("_o" + freshVarCounter++, ExprType.one(owner.info().type()));
+                    read = lambdaOver(o, new TypedPropertyAccess(o, pa.property(), new ExprType(pa.info().type(), one)));
+                } else if (v instanceof TypedMap m
+                        && Type.asClassType(m.source().info().type()) instanceof Type.ClassType) {
+                    owner = m.source();
+                    read = m.mapper();
+                } else {
+                    throw unread("a to-many value of " + v.getClass().getSimpleName());
+                }
+                TypedSpec chain = replaced(owner, hop, root);
+                List<TypedGraphTree> leaf = List.of(TypedGraphTree.of("value", read, null, List.of()));
+                TypedSerializeGraph g = nodeOf(new TypedGraphFetch(chain, leaf, chain.info(), false), context);
+                return new TypedSerializeGraph.Child(node.property(), new TypedSerializeGraph(g.source(), g.rowVar(),
+                        g.leaves(), List.of(), true, true, null,
+                        new ExprType(value.info().type(), value.info().multiplicity()), false, List.of(),
+                        g.orderKeys()));
+            }
+            TypedSpec chain = replaced(value, hop, root);
+            TypedSerializeGraph g = nodeOf(new TypedGraphFetch(chain, node.children(), chain.info(), false,
+                    node.valueClass(), node.rules()), context);
+            return new TypedSerializeGraph.Child(node.property(), many ? g : new TypedSerializeGraph(g.source(),
+                    g.rowVar(), g.leaves(), g.nested(), false, g.bareValue(), g.classFqn(),
+                    new ExprType(g.info().type(), value.info().multiplicity()), g.inlineChild(), g.subTypePatches(),
+                    List.of(), null, false, g.checkedConstraints()));
+        }
+
+        /** The graph of a child's own chain; what the graph around it is written with stays as it was. */
+        private TypedSerializeGraph nodeOf(TypedGraphFetch fetch, Context context) {
+            var cfg = serializeTypeCfg;
+            boolean checked = checkedEnvelope;
+            TemporalFrame caller = temporal;
+            try {
+                return (TypedSerializeGraph) resolveRows(new TypedSerialize(fetch, fetch.tree(), Optional.empty(),
+                        ExprType.one(Type.Primitive.STRING)), context);
+            } finally {
+                serializeTypeCfg = cfg;
+                checkedEnvelope = checked;
+                temporal = caller;
+            }
+        }
     }
 
     /** What a graph fetch reads of its root's own row: a checked one, what the root's constraints read too. */
@@ -3675,25 +3541,38 @@ public final class StoreResolver {
                 () -> freshVarCounter++).readOfRoot(root.classFqn(), tree);
     }
 
-    private TypedSpec resolveObject(TypedSpec top, Context context) {
-        if (top instanceof TypedSerialize vz && valued(vz.tree())) {
-            TypedSpec chain = vz.source() instanceof TypedGraphFetch vg ? vg.source() : vz.source();
-            var cfg = vz.config().map(GraphEmission::serializeTypeConfig).orElse(null);
-            if (cfg != null) {
-                throw unread("a serialize config");
+    /** {@code asked} over its class's rows. A graph whose rows hold values of their own objects reads them as a
+     *  projection reads its columns: its lambdas go the one way a projection's do, and the graph is built of them. */
+    private TypedSpec resolveRows(TypedSpec asked, Context context) {
+        TypedSerialize graph = asked instanceof TypedSerialize sz ? sz : null;
+        TypedGraphFetch fetch = graph != null && graph.source() instanceof TypedGraphFetch gf ? gf : null;
+        Map<TypedLambda, String> named = new java.util.IdentityHashMap<>();
+        TypedSpec top = asked;
+        if (graph != null) {
+            TypedSpec chain = serializedChain(graph);
+            Context at = context;
+            List<TypedFuncCol> columns = new ArrayList<>();
+            rowValues(graph.tree(), fetch == null ? null : fetch.rules(), () -> rowsRead(chain, at), named, columns);
+            if (!columns.isEmpty()) {
+                List<Type.Column> cols = new ArrayList<>();
+                for (TypedFuncCol c : columns) {
+                    var r = c.fn().functionType().result();
+                    cols.add(new Type.Column(c.name(), r.type(), r.multiplicity()));
+                }
+                top = new TypedProject(chain, columns, new ExprType(new Type.RelationType(cols),
+                        com.legend.compiler.element.type.Multiplicity.Bounded.ONE));
             }
-            return valuedNode(chain, vz.tree(), null, context, true, false, chain.info(),
-                    vz.source() instanceof TypedGraphFetch vc && vc.checked());
         }
-        return resolveChain(top, context, frame -> { });
-    }
-
-    /** {@code top} over its class's rows; {@code at} is handed the rows its lambdas were read over. */
-    private TypedSpec resolveChain(TypedSpec top, Context context, java.util.function.Consumer<NodeFrame> at) {
         OpChain phase1 = collectOpChain(top, context);
         List<TypedSpec> ops = phase1.ops();
         top = DateSplit.splitDatedHeads(ops, phase1.top(), temporal, synthetics);
         List<TypedGraphTree> tree = phase1.tree();
+        if (graph != null && top instanceof TypedProject) {
+            tree = graph.tree();
+            serializeTypeCfg = graph.config().map(GraphEmission::serializeTypeConfig).orElse(null);
+            checkedEnvelope = fetch != null && fetch.checked();
+        }
+        final TypedSpec lambdas = top;
         boolean implicitSerialize = phase1.implicitSerialize();
         TypedGetAll g = phase1.getAll();
         context = phase1.context();
@@ -3718,19 +3597,21 @@ public final class StoreResolver {
         if (tree == null && implicitSerialize) {
             tree = new GraphEmission(ctx, sources, assocMaterial, temporal, this::dispatch, () -> freshVarCounter++).synthesizeScalarTree(cs0);
         }
+        GraphEmission.Written written = fetch == null || fetch.as() == null && fetch.rules() == null ? null
+                : new GraphEmission.Written(fetch.as(), fetch.rules());
         if (tree != null) {
             // GRAPH terminal: LEAF paths feed slot demand; class-typed
             // children correlate — buildGraphNode materializes them
-            InnerDemand.treeDemandPaths(readOfRoot(tree, cs0), cs0, ctx, projectionPaths);
-        } else {
-            for (TypedLambda fn : terminalLambdas(top)) {
-                for (TypedSpec b : fn.body()) {
-                    CorrelatedSubselects.aggScan(b, fn.parameters().get(0), cs0,
-                            aggDemands, projectionPaths,
-                            this::isToManyAssocHead, this::isAssocOrNavHead);
-                }
-                synthetics.corrPredOuterDemand(fn, projectionPaths);
+            InnerDemand.treeDemandPaths(written != null ? ofTheRow(tree) : readOfRoot(ofTheRow(tree), cs0), cs0, ctx,
+                    projectionPaths);
+        }
+        for (TypedLambda fn : lambdasOf(top)) {
+            for (TypedSpec b : fn.body()) {
+                CorrelatedSubselects.aggScan(b, fn.parameters().get(0), cs0,
+                        aggDemands, projectionPaths,
+                        this::isToManyAssocHead, this::isAssocOrNavHead);
             }
+            synthetics.corrPredOuterDemand(fn, projectionPaths);
         }
         if (tree == null && context.executedExtent()) {
             // EXECUTED EXTENT (batch 78): a read over an executed frame's
@@ -3775,6 +3656,9 @@ public final class StoreResolver {
                 chainSpecs.values(), navPlan.navHeadByAlias());
         Set<String> demanded = navPlan.demanded();
         Set<String> demandedNavs = navPlan.demandedNavs();
+        for (String slot : g.setId() == null ? Set.<String>of() : correlatedSlots.getOrDefault(g.setId(), Set.of())) {
+            (Pipelines.navSteps(cs.pipeline()).containsKey(slot) ? demandedNavs : demanded).add(slot);
+        }
         Map<String, Substitution.AssocSub> assocs = navPlan.assocs();
         assocs.putAll(phase1.flattenAssocs());   // #63 flatten provenance
         Map<String, NavMaterializer.NavMat> navMats = navPlan.navMats();
@@ -3838,7 +3722,7 @@ public final class StoreResolver {
         }
 
         dottedExists.register(temporal, cs, ops, DottedExists.EmptinessPaths.of(
-                ops, tree == null ? terminalLambdas(top) : List.of()), context,
+                ops, lambdasOf(top)), context,
                 assocs, existsSubs, this::nestedScope);
 
         JoinedPipe joined = foldAssociationJoins(cs, m, keyWidenedPipe,
@@ -3893,29 +3777,33 @@ public final class StoreResolver {
             };
         }
 
+        // 4. The relation-shaping boundary: info UNCHANGED.
+        final TypedSpec base = pipeline;
+        final Pipelines.Materialized rows = m;
+        Function<TypedLambda, TypedLambda> sub = fn -> substitution(cs, rows, assocs, assocEnds, existsSubs,
+                aggReads, inQueryReads, false, fresh, fn).rewriteLambda(fn);
         if (tree != null) {   // 4a. GRAPH terminal (H4a snapshot envelope)
             // the node's class is the extent's, its multiplicity the serialized chain's own (serializedChain)
-            TypedSerializeGraph env = new GraphEmission(ctx, sources, assocMaterial, temporal, this::dispatch, () -> freshVarCounter++)
+            Function<TypedLambda, TypedLambda> rowValue = !(lambdas instanceof TypedProject p) ? null
+                    : value -> sub.apply(p.columns().stream().filter(c -> c.name().equals(named.get(value)))
+                            .findFirst().orElseThrow().fn());
+            TypedSerializeGraph env = new GraphEmission(ctx, sources, assocMaterial, temporal, this::dispatch,
+                    () -> freshVarCounter++, null, new ValuedNodes(named, rowValue))
                     .buildGraphNode(cs, pipeline, m.slotPrefixes(), m.stripped(), fresh, tree, context, /*arrayWrap*/ true,
-                            new ExprType(g.info().type(), serializedChain(top).info().multiplicity()), checkedEnvelope);
+                            new ExprType(g.info().type(), serializedChain(asked).info().multiplicity()), checkedEnvelope,
+                            written);
             return serializeTypeCfg == null ? env : GraphEmission.withTypeKey(
                     env, serializeTypeCfg, GraphEmission.stringPlusCallee(ctx),
                     serializeTypeCfg.includeObjectReference() ? GraphEmission.asorPrefix(ctx, cs) : null);
         }
 
-        // 4. The relation-shaping boundary: info UNCHANGED.
-        final TypedSpec base = pipeline;
-        final NodeFrame read = new NodeFrame(cs, m, pipeline, fresh);
-        at.accept(read);
-        Function<TypedLambda, TypedLambda> sub = fn -> substitution(cs, read.m(), assocs, assocEnds, existsSubs,
-                aggReads, inQueryReads, false, read.rowVar(), fn).rewriteLambda(fn);
         // An agg map may be the BARE instance var (x|$x : y|$y->count()) —
         // COUNT(*)-style; it becomes the identity over the row.
         Function<TypedAggCol, TypedAggCol> subAgg = a ->
                 new TypedAggCol(a.name(),
                         isBareUserVar(a.map())
-                                ? substitution(cs, read.m(), assocs, assocEnds, existsSubs,
-                                        aggReads, inQueryReads, false, read.rowVar(),
+                                ? substitution(cs, rows, assocs, assocEnds, existsSubs,
+                                        aggReads, inQueryReads, false, fresh,
                                         a.map()).identityLambda(a.map())
                                 : sub.apply(a.map()),
                         a.reduce(),
@@ -3938,6 +3826,11 @@ public final class StoreResolver {
                     gb.info());
             default -> throw new IllegalStateException("unreachable");
         };
+    }
+
+    /** The lambdas {@code top} carries, where it shapes a relation; none where it is a graph of plain nodes. */
+    private static List<TypedLambda> lambdasOf(TypedSpec top) {
+        return top instanceof TypedProject || top instanceof TypedGroupBy ? terminalLambdas(top) : List.of();
     }
 
     /** The object-space lambdas a relation-shaping terminal carries. */
