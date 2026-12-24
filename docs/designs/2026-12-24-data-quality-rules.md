@@ -177,10 +177,11 @@ print.)
    sends a million rows. *Or* the count alone: it does not say which rows.
 2. **Whether a failing rule may stop a load or a view from landing.** *Recommended:* no. A load lands, `check` runs
    after it, and what holds readers back from a bad batch is a watermark, which a rule with a break holds (step 6).
-   Downside: the bad rows are in the table, and stay in its history, until a corrected batch closes them. *Or* yes, a load runs its dataset's rules
-   before it commits and lands nothing when one breaks. Downsides: one bad row holds up the whole delivery and every
-   one after it; it is a second way to run a rule, inside the loader; Databricks cannot do it, since a batch there is
-   not one transaction; and upstream publishes no such thing, so every part of it would be lite's own.
+   Downside: the bad rows are in the table, and stay in its history, until a corrected batch closes them. *Or* yes, a
+   load runs its dataset's rules before it commits and lands nothing when one breaks. Downsides: one bad row holds up
+   the whole delivery and every one after it; it is a second way to run a rule, inside the loader; Databricks cannot
+   do it, since a batch there is not one transaction; and upstream publishes no such thing, so every part of it would
+   be lite's own.
 3. **A value that is missing.** Measured above: the rule on rows counts trade 6, which has no quantity, as breaking
    `QTY > 0` (Pure's answer, register row S40). The rule on a class does not return it, though a checked fetch of that
    trade says its constraint cannot be evaluated: upstream's filter comes first, and DuckDB keeps no row for
