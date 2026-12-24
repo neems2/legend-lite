@@ -58,11 +58,12 @@ file_list(
 )
 
 # legend-engine's service tests (phase D's D1.4, 2026-11-15; testonly since 2026-11-26): the service test runner, its
-# writer of legend-engine's PURE_TDSOBJECT and the service-test comparator
+# writers of legend-engine's PURE_TDSOBJECT and of a relation's rows of values, and the service-test comparator
 _SERVICE_TEST_SRCS = [
     "src/main/java/com/legend/compat/EqualToJson.java",
     "src/main/java/com/legend/compat/ServiceTestRunner.java",
     "src/main/java/com/legend/compat/TdsObjectsWriter.java",
+    "src/main/java/com/legend/compat/TdsRowValuesWriter.java",
 ]
 
 legend_java_library(

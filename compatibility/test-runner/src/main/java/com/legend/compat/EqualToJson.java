@@ -33,11 +33,19 @@ public final class EqualToJson {
     /** Null when the trees are equal under the rules above, else the path and values of the FIRST difference. */
     public static @com.legend.base.Nullable String diff(@com.legend.base.Nullable Object expected,
             @com.legend.base.Nullable Object actual) {
-        return serviceDiff(expected, actual, "$");
+        return serviceDiff(expected, actual, "$", false);
+    }
+
+    /** {@link #diff} by the rules of legend-engine's legacy mapping test ({@code JsonNodeComparator.MISSING_BEFORE_NULL},
+     *  4.145.0): arrays are in order, and a field that is {@code null} is not a field that is missing. Numbers, strings
+     *  and booleans compare as they do there. */
+    public static @com.legend.base.Nullable String diffInOrder(@com.legend.base.Nullable Object expected,
+            @com.legend.base.Nullable Object actual) {
+        return serviceDiff(expected, actual, "$", true);
     }
 
     private static @com.legend.base.Nullable String serviceDiff(@com.legend.base.Nullable Object e,
-            @com.legend.base.Nullable Object a, String path) {
+            @com.legend.base.Nullable Object a, String path, boolean inOrder) {
         if (e == null && a == null) {
             return null;
         }
@@ -49,7 +57,11 @@ public final class EqualToJson {
             em.keySet().forEach(k -> keys.add(String.valueOf(k)));
             am.keySet().forEach(k -> keys.add(String.valueOf(k)));
             for (String k : keys) {
-                String d = serviceDiff(em.get(k), am.get(k), path + "." + k);
+                if (inOrder && em.containsKey(k) != am.containsKey(k)) {
+                    return path + "." + k + (em.containsKey(k) ? " expected " + show(em.get(k)) + ", got no field"
+                            : " expected no field, got " + show(am.get(k)));
+                }
+                String d = serviceDiff(em.get(k), am.get(k), path + "." + k, inOrder);
                 if (d != null) {
                     return d;
                 }
@@ -60,12 +72,21 @@ public final class EqualToJson {
             if (el.size() != al.size()) {
                 return path + " expected " + el.size() + " elements, got " + al.size();
             }
+            if (inOrder) {
+                for (int i = 0; i < el.size(); i++) {
+                    String d = serviceDiff(el.get(i), al.get(i), path + "[" + i + "]", true);
+                    if (d != null) {
+                        return d;
+                    }
+                }
+                return null;
+            }
             List<Object> remaining = new ArrayList<>(al);
             for (int i = 0; i < el.size(); i++) {
                 Object x = el.get(i);
                 int at = -1;
                 for (int j = 0; j < remaining.size() && at < 0; j++) {
-                    if (serviceDiff(x, remaining.get(j), path) == null) {
+                    if (serviceDiff(x, remaining.get(j), path, false) == null) {
                         at = j;
                     }
                 }
@@ -73,7 +94,7 @@ public final class EqualToJson {
                     Object nearest = nearest(x, remaining);
                     String why = nearest == null ? "no actual element shares its first field"
                             : "nearest actual " + show(nearest) + " differs: "
-                                    + serviceDiff(x, nearest, path + "[" + i + "]");
+                                    + serviceDiff(x, nearest, path + "[" + i + "]", false);
                     return path + "[" + i + "] expected " + show(x)
                             + " has no equal element in the actual array (" + why + ")";
                 }
@@ -105,7 +126,7 @@ public final class EqualToJson {
         var first = em.entrySet().iterator().next();
         for (Object c : candidates) {
             if (c instanceof Map<?, ?> cm
-                    && serviceDiff(first.getValue(), cm.get(first.getKey()), "$") == null) {
+                    && serviceDiff(first.getValue(), cm.get(first.getKey()), "$", false) == null) {
                 return c;
             }
         }

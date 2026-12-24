@@ -14,8 +14,8 @@ legend-engine-core-emit-tests/m2m-enumeration-mapping	compile	same	same		executi
 legend-engine-core-emit-tests/m2m-enumeration-mapping	demo::m2m::enumeration::InstrumentMapping / enumerationSuite / lowerCaseIsinBuy	same	same		execution:test-data grammar:enumeration mapping:enumeration-mapping mapping:mapping
 legend-engine-core-emit-tests/m2m-enumeration-mapping	demo::m2m::enumeration::InstrumentMapping / enumerationSuite / upperCaseCusipSell	same	same		execution:test-data grammar:enumeration mapping:enumeration-mapping mapping:mapping
 legend-engine-core-emit-tests/m2m-legacy-mapping-test	compile	same	same		execution:legacy-mapping-test execution:test-data mapping:m2m-transform mapping:mapping
-legend-engine-core-emit-tests/m2m-legacy-mapping-test	demo::m2m::legacy::PersonMapping / legacy / allPersons	same	refused	the test runner: a mapping's tests	execution:legacy-mapping-test execution:test-data mapping:m2m-transform mapping:mapping
-legend-engine-core-emit-tests/m2m-legacy-mapping-test	demo::m2m::legacy::PersonMapping / legacy / filteredPersons	same	refused	the test runner: a mapping's tests	execution:legacy-mapping-test execution:test-data mapping:m2m-transform mapping:mapping
+legend-engine-core-emit-tests/m2m-legacy-mapping-test	demo::m2m::legacy::PersonMapping / legacy / allPersons	same	same		execution:legacy-mapping-test execution:test-data mapping:m2m-transform mapping:mapping
+legend-engine-core-emit-tests/m2m-legacy-mapping-test	demo::m2m::legacy::PersonMapping / legacy / filteredPersons	same	same		execution:legacy-mapping-test execution:test-data mapping:m2m-transform mapping:mapping
 legend-engine-core-emit-tests/m2m-transform	compile	same	same		execution:test-data mapping:m2m-transform mapping:mapping
 legend-engine-core-emit-tests/m2m-transform	demo::m2m::transform::EmployeeMapping / transformSuite / activeEmployee	same	same		execution:test-data mapping:m2m-transform mapping:mapping
 legend-engine-core-emit-tests/m2m-transform	demo::m2m::transform::EmployeeMapping / transformSuite / inactiveEmployee	same	same		execution:test-data mapping:m2m-transform mapping:mapping
@@ -169,8 +169,8 @@ legend-engine-xt-relationalStore-emit/relational-joins	demo::JoinMapping / joinS
 legend-engine-xt-relationalStore-emit/relational-left-outer-join	compile	same	same		execution:data-element execution:test-data grammar:association store:relational-left-outer-join
 legend-engine-xt-relationalStore-emit/relational-left-outer-join	demo::joins::LeftOuterJoinMapping / leftOuterSuite / unmatchedRowSurvives	same	same		execution:data-element execution:test-data grammar:association store:relational-left-outer-join
 legend-engine-xt-relationalStore-emit/relational-legacy-mapping-test	compile	same	same		execution:legacy-mapping-test execution:test-data
-legend-engine-xt-relationalStore-emit/relational-legacy-mapping-test	demo::PersonMapping / legacy / allPersons	same	refused	the test runner: a mapping's tests	execution:legacy-mapping-test execution:test-data
-legend-engine-xt-relationalStore-emit/relational-legacy-mapping-test	demo::PersonMapping / legacy / lovelaceOnly	same	refused	the test runner: a mapping's tests	execution:legacy-mapping-test execution:test-data
+legend-engine-xt-relationalStore-emit/relational-legacy-mapping-test	demo::PersonMapping / legacy / allPersons	same	same		execution:legacy-mapping-test execution:test-data
+legend-engine-xt-relationalStore-emit/relational-legacy-mapping-test	demo::PersonMapping / legacy / lovelaceOnly	same	same		execution:legacy-mapping-test execution:test-data
 legend-engine-xt-relationalStore-emit/relational-literal	compile	same	same		execution:data-element execution:test-data mapping:relational-literal
 legend-engine-xt-relationalStore-emit/relational-literal	demo::AccountLiteralMapping / literalSuite / constantAndListLiterals	same	same		execution:data-element execution:test-data mapping:relational-literal
 legend-engine-xt-relationalStore-emit/relational-main-table-alias	compile	same	same		execution:data-element execution:test-data mapping:relational-main-table-alias mapping:relational-table-alias-column

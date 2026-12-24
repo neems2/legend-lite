@@ -335,6 +335,10 @@ public final class ServiceTestRunner implements AutoCloseable {
                             () -> List.of(test(testable.qualifiedName(), suite, test))));
                 }
             }
+            for (Protocol.PLegacyMappingTest test : mapping.tests().legacy()) {
+                out.add(run(new Id(testable.qualifiedName(), LEGACY_SUITE, test.name()),
+                        () -> List.of(legacy(testable.qualifiedName(), test))));
+            }
         } else if (testable instanceof FunctionDefinition function) {
             for (Protocol.PTestSuite suite : function.testSuites()) {
                 String suiteId = suite.id() == null ? "default" : suite.id();
@@ -472,6 +476,56 @@ public final class ServiceTestRunner implements AutoCloseable {
                 Map.of());
         return new Test(testRuntime(runtime, provisions), statements(suite.func(), Map.of()), "RAW",
                 test.assertions());
+    }
+
+    /** The suite a mapping's legacy tests are reported under: they have none of their own. */
+    public static final String LEGACY_SUITE = "legacy";
+
+    /** The format of a legacy test's answer: the values legend-engine's default serialization holds, a graph fetch's
+     *  objects or a relation's rows. */
+    private static final String LEGACY_VALUES = "LEGACY_VALUES";
+
+    /** A mapping's legacy test ({@code MappingTests [ name ( query; data; assert ) ]}): its query over the mapping and
+     *  its one input, the answer's values compared in order with the JSON it expects, a {@code \\n} written there read
+     *  as a line break first (legend-engine's deprecated {@code MappingTestRunner}, 4.145.0). */
+    private Test legacy(String mapping, Protocol.PLegacyMappingTest test) {
+        if (test.inputData().size() != 1) {
+            throw new Refused("Only tests with one input data set are currently supported; " + test.inputData().size()
+                    + " supplied");
+        }
+        Protocol.PLegacyInputData input = test.inputData().get(0);
+        String kind = (input.relational() ? "Relational " : "Object ") + input.inputType();
+        Given given = new Given();
+        switch (kind) {
+            case "Relational CSV" -> given.tables.add(new Provision(List.of(input.targetPath()), tables(input.data())));
+            case "Object JSON" -> given.read(read(input.targetPath(),
+                    new Protocol.PExternalFormatData("application/json", input.data(), null), "a mapping's legacy test"));
+            default -> throw new Refused("the legacy test's input is " + kind
+                    + ", and this runner reads Relational CSV and Object JSON");
+        }
+        RuntimeDefinition runtime = new RuntimeDefinition(mapping, List.of(mapping), Map.of(), List.of(), List.of(),
+                Map.of());
+        return new Test(testRuntime(runtime, given), statements(test.query(), Map.of()), LEGACY_VALUES,
+                List.of(new Protocol.PTestAssertion("assert", new Protocol.PExternalFormatData("application/json",
+                        test.expectedOutput().replace("\\n", "\n"), null), null)));
+    }
+
+    /** A legacy input's tables: the blocks of its text between lines of dashes, each its schema's line, its table's and
+     *  its rows under their header, blank lines dropped. A text with a quoted cell is refused: a line break inside one
+     *  ends no row, which is its reader's to know. */
+    private static Protocol.PRelationalCsvData tables(String blocks) {
+        if (blocks.indexOf('"') >= 0) {
+            throw new Refused("the legacy test's data holds a quoted cell, which this runner does not read");
+        }
+        List<Protocol.PRelationalCsvTable> tables = new ArrayList<>();
+        for (String block : blocks.split("(?m)^[ \\t]*-+[ \\t]*$")) {
+            List<String> lines = block.lines().filter(line -> !line.isEmpty()).toList();
+            if (lines.size() >= 3) {
+                tables.add(new Protocol.PRelationalCsvTable(lines.get(0), lines.get(1),
+                        String.join("\n", lines.subList(2, lines.size())) + "\n", null));
+            }
+        }
+        return new Protocol.PRelationalCsvData(tables, null);
     }
 
     /** Refuses the data of a store {@code given} some already: legend-engine makes a connection of each, and a store has
@@ -655,6 +709,7 @@ public final class ServiceTestRunner implements AutoCloseable {
         com.legend.exec.Sessions.Session conn = null;
         try {
             java.io.StringWriter out = new java.io.StringWriter();
+            boolean legacy = LEGACY_VALUES.equals(test.format());
             com.legend.compiler.element.type.ExprType type;
             try {
                 com.legend.TypedQuery admitted = asRun(door, rt.ctx(), test.statements(),
@@ -689,7 +744,8 @@ public final class ServiceTestRunner implements AutoCloseable {
                 rowsSink.accept(new Rows(id.testable(), id.suiteId(), id.testId(), actual));
             }
             for (Protocol.PTestAssertion a : test.assertions()) {
-                String diff = !test.readsStore() && isValue(type.type())
+                String diff = legacy ? judgeTree(a, text, actual, null, true)
+                        : !test.readsStore() && isValue(type.type())
                         ? judge(a, text, actual, type.type(), type.multiplicity().isMany())
                         : judge(a, text, actual, null);
                 if (diff != null) {
@@ -1093,8 +1149,16 @@ public final class ServiceTestRunner implements AutoCloseable {
         public void answers(com.legend.result.Answer answer) {
             com.legend.executionplan.ExecutionPlan.TdsResult.Shape shape = answer.shape();
             if (shape == com.legend.executionplan.ExecutionPlan.TdsResult.Shape.OBJECTS) {
-                writer = format.equals("RAW") || format.equals("PURE") ? PureV1Writer.rawObjects(out)
-                        : PureV1Writer.objects(out);
+                writer = format.equals("RAW") || format.equals("PURE") || format.equals(LEGACY_VALUES)
+                        ? PureV1Writer.rawObjects(out) : PureV1Writer.objects(out);
+                return;
+            }
+            if (format.equals(LEGACY_VALUES)) {
+                if (shape != com.legend.executionplan.ExecutionPlan.TdsResult.Shape.RELATION) {
+                    throw new Skip("a legacy test whose query answers values, neither objects nor rows, is not judged"
+                            + " by this runner");
+                }
+                writer = new TdsRowValuesWriter(out);
                 return;
             }
             if (shape == com.legend.executionplan.ExecutionPlan.TdsResult.Shape.RELATION
@@ -1134,6 +1198,13 @@ public final class ServiceTestRunner implements AutoCloseable {
      *  format, {@code actual} the tree it reads back to, {@code held} the JSON the answer holds as its text, if it does. */
     private static @com.legend.base.Nullable String judge(Protocol.PTestAssertion a, String text,
             @com.legend.base.Nullable Object actual, @com.legend.base.Nullable String held) {
+        return judgeTree(a, text, actual, held, false);
+    }
+
+    /** {@link #judge(Protocol.PTestAssertion, String, Object, String)}; {@code legacy}, as a mapping's legacy test
+     *  compares: both sides read as lists, one value a list of one, in order, a null field no missing one. */
+    private static @com.legend.base.Nullable String judgeTree(Protocol.PTestAssertion a, String text,
+            @com.legend.base.Nullable Object actual, @com.legend.base.Nullable String held, boolean legacy) {
         return switch (a.expected()) {
             case Protocol.PExternalFormatData ef -> {
                 if (!"application/json".equalsIgnoreCase(ef.contentType())) {
@@ -1148,9 +1219,15 @@ public final class ServiceTestRunner implements AutoCloseable {
                     reading = "the function's String, read as JSON,";
                     found = held == null ? actual : com.legend.sql.Json.parse(held);
                 } catch (RuntimeException e) {
+                    if (legacy && ef.data().indexOf('\'') >= 0) {
+                        // legend-engine's legacy reader takes a single-quoted text as JSON's own; this runner's does not
+                        throw new Refused("the legacy test's expected output holds a single quote and is no JSON this"
+                                + " runner reads");
+                    }
                     yield reading + " does not parse: " + e.getMessage();
                 }
-                yield EqualToJson.diff(expected, found);
+                yield legacy ? EqualToJson.diffInOrder(listOf(expected), listOf(found))
+                        : EqualToJson.diff(expected, found);
             }
             // legend-engine compares the text the service writes, or the one value of a query that answers one
             case Protocol.PEqualToValue eq when eq.value() instanceof CString expected -> {
@@ -1163,6 +1240,10 @@ public final class ServiceTestRunner implements AutoCloseable {
             case Protocol.PRelationElement rel -> throw new Refused("assertion '" + a.id()
                     + "': a Relation assertion is not judged by this runner");
         };
+    }
+
+    private static List<?> listOf(@com.legend.base.Nullable Object node) {
+        return node instanceof List<?> list ? list : Collections.singletonList(node);
     }
 
     /** Whether an answer of {@code type} is a value or values, not objects or rows. */

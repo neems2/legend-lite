@@ -7,7 +7,6 @@ import com.legend.Compiler;
 import com.legend.compat.ServiceTestRunner;
 import com.legend.compiler.element.ModelContext;
 import com.legend.compiler.spec.edition.Edition;
-import com.legend.model.LegacyMappingDefinition;
 import com.legend.model.PackageableElement;
 import com.legend.model.PersistenceDefinition;
 import com.legend.model.ServiceDefinition;
@@ -94,8 +93,6 @@ public final class EmitTool {
                     r.pass() ? "" : r.reason(), r.feature() == null ? "" : r.feature().id());
         }
         switch (element) {
-            case LegacyMappingDefinition m -> m.tests().legacy()
-                    .forEach(t -> row(model, of + " / legacy / " + t.name(), "notrun", "a mapping's legacy test"));
             case ServiceDefinition s when s.test() != null ->
                     row(model, of + " / legacy", "notrun", "a service's legacy test");
             case PersistenceDefinition p when p.protocol() != null && p.protocol().tests() != null ->

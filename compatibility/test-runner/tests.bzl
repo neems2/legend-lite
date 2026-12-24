@@ -55,6 +55,7 @@ COMPAT_TEST_SRCS = [
     # legend-engine's engine model integration tests (EMIT) through lite: :emit_verdicts, below the stress corpus's
     "src/test/java/com/legend/integration/EmitTool.java",
     "src/test/java/com/legend/integration/FunctionSuitesTest.java",
+    "src/test/java/com/legend/integration/LegacyMappingTestsTest.java",
     "src/test/java/com/legend/integration/MappingSuitesTest.java",
     "src/test/java/com/legend/integration/RelationToOneGuardEdgeTest.java",
     "src/test/java/com/legend/integration/ServiceTestDocumentsTest.java",

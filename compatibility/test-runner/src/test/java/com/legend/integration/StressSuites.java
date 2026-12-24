@@ -205,9 +205,8 @@ final class StressSuites {
                                 + " :: a service's test" + where);
                     }
                 }
-            } else if (el instanceof com.legend.model.LegacyMappingDefinition m) {
-                for (var suite : suitesRan ? List.<com.legend.protocol.Protocol.PMappingTestSuite>of()
-                        : m.tests().suites()) {
+            } else if (el instanceof com.legend.model.LegacyMappingDefinition m && !suitesRan) {
+                for (var suite : m.tests().suites()) {
                     for (var test : suite.tests()) {
                         out.add(m.qualifiedName() + " / " + suite.id() + " / " + test.id()
                                 + " :: a mapping's test" + where);
