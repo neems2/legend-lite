@@ -1,4 +1,4 @@
-# Model to model as source queries (143 tests)
+# Model to model as source queries (144 tests)
 
 **What the rows named.** The model-to-model matrix (`model-to-model-matrix.md`): 173 of its 212 tests refused, by three
 kinds of refusal. One cause: lite composed a mapped class's properties onto its source's row, a property at a time, so
@@ -14,11 +14,18 @@ query answers, the mapped class answers, and what it is refused for, the mapped 
 words.
 
 The old composition is deleted with what only it fed: `composeModelToModel`, the substitution of source reads, the
-cast navigation (`CastNav`), a composed set's `over`. Pure sets are still read as rows in one place: an association
-between two of them (an XStore association), which joins rows.
+cast navigation (`CastNav`), a composed set's `over`, a dated fetch's child over objects with no dates.
+
+A graph fetch's child through an association between two sets (an XStore association) is matched by the association's
+condition with each property of the Pure set written as its transform, over the source's own row: no second read of the
+source. A navigation in a transform keeps the dates it is read at, and objects that keep no dates are versions at none
+(legend-engine's own test says so). A graph fetch of a union with a member mapped in Pure is each member's own fetch,
+the objects put together in the union's order (`resolver/UnionFetch`). Pure sets are still read as rows where a value,
+not a graph's child, is read through an association between two of them, and in a union that is projected.
 
 Fixed on the way, in the source's own query: an enumeration value's `name` read through a property
-(`$x.colour.name`) was taken for a navigation and refused.
+(`$x.colour.name`) was taken for a navigation and refused. A list a document holds was taken for a navigation, so a map
+over it computed on the whole list and `toOne()` was dropped; it is a value of its elements.
 
 **Still refused, by name** (49 of the matrix's 212):
 
@@ -33,19 +40,21 @@ Fixed on the way, in the source's own query: an enumeration value's `name` read 
 
 A graph fetch child read from an object nested in a JSON source is step 3 (27 of legend-engine's own Pure tests).
 
-**How the rows moved.** 143 tests go from refused to `same`: 124 of the matrix's and 19 others. No test left `same`,
-and none is wrong that was not.
+**How the rows moved,** against `main` at bfdfe953ce. 144 tests go from refused to `same`: 124 of the matrix's and 20
+others. No test left `same`, and none is wrong that was not.
 
-    before: features in scope 148: right in lite 136, refused 11, wrong 1; tests 6531: same 6239, refused 247, wrong 45
-    after:  features in scope 148: right in lite 140, refused 7, wrong 1; tests 6531: same 6382, refused 104, wrong 45
+    before: features in scope 197: right in lite 190, refused 7, wrong 0; tests 6793: same 6510, refused 240, wrong 43
+    after:  features in scope 197: right in lite 194, refused 3, wrong 0; tests 6793: same 6654, refused 96, wrong 43
 
-Legend-engine's own Pure tests: one goes from refused to wrong, `testNewOperatorInMapping`, whose answer is now right
-and is written as a list of one, as its 23 neighbours on `main` are (the edge's known difference). The refusals keep
-their count and are named by their new causes (`scripts/corpus/pure_tests.py`).
+Legend-engine's own Pure tests: 4 go from refused to `same`, none leaves it. Two go from refused to wrong, by a
+DateTime's digits alone (S118), and two from wrong to refused. The refusals are named by their new causes
+(`scripts/corpus/pure_tests.py`).
 
-The product's SQL got smaller: the lean SQL baseline's graph fetches lose 2,327 characters on DuckDB.
+The product's SQL got smaller: the lean SQL baseline's graph fetches lose 2,327 characters on DuckDB. Two groups of the
+relational corpus's dated model-to-model fetches grow by 5 to 8 percent on DuckDB and H2: a child's list is now ordered
+by its own table's key, which `main` left to the database.
 
 **Tests.** `ModelToModelNavigationTest` (19 queries that were refused now answer as the classes mapped straight to the
-tables do), `ModelToModelOverJsonTest`, `M2MRefusedTransformTest`, `RefusalFeatureTest`, `MappedPropertiesTest` (the
+tables do), `ModelToModelGraphFetchTest` (dates, associations, unions), `ModelToModelOverJsonTest`, `M2MRefusedTransformTest`, `RefusalFeatureTest`, `MappedPropertiesTest` (the
 listing of a class's mapped properties asks what a query reads), `LineSetRowsTest`, `DeclaredChainRuntimeTest`,
 `BindingMappingIntegrationTest`, `ResolveM2mTest`.
