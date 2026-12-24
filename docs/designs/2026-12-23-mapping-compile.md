@@ -8,6 +8,9 @@ user, 2026-12-23: "It might change calculus on 3 too since copying bigger models
 Step 1's second half is built inside step 2, and step 2 starts with a set's rows (the user, 2026-12-23: "please go
 ahead with anything else you want to do", in answer to both recommendations, with "Don't push anything to main").
 
+**An amendment is proposed, not signed off** (2026-12-24, "Amendment, proposed" below): step 2 lands in two parts,
+the second after one type-checker a model.
+
 ## The problem
 
 The Studio's check of a model types every mapping (lite's edition: every check lite has, every body typed in full;
@@ -123,6 +126,64 @@ says for the order of step 2:
   reference again 24, the join's own check 20. Two of these are work done twice, whatever step 2 does, and are fixed
   in the type-checker on their own: a table's row type is rebuilt at every reference to it, and a relation type
   checks its column names for a repeat each time one is made.
+
+## What the second spike measured (2026-12-24)
+
+Scratch code, not committed. A relational set built by the type-checker's operations on typed operands, from the
+calls the normalizer wrote, read as the operations they are: its rows (a table, a filter, a navigate and its routes),
+its map and construction, and its values where they are a column, a constant, an enumeration's value, a trusted or
+declared-type wrap, an equality, a conjunction or a conditional. Whatever else a set holds was typed from the written
+code: a join slot, a grouping, 15 and 13 ms of the times below.
+
+| | The projects model | The trading model |
+|---|---|---|
+| Class sets typed, JVM, best pass: from written Pure, then built | 93 to 44 ms | 115 to 57 ms |
+| Trees the same but for identities | 988 of 988 | 2,490 of 2,516 |
+| The Studio's check in Chromium, pairs interleaved | 1,013 to 898 ms, 25 of 31 pairs | 1,085 to 940 ms, 15 of 15 pairs |
+| The same, with only a plain native's call typed without the search | 906 to 876 ms, 22 of 31 | 1,136 to 1,037 ms, 13 of 15 |
+
+Every typed tree of the projects model is byte-identical with the build on and off. The trading model's differ in the
+identities of its sets that extend another, which the build types whole. The 26 sets not the same or not built: a set
+over a class's rows, a filter over rows of no relation, a value the type-checker refuses, two that raise both ways,
+and four comparisons that did not carry their function's name.
+
+What it says:
+
+- Building a set by the operations is worth 11 in 100 of the check on the projects model and 15 on the trading model,
+  with a join slot and a grouping still typed from code.
+- Most of it is not the search for an overload: typing only the plain natives' calls without it is worth 3 and 8.
+  The rest is the rows, the lambdas and the construction built with their types known.
+- A set that extends another is cheaper built whole than compared with its parent: the trading model's 15 includes
+  step 1's comparison no longer run.
+- Three costs showed that are work done again, whoever calls: a property found by its name for every line of a
+  construction (3 and 8 ms of the build's time), a table's reference typed at every read of it, and a route's shape
+  compared as the text of its typed tree (2 and 5 ms).
+
+## Amendment, proposed 2026-12-24: step 2 lands in two parts
+
+**Not signed off.**
+
+What stopped step 2 as written: the emitter cannot call a type-checker's operations, because there is none to call
+when it runs. A mapping is expanded once a model, by the first lookup that needs it; a type-checker is made for each
+query and for the check (`TypedQuery`, `Compiler`), and a typed tree is its own: a comparison in a mapping's code is
+the function its type-checker's edition gives it (`Typer.compared`). The mapping's binding table is made from the
+emitter's results at that one expansion, so the emitter cannot run again for each type-checker either.
+
+The end state is unchanged. The order is:
+
+- **2a. The operations take typed operands, and a call the normalizer writes names its operation.** Each operation of
+  step 2's list is split from the reading of its written call. The normalizer marks each call it writes as the
+  operation it chose; the type-checker reads such a call by typing its operands and calling the operation: no test
+  for an older spelling, no receiver's own property looked for, no search for an overload, which are rules for code a
+  person wrote. A table's row type is built once a table. A set that extends another is built whole, and step 1's
+  comparison (`ExtendedSet`, the typed parts held for a child) is deleted. By family, where the time is first: rows,
+  the construction and its columns, values, then the join slot, the grouping, unions and associations. The Pure is
+  still written.
+- **2b. The normalizer calls the operations itself; no Pure is written.** After one type-checker a model exists, which
+  is its own design (it is also what a query needs, to stop typing a mapping's functions again for each query). The
+  mark of 2a goes with the written calls.
+
+2a's mark is the one new mechanism, and it is deleted by 2b.
 
 ## What it will not do
 
