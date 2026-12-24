@@ -98,9 +98,16 @@ trades::EndOfDay#7,trades::Prices,58
   `extraIngestDefinitions`, the one public field that names ingests, and `owner` kept.
 - **Its barrier is declared, not programmed** (choice 1): it holds when every one of its ingests has landed a batch
   that the availability's last watermark does not have, and none of its rules has a break at those batches.
+- **A rule with a break holds readers at the last watermark, and does nothing else.** No watermark is published, so a
+  query at a watermark goes on reading the last one. The load has landed and is not undone, and `latest()` shows its
+  rows. Whether a view is recomputed over them is step 4's page: this one takes no side.
+- **Which rules it may name:** a relation rule or a comparison that reads only datasets of the availability's own
+  ingests and names no place of its own. A rule on a class, one whose query ends in `->from(…)`, and one that reads
+  anything else are refused by name: `publish` could not hold still what they read, nor say which batch it was.
 - **`publish`,** in the server's program beside `load`, on a deployment's history target, signing in as `load` does.
-  It takes its ingests' locks, as a load does, so that nothing lands while it looks. It reads the last batch each
-  ingest has landed and runs the rules as they are written: their current rows are then the rows of those batches.
+  It takes its ingests' locks, as a load does and in the order of their names, so that nothing lands while it looks
+  and two of them never wait on each other. It reads the last batch each ingest has landed and runs the rules as
+  they are written: their current rows are then the rows of those batches.
   If the barrier holds, it records the watermark and prints it, with the form `forVectorJSON` takes. It ends with 0
   when a watermark is published, 1 when the barrier does not hold, saying which ingest has nothing new or which rule
   has how many breaks, and 2 when its command line is wrong. Run again with nothing new landed, it changes nothing.
@@ -139,12 +146,14 @@ trades::EndOfDay#7,trades::Prices,58
   this page says it reads and refuses the rest, each by name.
 - **Published, on DuckDB and Postgres with every pull request:** with nothing new, held, naming the ingest; with one
   ingest of two loaded, held; with both, a watermark of their last batches; run again, nothing changes; a load later,
-  the next watermark. Two `publish` at once leave one watermark.
+  the next watermark. Two `publish` at once leave one watermark; two availabilities that share ingests, published at
+  once, both finish.
 - **Read at a watermark:** step 2's test already saves the current rows after every batch; after several batches and
   two watermarks, a read at each watermark gives back the rows saved at its batches, across two ingests. An id that
   is not there raises.
 - **Held by a rule:** a batch with a bad row holds the watermark, with the rule's name and its count; the corrected
-  batch publishes it, and a read at the older watermark never shows the bad row.
+  batch publishes it, and a read at the older watermark never shows the bad row. A rule on a class, one with a
+  `->from(…)` and one that reads another ingest's dataset are each refused by name.
 - **By hand first,** on Postgres and DuckDB: the lookup's SQL over a table of 1,000,000 current rows and twenty
   batches, its time against step 2e's read at a batch given as a number, reported in the pull request.
 
@@ -152,8 +161,10 @@ trades::EndOfDay#7,trades::Prices,58
 
 1. **What a barrier is in lite.** *Recommended:* declared, as above: every ingest has a new batch, and no rule has a
    break. Upstream's `barrier` function is refused by name. Downsides: it cannot say "wait for the batch of today's
-   business date" or "either of two ingests"; lite reads no availability written for Legend as it stands; and when
-   upstream's meaning is known, lite's form will sit beside it. *Or* a condition written in Pure over the batches
+   business date" or "either of two ingests"; an ingest whose delivery is the same as the last one lands no batch
+   (step 2), so it holds the watermark, and everyone else's new batches with it, until its caller gives each
+   delivery a request id; lite reads no availability written for Legend as it stands; and when upstream's meaning is
+   known, lite's form will sit beside it. *Or* a condition written in Pure over the batches
    that have landed (upstream's six columns), true or false. Downsides: what such a function is given and answers
    upstream is a guess, so a model written for lite could mean something else there; and more to build, batch
    attributes among it.

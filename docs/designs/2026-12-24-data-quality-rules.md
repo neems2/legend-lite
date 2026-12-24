@@ -41,12 +41,14 @@ legend-engine 4.145.0, the pin: `legend-engine-xts-dataquality`. legend-studio a
   assertion and a type. A row rule (`ROW_LEVEL`) is the query's rows where the assertion is false. A rule on the whole
   relation, the default, has an assertion that must end in `assertRelationEmpty(~[columns])`, whose rows are the
   breaks, or in `assertRelationNotEmpty()`, which gives one row when there are none. Several rules are one query,
-  their rows one after another. A run answers rows: the breaking rows, with `DQ_RULE_NAME`, `DQ_LOGICAL_DEFECT_ID` (an
-  MD5 of the row and the rule's name) and `DQ_DEFECT_ID` (a random id).
+  their rows one after another, the columns in the order of their names and a rule's missing ones empty. A run
+  answers rows: the breaking rows, with `DQ_RULE_NAME`, `DQ_LOGICAL_DEFECT_ID` (an MD5 of the text of every value in
+  the row and of the rule's name) and `DQ_DEFECT_ID` (a random id).
 - **`DataQualityRelationComparison`, of two relations.** It declares a source and a target query, keys, the columns
   to compare, a strategy (`MD5Hash`, the only one) and `expectedMatch`. Its query: each side's MD5 digest of the
   compared columns, a full join on the keys, and the rows whose digests differ. A run answers rows: both sides' keys,
-  `DIGEST_SOURCE` and `DIGEST_TARGET`. Each side may name a runtime of its own.
+  `DIGEST_SOURCE` and `DIGEST_TARGET`. Each side may name a runtime of its own. With no columns named, every column
+  is compared; with no keys, the join is on the digest itself.
 - **A rule fails only in that its run has rows.** Upstream runs one from an HTTP request (`pure/v1/dataquality/execute`
   and `…/reconciliation`), and legend-studio shows the rows in a grid, with a limit on how many. A caller can pick
   rules by name, ask for the count of all breaks (`DEFECT_COUNT`), and run the rule's query alone.
@@ -98,8 +100,9 @@ rule,breaks
 quantityIsPositive,3
 everyTradeHasADesk,1
 
-ID,QTY,DESK,DQ_RULE_NAME,DQ_LOGICAL_DEFECT_ID
-2,-5,FX,quantityIsPositive,<32 hex characters>
+DESK,DQ_LOGICAL_DEFECT_ID,DQ_RULE_NAME,ID,QTY
+FX,<32 hex characters>,quantityIsPositive,2,-5
+,<32 hex characters>,everyTradeHasADesk,3,
 …
 ```
 
@@ -109,7 +112,8 @@ print.)
 - **A rule is checked** as upstream's compiler checks it: the class, its constraints and the tree's properties are
   there, and a constraint on a nested property is refused, as upstream's generator refuses it; a rule's query gives a
   relation; a row rule's assertion takes a row and gives a Boolean; any other ends in one of the two `assert…`
-  functions; a rule's names are not repeated; a comparison's keys and columns are on both sides.
+  functions; a rule's names are not repeated; a comparison's keys and columns are on both sides, each with the same
+  type on both.
 - **Where it runs.** A rule on a class runs where it says: its data space's execution context, or its mapping and
   runtime. A relation rule or a comparison whose query ends in `->from(…)` runs there. One that reads datasets or
   access points (`#I{…}#`, `#P{…}#`) names no place, and runs on the deployment its caller names, as a table opens
@@ -135,8 +139,10 @@ print.)
 - **Keep breaks anywhere:** `persistenceStrategy` stays refused, as it is today and as the open-source engine refuses
   it, having no kind of it. A caller keeps the rows it is given.
 - **`DQ_DEFECT_ID`**, a random id for each row of each run (choice 1).
-- **In a comparison:** Float and Binary columns among those compared, `aggregatedHash: true`, and a digest column
-  named by the rule: each refused by name (choice 4). `expectedMatch` is kept and changes nothing, as upstream.
+- **In a comparison:** no keys; a column whose type is not the same on both sides; Float and Binary columns among
+  those compared; `aggregatedHash: true`; and a digest column named by the rule: each refused by name (choice 4).
+  With no columns named, every column is compared, as upstream. `expectedMatch` is kept and changes nothing, as
+  upstream.
 - **A rule whose query takes parameters,** and so a rule on a class with business or processing dates: refused by
   name. **A rule's test suites** stay read and are not run.
 - **Upstream's other requests:** profiling a relation, suggesting rules, sample values, a query's row count.
@@ -160,8 +166,11 @@ print.)
 1. **What a run gives.** *Recommended:* both the count of all the breaks and, when asked for, the rows, as upstream
    shapes them, with `DQ_RULE_NAME` and `DQ_LOGICAL_DEFECT_ID` and without `DQ_DEFECT_ID`. A random id makes two runs
    of one plan differ (G10), and upstream's own second shape leaves it out. Downsides: a register row, a tool that
-   reads `DQ_DEFECT_ID` finds none, and with rows the database is asked twice. *Or* the rows alone, as upstream: a rule
-   with a million breaks then sends a million rows. *Or* the count alone: it does not say which rows.
+   reads `DQ_DEFECT_ID` finds none, and with rows the database is asked twice. And `DQ_LOGICAL_DEFECT_ID` is the
+   digest of each value's text as the database writes it: the same for the same row and rule on one database, and
+   not promised to be legend-engine's, or another database's, where a row holds a Float, which each writes its own
+   way. *Or* the rows alone, as upstream: a rule with a million breaks then sends a million rows. *Or* the count
+   alone: it does not say which rows.
 2. **Whether a failing rule may stop a load or a view from landing.** *Recommended:* no. A load lands, `check` runs
    after it, and what holds readers back from a bad batch is a barrier (step 6). Downside: the bad rows are in the
    table, and stay in its history, until a corrected batch closes them. *Or* yes, a load runs its dataset's rules
@@ -176,15 +185,19 @@ print.)
    a class says nothing of an object whose required value is missing; its author adds a rule for that. *Or* lite also
    returns objects whose constraint cannot be evaluated: more useful, and a difference from upstream by design.
 4. **How much of a comparison first.** *Recommended:* keys and compared columns, MD5 digests, both sides in one
-   database; Float and Binary columns refused by name. Upstream writes a Float as text before it takes the digest,
-   with an expression of 2,817 characters and 19 `toString` calls for each value, and still warns that two databases
-   can differ. Downside: amounts kept as Float cannot be compared until that is built; Decimal can. *Or* build that
-   expression now, for more SQL a value than the fidelity tenet calls proportionate.
+   database; refused by name: no keys, a column whose type differs between the sides, and Float and Binary columns.
+   Upstream writes a Float as text before it takes the digest, with an expression of 2,817 characters and 19
+   `toString` calls for each value, and still warns that two databases can differ. It takes a Decimal's text as it
+   is: measured on DuckDB, 1 in a `DECIMAL(10,2)` column is `1.00` and in a `DECIMAL(10,4)` column `1.0000`, so their
+   digests differ though the values are equal. Downsides: amounts kept as Float cannot be compared until that is
+   built, and a Decimal only against one of the same precision and scale. *Or* build the Float expression now, for
+   more SQL a value than the fidelity tenet calls proportionate.
 
 ## Tier and landing
 
 This page lands on the user's word. Its pull requests are tier 2, each with `Design:` this page, on DuckDB and
 Postgres, in order: (a) rules checked at compile, and the helpers; (b) the relation rule's query, the entry point and
 `check`; (c) rules on classes; (d) comparisons. `run-cloud` on (b) to (d), since MD5 and a full join are each
-database's own. New register rows, each ruled by the user before its pull request lands: what a run gives (choice 1);
-a comparison in one database, without Float and Binary; a rule's place named by its caller.
+database's own. New register rows, each ruled by the user before its pull request lands: what a run gives, its
+logical id among it (choice 1); a comparison in one database, with keys, the same types on both sides and no Float
+or Binary; a rule's place named by its caller.
