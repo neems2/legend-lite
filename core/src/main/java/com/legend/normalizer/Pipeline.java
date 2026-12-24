@@ -85,21 +85,35 @@ final class Pipeline {
     /** The section the pipeline's text is written in: the mapping's, or a view's database's. */
     final SynthesizedNames.Section names;
 
-    Pipeline(ValueSpecification expr, MappingLedger ledger, LiftedViews views, SynthesizedNames.Section names) {
-        this(expr, ledger, false, views, names);
+    /** The set's class and main table as its lines ask about them; null on a VIEW pipeline, which reads no line of
+     *  a class. */
+    private final @com.legend.base.Nullable Declared declaredOrNull;
+
+    Pipeline(ValueSpecification expr, MappingLedger ledger, LiftedViews views, SynthesizedNames.Section names,
+            Declared declared) {
+        this(expr, ledger, false, views, names, java.util.Objects.requireNonNull(declared, "declared"));
     }
 
     private Pipeline(ValueSpecification expr, @com.legend.base.Nullable MappingLedger ledger,
-            boolean view, LiftedViews views, SynthesizedNames.Section names) {
+            boolean view, LiftedViews views, SynthesizedNames.Section names,
+            @com.legend.base.Nullable Declared declared) {
         this.expr = expr;
         this.ledgerOrNull = view ? null : java.util.Objects.requireNonNull(ledger, "ledger");
         this.views = java.util.Objects.requireNonNull(views, "views");
         this.names = java.util.Objects.requireNonNull(names, "names");
+        this.declaredOrNull = declared;
     }
 
     /** A VIEW's relation pipeline: physical hops only, no ledger. */
     static Pipeline forView(ValueSpecification expr, LiftedViews views, SynthesizedNames.Section names) {
-        return new Pipeline(expr, null, true, views, names);
+        return new Pipeline(expr, null, true, views, names, null);
+    }
+
+    Declared declared() {
+        if (declaredOrNull == null) {
+            throw new IllegalStateException("a view pipeline reads no line of a class");
+        }
+        return declaredOrNull;
     }
 
     MappingLedger ledger() {

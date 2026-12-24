@@ -580,16 +580,40 @@ public final class KnowledgeLayer {
     public Optional<DatabaseDefinition.ColumnDefinition> column(
             @com.legend.base.Nullable String dbFqn, @com.legend.base.Nullable String table, String column) {
         DatabaseDefinition.TableDefinition td = table(dbFqn, table).orElse(null);
-        if (td == null) {
-            return Optional.empty();
+        return td == null ? Optional.empty() : Optional.ofNullable(columnOf(td, column));
+    }
+
+    /** The column {@code table} declares under {@code column}, by exact name, the first of that name, or null. A
+     *  table of many columns is asked through an index of its names, made at its first lookup, as a class's
+     *  properties are ({@link #ownProperty}): a mapping asks once or more a line. */
+    public DatabaseDefinition.@com.legend.base.Nullable ColumnDefinition columnOf(
+            DatabaseDefinition.TableDefinition table, String column) {
+        List<DatabaseDefinition.ColumnDefinition> columns = table.columns();
+        if (columns.size() <= SCANNED) {
+            for (DatabaseDefinition.ColumnDefinition cd : columns) {
+                if (cd.name().equals(column)) {
+                    return cd;
+                }
+            }
+            return null;
         }
-        for (DatabaseDefinition.ColumnDefinition cd : td.columns()) {
-            if (cd.name().equals(column)) {
-                return Optional.of(cd);
+        Map<String, DatabaseDefinition.ColumnDefinition> byName;
+        synchronized (ownColumns) {
+            byName = ownColumns.get(table);
+            if (byName == null) {
+                byName = new java.util.HashMap<>();
+                for (DatabaseDefinition.ColumnDefinition cd : columns) {
+                    byName.putIfAbsent(cd.name(), cd);
+                }
+                ownColumns.put(table, byName);
             }
         }
-        return Optional.empty();
+        return byName.get(column);
     }
+
+    /** {@link #columnOf}'s index of each table of many columns it was asked about, by the table itself. */
+    private final Map<DatabaseDefinition.TableDefinition, Map<String, DatabaseDefinition.ColumnDefinition>> ownColumns =
+            new java.util.IdentityHashMap<>();
 
     /** The pure KIND ("String", "Integer", …; {@link RelationalKinds}) of a
      * column of a table OR of a VIEW — a view column that reads one

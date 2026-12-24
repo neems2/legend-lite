@@ -2120,7 +2120,7 @@ public final class MappingNormalizer {
         // TableReferenceChecker serves both surfaces.
         Pipeline p = new Pipeline(sourceOverride != null ? sourceOverride
                 : Calls.tableRead(mainDb, mainTable),
-                ledger, md.views(), md.names());
+                ledger, md.views(), md.names(), new Declared(rcm.className(), mainDb, mMain.table(), model));
         UnionSynthesis.classifyUnionRoutes(md, rcm, model, p);
 
         // Pass 1: structural chain emission (Join, JoinTerminalColumn,
@@ -2561,7 +2561,7 @@ public final class MappingNormalizer {
             case PropertyMapping.Column col -> new CtorField(col.propertyName(),
                     DeclaredCoercions.coerceColumnToDeclared(
                             RelOpTranslator.columnRead(col.table(), col.column(), tableScope, defaultTable, pipeline.view()),
-                            col, ownerClassFqn, model, pipeline.ledger()),
+                            col, ownerClassFqn, model, pipeline.declared()),
                     false);
             case PropertyMapping.EnumeratedColumn ec -> new CtorField(ec.propertyName(),
                     translateEnumeratedColumn(ec, tableScope, defaultTable, md, pipeline,

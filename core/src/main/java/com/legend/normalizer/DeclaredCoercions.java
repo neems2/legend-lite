@@ -78,10 +78,12 @@ final class DeclaredCoercions {
      */
     private static @com.legend.base.Nullable String declaredPlatformKind(String propName,
             @com.legend.base.Nullable String ownerClassFqn, ModelBuilder model) {
-        if (ownerClassFqn == null) {
-            return null;
-        }
-        ClassDefinition owner = MissProbe.knownMiss(model.knowledge().hierarchyClass(ownerClassFqn));
+        return ownerClassFqn == null ? null : declaredPlatformKind(propName,
+                MissProbe.knownMiss(model.knowledge().hierarchyClass(ownerClassFqn)), model);
+    }
+
+    private static @com.legend.base.Nullable String declaredPlatformKind(String propName,
+            @com.legend.base.Nullable ClassDefinition owner, ModelBuilder model) {
         TypeExpression t = owner == null ? null
                 : model.knowledge().propertyType(owner, propName);
         String name = t instanceof TypeExpression.NameRef nr ? nr.name() : null;
@@ -169,8 +171,8 @@ final class DeclaredCoercions {
      */
     static ValueSpecification coerceColumnToDeclared(ValueSpecification read,
             PropertyMapping.Column col,
-            String ownerClassFqn, ModelBuilder model, MappingLedger ledger) {
-        String declared = declaredPlatformKind(col.propertyName(), ownerClassFqn, model);
+            String ownerClassFqn, ModelBuilder model, Declared set) {
+        String declared = declaredPlatformKind(col.propertyName(), set.owner(ownerClassFqn), model);
         if (declared == null) {
             return read;
         }
@@ -181,7 +183,7 @@ final class DeclaredCoercions {
         // same Decimal → Float coercion a table column does (ledger F-AB).
         String db = col.database();
         String colKind = db == null ? null
-                : model.knowledge().columnKind(db, col.table(), col.column());
+                : set.columnKind(db, col.table(), col.column());
         if (colKind == null || colKind.equals(declared)) {
             return read;
         }
