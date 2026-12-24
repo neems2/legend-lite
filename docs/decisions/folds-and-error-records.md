@@ -27,3 +27,13 @@ as of a whole number, to choose which SQL it writes (a square root's operand non
 `lowering/NonNegative`; a divisor that is a literal other than zero, or a `GREATEST` of a literal above zero,
 `lowering/NullGuards`), never to compute a value: a written number's sign is its value's, in Java and on every
 database. Two Floats or two Decimals are still compared by the database.
+
+## Proposed amendment, 2026-12-15: the log of a ratio of two different whole numbers
+
+**Not ruled.** This section is what the user is asked on 2026-12-15 (PR #304's audit, S1); it becomes "Amended" with
+their words, or goes. The lowering may read that the log of a ratio of two whole-number literals above zero is never
+0 where the two tokens differ (`lowering/NullGuards`: a span's decay, `ln(11 / 13)`, the divisor of an average's block
+length), to leave out a division's zero check. It compares two whole-number tokens, which this ruling already allows,
+and reads their signs; it computes no value. It holds as a DOUBLE: each number is exact below 2^31, their quotient is
+at least 2^-31 from 1, and the log of a DOUBLE that is not 1 is not 0. A Float or Decimal literal is still not
+compared (`ln(0.94)` keeps its check).
