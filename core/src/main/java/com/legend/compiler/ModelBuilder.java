@@ -174,6 +174,8 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     /** A mapping whose expansion failed: the failure, raised again at every use (a gap of lite's, refused when a
      *  query needs the mapping; or, from a strict build's ledger, the model's error). */
     private final Map<String, RuntimeException> failedExpansions = new HashMap<>();
+    /** The record of each mapping whose expansion failed: what it says of the mapping holds, expanded or not. */
+    private final Map<String, com.legend.model.MappingExpansion> failedRecords = new HashMap<>();
     /** Every legacy mapping's expansion, run or waiting, in element order: what the compile route reads the
      *  functions it types from ({@code MappingExpansion#check}). */
     private final java.util.LinkedHashMap<String, com.legend.model.MappingExpansion> records =
@@ -1246,9 +1248,11 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
                 || idGet(mappings, symbols.resolveId(fqn)) != null;
     }
 
-    /** The expansion {@code fqn} waits for, or null: its record's includes and mapped classes, read without expanding. */
-    public com.legend.model.@com.legend.base.Nullable MappingExpansion waitingExpansion(String fqn) {
-        return waiting.get(fqn);
+    /** The record of the mapping {@code fqn} where it is not expanded (it waits, or its expansion failed), or null:
+     *  its includes and what it maps, read without expanding it. */
+    public com.legend.model.@com.legend.base.Nullable MappingExpansion unexpandedRecord(String fqn) {
+        com.legend.model.MappingExpansion x = waiting.get(fqn);
+        return x != null ? x : failedRecords.get(fqn);
     }
 
     /** The mappings expanded in this index so far, in the order they were. */
@@ -1290,6 +1294,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
         } catch (com.legend.error.NotImplementedException | com.legend.error.LegendCompileException failure) {
             // a gap of lite's, or a residue's model error: recorded, raised again at every use of the mapping
             failedExpansions.put(mappingFqn, failure);
+            failedRecords.put(mappingFqn, x);
             expandedMappings.add(mappingFqn);
             throw failure;
         } finally {

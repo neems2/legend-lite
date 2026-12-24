@@ -39,8 +39,9 @@ a lookup needs a binding of it.**
    of the expanded ones; it expands nothing.
 3. **The lookups read the index.** A class's sets, a class's binding and an association's binding expand only the
    mappings the index names for it. Where one mapping of the closure maps the class, its own answer is the closure's
-   answer (today's rule gives the same: every other mapping answers none). Where several do, today's walk decides, as
-   today.
+   answer (today's rule gives the same: every other mapping answers none). Where several do, today's rule decides
+   among them, walked over the names: only those mappings are expanded.
+   A mapping whose expansion failed keeps its record, so the answers do not depend on which query ran first.
 4. **A guard where a mapping is expanded:** every class and association the expansion binds, and its includes, are
    those its record named, or the expansion fails by name as a bug of the normalizer. A binding the record does not
    name could never be found, so it is never silently missed.

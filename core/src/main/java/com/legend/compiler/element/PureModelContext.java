@@ -512,8 +512,8 @@ public final class PureModelContext implements ModelContext {
     }
 
     @Override
-    public com.legend.model.@com.legend.base.Nullable MappingExpansion waitingMapping(String fqn) {
-        return model.waitingExpansion(fqn);
+    public com.legend.model.@com.legend.base.Nullable MappingExpansion unexpandedMapping(String fqn) {
+        return model.unexpandedRecord(fqn);
     }
 
     @Override

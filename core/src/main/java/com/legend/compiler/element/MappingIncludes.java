@@ -37,12 +37,14 @@ public final class MappingIncludes {
         final List<String> names;
         final Map<String, List<String>> mappingsByClass;
         final Map<String, List<String>> mappingsByAssociation;
+        final Map<String, List<String>> includesByMapping;
         final Map<String, List<ClassBinding>> byClass = new ConcurrentHashMap<>();
         volatile @com.legend.base.Nullable List<MappingDefinition> mappings;
         volatile @com.legend.base.Nullable List<ClassBinding> bindings;
 
         Closed(MappingDefinition root, List<String> names, Map<String, List<String>> mappingsByClass,
-                Map<String, List<String>> mappingsByAssociation) {
+                Map<String, List<String>> mappingsByAssociation, Map<String, List<String>> includesByMapping) {
+            this.includesByMapping = includesByMapping;
             this.root = root;
             this.names = names;
             this.mappingsByClass = mappingsByClass;
@@ -111,6 +113,12 @@ public final class MappingIncludes {
         return names == null ? List.of() : names;
     }
 
+    /** The mappings that {@code name}, a mapping of {@code mapping}'s closure, includes, by name, as written. */
+    public static List<String> includesOf(ModelContext ctx, MappingDefinition mapping, String name) {
+        List<String> included = closed(ctx, mapping).includesByMapping.get(name);
+        return included == null ? List.of() : included;
+    }
+
     /** The bindings of any class in {@code classes}: each mapping's in its declaration order. */
     public static List<ClassBinding> ofClasses(ModelContext ctx, MappingDefinition mapping,
             Collection<String> classes) {
@@ -145,17 +153,19 @@ public final class MappingIncludes {
         Map<String, List<String>> byAssociation = new HashMap<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
         seen.add(mapping.qualifiedName());
-        collect(ctx, mapping.qualifiedName(), names, byClass, byAssociation, seen);
-        Closed closed = new Closed(mapping, List.copyOf(names), byClass, byAssociation);
+        Map<String, List<String>> includes = new HashMap<>();
+        collect(ctx, mapping.qualifiedName(), names, byClass, byAssociation, includes, seen);
+        Closed closed = new Closed(mapping, List.copyOf(names), byClass, byAssociation, includes);
         kept.put(mapping.qualifiedName(), closed);
         return closed;
     }
 
     /** {@link MappingDefinition#withIncludes}'s walk over names: the mapping, then its includes depth first. */
     private static void collect(ModelContext ctx, String name, List<String> names, Map<String, List<String>> byClass,
-            Map<String, List<String>> byAssociation, java.util.Set<String> seen) {
+            Map<String, List<String>> byAssociation, Map<String, List<String>> includesByMapping,
+            java.util.Set<String> seen) {
         names.add(name);
-        com.legend.model.MappingExpansion waiting = ctx.waitingMapping(name);
+        com.legend.model.MappingExpansion waiting = ctx.unexpandedMapping(name);
         List<com.legend.model.MappingInclude> includes;
         java.util.Set<String> classes = new java.util.LinkedHashSet<>();
         java.util.Set<String> associations = new java.util.LinkedHashSet<>();
@@ -179,15 +189,17 @@ public final class MappingIncludes {
         for (String a : associations) {
             byAssociation.computeIfAbsent(a, k -> new ArrayList<>()).add(name);
         }
+        List<String> included = new ArrayList<>();
+        includesByMapping.put(name, included);
         for (com.legend.model.MappingInclude inc : includes) {
             String path = MappingDefinition.includedPath(name, inc, ctx::hasMapping);
-            if (!seen.add(path)) {
-                continue;
-            }
             if (!ctx.hasMapping(path)) {
                 continue;
             }
-            collect(ctx, path, names, byClass, byAssociation, seen);
+            included.add(path);
+            if (seen.add(path)) {
+                collect(ctx, path, names, byClass, byAssociation, includesByMapping, seen);
+            }
         }
     }
 }

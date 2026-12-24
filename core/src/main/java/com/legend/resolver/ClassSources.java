@@ -1719,41 +1719,41 @@ public final class ClassSources {
                                                        String classFqn,
                                                        @com.legend.base.Nullable String setId,
                                                        LinkedHashSet<String> visited) {
-        if (visited.isEmpty()) {
-            // one mapping of the closure maps the class: its own answer is the closure's, and no other is read
-            List<String> mapsIt = com.legend.compiler.element.MappingIncludes.mappingsOfClass(ctx, mapping, classFqn);
-            if (mapsIt.isEmpty()) {
-                return null;
-            }
-            if (mapsIt.size() == 1) {
-                String only = mapsIt.get(0);
-                return ownBinding(only.equals(mapping.qualifiedName()) ? mapping
-                        : ctx.findMapping(only).orElseThrow(), classFqn, setId);
+        // the closure's index names the mappings that map the class: only they are expanded and asked
+        List<String> mapsIt = com.legend.compiler.element.MappingIncludes.mappingsOfClass(ctx, mapping, classFqn);
+        if (mapsIt.isEmpty()) {
+            return null;
+        }
+        if (mapsIt.size() == 1) {
+            String only = mapsIt.get(0);
+            return ownBinding(only.equals(mapping.qualifiedName()) ? mapping
+                    : ctx.findMapping(only).orElseThrow(), classFqn, setId);
+        }
+        return findBinding(mapping, mapping.qualifiedName(), new java.util.HashSet<>(mapsIt), classFqn, setId,
+                visited);
+    }
+
+    /** The rule among several mappings of {@code root}'s closure that map the class, walked over names from
+     *  {@code name}: a mapping's own binding beats every include's (the engine's rootClassMappingByClass: includes'
+     *  answers first, then own, the last root wins); among the includes each answers with its own rule, and the
+     *  later include beats the earlier. */
+    private MappingDefinition.@com.legend.base.Nullable ClassBinding findBinding(MappingDefinition root, String name,
+            java.util.Set<String> mapsIt, String classFqn, @com.legend.base.Nullable String setId,
+            LinkedHashSet<String> visited) {
+        if (mapsIt.contains(name)) {
+            MappingDefinition.ClassBinding own = ownBinding(name.equals(root.qualifiedName()) ? root
+                    : ctx.findMapping(name).orElseThrow(), classFqn, setId);
+            if (own != null) {
+                return own;
             }
         }
-        MappingDefinition.ClassBinding own = ownBinding(mapping, classFqn, setId);
-        if (own != null) {
-            // the mapping's own binding beats every include's (the engine's
-            // rootClassMappingByClass: includes' answers first, then own,
-            // the LAST root wins — clean-sheet homework R1); duplicate set
-            // ids across a closure are rejected at Phase E (R5), as the
-            // engine's compiler rejects them
-            return own;
-        }
-        visited.add(mapping.qualifiedName());
-        // R1 among the includes: each include answers with its own rule
-        // (own beats its includes'); the LATER include beats the earlier.
-        // A class mapped in two included mappings is legal in the engine;
-        // the old "ambiguously mapped" wall here was ours alone.
+        visited.add(name);
         MappingDefinition.ClassBinding last = null;
-        for (MappingInclude inc : mapping.includes()) {
-            if (visited.contains(inc.mappingPath())) {
+        for (String included : com.legend.compiler.element.MappingIncludes.includesOf(ctx, root, name)) {
+            if (visited.contains(included)) {
                 continue;
             }
-            MappingDefinition inner = ctx.findMapping(inc.mappingPath()).orElseThrow(() ->
-                    new MappingResolutionException("mapping '" + mapping.qualifiedName()
-                            + "' includes unknown mapping '" + inc.mappingPath() + "'"));
-            MappingDefinition.ClassBinding found = findBinding(inner, classFqn, setId, visited);
+            MappingDefinition.ClassBinding found = findBinding(root, included, mapsIt, classFqn, setId, visited);
             if (found != null) {
                 last = found;
             }
