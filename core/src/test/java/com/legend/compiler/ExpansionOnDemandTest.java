@@ -116,6 +116,12 @@ class ExpansionOnDemandTest {
             )
             Mapping g::Both ( include g::People include g::Gap )
             Mapping g::Two ( include g::People include g::People2 include g::Gap )
+            Mapping g::GapFirst ( include g::Gap include g::People )
+            Mapping g::OldTrades
+            (
+                g::Trade[old]: Relational { ~mainTable [g::DB] TRADE_BY_BOOK bookId: TRADE_BY_BOOK.BOOK_ID }
+            )
+            Mapping g::Late ( include g::OldTrades include g::Gap )
             ###Connection
             RelationalDatabaseConnection g::Conn
             {
@@ -128,6 +134,8 @@ class ExpansionOnDemandTest {
             Runtime g::GapRT { mappings: [g::Gap]; connections: [ g::DB: [ c1: g::Conn ] ]; }
             Runtime g::BothRT { mappings: [g::Both]; connections: [ g::DB: [ c1: g::Conn ] ]; }
             Runtime g::TwoRT { mappings: [g::Two]; connections: [ g::DB: [ c1: g::Conn ] ]; }
+            Runtime g::GapFirstRT { mappings: [g::GapFirst]; connections: [ g::DB: [ c1: g::Conn ] ]; }
+            Runtime g::LateRT { mappings: [g::Late]; connections: [ g::DB: [ c1: g::Conn ] ]; }
             """;
 
     private static final String PEOPLE = "|g::Person.all()->project(~[name: p|$p.name])";
@@ -152,6 +160,26 @@ class ExpansionOnDemandTest {
         assertTrue(refusal(failedFirst, TRADES, "g::GapRT").contains("~distinct"));
         assertEquals(people, Compiler.query(failedFirst, PEOPLE).plan("g::BothRT").sql());
         assertTrue(refusal(failedFirst, TRADES, "g::BothRT").contains("~distinct"));
+    }
+
+    @Test
+    @DisplayName("the order of the includes does not decide what is refused")
+    void theIncludesOrderDoesNotDecideWhatIsRefused() {
+        PureModelContext ctx = (PureModelContext) Compiler.compileModel(WITH_A_GAP);
+        assertEquals(Compiler.query(ctx, PEOPLE).plan("g::BothRT").sql(),
+                Compiler.query(ctx, PEOPLE).plan("g::GapFirstRT").sql());
+        assertEquals(Set.of("g::Both", "g::GapFirst", "g::People"), ctx.expandedMappings());
+    }
+
+    @Test
+    @DisplayName("an include the model does not hold refuses a class's lookup: nothing says what it maps")
+    void anIncludeTheModelDoesNotHoldRefusesTheLookup() {
+        // a tolerant build drops the mapping it cannot expand; the later include would have won the class
+        PureModelContext ctx = (PureModelContext) Compiler.buildModule(Compiler.parseModel(WITH_A_GAP)).context();
+        com.legend.error.MappingResolutionException refused = org.junit.jupiter.api.Assertions.assertThrows(
+                com.legend.error.MappingResolutionException.class,
+                () -> Compiler.query(ctx, TRADES).plan("g::LateRT"));
+        assertTrue(refused.getMessage().contains("includes unknown mapping 'g::Gap'"), refused.getMessage());
     }
 
     @Test

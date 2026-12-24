@@ -38,13 +38,16 @@ public final class MappingIncludes {
         final Map<String, List<String>> mappingsByClass;
         final Map<String, List<String>> mappingsByAssociation;
         final Map<String, List<String>> includesByMapping;
+        final boolean unresolved;
         final Map<String, List<ClassBinding>> byClass = new ConcurrentHashMap<>();
         volatile @com.legend.base.Nullable List<MappingDefinition> mappings;
         volatile @com.legend.base.Nullable List<ClassBinding> bindings;
 
         Closed(MappingDefinition root, List<String> names, Map<String, List<String>> mappingsByClass,
-                Map<String, List<String>> mappingsByAssociation, Map<String, List<String>> includesByMapping) {
+                Map<String, List<String>> mappingsByAssociation, Map<String, List<String>> includesByMapping,
+                boolean unresolved) {
             this.includesByMapping = includesByMapping;
+            this.unresolved = unresolved;
             this.root = root;
             this.names = names;
             this.mappingsByClass = mappingsByClass;
@@ -113,7 +116,14 @@ public final class MappingIncludes {
         return names == null ? List.of() : names;
     }
 
-    /** The mappings that {@code name}, a mapping of {@code mapping}'s closure, includes, by name, as written. */
+    /** Whether a mapping of {@code mapping}'s closure includes a mapping the model does not hold: what that mapping
+     *  maps is unknown, so a rule that picks a class's set walks the includes and refuses at it. */
+    public static boolean hasUnresolvedInclude(ModelContext ctx, MappingDefinition mapping) {
+        return closed(ctx, mapping).unresolved;
+    }
+
+    /** The mappings that {@code name}, a mapping of {@code mapping}'s closure, includes, by name, as written: one
+     *  the model does not hold among them. */
     public static List<String> includesOf(ModelContext ctx, MappingDefinition mapping, String name) {
         List<String> included = closed(ctx, mapping).includesByMapping.get(name);
         return included == null ? List.of() : included;
@@ -154,8 +164,9 @@ public final class MappingIncludes {
         java.util.Set<String> seen = new java.util.HashSet<>();
         seen.add(mapping.qualifiedName());
         Map<String, List<String>> includes = new HashMap<>();
-        collect(ctx, mapping.qualifiedName(), names, byClass, byAssociation, includes, seen);
-        Closed closed = new Closed(mapping, List.copyOf(names), byClass, byAssociation, includes);
+        boolean[] unresolved = {false};
+        collect(ctx, mapping.qualifiedName(), names, byClass, byAssociation, includes, unresolved, seen);
+        Closed closed = new Closed(mapping, List.copyOf(names), byClass, byAssociation, includes, unresolved[0]);
         kept.put(mapping.qualifiedName(), closed);
         return closed;
     }
@@ -163,7 +174,7 @@ public final class MappingIncludes {
     /** {@link MappingDefinition#withIncludes}'s walk over names: the mapping, then its includes depth first. */
     private static void collect(ModelContext ctx, String name, List<String> names, Map<String, List<String>> byClass,
             Map<String, List<String>> byAssociation, Map<String, List<String>> includesByMapping,
-            java.util.Set<String> seen) {
+            boolean[] unresolved, java.util.Set<String> seen) {
         names.add(name);
         com.legend.model.MappingExpansion waiting = ctx.unexpandedMapping(name);
         List<com.legend.model.MappingInclude> includes;
@@ -193,12 +204,14 @@ public final class MappingIncludes {
         includesByMapping.put(name, included);
         for (com.legend.model.MappingInclude inc : includes) {
             String path = MappingDefinition.includedPath(name, inc, ctx::hasMapping);
+            included.add(path);
             if (!ctx.hasMapping(path)) {
+                // the model holds no such mapping: nothing says what it maps, so the index answers for no class past it
+                unresolved[0] = true;
                 continue;
             }
-            included.add(path);
             if (seen.add(path)) {
-                collect(ctx, path, names, byClass, byAssociation, includesByMapping, seen);
+                collect(ctx, path, names, byClass, byAssociation, includesByMapping, unresolved, seen);
             }
         }
     }

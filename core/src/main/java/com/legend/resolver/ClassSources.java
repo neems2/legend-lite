@@ -1576,29 +1576,51 @@ public final class ClassSources {
      * binding still counts as "binds"; the loud path is {@link #get}).
      */
     public boolean binds(String mappingFqn, String classFqn) {
-        return ctx.findMapping(mappingFqn)
-                .map(m -> bindsIn(m, classFqn, new LinkedHashSet<>()))
-                .orElse(false);
-    }
-
-    private boolean bindsIn(MappingDefinition mapping, String classFqn,
-                            LinkedHashSet<String> visited) {
-        if (!visited.add(mapping.qualifiedName())) {
+        MappingDefinition root = ctx.findMapping(mappingFqn).orElse(null);
+        if (root == null) {
             return false;
         }
-        if (!mapping.bindings().ofClass(classFqn).isEmpty()) {
+        List<String> mapsIt = com.legend.compiler.element.MappingIncludes.mappingsOfClass(ctx, root, classFqn);
+        if (!com.legend.compiler.element.MappingIncludes.hasUnresolvedInclude(ctx, root)) {
+            // a class its record names may be bound by none of its sets: the bindings answer
+            for (String name : mapsIt) {
+                if (!(name.equals(mappingFqn) ? root : ctx.findMapping(name).orElseThrow()).bindings()
+                        .ofClass(classFqn).isEmpty()) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        return bindsIn(root, mappingFqn, new java.util.HashSet<>(mapsIt), classFqn, new LinkedHashSet<>());
+    }
+
+    /** Whether a mapping of {@code root}'s closure binds the class, asked in the closure's order from {@code name}:
+     *  only the mappings the closure's index names for the class are expanded. */
+    private boolean bindsIn(MappingDefinition root, String name, java.util.Set<String> mapsIt, String classFqn,
+            LinkedHashSet<String> visited) {
+        if (!visited.add(name)) {
+            return false;
+        }
+        if (mapsIt.contains(name) && !(name.equals(root.qualifiedName()) ? root
+                : ctx.findMapping(name).orElseThrow()).bindings().ofClass(classFqn).isEmpty()) {
             return true;
         }
-        for (MappingInclude inc : mapping.includes()) {
-            MappingDefinition inner = ctx.findMapping(inc.mappingPath()).orElseThrow(() ->
-                    new MappingResolutionException("mapping '" + mapping.qualifiedName()
-                            + "' includes unknown mapping '" + inc.mappingPath()
-                            + "' (a silently-unresolved include hid class bindings)"));
-            if (bindsIn(inner, classFqn, visited)) {
+        for (String included : com.legend.compiler.element.MappingIncludes.includesOf(ctx, root, name)) {
+            requireMapping(name, included);
+            if (bindsIn(root, included, mapsIt, classFqn, visited)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Refuses {@code included}, which {@code mapping} includes, where the model holds no such mapping: what it
+     *  maps is unknown, so no class is answered past it. */
+    private void requireMapping(String mapping, String included) {
+        if (!ctx.hasMapping(included)) {
+            throw new MappingResolutionException("mapping '" + mapping + "' includes unknown mapping '" + included
+                    + "' (a silently-unresolved include hid class bindings)");
+        }
     }
 
     /**
@@ -1721,13 +1743,15 @@ public final class ClassSources {
                                                        LinkedHashSet<String> visited) {
         // the closure's index names the mappings that map the class: only they are expanded and asked
         List<String> mapsIt = com.legend.compiler.element.MappingIncludes.mappingsOfClass(ctx, mapping, classFqn);
-        if (mapsIt.isEmpty()) {
-            return null;
-        }
-        if (mapsIt.size() == 1) {
-            String only = mapsIt.get(0);
-            return ownBinding(only.equals(mapping.qualifiedName()) ? mapping
-                    : ctx.findMapping(only).orElseThrow(), classFqn, setId);
+        if (!com.legend.compiler.element.MappingIncludes.hasUnresolvedInclude(ctx, mapping)) {
+            if (mapsIt.isEmpty()) {
+                return null;
+            }
+            if (mapsIt.size() == 1) {
+                String only = mapsIt.get(0);
+                return ownBinding(only.equals(mapping.qualifiedName()) ? mapping
+                        : ctx.findMapping(only).orElseThrow(), classFqn, setId);
+            }
         }
         return findBinding(mapping, mapping.qualifiedName(), new java.util.HashSet<>(mapsIt), classFqn, setId,
                 visited);
@@ -1753,6 +1777,7 @@ public final class ClassSources {
             if (visited.contains(included)) {
                 continue;
             }
+            requireMapping(name, included);
             MappingDefinition.ClassBinding found = findBinding(root, included, mapsIt, classFqn, setId, visited);
             if (found != null) {
                 last = found;
