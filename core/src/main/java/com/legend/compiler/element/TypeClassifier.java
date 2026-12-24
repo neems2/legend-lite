@@ -159,6 +159,27 @@ final class TypeClassifier {
      * parameter in scope naming none. Lite's own synthesized signatures name a mapped class bare and are not
      * declarations.
      */
+    /** SPIKE: classify, then the declaration's argument rules, reading what the classification already found. */
+    void classifyDeclared(TypeExpression te, List<String> typeParams) {
+        Type t = classify(te, typeParams);
+        if (te instanceof TypeExpression.NameRef nr) {
+            if (t instanceof Type.TypeVar) {
+                return;
+            }
+            if (t instanceof Type.ClassType ct && ct.fqn().equals(nr.name())) {
+                if (!com.legend.compiler.element.type.PlatformTypes.RESULT.equals(nr.name())) {
+                    requireArity(nr.name(), 0, 0);
+                }
+                return;
+            }
+            if (t instanceof Type.EnumType et && et.fqn().equals(nr.name())
+                    && !nr.name().equals(com.legend.compiler.spec.InferenceKernel.ENUM_METACLASS_FQN)) {
+                return;
+            }
+        }
+        requireArguments(te, typeParams);
+    }
+
     void requireArguments(TypeExpression te, List<String> typeParams) {
         switch (te) {
             case TypeExpression.NameRef nr -> {

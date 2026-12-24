@@ -639,6 +639,17 @@ public final class MappingNormalizer {
      */
     private static List<FunctionDefinition> checkedFunctions(ResolvedMapping pp, ModelBuilder model,
             MappingLedger ledger) {
+        // SPIKE: the expansion's view only where the mapping holds a user's Pure (the view adds relational sets only)
+        boolean anyPure = false;
+        for (ClassMapping cm : pp.classMappings()) {
+            anyPure |= cm instanceof ClassMapping.Pure || cm instanceof ClassMapping.RelationFunction;
+        }
+        for (AssociationMapping am : pp.associationMappings()) {
+            anyPure |= am instanceof AssociationMapping.Cross || am instanceof AssociationMapping.ModelJoin;
+        }
+        if (!anyPure) {
+            return new ArrayList<>();
+        }
         ResolvedMapping md = pp.expansionView();
         Map<String, Long> mappingsPerClass = setsPerClass(md);
         List<FunctionDefinition> out = new ArrayList<>();

@@ -63,6 +63,34 @@ import java.util.Set;
  */
 final class MappingReferences {
 
+    /** SPIKE: lines already checked, by identity: a line a set inherits is its parent's own object. */
+    static final java.util.IdentityHashMap<PropertyMapping, String> SPIKE_COLS = new java.util.IdentityHashMap<>();
+    static final java.util.IdentityHashMap<PropertyMapping, SpikeSeen> SPIKE_STRUCT = new java.util.IdentityHashMap<>();
+    static final java.util.IdentityHashMap<PropertyMapping, Boolean> SPIKE_TERM = new java.util.IdentityHashMap<>();
+    static final java.util.IdentityHashMap<PropertyMapping, Object> SPIKE_NAMES = new java.util.IdentityHashMap<>();
+
+    record SpikeSeen(Object md, @com.legend.base.Nullable String mainTable, @com.legend.base.Nullable String mainDb,
+            boolean routed) {
+        boolean same(Object md2, @com.legend.base.Nullable String t, @com.legend.base.Nullable String d, boolean r) {
+            return md == md2 && routed == r && java.util.Objects.equals(mainTable, t)
+                    && java.util.Objects.equals(mainDb, d);
+        }
+    }
+
+    private static DatabaseDefinition.@com.legend.base.Nullable TableDefinition SPIKE_LAST_TD;
+    private static @com.legend.base.Nullable String SPIKE_LAST_TABLE;
+    private static @com.legend.base.Nullable String SPIKE_LAST_DB;
+
+    static void spikeReset() {
+        SPIKE_LAST_TD = null;
+        SPIKE_LAST_TABLE = null;
+        SPIKE_LAST_DB = null;
+        SPIKE_COLS.clear();
+        SPIKE_STRUCT.clear();
+        SPIKE_TERM.clear();
+        SPIKE_NAMES.clear();
+    }
+
     private MappingReferences() {
     }
 
@@ -1023,7 +1051,21 @@ final class MappingReferences {
             routedProps = routed.keySet();
             // pass 1: the structural chains
             for (PropertyMapping pm : rcm.propertyMappings()) {
-                structural(pm, rcm.className(), new HashSet<>());
+                if (pm instanceof PropertyMapping.Join || pm instanceof PropertyMapping.JoinTerminalColumn) {
+                    boolean routedLine = pm instanceof PropertyMapping.Join j0 && routedProps.contains(j0.propertyName());
+                    SpikeSeen seen = SPIKE_STRUCT.get(pm);
+                    if (seen != null && seen.same(md, mainTable, mainDb, routedLine)) {
+                        continue;
+                    }
+                    structural(pm, rcm.className(), new HashSet<>());
+                    SPIKE_STRUCT.put(pm, new SpikeSeen(md, mainTable, mainDb, routedLine));
+                } else if (pm instanceof PropertyMapping.Column || pm instanceof PropertyMapping.Expression
+                        || pm instanceof PropertyMapping.EnumeratedColumn
+                        || pm instanceof PropertyMapping.EnumeratedExpression) {
+                    continue;
+                } else {
+                    structural(pm, rcm.className(), new HashSet<>());
+                }
             }
             // pass 2: the navigations in expressions and terminals, ~groupBy keys, a direct ~filter's condition.
             // A property mapping's are from the table, as legend-pure refuses them otherwise; a ~groupBy key's it
@@ -1084,6 +1126,9 @@ final class MappingReferences {
             }
             // the terminal: each property's value (translatePmToField)
             for (PropertyMapping pm : rcm.propertyMappings()) {
+                if (pm instanceof PropertyMapping.Column || pm instanceof PropertyMapping.Join) {
+                    continue;
+                }
                 terminal(pm, rcm.className(), new LinkedHashSet<>());
             }
         }
@@ -1590,6 +1635,16 @@ final class MappingReferences {
      *  view's row), else the table's, through the database's includes. */
     private static void column(String property, String db, String table, String column, ModelBuilder model,
             String mapping) {
+        // SPIKE: a set's lines read one table, mostly: the table found for the line before is this line's
+        DatabaseDefinition.TableDefinition last = SPIKE_LAST_TD;
+        if (last != null && table.equals(SPIKE_LAST_TABLE) && db.equals(SPIKE_LAST_DB)) {
+            for (DatabaseDefinition.ColumnDefinition cd : last.columns()) {
+                if (cd.name().equals(column)) {
+                    return;
+                }
+            }
+            throw unknown("column", column);
+        }
         java.util.Optional<DatabaseDefinition.ViewDefinition> view =
                 model.findView(db, MappingNormalizer.canonicalTable(table));
         if (view.isPresent()) {
@@ -1607,6 +1662,9 @@ final class MappingReferences {
         }
         DatabaseDefinition.TableDefinition td = model.knowledge().table(db, table)
                 .orElseThrow(() -> unknown("table", table));
+        SPIKE_LAST_TD = td;
+        SPIKE_LAST_TABLE = table;
+        SPIKE_LAST_DB = db;
         for (DatabaseDefinition.ColumnDefinition cd : td.columns()) {
             if (cd.name().equals(column)) {
                 return;

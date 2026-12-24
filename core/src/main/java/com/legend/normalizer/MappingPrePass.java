@@ -48,6 +48,7 @@ final class MappingPrePass {
     static Map<String, ResolvedMapping> run(ParsedModel parsed, ModelBuilder model,
             java.util.@com.legend.base.Nullable Map<String, String> wallSink, LiftedViews views,
             SynthesizedNames names) {
+        MappingReferences.spikeReset();
         Map<String, ResolvedMapping> pre = new LinkedHashMap<>();
         Map<String, MappingValidation.Findings> validated = new HashMap<>();
         for (PackageableElement el : parsed.elements()) {
@@ -96,13 +97,15 @@ final class MappingPrePass {
                     Map<Integer, String> associationReasons = new LinkedHashMap<>();
                     found.associations().forEach((i, e) ->
                             associationReasons.put(i, String.valueOf(e.getMessage())));
-                    return r.withInvalid(reasons, associationReasons,
-                            java.util.Objects.requireNonNull(found.expansionMapping()));
+                    ResolvedMapping done = r.withInvalid(reasons, associationReasons, found.expansionMapping());
+                    done.spikeLazy = () -> AssociationSynthesis.injectMultiHopAssociationPMs(r, model);
+                    return done;
                 }));
             } catch (ModelException e) {
                 wall(name, e, wallSink);
             }
         }
+        MappingReferences.spikeReset();
         return out;
     }
 

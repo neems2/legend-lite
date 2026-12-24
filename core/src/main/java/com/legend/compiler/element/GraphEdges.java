@@ -190,7 +190,7 @@ public record GraphEdges(List<Edge> edges) {
                 applies(ad.property1().stereotypes()) || applies(ad.property2().stereotypes()));
     }
 
-    private static boolean applies(ClassDefinition cd) {
+    static boolean applies(ClassDefinition cd) {
         if (applies(cd.stereotypes())) {
             return true;
         }

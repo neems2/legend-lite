@@ -122,15 +122,18 @@ final class ResolvedMapping {
         if (rewritten == md) {
             return this;
         }
-        return new ResolvedMapping(rewritten, surface, declaredKeys, invalid, invalidAssociations, expansionMapping,
-                closure, views, names, writtenIds);
+        ResolvedMapping out = new ResolvedMapping(rewritten, surface, declaredKeys, invalid, invalidAssociations,
+                expansionMapping, closure, views, names, writtenIds);
+        out.spikeLazy = spikeLazy;
+        out.spikeLazyValue = spikeLazyValue;
+        return out;
     }
 
     /** The same record with the sets the validation walled (by set id), the
      * association mappings the record refused (by position), and the mapping
      * the expansion synthesizes, as the record checked it. */
     ResolvedMapping withInvalid(Map<String, String> walled, Map<Integer, String> walledAssociations,
-            LegacyMappingDefinition expansionMapping) {
+            @com.legend.base.Nullable LegacyMappingDefinition expansionMapping) {
         return new ResolvedMapping(md, surface, declaredKeys, walled, walledAssociations, expansionMapping, closure,
                 views, names, writtenIds);
     }
@@ -138,9 +141,19 @@ final class ResolvedMapping {
     /** The record the expansion reads: the mapping the record checked, its association ends injected and included
      *  sets hoisted with them -- one view, computed once, by the record ({@link MappingReferences#expansionView}). */
     ResolvedMapping expansionView() {
-        return withMapping(java.util.Objects.requireNonNull(expansionMapping,
-                "the mapping's record is written before its expansion"));
+        if (expansionMapping != null) {
+            return withMapping(expansionMapping);
+        }
+        if (spikeLazyValue == null) {
+            spikeLazyValue = java.util.Objects.requireNonNull(spikeLazy,
+                    "the mapping's record is written before its expansion").get();
+        }
+        return withMapping(spikeLazyValue);
     }
+
+    /** SPIKE: the expansion's view, made when first asked for. */
+    java.util.function.@com.legend.base.Nullable Supplier<LegacyMappingDefinition> spikeLazy;
+    private @com.legend.base.Nullable LegacyMappingDefinition spikeLazyValue;
 
     LegacyMappingDefinition surface() { return surface; }
     Map<String, MappingDefinition.ClassBinding.DeclaredKeys> declaredKeys() { return declaredKeys; }

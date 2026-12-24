@@ -35,6 +35,13 @@ final class ModelIntegrity {
     private ModelIntegrity() {
     }
 
+    /** SPIKE: whether a stereotype of the graph profile was met by the class check's own walk. */
+    private static boolean SPIKE_GRAPH;
+    private static com.legend.model.@com.legend.base.Nullable DatabaseDefinition SPIKE_DB;
+    /** SPIKE: the tables one database's joins and filters name, by the spelling written. */
+    private static final java.util.Map<String, com.legend.model.DatabaseDefinition.TableDefinition> SPIKE_TABLES =
+            new java.util.HashMap<>();
+
     static void check(ModelBuilder model, TypeClassifier classifier, FunctionCompiler functions) {
         check(model, classifier, functions, null, null);
     }
@@ -66,9 +73,22 @@ final class ModelIntegrity {
         model.ingestErrors().forEach((fqn, msg) -> withElement(fqn, () -> {
             throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL, msg);
         }, wallSink));
-        model.classes().filter(fresh).forEach(cd -> withElement(cd.qualifiedName(),
-                () -> checkClass(cd, classifier, functions, model), wallSink));
-        checkInheritanceAcyclic(model, classifier, wallSink, fresh);
+        List<ClassDefinition> allClasses = model.classes().toList();
+        List<ClassDefinition> freshClasses = new java.util.ArrayList<>(allClasses.size());
+        boolean graphInPrior = false;
+        for (ClassDefinition cd : allClasses) {
+            if (fresh.test(cd)) {
+                freshClasses.add(cd);
+            } else {
+                graphInPrior |= GraphEdges.applies(cd);
+            }
+        }
+        SPIKE_GRAPH = false;
+        for (ClassDefinition cd : freshClasses) {
+            withElement(cd.qualifiedName(), () -> checkClass(cd, classifier, functions, model), wallSink);
+        }
+        boolean graphInClasses = SPIKE_GRAPH || graphInPrior;
+        checkInheritanceAcyclic(freshClasses, classifier, wallSink);
         // a function's wall is under its KEY, its id (ParsedModel.keyOf): the
         // overload the signature belongs to, with its own file and position
         // the functions indexed so far, expanding nothing: a mapping waiting for its expansion lifts functions whose
@@ -127,11 +147,14 @@ final class ModelIntegrity {
         // the property-graph profile's rule over the edge classes (docs/CYPHER_STUDY_2026_10_15.md §5.6): a
         // misdeclared edge is its class's error, one wall per class (the error names the class declaring the
         // fault, which an inherited one may be: its own wall then)
-        if (GraphEdges.applied(model.classes(), model.associations())) {
+        if (graphInClasses || GraphEdges.applied(java.util.stream.Stream.empty(), model.associations())) {
             GraphEdges.Source graphSource = GraphEdges.sourceOf(model);
             GraphEdges.Index graphIndex = GraphEdges.Index.of(graphSource);
-            model.classes().filter(fresh).filter(cd -> !cd.isNative()).forEach(cd -> withElement(cd.qualifiedName(),
-                    () -> GraphEdges.readOne(graphSource, graphIndex, cd), wallSink));
+            for (ClassDefinition cd : freshClasses) {
+                if (!cd.isNative()) {
+                    withElement(cd.qualifiedName(), () -> GraphEdges.readOne(graphSource, graphIndex, cd), wallSink);
+                }
+            }
         }
         model.enums().filter(fresh).forEach(ed -> withElement(ed.qualifiedName(), () -> {
             checkEnum(ed);
@@ -1108,6 +1131,10 @@ final class ModelIntegrity {
     static void requireAnnotations(List<com.legend.model.StereotypeApplication> stereotypes,
             List<com.legend.model.TaggedValue> taggedValues, ModelBuilder model) {
         for (com.legend.model.StereotypeApplication st : stereotypes) {
+            if (com.legend.compiler.element.type.PlatformTypes.isProfile(st.profileName(),
+                    com.legend.compiler.element.type.PlatformTypes.GRAPH_PROFILE)) {
+                SPIKE_GRAPH = true;
+            }
             if (!profile(st.profileName(), model).stereotypes().contains(st.stereotypeName())) {
                 throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL,
                         com.legend.error.CompileKind.MISSING_PROFILE_MEMBER, List.of("stereotype", st.stereotypeName(), st.profileName()));
@@ -1123,6 +1150,9 @@ final class ModelIntegrity {
 
     /** A derived property's annotations (carried as their protocol records), checked as any annotation is. */
     private static void requireAnnotations(DerivedPropertyDefinition dp, ModelBuilder model) {
+        if (dp.stereotypes().isEmpty() && dp.taggedValues().isEmpty()) {
+            return;
+        }
         List<com.legend.model.StereotypeApplication> stereotypes = new java.util.ArrayList<>();
         for (com.legend.protocol.Protocol.PStereotype st : dp.stereotypes()) {
             stereotypes.add(new com.legend.model.StereotypeApplication(st.profile(), st.value()));
@@ -1265,8 +1295,7 @@ final class ModelIntegrity {
                         com.legend.error.CompileKind.DUPLICATE_PROPERTY,
                         List.of(com.legend.protocol.Protocol.splitFqn(cd.qualifiedName())[1], pd.name()));
             }
-            classifier.classify(pd.type(), typeParams);
-            classifier.requireArguments(pd.type(), typeParams);
+            classifier.classifyDeclared(pd.type(), typeParams);
             requireValidBounds(pd.multiplicity(),
                     () -> "property '" + pd.name() + "' of " + cd.qualifiedName());
             if (pd.hasDefault() && pd.multiplicity() instanceof com.legend.protocol.Multiplicity.Concrete m
@@ -1280,22 +1309,24 @@ final class ModelIntegrity {
         }
         for (DerivedPropertyDefinition dp : cd.derivedProperties()) {
             requireAnnotations(dp, model);
-            classifier.classify(dp.type(), typeParams);
-            classifier.requireArguments(dp.type(), typeParams);
+            classifier.classifyDeclared(dp.type(), typeParams);
             requireValidBounds(dp.multiplicity(),
                     () -> "derived property '" + dp.name() + "' of " + cd.qualifiedName());
             for (ParameterDefinition p : dp.parameters()) {
-                classifier.classify(p.type(), typeParams);
-                classifier.requireArguments(p.type(), typeParams);
+                classifier.classifyDeclared(p.type(), typeParams);
                 requireValidBounds(p.multiplicity(),
                         () -> "parameter '" + p.name() + "' of derived property '"
                                 + dp.name() + "' of " + cd.qualifiedName());
             }
-            functions.requireFunction(
-                    realizedFqn(dp.realization(), SynthFqn.prop(cd.qualifiedName(), dp.name())),
-                    () -> "derived property '" + dp.name() + "' of " + cd.qualifiedName());
+            if (dp.realization() instanceof Realization.Ref ref) {
+                functions.requireFunction(ref.functionFqn(),
+                        () -> "derived property '" + dp.name() + "' of " + cd.qualifiedName());
+            }
         }
         for (ConstraintDefinition con : cd.constraints()) {
+            if (!(con.realization() instanceof Realization.Ref)) {
+                continue;
+            }
             String fqn = realizedFqn(con.realization(),
                     SynthFqn.constraint(cd.qualifiedName(), con.name()));
             java.util.function.Supplier<String> site =
@@ -1533,16 +1564,20 @@ final class ModelIntegrity {
      * blew the stack only when the class was DEMANDED. Walks resolved
      * supers ({@code headFqn} + classDef lookup); unresolvable heads are
      * the classify checks' concern, not this walk's. */
-    private static void checkInheritanceAcyclic(ModelBuilder model,
+    private static void checkInheritanceAcyclic(List<ClassDefinition> freshClasses,
             TypeClassifier classifier,
-            java.util.@com.legend.base.Nullable Map<String, String> wallSink,
-            java.util.function.Predicate<Object> fresh) {
+            java.util.@com.legend.base.Nullable Map<String, String> wallSink) {
         // a prior layer cannot reach a graph class (it was checked alone),
         // so every cycle through a graph class starts at one
         java.util.Set<String> acyclic = new java.util.HashSet<>();
-        model.classes().filter(fresh).forEach(cd -> withElement(cd.qualifiedName(),
-                () -> walkSupers(cd, classifier,
-                        new java.util.LinkedHashSet<>(), acyclic), wallSink));
+        for (ClassDefinition cd : freshClasses) {
+            if (cd.superClasses().isEmpty()) {
+                acyclic.add(cd.qualifiedName());
+                continue;
+            }
+            withElement(cd.qualifiedName(), () -> walkSupers(cd, classifier,
+                    new java.util.LinkedHashSet<>(), acyclic), wallSink);
+        }
     }
 
     private static void walkSupers(ClassDefinition cd, TypeClassifier classifier,
@@ -1775,8 +1810,17 @@ final class ModelIntegrity {
     private static void checkColumnRef(com.legend.model.DatabaseDefinition db,
             ModelBuilder model,
             com.legend.model.RelationalOperation.ColumnRef cr, String site) {
+        if (SPIKE_DB != db) {
+            SPIKE_TABLES.clear();
+            SPIKE_DB = db;
+        }
+        com.legend.model.DatabaseDefinition.TableDefinition known = SPIKE_TABLES.get(cr.table());
+        if (known != null && hasColumn(known, cr.column())) {
+            return;
+        }
         var table = model.findTableDefinition(db.qualifiedName(), cr.table());
         if (table.isPresent()) {
+            SPIKE_TABLES.put(cr.table(), table.get());
             if (!hasColumn(table.get(), cr.column())) {
                 throw new com.legend.error.ModelException(
                         com.legend.error.LegendCompileException.Phase.MODEL,

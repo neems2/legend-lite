@@ -165,7 +165,9 @@ final class MappingValidation {
             Findings validated) {
         Map<String, ModelException> invalid = new LinkedHashMap<>(validated.sets());
         List<ModelException> inOrder = new ArrayList<>();
-        ResolvedMapping view = MappingReferences.expansionView(r, model);
+        // SPIKE: the record checks the mapping as the pre-pass left it; the expansion's view is made when the
+        // expansion asks for it
+        ResolvedMapping view = r;
         Set<String> mapped = MappingLedger.mappedInClosure(r, prePassed);
         Map<String, Integer> setsPerClass = new HashMap<>();
         for (ClassMapping cm : view.classMappings()) {
@@ -208,7 +210,7 @@ final class MappingValidation {
         }
         // the view these checks read is the one the expansion synthesizes: it rides the record (one view, computed
         // once)
-        return new Findings(invalid, invalidAssociations, inOrder.isEmpty() ? null : inOrder.get(0), view.raw());
+        return new Findings(invalid, invalidAssociations, inOrder.isEmpty() ? null : inOrder.get(0), null);
     }
 
     /** A set's first reason, kept; the order a strict build rejects in. */

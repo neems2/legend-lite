@@ -43,6 +43,14 @@ final class M2mTypings {
         // each Pure set with the function the expansion writes it as, and the sets of each AggregationAware view whose
         // main mapping is Pure, which no function of their own is written for (legend-engine types a view's set as
         // it types any set)
+        // SPIKE: no Pure set, nothing to list, and no view to make
+        boolean anyPure = false;
+        for (ClassMapping cm : pp.classMappings()) {
+            anyPure |= cm instanceof ClassMapping.Pure;
+        }
+        if (!anyPure) {
+            return out;
+        }
         ResolvedMapping view = pp.expansionView();
         java.util.Map<String, Long> setsPerClass = MappingNormalizer.setsPerClass(view);
         List<SetWritten> sets = new ArrayList<>();
