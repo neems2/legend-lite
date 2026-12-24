@@ -138,7 +138,8 @@ print.)
 
 ## What it will not do
 
-- **Stop a load or a view** (choice 2), or run by itself: what calls `check`, and when, is step 6's page.
+- **Stop a load or a view** (choice 2), or run by itself: what calls `check`, and when, is the page on views and
+  availability's (`docs/designs/2026-12-24-materialized-views-and-availability.md`).
 - **Keep breaks anywhere:** `persistenceStrategy` stays refused, as it is today and as the open-source engine refuses
   it, having no kind of it. A caller keeps the rows it is given.
 - **`DQ_DEFECT_ID`**, a random id for each row of each run (choice 1).
@@ -175,8 +176,8 @@ print.)
    Float is one such; no other type was tried. *Or* the rows alone, as upstream: a rule with a million breaks then
    sends a million rows. *Or* the count alone: it does not say which rows.
 2. **Whether a failing rule may stop a load or a view from landing.** *Recommended:* no. A load lands, `check` runs
-   after it, and what holds readers back from a bad batch is a barrier (step 6). Downside: the bad rows are in the
-   table, and stay in its history, until a corrected batch closes them. *Or* yes, a load runs its dataset's rules
+   after it, and what holds readers back from a bad batch is a watermark, which a rule with a break holds (step 6).
+   Downside: the bad rows are in the table, and stay in its history, until a corrected batch closes them. *Or* yes, a load runs its dataset's rules
    before it commits and lands nothing when one breaks. Downsides: one bad row holds up the whole delivery and every
    one after it; it is a second way to run a rule, inside the loader; Databricks cannot do it, since a batch there is
    not one transaction; and upstream publishes no such thing, so every part of it would be lite's own.
