@@ -2654,3 +2654,15 @@ PASS  CsvTdsMid / s / t
 ERROR CsvRelMid
       The system is trying to get an element at offset 1 where the collection is of size 1
 ```
+
+## F140 — A union of `~distinct` sets answers the rows each set's `~distinct` removes
+
+A class mapped by a union of two `~distinct` sets answers every row of their tables. A `~distinct` set read alone answers
+its distinct rows, and legend-pure's `resolveDistinct` gives a member of a union the same property. Lite refuses the union
+where the sets do not map their table's key. Run on 2026-12-24 by `//tools/engine-runner:testable` at the pin, table `A`
+holding `x`, `x`, `y` and `B` holding `z`, `z`, each set mapping `k` alone:
+
+```
+demo::One.all()->project(~[k: x|$x.k])   (A's set, alone)      x, y
+demo::D.all()->project(~[k: x|$x.k])     (the union of both)   x, x, y, z, z
+```
