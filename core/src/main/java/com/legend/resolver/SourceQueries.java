@@ -63,14 +63,6 @@ final class SourceQueries {
         }
     }
 
-    /** The query reads what the sets' rows answer: an association between sets, which joins them, or a property with
-     *  no transform, which has no binding there. */
-    private static final class AsRows extends RuntimeException {
-        AsRows() {
-            super(null, null, false, false);
-        }
-    }
-
     sealed interface Val permits Plain, Mapped {}
 
     /** A value as it is. */
@@ -126,11 +118,37 @@ final class SourceQueries {
             Val v = eval(n, Map.of());
             // the class's whole objects are its set's own rows
             return sourceContext != null && v instanceof Plain p ? new Written(p.n(), sourceContext) : null;
-        } catch (AsRows rows) {
-            return null;
         } catch (Cannot why) {
             if (sourceContext == null) {
                 return null;   // no class mapped in Pure is read
+            }
+            throw new NotImplementedException(why.feature, "a query over a class mapped in Pure, '"
+                    + root.classFqn() + "', reads " + why.what + ", which is not supported yet");
+        }
+    }
+
+    /** {@code n}, a chain that ends in objects and is the query itself, over the source: the objects of a class
+     *  mapped in Pure are written with the values its set gives one of; null where no class mapped in Pure is read. */
+    @com.legend.base.Nullable Written ofObjects(TypedSpec n) {
+        TypedGetAll root = root(n);
+        if (root == null || context.isNone() || n instanceof TypedSerialize || n instanceof TypedGraphFetch) {
+            return null;
+        }
+        try {
+            Val v = eval(n, Map.of());
+            if (sourceContext == null) {
+                return null;
+            }
+            if (v instanceof Mapped m) {
+                Tree tree = tree(sources.scalarTree(m.set()), m.set(), null, m.at());
+                return new Written(new TypedSerialize(new TypedGraphFetch(m.child(), tree.nodes(), m.child().info(),
+                        false, m.set().classFqn(), null), tree.nodes(), java.util.Optional.empty(),
+                        ExprType.one(Type.Primitive.STRING)), sourceContext);
+            }
+            return new Written(((Plain) v).n(), sourceContext);
+        } catch (Cannot why) {
+            if (sourceContext == null) {
+                return null;
             }
             throw new NotImplementedException(why.feature, "a query over a class mapped in Pure, '"
                     + root.classFqn() + "', reads " + why.what + ", which is not supported yet");
@@ -158,7 +176,7 @@ final class SourceQueries {
         try {
             read(m, property);
             return true;
-        } catch (Cannot | AsRows | NotImplementedException | MappingResolutionException refused) {
+        } catch (Cannot | NotImplementedException | MappingResolutionException refused) {
             return false;
         }
     }
@@ -295,7 +313,7 @@ final class SourceQueries {
                 Object under = fetch != null && fetch.rules() != null ? fetch.rules()
                         : checked ? CheckedObject.root() : null;
                 Tree tree = tree(sz.tree(), m.set(), under, m.at());
-                TypedSpec out = new TypedSerialize(new TypedGraphFetch(m.base(), tree.nodes(), m.base().info(),
+                TypedSpec out = new TypedSerialize(new TypedGraphFetch(m.child(), tree.nodes(), m.child().info(),
                         checked, fetch != null && fetch.as() != null ? fetch.as() : m.set().classFqn(),
                         tree.rules()), tree.nodes(), sz.config(), sz.info(), sz.readThroughExecuteValues());
                 yield new Plain(out);
@@ -934,19 +952,24 @@ final class SourceQueries {
             if (to != null) {
                 return where(m.when(), to);
             }
-            throw new AsRows();   // it has no transform: unmapped
+            throw unmapped(m.set(), property);
         }
         if (!passed.isEmpty() && passesOnADatedProperty(m.set(), e)) {
             return read(m, at(m.set(), property, passed, false));
         }
         if (mapped(m.set(), property, e) == null) {
-            throw new AsRows();   // it passes on a property its source's own mapping leaves out: unmapped there
+            throw unmapped(m.set(), property);   // it passes on a property its source's own mapping leaves out
         }
         try {
             return read(m, e);
         } catch (Cannot why) {
             throw refused(m.set(), property, why);
         }
+    }
+
+    private static MappingResolutionException unmapped(ClassSources.PureSet set, String property) {
+        return new MappingResolutionException("property '" + property + "' of class '" + set.classFqn()
+                + "' is not mapped in mapping '" + set.mappingFqn() + "'", set.classFqn());
     }
 
     /** The transform {@code e} of {@code m}'s set, over what {@code m} is. */

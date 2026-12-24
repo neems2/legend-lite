@@ -822,7 +822,10 @@ public final class ClassSources {
 
     /** The members of the union {@code classFqn} is mapped by in {@code context}, in the union's order; null where it
      *  is mapped by one set, or by a union with none mapped in Pure. */
-    @com.legend.base.Nullable List<ClassSource> unionWithPureMembers(String classFqn, StoreResolver.Context context,
+    /** A member of a union: its set's id, and its rows where it is not mapped in Pure. */
+    record Member(String setId, @com.legend.base.Nullable ClassSource rows) {}
+
+    @com.legend.base.Nullable List<Member> unionWithPureMembers(String classFqn, StoreResolver.Context context,
             java.util.function.BiFunction<StoreResolver.Context, String, String> dispatch) {
         if (context.isNone()) {
             return null;
@@ -836,8 +839,15 @@ public final class ClassSources {
         MappingDefinition in = ctx.findMapping(mapping).orElse(null);
         List<String> members = in == null || findBinding(in, classFqn, new LinkedHashSet<>()) != null ? null
                 : ctx.mixedUnionMembers(mapping, classFqn);
-        return members == null ? null : mixedArmOrder(mapping, classFqn, members).stream()
-                .map(id -> get(mapping, classFqn, id, context)).toList();
+        return members == null || in == null ? null : mixedArmOrder(mapping, classFqn, members).stream()
+                .map(id -> new Member(id, findBinding(in, classFqn, id, new LinkedHashSet<>())
+                        instanceof MappingDefinition.ClassBinding.Pure ? null : get(mapping, classFqn, id, context)))
+                .toList();
+    }
+
+    /** No source is a Pure set's rows: a query over its class is its source's query. */
+    boolean rowsOfAPureSet(ClassSource source) {
+        return false;
     }
 
     /** ARM ORDER = the engine's cross-store BATCH order: the relational
@@ -946,17 +956,6 @@ public final class ClassSources {
         }
     }
 
-    private java.util.function.@com.legend.base.Nullable BiFunction<PureSet, StoreResolver.Context, ClassSource>
-            pureSource;
-
-    private final java.util.Set<ClassSource> pureRows =
-            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-
-    /** Whether {@code source} is a set mapped in Pure, as its rows. */
-    boolean rowsOfAPureSet(ClassSource source) {
-        return pureRows.contains(source);
-    }
-
     /** Whether the set {@code context} reads {@code classFqn} by leaves the stored {@code property} out. */
     boolean leavesOut(String classFqn, String property, StoreResolver.Context context) {
         if (ctx.findAssociationOf(classFqn, property).isPresent()
@@ -1027,10 +1026,6 @@ public final class ClassSources {
             }
         }
         return null;
-    }
-
-    void pureSetsBy(java.util.function.BiFunction<PureSet, StoreResolver.Context, ClassSource> how) {
-        this.pureSource = how;
     }
 
     /** A set mapped in Pure, as the function that realizes it. */
@@ -1305,12 +1300,11 @@ public final class ClassSources {
         TypedSpec pipeline = sealExtentWindows(map.source());
         Type.RelationType rowType = Type.relationSchema(pipeline.info().type());
         if (rowType == null) {
-            // a set mapped in Pure has no rows of its own: its rows are its source's query (the resolver plans it)
+            // a set mapped in Pure has no rows of its own: a query over its class is its source's query
             if (Type.asClassType(pipeline.info().type()) instanceof Type.ClassType) {
-                ClassSource rows = Objects.requireNonNull(pureSource).apply(Objects.requireNonNull(
-                        pureSet(mappingFqn, classFqn, setIdOf(binding), context)), context);
-                pureRows.add(rows);
-                return rows;
+                throw new NotImplementedException(com.legend.error.CatalogFeature.M2M_TRANSFORM, "class '" + classFqn
+                        + "' is mapped in Pure in '" + mappingFqn + "', and is read here as rows of its own, which is"
+                        + " not supported yet");
             }
             throw new IllegalStateException("resolver bug: mapping pipeline for '"
                     + classFqn + "' in '" + mappingFqn + "' types as "

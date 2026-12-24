@@ -176,7 +176,6 @@ public final class StoreResolver {
         this.sources = new ClassSources(ctx, specs, outside, served);
         this.constructed = new ConstructedInstances(ctx, sources);
         sources.setConstructedRows(constructed::rowsFor, constructed::parametersFor);
-        sources.pureSetsBy(this::pureSetSource);
         this.synthetics = new SyntheticHeads(ctx);
         // an EMPTY frame until the op-chain phase constructs the real one —
         // pre-resolution consumers (lift walkers, resolveNode shape checks)
@@ -481,11 +480,10 @@ public final class StoreResolver {
             return resolveNode(classWrite(cw, context), context);
         }
         if (n instanceof TypedSerialize fetch && UnionFetch.extent(fetch) instanceof TypedGetAll all) {
-            List<ClassSource> members = sources.unionWithPureMembers(all.classFqn(), context, this::dispatch);
+            List<ClassSources.Member> members = sources.unionWithPureMembers(all.classFqn(), context, this::dispatch);
             if (members != null) {
                 return UnionFetch.together(members.stream().map(m -> (TypedSerializeGraph) resolveNode(
-                        UnionFetch.member(fetch, sources.rowsOfAPureSet(m) ? java.util.Objects.requireNonNull(m.setId())
-                                : held(m)), context)).toList());
+                        UnionFetch.member(fetch, m.rows() == null ? m.setId() : held(m.rows())), context)).toList());
             }
         }
         TypedSpec over = n.children().isEmpty() ? null : n.children().get(0);
@@ -494,6 +492,14 @@ public final class StoreResolver {
             SourceQueries.Written w = new SourceQueries(sources, assocMaterial, () -> freshVarCounter++, this::held,
                     this::dispatch, RoutingContext.spineContext(n, context, this::fromContext)).of(n);
             if (w != null) {
+                return resolveNode(w.query(), w.context());
+            }
+        }
+        if (anchors.spaceOf(n) == Space.OBJECT && !(n instanceof com.legend.compiler.spec.typed.TypedPackageableRef
+                || n instanceof com.legend.compiler.spec.typed.TypedNewInstance || n instanceof TypedMap)) {
+            SourceQueries.Written w = new SourceQueries(sources, assocMaterial, () -> freshVarCounter++, this::held,
+                    this::dispatch, RoutingContext.spineContext(n, context, this::fromContext)).ofObjects(n);
+            if (w != null && w.query() != n) {
                 return resolveNode(w.query(), w.context());
             }
         }
@@ -3205,113 +3211,6 @@ public final class StoreResolver {
         String id = "\u0000held" + freshVarCounter++;
         correlatedSources.put(id, source);
         return id;
-    }
-
-    /** A set mapped in Pure as rows: its source's query, projected to each property the set gives one value of.
-     *  A property it gives a list or an object of is refused where it is read. */
-    private ClassSource pureSetSource(ClassSources.PureSet set, Context context) {
-        Context in = sources.contextOf(set, context);
-        TypedSpec extent = set.extent();
-        if (in == null) {
-            in = context;
-            extent = rootedAt(extent, held(sources.jsonSource(set, context)));
-        }
-        var one = com.legend.compiler.element.type.Multiplicity.Bounded.ONE;
-        TypedVariable self = new TypedVariable("_u" + freshVarCounter++, ExprType.one(set.from()));
-        String rowVar = "u_set" + freshVarCounter++;
-        List<TypedFuncCol> columns = new ArrayList<>();
-        List<Type.Column> schema = new ArrayList<>();
-        Map<String, TypedSpec> refused = new LinkedHashMap<>();
-        for (Map.Entry<String, TypedSpec> e : set.ctor().properties().entrySet()) {
-            TypedSpec value = e.getValue();
-            if (value instanceof com.legend.compiler.spec.typed.TypedRefusal) {
-                refused.put(e.getKey(), value);
-                continue;
-            }
-            if (sources.sumsWhatMayBeNone(set, value, context)) {
-                refused.put(e.getKey(), new com.legend.compiler.spec.typed.TypedRefusal(e.getKey(), set.classFqn(),
-                        new NotImplementedException(com.legend.error.CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY,
-                                "its transform in '" + set.mappingFqn() + "' sums values of its source that may be"
-                                        + " none"), value.info()));
-                continue;
-            }
-            String out = sources.leftOut(set, value, in);
-            if (out != null) {
-                if (!(value instanceof TypedPropertyAccess)) {
-                    refused.put(e.getKey(), new com.legend.compiler.spec.typed.TypedRefusal(e.getKey(),
-                            set.classFqn(), new NotImplementedException(com.legend.error.CatalogFeature.M2M_TRANSFORM,
-                                    "its transform in '" + set.mappingFqn() + "' reads '$" + set.srcVar() + "." + out
-                                            + "', a property of source class '" + set.from().fqn()
-                                            + "' its own mapping leaves out"), value.info()));
-                }
-                continue;   // one that only passes it on is as unmapped
-            }
-            boolean toOne = value.info().multiplicity()
-                    instanceof com.legend.compiler.element.type.Multiplicity.Bounded b && b.isToOne();
-            if (!toOne || Type.asClassType(value.info().type()) instanceof Type.ClassType) {
-                refused.put(e.getKey(), new com.legend.compiler.spec.typed.TypedRefusal(e.getKey(), set.classFqn(),
-                        new NotImplementedException(com.legend.error.CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY,
-                                "its model-to-model set in '" + set.mappingFqn() + "' gives it "
-                                        + (toOne ? "an object" : "a list") + ", read here as a row's value"),
-                        value.info()));
-                continue;
-            }
-            TypedSpec body = com.legend.compiler.spec.typed.TypedSubst.apply(value, Map.of(set.srcVar(), self));
-            columns.add(new TypedFuncCol(e.getKey(), new TypedLambda(List.of(self.name()), List.of(body),
-                    ExprType.one(new Type.FunctionType(List.of(new Type.Param(self.info().type(), one)),
-                            new Type.Param(body.info().type(), body.info().multiplicity())))), null));
-            schema.add(new Type.Column(e.getKey(), body.info().type(), body.info().multiplicity()));
-        }
-        TypedSpec rows;
-        try {
-            rows = rowsOf(extent, columns, schema, in);
-        } catch (NotImplementedException all) {
-            // one of the source's own properties is refused: the properties that read it are refused, each alone
-            for (int i = columns.size() - 1; i >= 0; i--) {
-                try {
-                    rowsOf(extent, List.of(columns.get(i)), List.of(schema.get(i)), in);
-                } catch (NotImplementedException why) {
-                    refused.put(columns.get(i).name(), new com.legend.compiler.spec.typed.TypedRefusal(
-                            columns.get(i).name(), set.classFqn(), why,
-                            new ExprType(schema.get(i).type(), schema.get(i).multiplicity())));
-                    columns.remove(i);
-                    schema.remove(i);
-                }
-            }
-            if (columns.isEmpty()) {
-                throw all;
-            }
-            rows = rowsOf(extent, columns, schema, in);
-        }
-        Type.RelationType rowType = new Type.RelationType(schema);
-        Map<String, TypedSpec> bindings = new LinkedHashMap<>(refused);
-        TypedVariable row = new TypedVariable(rowVar, new ExprType(rowType, one));
-        for (Type.Column c : schema) {
-            bindings.put(c.name(), new TypedPropertyAccess(row, c.name(), new ExprType(c.type(), c.multiplicity())));
-        }
-        return new ClassSource(set.mappingFqn(), set.classFqn(), set.setId(), rows, rowVar, bindings, rowType,
-                mergedRows(set, in), context);
-    }
-
-    /** Whether the objects {@code set} maps from are a merge operation's, read in {@code in}. */
-    private boolean mergedRows(ClassSources.PureSet set, Context in) {
-        String from = set.from().fqn();
-        return sources.contextOf(set, in) != null && sources.get(dispatch(in, from), from, null, in).merged();
-    }
-
-    private TypedSpec rowsOf(TypedSpec extent, List<TypedFuncCol> columns, List<Type.Column> schema, Context in) {
-        TemporalFrame caller = temporal;
-        try {
-            return resolveNode(new TypedProject(extent, columns,
-                    ExprType.one(Type.relation(new Type.RelationType(schema)))), in);
-        } finally {
-            temporal = caller;
-        }
-    }
-
-    private static TypedSpec rootedAt(TypedSpec n, String id) {
-        return n instanceof TypedGetAll g ? new TypedGetAll(g.classFqn(), g.milestoning(), g.versionSweep(),
-                g.forEachDate(), g.info(), id) : n.mapChildren(k -> rootedAt(k, id));
     }
 
     private final Map<String, ClassSource> correlatedSources = new LinkedHashMap<>();
