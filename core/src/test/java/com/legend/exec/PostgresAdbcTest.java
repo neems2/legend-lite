@@ -728,23 +728,20 @@ final class PostgresAdbcTest {
         return on(s).texts(sql).get(0).get(0);
     }
 
-    /** What it answers is what every database answers, and so does the product's road to it today, its JDBC driver's, but
-     *  for a timestamp's unit. */
+    /** What it answers is what every database answers, and so does the product's road to it today, its JDBC driver's. */
     @Test
     void itAnswersAsEveryDatabase() throws Exception {
         try (Sessions.Session s = adbc()) {
-            SameOnEveryDatabase.ask(same(false), s);
+            SameOnEveryDatabase.ask(SAME, s);
         }
         try (Sessions.Session s = jdbc()) {
-            SameOnEveryDatabase.ask(same(true), s);
+            SameOnEveryDatabase.ask(SAME, s);
         }
     }
 
-    private static SameOnEveryDatabase.On same(boolean nanoseconds) {
-        return new SameOnEveryDatabase.On("type: Postgres; specification: Static { name: 'postgres'; host: 'h'; port: 5432; };"
-                + " auth: Test;", Map.of("BIT", "BOOLEAN", "DOUBLE", "DOUBLE PRECISION"), nanoseconds,
-                Map.of(SameOnEveryDatabase.PAST_ITS_TYPE, "failed: ERROR: integer out of range"));
-    }
+    private static final SameOnEveryDatabase.On SAME = new SameOnEveryDatabase.On("type: Postgres; specification: Static"
+            + " { name: 'postgres'; host: 'h'; port: 5432; }; auth: Test;", Map.of("BIT", "BOOLEAN", "DOUBLE",
+            "DOUBLE PRECISION"), false, Map.of(SameOnEveryDatabase.PAST_ITS_TYPE, "failed: ERROR: integer out of range"));
 
     /** On a server that accepts and never answers, its open ends within the connector's bound. */
     @Test

@@ -196,9 +196,11 @@ final class JdbcDecode {
                         }
                     }
                     case TEMPORAL -> {
-                        Batch.Unit unit = connector != null && named && timestampSlot[i]
-                                && reported == java.sql.Types.TIMESTAMP && driver.javaTime()
-                                ? connector.timestampUnit(typeName(md, i)) : null;
+                        Batch.Unit unit = null;
+                        if (connector != null && timestampSlot[i] && reported == java.sql.Types.TIMESTAMP
+                                && driver.javaTime()) {
+                            unit = named ? connector.timestampUnit(typeName(md, i)) : connector.timestampUnit();
+                        }
                         if (heldAsCells(type) && unit != null) {
                             fills[i] = Fill.TIMESTAMP;
                             told.set(i, unit);

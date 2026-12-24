@@ -134,6 +134,12 @@ public interface DatabaseConnector {
         return null;
     }
 
+    /** {@link #timestampUnit(String)} for a connector whose driver is asked no type's name ({@link #namesResultTypes}):
+     *  the one unit its database holds every timestamp in. Null where it has more than one, or says none. */
+    default com.legend.result.Batch.@com.legend.base.Nullable Unit timestampUnit() {
+        return null;
+    }
+
     /** {@link #decoding}'s six facts, the reader's five in the order it reads them, then the binder's (the
      *  connector's own record since the D72 audit: the decoder's package-private class had held it, a
      *  type no caller outside exec could name). */
@@ -146,7 +152,8 @@ public interface DatabaseConnector {
      *  reports as {@code BIGINT}, and what a timestamp's unit is named by ({@link #timestampUnit}). No where the
      *  driver answers a name by a statement of its own to the database, which is not the plan's (the execution
      *  tenet: exec sends only the plan's statements): the connector then says that every column its driver reports
-     *  {@code BIGINT} holds a signed 64-bit integer, and it names no timestamp unit. Yes, by default. */
+     *  {@code BIGINT} holds a signed 64-bit integer, and its timestamps' unit is the one it names for them all
+     *  ({@link #timestampUnit()}). Yes, by default. */
     default boolean namesResultTypes() {
         return true;
     }
