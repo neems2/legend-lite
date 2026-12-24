@@ -833,7 +833,7 @@ public final class PureModelContext implements ModelContext {
     }
 
     @Override
-    public java.util.Set<String> associationProperties(String classFqn) {
+    public java.util.List<String> associationProperties(String classFqn) {
         return model.associationProperties(classFqn);
     }
 

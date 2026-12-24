@@ -119,8 +119,8 @@ final class JsonSourceFrame {
         Type.RelationType rowType = new Type.RelationType(List.of(
                 new Type.Column("data", variant, one),
                 new Type.Column(FRAME_ORDINAL, Type.Primitive.INTEGER, one)));
-        return source(ctx, mappingFqn, cls, SET_ID, new TypedSourceUrl(url, new ExprType(Type.relation(rowType), one), true),
-                rowType, context);
+        return source(ctx, mappingFqn, cls, SET_ID,
+                new TypedSourceUrl(url, new ExprType(Type.relation(rowType), one), true), rowType, context);
     }
 
     private static final String SET_ID = "json";
@@ -140,8 +140,17 @@ final class JsonSourceFrame {
                 Multiplicity.Bounded.ONE);
     }
 
-    /** The columns of {@code row} that say where its objects stand in their lists: a frame's keys, under whatever
-     *  prefix a join gave them, each once. */
+    /** The columns of {@code rows} that say where its objects stand in their lists: a frame's keys, under whatever
+     *  prefix a join gave them, each once. None where the rows start at a table, whose order is its own. */
+    static List<Type.Column> places(TypedSpec rows) {
+        TypedSpec from = rows;
+        while (!from.children().isEmpty()) {
+            from = from.children().get(0);
+        }
+        return from instanceof TypedSourceUrl json && json.records()
+                ? places(Type.requireRelationSchema(rows.info().type())) : List.of();
+    }
+
     static List<Type.Column> places(Type.RelationType row) {
         Map<String, Type.Column> out = new LinkedHashMap<>();
         for (Type.Column c : row.columns()) {
@@ -153,9 +162,10 @@ final class JsonSourceFrame {
         return List.copyOf(out.values());
     }
 
-    /** The id {@code of}'s step to the objects it holds under {@code property} goes to: no mapping can write it. */
-    static String heldId(ClassSource of, String property) {
-        return of.setId() + "\u0000" + of.classFqn() + "." + property;
+    /** The id the step of the frame {@code setId} of {@code classFqn} to the objects held under {@code property} goes to:
+     *  no mapping can write it. */
+    static String heldId(@com.legend.base.Nullable String setId, String classFqn, String property) {
+        return setId + "\u0000" + classFqn + "." + property;
     }
 
     /** The properties of {@code classFqn} whose values are objects a record holds, each reached as a navigation: its
@@ -229,8 +239,9 @@ final class JsonSourceFrame {
         }
         Type.RelationType rowType = new Type.RelationType(own);
         Type.ClassType cls = (Type.ClassType) Objects.requireNonNull(Type.asClassType(p.type()));
-        return source(ctx, of.mappingFqn(), ctx.findClass(cls.fqn()).orElseThrow(), heldId(of, property), new TypedProject(rows, columns, ExprType.one(Type.relation(rowType))), rowType,
-                of.context());
+        return source(ctx, of.mappingFqn(), ctx.findClass(cls.fqn()).orElseThrow(),
+                heldId(of.setId(), of.classFqn(), property),
+                new TypedProject(rows, columns, ExprType.one(Type.relation(rowType))), rowType, of.context());
     }
 
     /** A frame's rows, below its steps. */
@@ -247,8 +258,6 @@ final class JsonSourceFrame {
     private static ClassSource source(ModelContext ctx, String mappingFqn, TypedClass cls, String setId, TypedSpec rows,
             Type.RelationType rowType, StoreResolver.Context context) {
         var one = Multiplicity.Bounded.ONE;
-        ClassSource plain = new ClassSource(mappingFqn, cls.qualifiedName(), setId, rows, "src_json",
-                plain(ctx, properties(ctx, mappingFqn, cls.qualifiedName()), new TypedVariable("src_json", ExprType.one(rowType))), rowType, false, context);
         TypedSpec pipeline = rows;
         List<Type.Column> columns = new ArrayList<>(rowType.columns());
         Map<String, Type.Column> steps = new LinkedHashMap<>();
@@ -276,7 +285,7 @@ final class JsonSourceFrame {
             }
             pipeline = new TypedNavigate(pipeline, Optional.of(slot), new TypedGetAll(o.getValue().fqn(), List.of(),
                     false, false, new ExprType(o.getValue(), Multiplicity.Bounded.ZERO_MANY),
-                    heldId(plain, o.getKey())), lambda(List.of(r, h), Objects.requireNonNull(on)),
+                    heldId(setId, cls.qualifiedName(), o.getKey())), lambda(List.of(r, h), Objects.requireNonNull(on)),
                     TypedNavigate.Form.PRE_MAP, ExprType.one(Type.relation(new Type.RelationType(columns))));
         }
         Type.RelationType row = new Type.RelationType(columns);

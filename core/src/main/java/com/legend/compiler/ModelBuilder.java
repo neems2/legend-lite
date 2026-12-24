@@ -1134,9 +1134,10 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
         return injectedEnds(ownerClassFqn).getOrDefault(propName, List.of());
     }
 
-    /** The names of the properties associations give {@code ownerClassFqn} itself. */
-    public Set<String> associationProperties(String ownerClassFqn) {
-        return java.util.Collections.unmodifiableSet(injectedEnds(ownerClassFqn).keySet());
+    /** The names of the properties associations give {@code ownerClassFqn} itself, less one several give. */
+    public List<String> associationProperties(String ownerClassFqn) {
+        return injectedEnds(ownerClassFqn).entrySet().stream().filter(e -> e.getValue().size() == 1)
+                .map(Map.Entry::getKey).toList();
     }
 
     private Map<String, List<InjectedEnd>> injectedEnds(String ownerClassFqn) {

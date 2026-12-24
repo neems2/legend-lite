@@ -532,7 +532,7 @@ final class FlattenOps {
         if (row == null) {
             return pipeline;
         }
-        List<Type.Column> places = JsonSourceFrame.places(row);
+        List<Type.Column> places = JsonSourceFrame.places(pipeline);
         if (!places.isEmpty()) {
             return new com.legend.compiler.spec.typed.TypedSort(pipeline, places.stream()
                     .map(c -> new com.legend.compiler.spec.typed.TypedSort.TypedSortKey(c.name(), true, null)).toList(),
