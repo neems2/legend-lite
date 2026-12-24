@@ -157,7 +157,11 @@ public final class SpecCompiler {
             if (SHADOW && refused != null && fromParent) {
                 shadow(fn);
             }
-            CompiledFunction directly = refused != null && fromParent && SPIKE ? spike().tryBuild(fn, refused) : null;
+            com.legend.model.SetBody record = refused != null && fromParent && SPIKE ? recordOf(fn) : null;
+            CompiledFunction directly = record != null ? spike().fromRecord(fn, record, new Object()) : null;
+            if (directly == null && refused != null && fromParent && SPIKE) {
+                directly = spike().tryBuild(fn, refused);
+            }
             cf = directly != null ? directly : refused != null && fromParent ? checkSet(fn, refused) : check(fn, refused);
         } catch (TypeInferenceException e) {
             // Positions stopgap: name the ENCLOSING FUNCTION (synth FQNs
@@ -224,7 +228,19 @@ public final class SpecCompiler {
         SHADOW_STATS.merge(key, 1, Integer::sum);
     }
 
+    /** The record a relational set's function is held as, where the normalizer wrote no Pure for it. */
+    private static com.legend.model.@com.legend.base.Nullable SetBody recordOf(TypedFunction fn) {
+        return fn.definition() instanceof com.legend.model.FunctionDefinition fd
+                && fd.body() instanceof com.legend.model.SetBody set ? set : null;
+    }
+
     private void shadow(TypedFunction fn) {
+        com.legend.model.SetBody record = recordOf(fn);
+        if (record != null) {
+            shadowRecord(fn, record);
+            return;
+        }
+        count("written");
         CompiledFunction typed = null;
         String raised = null;
         try {
@@ -266,6 +282,43 @@ public final class SpecCompiler {
     static final boolean QUICK = "quick".equals(MODE);
     static final boolean FAST = "calls".equals(MODE);
     private @com.legend.base.Nullable SpikeDirect spike;
+
+    /** The record road against the type-checker over the same set written as Pure. */
+    private void shadowRecord(TypedFunction fn, com.legend.model.SetBody record) {
+        CompiledFunction typed = null;
+        String raised = null;
+        try {
+            typed = check(fn, new java.util.ArrayList<>());
+        } catch (RuntimeException e) {
+            raised = e.getClass().getSimpleName();
+        }
+        SpikeDirect.Plain plain = SpikeDirect.plain(fn);
+        CompiledFunction direct = spike().fromRecord(fn, record, plain != null ? plain.made() : new Object());
+        if (direct == null) {
+            count("record, falls back: " + spike().why);
+            return;
+        }
+        if (typed == null) {
+            count("record WRONG: built where the typer raises " + raised);
+            System.err.println("record WRONG raises: " + fn.qualifiedName());
+            return;
+        }
+        if (direct.body().equals(typed.body())) {
+            count("record, same");
+            return;
+        }
+        count("record DIFFERENT");
+        String a = String.valueOf(typed.body()), b = String.valueOf(direct.body());
+        int i = 0;
+        while (i < a.length() && i < b.length() && a.charAt(i) == b.charAt(i)) {
+            i++;
+        }
+        if (SHADOW_STATS.getOrDefault("record DIFFERENT", 0) <= 2) {
+            System.err.println("record DIFFERENT " + fn.qualifiedName() + " at " + i + "\n  typer : "
+                    + a.substring(Math.max(0, i - 160), Math.min(a.length(), i + 200)) + "\n  record: "
+                    + b.substring(Math.max(0, i - 160), Math.min(b.length(), i + 200)));
+        }
+    }
 
     private SpikeDirect spike() {
         SpikeDirect s = spike;
