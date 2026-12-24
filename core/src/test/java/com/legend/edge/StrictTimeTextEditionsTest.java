@@ -97,9 +97,13 @@ class StrictTimeTextEditionsTest {
 
     private static final String IDS = "->sortBy(d|$d.id)->project(~[i: d|$d.id])";
 
+    private static final String BOTH = "->project(~[i: d|$d.id, c: d|$d.cutoff])";
+
+    private static final String SAME = "->filter(r|$r.c == %17:30:00)->sort(~i->ascending())->select(~[i])";
+
     @Test
-    @DisplayName("every edition compares it with a time as the time it is, which legend-engine cannot")
-    void compared() {
+    @DisplayName("in a query that holds a time, which legend-engine cannot run, every edition reads the time")
+    void besideATime() {
         for (Lean.Door door : List.of(Lean.Door.LITE, EdgeDoors.PURE, EdgeDoors.ENGINE)) {
             for (String same : List.of("->filter(d|$d.cutoff == %17:30:00)" + IDS,
                     "->filter(d|%17:30:00 == $d.cutoff)" + IDS,
@@ -113,13 +117,20 @@ class StrictTimeTextEditionsTest {
                     "->filter(d|$d.cutoff->defaultIfEmpty(%18:00:00) == %17:30:00)" + IDS,
                     "->filter(d|[$d.cutoff->toOne(), %18:00:00]->at(0) == %17:30:00)" + IDS,
                     "->filter(d|pair($d.cutoff->toOne(), 1) == pair(%17:30:00, 1))" + IDS,
-                    "->project(~[i: d|$d.id, c: d|$d.cutoff])->extend(over(~i->ascending()), ~z: {p, w, r|if($r.i == 9,"
-                            + " |%18:00:00, |$p->lag($r, 0).c->toOne())})->filter(r|$r.z == %17:30:00)"
-                            + "->sort(~i->ascending())->select(~[i])",
-                    "->project(~[i: d|$d.id, c: d|$d.cutoff])->filter(r|$r.c == %17:30:00)->sort(~i->ascending())"
-                            + "->select(~[i])")) {
+                    "->filter(d|list([$d.cutoff->toOne()]) == list([%17:30:00]))" + IDS,
+                    "->filter(d|$d.cutoff->toOne()->in([1, %17:30:00, 'a']))" + IDS,
+                    "->filter(d|[1, %17:30:00, 'a']->contains($d.cutoff->toOne()))" + IDS,
+                    "->filter(d|[1, $d.cutoff->toOne()] == [1, %17:30:00])" + IDS,
+                    BOTH + "->extend(over(~i->ascending()), ~z: {p, w, r|if($r.i == 9, |%18:00:00, |$p->lag($r, 0).c->toOne())})"
+                            + "->filter(r|$r.z == %17:30:00)->sort(~i->ascending())->select(~[i])",
+                    BOTH + SAME, BOTH + "->extend(~t: r|%17:30:00)->filter(r|$r.c == $r.t)->sort(~i->ascending())->select(~[i])")) {
                 assertEquals("[[1], [3]]", rows(door, same, "17:30:00", "7:30:00", "17:30", null), door + same);
             }
+            assertEquals("[[%17:30:00], [%17:30:00]]", rows(door, "->filter(d|$d.cutoff == %17:30:00)->project(~[c: d|$d.cutoff])",
+                    "17:30:00", "7:30:00", "17:30", null));
+            assertEquals("[[2]]", rows(door, "->map(d|$d.cutoff->toOne())->concatenate(%17:30:00)->distinct()->size()",
+                    "17:30:00", "7:30:00", "17:30"));
+            assertThrows(RuntimeException.class, () -> rows(door, "->filter(d|$d.cutoff == %17:30:00)" + IDS, "noon"));
         }
     }
 

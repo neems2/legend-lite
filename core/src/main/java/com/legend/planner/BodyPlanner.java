@@ -227,7 +227,7 @@ public final class BodyPlanner {
      *  not bind refused). Every execution path resolves through here (C3b: four of the five ran unchecked). */
     public static List<TypedSpec> resolvedToExecute(StoreResolver resolver,
             List<TypedSpec> body, PlanEnv env) {
-        List<TypedSpec> resolved = resolver.resolve(body, env.runtimeFqn());
+        List<TypedSpec> resolved = TimesInText.settled(resolver.resolve(body, env.runtimeFqn()));
         // C2.2: stores bound to DIFFERENT connections cannot share
         // the one session connection — wall, never wrong-database rows
         CrossStoreGuard.check(resolved, env.ctx(), env.runtimeFqn());

@@ -271,55 +271,6 @@ final class CastPolicy {
         return lowered;
     }
 
-    /** The values one call, list or {@code if} puts together: a StrictTime held as its column's text (legend-engine's
-     *  typeAsDeclared), alone, in a list or in a pair, is read as the time it is where another of them is held as a time.
-     *  Where all are held as text they stay the texts, as legend-engine reads them. */
-    static List<SqlExpr> timesAlike(List<TypedSpec> typed, List<SqlExpr> values) {
-        List<SqlType> held = values.stream().map(CastPolicy::heldValue).filter(java.util.Objects::nonNull).distinct().toList();
-        if (held.size() < 2 || typed.size() != values.size()) {
-            return values;
-        }
-        List<SqlExpr> alike = new ArrayList<>(values);
-        for (int i = 0; i < values.size(); i++) {
-            SqlExpr value = values.get(i);
-            SqlType own = heldValue(value);
-            if (own == null) {
-                continue;
-            }
-            SqlType read = own;
-            for (SqlType other : held) {
-                read = timeBeside(Equalities.valueType(typed.get(i)), read, other);
-            }
-            if (!read.equals(own)) {
-                alike.set(i, new SqlExpr.Cast(value, own.equals(heldType(value)) ? read : new SqlType.Array(read),
-                        SqlExpr.Reason.CARRIER));
-            }
-        }
-        return alike;
-    }
-
-    /** What a value of {@code type} held as {@code held} is read as beside one held as {@code other}. */
-    private static SqlType timeBeside(Type type, SqlType held, SqlType other) {
-        if (type == Type.Primitive.STRICT_TIME) {
-            return held == SqlType.Scalar.VARCHAR && other == SqlType.Scalar.TIME ? other : held;
-        }
-        if (type instanceof Type.GenericType pair && PlatformTypes.isPairCarrier(pair) && held instanceof SqlType.Struct a
-                && other instanceof SqlType.Struct b && a.fields().size() == 2 && b.fields().size() == 2) {
-            return new SqlType.Struct(java.util.stream.IntStream.range(0, 2).mapToObj(i -> new SqlType.Struct.Field(
-                    a.fields().get(i).name(), timeBeside(pair.arguments().get(i), a.fields().get(i).type(),
-                            b.fields().get(i).type()))).toList());
-        }
-        return held;
-    }
-
-    private static @com.legend.base.Nullable SqlType heldType(SqlExpr e) {
-        return e.type() instanceof com.legend.sql.TypeFact.Typed held ? held.type() : null;
-    }
-
-    /** The type {@code e} is held as, a list's its elements'. */
-    private static @com.legend.base.Nullable SqlType heldValue(SqlExpr e) {
-        return heldType(e) instanceof SqlType.Array list ? list.element() : heldType(e);
-    }
 
     static boolean literalish(TypedSpec v) {
         return switch (v) {

@@ -159,7 +159,7 @@ public final class ProductStatements {
         StepAfterInlining.checked(body);
         // the stamp on the model's and the mappings' code its audience's own Java runs, read off the body's shape
         com.legend.resolver.StampedCode outside = stampedCode(body, ctx, runtime);
-        body = BodyPlanner.resolver(specs, env, outside).resolve(body, runtime);   // Phase H
+        body = TimesInText.settled(BodyPlanner.resolver(specs, env, outside).resolve(body, runtime));   // Phase H
         // the SQL is for this runtime's session: the runtime decided first (no runtime is refused there, by name),
         // then every store the statement touches must be bound to it (C3b)
         Compiler.executesOn(ctx, runtime);

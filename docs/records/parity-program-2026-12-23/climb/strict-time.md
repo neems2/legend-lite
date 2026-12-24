@@ -17,13 +17,19 @@ its type. SQLite, which has no time type, refuses the property by name. A Byte i
 **By edition** (register `strict-time-over-text`). Legend-engine never reads the text: it answers, sorts, groups and
 prints `17:30`, `7:30:00` and `noon` as they are written. Its edition's code does too, by the row a String property
 read through a join already has (the type alone). Lite's and legend-pure's code reads the time: `17:30:00`, `07:30:00`,
-and an error for `noon`. Beside a time every edition compares the time, which legend-engine cannot (F63); two such columns
-legend-engine's edition compares by their text, as legend-engine does. "Beside a time" is one rule for every call, list and
-`if` that puts the two together (`CastPolicy.timesAlike`), so `==`, `in`, `contains`, `indexOf`, a list, a pair and a
-default all read the text as the time there.
+and an error for `noon`. Two such columns legend-engine's edition compares by their
+text, as legend-engine does.
+
+**A query that holds a time.** Legend-engine runs none: asked eight queries that write one, even one that only projects
+`%09:00:00`, it failed every time (F63). So legend-engine's edition reads the property as the time in the whole of such a
+query, as the other editions do, and as the text in the whole of any other (`planner.TimesInText`, once a statement, after
+its store is resolved). Two earlier shapes of this read the text as a time only where the lowering put it beside one, and
+two reviews found containers that rule did not look inside (a mixed list, `list(...)`, a map).
 
 **What is left.** A BINARY column, which lite types as a Byte too, still fails where its cell is read. The cast was not measured on
 Postgres, MariaDB, Trino or the warehouses. Two shapes over text are still refused at compile: a join that ends in a
-view's column, and a `case` with an arm of `sqlNull()`.
+view's column, and a `case` with an arm of `sqlNull()`. On MariaDB two lists or pairs of times compare as JSON text, where
+a time cast from text has six decimals and a written one none, so `Desk.all()->filter(d|$d.id == 1).cutoff == %17:30:00` is
+false in every edition (the second review's S2, read from the planned SQL).
 
 **Tests.** `StrictTimeMappingIntegrationTest`; by edition, `StrictTimeTextEditionsTest`.
