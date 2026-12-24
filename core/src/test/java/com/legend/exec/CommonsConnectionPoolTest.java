@@ -128,6 +128,29 @@ class CommonsConnectionPoolTest {
         assertTrue(alices.isClosed());
     }
 
+    /** As the process ends, every idle connection is closed, and one lent as it is given back, never before; a request
+     *  after it opens one of its own. */
+    @Test
+    void atTheEndEveryIdleConnectionIsClosed_aLentOneAsItComesBack() throws Exception {
+        String url = poolUrl("end");
+        ConnectionPool.Key key = key(url, "", List.of());
+        ConnectionPool.Lent<Connection> idle = pool.borrow(JDBC, key, IN_PROCESS, RunScope.waitControl());
+        ConnectionPool.Lent<Connection> lent = pool.borrow(JDBC, key, IN_PROCESS, RunScope.waitControl());
+        Connection idles = idle.held();
+        Connection lents = lent.held();
+        idle.giveBack(true);
+        pool.ending();
+        assertTrue(idles.isClosed(), "the idle one is closed");
+        assertFalse(lents.isClosed(), "the lent one is its request's still");
+        ConnectionPool.Lent<Connection> after = pool.borrow(JDBC, key, IN_PROCESS, RunScope.waitControl());
+        assertFalse(after.held().isClosed(), "a request after it is served");
+        assertEquals(2, pool.open(JDBC, url), "the idle one's place freed");
+        after.giveBack(true);
+        lent.giveBack(true);
+        assertTrue(lents.isClosed(), "closed as it comes back");
+        assertEquals(0, pool.open(JDBC, url), "none kept");
+    }
+
     /** An idle connection found dead is closed, and the request opens one in its place: the place stays the
      *  request's, so it waits for no other and the pool holds one connection still. */
     @Test

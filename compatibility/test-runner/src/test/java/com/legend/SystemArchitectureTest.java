@@ -2114,6 +2114,10 @@ class SystemArchitectureTest {
             // what exec keeps open across requests: the process's one pool, Commons Pool's keyed
             // pool, for every process that runs exec (a test swaps its own in and closes it)
             java.util.Map.entry("com.legend.exec.ConnectionPool.PROCESS", StaticKind.RESOURCE),
+            // 2026-12-23, any database read through ADBC (docs/designs/2026-12-20-any-database-through-adbc.md, the pool
+            // closed as its process ends): whether the pool's shutdown hook is registered, once a process (a cloud
+            // database's session outlived the process until then)
+            java.util.Map.entry("com.legend.exec.ConnectionPool.AT_THE_END", StaticKind.RESOURCE),
             java.util.Map.entry("com.legend.base.EngineShare.WAYS", StaticKind.RESOURCE),
             // the boot model compiled once; a bare name's referents and a built call's names over the platform's tables
             java.util.Map.entry("com.legend.Compiler.BOOT", StaticKind.CACHE),
