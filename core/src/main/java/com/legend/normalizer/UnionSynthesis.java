@@ -231,16 +231,10 @@ final class UnionSynthesis {
                               + md.qualifiedName());
                     }
                     try {
-                        for (ClassMapping cm : md.classMappings()) {
-                            if (cm instanceof ClassMapping.Relational r2
-                                    && java.util.Objects.equals(
-                                            ResolvedMapping.idOf(r2),
-                                            ie.setId())) {
-                                collectRoutedJoins(r2.propertyMappings(),
-                                        r2.className(), md, model,
-                                        routedByProp, unnamed, ownerByProp, splicing);
-                                break;
-                            }
+                        ClassMapping.Relational referenced = md.inlinedSet(ie.setId());
+                        if (referenced != null) {
+                            collectRoutedJoins(referenced.propertyMappings(), referenced.className(), md, model,
+                                    routedByProp, unnamed, ownerByProp, splicing);
                         }
                     } finally {
                         splicing.remove(ie.setId());

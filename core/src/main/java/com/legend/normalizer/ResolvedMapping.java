@@ -204,6 +204,23 @@ final class ResolvedMapping {
         return out;
     }
 
+    /** The one Relational set of {@link #closure()} that an {@code Inline[setId]} splices; null where there is none or
+     * several, which the record refuses. */
+    ClassMapping.@com.legend.base.Nullable Relational inlinedSet(String setId) {
+        ClassMapping.Relational one = null;
+        for (LegacyMappingDefinition m : closure()) {
+            for (ClassMapping cm : m.classMappings()) {
+                if (cm instanceof ClassMapping.Relational rcm && idOf(rcm).equals(setId)) {
+                    if (one != null) {
+                        return null;
+                    }
+                    one = rcm;
+                }
+            }
+        }
+        return one;
+    }
+
     /** {@code classFqn}'s Relational sets across {@link #closure()}: this
      * mapping's own in declaration order, then each include's (union V3:
      * association mappings routinely live in a mapping that only INCLUDES

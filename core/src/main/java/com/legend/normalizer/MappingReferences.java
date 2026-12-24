@@ -1221,7 +1221,7 @@ final class MappingReferences {
                     }
                 }
                 case PropertyMapping.InlineEmbedded ie -> {
-                    ClassMapping.Relational referenced = ownRelational(ie.setId());
+                    ClassMapping.Relational referenced = md.inlinedSet(ie.setId());
                     ClassDefinition oc = MissProbe.knownMiss(model.knowledge().hierarchyClass(owner));
                     if (referenced != null
                             && model.knowledge().propertyType(oc, ie.propertyName()) instanceof TypeExpression.NameRef
@@ -1346,17 +1346,6 @@ final class MappingReferences {
                     throw refused(targetOutsideJoin(t.column()));
                 }
             }
-        }
-
-        /** The first of this mapping's own Relational sets with id {@code setId} (the structural walks' rule). */
-        private ClassMapping.@com.legend.base.Nullable Relational ownRelational(String setId) {
-            for (ClassMapping cm : md.classMappings()) {
-                if (cm instanceof ClassMapping.Relational r2
-                        && java.util.Objects.equals(ResolvedMapping.idOf(r2), setId)) {
-                    return r2;
-                }
-            }
-            return null;
         }
     }
 
