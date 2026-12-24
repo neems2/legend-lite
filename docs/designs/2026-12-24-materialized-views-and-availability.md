@@ -21,7 +21,7 @@ triggered view that is rightly empty (step 3).
 |---|---|---|
 | 1. `load` | a delivery's files are a batch of their ingest, with history | on `main` |
 | 2. `refresh` | a view's SQL runs in the database and lands as a batch, as a load does; each view's record says which batch of each source it read | now: the first version |
-| 3. The trigger | a `load` goes on to refresh every marked view that is behind, a view of a view after the one it reads | next, after `refresh` |
+| 3. The trigger | a `load` goes on to refresh every marked view that is behind, each view after the views it reads | next, after `refresh` |
 | 4. A view's barrier | a triggered view of several feeds waits until a condition of its author's holds, such as "both have landed today's business date" | on the user's go |
 | 5. Watermarks | readers get one complete picture of several datasets and views, the same whenever it is read, and a rule keeps a bad batch from them without stopping a load | on the user's go |
 
@@ -230,12 +230,13 @@ Ingest md::Views autoTrigger=true [ … ]
 Then the `load` above prints its own lines and, after them, the lines `refresh` prints for `md::Views`.
 
 - **What it means.** `autoTrigger=true` on an ingest with views is upstream's field with a meaning of lite's. When a
-  `load` or a `refresh` has done its own work, the same run goes on to `refresh` each marked ingest whose views read
-  a dataset of the command's ingest, its own views among them, and then those whose views read theirs: each ingest
-  once in a run, after every ingest whose views its own views read. An ingest that is not marked is refreshed by hand.
-- **Two marked ingests, each with a view that reads a view of the other,** have no such order, though no view reads
-  itself. The limit is lite's own, one refresh being one batch of an ingest, so it fails no compile: a run that
-  reaches the pair names the two, refreshes neither and ends with 1, its own work landed. Each is refreshed by hand.
+  `load` or a `refresh` has done its own work, the same run goes on to `refresh` each marked ingest with a view that
+  reads a dataset the run has given a batch, its own ingest's among them, and then those that read its views. An
+  ingest that is not marked is refreshed by hand.
+- **Its order is over views, where the dependency is.** A view is recomputed at most once in a run, after the views
+  it reads, and the views of one ingest that are ready together are one `refresh`, one batch. So an ingest is
+  refreshed once in a run, or again where some of its views read another ingest's views that read its own. No view
+  reads itself (step 2), so the run has an order and an end, and no shape of ingests is refused.
 - **It is `refresh`, called.** Each is a batch of the view's own ingest, after the load's batch has landed, and never
   part of the load's transaction. So a view cannot undo a delivery. A view that fails is named, the run ends with 1
   and the load stays landed.
@@ -284,7 +285,9 @@ run. The brackets in the second are Pure's: it reads `a && b > 0` as `(a && b) >
   a view's ingest reads, or an availability's own. A row holds that ingest's newest landed batch, in upstream's
   names where lite has the fact (`ingest_path`, `batch_id`, `batch_attributes`, `ingest_completed_ts_utc`), and two
   columns of lite's: `last_batch_id`, the batch the view's last refresh read or the last watermark names, and
-  `is_new`, whether the newest is later than that. Lite has no `event_id` or `appdir_id`.
+  `is_new`, whether the ingest has landed a batch the last picture does not have. Before the first refresh or
+  watermark there is no last picture, and every landed batch is new. An ingest that has landed nothing has a row
+  with no batch, and `is_new` false. Lite has no `event_id` or `appdir_id`.
 - **What it answers:** a Boolean. True means: refresh over, or publish, exactly those batches.
 - **It is a query.** It is typed against those columns and planned like any other; the relation is a query over
   `batch_metadata` and lite's own records; the database computes the Boolean, and the statements that land a view's
@@ -398,18 +401,19 @@ On DuckDB and Postgres with every pull request, on Snowflake every night and bef
 **The trigger:** a load of an ingest leaves the marked views that read it current, a view of a view among them; an
 unmarked view is untouched. A view that fails leaves the load landed and the run ending with 1; the same command
 again lands nothing, brings that view up and ends with 0. An ingest whose views read its own delivered datasets is
-refreshed once a run. Two marked ingests whose views read each other's views compile, and a run that reaches them
-names both, refreshes neither and ends with 1. A marked view that is empty lands where the load says
-`--may-be-empty` of it, and is refused where it does not, the load landed.
+refreshed once a run. Where one ingest's views read another's, which read the first's, a run refreshes the first
+twice, each view once, and ends with 0; the same command again lands nothing. A marked view that is empty lands
+where the load says `--may-be-empty` of it, and is refused where it does not, the load landed.
 
 **A view's barrier and watermarks, when each is built:** each example above over batches that make it true and
-false, on every history target, the first also over batches that say no business date; a view held after the first
-feed's load and recomputed once after the second's; a `refresh` by hand that ends with 0 for a current view,
-whatever its barrier says, and with 1 for a held one; a barrier that reads the clock refused by name. `publish` held
-with nothing new, the same answer when run again, one watermark from two at once. A read at each of two watermarks
-gives back the rows saved at its batches, with `latest()` and with a filter on `LAKE_OUT_ID`, before and after a
-later load. A bad row holds the watermark and the corrected batch publishes it; a load between `refresh` and
-`publish` holds it, naming the view.
+false, on every history target, the first also over batches that say no business date; before a view's first
+refresh every landed batch is new and an ingest that has landed nothing has none, so the third example makes the
+view once every feed has landed and not before; a view held after the first feed's load and recomputed once after
+the second's; a `refresh` by hand that ends with 0 for a current view, whatever its barrier says, and with 1 for a
+held one; a barrier that reads the clock refused by name. `publish` held with nothing new, the same answer when run
+again, one watermark from two at once. A read at each of two watermarks gives back the rows saved at its batches,
+with `latest()` and with a filter on `LAKE_OUT_ID`, before and after a later load. A bad row holds the watermark
+and the corrected batch publishes it; a load between `refresh` and `publish` holds it, naming the view.
 
 **Tests whose answer moves** are those that say a view or `|incoming` is refused (`LakehouseIngestTest`,
 `IngestAccessorTest`). Each goes to the user with its pull request.
