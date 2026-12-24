@@ -52,7 +52,7 @@ import java.util.Set;
  * (2026-12-20, {@code docs/designs/2026-12-20-function-tables-on-demand.md}). What only the whole table answers ({@link
  * #rows}, {@link #dangling}, {@link #conflicts}, {@link #memberWalls}) builds it, once.
  */
-public abstract sealed class ImplementationTable permits ImplementationTable.Whole, ImplementationTable.Asked {
+public abstract class ImplementationTable {
 
     private ImplementationTable() {
     }
@@ -443,6 +443,61 @@ public abstract sealed class ImplementationTable permits ImplementationTable.Who
                 whole = w;
             }
             return w;
+        }
+    }
+
+    /** SPIKE (the edit-time delta of the body check): what is asked of a table, told to whoever notes a unit's reads. */
+    public interface Watch {
+        /** {@code question} was asked about {@code about} and answered {@code answer}. */
+        void asked(String question, Object about, @com.legend.base.Nullable Object answer);
+
+        /** A question about the whole table was asked. */
+        void whole(String question);
+    }
+
+    /** SPIKE: {@code table}, each question told to {@code watch}. */
+    public static ImplementationTable noted(ImplementationTable table, Watch watch) {
+        return new Noted(table, watch);
+    }
+
+    static final class Noted extends ImplementationTable {
+        private final ImplementationTable table;
+        private final Watch watch;
+
+        private Noted(ImplementationTable table, Watch watch) {
+            this.table = table;
+            this.watch = watch;
+        }
+
+        @Override
+        public @com.legend.base.Nullable Implementation of(FunctionId id) {
+            Implementation row = table.of(id);
+            watch.asked("implementations.of", id, row);
+            return row;
+        }
+
+        @Override
+        public Map<FunctionId, Implementation> rows() {
+            watch.whole("implementations.rows");
+            return table.rows();
+        }
+
+        @Override
+        public List<String> dangling() {
+            watch.whole("implementations.dangling");
+            return table.dangling();
+        }
+
+        @Override
+        public List<String> conflicts() {
+            watch.whole("implementations.conflicts");
+            return table.conflicts();
+        }
+
+        @Override
+        public List<String> memberWalls() {
+            watch.whole("implementations.memberWalls");
+            return table.memberWalls();
         }
     }
 }

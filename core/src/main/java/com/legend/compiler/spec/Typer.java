@@ -651,6 +651,14 @@ final class Typer {
     private final java.util.Map<com.legend.platform.CoreFn, InferenceKernel.Resolution> fixedSignatures =
             new java.util.EnumMap<>(com.legend.platform.CoreFn.class);
 
+    /** SPIKE (the edit-time delta): what this typer keeps from one function to the next is let go, so the next
+     *  unit's questions are its own reads. */
+    void forget() {
+        kernel.forget();
+        fixedSignatures.clear();
+        wide.clear();
+    }
+
     /** {@code tableReference}'s native signature resolved for a database and two names: every reference to a table
      *  asks the same question, so it is answered once a type-checker. */
     InferenceKernel.Resolution tableReferenceSignature() {

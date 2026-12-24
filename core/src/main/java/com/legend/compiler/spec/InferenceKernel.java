@@ -1143,6 +1143,11 @@ public final class InferenceKernel {
      *  times. One made inside an enclosing generic body's rigid type parameters, or one that throws, is not kept. */
     private final java.util.Map<ResolutionKey, Resolution> resolutions = new java.util.HashMap<>();
 
+    /** SPIKE (the edit-time delta): the resolutions kept are let go, so the next unit's questions are its own reads. */
+    void forget() {
+        resolutions.clear();
+    }
+
     /** A resolution's question: its candidates, each by its identity (two declarations alike are two candidates), the
      *  arguments' types and multiplicities, and the caller's expected type. */
     private record ResolutionKey(List<TypedFunction> candidates, List<ExprType> args,

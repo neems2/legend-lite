@@ -1199,6 +1199,40 @@ public final class Compiler {
         return java.util.List.copyOf(bodyFailures(ctx, edition).values());
     }
 
+    /** SPIKE (the edit-time delta of the body check): what a door holds between two checks of a model being edited. */
+    public static final class DeltaCheck {
+        public com.legend.compiler.delta.Reads.@com.legend.base.Nullable State state;
+        public com.legend.compiler.delta.@com.legend.base.Nullable Reads last;
+        public long buildNanos;
+        public long checkNanos;
+    }
+
+    /** SPIKE: {@link #compileFailures(String, com.legend.compiler.spec.edition.Edition)} with the body check reusing,
+     *  from {@code held}, each result the edit cannot have changed. The model is parsed and built in full. */
+    public static java.util.List<RuntimeException> compileFailuresDelta(String model,
+            com.legend.compiler.spec.edition.Edition edition, DeltaCheck held) {
+        long t0 = System.nanoTime();
+        ModelContext ctx;
+        try {
+            ctx = compileModel(model, com.legend.parser.GrammarLevel.LEGEND_LITE);
+        } catch (com.legend.error.LegendCompileException | com.legend.error.NotImplementedException e) {
+            held.buildNanos = System.nanoTime() - t0;
+            held.checkNanos = 0;
+            return java.util.List.of(e);
+        }
+        long t1 = System.nanoTime();
+        com.legend.compiler.delta.Reads reads = new com.legend.compiler.delta.Reads(ctx, held.state);
+        reads.global(edition.ordinal() + 1);
+        java.util.Map<String, RuntimeException> walls = new SpecCompiler(reads.context(), edition).withReads(reads)
+                .checkEveryBody(boot().functionsById().keySet(), bootFqns());
+        reads.finish();
+        held.state = reads.after();
+        held.last = reads;
+        held.buildNanos = t1 - t0;
+        held.checkNanos = System.nanoTime() - t1;
+        return java.util.List.copyOf(walls.values());
+    }
+
     private static java.util.List<String> messages(java.util.List<RuntimeException> failures) {
         return failures.stream().map(e -> String.valueOf(e.getMessage())).toList();
     }

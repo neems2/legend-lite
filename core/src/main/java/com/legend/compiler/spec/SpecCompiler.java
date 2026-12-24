@@ -60,6 +60,21 @@ public final class SpecCompiler {
 
     private final ModelContext ctx;
 
+    // SPIKE (the edit-time delta of the body check): what each unit of the compile check read of the model
+    private com.legend.compiler.delta.@com.legend.base.Nullable Reads reads;
+    private final Map<TypedFunction, com.legend.compiler.delta.Reads.Frame> readsOf = new IdentityHashMap<>();
+
+    /** SPIKE: this compiler's compile check reuses and keeps results through {@code reads}, whose view of the model
+     *  it was made over. */
+    public SpecCompiler withReads(com.legend.compiler.delta.Reads reads) {
+        this.reads = reads;
+        return this;
+    }
+
+    boolean noted() {
+        return reads != null;
+    }
+
     /** A compiler of lite's own edition. */
     public SpecCompiler(ModelContext ctx) {
         this(ctx, com.legend.compiler.spec.edition.Edition.LITE);
@@ -137,8 +152,30 @@ public final class SpecCompiler {
         com.legend.base.RunScope.planning("type a spec");
         CompiledFunction cached = fromParent ? memo.get(fn) : null;
         if (cached != null) {
+            if (reads != null) {
+                reads.absorb(readsOf.get(fn));
+            }
             return cached;
         }
+        if (reads == null) {
+            return compileNoted(fn, fromParent);
+        }
+        // typed inside a unit or by a rule that types a function outside one: its reads are kept with it either way,
+        // for the unit that later finds it typed
+        com.legend.compiler.delta.Reads.Frame frame = reads.push();
+        try {
+            return compileNoted(fn, fromParent);
+        } finally {
+            reads.pop(frame);
+            com.legend.compiler.delta.Reads.Frame earlier = readsOf.put(fn, frame);
+            if (earlier != null) {
+                // typed more than once (a set typed whole, then from its parent): both typings' reads are its reads
+                frame.absorbFrom(earlier);
+            }
+        }
+    }
+
+    private CompiledFunction compileNoted(TypedFunction fn, boolean fromParent) {
         // a WALLED body (WalledBodies): never typed — the wall, named
         String wall = WalledBodies.reason(fn.qualifiedName());
         if (wall != null) {
@@ -212,6 +249,9 @@ public final class SpecCompiler {
      */
     private CompiledFunction checkSet(TypedFunction fn, List<TypedRefusal> refused) {
         TypedFunction parent = ExtendedSet.parentOf(fn, ctx);
+        if (parent != null && reads != null && raised.contains(parent)) {
+            reads.absorb(readsOf.get(parent));
+        }
         if (parent == null || raised.contains(parent)) {
             return check(fn, refused);
         }
@@ -522,6 +562,7 @@ public final class SpecCompiler {
     public java.util.Map<String, RuntimeException> checkEveryBody(
             java.util.Set<com.legend.model.FunctionId> bootIds, com.legend.compiler.NameUniverse boot) {
         java.util.Map<String, RuntimeException> walls = new java.util.LinkedHashMap<>();
+        lapAt = System.nanoTime();
         com.legend.compiler.spec.edition.EditionRules.MappingChecks mappings = mappingChecks();
         boolean structure = mappings != com.legend.compiler.spec.edition.EditionRules.MappingChecks.NAMES;
         boolean everyFunction = everyFunction();
@@ -538,6 +579,7 @@ public final class SpecCompiler {
                 }
             }
         }
+        lap("expanding every mapping");
         java.util.Set<String> fqns = expanded != null ? expanded : ctx.declaredFunctionFqns();
         java.util.Map<String, com.legend.model.FunctionDefinition> written = new java.util.HashMap<>();
         java.util.Map<String, RuntimeException> mappingFailures = new java.util.HashMap<>();
@@ -564,6 +606,7 @@ public final class SpecCompiler {
                 }
             }
         });
+        lap("the mappings' structure rules");
         // the rules only one upstream compiler holds, where this edition holds them (MappingChecks.upstreamRules, the
         // same answer as the mapping checks'): legend-engine's own on its edition and lite's
         boolean engineOnlyToo = mappings.upstreamRules()
@@ -579,6 +622,7 @@ public final class SpecCompiler {
                         }
                     }));
         }
+        lap("legend-engine's rules");
         // a mapping's ModelJoins as legend-engine compiles them (legend-pure has no ModelJoin: every edition)
         java.util.Map<String, com.legend.model.MappingExpansion> recordsByMapping = new java.util.HashMap<>();
         ctx.index().ifPresent(index -> {
@@ -589,6 +633,7 @@ public final class SpecCompiler {
                 }
             }
         });
+        lap("model joins");
         // a mapping's relation-function sets (both upstreams'), its AggregationAware views' specifications (both
         // upstreams'), its tests' queries (legend-engine's; legend-pure has none, so every edition holds them)
         ctx.index().ifPresent(index -> index.legacyMappings().forEach(md -> {
@@ -604,6 +649,7 @@ public final class SpecCompiler {
                 refusalOf(md.qualifiedName(), mappingFailures, everyFunction, () -> MappingTestChecks.check(md, this));
             }
         }));
+        lap("relation functions, aggregate views, mapping tests");
         // a function's tests' parameter values (legend-engine's; legend-pure has no function test, so every edition):
         // a written function's, never a mapping's (whose expansion this listing leaves waiting)
         ctx.index().ifPresent(index -> index.functionsSoFar().forEach(f -> {
@@ -628,6 +674,7 @@ public final class SpecCompiler {
                         () -> DataChecks.check(dd, index, this));
             }
         }));
+        lap("function tests, services, data");
         // the functions of the class mapping a structure refusal is of are not typed besides (the same line would
         // be refused again, in the typer's words); the mapping's other class mappings are
         java.util.Set<String> ofRefusedClasses = new java.util.HashSet<>();
@@ -650,6 +697,7 @@ public final class SpecCompiler {
                                                     product.qualifiedName(), point.id(), point.func().parameters()),
                                             Env.empty(), Expected.infer())))));
         }
+        lap("refused classes, access points");
         // the mappings a function of whose the typer refused
         java.util.Set<String> refusedMappings = new java.util.HashSet<>();
         // the functions typed here with nothing refused in them: an M2M set's checked each value where it was typed
@@ -658,8 +706,16 @@ public final class SpecCompiler {
         java.util.Set<String> typedWithoutRefusal = new java.util.HashSet<>();
         // legend-engine's rule of a milestoned association end read with no date, over this check's bodies
         MilestonedEndChecks ends = new MilestonedEndChecks(this);
+        if (reads != null) {
+            reads.global(ends.any() ? 1 : 2);
+            reads.global(everyFunction ? 1 : 2);
+            reads.global(engineOnlyToo ? 1 : 2);
+            reads.global(pureOnlyToo ? 1 : 2);
+            reads.globalsDone();
+        }
         java.util.TreeSet<String> ordered = new java.util.TreeSet<>(fqns);
         ordered.removeAll(checkViews(boot, pureOnlyToo, everyFunction, mappingFailures));
+        lap("views");
         ordered.addAll(written.keySet());
         ordered.addAll(mappingFailures.keySet());
         for (String fqn : ordered) {
@@ -693,6 +749,20 @@ public final class SpecCompiler {
                         || RelationGenerics.of(tf))) {
                     continue;
                 }
+                String unit = null;
+                long own = 0;
+                com.legend.compiler.delta.Reads.Frame frame = null;
+                if (reads != null) {
+                    unit = (mappingFunction != null ? "written " : "") + tf.id().qualified();
+                    own = com.legend.compiler.delta.Reads.TRUST ? 1 : reads.fingerprint(tf);
+                    if (reads.stands(unit, own) != null) {
+                        typedAny = true;
+                        continue;
+                    }
+                    typer.forget();
+                    frame = reads.push();
+                }
+                boolean clean = false;
                 try {
                     // a relational set's function holds what the typer refuses of a property where a query would
                     // read it (TypedRefusal): the check that types the set reports the first, as the typer raised it
@@ -718,6 +788,7 @@ public final class SpecCompiler {
                                 }
                             });
                         }
+                        clean = !walls.containsKey(tf.id().qualified());
                     }
                 } catch (RuntimeException e) {
                     refusedAny = true;
@@ -735,12 +806,20 @@ public final class SpecCompiler {
                     }
                     walls.put(tf.id().qualified(), e);
                     typerRefused(tf, refusedMappings);
+                } finally {
+                    if (frame != null) {
+                        reads.pop(frame);
+                        if (clean) {
+                            reads.keep(unit, own, frame, Boolean.TRUE);
+                        }
+                    }
                 }
             }
             if (typedAny && !refusedAny) {
                 typedWithoutRefusal.add(fqn);
             }
         }
+        lap("the functions");
         // an M2M mapping's property mappings as legend-engine's third pass checks them, where the typer did not refuse
         // the mapping's functions already (in its own words, once): every edition, but the cases legend-pure compiles
         // (an enumeration mapping's source values, a union's members) where it does not hold them
@@ -753,7 +832,19 @@ public final class SpecCompiler {
                 }
             }
         });
+        lap("M2M property rules");
         return walls;
+    }
+
+    private long lapAt = System.nanoTime();
+
+    /** SPIKE: the time since the last lap is {@code section}'s. */
+    private void lap(String section) {
+        long now = System.nanoTime();
+        if (reads != null) {
+            reads.sections.merge(section, now - lapAt, Long::sum);
+        }
+        lapAt = now;
     }
 
     /** Whether {@code tf} is the message function of a class's or a function's constraint ({@code ~message}). */

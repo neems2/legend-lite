@@ -43,7 +43,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * and the whole table cost a request 6 to 11 ms (2026-12-20, {@code docs/designs/2026-12-20-function-tables-on-demand.md}).
  * What only the whole table answers ({@link #ids}, {@link #size}, {@link #duplicates}) builds it, once.
  */
-public abstract sealed class DeclarationTable permits DeclarationTable.Whole, DeclarationTable.Asked {
+public abstract class DeclarationTable {
 
     /** Where a table answered when asked ({@link #asked}) finds the model's declarations, each in the order the whole
      *  table would meet them. */
@@ -265,6 +265,53 @@ public abstract sealed class DeclarationTable permits DeclarationTable.Whole, De
                 whole = w;
             }
             return w;
+        }
+    }
+
+    /** SPIKE (the edit-time delta of the body check): {@code table}, each question told to {@code watch}. */
+    public static DeclarationTable noted(DeclarationTable table, ImplementationTable.Watch watch) {
+        return new Noted(table, watch);
+    }
+
+    static final class Noted extends DeclarationTable {
+        private final DeclarationTable table;
+        private final ImplementationTable.Watch watch;
+
+        private Noted(DeclarationTable table, ImplementationTable.Watch watch) {
+            this.table = table;
+            this.watch = watch;
+        }
+
+        @Override
+        public @com.legend.base.Nullable Function get(FunctionId id) {
+            Function f = table.get(id);
+            watch.asked("declarations.get", id, f);
+            return f;
+        }
+
+        @Override
+        public List<Function> at(String fqn) {
+            List<Function> fs = table.at(fqn);
+            watch.asked("declarations.at", fqn, fs);
+            return fs;
+        }
+
+        @Override
+        public List<String> duplicates() {
+            watch.whole("declarations.duplicates");
+            return table.duplicates();
+        }
+
+        @Override
+        public Set<FunctionId> ids() {
+            watch.whole("declarations.ids");
+            return table.ids();
+        }
+
+        @Override
+        Collection<Function> declarations() {
+            watch.whole("declarations.declarations");
+            return table.declarations();
         }
     }
 }

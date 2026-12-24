@@ -39,6 +39,11 @@ final class MilestonedEndChecks {
     }
 
     /** Refuse the first read in {@code body} the rule refuses. */
+    /** SPIKE: whether any class of the model is milestoned, a fact every unit's result depends on. */
+    boolean any() {
+        return model != null;
+    }
+
     void check(List<TypedSpec> body) {
         if (model == null) {
             return;
@@ -61,7 +66,8 @@ final class MilestonedEndChecks {
                 && access.source().info().type() instanceof Type.ClassType owner
                 && access.info().type() instanceof Type.ClassType target
                 && milestoned(target.fqn())) {
-            AssociationDefinition association = model.findAssociationOf(owner.fqn(), access.property()).orElse(null);
+            AssociationDefinition association = (specs.noted() ? specs.ctx().findAssociationOf(owner.fqn(), access.property())
+                    : model.findAssociationOf(owner.fqn(), access.property())).orElse(null);
             if (association != null && !otherEndMilestoned(association, access.property())) {
                 throw new ModelException(LegendCompileException.Phase.TYPE, CompileKind.MILESTONED_END_NO_DATE,
                         List.of(access.property()));
@@ -73,6 +79,10 @@ final class MilestonedEndChecks {
     }
 
     private boolean milestoned(String classFqn) {
+        if (specs.noted()) {
+            // SPIKE (the edit-time delta): asked of the model each time, so the unit asking has the read
+            return com.legend.compiler.element.Temporal.strategyOf(specs.ctx(), classFqn) != null;
+        }
         return milestoned.computeIfAbsent(classFqn,
                 fqn -> com.legend.compiler.element.Temporal.strategyOf(specs.ctx(), fqn) != null);
     }
