@@ -738,6 +738,79 @@ class DeploymentPlannerTest {
         }
     }
 
+    /** However a mapping reads an appended dataset's table as a class's rows (a set, a union of sets, a set made from
+     *  another class, a mapping whose store stands for another's, a relation function, a graph fetch), the read is
+     *  refused by name on any connection to the database a deployment keeps its history in: one that names the same
+     *  file, or the same account and database with a warehouse of the reader's own. */
+    @Test
+    void aClassOverAnAppendedDatasetIsRefusedHoweverItIsMappedAndItsDatabaseReached() {
+        String lake = "type: DuckDB; specification: DuckDB { path: 'lake.duckdb'; }; auth: Test;";
+        assertTrue(QUERIED.contains(lake), "the history target's connection is written so");
+        String cloud = "type: Snowflake; specification: Snowflake { name: 'LAKE'; account: 'a'; warehouse: '%s';"
+                + " region: 'r'; cloudType: 'aws'; }; auth: SnowflakePublic { publicUserName: 'u';"
+                + " privateKeyVaultReference: 'k'; passPhraseVaultReference: 'p'; };";
+        String mapped = """
+                ###Runtime
+                Runtime t::OnReader { mappings: [ ]; connections: [ t::DB: [ kept: t::Reader ] ]; }
+                ###Pure
+                Class t::Trade { id: String[1]; }
+                Class t::Up { id: String[1]; }
+                Class t::Rel { id: String[1]; }
+                function t::rows(): meta::pure::metamodel::relation::Relation<(ID:Varchar(20))>[1]
+                {
+                  #>{t::DB.TRADES}#->select(~[ID])
+                }
+                ###Relational
+                Database t::Own ( Table TRADES (ID VARCHAR(20) PRIMARY KEY) )
+                ###Mapping
+                Mapping t::OverFeed
+                (
+                  t::Trade: Relational { ~mainTable [t::DB] TRADES id: [t::DB] TRADES.ID }
+                  t::Quote: Relational { ~mainTable [t::DB] QUOTES sym: [t::DB] QUOTES.SYM }
+                )
+                Mapping t::Union
+                (
+                  *t::Trade: Operation
+                  {
+                    meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b)
+                  }
+                  t::Trade[a]: Relational { ~mainTable [t::DB] TRADES id: [t::DB] TRADES.ID }
+                  t::Trade[b]: Relational { ~mainTable [t::DB] QUOTES id: [t::DB] QUOTES.SYM }
+                )
+                Mapping t::M2M ( include t::OverFeed t::Up: Pure { ~src t::Trade id: $src.id } )
+                Mapping t::OwnM ( t::Trade: Relational { ~mainTable [t::Own] TRADES id: [t::Own] TRADES.ID } )
+                Mapping t::Sub ( include t::OwnM[t::Own->t::DB] )
+                Mapping t::RelM ( t::Rel: Relation { ~func t::rows():Relation<(ID:Varchar(20))>[1] id: ID } )
+                """;
+        String project = "|%s.all()->project(~[id: t|$t.id])->from(%s, t::OnReader)";
+        // the query, then the class and the mapping its refusal names
+        String[][] reads = {{project.formatted("t::Trade", "t::OverFeed"), "t::Trade", "t::OverFeed"},
+                {project.formatted("t::Trade", "t::Union"), "t::Trade", "t::Union"},
+                {project.formatted("t::Up", "t::M2M"), "t::Trade", "t::M2M"},
+                {project.formatted("t::Trade", "t::Sub"), "t::Trade", "t::Sub"},
+                {project.formatted("t::Rel", "t::RelM"), "t::Rel", "t::RelM"},
+                {"|t::Trade.all()->graphFetch(#{t::Trade{id}}#)->serialize(#{t::Trade{id}}#)->from(t::OverFeed,"
+                        + " t::OnReader)", "t::Trade", "t::OverFeed"}};
+        String[][] kept = {{lake, lake}, {lake, lake.replace("'lake", "'./lake")},
+                {cloud.formatted("w"), cloud.formatted("w")}, {cloud.formatted("w"), cloud.formatted("query_wh")}};
+        for (String[] k : kept) {
+            com.legend.compiler.element.ModelContext ctx = Compiler.compileModel(STORES + DEPLOYMENT
+                    + QUERIED.replace(lake, k[0]) + mapped
+                    + "###Connection\nRelationalDatabaseConnection t::Reader { store: t::DB; " + k[1] + " }\n");
+            for (String[] read : reads) {
+                assertEquals("the class " + read[1] + " is read through the mapping " + read[2] + " from the dataset"
+                        + " t::Feed.TRADES, which is append-only: its table on runtime 't::OnReader' keeps every arrival,"
+                        + " so the model's key does not identify a row. The dataset's own rows are read there by"
+                        + " #I{t::Feed.TRADES}#", assertThrows(com.legend.error.NotImplementedException.class,
+                                () -> planOn(ctx, read[0], "t::OnReader"), read[0] + " on " + k[1]).getMessage());
+            }
+            assertTrue(planOn(ctx, "|t::Quote.all()->project(~[id: t|$t.sym])->from(t::OverFeed, t::OnReader)",
+                    "t::OnReader").contains("QUOTES"), k[1]);
+            assertTrue(planOn(ctx, "|#I{t::Feed.TRADES}#->extend(over(~ID), ~n:{p,w,r|1}:y|$y->count())", "t::OnReader")
+                    .contains("COUNT(*) OVER (PARTITION BY"), k[1]);
+        }
+    }
+
     /** A mapping whose store is substituted by the deployment's reads the datasets the deployment loads. */
     @Test
     void aSubstitutedStoresTablesAreTheDeploymentsDatasets() {

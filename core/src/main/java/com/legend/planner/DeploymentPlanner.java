@@ -432,8 +432,9 @@ public final class DeploymentPlanner {
                 && sameDatabase(ctx, connection, d.deployment().history().connection()));
     }
 
-    /** Whether two connections name one database: one connection, or two of one type and one specification, of a
-     *  database that outlasts the program that opens it (two in a program's memory are two databases). */
+    /** Whether two connections name one database: one connection, or two of one type whose specifications name the same
+     *  one ({@code ConnectionSpecification.databaseIdentity}), a database that outlasts the program that opens it (two
+     *  in a program's memory are two databases). */
     private static boolean sameDatabase(ModelContext ctx, String one, String other) {
         if (one.equals(other)) {
             return true;
@@ -441,7 +442,7 @@ public final class DeploymentPlanner {
         ConnectionDefinition a = ctx.findConnection(one).orElse(null);
         ConnectionDefinition b = ctx.findConnection(other).orElse(null);
         return a != null && b != null && a.databaseType() == b.databaseType()
-                && a.specification().equals(b.specification())
+                && a.specification().databaseIdentity().equals(b.specification().databaseIdentity())
                 && !Check.inMemory(ConnectionPlans.of(a).specification(), a.databaseType());
     }
 
