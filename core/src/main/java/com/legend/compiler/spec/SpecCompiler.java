@@ -307,10 +307,6 @@ public final class SpecCompiler {
             count("record, same");
             return;
         }
-        if (ExtendedSet.numbered(direct.body()).equals(ExtendedSet.numbered(typed.body()))) {
-            count("record, same but for its identities (joins taken from another set)");
-            return;
-        }
         count("record DIFFERENT");
         String a = String.valueOf(typed.body()), b = String.valueOf(direct.body());
         int i = 0;

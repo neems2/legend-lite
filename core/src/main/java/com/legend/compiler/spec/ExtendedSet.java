@@ -159,37 +159,10 @@ final class ExtendedSet {
         return new Written(mapped.parameters().get(0), mapper, made);
     }
 
-    /** Spike: {@code typed}, a part typed in one set's function, as another function's own: each identity in it
-     *  replaced by a new one, the same identity by the same one. */
-    static TypedSpec own(TypedSpec typed) {
-        return new Own().of(typed);
-    }
-
-    /** Spike: {@code body} with its identities numbered in the order they are met, so that two bodies that differ
-     *  only in their identities are equal: the shadow check's comparison. */
-    static List<TypedSpec> numbered(List<TypedSpec> body) {
-        int[] next = {0};
-        Own own = new Own(() -> Integer.valueOf(next[0]++));
-        List<TypedSpec> out = new java.util.ArrayList<>(body.size());
-        for (TypedSpec statement : body) {
-            out.add(own.of(statement));
-        }
-        return out;
-    }
-
     /** Typed parts of the parent's function as the child's own: each identity in them replaced by one of the
      *  child's, the same identity by the same one. */
     private static final class Own {
         private final Map<Object, Object> identities = new IdentityHashMap<>();
-        private final java.util.function.Supplier<Object> fresh;
-
-        Own() {
-            this(Object::new);
-        }
-
-        Own(java.util.function.Supplier<Object> fresh) {
-            this.fresh = fresh;
-        }
 
         /** {@code shared} with {@code written} standing as {@code typed}, where the part can be the child's. */
         void to(Map<ValueSpecification, TypedSpec> shared, ValueSpecification written, TypedSpec typed) {
@@ -232,7 +205,7 @@ final class ExtendedSet {
         }
 
         private Object identity(Object parents) {
-            return identities.computeIfAbsent(parents, k -> fresh.get());
+            return identities.computeIfAbsent(parents, k -> new Object());
         }
     }
 }
