@@ -112,8 +112,9 @@ print.)
 - **A rule is checked** as upstream's compiler checks it: the class, its constraints and the tree's properties are
   there, and a constraint on a nested property is refused, as upstream's generator refuses it; a rule's query gives a
   relation; a row rule's assertion takes a row and gives a Boolean; any other ends in one of the two `assert…`
-  functions; a rule's names are not repeated; a comparison's keys and columns are on both sides, each with the same
-  type on both.
+  functions; a rule's names are not repeated; a comparison's keys and columns are on both sides. Those are a
+  compile's errors. What lite has not built ("What it will not do") fails no compile: it is refused by name when the
+  rule is run (`docs/decisions/check-what-is-asked.md`).
 - **Where it runs.** A rule on a class runs where it says: its data space's execution context, or its mapping and
   runtime. A relation rule or a comparison whose query ends in `->from(…)` runs there. One that reads datasets or
   access points (`#I{…}#`, `#P{…}#`) names no place, and runs on the deployment its caller names, as a table opens
@@ -139,10 +140,9 @@ print.)
 - **Keep breaks anywhere:** `persistenceStrategy` stays refused, as it is today and as the open-source engine refuses
   it, having no kind of it. A caller keeps the rows it is given.
 - **`DQ_DEFECT_ID`**, a random id for each row of each run (choice 1).
-- **In a comparison:** no keys; a column whose type is not the same on both sides; Float and Binary columns among
-  those compared; `aggregatedHash: true`; and a digest column named by the rule: each refused by name (choice 4).
-  With no columns named, every column is compared, as upstream. `expectedMatch` is kept and changes nothing, as
-  upstream.
+- **In a comparison:** no keys; Float and Binary columns among those compared; `aggregatedHash: true`; and a digest
+  column named by the rule: each refused by name when the comparison is run (choice 4). With no columns named, every
+  column is compared, as upstream. `expectedMatch` is kept and changes nothing, as upstream.
 - **A rule whose query takes parameters,** and so a rule on a class with business or processing dates: refused by
   name. **A rule's test suites** stay read and are not run.
 - **Upstream's other requests:** profiling a relation, suggesting rules, sample values, a query's row count.
@@ -168,9 +168,9 @@ print.)
    of one plan differ (G10), and upstream's own second shape leaves it out. Downsides: a register row, a tool that
    reads `DQ_DEFECT_ID` finds none, and with rows the database is asked twice. And `DQ_LOGICAL_DEFECT_ID` is the
    digest of each value's text as the database writes it: the same for the same row and rule on one database, and
-   not promised to be legend-engine's, or another database's, where a row holds a Float, which each writes its own
-   way. *Or* the rows alone, as upstream: a rule with a million breaks then sends a million rows. *Or* the count
-   alone: it does not say which rows.
+   not promised to be legend-engine's, or another database's, wherever two of them write a value differently. A
+   Float is one such; no other type was tried. *Or* the rows alone, as upstream: a rule with a million breaks then
+   sends a million rows. *Or* the count alone: it does not say which rows.
 2. **Whether a failing rule may stop a load or a view from landing.** *Recommended:* no. A load lands, `check` runs
    after it, and what holds readers back from a bad batch is a barrier (step 6). Downside: the bad rows are in the
    table, and stay in its history, until a corrected batch closes them. *Or* yes, a load runs its dataset's rules
@@ -184,14 +184,16 @@ print.)
    both on its runner when this is built; a difference found then goes to the user before it lands. Downside: a rule on
    a class says nothing of an object whose required value is missing; its author adds a rule for that. *Or* lite also
    returns objects whose constraint cannot be evaluated: more useful, and a difference from upstream by design.
-4. **How much of a comparison first.** *Recommended:* keys and compared columns, MD5 digests, both sides in one
-   database; refused by name: no keys, a column whose type differs between the sides, and Float and Binary columns.
-   Upstream writes a Float as text before it takes the digest, with an expression of 2,817 characters and 19
-   `toString` calls for each value, and still warns that two databases can differ. It takes a Decimal's text as it
-   is: measured on DuckDB, 1 in a `DECIMAL(10,2)` column is `1.00` and in a `DECIMAL(10,4)` column `1.0000`, so their
-   digests differ though the values are equal. Downsides: amounts kept as Float cannot be compared until that is
-   built, and a Decimal only against one of the same precision and scale. *Or* build the Float expression now, for
-   more SQL a value than the fidelity tenet calls proportionate.
+4. **What a comparison compares.** *Recommended:* upstream's query as it is written, both sides in one database: the
+   MD5 digest of each side's compared values as text, joined on the keys. Refused by name when run: no keys, and
+   Float and Binary columns, which upstream writes as text first, a Float with an expression of 2,817 characters and
+   19 `toString` calls for each value, while still warning that two databases can differ. Downsides: amounts kept as
+   Float cannot be compared until that is built. And a digest is of a value's text, so two equal values written
+   differently count as a break: measured on DuckDB, 1 in a `DECIMAL(10,2)` column is `1.00` and in a
+   `DECIMAL(10,4)` column `1.0000`, their digests differ, and `==` calls them equal. That is what upstream's query
+   says, since it takes a Decimal's text as it is; a rule's author brings the two sides to one scale in its two
+   queries. *Or* lite compares the values themselves, with no digest: right for both cases above, since both sides
+   are in one database, but neither upstream's columns nor, for such values, its verdict: a difference by design.
 
 ## Tier and landing
 
@@ -199,5 +201,5 @@ This page lands on the user's word. Its pull requests are tier 2, each with `Des
 Postgres, in order: (a) rules checked at compile, and the helpers; (b) the relation rule's query, the entry point and
 `check`; (c) rules on classes; (d) comparisons. `run-cloud` on (b) to (d), since MD5 and a full join are each
 database's own. New register rows, each ruled by the user before its pull request lands: what a run gives, its
-logical id among it (choice 1); a comparison in one database, with keys, the same types on both sides and no Float
-or Binary; a rule's place named by its caller.
+logical id among it (choice 1); a comparison in one database, with keys and no Float or Binary; a rule's place
+named by its caller.

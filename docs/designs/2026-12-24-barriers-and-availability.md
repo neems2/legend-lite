@@ -99,26 +99,31 @@ trades::EndOfDay#7,trades::Prices,58
 - **Its barrier is declared, not programmed** (choice 1): it holds when every one of its ingests has landed a batch
   that the availability's last watermark does not have, and none of its rules has a break at those batches.
 - **A rule with a break holds readers at the last watermark, and does nothing else.** No watermark is published, so a
-  query at a watermark goes on reading the last one. The load has landed and is not undone, and `latest()` shows its
-  rows. Whether a view is recomputed over them is step 4's page: this one takes no side.
+  query at a watermark goes on reading the last one. The load has landed and is not undone, and a query that names
+  no watermark shows its rows. Whether a view is recomputed over them is step 4's page: this one takes no side.
+- **A rule is judged at the watermark itself.** `publish` runs each rule with every dataset it reads read as of its
+  ingest's batch in the watermark about to be published: the read a query at that watermark gets, by step 2e's
+  rule. So a rule's verdict is about exactly the rows such a reader sees, and a load that lands meanwhile changes
+  neither. In such a rule `latest()` means the rows current at that batch.
 - **Which rules it may name:** a relation rule or a comparison that reads only datasets of the availability's own
-  ingests and names no place of its own. A rule on a class, one whose query ends in `->from(…)`, and one that reads
-  anything else are refused by name: `publish` could not hold still what they read, nor say which batch it was.
+  ingests, names no place of its own and sets no batch of its own. A rule on a class, one whose query ends in
+  `->from(…)`, one that calls `forVectorJSON` or `forWatermarkId`, and one that reads anything else are refused by
+  name: the watermark could not say which rows they were judged on.
 - **`publish`,** in the server's program beside `load`, on a deployment's history target, signing in as `load` does.
-  It takes its ingests' locks, as a load does and in the order of their names, so that nothing lands while it looks
-  and two of them never wait on each other. It reads the last batch each ingest has landed and runs the rules as
-  they are written: their current rows are then the rows of those batches.
-  If the barrier holds, it records the watermark and prints it, with the form `forVectorJSON` takes. It ends with 0
-  when a watermark is published, 1 when the barrier does not hold, saying which ingest has nothing new or which rule
-  has how many breaks, and 2 when its command line is wrong. Run again with nothing new landed, it changes nothing.
-  A load of one of its ingests waits while it runs.
+  It reads the last batch each ingest has landed, and runs the rules at those batches. If the barrier holds, it
+  records the watermark and prints it, with the form `forVectorJSON` takes. It ends with 0 when a watermark is
+  published, 1 when the barrier does not hold, saying which ingest has nothing new or which rule has how many
+  breaks, and 2 when its command line is wrong. Run again with nothing new landed, it changes nothing. It takes no
+  ingest's lock and holds up no load: a batch that has landed is never changed by a later one, as far as a read as
+  of it can see.
 - **One table of lite's own, `watermark`,** on a history target: a row for each ingest in each watermark, with the
   availability, its count, the batch and the time. A watermark's id is lite's own, the availability's name and its
   count, since how upstream makes one is not public.
 - **`forWatermarkId('<id>')`,** upstream's function called by its name, with a meaning of lite's: each dataset is read
   as of its ingest's batch in that watermark, by step 2e's rule, the batch looked up in `watermark` by the database.
-  A dataset of an ingest the availability does not name is refused when the query is planned. A watermark that is not
-  there is an error when it runs, never an empty answer.
+  Under it `latest()` keeps the rows current at that batch, not today's. A dataset of an ingest the availability
+  does not name is refused when the query is planned. A watermark that is not there is an error when it runs, never
+  an empty answer.
 - **Nothing runs by itself.** Lite ships no scheduler. `load`, step 4's command for a view, `check` (step 7) and
   `publish` are what a scheduler of the user's own calls: cron, Airflow, a build job. Each is safe to run twice, says
   what it did as CSV and ends with 0, 1 or 2, so a script can chain them. What that costs: someone has to run and
@@ -146,14 +151,16 @@ trades::EndOfDay#7,trades::Prices,58
   this page says it reads and refuses the rest, each by name.
 - **Published, on DuckDB and Postgres with every pull request:** with nothing new, held, naming the ingest; with one
   ingest of two loaded, held; with both, a watermark of their last batches; run again, nothing changes; a load later,
-  the next watermark. Two `publish` at once leave one watermark; two availabilities that share ingests, published at
-  once, both finish.
+  the next watermark. Two `publish` at once leave one watermark. A load that lands while `publish` runs changes
+  neither its verdict nor its watermark.
 - **Read at a watermark:** step 2's test already saves the current rows after every batch; after several batches and
   two watermarks, a read at each watermark gives back the rows saved at its batches, across two ingests. An id that
   is not there raises.
 - **Held by a rule:** a batch with a bad row holds the watermark, with the rule's name and its count; the corrected
-  batch publishes it, and a read at the older watermark never shows the bad row. A rule on a class, one with a
-  `->from(…)` and one that reads another ingest's dataset are each refused by name.
+  batch publishes it, and a read at the older watermark never shows the bad row. The same with the rule written
+  over `#I{…}#` alone and over `#I{…}#->latest()`: the closed bad row is judged by neither. A rule on a class, one
+  with a `->from(…)`, one with a `forVectorJSON` and one that reads another ingest's dataset are each refused by
+  name.
 - **By hand first,** on Postgres and DuckDB: the lookup's SQL over a table of 1,000,000 current rows and twenty
   batches, its time against step 2e's read at a batch given as a number, reported in the pull request.
 
@@ -170,8 +177,8 @@ trades::EndOfDay#7,trades::Prices,58
    attributes among it.
 2. **Whether an availability names rules.** *Recommended:* yes. It is how a failing rule keeps a bad batch from
    readers without stopping the load (choice 2 of the data quality page): readers at a watermark never see it.
-   Downsides: it is lite's own, a register row; readers who use `latest()` still see the batch; and a rule with a
-   break holds every later watermark until a corrected batch lands. *Or* no: a scheduler runs `check`, then `publish`.
+   Downsides: it is lite's own, a register row; readers who name no watermark still see the batch; and a rule with
+   a break holds every later watermark until a corrected batch lands. *Or* no: a scheduler runs `check`, then `publish`.
    Downside: a batch can land between the two, and be published unchecked.
 3. **That nothing runs by itself.** *Recommended:* yes, until lite's server signs in to databases: the four commands,
    called by the user's scheduler, at the cost said above. *Or* a program of lite's that stays up and runs the
@@ -187,7 +194,8 @@ trades::EndOfDay#7,trades::Prices,58
 
 This page lands on the user's word. Its pull requests are tier 2, each with `Design:` this page, in order: (a) the
 element read, written and checked, and upstream's fields refused by name; (b) the `watermark` table and `publish`, on
-DuckDB and Postgres; (c) `forWatermarkId`, after step 2e; (d) rules in an availability, after the data quality page
-is built. Then the cloud databases, each with `run-cloud`, as their loads land. New register rows, each ruled by the
-user before its pull request lands: the availability element and its declared barrier; a watermark's id and table;
-`forWatermarkId`'s meaning; `publish`. Amended: `lakehouse-ingest-grammar`, for the fields refused by name.
+DuckDB and Postgres; (c) `forWatermarkId`, after step 2e; (d) rules in an availability, after step 2e and after the
+data quality page is built. Then the cloud databases, each with `run-cloud`, as their loads land. New register rows,
+each ruled by the user before its pull request lands: the availability element and its declared barrier; a
+watermark's id and table; `forWatermarkId`'s meaning, `latest()` under it included; `publish`. Amended:
+`lakehouse-ingest-grammar`, for the fields refused by name.
