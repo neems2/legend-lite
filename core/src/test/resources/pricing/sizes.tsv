@@ -7,3 +7,15 @@ postgres	scenarioValues	146178
 sqlite	values	190355
 sqlite	results	220458
 sqlite	scenarioValues	232686
+duckdb	fitEquations	70133
+duckdb	fitRound	4851
+duckdb	fitPivot	1186
+duckdb	fitJacobian	3712
+postgres	fitEquations	93687
+postgres	fitRound	6770
+postgres	fitPivot	1686
+postgres	fitJacobian	5105
+sqlite	fitEquations	178235
+sqlite	fitRound	6584
+sqlite	fitPivot	1304
+sqlite	fitJacobian	4299
