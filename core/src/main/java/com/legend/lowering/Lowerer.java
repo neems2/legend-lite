@@ -2901,11 +2901,17 @@ public final class Lowerer {
      */
     private SqlSelect foldOrIsolate(SqlSelect base, String op,
             Function<SqlSelect, SqlSelect> build) {
+        return foldOrIsolate(base, op, this::isolate, build);
+    }
+
+    /** {@code isolated}: how {@code base} is isolated -- with its order carried out, for an op whose rows keep it. */
+    private SqlSelect foldOrIsolate(SqlSelect base, String op, java.util.function.UnaryOperator<SqlSelect> isolated,
+            Function<SqlSelect, SqlSelect> build) {
         try {
             return build.apply(base);
         } catch (UnfoldableRef first) {
             try {
-                return build.apply(isolate(base));
+                return build.apply(isolated.apply(base));
             } catch (UnfoldableRef second) {
                 throw new IsolationWall(op + " reference '"
                         + second.getMessage() + "' cannot be resolved even after"
@@ -3655,8 +3661,8 @@ public final class Lowerer {
     /** extend(over(~p,[keys],frame), cols/aggs): window columns APPEND like extend. */
     private SqlSelect extendWindow(TypedExtendWindow w) {
         SqlSelect src = relation(w.source());
-        SqlSelect base = Fold.windowFolds(src) ? src : isolate(src);
-        SqlSelect out = foldOrIsolate(base, "extend window", b -> {
+        SqlSelect base = Fold.windowFolds(src) ? src : Sorts.isolateOrdered(this, src);
+        SqlSelect out = foldOrIsolate(base, "extend window", b -> Sorts.isolateOrdered(this, b), b -> {
             Over over = lowerOver(b, w.window());
             List<OutputCol> contract = outputsOf(w.info());
             List<SqlSelect.Projection> ps = new ArrayList<>(starProjections(b));
@@ -3686,8 +3692,8 @@ public final class Lowerer {
     /** extend(~total : x|$x.AGE : y|$y->sum()) — whole-relation window: SUM(x) OVER (). */
     private SqlSelect extendAgg(TypedExtendAgg ea) {
         SqlSelect src = relation(ea.source());
-        SqlSelect base = Fold.windowFolds(src) ? src : isolate(src);
-        SqlSelect out = foldOrIsolate(base, "extend aggregate", b -> {
+        SqlSelect base = Fold.windowFolds(src) ? src : Sorts.isolateOrdered(this, src);
+        SqlSelect out = foldOrIsolate(base, "extend aggregate", b -> Sorts.isolateOrdered(this, b), b -> {
             List<OutputCol> contract = outputsOf(ea.info());
             List<SqlSelect.Projection> ps = new ArrayList<>(starProjections(b));
             for (TypedAggCol a : ea.aggs()) {

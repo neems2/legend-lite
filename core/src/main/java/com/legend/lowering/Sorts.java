@@ -53,6 +53,10 @@ final class Sorts {
      * #carriedName}); not an expression key nor a value {@code src} does not
      * show (IQ island, 2026-10-16, the landing's review). */
     static boolean keepsOrder(SqlSelect src) {
+        // (a database that reads names without regard to case binds a key read by one of two such names to the first)
+        if (!Fold.namesApartWithoutCase(src)) {
+            return false;
+        }
         for (SqlSelect.SortKey k : src.orderBy()) {
             if (carriedName(src, k) == null) {
                 return false;
@@ -80,7 +84,7 @@ final class Sorts {
                 // an isolation wall, named (the C5-J audit's nit, 2026-11-15: a sort's wall is a filter's)
                 throw new Lowerer.IsolationWall("sort key '" + name + "' cannot be resolved after isolation");
             }
-            keys.add(new SqlSelect.SortKey(c, k.ascending(), k.nullOrder(), k.outputName()));
+            keys.add(new SqlSelect.SortKey(c, k.ascending(), k.nullOrder(), name));
         }
         return base.withOrderBy(keys);
     }
@@ -90,7 +94,8 @@ final class Sorts {
      * of the projection of that very column (its alias, a fresh internal one
      * too), or the column's own through a star; null when there is none. */
     static @com.legend.base.Nullable String carriedName(SqlSelect src, SqlSelect.SortKey k) {
-        if (k.outputName() != null && Fold.resolveInto(src, k.outputName()) != null) {
+        if (k.outputName() != null && Fold.resolveInto(src, k.outputName()) != null
+                && !takenByAnother(src, k, k.outputName())) {
             return k.outputName();
         }
         if (!(k.expr() instanceof SqlExpr.Column col)) {
@@ -105,6 +110,25 @@ final class Sorts {
         return Fold.resolveInto(src, col.name()) instanceof SqlExpr.Column shown
                 && java.util.Objects.equals(shown.table(), col.table()) && shown.name().equals(col.name())
                 ? col.name() : null;
+    }
+
+    /** Whether {@code name}, in {@code src}, now shows a value other than {@code k}'s own: the column the key
+     *  sorted by was dropped, and another took its name. A key is read again by its name only where the name still
+     *  means its value. */
+    static boolean takenByAnother(SqlSelect src, SqlSelect.SortKey k, String name) {
+        SqlExpr shown = Fold.resolveInto(src, name);
+        return shown != null && !sameValue(shown, k.expr());
+    }
+
+    private static boolean sameValue(SqlExpr shown, SqlExpr key) {
+        return switch (shown) {
+            case SqlExpr.Column c when key instanceof SqlExpr.Column of ->
+                    java.util.Objects.equals(c.table(), of.table()) && c.name().equals(of.name());
+            // (a parenthesis around the value shows the same value; a conversion of it shows another, which sorts
+            // another way)
+            case SqlExpr.Group group when !shown.equals(key) -> sameValue(group.inner(), key);
+            default -> shown.equals(key);
+        };
     }
 
     /** A sort over a SORTED source COMPOSES: the new keys first, the
