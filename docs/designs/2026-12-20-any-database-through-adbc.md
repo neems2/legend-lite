@@ -196,7 +196,7 @@ is a prediction.
 | PostgreSQL, JDBC | 43 | the same, its timestamps in microseconds since this branch |
 | Snowflake, ADBC | 34 of the first 35 | an average's digits |
 | Databricks, ADBC | 33 of the first 35 | an average's digits; a sum of BIGINTs past 64 bits, an error. Its first run found its timestamps' unit wrong in 8 queries; fixed, and asked again the same day |
-| H2, JDBC | 38 | that overflow; a map, which lite's SQL writes with a function H2 has not (`map_from_entries`); an average of 12 digits; a Decimal times a Float in decimals; a length in UTF-16 units (S439); a timestamp written or adjusted in the query, in nanoseconds |
+| H2, JDBC | 40 | that overflow; a map, which lite's SQL writes with a function H2 has not (`map_from_entries`); an average of 12 digits; a Decimal times a Float in decimals; a length in UTF-16 units (S439) |
 
 No difference left is a driver's. Two are lite's SQL on a database, which its JDBC road sends too, and are not this design's to
 change:
@@ -213,17 +213,17 @@ among them: 282 plan on at least one, and 273 of those give one header wherever 
 its type shows (`if(c, |1, |2.5)`, `coalesce(2.5)`, `pair(1, 2.5)`): a DECIMAL on Snowflake, BigQuery and ClickHouse, a DOUBLE
 elsewhere, as S20 records until their lanes measure it.
 
-**H2 is read by its JDBC driver, its timestamps in the unit its driver says their column holds.** Neither Arrow's list of ADBC
+**H2 is read by its JDBC driver, its timestamps in microseconds.** Neither Arrow's list of ADBC
 drivers nor the ADBC driver foundry's has one for H2, which is a Java library. Two bridges of Arrow's go from JDBC to Arrow, both
 in Java and over `arrow-vector`: `arrow-jdbc`, and `adbc-driver-jdbc` on top of it, which is no C library, so `//adbc` cannot
 load it. Both read a timestamp by `getTime()`, whole milliseconds, by default; the second's settings are fixed. So H2 stays with
-`JdbcDecode`. Its connector names:
+`JdbcDecode`.
 
-- microseconds for a `TIMESTAMP` of six digits or fewer, what H2 makes of a plain one: a stored column holds the years 1 and 9999;
-- nanoseconds for more, of 1678 to 2261. H2 says nine digits of a timestamp literal, of a `#TDS` column, and of what `dateadd`
-  answers, a six-digit column's too. So `%9999-12-31T00:00:00` written in a query is still refused as Arrow there.
-
-No digit is cut. This moves the unit of H2's Arrow answers; PROPOSED, by D20's rule.
+Its connector names microseconds for every `TIMESTAMP`, as PostgreSQL's does. **PROPOSED, a departure from D20** (the unit is the
+column's own; the contributor's choice, 2026-12-24): H2 has columns of nine digits, `TIMESTAMP(9)`, and gives that type to every
+timestamp literal, to a `#TDS` column and to what `dateadd` answers. In their own nanoseconds, `%9999-12-31T00:00:00` written in a
+query was refused as Arrow. In microseconds it is answered, and what is refused is a cell with a digit finer than one, by name:
+such a cell was answered as Arrow before, and is still answered as JSON with all nine digits. No digit is cut.
 
 **A variant is its JSON text**, a `utf8` column on every database, with `legend.type` saying Variant. A missing key is a null; a
 JSON null is the text `null`. Lite drops the space between tokens; the text is otherwise the database's, so equal documents may

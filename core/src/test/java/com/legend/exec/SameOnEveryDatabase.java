@@ -452,7 +452,8 @@ final class SameOnEveryDatabase {
         }
     }
 
-    private static String answered(On on, Sessions.Session session, String query) throws Exception {
+    /** What {@code query} answers on {@code session}: its columns, its rows as JSON, and why Arrow refused them, if it did. */
+    static String answered(On on, Sessions.Session session, String query) throws Exception {
         var model = com.legend.Compiler.compileModel("Enum same::Kind { A, B }\nClass same::Held { names: String[*];"
                 + " count: Integer[1]; amount: Decimal[1]; day: StrictDate[1]; at: DateTime[1]; }\n###Relational\n"
                 + "Database same::DB ( Table T ( " + String.join(", ", COLUMNS) + " ) )\n###Connection\nRelationalDatabaseConnection same::Conn { store: same::DB; " + on.connection() + " }\n"

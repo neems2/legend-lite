@@ -32,7 +32,7 @@ final class DuckDbConnector implements DatabaseConnector {
 
     /** DuckDB's four timestamp types, each its own unit (a result column's type named as the engine names it). */
     @Override
-    public com.legend.result.Batch.@com.legend.base.Nullable Unit timestampUnit(String typeName, int digits) {
+    public com.legend.result.Batch.@com.legend.base.Nullable Unit timestampUnit(String typeName) {
         return switch (typeName) {
             case "TIMESTAMP" -> com.legend.result.Batch.Unit.MICROSECOND;
             case "TIMESTAMP_NS" -> com.legend.result.Batch.Unit.NANOSECOND;
