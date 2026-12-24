@@ -22,7 +22,8 @@ class ListOfOneValueTest {
     private static final String MODEL = """
             ###Pure
             Class m::Named { names: String[*]; }
-            Class m::Person extends m::Named { id: Integer[1]; ages: Integer[*]; born: StrictDate[*]; pair: String[0..2]; }
+            Class m::Person extends m::Named { id: Integer[1]; ages: Integer[*]; born: StrictDate[*]; pair: String[0..2];
+              copy() { $this.names }: String[*]; }
             Class m::Desk { id: Integer[1]; person: m::Person[0..1]; }
             Class m::Row { id: Integer[1]; name: String[0..1]; age: Integer[0..1]; born: StrictDate[0..1]; }
             Class m::DeskRow { id: Integer[1]; row: m::Row[0..1]; }
@@ -113,6 +114,12 @@ class ListOfOneValueTest {
             assertEquals("[{\"id\":1,\"person\":{\"names\":[\"Ann\"]}},{\"id\":2,\"person\":{\"names\":[]}},"
                     + "{\"id\":3,\"person\":null}]", fetched("m::Desk", "id, person{names}", runtime), runtime);
         }
+    }
+
+    @Test
+    void aDerivedPropertyDeclaredAListWritesItToo() {
+        assertEquals("[{\"id\":1,\"copy()\":[\"Ann\"]},{\"id\":2,\"copy()\":[]}]",
+                fetched("m::Person", "id, copy()", "m::OfRelational"));
     }
 
     @Test

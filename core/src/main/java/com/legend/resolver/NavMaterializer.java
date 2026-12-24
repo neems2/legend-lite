@@ -237,7 +237,8 @@ final class NavMaterializer {
                     subTails, midByAlias, subMats,
                     subClsByAlias, chainPrefix, hopCtx);
             CorrelatedSubselects.CompositeChain cc =
-                    corrSubs.compositeChainTarget(t, st.predicate(), java.util.Objects.requireNonNull(sub0));
+                    corrSubs.compositeChainTarget(t, st.predicate(), java.util.Objects.requireNonNull(sub0),
+                            temporal.midTables(prefix + "." + midByAlias.get(na), ng.classFqn(), hopCtx));
             if (cc == null) {
                 // composite not applicable: the flat sibling-reading
                 // predicate stands. NOT walled (audit 23 B6 probe): the
@@ -979,7 +980,8 @@ final class NavMaterializer {
             // (testJoinIsolationDeeperTwoIsolations: 'OrgName2' came back
             // empty). The engine copies the chain per qualifier
             // (orgtreeoptimizationtable_0 / _2).
-            CorrelatedSubselects.CompositeChain way = corrSubs.reached(t, step.predicate(), xPipe);
+            CorrelatedSubselects.CompositeChain way = corrSubs.reached(t, step.predicate(), xPipe,
+                    temporal.midTables(subChain, xg.classFqn(), hopCtx));
             com.legend.compiler.spec.typed.TypedLambda xCond = way.orientedCond();
             xPipe = StackBuilder.demandForCondition(way.pipeline(), xCond, 1);
             // the synthetic identity's own suffix keys the join prefix

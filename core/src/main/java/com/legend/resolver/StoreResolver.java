@@ -2031,8 +2031,8 @@ public final class StoreResolver {
                         mat.slotPrefixes(), mat.stripped(), mat.subNavs()));
             }
             if (compositedNavs.contains(alias)) {
-                demanded = OccurrenceBundling.composite(cs, corrSubs,
-                        alias, navSteps, navMats, compositeConds,
+                demanded = OccurrenceBundling.composite(cs, corrSubs, temporal,
+                        navHeadByAlias.getOrDefault(alias, alias), alias, navSteps, navMats, compositeConds,
                         demanded, slotAliases);
             }
         }
@@ -2354,7 +2354,7 @@ public final class StoreResolver {
             TypedLambda corrAgg = filterPos ? null
                     : synthetics.correlatedPred(head);
             CorrelatedSubselects.CorrAggSub cas =
-                    corrSubs.corrAggSubSource(cs, head, java.util.Objects.requireNonNull(aj), corrAgg,
+                    corrSubs.corrAggSubSource(temporal, cs, head, java.util.Objects.requireNonNull(aj), corrAgg,
                             filterPos);
             String corrRowVar = cas.rowVar();
             String corrTp = cas.targetPrefix();
@@ -2553,7 +2553,7 @@ public final class StoreResolver {
         tPipe = synthetics.applyToPipe(exPredKey, tPipe, (p, pred) ->
                 CorrelatedSubselects.predFilteredPipe(p, target,
                         mat.slotPrefixes(), mat.subNavs(), pred));
-        var exc = OccurrenceBundling.extraComposite(cs, corrSubs,
+        var exc = OccurrenceBundling.extraComposite(cs, corrSubs, temporal,
                 compositedNavs.contains(alias), nav, tPipe, headKey, alias);
         tPipe = exc.pipe();
         AssociationJoins.AssocJoin aj = new AssociationJoins.AssocJoin(

@@ -62,6 +62,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 /**
  * #69 — the CORRELATED navigation subselect machinery (engine parent-copy
@@ -115,13 +116,14 @@ final class CorrelatedSubselects {
             // like the depth-1 route).
             String mid = key.substring(0, dot);
             String fin = key.substring(dot + 1);
-            AssociationJoins.AssocJoin midAj = assocMaterial.aggJoinMaterial(
+            AssociationJoins.AssocJoin midAj = reached(temporal, mid, temporal.root(), cs, assocMaterial.aggJoinMaterial(
                     temporal, cs, mid, context, java.util.Set.of(),
-                    java.util.Set.of());
+                    java.util.Set.of()));
             chainMidsOut.put(key, midAj);
-            aggMaterials.put(key,
+            aggMaterials.put(key, reached(temporal, key,
+                    temporal.contextAt(mid, midAj.target().classFqn(), temporal.root()), midAj.target(),
                     assocMaterial.aggJoinMaterial(temporal, midAj.target(),
-                            fin, context, leaves, mapperPaths));
+                            fin, context, leaves, mapperPaths)));
         }
         return aggMaterials;
     }
@@ -221,7 +223,7 @@ final class CorrelatedSubselects {
             @com.legend.base.Nullable ParentCopy pc) {}
 
 
-    CorrAggSub corrAggSubSource(ClassSource cs, String head,
+    CorrAggSub corrAggSubSource(TemporalFrame temporal, ClassSource cs, String head,
             AssociationJoins.AssocJoin aj, @com.legend.base.Nullable TypedLambda corrAgg,
             boolean filterPosition) {
         if (corrAgg == null) {
@@ -235,7 +237,7 @@ final class CorrelatedSubselects {
                         aj.targetRow(), null, null, null, null);
             }
             if (tKeys == null) {
-                return chainedAggSubSource(cs, head, aj);
+                return chainedAggSubSource(temporal, cs, head, aj);
             }
         }
         // A PARENT-COPY shape correlates by the PARENT'S PRIMARY KEY (the
@@ -839,7 +841,7 @@ private static @com.legend.base.Nullable List<String> targetEquiKeysOrNull(Typed
         return out;
     }
 
-    private CorrAggSub chainedAggSubSource(ClassSource cs, String head,
+    private CorrAggSub chainedAggSubSource(TemporalFrame temporal, ClassSource cs, String head,
             AssociationJoins.AssocJoin aj) {
         TypedLambda cond = aj.condition();
         String srcVar = java.util.Objects.requireNonNull(cond, "cond").parameters().get(0);
@@ -891,7 +893,8 @@ private static @com.legend.base.Nullable List<String> targetEquiKeysOrNull(Typed
                 : InnerDemand.navSlotAlias(binding, cs.rowVar(),
                         navSteps.keySet());
         if (headAlias != null) {
-            Pipelines.Materialized mat2 = Pipelines.materialize(cs.pipeline(),
+            Pipelines.Materialized mat2 = Pipelines.materialize(
+                    temporal.atMidDate(cs.pipeline(), head, aj.target().classFqn()),
                     Pipelines.closeOverConditions(cs.pipeline(), condSlots),
                     java.util.Set.of(headAlias), cs.classFqn(),
                     (al, tc) -> aj.targetPipeline());
@@ -1400,7 +1403,7 @@ private static boolean referencesVar(TypedSpec n, String var) {
             // aggJoinMaterial is the nav-slot-aware entry (binding-backed
             // heads route through the navigate slot; associations fall
             // through to the assoc route)
-            AssociationJoins.AssocJoin aj2 = reached(th, assocMaterial.aggJoinMaterial(
+            AssociationJoins.AssocJoin aj2 = reached(temporal, h, temporal.dateOf(th), th, assocMaterial.aggJoinMaterial(
                     temporal, th, h, context, hLeaves, hNavTails));
             List<Type.Column> cols = new ArrayList<>(
                     (Type.requireRelationSchema(pipe.info().type())).columns());
@@ -1496,7 +1499,9 @@ private static boolean referencesVar(TypedSpec n, String var) {
                         continue;
                     }
                 }
-                AssociationJoins.AssocJoin aj3 = reached(parent, assocMaterial.aggJoinMaterial(
+                AssociationJoins.AssocJoin aj3 = reached(temporal, chainKey, temporal.contextAt(
+                        chainKey.substring(0, chainKey.lastIndexOf('.')), parent.classFqn(), temporal.root()), parent,
+                        assocMaterial.aggJoinMaterial(
                         temporal, parent, seg, context,
                         java.util.Set.of(p3.get(hop + 1)), java.util.Set.of()));
                 String chainPrefix = AssociationJoins.chainedPrefix(
@@ -1573,11 +1578,11 @@ record CompositeChain(TypedSpec pipeline,
             TypedLambda orientedCond) {}
 
     @com.legend.base.Nullable CompositeChain compositeChainTarget(ClassSource cs,
-            TypedLambda navCond, TypedSpec targetPipe) {
-        CompositeChain chain = compositeStep(cs, navCond, targetPipe);
+            TypedLambda navCond, TypedSpec targetPipe, UnaryOperator<TypedSpec> midTables) {
+        CompositeChain chain = compositeStep(cs, navCond, targetPipe, midTables);
         // a chain of three joins or more: each table on the way joins in, until the condition reads the parent's own row
         while (chain != null && readsJoinSlot(cs, chain.orientedCond())) {
-            chain = compositeStep(cs, chain.orientedCond(), chain.pipeline());
+            chain = compositeStep(cs, chain.orientedCond(), chain.pipeline(), midTables);
             if (chain == null) {
                 throw new NotImplementedException(CatalogFeature.JOIN_CHAIN, "a navigation of class '" + cs.classFqn()
                         + "' through a chain of joins that passes a navigated table is not supported yet");
@@ -1586,19 +1591,23 @@ record CompositeChain(TypedSpec pipeline,
         return chain;
     }
 
-    /** The target as a row of {@code cs} reaches it by the condition, the tables on the way joined in; the target
-     *  itself where the condition reads the row alone. */
-    CompositeChain reached(ClassSource cs, TypedLambda cond, TypedSpec targetPipe) {
-        CompositeChain chain = cond.parameters().size() == 2 ? compositeChainTarget(cs, cond, targetPipe) : null;
+    /** The target as a row of {@code cs} reaches it by the condition, the tables on the way joined in at the date
+     *  {@code midTables} gives them; the target itself where the condition reads the row alone. */
+    CompositeChain reached(ClassSource cs, TypedLambda cond, TypedSpec targetPipe,
+            UnaryOperator<TypedSpec> midTables) {
+        CompositeChain chain = cond.parameters().size() == 2
+                ? compositeChainTarget(cs, cond, targetPipe, midTables) : null;
         return chain == null ? new CompositeChain(targetPipe, cond) : chain;
     }
 
-    /** A navigation's join, the tables on its way joined in. */
-    private AssociationJoins.AssocJoin reached(ClassSource parent, AssociationJoins.AssocJoin join) {
+    /** The join of the navigation {@code head}, the tables on its way joined in; {@code from} is the parent's date. */
+    private AssociationJoins.AssocJoin reached(TemporalFrame temporal, String head, TemporalContext from,
+            ClassSource parent, AssociationJoins.AssocJoin join) {
         if (join.condition() == null) {
             return join;
         }
-        CompositeChain chain = reached(parent, join.condition(), join.targetPipeline());
+        CompositeChain chain = reached(parent, join.condition(), join.targetPipeline(),
+                temporal.midTables(head, join.target().classFqn(), from));
         return chain.pipeline() == join.targetPipeline() ? join
                 : join.withTargetPipeline(chain.pipeline()).withCondition(chain.orientedCond());
     }
@@ -1611,7 +1620,7 @@ record CompositeChain(TypedSpec pipeline,
     /** The last join of the chain alone: the table before it joins the target, and the condition returned reads what
      *  that table's own join reads, a further table of the chain or the parent's row. */
     @com.legend.base.Nullable CompositeChain compositeStep(ClassSource cs,
-            TypedLambda navCond, TypedSpec targetPipe) {
+            TypedLambda navCond, TypedSpec targetPipe, UnaryOperator<TypedSpec> midTables) {
         Set<String> parentSlots = Pipelines.slotAliases(cs.pipeline());
         if (parentSlots.isEmpty()) {
             return null;
@@ -1707,7 +1716,7 @@ record CompositeChain(TypedSpec pipeline,
             // internal slots — materialize it in its OWN scope before it
             // joins the composite (walkJoinSlot's frame rule; the frame's
             // project/distinct terminal keeps its declared row)
-            TypedSpec slotTarget = js.target();
+            TypedSpec slotTarget = midTables.apply(js.target());
             if (Pipelines.containsSlot(slotTarget)) {
                 slotTarget = Pipelines.materialize(slotTarget,
                         Set.of(), cs.classFqn()).pipeline();

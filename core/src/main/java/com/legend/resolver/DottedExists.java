@@ -232,7 +232,10 @@ final class DottedExists {
                         + " reads (audit 14 B-F7)");
             }
             CorrelatedSubselects.CompositeChain way =
-                    corrSubs.reached(parent, java.util.Objects.requireNonNull(cond, "cond"), tPipe);
+                    corrSubs.reached(parent, java.util.Objects.requireNonNull(cond, "cond"), tPipe,
+                            temporal.midTables(dotted, t.classFqn(), temporal.contextAt(
+                                    String.join(".", path.subList(0, path.size() - 1)), parent.classFqn(),
+                                    temporal.root())));
             cond = way.orientedCond();
             tPipe = way.pipeline();
             String pv = cond.parameters().get(0);

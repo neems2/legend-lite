@@ -3,6 +3,7 @@
 
 package com.legend.resolver;
 
+import com.legend.compiler.spec.typed.TypedGetAll;
 import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedNavigate;
 import com.legend.compiler.spec.typed.TypedSpec;
@@ -97,7 +98,7 @@ final class OccurrenceBundling {
      * shape: frames join onto the shared upstream hop). Returns the
      * re-closed demand set. */
     static Set<String> composite(ClassSource cs,
-            CorrelatedSubselects corrSubs, String alias,
+            CorrelatedSubselects corrSubs, TemporalFrame temporal, String head, String alias,
             Map<String, TypedNavigate> navSteps,
             Map<String, NavMaterializer.NavMat> navMats,
             Map<String, TypedLambda> compositeConds,
@@ -105,7 +106,7 @@ final class OccurrenceBundling {
         var nav = java.util.Objects.requireNonNull(navSteps.get(alias));
         var mat = java.util.Objects.requireNonNull(navMats.get(alias));
         CorrelatedSubselects.CompositeChain cc =
-                corrSubs.compositeStep(cs, nav.predicate(), mat.pipeline());
+                corrSubs.compositeStep(cs, nav.predicate(), mat.pipeline(), midTables(temporal, head, nav));
         if (cc == null) {
             throw new com.legend.error.NotImplementedException(
                     "per-occurrence mid-hop bundling: composite not"
@@ -134,15 +135,20 @@ final class OccurrenceBundling {
      * bug here — the base identity already composited feasibly). */
     record ExtraComposite(TypedSpec pipe, TypedLambda cond) {}
 
+    private static java.util.function.UnaryOperator<TypedSpec> midTables(TemporalFrame temporal, String head,
+            TypedNavigate nav) {
+        return temporal.midTables(head, ((TypedGetAll) nav.target()).classFqn(), temporal.root());
+    }
+
     static ExtraComposite extraComposite(ClassSource cs,
-            CorrelatedSubselects corrSubs, boolean composited,
+            CorrelatedSubselects corrSubs, TemporalFrame temporal, boolean composited,
             TypedNavigate nav, TypedSpec tPipe, String headKey,
             String alias) {
         if (!composited) {
             return new ExtraComposite(tPipe, nav.predicate());
         }
         CorrelatedSubselects.CompositeChain cc =
-                corrSubs.compositeStep(cs, nav.predicate(), tPipe);
+                corrSubs.compositeStep(cs, nav.predicate(), tPipe, midTables(temporal, headKey, nav));
         if (cc == null) {
             throw new com.legend.error.NotImplementedException(
                     "per-occurrence mid-hop bundling: composite not"
