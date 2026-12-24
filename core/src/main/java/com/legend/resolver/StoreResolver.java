@@ -1399,7 +1399,26 @@ public final class StoreResolver {
                 && nc.args().size() == 1) {
             return elementIdRead(nc, context);
         }
+        if (rw instanceof TypedNativeCall nc
+                && com.legend.builtin.NativeFn.ResolverForm.of(nc.callee().id()).orElse(null)
+                        == com.legend.builtin.NativeFn.ResolverForm.TYPE_NAME) {
+            return typeNameRead(nc);
+        }
         return rw;
+    }
+
+    /** {@code typeName($instance)} as the read of the key an instance read out of a document has for it
+     *  ({@code ClassMapping.TYPE_NAME_KEY}); of any other instance the key is not mapped, and the read is refused as
+     *  one. */
+    private static TypedSpec typeNameRead(TypedNativeCall nc) {
+        TypedSpec instance = nc.args().get(0);
+        if (!(Type.asClassType(instance.info().type()) instanceof Type.ClassType)) {
+            throw new com.legend.error.NotImplementedException("typeName of a value of "
+                    + instance.info().type().typeName() + " is not supported yet: only an object read out of a"
+                    + " document through a Binding has one");
+        }
+        return new TypedPropertyAccess(instance, com.legend.model.ClassMapping.TYPE_NAME_KEY,
+                new ExprType(Type.Primitive.STRING, instance.info().multiplicity()));
     }
 
     /** A class write ({@code writeInstances}, {@code mergeInstances}, {@code deleteInstances}, {@code link},

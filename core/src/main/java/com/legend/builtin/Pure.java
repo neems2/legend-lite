@@ -3085,6 +3085,9 @@ public final class Pure {
     // real pure essential/meta/type/type.pure:18 — any:Any[*], NOT [1]
     // (the [1] port broke testConcatenateTypeInference's type([*]) call)
     public static final NativeFunctionDefinition TYPE__ANY_1 = signature("native function meta::pure::functions::meta::type(any:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Type[1];");
+    /** legend-engine's own (core/pure/corefunctions/metaExtension.pure). Of an object read out of a document alone, its
+     *  {@code @type}: the store resolver reads it (StoreResolver.identityReads), never lowered as a call. */
+    public static final NativeFunctionDefinition TYPE_NAME__ANY_1 = signature("native function meta::pure::functions::meta::typeName(any:meta::pure::metamodel::type::Any[1]):meta::pure::metamodel::type::String[1];");
     public static final NativeFunctionDefinition UNBOUNDED = signature("native function meta::pure::functions::relation::unbounded():meta::pure::functions::relation::UnboundedFrameValue[1];");
     public static final NativeFunctionDefinition VARIANCE_POPULATION__NUMBER_MANY = signature("native function meta::pure::functions::math::variancePopulation(numbers:meta::pure::metamodel::type::Number[*]):meta::pure::metamodel::type::Number[1];");
     public static final NativeFunctionDefinition VARIANCE_SAMPLE__NUMBER_MANY = signature("native function meta::pure::functions::math::varianceSample(numbers:meta::pure::metamodel::type::Number[*]):meta::pure::metamodel::type::Number[1];");
@@ -3638,6 +3641,7 @@ public final class Pure {
     public static final List<com.legend.model.FunctionId> AT_META_INSTANCE_OF = com.legend.model.FunctionId.ofAll(INSTANCE_OF__ANY_1__TYPE_1);
     public static final List<com.legend.model.FunctionId> AT_META_STEREOTYPE = com.legend.model.FunctionId.ofAll(STEREOTYPE__PROFILE_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_META_TYPE = com.legend.model.FunctionId.ofAll(TYPE__ANY_1);
+    public static final List<com.legend.model.FunctionId> AT_META_TYPE_NAME = com.legend.model.FunctionId.ofAll(TYPE_NAME__ANY_1);
     public static final List<com.legend.model.FunctionId> AT_MULTIPLICITY_TO_ONE = com.legend.model.FunctionId.ofAll(TO_ONE__T_MANY, TO_ONE__T_MANY__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_MULTIPLICITY_TO_ONE_MANY = com.legend.model.FunctionId.ofAll(TO_ONE_MANY__T_MANY, TO_ONE_MANY__T_MANY__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_RELATION__RANGE = com.legend.model.FunctionId.ofAll(_RANGE__NUMBER_1__NUMBER_1, _RANGE__UNBOUNDED_1__NUMBER_1, _RANGE__NUMBER_1__UNBOUNDED_1, _RANGE__INT_1__DU_1__INT_1__DU_1, _RANGE__UNBOUNDED_1__INT_1__DU_1, _RANGE__INT_1__DU_1__UNBOUNDED_1, _RANGE__UNBOUNDED_1__UNBOUNDED_1);

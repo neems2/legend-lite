@@ -701,6 +701,9 @@ public final class NativeFn {
         // docs/CYPHER_TCK_TO_ZERO_PLAN_2026_10_17.md; claimed here 2026-10-17, the spec guards' repair)
         ELEMENT_ID(Pure.Lite.ELEMENT_ID,
                 Pure.ELEMENT_ID__ANY_0_1, Pure.ELEMENT_ID__ANY_MANY),
+        // the name of the type an object read out of a document writes, a read of its document's key
+        // (StoreResolver.typeNameRead)
+        TYPE_NAME("meta::pure::functions::meta::typeName", Pure.TYPE_NAME__ANY_1),
         // the class writes over direct mappings (docs/WRITES_DESIGN_2026_10_18.md §4, L2; 2026-10-20, the Cypher
         // island's writes on a domain model), each rewritten by the store resolver to L1's statement over its class's
         // mapped table (resolver/ClassWrites)

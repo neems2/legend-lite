@@ -266,7 +266,7 @@ own_corpus.matched:src/test/java/com/legend/integration/AssociationIntegrationTe
 
 own_corpus.matched:src/test/java/com/legend/integration/AssociationLinesTest.java	7
 
-own_corpus.matched:src/test/java/com/legend/integration/BindingMappingIntegrationTest.java	19
+own_corpus.matched:src/test/java/com/legend/integration/BindingMappingIntegrationTest.java	20
 
 own_corpus.matched:src/test/java/com/legend/integration/CalendarColumnIntegrationTest.java	6
 
