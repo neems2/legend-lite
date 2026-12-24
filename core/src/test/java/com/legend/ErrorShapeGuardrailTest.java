@@ -377,7 +377,12 @@ class ErrorShapeGuardrailTest {
         return REFUSALS_WITHOUT_A_FEATURE;
     }
 
-    private static final int REFUSALS_WITHOUT_A_FEATURE = 602;
+    // 602 -> 608 (2026-12-24, the ADBC route, docs/designs/2026-12-20-any-database-through-adbc.md, merged with this
+    // guard): seven refusals of a driver's, none of a feature legend-engine has, so the catalog holds no id for them -- a
+    // library not given or not loaded, a null of a type its bind has none for, a pool whose driver answers no question of
+    // a connection's life, an error or settings to read back, a snapshot no statement sets. Three more moved here from
+    // DuckDbDecode and DuckDbStatements, which held four
+    private static final int REFUSALS_WITHOUT_A_FEATURE = 608;
 
     private static final Pattern REFUSAL = Pattern.compile("new (?:com\\.legend\\.error\\.)?NotImplementedException\\("
             + "(?!\\s*(?:CatalogFeature\\.[A-Z0-9_]+|(?:\\w+\\.)?feature(?:\\(\\))?),)");
