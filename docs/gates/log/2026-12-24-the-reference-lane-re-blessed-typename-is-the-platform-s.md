@@ -5,8 +5,8 @@ legend-engine's own Pure body of it (`$any->type().name->toOne()`, `metaExtensio
 
 | line | was | now | cause |
 |---|---|---|---|
-| our functions, our bodies typed | 16,713, 17,818 | 16,712, 17,817 | the one body |
-| functions in both; reference only | 12,036; 344 | 12,035; 345 | the same body |
-| AGREE | 80,657 | 80,655 | its two calls |
+| our functions, our bodies typed | 16,837, 17,943 | 16,836, 17,942 | the one body |
+| functions in both; reference only | 12,108; 272 | 12,107; 273 | the same body |
+| AGREE | 81,071 | 81,069 | its two calls |
 
 No body fails that typed before, and no other line moves.
