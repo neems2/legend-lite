@@ -176,13 +176,15 @@ final class MappingValidation {
         Set<MappingReferences.AssociationLine> associationLines = MappingReferences.associationLines(view);
         // the relational sets as they were resolved, by set id: the first of an id, as the record's sets are
         Map<ClassMapping, ResolvedSet> resolved = new java.util.IdentityHashMap<>();
+        // the first column each set reads that its store lacks, found as the set was resolved, in the sets' order
+        Map<String, ModelException> columns = new LinkedHashMap<>();
         for (ClassMapping cm : view.classMappings()) {
             if (!invalid.isEmpty() && invalid.containsKey(ResolvedMapping.idOf(cm))) {
                 continue;
             }
             try {
                 ResolvedSet set = MappingReferences.checkSet(cm, view, model, mapped,
-                        aggregateViews(cm, setsPerClass), associationLines, resolved);
+                        aggregateViews(cm, setsPerClass), associationLines, resolved, columns);
                 if (set != null) {
                     resolved.put(cm, set);
                 }
@@ -201,17 +203,9 @@ final class MappingValidation {
                 inOrder.add(e);
             }
         }
-        // the columns the property mappings read, last: an error the expansion raised before stays first
-        for (ClassMapping cm : view.classMappings()) {
-            if (!invalid.isEmpty() && invalid.containsKey(ResolvedMapping.idOf(cm))) {
-                continue;
-            }
-            try {
-                MappingReferences.checkColumns(cm, model, view.qualifiedName(), aggregateViews(cm, setsPerClass));
-            } catch (ModelException e) {
-                keepFirst(invalid, ResolvedMapping.idOf(cm), e, inOrder);
-            }
-        }
+        // the columns the property mappings read, last: an error the expansion raised before stays first, and a
+        // set refused for another rule is refused for that
+        columns.forEach((id, e) -> keepFirst(invalid, id, e, inOrder));
         // the view these checks read is the one the expansion synthesizes: it rides the record (one view, computed
         // once)
         return new Findings(invalid, invalidAssociations, inOrder.isEmpty() ? null : inOrder.get(0), view.raw(),

@@ -13,7 +13,6 @@ import com.legend.model.AssociationMapping;
 import com.legend.model.AssociationPropertyMapping;
 import com.legend.model.ClassDefinition;
 import com.legend.model.ClassMapping;
-import com.legend.model.DatabaseDefinition;
 import com.legend.model.FilterMapping;
 import com.legend.model.FilterPointer;
 import com.legend.model.JoinChainElement;
@@ -652,15 +651,18 @@ final class MappingReferences {
      * the mapping's closure maps (the ledger's fact, {@link MappingLedger#mappedInClosure}); {@code aggregateViews}:
      * whether the expansion synthesizes the set's AggregationAware views after it (a root or sole set's). A
      * relational set as it was resolved, null for a set of another kind. {@code resolved}: the mapping's relational
-     * sets resolved so far, each by the set.
+     * sets resolved so far, each by the set. {@code columns}: where the set's first column its store lacks is kept,
+     * by the set's id (its own, else the first of its views'): the record raises it after every set's other rules.
      */
     static @com.legend.base.Nullable ResolvedSet checkSet(ClassMapping cm, ResolvedMapping md, ModelBuilder model,
             Set<String> mapped, boolean aggregateViews, Set<AssociationLine> associationLines,
-            Map<ClassMapping, ResolvedSet> resolvedSets) {
+            Map<ClassMapping, ResolvedSet> resolvedSets, Map<String, ModelException> columns) {
         switch (cm) {
             case ClassMapping.Relational rcm -> {
+                String id = ResolvedMapping.idOf(cm);
                 ResolvedSet resolved = relational(rcm, md, model, mapped, associationLines,
-                        rcm.extendsSetId() == null ? null : resolvedSets.get(md.set(rcm.extendsSetId())));
+                        rcm.extendsSetId() == null ? null : resolvedSets.get(md.set(rcm.extendsSetId())), id,
+                        columns);
                 if (aggregateViews && rcm.aggregation() != null) {
                     // AggregateViewLift: each view's set synthesizes after the main set's
                     for (ClassMapping.AggregateView view : rcm.aggregation().views()) {
@@ -668,7 +670,7 @@ final class MappingReferences {
                         if (lines != null) {
                             embeddedEach(lines, md.qualifiedName(), model);
                         }
-                        relational(view.set(), md, model, mapped, associationLines, null);
+                        relational(view.set(), md, model, mapped, associationLines, null, id, columns);
                     }
                 }
                 return resolved;
@@ -779,21 +781,28 @@ final class MappingReferences {
     /** MappingNormalizer.synthRelational: the set resolved, each of its rules held; null where its routes are a
      *  gap of lite's, and nothing is built of it. {@code parent}: the set it extends, resolved and held to each
      *  rule, where that is known: a set that reads as its parent does is held as its parent was, its own filter
-     *  apart. */
+     *  apart. {@code columns}: where the first column the set reads that its store lacks is kept under {@code id}
+     *  once the set's rules hold, a gap of lite's among them; null where the set is checked for another's sake. */
     private static @com.legend.base.Nullable ResolvedSet relational(ClassMapping.Relational rcm, ResolvedMapping md,
             ModelBuilder model, Set<String> mapped, Set<AssociationLine> associationLines,
-            @com.legend.base.Nullable ResolvedSet parent) {
+            @com.legend.base.Nullable ResolvedSet parent, @com.legend.base.Nullable String id,
+            @com.legend.base.Nullable Map<String, ModelException> columns) {
         // the table a set writes as the set it extends wrote it was found for that set
         LegacyMappingDefinition.TableReference main = parent != null && rcm.mainTable() != null
                 && rcm.mainTable().equals(parent.set().mainTable()) ? rcm.mainTable() : SetWalk.mainTableOf(rcm, model);
         ResolvedSet resolved = ResolvedSet.of(rcm, main, md, model, parent);
+        boolean held = true;
         if (parent != null && resolved.readsAs(parent)) {
             if (!java.util.Objects.equals(rcm.filter(), parent.set().filter())) {
                 new SetWalk(resolved, md, model, mapped, associationLines).decideFilter();
             }
-            return resolved;
+        } else {
+            held = new SetWalk(resolved, md, model, mapped, associationLines).decide();
         }
-        return new SetWalk(resolved, md, model, mapped, associationLines).decide() ? resolved : null;
+        if (columns != null && id != null && resolved.columns() != null) {
+            columns.putIfAbsent(id, resolved.columns());
+        }
+        return held ? resolved : null;
     }
 
     /** A written {@code ~mainTable}: its database, then the relation it names, as the expansion's accessor
@@ -802,11 +811,10 @@ final class MappingReferences {
      *  refuses an unknown one when it compiles the mapping ("Can't find database", "Can't find table", a view's name
      *  included); until 2026-12-17 only typing the class function found it, on the compile route alone (research R2,
      *  2026-12-17: the reference probes main-table, main-db and view-main). An inferred main table is read off the
-     *  columns, which {@link #checkColumns} checks. */
+     *  columns, which the set's resolution finds ({@link ResolvedSet#columns}). */
     static void mainTable(LegacyMappingDefinition.TableReference main, ModelBuilder model) {
         if (model.findDatabase(main.database()).isEmpty()) {
-            throw new ModelException(LegendCompileException.Phase.MODEL, CompileKind.MISSING,
-                    List.of("database", main.database()));
+            throw unknown("database", main.database());
         }
         String table = MappingNormalizer.canonicalTable(main.table());
         if (model.knowledge().table(main.database(), table).isEmpty()
@@ -825,7 +833,7 @@ final class MappingReferences {
             return;     // a member shape lite cannot expand yet: the expansion stops there
         }
         if (members.size() == 1) {
-            relational(members.get(0), md, model, mapped, associationLines, null);
+            relational(members.get(0), md, model, mapped, associationLines, null, null, null);
         }
     }
 
@@ -959,138 +967,10 @@ final class MappingReferences {
         }
     }
 
-    // ====================================================================
-    // The columns a set's property mappings read (new in the record: before, only typing the class function found
-    // an unknown one, on the compile route alone; legend-engine refuses it at compile, "Can't find column")
-    // ====================================================================
-
-    /** The first column {@code cm}'s property mappings read that its table or view does not declare. */
-    static void checkColumns(ClassMapping cm, ModelBuilder model, String mapping, boolean aggregateViews) {
-        if (!(cm instanceof ClassMapping.Relational rcm)) {
-            return;
-        }
-        columnsOf(rcm, model, mapping);
-        if (aggregateViews && rcm.aggregation() != null) {
-            for (ClassMapping.AggregateView view : rcm.aggregation().views()) {
-                columnsOf(view.set(), model, mapping);
-            }
-        }
-    }
-
-    private static void columnsOf(ClassMapping.Relational rcm, ModelBuilder model, String mapping) {
-        // an expression's column written without a database reads the set's main table's (the door elides it there)
-        LegacyMappingDefinition.TableReference main = rcm.mainTable() != null ? rcm.mainTable()
-                : MappingNormalizer.inferMainTableQuiet(rcm);
-        String mainDb = main == null ? null : main.database();
-        for (PropertyMapping pm : rcm.propertyMappings()) {
-            columns(pm, mainDb, model, mapping);
-        }
-        // the clauses' columns too, which legend-engine resolves as a property mapping's (the audit of PR #323, M3)
-        for (RelationalOperation key : rcm.groupBy()) {
-            operation("~groupBy", key, mainDb, model, mapping);
-        }
-        for (RelationalOperation key : rcm.primaryKey()) {
-            operation("~primaryKey", key, mainDb, model, mapping);
-        }
-    }
-
-    private static void columns(PropertyMapping pm, @com.legend.base.Nullable String mainDb, ModelBuilder model,
-            String mapping) {
-        switch (pm) {
-            case PropertyMapping.Column c -> column(c.propertyName(), c.database(), c.table(), c.column(), model,
-                    mapping);
-            case PropertyMapping.EnumeratedColumn ec -> column(ec.propertyName(), ec.database(), ec.table(),
-                    ec.column(), model, mapping);
-            case PropertyMapping.Expression e -> operation(e.propertyName(), e.expression(), mainDb, model, mapping);
-            case PropertyMapping.EnumeratedExpression ee ->
-                    operation(ee.propertyName(), ee.expression(), mainDb, model, mapping);
-            case PropertyMapping.JoinTerminalColumn jtc ->
-                    operation(jtc.propertyName(), jtc.terminalColumn(), jtc.database(), model, mapping);
-            case PropertyMapping.LocalProperty lp -> columns(lp.body(), mainDb, model, mapping);
-            case PropertyMapping.Embedded emb -> {
-                for (PropertyMapping sub : emb.propertyMappings()) {
-                    columns(sub, mainDb, model, mapping);
-                }
-            }
-            case PropertyMapping.OtherwiseEmbedded oe -> {
-                for (PropertyMapping sub : oe.embedded()) {
-                    columns(sub, mainDb, model, mapping);
-                }
-            }
-            // a join reads no column; an Inline splice reads the referenced set's, checked as that set's
-            case PropertyMapping.Join ignored -> {
-            }
-            case PropertyMapping.InlineEmbedded ignored -> {
-            }
-        }
-    }
-
-    /** An operation a set writes: the columns it reads, then legend-engine's rules of an array operation
-     *  ({@link com.legend.compiler.RelationalArrayRules}), which read a column's declared type. */
-    private static void operation(String property, RelationalOperation op, @com.legend.base.Nullable String db,
-            ModelBuilder model, String mapping) {
-        columnRefs(property, op, db, model, mapping);
-        com.legend.compiler.RelationalArrayRules.check(op, db, model);
-    }
-
-    /** Every column an operation reads, a join navigation's terminal among them: the terminal is read in the
-     *  joined relation, whose table it writes, in the navigation's database or the operation's. */
-    private static void columnRefs(String property, RelationalOperation op, @com.legend.base.Nullable String db,
-            ModelBuilder model, String mapping) {
-        if (op instanceof RelationalOperation.ColumnRef cr) {
-            String crDb = cr.databaseName() != null && !cr.databaseName().isEmpty() ? cr.databaseName() : db;
-            if (crDb != null) {
-                column(property, crDb, cr.table(), cr.column(), model, mapping);
-            }
-            return;
-        }
-        if (op instanceof RelationalOperation.JoinNavigation nav) {
-            // its terminal is read in the joined relation, whose table it writes: checked there (the audit of PR #323,
-            // M3: an unknown column behind a join was found only by typing the class function, on the compile route)
-            if (nav.terminal() != null) {
-                String navDb = nav.databaseName() != null && !nav.databaseName().isEmpty() ? nav.databaseName() : db;
-                columnRefs(property, nav.terminal(), navDb, model, mapping);
-            }
-            return;
-        }
-        for (RelationalOperation child : op.children()) {
-            columnRefs(property, child, db, model, mapping);
-        }
-    }
-
-    /** {@code column} of {@code table} in {@code db}: a view's declared column (case aside, as the frame reads a
-     *  view's row), else the table's, through the database's includes. */
-    private static void column(String property, String db, String table, String column, ModelBuilder model,
-            String mapping) {
-        java.util.Optional<DatabaseDefinition.ViewDefinition> view =
-                model.findView(db, MappingNormalizer.canonicalTable(table));
-        if (view.isPresent()) {
-            for (DatabaseDefinition.ViewDefinition.ViewColumnMapping vc : view.get().columnMappings()) {
-                if (vc.name().equalsIgnoreCase(column)) {
-                    return;
-                }
-            }
-            throw unknown("column", column);
-        }
-        if (model.findDatabase(db).isEmpty()) {
-            // the database itself is missing: said so, in legend-engine's words for a mapping's table reference
-            // (HelperRelationalBuilder.getDatabase), as the typer's TableReferenceChecker says it of a body's
-            throw new ModelException(LegendCompileException.Phase.MODEL, CompileKind.MISSING, List.of("database", db));
-        }
-        DatabaseDefinition.TableDefinition td = model.knowledge().table(db, table)
-                .orElseThrow(() -> unknown("table", table));
-        for (DatabaseDefinition.ColumnDefinition cd : td.columns()) {
-            if (cd.name().equals(column)) {
-                return;
-            }
-        }
-        throw unknown("column", column);
-    }
-
     /** A table or column the mapping reads that its store does not declare: the model's reference error, as an
      *  unknown property is ({@link MappingValidation}), a typed record in legend-engine's words ("Can't find column
      *  'X'", the record's probe unknown-column.pure), which the record's position places at the mapping. */
-    private static ModelException unknown(String noun, String name) {
+    static ModelException unknown(String noun, String name) {
         return new ModelException(LegendCompileException.Phase.MODEL, CompileKind.MISSING, List.of(noun, name));
     }
 }

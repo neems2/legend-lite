@@ -531,6 +531,10 @@ class CodeShapeGuardrailTest {
             // splice that returns to itself, after which nothing more is gathered; apart: the routes of the set as
             // written, gathered apart from those of the lines it reads from the first line no query reads
             "ResolvedSet.gap", "ResolvedSet.refusal", "ResolvedSet.apart",
+            // 2026-12-25, the same design, item 1.13 (the column check is part of the set's one resolving walk): the
+            // same frame object's fourth field, the first column a line of the set reads that its store lacks,
+            // after which no column is looked up; the resolved set holds it in a final field
+            "ResolvedSet.missing",
             // regex artifact, NOT mutable: implicitly public-static-final
             // interface constant (interfaces cannot spell 'final' on fields)
             "TokenStreamCursor.IDENTIFIER_TOKENS",
