@@ -71,6 +71,15 @@ final class ConstraintReads {
         return out;
     }
 
+    /** Record in {@code of} what {@code value} reads of its parameter, and answer the objects it may be. */
+    static List<ConstraintReads> read(com.legend.compiler.spec.typed.TypedLambda value, List<ConstraintReads> of) {
+        List<ConstraintReads> out = new ArrayList<>();
+        for (TypedSpec b : value.body()) {
+            out = collect(b, Map.of(value.parameters().get(0), of));
+        }
+        return out;
+    }
+
     /** Record what {@code n} reads, and answer the objects it may be. */
     private static List<ConstraintReads> collect(TypedSpec n, Map<String, List<ConstraintReads>> env) {
         switch (n) {

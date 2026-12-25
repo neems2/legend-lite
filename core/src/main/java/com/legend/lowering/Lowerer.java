@@ -1856,7 +1856,12 @@ public final class Lowerer {
                     Fold.leafResultType(leaf)), this::nextAlias));
         }
         List<SqlExpr.CheckedDefects.Hoist> hoists = new ArrayList<>();
+        SqlExpr source = null;
         for (var child : g.nested()) {
+            if (TypedSerializeGraph.SOURCE.equals(child.property())) {
+                source = sourceOf(fr, child.node());
+                continue;
+            }
             if (child.defectsOnly()) {
                 enclosing.push(own);
                 try {
@@ -1941,7 +1946,7 @@ public final class Lowerer {
         // CHECKED envelope: {defects: [...], value: obj} — extracted rule
         if (g.checkedConstraints() != null) {
             obj = CheckedEnvelope.wrap(g, obj,
-                    cc -> envelopeScalar(cc, fr[0], "checked constraint"), hoists);
+                    cc -> envelopeScalar(cc, fr[0], "checked constraint"), hoists, source);
         }
         if (g.objectRefPrefix() != null) {   // ASOR {objectReference, value}
             String connection = objectReferenceConnection == null ? null : objectReferenceConnection.get();
@@ -2033,6 +2038,22 @@ public final class Lowerer {
     /** An inline child, ARRAY-wrapped when the property is to-many
      * (engine: "authors":[{...}] — the embedded instance rides in a
      * one-element JSON array). */
+    /** The source of a checked object, over the same row: a checked object of its own, its defects its own and not
+     *  its owner's, with its own source inside; or the record it was read from, as it is. */
+    private SqlExpr sourceOf(SqlSelect[] fr, TypedSerializeGraph g) {
+        List<SqlExpr.CheckedDefects.Hoist> own = new ArrayList<>();
+        SqlExpr inner = null;
+        for (var child : g.nested()) {
+            if (TypedSerializeGraph.SOURCE.equals(child.property())
+                    || TypedSerializeGraph.RECORD.equals(child.property())) {
+                inner = sourceOf(fr, child.node());
+            }
+        }
+        SqlExpr obj = inlineChildObject(fr, g, own, List.of());
+        return g.checkedConstraints() == null ? obj : CheckedEnvelope.wrap(g, obj,
+                cc -> envelopeScalar(cc, fr[0], "checked constraint"), own, inner);
+    }
+
     /** A CHECKED child inside this embedded object hoists under {@code prefix}. */
     private SqlExpr inlineWrapped(SqlSelect[] fr, TypedSerializeGraph g,
             List<SqlExpr.CheckedDefects.Hoist> hoists, List<String> prefix) {
@@ -2062,6 +2083,10 @@ public final class Lowerer {
             }
         }
         for (var child : g.nested()) {
+            if (TypedSerializeGraph.SOURCE.equals(child.property())
+                    || TypedSerializeGraph.RECORD.equals(child.property())) {
+                continue;   // beside the value, not in it
+            }
             kv.add(new SqlExpr.StringLit(child.property()));
             if (child.node().inlineChild()) {
                 List<String> path = new ArrayList<>(prefix);

@@ -27,6 +27,7 @@ import com.legend.compiler.spec.typed.TypedProject;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
 import com.legend.compiler.spec.typed.TypedRefusal;
 import com.legend.compiler.spec.typed.TypedSerialize;
+import com.legend.compiler.spec.typed.TypedSerializeGraph;
 import com.legend.compiler.spec.typed.TypedSlice;
 import com.legend.compiler.spec.typed.TypedSortBy;
 import com.legend.compiler.spec.typed.TypedSpec;
@@ -95,6 +96,8 @@ final class SourceQueries {
     private final BiFunction<StoreResolver.Context, String, String> dispatch;
     private final StoreResolver.Context context;
     private StoreResolver.@com.legend.base.Nullable Context sourceContext;
+    /** Whether the source read is a JSON connection's records, each of which has a number and a text. */
+    private boolean ofRecords;
 
     SourceQueries(ClassSources sources, AssociationJoins joins, IntSupplier fresh,
             java.util.function.Function<ClassSource, String> held,
@@ -313,9 +316,10 @@ final class SourceQueries {
                 Object under = fetch != null && fetch.rules() != null ? fetch.rules()
                         : checked ? CheckedObject.root() : null;
                 Tree tree = tree(sz.tree(), m.set(), under, m.at());
-                TypedSpec out = new TypedSerialize(new TypedGraphFetch(m.child(), tree.nodes(), m.child().info(),
+                List<TypedGraphTree> nodes = checked ? withSource(tree.nodes(), tree.rules(), m.set()) : tree.nodes();
+                TypedSpec out = new TypedSerialize(new TypedGraphFetch(m.child(), nodes, m.child().info(),
                         checked, fetch != null && fetch.as() != null ? fetch.as() : m.set().classFqn(),
-                        tree.rules()), tree.nodes(), sz.config(), sz.info(), sz.readThroughExecuteValues());
+                        tree.rules()), nodes, sz.config(), sz.info(), sz.readThroughExecuteValues());
                 yield new Plain(out);
             }
             case TypedPropertyAccess pa -> {
@@ -565,6 +569,103 @@ final class SourceQueries {
         return new Tree(out, rules);
     }
 
+    /** {@code nodes} with the checked object of the source {@code set} makes its objects from: what the lines and the
+     *  rules read of it and what its own constraints read, and the record it was read from where it was one. It goes
+     *  beside the nodes, or under the source an earlier layer wrote. */
+    private List<TypedGraphTree> withSource(List<TypedGraphTree> nodes,
+            @com.legend.base.Nullable List<TypedGraphTree.Rule> rules, ClassSources.PureSet set) {
+        String from = set.from().fqn();
+        if (!ofRecords && !mappedInPure(from)) {
+            // read from a store that has no record: legend-engine's tests say nothing of a source there, so none
+            return nodes.stream().filter(t -> !TypedSerializeGraph.SOURCE.equals(t.property())).toList();
+        }
+        ConstraintReads reads = new ConstraintReads();
+        read(nodes, rules, List.of(reads));
+        reads.add(CheckedObject.root().checks(from, List.of(), sources.ctx(), sources::constraintFunctions).read());
+        List<TypedGraphTree> kids = new ArrayList<>(asked(reads, from));
+        if (ofRecords) {
+            kids.add(itself(TypedSerializeGraph.RECORD, set.from(), List.of(
+                    new TypedGraphTree(TypedSerializeGraph.RECORD_NUMBER, List.of(), "number"),
+                    new TypedGraphTree(TypedSerializeGraph.RECORD_TEXT, List.of(), "record"))));
+        }
+        return under(nodes, itself(TypedSerializeGraph.SOURCE, set.from(), kids));
+    }
+
+    /** Whether the class a set maps from is itself made by a set, where it is read. */
+    private boolean mappedInPure(String classFqn) {
+        StoreResolver.Context in = java.util.Objects.requireNonNull(sourceContext);
+        try {
+            return sources.pureSet(dispatch.apply(in, classFqn), classFqn, null, in) != null;
+        } catch (MappingResolutionException unmapped) {
+            return false;
+        }
+    }
+
+    /** {@code nodes} with {@code source} under the innermost source they hold, or beside them where they hold none. */
+    private static List<TypedGraphTree> under(List<TypedGraphTree> nodes, TypedGraphTree source) {
+        List<TypedGraphTree> out = new ArrayList<>();
+        boolean placed = false;
+        for (TypedGraphTree t : nodes) {
+            if (TypedSerializeGraph.SOURCE.equals(t.property())) {
+                placed = true;
+                out.add(new TypedGraphTree(t.property(), under(t.children(), source), t.alias(), t.args(), t.sweep(),
+                        t.subTypeFqn(), t.value(), t.valueClass(), t.rules(), t.defectsOnly()));
+            } else {
+                out.add(t);
+            }
+        }
+        if (!placed) {
+            out.add(source);
+        }
+        return out;
+    }
+
+    /** An object written under {@code key} over the same row, with {@code kids}. */
+    private TypedGraphTree itself(String key, Type.ClassType of, List<TypedGraphTree> kids) {
+        TypedVariable x = new TypedVariable("_g" + fresh.getAsInt(), ExprType.one(of));
+        return new TypedGraphTree(key, kids, key, List.of(), false, null, over(x, x), null, null, false);
+    }
+
+    /** What {@code nodes} and {@code rules}, written over the objects {@code of}, read of them. */
+    private static void read(List<TypedGraphTree> nodes, @com.legend.base.Nullable List<TypedGraphTree.Rule> rules,
+            List<ConstraintReads> of) {
+        if (rules != null) {
+            for (TypedGraphTree.Rule r : rules) {
+                ConstraintReads.read(r.predicate(), of);
+                if (r.message() != null) {
+                    ConstraintReads.read(r.message(), of);
+                }
+            }
+        }
+        for (TypedGraphTree t : nodes) {
+            TypedLambda value = t.value();
+            if (value == null) {
+                read(t.children(), t.rules(), of.stream().map(o -> o.child(t.property())).toList());
+            } else if (GraphEmission.ownObject(value)) {
+                read(t.children(), t.rules(), of);
+            } else {
+                read(t.children(), t.rules(), ConstraintReads.read(value, of));
+            }
+        }
+    }
+
+    /** {@code reads} of {@code classFqn} as a tree of its own properties: what is read of an object, as it holds it. */
+    private List<TypedGraphTree> asked(ConstraintReads reads, String classFqn) {
+        List<TypedGraphTree> out = new ArrayList<>();
+        for (var read : reads.children().entrySet()) {
+            var p = sources.ctx().findProperty(classFqn, read.getKey()).orElse(null);
+            if (!(p instanceof com.legend.compiler.element.Property.Stored) || reads.dated(read.getKey())) {
+                continue;
+            }
+            String target = ConstraintReads.targetOf(classFqn, read.getKey(), sources.ctx());
+            List<TypedGraphTree> below = target == null ? List.of() : asked(read.getValue(), target);
+            if (target == null || !below.isEmpty()) {
+                out.add(new TypedGraphTree(read.getKey(), below));
+            }
+        }
+        return out;
+    }
+
     private static boolean ruled(TypedGraphTree node) {
         return node.rules() != null && !node.rules().isEmpty() || node.children().stream().anyMatch(SourceQueries::ruled);
     }
@@ -595,6 +696,13 @@ final class SourceQueries {
         TypedVariable v = new TypedVariable("_g" + fresh.getAsInt(), ExprType.one(set.from()));
         Val value = eval(l.body().get(0), new HashMap<>(Map.of("\u0000transform", new Plain(v),
                 l.parameters().get(0), new Mapped(v, set))));
+        if (value instanceof Mapped m && TypedSerializeGraph.SOURCE.equals(t.property())) {
+            // a source that is itself made by a set: its class's own checks, over what it is made from
+            Tree kids = tree(t.children(), m.set(), t.rules() != null ? t.rules() : CheckedObject.root(), m.at());
+            List<TypedGraphTree.Rule> rules = kids.rules() == null ? List.of() : kids.rules();
+            return TypedGraphTree.of(t.property(), over(v, v), m.set().classFqn(), kids.nodes())
+                    .written(t.valueClass() != null ? t.valueClass() : m.set().classFqn(), rules, false);
+        }
         if (value instanceof Mapped m) {
             Tree kids = tree(t.children(), m.set(), t.rules(), m.at());
             return written(t.property(), v, value, t.valueClass(), kids.nodes(), kids.rules(), t.defectsOnly());
@@ -888,6 +996,7 @@ final class SourceQueries {
         if (in == null) {
             in = context;
             extent = rooted(extent, held.apply(sources.jsonSource(set, context)));
+            ofRecords = true;
         }
         if (sourceContext != null && !sourceContext.equals(in)) {
             throw new Cannot("two contexts");

@@ -296,7 +296,9 @@ final class GraphEmission {
         for (TypedGraphTree node : tree) {
             if (node.value() != null) {
                 if (ownObject(node.value())) {
-                    pipeline = demandAssociationParentKeys(cs, pipeline, node.children());
+                    pipeline = demandAssociationParentKeys(cs, pipeline, !itsOwnSource(node) ? node.children()
+                            : withReads(node.children(), CheckedObject.root().checks(cs, node.children(), ctx,
+                                    this::constraintBodies).read()));
                 }
                 continue;
             }
@@ -317,6 +319,11 @@ final class GraphEmission {
             throw new NotImplementedException(CatalogFeature.MERGE, "a graph fetch of '" + cs.classFqn()
                     + "', whose sets a merge operation merges, is not supported yet: the objects its lambda matches are one object");
         }
+    }
+
+    /** Whether {@code node} is the source of a checked object, of a class with a store: no set wrote its rules. */
+    static boolean itsOwnSource(TypedGraphTree node) {
+        return TypedSerializeGraph.SOURCE.equals(node.property()) && node.valueClass() == null && node.rules() == null;
     }
 
     /** Whether {@code value} is its own object: a node written under a key over the same row. */
@@ -400,8 +407,15 @@ final class GraphEmission {
         for (TypedGraphTree node : tree) {
             if (node.value() != null) {
                 if (ownObject(node.value())) {
-                    TypedSerializeGraph in = buildGraphNode0(cs, row, slotPrefixes, stripped, rowVar, node.children(),
-                            context, false, ExprType.one(rowType), Written.of(node));
+                    // a source that has a store is checked as any object of its class is
+                    TypedSerializeGraph in = itsOwnSource(node)
+                            ? checking(CheckedObject.root()).buildGraphNode0(cs, row, slotPrefixes, stripped, rowVar,
+                                    node.children(), context, false, ExprType.one(rowType), null)
+                            : TypedSerializeGraph.RECORD.equals(node.property())
+                            ? checking(null).buildGraphNode0(cs, row, slotPrefixes, stripped, rowVar,
+                                    node.children(), context, false, ExprType.one(rowType), null)
+                            : buildGraphNode0(cs, row, slotPrefixes, stripped, rowVar, node.children(),
+                                    context, false, ExprType.one(rowType), Written.of(node));
                     children.add(answered(node, new TypedSerializeGraph.Child(node.property(),
                             new TypedSerializeGraph(in.source(), in.rowVar(), in.leaves(), in.nested(), false, false,
                                     in.classFqn(), in.info(), true, in.subTypePatches(), List.of(), null, false,
