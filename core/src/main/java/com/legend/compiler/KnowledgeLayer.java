@@ -427,7 +427,8 @@ public final class KnowledgeLayer {
      * answer into {@code types} and {@link #propertyDef}'s into {@code stored}, each left null where there is none.
      * One walk of the class's ancestors answers both: a mapping asks both of every line it holds.
      */
-    public void declared(ClassDefinition cd, String name, @com.legend.base.Nullable TypeExpression[] types,
+    public void declared(ClassDefinition cd, String name,
+            com.legend.protocol.@com.legend.base.Nullable TypeExpression[] types,
             ClassDefinition.@com.legend.base.Nullable PropertyDefinition[] stored, int at) {
         declared(cd, name, types, stored, at, null);
     }
@@ -435,7 +436,7 @@ public final class KnowledgeLayer {
     /** Whether the stored property is found, which ends the walk: the type is found by then, by the stored
      *  property or by an association end met before it. */
     private boolean declared(@com.legend.base.Nullable ClassDefinition cd, String name,
-            @com.legend.base.Nullable TypeExpression[] types,
+            com.legend.protocol.@com.legend.base.Nullable TypeExpression[] types,
             ClassDefinition.@com.legend.base.Nullable PropertyDefinition[] stored, int at,
             java.util.@com.legend.base.Nullable Set<String> visited) {
         if (cd == null || visited != null && !visited.add(cd.qualifiedName())) {

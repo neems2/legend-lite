@@ -99,6 +99,19 @@ final class ResolvedSet {
         return declared;
     }
 
+    /**
+     * Whether this set reads, but for its filter, as {@code parent}, the set it extends: the two hold the same
+     * lines, resolved alike, over one table and under one grouping, and their classes declare the lines'
+     * properties alike. A rule of the walk reads nothing else of a set, so one held of {@code parent} holds of
+     * this set.
+     */
+    boolean readsAs(ResolvedSet parent) {
+        return lines == parent.lines && inLines == parent.inLines
+                && java.util.Objects.equals(main, parent.main)
+                && set.groupBy().equals(parent.set.groupBy())
+                && declared != null && parent.declared != null && declared.alike(parent.declared);
+    }
+
     /** The join navigations inside the lines' expressions, in the order the lines hold them. */
     List<Chain> inLines() {
         return inLines;

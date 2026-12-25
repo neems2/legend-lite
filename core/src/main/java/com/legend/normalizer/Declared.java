@@ -21,10 +21,11 @@ import java.util.Objects;
 final class Declared {
     private final ClassDefinition owner;
     private final List<PropertyMapping> lines;
-    private final @Nullable TypeExpression[] types;
+    private final com.legend.protocol.@Nullable TypeExpression[] types;
     private final ClassDefinition.@Nullable PropertyDefinition[] stored;
 
-    private Declared(ClassDefinition owner, List<PropertyMapping> lines, @Nullable TypeExpression[] types,
+    private Declared(ClassDefinition owner, List<PropertyMapping> lines,
+            com.legend.protocol.@Nullable TypeExpression[] types,
             ClassDefinition.@Nullable PropertyDefinition[] stored) {
         this.owner = owner;
         this.lines = lines;
@@ -64,8 +65,8 @@ final class Declared {
         if (!model.knowledge().extendsOnly(owner, parent.owner)) {
             return null;
         }
-        TypeExpression[] types = parent.types;
-        ClassDefinition.PropertyDefinition[] stored = parent.stored;
+        com.legend.protocol.@Nullable TypeExpression[] types = parent.types;
+        ClassDefinition.@Nullable PropertyDefinition[] stored = parent.stored;
         for (int i = 0; i < types.length; i++) {
             String name = lines.get(i).propertyName();
             if (model.knowledge().declaresItself(owner, name)) {
@@ -139,8 +140,9 @@ final class Declared {
 
     /** These declarations of the lines {@code kept} alone, {@code read} the lines as they are read. */
     Declared select(int[] kept, List<PropertyMapping> read) {
-        TypeExpression[] keptTypes = new TypeExpression[kept.length];
-        ClassDefinition.PropertyDefinition[] keptStored = new ClassDefinition.PropertyDefinition[kept.length];
+        com.legend.protocol.@Nullable TypeExpression[] keptTypes = new TypeExpression[kept.length];
+        ClassDefinition.@Nullable PropertyDefinition[] keptStored =
+                new ClassDefinition.PropertyDefinition[kept.length];
         for (int i = 0; i < kept.length; i++) {
             keptTypes[i] = types[kept[i]];
             keptStored[i] = stored[kept[i]];

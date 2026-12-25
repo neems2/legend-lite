@@ -153,9 +153,32 @@ final class SetWalk {
      * The walk, in the order the set's function is written: an (INNER) filter's source, the routes, the lines'
      * own chains, the navigations inside expressions, the filter, the grouping, each line's value. Every step
      * decides first (a name found, a rule held, a refusal raised) and then, with a ledger, writes its part of the
-     * pipeline. The set's parts where it builds, null where it only decides.
+     * pipeline. The set's parts.
      */
-    MappingNormalizer.@com.legend.base.Nullable RelationalParts run() {
+    MappingNormalizer.RelationalParts run() {
+        innerSource();
+        return java.util.Objects.requireNonNull(passes(java.util.Objects.requireNonNull(routes())));
+    }
+
+    /** The walk where it only decides: whether the set was held to every rule. Not where its routes are a gap of
+     *  lite's: nothing past them is decided. */
+    boolean decide() {
+        innerSource();
+        Routes routes = routes();
+        if (routes == null) {
+            return false;
+        }
+        passes(routes);
+        return true;
+    }
+
+    /** The filter's steps alone, deciding: of a set that reads, but for its filter, as a set held to every rule. */
+    void decideFilter() {
+        innerSource();
+        filter(new com.legend.model.SetNode.Row("row"));
+    }
+
+    private void innerSource() {
         // an (INNER) ~filter's row-exploding source comes first: its chain from the main table as written, its
         // filter, its main table. The engine swaps the main table for a subselect that joins the filter's chain,
         // applies the condition and projects every base column under its own name: one row a matching child
@@ -174,11 +197,11 @@ final class SetWalk {
                         model, md, java.util.Objects.requireNonNull(ledger));
             }
         }
+    }
+
+    /** The passes after the routes; the set's parts where the walk builds, null where it only decides. */
+    private MappingNormalizer.@com.legend.base.Nullable RelationalParts passes(Routes routes) {
         com.legend.model.SetNode.Row rowBind = new com.legend.model.SetNode.Row("row");
-        Routes routes = routes();
-        if (routes == null) {
-            return null;
-        }
         // pass 1: the lines' own chains. On a ~groupBy set a class's line waits: its navigation lands after
         // the grouping, over the grouped rows, on the group's key columns
         boolean grouped = !rcm.groupBy().isEmpty();
@@ -195,6 +218,13 @@ final class SetWalk {
         // compiles (the probe g1, 2026-12-18); a store filter's are not probed, and keep main's answer
         navigations(tree.inLines(), routes.held());
         navigations(tree.inKeys(), false);
+        filter(rowBind);
+        return grouped(rowBind, routes, joinKeys, lineSlots);
+    }
+
+    /** The ~filter: the navigations inside a direct one's condition, a join-mediated one's chain, then the filter
+     *  itself, found and, with a pipeline, applied. */
+    private void filter(com.legend.model.SetNode.Row rowBind) {
         // a filter the database lacks is refused below, by its name
         ResolvedSet.Direct found = tree.direct();
         DatabaseDefinition.FilterDefinition direct = found == null ? null : found.filter();
@@ -226,6 +256,13 @@ final class SetWalk {
                                 "a set the walk builds names its filter's database"), md);
             }
         }
+    }
+
+    /** The grouping, then each line's value. */
+    private MappingNormalizer.@com.legend.base.Nullable RelationalParts grouped(com.legend.model.SetNode.Row rowBind,
+            Routes routes, Set<String> joinKeys, Set<String> lineSlots) {
+        boolean grouped = !rcm.groupBy().isEmpty();
+        List<PropertyMapping> pms = rcm.propertyMappings();
         if (grouped) {
             // ~groupBy: the keys and the aggregates' selectors are translated with no join target; the
             // properties read the grouped row, an enumeration's through its mapping

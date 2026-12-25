@@ -395,7 +395,7 @@ final class MappingValidation {
             com.legend.protocol.TypeExpression type =
                     extending != null ? declared.type(i) : declared.resolve(i, model);
             if (pm instanceof PropertyMapping.LocalProperty
-                    || type != null && extending != null && declared.inherits(parent, i)) {
+                    || type != null && extending != null && parent != null && declared.inherits(parent, i)) {
                 continue;
             }
             if (type == null) {

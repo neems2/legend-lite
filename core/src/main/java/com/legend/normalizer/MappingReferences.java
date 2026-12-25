@@ -778,14 +778,21 @@ final class MappingReferences {
         SetWalk.fromItsTable(jm.joins(), jm.sourceDb(), null, main, md, model);
     }
 
-    /** MappingNormalizer.synthRelational: the set resolved, each of its rules held. {@code parent}: the set it
-     *  extends, as it was resolved, where that is known. */
-    private static ResolvedSet relational(ClassMapping.Relational rcm, ResolvedMapping md, ModelBuilder model,
-            Set<String> mapped, Set<AssociationLine> associationLines,
+    /** MappingNormalizer.synthRelational: the set resolved, each of its rules held; null where its routes are a
+     *  gap of lite's, and nothing is built of it. {@code parent}: the set it extends, resolved and held to each
+     *  rule, where that is known: a set that reads as its parent does is held as its parent was, its own filter
+     *  apart. */
+    private static @com.legend.base.Nullable ResolvedSet relational(ClassMapping.Relational rcm, ResolvedMapping md,
+            ModelBuilder model, Set<String> mapped, Set<AssociationLine> associationLines,
             @com.legend.base.Nullable ResolvedSet parent, @com.legend.base.Nullable Declared declared) {
         ResolvedSet resolved = ResolvedSet.of(rcm, SetWalk.mainTableOf(rcm, model), md, model, parent, declared);
-        new SetWalk(resolved, md, model, mapped, associationLines).run();
-        return resolved;
+        if (parent != null && resolved.readsAs(parent)) {
+            if (!java.util.Objects.equals(rcm.filter(), parent.set().filter())) {
+                new SetWalk(resolved, md, model, mapped, associationLines).decideFilter();
+            }
+            return resolved;
+        }
+        return new SetWalk(resolved, md, model, mapped, associationLines).decide() ? resolved : null;
     }
 
     /** A written {@code ~mainTable}: its database, then the relation it names, as the expansion's accessor
