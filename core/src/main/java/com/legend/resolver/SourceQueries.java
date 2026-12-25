@@ -956,21 +956,17 @@ final class SourceQueries {
         TypedSpec read;
         if (com.legend.compiler.element.Temporal.strategyOf(sources.ctx(),
                 ((Type.ClassType) java.util.Objects.requireNonNull(Type.asClassType(from.info().type()))).fqn()) == null) {
-            // every version of an object that keeps no dates is the one, with no date to be picked by
-            read = every || !set.versions().contains(property) ? from : none(from);
+            if (!every && set.versions().contains(property)) {
+                // a version is picked by its own date, and an object that keeps none has none to be picked by
+                return new TypedCollection(List.of(), cast.info());
+            }
+            read = from;
         } else {
             String named = from instanceof TypedPropertyAccess pa ? pa.property()
                     : ((TypedMilestonedAccess) from).property();
             read = new TypedMilestonedAccess(of, named, dates, sweep, from.info());
         }
         return new TypedNewInstanceCast(cast.classFqn(), read, cast.info(), cast.targetSetId());
-    }
-
-    /** None of {@code objects}. */
-    private TypedSpec none(TypedSpec objects) {
-        TypedLambda never = typed("_w" + fresh.getAsInt(), objects, List.of(
-                new com.legend.compiler.spec.typed.TypedCBoolean(false, ExprType.one(Type.Primitive.BOOLEAN))));
-        return new TypedFilter(objects, never, objects.info(), TypedFilter.Stamp.NONE);
     }
 
     private static TypedSpec rooted(TypedSpec n, String id) {

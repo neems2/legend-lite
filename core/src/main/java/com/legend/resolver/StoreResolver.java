@@ -3397,7 +3397,7 @@ public final class StoreResolver {
             return new TypedSerializeGraph.Child(node.property(), new TypedSerializeGraph(g.source(), g.rowVar(),
                     g.leaves(), List.of(), true, true, null,
                     new ExprType(value.info().type(), value.info().multiplicity()), false, List.of(),
-                    g.orderKeys()));
+                    List.of()));
         }
         TypedSpec chain = replaced(value, hop, root);
         TypedSerializeGraph g = nodeOf(new TypedGraphFetch(chain, node.children(), chain.info(), false,

@@ -11,8 +11,8 @@ corpus	DuckDB	meta::pure::graphFetch::tests::XStore::milestoning	4	2058	27275	6	
 corpus	DuckDB	meta::pure::graphFetch::tests::XStore::ordered	0	0	0	0	0	0
 corpus	DuckDB	meta::pure::graphFetch::tests::XStoreUnion::inMemoryAndRelational	0	0	536	0	0	0
 corpus	DuckDB	meta::pure::graphFetch::tests::m2m2r::milestoning::milestonedSourceToMilestonedTargetProperty	1	648	9595	1	0	0
-corpus	DuckDB	meta::pure::graphFetch::tests::m2m2r::milestoning::milestonedSourceToNonMilestonedTargetProperty	3	1627	25961	3	0	2
-corpus	DuckDB	meta::pure::graphFetch::tests::m2m2r::milestoning::nonMilestonedSourceToMilestonedTargetProperty	1	561	8782	1	0	0
+corpus	DuckDB	meta::pure::graphFetch::tests::m2m2r::milestoning::milestonedSourceToNonMilestonedTargetProperty	3	1467	24741	3	0	2
+corpus	DuckDB	meta::pure::graphFetch::tests::m2m2r::milestoning::nonMilestonedSourceToMilestonedTargetProperty	1	539	8200	1	0	0
 corpus	DuckDB	meta::pure::lineage::scanColumns::test	0	0	0	0	0	1
 corpus	DuckDB	meta::pure::lineage::scanRelations::test	0	0	0	0	0	0
 corpus	DuckDB	meta::pure::router::preeval::tests	0	0	0	0	0	1
@@ -324,8 +324,8 @@ corpus	H2	meta::pure::graphFetch::tests::XStore::milestoning	4	2637	29400	4	258	
 corpus	H2	meta::pure::graphFetch::tests::XStore::ordered	0	0	0	0	0	4
 corpus	H2	meta::pure::graphFetch::tests::XStoreUnion::inMemoryAndRelational	0	0	0	0	0	4
 corpus	H2	meta::pure::graphFetch::tests::m2m2r::milestoning::milestonedSourceToMilestonedTargetProperty	1	694	10188	1	0	0
-corpus	H2	meta::pure::graphFetch::tests::m2m2r::milestoning::milestonedSourceToNonMilestonedTargetProperty	3	1757	27724	3	0	2
-corpus	H2	meta::pure::graphFetch::tests::m2m2r::milestoning::nonMilestonedSourceToMilestonedTargetProperty	1	603	9367	1	0	0
+corpus	H2	meta::pure::graphFetch::tests::m2m2r::milestoning::milestonedSourceToNonMilestonedTargetProperty	3	1579	26474	3	0	2
+corpus	H2	meta::pure::graphFetch::tests::m2m2r::milestoning::nonMilestonedSourceToMilestonedTargetProperty	1	577	8777	1	0	0
 corpus	H2	meta::pure::lineage::scanColumns::test	0	0	0	0	0	1
 corpus	H2	meta::pure::lineage::scanRelations::test	0	0	0	0	0	0
 corpus	H2	meta::pure::router::preeval::tests	0	0	0	0	0	1
