@@ -2893,8 +2893,12 @@ has 1 `b1` and 3 `b3`; Ann is in `a1`, Cat in `a2`, Bob in `b1` and Dan in `b3`.
 | the sets map `id: SA.ID`, `id: SB.ID` | Ann, **Bob** | Cat | **Ann**, Bob | Dan |
 | the same sets without the `id` line | Ann | Cat | Bob | Dan |
 
-A graph fetch of the same people is right in both. An inheritance answers as the union does. Found 2026-12-24 by
-`//tools/engine-runner:testable`. Lite answers the second line for both (register: union-navigation-by-set).
+A graph fetch of the same people is right in both. An inheritance answers as the union does. One direct join in place of
+each chain mixes them too, where the sets map `id`; and so do two sets that join one table by one column (`DEPT.UNIT =
+OFFICE.ID`, `DEPT.UNIT = SHOP.ID`) with no `id` line, also where the first goes on to staff and the second to temporary
+staff. Found 2026-12-24 by
+`//tools/engine-runner:testable`. Lite answers the second line for
+both, and mixes them only by the one direct join (register: union-navigation-by-set).
 
 ## F147 — `exists` over a union's navigation finds nobody
 

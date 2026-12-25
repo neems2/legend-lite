@@ -4,15 +4,18 @@
 package com.legend.resolver;
 
 import com.legend.base.Nullable;
+import com.legend.builtin.Comparisons;
 import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.Multiplicity;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.TypedFilter;
 import com.legend.compiler.spec.typed.TypedJoinSlot;
 import com.legend.compiler.spec.typed.TypedLambda;
+import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedVariable;
+import com.legend.model.FunctionId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -20,6 +23,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /**
  * The joins on the way of a stack's navigations. An arm whose navigation goes through a chain of joins has the chain's
@@ -27,6 +33,11 @@ import java.util.Set;
  * for each joined row, whatever the query reads. A join that only the arm's navigations read stands above the stack
  * instead, where it joins for the query that navigates, as in a set that is no stack. Arms that join one table by the
  * same columns of it share the join, each giving it its own row's key.
+ *
+ * <p>A condition above the stack, a join's or a navigation's, meets the rows of every arm, and must hold for its own
+ * arms' alone. A key that is null in the other arms' rows sees to that where the condition compares it. Where the key is
+ * a shared join's, filled in more arms, or the condition may hold without it, the condition asks for the row's set too
+ * ({@link #ask}).
  *
  * <p>A join the arm's own columns or filter read stays in the arm: they and the navigation read one joined row.
  */
@@ -36,6 +47,13 @@ final class StackJoins {
      *  condition reads of an arm's row, in its order, as the stack's row has it. */
     private record Upper(String alias, TypedJoinSlot slot, Type.Column armColumn, List<String> reads, Object shape) {
     }
+
+    private static final Set<FunctionId> COMPARISONS = java.util.stream.Stream.of(Comparisons.EQUAL, Comparisons.LESS_THAN,
+            Comparisons.LESS_THAN_EQUAL, Comparisons.GREATER_THAN, Comparisons.GREATER_THAN_EQUAL)
+            .flatMap(List::stream).collect(Collectors.toUnmodifiableSet());
+
+    private final Callees callees;
+    private boolean asks;
 
     private final List<StackBuilder.Arm> arms;
     private final List<Type.RelationType> armRows;
@@ -47,7 +65,9 @@ final class StackJoins {
     private final Set<String> paths = new LinkedHashSet<>();
 
     /** {@code armValues}: by arm, the values its projection gives before any navigation's. */
-    StackJoins(List<StackBuilder.Arm> arms, List<Type.RelationType> armRows, List<List<TypedSpec>> armValues) {
+    StackJoins(List<StackBuilder.Arm> arms, List<Type.RelationType> armRows, List<List<TypedSpec>> armValues,
+            Callees callees) {
+        this.callees = callees;
         this.arms = arms;
         this.armRows = armRows;
         for (int i = 0; i < arms.size(); i++) {
@@ -139,6 +159,80 @@ final class StackJoins {
         return upper;
     }
 
+    private Set<Integer> armsOf(Upper u) {
+        return IntStream.range(0, arms.size()).filter(i -> byArm.get(i).containsValue(u)).boxed()
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    /** The arms in whose rows a lifted join's column is filled. */
+    private Set<Integer> filledIn(String path) {
+        String alias = path.substring(0, path.indexOf('.'));
+        return armsOf(uppers.stream().filter(u -> u.alias().equals(alias)).findFirst().orElseThrow());
+    }
+
+    /** The arms {@code condition}, one of {@code own}, must ask a row's set for: {@code own} where it may hold for
+     *  another arm's row, else none. Its {@code reads} of the row are the stack's row's {@code keys}: a lifted join's
+     *  column, or a key that only {@code own} fill. */
+    Set<Integer> ask(TypedLambda condition, List<String> reads, List<String> keys, Set<Integer> own) {
+        Set<Integer> holds = holdsFor(condition.body().get(condition.body().size() - 1), condition.parameters().get(0),
+                read -> {
+                    String key = keys.get(reads.indexOf(read));
+                    return holds(key) ? filledIn(key) : own;
+                });
+        if (own.containsAll(holds)) {
+            return Set.of();
+        }
+        asks = true;
+        return own;
+    }
+
+    /** Whether a condition asks for a row's set. */
+    boolean asks() {
+        for (Upper u : uppers) {
+            asked(u);
+        }
+        return asks;
+    }
+
+    private Set<Integer> asked(Upper u) {
+        return ask(u.slot().condition(), sourceReads(u.slot()), u.reads(), armsOf(u));
+    }
+
+    /** {@code condition}, over the stack's {@code row}, and that the row is of one of {@code sets}, where any is asked. */
+    static TypedSpec ofItsSets(TypedSpec condition, Set<Integer> sets, TypedVariable row, Callees callees) {
+        ExprType truth = ExprType.one(Type.Primitive.BOOLEAN);
+        return sets.stream().map(set -> StackBuilder.isOfSet(callees, row, set))
+                .reduce((a, b) -> new TypedNativeCall(callees.bool("or"), List.of(a, b), truth))
+                .map(own -> (TypedSpec) new TypedNativeCall(callees.bool("and"), List.of(condition, own), truth))
+                .orElse(condition);
+    }
+
+    /** The arms whose rows, {@code s}, may make {@code n} hold: a comparison holds only where the column it reads is
+     *  filled, and anything else may hold for any. */
+    private Set<Integer> holdsFor(TypedSpec n, String s, Function<String, Set<Integer>> filledIn) {
+        Set<Integer> out = IntStream.range(0, arms.size()).boxed().collect(Collectors.toCollection(LinkedHashSet::new));
+        if (!(n instanceof TypedNativeCall c)) {
+            return out;
+        }
+        boolean either = c.callee().qualifiedName().equals("meta::pure::functions::boolean::or");
+        if (either) {
+            out.clear();
+        }
+        for (TypedSpec a : c.args()) {
+            if (either) {
+                out.addAll(holdsFor(a, s, filledIn));
+            } else if (c.callee().qualifiedName().equals("meta::pure::functions::boolean::and")) {
+                out.retainAll(holdsFor(a, s, filledIn));
+            } else if (COMPARISONS.contains(c.callee().id())) {
+                String read = StackBuilder.readPath(a, s);
+                if (read != null) {
+                    out.retainAll(filledIn.apply(read));
+                }
+            }
+        }
+        return out;
+    }
+
     /** What each arm projects for the lifted joins' conditions. */
     List<StackBuilder.Extra> keys() {
         return List.copyOf(keys.values());
@@ -163,7 +257,7 @@ final class StackJoins {
         return List.copyOf(new LinkedHashSet<>(all));
     }
 
-    private static TypedLambda condition(Upper u, Type.RelationType row) {
+    private TypedLambda condition(Upper u, Type.RelationType row) {
         TypedLambda c = u.slot().condition();
         String s = c.parameters().get(0);
         List<String> own = sourceReads(u.slot());
@@ -173,6 +267,7 @@ final class StackJoins {
         }
         TypedVariable stack = new TypedVariable(s, new ExprType(row, Multiplicity.Bounded.ONE));
         TypedSpec body = StackBuilder.renameReads(c.body().get(0), s, reads, stack, row);
+        body = ofItsSets(body, asked(u), stack, callees);
         Type.FunctionType was = c.functionType();
         return new TypedLambda(c.parameters(), List.of(body), new ExprType(new Type.FunctionType(
                 List.of(new Type.Param(row, Multiplicity.Bounded.ONE), was.params().get(1)), was.result()),
@@ -181,7 +276,7 @@ final class StackJoins {
 
     /** A join's condition whatever its arm calls its row and the columns it reads of it: arms alike in it spell one
      *  join. */
-    private static TypedSpec named(TypedSpec n, TypedLambda condition, List<String> own, List<@Nullable String> above) {
+    static TypedSpec named(TypedSpec n, TypedLambda condition, List<String> own, List<@Nullable String> above) {
         String read = StackBuilder.readPath(n, condition.parameters().get(0));
         if (read != null) {
             int k = own.indexOf(read);
@@ -197,7 +292,7 @@ final class StackJoins {
             return n;
         }
         List<TypedSpec> out = kids.stream().map(k -> named(k, condition, own, above)).toList();
-        return n instanceof com.legend.compiler.spec.typed.TypedNativeCall call ? call.with(out, call.info(), null)
+        return n instanceof TypedNativeCall call ? call.with(out, call.info(), null)
                 : n.withChildren(out);
     }
 }

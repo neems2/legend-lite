@@ -750,11 +750,14 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **You write** a class mapped by a union or an inheritance whose sets read different tables, and a query that navigates
   from it: `$x.people.name`, `$x.people->exists(...)`.
 - **legend-engine** can give an object the people of another set's object with the same id, when the sets map their `id`
-  and reach the people through several joins; an `exists` over such a navigation can keep no object at all, and a
+  or join one table by one column; an `exists` over such a navigation can keep no object at all, and a
   condition on the people that reads another navigation of the object can give each of them once per set. None is an
   error.
-- **Lite** gives each object its own set's people, in every edition, as legend-engine's graph fetch does.
-- **Measured:** legend-engine 4.145.0, 2026-12-24 (F146, F147, F148).
+- **Lite** gives each object its own set's people where they are reached through several joins, in every edition, as
+  legend-engine's graph fetch does.
+- **The same in both, for now:** sets that reach the people by one join and map their `id` are mixed in a column, and a
+  last join that holds without the set's key (an `or` with a part that does not read it) gives its rows to every set.
+- **Measured:** legend-engine 4.145.0, 2026-12-24 and 2026-12-25 (F146, F147, F148).
 
 ### 51. A `~distinct` set is distinct by its embedded lines too (the parity program, 2026-12-24; ruled by the user for a line read through a join, register `distinct-embedded-line`)
 - **You write** a `~distinct` relational set with an embedded mapping, an `Otherwise` or an `Inline[...]`.

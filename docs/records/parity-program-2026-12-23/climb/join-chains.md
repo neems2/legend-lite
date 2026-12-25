@@ -26,11 +26,13 @@ until the condition reads the object's own row. Each is read at the date of the 
 date of the row it leaves from (`TemporalFrame.midTables`), which is what a direct join did already. In a stack of sets
 the joins that only navigations read stand above the stack (`StackJoins`), each set giving the key it has for them, so a
 stack is read as any set is: they join for the query that navigates, and nowhere else. Sets that join one table by the
-same columns of it share the join, so an `OR` of the sets' keys becomes one equality. A join that a set's own columns or
+same columns of it, and go on from it in the same way, share the join, so an `OR` of the sets' keys becomes one equality.
+A join that may hold without its set's key asks for the set's number too (the review's two findings: without them an
+object got another set's people). A join that a set's own columns or
 filter read stays in the set. An object of a stack is known by one set's columns together, and sets over one table also
 by the set's number (`StackBuilder.keysBySet`): two of them may each have the table's row.
 
-**How it was compared.** 363 queries that no test asks, over 24 small models, on `main` (`a86bf8bc4c`), on this change
+**How it was compared.** 455 queries that no test asks, over 33 small models, on `main` (`a86bf8bc4c`), on this change
 and on legend-engine 4.145.0: chains of two to four joins, both ways, behind another navigation, back to the same table,
 through views, typed joins, an `Otherwise`, an `Inline`, included and extended sets, `~filter` and `~distinct` sets,
 unions (over two tables, over one, with keys of two columns), inheritances and dated tables, as a column, a count, a
@@ -39,11 +41,11 @@ filter, an `exists`, a sort, a group, a graph, and with a condition that reads t
 | | queries |
 |---|---|
 | refused on `main`, legend-engine's answer now | 88 |
-| wrong on `main`, legend-engine's answer now | 36 |
-| legend-engine's answer on both | 66 |
+| wrong on `main`, legend-engine's answer now | 39 |
+| legend-engine's answer on both | 103 |
 | refused on `main`, answered now, where legend-engine fails or is wrong | 78 |
-| wrong on `main`, right now, where legend-engine fails or is wrong | 29 |
-| the same answer on both, where legend-engine fails or is wrong | 46 |
+| wrong on `main`, right now, where legend-engine fails or is wrong | 33 |
+| the same answer on both, where legend-engine fails or is wrong | 94 |
 | refused on both | 18 |
 | legend-engine's number on `main`, not now | 2 |
 
@@ -58,8 +60,10 @@ other answer `main` had is lost.
 from 10 subselects to 4; `union::multipleChainedJoins` and `inheritance::relational::multiJoins` shrink too, and nothing
 grows. No row of the parity files moves.
 
-**Not here.** A list of plain values that joins gather (`tags: @Person_Tag | TAG.NAME`), in a union, still multiplies its
+**Not here.** Two ways a union still mixes its sets, on `main` too, both as legend-engine's columns do: sets that reach
+the people by one join and map `id` (the stack's keys follow legend-engine's there), and a last join that holds without
+the set's key. A list of plain values that joins gather (`tags: @Person_Tag | TAG.NAME`), in a union, still multiplies its
 set's rows: wrong on `main` today, and a cause of its own. A condition that reads the object two navigations down
 (`$x.division.people->filter(y|$y.age > $x.age)`) is refused, as on `main`.
 
-**Tests.** `JoinChainTest`, `DatedJoinChainTest` and `UnionOfChainedSetsTest`, on DuckDB, H2 and SQLite.
+**Tests.** `JoinChainTest`, `DatedJoinChainTest`, `UnionOfChainedSetsTest` and `UnionOfPartingSetsTest`, on DuckDB, H2 and SQLite.
