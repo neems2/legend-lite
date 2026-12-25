@@ -189,12 +189,13 @@ class ModelToModelGraphFetchTest {
         for (var asked : Map.of("$src.main.kin->map(p|$p.name)->joinStrings(',')", "String[1]",
                 "$src.main.kin->filter(p|$p.name != 'a').name->joinStrings(',')", "String[1]",
                 "$src.main.kin->map(p|$p.name)->max()", "String[0..1]",
-                "$src.parts->map(p|$p.name)->contains('a')", "Boolean[1]",
                 "$src.parts->filter(p|$p.name != 'a').name->first()", "String[0..1]").entrySet()) {
             org.junit.jupiter.api.Assertions.assertThrows(com.legend.error.NotImplementedException.class,
                     () -> v(asked.getValue(), asked.getKey()), asked.getKey());
         }
         assertEquals("[[{\"v\":2}], [{\"v\":1}], [{\"v\":0}]]", v("Integer[1]", "$src.main.kin->size()"));
+        assertEquals("[[{\"v\":true}], [{\"v\":false}], [{\"v\":false}]]",
+                v("Boolean[1]", "$src.parts->map(p|$p.name)->contains('a')"));
         assertEquals("[[{\"v\":\"k1\"}], [{\"v\":\"k3\"}], [{\"v\":null}]]", v("String[0..1]", "$src.parts->map(p|$p.name)->max()"));
     }
 

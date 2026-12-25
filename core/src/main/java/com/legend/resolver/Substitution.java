@@ -30,6 +30,7 @@ import com.legend.compiler.spec.typed.TypedProject;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedVariable;
+import com.legend.error.CatalogFeature;
 import com.legend.error.MappingResolutionException;
 import com.legend.error.NotImplementedException;
 import java.util.ArrayList;
@@ -1661,7 +1662,7 @@ final class Substitution {
                     return castLeafRead(target.row().castGate(), gpa.source(), gpa);
                 }
                 if (!SyntheticHeads.realHead(prop).equals(prop)) {
-                    throw new NotImplementedException(com.legend.error.CatalogFeature.M2M_NESTED_SET,
+                    throw new NotImplementedException(CatalogFeature.M2M_NESTED_SET,
                             "class-typed property '$" + target.userVar() + "." + SyntheticHeads.realHead(prop)
                                     + "' used as a whole value is graph output (Phase H4)");
                 }
@@ -2067,12 +2068,12 @@ final class Substitution {
                 }
                 if ((Pure.AT_COLLECTION_EXISTS.contains(c.callee().id()) || Pure.AT_COLLECTION_FOR_ALL.contains(
                         c.callee().id())) && !isMany(c.args().get(0)) && offAnObject(c.args().get(0))) {
-                    throw new NotImplementedException(com.legend.error.CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY,
+                    throw new NotImplementedException(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY,
                             "exists() or forAll() of one value of a JSON record's object is not supported yet");
                 }
                 if (Pure.AT_MATH_SUM.contains(c.callee().id()) && !isMany(c.args().get(0))
                         && ofAnObjectThatMayBeNone(c.args().get(0))) {
-                    throw new NotImplementedException(com.legend.error.CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY,
+                    throw new NotImplementedException(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY,
                             "the sum of a value of a JSON record's object that may not be there is not supported yet");
                 }
                 yield c.mapChildren(this::rewrite);
@@ -2109,7 +2110,7 @@ final class Substitution {
             case com.legend.compiler.spec.typed.TypedSlice d when listValue(d.source()) ->
                     d.mapChildren(this::rewrite);
             case TypedMap m when ofEachHeldObject(m) ->
-                    throw new NotImplementedException(com.legend.error.CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY,
+                    throw new NotImplementedException(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY,
                             "a value computed of each object of a list inside a JSON record is not supported yet");
             case TypedMap m when objectSpaceFanOut(m) ->
                     rewrite(appliedWhereItHoldsAValue(m, inlineParam(withAggReads(m.mapper().body().get(0)),

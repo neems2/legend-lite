@@ -321,12 +321,9 @@ public final class StoreResolver {
         return n;
     }
 
-    /** The query last written over the source of the Pure set its class is mapped by, not the program's own. */
-    private @com.legend.base.Nullable TypedSpec overASource;
-
+    /** {@code w}'s query, resolved as one written over the source of a Pure set and not the program's own. */
     private TypedSpec overASource(SourceQueries.Written w) {
-        overASource = w.query();
-        return resolveNode(w.query(), w.context());
+        return resolveNode(w.query(), w.context(), true);
     }
 
     /** POST-CONDITION (core/README rule 9) — {@link StoreEscapees}. */
@@ -423,13 +420,18 @@ public final class StoreResolver {
     /** A relation read twice under one mapping is resolved once: its two reads are one node still, which the lowering
      *  writes once ({@code lowering.SharedRelations}). */
     private TypedSpec resolveNode(TypedSpec n, Context context) {
+        return resolveNode(n, context, false);
+    }
+
+    /** {@code written}: {@code n} is a query written over the source of a Pure set, not the program's own. */
+    private TypedSpec resolveNode(TypedSpec n, Context context, boolean written) {
         if (!Type.isRelation(n.info().type())) {
-            return resolveAnew(n, context);
+            return resolveAnew(n, context, written);
         }
         Map<Context, TypedSpec> under = resolved.computeIfAbsent(n, k -> new HashMap<>());
         TypedSpec known = under.get(context);
         if (known == null) {
-            known = resolveAnew(n, context);
+            known = resolveAnew(n, context, written);
             under.put(context, known);
         }
         return known;
@@ -442,7 +444,7 @@ public final class StoreResolver {
      * dispatches by variant, INERT is the identity. Guard ORDER is now
      * structure: an arm's precedence is the space level it lives in.
      */
-    private TypedSpec resolveAnew(TypedSpec n, Context context) {
+    private TypedSpec resolveAnew(TypedSpec n, Context context, boolean written) {
         // ---- space-independent normalizations (fire in ANY space) ----
         // withFeatureFlags = IDENTITY (executionPlanFeature.pure:27);
         // evaluateAndDeactivate over a metamodel ROW is the row (a tree-as-
@@ -499,7 +501,7 @@ public final class StoreResolver {
         if (over != null && anchors.spaceOf(n) == Space.ANCHORED
                 && objectSpace(over instanceof TypedGraphFetch gf0 ? gf0.source() : over)) {
             SourceQueries.Written w = new SourceQueries(sources, assocMaterial, () -> freshVarCounter++, this::held,
-                    this::dispatch, RoutingContext.spineContext(n, context, this::fromContext)).of(n, n == overASource);
+                    this::dispatch, RoutingContext.spineContext(n, context, this::fromContext)).of(n, written);
             if (w != null) {
                 return overASource(w);
             }
@@ -507,7 +509,7 @@ public final class StoreResolver {
         if (anchors.spaceOf(n) == Space.OBJECT && !(n instanceof com.legend.compiler.spec.typed.TypedPackageableRef
                 || n instanceof com.legend.compiler.spec.typed.TypedNewInstance || n instanceof TypedMap)) {
             SourceQueries.Written w = new SourceQueries(sources, assocMaterial, () -> freshVarCounter++, this::held,
-                    this::dispatch, RoutingContext.spineContext(n, context, this::fromContext)).ofObjects(n, n == overASource);
+                    this::dispatch, RoutingContext.spineContext(n, context, this::fromContext)).ofObjects(n, written);
             if (w != null && w.query() != n) {
                 return overASource(w);
             }

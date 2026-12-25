@@ -1284,8 +1284,16 @@ public final class ClassSources {
     /** Whether {@code transform} sums values of its source that may be none: Pure's sum of none is 0, the
      *  database's is no value. */
     boolean sumsWhatMayBeNone(PureSet set, TypedSpec transform, StoreResolver.Context context) {
+        if (!sums(transform)) {
+            return false;   // where the set's source is read is asked only of a line that sums
+        }
         StoreResolver.Context in = contextOf(set, context);
         return sums(transform, set.srcVar(), in == null ? context : in);
+    }
+
+    private static boolean sums(TypedSpec transform) {
+        return transform instanceof TypedNativeCall c && com.legend.builtin.Pure.AT_MATH_SUM.contains(c.callee().id())
+                || transform.children().stream().anyMatch(ClassSources::sums);
     }
 
     private boolean sums(TypedSpec transform, String srcVar, StoreResolver.Context in) {
