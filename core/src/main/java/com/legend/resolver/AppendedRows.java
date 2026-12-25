@@ -23,18 +23,29 @@ import java.util.List;
 
 /**
  * A class's rows that are an append-only dataset's, read from a history target: every arrival of a row is kept there,
- * so two rows are told apart by the dataset's key and the batch each came in. A read that tells them apart is made
- * only where its key is known to: it has the batch and the rows carry it, or the mapping makes its rows one for each
- * value of columns of the key. Any other would take two arrivals for one row, and is refused by name.
+ * so two rows are told apart by the dataset's key and the batch each came in. What tells them apart (an object's
+ * identity, and a read that joins an object back to its own row) is answered only where its key is known to: it has the
+ * batch and the rows carry it, or the mapping makes its rows one for each value of columns of the key. Any other would
+ * take two arrivals for one object, and is refused by name, here alone.
  */
 final class AppendedRows {
 
     private AppendedRows() {
     }
 
-    /** Refuses a read that tells {@code cs}'s rows apart by the columns {@code key}, where a history target keeps them
-     *  and those columns are not known to: {@code key} is null or empty where the read found none. */
+    /** Refuses what tells {@code cs}'s rows apart by the columns {@code key}, where a history target keeps them and those
+     *  columns are not known to: {@code key} is null or empty where none were found. */
     static void toldApartBy(ClassSource cs, @com.legend.base.Nullable List<String> key, ModelContext ctx) {
+        RuntimeException unknown = unknown(cs, key, ctx);
+        if (unknown != null) {
+            throw unknown;
+        }
+    }
+
+    /** Why the columns {@code key} are not known to tell {@code cs}'s rows apart: the refusal {@link #toldApartBy} throws.
+     *  Null where they are, and of a class whose rows are not kept so. */
+    static @com.legend.base.Nullable RuntimeException unknown(ClassSource cs,
+            @com.legend.base.Nullable List<String> key, ModelContext ctx) {
         List<String> by = key == null ? List.of() : key;
         List<TypedTableReference> tables = new ArrayList<>();
         startingFrom(cs.pipeline(), tables);
@@ -46,19 +57,21 @@ final class AppendedRows {
             }
             String read = "the class " + cs.classFqn() + " is read through the mapping " + cs.mappingFqn() + " from the"
                     + " table " + table.table() + " of " + table.store() + ", an append-only dataset's, where every"
-                    + " arrival of a row is kept: a filter or a total over one of its properties that reads its own"
-                    + " values tells its rows apart, by the dataset's key and the batch a row came in";
+                    + " arrival of a row is kept. Its objects are told apart (by their identity, and by a filter or a"
+                    + " total over a property that reads the object's own values) by the dataset's key and the batch a"
+                    + " row came in";
             // a declared key would be the class's, with the batch, only where the mapping reads its rows as the table's
             if (ctx.findTableDefinition(table.store(), table.table()).orElseThrow().columns().stream()
                     .noneMatch(c -> c.primaryKey()) && carries(cs.rowType(), arrival)
                     && RelationalRootForm.namedByItsMapping(cs.classFqn(), cs.mappingFqn(), ctx).isEmpty()) {
-                throw new MappingResolutionException(read + ". The dataset declares no key: declare it (pk=[ ... ])",
+                return new MappingResolutionException(read + ". The dataset declares no key: declare it (pk=[ ... ])",
                         cs.classFqn());
             }
-            throw new NotImplementedException(LakehouseFeature.READS, read + ", which this mapping's rows are not known"
-                    + " to be told apart by (it names a key of its own, is a union of sets, has rows that are not the"
-                    + " table's own, or substitutes the table's store): not built for such a mapping yet");
+            return new NotImplementedException(LakehouseFeature.READS, read + ", which this mapping's rows are not known"
+                    + " to be told apart by (it names a key without the dataset's, is a union of sets, has rows that are"
+                    + " not the table's own, or substitutes the table's store): not built for such a mapping yet");
         }
+        return null;
     }
 
     /** What {@code cs}'s key binds the batch its rows came in as, where that is of its key: a history target keeps

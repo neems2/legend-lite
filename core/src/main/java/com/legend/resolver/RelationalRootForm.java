@@ -31,40 +31,39 @@ public final class RelationalRootForm {
     /** The primary key columns of {@code classFqn}'s rows, {@code source} its relation; none where neither declares one. */
     static List<String> primaryKeyColumns(@com.legend.base.Nullable String classFqn, TypedSpec source,
             @com.legend.base.Nullable String mappingFqn, ModelContext ctx) {
-        List<String> named = namedByItsMapping(classFqn, mappingFqn, ctx);
-        if (!named.isEmpty()) {
-            return named;
-        }
+        return keyOf(namedByItsMapping(classFqn, mappingFqn, ctx), source, ctx);
+    }
+
+    /** The key of the rows {@code source}: {@code named}, what their mapping names, else their main table's. An appended
+     *  table as a history target keeps it holds a key of the dataset's once for each batch that brought it, so there a
+     *  key that has the dataset's whole one tells the rows apart with the batch each came in, which it then has too,
+     *  where the rows carry it. */
+    static List<String> keyOf(List<String> named, TypedSpec source, ModelContext ctx) {
         TypedSpec cur = source;
         TypedTableReference tref = null;
         while (tref == null) {
             if (cur instanceof TypedTableReference tr) {
                 tref = tr;
             } else if (cur.children().isEmpty()) {
-                return List.of();
+                return named;
             } else {
                 cur = cur.children().get(0);
             }
         }
-        var td = ctx.findTableDefinition(tref.store(), tref.table())
-                .orElse(null);
-        if (td == null) {
-            return List.of();
-        }
-        List<String> out = new ArrayList<>();
-        for (var cd : td.columns()) {
-            if (cd.primaryKey()) {
-                out.add(cd.name());
-            }
-        }
-        // the batch a row came in is of the key of an appended table as a history target keeps it, and tells apart the
-        // rows that carry it: a set that leaves it out is told apart as it was
         String arrival = ctx.arrivalOfAppended(tref.store(), tref.table()).orElse(null);
-        var row = com.legend.compiler.element.type.Type.relationSchema(source.info().type());
-        if (arrival != null && tref.key().contains(arrival) && row != null && AppendedRows.carries(row, arrival)) {
-            out.add(arrival);
+        if (!named.isEmpty() && arrival == null) {
+            return named;
         }
-        return out;
+        List<String> declared = new ArrayList<>();
+        ctx.findTableDefinition(tref.store(), tref.table()).ifPresent(td -> td.columns().stream()
+                .filter(c -> c.primaryKey()).forEach(c -> declared.add(c.name())));
+        List<String> key = named.isEmpty() ? declared : new ArrayList<>(named);
+        var row = com.legend.compiler.element.type.Type.relationSchema(source.info().type());
+        if (arrival != null && tref.key().contains(arrival) && row != null && AppendedRows.carries(row, arrival)
+                && key.stream().map(RelationalRootForm::stripQ).toList().containsAll(declared)) {
+            key.add(arrival);
+        }
+        return key;
     }
 
     /** The columns {@code classFqn}'s mapping names as its key ({@code ~primaryKey}); none where it names none. */

@@ -3469,7 +3469,9 @@ final class GraphEmission {
         TypedSpec row = new TypedVariable(root.rowVar(),
                 new ExprType(rowType, com.legend.compiler.element.type.Multiplicity.Bounded.ONE));
         List<TypedFuncCol> key = new ArrayList<>();
-        for (String pk : RelationalRootForm.primaryKeyColumns(cs.classFqn(), root.source(), cs.mappingFqn(), mc)) {
+        List<String> pks = RelationalRootForm.primaryKeyColumns(cs.classFqn(), root.source(), cs.mappingFqn(), mc);
+        AppendedRows.toldApartBy(cs, pks, mc);
+        for (String pk : pks) {
             rowType.columns().stream()
                     .filter(c -> c.name().equals(pk) || RelationalRootForm.stripQ(c.name()).equals(pk))
                     .findFirst()

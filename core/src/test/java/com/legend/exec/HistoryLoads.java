@@ -543,6 +543,11 @@ abstract class HistoryLoads {
         assertEquals(List.of("id,q", "1,10", "1,10", "1,20", "1,20", "2,5"), p.query("|t::P.all()->project(~[id: x|$x.id,"
                 + " q: x|$x.items.qty])->sort([~id->ascending(), ~q->ascending()])", "t::OnKept"));
         assertEquals(List.of("value", "3"), p.query("|t::P.all()->count()", "t::OnKept"));
+
+        // a mapping that names the dataset's own key reads as one that names none
+        Project named = itemsOf(" pk=[ ID ]", "", PLAIN.replace("~mainTable", "~primaryKey ([t::Store] TN.ID) ~mainTable"));
+        assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), named.query(totals, "t::OnKept"));
+        assertEquals(List.of("e", "t::P:1:1", "t::P:1:2", "t::P:2:1"), named.query(IDENTITIES, "t::OnKept"));
     }
 
     /** Where the batch cannot be part of what tells a class's rows apart, the one read that tells them apart is
@@ -554,18 +559,18 @@ abstract class HistoryLoads {
             return;
         }
         Project noKey = itemsOf("", "", PLAIN);
-        String said = refused("no key", () -> noKey.query(TOTALS, "t::OnKept"));
-        assertTrue(said.contains("the class t::P is read through the mapping t::M from the table T of t::Store, an"
-                + " append-only dataset's, where every arrival of a row is kept") && said.contains("The dataset declares"
-                        + " no key: declare it (pk=[ ... ])"), said);
+        Project anotherKey = itemsOf(" pk=[ ID ]", "", PLAIN.replace("~mainTable", "~primaryKey ([t::Store] TN.NAME)"
+                + " ~mainTable"));
+        for (String asked : List.of(TOTALS, IDENTITIES)) {
+            String said = refused("no key", () -> noKey.query(asked, "t::OnKept"));
+            assertTrue(said.contains("the class t::P is read through the mapping t::M from the table T of t::Store, an"
+                    + " append-only dataset's, where every arrival of a row is kept") && said.contains("The dataset declares"
+                            + " no key: declare it (pk=[ ... ])"), said);
+            said = refused("a key without the dataset's", () -> anotherKey.query(asked, "t::OnKept"));
+            assertTrue(said.contains(UNKNOWN), said);
+        }
         assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), noKey.query(SUMS, "t::OnKept"));
-
-        Project ownKey = itemsOf(" pk=[ ID ]", "", PLAIN.replace("~mainTable", "~primaryKey ([t::Store] TN.ID) ~mainTable"));
-        said = refused("a key of the mapping's own", () -> ownKey.query(TOTALS, "t::OnKept"));
-        assertTrue(said.contains("which this mapping's rows are not known to be told apart by (it names a key of its own,"
-                + " is a union of sets, has rows that are not the table's own, or substitutes the table's store): not"
-                + " built for such a mapping yet"), said);
-        assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), ownKey.query(SUMS, "t::OnKept"));
+        assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), anotherKey.query(SUMS, "t::OnKept"));
     }
 
     /** An object of an append-only dataset says which arrival of its row it is: its identity is the dataset's key and
@@ -578,17 +583,14 @@ abstract class HistoryLoads {
             return;
         }
         Project p = itemsOf(" pk=[ ID ]", "", NAMED);
-        String identity = "->project(~[e: x|$x->meta::legend::lite::elementId()])->sort(~e->ascending())";
-        assertEquals(List.of("e", "t::P:1:1", "t::P:1:2", "t::P:2:1"), p.query("|t::P.all()" + identity, "t::OnKept"));
+        assertEquals(List.of("e", "t::P:1:1", "t::P:1:2", "t::P:2:1"), p.query(IDENTITIES, "t::OnKept"));
         assertEquals(List.of("n", "3"), p.query("|#Cypher{MATCH (p:P) RETURN count(DISTINCT p) AS n}#", "t::OnKept"));
         assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), p.query("|#Cypher{MATCH (p:P)-[:items]->(i:Item) WITH p,"
                 + " sum(i.qty) AS n RETURN p.id AS id, n}#->sort(~id->ascending())", "t::OnKept"));
 
         StringWriter fetched = new StringWriter();
-        answer(p, "|t::P.all()->graphFetch(#{t::P{id}}#)->serialize(#{t::P{id}}#,"
-                + " meta::pure::graphFetch::execution::alloyConfig(false, false, false, false, true))", "t::OnKept",
-                new Output.JsonRows(fetched));
-        String found = "|t::P.all()->filter(x|$x->meta::pure::functions::collection::objectReferenceIn(['%s']))" + identity;
+        answer(p, REFERENCES, "t::OnKept", new Output.JsonRows(fetched));
+        String found = IDENTITIES.replace(".all()", ".all()" + FOUND);
         Set<String> named = new HashSet<>();
         var references = java.util.regex.Pattern.compile("\"objectReference\"\\s*:\\s*\"([^\"]+)\"").matcher(
                 fetched.toString());
@@ -639,6 +641,14 @@ abstract class HistoryLoads {
     static final String TOTALS = "|t::P.all()->project(~[id: x|$x.id, n: x|$x.items->filter(i|$i.qty > $x.id).qty"
             + "->sum()])";
     static final String SUMS = "|t::P.all()->project(~[id: x|$x.id, n: x|$x.items.qty->sum()])->sort(~id->ascending())";
+    static final String IDENTITIES = "|t::P.all()->project(~[e: x|$x->meta::legend::lite::elementId()])->sort(~e->ascending())";
+    static final String REFERENCES = "|t::P.all()->graphFetch(#{t::P{id}}#)->serialize(#{t::P{id}}#,"
+            + " meta::pure::graphFetch::execution::alloyConfig(false, false, false, false, true))";
+    static final String FOUND = "->filter(x|$x->meta::pure::functions::collection::objectReferenceIn(['%s']))";
+    /** What a read that tells a class's rows apart is refused with, where its mapping's key is not known to. */
+    static final String UNKNOWN = "which this mapping's rows are not known to be told apart by (it names a key without the"
+            + " dataset's, is a union of sets, has rows that are not the table's own, or substitutes the table's store): not"
+            + " built for such a mapping yet";
     static final String PLAIN = "t::P: Relational { ~mainTable [t::Store] TN id: TN.ID, items: [t::Store] @Items }";
     static final String NAMED = PLAIN.replace("id: TN.ID,", "id: TN.ID, name: TN.NAME,");
 

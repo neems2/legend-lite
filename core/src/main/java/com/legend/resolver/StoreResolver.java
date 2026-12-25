@@ -1428,6 +1428,8 @@ public final class StoreResolver {
         }
         String classFqn = ct.fqn();
         ClassSource cs = sources.get(dispatch(context, classFqn), classFqn, context);
+        AppendedRows.toldApartBy(cs, RelationalRootForm.primaryKeyColumns(classFqn, cs.pipeline(), cs.mappingFqn(), ctx),
+                ctx);
         String arrival = AppendedRows.arrivalBinding(cs, ctx);
         List<String> keys = cs.bindings().keySet().stream()
                 .filter(com.legend.model.ClassMapping::isPrimaryKeyBinding).filter(k -> !k.equals(arrival)).toList();
@@ -3751,6 +3753,11 @@ public final class StoreResolver {
                                       Context context) {
         assocs = context.isNone() ? assocs
                 : CastNav.withWholeSourceCasts(sources, cs, assocs);
+        List<String> key = RelationalRootForm.primaryKeyColumns(cs.classFqn(), m.pipeline(), cs.mappingFqn(), ctx);
+        RuntimeException unknown = AppendedRows.unknown(cs, key, ctx);
+        if (unknown != null && userLambda.anyNode(ObjectReferenceArms::findsByReference)) {
+            throw unknown;
+        }
         return new Substitution(new Substitution.Target(
                 new Substitution.RowScope(userLambda.parameters().get(0),
                         freshRowVar, cs.classFqn(), cs.mappingFqn(),
@@ -3761,9 +3768,7 @@ public final class StoreResolver {
                                 cs.classFqn()), cs.castGate()),
                 new Substitution.Registries(assocs, assocEnds, existsSubs,
                         aggReads, inQueryReads, callees.isNotEmpty(), callees.equalities(),
-                        RelationalRootForm.primaryKeyColumns(cs.classFqn(),
-                                m.pipeline(), cs.mappingFqn(), ctx),
-                        callees.in(), callees.bool("and"), callees.bool("or"),
+                        key, callees.in(), callees.bool("and"), callees.bool("or"),
                         callees.fail(), ctx::isSubtype),
                 new Substitution.TemporalView(temporal.root().legacyDates(),
                         temporal.headTemporalDates(), temporal.root(),

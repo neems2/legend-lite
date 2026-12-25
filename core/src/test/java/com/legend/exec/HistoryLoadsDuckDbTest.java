@@ -121,33 +121,28 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
         for (String key : List.of(" pk=[ ID ]", "")) {
             Project distinct = itemsOf(key, "", PLAIN.replace("~mainTable", "~distinct ~mainTable"));
             assertEquals(List.of("id,n", "1,30", "2,5"), distinct.query(ordered, "t::OnKept"), "a distinct" + key);
-            Project own = itemsOf(key, "", PLAIN.replace("~mainTable", "~primaryKey ([t::Store] TN.ID) ~mainTable"));
-            assertTrue(refused("a key of the mapping's own" + key, () -> own.query(TOTALS, "t::OnKept")).contains(
-                    "not built for such a mapping yet"));
             // rows distinct in more than the key: two of one key where they differ in the rest
             Project wider = itemsOf(key, "", NAMED.replace("~mainTable", "~distinct ~mainTable"));
-            assertTrue(refused("a distinct of more than the key" + key, () -> wider.query(TOTALS, "t::OnKept")).contains(
-                    "not built for such a mapping yet"));
+            refusedToTellApart("a distinct of more than the key" + key, wider);
             assertEquals(List.of("id,n", "1,30", "2,5"), wider.query(SUMS, "t::OnKept"));
             Project inner = itemsOf(key, "Filter Some(IX.QTY > 0)", PLAIN.replace("~mainTable",
                     "~filter [t::Store] (INNER) @Items | [t::Store] Some ~mainTable"));
-            assertTrue(refused("an inner join's filter" + key, () -> inner.query(TOTALS, "t::OnKept")).contains(
-                    "not built for such a mapping yet"));
+            refusedToTellApart("an inner join's filter" + key, inner);
             assertEquals(List.of("id,n", "1,30", "1,30", "1,30", "1,30", "2,5"), inner.query(SUMS, "t::OnKept"));
             Project union = itemsOf(key, "Filter Low(TN.ID < 2) Filter High(TN.ID >= 2)", """
                     *t::P: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
                       t::P[a]: Relational { ~filter [t::Store] Low ~mainTable [t::Store] TN id: TN.ID, items: [t::Store] @Items }
                       t::P[b]: Relational { ~filter [t::Store] High ~mainTable [t::Store] TN id: TN.ID, items: [t::Store] @Items }
                     """);
-            assertTrue(refused("a union" + key, () -> union.query(TOTALS, "t::OnKept")).contains(
-                    "not built for such a mapping yet"));
+            refusedToTellApart("a union" + key, union);
             assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), union.query(SUMS, "t::OnKept"));
         }
+        // the key a mapping names is the dataset's only where the dataset declares one
+        refusedToTellApart("a key the dataset does not declare", itemsOf("", "", PLAIN.replace("~mainTable",
+                "~primaryKey ([t::Store] TN.ID) ~mainTable")));
         String grouped = PLAIN.replace("~mainTable", "~groupBy([t::Store] TN.ID) ~mainTable");
         assertEquals(List.of("id,n", "1,30", "2,5"), itemsOf("", "", grouped).query(ordered, "t::OnKept"));
-        Project keyed = itemsOf(" pk=[ ID ]", "", grouped);
-        assertTrue(refused("a grouping that leaves the key's column out of its rows", () -> keyed.query(TOTALS, "t::OnKept"))
-                .contains("not built for such a mapping yet"));
+        refusedToTellApart("a grouping that leaves the key's column out of its rows", itemsOf(" pk=[ ID ]", "", grouped));
         assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), itemsOf(" pk=[ ID ]", "", PLAIN).query(ordered, "t::OnOther"),
                 "through a store substituted for one it includes");
         Project keyless = itemsOf("", "", PLAIN);
@@ -181,5 +176,17 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
         said = refused("a name its reader gives", this::aColumnNamedAsAReaderNamesAnother);
         assertTrue(said.contains("the file 'renamed.parquet' has no column n_1 that holds a whole number, which the model"
                 + " declares"), said);
+    }
+
+    /** {@code p}'s class is refused, in one wording, each read that tells its rows apart: a total that reads its parent,
+     *  an object's identity, the reference a graph fetch gives it, and what a reference finds. */
+    private static void refusedToTellApart(String what, Project p) {
+        String set = com.legend.model.SetId.defaultFor("t::P");
+        String reference = com.legend.model.AsorRef.ref("t::M", set, set, "t::Kept", "{\"pk$_0\":1}");
+        for (String asked : List.of(TOTALS, IDENTITIES, REFERENCES, SUMS.replace(".all()", ".all()" + FOUND.replace("%s",
+                reference)))) {
+            String said = refused(what + ": " + asked, () -> p.query(asked, "t::OnKept"));
+            assertTrue(said.contains(UNKNOWN), what + ": " + said);
+        }
     }
 }

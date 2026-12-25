@@ -26,6 +26,12 @@ final class ObjectReferenceArms {
     private ObjectReferenceArms() {
     }
 
+    /** Whether {@code n} finds objects by their references: {@code objectReferenceIn}. */
+    static boolean findsByReference(TypedSpec n) {
+        return n instanceof TypedNativeCall c && com.legend.builtin.NativeFn.ObjectReference.of(c.callee().id())
+                .orElse(null) == com.legend.builtin.NativeFn.ObjectReference.OBJECT_REFERENCE_IN;
+    }
+
     /** References computed AT RUNTIME (a column of an earlier result's
      * rows, a take() over it): the engine decodes them into pk values
      * and tests membership (processObjectReferenceInOperation's temp

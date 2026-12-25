@@ -1134,7 +1134,7 @@ public final class ClassSources {
         // column (a class with neither has no identity, which elementId refuses by name)
         List<String> identity = binding.primaryKeyColumns().isEmpty()
                 ? RelationalRootForm.primaryKeyColumns(classFqn, pipeline, mappingFqn, ctx)
-                : binding.primaryKeyColumns();
+                : RelationalRootForm.keyOf(binding.primaryKeyColumns(), pipeline, ctx);
         pseudoBindings(bindings, rowType, mapper.parameters().get(0), identity);
 
         ForeignKeyIdentity.register(bindings, ctor, mapper.parameters().get(0),
