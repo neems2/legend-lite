@@ -11784,7 +11784,7 @@ Service stress::NJ_Values_Deep_Tds
                            ExternalFormat
                            #{
                               contentType: 'application/json';
-                              data: '[{"id":1,"leaf":"Cy"},{"id":1,"leaf":"Di"},{"id":1,"leaf":null},{"id":1,"leaf":"Ed"},{"id":2,"leaf":null},{"id":3,"leaf":null},{"id":4,"leaf":"Flo"},{"id":5,"leaf":null},{"id":6,"leaf":null},{"id":7,"leaf":"Jo"},{"id":7,"leaf":"Jo"},{"id":8,"leaf":"Kay"},{"id":8,"leaf":"Kay"}]';
+                              data: '[{"id":1,"leaf":"Cy"},{"id":1,"leaf":"Di"},{"id":1,"leaf":"Ed"},{"id":2,"leaf":null},{"id":3,"leaf":null},{"id":4,"leaf":"Flo"},{"id":5,"leaf":null},{"id":6,"leaf":null},{"id":7,"leaf":"Jo"},{"id":7,"leaf":"Jo"},{"id":8,"leaf":"Kay"},{"id":8,"leaf":"Kay"}]';
                            }#;
                      }#
                ]
@@ -11931,7 +11931,7 @@ Service stress::NJ_Values_Deep_Totals
                            ExternalFormat
                            #{
                               contentType: 'application/json';
-                              data: '[{"leaf":null,"n":5},{"leaf":"Jo","n":2},{"leaf":"Kay","n":2},{"leaf":"Cy","n":1},{"leaf":"Di","n":1},{"leaf":"Ed","n":1},{"leaf":"Flo","n":1}]';
+                              data: '[{"leaf":null,"n":4},{"leaf":"Jo","n":2},{"leaf":"Kay","n":2},{"leaf":"Cy","n":1},{"leaf":"Di","n":1},{"leaf":"Ed","n":1},{"leaf":"Flo","n":1}]';
                            }#;
                      }#
                ]
@@ -12139,7 +12139,7 @@ Service stress::NJ_Values_Joined_Tds
                            ExternalFormat
                            #{
                               contentType: 'application/json';
-                              data: '[{"id":1,"leaf":"F,G,H"},{"id":2,"leaf":null},{"id":3,"leaf":"H"},{"id":4,"leaf":"F"},{"id":5,"leaf":null},{"id":6,"leaf":null},{"id":7,"leaf":"F"},{"id":7,"leaf":"F"},{"id":8,"leaf":"P,P"}]';
+                              data: '[{"id":1,"leaf":"F,G,H"},{"id":2,"leaf":""},{"id":3,"leaf":"H"},{"id":4,"leaf":"F"},{"id":5,"leaf":""},{"id":6,"leaf":""},{"id":7,"leaf":"F"},{"id":7,"leaf":"F"},{"id":8,"leaf":"P,P"}]';
                            }#;
                      }#
                ]
@@ -12237,7 +12237,7 @@ Service stress::NJ_Values_Joined_Cut
                            ExternalFormat
                            #{
                               contentType: 'application/json';
-                              data: '[{"id":8,"leaf":"P,P"},{"id":7,"leaf":"F"},{"id":7,"leaf":"F"},{"id":6,"leaf":null}]';
+                              data: '[{"id":8,"leaf":"P,P"},{"id":7,"leaf":"F"},{"id":7,"leaf":"F"},{"id":6,"leaf":""}]';
                            }#;
                      }#
                ]
@@ -12286,7 +12286,7 @@ Service stress::NJ_Values_Joined_Totals
                            ExternalFormat
                            #{
                               contentType: 'application/json';
-                              data: '[{"leaf":"F","n":3},{"leaf":null,"n":3},{"leaf":"F,G,H","n":1},{"leaf":"H","n":1},{"leaf":"P,P","n":1}]';
+                              data: '[{"leaf":"","n":3},{"leaf":"F","n":3},{"leaf":"F,G,H","n":1},{"leaf":"H","n":1},{"leaf":"P,P","n":1}]';
                            }#;
                      }#
                ]

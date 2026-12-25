@@ -84,9 +84,6 @@ final class M2mRouteGuards {
                 if (key != null && !seen.add(key)) {
                     again.add(key);
                 }
-                if (key != null && pb.explode()) {
-                    again.add("*" + key);   // SPIKE: an exploded line
-                }
             }
         }
         return again;

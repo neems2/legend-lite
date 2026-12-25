@@ -61,9 +61,7 @@ public final class CollectionRelations {
         });
         Type elem = (Type.requireRelationSchema(cr.info().type()))
                 .columns().get(0).type();
-        boolean listed = value.type() instanceof com.legend.sql.TypeFact.Typed held
-                && held.type() instanceof com.legend.sql.SqlType.Array;
-        SqlExpr list = elem instanceof Type.ClassType && !listed
+        SqlExpr list = elem instanceof Type.ClassType
                 ? SqlExpr.Call.of(SqlFn.VARIANT_ELEMENTS, value)
                 : value;
         // A VARIANT ELEMENT column keeps JSON elements; the list may
@@ -72,11 +70,6 @@ public final class CollectionRelations {
                 && com.legend.compiler.element.type.PlatformTypes.isVariant(vc)
                 && !(elem instanceof Type.ClassType)) {
             list = SqlExpr.Call.of(SqlFn.VARIANT_ELEMENTS, value);
-        }
-        if (cr.place() != null) {
-            List<OutputCol> outs = lo.outputsOf(cr.info());
-            return SqlSelect.starOf(new SqlSource.ListElements(list, lo.nextAlias(),
-                    Fold.named(outs, cr.column()), Fold.named(outs, cr.place())));
         }
         return SqlSelect.starOf(new SqlSource.Subselect(
                 rows(list, cr.column(),

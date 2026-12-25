@@ -72,13 +72,6 @@ final class CheckedEnvelope {
 
     static SqlExpr wrap(TypedSerializeGraph g, SqlExpr obj,
             Function<TypedFuncCol, SqlExpr> render, List<SqlExpr.CheckedDefects.Hoist> hoists) {
-        return wrap(g, obj, render, hoists, null);
-    }
-
-    /** {@code source}: the checked object's source, null where it has none. */
-    static SqlExpr wrap(TypedSerializeGraph g, SqlExpr obj,
-            Function<TypedFuncCol, SqlExpr> render, List<SqlExpr.CheckedDefects.Hoist> hoists,
-            @com.legend.base.Nullable SqlExpr source) {
         List<SqlExpr> cases = new ArrayList<>();
         for (var cc : java.util.Objects.requireNonNull(
                 g.checkedConstraints(), "wrap() requires checked constraints")) {
@@ -121,13 +114,9 @@ final class CheckedEnvelope {
         SqlExpr defects = SqlExpr.Call.of(SqlFn.TO_VARIANT,
                 hoists.isEmpty() ? own : new SqlExpr.CheckedDefects(own, hoists.stream()
                         .sorted(java.util.Comparator.comparing(h -> String.join("\0", h.path()))).toList()));
-        return source == null ? new SqlExpr.JsonObject(List.of(
+        return new SqlExpr.JsonObject(List.of(
                 new SqlExpr.StringLit("defects"), defects,
-                new SqlExpr.StringLit("value"), obj))
-                : new SqlExpr.JsonObject(List.of(
-                        new SqlExpr.StringLit("defects"), defects,
-                        new SqlExpr.StringLit("source"), source,
-                        new SqlExpr.StringLit("value"), obj));
+                new SqlExpr.StringLit("value"), obj));
     }
 
     /** One engine-shaped defect object with the given message term. */

@@ -904,13 +904,11 @@ public final class ServiceTestRunner implements AutoCloseable {
     }
 
     /** The document {@code given} is, for the class {@code runtime}'s JSON connection reads: the one connection of the
-     *  model store the runtime has beside its chain, which reads none, since an id does not tell which of several it
-     *  is. */
+     *  model store the runtime has, since an id does not tell which of several it is. */
     private JsonModelConnection document(Protocol.PServiceTestSuite.PSuiteConnData given,
             Map<String, List<String>> connections, RuntimeDefinition runtime) {
         List<JsonModelConnection> bound = ctx.jsonConnections(runtime.qualifiedName());
-        if (bound.size() != 1
-                || modelConnections(connections) != 1 + ctx.modelChains(runtime.qualifiedName()).size()) {
+        if (bound.size() != 1 || modelConnections(connections) != 1) {
             throw new Refused("the suite's document is for a runtime of one JSON connection and no other of the model"
                     + " store, which " + runtime.qualifiedName() + " is not");
         }

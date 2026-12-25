@@ -1856,12 +1856,7 @@ public final class Lowerer {
                     Fold.leafResultType(leaf)), this::nextAlias));
         }
         List<SqlExpr.CheckedDefects.Hoist> hoists = new ArrayList<>();
-        SqlExpr source = null;
         for (var child : g.nested()) {
-            if (TypedSerializeGraph.SOURCE.equals(child.property())) {
-                source = sourceOf(fr, child.node());
-                continue;
-            }
             if (child.defectsOnly()) {
                 enclosing.push(own);
                 try {
@@ -1889,7 +1884,6 @@ public final class Lowerer {
                 enclosing.pop();
             }
         }
-        kv = oneList(kv, g.nested());
         // includeType: (typeKey, concrete-type) leads each object
         List<SqlExpr> baseKv = kv;
         if (g.typeKeyName() != null && g.classFqn() != null && !g.bareValue()) {
@@ -1947,7 +1941,7 @@ public final class Lowerer {
         // CHECKED envelope: {defects: [...], value: obj} — extracted rule
         if (g.checkedConstraints() != null) {
             obj = CheckedEnvelope.wrap(g, obj,
-                    cc -> envelopeScalar(cc, fr[0], "checked constraint"), hoists, source);
+                    cc -> envelopeScalar(cc, fr[0], "checked constraint"), hoists);
         }
         if (g.objectRefPrefix() != null) {   // ASOR {objectReference, value}
             String connection = objectReferenceConnection == null ? null : objectReferenceConnection.get();
@@ -2039,22 +2033,6 @@ public final class Lowerer {
     /** An inline child, ARRAY-wrapped when the property is to-many
      * (engine: "authors":[{...}] — the embedded instance rides in a
      * one-element JSON array). */
-    /** The source of a checked object, over the same row: a checked object of its own, its defects its own and not
-     *  its owner's, with its own source inside; or the record it was read from, as it is. */
-    private SqlExpr sourceOf(SqlSelect[] fr, TypedSerializeGraph g) {
-        List<SqlExpr.CheckedDefects.Hoist> own = new ArrayList<>();
-        SqlExpr inner = null;
-        for (var child : g.nested()) {
-            if (TypedSerializeGraph.SOURCE.equals(child.property())
-                    || TypedSerializeGraph.RECORD.equals(child.property())) {
-                inner = sourceOf(fr, child.node());
-            }
-        }
-        SqlExpr obj = inlineChildObject(fr, g, own, List.of());
-        return g.checkedConstraints() == null ? obj : CheckedEnvelope.wrap(g, obj,
-                cc -> envelopeScalar(cc, fr[0], "checked constraint"), own, inner);
-    }
-
     /** A CHECKED child inside this embedded object hoists under {@code prefix}. */
     private SqlExpr inlineWrapped(SqlSelect[] fr, TypedSerializeGraph g,
             List<SqlExpr.CheckedDefects.Hoist> hoists, List<String> prefix) {
@@ -2084,10 +2062,6 @@ public final class Lowerer {
             }
         }
         for (var child : g.nested()) {
-            if (TypedSerializeGraph.SOURCE.equals(child.property())
-                    || TypedSerializeGraph.RECORD.equals(child.property())) {
-                continue;   // beside the value, not in it
-            }
             kv.add(new SqlExpr.StringLit(child.property()));
             if (child.node().inlineChild()) {
                 List<String> path = new ArrayList<>(prefix);
@@ -2103,41 +2077,7 @@ public final class Lowerer {
                 }
             }
         }
-        return new SqlExpr.JsonObject(oneList(kv, g.nested()));
-    }
-
-    /** {@code kv} with the values of several {@code children} under one key put together as one list. */
-    private static List<SqlExpr> oneList(List<SqlExpr> kv, List<TypedSerializeGraph.Child> children) {
-        Map<String, List<TypedSerializeGraph.Child>> by = new LinkedHashMap<>();
-        children.stream().filter(c -> !c.defectsOnly()).forEach(c -> by.computeIfAbsent(c.property(),
-                k -> new ArrayList<>()).add(c));
-        if (by.values().stream().allMatch(c -> c.size() == 1)) {
-            return kv;
-        }
-        List<SqlExpr> out = new ArrayList<>();
-        Map<String, Integer> at = new LinkedHashMap<>();
-        Map<String, Integer> seen = new LinkedHashMap<>();
-        for (int i = 0; i < kv.size(); i += 2) {
-            String key = ((SqlExpr.StringLit) kv.get(i)).value();
-            List<TypedSerializeGraph.Child> parts = by.getOrDefault(key, List.of());
-            if (parts.size() < 2) {
-                out.add(kv.get(i));
-                out.add(kv.get(i + 1));
-                continue;
-            }
-            boolean list = parts.get(seen.merge(key, 1, Integer::sum) - 1).node().arrayWrap();
-            SqlExpr part = list ? SqlExpr.Call.of(SqlFn.VARIANT_ELEMENTS, kv.get(i + 1))
-                    : new SqlExpr.CompactList(new SqlExpr.ArrayLit(List.of(kv.get(i + 1))));
-            Integer had = at.putIfAbsent(key, out.size() + 1);
-            if (had == null) {
-                out.add(kv.get(i));
-                out.add(part);
-            } else {
-                out.set(had, SqlExpr.Call.of(SqlFn.LIST_CONCAT, out.get(had), part));
-            }
-        }
-        at.values().forEach(i -> out.set(i, SqlExpr.Call.of(SqlFn.TO_VARIANT, out.get(i))));
-        return out;
+        return new SqlExpr.JsonObject(kv);
     }
 
     /** aggregate: whole-relation reduction — aggregates only, no GROUP BY clause. */
