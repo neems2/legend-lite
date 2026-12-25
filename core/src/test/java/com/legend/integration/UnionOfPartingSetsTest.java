@@ -28,6 +28,8 @@ class UnionOfPartingSetsTest {
             Class m::Person { name: String[1]; }
             Class m::Stand { name: String[1]; people: m::Person[*]; work: m::Worker[*]; }
             Class m::Worker { name: String[1]; }
+            Class m::Branch { id: Integer[1]; name: String[1]; units: m::Unit[*]; }
+            Class m::Unit { id: Integer[1]; }
             Class m::Place { }
             Class m::Seat extends m::Place { label: String[1]; staff: m::Staff[*]; }
             Class m::Yard extends m::Place { label: String[1]; }
@@ -49,6 +51,7 @@ class UnionOfPartingSetsTest {
                 Join LooseOffice(DEPT.UNIT = OFFICE.ID or DEPT.HQ = 1)
                 Join StaffIn(STAFF.DEPT = DEPT.ID)
                 Join TempIn(TEMP.DEPT = DEPT.ID)
+                Join RunBy(DEPT.HQ = SHOP.ID)
                 Join LooseStaff(STAFF.ID = OFFICE.ID or STAFF.DEPT = 11)
                 Join NoStaff(STAFF.DEPT = OFFICE.ID)
             )
@@ -82,6 +85,12 @@ class UnionOfPartingSetsTest {
                     ~mainTable [m::DB] SHOP name: [m::DB] SHOP.NAME, people[pz]: [m::DB] @OfShop > [m::DB] @TempIn,
                     work[w2]: [m::DB] @OfShop > [m::DB] @StaffIn
                 }
+                *m::Branch: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(bo, bs) }
+                m::Branch[bo]: Relational
+                { ~mainTable [m::DB] OFFICE id: [m::DB] OFFICE.ID, name: [m::DB] OFFICE.NAME, units: [m::DB] @OfOffice }
+                m::Branch[bs]: Relational
+                { ~mainTable [m::DB] SHOP id: [m::DB] SHOP.ID, name: [m::DB] SHOP.NAME, units: [m::DB] @RunBy }
+                *m::Unit: Relational { ~mainTable [m::DB] DEPT id: [m::DB] DEPT.ID }
                 *m::Place: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
                 m::Seat: Relational { ~mainTable [m::DB] OFFICE label: [m::DB] OFFICE.NAME, staff: [m::DB] @LooseStaff }
                 m::Yard: Relational { ~mainTable [m::DB] OFFICE label: [m::DB] OFFICE.NAME }
@@ -156,6 +165,25 @@ class UnionOfPartingSetsTest {
         assertEquals("[{\"name\":\"o1\",\"people\":[{\"name\":\"Ann\"},{\"name\":\"Hal\"}]},"
                 + "{\"name\":\"o2\",\"people\":[{\"name\":\"Hal\"}]},{\"name\":\"s1\",\"people\":[{\"name\":\"Ann\"}]}]",
                 fetched("m::Loose"));
+    }
+
+    /** Office 1 and shop 1 have one id, which each set's own join compares. */
+    @ParameterizedTest
+    @CsvSource(delimiterString = " => ", value = {
+            "->project(~[n: x|$x.name, p: x|$x.units->size()]) => [[o1, 1], [o2, 0], [s1, 2]]",
+            "->project(~[n: x|$x.name, p: x|$x.units.id->max()]) => [[o1, 10], [o2, null], [s1, 12]]",
+            "->filter(x|$x.units->exists(u|$u.id == 10))->project(~[n: x|$x.name]) => [[o1]]",
+            "->filter(x|$x.units->exists(u|$u.id == 11))->project(~[n: x|$x.name, p: x|$x.id]) => [[s1, 1]]"})
+    void anIdBothSetsMapDoesNotMixThem(String query, String rows) {
+        assertEquals(rows, rows("m::Branch", query));
+    }
+
+    @Test
+    void norDoesItInAFetch() {
+        String tree = "(#{m::Branch{name, units{id}}}#)";
+        assertEquals("[{\"name\":\"o1\",\"units\":[{\"id\":10}]},{\"name\":\"o2\",\"units\":[]},"
+                + "{\"name\":\"s1\",\"units\":[{\"id\":11},{\"id\":12}]}]", Lean.run(MODEL, "m::Branch.all()->graphFetch" + tree
+                + "->serialize" + tree, "m::R", session).jsonInAnyOrder());
     }
 
     /** The second set's people are of a set that the class's root leaves out: a navigation finds nobody there, and never
