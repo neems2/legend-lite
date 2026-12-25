@@ -1,0 +1,5 @@
+# count-of-several-lines-in-a-derived-property
+
+| id | kind | legend-pure / legend-engine | lite | why, decided by | evidence | owner |
+|---|---|---|---|---|---|---|
+| count-of-several-lines-in-a-derived-property | outcome (for the owner's ruling) | A property a Pure set writes several lines for holds the objects of all of them. legend-engine 4.145.0 counts none of them in a derived property of the class (`n() { $this.kids->size() }` answers 0) and finds none there in a filter (`$this.kids->filter(k\|$k.age > 30)` answers `[]`); in the query's own filter it counts all three (`$r.kids->size() == 1` keeps the object with one). legend-pure runs no mapping | All of them in both: 3. A derived property that filters them answers those it keeps | A derived property's body means what the same expression means in a query; legend-engine's two answers to one count differ; for the owner's ruling | `ModelToModelSeveralLinesTest.aDerivedPropertyCountsEveryLine`; `docs/records/parity-program-2026-12-23/climb/pure-extras-probes/legend-engine.txt` (L/derived, L/derived_n, L/filter_size) | the user |

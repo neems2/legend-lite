@@ -1,0 +1,873 @@
+# query | main a56b61011c | #604 at 9de220843c | legend-engine 4.145.0 (its Relation project over a chain is refused for every query)
+N1/q01
+  main   !! NotImplementedException: property 'code' of 'raw::City' is not supported: a model-to-model transform reads it through a navigation, inside an expression (H5b)
+  604    [[pt1, ct3], [pt2, ct1], [pt3, ct2], [pt4, ct4], [pt5, null], [pt6, ct1]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q01_classic
+  main   !! NotImplementedException: property 'code' of 'raw::City' is not supported: a model-to-model transform reads it through a navigation, inside an expression (H5b)
+  604    [[pt1, ct3], [pt2, ct1], [pt3, ct2], [pt4, ct4], [pt5, null], [pt6, ct1]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q02
+  main   !! NotImplementedException: property 'code' of 'raw::City' is not supported: a model-to-model transform reads it through a navigation, inside an expression (H5b)
+  604    [[pt1, ct3, ct3], [pt2, ct1, ct1], [pt3, ct2, ct2], [pt4, ct4, ct4], [pt5, null, null], [pt6, ct1, ct1]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q02_classic
+  main   !! NotImplementedException: property 'code' of 'raw::City' is not supported: a model-to-model transform reads it through a navigation, inside an expression (H5b)
+  604    [[pt1, ct3, ct3], [pt2, ct1, ct1], [pt3, ct2, ct2], [pt4, ct4, ct4], [pt5, null, null], [pt6, ct1, ct1]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q03
+  main   !! NotImplementedException: property 'code' of 'raw::City' is not supported: a model-to-model transform reads it through a navigation, inside an expression (H5b)
+  604    [[pt2], [pt6]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q03_classic
+  main   !! NotImplementedException: property 'code' of 'raw::City' is not supported: a model-to-model transform reads it through a navigation, inside an expression (H5b)
+  604    [[pt2], [pt6]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q04
+  main   !! NotImplementedException: property 'code' of 'raw::City' is not supported: a model-to-model transform reads it through a navigation, inside an expression (H5b)
+  604    [[ct1, ct1], [ct2, ct2], [ct3, ct3], [ct4, ct4], [ct1, ct1], [ct5, null]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q04_classic
+  main   !! NotImplementedException: property 'code' of 'raw::City' is not supported: a model-to-model transform reads it through a navigation, inside an expression (H5b)
+  604    [[ct1, ct1], [ct2, ct2], [ct3, ct3], [ct4, ct4], [ct1, ct1], [ct5, null]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q05
+  main   !! NotImplementedException: property 'code' of 'raw::City' is not supported: a model-to-model transform reads it through a navigation, inside an expression (H5b)
+  604    [[{"name":"pt2","homeName":"ct1"}], [{"name":"pt6","homeName":"ct1"}]]
+  engine !! Assert failure at (resource:/core/pure/mapping/modelToModel.pure line:299 column:4), "No connection available for source class - Person"
+N1/q06
+  main   !! NotImplementedException: navigation '$x.club.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[pt1, ct3], [pt2, ct1], [pt3, ct2], [pt4, ct4], [pt5, null], [pt6, ct1]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q06_classic
+  main   !! NotImplementedException: navigation '$x.club.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[pt1, ct3], [pt2, ct1], [pt3, ct2], [pt4, ct4], [pt5, null], [pt6, ct1]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q07
+  main   !! NotImplementedException: navigation '$x.club.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[pt2], [pt6]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q07_classic
+  main   !! NotImplementedException: navigation '$x.club.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[pt2], [pt6]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q08
+  main   !! NotImplementedException: navigation '$x.members.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[ct3, pt1], [ct1, pt2], [ct2, pt3], [ct4, pt4], [ct1, pt6], [ct5, null]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q08_classic
+  main   !! NotImplementedException: navigation '$x.members.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[ct3, pt1], [ct1, pt2], [ct2, pt3], [ct4, pt4], [ct1, pt6], [ct5, null]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q09
+  main   !! NotImplementedException: navigation '$x.homeland.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[pt1, lt3], [pt2, null], [pt3, lt1], [pt4, lt2], [pt5, null], [pt6, null]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q09_classic
+  main   !! NotImplementedException: navigation '$x.homeland.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[pt1, lt3], [pt2, null], [pt3, lt1], [pt4, lt2], [pt5, null], [pt6, null]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q10
+  main   !! NotImplementedException: navigation '$x.homeland.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[pt3]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q10_classic
+  main   !! NotImplementedException: navigation '$x.homeland.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[pt3]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q11
+  main   !! NotImplementedException: navigation '$x.address.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[pt1, pt1], [pt2, pt2], [pt3, pt3], [pt4, pt4], [pt5, pt5], [pt6, pt6]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q11_classic
+  main   !! NotImplementedException: navigation '$x.address.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[pt1, pt1], [pt2, pt2], [pt3, pt3], [pt4, pt4], [pt5, pt5], [pt6, pt6]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q12
+  main   !! NotImplementedException: navigation '$p.card.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[ct3]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q12_classic
+  main   !! NotImplementedException: navigation '$p.card.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[ct3]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q13
+  main   !! NotImplementedException: multi-hop navigation address.city.name through an embedded/slot head is not supported yet [assocs=[card, badge]; head subNavs=-; head binding=TypedNewInstanceCast]
+  604    [[pt1, ct1], [pt2, ct2], [pt3, ct3], [pt4, null], [pt5, ct1], [pt6, ct4]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q13_classic
+  main   !! NotImplementedException: multi-hop navigation address.city.name through an embedded/slot head is not supported yet [assocs=[card, badge]; head subNavs=-; head binding=TypedNewInstanceCast]
+  604    [[pt1, ct1], [pt2, ct2], [pt3, ct3], [pt4, null], [pt5, ct1], [pt6, ct4]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q14
+  main   !! NotImplementedException: multi-hop navigation card.place.name through an embedded/slot head is not supported yet [assocs=[card, badge]; head subNavs=[]; head binding=TypedNewInstanceCast]
+  604    [[pt1, ct3], [pt2, ct1], [pt3, ct2], [pt4, ct4], [pt5, null], [pt6, ct1]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q14_classic
+  main   !! NotImplementedException: multi-hop navigation card.place.name through an embedded/slot head is not supported yet [assocs=[card, badge]; head subNavs=[]; head binding=TypedNewInstanceCast]
+  604    [[pt1, ct3], [pt2, ct1], [pt3, ct2], [pt4, ct4], [pt5, null], [pt6, ct1]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q15
+  main   !! NotImplementedException: multi-hop navigation folk.address.name through an embedded/slot head is not supported yet [assocs=[folk]; head subNavs=[]; head binding=TypedNewInstanceCast]
+  604    [[ct3, pt1], [ct1, pt2], [ct2, pt3], [ct4, pt4], [ct1, pt6], [ct5, null]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q15_classic
+  main   !! NotImplementedException: multi-hop navigation folk.address.name through an embedded/slot head is not supported yet [assocs=[folk]; head subNavs=[]; head binding=TypedNewInstanceCast]
+  604    [[ct3, pt1], [ct1, pt2], [ct2, pt3], [ct4, pt4], [ct1, pt6], [ct5, null]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q16
+  main   !! NotImplementedException: multi-hop navigation folk.card.name through an embedded/slot head is not supported yet [assocs=[folk]; head subNavs=[]; head binding=TypedNewInstanceCast]
+  604    [[ct3, pt1], [ct1, pt2], [ct2, pt3], [ct4, pt4], [ct1, pt6], [ct5, null]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q16_classic
+  main   !! NotImplementedException: multi-hop navigation folk.card.name through an embedded/slot head is not supported yet [assocs=[folk]; head subNavs=[]; head binding=TypedNewInstanceCast]
+  604    [[ct3, pt1], [ct1, pt2], [ct2, pt3], [ct4, pt4], [ct1, pt6], [ct5, null]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q17
+  main   !! NotImplementedException: the instances of 'home' of 'model::Person', a model-to-model property, taken as a query's own rows are not supported yet (H5c)
+  604    [[ct1], [ct2], [ct3], [ct4], [ct1], [null]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q17_classic
+  main   !! NotImplementedException: the instances of 'home' of 'model::Person', a model-to-model property, taken as a query's own rows are not supported yet (H5c)
+  604    [[ct1], [ct2], [ct3], [ct4], [ct1], [null]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q18
+  main   !! NotImplementedException: the instances of 'home' of 'model::Person', a model-to-model property, taken as a query's own rows are not supported yet (H5c)
+  604    [[ct1, null], [ct2, lt1], [ct3, lt3], [ct4, lt2], [ct1, null], [null, null]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q18_classic
+  main   !! NotImplementedException: the instances of 'home' of 'model::Person', a model-to-model property, taken as a query's own rows are not supported yet (H5c)
+  604    [[ct1, null], [ct2, lt1], [ct3, lt3], [ct4, lt2], [ct1, null], [null, null]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q19
+  main   !! NotImplementedException: the instances of 'home' of 'model::Person', a model-to-model property, taken as a query's own rows are not supported yet (H5c)
+  604    [[null], [lt1], [lt3], [lt2], [null], [null]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N1/q19_classic
+  main   !! NotImplementedException: the instances of 'home' of 'model::Person', a model-to-model property, taken as a query's own rows are not supported yet (H5c)
+  604    [[null], [lt1], [lt3], [lt2], [null], [null]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+N2/q01
+  main   !! NotImplementedException: property 'code' of 'raw::City' is not supported: a model-to-model transform reads it through a navigation, inside an expression (H5b)
+  604    [[pt1, ct3], [pt2, ct1], [pt3, ct2], [pt4, ct4], [pt5, null], [pt6, ct1]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+N2/q01_classic
+  main   !! NotImplementedException: property 'code' of 'raw::City' is not supported: a model-to-model transform reads it through a navigation, inside an expression (H5b)
+  604    [[pt1, ct3], [pt2, ct1], [pt3, ct2], [pt4, ct4], [pt5, null], [pt6, ct1]]
+  engine [{"a": "pt1", "b": "ct3"}, {"a": "pt2", "b": "ct1"}, {"a": "pt3", "b": "ct2"}, {"a": "pt4", "b": "ct4"}, {"a": "pt5", "b": null}, {"a": "pt6", "b": "ct1"}]
+N2/q02
+  main   !! NotImplementedException: property 'code' of 'raw::City' is not supported: a model-to-model transform reads it through a navigation, inside an expression (H5b)
+  604    [[pt1, ct3, ct3], [pt2, ct1, ct1], [pt3, ct2, ct2], [pt4, ct4, ct4], [pt5, null, null], [pt6, ct1, ct1]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+N2/q02_classic
+  main   !! NotImplementedException: property 'code' of 'raw::City' is not supported: a model-to-model transform reads it through a navigation, inside an expression (H5b)
+  604    [[pt1, ct3, ct3], [pt2, ct1, ct1], [pt3, ct2, ct2], [pt4, ct4, ct4], [pt5, null, null], [pt6, ct1, ct1]]
+  engine [{"a": "pt1", "b": "ct3", "c": "ct3"}, {"a": "pt2", "b": "ct1", "c": "ct1"}, {"a": "pt3", "b": "ct2", "c": "ct2"}, {"a": "pt4", "b": "ct4", "c": "ct4"}, {"a": "pt5", "b": null, "c": null}, {"a": "pt6", "b": "ct1", "c": "ct1"}]
+N2/q03
+  main   !! NotImplementedException: property 'code' of 'raw::City' is not supported: a model-to-model transform reads it through a navigation, inside an expression (H5b)
+  604    [[pt2], [pt6]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+N2/q03_classic
+  main   !! NotImplementedException: property 'code' of 'raw::City' is not supported: a model-to-model transform reads it through a navigation, inside an expression (H5b)
+  604    [[pt2], [pt6]]
+  engine [{"a": "pt2"}, {"a": "pt6"}]
+N2/q04
+  main   !! NotImplementedException: property 'code' of 'raw::City' is not supported: a model-to-model transform reads it through a navigation, inside an expression (H5b)
+  604    [[ct1, ct1], [ct2, ct2], [ct3, ct3], [ct4, ct4], [ct1, ct1], [ct5, null]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+N2/q04_classic
+  main   !! NotImplementedException: property 'code' of 'raw::City' is not supported: a model-to-model transform reads it through a navigation, inside an expression (H5b)
+  604    [[ct1, ct1], [ct2, ct2], [ct3, ct3], [ct4, ct4], [ct1, ct1], [ct5, null]]
+  engine [{"a": "ct1", "b": "ct1"}, {"a": "ct1", "b": "ct1"}, {"a": "ct2", "b": "ct2"}, {"a": "ct3", "b": "ct3"}, {"a": "ct4", "b": "ct4"}, {"a": "ct5", "b": null}]
+N2/q05
+  main   !! NotImplementedException: property 'code' of 'raw::City' is not supported: a model-to-model transform reads it through a navigation, inside an expression (H5b)
+  604    [[{"name":"pt2","homeName":"ct1"}], [{"name":"pt6","homeName":"ct1"}]]
+  engine [{"name": "pt2", "homeName": "ct1"}, {"name": "pt6", "homeName": "ct1"}]
+N2/q06
+  main   !! NotImplementedException: navigation '$x.club.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[pt1, ct3], [pt2, ct1], [pt3, ct2], [pt4, ct4], [pt5, null], [pt6, ct1]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+N2/q06_classic
+  main   !! NotImplementedException: navigation '$x.club.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[pt1, ct3], [pt2, ct1], [pt3, ct2], [pt4, ct4], [pt5, null], [pt6, ct1]]
+  engine [{"a": "pt1", "b": "ct3"}, {"a": "pt2", "b": "ct1"}, {"a": "pt3", "b": "ct2"}, {"a": "pt4", "b": "ct4"}, {"a": "pt5", "b": null}, {"a": "pt6", "b": "ct1"}]
+N2/q07
+  main   !! NotImplementedException: navigation '$x.club.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[pt2], [pt6]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+N2/q07_classic
+  main   !! NotImplementedException: navigation '$x.club.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[pt2], [pt6]]
+  engine [{"a": "pt2"}, {"a": "pt6"}]
+N2/q08
+  main   !! NotImplementedException: navigation '$x.members.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[ct3, pt1], [ct1, pt2], [ct2, pt3], [ct4, pt4], [ct1, pt6], [ct5, null]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+N2/q08_classic
+  main   !! NotImplementedException: navigation '$x.members.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[ct3, pt1], [ct1, pt2], [ct2, pt3], [ct4, pt4], [ct1, pt6], [ct5, null]]
+  engine [{"a": "ct1", "b": "pt2"}, {"a": "ct1", "b": "pt6"}, {"a": "ct2", "b": "pt3"}, {"a": "ct3", "b": "pt1"}, {"a": "ct4", "b": "pt4"}, {"a": "ct5", "b": null}]
+N2/q09
+  main   !! NotImplementedException: navigation '$x.homeland.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[pt1, lt3], [pt2, null], [pt3, lt1], [pt4, lt2], [pt5, null], [pt6, null]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+N2/q09_classic
+  main   !! NotImplementedException: navigation '$x.homeland.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[pt1, lt3], [pt2, null], [pt3, lt1], [pt4, lt2], [pt5, null], [pt6, null]]
+  engine [{"a": "pt1", "b": "lt3"}, {"a": "pt2", "b": null}, {"a": "pt3", "b": "lt1"}, {"a": "pt4", "b": "lt2"}, {"a": "pt5", "b": null}, {"a": "pt6", "b": null}]
+N2/q10
+  main   !! NotImplementedException: navigation '$x.homeland.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[pt3]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+N2/q10_classic
+  main   !! NotImplementedException: navigation '$x.homeland.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[pt3]]
+  engine [{"a": "pt3"}]
+N2/q11
+  main   !! NotImplementedException: navigation '$x.address.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[pt1, pt1], [pt2, pt2], [pt3, pt3], [pt4, pt4], [pt5, pt5], [pt6, pt6]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+N2/q11_classic
+  main   !! NotImplementedException: navigation '$x.address.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[pt1, pt1], [pt2, pt2], [pt3, pt3], [pt4, pt4], [pt5, pt5], [pt6, pt6]]
+  engine [{"a": "pt1", "b": "pt1"}, {"a": "pt2", "b": "pt2"}, {"a": "pt3", "b": "pt3"}, {"a": "pt4", "b": "pt4"}, {"a": "pt5", "b": "pt5"}, {"a": "pt6", "b": "pt6"}]
+N2/q12
+  main   !! NotImplementedException: navigation '$p.card.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[ct3]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+N2/q12_classic
+  main   !! NotImplementedException: navigation '$p.card.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[ct3]]
+  engine [{"a": "ct3"}]
+N2/q13
+  main   !! NotImplementedException: multi-hop navigation address.city.name through an embedded/slot head is not supported yet [assocs=[card, badge]; head subNavs=-; head binding=TypedNewInstanceCast]
+  604    [[pt1, ct1], [pt2, ct2], [pt3, ct3], [pt4, null], [pt5, ct1], [pt6, ct4]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+N2/q13_classic
+  main   !! NotImplementedException: multi-hop navigation address.city.name through an embedded/slot head is not supported yet [assocs=[card, badge]; head subNavs=-; head binding=TypedNewInstanceCast]
+  604    [[pt1, ct1], [pt2, ct2], [pt3, ct3], [pt4, null], [pt5, ct1], [pt6, ct4]]
+  engine [{"a": "pt1", "b": "ct1"}, {"a": "pt2", "b": "ct2"}, {"a": "pt3", "b": "ct3"}, {"a": "pt4", "b": null}, {"a": "pt5", "b": "ct1"}, {"a": "pt6", "b": "ct4"}]
+N2/q14
+  main   !! NotImplementedException: multi-hop navigation card.place.name through an embedded/slot head is not supported yet [assocs=[card, badge]; head subNavs=[]; head binding=TypedNewInstanceCast]
+  604    [[pt1, ct3], [pt2, ct1], [pt3, ct2], [pt4, ct4], [pt5, null], [pt6, ct1]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+N2/q14_classic
+  main   !! NotImplementedException: multi-hop navigation card.place.name through an embedded/slot head is not supported yet [assocs=[card, badge]; head subNavs=[]; head binding=TypedNewInstanceCast]
+  604    [[pt1, ct3], [pt2, ct1], [pt3, ct2], [pt4, ct4], [pt5, null], [pt6, ct1]]
+  engine [{"a": "pt1", "b": "ct3"}, {"a": "pt2", "b": "ct1"}, {"a": "pt3", "b": "ct2"}, {"a": "pt4", "b": "ct4"}, {"a": "pt5", "b": null}, {"a": "pt6", "b": "ct1"}]
+N2/q15
+  main   !! NotImplementedException: multi-hop navigation folk.address.name through an embedded/slot head is not supported yet [assocs=[folk]; head subNavs=[]; head binding=TypedNewInstanceCast]
+  604    [[ct3, pt1], [ct1, pt2], [ct2, pt3], [ct4, pt4], [ct1, pt6], [ct5, null]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+N2/q15_classic
+  main   !! NotImplementedException: multi-hop navigation folk.address.name through an embedded/slot head is not supported yet [assocs=[folk]; head subNavs=[]; head binding=TypedNewInstanceCast]
+  604    [[ct3, pt1], [ct1, pt2], [ct2, pt3], [ct4, pt4], [ct1, pt6], [ct5, null]]
+  engine [{"a": "ct1", "b": "pt2"}, {"a": "ct1", "b": "pt6"}, {"a": "ct2", "b": "pt3"}, {"a": "ct3", "b": "pt1"}, {"a": "ct4", "b": "pt4"}, {"a": "ct5", "b": null}]
+N2/q16
+  main   !! NotImplementedException: multi-hop navigation folk.card.name through an embedded/slot head is not supported yet [assocs=[folk]; head subNavs=[]; head binding=TypedNewInstanceCast]
+  604    [[ct3, pt1], [ct1, pt2], [ct2, pt3], [ct4, pt4], [ct1, pt6], [ct5, null]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+N2/q16_classic
+  main   !! NotImplementedException: multi-hop navigation folk.card.name through an embedded/slot head is not supported yet [assocs=[folk]; head subNavs=[]; head binding=TypedNewInstanceCast]
+  604    [[ct3, pt1], [ct1, pt2], [ct2, pt3], [ct4, pt4], [ct1, pt6], [ct5, null]]
+  engine [{"a": "ct1", "b": "pt2"}, {"a": "ct1", "b": "pt6"}, {"a": "ct2", "b": "pt3"}, {"a": "ct3", "b": "pt1"}, {"a": "ct4", "b": "pt4"}, {"a": "ct5", "b": null}]
+N2/q17
+  main   !! NotImplementedException: the instances of 'home' of 'model::Person', a model-to-model property, taken as a query's own rows are not supported yet (H5c)
+  604    [[ct1], [ct2], [ct3], [ct4], [ct1], [null]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+N2/q17_classic
+  main   !! NotImplementedException: the instances of 'home' of 'model::Person', a model-to-model property, taken as a query's own rows are not supported yet (H5c)
+  604    [[ct1], [ct2], [ct3], [ct4], [ct1], [null]]
+  engine [{"a": "ct3"}, {"a": "ct1"}, {"a": "ct2"}, {"a": "ct4"}, {"a": null}, {"a": "ct1"}]
+N2/q18
+  main   !! NotImplementedException: the instances of 'home' of 'model::Person', a model-to-model property, taken as a query's own rows are not supported yet (H5c)
+  604    [[ct1, null], [ct2, lt1], [ct3, lt3], [ct4, lt2], [ct1, null], [null, null]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+N2/q18_classic
+  main   !! NotImplementedException: the instances of 'home' of 'model::Person', a model-to-model property, taken as a query's own rows are not supported yet (H5c)
+  604    [[ct1, null], [ct2, lt1], [ct3, lt3], [ct4, lt2], [ct1, null], [null, null]]
+  engine [{"a": "ct3", "b": "lt3"}, {"a": "ct1", "b": null}, {"a": "ct2", "b": "lt1"}, {"a": "ct4", "b": "lt2"}, {"a": null, "b": null}, {"a": "ct1", "b": null}]
+N2/q19
+  main   !! NotImplementedException: the instances of 'home' of 'model::Person', a model-to-model property, taken as a query's own rows are not supported yet (H5c)
+  604    [[null], [lt1], [lt3], [lt2], [null], [null]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+N2/q19_classic
+  main   !! NotImplementedException: the instances of 'home' of 'model::Person', a model-to-model property, taken as a query's own rows are not supported yet (H5c)
+  604    [[null], [lt1], [lt3], [lt2], [null], [null]]
+  engine [{"a": "lt3"}, {"a": null}, {"a": "lt1"}, {"a": "lt2"}, {"a": null}, {"a": null}]
+N2/x1
+  main   [[ct1, pt6], [ct2, pt3], [ct3, null], [ct4, pt4], [ct5, null]]
+  604    [[ct1, pt6], [ct2, pt3], [ct3, null], [ct4, pt4], [ct5, null]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+N2/x1_classic
+  main   [[ct1, pt6], [ct2, pt3], [ct3, null], [ct4, pt4], [ct5, null]]
+  604    [[ct1, pt6], [ct2, pt3], [ct3, null], [ct4, pt4], [ct5, null]]
+  engine [{"a": "ct1", "b": "pt6"}, {"a": "ct2", "b": "pt3"}, {"a": "ct3", "b": null}, {"a": "ct4", "b": "pt4"}, {"a": "ct5", "b": null}]
+N2/x2
+  main   [[ct1, pt6, null], [ct2, pt3, lt1], [ct3, null, lt3], [ct4, pt4, lt2], [ct5, null, lt1]]
+  604    [[ct1, pt6, null], [ct2, pt3, lt1], [ct3, null, lt3], [ct4, pt4, lt2], [ct5, null, lt1]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+N2/x2_classic
+  main   [[ct1, pt6, null], [ct2, pt3, lt1], [ct3, null, lt3], [ct4, pt4, lt2], [ct5, null, lt1]]
+  604    [[ct1, pt6, null], [ct2, pt3, lt1], [ct3, null, lt3], [ct4, pt4, lt2], [ct5, null, lt1]]
+  engine [{"a": "ct1", "b": "pt6", "c": null}, {"a": "ct2", "b": "pt3", "c": "lt1"}, {"a": "ct3", "b": null, "c": "lt3"}, {"a": "ct4", "b": "pt4", "c": "lt2"}, {"a": "ct5", "b": null, "c": "lt1"}]
+N2/x3
+  main   [[ct3], [ct5]]
+  604    [[ct3], [ct5]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+N2/x3_classic
+  main   [[ct3], [ct5]]
+  604    [[ct3], [ct5]]
+  engine [{"a": "ct3"}, {"a": "ct5"}]
+L0/project
+  main   [[1, own:b], [2, own:f]]
+  604    [[1, own:b], [2, own:f]]
+  engine not asked
+L0/project_classic
+  main   [[1, own:b], [2, own:f]]
+  604    [[1, own:b], [2, own:f]]
+  engine not asked
+L0/exists
+  main   [[2]]
+  604    [[2]]
+  engine not asked
+L0/exists_classic
+  main   [[2]]
+  604    [[2]]
+  engine not asked
+L0/fetch
+  main   !! NotImplementedException: graph child 'e' of class 't::T' is mapped as an embedded/join-slot/otherwise/M2M binding — only association children are supported yet (H4b/H5c)
+  604    [[{"k":1,"e":{"id":"own:b"}}], [{"k":2,"e":{"id":"own:f"}}]]
+  engine not asked
+L1/project
+  main   !! NotImplementedException: navigation '$x.e.id' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[1, own:b], [2, null]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+L1/project_classic
+  main   !! NotImplementedException: navigation '$x.e.id' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[1, own:b], [2, null]]
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+L1/exists
+  main   !! NotImplementedException: navigation '$x.e.id' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    []
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+L1/exists_classic
+  main   !! NotImplementedException: navigation '$x.e.id' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    []
+  engine !! Execution error at (resource:/core/pure/runtime/runtimeExtension.pure line:85 column:23), "0 connection(s) for "ModelStore" were found in the runtime. Expected 1 connection."
+L1/fetch
+  main   !! NotImplementedException: graph child 'e' of class 't::T' is mapped as an embedded/join-slot/otherwise/M2M binding — only association children are supported yet (H4b/H5c)
+  604    !! NotImplementedException: a graph over a class mapped in Pure reads a child whose value does not start at a navigation: TypedFilter, which is not supported yet
+  engine !! Assert failure at (resource:/core/pure/mapping/modelToModel.pure line:299 column:4), "No connection available for source class - Down"
+MA/made
+  main   !! NotImplementedException: property 'made' of 'model::Person' is not supported: model-to-model binding node TypedNewInstance is not substitutable yet (H5 vocabulary)
+  604    [[Ann, ann], [Bob, bob]]
+  engine not asked
+MA/made_classic
+  main   !! NotImplementedException: property 'made' of 'model::Person' is not supported: model-to-model binding node TypedNewInstance is not substitutable yet (H5 vocabulary)
+  604    [[Ann, ann], [Bob, bob]]
+  engine not asked
+MA/fetch
+  main   !! NotImplementedException: property 'made' of 'model::Person' is not supported: model-to-model binding node TypedNewInstance is not substitutable yet (H5 vocabulary)
+  604    [[{"name":"Ann","made":"ann"}], [{"name":"Bob","made":"bob"}]]
+  engine not asked
+MB/made
+  main   !! NotImplementedException: property 'made' of 'model::Person' is not supported: model-to-model binding node TypedNewInstance is not substitutable yet (H5 vocabulary)
+  604    [[Ann, ann], [Bob, bob]]
+  engine not asked
+MB/made_classic
+  main   !! NotImplementedException: property 'made' of 'model::Person' is not supported: model-to-model binding node TypedNewInstance is not substitutable yet (H5 vocabulary)
+  604    [[Ann, ann], [Bob, bob]]
+  engine not asked
+MB/fetch
+  main   !! NotImplementedException: property 'made' of 'model::Person' is not supported: model-to-model binding node TypedNewInstance is not substitutable yet (H5 vocabulary)
+  604    [[{"name":"Ann","made":"ann"}], [{"name":"Bob","made":"bob"}]]
+  engine not asked
+RM/full
+  main   !! NotImplementedException: property 'fullName' of 'm::Person' is not supported: model-to-model binding of 'm::Person' in 'm::M' has a lambda parameter named 'row' shadowing the upstream mapping's row variable — rename the parameter
+  604    [[AnnAsh], [BobBay]]
+  engine not asked
+RM/full_classic
+  main   !! NotImplementedException: property 'fullName' of 'm::Person' is not supported: model-to-model binding of 'm::Person' in 'm::M' has a lambda parameter named 'row' shadowing the upstream mapping's row variable — rename the parameter
+  604    [[AnnAsh], [BobBay]]
+  engine not asked
+RM/fetch
+  main   !! NotImplementedException: property 'fullName' of 'm::Person' is not supported: model-to-model binding of 'm::Person' in 'm::M' has a lambda parameter named 'row' shadowing the upstream mapping's row variable — rename the parameter
+  604    [[{"fullName":"AnnAsh"}], [{"fullName":"BobBay"}]]
+  engine not asked
+V1/loud
+  main   !! NotImplementedException: property 'loud' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[1, X], [2, Z], [3, null]]
+  engine not asked
+V1/loud_classic
+  main   !! NotImplementedException: property 'loud' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[1, X], [2, Z], [3, null]]
+  engine not asked
+V1/loud_fetch
+  main   !! NotImplementedException: property 'loud' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    !! NotImplementedException: a graph over a class mapped in Pure reads a child through names of f::Src, which is no join, which is not supported yet
+  engine not asked
+V1/each
+  main   !! NotImplementedException: property 'each' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[1, x], [2, z], [3, null]]
+  engine not asked
+V1/each_classic
+  main   !! NotImplementedException: property 'each' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[1, x], [2, z], [3, null]]
+  engine not asked
+V1/each_fetch
+  main   !! NotImplementedException: property 'each' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[{"id":1,"each":"x"}], [{"id":2,"each":"z"}], [{"id":3,"each":null}]]
+  engine not asked
+V1/any
+  main   !! NotImplementedException: property 'any' of 'f::View' is not supported: model-to-model binding of 'f::View' in 'f::M' navigates '$src.parts' — an association of source class 'f::Src' read inside an expression is not supported yet (H5b)
+  604    [[1, true], [2, true], [3, false]]
+  engine not asked
+V1/any_classic
+  main   !! NotImplementedException: property 'any' of 'f::View' is not supported: model-to-model binding of 'f::View' in 'f::M' navigates '$src.parts' — an association of source class 'f::Src' read inside an expression is not supported yet (H5b)
+  604    [[1, true], [2, true], [3, false]]
+  engine not asked
+V1/any_fetch
+  main   !! NotImplementedException: property 'any' of 'f::View' is not supported: model-to-model binding of 'f::View' in 'f::M' navigates '$src.parts' — an association of source class 'f::Src' read inside an expression is not supported yet (H5b)
+  604    [[{"id":1,"any":true}], [{"id":2,"any":true}], [{"id":3,"any":false}]]
+  engine not asked
+V1/alone
+  main   !! NotImplementedException: property 'alone' of 'f::View' is not supported: model-to-model binding of 'f::View' in 'f::M' navigates '$src.main' — an association of source class 'f::Src' read inside an expression is not supported yet (H5b)
+  604    [[1, true], [2, true], [3, false]]
+  engine not asked
+V1/alone_classic
+  main   !! NotImplementedException: property 'alone' of 'f::View' is not supported: model-to-model binding of 'f::View' in 'f::M' navigates '$src.main' — an association of source class 'f::Src' read inside an expression is not supported yet (H5b)
+  604    [[1, true], [2, true], [3, false]]
+  engine not asked
+V1/alone_fetch
+  main   !! NotImplementedException: property 'alone' of 'f::View' is not supported: model-to-model binding of 'f::View' in 'f::M' navigates '$src.main' — an association of source class 'f::Src' read inside an expression is not supported yet (H5b)
+  604    [[{"id":1,"alone":true}], [{"id":2,"alone":true}], [{"id":3,"alone":false}]]
+  engine not asked
+V1/routed_name
+  main   !! NotImplementedException: navigation '$x.routed.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[1, x], [2, z], [3, null]]
+  engine not asked
+V1/routed_name_classic
+  main   !! NotImplementedException: navigation '$x.routed.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[1, x], [2, z], [3, null]]
+  engine not asked
+V1/routed_name_fetch
+  main   [[{"id":1,"routed":{"name":"x"}}], [{"id":2,"routed":{"name":"z"}}], [{"id":3,"routed":null}]]
+  604    [[{"id":1,"routed":{"name":"x"}}], [{"id":2,"routed":{"name":"z"}}], [{"id":3,"routed":null}]]
+  engine not asked
+V2/loud
+  main   !! NotImplementedException: property 'loud' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[1, X], [1, Y], [2, Z], [3, null]]
+  engine not asked
+V2/loud_classic
+  main   !! NotImplementedException: property 'loud' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[1, X], [1, Y], [2, Z], [3, null]]
+  engine not asked
+V2/loud_fetch
+  main   !! NotImplementedException: property 'loud' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    !! NotImplementedException: a graph over a class mapped in Pure reads a child through names of f::Src, which is no join, which is not supported yet
+  engine not asked
+V2/each
+  main   !! NotImplementedException: property 'each' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[1, x], [1, y], [2, z], [3, null]]
+  engine not asked
+V2/each_classic
+  main   !! NotImplementedException: property 'each' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[1, x], [1, y], [2, z], [3, null]]
+  engine not asked
+V2/each_fetch
+  main   !! NotImplementedException: property 'each' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[{"id":1,"each":"x"}], [{"id":1,"each":"y"}], [{"id":2,"each":"z"}], [{"id":3,"each":null}]]
+  engine not asked
+V2/any
+  main   !! NotImplementedException: property 'any' of 'f::View' is not supported: model-to-model binding of 'f::View' in 'f::M' navigates '$src.parts' — an association of source class 'f::Src' read inside an expression is not supported yet (H5b)
+  604    [[1, true], [2, true], [3, false]]
+  engine not asked
+V2/any_classic
+  main   !! NotImplementedException: property 'any' of 'f::View' is not supported: model-to-model binding of 'f::View' in 'f::M' navigates '$src.parts' — an association of source class 'f::Src' read inside an expression is not supported yet (H5b)
+  604    [[1, true], [2, true], [3, false]]
+  engine not asked
+V2/any_fetch
+  main   !! NotImplementedException: property 'any' of 'f::View' is not supported: model-to-model binding of 'f::View' in 'f::M' navigates '$src.parts' — an association of source class 'f::Src' read inside an expression is not supported yet (H5b)
+  604    [[{"id":1,"any":true}], [{"id":2,"any":true}], [{"id":3,"any":false}]]
+  engine not asked
+O1/kept
+  main   !! NotImplementedException: property 'kept' of 'f::Calls' is not supported: model-to-model binding node TypedFilter is not substitutable yet (H5 vocabulary)
+  604    !! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary): TypedFilter[source=TypedPropertyAccess[source=TypedVariable[name=x, info=ExprType[type=ClassType[fqn=f::Src], multiplicity=Bounded[lower=1, upper=1]]], property=names, info=ExprType[type=ST
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+O1/kept_classic
+  main   !! NotImplementedException: property 'kept' of 'f::Calls' is not supported: model-to-model binding node TypedFilter is not substitutable yet (H5 vocabulary)
+  604    !! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary): TypedFilter[source=TypedPropertyAccess[source=TypedVariable[name=x, info=ExprType[type=ClassType[fqn=f::Src], multiplicity=Bounded[lower=1, upper=1]]], property=names, info=ExprType[type=ST
+  engine [{"v": null}, {"v": "z"}, {"v": null}]
+O1/kept_fetch
+  main   !! NotImplementedException: property 'kept' of 'f::Calls' is not supported: model-to-model binding node TypedFilter is not substitutable yet (H5 vocabulary)
+  604    !! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary): TypedFilter[source=TypedPropertyAccess[source=TypedVariable[name=_g0, info=ExprType[type=ClassType[fqn=f::Src], multiplicity=Bounded[lower=1, upper=1]]], property=names, info=ExprType[type=
+  engine [{"kept": ""}, {"kept": "z"}, {"kept": ""}]
+O1/loud
+  main   !! NotImplementedException: property 'loud' of 'f::Calls' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[X], [Z], [null]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+O1/loud_classic
+  main   !! NotImplementedException: property 'loud' of 'f::Calls' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[X], [Z], [null]]
+  engine [{"v": "X"}, {"v": "Z"}, {"v": null}]
+O1/loud_fetch
+  main   !! NotImplementedException: property 'loud' of 'f::Calls' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    !! NotImplementedException: a graph over a class mapped in Pure reads a child through names of f::Src, which is no join, which is not supported yet
+  engine [{"loud": ["X"]}, {"loud": ["Z"]}, {"loud": []}]
+O1/all
+  main   !! NotImplementedException: property 'all' of 'f::Calls' is not supported: model-to-model binding node TypedUserCall is not substitutable yet (H5 vocabulary)
+  604    [[x], [z], [null]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+O1/all_classic
+  main   !! NotImplementedException: property 'all' of 'f::Calls' is not supported: model-to-model binding node TypedUserCall is not substitutable yet (H5 vocabulary)
+  604    [[x], [z], [null]]
+  engine [{"v": "x"}, {"v": "z"}, {"v": null}]
+O1/all_fetch
+  main   [[{"all":"x"}], [{"all":"z"}], [{"all":null}]]
+  604    [[{"all":"x"}], [{"all":"z"}], [{"all":null}]]
+  engine [{"all": null}, {"all": null}, {"all": null}]
+O1/derived
+  main   !! NotImplementedException: property 'derived' of 'f::Calls' is not supported: model-to-model binding node TypedUserCall is not substitutable yet (H5 vocabulary)
+  604    [[2], [3], [4]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+O1/derived_classic
+  main   !! NotImplementedException: property 'derived' of 'f::Calls' is not supported: model-to-model binding node TypedUserCall is not substitutable yet (H5 vocabulary)
+  604    [[2], [3], [4]]
+  engine [{"v": 2}, {"v": 3}, {"v": 4}]
+O1/derived_fetch
+  main   [[{"derived":2}], [{"derived":3}], [{"derived":4}]]
+  604    [[{"derived":2}], [{"derived":3}], [{"derived":4}]]
+  engine !! Error instantiating property 'derived' on Target class 'f::Calls [f_Calls]' on Mapping 'f::Chained'. Cannot invoke "java.lang.Long.longValue()" because the return value of "java.ut
+O1/called
+  main   !! NotImplementedException: property 'called' of 'f::Calls' is not supported: model-to-model binding node TypedUserCall is not substitutable yet (H5 vocabulary)
+  604    [[2], [4], [6]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+O1/called_classic
+  main   !! NotImplementedException: property 'called' of 'f::Calls' is not supported: model-to-model binding node TypedUserCall is not substitutable yet (H5 vocabulary)
+  604    [[2], [4], [6]]
+  engine [{"v": 2}, {"v": 4}, {"v": 6}]
+O1/called_fetch
+  main   [[{"called":2}], [{"called":4}], [{"called":6}]]
+  604    [[{"called":2}], [{"called":4}], [{"called":6}]]
+  engine [{"called": 2}, {"called": 4}, {"called": 6}]
+O1/made_name
+  main   !! NotImplementedException: property 'made' of 'f::Calls' is not supported: model-to-model binding node TypedNewInstance is not substitutable yet (H5 vocabulary)
+  604    [[1], [2], [3]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+O1/made_name_classic
+  main   !! NotImplementedException: property 'made' of 'f::Calls' is not supported: model-to-model binding node TypedNewInstance is not substitutable yet (H5 vocabulary)
+  604    [[1], [2], [3]]
+  engine !! Execution error at (resource:/core/store/m2m/chain.pure line:194 column:154), "Cannot cast a collection of size 0 to multiplicity [1]"
+O1/made_name_fetch
+  main   !! NotImplementedException: property 'made' of 'f::Calls' is not supported: model-to-model binding node TypedNewInstance is not substitutable yet (H5 vocabulary)
+  604    !! NotImplementedException: a graph over a class mapped in Pure reads a child through id of f::Src, which is no join, which is not supported yet
+  engine !! java.lang.ClassCastException: class _pure.internal.f.Part_Impl cannot be cast to class org.finos.legend.engine.plan.dependencies.domain.dataQuality.Constrained (_pure.internal.f.Pa
+O2/kept
+  main   !! NotImplementedException: property 'kept' of 'f::Calls' is not supported: model-to-model binding node TypedFilter is not substitutable yet (H5 vocabulary)
+  604    !! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary): TypedFilter[source=TypedPropertyAccess[source=TypedVariable[name=x, info=ExprType[type=ClassType[fqn=f::Src], multiplicity=Bounded[lower=1, upper=1]]], property=names, info=ExprType[type=ST
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+O2/kept_classic
+  main   !! NotImplementedException: property 'kept' of 'f::Calls' is not supported: model-to-model binding node TypedFilter is not substitutable yet (H5 vocabulary)
+  604    !! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary): TypedFilter[source=TypedPropertyAccess[source=TypedVariable[name=x, info=ExprType[type=ClassType[fqn=f::Src], multiplicity=Bounded[lower=1, upper=1]]], property=names, info=ExprType[type=ST
+  engine [{"v": "y"}, {"v": "z"}, {"v": null}]
+O2/kept_fetch
+  main   !! NotImplementedException: property 'kept' of 'f::Calls' is not supported: model-to-model binding node TypedFilter is not substitutable yet (H5 vocabulary)
+  604    !! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary): TypedFilter[source=TypedPropertyAccess[source=TypedVariable[name=_g0, info=ExprType[type=ClassType[fqn=f::Src], multiplicity=Bounded[lower=1, upper=1]]], property=names, info=ExprType[type=
+  engine [{"kept": "y"}, {"kept": "z"}, {"kept": ""}]
+O2/loud
+  main   !! NotImplementedException: property 'loud' of 'f::Calls' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[X], [Y], [Z], [null]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+O2/loud_classic
+  main   !! NotImplementedException: property 'loud' of 'f::Calls' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[X], [Y], [Z], [null]]
+  engine [{"v": "X"}, {"v": "Y"}, {"v": "Z"}, {"v": null}]
+O2/loud_fetch
+  main   !! NotImplementedException: property 'loud' of 'f::Calls' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    !! NotImplementedException: a graph over a class mapped in Pure reads a child through names of f::Src, which is no join, which is not supported yet
+  engine [{"loud": ["X", "Y"]}, {"loud": ["Z"]}, {"loud": []}]
+O2/all
+  main   !! NotImplementedException: property 'all' of 'f::Calls' is not supported: model-to-model binding node TypedUserCall is not substitutable yet (H5 vocabulary)
+  604    [[x], [y], [z], [null]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+O2/all_classic
+  main   !! NotImplementedException: property 'all' of 'f::Calls' is not supported: model-to-model binding node TypedUserCall is not substitutable yet (H5 vocabulary)
+  604    [[x], [y], [z], [null]]
+  engine [{"v": "x,y"}, {"v": "z"}, {"v": null}]
+O2/all_fetch
+  main   [[{"all":"x"}], [{"all":"y"}], [{"all":"z"}], [{"all":null}]]
+  604    [[{"all":"x"}], [{"all":"y"}], [{"all":"z"}], [{"all":null}]]
+  engine [{"all": null}, {"all": null}, {"all": null}]
+O2/derived
+  main   !! NotImplementedException: property 'derived' of 'f::Calls' is not supported: model-to-model binding node TypedUserCall is not substitutable yet (H5 vocabulary)
+  604    [[2], [3], [4]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+O2/derived_classic
+  main   !! NotImplementedException: property 'derived' of 'f::Calls' is not supported: model-to-model binding node TypedUserCall is not substitutable yet (H5 vocabulary)
+  604    [[2], [3], [4]]
+  engine [{"v": 2}, {"v": 3}, {"v": 4}]
+O2/derived_fetch
+  main   [[{"derived":2}], [{"derived":3}], [{"derived":4}]]
+  604    [[{"derived":2}], [{"derived":3}], [{"derived":4}]]
+  engine !! Error instantiating property 'derived' on Target class 'f::Calls [f_Calls]' on Mapping 'f::Chained'. Cannot invoke "java.lang.Long.longValue()" because the return value of "java.ut
+O2/called
+  main   !! NotImplementedException: property 'called' of 'f::Calls' is not supported: model-to-model binding node TypedUserCall is not substitutable yet (H5 vocabulary)
+  604    [[2], [4], [6]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+O2/called_classic
+  main   !! NotImplementedException: property 'called' of 'f::Calls' is not supported: model-to-model binding node TypedUserCall is not substitutable yet (H5 vocabulary)
+  604    [[2], [4], [6]]
+  engine [{"v": 2}, {"v": 4}, {"v": 6}]
+O2/called_fetch
+  main   [[{"called":2}], [{"called":4}], [{"called":6}]]
+  604    [[{"called":2}], [{"called":4}], [{"called":6}]]
+  engine [{"called": 2}, {"called": 4}, {"called": 6}]
+O2/made_name
+  main   !! NotImplementedException: property 'made' of 'f::Calls' is not supported: model-to-model binding node TypedNewInstance is not substitutable yet (H5 vocabulary)
+  604    [[1], [2], [3]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+O2/made_name_classic
+  main   !! NotImplementedException: property 'made' of 'f::Calls' is not supported: model-to-model binding node TypedNewInstance is not substitutable yet (H5 vocabulary)
+  604    [[1], [2], [3]]
+  engine !! Execution error at (resource:/core/store/m2m/chain.pure line:194 column:154), "Cannot cast a collection of size 0 to multiplicity [1]"
+O2/made_name_fetch
+  main   !! NotImplementedException: property 'made' of 'f::Calls' is not supported: model-to-model binding node TypedNewInstance is not substitutable yet (H5 vocabulary)
+  604    !! NotImplementedException: a graph over a class mapped in Pure reads a child through id of f::Src, which is no join, which is not supported yet
+  engine !! java.lang.ClassCastException: class _pure.internal.f.Part_Impl cannot be cast to class org.finos.legend.engine.plan.dependencies.domain.dataQuality.Constrained (_pure.internal.f.Pa
+S/all
+  main   [[1, x], [1, y], [2, z], [3, null]]
+  604    [[1, x], [1, y], [2, z], [3, null]]
+  engine [{"i": 1, "v": "x,y"}, {"i": 2, "v": "z"}, {"i": 3, "v": null}]
+S/all_classic
+  main   [[1, x], [1, y], [2, z], [3, null]]
+  604    [[1, x], [1, y], [2, z], [3, null]]
+  engine [{"i": 1, "v": "x,y"}, {"i": 2, "v": "z"}, {"i": 3, "v": null}]
+S/join
+  main   [[1, x], [1, y], [2, z], [3, null]]
+  604    [[1, x], [1, y], [2, z], [3, null]]
+  engine [{"i": 1, "v": "x,y"}, {"i": 2, "v": "z"}, {"i": 3, "v": null}]
+S/join_classic
+  main   [[1, x], [1, y], [2, z], [3, null]]
+  604    [[1, x], [1, y], [2, z], [3, null]]
+  engine [{"i": 1, "v": "x,y"}, {"i": 2, "v": "z"}, {"i": 3, "v": null}]
+S/names
+  main   [[1, x], [1, y], [2, z], [3, null]]
+  604    [[1, x], [1, y], [2, z], [3, null]]
+  engine [{"i": 1, "v": "x"}, {"i": 1, "v": "y"}, {"i": 2, "v": "z"}, {"i": 3, "v": null}]
+S/names_classic
+  main   [[1, x], [1, y], [2, z], [3, null]]
+  604    [[1, x], [1, y], [2, z], [3, null]]
+  engine [{"i": 1, "v": "x"}, {"i": 1, "v": "y"}, {"i": 2, "v": "z"}, {"i": 3, "v": null}]
+S/count
+  main   [[1, 1], [1, 1], [2, 1], [3, 0]]
+  604    [[1, 1], [1, 1], [2, 1], [3, 0]]
+  engine !! java.sql.SQLException: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use "ANY_VALUE(
+S/count_classic
+  main   [[1, 1], [1, 1], [2, 1], [3, 0]]
+  604    [[1, 1], [1, 1], [2, 1], [3, 0]]
+  engine !! org.h2.jdbc.JdbcSQLSyntaxErrorException: Column "root.ID" must be in the GROUP BY list; SQL statement: -- "executionTraceID" : "44739658-44c8-4ef9-bb74-be359a251264" select "root".
+S/partsjoin
+  main   [[1, x,y], [2, z], [3, null]]
+  604    [[1, x,y], [2, z], [3, null]]
+  engine [{"i": 1, "v": "x,y"}, {"i": 2, "v": "z"}, {"i": 3, "v": null}]
+S/partsjoin_classic
+  main   [[1, x,y], [2, z], [3, null]]
+  604    [[1, x,y], [2, z], [3, null]]
+  engine [{"i": 1, "v": "x,y"}, {"i": 2, "v": "z"}, {"i": 3, "v": null}]
+S/filter
+  main   []
+  604    []
+  engine !! Assert failure at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:8379 column:4), "Left multiplicity error. Please use 'exists' instead of '==' in the
+S/filter_classic
+  main   []
+  604    []
+  engine !! Assert failure at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure line:8379 column:4), "Left multiplicity error. Please use 'exists' instead of '==' in the
+S/cfilter
+  main   []
+  604    []
+  engine !! java.sql.SQLException: Conversion Error: Could not convert string 'x' to INT32 when casting from source column NAME LINE 2: ..." left outer join N as "n_0" on ("root".ID = "n_0".ID
+S/cfilter_classic
+  main   []
+  604    []
+  engine !! org.h2.jdbc.JdbcSQLDataException: Data conversion error converting "x"; SQL statement: -- "executionTraceID" : "5dfbe2e3-8586-4152-801c-175cbb3101f3" select "root".ID as "i" from T
+S/nfetch
+  main   [[{"id":1,"names":["x","y"]}], [{"id":2,"names":["z"]}], [{"id":3,"names":[]}]]
+  604    [[{"id":1,"names":["x","y"]}], [{"id":2,"names":["z"]}], [{"id":3,"names":[]}]]
+  engine [{"id": 1, "names": ["x", "y"]}, {"id": 2, "names": ["z"]}, {"id": 3, "names": []}]
+S/afetch
+  main   !! IllegalStateException: serialize leaf 'all()' references column 'J_NAME', unresolvable in the envelope source
+  604    !! IllegalStateException: serialize leaf 'all()' references column 'J_NAME', unresolvable in the envelope source
+  engine [{"id": 1, "all()": "x,y"}, {"id": 2, "all()": "z"}, {"id": 3, "all()": null}]
+L0C/project
+  main   [[1, own:b], [2, own:f]]
+  604    [[1, own:b], [2, own:f]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+L0C/project_classic
+  main   [[1, own:b], [2, own:f]]
+  604    [[1, own:b], [2, own:f]]
+  engine [{"k": 1, "id": "own:b"}, {"k": 2, "id": "own:f"}]
+L0C/exists
+  main   [[2]]
+  604    [[2]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+L0C/exists_classic
+  main   [[2]]
+  604    [[2]]
+  engine [{"k": 2}]
+L0C/fetch
+  main   !! NotImplementedException: graph child 'e' of class 't::T' is mapped as an embedded/join-slot/otherwise/M2M binding — only association children are supported yet (H4b/H5c)
+  604    [[{"k":1,"e":{"id":"own:b"}}], [{"k":2,"e":{"id":"own:f"}}]]
+  engine [{"k": 1, "e": {"id": "own:b"}}, {"k": 2, "e": {"id": "own:f"}}]
+L1C/project
+  main   !! NotImplementedException: navigation '$x.e.id' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[1, own:b], [2, null]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+L1C/project_classic
+  main   !! NotImplementedException: navigation '$x.e.id' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[1, own:b], [2, null]]
+  engine [{"k": 1, "id": "own:b"}]
+L1C/exists
+  main   !! NotImplementedException: navigation '$x.e.id' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    []
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+L1C/exists_classic
+  main   !! NotImplementedException: navigation '$x.e.id' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    []
+  engine []
+L1C/fetch
+  main   !! NotImplementedException: graph child 'e' of class 't::T' is mapped as an embedded/join-slot/otherwise/M2M binding — only association children are supported yet (H4b/H5c)
+  604    !! NotImplementedException: a graph over a class mapped in Pure reads a child whose value does not start at a navigation: TypedFilter, which is not supported yet
+  engine [{"k": 1, "e": {"id": "own:b"}}, {"k": 2, "e": null}]
+MAC/made
+  main   !! NotImplementedException: property 'made' of 'model::Person' is not supported: model-to-model binding node TypedNewInstance is not substitutable yet (H5 vocabulary)
+  604    [[Ann, ann], [Bob, bob]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+MAC/made_classic
+  main   !! NotImplementedException: property 'made' of 'model::Person' is not supported: model-to-model binding node TypedNewInstance is not substitutable yet (H5 vocabulary)
+  604    [[Ann, ann], [Bob, bob]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "No SQL translation exists for the PURE function 'new_Class_1__String_1__KeyExpression_MAN
+MAC/fetch
+  main   !! NotImplementedException: property 'made' of 'model::Person' is not supported: model-to-model binding node TypedNewInstance is not substitutable yet (H5 vocabulary)
+  604    [[{"name":"Ann","made":"ann"}], [{"name":"Bob","made":"bob"}]]
+  engine !! org.finos.legend.engine.shared.javaCompiler.JavaCompileException: 1 error compiling /_pure/plan/root/n1/localGraph/n1/localGraph/GraphFetch_Node0_RawPerson_Impl.java /_pure/plan/ro
+MBC/made
+  main   !! NotImplementedException: property 'made' of 'model::Person' is not supported: model-to-model binding node TypedNewInstance is not substitutable yet (H5 vocabulary)
+  604    [[Ann, ann], [Bob, bob]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+MBC/made_classic
+  main   !! NotImplementedException: property 'made' of 'model::Person' is not supported: model-to-model binding node TypedNewInstance is not substitutable yet (H5 vocabulary)
+  604    [[Ann, ann], [Bob, bob]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "No SQL translation exists for the PURE function 'new_Class_1__String_1__KeyExpression_MAN
+MBC/fetch
+  main   !! NotImplementedException: property 'made' of 'model::Person' is not supported: model-to-model binding node TypedNewInstance is not substitutable yet (H5 vocabulary)
+  604    [[{"name":"Ann","made":"ann"}], [{"name":"Bob","made":"bob"}]]
+  engine [{"name": "Ann", "made": "ann"}, {"name": "Bob", "made": "bob"}]
+RMC/full
+  main   !! NotImplementedException: property 'fullName' of 'm::Person' is not supported: model-to-model binding of 'm::Person' in 'z::Up' has a lambda parameter named 'row' shadowing the upstream mapping's row variable — rename the parameter
+  604    [[AnnAsh], [BobBay]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+RMC/full_classic
+  main   !! NotImplementedException: property 'fullName' of 'm::Person' is not supported: model-to-model binding of 'm::Person' in 'z::Up' has a lambda parameter named 'row' shadowing the upstream mapping's row variable — rename the parameter
+  604    [[AnnAsh], [BobBay]]
+  engine !! Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure lines:8782c55-8787c1), "Unexpected error executing function with params [Anonymous_NoCou
+RMC/fetch
+  main   !! NotImplementedException: property 'fullName' of 'm::Person' is not supported: model-to-model binding of 'm::Person' in 'z::Up' has a lambda parameter named 'row' shadowing the upstream mapping's row variable — rename the parameter
+  604    [[{"fullName":"AnnAsh"}], [{"fullName":"BobBay"}]]
+  engine [{"fullName": "AnnAsh"}, {"fullName": "BobBay"}]
+V1C/loud
+  main   !! NotImplementedException: property 'loud' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[1, X], [2, Z], [3, null]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+V1C/loud_classic
+  main   !! NotImplementedException: property 'loud' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[1, X], [2, Z], [3, null]]
+  engine [{"id": 1, "v": "X"}, {"id": 2, "v": "Z"}, {"id": 3, "v": null}]
+V1C/loud_fetch
+  main   !! NotImplementedException: property 'loud' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    !! NotImplementedException: a graph over a class mapped in Pure reads a child through names of f::Src, which is no join, which is not supported yet
+  engine [{"id": 1, "loud": ["X"]}, {"id": 2, "loud": ["Z"]}, {"id": 3, "loud": []}]
+V1C/each
+  main   !! NotImplementedException: property 'each' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[1, x], [2, z], [3, null]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+V1C/each_classic
+  main   !! NotImplementedException: property 'each' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[1, x], [2, z], [3, null]]
+  engine !! Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure lines:4164c55-4231c1), "Unexpected error executing function with params [Anonymous_NoCou
+V1C/each_fetch
+  main   !! NotImplementedException: property 'each' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[{"id":1,"each":"x"}], [{"id":2,"each":"z"}], [{"id":3,"each":null}]]
+  engine [{"id": 1, "each": ["x"]}, {"id": 2, "each": ["z"]}, {"id": 3, "each": []}]
+V1C/any
+  main   !! NotImplementedException: property 'any' of 'f::View' is not supported: model-to-model binding of 'f::View' in 'z::Up' navigates '$src.parts' — an association of source class 'f::Src' read inside an expression is not supported yet (H5b)
+  604    [[1, true], [2, true], [3, false]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+V1C/any_classic
+  main   !! NotImplementedException: property 'any' of 'f::View' is not supported: model-to-model binding of 'f::View' in 'z::Up' navigates '$src.parts' — an association of source class 'f::Src' read inside an expression is not supported yet (H5b)
+  604    [[1, true], [2, true], [3, false]]
+  engine [{"id": 1, "v": true}, {"id": 2, "v": true}, {"id": 3, "v": false}]
+V1C/any_fetch
+  main   !! NotImplementedException: property 'any' of 'f::View' is not supported: model-to-model binding of 'f::View' in 'z::Up' navigates '$src.parts' — an association of source class 'f::Src' read inside an expression is not supported yet (H5b)
+  604    [[{"id":1,"any":true}], [{"id":2,"any":true}], [{"id":3,"any":false}]]
+  engine [{"id": 1, "any": true}, {"id": 2, "any": true}, {"id": 3, "any": false}]
+V1C/alone
+  main   !! NotImplementedException: property 'alone' of 'f::View' is not supported: model-to-model binding of 'f::View' in 'z::Up' navigates '$src.main' — an association of source class 'f::Src' read inside an expression is not supported yet (H5b)
+  604    [[1, true], [2, true], [3, false]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+V1C/alone_classic
+  main   !! NotImplementedException: property 'alone' of 'f::View' is not supported: model-to-model binding of 'f::View' in 'z::Up' navigates '$src.main' — an association of source class 'f::Src' read inside an expression is not supported yet (H5b)
+  604    [[1, true], [2, true], [3, false]]
+  engine [{"id": 1, "v": true}, {"id": 2, "v": true}, {"id": 3, "v": false}]
+V1C/alone_fetch
+  main   !! NotImplementedException: property 'alone' of 'f::View' is not supported: model-to-model binding of 'f::View' in 'z::Up' navigates '$src.main' — an association of source class 'f::Src' read inside an expression is not supported yet (H5b)
+  604    [[{"id":1,"alone":true}], [{"id":2,"alone":true}], [{"id":3,"alone":false}]]
+  engine [{"id": 1, "alone": true}, {"id": 2, "alone": true}, {"id": 3, "alone": false}]
+V1C/routed_name
+  main   !! NotImplementedException: navigation '$x.routed.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[1, x], [2, z], [3, null]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+V1C/routed_name_classic
+  main   !! NotImplementedException: navigation '$x.routed.name' crosses a MODEL-TO-MODEL cast binding — not supported yet (H5c)
+  604    [[1, x], [2, z], [3, null]]
+  engine [{"id": 1, "v": "x"}, {"id": 2, "v": "z"}, {"id": 3, "v": null}]
+V1C/routed_name_fetch
+  main   [[{"id":1,"routed":{"name":"x"}}], [{"id":2,"routed":{"name":"z"}}], [{"id":3,"routed":null}]]
+  604    [[{"id":1,"routed":{"name":"x"}}], [{"id":2,"routed":{"name":"z"}}], [{"id":3,"routed":null}]]
+  engine [{"id": 1, "routed": {"name": "x"}}, {"id": 2, "routed": {"name": "z"}}, {"id": 3, "routed": null}]
+V2C/loud
+  main   !! NotImplementedException: property 'loud' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[1, X], [1, Y], [2, Z], [3, null]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+V2C/loud_classic
+  main   !! NotImplementedException: property 'loud' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[1, X], [1, Y], [2, Z], [3, null]]
+  engine [{"id": 1, "v": "X"}, {"id": 1, "v": "Y"}, {"id": 2, "v": "Z"}, {"id": 3, "v": null}]
+V2C/loud_fetch
+  main   !! NotImplementedException: property 'loud' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    !! NotImplementedException: a graph over a class mapped in Pure reads a child through names of f::Src, which is no join, which is not supported yet
+  engine [{"id": 1, "loud": ["X", "Y"]}, {"id": 2, "loud": ["Z"]}, {"id": 3, "loud": []}]
+V2C/each
+  main   !! NotImplementedException: property 'each' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[1, x], [1, y], [2, z], [3, null]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+V2C/each_classic
+  main   !! NotImplementedException: property 'each' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[1, x], [1, y], [2, z], [3, null]]
+  engine !! Execution error at (resource:/core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure lines:4164c55-4231c1), "Unexpected error executing function with params [Anonymous_NoCou
+V2C/each_fetch
+  main   !! NotImplementedException: property 'each' of 'f::View' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+  604    [[{"id":1,"each":"x"}], [{"id":1,"each":"y"}], [{"id":2,"each":"z"}], [{"id":3,"each":null}]]
+  engine [{"id": 1, "each": ["x", "y"]}, {"id": 2, "each": ["z"]}, {"id": 3, "each": []}]
+V2C/any
+  main   !! NotImplementedException: property 'any' of 'f::View' is not supported: model-to-model binding of 'f::View' in 'z::Up' navigates '$src.parts' — an association of source class 'f::Src' read inside an expression is not supported yet (H5b)
+  604    [[1, true], [2, true], [3, false]]
+  engine !! Assert failure at (resource:/platform/pure/essential/tests/assert.pure line:26 column:5), "Non TDS return type not supported for Model Connections"
+V2C/any_classic
+  main   !! NotImplementedException: property 'any' of 'f::View' is not supported: model-to-model binding of 'f::View' in 'z::Up' navigates '$src.parts' — an association of source class 'f::Src' read inside an expression is not supported yet (H5b)
+  604    [[1, true], [2, true], [3, false]]
+  engine [{"id": 1, "v": true}, {"id": 2, "v": true}, {"id": 3, "v": false}]
+V2C/any_fetch
+  main   !! NotImplementedException: property 'any' of 'f::View' is not supported: model-to-model binding of 'f::View' in 'z::Up' navigates '$src.parts' — an association of source class 'f::Src' read inside an expression is not supported yet (H5b)
+  604    [[{"id":1,"any":true}], [{"id":2,"any":true}], [{"id":3,"any":false}]]
+  engine [{"id": 1, "any": true}, {"id": 2, "any": true}, {"id": 3, "any": false}]

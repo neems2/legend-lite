@@ -1,0 +1,1613 @@
+@@seed N1
+SQUARE
+CIRCLE
+PRODUCT
+ORDERS
+PERSON|1|pn1|pc1|pt1|10|1|2|3
+PERSON|2|pn2|pc2|pt2|20|2|3|1
+PERSON|3|pn3|pc3|pt3|30|3|null|2
+PERSON|4|pn4|pc4|pt4|40|null|1|4
+PERSON|5|pn5|pc5|pt5|50|1|4|null
+PERSON|6|pn6|pc6|pt6|60|4|4|1
+CITY|1|cn1|cc1|ct1|10|1|2|null
+CITY|2|cn2|cc2|ct2|20|null|3|1
+CITY|3|cn3|cc3|ct3|30|2|null|3
+CITY|4|cn4|cc4|ct4|40|3|1|2
+CITY|5|cn5|cc5|ct5|50|1|1|1
+COUNTRY|1|ln1|lc1|lt1
+COUNTRY|2|ln2|lc2|lt2
+COUNTRY|3|ln3|lc3|lt3
+@@model N1
+###Pure
+Class raw::Person
+{
+    name: String[1]; code: String[1]; tag: String[1]; age: Integer[1];
+    home: raw::City[0..1]; work: raw::City[0..1]; born: raw::City[0..1]; address: raw::Address[1];
+}
+Class raw::Address { name: String[1]; code: String[1]; city: raw::City[0..1]; }
+Class raw::City
+{
+    name: String[1]; code: String[1]; tag: String[1]; size: Integer[1];
+    country: raw::Country[0..1]; land: raw::Country[0..1]; realm: raw::Country[0..1];
+    folk: raw::Person[*]; staff: raw::Person[*]; natives: raw::Person[*];
+}
+Class raw::BigCity { name: String[1]; code: String[1]; tag: String[1]; land: raw::Country[0..1]; }
+Class raw::Country { name: String[1]; code: String[1]; tag: String[1]; cities: raw::City[*]; towns: raw::City[*]; ports: raw::City[*]; }
+Class raw::Shape { name: String[1]; code: String[1]; tag: String[1]; owner: raw::Person[0..1]; }
+Class <<temporal.businesstemporal>> raw::Product { name: String[1]; code: String[1]; tag: String[1]; }
+Class raw::Order { id: Integer[1]; product: raw::Product[0..1]; buyer: raw::Person[0..1]; big: raw::BigCity[0..1]; }
+Association raw::Club { club: raw::City[0..1]; members: raw::Person[*]; }
+
+Class model::Person
+{
+    name: String[1]; code: String[1]; tag: String[1]; age: Integer[1];
+    home: model::City[0..1]; work: model::City[0..1]; born: model::City[0..1];
+    again: model::City[0..1]; other: model::City[0..1];
+    homeName: String[0..1]; homeland: model::Country[0..1]; address: model::Address[1]; card: model::Card[1];
+    badge: model::Badge[1];
+    full() { $this.name + '/' + $this.code }: String[1];
+    homeCountry() { $this.home.country.name }: String[0..1];
+}
+Class model::Address { name: String[1]; code: String[1]; city: model::City[0..1]; }
+Class model::Card { name: String[1]; place: model::City[0..1]; }
+Class model::Badge { name: String[1]; age: Integer[1]; }
+Class model::Adult { name: String[1]; code: String[1]; tag: String[1]; age: Integer[1]; }
+Class model::City
+{
+    name: String[1]; code: String[1]; tag: String[1]; size: Integer[1];
+    country: model::Country[0..1]; land: model::Country[0..1]; realm: model::Country[0..1];
+    folk: model::Person[*]; staff: model::Person[*]; natives: model::Person[*]; adults: model::Adult[*];
+}
+Class model::BigCity { name: String[1]; code: String[1]; tag: String[1]; land: model::Country[0..1]; }
+Class model::Country { name: String[1]; code: String[1]; tag: String[1]; cities: model::City[*]; towns: model::City[*]; ports: model::City[*]; }
+Class model::Shape { name: String[1]; code: String[1]; tag: String[1]; owner: model::Person[0..1]; }
+Class <<temporal.businesstemporal>> model::Product { name: String[1]; code: String[1]; tag: String[1]; }
+Class model::Order { id: Integer[1]; product: model::Product[0..1]; buyer: model::Person[0..1]; big: model::BigCity[0..1]; }
+Association model::Employment { employer: model::City[0..1]; employees: model::Person[*]; }
+Association model::Club { club: model::City[0..1]; members: model::Person[*]; }
+
+Class top::Person { name: String[1]; code: String[1]; tag: String[1]; age: Integer[1]; home: top::City[0..1]; work: top::City[0..1]; born: top::City[0..1]; }
+Class top::City { name: String[1]; code: String[1]; tag: String[1]; folk: top::Person[*]; staff: top::Person[*]; natives: top::Person[*]; }
+
+###Relational
+Database store::DB
+(
+    Table PERSON (id INT PRIMARY KEY, name VARCHAR(20), code VARCHAR(20), tag VARCHAR(20), age INT, home INT, work INT, born INT)
+    Table CITY (id INT PRIMARY KEY, name VARCHAR(20), code VARCHAR(20), tag VARCHAR(20), size INT, country INT, land INT, realm INT)
+    Table COUNTRY (id INT PRIMARY KEY, name VARCHAR(20), code VARCHAR(20), tag VARCHAR(20))
+    Table SQUARE (id INT PRIMARY KEY, name VARCHAR(20), code VARCHAR(20), tag VARCHAR(20), owner INT)
+    Table CIRCLE (id INT PRIMARY KEY, name VARCHAR(20), code VARCHAR(20), tag VARCHAR(20), owner INT)
+    Table PRODUCT
+    (
+        milestoning ( business(BUS_FROM = from_d, BUS_THRU = thru_d) )
+        id INT PRIMARY KEY, name VARCHAR(20), code VARCHAR(20), tag VARCHAR(20), from_d DATE PRIMARY KEY, thru_d DATE
+    )
+    Table ORDERS (id INT PRIMARY KEY, product INT, buyer INT, city INT)
+    Filter Grown(PERSON.age > 25)
+    Filter Big(CITY.size > 20)
+    Join Home(PERSON.home = CITY.id)
+    Join Work(PERSON.work = CITY.id)
+    Join Born(PERSON.born = CITY.id)
+    Join Country(CITY.country = COUNTRY.id)
+    Join Land(CITY.land = COUNTRY.id)
+    Join Realm(CITY.realm = COUNTRY.id)
+    Join SquareOwner(SQUARE.owner = PERSON.id)
+    Join CircleOwner(CIRCLE.owner = PERSON.id)
+    Join OrderProduct(ORDERS.product = PRODUCT.id)
+    Join OrderBuyer(ORDERS.buyer = PERSON.id)
+    Join OrderCity(ORDERS.city = CITY.id)
+)
+
+###Mapping
+Mapping raw::Mapping
+(
+    raw::Person: Relational
+    {
+        name: [store::DB] PERSON.code, code: [store::DB] PERSON.tag, tag: [store::DB] PERSON.name, age: [store::DB] PERSON.age,
+        home: [store::DB] @Work, work: [store::DB] @Born, born: [store::DB] @Home,
+        address ( name: [store::DB] PERSON.code, code: [store::DB] PERSON.tag, city: [store::DB] @Home )
+    }
+    raw::City: Relational
+    {
+        name: [store::DB] CITY.code, code: [store::DB] CITY.tag, tag: [store::DB] CITY.name, size: [store::DB] CITY.size,
+        country: [store::DB] @Land, land: [store::DB] @Realm, realm: [store::DB] @Country,
+        folk: [store::DB] @Work, staff: [store::DB] @Born, natives: [store::DB] @Home
+    }
+    raw::BigCity: Relational { ~filter [store::DB] Big name: [store::DB] CITY.code, code: [store::DB] CITY.tag, tag: [store::DB] CITY.name, land: [store::DB] @Realm }
+    raw::Country: Relational
+    {
+        name: [store::DB] COUNTRY.code, code: [store::DB] COUNTRY.tag, tag: [store::DB] COUNTRY.name,
+        cities: [store::DB] @Land, towns: [store::DB] @Realm, ports: [store::DB] @Country
+    }
+    *raw::Shape: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(square, circle) }
+    raw::Shape[square]: Relational { name: [store::DB] SQUARE.code, code: [store::DB] SQUARE.tag, tag: [store::DB] SQUARE.name, owner: [store::DB] @SquareOwner }
+    raw::Shape[circle]: Relational { name: [store::DB] CIRCLE.code, code: [store::DB] CIRCLE.tag, tag: [store::DB] CIRCLE.name, owner: [store::DB] @CircleOwner }
+    raw::Product: Relational { name: [store::DB] PRODUCT.code, code: [store::DB] PRODUCT.tag, tag: [store::DB] PRODUCT.name }
+    raw::Order: Relational { id: [store::DB] ORDERS.id, product: [store::DB] @OrderProduct, buyer: [store::DB] @OrderBuyer, big: [store::DB] @OrderCity }
+    raw::Club: Relational { AssociationMapping ( club[raw_Person, raw_City]: [store::DB] @Born, members[raw_City, raw_Person]: [store::DB] @Born ) }
+)
+Mapping model::Mapping
+(
+    model::Person: Pure
+    {
+        ~src raw::Person
+        name: $src.code, code: $src.tag, tag: $src.name, age: $src.age,
+        home: $src.work, work: $src.born, born: $src.home, again: $src.work, other[turned]: $src.work,
+        homeName: $src.work.code, homeland: $src.work.land, address: $src.address, card: $src, badge[second]: $src,
+        employer: $src.home, club: $src.club
+    }
+    model::Address: Pure { ~src raw::Address name: $src.code, code: $src.name, city: $src.city }
+    model::Card: Pure { ~src raw::Person name: $src.code, place: $src.work }
+    *model::Badge[first]: Pure { ~src raw::Person name: $src.name, age: 0 }
+    model::Badge[second]: Pure { ~src raw::Person name: $src.tag, age: $src.age }
+    model::Adult: Pure { ~src raw::Person ~filter $src.age > 25 name: $src.code, code: $src.tag, tag: $src.name, age: $src.age }
+    *model::City: Pure
+    {
+        ~src raw::City
+        name: $src.code, code: $src.tag, tag: $src.name, size: $src.size,
+        country: $src.land, land: $src.realm, realm: $src.country,
+        folk: $src.staff, staff: $src.natives, natives: $src.folk, adults: $src.staff,
+        employees: $src.folk, members: $src.members
+    }
+    model::City[turned]: Pure
+    {
+        ~src raw::City
+        name: $src.tag, code: $src.name, tag: $src.code, size: $src.size,
+        country: $src.realm, land: $src.country, realm: $src.land,
+        folk: $src.natives, staff: $src.folk, natives: $src.staff
+    }
+    model::BigCity: Pure { ~src raw::BigCity name: $src.code, code: $src.tag, tag: $src.name, land: $src.land }
+    model::Country: Pure
+    {
+        ~src raw::Country
+        name: $src.code, code: $src.tag, tag: $src.name, cities: $src.towns, towns: $src.ports, ports: $src.cities
+    }
+    model::Shape: Pure { ~src raw::Shape name: $src.code, code: $src.tag, tag: $src.name, owner: $src.owner }
+    model::Product: Pure { ~src raw::Product name: $src.code, code: $src.tag, tag: $src.name }
+    model::Order: Pure { ~src raw::Order id: $src.id, product: $src.product, buyer: $src.buyer, big: $src.big }
+)
+Mapping top::Mapping
+(
+    top::Person: Pure
+    {
+        ~src model::Person
+        name: $src.code, code: $src.tag, tag: $src.name, age: $src.age, home: $src.work, work: $src.born, born: $src.home
+    }
+    top::City: Pure
+    {
+        ~src model::City
+        name: $src.code, code: $src.tag, tag: $src.name, folk: $src.staff, staff: $src.natives, natives: $src.folk
+    }
+)
+Mapping model::InOne ( include model::Mapping include raw::Mapping )
+Mapping top::InOne ( include top::Mapping include model::InOne )
+
+###Connection
+RelationalDatabaseConnection store::Connection { type: DuckDB; specification: DuckDB { }; auth: Test; }
+ModelChainConnection raw::Chain { mappings: [ raw::Mapping ]; }
+ModelChainConnection model::Chain { mappings: [ model::Mapping, raw::Mapping ]; }
+
+###Runtime
+Runtime model::InOneRT { mappings: [ model::InOne ]; connections: [ store::DB: [ c: store::Connection ] ]; }
+Runtime model::ChainRT { mappings: [ model::Mapping ]; connections: [ ModelStore: [ chain: raw::Chain ], store::DB: [ c: store::Connection ] ]; }
+Runtime top::InOneRT { mappings: [ top::InOne ]; connections: [ store::DB: [ c: store::Connection ] ]; }
+Runtime top::ChainRT { mappings: [ top::Mapping ]; connections: [ ModelStore: [ chain: model::Chain ], store::DB: [ c: store::Connection ] ]; }
+@@q N1 q01 model::InOneRT
+model::Person.all()->project(~[a: x | $x.name, b: x | $x.homeName])
+@@q N1 q01_classic model::InOneRT
+model::Person.all()->project([x | $x.name, x | $x.homeName], ['a', 'b'])
+@@q N1 q02 model::InOneRT
+model::Person.all()->project(~[a: x | $x.name, b: x | $x.homeName, c: x | $x.home.name])
+@@q N1 q02_classic model::InOneRT
+model::Person.all()->project([x | $x.name, x | $x.homeName, x | $x.home.name], ['a', 'b', 'c'])
+@@q N1 q03 model::InOneRT
+model::Person.all()->filter(x | $x.homeName == 'ct1')->project(~[a: x | $x.name])
+@@q N1 q03_classic model::InOneRT
+model::Person.all()->filter(x | $x.homeName == 'ct1')->project([x | $x.name], ['a'])
+@@q N1 q04 model::InOneRT
+model::City.all()->project(~[a: x | $x.name, b: x | $x.folk.homeName])
+@@q N1 q04_classic model::InOneRT
+model::City.all()->project([x | $x.name, x | $x.folk.homeName], ['a', 'b'])
+@@q N1 q05 model::InOneRT
+model::Person.all()->filter(x | $x.home.name == 'ct1')->graphFetch(#{model::Person{name, homeName}}#)->serialize(#{model::Person{name, homeName}}#)
+@@q N1 q06 model::InOneRT
+model::Person.all()->project(~[a: x | $x.name, b: x | $x.club.name])
+@@q N1 q06_classic model::InOneRT
+model::Person.all()->project([x | $x.name, x | $x.club.name], ['a', 'b'])
+@@q N1 q07 model::InOneRT
+model::Person.all()->filter(x | $x.club.name == 'ct1')->project(~[a: x | $x.name])
+@@q N1 q07_classic model::InOneRT
+model::Person.all()->filter(x | $x.club.name == 'ct1')->project([x | $x.name], ['a'])
+@@q N1 q08 model::InOneRT
+model::City.all()->project(~[a: x | $x.name, b: x | $x.members.name])
+@@q N1 q08_classic model::InOneRT
+model::City.all()->project([x | $x.name, x | $x.members.name], ['a', 'b'])
+@@q N1 q09 model::InOneRT
+model::Person.all()->project(~[a: x | $x.name, b: x | $x.homeland.name])
+@@q N1 q09_classic model::InOneRT
+model::Person.all()->project([x | $x.name, x | $x.homeland.name], ['a', 'b'])
+@@q N1 q10 model::InOneRT
+model::Person.all()->filter(x | $x.homeland.name == 'lt1')->project(~[a: x | $x.name])
+@@q N1 q10_classic model::InOneRT
+model::Person.all()->filter(x | $x.homeland.name == 'lt1')->project([x | $x.name], ['a'])
+@@q N1 q11 model::InOneRT
+model::Person.all()->project(~[a: x | $x.name, b: x | $x.address.name])
+@@q N1 q11_classic model::InOneRT
+model::Person.all()->project([x | $x.name, x | $x.address.name], ['a', 'b'])
+@@q N1 q12 model::InOneRT
+model::City.all()->filter(x | $x.folk->exists(p | $p.card.name == 'pt1'))->project(~[a: x | $x.name])
+@@q N1 q12_classic model::InOneRT
+model::City.all()->filter(x | $x.folk->exists(p | $p.card.name == 'pt1'))->project([x | $x.name], ['a'])
+@@q N1 q13 model::InOneRT
+model::Person.all()->project(~[a: x | $x.name, b: x | $x.address.city.name])
+@@q N1 q13_classic model::InOneRT
+model::Person.all()->project([x | $x.name, x | $x.address.city.name], ['a', 'b'])
+@@q N1 q14 model::InOneRT
+model::Person.all()->project(~[a: x | $x.name, b: x | $x.card.place.name])
+@@q N1 q14_classic model::InOneRT
+model::Person.all()->project([x | $x.name, x | $x.card.place.name], ['a', 'b'])
+@@q N1 q15 model::InOneRT
+model::City.all()->project(~[a: x | $x.name, b: x | $x.folk.address.name])
+@@q N1 q15_classic model::InOneRT
+model::City.all()->project([x | $x.name, x | $x.folk.address.name], ['a', 'b'])
+@@q N1 q16 model::InOneRT
+model::City.all()->project(~[a: x | $x.name, b: x | $x.folk.card.name])
+@@q N1 q16_classic model::InOneRT
+model::City.all()->project([x | $x.name, x | $x.folk.card.name], ['a', 'b'])
+@@q N1 q17 model::InOneRT
+model::Person.all()->map(x | $x.home)->project(~[a: x | $x.name])
+@@q N1 q17_classic model::InOneRT
+model::Person.all()->map(x | $x.home)->project([x | $x.name], ['a'])
+@@q N1 q18 model::InOneRT
+model::Person.all().home->project(~[a: x | $x.name, b: x | $x.country.name])
+@@q N1 q18_classic model::InOneRT
+model::Person.all().home->project([x | $x.name, x | $x.country.name], ['a', 'b'])
+@@q N1 q19 model::InOneRT
+model::Person.all().home.country->project(~[a: x | $x.name])
+@@q N1 q19_classic model::InOneRT
+model::Person.all().home.country->project([x | $x.name], ['a'])
+@@seed N2
+SQUARE
+CIRCLE
+PRODUCT
+ORDERS
+PERSON|1|pn1|pc1|pt1|10|1|2|3
+PERSON|2|pn2|pc2|pt2|20|2|3|1
+PERSON|3|pn3|pc3|pt3|30|3|null|2
+PERSON|4|pn4|pc4|pt4|40|null|1|4
+PERSON|5|pn5|pc5|pt5|50|1|4|null
+PERSON|6|pn6|pc6|pt6|60|4|4|1
+CITY|1|cn1|cc1|ct1|10|1|2|null
+CITY|2|cn2|cc2|ct2|20|null|3|1
+CITY|3|cn3|cc3|ct3|30|2|null|3
+CITY|4|cn4|cc4|ct4|40|3|1|2
+CITY|5|cn5|cc5|ct5|50|1|1|1
+COUNTRY|1|ln1|lc1|lt1
+COUNTRY|2|ln2|lc2|lt2
+COUNTRY|3|ln3|lc3|lt3
+@@model N2
+###Pure
+Class raw::Person
+{
+    name: String[1]; code: String[1]; tag: String[1]; age: Integer[1];
+    home: raw::City[0..1]; work: raw::City[0..1]; born: raw::City[0..1]; address: raw::Address[1];
+}
+Class raw::Address { name: String[1]; code: String[1]; city: raw::City[0..1]; }
+Class raw::City
+{
+    name: String[1]; code: String[1]; tag: String[1]; size: Integer[1];
+    country: raw::Country[0..1]; land: raw::Country[0..1]; realm: raw::Country[0..1];
+    folk: raw::Person[*]; staff: raw::Person[*]; natives: raw::Person[*];
+}
+Class raw::BigCity { name: String[1]; code: String[1]; tag: String[1]; land: raw::Country[0..1]; }
+Class raw::Country { name: String[1]; code: String[1]; tag: String[1]; cities: raw::City[*]; towns: raw::City[*]; ports: raw::City[*]; }
+Class raw::Shape { name: String[1]; code: String[1]; tag: String[1]; owner: raw::Person[0..1]; }
+Class <<temporal.businesstemporal>> raw::Product { name: String[1]; code: String[1]; tag: String[1]; }
+Class raw::Order { id: Integer[1]; product: raw::Product[0..1]; buyer: raw::Person[0..1]; big: raw::BigCity[0..1]; }
+Association raw::Club { club: raw::City[0..1]; members: raw::Person[*]; }
+
+Class model::Person
+{
+    name: String[1]; code: String[1]; tag: String[1]; age: Integer[1];
+    home: model::City[0..1]; work: model::City[0..1]; born: model::City[0..1];
+    again: model::City[0..1]; other: model::City[0..1];
+    homeName: String[0..1]; homeland: model::Country[0..1]; address: model::Address[1]; card: model::Card[1];
+    badge: model::Badge[1];
+    full() { $this.name + '/' + $this.code }: String[1];
+    homeCountry() { $this.home.country.name }: String[0..1];
+}
+Class model::Address { name: String[1]; code: String[1]; city: model::City[0..1]; }
+Class model::Card { name: String[1]; place: model::City[0..1]; }
+Class model::Badge { name: String[1]; age: Integer[1]; }
+Class model::Adult { name: String[1]; code: String[1]; tag: String[1]; age: Integer[1]; }
+Class model::City
+{
+    name: String[1]; code: String[1]; tag: String[1]; size: Integer[1];
+    country: model::Country[0..1]; land: model::Country[0..1]; realm: model::Country[0..1];
+    folk: model::Person[*]; staff: model::Person[*]; natives: model::Person[*]; adults: model::Adult[*];
+}
+Class model::BigCity { name: String[1]; code: String[1]; tag: String[1]; land: model::Country[0..1]; }
+Class model::Country { name: String[1]; code: String[1]; tag: String[1]; cities: model::City[*]; towns: model::City[*]; ports: model::City[*]; }
+Class model::Shape { name: String[1]; code: String[1]; tag: String[1]; owner: model::Person[0..1]; }
+Class <<temporal.businesstemporal>> model::Product { name: String[1]; code: String[1]; tag: String[1]; }
+Class model::Order { id: Integer[1]; product: model::Product[0..1]; buyer: model::Person[0..1]; big: model::BigCity[0..1]; }
+Association model::Employment { employer: model::City[0..1]; employees: model::Person[*]; }
+Association model::Club { club: model::City[0..1]; members: model::Person[*]; }
+
+Class top::Person { name: String[1]; code: String[1]; tag: String[1]; age: Integer[1]; home: top::City[0..1]; work: top::City[0..1]; born: top::City[0..1]; }
+Class top::City { name: String[1]; code: String[1]; tag: String[1]; folk: top::Person[*]; staff: top::Person[*]; natives: top::Person[*]; }
+
+###Relational
+Database store::DB
+(
+    Table PERSON (id INT PRIMARY KEY, name VARCHAR(20), code VARCHAR(20), tag VARCHAR(20), age INT, home INT, work INT, born INT)
+    Table CITY (id INT PRIMARY KEY, name VARCHAR(20), code VARCHAR(20), tag VARCHAR(20), size INT, country INT, land INT, realm INT)
+    Table COUNTRY (id INT PRIMARY KEY, name VARCHAR(20), code VARCHAR(20), tag VARCHAR(20))
+    Table SQUARE (id INT PRIMARY KEY, name VARCHAR(20), code VARCHAR(20), tag VARCHAR(20), owner INT)
+    Table CIRCLE (id INT PRIMARY KEY, name VARCHAR(20), code VARCHAR(20), tag VARCHAR(20), owner INT)
+    Table PRODUCT
+    (
+        milestoning ( business(BUS_FROM = from_d, BUS_THRU = thru_d) )
+        id INT PRIMARY KEY, name VARCHAR(20), code VARCHAR(20), tag VARCHAR(20), from_d DATE PRIMARY KEY, thru_d DATE
+    )
+    Table ORDERS (id INT PRIMARY KEY, product INT, buyer INT, city INT)
+    Filter Grown(PERSON.age > 25)
+    Filter Big(CITY.size > 20)
+    Join Home(PERSON.home = CITY.id)
+    Join Work(PERSON.work = CITY.id)
+    Join Born(PERSON.born = CITY.id)
+    Join Country(CITY.country = COUNTRY.id)
+    Join Land(CITY.land = COUNTRY.id)
+    Join Realm(CITY.realm = COUNTRY.id)
+    Join SquareOwner(SQUARE.owner = PERSON.id)
+    Join CircleOwner(CIRCLE.owner = PERSON.id)
+    Join OrderProduct(ORDERS.product = PRODUCT.id)
+    Join OrderBuyer(ORDERS.buyer = PERSON.id)
+    Join OrderCity(ORDERS.city = CITY.id)
+)
+
+###Mapping
+Mapping raw::Mapping
+(
+    raw::Person: Relational
+    {
+        name: [store::DB] PERSON.code, code: [store::DB] PERSON.tag, tag: [store::DB] PERSON.name, age: [store::DB] PERSON.age,
+        home: [store::DB] @Work, work: [store::DB] @Born, born: [store::DB] @Home,
+        address ( name: [store::DB] PERSON.code, code: [store::DB] PERSON.tag, city: [store::DB] @Home )
+    }
+    raw::City: Relational
+    {
+        name: [store::DB] CITY.code, code: [store::DB] CITY.tag, tag: [store::DB] CITY.name, size: [store::DB] CITY.size,
+        country: [store::DB] @Land, land: [store::DB] @Realm, realm: [store::DB] @Country,
+        folk: [store::DB] @Work, staff: [store::DB] @Born, natives: [store::DB] @Home
+    }
+    raw::BigCity: Relational { ~filter [store::DB] Big name: [store::DB] CITY.code, code: [store::DB] CITY.tag, tag: [store::DB] CITY.name, land: [store::DB] @Realm }
+    raw::Country: Relational
+    {
+        name: [store::DB] COUNTRY.code, code: [store::DB] COUNTRY.tag, tag: [store::DB] COUNTRY.name,
+        cities: [store::DB] @Land, towns: [store::DB] @Realm, ports: [store::DB] @Country
+    }
+    *raw::Shape: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(square, circle) }
+    raw::Shape[square]: Relational { name: [store::DB] SQUARE.code, code: [store::DB] SQUARE.tag, tag: [store::DB] SQUARE.name, owner: [store::DB] @SquareOwner }
+    raw::Shape[circle]: Relational { name: [store::DB] CIRCLE.code, code: [store::DB] CIRCLE.tag, tag: [store::DB] CIRCLE.name, owner: [store::DB] @CircleOwner }
+    raw::Product: Relational { name: [store::DB] PRODUCT.code, code: [store::DB] PRODUCT.tag, tag: [store::DB] PRODUCT.name }
+    raw::Order: Relational { id: [store::DB] ORDERS.id, product: [store::DB] @OrderProduct, buyer: [store::DB] @OrderBuyer, big: [store::DB] @OrderCity }
+    raw::Club: Relational { AssociationMapping ( club[raw_Person, raw_City]: [store::DB] @Born, members[raw_City, raw_Person]: [store::DB] @Born ) }
+)
+Mapping model::Mapping
+(
+    model::Person: Pure
+    {
+        ~src raw::Person
+        name: $src.code, code: $src.tag, tag: $src.name, age: $src.age,
+        home: $src.work, work: $src.born, born: $src.home, again: $src.work, other[turned]: $src.work,
+        homeName: $src.work.code, homeland: $src.work.land, address: $src.address, card: $src, badge[second]: $src,
+        employer: $src.home, club: $src.club
+    }
+    model::Address: Pure { ~src raw::Address name: $src.code, code: $src.name, city: $src.city }
+    model::Card: Pure { ~src raw::Person name: $src.code, place: $src.work }
+    *model::Badge[first]: Pure { ~src raw::Person name: $src.name, age: 0 }
+    model::Badge[second]: Pure { ~src raw::Person name: $src.tag, age: $src.age }
+    model::Adult: Pure { ~src raw::Person ~filter $src.age > 25 name: $src.code, code: $src.tag, tag: $src.name, age: $src.age }
+    *model::City: Pure
+    {
+        ~src raw::City
+        name: $src.code, code: $src.tag, tag: $src.name, size: $src.size,
+        country: $src.land, land: $src.realm, realm: $src.country,
+        folk: $src.staff, staff: $src.natives, natives: $src.folk, adults: $src.staff,
+        employees: $src.folk, members: $src.members
+    }
+    model::City[turned]: Pure
+    {
+        ~src raw::City
+        name: $src.tag, code: $src.name, tag: $src.code, size: $src.size,
+        country: $src.realm, land: $src.country, realm: $src.land,
+        folk: $src.natives, staff: $src.folk, natives: $src.staff
+    }
+    model::BigCity: Pure { ~src raw::BigCity name: $src.code, code: $src.tag, tag: $src.name, land: $src.land }
+    model::Country: Pure
+    {
+        ~src raw::Country
+        name: $src.code, code: $src.tag, tag: $src.name, cities: $src.towns, towns: $src.ports, ports: $src.cities
+    }
+    model::Shape: Pure { ~src raw::Shape name: $src.code, code: $src.tag, tag: $src.name, owner: $src.owner }
+    model::Product: Pure { ~src raw::Product name: $src.code, code: $src.tag, tag: $src.name }
+    model::Order: Pure { ~src raw::Order id: $src.id, product: $src.product, buyer: $src.buyer, big: $src.big }
+)
+Mapping top::Mapping
+(
+    top::Person: Pure
+    {
+        ~src model::Person
+        name: $src.code, code: $src.tag, tag: $src.name, age: $src.age, home: $src.work, work: $src.born, born: $src.home
+    }
+    top::City: Pure
+    {
+        ~src model::City
+        name: $src.code, code: $src.tag, tag: $src.name, folk: $src.staff, staff: $src.natives, natives: $src.folk
+    }
+)
+Mapping model::InOne ( include model::Mapping include raw::Mapping )
+Mapping top::InOne ( include top::Mapping include model::InOne )
+
+###Connection
+RelationalDatabaseConnection store::Connection { type: DuckDB; specification: DuckDB { }; auth: Test; }
+ModelChainConnection raw::Chain { mappings: [ raw::Mapping ]; }
+ModelChainConnection model::Chain { mappings: [ model::Mapping, raw::Mapping ]; }
+
+###Runtime
+Runtime model::InOneRT { mappings: [ model::InOne ]; connections: [ store::DB: [ c: store::Connection ] ]; }
+Runtime model::ChainRT { mappings: [ model::Mapping ]; connections: [ ModelStore: [ chain: raw::Chain ], store::DB: [ c: store::Connection ] ]; }
+Runtime top::InOneRT { mappings: [ top::InOne ]; connections: [ store::DB: [ c: store::Connection ] ]; }
+Runtime top::ChainRT { mappings: [ top::Mapping ]; connections: [ ModelStore: [ chain: model::Chain ], store::DB: [ c: store::Connection ] ]; }
+@@q N2 q01 model::ChainRT
+model::Person.all()->project(~[a: x | $x.name, b: x | $x.homeName])
+@@q N2 q01_classic model::ChainRT
+model::Person.all()->project([x | $x.name, x | $x.homeName], ['a', 'b'])
+@@q N2 q02 model::ChainRT
+model::Person.all()->project(~[a: x | $x.name, b: x | $x.homeName, c: x | $x.home.name])
+@@q N2 q02_classic model::ChainRT
+model::Person.all()->project([x | $x.name, x | $x.homeName, x | $x.home.name], ['a', 'b', 'c'])
+@@q N2 q03 model::ChainRT
+model::Person.all()->filter(x | $x.homeName == 'ct1')->project(~[a: x | $x.name])
+@@q N2 q03_classic model::ChainRT
+model::Person.all()->filter(x | $x.homeName == 'ct1')->project([x | $x.name], ['a'])
+@@q N2 q04 model::ChainRT
+model::City.all()->project(~[a: x | $x.name, b: x | $x.folk.homeName])
+@@q N2 q04_classic model::ChainRT
+model::City.all()->project([x | $x.name, x | $x.folk.homeName], ['a', 'b'])
+@@q N2 q05 model::ChainRT
+model::Person.all()->filter(x | $x.home.name == 'ct1')->graphFetch(#{model::Person{name, homeName}}#)->serialize(#{model::Person{name, homeName}}#)
+@@q N2 q06 model::ChainRT
+model::Person.all()->project(~[a: x | $x.name, b: x | $x.club.name])
+@@q N2 q06_classic model::ChainRT
+model::Person.all()->project([x | $x.name, x | $x.club.name], ['a', 'b'])
+@@q N2 q07 model::ChainRT
+model::Person.all()->filter(x | $x.club.name == 'ct1')->project(~[a: x | $x.name])
+@@q N2 q07_classic model::ChainRT
+model::Person.all()->filter(x | $x.club.name == 'ct1')->project([x | $x.name], ['a'])
+@@q N2 q08 model::ChainRT
+model::City.all()->project(~[a: x | $x.name, b: x | $x.members.name])
+@@q N2 q08_classic model::ChainRT
+model::City.all()->project([x | $x.name, x | $x.members.name], ['a', 'b'])
+@@q N2 q09 model::ChainRT
+model::Person.all()->project(~[a: x | $x.name, b: x | $x.homeland.name])
+@@q N2 q09_classic model::ChainRT
+model::Person.all()->project([x | $x.name, x | $x.homeland.name], ['a', 'b'])
+@@q N2 q10 model::ChainRT
+model::Person.all()->filter(x | $x.homeland.name == 'lt1')->project(~[a: x | $x.name])
+@@q N2 q10_classic model::ChainRT
+model::Person.all()->filter(x | $x.homeland.name == 'lt1')->project([x | $x.name], ['a'])
+@@q N2 q11 model::ChainRT
+model::Person.all()->project(~[a: x | $x.name, b: x | $x.address.name])
+@@q N2 q11_classic model::ChainRT
+model::Person.all()->project([x | $x.name, x | $x.address.name], ['a', 'b'])
+@@q N2 q12 model::ChainRT
+model::City.all()->filter(x | $x.folk->exists(p | $p.card.name == 'pt1'))->project(~[a: x | $x.name])
+@@q N2 q12_classic model::ChainRT
+model::City.all()->filter(x | $x.folk->exists(p | $p.card.name == 'pt1'))->project([x | $x.name], ['a'])
+@@q N2 q13 model::ChainRT
+model::Person.all()->project(~[a: x | $x.name, b: x | $x.address.city.name])
+@@q N2 q13_classic model::ChainRT
+model::Person.all()->project([x | $x.name, x | $x.address.city.name], ['a', 'b'])
+@@q N2 q14 model::ChainRT
+model::Person.all()->project(~[a: x | $x.name, b: x | $x.card.place.name])
+@@q N2 q14_classic model::ChainRT
+model::Person.all()->project([x | $x.name, x | $x.card.place.name], ['a', 'b'])
+@@q N2 q15 model::ChainRT
+model::City.all()->project(~[a: x | $x.name, b: x | $x.folk.address.name])
+@@q N2 q15_classic model::ChainRT
+model::City.all()->project([x | $x.name, x | $x.folk.address.name], ['a', 'b'])
+@@q N2 q16 model::ChainRT
+model::City.all()->project(~[a: x | $x.name, b: x | $x.folk.card.name])
+@@q N2 q16_classic model::ChainRT
+model::City.all()->project([x | $x.name, x | $x.folk.card.name], ['a', 'b'])
+@@q N2 q17 model::ChainRT
+model::Person.all()->map(x | $x.home)->project(~[a: x | $x.name])
+@@q N2 q17_classic model::ChainRT
+model::Person.all()->map(x | $x.home)->project([x | $x.name], ['a'])
+@@q N2 q18 model::ChainRT
+model::Person.all().home->project(~[a: x | $x.name, b: x | $x.country.name])
+@@q N2 q18_classic model::ChainRT
+model::Person.all().home->project([x | $x.name, x | $x.country.name], ['a', 'b'])
+@@q N2 q19 model::ChainRT
+model::Person.all().home.country->project(~[a: x | $x.name])
+@@q N2 q19_classic model::ChainRT
+model::Person.all().home.country->project([x | $x.name], ['a'])
+@@q N2 x1 model::ChainRT
+model::City.all()->project(~[a: x | $x.name, b: x | $x.adults.name])
+@@q N2 x1_classic model::ChainRT
+model::City.all()->project([x | $x.name, x | $x.adults.name], ['a', 'b'])
+@@q N2 x2 model::ChainRT
+model::City.all()->project(~[a: x | $x.name, b: x | $x.adults.name, c: x | $x.country.name])
+@@q N2 x2_classic model::ChainRT
+model::City.all()->project([x | $x.name, x | $x.adults.name, x | $x.country.name], ['a', 'b', 'c'])
+@@q N2 x3 model::ChainRT
+model::City.all()->filter(x | $x.adults->isEmpty())->project(~[a: x | $x.name])
+@@q N2 x3_classic model::ChainRT
+model::City.all()->filter(x | $x.adults->isEmpty())->project([x | $x.name], ['a'])
+@@seed L0
+S
+P|1|a|1|1
+P|2|c|1|2
+P|3|d|2|1
+Q|1|b
+Q|2|f
+@@model L0
+###Pure
+Class t::T { k: Integer[1]; e: t::E[1]; es: t::E[*]; }
+Class t::E { id: String[1]; g: t::G[1]; }
+Class t::G { label: String[1]; }
+Class t::Up { name: String[1]; }
+Class t::Down extends t::Up { k: Integer[1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, PID INTEGER NOT NULL)
+  Table P (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, SK INTEGER NOT NULL, GID INTEGER NOT NULL)
+  Table Q (ID INTEGER PRIMARY KEY, TITLE VARCHAR(20) NOT NULL)
+  Join SP (S.PID = P.ID)
+  Join SPS (S.K = P.SK)
+  Join PQ (P.GID = Q.ID)
+)
+###Mapping
+Mapping m::M
+(
+  *t::Up: Relational { ~mainTable [t::DB]P name: [t::DB]P.NAME }
+  *t::Down: Relational { ~mainTable [t::DB]Q k: [t::DB]Q.ID, name: [t::DB]Q.TITLE }
+  *t::T: Pure { ~src t::Down k: $src.k, e: $src }
+  *t::E: Pure { ~src t::Up id: 'own:' + $src.name }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime m::RT { mappings: [ m::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q L0 project m::RT
+t::T.all()->project(~[k: x|$x.k, id: x|$x.e.id])
+@@q L0 project_classic m::RT
+t::T.all()->project([x|$x.k, x|$x.e.id], ['k', 'id'])
+@@q L0 exists m::RT
+t::T.all()->filter(x|$x.e.id == 'own:f')->project(~[k: x|$x.k])
+@@q L0 exists_classic m::RT
+t::T.all()->filter(x|$x.e.id == 'own:f')->project([x|$x.k], ['k'])
+@@q L0 fetch m::RT
+t::T.all()->graphFetch(#{t::T{k,e{id}}}#)->serialize(#{t::T{k,e{id}}}#)
+@@seed L1
+S
+P|1|a|1|1
+P|2|c|1|2
+P|3|d|2|1
+Q|1|b
+Q|2|f
+@@model L1
+###Pure
+Class t::T { k: Integer[1]; e: t::E[1]; es: t::E[*]; }
+Class t::E { id: String[1]; g: t::G[1]; }
+Class t::G { label: String[1]; }
+Class t::Up { name: String[1]; }
+Class t::Down extends t::Up { k: Integer[1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, PID INTEGER NOT NULL)
+  Table P (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, SK INTEGER NOT NULL, GID INTEGER NOT NULL)
+  Table Q (ID INTEGER PRIMARY KEY, TITLE VARCHAR(20) NOT NULL)
+  Join SP (S.PID = P.ID)
+  Join SPS (S.K = P.SK)
+  Join PQ (P.GID = Q.ID)
+)
+###Mapping
+Mapping m::M
+(
+  *t::Up: Relational { ~mainTable [t::DB]P name: [t::DB]P.NAME }
+  *t::Down: Relational { ~mainTable [t::DB]Q k: [t::DB]Q.ID, name: [t::DB]Q.TITLE }
+  *t::T: Pure { ~src t::Down k: $src.k, e: $src }
+  *t::E: Pure { ~src t::Up ~filter $src.name == 'b' id: 'own:' + $src.name }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime m::RT { mappings: [ m::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q L1 project m::RT
+t::T.all()->project(~[k: x|$x.k, id: x|$x.e.id])
+@@q L1 project_classic m::RT
+t::T.all()->project([x|$x.k, x|$x.e.id], ['k', 'id'])
+@@q L1 exists m::RT
+t::T.all()->filter(x|$x.e.id == 'own:f')->project(~[k: x|$x.k])
+@@q L1 exists_classic m::RT
+t::T.all()->filter(x|$x.e.id == 'own:f')->project([x|$x.k], ['k'])
+@@q L1 fetch m::RT
+t::T.all()->graphFetch(#{t::T{k,e{id}}}#)->serialize(#{t::T{k,e{id}}}#)
+@@seed MA
+PERSON|Ann|ann
+PERSON|Bob|bob
+@@model MA
+###Pure
+Class model::RawPerson
+{
+    name: String[1];
+    nick: String[0..1];
+    note: String[0..1];
+}
+
+Class model::Person
+{
+    name: String[1];
+    note: String[0..1];
+    shout: String[0..1];
+    alias: String[0..1];
+    made: String[0..1];
+}
+
+Class model::Card
+{
+    title: String[1];
+    loud: String[0..1];
+}
+
+###Relational
+Database store::DB
+(
+    Table PERSON (NAME VARCHAR(100) PRIMARY KEY, NICK VARCHAR(100))
+)
+
+###Mapping
+Mapping model::Raw
+(
+    model::RawPerson: Relational { name: [store::DB] PERSON.NAME, nick: [store::DB] PERSON.NICK }
+)
+
+Mapping model::People
+(
+    include model::Raw
+
+    *model::Person[plain]: Pure
+    {
+        ~src model::RawPerson
+        name: $src.name,
+        made: ^model::RawPerson(name = $src.name, nick = $src.nick).nick
+    }
+)
+
+
+###Connection
+RelationalDatabaseConnection store::Connection
+{
+    type: DuckDB;
+    specification: DuckDB { };
+    auth: Test;
+}
+
+###Runtime
+Runtime test::People { mappings: [ model::People ]; connections: [ store::DB: [ c: store::Connection ] ]; }
+@@q MA made test::People
+model::Person.all()->project(~[n: x | $x.name, v: x | $x.made])
+@@q MA made_classic test::People
+model::Person.all()->project([x | $x.name, x | $x.made], ['n', 'v'])
+@@q MA fetch test::People
+model::Person.all()->graphFetch(#{model::Person{name,made}}#)->serialize(#{model::Person{name,made}}#)
+@@seed MB
+PERSON|Ann|ann
+PERSON|Bob|bob
+@@model MB
+###Pure
+Class model::RawPerson
+{
+    name: String[1];
+    nick: String[0..1];
+}
+
+Class model::Person
+{
+    name: String[1];
+    shout: String[0..1];
+    alias: String[0..1];
+    made: String[0..1];
+}
+
+Class model::Card
+{
+    title: String[1];
+    loud: String[0..1];
+}
+
+###Relational
+Database store::DB
+(
+    Table PERSON (NAME VARCHAR(100) PRIMARY KEY, NICK VARCHAR(100))
+)
+
+###Mapping
+Mapping model::Raw
+(
+    model::RawPerson: Relational { name: [store::DB] PERSON.NAME, nick: [store::DB] PERSON.NICK }
+)
+
+Mapping model::People
+(
+    include model::Raw
+
+    *model::Person[plain]: Pure
+    {
+        ~src model::RawPerson
+        name: $src.name,
+        made: ^model::RawPerson(name = $src.name, nick = $src.nick).nick
+    }
+)
+
+
+###Connection
+RelationalDatabaseConnection store::Connection
+{
+    type: DuckDB;
+    specification: DuckDB { };
+    auth: Test;
+}
+
+###Runtime
+Runtime test::People { mappings: [ model::People ]; connections: [ store::DB: [ c: store::Connection ] ]; }
+@@q MB made test::People
+model::Person.all()->project(~[n: x | $x.name, v: x | $x.made])
+@@q MB made_classic test::People
+model::Person.all()->project([x | $x.name, x | $x.made], ['n', 'v'])
+@@q MB fetch test::People
+model::Person.all()->graphFetch(#{model::Person{name,made}}#)->serialize(#{model::Person{name,made}}#)
+@@seed RM
+R|Ann|Ash|30
+R|Bob|Bay|40
+@@model RM
+###Pure
+Class m::RawPerson { firstName: String[1]; lastName: String[1]; age: Integer[1]; }
+Class m::Person { fullName: String[1]; age: Integer[1]; }
+###Relational
+Database s::DB (
+  Table R (FIRST VARCHAR(50) PRIMARY KEY, LAST VARCHAR(50), AGE INTEGER)
+)
+###Mapping
+Mapping m::M (
+  *m::RawPerson: Relational { ~mainTable [s::DB] R
+    firstName: [s::DB] R.FIRST, lastName: [s::DB] R.LAST, age: [s::DB] R.AGE }
+  *m::Person: Pure { ~src m::RawPerson
+    fullName: [$src.firstName]->map(row|$row + $src.lastName)->toOne(),
+    age: $src.age }
+)
+###Connection
+RelationalDatabaseConnection s::DBDuckDB { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime m::RT { mappings: [m::M]; connections: [ s::DB: [ c0: s::DBDuckDB ] ]; }
+@@q RM full m::RT
+m::Person.all()->project(~[f: p|$p.fullName])
+@@q RM full_classic m::RT
+m::Person.all()->project([p|$p.fullName], ['f'])
+@@q RM fetch m::RT
+m::Person.all()->graphFetch(#{m::Person{fullName}}#)->serialize(#{m::Person{fullName}}#)
+@@seed V1
+T|1|a
+T|2|b
+T|3|null
+N|1|x
+N|2|z
+@@model V1
+###Pure
+Class f::Src { id: Integer[1]; name: String[0..1]; names: String[*]; all() { $this.names->joinStrings(',') }: String[1]; first() { $this.id + 1 }: Integer[1]; }
+Class f::Part { name: String[1]; }
+Association f::Parts { whole: f::Src[0..1]; parts: f::Part[*]; }
+Association f::Main { of: f::Src[0..1]; main: f::Part[0..1]; }
+Class f::View
+{
+  id: Integer[1]; loud: String[*]; each: String[*]; any: Boolean[1]; alone: Boolean[1];
+  routed: f::Named[0..1]; passed: f::Part[0..1];
+}
+Class f::Calls { kept: String[1]; loud: String[*]; all: String[1]; made: f::Part[1]; derived: Integer[1]; called: Integer[1]; }
+function f::twice(s: f::Src[1]): Integer[1] { $s.id * 2 }
+Class f::Named { name: String[1]; }
+Class f::Row { id: Integer[1]; best: Integer[0..1]; }
+###Relational
+Database f::DB ( Table T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20)) Table N (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) PRIMARY KEY) Join J(T.ID = N.ID) Join K(T.ID = N.ID) )
+###Mapping
+Mapping f::M
+(
+  *f::Src: Relational { ~mainTable [f::DB] T id: [f::DB] T.ID, name: [f::DB] T.NAME, names: [f::DB] @J | N.NAME }
+  *f::Part: Relational { ~mainTable [f::DB] N name: [f::DB] N.NAME }
+  f::Parts: Relational { AssociationMapping ( parts: [f::DB] @J, whole: [f::DB] @J ) }
+  f::Main: Relational { AssociationMapping ( main: [f::DB] @K, of: [f::DB] @K ) }
+  *f::Named[named]: Pure { ~src f::Part name: $src.name }
+  *f::View: Pure
+  {
+    ~src f::Src
+    id: $src.id,
+    loud: $src.names->map(n|$n->toUpper()),
+    each: $src.name->map(n|$src.names),
+    any: $src.parts->isNotEmpty(),
+    alone: $src.main->isNotEmpty(),
+    routed[named]: $src.main,
+    passed: $src.main
+  }
+)
+Mapping f::Chained ( *f::Calls: Pure { ~src f::Src kept: $src.names->filter(n|$n != 'x')->joinStrings(','), loud: $src.names->map(n|$n->toUpper()), all: $src.all(), made: ^f::Part(name = $src.id->toString()), derived: $src.first, called: f::twice($src) } )
+###Connection
+ModelChainConnection f::Chain { mappings: [ f::M ]; }
+RelationalDatabaseConnection f::C { store: f::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime f::R { mappings: [ f::M ]; connections: [ f::DB: [ c: f::C ] ]; }
+Runtime f::Over { mappings: [ f::Chained ]; connections: [ ModelStore: [ m: f::Chain ], f::DB: [ c: f::C ] ]; }
+@@q V1 loud f::R
+f::View.all()->project(~[id: x|$x.id, v: x|$x.loud])
+@@q V1 loud_classic f::R
+f::View.all()->project([x|$x.id, x|$x.loud], ['id', 'v'])
+@@q V1 loud_fetch f::R
+f::View.all()->graphFetch(#{f::View{id,loud}}#)->serialize(#{f::View{id,loud}}#)
+@@q V1 each f::R
+f::View.all()->project(~[id: x|$x.id, v: x|$x.each])
+@@q V1 each_classic f::R
+f::View.all()->project([x|$x.id, x|$x.each], ['id', 'v'])
+@@q V1 each_fetch f::R
+f::View.all()->graphFetch(#{f::View{id,each}}#)->serialize(#{f::View{id,each}}#)
+@@q V1 any f::R
+f::View.all()->project(~[id: x|$x.id, v: x|$x.any])
+@@q V1 any_classic f::R
+f::View.all()->project([x|$x.id, x|$x.any], ['id', 'v'])
+@@q V1 any_fetch f::R
+f::View.all()->graphFetch(#{f::View{id,any}}#)->serialize(#{f::View{id,any}}#)
+@@q V1 alone f::R
+f::View.all()->project(~[id: x|$x.id, v: x|$x.alone])
+@@q V1 alone_classic f::R
+f::View.all()->project([x|$x.id, x|$x.alone], ['id', 'v'])
+@@q V1 alone_fetch f::R
+f::View.all()->graphFetch(#{f::View{id,alone}}#)->serialize(#{f::View{id,alone}}#)
+@@q V1 routed_name f::R
+f::View.all()->project(~[id: x|$x.id, v: x|$x.routed.name])
+@@q V1 routed_name_classic f::R
+f::View.all()->project([x|$x.id, x|$x.routed.name], ['id', 'v'])
+@@q V1 routed_name_fetch f::R
+f::View.all()->graphFetch(#{f::View{id,routed{name}}}#)->serialize(#{f::View{id,routed{name}}}#)
+@@seed V2
+T|1|a
+T|2|b
+T|3|null
+N|1|x
+N|1|y
+N|2|z
+@@model V2
+###Pure
+Class f::Src { id: Integer[1]; name: String[0..1]; names: String[*]; all() { $this.names->joinStrings(',') }: String[1]; first() { $this.id + 1 }: Integer[1]; }
+Class f::Part { name: String[1]; }
+Association f::Parts { whole: f::Src[0..1]; parts: f::Part[*]; }
+Association f::Main { of: f::Src[0..1]; main: f::Part[0..1]; }
+Class f::View
+{
+  id: Integer[1]; loud: String[*]; each: String[*]; any: Boolean[1]; alone: Boolean[1];
+  routed: f::Named[0..1]; passed: f::Part[0..1];
+}
+Class f::Calls { kept: String[1]; loud: String[*]; all: String[1]; made: f::Part[1]; derived: Integer[1]; called: Integer[1]; }
+function f::twice(s: f::Src[1]): Integer[1] { $s.id * 2 }
+Class f::Named { name: String[1]; }
+Class f::Row { id: Integer[1]; best: Integer[0..1]; }
+###Relational
+Database f::DB ( Table T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20)) Table N (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) PRIMARY KEY) Join J(T.ID = N.ID) Join K(T.ID = N.ID) )
+###Mapping
+Mapping f::M
+(
+  *f::Src: Relational { ~mainTable [f::DB] T id: [f::DB] T.ID, name: [f::DB] T.NAME, names: [f::DB] @J | N.NAME }
+  *f::Part: Relational { ~mainTable [f::DB] N name: [f::DB] N.NAME }
+  f::Parts: Relational { AssociationMapping ( parts: [f::DB] @J, whole: [f::DB] @J ) }
+  f::Main: Relational { AssociationMapping ( main: [f::DB] @K, of: [f::DB] @K ) }
+  *f::Named[named]: Pure { ~src f::Part name: $src.name }
+  *f::View: Pure
+  {
+    ~src f::Src
+    id: $src.id,
+    loud: $src.names->map(n|$n->toUpper()),
+    each: $src.name->map(n|$src.names),
+    any: $src.parts->isNotEmpty(),
+    alone: $src.main->isNotEmpty(),
+    routed[named]: $src.main,
+    passed: $src.main
+  }
+)
+Mapping f::Chained ( *f::Calls: Pure { ~src f::Src kept: $src.names->filter(n|$n != 'x')->joinStrings(','), loud: $src.names->map(n|$n->toUpper()), all: $src.all(), made: ^f::Part(name = $src.id->toString()), derived: $src.first, called: f::twice($src) } )
+###Connection
+ModelChainConnection f::Chain { mappings: [ f::M ]; }
+RelationalDatabaseConnection f::C { store: f::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime f::R { mappings: [ f::M ]; connections: [ f::DB: [ c: f::C ] ]; }
+Runtime f::Over { mappings: [ f::Chained ]; connections: [ ModelStore: [ m: f::Chain ], f::DB: [ c: f::C ] ]; }
+@@q V2 loud f::R
+f::View.all()->project(~[id: x|$x.id, v: x|$x.loud])
+@@q V2 loud_classic f::R
+f::View.all()->project([x|$x.id, x|$x.loud], ['id', 'v'])
+@@q V2 loud_fetch f::R
+f::View.all()->graphFetch(#{f::View{id,loud}}#)->serialize(#{f::View{id,loud}}#)
+@@q V2 each f::R
+f::View.all()->project(~[id: x|$x.id, v: x|$x.each])
+@@q V2 each_classic f::R
+f::View.all()->project([x|$x.id, x|$x.each], ['id', 'v'])
+@@q V2 each_fetch f::R
+f::View.all()->graphFetch(#{f::View{id,each}}#)->serialize(#{f::View{id,each}}#)
+@@q V2 any f::R
+f::View.all()->project(~[id: x|$x.id, v: x|$x.any])
+@@q V2 any_classic f::R
+f::View.all()->project([x|$x.id, x|$x.any], ['id', 'v'])
+@@q V2 any_fetch f::R
+f::View.all()->graphFetch(#{f::View{id,any}}#)->serialize(#{f::View{id,any}}#)
+@@seed O1
+T|1|a
+T|2|b
+T|3|null
+N|1|x
+N|2|z
+@@model O1
+###Pure
+Class f::Src { id: Integer[1]; name: String[0..1]; names: String[*]; all() { $this.names->joinStrings(',') }: String[1]; first() { $this.id + 1 }: Integer[1]; }
+Class f::Part { name: String[1]; }
+Association f::Parts { whole: f::Src[0..1]; parts: f::Part[*]; }
+Association f::Main { of: f::Src[0..1]; main: f::Part[0..1]; }
+Class f::View
+{
+  id: Integer[1]; loud: String[*]; each: String[*]; any: Boolean[1]; alone: Boolean[1];
+  routed: f::Named[0..1]; passed: f::Part[0..1];
+}
+Class f::Calls { kept: String[1]; loud: String[*]; all: String[1]; made: f::Part[1]; derived: Integer[1]; called: Integer[1]; }
+function f::twice(s: f::Src[1]): Integer[1] { $s.id * 2 }
+Class f::Named { name: String[1]; }
+Class f::Row { id: Integer[1]; best: Integer[0..1]; }
+###Relational
+Database f::DB ( Table T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20)) Table N (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) PRIMARY KEY) Join J(T.ID = N.ID) Join K(T.ID = N.ID) )
+###Mapping
+Mapping f::M
+(
+  *f::Src: Relational { ~mainTable [f::DB] T id: [f::DB] T.ID, name: [f::DB] T.NAME, names: [f::DB] @J | N.NAME }
+  *f::Part: Relational { ~mainTable [f::DB] N name: [f::DB] N.NAME }
+  f::Parts: Relational { AssociationMapping ( parts: [f::DB] @J, whole: [f::DB] @J ) }
+  f::Main: Relational { AssociationMapping ( main: [f::DB] @K, of: [f::DB] @K ) }
+    )
+Mapping f::Chained ( *f::Calls: Pure { ~src f::Src kept: $src.names->filter(n|$n != 'x')->joinStrings(','), loud: $src.names->map(n|$n->toUpper()), all: $src.all(), made: ^f::Part(name = $src.id->toString()), derived: $src.first, called: f::twice($src) } )
+###Connection
+ModelChainConnection f::Chain { mappings: [ f::M ]; }
+RelationalDatabaseConnection f::C { store: f::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime f::R { mappings: [ f::M ]; connections: [ f::DB: [ c: f::C ] ]; }
+Runtime f::Over { mappings: [ f::Chained ]; connections: [ ModelStore: [ m: f::Chain ], f::DB: [ c: f::C ] ]; }
+@@q O1 kept f::Over
+f::Calls.all()->project(~[v: x|$x.kept])
+@@q O1 kept_classic f::Over
+f::Calls.all()->project([x|$x.kept], ['v'])
+@@q O1 kept_fetch f::Over
+f::Calls.all()->graphFetch(#{f::Calls{kept}}#)->serialize(#{f::Calls{kept}}#)
+@@q O1 loud f::Over
+f::Calls.all()->project(~[v: x|$x.loud])
+@@q O1 loud_classic f::Over
+f::Calls.all()->project([x|$x.loud], ['v'])
+@@q O1 loud_fetch f::Over
+f::Calls.all()->graphFetch(#{f::Calls{loud}}#)->serialize(#{f::Calls{loud}}#)
+@@q O1 all f::Over
+f::Calls.all()->project(~[v: x|$x.all])
+@@q O1 all_classic f::Over
+f::Calls.all()->project([x|$x.all], ['v'])
+@@q O1 all_fetch f::Over
+f::Calls.all()->graphFetch(#{f::Calls{all}}#)->serialize(#{f::Calls{all}}#)
+@@q O1 derived f::Over
+f::Calls.all()->project(~[v: x|$x.derived])
+@@q O1 derived_classic f::Over
+f::Calls.all()->project([x|$x.derived], ['v'])
+@@q O1 derived_fetch f::Over
+f::Calls.all()->graphFetch(#{f::Calls{derived}}#)->serialize(#{f::Calls{derived}}#)
+@@q O1 called f::Over
+f::Calls.all()->project(~[v: x|$x.called])
+@@q O1 called_classic f::Over
+f::Calls.all()->project([x|$x.called], ['v'])
+@@q O1 called_fetch f::Over
+f::Calls.all()->graphFetch(#{f::Calls{called}}#)->serialize(#{f::Calls{called}}#)
+@@q O1 made_name f::Over
+f::Calls.all()->project(~[v: x|$x.made.name])
+@@q O1 made_name_classic f::Over
+f::Calls.all()->project([x|$x.made.name], ['v'])
+@@q O1 made_name_fetch f::Over
+f::Calls.all()->graphFetch(#{f::Calls{made{name}}}#)->serialize(#{f::Calls{made{name}}}#)
+@@seed O2
+T|1|a
+T|2|b
+T|3|null
+N|1|x
+N|1|y
+N|2|z
+@@model O2
+###Pure
+Class f::Src { id: Integer[1]; name: String[0..1]; names: String[*]; all() { $this.names->joinStrings(',') }: String[1]; first() { $this.id + 1 }: Integer[1]; }
+Class f::Part { name: String[1]; }
+Association f::Parts { whole: f::Src[0..1]; parts: f::Part[*]; }
+Association f::Main { of: f::Src[0..1]; main: f::Part[0..1]; }
+Class f::View
+{
+  id: Integer[1]; loud: String[*]; each: String[*]; any: Boolean[1]; alone: Boolean[1];
+  routed: f::Named[0..1]; passed: f::Part[0..1];
+}
+Class f::Calls { kept: String[1]; loud: String[*]; all: String[1]; made: f::Part[1]; derived: Integer[1]; called: Integer[1]; }
+function f::twice(s: f::Src[1]): Integer[1] { $s.id * 2 }
+Class f::Named { name: String[1]; }
+Class f::Row { id: Integer[1]; best: Integer[0..1]; }
+###Relational
+Database f::DB ( Table T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20)) Table N (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) PRIMARY KEY) Join J(T.ID = N.ID) Join K(T.ID = N.ID) )
+###Mapping
+Mapping f::M
+(
+  *f::Src: Relational { ~mainTable [f::DB] T id: [f::DB] T.ID, name: [f::DB] T.NAME, names: [f::DB] @J | N.NAME }
+  *f::Part: Relational { ~mainTable [f::DB] N name: [f::DB] N.NAME }
+  f::Parts: Relational { AssociationMapping ( parts: [f::DB] @J, whole: [f::DB] @J ) }
+  f::Main: Relational { AssociationMapping ( main: [f::DB] @K, of: [f::DB] @K ) }
+    )
+Mapping f::Chained ( *f::Calls: Pure { ~src f::Src kept: $src.names->filter(n|$n != 'x')->joinStrings(','), loud: $src.names->map(n|$n->toUpper()), all: $src.all(), made: ^f::Part(name = $src.id->toString()), derived: $src.first, called: f::twice($src) } )
+###Connection
+ModelChainConnection f::Chain { mappings: [ f::M ]; }
+RelationalDatabaseConnection f::C { store: f::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime f::R { mappings: [ f::M ]; connections: [ f::DB: [ c: f::C ] ]; }
+Runtime f::Over { mappings: [ f::Chained ]; connections: [ ModelStore: [ m: f::Chain ], f::DB: [ c: f::C ] ]; }
+@@q O2 kept f::Over
+f::Calls.all()->project(~[v: x|$x.kept])
+@@q O2 kept_classic f::Over
+f::Calls.all()->project([x|$x.kept], ['v'])
+@@q O2 kept_fetch f::Over
+f::Calls.all()->graphFetch(#{f::Calls{kept}}#)->serialize(#{f::Calls{kept}}#)
+@@q O2 loud f::Over
+f::Calls.all()->project(~[v: x|$x.loud])
+@@q O2 loud_classic f::Over
+f::Calls.all()->project([x|$x.loud], ['v'])
+@@q O2 loud_fetch f::Over
+f::Calls.all()->graphFetch(#{f::Calls{loud}}#)->serialize(#{f::Calls{loud}}#)
+@@q O2 all f::Over
+f::Calls.all()->project(~[v: x|$x.all])
+@@q O2 all_classic f::Over
+f::Calls.all()->project([x|$x.all], ['v'])
+@@q O2 all_fetch f::Over
+f::Calls.all()->graphFetch(#{f::Calls{all}}#)->serialize(#{f::Calls{all}}#)
+@@q O2 derived f::Over
+f::Calls.all()->project(~[v: x|$x.derived])
+@@q O2 derived_classic f::Over
+f::Calls.all()->project([x|$x.derived], ['v'])
+@@q O2 derived_fetch f::Over
+f::Calls.all()->graphFetch(#{f::Calls{derived}}#)->serialize(#{f::Calls{derived}}#)
+@@q O2 called f::Over
+f::Calls.all()->project(~[v: x|$x.called])
+@@q O2 called_classic f::Over
+f::Calls.all()->project([x|$x.called], ['v'])
+@@q O2 called_fetch f::Over
+f::Calls.all()->graphFetch(#{f::Calls{called}}#)->serialize(#{f::Calls{called}}#)
+@@q O2 made_name f::Over
+f::Calls.all()->project(~[v: x|$x.made.name])
+@@q O2 made_name_classic f::Over
+f::Calls.all()->project([x|$x.made.name], ['v'])
+@@q O2 made_name_fetch f::Over
+f::Calls.all()->graphFetch(#{f::Calls{made{name}}}#)->serialize(#{f::Calls{made{name}}}#)
+@@seed S
+T|1|a
+T|2|b
+T|3|null
+N|1|x
+N|1|y
+N|2|z
+@@model S
+###Pure
+Class f::Src { id: Integer[1]; name: String[0..1]; names: String[*]; all() { $this.names->joinStrings(',') }: String[1]; first() { $this.id + 1 }: Integer[1]; }
+Class f::Part { name: String[1]; }
+Association f::Parts { whole: f::Src[0..1]; parts: f::Part[*]; }
+Association f::Main { of: f::Src[0..1]; main: f::Part[0..1]; }
+Class f::View
+{
+  id: Integer[1]; loud: String[*]; each: String[*]; any: Boolean[1]; alone: Boolean[1];
+  routed: f::Named[0..1]; passed: f::Part[0..1];
+}
+Class f::Calls { kept: String[1]; loud: String[*]; all: String[1]; made: f::Part[1]; derived: Integer[1]; called: Integer[1]; }
+function f::twice(s: f::Src[1]): Integer[1] { $s.id * 2 }
+Class f::Named { name: String[1]; }
+Class f::Row { id: Integer[1]; best: Integer[0..1]; }
+###Relational
+Database f::DB ( Table T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20)) Table N (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) PRIMARY KEY) Join J(T.ID = N.ID) Join K(T.ID = N.ID) )
+###Mapping
+Mapping f::M
+(
+  *f::Src: Relational { ~mainTable [f::DB] T id: [f::DB] T.ID, name: [f::DB] T.NAME, names: [f::DB] @J | N.NAME }
+  *f::Part: Relational { ~mainTable [f::DB] N name: [f::DB] N.NAME }
+  f::Parts: Relational { AssociationMapping ( parts: [f::DB] @J, whole: [f::DB] @J ) }
+  f::Main: Relational { AssociationMapping ( main: [f::DB] @K, of: [f::DB] @K ) }
+    )
+Mapping f::Chained ( *f::Calls: Pure { ~src f::Src kept: $src.names->filter(n|$n != 'x')->joinStrings(','), loud: $src.names->map(n|$n->toUpper()), all: $src.all(), made: ^f::Part(name = $src.id->toString()), derived: $src.first, called: f::twice($src) } )
+###Connection
+ModelChainConnection f::Chain { mappings: [ f::M ]; }
+RelationalDatabaseConnection f::C { store: f::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime f::R { mappings: [ f::M ]; connections: [ f::DB: [ c: f::C ] ]; }
+Runtime f::Over { mappings: [ f::Chained ]; connections: [ ModelStore: [ m: f::Chain ], f::DB: [ c: f::C ] ]; }
+@@q S all f::R
+f::Src.all()->project(~[i: x|$x.id, v: x|$x.all()])
+@@q S all_classic f::R
+f::Src.all()->project([x|$x.id, x|$x.all()], ['i', 'v'])
+@@q S join f::R
+f::Src.all()->project(~[i: x|$x.id, v: x|$x.names->joinStrings(',')])
+@@q S join_classic f::R
+f::Src.all()->project([x|$x.id, x|$x.names->joinStrings(',')], ['i', 'v'])
+@@q S names f::R
+f::Src.all()->project(~[i: x|$x.id, v: x|$x.names])
+@@q S names_classic f::R
+f::Src.all()->project([x|$x.id, x|$x.names], ['i', 'v'])
+@@q S count f::R
+f::Src.all()->project(~[i: x|$x.id, v: x|$x.names->size()])
+@@q S count_classic f::R
+f::Src.all()->project([x|$x.id, x|$x.names->size()], ['i', 'v'])
+@@q S partsjoin f::R
+f::Src.all()->project(~[i: x|$x.id, v: x|$x.parts.name->joinStrings(',')])
+@@q S partsjoin_classic f::R
+f::Src.all()->project([x|$x.id, x|$x.parts.name->joinStrings(',')], ['i', 'v'])
+@@q S filter f::R
+f::Src.all()->filter(x|$x.names->joinStrings(',') == 'x,y')->project(~[i: x|$x.id])
+@@q S filter_classic f::R
+f::Src.all()->filter(x|$x.names->joinStrings(',') == 'x,y')->project([x|$x.id], ['i'])
+@@q S cfilter f::R
+f::Src.all()->filter(x|$x.names->size() == 2)->project(~[i: x|$x.id])
+@@q S cfilter_classic f::R
+f::Src.all()->filter(x|$x.names->size() == 2)->project([x|$x.id], ['i'])
+@@q S nfetch f::R
+f::Src.all()->graphFetch(#{f::Src{id,names}}#)->serialize(#{f::Src{id,names}}#)
+@@q S afetch f::R
+f::Src.all()->graphFetch(#{f::Src{id,all()}}#)->serialize(#{f::Src{id,all()}}#)
+@@seed L0C
+S
+P|1|a|1|1
+P|2|c|1|2
+P|3|d|2|1
+Q|1|b
+Q|2|f
+@@model L0C
+###Pure
+Class t::T { k: Integer[1]; e: t::E[1]; es: t::E[*]; }
+Class t::E { id: String[1]; g: t::G[1]; }
+Class t::G { label: String[1]; }
+Class t::Up { name: String[1]; }
+Class t::Down extends t::Up { k: Integer[1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, PID INTEGER NOT NULL)
+  Table P (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, SK INTEGER NOT NULL, GID INTEGER NOT NULL)
+  Table Q (ID INTEGER PRIMARY KEY, TITLE VARCHAR(20) NOT NULL)
+  Join SP (S.PID = P.ID)
+  Join SPS (S.K = P.SK)
+  Join PQ (P.GID = Q.ID)
+)
+###Mapping
+Mapping m::M
+(
+  *t::Up: Relational { ~mainTable [t::DB]P name: [t::DB]P.NAME }
+  *t::Down: Relational { ~mainTable [t::DB]Q k: [t::DB]Q.ID, name: [t::DB]Q.TITLE }
+    )
+###Mapping
+Mapping z::Up
+(
+*t::T: Pure { ~src t::Down k: $src.k, e: $src }
+
+*t::E: Pure { ~src t::Up id: 'own:' + $src.name }
+
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Connection
+ModelChainConnection z::Ch { mappings: [ m::M ]; }
+###Runtime
+Runtime z::R { mappings: [ z::Up ]; connections: [ ModelStore: [ m: z::Ch ], t::DB: [ c: t::C ] ]; }
+@@q L0C project z::R
+t::T.all()->project(~[k: x|$x.k, id: x|$x.e.id])
+@@q L0C project_classic z::R
+t::T.all()->project([x|$x.k, x|$x.e.id], ['k', 'id'])
+@@q L0C exists z::R
+t::T.all()->filter(x|$x.e.id == 'own:f')->project(~[k: x|$x.k])
+@@q L0C exists_classic z::R
+t::T.all()->filter(x|$x.e.id == 'own:f')->project([x|$x.k], ['k'])
+@@q L0C fetch z::R
+t::T.all()->graphFetch(#{t::T{k,e{id}}}#)->serialize(#{t::T{k,e{id}}}#)
+@@seed L1C
+S
+P|1|a|1|1
+P|2|c|1|2
+P|3|d|2|1
+Q|1|b
+Q|2|f
+@@model L1C
+###Pure
+Class t::T { k: Integer[1]; e: t::E[1]; es: t::E[*]; }
+Class t::E { id: String[1]; g: t::G[1]; }
+Class t::G { label: String[1]; }
+Class t::Up { name: String[1]; }
+Class t::Down extends t::Up { k: Integer[1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, PID INTEGER NOT NULL)
+  Table P (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, SK INTEGER NOT NULL, GID INTEGER NOT NULL)
+  Table Q (ID INTEGER PRIMARY KEY, TITLE VARCHAR(20) NOT NULL)
+  Join SP (S.PID = P.ID)
+  Join SPS (S.K = P.SK)
+  Join PQ (P.GID = Q.ID)
+)
+###Mapping
+Mapping m::M
+(
+  *t::Up: Relational { ~mainTable [t::DB]P name: [t::DB]P.NAME }
+  *t::Down: Relational { ~mainTable [t::DB]Q k: [t::DB]Q.ID, name: [t::DB]Q.TITLE }
+    )
+###Mapping
+Mapping z::Up
+(
+*t::T: Pure { ~src t::Down k: $src.k, e: $src }
+
+*t::E: Pure { ~src t::Up ~filter $src.name == 'b' id: 'own:' + $src.name }
+
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Connection
+ModelChainConnection z::Ch { mappings: [ m::M ]; }
+###Runtime
+Runtime z::R { mappings: [ z::Up ]; connections: [ ModelStore: [ m: z::Ch ], t::DB: [ c: t::C ] ]; }
+@@q L1C project z::R
+t::T.all()->project(~[k: x|$x.k, id: x|$x.e.id])
+@@q L1C project_classic z::R
+t::T.all()->project([x|$x.k, x|$x.e.id], ['k', 'id'])
+@@q L1C exists z::R
+t::T.all()->filter(x|$x.e.id == 'own:f')->project(~[k: x|$x.k])
+@@q L1C exists_classic z::R
+t::T.all()->filter(x|$x.e.id == 'own:f')->project([x|$x.k], ['k'])
+@@q L1C fetch z::R
+t::T.all()->graphFetch(#{t::T{k,e{id}}}#)->serialize(#{t::T{k,e{id}}}#)
+@@seed MAC
+PERSON|Ann|ann
+PERSON|Bob|bob
+@@model MAC
+###Pure
+Class model::RawPerson
+{
+    name: String[1];
+    nick: String[0..1];
+    note: String[0..1];
+}
+
+Class model::Person
+{
+    name: String[1];
+    note: String[0..1];
+    shout: String[0..1];
+    alias: String[0..1];
+    made: String[0..1];
+}
+
+Class model::Card
+{
+    title: String[1];
+    loud: String[0..1];
+}
+
+###Relational
+Database store::DB
+(
+    Table PERSON (NAME VARCHAR(100) PRIMARY KEY, NICK VARCHAR(100))
+)
+
+###Mapping
+Mapping model::Raw
+(
+    model::RawPerson: Relational { name: [store::DB] PERSON.NAME, nick: [store::DB] PERSON.NICK }
+)
+
+Mapping model::People
+(
+    
+    *model::Person[plain]: Pure
+    {
+        ~src model::RawPerson
+        name: $src.name,
+        made: ^model::RawPerson(name = $src.name, nick = $src.nick).nick
+    }
+)
+
+
+###Connection
+RelationalDatabaseConnection store::Connection
+{
+    type: DuckDB;
+    specification: DuckDB { };
+    auth: Test;
+}
+
+###Connection
+ModelChainConnection z::Ch { mappings: [ model::Raw ]; }
+###Runtime
+Runtime z::R { mappings: [ model::People ]; connections: [ ModelStore: [ m: z::Ch ], store::DB: [ c: store::Connection ] ]; }
+@@q MAC made z::R
+model::Person.all()->project(~[n: x | $x.name, v: x | $x.made])
+@@q MAC made_classic z::R
+model::Person.all()->project([x | $x.name, x | $x.made], ['n', 'v'])
+@@q MAC fetch z::R
+model::Person.all()->graphFetch(#{model::Person{name,made}}#)->serialize(#{model::Person{name,made}}#)
+@@seed MBC
+PERSON|Ann|ann
+PERSON|Bob|bob
+@@model MBC
+###Pure
+Class model::RawPerson
+{
+    name: String[1];
+    nick: String[0..1];
+}
+
+Class model::Person
+{
+    name: String[1];
+    shout: String[0..1];
+    alias: String[0..1];
+    made: String[0..1];
+}
+
+Class model::Card
+{
+    title: String[1];
+    loud: String[0..1];
+}
+
+###Relational
+Database store::DB
+(
+    Table PERSON (NAME VARCHAR(100) PRIMARY KEY, NICK VARCHAR(100))
+)
+
+###Mapping
+Mapping model::Raw
+(
+    model::RawPerson: Relational { name: [store::DB] PERSON.NAME, nick: [store::DB] PERSON.NICK }
+)
+
+Mapping model::People
+(
+    
+    *model::Person[plain]: Pure
+    {
+        ~src model::RawPerson
+        name: $src.name,
+        made: ^model::RawPerson(name = $src.name, nick = $src.nick).nick
+    }
+)
+
+
+###Connection
+RelationalDatabaseConnection store::Connection
+{
+    type: DuckDB;
+    specification: DuckDB { };
+    auth: Test;
+}
+
+###Connection
+ModelChainConnection z::Ch { mappings: [ model::Raw ]; }
+###Runtime
+Runtime z::R { mappings: [ model::People ]; connections: [ ModelStore: [ m: z::Ch ], store::DB: [ c: store::Connection ] ]; }
+@@q MBC made z::R
+model::Person.all()->project(~[n: x | $x.name, v: x | $x.made])
+@@q MBC made_classic z::R
+model::Person.all()->project([x | $x.name, x | $x.made], ['n', 'v'])
+@@q MBC fetch z::R
+model::Person.all()->graphFetch(#{model::Person{name,made}}#)->serialize(#{model::Person{name,made}}#)
+@@seed RMC
+R|Ann|Ash|30
+R|Bob|Bay|40
+@@model RMC
+###Pure
+Class m::RawPerson { firstName: String[1]; lastName: String[1]; age: Integer[1]; }
+Class m::Person { fullName: String[1]; age: Integer[1]; }
+###Relational
+Database s::DB (
+  Table R (FIRST VARCHAR(50) PRIMARY KEY, LAST VARCHAR(50), AGE INTEGER)
+)
+###Mapping
+Mapping m::M (
+  *m::RawPerson: Relational { ~mainTable [s::DB] R
+    firstName: [s::DB] R.FIRST, lastName: [s::DB] R.LAST, age: [s::DB] R.AGE }
+  )
+###Mapping
+Mapping z::Up
+(
+*m::Person: Pure { ~src m::RawPerson
+    fullName: [$src.firstName]->map(row|$row + $src.lastName)->toOne(),
+    age: $src.age }
+
+)
+###Connection
+RelationalDatabaseConnection s::DBDuckDB { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Connection
+ModelChainConnection z::Ch { mappings: [ m::M ]; }
+###Runtime
+Runtime z::R { mappings: [ z::Up ]; connections: [ ModelStore: [ m: z::Ch ], s::DB: [ c0: s::DBDuckDB ] ]; }
+@@q RMC full z::R
+m::Person.all()->project(~[f: p|$p.fullName])
+@@q RMC full_classic z::R
+m::Person.all()->project([p|$p.fullName], ['f'])
+@@q RMC fetch z::R
+m::Person.all()->graphFetch(#{m::Person{fullName}}#)->serialize(#{m::Person{fullName}}#)
+@@seed V1C
+T|1|a
+T|2|b
+T|3|null
+N|1|x
+N|2|z
+@@model V1C
+###Pure
+Class f::Src { id: Integer[1]; name: String[0..1]; names: String[*]; all() { $this.names->joinStrings(',') }: String[1]; first() { $this.id + 1 }: Integer[1]; }
+Class f::Part { name: String[1]; }
+Association f::Parts { whole: f::Src[0..1]; parts: f::Part[*]; }
+Association f::Main { of: f::Src[0..1]; main: f::Part[0..1]; }
+Class f::View
+{
+  id: Integer[1]; loud: String[*]; each: String[*]; any: Boolean[1]; alone: Boolean[1];
+  routed: f::Named[0..1]; passed: f::Part[0..1];
+}
+Class f::Calls { kept: String[1]; loud: String[*]; all: String[1]; made: f::Part[1]; derived: Integer[1]; called: Integer[1]; }
+function f::twice(s: f::Src[1]): Integer[1] { $s.id * 2 }
+Class f::Named { name: String[1]; }
+Class f::Row { id: Integer[1]; best: Integer[0..1]; }
+###Relational
+Database f::DB ( Table T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20)) Table N (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) PRIMARY KEY) Join J(T.ID = N.ID) Join K(T.ID = N.ID) )
+###Mapping
+Mapping f::M
+(
+  *f::Src: Relational { ~mainTable [f::DB] T id: [f::DB] T.ID, name: [f::DB] T.NAME, names: [f::DB] @J | N.NAME }
+  *f::Part: Relational { ~mainTable [f::DB] N name: [f::DB] N.NAME }
+  f::Parts: Relational { AssociationMapping ( parts: [f::DB] @J, whole: [f::DB] @J ) }
+  f::Main: Relational { AssociationMapping ( main: [f::DB] @K, of: [f::DB] @K ) }
+    )
+Mapping f::Chained ( *f::Calls: Pure { ~src f::Src kept: $src.names->filter(n|$n != 'x')->joinStrings(','), loud: $src.names->map(n|$n->toUpper()), all: $src.all(), made: ^f::Part(name = $src.id->toString()), derived: $src.first, called: f::twice($src) } )
+###Mapping
+Mapping z::Up
+(
+*f::Named[named]: Pure { ~src f::Part name: $src.name }
+
+*f::View: Pure
+  {
+    ~src f::Src
+    id: $src.id,
+    loud: $src.names->map(n|$n->toUpper()),
+    each: $src.name->map(n|$src.names),
+    any: $src.parts->isNotEmpty(),
+    alone: $src.main->isNotEmpty(),
+    routed[named]: $src.main
+  }
+
+)
+###Connection
+ModelChainConnection f::Chain { mappings: [ f::M ]; }
+RelationalDatabaseConnection f::C { store: f::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Connection
+ModelChainConnection z::Ch { mappings: [ f::M ]; }
+###Runtime
+Runtime z::R { mappings: [ z::Up ]; connections: [ ModelStore: [ m: z::Ch ], f::DB: [ c: f::C ] ]; }
+@@q V1C loud z::R
+f::View.all()->project(~[id: x|$x.id, v: x|$x.loud])
+@@q V1C loud_classic z::R
+f::View.all()->project([x|$x.id, x|$x.loud], ['id', 'v'])
+@@q V1C loud_fetch z::R
+f::View.all()->graphFetch(#{f::View{id,loud}}#)->serialize(#{f::View{id,loud}}#)
+@@q V1C each z::R
+f::View.all()->project(~[id: x|$x.id, v: x|$x.each])
+@@q V1C each_classic z::R
+f::View.all()->project([x|$x.id, x|$x.each], ['id', 'v'])
+@@q V1C each_fetch z::R
+f::View.all()->graphFetch(#{f::View{id,each}}#)->serialize(#{f::View{id,each}}#)
+@@q V1C any z::R
+f::View.all()->project(~[id: x|$x.id, v: x|$x.any])
+@@q V1C any_classic z::R
+f::View.all()->project([x|$x.id, x|$x.any], ['id', 'v'])
+@@q V1C any_fetch z::R
+f::View.all()->graphFetch(#{f::View{id,any}}#)->serialize(#{f::View{id,any}}#)
+@@q V1C alone z::R
+f::View.all()->project(~[id: x|$x.id, v: x|$x.alone])
+@@q V1C alone_classic z::R
+f::View.all()->project([x|$x.id, x|$x.alone], ['id', 'v'])
+@@q V1C alone_fetch z::R
+f::View.all()->graphFetch(#{f::View{id,alone}}#)->serialize(#{f::View{id,alone}}#)
+@@q V1C routed_name z::R
+f::View.all()->project(~[id: x|$x.id, v: x|$x.routed.name])
+@@q V1C routed_name_classic z::R
+f::View.all()->project([x|$x.id, x|$x.routed.name], ['id', 'v'])
+@@q V1C routed_name_fetch z::R
+f::View.all()->graphFetch(#{f::View{id,routed{name}}}#)->serialize(#{f::View{id,routed{name}}}#)
+@@seed V2C
+T|1|a
+T|2|b
+T|3|null
+N|1|x
+N|1|y
+N|2|z
+@@model V2C
+###Pure
+Class f::Src { id: Integer[1]; name: String[0..1]; names: String[*]; all() { $this.names->joinStrings(',') }: String[1]; first() { $this.id + 1 }: Integer[1]; }
+Class f::Part { name: String[1]; }
+Association f::Parts { whole: f::Src[0..1]; parts: f::Part[*]; }
+Association f::Main { of: f::Src[0..1]; main: f::Part[0..1]; }
+Class f::View
+{
+  id: Integer[1]; loud: String[*]; each: String[*]; any: Boolean[1]; alone: Boolean[1];
+  routed: f::Named[0..1]; passed: f::Part[0..1];
+}
+Class f::Calls { kept: String[1]; loud: String[*]; all: String[1]; made: f::Part[1]; derived: Integer[1]; called: Integer[1]; }
+function f::twice(s: f::Src[1]): Integer[1] { $s.id * 2 }
+Class f::Named { name: String[1]; }
+Class f::Row { id: Integer[1]; best: Integer[0..1]; }
+###Relational
+Database f::DB ( Table T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20)) Table N (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) PRIMARY KEY) Join J(T.ID = N.ID) Join K(T.ID = N.ID) )
+###Mapping
+Mapping f::M
+(
+  *f::Src: Relational { ~mainTable [f::DB] T id: [f::DB] T.ID, name: [f::DB] T.NAME, names: [f::DB] @J | N.NAME }
+  *f::Part: Relational { ~mainTable [f::DB] N name: [f::DB] N.NAME }
+  f::Parts: Relational { AssociationMapping ( parts: [f::DB] @J, whole: [f::DB] @J ) }
+  f::Main: Relational { AssociationMapping ( main: [f::DB] @K, of: [f::DB] @K ) }
+    )
+Mapping f::Chained ( *f::Calls: Pure { ~src f::Src kept: $src.names->filter(n|$n != 'x')->joinStrings(','), loud: $src.names->map(n|$n->toUpper()), all: $src.all(), made: ^f::Part(name = $src.id->toString()), derived: $src.first, called: f::twice($src) } )
+###Mapping
+Mapping z::Up
+(
+*f::Named[named]: Pure { ~src f::Part name: $src.name }
+
+*f::View: Pure
+  {
+    ~src f::Src
+    id: $src.id,
+    loud: $src.names->map(n|$n->toUpper()),
+    each: $src.name->map(n|$src.names),
+    any: $src.parts->isNotEmpty(),
+    alone: $src.main->isNotEmpty(),
+    routed[named]: $src.main
+  }
+
+)
+###Connection
+ModelChainConnection f::Chain { mappings: [ f::M ]; }
+RelationalDatabaseConnection f::C { store: f::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Connection
+ModelChainConnection z::Ch { mappings: [ f::M ]; }
+###Runtime
+Runtime z::R { mappings: [ z::Up ]; connections: [ ModelStore: [ m: z::Ch ], f::DB: [ c: f::C ] ]; }
+@@q V2C loud z::R
+f::View.all()->project(~[id: x|$x.id, v: x|$x.loud])
+@@q V2C loud_classic z::R
+f::View.all()->project([x|$x.id, x|$x.loud], ['id', 'v'])
+@@q V2C loud_fetch z::R
+f::View.all()->graphFetch(#{f::View{id,loud}}#)->serialize(#{f::View{id,loud}}#)
+@@q V2C each z::R
+f::View.all()->project(~[id: x|$x.id, v: x|$x.each])
+@@q V2C each_classic z::R
+f::View.all()->project([x|$x.id, x|$x.each], ['id', 'v'])
+@@q V2C each_fetch z::R
+f::View.all()->graphFetch(#{f::View{id,each}}#)->serialize(#{f::View{id,each}}#)
+@@q V2C any z::R
+f::View.all()->project(~[id: x|$x.id, v: x|$x.any])
+@@q V2C any_classic z::R
+f::View.all()->project([x|$x.id, x|$x.any], ['id', 'v'])
+@@q V2C any_fetch z::R
+f::View.all()->graphFetch(#{f::View{id,any}}#)->serialize(#{f::View{id,any}}#)
