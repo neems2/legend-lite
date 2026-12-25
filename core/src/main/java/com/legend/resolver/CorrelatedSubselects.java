@@ -923,7 +923,7 @@ private static @com.legend.base.Nullable List<String> targetEquiKeysOrNull(Typed
         }
         Type.RelationType jRow = new Type.RelationType(jCols);
         TypedSpec joined = new TypedJoin(pMat.pipeline(), aj.targetPipeline(),
-                AssociationJoins.leftKind(), cond, Optional.of(corrTp), null,
+                AssociationJoins.innerKind(), cond, Optional.of(corrTp), null,
                 new ExprType(Type.relation(jRow),
                         com.legend.compiler.element.type.Multiplicity
                                 .Bounded.ONE),

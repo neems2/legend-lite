@@ -77,8 +77,19 @@ final class SourceQueries {
         }
     }
 
-    /** A value as it is. */
-    record Plain(TypedSpec n) implements Val {}
+    /** A value as it is. {@code when}: what says there is an object at all that the values are computed of, which a
+     *  row of the navigation has to ask, and which a call given all the values together must not be given. */
+    record Plain(TypedSpec values, @com.legend.base.Nullable TypedSpec when) implements Val {
+        Plain(TypedSpec n) {
+            this(n, null);
+        }
+
+        TypedSpec n() {
+            return when == null ? values : new TypedIf(when, values, java.util.Optional.empty(),
+                    new ExprType(values.info().type(), toOne(values) ? Multiplicity.Bounded.ZERO_ONE
+                            : Multiplicity.Bounded.ZERO_MANY));
+        }
+    }
 
     /** Values of the class a set maps from, each seen through the set. */
     record Mapped(TypedSpec base, ClassSources.PureSet set, @com.legend.base.Nullable TypedSpec when,
@@ -421,7 +432,8 @@ final class SourceQueries {
 
     private static Val withBase(Val v, java.util.function.UnaryOperator<TypedSpec> f) {
         return v instanceof Mapped m ? new Mapped(f.apply(m.base()), m.set(), m.when(),
-                m.shown() == null ? null : f.apply(m.shown()), m.at()) : new Plain(f.apply(((Plain) v).n()));
+                m.shown() == null ? null : f.apply(m.shown()), m.at())
+                : new Plain(f.apply(((Plain) v).values()), ((Plain) v).when());
     }
 
     /** {@code l} over an element of {@code of}, whose values are now {@code base}'s. */
@@ -501,8 +513,22 @@ final class SourceQueries {
             in.put(m.mapper().parameters().get(0), new Mapped(o.base(), o.set(), o.at()));
             return where(and(o.when(), there(o.base())), eval(m.mapper().body().get(0), in));
         }
-        TypedSpec base = base(s);
         TypedLambda l = m.mapper();
+        if (s instanceof Plain of && of.values() instanceof TypedMap inner && inner.mapper().body().size() == 1
+                && l.body().size() == 1 && navigationOf(inner.source()) != null) {
+            // a value computed of each value computed of an object is computed of the object
+            TypedSpec each = inner.mapper().body().get(0);
+            if (!(each.info().multiplicity() instanceof Multiplicity.Bounded b && b.isToOne() && b.lower() > 0)) {
+                throw new Cannot("a value computed of each value of '" + navigationOf(inner.source())
+                        + "' that may not be there");
+            }
+            Map<String, Val> in = new HashMap<>(env);
+            in.put(l.parameters().get(0), new Plain(each));
+            TypedSpec body = plain(l.body().get(0), in);
+            return new Plain(new TypedMap(inner.source(), typed(inner.mapper().parameters().get(0), inner.source(),
+                    List.of(body), l), m.info()), of.when());
+        }
+        TypedSpec base = s instanceof Plain own ? own.values() : base(s);
         String p = l.parameters().get(0);
         String name = env.isEmpty() ? p : "_s" + fresh.getAsInt();
         TypedVariable v = new TypedVariable(name, ExprType.one(base.info().type()));
@@ -522,7 +548,7 @@ final class SourceQueries {
             // the objects are what says how many values there are
             throw new Cannot("a value that reads nothing of its object, for each object of a navigation to many");
         }
-        return new Plain(out);
+        return s instanceof Plain own ? new Plain(out, own.when()) : new Plain(out);
     }
 
     private Val choice(TypedIf i, Map<String, Val> env) {
@@ -915,9 +941,10 @@ final class SourceQueries {
         Val head = eval(c.args().get(0), env);
         if (head instanceof Plain h) {
             List<TypedSpec> args = new ArrayList<>();
-            args.add(h.n());
+            args.add(h.values());
             for (TypedSpec a : c.args().subList(1, c.args().size())) {
-                args.add(plain(a, env));
+                Val v = eval(a, env);
+                args.add(v instanceof Plain p && !toOne(p.values()) ? p.values() : plain(a, env));
             }
             TypedSpec ofObjects = sourceContext == null || !OVER_EACH.contains(c.callee().id()) || args.size() != 2
                     || !(args.get(1) instanceof TypedLambda asked) ? null : overTheirObjects(c, args.get(0), asked);
@@ -1048,6 +1075,10 @@ final class SourceQueries {
                 return "the values of '" + pa.property() + "' together, read through a navigation, by a function"
                         + " that does not reduce them to one";
             }
+        }
+        if (n instanceof TypedMap m && !reduced && !toOne(m.source()) && navigationOf(m.source()) != null) {
+            return "the values computed of '" + navigationOf(m.source()) + "' together, by a function that does not"
+                    + " reduce them to one";
         }
         for (TypedSpec k : n.children()) {
             String each = aRowForEachValue(k instanceof TypedLambda l ? l.body().get(l.body().size() - 1) : k, reduced);
@@ -1282,7 +1313,7 @@ final class SourceQueries {
             throw new Cannot("nothing of its source, and is read through a navigation to many");
         }
         // a property of an object that is not there is not there, which a computed value does not say of itself
-        return where(and(m.when(), any(base)), new Plain(out));
+        return one || m.when() != null ? where(and(m.when(), any(base)), new Plain(out)) : new Plain(out, any(base));
     }
 
     private static boolean reads(TypedSpec e, String name) {
@@ -1351,9 +1382,7 @@ final class SourceQueries {
             return new Mapped(m.base(), m.set(), and(when, m.when()),
                     new TypedFilter(m.child(), kept, m.child().info(), TypedFilter.Stamp.NONE), m.at());
         }
-        TypedSpec value = ((Plain) v).n();
-        return new Plain(new TypedIf(when, value, java.util.Optional.empty(), new ExprType(value.info().type(),
-                toOne(value) ? Multiplicity.Bounded.ZERO_ONE : Multiplicity.Bounded.ZERO_MANY)));
+        return new Plain(new Plain(((Plain) v).n(), when).n());
     }
 
     private static TypedLambda typed(String name, TypedSpec base, List<TypedSpec> body) {
