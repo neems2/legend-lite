@@ -197,4 +197,49 @@ class ModelToModelSubtypesTest {
         RuntimeException raised = assertThrows(RuntimeException.class, () -> v(tested.formatted("map(src|$src->cast(@s::Street).street)")));
         assertTrue(String.valueOf(raised.getMessage()).contains("cannot be cast to Street"), raised.getMessage());
     }
+
+    private static final String ONE_OF_TWO = """
+            ###Pure
+            Class s::D { }
+            Class s::Pay extends s::D { paid: String[0..1]; }
+            Class s::Adj extends s::Pay { by: String[1]; }
+            Class s::H { d: s::D[1]; }
+            Class t::D { }
+            Class t::Pay extends t::D { paid: String[0..1]; }
+            Class t::Adj extends t::Pay { by: String[1]; }
+            Class t::H { d: t::D[0..1]; }
+            ###Relational
+            Database t::DB ( )
+            ###Mapping
+            Mapping t::M (
+              *t::H: Pure { ~src s::H d[pay]: if($src.d->instanceOf(s::Pay), |$src.d->cast(@s::Pay), |[]),
+                d[adj]: if($src.d->instanceOf(s::Adj), |$src.d->cast(@s::Adj), |[]) }
+              *t::Pay[pay]: Pure { ~src s::Pay paid: $src.paid }
+              *t::Adj[adj]: Pure { ~src s::Adj paid: $src.paid, by: $src.by }
+            )
+            ###Connection
+            RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+            JsonModelConnection t::J { class: s::H; url: 'data:application/json,[{"d":{"paid":"P1","by":"A1","@type":"s::Adj"}},{"d":{"paid":"P2","@type":"s::Pay"}}]'; }
+            ###Runtime
+            Runtime t::R { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ j: t::J ] ]; }
+            """;
+
+    private static String held(String tree) {
+        try (Sessions.Session session = LaneFloor.backend().openSession()) {
+            return Lean.run(ONE_OF_TWO, "t::H.all()->graphFetch(" + tree + ")->serialize(" + tree + ")", "t::R", session).rows().toString();
+        }
+    }
+
+    /** engine, by its own test ({@code testMostSpecificWins}): the property's class has no set, so each line gives its value. */
+    @Test
+    void anObjectAskedForAsASubtypeIsOfTheLineThatGivesIt() {
+        assertEquals("[[{\"d\":{\"paid\":\"P1\",\"by\":\"A1\"}}], [{\"d\":null}]]", held("#{t::H{d->subType(@t::Adj){paid,by}}}#"));
+    }
+
+    /** Both lines may give the one object asked for here. */
+    @Test
+    void oneObjectTwoLinesMayGiveIsRefused() {
+        var refused = assertThrows(com.legend.error.NotImplementedException.class, () -> held("#{t::H{d->subType(@t::Pay){paid}}}#"));
+        assertTrue(refused.getMessage().contains("one object that several of its lines may each give"), refused.getMessage());
+    }
 }

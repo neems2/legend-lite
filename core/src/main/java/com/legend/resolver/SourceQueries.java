@@ -535,7 +535,7 @@ final class SourceQueries {
                     Val to = m.set().ctor().properties().containsKey(ma.property()) ? null
                             : linked(m.base(), m.set().mappingFqn(), m.set().classFqn(), m.set(), ma.property(),
                                     dates, ma.sweep());
-                    yield to != null ? where(m.when(), to) : read(m, at(m.set(), ma.property(), dates, ma.sweep()));
+                    yield to != null ? where(m.when(), to) : read(m, ma.property(), at(m.set(), ma.property(), dates, ma.sweep()));
                 }
                 Val to = linkedFrom(((Plain) s).n(), ma.property(), dates, ma.sweep());
                 yield to != null ? to : new Plain(new TypedMilestonedAccess(((Plain) s).n(), ma.property(), dates,
@@ -1100,15 +1100,8 @@ final class SourceQueries {
         }
         TypedVariable v = new TypedVariable("_g" + fresh.getAsInt(), ExprType.one(set.from()));
         List<TypedSpec> passed = t.args().isEmpty() && !t.sweep() ? passed(set, at, t.property()) : List.of();
-        Val value = property(t, set, v, at, passed);
+        Val value = asked(t, property(t, set, v, at, passed));
         String key = t.alias() != null ? t.alias() : passedKey(set, t, passed);
-        if (value instanceof Several s) {
-            List<Mapped> asked = s.parts().stream().filter(p -> askedOf(t, p.set())).toList();
-            value = asked.isEmpty() ? new Plain(new TypedCollection(List.of(), s.parts().get(0).base().info()))
-                    : asked.size() == 1 ? asked.get(0) : new Several(asked);
-        } else if (value instanceof Mapped m && !askedOf(t, m.set())) {
-            value = new Plain(new TypedCollection(List.of(), m.base().info()));
-        }
         if (value instanceof Several s) {
             if (under != null || t.rules() != null) {
                 throw new Cannot("a checked property that several lines, or several members of a union, give");
@@ -1153,6 +1146,17 @@ final class SourceQueries {
         return n.info().multiplicity() instanceof Multiplicity.Bounded b && b.lower() > 0 ? list
                 : new TypedIf(new TypedNativeCall(new Callees(sources.ctx()).isNotEmpty(), List.of(n),
                         ExprType.one(Type.Primitive.BOOLEAN)), list, java.util.Optional.of(new TypedCollection(List.of(), many)), many);
+    }
+
+    /** Of {@code value}, the objects of the classes {@code t} asks for. */
+    private Val asked(TypedGraphTree t, Val value) {
+        if (value instanceof Several s) {
+            List<Mapped> asked = s.parts().stream().filter(p -> askedOf(t, p.set())).toList();
+            return asked.isEmpty() ? new Plain(new TypedCollection(List.of(), s.parts().get(0).base().info()))
+                    : asked.size() == 1 ? asked.get(0) : new Several(asked);
+        }
+        return value instanceof Mapped m && !askedOf(t, m.set()) ? new Plain(new TypedCollection(List.of(), m.base().info()))
+                : value;
     }
 
     /** Whether {@code t} asks for objects of the class {@code set} maps: where it asks for those of subtypes alone, one of
@@ -1311,7 +1315,7 @@ final class SourceQueries {
                 e = at(set, t.property(), passed, false);
             }
             try {
-                return new Transforms(set, v).of(e);
+                return new Transforms(set, t.property(), v, several -> asked(t, several)).of(e);
             } catch (Cannot why) {
                 throw refused(set, t.property(), why);
             }
@@ -1582,13 +1586,13 @@ final class SourceQueries {
             return unmapped(m.set(), property);
         }
         if (!passed.isEmpty() && passesOnADatedProperty(m.set(), e)) {
-            return read(m, at(m.set(), property, passed, false));
+            return read(m, property, at(m.set(), property, passed, false));
         }
         if (mapped(m.set(), property, e) == null) {
             return unmapped(m.set(), property);   // it passes on a property its source's own mapping leaves out
         }
         try {
-            return read(m, e);
+            return read(m, property, e);
         } catch (Cannot why) {
             throw refused(m.set(), property, why);
         }
@@ -1604,18 +1608,18 @@ final class SourceQueries {
         return new Plain(new TypedCollection(List.of(), new ExprType(p.type(), Multiplicity.Bounded.ZERO_ONE)));
     }
 
-    /** The transform {@code e} of {@code m}'s set, over what {@code m} is. */
-    private Val read(Mapped m, TypedSpec e) {
+    /** The transform {@code e} of {@code property} in {@code m}'s set, over what {@code m} is. */
+    private Val read(Mapped m, String property, TypedSpec e) {
         TypedSpec base = m.base();
         String src = m.set().srcVar();
         boolean one = toOne(base);
         if (one && path(base) || path(e, src)) {
-            Val v = new Transforms(m.set(), base).of(e);
+            Val v = new Transforms(m.set(), property, base).of(e);
             // a path over an object that is not there is empty of itself
             return each(v, part -> where(!one || path(e, src) ? m.when() : exprs.and(m.when(), there(base)), part));
         }
         TypedVariable v = new TypedVariable("_s" + fresh.getAsInt(), ExprType.one(base.info().type()));
-        return each(new Transforms(m.set(), v).of(e), body -> read(m, v, body));
+        return each(new Transforms(m.set(), property, v).of(e), body -> read(m, v, body));
     }
 
     /** {@code body}, a value of the object {@code v} is, of each object {@code m} is. */
@@ -1899,14 +1903,26 @@ final class SourceQueries {
     private final class Transforms {
         private final Map<String, Val> env;
         private final ClassSources.@com.legend.base.Nullable PureSet set;
+        /** What the code is the transform of. */
+        private final @com.legend.base.Nullable String property;
+        /** Of the objects its lines give, those that are read. */
+        private final java.util.function.UnaryOperator<Val> asked;
 
-        Transforms(ClassSources.PureSet set, TypedSpec source) {
+        Transforms(ClassSources.PureSet set, String property, TypedSpec source) {
+            this(set, property, source, java.util.function.UnaryOperator.identity());
+        }
+
+        Transforms(ClassSources.PureSet set, String property, TypedSpec source, java.util.function.UnaryOperator<Val> asked) {
             this.set = set;
+            this.property = property;
+            this.asked = asked;
             this.env = envOf(set, set.srcVar(), new Plain(source));
         }
 
         Transforms(Map<String, Val> env) {
             this.set = null;
+            this.property = null;
+            this.asked = java.util.function.UnaryOperator.identity();
             this.env = new HashMap<>(env);
             this.env.put(A_SETS_CODE, new Plain(new TypedVariable("", ExprType.one(Type.Primitive.BOOLEAN))));
         }
@@ -1919,15 +1935,17 @@ final class SourceQueries {
             }
         }
 
-        /** Of a property's several lines, those to a set the class's root is or puts together, where any is: the others
-         *  are no value of the property. */
-        private List<TypedSpec> toTheRoot(TypedSpec all, List<TypedSpec> lines) {
+        /** Of a property's several lines, those to a set the root of the property's class is or puts together, where any
+         *  is: the others are no value of the property. */
+        private List<TypedSpec> toTheRoot(List<TypedSpec> lines) {
+            Type declared = property == null || set == null ? null
+                    : sources.ctx().findProperty(set.classFqn(), property).map(p -> p.type()).orElse(null);
             List<TypedSpec> kept = new ArrayList<>();
             for (TypedSpec line : lines) {
                 if (Pipelines.unwrapToOne(line) instanceof TypedNewInstanceCast c && c.targetSetId() != null) {
                     Set<String> root = sources.rootSets(java.util.Objects.requireNonNull(set).mappingFqn(),
-                            java.util.Objects.requireNonNull(Type.asClassType(all.info().type())) instanceof
-                                    Type.ClassType of ? of.fqn() : c.classFqn(), context);
+                            declared != null && Type.asClassType(declared) instanceof Type.ClassType of ? of.fqn()
+                                    : c.classFqn(), context);
                     if (root != null && !root.contains(c.targetSetId())) {
                         continue;
                     }
@@ -1940,7 +1958,7 @@ final class SourceQueries {
         Val of(TypedSpec e) {
             TypedSpec all = Pipelines.unwrapToOne(e);
             if (all != e && concatenates(all)) {
-                Val v = of(all);
+                Val v = asked.apply(of(all));
                 if (v instanceof Several) {
                     throw new Cannot("one object that several of its lines may each give");
                 }
@@ -1988,7 +2006,7 @@ final class SourceQueries {
             if (concatenates(n)) {
                 List<TypedSpec> lines = new ArrayList<>();
                 lines(n, lines);
-                return together(toTheRoot(n, lines).stream().map(this::of).toList());
+                return together(toTheRoot(lines).stream().map(this::of).toList());
             }
             return eval(n, env);
         }

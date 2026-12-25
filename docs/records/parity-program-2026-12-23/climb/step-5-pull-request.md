@@ -39,7 +39,7 @@ stacked on steps 3 and 4.
 ## Still refused, by name
 
 An explosion of two lists side by side, of a list written out in the line, or of a value that may be none. One object
-given by several lines. A list property that several sets of a merge map. Several lines read as a column. A checked fetch of
+that several lines may each give, but where the query asks for a subtype only one of them is of. A list property that several sets of a merge map. Several lines read as a column. A checked fetch of
 a merge, which legend-engine fails on too.
 
 ## Proof

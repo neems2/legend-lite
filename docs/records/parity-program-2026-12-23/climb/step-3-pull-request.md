@@ -75,8 +75,7 @@ No new difference from legend-engine, so no register row.
   `//docs`: green. Not run here: the relational corpus and PCT, which CI runs.
   At #604's head 28dda838, all but these suites on H2 and SQLite whole: there the 823 model-to-model and JSON tests, green.
 - At #604's head 13f07a3d: 750 model-to-model, JSON and graph tests on DuckDB, H2 and SQLite, green.
-- At #604's head 5c8258cf, the 228 lane tests that hold guards, size pins, generated files, both parsers and the door's plans:
-  226 passed and 2 found a generated file out of date; both files are written again, and the 228 are being run once more.
+- At #604's head 5c8258cf, the 228 lane tests that hold guards, size pins, generated files, both parsers and the door's plans: green.
 
 ## Windows
 
