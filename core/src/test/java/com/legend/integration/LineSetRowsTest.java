@@ -430,8 +430,7 @@ class LineSetRowsTest {
     }
 
     @Test
-    @DisplayName("a union whose members send their values to different sets fetches each member's from its own, and is "
-            + "refused where the value is projected")
+    @DisplayName("a union whose members send their values to different sets reads each member's from its own")
     void aUnionsMembersRouteApart() {
         ModelToModel k = new ModelToModel();
         String one = k.t("e_one", null), two = k.t("e_two", null);
@@ -440,8 +439,7 @@ class LineSetRowsTest {
                 + "*t::T: Operation { meta::pure::router::operations::"
                 + "union_OperationSetImplementation_1__SetImplementation_MANY_(one, two) }\n"
                 + k.e("t::E[e_one]", "one", null) + k.e("*t::E[e_two]", "two", null) + "*" + k.g("t::G", "own"));
-        refuses("property 'e' of 't::T' is not supported: its model-to-model set in 't::M' gives it an object",
-                model, "t::T.all()->project(~[id: x|$x.e.id])");
+        answers("[[one:a], [one:c], [one:c], [two:a], [two:c], [two:c]]", model, "t::T.all()->project(~[id: x|$x.e.id])");
         answers("[[{\"e\":{\"id\":\"one:a\"}}], [{\"e\":{\"id\":\"one:c\"}}], [{\"e\":{\"id\":\"one:c\"}}],"
                 + " [{\"e\":{\"id\":\"two:a\"}}], [{\"e\":{\"id\":\"two:c\"}}], [{\"e\":{\"id\":\"two:c\"}}]]", model,
                 "t::T.all()->graphFetch(#{t::T{e{id}}}#)->serialize(#{t::T{e{id}}}#)");

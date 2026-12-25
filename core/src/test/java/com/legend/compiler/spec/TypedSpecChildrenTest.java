@@ -314,6 +314,10 @@ class TypedSpecChildrenTest {
         if (type == TypedGraphTree.class) {
             return new TypedGraphTree("p", List.of());
         }
+        if (type == TypedGraphTree.Rule.class) {
+            // a tree's own, as its arguments are: the resolver writes and reads it, and no walk reaches it
+            return new TypedGraphTree.Rule("c", null, "Error", "t::C", dummyLambda(), null);
+        }
         if (type == FoldStrategy.class) {
             return new FoldStrategy.MapReduce(dummyLambda(), dummyLambda());
         }
