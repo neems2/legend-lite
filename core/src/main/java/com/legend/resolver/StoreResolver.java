@@ -3687,8 +3687,9 @@ public final class StoreResolver {
         }
         List<Type.Column> cols = new ArrayList<>();
         for (TypedFuncCol c : columns) {
-            var r = c.fn().functionType().result();
-            cols.add(new Type.Column(c.name(), r.type(), r.multiplicity()));
+            // what the row holds, which a value its class declares a list says otherwise of
+            ExprType held = c.fn().body().get(c.fn().body().size() - 1).info();
+            cols.add(new Type.Column(c.name(), held.type(), held.multiplicity()));
         }
         return new TypedProject(chain, columns, new ExprType(new Type.RelationType(cols),
                 com.legend.compiler.element.type.Multiplicity.Bounded.ONE));

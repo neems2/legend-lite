@@ -83,7 +83,7 @@ t::S.all()->filter(s|$s.tagged->contains('tx'))->project(~[k: s|$s.k])
 @@q G tagged_graph t::RT
 t::S.all()->graphFetch(#{t::S{k,tagged}}#)->serialize(#{t::S{k,tagged}}#)
 @@a
-[[{"k":1,"tagged":"tx"}], [{"k":1,"tagged":"ty"}], [{"k":2,"tagged":"tz"}], [{"k":3,"tagged":"t"}]]
+[[{"k":1,"tagged":["tx"]}], [{"k":1,"tagged":["ty"]}], [{"k":2,"tagged":["tz"]}], [{"k":3,"tagged":["t"]}]]
 @@q G names_graph t::RT
 t::S.all()->graphFetch(#{t::S{k,names}}#)->serialize(#{t::S{k,names}}#)
 @@a

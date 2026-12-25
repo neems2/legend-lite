@@ -109,7 +109,7 @@ t::T.all()->graphFetch(#{t::T{k,ever}}#)->serialize(#{t::T{k,ever}}#)
 @@q D t_nowW t::RT
 t::T.all()->graphFetch(#{t::T{k,nowW}}#)->serialize(#{t::T{k,nowW}}#)
 @@a
-[[{"k":1,"nowW":"w-new"}], [{"k":2,"nowW":"w-new"}]]
+[[{"k":1,"nowW":["w-new"]}], [{"k":2,"nowW":["w-new"]}]]
 @@q D t_nowObj_all t::RT
 t::T.all()->graphFetch(#{t::T{k,nowObjAllVersions{txt}}}#)->serialize(#{t::T{k,nowObjAllVersions{txt}}}#)
 @@a
@@ -285,7 +285,7 @@ t::UW.all()->graphFetch(#{t::UW{id,lab}}#)->serialize(#{t::UW{id,lab}}#)
 @@q D uw_at t::RT
 t::UW.all()->graphFetch(#{t::UW{id,labAt}}#)->serialize(#{t::UW{id,labAt}}#)
 @@a
-[[{"id":1,"labAt":"w-new"}], [{"id":2,"labAt":"w8"}], [{"id":3,"labAt":"w-new"}]]
+[[{"id":1,"labAt":["w-new"]}], [{"id":2,"labAt":["w8"]}], [{"id":3,"labAt":["w-new"]}]]
 @@q D uw_ws t::RT
 t::UW.all()->graphFetch(#{t::UW{id,ws{lab}}}#)->serialize(#{t::UW{id,ws{lab}}}#)
 @@a

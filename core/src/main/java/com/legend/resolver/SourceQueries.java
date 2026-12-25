@@ -670,14 +670,10 @@ final class SourceQueries {
         if (cls == null && !t.children().isEmpty()) {
             throw new Cannot("a tree below a value of no class");
         }
-        if (cls == null && toOne(n) && ownValue(n, v) && t.args().isEmpty() && sources.ctx()
-                .findProperty(set.classFqn(), t.property())
-                .filter(p -> !(p.multiplicity() instanceof Multiplicity.Bounded b && b.isToOne())).isPresent()) {
-            // one value of a property that holds many is its list
-            value = new Plain(new TypedCollection(List.of(n), new ExprType(n.info().type(), Multiplicity.Bounded.ZERO_MANY)));
-        }
+        // one value of a property that holds many is written as its list
+        boolean oneOfAList = cls == null && list && toOne(n);
         return written(key, v, cls == null ? value : listed(value, list), t.valueClass(),
-                cls == null ? List.of() : plainTree(t.children(), cls), t.rules(), t.defectsOnly());
+                cls == null ? List.of() : plainTree(t.children(), cls), t.rules(), t.defectsOnly(), oneOfAList);
     }
 
     /** {@code value}, one object, as the list of one a property of many holds; itself where it is the row's own
@@ -692,22 +688,22 @@ final class SourceQueries {
                 m.shown() == null ? null : many, m.at()) : new Plain(many);
     }
 
-    /** Whether {@code n} reads of {@code v} only its own properties: nothing reached through another object. */
-    private static boolean ownValue(TypedSpec n, TypedVariable v) {
-        if (n instanceof TypedMilestonedAccess || n instanceof TypedPropertyAccess pa && pa.source() != v) {
-            return false;
-        }
-        return n.children().stream().allMatch(k -> ownValue(k, v));
-    }
-
     /** The node of {@code value}, an expression over {@code v}: the source's own node where the value is one of its
      *  properties and all below it is read off the rows that property reaches; else a node that holds the value. */
     private TypedGraphTree written(String key, TypedVariable v, Val value, @com.legend.base.Nullable String as,
             List<TypedGraphTree> kids, @com.legend.base.Nullable List<TypedGraphTree.Rule> rules, boolean defects) {
+        return written(key, v, value, as, kids, rules, defects, false);
+    }
+
+    /** {@code oneOfAList}: the value is one value of a property its class declares a list, and is held as one. */
+    private TypedGraphTree written(String key, TypedVariable v, Val value, @com.legend.base.Nullable String as,
+            List<TypedGraphTree> kids, @com.legend.base.Nullable List<TypedGraphTree.Rule> rules, boolean defects,
+            boolean oneOfAList) {
         TypedSpec n = value instanceof Mapped m ? m.child() : ((Plain) value).n();
         TypedSpec read = Pipelines.unwrapToOne(n);
         // the source's own node is written as the source declares it: one that its class declares otherwise is held
-        boolean plain = (rules == null || rules.isEmpty()) && kids.stream().allMatch(SourceQueries::readOffItsRows)
+        boolean plain = !oneOfAList && (rules == null || rules.isEmpty())
+                && kids.stream().allMatch(SourceQueries::readOffItsRows)
                 && toOne(read) == toOne(n) && !(read instanceof TypedPropertyAccess pa
                         && Type.asClassType(pa.source().info().type()) instanceof Type.ClassType of
                         && toOne(n) != sources.ctx().findProperty(of.fqn(), pa.property())
@@ -717,7 +713,9 @@ final class SourceQueries {
             return new TypedGraphTree(pa.property(), kids, key, List.of(), false, null, null, as, rules, defects);
         }
         String cls = as != null ? as : Type.asClassType(n.info().type()) instanceof Type.ClassType c ? c.fqn() : null;
-        return TypedGraphTree.of(key, over(v, n), cls, kids).written(cls, rules, defects);
+        // a value its class declares a list says so, and the object that holds it writes the list of it
+        TypedLambda holds = oneOfAList ? over(v, n, Multiplicity.Bounded.ZERO_MANY) : over(v, n);
+        return TypedGraphTree.of(key, holds, cls, kids).written(cls, rules, defects);
     }
 
     /** Whether {@code node} is read off the rows its owner's property reaches with no value computed of them: a
@@ -831,9 +829,14 @@ final class SourceQueries {
     }
 
     private static TypedLambda over(TypedVariable v, TypedSpec body) {
+        return over(v, body, body.info().multiplicity());
+    }
+
+    /** {@code body} over {@code v}, declared to answer {@code values}. */
+    private static TypedLambda over(TypedVariable v, TypedSpec body, Multiplicity values) {
         return new TypedLambda(List.of(v.name()), List.of(body), ExprType.one(new Type.FunctionType(
                 List.of(new Type.Param(v.info().type(), v.info().multiplicity())),
-                new Type.Param(body.info().type(), body.info().multiplicity()))));
+                new Type.Param(body.info().type(), values))));
     }
 
     /** The natives that hand on the objects they are given: some of them, or all in another order. */

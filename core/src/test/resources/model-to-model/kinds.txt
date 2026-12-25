@@ -63,7 +63,7 @@ t::T.all()->project(~[k: t|$t.k, v: t|$t.names])->sort(~k->ascending())
 @@q H g_tagged t::RT
 t::T.all()->graphFetch(#{t::T{k,tagged}}#)->serialize(#{t::T{k,tagged}}#)
 @@a
-[[{"k":1,"tagged":"tn1"}], [{"k":1,"tagged":"tn2"}], [{"k":2,"tagged":"tn3"}]]
+[[{"k":1,"tagged":["tn1"]}], [{"k":1,"tagged":["tn2"]}], [{"k":2,"tagged":["tn3"]}]]
 @@q H p_tagged t::RT
 t::T.all()->project(~[k: t|$t.k, v: t|$t.tagged])->sort(~k->ascending())
 @@a
