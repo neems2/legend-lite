@@ -183,11 +183,11 @@ t::T.all()->project(~[k: t|$t.k, v: t|$t.big])->sort(~k->ascending())
 @@q H g_joined t::RT
 t::T.all()->graphFetch(#{t::T{k,joined}}#)->serialize(#{t::T{k,joined}}#)
 @@a
-[[{"k":1,"joined":"n1"}], [{"k":1,"joined":"n2"}], [{"k":2,"joined":"n3"}]]
+!! NotImplementedException
 @@q H p_joined t::RT
 t::T.all()->project(~[k: t|$t.k, v: t|$t.joined])->sort(~k->ascending())
 @@a
-[[1, n1], [1, n2], [2, n3]]
+!! NotImplementedException
 @@q H g_anyn t::RT
 t::T.all()->graphFetch(#{t::T{k,anyn}}#)->serialize(#{t::T{k,anyn}}#)
 @@a

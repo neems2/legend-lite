@@ -107,6 +107,8 @@ final class SourceQueries {
     private final BiFunction<StoreResolver.Context, String, String> dispatch;
     private final StoreResolver.Context context;
     private StoreResolver.@com.legend.base.Nullable Context sourceContext;
+    /** How many filters' conditions are being read. */
+    private int filtering;
 
     SourceQueries(ClassSources sources, AssociationJoins joins, IntSupplier fresh,
             java.util.function.Function<ClassSource, String> held,
@@ -274,15 +276,21 @@ final class SourceQueries {
             }
             case TypedFilter f -> {
                 Val s = eval(f.source(), env);
-                if (s instanceof Mapped m && toOne(m.base())) {
-                    Map<String, Val> in = new HashMap<>(env);
-                    in.put(f.predicate().parameters().get(0), new Mapped(m.base(), m.set(), m.at()));
-                    yield new Mapped(m.base(), m.set(), and(m.when(), plain(f.predicate().body().get(0), in)),
-                            new TypedFilter(m.child(), bound(f.predicate(), m, m.child(), env), m.child().info(),
-                                    f.stamp()), m.at());
+                filtering++;
+                try {
+                    if (s instanceof Mapped m && toOne(m.base())) {
+                        Map<String, Val> in = new HashMap<>(env);
+                        in.put(f.predicate().parameters().get(0), new Mapped(m.base(), m.set(), m.at()));
+                        yield new Mapped(m.base(), m.set(), and(m.when(), plain(f.predicate().body().get(0), in)),
+                                new TypedFilter(m.child(), bound(f.predicate(), m, m.child(), env), m.child().info(),
+                                        f.stamp()), m.at());
+                    }
+                    TypedLambda keep = s instanceof Mapped && env.isEmpty() ? sources.placed(f.predicate())
+                            : f.predicate();
+                    yield withBase(s, base -> filter(base, bound(keep, s, base, env), base.info(), f.stamp()));
+                } finally {
+                    filtering--;
                 }
-                TypedLambda keep = s instanceof Mapped && env.isEmpty() ? sources.placed(f.predicate()) : f.predicate();
-                yield withBase(s, base -> filter(base, bound(keep, s, base, env), base.info(), f.stamp()));
             }
             case TypedSortBy sb -> {
                 Val s = eval(sb.source(), env);
@@ -873,11 +881,14 @@ final class SourceQueries {
             }
             if (sourceContext != null && Pipelines.unwrapToOne(c) == c) {
                 boolean reduces = CorrelatedSubselects.isAggregate((TypedNativeCall) c.withChildren(args));
-                for (TypedSpec a : args) {
-                    String each = aRowForEachValue(a, reduces);
-                    if (each != null) {
-                        // what is said of the values together would be said of each
-                        throw new Cannot(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, each);
+                FunctionId called = c.callee().id();
+                // a filter keeps an object for any of its values, which is what such a function asks there
+                if (reduces || OVER_EACH.contains(called) || filtering == 0 && OF_THE_WHOLE.contains(called)) {
+                    for (TypedSpec a : args) {
+                        String each = aRowForEachValue(a, reduces);
+                        if (each != null) {
+                            throw new Cannot(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, each);
+                        }
                     }
                 }
             }
@@ -926,24 +937,33 @@ final class SourceQueries {
         return keeps ? new Mapped(out.withInfo(at(m.base(), c.info())), m.set(), m.at()) : new Plain(out);
     }
 
-    /** The values {@code n} is, or is made of value by value, of which the source's own query would ask one by one
-     *  what a call asks of them together: a list its class's mapping reads through a join, values read through more
-     *  than one navigation, and, for a call that does not reduce them, the values of any navigation; null where it
-     *  is none. One value of such a list is not the list. */
+    /** Functions of a lambda over each value of a list. */
+    private static final Set<FunctionId> OVER_EACH = ids(Pure.AT_COLLECTION_EXISTS, Pure.AT_COLLECTION_FOR_ALL);
+    /** Functions that ask of a list as a whole, and do not reduce it as an aggregate does. */
+    private static final Set<FunctionId> OF_THE_WHOLE = ids(Pure.AT_COLLECTION_IS_EMPTY,
+            Pure.AT_COLLECTION_IS_NOT_EMPTY, Pure.AT_COLLECTION_CONTAINS, Pure.AT_COLLECTION_IN,
+            Pure.AT_COLLECTION_FIRST, Pure.AT_COLLECTION_AT, Pure.AT_COLLECTION_LAST, Pure.AT_COLLECTION_HEAD,
+            Pure.AT_COLLECTION_FIND, Pure.AT_COLLECTION_INDEX_OF);
+
+    /** The values {@code n} is, or is made of value by value, of which the source's own query asks one by one what
+     *  a call asks of them together; null where it is none. One that reduces them: a list its class's mapping reads
+     *  through a join, and values read through a navigation to many behind one to one. One that does not: the
+     *  values of any navigation. One value of such a list is not the list. */
     private @com.legend.base.Nullable String aRowForEachValue(TypedSpec n, boolean reduced) {
         if (toOne(n)) {
             return null;
         }
         if (n instanceof TypedPropertyAccess pa && !(Type.asClassType(pa.info().type()) instanceof Type.ClassType)) {
-            if (Type.asClassType(pa.source().info().type()) instanceof Type.ClassType of && sources.readThroughAJoin(
-                    of.fqn(), pa.property(), java.util.Objects.requireNonNull(sourceContext))) {
+            TypedSpec of = Pipelines.unwrapToOne(pa.source());
+            if (reduced && Type.asClassType(of.info().type()) instanceof Type.ClassType owner && sources
+                    .readThroughAJoin(owner.fqn(), pa.property(), java.util.Objects.requireNonNull(sourceContext))) {
                 return "the values of '" + pa.property() + "' together, a list that its class's mapping reads"
                         + " through a join";
             }
-            if (severalSteps(pa.source())) {
-                return "the values of '" + pa.property() + "' together, read through more than one navigation";
+            if (reduced && aManyBehindAOne(of)) {
+                return "the values of '" + pa.property() + "' together, read through a navigation to many behind"
+                        + " one to one";
             }
-            TypedSpec of = Pipelines.unwrapToOne(pa.source());
             if (!reduced && !toOne(of) && (of instanceof TypedPropertyAccess || of instanceof TypedMilestonedAccess)) {
                 return "the values of '" + pa.property() + "' together, read through a navigation, by a function"
                         + " that does not reduce them to one";
@@ -956,6 +976,21 @@ final class SourceQueries {
             }
         }
         return null;
+    }
+
+    /** Whether {@code objects}, several, are read through a navigation whose first step is to one. */
+    private static boolean aManyBehindAOne(TypedSpec objects) {
+        TypedSpec head = objects;
+        while (true) {
+            TypedSpec from = head instanceof TypedPropertyAccess pa ? pa.source()
+                    : head instanceof TypedMilestonedAccess ma ? ma.source() : null;
+            from = from == null ? null : Pipelines.unwrapToOne(from);
+            if (!(from instanceof TypedPropertyAccess || from instanceof TypedMilestonedAccess)) {
+                break;
+            }
+            head = from;
+        }
+        return head != objects && !toOne(objects) && toOne(head);
     }
 
     // ---- the mapping -----------------------------------------------------

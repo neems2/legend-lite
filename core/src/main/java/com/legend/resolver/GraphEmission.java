@@ -346,11 +346,15 @@ final class GraphEmission {
         return n.children().stream().allMatch(k -> readsOf(k, self, read));
     }
 
-    /** Whether {@code rows} hold the value of {@code property} themselves: none of it is read through a join. */
+    /** Whether {@code rows} hold the value of {@code property} themselves: none of it is read through a join. An
+     *  object their own record holds is theirs, with what is read of it. */
     static boolean heldByItsRow(ClassSource rows, String property) {
         TypedSpec b = rows.bindings().get(property);
-        if (b == null || Type.asClassType(b.info().type()) instanceof Type.ClassType) {
+        if (b == null) {
             return false;
+        }
+        if (Type.asClassType(b.info().type()) instanceof Type.ClassType) {
+            return Substitution.heldObject(b) != null;
         }
         Set<String> joined = new LinkedHashSet<>(Pipelines.navSteps(rows.pipeline()).keySet());
         joined.addAll(Pipelines.slotAliases(rows.pipeline()));

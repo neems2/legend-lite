@@ -2455,7 +2455,7 @@ final class Substitution {
 
     /** {@code binding} where it is an object the row's own record holds, a document's value read as a class; else
      *  null. */
-    private static @com.legend.base.Nullable TypedSpec heldObject(@com.legend.base.Nullable TypedSpec binding) {
+    static @com.legend.base.Nullable TypedSpec heldObject(@com.legend.base.Nullable TypedSpec binding) {
         return binding != null && Pipelines.unwrapToOne(binding) instanceof com.legend.compiler.spec.typed.TypedCast to
                 && Type.asClassType(to.info().type()) instanceof Type.ClassType of
                 && !com.legend.compiler.element.type.PlatformTypes.isVariant(of)
