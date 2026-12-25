@@ -29,6 +29,8 @@ import com.legend.compiler.spec.typed.TypedGraphTree;
 import com.legend.compiler.spec.typed.TypedGroupBy;
 import com.legend.compiler.spec.typed.TypedIf;
 import com.legend.compiler.spec.typed.TypedJoin;
+import com.legend.compiler.spec.typed.TypedJoinSlot;
+import com.legend.compiler.spec.typed.TypedTableReference;
 import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedLimit;
 import com.legend.compiler.spec.typed.TypedMap;
@@ -50,6 +52,7 @@ import com.legend.compiler.spec.typed.TypedVariable;
 import com.legend.error.CatalogFeature;
 import com.legend.error.MappingResolutionException;
 import com.legend.error.NotImplementedException;
+import com.legend.model.FunctionId;
 import com.legend.model.RuntimeDefinition;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -1629,10 +1632,19 @@ record CompositeChain(TypedSpec pipeline,
         // contains both tables, correlated outward by hop-1's condition).
         List<TypedSpec> disjuncts = new ArrayList<>();
         TypedNativeCall[] orCallee = {null};
-        flattenOrInto(navCond.body().get(0), disjuncts, orCallee);
+        flattenInto(navCond.body().get(0), Pure.AT_BOOLEAN_OR, disjuncts, orCallee);
         List<TypedSpec> direct = new ArrayList<>();
-        Map<String, List<TypedSpec>> bySlot = new LinkedHashMap<>();
-        for (TypedSpec d : disjuncts) {
+        Map<SlotWay, List<TypedSpec>> bySlot = new LinkedHashMap<>();
+        TypedNativeCall[] andCallee = {null};
+        for (TypedSpec whole : disjuncts) {
+            // what the way asks of the parent's row alone is asked where the slot's table meets that row
+            List<TypedSpec> parts = new ArrayList<>();
+            flattenInto(whole, Pure.AT_BOOLEAN_AND, parts, andCallee);
+            List<TypedSpec> asked = !Pipelines.referencesAliasOn(whole, sParam, parentSlots) ? List.of()
+                    : parts.stream().filter(p -> referencesVar(p, sParam) && !referencesVar(p, tParam)
+                            && !Pipelines.referencesAliasOn(p, sParam, parentSlots)).toList();
+            parts.removeAll(asked);
+            TypedSpec d = asked.isEmpty() ? whole : rejoin(parts, andCallee[0]);
             Set<String> slotsRead = new LinkedHashSet<>();
             for (String sl : parentSlots) {
                 if (Pipelines.referencesAliasOn(d, sParam, Set.of(sl))) {
@@ -1658,14 +1670,14 @@ record CompositeChain(TypedSpec pipeline,
                                 + " reads — the mixed disjunct is not"
                                 + " built yet");
             }
-            bySlot.computeIfAbsent(sl, k -> new ArrayList<>()).add(d);
+            bySlot.computeIfAbsent(new SlotWay(sl, asked), k -> new ArrayList<>()).add(d);
         }
         if (bySlot.isEmpty()) {
             return null;
         }
         var joinSlots = Pipelines.joinSlots(cs.pipeline());
-        for (String sl : bySlot.keySet()) {
-            var js = joinSlots.get(sl);
+        for (SlotWay way : bySlot.keySet()) {
+            var js = joinSlots.get(way.slot());
             if (js == null || !Type.isRelation(js.target().info().type())) {
                 // NOT walled (audit 23 B6 probe): a sibling that is a
                 // NAVIGATE step (not a joinSlot) degrades to the flat
@@ -1679,12 +1691,36 @@ record CompositeChain(TypedSpec pipeline,
         var one = com.legend.compiler.element.type.Multiplicity.Bounded.ONE;
         Set<String> takenLr = new LinkedHashSet<>();
         collectVarNamesInto(navCond.body().get(0), takenLr);
+        // the ways of a stack's sets are ways of different rows: side by side, a target's rows would multiply by the
+        // rows another set's table has for it. Unless each table has one at most, the target is there once for each
+        // way, by its number, and a way's table joins that one alone
+        boolean oneWay = bySlot.size() == 1 && direct.isEmpty();
+        boolean numbered = !oneWay && StackBuilder.isStack(cs) && !bySlot.entrySet().stream().allMatch(way -> {
+            var slot = java.util.Objects.requireNonNull(joinSlots.get(way.getKey().slot()));
+            return oneRowEach(way.getValue(), sParam, tParam, slot)
+                    && StackJoins.needs(slot.condition().body().get(0), slot.condition().parameters().get(1));
+        });
+        Callees callees = new Callees(sources.ctx());
+        String number = "__way" + tgtRow0.columns().stream().filter(c -> c.name().startsWith("__way")).count();
+        int way = direct.isEmpty() ? 0 : 1;
         TypedSpec composite = targetPipe;
         Type.RelationType compRow = tgtRow0;
-        Map<String, String> slotPfx = new LinkedHashMap<>();
+        if (numbered) {
+            TypedSpec numbers = StackBuilder.numbers(way + bySlot.size(), number);
+            Type.RelationType numberRow = Type.requireRelationSchema(numbers.info().type());
+            List<Type.Column> cols = new ArrayList<>(tgtRow0.columns());
+            cols.addAll(numberRow.columns());
+            compRow = new Type.RelationType(cols);
+            composite = new TypedJoin(targetPipe, numbers, AssociationJoins.innerKind(), new TypedLambda(List.of("_cl", "_cr"),
+                    List.of(new com.legend.compiler.spec.typed.TypedCBoolean(true, ExprType.one(Type.Primitive.BOOLEAN))),
+                    new ExprType(new Type.FunctionType(List.of(new Type.Param(tgtRow0, one), new Type.Param(numberRow, one)),
+                            new Type.Param(Type.Primitive.BOOLEAN, one)), one)),
+                    Optional.empty(), null, new ExprType(Type.relation(compRow), one), false /* resolver-synth */);
+        }
+        Map<SlotWay, String> slotPfx = new LinkedHashMap<>();
         int lrOrd = 2;
         for (var en : bySlot.entrySet()) {
-            String slotRef = en.getKey();
+            String slotRef = en.getKey().slot();
             var js = java.util.Objects.requireNonNull(
                     joinSlots.get(slotRef));
             // FRAMED VIEW slot target (Leg 4): the frame carries its own
@@ -1710,7 +1746,7 @@ record CompositeChain(TypedSpec pipeline,
                     }
                 }
             }
-            slotPfx.put(slotRef, pfx);
+            slotPfx.put(en.getKey(), pfx);
             List<Type.Column> compCols = new ArrayList<>(compRow.columns());
             for (Type.Column c : optRow.columns()) {
                 compCols.add(new Type.Column(pfx + c.name(), c.type(),
@@ -1728,7 +1764,7 @@ record CompositeChain(TypedSpec pipeline,
             takenLr.add(rv);
             // inner cond: THIS slot's disjuncts — target reads land on the
             // current composite row, slot reads on the slot table's row
-            TypedSpec inner = orJoin(en.getValue(), orCallee[0]);
+            TypedSpec inner = rejoin(en.getValue(), orCallee[0]);
             final String lvF = lv;
             final String rvF = rv;
             final Type.RelationType lRow = compRow;
@@ -1738,14 +1774,15 @@ record CompositeChain(TypedSpec pipeline,
             TypedSpec b2 = Pipelines.rewriteRowReads(b1, sParam,
                     Map.of(slotRef, ""), Set.of(),
                     v -> new TypedVariable(rvF, new ExprType(optRow, one)));
+            TypedSpec met = numbered ? ofWay(b2, number, way++, new TypedVariable(lvF, new ExprType(lRow, one))) : b2;
             TypedLambda joinCond = new TypedLambda(List.of(lvF, rvF),
-                    List.of(b2),
+                    List.of(met),
                     new ExprType(new Type.FunctionType(
                             List.of(new Type.Param(lRow, one),
                                     new Type.Param(optRow, one)),
                             new Type.Param(Type.Primitive.BOOLEAN, one)), one));
             composite = new TypedJoin(composite, slotTarget,
-                    AssociationJoins.leftKind(), joinCond, Optional.of(pfx), null,
+                    oneWay ? AssociationJoins.innerKind() : AssociationJoins.leftKind(), joinCond, Optional.of(pfx), null,
                     new ExprType(Type.relation(newRow), one),
                 false /* resolver-synth */);
             compRow = newRow;
@@ -1756,14 +1793,17 @@ record CompositeChain(TypedSpec pipeline,
         // table reads landing on ITS prefixed composite columns (NULL off
         // the unmatched side keeps the OR exact).
         List<TypedSpec> orientedTerms = new ArrayList<>();
+        TypedVariable reachedRow = new TypedVariable(tParam, new ExprType(finalRow, one));
         for (TypedSpec d : direct) {
-            orientedTerms.add(Pipelines.rewriteRowReads(d, tParam, Map.of(),
+            TypedSpec term = Pipelines.rewriteRowReads(d, tParam, Map.of(),
                     Set.of(), v -> new TypedVariable(tParam,
-                            new ExprType(finalRow, one))));
+                            new ExprType(finalRow, one)));
+            orientedTerms.add(numbered ? ofWay(term, number, 0, reachedRow) : term);
         }
+        way = direct.isEmpty() ? 0 : 1;
         for (var en : bySlot.entrySet()) {
             var js = java.util.Objects.requireNonNull(
-                    joinSlots.get(en.getKey()));
+                    joinSlots.get(en.getKey().slot()));
             TypedLambda c1 = js.condition();
             String pfx = slotPfx.get(en.getKey());
             String c1t = c1.parameters().get(1);
@@ -1777,9 +1817,25 @@ record CompositeChain(TypedSpec pipeline,
                         v -> new TypedVariable(sParam,
                                 new ExprType(cs.rowType(), one)));
             }
-            orientedTerms.add(oc);
+            List<TypedSpec> both = new ArrayList<>(List.of(oc));
+            both.addAll(en.getKey().asked());
+            TypedSpec term = rejoin(both, andCallee[0]);
+            if (numbered && !StackJoins.needs(c1.body().get(0), c1t)) {
+                // (a target's row that the way's table has no row for is not reached, whatever the condition says)
+                String there = comparedColumn(en.getValue(), sParam, tParam);
+                if (there == null) {
+                    throw new NotImplementedException(CatalogFeature.JOIN_CHAIN, "a navigation of class '" + cs.classFqn()
+                            + "', a union's, through two joins on end that may hold without their keys is not supported yet");
+                }
+                Type.Column column = finalRow.columns().stream().filter(c -> c.name().equals(pfx + there)).findFirst().orElseThrow();
+                term = new TypedNativeCall(callees.bool("and"), List.of(term, new TypedNativeCall(callees.isNotEmpty(),
+                        List.of(new TypedPropertyAccess(reachedRow, column.name(), new ExprType(column.type(),
+                                com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE))),
+                        ExprType.one(Type.Primitive.BOOLEAN))), ExprType.one(Type.Primitive.BOOLEAN));
+            }
+            orientedTerms.add(numbered ? ofWay(term, number, way++, reachedRow) : term);
         }
-        TypedSpec orientedBody = orJoin(orientedTerms, orCallee[0]);
+        TypedSpec orientedBody = rejoin(orientedTerms, orCallee[0]);
         TypedLambda oriented = new TypedLambda(List.of(sParam, tParam),
                 List.of(orientedBody),
                 new ExprType(new Type.FunctionType(
@@ -1789,36 +1845,92 @@ record CompositeChain(TypedSpec pipeline,
         return new CompositeChain(composite, oriented);
     }
 
-    /** Flatten a {@code boolean::or} tree into its disjuncts, remembering
-     * one or-node to rebuild with (exact FQN — never a name suffix). */
-    private static void flattenOrInto(TypedSpec n, List<TypedSpec> out,
-            TypedNativeCall[] orCallee) {
-        if (n instanceof TypedNativeCall c && c.args().size() == 2
-                && "meta::pure::functions::boolean::or"
-                        .equals(c.callee().qualifiedName())) {
-            orCallee[0] = c;
-            flattenOrInto(c.args().get(0), out, orCallee);
-            flattenOrInto(c.args().get(1), out, orCallee);
+    /** Whether {@code slot}'s table has one row at most for a target's row by {@code terms}: each is by the table's key,
+     *  and where there are several, each is of another route's rows. */
+    private boolean oneRowEach(List<TypedSpec> terms, String sParam, String tParam, TypedJoinSlot slot) {
+        TypedSpec rows = slot.target();
+        while (rows instanceof TypedFilter f) {
+            rows = f.source();
+        }
+        var definition = rows instanceof TypedTableReference table
+                ? sources.ctx().findTableDefinition(table.store(), table.table()).orElse(null) : null;
+        Set<String> key = definition == null ? Set.of() : definition.columns().stream().filter(c -> c.primaryKey())
+                .map(c -> c.name()).collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+        if (key.isEmpty()) {
+            return false;
+        }
+        Set<String> routes = new LinkedHashSet<>();
+        for (TypedSpec term : terms) {
+            List<TypedSpec> parts = new ArrayList<>();
+            flattenInto(term, Pure.AT_BOOLEAN_AND, parts, new TypedNativeCall[1]);
+            Map<String, String> compared = comparisons(parts, sParam, tParam);
+            if (!compared.keySet().containsAll(key) || terms.size() > 1
+                    && compared.values().stream().noneMatch(r -> r.startsWith("__route") && routes.add(r))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private TypedSpec ofWay(TypedSpec term, String number, int way, TypedVariable row) {
+        Callees callees = new Callees(sources.ctx());
+        return new TypedNativeCall(callees.bool("and"), List.of(term, StackBuilder.isNumbered(callees, row, number, way)),
+                ExprType.one(Type.Primitive.BOOLEAN));
+    }
+
+    /** A column of the way's table that {@code terms}, where it is one, compares with a target's; null where none. */
+    private static @com.legend.base.Nullable String comparedColumn(List<TypedSpec> terms, String sParam, String tParam) {
+        List<TypedSpec> parts = new ArrayList<>();
+        flattenInto(terms.get(0), Pure.AT_BOOLEAN_AND, parts, new TypedNativeCall[1]);
+        return terms.size() > 1 ? null : comparisons(parts, sParam, tParam).keySet().stream().findFirst().orElse(null);
+    }
+
+    /** By column of a way's table, the target's column {@code parts} say it equals. */
+    private static Map<String, String> comparisons(List<TypedSpec> parts, String sParam, String tParam) {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (TypedSpec part : parts) {
+            if (part instanceof TypedNativeCall c && c.args().size() == 2
+                    && Comparisons.EQUAL.contains(c.callee().id())) {
+                for (int i = 0; i < 2; i++) {
+                    String path = StackBuilder.readPath(c.args().get(i), sParam);
+                    String of = StackBuilder.readPath(c.args().get(1 - i), tParam);
+                    if (path != null && of != null) {
+                        out.put(path.substring(path.indexOf('.') + 1), of);
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /** A way to the target through {@code slot}, and what it asks of the parent's row besides. */
+    private record SlotWay(String slot, List<TypedSpec> asked) {
+    }
+
+    /** Flatten a tree of the boolean {@code function} into its terms, remembering
+     * one node to rebuild with. */
+    private static void flattenInto(TypedSpec n, List<FunctionId> function, List<TypedSpec> out, TypedNativeCall[] callee) {
+        if (n instanceof TypedNativeCall c && c.args().size() == 2 && function.contains(c.callee().id())) {
+            callee[0] = c;
+            flattenInto(c.args().get(0), function, out, callee);
+            flattenInto(c.args().get(1), function, out, callee);
             return;
         }
         out.add(n);
     }
 
-    /** OR-join terms with the captured or-node's callee; a single term
+    /** Rejoin terms with the captured node's callee; a single term
      * passes through untouched. */
-    private static TypedSpec orJoin(List<TypedSpec> terms,
-            TypedNativeCall orCallee) {
+    private static TypedSpec rejoin(List<TypedSpec> terms, @com.legend.base.Nullable TypedNativeCall callee) {
         if (terms.size() == 1) {
             return terms.get(0);
         }
-        if (orCallee == null) {
-            throw new IllegalStateException("resolver bug: multi-term"
-                    + " oriented condition without an or-node to rebuild"
-                    + " from");
+        if (callee == null) {
+            throw new IllegalStateException("resolver bug: multi-term condition without a node to rebuild from");
         }
         TypedSpec acc = terms.get(0);
         for (int i = 1; i < terms.size(); i++) {
-            acc = orCallee.withChildren(List.of(acc, terms.get(i)));
+            acc = callee.withChildren(List.of(acc, terms.get(i)));
         }
         return acc;
     }

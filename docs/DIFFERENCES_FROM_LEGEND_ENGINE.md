@@ -711,6 +711,24 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   navigation, still answers a value for a person with no tasks.
 - **Measured:** the three expressions on legend-engine 4.145.0, 2026-12-24.
 
+### 61. A navigation through a chain of joins that stops on the way reaches nothing (ruled by the user, 2026-12-25; registers `join-chain-emptiness`, `join-chain-empty-row`)
+- **You write** a class property mapped through several joins (`unit: @Person_Dept > @Dept_Unit`), and the data has rows
+  on the way that lead nowhere: a department with no unit, or with nobody in it.
+- **legend-engine** asks `isEmpty()` of the first join alone, so a person whose department has no unit is said to have
+  one. And a navigation to many gives an extra empty row for each department with nobody in it.
+- **Lite** says such a person has no unit, in every edition, and leaves the extra rows out behind another navigation
+  (`$p.unit.people.name`) and in every count.
+- **The same in both:** a navigation to many straight from the class the query reads (`$u.people.name` over `Unit.all()`)
+  still has the extra rows.
+- **Measured:** legend-engine 4.145.0, 2026-12-24 (F143, F144 in `docs/UPSTREAM_FINDINGS.md`).
+
+### 62. Navigating on from a chain with `(INNER)` joins gives the object's own values (ruled by the user, 2026-12-25; register `inner-join-chain-navigated-on`)
+- **You write** a class property mapped through several joins with `(INNER)` in the chain, and a query that navigates on
+  from it: `$p.division.people.name`.
+- **legend-engine** answers another object's rows for some objects, with no error.
+- **Lite** answers the object's own, the same as without `(INNER)`, in every edition.
+- **Measured:** legend-engine 4.145.0, 2026-12-24 (F145).
+
 ### 49. `bitShiftLeft` of a negative number answers on DuckDB (the parity program, 2026-12-24; ruled by the user, register `shift-left-of-a-negative`)
 - **You write** `bitShiftLeft` over a column that holds a negative number.
 - **legend-engine** sends DuckDB's own `<<`, which refuses one ("Cannot left-shift negative number -1"), so the query
@@ -727,6 +745,20 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   both. Read on its own, or in a union beside an unrelated set, the child has its own line alone.
 - **Lite** reads the child's line alone there too, as Pure does, in every edition.
 - **Measured:** legend-engine 4.145.0, 2026-12-24 (F142 in `docs/UPSTREAM_FINDINGS.md`).
+
+### 63. An object of a union has its own set's people (put to the user, 2026-12-25; register `union-navigation-by-set`)
+- **You write** a class mapped by a union or an inheritance whose sets read different tables, and a query that navigates
+  from it: `$x.people.name`, `$x.people->exists(...)`.
+- **legend-engine** can give an object the people of another set's object with the same id, when the sets map their `id`
+  or join one table by one column; an `exists` over such a navigation can keep no object at all, and a
+  condition on the people that reads another navigation of the object can give each of them once per set. None is an
+  error.
+- **Lite** gives each object its own set's people, in every edition, as legend-engine's graph fetch does.
+- **Not yet:** where the two sets lead to two sets of people of their own, a column still mixes them, as legend-engine's
+  does, if both map the id the join compares, or if the last join has a part that reads neither side's key
+  (`PERSON.OFFICE = OFFICE.ID or OFFICE.HQ = 1`). In the second case lite's graph fetch mixes them too, and
+  legend-engine's does not.
+- **Measured:** legend-engine 4.145.0, 2026-12-24 and 2026-12-25 (F146, F147, F148).
 
 ### 51. A `~distinct` set is distinct by its embedded lines too (the parity program, 2026-12-24; ruled by the user for a line read through a join, register `distinct-embedded-line`)
 - **You write** a `~distinct` relational set with an embedded mapping, an `Otherwise` or an `Inline[...]`.
@@ -753,6 +785,14 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   RelationalOperationElementWithJoin cannot be cast to TableAliasColumn").
 - **Lite** answers a group for each value of the joined column.
 - **Measured:** legend-engine 4.145.0, 2026-12-24.
+
+### 60. A grouped class or view whose filter goes through an outer join answers (ruled by the user, 2026-12-25; register `grouped-filter-through-an-outer-join`)
+- **You write** a relational class mapping with `~groupBy`, or a view with one, whose `~filter` goes through an
+  `(OUTER)` join, or one of no written type.
+- **legend-engine** fails every query on it: the database refuses its SQL ("must be in the GROUP BY list"). Under an
+  `(INNER)` join the same mapping answers.
+- **Lite** groups the rows the filter keeps by the main table's column under all three, in every edition.
+- **Measured:** legend-engine 4.145.0, 2026-12-24 (F180 in `docs/UPSTREAM_FINDINGS.md`).
 
 ### 54. A checked graph fetch checks the objects an inherited property reaches (the parity program, 2026-12-24; ruled by the user, register `checked-below-inherited-property`)
 - **You write** a checked graph fetch of a class that inherits the property leading to another object: `Clerk extends
@@ -800,34 +840,6 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **Lite** answers from that JSON, in every edition. A runtime that gives the class no JSON is refused in lite too.
 - **To write a query both take,** give the mapping a set of the class with the class as its own `~src`.
 - **Measured:** legend-engine 4.145.0, 2026-12-24.
-
-### 58. A navigation through a chain of joins that stops on the way reaches nothing (the parity program, 2026-12-24; a bug of legend-engine's, registers `join-chain-emptiness`, `join-chain-empty-row`)
-- **You write** a class property mapped through several joins (`unit: @Person_Dept > @Dept_Unit`), and the data has rows
-  on the way that lead nowhere: a department with no unit, or with nobody in it.
-- **legend-engine** asks `isEmpty()` of the first join alone, so a person whose department has no unit is said to have
-  one. And a navigation to many gives an extra empty row for each department with nobody in it.
-- **Lite** says such a person has no unit, in every edition, and leaves the extra rows out behind another navigation
-  (`$p.unit.people.name`) and in every count.
-- **The same in both:** a navigation to many straight from the class the query reads (`$u.people.name` over `Unit.all()`)
-  still has the extra rows.
-- **Measured:** legend-engine 4.145.0, 2026-12-24 (F143, F144 in `docs/UPSTREAM_FINDINGS.md`).
-
-### 59. Navigating on from a chain with `(INNER)` joins gives the object's own values (the parity program, 2026-12-24; a bug of legend-engine's, register `inner-join-chain-navigated-on`)
-- **You write** a class property mapped through several joins with `(INNER)` in the chain, and a query that navigates on
-  from it: `$p.division.people.name`.
-- **legend-engine** answers another object's rows for some objects, with no error.
-- **Lite** answers the object's own, the same as without `(INNER)`, in every edition.
-- **Measured:** legend-engine 4.145.0, 2026-12-24 (F145).
-
-### 60. An object of a union has its own set's people (the parity program, 2026-12-24; a bug of legend-engine's, register `union-navigation-by-set`)
-- **You write** a class mapped by a union or an inheritance whose sets read different tables, and a query that navigates
-  from it: `$x.people.name`, `$x.people->exists(...)`.
-- **legend-engine** can give an object the people of another set's object with the same id, when the sets map their `id`
-  and reach the people through several joins; an `exists` over such a navigation can keep no object at all, and a
-  condition on the people that reads another navigation of the object can give each of them once per set. None is an
-  error.
-- **Lite** gives each object its own set's people, in every edition, as legend-engine's graph fetch does.
-- **Measured:** legend-engine 4.145.0, 2026-12-24 (F146, F147, F148).
 
 ## Gaps lite has today (not differences by design)
 
@@ -1155,8 +1167,8 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 
 - **What you see:** a database whose view has a column lite cannot read compiles, as it does in legend-engine: a
   column calling a function nothing declares, one whose arguments are of the wrong type, or one lite has no SQL for
-  yet (`array_first`, an `array_reduce`, a join's `{target}`, a join navigation that reads no column at its end (`x: @J`), a column reading a table the view never joins, a
-  filter reached through joins). A function that names the view compiles too. The first query that
+  yet (`array_first`, an `array_reduce`, a join's `{target}`, a join navigation that reads no column at its end (`x: @J`), a column reading a table the view never joins).
+  A function that names the view compiles too. The first query that
   needs the view's rows is refused, and the refusal says why. A query that names the view says which view, where
   the reason is a shape lite cannot write ("the view 'V' of model::DB is not supported: ..."); a query through a
   mapping on the view names the class and the mapping ("class 'model::A' is not mapped in mapping 'model::M'
@@ -1167,7 +1179,9 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   words ("The view V reads the table 'T2' in its filter, which it does not join: its root table is 'T'"); lite's own
   compile check (`model/check`) refuses the model when it is compiled.
   A filter's tables are named as legend-engine names them, by their plain name: a filter on `S.T`, or on
-  another database's `T`, over a view on `T` reads the view's root.
+  another database's `T`, over a view on `T` reads the view's root. A filter reached through joins reads the table
+  they end at and no other, the view's root among them: legend-engine fails there too, and lite's words are "The view
+  V reads the table 'T' in its filter, whose joins end at the table 'T2'".
 - **What is the same:** a view naming a table, a column, a join or a filter no database declares, or whose columns
   name no root table or more than one, is refused when the model compiles, as legend-engine refuses it, and by
   legend-engine's rule of a view's root table (two columns that each read another table are refused; one column

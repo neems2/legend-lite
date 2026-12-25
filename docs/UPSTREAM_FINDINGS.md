@@ -2893,8 +2893,13 @@ has 1 `b1` and 3 `b3`; Ann is in `a1`, Cat in `a2`, Bob in `b1` and Dan in `b3`.
 | the sets map `id: SA.ID`, `id: SB.ID` | Ann, **Bob** | Cat | **Ann**, Bob | Dan |
 | the same sets without the `id` line | Ann | Cat | Bob | Dan |
 
-A graph fetch of the same people is right in both. An inheritance answers as the union does. Found 2026-12-24 by
-`//tools/engine-runner:testable`. Lite answers the second line for both (register: union-navigation-by-set).
+A graph fetch of the same people is right in both. An inheritance answers as the union does. One direct join in place of
+each chain mixes them too, where the sets map `id`; and so do two sets that join one table by one column (`DEPT.UNIT =
+OFFICE.ID`, `DEPT.UNIT = SHOP.ID`) with no `id` line, also where the first goes on to staff and the second to temporary
+staff; and so do two sets of people that both map the id the join compares, or that a last join with a part reading
+neither side's key leads to (`PERSON.OFFICE = OFFICE.ID or OFFICE.HQ = 1`). Found 2026-12-24 and 2026-12-25 by
+`//tools/engine-runner:testable`. Lite answers the second line for both, and mixes them in the last two alone (register:
+union-navigation-by-set).
 
 ## F147 — `exists` over a union's navigation finds nobody
 
@@ -3009,3 +3014,16 @@ legend-engine does one of three things, none of them Pure's (the object of that 
 Run on 2026-12-24 by `//tools/engine-runner:testable` at the pin, on the models of `MergeOperationIntegrationTest` (with
 a union in the merge's place too) and `InheritanceSetsExpressionTest`. Lite refuses by name a constraint's or a derived
 property's read of what a set it runs over leaves out, and answers the subtype's.
+
+## F180 — A grouped class or view whose filter goes through an outer join is grouped by the wrong table's column
+
+**A query that cannot run.** Found 2026-12-24. A relational class mapping with `~groupBy`, or a view with one, whose
+`~filter` goes through an `(OUTER)` join or one of no written type: `~filter [DB] @Spare | [DB] Late
+~groupBy([DB] ORDERS.SPARE)`. The database refuses its SQL: "Column "root.SPARE" must be in the GROUP BY list".
+`pureToSQLQuery.pure`'s `applyGroupBy` (line 5331 at the pin) names each key by the last node of the join tree, which
+the filter's own join is by then, not the main table. An `(INNER)` filter is a subselect under the root, and answers.
+
+Run on 2026-12-24 by `//tools/engine-runner:testable` at the pin, on `FilterThroughJoinsTest`'s model: a class grouped by
+its own column under a self join, and a view grouped under a join to another table, `(OUTER)` and untyped, all four
+refused by the database, and both answered under an `(INNER)` join. Lite groups the rows the filter keeps by the main
+table's column under all three, the `(INNER)` answer's meaning.
