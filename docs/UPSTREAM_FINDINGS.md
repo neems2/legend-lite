@@ -2896,9 +2896,10 @@ has 1 `b1` and 3 `b3`; Ann is in `a1`, Cat in `a2`, Bob in `b1` and Dan in `b3`.
 A graph fetch of the same people is right in both. An inheritance answers as the union does. One direct join in place of
 each chain mixes them too, where the sets map `id`; and so do two sets that join one table by one column (`DEPT.UNIT =
 OFFICE.ID`, `DEPT.UNIT = SHOP.ID`) with no `id` line, also where the first goes on to staff and the second to temporary
-staff. Found 2026-12-24 by
-`//tools/engine-runner:testable`. Lite answers the second line for
-both, and mixes them only by the one direct join (register: union-navigation-by-set).
+staff; and so do two sets of people that both map the id the join compares, or that a last join with a part reading
+neither side's key leads to (`PERSON.OFFICE = OFFICE.ID or OFFICE.HQ = 1`). Found 2026-12-24 and 2026-12-25 by
+`//tools/engine-runner:testable`. Lite answers the second line for both, and mixes them in the last two alone (register:
+union-navigation-by-set).
 
 ## F147 — `exists` over a union's navigation finds nobody
 

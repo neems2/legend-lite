@@ -36,8 +36,8 @@ import java.util.stream.IntStream;
  *
  * <p>A condition above the stack, a join's or a navigation's, meets the rows of every arm, and must hold for its own
  * arms' alone. A key that is null in the other arms' rows sees to that where the condition compares it. Where the key is
- * a shared join's, filled in more arms, or the condition may hold without it, the condition asks for the row's set too
- * ({@link #ask}).
+ * a shared join's or a property's, filled in more arms, or the condition may hold without it, the condition asks for the
+ * row's set too ({@link #ask}).
  *
  * <p>A join the arm's own columns or filter read stays in the arm: they and the navigation read one joined row.
  */
@@ -170,12 +170,13 @@ final class StackJoins {
 
     /** The arms {@code condition}, one of {@code own}, must ask a row's set for: {@code own} where it may hold for
      *  another arm's row, else none. Its {@code reads} of the row are the stack's row's {@code keys}: a lifted join's
-     *  column, or a key that only {@code own} fill. */
-    Set<Integer> ask(TypedLambda condition, List<String> reads, List<String> keys, Set<Integer> own) {
+     *  column, one of {@code shared}, which every arm may fill, or a key that only {@code own} do. */
+    Set<Integer> ask(TypedLambda condition, List<String> reads, List<String> keys, Set<String> shared,
+            Set<Integer> own) {
         Set<Integer> holds = holdsFor(condition.body().get(condition.body().size() - 1), condition.parameters().get(0),
                 read -> {
                     String key = keys.get(reads.indexOf(read));
-                    return holds(key) ? filledIn(key) : own;
+                    return holds(key) ? filledIn(key) : shared.contains(key) ? everyArm() : own;
                 });
         return own.containsAll(holds) ? Set.of() : own;
     }
@@ -198,8 +199,12 @@ final class StackJoins {
         };
     }
 
+    private Set<Integer> everyArm() {
+        return IntStream.range(0, arms.size()).boxed().collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
     private Set<Integer> asked(Upper u) {
-        return ask(u.slot().condition(), sourceReads(u.slot()), u.reads(), armsOf(u));
+        return ask(u.slot().condition(), sourceReads(u.slot()), u.reads(), Set.of(), armsOf(u));
     }
 
     /** {@code condition}, over the stack's {@code row}, and that the row is of one of {@code sets}, where any is asked. */
@@ -214,7 +219,7 @@ final class StackJoins {
     /** The arms whose rows, {@code s}, may make {@code n} hold: a comparison holds only where the column it reads is
      *  filled, and anything else may hold for any. */
     private Set<Integer> holdsFor(TypedSpec n, String s, Function<String, Set<Integer>> filledIn) {
-        Set<Integer> out = IntStream.range(0, arms.size()).boxed().collect(Collectors.toCollection(LinkedHashSet::new));
+        Set<Integer> out = everyArm();
         if (!(n instanceof TypedNativeCall c)) {
             return out;
         }

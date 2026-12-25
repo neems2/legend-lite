@@ -23,7 +23,8 @@ import org.junit.jupiter.params.provider.CsvSource;
  *  one table by the same column, by another, or through tables of their own, links among them; to one set of people, to
  *  two, or with no people for the second; by equalities, or with one join that holds without its key; dated or not. The
  *  offices and the shops have the same ids. What each query must answer is worked out here from the rows, a set at a
- *  time. */
+ *  time. Two shapes are left out, for two sets of people alone (register union-navigation-by-set): people that map the id
+ *  the join compares, and a last join with a part that reads neither side's key. */
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class UnionSetsApartTest {
 
@@ -132,8 +133,6 @@ class UnionSetsApartTest {
             for (String way : people == People.NONE ? ways.subList(0, 1) : ways) {
                 for (int at = 0; at < joins; at++) {
                     for (Loose loose : Loose.values()) {
-                        // (to two sets of people, a last join with a part that reads neither side's key gives the
-                        // other set's too: register union-navigation-by-set)
                         if (loose == Loose.NO && at > 0 || dated && (at > 0 || loose.ordinal() > Loose.FAR_ROW.ordinal())
                                 || people == People.OTHERS && at == joins - 1 && loose == Loose.NEAR_ROW) {
                             continue;
@@ -230,7 +229,7 @@ class UnionSetsApartTest {
         for (Case c : cases) {
             boolean plain = c.people() == People.PLAIN;
             classes.append("Class ").append(dated ? "<<temporal.businesstemporal>> " : "").append(c.type())
-                    .append(" { name: String[1]; skip: String[1]; people: m::").append(plain ? "Staff" : "Person").append("[*]; }\n");
+                    .append(" { id: Integer[1]; name: String[1]; skip: String[1]; people: m::").append(plain ? "Staff" : "Person").append("[*]; }\n");
             String id = c.type().substring(3);
             sets.append("*").append(c.type()).append(": Operation { meta::pure::router::operations::"
                     + "union_OperationSetImplementation_1__SetImplementation_MANY_(").append(id).append("o, ").append(id).append("s) }\n");
@@ -239,7 +238,7 @@ class UnionSetsApartTest {
                 arm.forEach(s -> joins.put(s.name(), s.join()));
                 String target = plain ? "" : arm.isEmpty() ? "" : arm.get(arm.size() - 1).far().equals("TEMP") ? "[pb]" : "[pa]";
                 sets.append(c.type()).append("[").append(id).append(table.equals("OFFICE") ? "o" : "s")
-                        .append("]: Relational { ~mainTable [m::DB] ").append(table).append(" name: [m::DB] ").append(table)
+                        .append("]: Relational { ~mainTable [m::DB] ").append(table).append(" id: [m::DB] ").append(table).append(".ID, name: [m::DB] ").append(table)
                         .append(".NAME, skip: [m::DB] ").append(table).append(".SKIP")
                         .append(arm.isEmpty() ? "" : ", people" + target + ": "
                                 + String.join(" > ", arm.stream().map(s -> "[m::DB] @" + s.name()).toList()))
@@ -253,9 +252,9 @@ class UnionSetsApartTest {
                     .append("ID INTEGER PRIMARY KEY, NAME VARCHAR(20), SKIP VARCHAR(20), K1 INTEGER, K2 INTEGER, HQ INTEGER")
                     .append(versions ? ", FRM DATE PRIMARY KEY, THR DATE" : "").append(")\n");
         }
-        return "###Pure\nClass m::Staff { name: String[1]; }\nClass m::Person { name: String[1]; }\n" + classes
+        return "###Pure\nClass m::Staff { id: Integer[1]; name: String[1]; }\nClass m::Person { name: String[1]; }\n" + classes
                 + "###Relational\nDatabase m::DB\n(\n" + tables + String.join("\n", joins.values()) + "\n)\n###Mapping\nMapping m::M\n(\n"
-                + "*m::Staff: Relational { ~mainTable [m::DB] STAFF name: [m::DB] STAFF.NAME }\n"
+                + "*m::Staff: Relational { ~mainTable [m::DB] STAFF id: [m::DB] STAFF.ID, name: [m::DB] STAFF.NAME }\n"
                 + "*m::Person: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(pa, pb) }\n"
                 + "m::Person[pa]: Relational { ~mainTable [m::DB] STAFF name: [m::DB] STAFF.NAME }\n"
                 + "m::Person[pb]: Relational { ~mainTable [m::DB] TEMP name: [m::DB] TEMP.NAME }\n" + sets + ")\n"

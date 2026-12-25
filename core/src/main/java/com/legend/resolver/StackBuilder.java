@@ -1162,7 +1162,9 @@ final class StackBuilder {
         }
         List<Set<Integer>> out = new ArrayList<>();
         for (Entry e : entries) {
-            out.add(joins.ask(e.cond(), e.sourceReads(), keys.apply(e), of.get(out.size())));
+            Set<String> shared = new LinkedHashSet<>(keys.apply(e));
+            shared.removeIf(key -> key.startsWith("__s_"));   // (any other is a property every arm may map)
+            out.add(joins.ask(e.cond(), e.sourceReads(), keys.apply(e), shared, of.get(out.size())));
         }
         return out;
     }
@@ -1293,7 +1295,8 @@ final class StackBuilder {
         for (var se : steps.entrySet()) {
             int arm = se.getKey();
             TypedNavigate st = se.getValue();
-            Map<String, String> modeledSrc = Map.of();
+            Map<String, String> modeledSrc = everyArmRoutes
+                    ? modeledOf(arms.get(arm), classFqnOf(arms)) : Map.of();
             if (st.routes().isEmpty()) {
                 TypedLambda pred = st.predicate();
                 TypedSpec body = pred.body().get(pred.body().size() - 1);
