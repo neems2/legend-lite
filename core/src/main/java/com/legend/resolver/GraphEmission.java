@@ -13,6 +13,7 @@ import com.legend.compiler.spec.typed.TypedFilter;
 import com.legend.compiler.spec.typed.TypedFuncCol;
 import com.legend.compiler.spec.typed.TypedGetAll;
 import com.legend.compiler.spec.typed.TypedGraphTree;
+import com.legend.compiler.spec.typed.TypedIf;
 import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedNavigate;
@@ -328,7 +329,17 @@ final class GraphEmission {
 
     /** Whether {@code value} is its own object: a node written under a key over the same row. */
     static boolean ownObject(TypedLambda value) {
-        return value.body().get(0) instanceof TypedVariable v && v.name().equals(value.parameters().get(0));
+        TypedSpec body = value.body().get(0);
+        TypedSpec object = body instanceof TypedIf i && i.elseBranch().isEmpty() ? i.thenBranch() : body;
+        return object instanceof TypedVariable v && v.name().equals(value.parameters().get(0));
+    }
+
+    /** What says that {@code value}, its own object, is there; null where it always is. */
+    static @com.legend.base.Nullable TypedLambda there(TypedLambda value) {
+        return !(value.body().get(0) instanceof TypedIf i) ? null : new TypedLambda(value.parameters(),
+                List.of(i.condition()), ExprType.one(new Type.FunctionType(value.functionType().params(),
+                        new Type.Param(Type.Primitive.BOOLEAN,
+                                com.legend.compiler.element.type.Multiplicity.Bounded.ONE))));
     }
 
     /** Whether the list {@code value} reads of {@code self} is held by its own row, a document's, and not joined. */
@@ -416,8 +427,12 @@ final class GraphEmission {
                                     node.children(), context, false, ExprType.one(rowType), null)
                             : buildGraphNode0(cs, row, slotPrefixes, stripped, rowVar, node.children(),
                                     context, false, ExprType.one(rowType), Written.of(node));
+                    List<TypedFuncCol> its = new ArrayList<>(in.leaves());
+                    if (there(node.value()) != null) {
+                        its.add(new TypedFuncCol(TypedSerializeGraph.THERE, built.ofRow(node.value())));
+                    }
                     children.add(answered(node, new TypedSerializeGraph.Child(node.property(),
-                            new TypedSerializeGraph(in.source(), in.rowVar(), in.leaves(), in.nested(), node.sweep(), false,
+                            new TypedSerializeGraph(in.source(), in.rowVar(), its, in.nested(), node.sweep(), false,
                                     in.classFqn(), in.info(), true, in.subTypePatches(), List.of(), null, false,
                                     in.checkedConstraints()))));
                 } else if (built.ofRow().containsKey(node.value())) {

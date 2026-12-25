@@ -221,7 +221,7 @@ class ModelToModelMergeTest {
     void aPropertyTwoOfTheSetsMapIsRefused() {
         String model = OVER_JSON.formatted(ONE_A, ONE_B, ONE_C).replace("last: $src.last,", "last: $src.last, first: $src.last,");
         RuntimeException refusal = assertThrows(RuntimeException.class, () -> rows(model, fetch("t::P", "first"), "t::R"));
-        assertTrue(String.valueOf(refusal.getMessage()).contains("property first"), refusal.getMessage());
+        assertTrue(String.valueOf(refusal.getMessage()).contains("several of its sets map property first"), refusal.getMessage());
     }
 
     /** rule: legend-engine answers a merge in a graph fetch over documents alone. */

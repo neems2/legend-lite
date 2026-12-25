@@ -3279,6 +3279,11 @@ public final class StoreResolver {
                 continue;
             }
             if (GraphEmission.ownObject(value)) {
+                TypedLambda there = GraphEmission.there(value);
+                if (there != null) {
+                    named.put(value, "v" + columns.size());
+                    columns.add(new TypedFuncCol("v" + columns.size(), there, null));
+                }
                 rowValues(t.children(), t.rules(), rows, named, columns);
             } else if (GraphEmission.rowValue(t, rows)) {
                 held.accept(value);
@@ -3403,7 +3408,8 @@ public final class StoreResolver {
             return new TypedSerializeGraph.Child(node.property(), new TypedSerializeGraph(g.source(), g.rowVar(),
                     g.leaves(), List.of(), true, true, null,
                     new ExprType(value.info().type(), value.info().multiplicity()), false, List.of(),
-                    List.of()));
+                    // a document's list has an order of its own; a table's rows have none
+                    JsonSourceFrame.places(g.source()).isEmpty() ? List.of() : g.orderKeys()));
         }
         TypedSpec chain = replaced(value, hop, root);
         TypedSerializeGraph g = nodeOf(new TypedGraphFetch(chain, node.children(), chain.info(), false,

@@ -121,9 +121,11 @@ final class SourceQueries {
             return null;
         }
         try {
-            Val v = eval(n, Map.of());
-            // the class's whole objects are its set's own rows
-            return sourceContext != null && v instanceof Plain p ? new Written(p.n(), sourceContext) : null;
+            return merging(() -> {
+                Val v = eval(n, Map.of());
+                // the class's whole objects are its set's own rows
+                return sourceContext != null && v instanceof Plain p ? new Written(p.n(), sourceContext) : null;
+            });
         } catch (Cannot why) {
             if (sourceContext == null) {
                 return null;   // no class mapped in Pure is read
@@ -141,17 +143,19 @@ final class SourceQueries {
             return null;
         }
         try {
-            Val v = eval(n, Map.of());
-            if (sourceContext == null) {
-                return null;
-            }
-            if (v instanceof Mapped m) {
-                Tree tree = tree(sources.scalarTree(m.set()), m.set(), null, m.at());
-                return new Written(new TypedSerialize(new TypedGraphFetch(m.child(), tree.nodes(), m.child().info(),
-                        false, m.set().classFqn(), null), tree.nodes(), java.util.Optional.empty(),
-                        ExprType.one(Type.Primitive.STRING)), sourceContext);
-            }
-            return new Written(((Plain) v).n(), sourceContext);
+            return merging(() -> {
+                Val v = eval(n, Map.of());
+                if (sourceContext == null) {
+                    return null;
+                }
+                if (v instanceof Mapped m) {
+                    Tree tree = tree(sources.scalarTree(m.set()), m.set(), null, m.at());
+                    return new Written(new TypedSerialize(new TypedGraphFetch(m.child(), tree.nodes(),
+                            m.child().info(), false, m.set().classFqn(), null), tree.nodes(),
+                            java.util.Optional.empty(), ExprType.one(Type.Primitive.STRING)), sourceContext);
+                }
+                return new Written(((Plain) v).n(), sourceContext);
+            });
         } catch (Cannot why) {
             if (sourceContext == null) {
                 return null;
@@ -166,7 +170,13 @@ final class SourceQueries {
     @com.legend.base.Nullable List<String> readable(String classFqn) {
         TypedGetAll all = new TypedGetAll(classFqn, List.of(), false, false,
                 new ExprType(new Type.ClassType(classFqn), Multiplicity.Bounded.ZERO_MANY), null);
-        if (!(extent(all) instanceof Mapped m)) {
+        Val whole;
+        try {
+            whole = extent(all);
+        } catch (NotImplementedException unsupported) {
+            return List.of();   // a query over it is refused, whatever it reads
+        }
+        if (!(whole instanceof Mapped m)) {
             return null;
         }
         List<String> read = new ArrayList<>();
@@ -231,6 +241,23 @@ final class SourceQueries {
             }
             cur = cur.children().get(0);
         }
+    }
+
+    /** The links a merge reaches its other sources by, and those of them the query reads, each {@code owner.property}. */
+    private final Set<String> mergeLinks = new java.util.HashSet<>();
+    private final Set<String> mergedRead = new java.util.HashSet<>();
+    private Set<String> checkedLinks = Set.of();
+
+    /** What {@code query} writes, each object of a merge checked to have one record of every other source that is read:
+     *  written once to know which are, and again with those checked. */
+    private @com.legend.base.Nullable Written merging(java.util.function.Supplier<@com.legend.base.Nullable Written> query) {
+        Written once = query.get();
+        if (mergedRead.isEmpty()) {
+            return once;
+        }
+        checkedLinks = Set.copyOf(mergedRead);
+        sourceContext = null;
+        return query.get();
     }
 
     // ---- values ----------------------------------------------------------
@@ -448,6 +475,10 @@ final class SourceQueries {
                 }
                 Val to = linkedFrom(((Plain) s).n(), pa.property(), List.of(), false);
                 TypedSpec of = ((Plain) s).n();
+                if (Type.asClassType(of.info().type()) instanceof Type.ClassType owner
+                        && mergeLinks.contains(owner.fqn() + "." + pa.property())) {
+                    mergedRead.add(owner.fqn() + "." + pa.property());
+                }
                 String property = env.containsKey(JSON) && Type.asClassType(of.info().type()) instanceof Type.ClassType c
                         && !pa.property().startsWith("u_") ? JsonSourceFrame.asked(sources.ctx(), c.fqn(), pa.property())
                         : pa.property();
@@ -1132,12 +1163,15 @@ final class SourceQueries {
     private TypedGraphTree written(String key, TypedVariable v, Val value, @com.legend.base.Nullable String as,
             List<TypedGraphTree> kids, @com.legend.base.Nullable List<TypedGraphTree.Rule> rules, boolean defects,
             boolean list) {
-        TypedSpec n = value instanceof Mapped m ? m.child() : ((Plain) value).n();
+        boolean own = value instanceof Mapped o && Pipelines.unwrapToOne(o.base()) instanceof TypedVariable;
+        TypedSpec n = value instanceof Mapped m ? own && m.when() != null ? new TypedIf(m.when(),
+                Pipelines.unwrapToOne(m.base()), java.util.Optional.empty(), new ExprType(m.base().info().type(),
+                        Multiplicity.Bounded.ZERO_ONE)) : m.child() : ((Plain) value).n();
         if (list && toOne(n)) {
             // one object under a property of many is a list of one
             String cls = as != null ? as : ((Type.ClassType) java.util.Objects.requireNonNull(
                     Type.asClassType(n.info().type()))).fqn();
-            boolean own = Pipelines.unwrapToOne(n) instanceof TypedVariable;
+            own |= Pipelines.unwrapToOne(n) instanceof TypedVariable;
             TypedSpec many = own ? n : n.withInfo(new ExprType(n.info().type(), Multiplicity.Bounded.ZERO_MANY));
             return new TypedGraphTree(key, kids, key, List.of(), own, null, over(v, many), cls, rules, defects);
         }
@@ -1160,7 +1194,7 @@ final class SourceQueries {
      *  plain node, and an object written under a key whose own nodes all are. */
     private static boolean readOffItsRows(TypedGraphTree node) {
         TypedLambda value = node.value();
-        return value == null || GraphEmission.ownObject(value) && (node.rules() == null || node.rules().isEmpty())
+        return value == null || GraphEmission.ownObject(value) && GraphEmission.there(value) == null && (node.rules() == null || node.rules().isEmpty())
                 && node.children().stream().allMatch(SourceQueries::readOffItsRows);
     }
 
@@ -1662,8 +1696,16 @@ final class SourceQueries {
             @com.legend.base.Nullable String setId) {
         ClassSources.PureSet set = sources.pureSet(mappingFqn, classFqn, setId, context);
         List<String> merge = set != null ? null : sources.mergeOf(mappingFqn, classFqn);
-        return merge != null ? merged(mappingFqn, classFqn, merge)
-                : set == null || set.exploded().isEmpty() ? set : exploded(set);
+        if (merge == null && (set == null || set.exploded().isEmpty())) {
+            return set;
+        }
+        try {
+            return merge != null ? merged(mappingFqn, classFqn, merge)
+                    : exploded(java.util.Objects.requireNonNull(set));
+        } catch (Cannot why) {
+            throw new NotImplementedException(why.feature, "class '" + classFqn + "' as '" + mappingFqn
+                    + (merge != null ? "' merges it" : "' explodes it") + " is not supported yet: " + why.what);
+        }
     }
 
     // ---- an explosion -------------------------------------------------------
@@ -1680,10 +1722,10 @@ final class SourceQueries {
         for (String property : set.exploded()) {
             TypedSpec from = many(java.util.Objects.requireNonNull(set.ctor().properties().get(property)), set.srcVar());
             if (from == null) {
-                throw new Cannot("an exploded property that is not read off a list of its source's objects");
+                throw new Cannot("the exploded property " + property + " is not read off one list of its source");
             }
             if (list != null && !list.equals(from)) {
-                throw new Cannot("exploded properties read off two lists");
+                throw new Cannot("its exploded properties are read off two lists");
             }
             list = from;
         }
@@ -1698,7 +1740,7 @@ final class SourceQueries {
         TypedVariable e = new TypedVariable("_e" + fresh.getAsInt(), ExprType.one(element));
         TypedSpec one = !plain ? e : new TypedPropertyAccess(e, JsonSourceFrame.VALUE, ExprType.one(read.info().type()));
         if (sources.contextOf(set, context) != null) {
-            throw new Cannot("an exploded set over a source that is no JSON");
+            throw new Cannot("its source is no JSON document");
         }
         ClassSource owners = sourceOf(set);
         var link = sources.sourceLink(List.of("owner", set.mappingFqn(), set.classFqn(), String.valueOf(set.setId()),
@@ -1776,7 +1818,7 @@ final class SourceQueries {
         for (String id : merge.subList(1, merge.size())) {
             ClassSources.PureSet member = sources.pureSet(mappingFqn, classFqn, id, context);
             if (member == null) {
-                throw new Cannot("a merge with a member that is not mapped in Pure");
+                throw new Cannot("its set '" + id + "' is not mapped in Pure");
             }
             sets.add(member);
         }
@@ -1786,10 +1828,11 @@ final class SourceQueries {
         conjuncts(sources.callsInlined(condition.body().get(condition.body().size() - 1)), said);
         Map<String, TypedSpec> reached = new java.util.LinkedHashMap<>();
         List<Part> parts = new ArrayList<>();
+        TypedSpec extent = first.extent();
         for (ClassSources.PureSet set : sets) {
             String param = condition.signature().parameters().stream().filter(p -> !reached.containsKey(p.name())
                     && p.type().equals(set.from())).findFirst().map(p -> p.name()).orElseThrow(
-                            () -> new Cannot("a merge whose condition reads no object of " + set.from().fqn()));
+                            () -> new Cannot("its condition reads no object of " + set.from().fqn()));
             if (set == first) {
                 reached.put(param, src);
                 parts.add(new Part(set, src));
@@ -1799,7 +1842,7 @@ final class SourceQueries {
                     .allMatch(p -> p.name().equals(param) || reached.containsKey(p.name()) || !reads(c, p.name())))
                     .toList();
             if (of.isEmpty()) {
-                throw new Cannot("a merge whose condition does not tie " + set.from().fqn() + " to the sets before it");
+                throw new Cannot("its condition does not tie " + set.from().fqn() + " to the sets before it");
             }
             said.removeAll(of);
             var link = sources.sourceLink(List.of("merge", mappingFqn, classFqn, param, context), first.from().fqn(),
@@ -1811,12 +1854,68 @@ final class SourceQueries {
                     Multiplicity.Bounded.ZERO_ONE));
             reached.put(param, object);
             parts.add(new Part(set, object));
+            String known = first.from().fqn() + "." + link.property();
+            mergeLinks.add(known);
+            if (checkedLinks.contains(known)) {
+                extent = new TypedFilter(extent, over(src, oneOf(object)), extent.info(), TypedFilter.Stamp.NONE);
+            }
         }
         if (!said.isEmpty()) {
-            throw new Cannot("a merge whose condition says something of one of its sources");
+            throw new Cannot("its condition says something of one of its sources alone");
         }
-        return new ClassSources.PureSet(mappingFqn, classFqn, null, first.extent(), first.srcVar(),
+        return new ClassSources.PureSet(mappingFqn, classFqn, null, extent, first.srcVar(),
                 together(mappingFqn, classFqn, parts, src), first.from());
+    }
+
+    /** True where {@code object}, what a merge's condition finds of a source, is one record; none or several raise. */
+    private TypedSpec oneOf(TypedSpec object) {
+        ExprType whole = ExprType.one(Type.Primitive.INTEGER);
+        TypedSpec count = new TypedNativeCall(sources.ctx().findFunction("meta::pure::functions::collection::size")
+                .stream().findFirst().orElseThrow(), List.of(object.withInfo(new ExprType(object.info().type(),
+                Multiplicity.Bounded.ZERO_MANY))), whole);
+        return either(same(count, new com.legend.compiler.spec.typed.TypedCInteger(1L, whole)),
+                either(same(count, new com.legend.compiler.spec.typed.TypedCInteger(0L, whole)), notOne("0"),
+                        notOne("2 or more")));
+    }
+
+    private TypedSpec same(TypedSpec a, TypedSpec b) {
+        return new TypedNativeCall(java.util.Objects.requireNonNull(new Callees(sources.ctx()).equal()), List.of(a, b),
+                ExprType.one(Type.Primitive.BOOLEAN));
+    }
+
+    private static TypedSpec either(TypedSpec when, TypedSpec or) {
+        ExprType bool = ExprType.one(Type.Primitive.BOOLEAN);
+        return new TypedIf(when, new com.legend.compiler.spec.typed.TypedCBoolean(true, bool),
+                java.util.Optional.of(or), bool);
+    }
+
+    private static TypedSpec either(TypedSpec when, TypedSpec then, TypedSpec or) {
+        return new TypedIf(when, then, java.util.Optional.of(or), ExprType.one(Type.Primitive.BOOLEAN));
+    }
+
+    /** The error of {@code size} objects where a merge makes one of them. */
+    private static TypedSpec notOne(String size) {
+        return ChainDispatch.typeRaise(com.legend.sql.RaiseKind.SIZE_NOT_MULTIPLICITY, "[1]", size,
+                ExprType.one(Type.Primitive.BOOLEAN));
+    }
+
+    /** Whether the one object {@code parts} make of {@code classFqn} is there: where one of them is, the rest are too
+     *  and the merge's condition ties them, or it raises. */
+    private TypedLambda whole(List<Part> parts, List<String> merge, TypedVariable src) {
+        var condition = sources.mergeCondition(merge.get(0));
+        Map<String, TypedSpec> of = new HashMap<>();
+        TypedSpec none = null;
+        for (Part part : parts) {
+            condition.signature().parameters().stream().filter(p -> !of.containsKey(p.name())
+                    && p.type().equals(part.set().from())).findFirst().ifPresent(p -> of.put(p.name(), part.source()));
+            none = and(none, not(new TypedNativeCall(new Callees(sources.ctx()).isNotEmpty(), List.of(part.source()),
+                    ExprType.one(Type.Primitive.BOOLEAN))));
+        }
+        TypedSpec ties = com.legend.compiler.spec.typed.TypedSubst.apply(sources.callsInlined(
+                condition.body().get(condition.body().size() - 1)), of);
+        return over(src, either(java.util.Objects.requireNonNull(none),
+                new com.legend.compiler.spec.typed.TypedCBoolean(false, ExprType.one(Type.Primitive.BOOLEAN)),
+                either(ties, notOne("0"))));
     }
 
     private static void conjuncts(TypedSpec n, List<TypedSpec> out) {
@@ -1868,21 +1967,27 @@ final class SourceQueries {
             }
             List<Part> below = new ArrayList<>();
             String target = null;
+            List<String> of = List.of();
             for (TypedSpec line : each) {
                 TypedSpec one = Pipelines.unwrapToOne(line);
                 ClassSources.PureSet set = one instanceof TypedNewInstanceCast c
                         ? sources.pureSet(mappingFqn, c.classFqn(), c.targetSetId(), context) : null;
                 List<String> merge = set == null ? null : sources.mergeOf(mappingFqn, set.classFqn());
                 if (set == null || merge == null || !merge.contains(set.setId())) {
-                    throw new Cannot("a merge whose property " + property + " several of its members map");
+                    throw new Cannot("several of its sets map property " + property);
+                }
+                if (!toOne(one)) {
+                    throw new Cannot("several of its sets map property " + property + ", a list");
                 }
                 target = set.classFqn();
+                of = merge;
                 below.add(new Part(set, ((TypedNewInstanceCast) one).source()));
             }
             String id = "\u0000merged" + fresh.getAsInt();
+            TypedSpec all = new TypedGetAll(((Type.ClassType) src.info().type()).fqn(), List.of(), false, false,
+                    new ExprType(src.info().type(), Multiplicity.Bounded.ZERO_MANY), null);
             sources.made.put(id, new ClassSources.PureSet(mappingFqn, java.util.Objects.requireNonNull(target), id,
-                    new TypedGetAll(((Type.ClassType) src.info().type()).fqn(), List.of(), false, false,
-                            new ExprType(src.info().type(), Multiplicity.Bounded.ZERO_MANY), null), src.name(),
+                    new TypedFilter(all, whole(below, of, src), all.info(), TypedFilter.Stamp.NONE), src.name(),
                     together(mappingFqn, target, below, src), (Type.ClassType) src.info().type()));
             lines.put(property, new TypedNewInstanceCast(target, src, each.get(0).info(), id));
         }
@@ -2120,6 +2225,14 @@ final class SourceQueries {
         }
 
         Val of(TypedSpec e) {
+            TypedSpec all = Pipelines.unwrapToOne(e);
+            if (all != e && concatenates(all)) {
+                Val v = of(all);
+                if (v instanceof Several) {
+                    throw new Cannot("one object that several of its lines may each give");
+                }
+                return v;
+            }
             TypedSpec n = e instanceof TypedNativeCall c && Pipelines.unwrapToOne(c) instanceof TypedNewInstanceCast in
                     ? in : e;
             if (n instanceof TypedNewInstanceCast cast) {

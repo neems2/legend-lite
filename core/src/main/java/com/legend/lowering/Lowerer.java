@@ -2059,15 +2059,21 @@ public final class Lowerer {
     private SqlExpr inlineWrapped(SqlSelect[] fr, TypedSerializeGraph g,
             List<SqlExpr.CheckedDefects.Hoist> hoists, List<String> prefix) {
         SqlExpr obj = inlineChildObject(fr, g, hoists, prefix);
-        return g.arrayWrap()
-                ? SqlExpr.Call.of(SqlFn.TO_VARIANT, new SqlExpr.ArrayLit(List.of(obj))) : obj;
+        SqlExpr one = new SqlExpr.ArrayLit(List.of(obj));
+        return !g.arrayWrap() ? obj : SqlExpr.Call.of(SqlFn.TO_VARIANT, g.leaves().stream().anyMatch(
+                l -> TypedSerializeGraph.THERE.equals(l.name())) ? new SqlExpr.CompactList(one) : one);
     }
 
     private SqlExpr inlineChildObject(SqlSelect[] fr, TypedSerializeGraph g,
             List<SqlExpr.CheckedDefects.Hoist> hoists, List<String> prefix) {
         SqlSelect base = fr[0];
         List<SqlExpr> kv = new ArrayList<>(2 * (g.leaves().size() + g.nested().size()));
+        SqlExpr there = null;
         for (TypedFuncCol leaf : g.leaves()) {
+            if (TypedSerializeGraph.THERE.equals(leaf.name())) {
+                there = envelopeScalar(leaf, base, "embedded object's presence");
+                continue;
+            }
             kv.add(new SqlExpr.StringLit(leaf.name()));
             if (noValues(leaf)) {
                 kv.add(new SqlExpr.ArrayLit(List.of()));
@@ -2103,7 +2109,9 @@ public final class Lowerer {
                 }
             }
         }
-        return new SqlExpr.JsonObject(oneList(kv, g.nested()));
+        SqlExpr obj = new SqlExpr.JsonObject(oneList(kv, g.nested()));
+        return there == null ? obj : new SqlExpr.Case(List.of(new SqlExpr.Case.When(there, obj)), null,
+                SqlExpr.Reason.CARRIER);
     }
 
     /** {@code kv} with the values of several {@code children} under one key put together as one list. */

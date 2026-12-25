@@ -155,6 +155,8 @@ public record TypedSerializeGraph(TypedSpec source, String rowVar,
     public static final String RECORD = "\u0000record";
     public static final String RECORD_NUMBER = "\u0000number";
     public static final String RECORD_TEXT = "\u0000text";
+    /** The value of an object written over its owner's row that says whether it is there: none is written where not. */
+    public static final String THERE = "\u0000there";
 
     /** One class constraint riding a CHECKED envelope: the per-row defect
      * gate. Predicate/message are row lambdas (bindings already inlined);
