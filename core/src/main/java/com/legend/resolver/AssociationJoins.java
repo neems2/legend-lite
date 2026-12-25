@@ -410,18 +410,17 @@ final class AssociationJoins {
      *  as a query's column has it. */
     OwnRows ownRowsWith(TemporalFrame temporal, ClassSource cs, String owner, String property, Set<String> joins,
             Type.RelationType objectRow) {
-        List<String> keys = RelationalRootForm.primaryKeyColumns(cs.classFqn(), cs.pipeline(), cs.mappingFqn(), ctx);
+        List<List<String>> keys = CorrelatedSubselects.keysOf(sources, cs);
         if (keys.isEmpty() || temporal.temporalStrategy(cs.classFqn()) != null
-                || Pipelines.containsConcatenate(cs.pipeline())
                 || !Pipelines.slotAliases(cs.pipeline()).containsAll(joins)
-                || !objectRow.columns().stream().map(Type.Column::name).toList().containsAll(keys)) {
+                || !objectRow.columns().stream().map(Type.Column::name).toList().containsAll(CorrelatedSubselects.columnsOf(keys))) {
             throw new NotImplementedException(CatalogFeature.JOIN_CHAIN, "property '" + property + "' of class '" + owner
                     + "' is a list of computed values, gathered over the object's own rows by its primary key: not"
-                    + " supported yet for an object without one, a dated object or a union's");
+                    + " supported yet for an object without one or a dated object");
         }
         Pipelines.Materialized own = Pipelines.materialize(cs.pipeline(),
                 Pipelines.closeOverConditions(cs.pipeline(), joins), cs.classFqn());
-        return new OwnRows(own, sameObjectCond(List.of(keys), Map.of(), objectRow,
+        return new OwnRows(own, sameObjectCond(keys, Map.of(), objectRow,
                 Type.requireRelationSchema(own.pipeline().info().type())));
     }
 

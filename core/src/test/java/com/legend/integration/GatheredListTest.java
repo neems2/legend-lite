@@ -241,6 +241,6 @@ class GatheredListTest {
 
     private String fetched(String objects, String type, String tree, String runtime) {
         String of = "(#{" + type + "{" + tree + "}}#)";
-        return Lean.run(MODEL, objects + "->graphFetch" + of + "->serialize" + of, runtime, session).json();
+        return Lean.run(MODEL, objects + "->graphFetch" + of + "->serialize" + of, runtime, session).jsonInAnyOrder();
     }
 }

@@ -45,6 +45,8 @@ final class StackJoins {
     private final List<Upper> uppers = new ArrayList<>();
     private final Map<String, StackBuilder.Extra> keys = new LinkedHashMap<>();
     private final Set<String> paths = new LinkedHashSet<>();
+    /** by arm, the path the stack's row has a path of the arm's under */
+    private final List<Map<String, String>> known = new ArrayList<>();
 
     /** {@code armValues}: by arm, the values its projection gives before any navigation's. */
     StackJoins(List<StackBuilder.Arm> arms, List<Type.RelationType> armRows, List<List<TypedSpec>> armValues) {
@@ -53,6 +55,7 @@ final class StackJoins {
         for (int i = 0; i < arms.size(); i++) {
             free.add(freeJoins(arms.get(i), armValues.get(i)));
             byArm.add(new HashMap<>());
+            known.add(new HashMap<>());
         }
     }
 
@@ -125,21 +128,42 @@ final class StackJoins {
             uppers.add(upper);
         }
         byArm.get(arm).put(alias, upper);
-        TypedVariable row = new TypedVariable(arms.get(arm).src().rowVar(),
-                new ExprType(armRows.get(arm), Multiplicity.Bounded.ONE));
         for (int k = 0; k < own.size(); k++) {
             if (above.get(k) == null) {
-                String read = own.get(k);
-                Type type = java.util.Objects.requireNonNull(StackBuilder.pathType(armRows.get(arm), read));
-                keys.computeIfAbsent(upper.reads().get(k), key -> new StackBuilder.Extra(key, type, new LinkedHashMap<>()))
-                        .perArm().put(arm, StackBuilder.pathRead(row, armRows.get(arm), read,
-                                new ExprType(type, Multiplicity.Bounded.ZERO_ONE)));
+                projected(upper.reads().get(k), arm, own.get(k));
             }
         }
         return upper;
     }
 
-    /** What each arm projects for the lifted joins' conditions. */
+    /** Makes what {@code value}, an expression over {@code arm}'s row, reads there for the stack's row to read: a lifted
+     *  join's column above the stack, anything else a column the arm projects. */
+    void reads(int arm, TypedSpec value) {
+        List<String> all = new ArrayList<>();
+        StackBuilder.collectReads(value, arms.get(arm).src().rowVar(), all);
+        for (String read : all) {
+            if (!known.get(arm).containsKey(read)) {
+                String up = lifted(arm, read);
+                known.get(arm).put(read, up != null ? up : projected("__v" + arm + "_" + known.get(arm).size(), arm, read));
+            }
+        }
+    }
+
+    /** {@code value}, whose {@link #reads} are made, over the stack's row. */
+    TypedSpec above(int arm, TypedSpec value, TypedVariable row, Type.RelationType rowType) {
+        return StackBuilder.renameReads(value, arms.get(arm).src().rowVar(), known.get(arm), row, rowType);
+    }
+
+    private String projected(String name, int arm, String read) {
+        Type.RelationType own = armRows.get(arm);
+        Type type = java.util.Objects.requireNonNull(StackBuilder.pathType(own, read));
+        TypedVariable row = new TypedVariable(arms.get(arm).src().rowVar(), new ExprType(own, Multiplicity.Bounded.ONE));
+        keys.computeIfAbsent(name, key -> new StackBuilder.Extra(key, type, new LinkedHashMap<>())).perArm()
+                .put(arm, StackBuilder.pathRead(row, own, read, new ExprType(type, Multiplicity.Bounded.ZERO_ONE)));
+        return name;
+    }
+
+    /** What each arm projects for the lifted joins' conditions and the lists gathered above. */
     List<StackBuilder.Extra> keys() {
         return List.copyOf(keys.values());
     }

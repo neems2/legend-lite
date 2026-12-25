@@ -248,7 +248,7 @@ final class CorrelatedSubselects {
         // rides WHOLE inside the join; FK keys stay the fallback for PK-less
         // parents.
         aj = reached(temporal, head, temporal.root(), cs, aj);
-        List<List<String>> keyCols = parentKeys(cs);
+        List<List<String>> keyCols = keysOf(sources, cs);
         if (keyCols.isEmpty()) {
             keyCols = List.of(parentEquiKeys(aj.condition(), head));
         }
@@ -322,7 +322,7 @@ final class CorrelatedSubselects {
         // each other's correlation scope (testVariableReferenceWith-
         // NestedFilterMultiple: 15 rows for 7 people). FK keys stay the
         // fallback for PK-less parents.
-        List<List<String>> pkKeys = parentKeys(cs);
+        List<List<String>> pkKeys = keysOf(sources, cs);
         List<List<String>> keys = !pkKeys.isEmpty() ? pkKeys
                 : List.of(parentEquiKeys(aj.condition(), aj.prefix()));
         List<TypedLambda> allCorrs = new ArrayList<>();
@@ -480,7 +480,7 @@ private static @com.legend.base.Nullable List<String> parentEquiKeys(@com.legend
 
     /** The columns an object of the parent is known by: its primary key, or for a stack each set's. Empty for a
      *  parent without one (the caller falls back to the condition's keys). */
-    private List<List<String>> parentKeys(ClassSource cs) {
+    static List<List<String>> keysOf(ClassSources sources, ClassSource cs) {
         List<List<String>> bySet = sources.stacks().keysBySet(cs);
         if (bySet != null) {
             return bySet;
@@ -817,7 +817,7 @@ private static @com.legend.base.Nullable List<String> targetEquiKeysOrNull(Typed
         for (TypedSpec b : cond.body()) {
             collectAliasReads(b, srcVar, slots, condSlots);
         }
-        List<List<String>> keyCols = new ArrayList<>(parentKeys(cs));   // the parent's PK first (see corrAggSubSource)
+        List<List<String>> keyCols = new ArrayList<>(keysOf(sources, cs));   // the parent's PK first (see corrAggSubSource)
         boolean known = !keyCols.isEmpty();
         if (!keyCols.isEmpty()) {
             // the condition rides whole inside the join; nothing to mine

@@ -266,6 +266,8 @@ final class StackBuilder {
         }
         List<Col> cols = new ArrayList<>();
         Map<String, Col> byName = new LinkedHashMap<>();
+        // the columns that are lists of values an arm gathers through its joins: no arm projects one
+        Set<String> gathered = new LinkedHashSet<>();
         // A3 — the scalar properties the arms bind, first appearance first
         for (int i = 0; i < arms.size(); i++) {
             ClassSource a = srcs.get(i);
@@ -284,7 +286,7 @@ final class StackBuilder {
                     byName.put(c.name(), c);
                     cols.add(c);
                 }
-                c.perArm().put(i, coerce(e.getValue(), p.type()));
+                c.perArm().put(i, coerce(listed(arms.get(i), classFqn, p, e.getValue(), c.name(), gathered), p.type()));
             }
         }
         // A4 — embedded constructors' leaves per arm
@@ -309,12 +311,14 @@ final class StackBuilder {
                         byName.put(c.name(), c);
                         cols.add(c);
                     }
-                    c.perArm().put(i, coerce(v, c.type()));
+                    c.perArm().put(i, coerce(lp == null ? v
+                            : listed(arms.get(i), java.util.Objects.requireNonNull(innerFqn), lp, v, c.name(), gathered),
+                            c.type()));
                 }
             }
         }
         // A5 — subtype dispatch columns and the membership witness
-        addSubtypeCols(classFqn, srcs, cols, byName);
+        addSubtypeCols(classFqn, arms, srcs, cols, byName, gathered);
         // A11 — every arm's own primary key; the shared table key once
         for (KeyThread t : keyThreads(mappingFqn, classFqn)) {
             Col c = byName.get(t.name());
@@ -335,9 +339,10 @@ final class StackBuilder {
                 }
             }
         }
-        // the number of the set, where sets share a table's key
+        // the number of the set, where sets share a table's key or gather a list of values each in its own way
         boolean oneScan = collapsedTable(mapping, classFqn, arms) != null;
-        if (!oneScan && keyThreads(mappingFqn, classFqn).stream().anyMatch(KeyThread::shared)) {
+        if (!oneScan && (!gathered.isEmpty()
+                || keyThreads(mappingFqn, classFqn).stream().anyMatch(KeyThread::shared))) {
             Col number = new Col(SET_NUMBER, Type.Primitive.INTEGER, optional);
             for (int i = 0; i < arms.size(); i++) {
                 number.perArm().put(i, new TypedCInteger((long) i, ExprType.one(Type.Primitive.INTEGER)));
@@ -405,10 +410,15 @@ final class StackBuilder {
         Map<String, TypedRefusal> refused = refused(classFqn, srcs);
         cols.removeIf(c -> refused.containsKey(c.name()));
         byName.keySet().removeAll(refused.keySet());
+        List<Col> lists = cols.stream().filter(c -> gathered.contains(c.name())).toList();
+        cols.removeAll(lists);
         // A6 / A9 — the lifts: their source columns join the row
         StackJoins joins = new StackJoins(arms, armRows, armValues(arms.size(), cols));
         List<Lift> lifts = liftsWanted
                 ? collectLifts(mappingFqn, classFqn, mapping, srcs, armRows, emb, refused.keySet(), joins) : List.of();
+        for (Col list : lists) {
+            list.perArm().forEach(joins::reads);
+        }
         for (Extra key : joins.keys()) {
             Col c = new Col(key.name(), key.type(), optional, key.perArm());
             byName.put(c.name(), c);
@@ -481,8 +491,17 @@ final class StackBuilder {
             bindings.put(l.alias(), new TypedPropertyAccess(row, l.alias(),
                     new ExprType(l.targetType(), one)));
         }
+        Map<String, TypedSpec> above = new LinkedHashMap<>();
+        for (Col list : lists) {
+            above.put(list.name(), gatheredValue(list, arms.size(), joins, row, fullRow));
+        }
+        above.forEach((name, value) -> {
+            if (ClassMapping.isSubTypeColumn(name) || embeddedTopOf(name, emb) == null) {
+                bindings.put(name, value);
+            }
+        });
         for (String top : emb.tops()) {
-            bindings.put(top, rebuildCtor(top, emb, row));
+            bindings.put(top, rebuildCtor(top, emb, row, above));
         }
         bindings.putAll(refused);
         ClassSource out = new ClassSource(mappingFqn, classFqn, ClassSource.UNION_SET_ID, pipeline,
@@ -498,6 +517,44 @@ final class StackBuilder {
         }
         leaves.put(out, ls);
         return out;
+    }
+
+    /** An arm's {@code value} of a property. A list it gathers through joins is noted under {@code column}: projected by
+     *  the arm, it would repeat the object for each value. */
+    private TypedSpec listed(Arm arm, String owner, Property p, TypedSpec value, String column, Set<String> gathered) {
+        Set<String> slots = InnerDemand.valueListSlots(arm.src(), ctx, owner, p.name(), value);
+        if (slots.isEmpty() || !Pipelines.slotAliases(arm.pipe()).containsAll(slots)) {
+            return value;
+        }
+        gathered.add(column);
+        TypedSpec each = Pipelines.unwrapToOne(value);
+        return readPath(each, arm.src().rowVar()) == null ? each
+                : each.withInfo(new ExprType(each.info().type(), Multiplicity.Bounded.ZERO_ONE));
+    }
+
+    /** One value of a list the arms gather through joins, read off the stack's row: the arm's own, which the row's
+     *  number tells where they differ. */
+    private TypedSpec gatheredValue(Col list, int arms, StackJoins joins, TypedVariable row, Type.RelationType rowType) {
+        ExprType none = new ExprType(list.type(), Multiplicity.Bounded.ZERO_ONE);
+        Map<TypedSpec, List<Integer>> byValue = new LinkedHashMap<>();
+        list.perArm().forEach((arm, value) -> byValue.computeIfAbsent(joins.above(arm, value, row, rowType),
+                v -> new ArrayList<>()).add(arm));
+        TypedSpec alone = byValue.keySet().iterator().next();
+        if (byValue.size() == 1 && (list.perArm().size() == arms || ValueLists.noneOfNoRow(alone, row.name()))) {
+            return alone;
+        }
+        TypedSpec out = null;
+        for (var e : byValue.entrySet()) {
+            for (int arm : e.getValue()) {
+                TypedSpec mine = new TypedNativeCall(java.util.Objects.requireNonNull(callees.equal(), "equal"),
+                        List.of(new TypedPropertyAccess(row, SET_NUMBER,
+                                new ExprType(Type.Primitive.INTEGER, Multiplicity.Bounded.ZERO_ONE)),
+                                new TypedCInteger((long) arm, ExprType.one(Type.Primitive.INTEGER))),
+                        ExprType.one(Type.Primitive.BOOLEAN));
+                out = new com.legend.compiler.spec.typed.TypedIf(mine, e.getKey(), Optional.ofNullable(out), none);
+            }
+        }
+        return java.util.Objects.requireNonNull(out);
     }
 
     /** By arm, the values its projection gives. */
@@ -839,7 +896,8 @@ final class StackBuilder {
         return "emb__" + path.replace(".", "__") + "__" + sub;
     }
 
-    private TypedSpec rebuildCtor(String path, Embedded emb, TypedVariable row) {
+    /** {@code above}: the leaves no arm projects, by their column's name. */
+    private TypedSpec rebuildCtor(String path, Embedded emb, TypedVariable row, Map<String, TypedSpec> above) {
         var one = Multiplicity.Bounded.ONE;
         var optional = Multiplicity.Bounded.ZERO_ONE;
         Type.RelationType rowType = java.util.Objects.requireNonNull(rowOf(row.info().type()));
@@ -847,6 +905,11 @@ final class StackBuilder {
                 "resolver bug: an embedded path without its ctor class");
         Map<String, TypedSpec> fields = new LinkedHashMap<>();
         for (String sub : emb.subs().getOrDefault(path, new LinkedHashSet<>())) {
+            TypedSpec list = above.get(embCol(path, sub));
+            if (list != null) {
+                fields.put(sub, list);
+                continue;
+            }
             Type.Column c = java.util.Objects.requireNonNull(columnOf(rowType, embCol(path, sub)));
             fields.put(sub, new TypedPropertyAccess(row, c.name(), new ExprType(c.type(), optional)));
         }
@@ -860,7 +923,7 @@ final class StackBuilder {
         }
         for (String k : emb.inner().keySet()) {
             if (k.startsWith(path + ".") && k.indexOf('.', path.length() + 1) < 0) {
-                fields.put(k.substring(path.length() + 1), rebuildCtor(k, emb, row));
+                fields.put(k.substring(path.length() + 1), rebuildCtor(k, emb, row, above));
             }
         }
         return new TypedNewInstance(innerFqn, fields, new ExprType(new Type.ClassType(innerFqn),
@@ -892,8 +955,8 @@ final class StackBuilder {
         return out;
     }
 
-    private void addSubtypeCols(String classFqn, List<ClassSource> arms, List<Col> cols,
-            Map<String, Col> byName) {
+    private void addSubtypeCols(String classFqn, List<Arm> all, List<ClassSource> arms, List<Col> cols,
+            Map<String, Col> byName, Set<String> gathered) {
         var one = Multiplicity.Bounded.ONE;
         var optional = Multiplicity.Bounded.ZERO_ONE;
         LinkedHashSet<String> targets = new LinkedHashSet<>();
@@ -915,8 +978,9 @@ final class StackBuilder {
                     }
                     TypedSpec v = Pipelines.unwrapToOne(e.getValue());
                     if (!(Type.asClassType(p.type()) instanceof Type.ClassType)) {
-                        addStc(cols, byName, ClassMapping.subTypeColumn(target, e.getKey()),
-                                p.type(), i, coerce(e.getValue(), p.type()));
+                        String name = ClassMapping.subTypeColumn(target, e.getKey());
+                        addStc(cols, byName, name, p.type(), i,
+                                coerce(listed(all.get(i), target, p, e.getValue(), name, gathered), p.type()));
                     } else if (v instanceof TypedNewInstance ctor) {
                         // an EMBEDDED subtype field distributes each
                         // projectable ctor leaf as a flat column
@@ -927,8 +991,9 @@ final class StackBuilder {
                             }
                             Property lp = ctx.findProperty(ctor.classFqn(), pe.getKey()).orElse(null);
                             Type lt = lp != null ? lp.type() : lv.info().type();
-                            addStc(cols, byName, ClassMapping.subTypeColumn(target,
-                                    e.getKey() + "__" + pe.getKey()), lt, i, coerce(lv, lt));
+                            String name = ClassMapping.subTypeColumn(target, e.getKey() + "__" + pe.getKey());
+                            addStc(cols, byName, name, lt, i, coerce(lp == null ? lv
+                                    : listed(all.get(i), ctor.classFqn(), lp, lv, name, gathered), lt));
                         }
                     }
                 }
