@@ -57,10 +57,10 @@ last guard): each of those is one of the rows below, and "one walk at load" need
 | 1.11 | A line's property resolved once a set; a set that extends another shares its parent's | the lookups of one property by the walk's passes, `declaredValues`, `coerceColumnToDeclared`, `declaredAlike` | done `d93723d7`, `b4c44535`, `b0bcbc04`, `6a9da4db` |
 | 1.12 | Filters, enumeration mappings, embedded blocks, Inline splices, the main table, routes, unread lines | the build's second run of each decision; the walk's collection of the routes at load and twice at build, `readLines`, the lookups in `classifyUnionRoutes`; the main table looked up again for a set that writes its parent's (`collectRoutedJoins` stays for the implied-inheritance step alone, item 1.15); 1 guard | done `a82a9070`, `165a2f66`, `33e61881` |
 | 1.13 | Columns: the load step's column check is part of the one pass, errors in today's order; the build reads the column each line's resolution found | `checkColumns` and its helpers, a third pass over every line; the build's two lookups of a column by name, for every column line and every join terminal (`coerceColumnToDeclared`, `declaredAssertion`) | done `63fc983f`, `950cc6bb` |
-| 1.14 | The load step's shape rules read the resolved properties | the lookups in `shapes`, `onceEach`, `structureOf` | not started |
-| 1.15 | Association mappings, unions, inheritance sets, Pure sets, Relation sets, cross-store lines | the check's `checkAssociation`, `predicate`, `firstLine`, `inheritance`; the implied-inheritance step's own collection of routes (`collectRoutedJoins`, 1.9 to 2.4 ms of a compile at legend-engine's door); the nine places that work out another set's main table again (`inferMainTableQuiet`); the last 9 guards | not started |
+| 1.14 | The load step's shape rules read the resolved properties | the lookups in `shapes`, `onceEach`, `structureOf`: an embedded block's class and each of its lines' properties by name, an AggregationAware view's lines, a second written line's property | done `f9c24cfe` |
+| 1.15 | Association mappings, unions, inheritance sets, Pure sets, Relation sets, cross-store lines | the check's `checkAssociation`, `predicate`, `firstLine`, `inheritance`; the implied-inheritance step's own collection of routes (`collectRoutedJoins`, 1.9 to 2.4 ms of a compile at legend-engine's door); the nine places that work out another set's main table again (`inferMainTableQuiet`); the structure rules' second resolution of a filter's chain and of an association line's (`filterJoinFromItsTable`, `associationChainsFromTheirTables`, left by item 1.14); the last 9 guards | not started |
 | 1.16 | A set over a view: its frame resolved at load | `ViewRelation.throughFrame` as a pass at build; the kind of a column read in a view, still asked by name (`coerceColumnToDeclared`'s view case, left by item 1.13) | not started |
-| 1.17 | The guard: the writing code calls no lookup of the model by name, zero; `missedByRecord` deleted | the guard function itself | not started |
+| 1.17 | The guard: the writing code calls no lookup of the model by name, zero; `missedByRecord` deleted | the guard function itself; the build's question of a second line's property kind by name (`dataTypeMappedAgain`, from `putField`) | not started |
 
 ## Part 2. Typed nodes from the start (the signed design's step 2, and step 1's second half)
 
@@ -108,7 +108,7 @@ Measured for 3.1 to 3.3 together, Chromium, lite's door, 21 pairs each order: th
 | 4.1 | The one-seam scoreboard: the count of calls into the edition rows 144 to 146, and one new chain end at the type-checker's table-reference method, for pull request 601 | **your word** (asked, not answered) |
 | 4.2 | Pull request 601: CI green, the independent review, a merge of `main`, landed | waits on 4.1 |
 | 4.3 | Pull request 628 (items 1.1 to 1.8, stacked on 601): CI, the review of its own commits, then after 601 lands a merge of `main` and a review of its whole diff | CI ran: red only on 4.1's guard; waits on 4.1 |
-| 4.4 | Items 1.9 to 1.17: one pull request, stacked on 628, its commits in the items' order | **in progress**: pull request 633, a draft, items 1.9 to 1.13 in it; its CI red only on 4.1's guard |
+| 4.4 | Items 1.9 to 1.17: one pull request, stacked on 628, its commits in the items' order | **in progress**: pull request 633, a draft, items 1.9 to 1.14 in it; its CI red only on 4.1's guard |
 | 4.5 | Part 2: one pull request a family of construct, as the design orders them, each deleting what it replaces | not started |
 | 4.6 | Close what this replaces: pull request 540 (a proposed design), the spikes 547 and 554 | at the end |
 
@@ -198,3 +198,9 @@ legend-engine's door in the browser at all: it holds a `###Lakehouse` section, w
 400 in about 55 ms on both builds); its JVM number comes from the compiler's own entry point. The check's answer for
 the trading model is the same five errors in the same order on both builds; two of them are shorter at the head, by
 pull request 601's recorded change (a refused binding no longer prints the generated code after its message).
+
+Item 1.14 is for the design, not for speed: the structure rules run only where legend-pure's or lite's edition
+asks them, and the lookups they repeated were few. A check of the trading model at lite's door reads 37 embedded
+blocks and their 444 lines from the set's resolved declarations where it looked each line's property up by name; the
+projects model 12 blocks and 63 lines; neither model has a second written line of a property. No timing was run for
+it. Every compile failure of both models at all three editions is the same text before and after.
