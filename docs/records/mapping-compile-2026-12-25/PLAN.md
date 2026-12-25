@@ -54,8 +54,8 @@ last guard): each of those is one of the rows below, and "one walk at load" need
 |---|---|---|---|
 | 1.9 | The resolved set, riding the mapping's record; join hops resolved at load | the build's lookup of each hop's join; a second lookup of a direct filter; a scan of the mapping's sets for each Inline line | done `55727785` |
 | 1.10 | **Stop or go:** both doors timed on the JVM. If legend-engine's door is slower beyond noise, stop and bring it to the user | | done: **go** (numbers below) |
-| 1.11 | A line's property resolved once a set; a set that extends another shares its parent's | the lookups of one property by the walk's passes, `declaredValues`, `coerceColumnToDeclared`, `declaredAlike` | **in progress.** Done: found once at load, read by the shape rules and the comparison of a set with its parent (`d93723d7`); a set that reads as its parent is held as its parent was, its filter apart (`b4c44535`); kept by the set itself (`b0bcbc04`). Open: the build's value step, the coercions, `declaredValues` and the routes still look a property up |
-| 1.12 | Filters, enumeration mappings, embedded blocks, Inline splices, the main table, routes, unread lines | the build's second run of each decision | not started |
+| 1.11 | A line's property resolved once a set; a set that extends another shares its parent's | the lookups of one property by the walk's passes, `declaredValues`, `coerceColumnToDeclared`, `declaredAlike` | done `d93723d7`, `b4c44535`, `b0bcbc04`, `6a9da4db` |
+| 1.12 | Filters, enumeration mappings, embedded blocks, Inline splices, the main table, routes, unread lines | the build's second run of each decision; the routes' lookup of each routed property's class (`collectRoutedJoins`, `classifyUnionRoutes`) | not started |
 | 1.13 | Columns: the load step's column check is part of the one pass, errors in today's order | `checkColumns` and its helpers, a third pass over every line | not started |
 | 1.14 | The load step's shape rules read the resolved properties | the lookups in `shapes`, `onceEach`, `structureOf` | not started |
 | 1.15 | Association mappings, unions, inheritance sets, Pure sets, Relation sets, cross-store lines | the check's `checkAssociation`, `predicate`, `firstLine`, `inheritance`; the last 10 guards | not started |
@@ -107,8 +107,8 @@ Measured for 3.1 to 3.3 together, Chromium, lite's door, 21 pairs each order: th
 |---|---|---|
 | 4.1 | The one-seam scoreboard: the count of calls into the edition rows 144 to 146, and one new chain end at the type-checker's table-reference method, for pull request 601 | **your word** (asked, not answered) |
 | 4.2 | Pull request 601: CI green, the independent review, a merge of `main`, landed | waits on 4.1 |
-| 4.3 | Pull request 628 (items 1.1 to 1.8, stacked on 601): CI, the review of its own commits, then after 601 lands a merge of `main` and a review of its whole diff | CI running |
-| 4.4 | Items 1.9 to 1.17: one pull request, stacked on 628, its commits in the items' order | not started |
+| 4.3 | Pull request 628 (items 1.1 to 1.8, stacked on 601): CI, the review of its own commits, then after 601 lands a merge of `main` and a review of its whole diff | CI ran: red only on 4.1's guard; waits on 4.1 |
+| 4.4 | Items 1.9 to 1.17: one pull request, stacked on 628, its commits in the items' order | **in progress**: pull request 633, a draft, items 1.9 to 1.11 in it; its CI red only on 4.1's guard |
 | 4.5 | Part 2: one pull request a family of construct, as the design orders them, each deleting what it replaces | not started |
 | 4.6 | Close what this replaces: pull request 540 (a proposed design), the spikes 547 and 554 | at the end |
 
@@ -131,6 +131,8 @@ A model check, median. JVM: 160 runs, the later half, three pairs. Chromium: int
 | Pull request 601's head | 119 to 121 ms | 115 ms | 227 to 230 ms | 203 to 211 ms | 749, 749 ms | 670, 656 ms |
 | Items 1.1 to 1.3 (`9ed50679`) | 115 to 116 ms | 117 ms | 226 to 232 ms | 207 to 212 ms | not run | not run |
 | Items 1.4 to 1.8 (`333e7384`) against item 1.9, the same hour, pairs interleaved | 122 to 127 against 118 to 127 ms | 117 to 120 against 118 to 121 ms | 221 to 242 against 228 to 247 ms (item 1.9's first form) | 219 to 225 against 216 to 226 ms (the same) | not run | not run |
+| Item 1.9 against item 1.11's first three commits (`b0bcbc04`), pairs interleaved | 115 to 121 against 115 to 116 ms (means) | 119 to 128 against 118 to 124 ms (means) | 234 to 246 against 218 to 231 ms | 213 to 226 against 212 to 214 ms | not run | not run |
+| Item 1.11's first three commits against item 1.11 (`6a9da4db`), pairs interleaved | 116 to 120 against 114 to 117 ms (means) | 119 to 122 against 116 to 124 ms (means) | 209 to 220 against 210 to 228 ms | 204 to 210 against 200 to 203 ms | not run | not run |
 
 Item 1.10's reading: the resolved sets cost a compile at legend-engine's door nothing that the pairs can tell
 (the fastest runs: 112 to 114 against 112 to 117 ms on the trading model, 112 to 115 against 113 to 115 ms on the
@@ -138,12 +140,18 @@ projects model). A first form that made an object for every line was 2 ms slower
 makes none for a line that carries no join and holds no line, and a set that holds its parent's lines takes its
 parent's. The machine ran about 5% slower in this hour than in the row above it: a row is compared with the row
 beside it, not above.
-| Item 1.9 against item 1.11 so far (`b0bcbc04`), pairs interleaved | 115 to 121 against 115 to 116 ms (means) | 119 to 128 against 118 to 124 ms (means) | 234 to 246 against 218 to 231 ms | 213 to 226 against 212 to 214 ms | not run | not run |
 
-Item 1.11 so far, by the load step's own clock (a timer around each phase, the later half of 240 compiles at
+Item 1.11's first three commits, by the load step's own clock (a timer around each phase, the later half of 240 compiles at
 legend-engine's door, three pairs). The trading model, where 1,853 of 2,681 relational sets extend another: the
 rules of each mapping 5.3 to 5.9 ms became 3.8 to 3.9 ms; the record's walk of the sets 5.6 to 5.8 ms became 4.9 to
 5.2 ms. The projects model, where 124 of 1,363 do: the rules 3.2 to 3.4 ms became 3.4 to 3.6 ms (the one walk now
 finds a property's stored definition too), the sets 4.1 to 4.7 ms became 3.9 to 4.2 ms. What is left of the load
 step on the trading model, of a 115 ms compile: the rules 3.9 ms, the expansion's view 2.5 ms, the sets 5.0 ms, the
 columns 4.5 to 5.0 ms (item 1.13), the rest 1.6 ms.
+
+Item 1.11's last commit (`6a9da4db`: the build reads what was found at load) moves nothing at legend-engine's
+door, which builds no set: the load step's clock reads the same in three pairs on both models. At lite's door the
+projects model's check is about 2% faster (the fastest runs 198 to 206 ms became 192 to 197 ms); on the trading
+model the pairs cannot tell (201 to 206 against 202 to 217 ms). After it the walk of a relational set and the chain
+walk hold no lookup of a property or of a class by name; the property lookups left in the normalizer are the
+routes' (item 1.12), the shape rules' (1.14), and the association, Pure and Relation sets' (1.15).
