@@ -22,19 +22,21 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/** Each object of a union keeps its own set's people, however the two sets reach them: by one join, two or three; through
- *  one table by the same column, by another, or through tables of their own, links among them; to one set of people, to
- *  two, or with no people for the second; by equalities, or with one join that holds without its key; dated or not. Each
- *  has others too, whom it reaches by the other set's way. The offices and the shops have the same ids. What each query
- *  must answer is worked out here from the rows, a set at a time. Two shapes are left out, for two sets of people alone
- *  (register union-navigation-by-set): offices, shops or people that map the id the join compares, and a last join with a
- *  part that reads neither side's key. A list of plain values that joins gather by the same ways, the people's names, is
- *  each set's own too; a dated object's is refused where the sets gather it in ways of their own. */
+/** Each object of a union keeps its own set's people, however the two sets reach them: by one join, two or three;
+ *  through one table by the same column, by another, or through tables of their own, links among them; to one set of
+ *  people, to two, to one that is left out, or with no people for the second; by equalities, or with one join that
+ *  holds without its key; dated or not; and so for an inheritance over one table. Each has others too, whom it
+ *  reaches by the other set's way. The offices and the shops have the same ids. What each query must answer is
+ *  worked out here from the rows, a set at a time. Two shapes are left out (register union-navigation-by-set): a
+ *  join that compares an id both sets map, and a last join to two sets of people with a part that reads neither
+ *  side's key. A list of plain values that joins gather by the same ways, the people's names, is each set's own
+ *  too; a dated object's is refused where the sets gather it in ways of their own. */
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class UnionSetsApartTest {
 
-    /** What the second set's people are. */
-    private enum People { PLAIN, SAME, OTHERS, NONE }
+    /** What the second set's people are: a class of one set's, a union's first set, its second, a set that the union leaves
+     *  out, or nobody; or the sets are an inheritance's, over one table. */
+    private enum People { PLAIN, SAME, OTHERS, LEFT_OUT, NONE, ONE_TABLE }
 
     /** How the first set's {@code at}-th join may hold besides by its key. */
     private enum Loose { NO, FAR_ROW, NO_NEAR_KEY, NEAR_ROW }
@@ -72,14 +74,34 @@ class UnionSetsApartTest {
         }
     }
 
+    /** {@code offices}, {@code shops}: how the first set reaches its people, and the second. */
     private record Case(String type, People people, List<Step> offices, List<Step> shops) {
+
+        String table(boolean office) {
+            return office || people == People.ONE_TABLE ? "OFFICE" : "SHOP";
+        }
+
+        /** An inheritance over one table and no other is read as the table's rows: each is of both sets. */
+        boolean oneScan() {
+            return people == People.ONE_TABLE && offices.size() == 1 && shops.size() == 1;
+        }
+
+        /** Whether a way ends at a set that its class's union leaves out: a navigation finds nobody there. */
+        boolean leadsNowhere(List<Step> way) {
+            return people == People.LEFT_OUT && way.get(way.size() - 1).far().equals("TEMP");
+        }
+
+        /** What stands before a set's names, where its table's are the other's too. */
+        String mark(boolean office) {
+            return people != People.ONE_TABLE || oneScan() ? "" : office ? "a" : "b";
+        }
 
         /** The way of a set's own people, or of its others: the ones the other set's way leads to from here. */
         List<Step> way(boolean office, boolean others) {
             List<Step> way = office == others ? shops : offices;
             Step first = way.isEmpty() ? null : way.get(0);
             return !others || first == null ? way : java.util.stream.Stream.concat(java.util.stream.Stream.of(new Step(first.far(),
-                    first.farKey(), office ? "OFFICE" : "SHOP", first.nearKey(), first.loose())), way.stream().skip(1)).toList();
+                    first.farKey(), table(office), first.nearKey(), first.loose())), way.stream().skip(1)).toList();
         }
     }
 
@@ -160,6 +182,9 @@ class UnionSetsApartTest {
         for (People people : People.values()) {
             List<String> ways = joins == 1 ? List.of("K1", "K2") : joins == 2 ? List.of("K1", "K2", "OWN", "SHORT", "LINK")
                     : List.of("K1", "K2", "OWN", "SHORT");
+            if (people == People.ONE_TABLE) {
+                ways = ways.stream().filter(way -> !dated && !way.equals("LINK")).toList();
+            }
             for (String way : people == People.NONE ? ways.subList(0, 1) : ways) {
                 for (int at = 0; at < joins; at++) {
                     for (Loose loose : Loose.values()) {
@@ -168,7 +193,7 @@ class UnionSetsApartTest {
                             continue;
                         }
                         List<Step> shops = people == People.NONE ? List.of() : steps(way.equals("SHORT") ? joins - 1 : joins,
-                                "SHOP", way.equals("SHORT") ? "K2" : way, people == People.OTHERS ? "TEMP" : "STAFF", -1, Loose.NO);
+                                people == People.ONE_TABLE ? "OFFICE" : "SHOP", way.equals("SHORT") ? "K2" : way, people == People.OTHERS || people == People.LEFT_OUT ? "TEMP" : "STAFF", -1, Loose.NO);
                         out.add(new Case("m::S" + out.size(), people,
                                 steps(joins, "OFFICE", way.equals("LINK") ? way : "K1", "STAFF", at, loose), shops));
                     }
@@ -200,14 +225,29 @@ class UnionSetsApartTest {
     private static Map<String, String> queries(Case c, boolean dated) {
         Map<String, List<String>> people = new TreeMap<>();
         Map<String, List<String>> others = new TreeMap<>();
-        ROWS.get("OFFICE").forEach(o -> people.put(o.name(), reached(o, c.way(true, false))));
-        ROWS.get("SHOP").forEach(o -> people.put(o.name(), reached(o, c.way(false, false))));
-        ROWS.get("OFFICE").forEach(o -> others.put(o.name(), reached(o, c.way(true, true))));
-        ROWS.get("SHOP").forEach(o -> others.put(o.name(), reached(o, c.way(false, true))));
+        Map<String, List<String>> both = new TreeMap<>();
+        Map<String, List<String>> named = new TreeMap<>();
+        for (boolean office : List.of(true, false)) {
+            for (Row o : ROWS.get(c.table(office))) {
+                String name = c.mark(office) + o.name();
+                people.put(name, names(reached(c, o, office, false)));
+                others.put(name, names(reached(c, o, office, true)));
+                both.put(name, pairs(c, o, office));
+                named.put(name, names(reached(o, c.way(office, false))));
+            }
+        }
         String all = c.type() + ".all(" + (dated ? "%2021-01-01" : "") + ")";
         Map<String, String> out = new LinkedHashMap<>();
         out.put(all + "->project(~[n: x|$x.name, p: x|$x.people.name])", lines(people, p -> p.isEmpty() ? List.of("null") : p));
         out.put(all + "->project(~[n: x|$x.name, o: x|$x.others.name])", lines(others, p -> p.isEmpty() ? List.of("null") : p));
+        out.put(all + "->project(~[n: x|$x.name, p: x|$x.people.name, o: x|$x.others.name])"
+                + "->filter(r|$r.p->isNotEmpty() && $r.o->isNotEmpty())", lines(both, p -> p));
+        out.put(all + "->project(~[n: x|$x.name, p: x|$x.people.name, o: x|$x.people.name])->filter(r|$r.p->isNotEmpty())",
+                lines(people, p -> p.stream().map(n -> n + " " + n).toList()));
+        out.put(all + "->filter(x|$x.others->exists(p|$p.name == 'Ann'))->project(~[n: x|$x.name, p: x|$x.people.name])",
+                lines(where(people, others, "Ann"), p -> p.isEmpty() ? List.of("null") : p));
+        out.put(all + "->filter(x|$x.people->exists(p|$p.name == 'Bob'))->project(~[n: x|$x.name, p: x|$x.people.name])",
+                lines(where(people, people, "Bob"), p -> p));
         out.put(all + "->project(~[n: x|$x.name, s: x|$x.people->size()])", lines(people, p -> List.of("" + p.size())));
         out.put(all + "->project(~[n: x|$x.name, s: x|$x.people->filter(p|$p.name != $x.skip)->size()])",
                 lines(people, p -> List.of("" + p.stream().filter(n -> !n.equals("Ann")).count())));
@@ -221,29 +261,77 @@ class UnionSetsApartTest {
         out.put(all + "->filter(x|$x.people->size() > $x.others->size())->project(~[n: x|$x.name])", people.entrySet().stream()
                 .filter(e -> e.getValue().size() > others.get(e.getKey()).size()).map(e -> e.getKey() + " ").toList().toString());
         String tree = "(#{" + c.type() + "{name, people{name}}}#)";
-        out.put(all + "->graphFetch" + tree + "->serialize" + tree, people.entrySet().stream().map(e -> "{\"name\":\"" + e.getKey()
-                + "\",\"people\":[" + String.join(",", e.getValue().stream().map(n -> "{\"name\":\"" + n + "\"}").toList())
-                + "]}").toList().toString().replace("}, {\"name\":\"o", "},{\"name\":\"o").replace("}, {\"name\":\"s", "},{\"name\":\"s"));
-        out.put(all + "->project(~[n: x|$x.name, s: x|$x.names->size()])", lines(people, p -> List.of("" + p.size())));
-        out.put(all + "->project(~[n: x|$x.name, s: x|$x.names->filter(n|$n != 'Ann')->size()])",
-                lines(people, p -> List.of("" + p.stream().filter(n -> !n.equals("Ann")).count())));
-        out.put(all + "->filter(x|$x.names->contains('Bob'))->project(~[n: x|$x.name])",
-                lines(people, p -> p.contains("Bob") ? List.of("") : List.of()));
-        out.put(all + "->filter(x|$x.names->isEmpty() || ($x.people->size() > 1))->project(~[n: x|$x.name])",
-                lines(people, p -> p.size() != 1 ? List.of("") : List.of()));
-        String names = "(#{" + c.type() + "{name, names}}#)";
-        out.put(all + "->graphFetch" + names + "->serialize" + names, people.entrySet().stream().map(e -> "{\"name\":\"" + e.getKey()
-                + "\",\"names\":[" + String.join(",", e.getValue().stream().map(n -> "\"" + n + "\"").toList()) + "]}")
-                .toList().toString().replace("}, {", "},{"));
-        return out;
+        out.put(all + "->graphFetch" + tree + "->serialize" + tree, "[" + String.join(",", people.entrySet().stream()
+                .map(e -> "{\"name\":\"" + e.getKey() + "\",\"people\":[" + String.join(",", e.getValue().stream()
+                        .map(n -> "{\"name\":\"" + n + "\"}").toList()) + "]}").toList()) + "]");
+        if (!c.oneScan()) {
+            out.put(all + "->project(~[n: x|$x.name, s: x|$x.names->size()])", lines(named, p -> List.of("" + p.size())));
+            out.put(all + "->project(~[n: x|$x.name, s: x|$x.names->filter(n|$n != 'Ann')->size()])",
+                    lines(named, p -> List.of("" + p.stream().filter(n -> !n.equals("Ann")).count())));
+            out.put(all + "->filter(x|$x.names->contains('Bob'))->project(~[n: x|$x.name])",
+                    lines(named, p -> p.contains("Bob") ? List.of("") : List.of()));
+            out.put(all + "->filter(x|$x.names->isEmpty() || ($x.people->size() > 1))->project(~[n: x|$x.name])",
+                    named.entrySet().stream().filter(e -> e.getValue().isEmpty() || people.get(e.getKey()).size() > 1)
+                            .map(e -> e.getKey() + " ").toList().toString());
+            String names = "(#{" + c.type() + "{name, names}}#)";
+            out.put(all + "->graphFetch" + names + "->serialize" + names, "[" + String.join(",", named.entrySet().stream()
+                    .map(e -> "{\"name\":\"" + e.getKey() + "\",\"names\":[" + String.join(",", e.getValue().stream()
+                            .map(n -> "\"" + n + "\"").toList()) + "]}").toList()) + "]");
+            return out;
+        }
+        // there a property both sets map is read off one of them, and is not in the class itself
+        Map<String, String> cast = new LinkedHashMap<>();
+        out.forEach((q, rows) -> {
+            if (!q.contains("$x.skip") && !q.contains("graphFetch")) {
+                cast.put(q.replace("$x.name", "$x->subType(@" + c.type() + "a).name"), rows);
+            }
+        });
+        return cast;
     }
 
-    private static List<String> reached(Row object, List<Step> way) {
+    private static List<Row> reached(Case c, Row object, boolean office, boolean others) {
+        return c.leadsNowhere(c.way(office, others)) ? List.of() : !c.oneScan() ? reached(object, c.way(office, others))
+                : java.util.stream.Stream.of(true, false).flatMap(set -> reached(object, c.way(set, others)).stream()).distinct().toList();
+    }
+
+    private static List<Row> reached(Row object, List<Step> way) {
         List<Row> at = way.isEmpty() ? List.of() : List.of(object);
         for (Step step : way) {
             at = at.stream().flatMap(n -> ROWS.get(step.far()).stream().filter(f -> step.holds(f, n))).toList();
         }
-        return at.stream().map(Row::name).sorted().toList();
+        return at;
+    }
+
+    private static List<String> names(List<Row> rows) {
+        return rows.stream().map(Row::name).sorted().toList();
+    }
+
+    /** A person beside each of the others, for each row on the way that the two go through together. */
+    private static List<String> pairs(Case c, Row object, boolean office) {
+        List<Step> way = c.way(office, false);
+        List<Step> theirs = c.way(office, true);
+        if (c.leadsNowhere(way) || c.leadsNowhere(theirs)) {
+            return List.of();
+        }
+        int shared = 0;
+        while (shared < Math.min(way.size(), theirs.size()) - 1 && way.get(shared).equals(theirs.get(shared))) {
+            shared++;
+        }
+        List<String> out = new ArrayList<>();
+        for (Row at : shared == 0 ? List.of(object) : reached(object, way.subList(0, shared))) {
+            List<Row> others = c.oneScan() ? reached(c, object, office, true) : reached(at, theirs.subList(shared, theirs.size()));
+            for (Row person : c.oneScan() ? reached(c, object, office, false) : reached(at, way.subList(shared, way.size()))) {
+                others.forEach(o -> out.add(person.name() + " " + o.name()));
+            }
+        }
+        return out;
+    }
+
+    /** The {@code people} of each object that has {@code name} in {@code of}. */
+    private static Map<String, List<String>> where(Map<String, List<String>> people, Map<String, List<String>> of, String name) {
+        Map<String, List<String>> out = new TreeMap<>(people);
+        out.keySet().removeIf(object -> !of.get(object).contains(name));
+        return out;
     }
 
     private static String lines(Map<String, List<String>> people, java.util.function.Function<List<String>, List<String>> of) {
@@ -260,8 +348,8 @@ class UnionSetsApartTest {
         }
         List<String> out = new ArrayList<>();
         for (List<Object> row : r.rows()) {
-            String line = row.get(0) + " " + (row.size() == 1 ? "" : row.get(1));
-            boolean empty = row.size() > 1 && row.get(1) == null;
+            String line = row.get(0) + " " + String.join(" ", row.stream().skip(1).map(String::valueOf).toList());
+            boolean empty = row.size() == 2 && row.get(1) == null;
             if (!empty || !out.contains(line) && r.rows().stream().noneMatch(o -> o.get(0).equals(row.get(0)) && o.get(1) != null)) {
                 out.add(line);
             }
@@ -273,27 +361,39 @@ class UnionSetsApartTest {
         StringBuilder classes = new StringBuilder(element("Class", "m::Staff { id: Integer[1]; name: String[1]; }")
                 + element("Class", "m::Person { name: String[1]; }"));
         StringBuilder sets = new StringBuilder("*m::Staff: " + set("STAFF", "id: [m::DB] STAFF.ID")
-                + "*m::Person: " + union("pa", "pb") + "m::Person[pa]: " + set("STAFF", "") + "m::Person[pb]: " + set("TEMP", ""));
+                + "*m::Person: " + union("pa", "pb") + "m::Person[pa]: " + set("STAFF", "") + "m::Person[pb]: " + set("TEMP", "")
+                + "m::Person[pz]: " + set("TEMP", ""));
         Map<String, String> joins = new TreeMap<>();
         for (Case c : cases) {
-            boolean plain = c.people() == People.PLAIN;
-            boolean id = c.people() != People.OTHERS;
+            boolean oneTable = c.people() == People.ONE_TABLE;
+            boolean plain = c.people() == People.PLAIN || oneTable;
+            boolean id = !oneTable && c.offices().size() > 1 && c.shops().size() != 1;
+            String name = "name: String[1]; ";
             classes.append(element("Class", (dated ? "<<temporal.businesstemporal>> " : "") + c.type() + " { "
-                    + (id ? "id: Integer[1]; " : "") + "name: String[1]; skip: String[1]; people: m::"
-                    + (plain ? "Staff" : "Person") + "[*]; others: m::" + (plain ? "Staff" : "Person") + "[*]; names: String[*]; }"));
+                    + (id ? "id: Integer[1]; " : "") + (c.oneScan() ? "" : name + "skip: String[1]; ") + "people: m::"
+                    + (plain ? "Staff" : "Person") + "[*]; others: m::" + (plain ? "Staff" : "Person") + "[*];"
+                    + (c.oneScan() ? "" : " names: String[*];") + " }"));
             String set = c.type().substring(3);
-            sets.append("*").append(c.type()).append(": ").append(union(set + "o", set + "s"));
+            sets.append("*").append(c.type()).append(": ").append(oneTable ? "Operation { meta::pure::router::operations::"
+                    + "inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }\n" : union(set + "o", set + "s"));
             for (boolean office : List.of(true, false)) {
-                String table = office ? "OFFICE" : "SHOP";
-                StringBuilder lines = new StringBuilder((id ? "id: [m::DB] " + table + ".ID, " : "") + "skip: [m::DB] " + table + ".SKIP");
+                String table = c.table(office);
+                StringBuilder lines = new StringBuilder((id ? "id: [m::DB] " + table + ".ID, " : "")
+                        + (c.oneScan() ? "" : "skip: [m::DB] " + table + ".SKIP"));
                 for (boolean others : List.of(false, true)) {
                     List<Step> way = c.way(office, others);
                     way.forEach(s -> joins.put(s.name(), s.join()));
-                    String target = plain || way.isEmpty() ? "" : way.get(way.size() - 1).far().equals("TEMP") ? "[pb]" : "[pa]";
-                    lines.append(way.isEmpty() ? "" : (others ? ", others" : ", people") + target + ": " + way(way)
-                            + (others ? "" : ", names: " + way(way) + " | " + way.get(way.size() - 1).far() + ".NAME"));
+                    String target = plain || way.isEmpty() ? "" : way.get(way.size() - 1).far().equals("TEMP")
+                            ? c.people() == People.LEFT_OUT ? "[pz]" : "[pb]" : "[pa]";
+                    lines.append(way.isEmpty() ? "" : (lines.isEmpty() ? "" : ", ") + (others ? "others" : "people") + target + ": "
+                            + way(way) + (others || c.oneScan() ? "" : ", names: " + way(way) + " | " + way.get(way.size() - 1).far()
+                                    + ".NAME"));
                 }
-                sets.append(c.type()).append("[").append(set).append(office ? "o" : "s").append("]: ").append(set(table, lines.toString()));
+                String object = oneTable ? c.type() + (office ? "a" : "b") : c.type() + "[" + set + (office ? "o" : "s") + "]";
+                if (oneTable) {
+                    classes.append(element("Class", object + " extends " + c.type() + " { " + (c.oneScan() ? name : "") + "}"));
+                }
+                sets.append(object).append(": ").append(set(table, c.mark(office), lines.toString()));
             }
         }
         StringBuilder tables = new StringBuilder();
@@ -325,7 +425,13 @@ class UnionSetsApartTest {
     }
 
     private static String set(String table, String lines) {
-        return "Relational { ~mainTable [m::DB] " + table + " name: [m::DB] " + table + ".NAME"
+        return set(table, "", lines);
+    }
+
+    /** {@code mark}: what stands before the names. */
+    private static String set(String table, String mark, String lines) {
+        String name = "[m::DB] " + table + ".NAME";
+        return "Relational { ~mainTable [m::DB] " + table + " name: " + (mark.isEmpty() ? name : "concat('" + mark + "', " + name + ")")
                 + (lines.isEmpty() ? "" : ", " + lines) + " }\n";
     }
 

@@ -2898,8 +2898,9 @@ each chain mixes them too, where the sets map `id`; and so do two sets that join
 OFFICE.ID`, `DEPT.UNIT = SHOP.ID`) with no `id` line, also where the first goes on to staff and the second to temporary
 staff; and so do two sets of people that both map the id the join compares, or that a last join with a part reading
 neither side's key leads to (`PERSON.OFFICE = OFFICE.ID or OFFICE.HQ = 1`). Found 2026-12-24 and 2026-12-25 by
-`//tools/engine-runner:testable`. Lite answers the second line for both, and mixes them only where the two sets lead to
-two sets of people of their own, by a join over a mapped id or by that last join (register: union-navigation-by-set).
+`//tools/engine-runner:testable`. Lite answers the second line for both, through the chains and through one table; it
+mixes them where one direct join, or the people's side of the last one, compares a mapped id, and by that last join
+(register: union-navigation-by-set).
 
 ## F147 — `exists` over a union's navigation finds nobody
 

@@ -1208,9 +1208,9 @@ final class StackBuilder {
     }
 
     /** The entries, each with the sets its condition asks a row for. */
-    private static List<Entry> asking(List<Entry> entries, Set<Integer> dropped, StackJoins joins) {
-        List<Set<Integer>> sets = asked(entries, Entry::sourceKeys, dropped, joins);
-        List<Set<Integer>> pairSets = asked(entries, Entry::pairSourceKeys, dropped, joins);
+    private static List<Entry> asking(List<Entry> entries, StackJoins joins) {
+        List<Set<Integer>> sets = asked(entries, Entry::sourceKeys, joins);
+        List<Set<Integer>> pairSets = asked(entries, Entry::pairSourceKeys, joins);
         List<Entry> out = new ArrayList<>();
         for (Entry e : entries) {
             int at = out.size();
@@ -1222,21 +1222,17 @@ final class StackBuilder {
 
     /** By entry, the sets it asks for under {@code keys}: arms whose entries spell one condition ask as one. */
     private static List<Set<Integer>> asked(List<Entry> entries, java.util.function.Function<Entry, List<String>> keys,
-            Set<Integer> dropped, StackJoins joins) {
+            StackJoins joins) {
         Map<Object, Set<Integer>> own = new LinkedHashMap<>();
         List<Set<Integer>> of = new ArrayList<>();
         for (Entry e : entries) {
-            Set<Integer> arms = own.computeIfAbsent(e.spelled(keys.apply(e)), k -> new LinkedHashSet<>(dropped));
+            Set<Integer> arms = own.computeIfAbsent(e.spelled(keys.apply(e)), k -> new LinkedHashSet<>());
             arms.add(e.arm());
             of.add(arms);
         }
-        // sets that lead to several may share the key on both sides, and one side apart alone is neither answer
-        boolean oneTarget = entries.stream().map(e -> targetIdentity(e.target())).distinct().count() == 1;
         List<Set<Integer>> out = new ArrayList<>();
         for (Entry e : entries) {
-            Set<String> shared = new LinkedHashSet<>(keys.apply(e));
-            shared.removeIf(key -> !oneTarget || key.startsWith("__s_"));   // (any other is a property every arm may map)
-            out.add(joins.ask(e.cond(), e.sourceReads(), keys.apply(e), shared, of.get(out.size())));
+            out.add(joins.ask(e.cond(), e.sourceReads(), keys.apply(e), of.get(out.size())));
         }
         return out;
     }
@@ -1475,9 +1471,7 @@ final class StackBuilder {
             }
             entries = shared;
         }
-        Set<Integer> dropped = new LinkedHashSet<>(steps.keySet());
-        entries.forEach(e -> dropped.remove(e.arm()));
-        entries = asking(entries, dropped, joins);
+        entries = asking(entries, joins);
         boolean asks = entries.stream().anyMatch(e -> !e.sets().isEmpty() || !e.pairSets().isEmpty());
         // the groups: one per target SET (or extent), each once — the OR
         // runs over every entry's condition
