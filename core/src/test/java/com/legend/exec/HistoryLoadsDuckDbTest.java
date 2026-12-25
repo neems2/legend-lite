@@ -137,9 +137,6 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
             refusedToTellApart("a union" + key, union);
             assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), union.query(SUMS, "t::OnKept"));
         }
-        // the key a mapping names is the dataset's only where the dataset declares one
-        refusedToTellApart("a key the dataset does not declare", itemsOf("", "", PLAIN.replace("~mainTable",
-                "~primaryKey ([t::Store] TN.ID) ~mainTable")));
         String grouped = PLAIN.replace("~mainTable", "~groupBy([t::Store] TN.ID) ~mainTable");
         assertEquals(List.of("id,n", "1,30", "2,5"), itemsOf("", "", grouped).query(ordered, "t::OnKept"));
         refusedToTellApart("a grouping that leaves the key's column out of its rows", itemsOf(" pk=[ ID ]", "", grouped));

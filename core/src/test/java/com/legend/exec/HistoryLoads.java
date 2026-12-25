@@ -558,19 +558,24 @@ abstract class HistoryLoads {
         if (!readsAClassOverAnAppendedDataset()) {
             return;
         }
-        Project noKey = itemsOf("", "", PLAIN);
         Project anotherKey = itemsOf(" pk=[ ID ]", "", PLAIN.replace("~mainTable", "~primaryKey ([t::Store] TN.NAME)"
                 + " ~mainTable"));
         for (String asked : List.of(TOTALS, IDENTITIES)) {
-            String said = refused("no key", () -> noKey.query(asked, "t::OnKept"));
-            assertTrue(said.contains("the class t::P is read through the mapping t::M from the table T of t::Store, an"
-                    + " append-only dataset's, where every arrival of a row is kept") && said.contains("The dataset declares"
-                            + " no key: declare it (pk=[ ... ])"), said);
-            said = refused("a key without the dataset's", () -> anotherKey.query(asked, "t::OnKept"));
+            String said = refused("a key without the dataset's", () -> anotherKey.query(asked, "t::OnKept"));
             assertTrue(said.contains(UNKNOWN), said);
         }
-        assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), noKey.query(SUMS, "t::OnKept"));
         assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), anotherKey.query(SUMS, "t::OnKept"));
+
+        for (String mapped : List.of(PLAIN, PLAIN.replace("~mainTable", "~primaryKey ([t::Store] TN.ID) ~mainTable"))) {
+            Project noKey = itemsOf("", "", mapped);
+            for (String asked : List.of(TOTALS, IDENTITIES)) {
+                String said = refused("a dataset with no key", () -> noKey.query(asked, "t::OnKept"));
+                assertTrue(said.contains("the class t::P is read through the mapping t::M from the table T of t::Store, an"
+                        + " append-only dataset's, where every arrival of a row is kept") && said.contains("The dataset declares"
+                                + " no key: declare it (pk=[ ... ])"), said);
+            }
+            assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), noKey.query(SUMS, "t::OnKept"));
+        }
     }
 
     /** An object of an append-only dataset says which arrival of its row it is: its identity is the dataset's key and

@@ -67,7 +67,7 @@ public final class RelationalRootForm {
     }
 
     /** The columns {@code classFqn}'s mapping names as its key ({@code ~primaryKey}); none where it names none. */
-    static List<String> namedByItsMapping(@com.legend.base.Nullable String classFqn,
+    private static List<String> namedByItsMapping(@com.legend.base.Nullable String classFqn,
             @com.legend.base.Nullable String mappingFqn, ModelContext ctx) {
         if (mappingFqn == null || classFqn == null) {
             return List.of();

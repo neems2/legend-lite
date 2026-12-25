@@ -62,8 +62,7 @@ final class AppendedRows {
                     + " row came in";
             // a declared key would be the class's, with the batch, only where the mapping reads its rows as the table's
             if (ctx.findTableDefinition(table.store(), table.table()).orElseThrow().columns().stream()
-                    .noneMatch(c -> c.primaryKey()) && carries(cs.rowType(), arrival)
-                    && RelationalRootForm.namedByItsMapping(cs.classFqn(), cs.mappingFqn(), ctx).isEmpty()) {
+                    .noneMatch(c -> c.primaryKey()) && carries(cs.rowType(), arrival)) {
                 return new MappingResolutionException(read + ". The dataset declares no key: declare it (pk=[ ... ])",
                         cs.classFqn());
             }
