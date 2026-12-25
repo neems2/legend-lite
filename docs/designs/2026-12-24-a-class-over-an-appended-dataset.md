@@ -6,9 +6,9 @@ plus the batch it arrived in. Why it always holds: a delivery with the same key 
 Postgres and Snowflake). The one gap: a dataset with no declared key. There, the one kind of read that needs identity
 (a filter or total across a link back to the parent) is refused, with a message saying to declare a key. Today on main
 these reads answer, and that one kind can double count", and the question "... and approve ... the append key rule (key
-plus batch-in, refused where no key is declared)?". The first cut's three refusals by name ("What changes") were not
-put to them in those words: they are told to the user after, under their standing word "Yes keep the everyday shapes
-and refuse the rare ones".
+plus batch-in, refused where no key is declared)?". Those words cover a dataset with no key. The same refusal for the
+other mappings whose key cannot take the batch ("Where the batch cannot be in the key") is not in them: it is put to
+the user before this page lands, and their answer is recorded here.
 
 **Asked by the user, before.** 2026-12-24: "2 Class reads - why refuse?  The point of Legend is to read through
 models?  Teach me what is going on here". 2026-12-25: "5 if we make the primary key include batch IN are we always
@@ -18,7 +18,7 @@ On `main` these reads are not refused: they answer, and one of them answers wron
 first question was about was a draft (#574), closed unmerged.
 
 **The answer this page gives: yes, for every dataset that declares its key.** A dataset that declares none has no key to
-add the batch to; "A dataset with no key", below, says what is done there.
+add the batch to; "Where the batch cannot be in the key", below, says what is done there.
 
 ## The problem
 
@@ -76,33 +76,52 @@ answer. The key decides:
 - **Which row is first** where one of several decides a constraint (`GraphEmission.firstOf`), and a count the lowering
   folds to 1 by a table's key (`KeyedCounts`, #561's case).
 
-## A dataset with no key
+## Where the batch cannot be in the key
 
-No setting holds its deliveries: `TakeMaxVersionFieldRecord` is refused without a key, and
-`FilterOutExactDuplicateRecords` lands two different rows of one ID (measured). With no key, lite joins the parent back
-on the join's own columns, its rule for any table with no key, so the first read above answers 60 for 30 wherever a join
-column repeats: on a history target, wherever a row came again.
+**A dataset with no key** (agreed by the user, above). No setting holds its deliveries: `TakeMaxVersionFieldRecord` is
+refused without a key, and `FilterOutExactDuplicateRecords` lands two different rows of one ID (measured). With no key,
+lite joins the parent back on the join's own columns, its rule for any table with no key, so the first read above
+answers 60 for 30 wherever a join column repeats: on a history target, wherever a row came again.
 
-**What is done:** on a history target, that one read is refused by name over an append-only dataset with no key, saying
-to declare it (`pk=[ ... ]`). Every other class read of such a dataset stays as it is. Downside: that one read stops
-answering there until the key is declared; today it answers, wrong.
+**A mapping whose key or rows leave the batch out** (to be answered by the user). The dataset has a key, and the
+mapping's rows do not carry `LAKE_IN_ID` under it:
+
+- it names a key of its own (`~primaryKey`), which is read before the table's. Measured with such a mapping: the same
+  60 for 30;
+- it is a union of sets, whose members' keys are fixed when the mapping is expanded, before any target is known
+  (`UnionSynthesis`);
+- its rows are not the table's own: an `(INNER)` joined `~filter` keeps the table's declared columns alone
+  (`JoinChainEmission.rowsKept`), a `~distinct` or `~groupBy` set's rows are not the table's rows, and a relation
+  function may select the batch away;
+- it reads the table through a store it substitutes for the mapping's own (`include m[A->B]`), so the table was typed
+  as another connection keeps it.
+
+A joined property (`items: @Items`, a chain of joins) is none of these, and answers.
+
+**What is done, one rule for all of them:** on a history target, the one read that tells such rows apart (the first of
+"What a class read uses a key for") is refused by name where the key in hand, or the row, has not the batch. Over a
+dataset with no key it says to declare one (`pk=[ ... ]`); over the others, that it is not built for such a mapping
+yet. Every other read of the class stays as it is on `main`, so no read that answers right today is refused; there an
+object's reference is still the key without the batch, and two arrivals of a key share it. Downside: that one read
+stops answering in these cases; today it answers, wrong.
 
 Weighed and not chosen. Asking nothing: the wrong answer stays, silently. Asking for a cleaning setting: none of them
 holds a delivery to one row a key; the declared key does, with or without them. Refusing every class read of such a
-dataset: it refuses reads that are right.
+dataset or mapping: it refuses reads that are right.
 
 ## What changes
 
-- **One change, at the model's table.** The key is read in about 14 places: `RelationalRootForm.primaryKeyColumns` and
-  its 8 callers, `PkInference`, `DriverPkAppend`, and four readers of a set's own `~primaryKey`. All read two facts: the
-  mapping's `~primaryKey`, or the store's table as the model declares it. So for a statement placed on a history target,
-  the resolver and the typing of its mapping functions see such a table as the target keeps it: its own columns, then
-  `LAKE_IN_ID` and `LAKE_OUT_ID`, its key the dataset's with `LAKE_IN_ID`. None of the 14 changes.
-- **Why typing too.** `LAKE_IN_ID` has to be a column of the class's rows, and a mapping's function is typed once per
-  model, against the table without it. It is typed again for a history target, and kept for it.
-- **Refused by name on a history target in the first cut,** each over such a table: a union of sets and a join chain
-  (`UnionSynthesis`, `JoinChainEmission`: they fix a key when a mapping is expanded, before any target is known), and a
-  mapping's own `~primaryKey` (it would be read before the table's, without the batch).
+- **A view of the model.** For a statement placed on a history target, the resolver reads the model through a view (as
+  `ModelContext.onHistoryOf` is one) in which such a table is as the target keeps it: its own columns, then
+  `LAKE_IN_ID` and `LAKE_OUT_ID`, its key the dataset's with `LAKE_IN_ID`. A dataset with no key has none there either.
+- **The key's readers follow, unchanged.** `RelationalRootForm.primaryKeyColumns` and its 8 callers, `PkInference` and
+  `DriverPkAppend` read the table's key from the model. The seven readers of a set's own `~primaryKey` do not, which is
+  why such a set is among the cases above.
+- **Typing.** The resolver's compiler types a mapping's function against the view, so `LAKE_IN_ID` is a column of the
+  class's rows. A query's own reads (`#I{}`, `#>{}`) are typed before, against the model, and stay as they are; a read
+  written inside a mapping's function sees the table as the view has it.
+- **The one refusal** is made where the read is: the three places of `CorrelatedSubselects` that join a parent back on
+  its key ask one check. A read typed for a history target that is placed anywhere else is refused by name too.
 - **"A history target"** is #561's test: a deployment whose queries run on one, or a runtime on a connection to its
   database.
 
@@ -125,18 +144,21 @@ dataset: it refuses reads that are right.
 
 ## Tests and cost
 
-On DuckDB, Postgres and Snowflake: the 60-for-30 case answers 30 and 30; an append-only delivery with a key twice is
-refused (no test pins that today where no cleaning setting is named); the read refused over a dataset with no key.
+On DuckDB, Postgres and Snowflake: the 60-for-30 case answers 30 and 30, through a joined property; an append-only
+delivery with a key twice is refused (no test pins that today where no cleaning setting is named); the one read is
+refused over a dataset with no key and over a mapping with a key of its own, and their other reads answer. In the
+planner's tests: the same refusal over a union, an `(INNER)` joined `~filter` and a substituted store, and an object's
+reference with the batch in it.
 Nothing is run or tested on BigQuery (the user, 2026-12-25: "Stop doing anything on bigquery"): the rule knows no
 database, so a BigQuery history target reads the same way, unproven there, and the new cases are kept off it.
 
 Tier 2 (`core/`). Two pull requests: this page, then the build, with `run-cloud` once on its final commit and the
 register's `history-target` row saying how a class reads such a table. One to two days (an estimate, from the size of
-#556). Downsides: a mapping's function is typed once
-more, for a history target; an object's identity differs between a tab and a history target; unions, join chains and a
-mapping's own `~primaryKey` over such a table wait.
+#556). Downsides: on a history target the resolver has a compiler of its own, over the view; an object's identity
+differs between a tab and a history target; the mappings of "Where the batch cannot be in the key" wait for their one
+read.
 
 By the guards as they are on `main` (read, not built): no pin of `OneSeamLedgerTest` or `OneEqualityLedgerTest` rises,
 no hook type joins a one-seam place, and there is no door switch. What differs is where a statement runs, a fact of the
-deployment as a connection is, not who is asking; the change is in the resolver, the typing of a mapping's function and
-the planner's placement, none of them a hook type, and it writes no new comparison.
+deployment as a connection is, not who is asking; the change is in the model's view, the resolver and the planner's
+placement, none of them a hook type, and it writes no new comparison.
