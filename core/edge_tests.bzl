@@ -112,6 +112,8 @@ EDGE_TEST_SRCS = [
     # honest-verdicts build's confirming audit, S4, 2026-12-05; RULINGS item 17)
     "src/test/java/com/legend/edge/DeclaredTextEditionsTest.java",
     "src/test/java/com/legend/edge/StrictTimeTextEditionsTest.java",
+    # a platform function called under a platform package that is not its own, by edition
+    "src/test/java/com/legend/edge/PlatformPathEditionTest.java",
     # a DateTime's text inside a store query at legend-engine's door, a literal's too (step 8, 2026-11-26)
     "src/test/java/com/legend/edge/EngineDateTimeTextRowTest.java",
     # a Float's text inside a store query at legend-engine's door, a row of its table (step 8, 2026-11-26)
