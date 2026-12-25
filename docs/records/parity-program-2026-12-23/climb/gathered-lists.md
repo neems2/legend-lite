@@ -5,10 +5,12 @@ rows stood in the object's own row, so a query that reads the list whole answere
 of a person with two tags was two rows of 1, a filter `$p.tags->isEmpty()` kept a person with an empty tag, and
 `$p.tags->size() > 1` kept nobody. All with no error. A fetch wrote such a person once for each value where a function
 computes it, and `[null]` for a value that is not there. In a union, whatever the query reads, each object came back
-once for each value; `$p.firm.tags->joinStrings(',')` was refused, or wrong, too.
+once for each value; A list two steps away (`$p.firm.desks.t->joinStrings('+')`, a firm's desks and their texts) gave a
+person a row for each desk, over plain tables too, and a filter by it found nobody.
 
 **How found.** The comparison of the change before (`list-of-one.md`) and of the chains of joins (`join-chains.md`), and
-the shapes the model-to-model work met: a source object's list, read by a target's property.
+the shapes the model-to-model work met: a source object's list, read by a target's property. The list two steps away was
+found by the lane that grew the corpus, whose test is here (`AggregateBehindAToOneTest`).
 
 **What changed.** A read of the whole list is said as an aggregate over the list's rows, which stand as a navigation of
 the object's (`ValueLists`): a count, a sum, a join of strings, `isEmpty`, `exists`, `forAll`, `contains` and `in`, over
@@ -50,6 +52,6 @@ elsewhere.
 object for each value, as on `main`. A list inside a `map` or a `filter` over a navigation to many
 (`$p.friends->map(f|$f.tags->count())->sum()`) is refused, as on `main`. A list of a subclass read whole off the class
 (`$x->subType(@Shop).tags->joinStrings(',')`) still has a row for each value, as on `main`; its count is refused on
-both.
+both. `first()` of such a list gives a row for each value, as on `main` and in legend-engine.
 
-**Tests.** `GatheredListTest` and `UnionSetsApartTest`, on DuckDB, H2 and SQLite.
+**Tests.** `GatheredListTest`, `AggregateBehindAToOneTest` and `UnionSetsApartTest`, on DuckDB, H2 and SQLite.
