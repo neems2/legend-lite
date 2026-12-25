@@ -815,10 +815,11 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **You write** a class mapped by a union or an inheritance whose sets read different tables, and a query that navigates
   from it: `$x.people.name`, `$x.people->exists(...)`.
 - **legend-engine** can give an object the people of another set's object with the same id, when the sets map their `id`
-  and reach the people through several joins; and an `exists` over such a navigation can keep no object at all. Neither
-  is an error.
+  and reach the people through several joins; an `exists` over such a navigation can keep no object at all, and a
+  condition on the people that reads another navigation of the object can give each of them once per set. None is an
+  error.
 - **Lite** gives each object its own set's people, in every edition, as legend-engine's graph fetch does.
-- **Measured:** legend-engine 4.145.0, 2026-12-24 (F146, F147).
+- **Measured:** legend-engine 4.145.0, 2026-12-24 (F146, F147, F148).
 
 ## Gaps lite has today (not differences by design)
 
