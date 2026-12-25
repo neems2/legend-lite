@@ -125,8 +125,7 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
             assertTrue(refused("a key of the mapping's own" + key, () -> own.query(TOTALS, "t::OnKept")).contains(
                     "not built for such a mapping yet"));
             // rows distinct in more than the key: two of one key where they differ in the rest
-            Project wider = itemsOf(key, "", PLAIN.replace("~mainTable", "~distinct ~mainTable").replace("id: TN.ID,",
-                    "id: TN.ID, name: TN.NAME,"));
+            Project wider = itemsOf(key, "", NAMED.replace("~mainTable", "~distinct ~mainTable"));
             assertTrue(refused("a distinct of more than the key" + key, () -> wider.query(TOTALS, "t::OnKept")).contains(
                     "not built for such a mapping yet"));
             assertEquals(List.of("id,n", "1,30", "2,5"), wider.query(SUMS, "t::OnKept"));

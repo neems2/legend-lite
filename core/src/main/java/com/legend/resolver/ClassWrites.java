@@ -63,7 +63,7 @@ final class ClassWrites {
         TypedSpec rows = nc.args().get(0);
         String key = colSpec(nc.args().get(nc.args().size() - 1), form);
         Type.RelationType rowType = rowType(rows, form);
-        TypedTableReference table = mainTable(cs);
+        TypedTableReference table = mainTable(cs, ctx);
         String pk = keyColumn(cs);
         return switch (form) {
             case WRITE_INSTANCES -> new TypedWrite(renamed(rows, rowType, key, pk, cs), Optional.of(table),
@@ -108,12 +108,12 @@ final class ClassWrites {
         if (targetColumn.equals(keyColumn(ts)) && !parentColumn.equals(keyColumn(cs))) {
             // (C's own row holds the other instance's key)
             return new TypedMerge(pairsOnto(pairs, rowType, key, keyColumn(cs), end, parentColumn, link),
-                    mainTable(cs), keys(keyColumn(cs)), nc.info());
+                    mainTable(cs, ctx), keys(keyColumn(cs)), nc.info());
         }
         if (parentColumn.equals(keyColumn(cs)) && !targetColumn.equals(keyColumn(ts))) {
             // (the other instance's row holds C's key: the pairs' end column is its key, the key column its value)
             return new TypedMerge(pairsOnto(pairs, rowType, end, keyColumn(ts), key, targetColumn, link),
-                    mainTable(ts), keys(keyColumn(ts)), nc.info());
+                    mainTable(ts, ctx), keys(keyColumn(ts)), nc.info());
         }
         throw new com.legend.error.NotImplementedException(form.fqn() + ": the association end " + end + " of "
                 + cs.classFqn() + " equates " + parentColumn + " and " + targetColumn + ", no foreign key and the other"
@@ -260,7 +260,7 @@ final class ClassWrites {
 
     /** The class's table: its pipeline's table under navigation slots alone, as a store table's accessor. A pipeline
      *  of any other shape (a filter, a distinct, a group-by, a union, a model-to-model source) is not direct. */
-    private static TypedTableReference mainTable(ClassSource cs) {
+    private static TypedTableReference mainTable(ClassSource cs, com.legend.compiler.element.ModelContext ctx) {
         TypedSpec p = cs.pipeline();
         while (true) {
             if (p instanceof TypedNavigate nav) {
@@ -275,6 +275,11 @@ final class ClassWrites {
             throw new MappingResolutionException(cs.classFqn() + " is not writable: its mapping " + cs.mappingFqn()
                     + " reads its instances through " + p.getClass().getSimpleName() + ", not one table's rows (a"
                     + " write needs a direct mapping, docs/WRITES_DESIGN_2026_10_18.md §4, L2)", cs.classFqn());
+        }
+        if (ctx.arrivalOfAppended(t.connectedStore(), t.table()).isPresent()) {
+            throw new MappingResolutionException(cs.classFqn() + " is not writable: its mapping " + cs.mappingFqn()
+                    + " reads the table " + t.table() + " of " + t.store() + ", an append-only dataset's, on a history"
+                    + " target, whose rows only a load writes", cs.classFqn());
         }
         TypedTableReference written = new TypedTableReference(t.store(), t.table(), t.info(), true, null,
                 t.quotedColumns(), false, t.storedTypes(), t.quotedTable(), t.quotedSchema())

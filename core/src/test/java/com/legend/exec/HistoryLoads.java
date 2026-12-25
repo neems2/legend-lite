@@ -568,6 +568,47 @@ abstract class HistoryLoads {
         assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), ownKey.query(SUMS, "t::OnKept"));
     }
 
+    /** An object of an append-only dataset says which arrival of its row it is: its identity is the dataset's key and
+     *  the batch the row came in. A graph's nodes are told apart by it as the class's objects are, a row sent again
+     *  unchanged among them; a reference finds the one object it was given for, and one that holds the key alone finds
+     *  none. Only a load writes such rows. */
+    @Test
+    void anArrivalsIdentityIsItsDatasetsKeyAndItsBatch() throws Exception {
+        if (!readsAClassOverAnAppendedDataset()) {
+            return;
+        }
+        Project p = itemsOf(" pk=[ ID ]", "", NAMED);
+        String identity = "->project(~[e: x|$x->meta::legend::lite::elementId()])->sort(~e->ascending())";
+        assertEquals(List.of("e", "t::P:1:1", "t::P:1:2", "t::P:2:1"), p.query("|t::P.all()" + identity, "t::OnKept"));
+        assertEquals(List.of("n", "3"), p.query("|#Cypher{MATCH (p:P) RETURN count(DISTINCT p) AS n}#", "t::OnKept"));
+        assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), p.query("|#Cypher{MATCH (p:P)-[:items]->(i:Item) WITH p,"
+                + " sum(i.qty) AS n RETURN p.id AS id, n}#->sort(~id->ascending())", "t::OnKept"));
+
+        StringWriter fetched = new StringWriter();
+        answer(p, "|t::P.all()->graphFetch(#{t::P{id}}#)->serialize(#{t::P{id}}#,"
+                + " meta::pure::graphFetch::execution::alloyConfig(false, false, false, false, true))", "t::OnKept",
+                new Output.JsonRows(fetched));
+        String found = "|t::P.all()->filter(x|$x->meta::pure::functions::collection::objectReferenceIn(['%s']))" + identity;
+        Set<String> named = new HashSet<>();
+        var references = java.util.regex.Pattern.compile("\"objectReference\"\\s*:\\s*\"([^\"]+)\"").matcher(
+                fetched.toString());
+        while (references.find()) {
+            List<String> one = p.query(found.replace("%s", references.group(1)), "t::OnKept");
+            assertEquals(2, one.size(), "a reference finds one object: " + one);
+            named.add(one.get(1));
+        }
+        assertEquals(Set.of("t::P:1:1", "t::P:1:2", "t::P:2:1"), named);
+        String set = com.legend.model.SetId.defaultFor("t::P");
+        String ofTheKey = com.legend.model.AsorRef.ref("t::M", set, set, "t::Kept", "{\"pk$_0\":1}");
+        String said = refused("a reference of the key alone", () -> p.query(found.replace("%s", ofTheKey), "t::OnKept"));
+        assertTrue(said.contains("a reference that holds 1 key value names no object of t::P here, whose key is [ID,"
+                + " LAKE_IN_ID]"), said);
+        said = refused("a write", () -> p.query("|#TDS\nk\n2\n#->meta::legend::lite::deleteInstances(t::P, ~k)",
+                "t::OnKept"));
+        assertTrue(said.contains("an append-only dataset's, on a history target, whose rows only a load writes"), said);
+        assertEquals(List.of("value", "3"), p.query("|t::P.all()->count()", "t::OnKept"));
+    }
+
     /** A delivery that has an append-only dataset's key twice does not land, whatever its rows: the key and the batch
      *  a row came in tell every row of the table apart. */
     @Test
@@ -593,6 +634,7 @@ abstract class HistoryLoads {
             + "->sum()])";
     static final String SUMS = "|t::P.all()->project(~[id: x|$x.id, n: x|$x.items.qty->sum()])->sort(~id->ascending())";
     static final String PLAIN = "t::P: Relational { ~mainTable [t::Store] TN id: TN.ID, items: [t::Store] @Items }";
+    static final String NAMED = PLAIN.replace("id: TN.ID,", "id: TN.ID, name: TN.NAME,");
 
     /** A project of the append-only datasets T, whose key is as {@code key} says, and I, its items, with {@code store}
      *  more of their database; P is a class of T's rows as {@code mapped} maps it. ID 1 landed by two batches, its
@@ -628,12 +670,12 @@ abstract class HistoryLoads {
                 Runtime t::OnOther { mappings: [ t::Sub ]; connections: [ t::Other: [ kept: t::KeptOther ] ]; }
                 """;
         Project p = new Project(database, "t::One", "Delta<" + HEADED + "> writeMode=AppendOnly", "[ T( ID: BigInt[1], NAME:"
-                + " Varchar(8) )" + key + "; I( PID: BigInt[1], QTY: BigInt[1] ) pk=[ PID, QTY ]; ]", "\n" + model.replace(PLAIN, mapped)
+                + " Varchar(8) )" + key + "; I( IID: BigInt[1], PID: BigInt[1], QTY: BigInt[1] ) pk=[ IID ]; ]", "\n" + model.replace(PLAIN, mapped)
                         .replace("IX.PID) )", "IX.PID) " + store + " )").replace("TN", database.table("T")).replace("IX",
                                 database.table("I")).replace("type: DuckDB; specification: DuckDB { path: 'kept'; }; auth:"
                                         + " Test;", database.body()));
-        p.load(null, "T", "ID,NAME\n1,a\n2,b\n", "I", "PID,QTY\n1,10\n1,20\n2,5\n");
-        p.loadMaybeEmpty(null, "T", "ID,NAME\n1,a\n", "I", "PID,QTY\n");
+        p.load(null, "T", "ID,NAME\n1,a\n2,b\n", "I", "IID,PID,QTY\n1,1,10\n2,1,20\n3,2,5\n");
+        p.loadMaybeEmpty(null, "T", "ID,NAME\n1,a\n", "I", "IID,PID,QTY\n");
         return p;
     }
 

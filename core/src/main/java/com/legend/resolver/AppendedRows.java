@@ -16,6 +16,7 @@ import com.legend.compiler.spec.typed.TypedTableReference;
 import com.legend.error.LakehouseFeature;
 import com.legend.error.MappingResolutionException;
 import com.legend.error.NotImplementedException;
+import com.legend.model.ClassMapping;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -58,6 +59,15 @@ final class AppendedRows {
                     + " to be told apart by (it names a key of its own, is a union of sets, has rows that are not the"
                     + " table's own, or substitutes the table's store): not built for such a mapping yet");
         }
+    }
+
+    /** What {@code cs}'s key binds the batch its rows came in as, where that is of its key: a history target keeps
+     *  every arrival of an append-only dataset's row, and an arrival is an object. Null of any other class. */
+    static @com.legend.base.Nullable String arrivalBinding(ClassSource cs, ModelContext ctx) {
+        List<TypedTableReference> tables = new ArrayList<>();
+        startingFrom(cs.pipeline(), tables);
+        return tables.stream().flatMap(t -> ctx.arrivalOfAppended(t.connectedStore(), t.table()).stream())
+                .map(ClassMapping::primaryKeyBinding).filter(cs.bindings()::containsKey).findFirst().orElse(null);
     }
 
     static boolean carries(Type.RelationType row, String column) {

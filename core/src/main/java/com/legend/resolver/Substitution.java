@@ -1712,7 +1712,7 @@ final class Substitution {
                         + target.regs().pkColumns());
             }
             return ObjectReferenceArms.runtimeRefMembership(oc, refsArg,
-                    pkColRead("pk$_0"), target.freshRowVar() + "_ref",
+                    pkColRead("pk$_0", 1), target.freshRowVar() + "_ref",
                     java.util.Objects.requireNonNull(target.regs().inCallee()));
         }
         List<Map<String, Object>> pkMaps = new java.util.ArrayList<>();
@@ -1762,7 +1762,7 @@ final class Substitution {
             Type valT = pkVals.get(0).info().type();
             return new TypedNativeCall(java.util.Objects.requireNonNull(
                     target.regs().inCallee()),
-                    List.of(pkColRead(soleKey), new com.legend.compiler.spec
+                    List.of(pkColRead(soleKey, 1), new com.legend.compiler.spec
                             .typed.TypedCollection(pkVals,
                                     new ExprType(valT,
                                             Multiplicity.Bounded.ZERO_MANY))),
@@ -1781,7 +1781,7 @@ final class Substitution {
             TypedSpec conj = null;
             for (var e : m.entrySet()) {
                 TypedSpec eq = new TypedNativeCall(eqCallee(),
-                        List.of(pkColRead(e.getKey()),
+                        List.of(pkColRead(e.getKey(), m.size()),
                                 pkLiteral(e.getValue())), bool1);
                 conj = conj == null ? eq
                         : new TypedNativeCall(and, List.of(conj, eq), bool1);
@@ -1809,18 +1809,22 @@ final class Substitution {
                 "objectReferenceIn pk value kind: " + v);
     }
 
-    /** The row read for a reference pk key: {@code pk\$_0} = positional
+    /** The row read for a reference pk key, one of the reference's {@code values}: {@code pk\$_0} = positional
      * over the set's pk columns; anything else matches a ROW COLUMN by
      * name (case-insensitive, quotes stripped). */
-    private TypedSpec pkColRead(String key) {
+    private TypedSpec pkColRead(String key, int values) {
         String pkCol;
         if (key.startsWith("pk$_")) {
-            if (target.regs().pkColumns().size() != 1) {
-                throw new NotImplementedException("objectReferenceIn needs"
-                        + " a single-pk set — pk columns: "
-                        + target.regs().pkColumns());
+            // an object is named by its whole key, each value by its place in it: a part of one names no object
+            List<String> pks = target.regs().pkColumns();
+            int at = pks.size() == values ? java.util.stream.IntStream.range(0, values)
+                    .filter(i -> key.equals("pk$_" + i)).findFirst().orElse(-1) : -1;
+            if (at < 0) {
+                throw new MappingResolutionException("objectReferenceIn: a reference that holds " + values + " key value"
+                        + (values == 1 ? "" : "s") + " names no object of " + target.classFqn() + " here, whose key is "
+                        + pks, target.classFqn());
             }
-            pkCol = target.regs().pkColumns().get(0);
+            pkCol = pks.get(at);
         } else {
             pkCol = key;
         }

@@ -1418,7 +1418,8 @@ public final class StoreResolver {
     /** {@code elementId($instance)} as the read of the instance's identity: its class's one primary-key
      *  pseudo-binding (the engine's precedence: the mapping's {@code ~primaryKey}, else the main table's
      *  {@code PRIMARY KEY}) as text. A class with neither has no identity: a compile error naming it; a composite
-     *  key is refused by name until it is spelled. */
+     *  key is refused by name until it is spelled. An arrival of an append-only dataset's row, where a history target
+     *  keeps each, is told apart by the batch it came in too: the last part of its identity, a whole number. */
     private TypedSpec elementIdRead(TypedNativeCall nc, Context context) {
         TypedSpec instance = nc.args().get(0);
         if (!(Type.asClassType(instance.info().type()) instanceof Type.ClassType ct)) {
@@ -1427,8 +1428,9 @@ public final class StoreResolver {
         }
         String classFqn = ct.fqn();
         ClassSource cs = sources.get(dispatch(context, classFqn), classFqn, context);
+        String arrival = AppendedRows.arrivalBinding(cs, ctx);
         List<String> keys = cs.bindings().keySet().stream()
-                .filter(com.legend.model.ClassMapping::isPrimaryKeyBinding).toList();
+                .filter(com.legend.model.ClassMapping::isPrimaryKeyBinding).filter(k -> !k.equals(arrival)).toList();
         if (keys.isEmpty()) {
             throw new MappingResolutionException("elementId: the class " + classFqn + " has no identity under the"
                     + " mapping " + cs.mappingFqn() + ": its mapping declares no ~primaryKey and its main table no"
@@ -1447,34 +1449,47 @@ public final class StoreResolver {
             String v = "_identity" + freshVarCounter++;
             var one = com.legend.compiler.element.type.Multiplicity.Bounded.ONE;
             TypedSpec each = new TypedVariable(v, new ExprType(ct, one));
-            TypedSpec identity = identityText(each, classFqn, keys.get(0), cs, one);
+            TypedSpec identity = identityText(each, classFqn, keys.get(0), arrival, cs, one);
             // (the lambda is typed by its function type, as every lambda is: {ct[1] -> String[1]})
             return new TypedMap(instance, new TypedLambda(List.of(v), List.of(identity),
                     new ExprType(new Type.FunctionType(List.of(new Type.Param(ct, one)),
                             new Type.Param(identity.info().type(), identity.info().multiplicity())), one)),
                     new ExprType(Type.Primitive.STRING, mult));
         }
-        return identityText(instance, classFqn, keys.get(0), cs, mult);
+        return identityText(instance, classFqn, keys.get(0), arrival, cs, mult);
     }
 
-    /** One instance's identity as text: {@code '<class fqn>:' + toString($x.$pk)}, gated by the key's presence
-     *  when the instance is optional. */
-    private TypedSpec identityText(TypedSpec instance, String classFqn, String key, ClassSource cs,
+    private static TypedSpec keyRead(TypedSpec instance, String key, ClassSource cs,
             com.legend.compiler.element.type.Multiplicity mult) {
-        TypedSpec binding = java.util.Objects.requireNonNull(cs.bindings().get(key));
-        TypedSpec read = new TypedPropertyAccess(instance, key, new ExprType(binding.info().type(), mult));
+        return new TypedPropertyAccess(instance, key, new ExprType(java.util.Objects.requireNonNull(
+                cs.bindings().get(key)).info().type(), mult));
+    }
+
+    /** One instance's identity as text: {@code '<class fqn>:' + toString($x.$pk)}, and {@code ':'} with the batch it
+     *  came in where {@code arrival} binds one, gated by the key's presence when the instance is optional. */
+    private TypedSpec identityText(TypedSpec instance, String classFqn, String key,
+            @com.legend.base.Nullable String arrival, ClassSource cs,
+            com.legend.compiler.element.type.Multiplicity mult) {
+        TypedSpec read = keyRead(instance, key, cs, mult);
         TypedSpec text = new TypedNativeCall(callees.toStringFn(), List.of(read),
                 new ExprType(Type.Primitive.STRING, mult));
         // the identity is unique across the model: the class's FQN, a colon, the key's text (Neo4j's elementId
         // carries its type and database the same way) -- the run ['<fqn>:', text] of string::plus(String[*])
         var one = com.legend.compiler.element.type.Multiplicity.Bounded.ONE;
+        List<TypedSpec> parts = new ArrayList<>(List.of(
+                new TypedCString(classFqn + ":", new ExprType(Type.Primitive.STRING, one)), text));
+        if (arrival != null) {
+            parts.add(new TypedCString(":", new ExprType(Type.Primitive.STRING, one)));
+            parts.add(new TypedNativeCall(callees.toStringFn(), List.of(keyRead(instance, arrival, cs, mult)),
+                    new ExprType(Type.Primitive.STRING, mult)));
+        }
+        int pairs = parts.size() / 2;
         var bound = mult instanceof com.legend.compiler.element.type.Multiplicity.Bounded b
-                ? new com.legend.compiler.element.type.Multiplicity.Bounded(1 + b.lower(),
-                        b.upper() == null ? null : 1 + b.upper())
+                ? new com.legend.compiler.element.type.Multiplicity.Bounded(pairs * (1 + b.lower()),
+                        b.upper() == null ? null : pairs * (1 + b.upper()))
                 : com.legend.compiler.element.type.Multiplicity.Bounded.ONE_MANY;
         TypedSpec prefixed = new TypedNativeCall(GraphEmission.stringPlusCallee(ctx), List.of(
-                new com.legend.compiler.spec.typed.TypedCollection(List.of(
-                        new TypedCString(classFqn + ":", new ExprType(Type.Primitive.STRING, one)), text),
+                new com.legend.compiler.spec.typed.TypedCollection(List.copyOf(parts),
                         new ExprType(Type.Primitive.STRING, bound), false)),
                 new ExprType(Type.Primitive.STRING, mult));
         // an absent instance has NO identity: the concatenation skips an empty operand (Pure's plus over
