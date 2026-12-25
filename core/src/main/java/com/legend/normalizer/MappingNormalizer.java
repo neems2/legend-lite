@@ -1384,16 +1384,7 @@ public final class MappingNormalizer {
      */
     static void m2mBindings(ClassMapping.Pure pcm, ResolvedMapping md, ModelBuilder model,
             @com.legend.base.Nullable Map<String, SetNode.Bound> fields) {
-        // legend-engine's "Can't find enumeration mapping", by the mapping's id
-        for (ClassMapping.Pure.PropertyBinding pb : pcm.propertyBindings()) {
-            String id = pb.enumMappingId();
-            if (id != null && md.enumerationMappingsWithIncludes().stream()
-                    .noneMatch(em -> id.equals(com.legend.model.SetId.of(em.mappingId(), em.enumName())))) {
-                throw new ModelException(LegendCompileException.Phase.MAPPING,
-                        com.legend.error.CompileKind.MISSING, List.of("enumeration mapping", id),
-                        md.qualifiedName());
-            }
-        }
+        MappingReferences.enumerationMappingsFound(pcm, md);
         if (pcm.sourceClass() == null) {
             return;
         }
