@@ -25,7 +25,9 @@ text, as legend-engine does.
 query, as the other editions do, and as the text in the whole of any other (`compiler.spec.TimesInText`, once a statement, after
 its store is resolved). Two earlier shapes of this read the text as a time only where the lowering put it beside one, and
 two reviews found containers that rule did not look inside (a mixed list, `list(...)`, a map). The proof is that in such a
-query legend-engine's edition writes lite's SQL, on DuckDB, H2, Postgres and MariaDB, whatever holds the two.
+query legend-engine's edition writes lite's SQL, on every relational database lite implements, whatever holds the two. A
+parameter counts as a time by the same rule, but the product binds no StrictTime parameter (PARK-21), and lite reads no
+StrictTime column in a table written in a query; both are refused by name.
 
 An assert's two sides are read apart, so the property's side is the text there: `assertEquals(%17:30:00, ...)` against it is
 not judged ("TimeWithSecond vs String"), and two lists that hold the two are not equal. An `assert(... == %17:30:00)` is

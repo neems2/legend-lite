@@ -5,7 +5,9 @@ package com.legend.edge;
 
 import com.legend.Compiler;
 import com.legend.compiler.spec.edition.Edition;
+import com.legend.database.Databases;
 import com.legend.exec.Sessions;
+import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.sql.DialectCapability;
 import com.legend.testbackend.Fixture;
 import com.legend.testing.EdgeDoors;
@@ -20,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -42,8 +45,6 @@ class StrictTimeTextEditionsTest {
             ###Runtime
             Runtime t::R { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
             """;
-
-    private static final String DUCKDB = "type: DuckDB; specification: DuckDB { }; auth: Test;";
 
     private static final String CUTOFFS = "->sortBy(d|$d.id)->project(~[c: d|$d.cutoff, p: d|$d.parentCutoff])";
 
@@ -132,9 +133,9 @@ class StrictTimeTextEditionsTest {
 
     /** The SQL {@code edition}'s code plans for {@code query}, or the sentence it is refused by, over a connection to
      *  {@code database}. */
-    private static String sql(Edition edition, String database, String query) {
+    private static String sql(Edition edition, DatabaseType database, String query) {
         try {
-            return Compiler.query(Compiler.compileModel(MODEL.replace(DUCKDB, database)), query).inEdition(edition).plan("t::R")
+            return Compiler.query(Compiler.compileModel(MODEL.replace("type: DuckDB;", "type: " + database.name() + ";")), query).inEdition(edition).plan("t::R")
                     .sql();
         } catch (DialectCapability refused) {
             return refused.getMessage();
@@ -149,19 +150,23 @@ class StrictTimeTextEditionsTest {
                 ".cutoff->contains(%17:30:00)", "->filter(d|$d.id == 2).cutoff == %17:30:00",
                 "->map(d|$d.cutoff->toOne())->concatenate(%17:30:00)->distinct()->size()",
                 "->project(~[c: d|$d.cutoff])->concatenate(t::Desk.all()->project(~[c: d|%17:30:00]))->distinct()->size()"));
-        for (String database : List.of(DUCKDB, "type: H2; specification: LocalH2 { }; auth: DefaultH2;",
-                "type: Postgres; specification: DuckDB { }; auth: Test;", "type: MariaDB; specification: DuckDB { }; auth: Test;")) {
+        for (DatabaseType database : Databases.relational()) {
             for (String query : queries) {
-                String asked = "|t::Desk.all()" + query;
-                String engines = sql(Edition.ENGINE, database, asked);
+                String lites = sql(Edition.LITE, database, "|t::Desk.all()" + query);
+                String engines = sql(Edition.ENGINE, database, "|t::Desk.all()" + query);
                 if (query.contains(") == pair(") || query.contains(") == list(")) {
                     // (legend-engine's own equality of two containers: the operator differs, the values do not)
-                    assertEquals(engines.split("CUTOFF").length, engines.split("CUTOFF\"? AS TIME").length, database + engines);
+                    assertEquals(readsOfTheColumn(lites), readsOfTheColumn(engines), database + query);
                 } else {
-                    assertEquals(sql(Edition.LITE, database, asked), engines, database + asked);
+                    assertEquals(lites, engines, database + query);
                 }
             }
         }
+    }
+
+    /** The ways {@code sql} reads the property's column, each with the type it is cast to. */
+    private static List<String> readsOfTheColumn(String sql) {
+        return Pattern.compile("CUTOFF\\S*(?: AS \\w+)?").matcher(sql).results().map(r -> r.group()).distinct().toList();
     }
 
     @Test
