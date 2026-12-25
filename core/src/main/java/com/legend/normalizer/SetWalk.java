@@ -16,14 +16,12 @@ import com.legend.model.ClassMapping;
 import com.legend.model.DatabaseDefinition;
 import com.legend.model.EnumerationMapping;
 import com.legend.model.FilterMapping;
-import com.legend.model.FilterPointer;
 import com.legend.model.JoinChainElement;
 import com.legend.model.LegacyMappingDefinition;
 import com.legend.model.PropertyMapping;
 import com.legend.model.RelationalOperation;
 import com.legend.model.SetNode;
 import com.legend.protocol.TypeExpression;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -184,8 +182,7 @@ final class SetWalk {
             JoinChainEmission.walkChain(null, java.util.Objects.requireNonNull(tree.throughFilter()), null, null,
                     mainDb, main == null ? null : main.table(), model, md, false, null, true);
             DatabaseDefinition.FilterDefinition kept = filter(inner);
-            if (main != null && model.findView(main.database(), main.table()).isEmpty()
-                    && model.knowledge().table(main.database(), main.table()).isEmpty()) {
+            if (main != null && tree.innerMainMissing()) {
                 throw refused(innerMainTableNotFound(main.table(), main.database(), rcm.className(),
                         md.qualifiedName()));
             }
@@ -321,7 +318,7 @@ final class SetWalk {
                     ? w : null;
             MappingNormalizer.CtorField cf = !grouped
                     ? field(pm, tree.lines().get(i), rcm.className(), declared, i, new LinkedHashSet<>(), into)
-                    : into == null ? null : groupedField(pm, rcm.className(), declared, i, into);
+                    : into == null ? null : groupedField(pm, tree.lines().get(i), rcm.className(), declared, i, into);
             if (cf != null) {
                 again = MappingNormalizer.putField(fields, again, pms, pm, cf, type(declared, i), model);
             }
@@ -333,15 +330,14 @@ final class SetWalk {
     /** The database's filter a ~filter through joins names; null where the filter names no database to look in
      *  (the chain has none and the set no main table). */
     private DatabaseDefinition.@com.legend.base.Nullable FilterDefinition filter(FilterMapping.JoinMediated jm) {
-        String db = switch (jm.filter()) {
-            case FilterPointer.Cross c -> c.db();
-            case FilterPointer.Local l -> jm.sourceDb();
-        };
-        if (db == null) {
+        ResolvedSet.Direct found = tree.joined();
+        if (found == null) {
             return null;
         }
-        return model.findFilter(db, jm.filter().name()).orElseThrow(
-                () -> refused(filterNotFound(jm.filter().name(), db, rcm.className(), md.qualifiedName())));
+        if (found.filter() == null) {
+            throw refused(filterNotFound(jm.filter().name(), found.db(), rcm.className(), md.qualifiedName()));
+        }
+        return found.filter();
     }
 
     /** A direct ~filter's condition as applyDirectFilter translates it: through the set's view frame, or with
@@ -445,10 +441,11 @@ final class SetWalk {
             }
             case PropertyMapping.InlineEmbedded ie -> {
                 // the spliced set's lines map its own class's properties (a subclass of the declared one)
-                ClassMapping.Relational referenced = line.spliced();
+                ResolvedSet.Splice spliced = java.util.Objects.requireNonNull(line.splice());
+                ClassMapping.Relational referenced = spliced.own();
                 if (referenced != null && type(declared, at) instanceof TypeExpression.NameRef
                         && splicing.add(ie.setId())) {
-                    Declared splice = line.splice();
+                    Declared splice = spliced.declared();
                     for (int i = 0; i < line.subs().size(); i++) {
                         PropertyMapping sub = referenced.propertyMappings().get(i);
                         subLine(sub, referenced.className(), type(splice, i), "Inline-embedded", ".", p);
@@ -560,32 +557,24 @@ final class SetWalk {
     /** A line of a {@code ~groupBy} set: the grouped row's column of its name (a navigation's slot), which holds
      *  an enumeration's code, decoded here. A line that is neither a key nor an aggregate has no column: it reads
      *  one of its own name, which the typer refuses on it. */
-    private MappingNormalizer.CtorField groupedField(PropertyMapping pm, String owner,
+    private MappingNormalizer.CtorField groupedField(PropertyMapping pm, ResolvedSet.Line line, String owner,
             @com.legend.base.Nullable Declared declared, int at, Writing w) {
         SetNode read = new SetNode.Read(w.row(),
                 w.pipeline().groupedColumns.getOrDefault(pm.propertyName(), pm.propertyName()));
-        String mappingId = switch (pm) {
-            case PropertyMapping.EnumeratedColumn ec -> ec.enumMappingId();
-            case PropertyMapping.EnumeratedExpression ee -> ee.enumMappingId();
-            case PropertyMapping.JoinTerminalColumn jtc -> jtc.enumMappingId();
-            default -> null;
-        };
         return throughBinding(new MappingNormalizer.CtorField(pm.propertyName(), !enumerated(pm) ? read
-                : MappingNormalizer.decode(found(enumeration(pm.propertyName(), mappingId, declared, at),
-                        pm.propertyName(), owner), read), false),
+                : MappingNormalizer.decode(found(enumeration(line), pm.propertyName(), owner), read), false),
                 pm, owner, declared, at);
     }
 
-    /** The enumeration mapping {@code property} is read through: the one of the id, or for an anonymous reference
-     *  the one of the property's declared enumeration. An anonymous reference under an owner the model lacks is
-     *  no refusal of this rule's: null while the walk only decides, and a bug where it builds. */
-    private @com.legend.base.Nullable EnumerationMapping enumeration(String property,
-            @com.legend.base.Nullable String mappingId, @com.legend.base.Nullable Declared declared, int at) {
-        if (mappingId == null && declared == null) {
+    /** The enumeration mapping an enumerated line is read through, as the set's resolution found it: the one of
+     *  the id, or for an anonymous reference the one of the property's declared enumeration. An anonymous
+     *  reference under an owner the model lacks is no refusal of this rule's: null while the walk only decides,
+     *  and a bug where it builds. */
+    private @com.legend.base.Nullable EnumerationMapping enumeration(ResolvedSet.Line line) {
+        MappingNormalizer.EnumDecode decode = line.decode();
+        if (decode == null) {
             return null;
         }
-        MappingNormalizer.EnumDecode decode =
-                MappingNormalizer.enumDecode(property, mappingId, md, type(declared, at), model);
         if (decode.refusal() != null) {
             throw refused(decode.refusal());
         }
@@ -608,7 +597,7 @@ final class SetWalk {
         return switch (pm) {
             case PropertyMapping.EnumeratedExpression ee -> {
                 noTarget(ee.expression());
-                EnumerationMapping em = enumeration(ee.propertyName(), ee.enumMappingId(), declared, at);
+                EnumerationMapping em = enumeration(line);
                 if (w == null) {
                     yield null;
                 }
@@ -622,7 +611,7 @@ final class SetWalk {
                             w.scope(), w.defaultTable(), w.pipeline().view()), col, type(declared, at), model,
                             w.pipeline().ledger()), false);
             case PropertyMapping.EnumeratedColumn ec -> {
-                EnumerationMapping em = enumeration(ec.propertyName(), ec.enumMappingId(), declared, at);
+                EnumerationMapping em = enumeration(line);
                 if (w == null) {
                     yield null;
                 }
@@ -650,8 +639,7 @@ final class SetWalk {
             }
             case PropertyMapping.JoinTerminalColumn jtc -> {
                 noTarget(jtc.terminalColumn());
-                EnumerationMapping em = jtc.enumMapped()
-                        ? enumeration(jtc.propertyName(), jtc.enumMappingId(), declared, at) : null;
+                EnumerationMapping em = jtc.enumMapped() ? enumeration(line) : null;
                 if (w == null) {
                     yield null;
                 }
@@ -737,45 +725,23 @@ final class SetWalk {
         return w == null ? null : MappingNormalizer.buildNewInstanceToOne(inner, fields, again, block);
     }
 
-    /** An Inline splice's instance: the referenced set, exactly one across the include closure (legend-engine
-     *  asserts it, "Found too many or not enough matches"), of the declared class or a subclass, never splicing
-     *  itself: an Inline reference is the one way an embedded block can return to itself, told by set id. */
+    /** An Inline splice's instance: the set the line's resolution found, exactly one across the include closure
+     *  and of the declared class or a subclass, never splicing itself: an Inline reference is the one way an
+     *  embedded block can return to itself, told by set id. */
     private @com.legend.base.Nullable SetNode inline(PropertyMapping.InlineEmbedded ie, ResolvedSet.Line line,
             String owner, @com.legend.base.Nullable Declared declared, int at, Set<String> inlineStack,
             @com.legend.base.Nullable Writing w) {
-        List<ClassMapping.Relational> matches = new ArrayList<>();
-        for (LegacyMappingDefinition m : md.closure()) {
-            for (ClassMapping cm : m.classMappings()) {
-                if (cm instanceof ClassMapping.Relational r
-                        && java.util.Objects.equals(ResolvedMapping.idOf(r), ie.setId())) {
-                    matches.add(r);
-                }
-            }
+        ResolvedSet.Splice splice = java.util.Objects.requireNonNull(line.splice());
+        if (splice.refusal() != null) {
+            throw refused(splice.refusal());
         }
-        if (matches.isEmpty()) {
-            throw refused(inlineUnknownSet(ie.propertyName(), ie.setId(), md.qualifiedName()));
-        }
-        if (matches.size() > 1) {
-            throw refused(inlineAmbiguousSet(ie.propertyName(), ie.setId(), matches.size(),
-                    matches.stream().map(ClassMapping::className).distinct().toList(), md.qualifiedName()));
-        }
-        ClassMapping.Relational referenced = matches.get(0);
-        if (type(declared, at) instanceof TypeExpression.NameRef dn
-                && !model.knowledge().isSubtype(referenced.className(), dn.name())) {
-            throw refused(inlineNotSubtype(ie.propertyName(), ie.setId(), referenced.className(), dn.name(),
-                    md.qualifiedName()));
-        }
+        ClassMapping.Relational referenced = java.util.Objects.requireNonNull(splice.read());
         if (!inlineStack.add(ie.setId())) {
             throw refused(inlineCycle(ie.setId(), ie.propertyName(), owner, inlineStack, md.qualifiedName()));
         }
         try {
-            Declared splice = line.splice();
-            if (splice != null && splice.lines() != referenced.propertyMappings()) {
-                throw new IllegalStateException("the set '" + ie.setId() + "' that '" + ie.propertyName()
-                        + "' splices is not the set that was resolved; mapping=" + md.qualifiedName());
-            }
             return embedded(ie.propertyName(), referenced.propertyMappings(), line.subs(), owner, declared, at,
-                    referenced.className(), splice, inlineStack, w);
+                    referenced.className(), splice.declared(), inlineStack, w);
         } finally {
             inlineStack.remove(ie.setId());
         }

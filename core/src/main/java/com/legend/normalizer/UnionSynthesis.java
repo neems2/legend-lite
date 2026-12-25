@@ -342,7 +342,7 @@ final class UnionSynthesis {
                                 oe.propertyName(), inner.pms(), oe.fallbackSetId(), oe.fallback());
                         default -> throw new IllegalStateException("a line that is no block holds lines: " + pm);
                     };
-                    line = new ResolvedSet.Line(line.chain(), inner.lines(), line.spliced(), line.splice());
+                    line = line.reading(inner.lines());
                     block = inner.declared();
                 }
             }

@@ -2033,10 +2033,11 @@ public final class MappingNormalizer {
             case FilterPointer.Cross c -> c.db();
             case FilterPointer.Local l -> mainDb;
         };
-        // the record refuses an unknown filter first (MappingReferences)
-        DatabaseDefinition.FilterDefinition filter = model.findFilter(filterDb, direct.filter().name())
-                .orElseThrow(() -> MappingReferences.missedByRecord(MappingReferences.filterNotFound(
-                        direct.filter().name(), filterDb, rcm.className(), md.qualifiedName())));
+        // the set's resolution found the filter; a set whose database lacks it is refused and never built
+        ResolvedSet.Direct found = (resolved != null ? resolved : ResolvedSet.of(rcm, main, md, model, null)).direct();
+        DatabaseDefinition.FilterDefinition filter = java.util.Objects.requireNonNull(
+                java.util.Objects.requireNonNull(found, "a direct filter resolved in no database").filter(),
+                "a set built with a filter its database lacks");
         List<JoinChainEmission.JoinNavSpec> walked = new ArrayList<>();
         JoinChainEmission.collectJoinNavigations(filter.condition(), walked);
         if (!walked.isEmpty()) {
