@@ -136,6 +136,49 @@ to wrong in a step: of the 22 that do today, 16 wait for the fix of a list read 
 fixed or refused by name with nested JSON. The two-step child whose line joins a list is fixed with the first step,
 with its test. For nested JSON's tests: `isEmpty()` of a nested object that is `null` is true; `main` says false.
 
+## The first pull request (#604): steps 1 and 2 on `main`, 2026-12-25
+
+Measured on the pull request's tree against `main` at a56b6101 (#595 and #596 merged in).
+
+| Measure | Result |
+|---|---|
+| The 425 probes | 225 the same, 137 answered that `main` refuses, 50 refused by both, 10 that differ (the page's "Told" kinds), 3 that raise where `main` answers a `toOne()` of several values ("Told" 3) |
+| The 39 extra union probes (`c2_union_more.txt`), compared with `main` for the first time | 16 the same, 9 more, 11 refused by both, 3 that differ: `mixed_project` ("Told" 4); `nav_filter`, where `main` is wrong (its member's column `k` and its key `K` are one name to DuckDB); `nav_both_project`, the same rows in another order of a query with no sort |
+| The stress tests | 6,735 right of 7,049 (`main` 6,542): 193 more, none lost, none from refused to wrong; 40 wrong on both |
+| legend-engine's own Pure tests | 325 pass (`main` 314): 9 refused and 2 wrong now pass. 17 go from refused to wrong: 8 union fetches after a cut, which legend-engine passes over (register `order-functions-over-stored-objects`, and the differences page); 7 checked fetches that lack the source record, which step 4 writes; 2 whose only difference is a date-time's digits in a JSON list (`"…21.000000000"` for `"…21.000"`), the dates-in-JSON change's |
+| SQL size pins | none rises; one corpus family goes down on both databases (539 to 341 characters on DuckDB) |
+
+**Two probes of the 39 that `main` answers were refused by the spike, and answer again.** `nav_size`: `size()` of the
+one object a navigation hands to a union counts it where its member keeps it. `nav_both_project`: a projection
+through a navigation to a union whose members may both keep the object reads each member's values, one member's
+after another's (`SourceQueries.Several`). Fetching such an object as a graph child stays refused, as on `main`.
+
+**A defect of `main`'s the rewrite would have widened, fixed at its cause.** On DuckDB a `toOne()` of what holds no
+value in any row, inside another function, answered NULL where Pure raises: `|[]->cast(@String)->toOne()->toUpper()`
+gave `[[null]]`. DuckDB reads an `error()` of no type as a NULL and never runs the function around it. `main` refuses
+a property with no line, so it seldom met this; here such a property is empty, and `$x.unmapped->toOne()->toUpper()`
+would have answered a NULL. The raise is now written with the type of the value it stands for (`Coercions`), on every
+database; H2 and SQLite raised already.
+
+**The probes as tests.** `ModelToModelShapesTest` holds 395 of them, each with its answer or its refusal's class, in
+`core/src/test/resources/model-to-model/`. DuckDB answers all 395. H2 has 20 on its floor (15 checked fetches, which
+its dialect does not write; 4 children with a sort or a cut of their own, which H2 cannot correlate; a Decimal
+written `1.50`). SQLite has 6, of the same kinds.
+
+**Seven probes are not in the test: they end in neither an answer nor a refusal by name.**
+
+| Probe | Here | `main` |
+|---|---|---|
+| `K/listed`, a checked fetch whose constraint asks `exists` of a navigation's list | DuckDB rejects the SQL ("Invalid LIST argument during lambda function binding") | refused by name |
+| `G/tagged_filter`, `t::S.all()->filter(s\|$s.tagged->exists(n\|$n == 'tx'))`, no mapping in Pure | the same SQL error | the same |
+| `V/exists_root`, `t::T.all()->exists(t\|$t.k > 2)` | the same SQL error; SQLite answers `[[true]]` | an internal error |
+| `XK/rel_to_pure_join_cond` | an internal error ("undemanded navigation") | the same |
+| `V/emp_txt` | an internal error (`UnfoldableRef`) | another internal error |
+| `U/mixed_sort`, `U/mixed_cut_own`, a union with a relational member, sorted or cut, then fetched | an internal error (`IsolationWall`) | an internal error (`UnfoldableRef`) |
+
+The first three are one defect of the source's own query: a list function over a navigation's values, written as a
+list lambda DuckDB will not bind.
+
 ## The whole on one branch (cb000af4)
 
 `claude/parity-corpus-growth` at 0fd6dc35 (merges, explosions, several lines, subtypes, JSON in a table's column:

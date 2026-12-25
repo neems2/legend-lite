@@ -230,6 +230,12 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   - This is on main today; A3 found it.
   - Ruled by the user on 2026-11-19 (~23:20, "Yes to A"): recorded as a difference, not refused.
   - Register: S388 (provisional id).
+- **Another, over model-to-model mappings:** a projection that reads an object of a union of sets mapped in Pure
+  (`T.all()->project(~[id: x|$x.e.id])`, where each member of the union hands `e` to a set of its own).
+  - legend-engine answers the graph fetch of that object and refuses the projection ("Non TDS return type not
+    supported for Model Connections").
+  - lite answers the projection with the values the graph fetch gives, each member's from its own set.
+  - Register: `union-object-projected`.
 - **Register:** S385 (provisional).
 
 ### 11. The last digit of some maths on Windows and macOS
