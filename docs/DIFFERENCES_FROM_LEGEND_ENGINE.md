@@ -782,18 +782,18 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   test data of its own is refused by name.
 - **Measured:** legend-engine 4.145.0, 2026-12-24.
 
-### 57. A `Multi` service whose environment key is written compiles (the parity program, 2026-12-24; ruled by the user, register `multi-execution-written-environment-key`)
+### 57. A `Multi` service whose environment key is written compiles in lite's own code (the parity program, 2026-12-24; ruled by the user, register `multi-execution-written-environment-key`)
 - **You write** a `Multi` service whose query gives `get`'s first key as a text: `->from(env->get('UAT'))`, or
   `->from(env->get('QA', $env))`.
 - **legend-engine** does not compile the service ("Cast exception: InstanceValue cannot be cast to
   VariableExpression"). The same query in a `Single` compiles.
-- **Lite** compiles it, and its compatibility test runner runs its tests: the written key chooses the execution, and in
-  `get('QA', $env)` the parameter chooses the group's member.
-- **To come:** for code of legend-engine's edition a refusal when it is compiled is ruled and not built yet.
+- **Lite** compiles it in lite's own code and in Pure's: the written key chooses the execution, and in
+  `get('QA', $env)` the parameter chooses the group's member. In code of legend-engine's edition its compile refuses
+  the service, and says what to write instead.
 - **To write a service both take,** give `get` the service's parameter as its first key, or make the service a `Single`.
 - **Measured:** legend-engine 4.145.0, 2026-12-24.
 
-### 58. A navigation through a chain of joins that stops on the way reaches nothing (the parity program, 2026-12-24; for the user's ruling, registers `join-chain-emptiness`, `join-chain-empty-row`)
+### 58. A navigation through a chain of joins that stops on the way reaches nothing (the parity program, 2026-12-24; a bug of legend-engine's, registers `join-chain-emptiness`, `join-chain-empty-row`)
 - **You write** a class property mapped through several joins (`unit: @Person_Dept > @Dept_Unit`), and the data has rows
   on the way that lead nowhere: a department with no unit, or with nobody in it.
 - **legend-engine** asks `isEmpty()` of the first join alone, so a person whose department has no unit is said to have
@@ -804,14 +804,14 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   still has the extra rows.
 - **Measured:** legend-engine 4.145.0, 2026-12-24 (F143, F144 in `docs/UPSTREAM_FINDINGS.md`).
 
-### 59. Navigating on from a chain with `(INNER)` joins gives the object's own values (the parity program, 2026-12-24; for the user's ruling, register `inner-join-chain-navigated-on`)
+### 59. Navigating on from a chain with `(INNER)` joins gives the object's own values (the parity program, 2026-12-24; a bug of legend-engine's, register `inner-join-chain-navigated-on`)
 - **You write** a class property mapped through several joins with `(INNER)` in the chain, and a query that navigates on
   from it: `$p.division.people.name`.
 - **legend-engine** answers another object's rows for some objects, with no error.
 - **Lite** answers the object's own, the same as without `(INNER)`, in every edition.
 - **Measured:** legend-engine 4.145.0, 2026-12-24 (F145).
 
-### 60. An object of a union has its own set's people (the parity program, 2026-12-24; for the user's ruling, register `union-navigation-by-set`)
+### 60. An object of a union has its own set's people (the parity program, 2026-12-24; a bug of legend-engine's, register `union-navigation-by-set`)
 - **You write** a class mapped by a union or an inheritance whose sets read different tables, and a query that navigates
   from it: `$x.people.name`, `$x.people->exists(...)`.
 - **legend-engine** can give an object the people of another set's object with the same id, when the sets map their `id`
