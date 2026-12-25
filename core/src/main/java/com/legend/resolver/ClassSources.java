@@ -979,7 +979,8 @@ public final class ClassSources {
         return out;
     }
 
-    /** Whether no object can satisfy both: each asks one path to be another literal. */
+    /** Whether no object can satisfy both: each asks one path to be another literal, or the two ask of the same
+     *  values what cannot hold together. */
     private static boolean apart(TypedSpec a, TypedSpec b) {
         List<TypedSpec> of = new ArrayList<>();
         List<TypedSpec> and = new ArrayList<>();
@@ -989,15 +990,36 @@ public final class ClassSources {
             for (TypedSpec y : and) {
                 if (x instanceof com.legend.compiler.spec.typed.TypedNativeCall p
                         && y instanceof com.legend.compiler.spec.typed.TypedNativeCall q
-                        && com.legend.builtin.Comparisons.EQUAL.contains(p.callee().id())
-                        && p.callee().id().equals(q.callee().id()) && p.args().size() == 2
-                        && p.args().get(0).equals(q.args().get(0)) && literal(p.args().get(1))
-                        && literal(q.args().get(1)) && !p.args().get(1).equals(q.args().get(1))) {
+                        && (anotherLiteral(p, q) || p.args().equals(q.args())
+                                && (opposed(p.callee().id(), q.callee().id())
+                                        || opposed(q.callee().id(), p.callee().id())))) {
                     return true;
                 }
             }
         }
         return false;
+    }
+
+    private static boolean anotherLiteral(com.legend.compiler.spec.typed.TypedNativeCall p,
+            com.legend.compiler.spec.typed.TypedNativeCall q) {
+        return com.legend.builtin.Comparisons.EQUAL.contains(p.callee().id())
+                && p.callee().id().equals(q.callee().id()) && p.args().size() == 2
+                && p.args().get(0).equals(q.args().get(0)) && literal(p.args().get(1))
+                && literal(q.args().get(1)) && !p.args().get(1).equals(q.args().get(1));
+    }
+
+    /** Whether {@code one} and {@code other}, asked of the same values, cannot both hold. */
+    private static boolean opposed(com.legend.model.FunctionId one, com.legend.model.FunctionId other) {
+        return com.legend.builtin.Comparisons.LESS_THAN.contains(one)
+                        && (com.legend.builtin.Comparisons.GREATER_THAN_EQUAL.contains(other)
+                                || com.legend.builtin.Comparisons.GREATER_THAN.contains(other)
+                                || com.legend.builtin.Comparisons.EQUAL.contains(other))
+                || com.legend.builtin.Comparisons.LESS_THAN_EQUAL.contains(one)
+                        && com.legend.builtin.Comparisons.GREATER_THAN.contains(other)
+                || com.legend.builtin.Comparisons.GREATER_THAN.contains(one)
+                        && com.legend.builtin.Comparisons.EQUAL.contains(other)
+                || com.legend.builtin.Pure.AT_COLLECTION_IS_EMPTY.contains(one)
+                        && com.legend.builtin.Pure.AT_COLLECTION_IS_NOT_EMPTY.contains(other);
     }
 
     private static boolean literal(TypedSpec n) {

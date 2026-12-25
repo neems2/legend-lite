@@ -217,7 +217,7 @@ t::Box2.all()->project(~[k: b|$b.k, w: b|$b.all.way])->sort([~k->ascending(), ~w
 @@q U nav_compare t::RT
 t::Box3.all()->graphFetch(#{t::Box3{k,one{k,way}}}#)->serialize(#{t::Box3{k,one{k,way}}}#)
 @@a
-!! NotImplementedException
+[[{"k":1,"one":{"k":1,"way":"Ba"}}], [{"k":1,"one":{"k":2,"way":"Ab"}}], [{"k":1,"one":null}]]
 @@q U nav_other_source t::RT
 t::BoxT.all()->graphFetch(#{t::BoxT{k,t{k,name}}}#)->serialize(#{t::BoxT{k,t{k,name}}}#)
 @@a

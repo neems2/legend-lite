@@ -1677,6 +1677,12 @@ final class SourceQueries {
                             context);
                     to = members == null ? null : sources.asOne(mapping, cast.classFqn(), members);
                     if (members != null && to == null) {
+                        if (!toOne(p.n())) {
+                            // each member's objects would be read through a navigation of its own, side by side
+                            throw new Cannot(CatalogFeature.M2M_NESTED_SET, "the objects of the union that maps '"
+                                    + cast.classFqn() + "' through a navigation to many, where several of its"
+                                    + " members may keep the same object");
+                        }
                         return new Several(cast.classFqn(), members.stream().map(m -> (Mapped) seen(p.n(), m)).toList());
                     }
                 }
