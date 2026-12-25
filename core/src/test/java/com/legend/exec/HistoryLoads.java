@@ -607,6 +607,12 @@ abstract class HistoryLoads {
                 "t::OnKept"));
         assertTrue(said.contains("an append-only dataset's, on a history target, whose rows only a load writes"), said);
         assertEquals(List.of("value", "3"), p.query("|t::P.all()->count()", "t::OnKept"));
+
+        // an arrival that differs is one more node, as one sent again unchanged is
+        p.loadMaybeEmpty(null, "T", "ID,NAME\n1,c\n", "I", "IID,PID,QTY\n");
+        assertEquals(List.of("n", "4"), p.query("|#Cypher{MATCH (p:P) RETURN count(DISTINCT p) AS n}#", "t::OnKept"));
+        assertEquals(List.of("name,n", "a,30", "a,30", "b,5", "c,30"), p.query("|#Cypher{MATCH (p:P)-[:items]->(i:Item) WITH p,"
+                + " sum(i.qty) AS n RETURN p.name AS name, n}#->sort(~name->ascending())", "t::OnKept"));
     }
 
     /** A delivery that has an append-only dataset's key twice does not land, whatever its rows: the key and the batch
