@@ -1158,6 +1158,23 @@ public final class ClassSources {
         return !get(mapping, classFqn, null, context).bindings().containsKey(property);
     }
 
+    /** Whether the one set {@code context} reads {@code classFqn} by reads {@code property}, a list of values,
+     *  through a join: a row for each value. */
+    boolean readThroughAJoin(String classFqn, String property, StoreResolver.Context context) {
+        if (!(ctx.findProperty(classFqn, property).orElse(null)
+                instanceof com.legend.compiler.element.Property.Stored p) || !p.multiplicity().isMany()
+                || Type.asClassType(p.type()) instanceof Type.ClassType || jsonConnection(classFqn, context) != null) {
+            return false;
+        }
+        String mapping = dispatch(context, classFqn);
+        if (ctx.findMapping(mapping).map(m -> findBinding(m, classFqn, new LinkedHashSet<>())).isEmpty()
+                || pureSet(mapping, classFqn, null, context) != null) {
+            return false;
+        }
+        ClassSource rows = get(mapping, classFqn, null, context);
+        return rows.bindings().containsKey(property) && !GraphEmission.heldByItsRow(rows, property);
+    }
+
     /** Whether {@code transform} sums values of its source that may be none: Pure's sum of none is 0, the
      *  database's is no value. */
     boolean sumsWhatMayBeNone(PureSet set, TypedSpec transform, StoreResolver.Context context) {

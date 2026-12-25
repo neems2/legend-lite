@@ -3401,6 +3401,16 @@ public final class StoreResolver {
                     List.of()));
         }
         TypedSpec chain = replaced(value, hop, root);
+        if (chain != root) {
+            for (TypedGraphTree kid : node.children()) {
+                String combined = kid.value() == null ? null
+                        : SourceQueries.combinedNavigation(kid.value().body().get(0));
+                if (combined != null) {
+                    throw unread("the values of '" + combined + "' together for '" + kid.property()
+                            + "', of the objects of '" + node.property() + "' more than one step from their owner");
+                }
+            }
+        }
         TypedSerializeGraph g = nodeOf(new TypedGraphFetch(chain, node.children(), chain.info(), false,
                 node.valueClass(), node.rules()), context);
         return new TypedSerializeGraph.Child(node.property(), many ? g : new TypedSerializeGraph(g.source(),

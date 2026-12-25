@@ -871,6 +871,16 @@ final class SourceQueries {
             for (TypedSpec a : c.args().subList(1, c.args().size())) {
                 args.add(plain(a, env));
             }
+            if (sourceContext != null && Pipelines.unwrapToOne(c) == c) {
+                boolean reduces = CorrelatedSubselects.isAggregate((TypedNativeCall) c.withChildren(args));
+                for (TypedSpec a : args) {
+                    String each = aRowForEachValue(a, reduces);
+                    if (each != null) {
+                        // what is said of the values together would be said of each
+                        throw new Cannot(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, each);
+                    }
+                }
+            }
             return new Plain(c.withChildren(args));
         }
         Mapped m = (Mapped) head;
@@ -914,6 +924,38 @@ final class SourceQueries {
             throw new Cannot("a filtered object given to " + name);
         }
         return keeps ? new Mapped(out.withInfo(at(m.base(), c.info())), m.set(), m.at()) : new Plain(out);
+    }
+
+    /** The values {@code n} is, or is made of value by value, of which the source's own query would ask one by one
+     *  what a call asks of them together: a list its class's mapping reads through a join, values read through more
+     *  than one navigation, and, for a call that does not reduce them, the values of any navigation; null where it
+     *  is none. One value of such a list is not the list. */
+    private @com.legend.base.Nullable String aRowForEachValue(TypedSpec n, boolean reduced) {
+        if (toOne(n)) {
+            return null;
+        }
+        if (n instanceof TypedPropertyAccess pa && !(Type.asClassType(pa.info().type()) instanceof Type.ClassType)) {
+            if (Type.asClassType(pa.source().info().type()) instanceof Type.ClassType of && sources.readThroughAJoin(
+                    of.fqn(), pa.property(), java.util.Objects.requireNonNull(sourceContext))) {
+                return "the values of '" + pa.property() + "' together, a list that its class's mapping reads"
+                        + " through a join";
+            }
+            if (severalSteps(pa.source())) {
+                return "the values of '" + pa.property() + "' together, read through more than one navigation";
+            }
+            TypedSpec of = Pipelines.unwrapToOne(pa.source());
+            if (!reduced && !toOne(of) && (of instanceof TypedPropertyAccess || of instanceof TypedMilestonedAccess)) {
+                return "the values of '" + pa.property() + "' together, read through a navigation, by a function"
+                        + " that does not reduce them to one";
+            }
+        }
+        for (TypedSpec k : n.children()) {
+            String each = aRowForEachValue(k instanceof TypedLambda l ? l.body().get(l.body().size() - 1) : k, reduced);
+            if (each != null) {
+                return each;
+            }
+        }
+        return null;
     }
 
     // ---- the mapping -----------------------------------------------------
@@ -1081,6 +1123,11 @@ final class SourceQueries {
         TypedVariable v = new TypedVariable("_s" + fresh.getAsInt(), ExprType.one(base.info().type()));
         Val body = new Transforms(m.set(), v).of(e);
         TypedSpec bodyN = base(body);
+        String combined = severalSteps(base) ? combinedNavigation(bodyN) : null;
+        if (combined != null) {
+            throw new Cannot(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "the values of '" + combined
+                    + "' together, of objects more than one step from the query's own");
+        }
         var fn = new Type.FunctionType(List.of(new Type.Param(base.info().type(), Multiplicity.Bounded.ONE)),
                 new Type.Param(bodyN.info().type(), bodyN.info().multiplicity()));
         TypedMap out = new TypedMap(base, new TypedLambda(List.of(v.name()), List.of(bodyN), ExprType.one(fn)),
@@ -1179,6 +1226,49 @@ final class SourceQueries {
     private static boolean path(TypedSpec n) {
         return n instanceof TypedVariable || n instanceof TypedPropertyAccess pa && path(pa.source())
                 || Pipelines.unwrapToOne(n) != n && path(Pipelines.unwrapToOne(n));
+    }
+
+    /** Whether {@code objects} are more than one navigation from where they start. */
+    static boolean severalSteps(TypedSpec objects) {
+        TypedSpec n = Pipelines.unwrapToOne(objects);
+        TypedSpec from = n instanceof TypedPropertyAccess pa ? pa.source()
+                : n instanceof TypedMilestonedAccess ma ? ma.source() : null;
+        from = from == null ? null : Pipelines.unwrapToOne(from);
+        return from instanceof TypedPropertyAccess || from instanceof TypedMilestonedAccess;
+    }
+
+    /** The navigation whose values {@code n} says something of together, a call given the list of them; null where
+     *  it has none. The source's own query answers a row for each of them where its objects are several steps away. */
+    static @com.legend.base.Nullable String combinedNavigation(TypedSpec n) {
+        if (n instanceof TypedNativeCall c && Pipelines.unwrapToOne(c) == c) {
+            for (TypedSpec a : c.args()) {
+                String through = toOne(a) ? null : navigationOf(a);
+                if (through != null) {
+                    return through;
+                }
+            }
+        }
+        for (TypedSpec k : n.children()) {
+            String through = combinedNavigation(k);
+            if (through != null) {
+                return through;
+            }
+        }
+        return null;
+    }
+
+    private static @com.legend.base.Nullable String navigationOf(TypedSpec n) {
+        if (n instanceof TypedPropertyAccess pa && !toOne(pa)
+                && Type.asClassType(pa.info().type()) instanceof Type.ClassType) {
+            return pa.property();
+        }
+        for (TypedSpec k : n.children()) {
+            String through = navigationOf(k);
+            if (through != null) {
+                return through;
+            }
+        }
+        return null;
     }
 
     private static boolean path(TypedSpec e, String srcVar) {

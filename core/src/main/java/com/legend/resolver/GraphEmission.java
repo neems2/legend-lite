@@ -324,25 +324,31 @@ final class GraphEmission {
         return value.body().get(0) instanceof TypedVariable v && v.name().equals(value.parameters().get(0));
     }
 
-    /** Whether the list {@code value} reads of {@code self} is held by its own row, a document's, and not joined. */
+    /** Whether the list {@code value} reads of {@code self} is held by its own row, a document's, and not joined:
+     *  every property it reads of {@code self}, wherever it stands, is. */
     private static boolean inTheRow(TypedSpec value, String self, ClassSource rows) {
-        TypedSpec at = value;
-        TypedSpec of = null;
-        while (true) {
-            TypedSpec from = at instanceof TypedPropertyAccess pa ? pa.source() : null;
-            if (from != null && Pipelines.unwrapToOne(from) instanceof TypedVariable x && x.name().equals(self)) {
-                of = at;
-                break;
-            }
-            if (at.children().isEmpty()) {
-                break;
-            }
-            at = at.children().get(0);
+        List<String> read = new ArrayList<>();
+        return readsOf(value, self, read) && !read.isEmpty()
+                && read.stream().allMatch(property -> heldByItsRow(rows, property));
+    }
+
+    /** The properties {@code n} reads of {@code self}, into {@code read}; false where it reads {@code self} other
+     *  than by a property. */
+    private static boolean readsOf(TypedSpec n, String self, List<String> read) {
+        if (n instanceof TypedPropertyAccess pa && Pipelines.unwrapToOne(pa.source()) instanceof TypedVariable x
+                && x.name().equals(self)) {
+            read.add(pa.property());
+            return true;
         }
-        if (!(of instanceof TypedPropertyAccess read)) {
+        if (n instanceof TypedVariable x && x.name().equals(self)) {
             return false;
         }
-        TypedSpec b = rows.bindings().get(read.property());
+        return n.children().stream().allMatch(k -> readsOf(k, self, read));
+    }
+
+    /** Whether {@code rows} hold the value of {@code property} themselves: none of it is read through a join. */
+    static boolean heldByItsRow(ClassSource rows, String property) {
+        TypedSpec b = rows.bindings().get(property);
         if (b == null || Type.asClassType(b.info().type()) instanceof Type.ClassType) {
             return false;
         }
