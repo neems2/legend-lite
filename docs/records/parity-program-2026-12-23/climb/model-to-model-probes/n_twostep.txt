@@ -1,0 +1,74 @@
+@@seed N
+DOC|1
+DOC|2
+DOC|3
+BODY|1|1|R1
+BODY|2|2|R2
+LEG|1|1|h1
+LEG|2|1|h2
+STOP|1|1|a
+STOP|2|1|b
+STOP|3|2|c
+@@model N
+###Pure
+Class s::Doc { id: Integer[1]; body: s::Body[0..1]; }
+Class s::Body { ref: String[0..1]; legs: s::Leg[*]; }
+Class s::Leg { hop: String[1]; stops: s::Stop[*]; }
+Class s::Stop { at: String[1]; }
+Class t::D { id: Integer[1]; ref: String[0..1]; hops: t::H[*]; one: t::H[*]; }
+Class t::B { hops: t::H[*]; }
+Class t::H { hop: String[1]; ats: String[1]; }
+Class t::H2 { hop: String[1]; }
+Class t::D2 { id: Integer[1]; hops: t::H2[*]; }
+Class t::D3 { id: Integer[1]; bodies: t::B2[*]; }
+Class t::B2 { ref: String[0..1]; }
+###Relational
+Database t::DB
+(
+  Table DOC (ID INTEGER PRIMARY KEY)
+  Table BODY (ID INTEGER PRIMARY KEY, DOCID INTEGER NOT NULL, REF VARCHAR(20))
+  Table LEG (ID INTEGER PRIMARY KEY, BODYID INTEGER NOT NULL, HOP VARCHAR(20) NOT NULL)
+  Table STOP (ID INTEGER PRIMARY KEY, LEGID INTEGER NOT NULL, AT VARCHAR(20) NOT NULL)
+  Join DB (DOC.ID = BODY.DOCID)
+  Join BL (BODY.ID = LEG.BODYID)
+  Join LS (LEG.ID = STOP.LEGID)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Doc: Relational { ~mainTable [t::DB]DOC id: [t::DB]DOC.ID, body: [t::DB]@DB }
+  *s::Body: Relational { ~mainTable [t::DB]BODY ref: [t::DB]BODY.REF, legs: [t::DB]@BL }
+  *s::Leg: Relational { ~mainTable [t::DB]LEG hop: [t::DB]LEG.HOP, stops: [t::DB]@LS }
+  *s::Stop: Relational { ~mainTable [t::DB]STOP at: [t::DB]STOP.AT }
+  *t::D: Pure { ~src s::Doc id: $src.id, ref: $src.body.ref, hops: $src.body.legs }
+  *t::B: Pure { ~src s::Body hops: $src.legs }
+  *t::H: Pure { ~src s::Leg hop: $src.hop, ats: $src.stops.at->joinStrings('+') }
+  *t::D2: Pure { ~src s::Doc id: $src.id, hops: $src.body.legs }
+  *t::H2: Pure { ~src s::Leg hop: $src.hop }
+  *t::D3: Pure { ~src s::Doc id: $src.id, bodies: $src.body }
+  *t::B2: Pure { ~src s::Body ref: $src.ref }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q N two_steps_joined t::RT
+t::D.all()->graphFetch(#{t::D{id,hops{hop,ats}}}#)->serialize(#{t::D{id,hops{hop,ats}}}#)
+@@q N one_step_joined t::RT
+t::B.all()->graphFetch(#{t::B{hops{hop,ats}}}#)->serialize(#{t::B{hops{hop,ats}}}#)
+@@q N two_steps_plain t::RT
+t::D2.all()->graphFetch(#{t::D2{id,hops{hop}}}#)->serialize(#{t::D2{id,hops{hop}}}#)
+@@q N src_two_steps t::RT
+s::Doc.all()->graphFetch(#{s::Doc{id,body{legs{hop}}}}#)->serialize(#{s::Doc{id,body{legs{hop}}}}#)
+@@q N h_alone t::RT
+t::H.all()->graphFetch(#{t::H{hop,ats}}#)->serialize(#{t::H{hop,ats}}#)
+@@q N src_flat_agg t::RT
+s::Doc.all().body.legs->project(~[h: l|$l.hop, a: l|$l.stops.at->joinStrings('+')])
+@@q N src_flat1_agg t::RT
+s::Body.all().legs->project(~[h: l|$l.hop, a: l|$l.stops.at->joinStrings('+')])
+@@q N src_flat_fetch t::RT
+s::Doc.all().body.legs->graphFetch(#{s::Leg{hop,stops{at}}}#)->serialize(#{s::Leg{hop,stops{at}}}#)
+@@q N src_leg_agg t::RT
+s::Leg.all()->project(~[h: l|$l.hop, a: l|$l.stops.at->joinStrings('+')])
+@@q N one_object_in_a_list t::RT
+t::D3.all()->graphFetch(#{t::D3{id,bodies{ref}}}#)->serialize(#{t::D3{id,bodies{ref}}}#)

@@ -92,6 +92,23 @@ final class M2mRouteGuards {
         return again;
     }
 
+    /** The dated properties a Pure set's lines name by their edge point ({@code <property>AllVersions}), by their
+     *  storage keys: such a line gives every version, and a read at a date picks among them by their own dates. */
+    static java.util.List<String> versions(ClassMapping cm, ModelBuilder model) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (cm instanceof ClassMapping.Pure pcm) {
+            ClassDefinition tgt = MappingReferences.linesClass(pcm.className(), model);
+            for (ClassMapping.Pure.PropertyBinding pb : pcm.propertyBindings()) {
+                if (!pb.local() && tgt != null && model.knowledge().propertyType(tgt, pb.propertyName()) == null
+                        && pb.propertyName().endsWith(MilestoningFacts.EDGE_POINT)) {
+                    out.add(pb.propertyName().substring(0,
+                            pb.propertyName().length() - MilestoningFacts.EDGE_POINT.length()));
+                }
+            }
+        }
+        return out;
+    }
+
     private M2mRouteGuards() {
     }
 

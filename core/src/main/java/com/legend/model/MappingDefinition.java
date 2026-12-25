@@ -377,7 +377,9 @@ public record MappingDefinition(
         }
 
         /** A pure (m2m) class binding: no physical source exists. {@code mappedAgain}: the properties its set maps by
-         *  more than one line, whose value is every line's and no one line's. */
+         *  more than one line, whose value is every line's and no one line's. {@code versions}: the dated properties
+         *  its lines give every version of ({@code <property>AllVersions}), where a line of the property itself gives
+         *  its value at the date asked. */
         record Pure(
                 String classFqn,
                 @com.legend.base.Nullable String setId,
@@ -385,13 +387,15 @@ public record MappingDefinition(
                 boolean root,
                 String functionFqn,
                 List<String> primaryKeyColumns,
-                List<String> mappedAgain) implements ClassBinding {
+                List<String> mappedAgain,
+                List<String> versions) implements ClassBinding {
             public Pure {
                 Objects.requireNonNull(classFqn, "classFqn");
                 Objects.requireNonNull(functionFqn, "functionFqn");
                 primaryKeyColumns = primaryKeyColumns == null ? List.of()
                         : List.copyOf(primaryKeyColumns);
                 mappedAgain = List.copyOf(mappedAgain);
+                versions = List.copyOf(versions);
             }
         }
     }

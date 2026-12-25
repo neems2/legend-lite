@@ -1,10 +1,176 @@
 # Model to model: the same questions asked of `main` and of this branch (working material)
 
 425 queries over mapped classes that no test in the repository asks, each run on DuckDB on `main` (ce1cc60778) and on
-this branch (d1bf1eea). One file an area: associations between sets (`a2`), dates (`b`), unions (`c`), checked fetches
+this branch. One file an area: associations between sets (`a2`), dates (`b`), unions (`c`), checked fetches
 (`d`), chains of mappings (`e`), JSON sources (`f`), lists (`g`), kinds of property (`h`), the source's own queries
 (`j`), passed-on objects, filters and aggregates (`k`). `answers/` holds what each side said; a line that starts `!!`
 is a refusal.
+
+## The spike (2026-12-24, 88f5d98e to 17f25035), with the old code and both stopgaps deleted
+
+The design it measures: `docs/designs/2026-12-24-model-to-model-whole.md`. `answers/<file>_spike.txt` holds what it
+said; `answers/<file>_main.txt` is `main`'s. Columns: the same answer as `main`; answered here and refused on
+`main`; refused on both; answered differently; answered on `main` and refused here.
+
+| file | area | same | more | both refuse | differ | lost |
+|---|---|---|---|---|---|---|
+| `a2` | associations between two mapped classes | 44 | 22 | 3 | 0 | 0 |
+| `b` | dates | 23 | 25 | 8 | 3 | 0 |
+| `c` | unions | 11 | 13 | 8 | 2 | 0 |
+| `d` | checked fetches | 9 | 4 | 3 | 0 | 0 |
+| `e` | chains of mappings | 10 | 10 | 2 | 0 | 0 |
+| `f` | JSON sources | 10 | 15 | 15 | 1 | 0 |
+| `g` | lists | 23 | 2 | 5 | 1 | 0 |
+| `h` | kinds of line | 50 | 16 | 11 | 0 | 0 |
+| `j` | the source's own queries | 12 | 8 | 2 | 1 | 2 |
+| `k` | passed-on objects, filters, aggregates | 28 | 18 | 4 | 1 | 0 |
+| | all 425 | 220 | 133 | 61 | 9 | 2 |
+
+The 11 that differ or are lost, each an answer `main` has and the design changes:
+
+- `D/t_vs_dated_w_passed`, `D/dt_vs_passed`, `D/dv_w_passed`: a dated key holds that date's versions; `main` writes
+  every version under it.
+- `U/mixed_own`, `U/mixed_parts`: a union with a relational member; `main` leaves that member's object and list
+  empty.
+- `J/miss_many`, `G/t_miss`: a list property with no line is `[]`; `main` writes `null`.
+- `V/words`: a list property given one value is `["a"]`; `main` writes `"a"`.
+- `JS/toone`, `JS/toone_many`, `JS/toone_filter`: `toOne()` of a list in a JSON record. `main` answers the whole
+  list; here it is the one value, and an error where there are several. No mapping is involved.
+
+`m_unmapped.txt` (4 queries, not among the 425) asks about a property with no line; `answers/m_spike.txt`.
+
+**The builder asks the resolver nothing (17f25035).** At 88f5d98e `GraphEmission` called the resolver back, through
+an interface, for a child whose objects need a query of their own. At 17f25035 the resolver resolves those children
+first and hands them to the builder, and the interface is gone. Run again on it: the 425 probes (every answer the
+same text), the 252 model-to-model Pure tests (48 pass, none moved), the stress rows (none moved), the two corpus
+families and `core_tests_integration` (the same two).
+
+**Other measures on the same head, DuckDB.**
+
+- Legend-engine's own Pure tests (`scripts/corpus/parity/pure-rows.tsv`): model to model 48 of 231 (`main` 28),
+  mapping features 260 (`main` 253), graph fetch 1 (`main` 0); no row left `same`. The 183 model-to-model tests that
+  do not pass, by cause: `pure-tests-not-passing.md`.
+- The stress corpus (`stress-rows.tsv`): 6,902 of 7,049 right (`main` 6,514 of 7,035). Against `main`: 374 refused
+  rows are now right, 22 nested-JSON rows now answer and differ from the calculator (`nested-json-findings.md`), no
+  row left `same`.
+- Legend-engine's relational tests: `meta::pure::graphFetch::tests::XStore` 26 of 30 and
+  `…::m2m2r::milestoning` 5 of 7, the roster unchanged (the two that fail there pass a mapping in a variable to
+  `from()`).
+- The core's tests: `core_tests_integration` 2,391 of 2,393, and the same on H2 and SQLite; `core_tests_resolver`,
+  `_normalizer`, `_lowering`, `_architecture` pass. The two: `GraphFetchCheckedIntegrationTest
+  .aConstraintOnAnUnmappedPropertyIsRefused` and `LineSetRowsTest.aUnionsMembersRouteApart` expect a refusal and get
+  an answer (on H2 the first is refused by the dialect, not by name).
+- Guards that object: `CodeShapeGuardrailTest` (`GraphEmission.buildGraphNode0` 276 lines, `StoreResolver.resolveRows`
+  284, limit 250); `CarrierPurityRatchetTest` (`new SqlExpr.ArrayLit(` 50 sites, pin 48: the empty list of a leaf);
+  `NoSaltedIterationOrderTest` (a `Set.copyOf`); `ObservabilityGuardrailTest` (`SPIKE_ALL_UNIONS`);
+  `ShadowWalkerCensusTest` (`collectInheritanceMembers` 3, pin 2, in `UnionSynthesis`); `TypedSpecChildrenTest`
+  (no dummy for `TypedGraphTree.Rule`). Three more were raised by this lane's first build (1b1ac30a):
+  `OneSeamScoreboardTest` M7 (4 rows), `SystemEditionReadsLedgerTest` and `IdentityGuardrailTest`. With the
+  nested-JSON lane's fix applied (fdfa4e51): M7 is clean; the edition ledger and the scoreboard's M2 are one read
+  below `main`'s pins and ask for them to go down; `IdentityGuardrailTest` is `NAME_COMPARE` 209 against 207, the
+  two extra sites in `UnionQueries` and `ClassSources.apart`, the union spike's.
+- SQL size: `lean_sql_corpus_duckdb`, family `XStore::milestoning`, 27,275 to 27,717 characters: a list read from a
+  JSON payload is `to_json(list(x ORDER BY the record's place))` where `main` writes `json_group_array(x)`.
+  `lean_sql_baseline_test`: SQLite `TypedPropertyAccess` 5,510 to 5,528 (`m::P.all()->first()->toOne().id`), cause
+  not found; Snowflake `TypedCollectionRelation` shrinks, 10,659 to 10,333.
+
+**Found on the way, on `main` and not about mapped classes.** A relational graph fetch ignores a date written on a
+node below a dated node: `Src{vs(%2020-06-01){w(%2021-06-01){lab}}}` answers `w` as of 2020-06-01. Not fixed here.
+
+**A wrong answer, with no error, found by the nested-JSON lane (`n_twostep.txt`, `answers/n_spike.txt`,
+`answers/n_main.txt`).** `t::D.all()->graphFetch(#{t::D{id,hops{hop,ats}}}#)`, where `hops: $src.body.legs` and
+`ats: $src.stops.at->joinStrings('+')`, gives `h1` twice (`a`, then `b`) where `a+b` once is right, and one empty
+object for a body with no legs. One step away (`$src.legs`) it is right. The source's own query has the same fault
+on `main`: `s::Body.all().legs->project(~[h: l|$l.hop, a: l|$l.stops.at->joinStrings('+')])` answers
+`[[h1, a], [h1, b], [h2, c], [null, null]]`. A projection over a navigation keeps a row for an owner with none and
+loses the aggregate of what is one step further; `main` refuses the model-to-model query, so it never showed there.
+
+The same probe on `claude/parity-lists-and-long-chains` (d8b5e882, `answers/n_lists_and_long_chains.txt`), whose
+work is a list read through joins: the source's two queries answer as on `main`, so that work does not clear this
+shape. The shape: a projection whose rows are a navigation from an extent (`Body.all().legs`), with a column that
+aggregates a to-many property of those rows (`$l.stops.at->joinStrings('+')`). The aggregate is dropped, the row is
+repeated once a value, and an owner with none keeps a row of nulls. Asked of the rows' own class it is right
+(`s::Leg.all()->project(…)`: `[[h1, a+b], [h2, c]]`).
+
+**One object under a property of many (290e0ce0)** is written as a list of one, and `[]` for none
+(`N/one_object_in_a_list`). No probe of the 425 and none of the 252 Pure tests moved.
+
+**The stress corpus against `main` today** (9517ca25, the same 7,049 tests): `main` 6,528 right, the spike 6,902.
+
+**A checked object's source (the head after 290e0ce0).** `SourceQueries` adds one node to a checked fetch's tree:
+the source's own object over the same row, with what the lines and the rules read of it and what its own
+constraints read; a source that is itself made by a set is checked by that set's class, one that has a store as any
+object of its class is; under the innermost, the JSON record's number and text, which its frame gives. The lowering
+writes it beside `value`, with defects of its own. Legend-engine's model-to-model tests: 48 to 80 of 231, none lost;
+the stress rows and the 425 probes: nothing moved. `core_tests_integration`: the same two. `core_tests_resolver`:
+`JsonSourceFrameArrayTextTest.theFrameIsThePayloadsDataSource` fails, because the spike holds the record's number
+and text among the frame's bindings; in the build they are the frame's own and no binding of the class. Written over
+tables too, 9 probes gain `"source":{"defects":[],"value":{…}}` (8 of `d`, 1 of `c`): not kept, legend-engine has
+no test of it. The 12 tests that expect a source and still fail: `constraintOnUnmappedRequiredFieldCanFail`,
+`unmappedConstraintPropertiesCauseDefects`, `unmappedConstraintPropertiesViaQualifierCauseDefects` (the defect's
+words); `testGraphFetchWithPackageConflictingPropertyName`,
+`testTargetConstraintsWhenRequiredPropertiesAreNotSpecifiedOnGraphFetchTree` (the source's value lacks
+`"employees":[]`, a list read whole); `testIsDistinctConstraint`, `testIsEqualConstraint` (functions);
+`testSourceConstraintsWhenRelatedTargetPropertiesAreNotSpecifiedOnGraphFetchTree`, `testSourceConstraintsWithNew`
+(a source's constraint lite cannot evaluate over a record);
+`returnCheckResultWithDefectForMultiplicityConstructionViolationOnSource` (no input);
+`returnCheckResultWithoutDefectForConstraintViolationOnSourceWhenConstraintsSuppressed` and `…OnTarget…` (an
+option).
+
+**The two tests that expect a refusal.**
+
+- `LineSetRowsTest.aUnionsMembersRouteApart` (`t::T.all()->project(~[id: x|$x.e.id])` over a union of two Pure sets,
+  each sending `e` to a different set). Asked of legend-engine 4.145.0 by the nested-JSON lane, the relational sets
+  in a mapping of their own behind a model chain connection, since as the test has it legend-engine refuses for lack
+  of a model connection. Its graph fetch `#{t::T{e{id}}}#` answers `one:a, one:c, one:c, two:a, two:c, two:c`, the
+  values the spike gives. Its projection refuses: `project(~[…])` with "Non TDS return type not supported for Model
+  Connections", which it says of any such projection over a model connection; `project([x|$x.e.id], ['id'])` with a
+  cast error in its own code on the union, and an answer over either set alone. So the spike's answer is
+  legend-engine's graph fetch's, asked as a projection its planner cannot run.
+- `GraphFetchCheckedIntegrationTest.aConstraintOnAnUnmappedPropertyIsRefused` has three cases. `test::Table`, a
+  relational set that leaves the property out, is still refused. `test::Over`, a Pure set, answers: it is the case
+  the test stops at. `test::Both`, a union of two Pure sets, is not reached by the test as written.
+
+**For the build, from the coordinating session (2026-12-24), not yet on the page.** No stress row goes from refused
+to wrong in a step: of the 22 that do today, 16 wait for the fix of a list read through joins and the other 6 are
+fixed or refused by name with nested JSON. The two-step child whose line joins a list is fixed with the first step,
+with its test. For nested JSON's tests: `isEmpty()` of a nested object that is `null` is true; `main` says false.
+
+## The whole on one branch (cb000af4)
+
+`claude/parity-corpus-growth` at 0fd6dc35 (merges, explosions, several lines, subtypes, JSON in a table's column:
+`pure-extras-findings.md`) merged into the spike, nine small conflicts, on the builder that asks the resolver
+nothing and with the source record. The design page still says "beside it, not merged": it is left as it was put to
+the owner, and these are the numbers of the two together.
+
+| Measure, DuckDB | `main` | the spike before | merged |
+|---|---|---|---|
+| the 425 probes: as `main` / more / both refuse / differ / lost | | 220 / 133 / 61 / 9 / 2 | the same, every answer the same text |
+| legend-engine's model-to-model tests, of 231 | 28 | 80 | 107 |
+| its mapping-feature tests | 253 | 260 | 268 |
+| its semi-structured tests, of 156 | 32 | 32 | 41 |
+| the stress corpus, of 7,049 | 6,528 | 6,902 | 6,905 |
+
+One row left `same`: `testEmbeddedMappingSemiStructuredAccess` (a column reached through a join, the column
+trial's known loss). No stress row left `same`; the 22 nested-JSON rows that answer and differ are unchanged.
+
+The core's tests: `core_tests_integration` 2,384 of 2,393; `core_tests_lowering` passes. The nine, the first two
+as before and the other seven the merged trial's:
+
+- expect a refusal and get an answer: `LineSetRowsTest.aUnionsMembersRouteApart`,
+  `GraphFetchCheckedIntegrationTest.aConstraintOnAnUnmappedPropertyIsRefused`, `LegendLiteGapTest.m2mExplosion`,
+  `M2MPropertyMappedTwiceTest.anObjectsPropertyIsRefusedWhereAQueryReadsIt`,
+  `BindingMappingIntegrationTest.refusesWhetherItIsThere`, `.refusesWhetherItIsThereInAModelToModelMapping` and
+  `.readsUnderAUnion`;
+- refused in other words: `M2MPropertyMappedTwiceTest.soIsAMilestonedPropertysAllVersions`;
+- **an error of lite's own where a refusal by name was**: `BindingMappingIntegrationTest.refusesWhatItDoesNotRead`
+  ("resolver bug: association-leaf rewrite hit TypedTypeRef"). To be a refusal by name again in the column's step.
+
+Also `MappingNormalizerTest.m2mExplosion_poisonsAccurately_evenWhenMultiplicityWouldPass` (expects the explosion's
+refusal) and `JsonSourceFrameArrayTextTest.theFrameIsThePayloadsDataSource` (the frame's hidden keys and the
+record's number and text are among its bindings on the spike).
+
+## Before the spike (d1bf1eea)
 
 | | queries |
 |---|---|

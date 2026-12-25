@@ -1,0 +1,31 @@
+P	G/names	[[1, x], [1, y], [2, z], [3, null]]
+P	G/names_map	[[1, X], [1, Y], [2, Z], [3, null]]
+P	G/names_map2	[[1, xx], [1, yy], [2, zz], [3, null]]
+P	G/names_join	[[1, x], [1, y], [2, z], [3, null]]
+P	G/names_size	[[1, 1], [1, 1], [2, 1], [3, 0]]
+P	G/names_toone	[[2, z]]
+P	G/tagged	[[1, tx], [1, ty], [2, tz], [3, t]]
+P	G/tagged_map	[[1, TX], [1, TY], [2, TZ], [3, T]]
+P	G/tagged_map2	[[1, txtx], [1, tyty], [2, tztz], [3, tt]]
+P	G/tagged_toone	[[2, tz]]
+P	G/tagged_join	[[1, tx], [1, ty], [2, tz], [3, t]]
+P	G/tagged_size	[[1, 1], [1, 1], [2, 1], [3, 1]]
+P	G/tagged_filter	!! DataError: Binder Error: Invalid LIST argument during lambda function binding!
+P	G/tagged_contains	[[1]]
+P	G/tagged_graph	[[{"k":1,"tagged":"tx"}], [{"k":1,"tagged":"ty"}], [{"k":2,"tagged":"tz"}], [{"k":3,"tagged":"t"}]]
+P	G/names_graph	[[{"k":1,"names":["x","y"]}], [{"k":2,"names":["z"]}], [{"k":3,"names":[]}]]
+P	G/plus_sum	[[1, 6], [1, 7], [2, 8], [3, null]]
+P	G/plus_map_sum	!! NotImplementedException: reducer 'meta::pure::functions::math::sum' over an unregistered computed ->map is not supported (the aggregate demand scan did not recognize this shape)
+P	G/plus_max	[[1, 6], [1, 7], [2, 8], [3, null]]
+P	G/upper_map	[[1, X!], [1, Y!], [2, Z!], [3, null]]
+P	G/tagged_map_const	[[1, 7], [1, 7], [2, 7], [3, 7]]
+P	G/tagged_take	!! NotImplementedException: object-space expression node TypedLimit is not substitutable yet (H2 vocabulary): TypedLimit[source=TypedPropertyAccess[source=TypedVariable[name=s, info=ExprType[type=ClassType[fqn=t::S], multiplicity=Bounded[lower=1, upper=1]]], property=tagged, info=ExprType[type=STRING, multiplicity=Bounded[lower=…
+P	G/tagged_first	[[1, tx], [1, ty], [2, tz], [3, t]]
+P	G/tagged_at	[[1, tx], [1, ty], [2, tz], [3, t]]
+P	G/t_graph	!! NotImplementedException: a graph over a class mapped in Pure reads a child through names of t::S, which is no join, which is not supported yet
+P	G/t_plus	!! NotImplementedException: a graph over a class mapped in Pure reads a child through plus of t::S, which is no join, which is not supported yet
+P	G/t_project	[[1, tx, X], [1, ty, Y], [2, tz, Z], [3, t, null]]
+P	G/t_project_names	[[1, x], [1, y], [2, z], [3, null]]
+P	G/t_miss	[[{"k":1,"miss":[],"missOne":null}], [{"k":2,"miss":[],"missOne":null}], [{"k":3,"miss":[],"missOne":null}]]
+P	G/t_miss_one	[[{"k":1,"missOne":null}], [{"k":2,"missOne":null}], [{"k":3,"missOne":null}]]
+P	G/t_miss_project	[[1, null], [2, null], [3, null]]

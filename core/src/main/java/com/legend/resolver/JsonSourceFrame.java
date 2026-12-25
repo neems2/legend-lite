@@ -423,6 +423,19 @@ final class JsonSourceFrame {
         steps.forEach((property, step) -> bindings.put(property, column(each, step.name(), step.type())));
         subclasses(ctx, cls.qualifiedName(), each, bindings);
         keys(rowType).forEach(k -> bindings.put(KEY + k.name(), column(each, k.name(), k.type())));
+        if (rowType.columns().stream().anyMatch(c -> c.name().equals(FRAME_ORDINAL))) {
+            // what a record says of itself: its place in the payload, from one, and its text
+            ExprType whole = ExprType.one(Type.Primitive.INTEGER);
+            bindings.put(com.legend.compiler.spec.typed.TypedSerializeGraph.RECORD_NUMBER, new TypedNativeCall(
+                    fn(ctx, "meta::pure::functions::math::plus", Type.Primitive.INTEGER),
+                    List.of(new com.legend.compiler.spec.typed.TypedCollection(List.of(
+                            column(each, FRAME_ORDINAL, Type.Primitive.INTEGER),
+                            new com.legend.compiler.spec.typed.TypedCInteger(1L, whole)),
+                            new ExprType(Type.Primitive.INTEGER, Multiplicity.Bounded.ZERO_MANY))), whole));
+            bindings.put(com.legend.compiler.spec.typed.TypedSerializeGraph.RECORD_TEXT, new TypedCast(
+                    column(each, "data", new Type.ClassType(PlatformTypes.VARIANT)), Type.Primitive.STRING,
+                    ExprType.one(Type.Primitive.STRING), TypedCast.PURE_CAST));
+        }
         if (bindings.isEmpty()) {
             throw new NotImplementedException("JSON-sourced class '" + cls.qualifiedName()
                     + "' declares no properties — nothing to realize");
@@ -518,6 +531,13 @@ final class JsonSourceFrame {
                 ExprType.one(new Type.FunctionType(
                         over.stream().map(v -> new Type.Param(v.info().type(), v.info().multiplicity())).toList(),
                         new Type.Param(body.info().type(), body.info().multiplicity()))));
+    }
+
+    /** The one-argument {@code fqn} over a list of {@code of}. */
+    private static TypedFunction fn(ModelContext ctx, String fqn, Type of) {
+        return ctx.findFunction(fqn).stream().filter(f -> f.parameters().size() == 1
+                && f.parameters().get(0).type().equals(of)).findFirst().orElseThrow(() -> new IllegalStateException(
+                        "resolver bug: no '" + fqn + "' over " + of + " in the catalog"));
     }
 
     private static TypedFunction fn(ModelContext ctx, String fqn, int arity) {
