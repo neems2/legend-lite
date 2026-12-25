@@ -204,3 +204,41 @@ asks them, and the lookups they repeated were few. A check of the trading model 
 blocks and their 444 lines from the set's resolved declarations where it looked each line's property up by name; the
 projects model 12 blocks and 63 lines; neither model has a second written line of a property. No timing was run for
 it. Every compile failure of both models at all three editions is the same text before and after.
+
+### Where a compile goes, by phase (at `f9c24cfe`, 2026-12-25)
+
+A timer around each phase, the 10th percentile of 80 compiles on the JVM (never committed); and for Chromium, a
+CPU profile of 20 compiles of the projects model at legend-engine's door, about 335 ms each, split by the phase
+each sample is under.
+
+| Phase | Engine door, trading (JVM) | Engine door, projects (JVM) | Engine door, projects (Chromium) | Lite door, trading (JVM) | Lite door, projects (JVM) |
+|---|---|---|---|---|---|
+| The whole compile | 102.8 ms | 106.6 ms | about 335 ms | 180.4 ms | 194.1 ms |
+| Parse the text | 35.8 ms | 38.7 ms | 28.6% | 34.6 ms | 40.0 ms |
+| Resolve names | 7.4 ms | 7.3 ms | 7.5% | 7.1 ms | 7.2 ms |
+| Index the elements | 3.0 ms | 1.6 ms | in the next row | 2.9 ms | 1.6 ms |
+| The mapping load step (phase E) | 25.6 ms | 22.9 ms | 22.6% | 24.4 ms | 23.8 ms |
+| Build the elements (phase F) | 9.2 ms | 10.7 ms | 12.2% | 8.5 ms | 12.0 ms |
+| The edition's check of the bodies | 17.0 ms | 20.6 ms | 22.0% | 96.6 ms | 100.1 ms |
+
+Inside the mapping load step, the same run, legend-engine's door:
+
+| Its part | Trading | Projects |
+|---|---|---|
+| A set that extends another is given its parent's lines (`resolveExtends`) | 2.8 ms | 1.9 ms |
+| A class's set is given its mapped ancestor's lines (`ImplicitInheritance.apply`) | 1.1 ms | 0.8 ms |
+| The implied inheritance sets, each set's routes collected for them (item 1.15) | 2.0 ms | 2.6 ms |
+| The rules of each mapping (`MappingValidation.run`) | 3.9 ms | 3.4 ms |
+| The record: the expansion's view, each set resolved and held to its rules | 10.5 ms | 9.9 ms |
+| The rest (the views' lift, the elements written) | about 5 ms | about 4 ms |
+
+The implied inheritance sets' 2.0 to 2.6 ms, split by a timer inside the step: finding the sets by id and the
+association mappings' ends 0.6 to 0.7 ms; collecting each set's routes 0.3 to 0.4 ms; the rest, about 1 to 1.6 ms,
+is asking each routed property's class by name (1,431 and 1,591 routed properties), which the set's resolution asks
+again. Reading it from the resolved set needs the sets resolved before the implied sets are added, and the
+expansion's view, which is made between the two, reads the implied sets: item 1.15 has to settle that order.
+
+What it says: at legend-engine's door the mapping load step, the only part of that door this plan changes, is a
+fifth to a quarter of a compile; parsing is over a third on the JVM and the largest phase in Chromium, and the
+check of the bodies is a fifth. Neither is in this plan. At lite's door the check of the bodies, which types every
+function the mappings are written as, is over half: that is part 2.
