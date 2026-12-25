@@ -63,7 +63,12 @@ class FallbackLedgerTest {
             // (JoinChainEmission.java, 2 -> 0) and one of the coercions' (DeclaredCoercions.java, 2 -> 1). The
             // package's total went from 34 to 31
             Map.entry("Declared.java", 2),
-            Map.entry("DeclaredCoercions.java", 1),
+            // 2026-12-25, the same design, item 1.13: a join's terminal column is found as its set is resolved and
+            // the coercions read it, so their own lookup of it by name went with its empty answer
+            // (DeclaredCoercions.java, 1 -> 0). The lookup that remains is the resolution's, and only for a terminal
+            // column read in a view: the table's column of that name beside the view, which there is almost never
+            // (ResolvedSet.java, 0 -> 1). The package's total stays 30
+            Map.entry("ResolvedSet.java", 1),
             Map.entry("ImplicitInheritance.java", 1),
             // 2026-12-24, a filter through joins reads the table its joins end at: a view's filter refused by the
             // table its joins end at takes no empty answer now (4 -> 3)

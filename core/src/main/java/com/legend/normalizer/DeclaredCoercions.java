@@ -10,7 +10,6 @@ import com.legend.builtin.Pure;
 import com.legend.compiler.ModelBuilder;
 import com.legend.model.DatabaseDefinition;
 import com.legend.model.PropertyMapping;
-import com.legend.model.RelationalOperation;
 import com.legend.model.SetNode;
 import com.legend.protocol.TypeExpression;
 
@@ -109,22 +108,13 @@ final class DeclaredCoercions {
      * whose own SQL reads the column bare there (testUnionForSQLQueryMerging's
      * golden; the confirming audit's S4, RULINGS item 17). The normalizer
      * reads no edition. */
-    static SetNode declaredAssertion(SetNode read,
-            PropertyMapping.JoinTerminalColumn jtc, @com.legend.base.Nullable TypeExpression declaredType,
-            ModelBuilder model, MappingLedger ledger) {
+    static SetNode declaredAssertion(SetNode read, @com.legend.base.Nullable TypeExpression declaredType,
+            DatabaseDefinition.@com.legend.base.Nullable RelationColumn terminal, ModelBuilder model) {
         String declared = declaredPlatformKind(declaredType, model);
-        if (declared == null
-                || !(jtc.terminalColumn()
-                        instanceof RelationalOperation.ColumnRef cr)) {
+        if (declared == null) {
             return read;
         }
-        String db = cr.databaseName() != null ? cr.databaseName()
-                : jtc.database();
-        if (db == null) {
-            return read;
-        }
-        DatabaseDefinition.ColumnDefinition cd = model.knowledge().column(db, cr.table(), cr.column()).orElseGet(MissProbe::miss);
-        String colKind = cd == null ? null : RelationalKinds.pureKindOf(cd.dataType());
+        String colKind = terminal instanceof DatabaseDefinition.ColumnDefinition cd ? kind(cd) : null;
         if (colKind == null || colKind.equals(declared)) {
             return read;
         }
@@ -135,6 +125,11 @@ final class DeclaredCoercions {
         }
         return SetNodes.exact(Pure.Lite.TYPE_AS_DECLARED, List.of(read,
                 SetNodes.type(declared)));
+    }
+
+    /** The platform kind a table's column holds. */
+    private static String kind(DatabaseDefinition.ColumnDefinition column) {
+        return RelationalKinds.pureKindOf(column.dataType());
     }
 
     /**
@@ -159,8 +154,8 @@ final class DeclaredCoercions {
      * through (the type checker stays the loud arbiter).
      */
     static SetNode coerceColumnToDeclared(SetNode read,
-            PropertyMapping.Column col,
-            @com.legend.base.Nullable TypeExpression declaredType, ModelBuilder model, MappingLedger ledger) {
+            PropertyMapping.Column col, @com.legend.base.Nullable TypeExpression declaredType,
+            DatabaseDefinition.@com.legend.base.Nullable RelationColumn stored, ModelBuilder model) {
         String declared = declaredPlatformKind(declaredType, model);
         if (declared == null) {
             return read;
@@ -170,9 +165,12 @@ final class DeclaredCoercions {
         // inferred SQL type — the engine's inferRelationalType), so a
         // Float property over `HIGHEST_RATE: max(DECIMAL col)` meets the
         // same Decimal → Float coercion a table column does (ledger F-AB).
-        String db = col.database();
-        String colKind = db == null ? null
-                : model.knowledge().columnKind(db, col.table(), col.column());
+        String colKind = switch (stored) {
+            case null -> null;
+            case DatabaseDefinition.ColumnDefinition cd -> kind(cd);
+            case DatabaseDefinition.ViewDefinition.ViewColumnMapping view ->
+                    model.knowledge().columnKind(col.database(), col.table(), col.column());
+        };
         if (colKind == null || colKind.equals(declared)) {
             return read;
         }

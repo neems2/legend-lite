@@ -799,8 +799,9 @@ final class MappingReferences {
         } else {
             held = new SetWalk(resolved, md, model, mapped, associationLines).decide();
         }
-        if (columns != null && id != null && resolved.columns() != null) {
-            columns.putIfAbsent(id, resolved.columns());
+        ModelException lacks = resolved.lacks();
+        if (columns != null && id != null && lacks != null) {
+            columns.putIfAbsent(id, lacks);
         }
         return held ? resolved : null;
     }
@@ -811,7 +812,7 @@ final class MappingReferences {
      *  refuses an unknown one when it compiles the mapping ("Can't find database", "Can't find table", a view's name
      *  included); until 2026-12-17 only typing the class function found it, on the compile route alone (research R2,
      *  2026-12-17: the reference probes main-table, main-db and view-main). An inferred main table is read off the
-     *  columns, which the set's resolution finds ({@link ResolvedSet#columns}). */
+     *  columns, which the set's resolution finds ({@link ResolvedSet#lacks}). */
     static void mainTable(LegacyMappingDefinition.TableReference main, ModelBuilder model) {
         if (model.findDatabase(main.database()).isEmpty()) {
             throw unknown("database", main.database());
