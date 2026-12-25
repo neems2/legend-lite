@@ -62,7 +62,7 @@ t::Own.all()->filter(o|$o.ts.made->joinStrings(',') == 'x?,z?')->project(~[i: o|
 @@q A ts_join_fetched t::RT
 t::Own.all()->graphFetch(#{t::Own{id,tsJoin}}#)->serialize(#{t::Own{id,tsJoin}}#)
 @@a
-[[{"id":1,"tsJoin()":"x?,z?"}], [{"id":2,"tsJoin()":null}], [{"id":5,"tsJoin()":"x?"}]]
+[[{"id":1,"tsJoin()":"x?,z?"}], [{"id":2,"tsJoin()":""}], [{"id":5,"tsJoin()":"x?"}]]
 @@q A ts_size t::RT
 t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.made->size()])->sort(~i->ascending())
 @@a
@@ -122,7 +122,7 @@ t::Own.all()->filter(o|$o.xs.made->joinStrings(',') == 'x?,z?')->project(~[i: o|
 @@q A xs_join_fetched t::RT
 t::Own.all()->graphFetch(#{t::Own{id,xsJoin}}#)->serialize(#{t::Own{id,xsJoin}}#)
 @@a
-[[{"id":1,"xsJoin()":"x?,z?"}], [{"id":2,"xsJoin()":null}], [{"id":5,"xsJoin()":"x?"}]]
+[[{"id":1,"xsJoin()":"x?,z?"}], [{"id":2,"xsJoin()":""}], [{"id":5,"xsJoin()":"x?"}]]
 @@q A xs_size t::RT
 t::Own.all()->project(~[i: o|$o.id, v: o|$o.xs.made->size()])->sort(~i->ascending())
 @@a
@@ -241,7 +241,7 @@ t::Own.all()->filter(o|$o.ts.made->joinStrings(',') == 'x?!,z?!')->project(~[i: 
 @@q L ts_join_fetched t::RT
 t::Own.all()->graphFetch(#{t::Own{id,tsJoin}}#)->serialize(#{t::Own{id,tsJoin}}#)
 @@a
-[[{"id":1,"tsJoin()":"x?!,z?!"}], [{"id":2,"tsJoin()":null}], [{"id":5,"tsJoin()":"x?!"}]]
+[[{"id":1,"tsJoin()":"x?!,z?!"}], [{"id":2,"tsJoin()":""}], [{"id":5,"tsJoin()":"x?!"}]]
 @@q L ts_size t::RT
 t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.made->size()])->sort(~i->ascending())
 @@a
