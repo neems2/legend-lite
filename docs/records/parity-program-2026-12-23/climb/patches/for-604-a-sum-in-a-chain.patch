@@ -1,0 +1,26 @@
+diff --git a/core/src/main/java/com/legend/resolver/ClassSources.java b/core/src/main/java/com/legend/resolver/ClassSources.java
+index 21c5626b76..168e25fb98 100644
+--- a/core/src/main/java/com/legend/resolver/ClassSources.java
++++ b/core/src/main/java/com/legend/resolver/ClassSources.java
+@@ -1308,13 +1308,14 @@ public final class ClassSources {
+     /** Whether {@code transform} sums values of its source that may be none: Pure's sum of none is 0, the
+      *  database's is no value. */
+     boolean sumsWhatMayBeNone(PureSet set, TypedSpec transform, StoreResolver.Context context) {
+-        StoreResolver.Context in = contextOf(set, context);
+-        return sums(transform, set.srcVar(), in == null ? context : in);
+-    }
+-
+-    private boolean sums(TypedSpec transform, String srcVar, StoreResolver.Context in) {
+-        return transform instanceof TypedNativeCall c && com.legend.builtin.Pure.AT_MATH_SUM.contains(c.callee().id())
+-                && ofRowsThatMayBeNone(c, srcVar, in) || transform.children().stream().anyMatch(k -> sums(k, srcVar, in));
++        if (transform instanceof TypedNativeCall c && com.legend.builtin.Pure.AT_MATH_SUM.contains(c.callee().id())) {
++            // asked for at a sum alone: the next mapping of a chain may not map the source's class
++            StoreResolver.Context in = contextOf(set, context);
++            if (ofRowsThatMayBeNone(c, set.srcVar(), in == null ? context : in)) {
++                return true;
++            }
++        }
++        return transform.children().stream().anyMatch(k -> sumsWhatMayBeNone(set, k, context));
+     }
+ 
+     /** Whether {@code c} is asked of values of the object {@code srcVar} that may be none, each a row of its own. */
