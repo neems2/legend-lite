@@ -290,6 +290,11 @@ class GraphFetchOrderTest {
                 ordered(fetch(byFirm + "->filter(p|$p.name != 'Kim')->distinct()", NAME)));
         assertEquals("[{name:Acme},{name:Beta}]",
                 ordered(fetch("t::Firm.all()->sortBy(f|$f.people->size())->distinct()", "t::Firm{name}")));
+        // a linked object is itself, whatever it was reached from
+        assertEquals("[{name:Acme},{name:Beta}]",
+                ordered(fetch("t::Person.all().firm->distinct()->sortBy(f|$f.name)", "t::Firm{name}")));
+        assertEquals("[{name:Adam},{name:Kim},{name:Mia},{name:Zoe}]",
+                ordered(fetch("t::Person.all().firm.people->distinct()->sortBy(p|$p.name)", NAME)));
         String byAnyone = answer(fetch("t::Firm.all()->sortBy(f|$f.people.name->toOne())->distinct()", "t::Firm{name}"));
         assertTrue(List.of("[{name:Acme},{name:Beta}]", "[{name:Beta},{name:Acme}]").contains(byAnyone), byAnyone);
     }

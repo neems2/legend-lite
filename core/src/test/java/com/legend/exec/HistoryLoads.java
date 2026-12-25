@@ -543,6 +543,8 @@ abstract class HistoryLoads {
         assertEquals(List.of("id,q", "1,10", "1,10", "1,20", "1,20", "2,5"), p.query("|t::P.all()->project(~[id: x|$x.id,"
                 + " q: x|$x.items.qty])->sort([~id->ascending(), ~q->ascending()])", "t::OnKept"));
         assertEquals(List.of("value", "3"), p.query("|t::P.all()->count()", "t::OnKept"));
+        // each item the arrivals reach is one
+        assertEquals(List.of("value", "3"), p.query("|t::P.all().items->removeDuplicates()->count()", "t::OnKept"));
 
         // a mapping that names the dataset's own key reads as one that names none
         Project named = itemsOf(" pk=[ ID ]", "", PLAIN.replace("~mainTable", "~primaryKey ([t::Store] TN.ID) ~mainTable"));
