@@ -115,6 +115,12 @@ final class LakehouseComposer {
     private static String format(Protocol.PIngestFormat f) {
         List<String> said = layout(f.layout());
         said.addAll(times(f.times()));
+        if (f.scanned().useVectorizedScanner() != null) {
+            said.add("useVectorizedScanner=" + f.scanned().useVectorizedScanner());
+        }
+        if (f.scanned().replaceInvalidCharacters() != null) {
+            said.add("replaceInvalidCharacters=" + f.scanned().replaceInvalidCharacters());
+        }
         if (!f.columnOverrides().isEmpty()) {
             List<String> overrides = new ArrayList<>();
             for (Protocol.PIngestColumnOverride o : f.columnOverrides()) {
@@ -207,9 +213,25 @@ final class LakehouseComposer {
             b.append(" storageLayoutClusterColumns=").append(columns(d.storageLayoutClusterColumns()));
         }
         if (!d.preprocessors().isEmpty()) {
-            b.append(" preprocessors=").append(columns(d.preprocessors().stream().map(IngestWords::wordOf).toList()));
+            b.append(" preprocessors=").append(columns(d.preprocessors().stream().map(LakehouseComposer::preprocessor)
+                    .toList()));
         }
         return b.append(';').toString();
+    }
+
+    /** A preprocessor as it is written: its word, and what the one that takes the highest version says of it. */
+    private static String preprocessor(Protocol.PIngestPreprocessor p) {
+        if (!(p instanceof Protocol.PIngestTakeMaxVersionFieldRecord highest)) {
+            return IngestWords.wordOf(p);
+        }
+        List<String> said = new ArrayList<>();
+        if (highest.versionField() != null) {
+            said.add("versionField=" + quoted(highest.versionField()));
+        }
+        if (highest.requireIncreasingVersion()) {
+            said.add("requireIncreasingVersion=true");
+        }
+        return IngestWords.wordOf(p) + (said.isEmpty() ? "" : "(" + String.join(", ", said) + ")");
     }
 
     private static String writeMode(String wire) {

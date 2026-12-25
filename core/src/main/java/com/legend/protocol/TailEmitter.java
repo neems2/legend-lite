@@ -334,6 +334,12 @@ final class TailEmitter {
                     b.append(']');
                 }
                 layout(b, format.layout(), format.times());
+                if (format.scanned().replaceInvalidCharacters() != null) {
+                    b.append(",\"replaceInvalidCharacters\":").append(format.scanned().replaceInvalidCharacters());
+                }
+                if (format.scanned().useVectorizedScanner() != null) {
+                    b.append(",\"useVectorizedScanner\":").append(format.scanned().useVectorizedScanner());
+                }
                 b.append('}');
             }
             b.append('}');
@@ -555,6 +561,13 @@ final class TailEmitter {
         for (int i = 0; i < d.preprocessors().size(); i++) {
             b.append(i > 0 ? "," : "").append("{\"_type\":");
             ProtocolEmitter.str(b, IngestWords.wordOf(d.preprocessors().get(i)));
+            if (d.preprocessors().get(i) instanceof Protocol.PIngestTakeMaxVersionFieldRecord highest) {
+                b.append(",\"requireIncreasingVersion\":").append(highest.requireIncreasingVersion());
+                if (highest.versionField() != null) {
+                    b.append(",\"versionField\":");
+                    ProtocolEmitter.str(b, highest.versionField());
+                }
+            }
             b.append('}');
         }
         b.append("],\"primaryKey\":");

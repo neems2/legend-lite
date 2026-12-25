@@ -127,11 +127,12 @@ class DeploymentPlannerTest {
                 "t::InTabDeployment")).getMessage().contains("lands by its ingests' plans"));
     }
 
-    /** A materialized view beside a topic's datasets is passed by where the ingest lands on a live target: the others
-     *  land as they did, nothing lands the view yet, and a page lists it with why it opens nowhere. An ingest of views
-     *  alone lands nothing there, and says so. */
+    /** A live target that lite runs a host's loads on lands a materialized view: beside a topic's datasets or in an
+     *  ingest of views alone, it needs no keep, a page lists it where its deployment holds it, and a query reads it. One
+     *  whose tables are made at its start lands none yet: the others land as they did, the view is listed with why it
+     *  opens nowhere, and an ingest of views alone lands nothing there, and says so. */
     @Test
-    void aLiveTargetPassesAViewBy() {
+    void aLiveTargetLandsAViewWhereLiteRunsItsLoads() {
         String views = """
                 Ingest t::Seen Delta<JSON>
                 [
@@ -142,22 +143,59 @@ class DeploymentPlannerTest {
                 [
                   CHEAP( |#I{t::Seen.TRADES}#->filter(r|$r.PX < 1.0) ) writeMode=AppendOnly;
                 ]
+                Ingest t::Parted
+                [
+                  BY_DAY( |#I{t::Seen.TRADES}#->select(~[ID, DAY, PX]) ) pk=[ ID ] ingestPartitionColumns=[ DAY ]
+                    writeMode=BatchMilestoned;
+                ]
+                Ingest t::Cleaned
+                [
+                  ONCE( |#I{t::Seen.TRADES}#->select(~[ID, PX]) ) writeMode=AppendOnly
+                    preprocessors=[ FilterOutExactDuplicateRecords ];
+                ]
                 """;
-        String deploys = "sources: [ t::World: [ t::Topics ] ]; live: t::InTab keep [ appended: LastRows(500) ];";
+        String sources = "sources: [ t::World: [ t::Topics ] ]; ";
+        String inTab = sources + "live: t::InTab keep [ appended: LastRows(500) ];";
+        String onServer = "sources: [ t::Brokers: [ t::Topics ] ]; live: t::Server keep [ appended: LastRows(500) ];";
         com.legend.compiler.element.ModelContext ctx = Compiler.compileModel(STORES + "###Lakehouse\n" + views
-                + "Deployment t::InTabDeployment { deploys: [ t::Seen ]; " + deploys + " }\n"
-                + "Deployment t::OfViews { deploys: [ t::Views ]; " + deploys + " }\n");
+                + "Deployment t::InTabDeployment { deploys: [ t::Seen ]; " + inTab + " }\n"
+                + "Deployment t::OfViews { deploys: [ t::Seen, t::Views ]; " + inTab + " }\n"
+                + "Deployment t::OfParts { deploys: [ t::Seen, t::Parted ]; " + inTab + " }\n"
+                + "Deployment t::OfCleaned { deploys: [ t::Seen, t::Cleaned ]; " + inTab + " }\n"
+                + "Deployment t::Served { deploys: [ t::Seen ]; " + onServer + " }\n"
+                + "Deployment t::ServedViews { deploys: [ t::Seen, t::Views ]; " + onServer + " }\n");
         assertEquals(List.of(), DeploymentPlanner.validate(ctx, "t::InTabDeployment"));
         assertEquals(500L, DeploymentPlanner.keptRows(ctx, "t::InTabDeployment", ctx.findIngest("t::Seen").orElseThrow(),
                 "TRADES"));
+        // a view keeps what its function answers: no rule of the deployment's says how many rows
         assertTrue(assertThrows(IllegalArgumentException.class, () -> DeploymentPlanner.keptRows(ctx,
                 "t::InTabDeployment", ctx.findIngest("t::Seen").orElseThrow(), "DEAR")).getMessage()
                 .contains("lands no dataset DEAR of t::Seen"));
-        assertEquals("no deployment loads it", DeploymentPlanner.tables(ctx).stream().filter(t -> t.name().equals("DEAR"))
-                .findFirst().orElseThrow().why());
-        List<String> ofViews = DeploymentPlanner.validate(ctx, "t::OfViews");
-        assertTrue(ofViews.stream().anyMatch(p -> p.contains("the deployment t::OfViews's ingest t::Views lands views"
-                + " alone, which a live target does not land yet")), ofViews.toString());
+        assertEquals(List.of(), DeploymentPlanner.validate(ctx, "t::OfViews"));
+        DeploymentPlanner.Table dear = DeploymentPlanner.tables(ctx).stream().filter(t -> t.name().equals("DEAR"))
+                .findFirst().orElseThrow();
+        assertTrue(dear.on().containsAll(List.of("t::InTabDeployment", "t::OfViews")) && !dear.on().contains("t::Served"),
+                dear.toString());
+        Compiler.query(ctx, "|#I{t::Seen.DEAR}#").executionPlan("t::InTabDeployment");
+        Compiler.query(ctx, "|#I{t::Views.CHEAP}#").executionPlan("t::OfViews");
+        // a view's partitions are of its key, there as on a history target
+        List<String> ofParts = DeploymentPlanner.validate(ctx, "t::OfParts");
+        assertTrue(ofParts.stream().anyMatch(p -> p.contains("the deployment t::OfParts's ingest t::Parted's materialized"
+                + " view BY_DAY is partitioned by [DAY] (ingestPartitionColumns), which its key [ID] does not hold")),
+                ofParts.toString());
+        // and its rows are what its function gives: a setting that cleans a delivery's is refused by name
+        assertEquals(List.of("the deployment t::OfCleaned's ingest t::Cleaned's materialized view ONCE has its rows cleaned"
+                + " (preprocessors=[ ... ]), which a live target does not do: a view's rows are what its function gives"),
+                DeploymentPlanner.validate(ctx, "t::OfCleaned"));
+        // a server whose tables are made at its start
+        assertEquals(List.of(), DeploymentPlanner.validate(ctx, "t::Served"));
+        assertTrue(String.valueOf(assertThrows(RuntimeException.class, () -> Compiler.query(ctx, "|#I{t::Seen.DEAR}#")
+                .executionPlan("t::Served")).getMessage()).contains("the query reads the materialized view t::Seen.DEAR,"
+                        + " which a live target whose tables are made at its start does not land yet: the deployment"
+                        + " t::Served does not load it"));
+        List<String> served = DeploymentPlanner.validate(ctx, "t::ServedViews");
+        assertTrue(served.stream().anyMatch(p -> p.contains("the deployment t::ServedViews's ingest t::Views lands views"
+                + " alone, which a live target does not land yet")), served.toString());
     }
 
     /** A data product over the stores: its model group's mapping maps classes onto QUOTES and NEWS; its access point
@@ -525,6 +563,10 @@ class DeploymentPlannerTest {
                 HEADED.replace(")", ", timeZone='Asia/Tokyo')")) + deployment), "t::OnDeephaven");
         assertTrue(written.stream().anyMatch(p -> p.contains("says how its files write their dates and times")),
                 written.toString());
+        List<String> cleaned = DeploymentPlanner.validate(Compiler.compileModel(STORES + drops.replace("pk=[ ID ];",
+                "pk=[ ID ] preprocessors=[ FilterOutExactDuplicateRecords ];") + deployment), "t::OnDeephaven");
+        assertTrue(cleaned.stream().anyMatch(p -> p.contains("t::Drops.POS has its deliveries cleaned (preprocessors=[ ... ]),"
+                + " which a live target does not do yet")), cleaned.toString());
         // a live target's readers read one layout: any other is refused, the one of a format that says nothing among them
         for (String other : List.of("CSV", "CSV(fieldDelimiter='|', parseHeader=true, quoteCharacter='\"')",
                 "CSV(headerRowsToSkipCount=1, quoteCharacter='\"')")) {
@@ -764,7 +806,8 @@ class DeploymentPlannerTest {
     }
 
     /** A history target's table is the same table through any connection to its database: one that names the same
-     *  file, however its path is written, or the same account and database with a warehouse of the reader's own. */
+     *  file, however its path is written, the same account and database with a warehouse of the reader's own, or the
+     *  same project with a default dataset of the reader's own. */
     @Test
     void anAppendedDatasetsKeyIsNoKeyOnAnyConnectionToAHistoryTargetsDatabase() {
         String lake = "type: DuckDB; specification: DuckDB { path: 'lake.duckdb'; }; auth: Test;";
@@ -772,12 +815,15 @@ class DeploymentPlannerTest {
         String cloud = "type: Snowflake; specification: Snowflake { name: 'LAKE'; account: 'a'; warehouse: '%s';"
                 + " region: 'r'; cloudType: 'aws'; }; auth: SnowflakePublic { publicUserName: 'u';"
                 + " privateKeyVaultReference: 'k'; passPhraseVaultReference: 'p'; };";
+        String project = "type: BigQuery; specification: BigQuery { projectId: 'p'; defaultDataset: '%s'; };"
+                + " auth: GCPApplicationDefaultCredentials;";
         String reader = """
                 ###Runtime
                 Runtime t::OnReader { mappings: [ ]; connections: [ t::DB: [ kept: t::Reader ] ]; }
                 """;
         String[][] kept = {{lake, lake}, {lake, lake.replace("'lake", "'./lake")},
-                {cloud.formatted("w"), cloud.formatted("w")}, {cloud.formatted("w"), cloud.formatted("query_wh")}};
+                {cloud.formatted("w"), cloud.formatted("w")}, {cloud.formatted("w"), cloud.formatted("query_wh")},
+                {project.formatted("lake"), project.formatted("desk")}};
         for (String[] k : kept) {
             com.legend.compiler.element.ModelContext ctx = Compiler.compileModel(STORES + DEPLOYMENT
                     + QUERIED.replace(lake, k[0]) + reader

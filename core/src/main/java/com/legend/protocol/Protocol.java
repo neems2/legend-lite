@@ -2252,13 +2252,20 @@ public final class Protocol {
         }
     }
 
-    /** {@code CSV}, {@code Parquet}, {@code JSON} or {@code Avro} ({@code V1_IngestMessageFormatType}); and of a CSV file
+    /** {@code CSV}, {@code Parquet}, {@code JSON} or {@code Avro} ({@code V1_IngestMessageFormatType}); of a CSV file
      *  ({@code V1_IngestCsvMessageFormat}) how it is laid out, and how it writes its dates and times: every column as
-     *  {@code times} says, but what {@code columnOverrides} says of one. */
+     *  {@code times} says, but what {@code columnOverrides} says of one; and of a Parquet file
+     *  ({@code V1_IngestParquetMessageFormat}) how it is {@code scanned}. */
     public record PIngestFormat(String type, PIngestLayout layout, PIngestTimes times,
-                                List<PIngestColumnOverride> columnOverrides) {
+                                List<PIngestColumnOverride> columnOverrides, PIngestScan scanned) {
         public PIngestFormat {
             columnOverrides = List.copyOf(columnOverrides);
+        }
+
+        /** A CSV format. */
+        public PIngestFormat(String type, PIngestLayout layout, PIngestTimes times,
+                             List<PIngestColumnOverride> columnOverrides) {
+            this(type, layout, times, columnOverrides, PIngestScan.UNSAID);
         }
 
         /** A format that says nothing of its layout. */
@@ -2281,6 +2288,16 @@ public final class Protocol {
             return columnOverrides.stream().filter(o -> o.column().equals(column)).findFirst()
                     .map(o -> o.times().over(times)).orElse(times);
         }
+    }
+
+    /** What a Parquet format says of its reading, each null where it is not said: which of the lakehouse's two readers of
+     *  such a file reads it ({@code useVectorizedScanner}), and whether bytes that are no text are replaced
+     *  ({@code replaceInvalidCharacters}). */
+    public record PIngestScan(@com.legend.base.Nullable Boolean useVectorizedScanner,
+                              @com.legend.base.Nullable Boolean replaceInvalidCharacters) {
+
+        /** One that says nothing. */
+        public static final PIngestScan UNSAID = new PIngestScan(null, null);
     }
 
     /** How a CSV file is laid out, in the spec's own settings and their values as written, each null where it is not
@@ -2363,13 +2380,34 @@ public final class Protocol {
         }
     }
 
-    /** What is done to a delivery as it lands. Upstream has five more, each refused by name where it is read. */
-    public sealed interface PIngestPreprocessor permits PIngestOverwriteOnSnapshot {
+    /** What is done to a delivery as it lands ({@code V1_IngestPreprocessor}). Upstream has one more,
+     *  {@code IncludeInZOutZTimestamp}, refused by name where it is read. */
+    public sealed interface PIngestPreprocessor permits PIngestOverwriteOnSnapshot, PIngestFilterOutExactDuplicateRecords,
+            PIngestTakeMaxVersionFieldRecord, PIngestTrimLeadingWhitespace, PIngestTrimTrailingWhitespace {
     }
 
     /** {@code OverwriteOnSnapshot}: a snapshot closes every row it finds open and adds every one of its own, where
      *  another leaves alone those that did not change. */
     public record PIngestOverwriteOnSnapshot() implements PIngestPreprocessor {
+    }
+
+    /** {@code FilterOutExactDuplicateRecords}: rows of a delivery that are the same in every column are one row. */
+    public record PIngestFilterOutExactDuplicateRecords() implements PIngestPreprocessor {
+    }
+
+    /** {@code TakeMaxVersionFieldRecord}: of a delivery's rows with one key, the one whose {@code versionField} is highest
+     *  is taken; where the version must increase, only one higher than its key's kept row's. Upstream lets the field be
+     *  left out, and reads a version that need not increase where that is not said. */
+    public record PIngestTakeMaxVersionFieldRecord(@com.legend.base.Nullable String versionField,
+                                                   boolean requireIncreasingVersion) implements PIngestPreprocessor {
+    }
+
+    /** {@code TrimLeadingWhitespace}: a text's whitespace before its first other character is no part of it. */
+    public record PIngestTrimLeadingWhitespace() implements PIngestPreprocessor {
+    }
+
+    /** {@code TrimTrailingWhitespace}: a text's whitespace after its last other character is no part of it. */
+    public record PIngestTrimTrailingWhitespace() implements PIngestPreprocessor {
     }
 
     /** Where a dataset's rows come from. */

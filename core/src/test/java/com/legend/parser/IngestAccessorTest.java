@@ -5,6 +5,8 @@ package com.legend.parser;
 
 import com.legend.Compiler;
 import com.legend.exec.Sessions;
+import com.legend.error.LakehouseFeature;
+import com.legend.error.NotImplementedException;
 import com.legend.executionplan.PlanJson;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.protocol.ProtocolEmitter;
@@ -24,6 +26,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -95,8 +98,12 @@ class IngestAccessorTest {
 
     /** {@code query} run on DuckDB, the rows {@code m::Conn} declares landed first. */
     private static List<List<Object>> run(String query) {
+        return run(MODEL, query);
+    }
+
+    private static List<List<Object>> run(String model, String query) {
         try (Sessions.Session session = DUCKDB.openSession()) {
-            return Lean.established(MODEL, query, "m::RT", session).rows();
+            return Lean.established(model, query, "m::RT", session).rows();
         }
     }
 
@@ -110,6 +117,28 @@ class IngestAccessorTest {
         for (String word : words) {
             assertTrue(String.valueOf(e.getMessage()).contains(word), word + " in: " + e.getMessage());
         }
+    }
+
+    /** The part of the Lakehouse {@code query} is refused for: the first refusal's in the causes that names one. */
+    private static @com.legend.base.Nullable LakehouseFeature part(String query) {
+        for (Throwable t = assertThrows(RuntimeException.class, () -> run(query), query); t != null; t = t.getCause()) {
+            if (t instanceof NotImplementedException refusal && refusal.lakehouse() != null) {
+                return refusal.lakehouse();
+            }
+        }
+        return null;
+    }
+
+    /** What the Lakehouse does not build yet is refused under the name of its part of the Lakehouse, which the parity
+     *  catalog has no feature for; a mistake of the query's own names none. */
+    @Test
+    void aRefusalOfWhatIsNotBuiltNamesItsPartOfTheLakehouse() {
+        String at = "->forVectorJSON('{\"m__Feed\": {\"batchId\": 1}}')";
+        // the batches a view has not read yet are its refresh's to read: a query's own mistake, which names no part
+        assertNull(part("|#I{m::Feed.QUOTES|incoming}#"));
+        assertEquals(LakehouseFeature.READING_THE_PAST, part("|m::quotes()" + at));
+        assertEquals(LakehouseFeature.READING_THE_PAST, part("{v: String[1]|#I{m::Feed.QUOTES}#->forVectorJSON($v)}"));
+        assertNull(part("|#I{m::Feed.NOPE}#"));
     }
 
     @Test
@@ -225,10 +254,27 @@ class IngestAccessorTest {
         refused("|#I{m::Nope.TRADES}#", "#I{m::Nope.TRADES}#", "m::Nope", "does not declare");
         refused("|#I{m::DB.KEPT}#", "m::DB", "does not declare");
         refused("|#I{m::Feed.NOPE}#", "the ingest m::Feed has no dataset 'NOPE'", "TRADES", "QUOTES");
+        // which batches a view has not read is its refresh's to say: a query has no such place in a dataset's batches
+        String plain = "{ #I{m::Feed.QUOTES}#->latest() }";
+        assertTrue(MODEL.contains(plain));
         for (Qualifier q : List.of(Qualifier.INCOMING, Qualifier.INCOMING_MILESTONED)) {
-            refused("|#I{m::Feed.QUOTES|" + q.word() + "}#", "#I{m::Feed.QUOTES|" + q.word() + "}#", "materialized view",
-                    "without '|" + q.word() + "'");
+            refused("|#I{m::Feed.QUOTES|" + q.word() + "}#", "the rows of the batches of the table QUOTES of m::Feed that a"
+                    + " materialized view has not read yet", "only a view's function reads them, as a refresh lands the"
+                            + " view");
+            // the same read, brought in by the function a class is mapped to
+            String mapped = MODEL.replace(plain, "{ #I{m::Feed.QUOTES|" + q.word() + "}# }");
+            RuntimeException e = assertThrows(RuntimeException.class, () -> run(mapped,
+                    "|m::Quote.all()->project(~[id: x|$x.id, name: x|$x.name])"), q.word());
+            assertTrue(String.valueOf(e.getMessage()).contains("the rows of the batches of the table QUOTES of m::Feed that"
+                    + " a materialized view has not read yet (|incoming): only a view's function reads them, as a refresh"
+                    + " lands the view"), e.getMessage());
         }
+        // nor is a class mapped to such a read written to: the table a write names keeps the read's mark
+        RuntimeException write = assertThrows(RuntimeException.class, () -> run(MODEL.replace(plain,
+                "{ #I{m::Feed.QUOTES|incoming}# }"), "|#TDS\nk\n1\n#->meta::legend::lite::deleteInstances(m::Quote, ~k)"));
+        assertTrue(String.valueOf(write.getMessage()).contains("the rows of the batches of the table QUOTES of m::Feed that"
+                + " a materialized view has not read yet (|incoming): only a view's function reads them"),
+                write.getMessage());
     }
 
     /** A dataset's milestoned rows are its rows: legend-studio types the two alike, and lite keeps one table a

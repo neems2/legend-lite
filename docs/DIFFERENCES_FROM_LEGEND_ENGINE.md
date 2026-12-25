@@ -697,8 +697,7 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   database.
 - **Lite** answers the whole table for all four, in every edition: a table is one value. `at(n)` for any other `n` is
   refused when the query is planned.
-- **`->first()->toOne()`** of a table of several rows raises on lite, which is not right yet; legend-engine answers the
-  table.
+- **`toOne()` of a table** is the table on both, whatever its rows. `$tds.rows->toOne()` holds the rows to one on lite.
 - **To get one row,** write `$tds.rows->first()` or `take(1)`.
 - **Measured:** the four on legend-engine 4.145.0, 2026-12-24.
 
@@ -748,12 +747,28 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   there.
 - **Measured:** legend-engine 4.145.0, 2026-12-24.
 
+### 69. A union sorted or cut before a graph fetch is sorted and cut as one (ruled by the user, 2026-12-25; register `union-cut-before-a-graph-fetch`)
+- **You write** a sort or a cut of a class mapped by a union, then a graph fetch:
+  `Person.all()->sortBy(x|$x.id->toOne())->limit(2)->graphFetch(...)`.
+- **legend-engine** sorts and cuts each set of the union apart: over two sets, `limit(2)` answers four objects, two of
+  each. Before a projection it makes the same cut once.
+- **Lite** sorts and cuts the union's objects together, as Pure does, in every edition: two objects.
+- **Measured:** legend-engine 4.145.0 (F103 in `docs/UPSTREAM_FINDINGS.md`).
+
 ### 53. A `~groupBy` by a column reached through a join answers (the parity program, 2026-12-24; ruled by the user, register `group-by-joined-column`)
 - **You write** a relational set grouped by a joined column: `~groupBy([DB]@TP | [DB]P.K)`.
 - **legend-engine** compiles the mapping and fails a projection of its key and its aggregate ("Cast exception:
   RelationalOperationElementWithJoin cannot be cast to TableAliasColumn").
 - **Lite** answers a group for each value of the joined column.
 - **Measured:** legend-engine 4.145.0, 2026-12-24.
+
+### 60. A grouped class or view whose filter goes through an outer join answers (ruled by the user, 2026-12-25; register `grouped-filter-through-an-outer-join`)
+- **You write** a relational class mapping with `~groupBy`, or a view with one, whose `~filter` goes through an
+  `(OUTER)` join, or one of no written type.
+- **legend-engine** fails every query on it: the database refuses its SQL ("must be in the GROUP BY list"). Under an
+  `(INNER)` join the same mapping answers.
+- **Lite** groups the rows the filter keeps by the main table's column under all three, in every edition.
+- **Measured:** legend-engine 4.145.0, 2026-12-24 (F180 in `docs/UPSTREAM_FINDINGS.md`).
 
 ### 54. A checked graph fetch checks the objects an inherited property reaches (the parity program, 2026-12-24; ruled by the user, register `checked-below-inherited-property`)
 - **You write** a checked graph fetch of a class that inherits the property leading to another object: `Clerk extends
@@ -782,16 +797,39 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   test data of its own is refused by name.
 - **Measured:** legend-engine 4.145.0, 2026-12-24.
 
-### 57. A `Multi` service whose environment key is written compiles (the parity program, 2026-12-24; ruled by the user, register `multi-execution-written-environment-key`)
+### 57. A `Multi` service whose environment key is written compiles in lite's own code (the parity program, 2026-12-24; ruled by the user, register `multi-execution-written-environment-key`)
 - **You write** a `Multi` service whose query gives `get`'s first key as a text: `->from(env->get('UAT'))`, or
   `->from(env->get('QA', $env))`.
 - **legend-engine** does not compile the service ("Cast exception: InstanceValue cannot be cast to
   VariableExpression"). The same query in a `Single` compiles.
-- **Lite** compiles it, and its compatibility test runner runs its tests: the written key chooses the execution, and in
-  `get('QA', $env)` the parameter chooses the group's member.
-- **To come:** for code of legend-engine's edition a refusal when it is compiled is ruled and not built yet.
+- **Lite** compiles it in lite's own code and in Pure's: the written key chooses the execution, and in
+  `get('QA', $env)` the parameter chooses the group's member. In code of legend-engine's edition its compile refuses
+  the service, and says what to write instead.
 - **To write a service both take,** give `get` the service's parameter as its first key, or make the service a `Single`.
 - **Measured:** legend-engine 4.145.0, 2026-12-24.
+
+### 58. A class no mapping maps is read from the runtime's JSON (ruled by the user, 2026-12-25; register `unmapped-class-from-runtime-json`)
+- **You write** a query of a class that no mapping of the runtime maps, and the runtime gives the class's objects in a
+  `JsonModelConnection`.
+- **legend-engine** compiles the model and refuses the query ("Error mapping not found for class ..."; a graph fetch,
+  "Only one return type should be selected during Serialization Class generation").
+- **Lite** answers from that JSON, in every edition. A runtime that gives the class no JSON is refused in lite too.
+- **To write a query both take,** give the mapping a set of the class with the class as its own `~src`.
+- **Measured:** legend-engine 4.145.0, 2026-12-24.
+
+### 66. `last()` of a group skips an empty value (ruled by the user, 2026-12-25; register S18)
+- **You write** a reduce that takes the last value, `y|$y->last()`, over the values 3, 1 and an empty one.
+- **legend-engine** answers nothing, because the last row holds nothing.
+- **Lite** answers 1, in every edition, as `first()` already skips an empty value: a Pure collection holds none.
+- **Measured:** legend-engine 4.145.0, 2026-12-25.
+
+### 67. `toOne()` over a group with several values raises (the user's rule for legend-engine's bugs, 2026-12-24; register `to-one-over-a-group`)
+- **You write** `y|$y->toOne()` in a `groupBy`, a window or an `aggregate`.
+- **legend-engine** checks nothing: in a window each row gets its own value, an `aggregate` of seven rows answers seven
+  rows, and the SQL of a `groupBy` fails in the database.
+- **Lite** answers the value of a group that has one, and raises Pure's size error for one that has more, or none, in
+  every edition.
+- **Measured:** legend-engine 4.145.0, 2026-12-25.
 
 ## Gaps lite has today (not differences by design)
 
@@ -1044,10 +1082,10 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   an M2M mapping's types among them), and 13 valid models lite turns away (the join chain above; a function, unit
   types and a Binding it
   lacks; a quoted table name with dots; a view's column mapped twice and a view's filter from another database
-  were two more, and compile since 2026-12-20, section 45). Probes written beside them found three more kinds of valid model lite turns away: an Operation
-  union that names another store's set, a set that has the id of the one lite adds for a class a runtime binds
-  through a JSON connection, and a line of a set naming a milestoned class's property by the name legend-pure
-  generates for all its versions (`deskAllVersions`). Both lists:
+  were two more, and compile since 2026-12-20, section 45). Probes written beside them found two more kinds of valid
+  model lite turns away: an Operation union that names another store's set, and a line of a set naming a milestoned
+  class's property by the name legend-pure generates for all its versions (`deskAllVersions`). (A third, a set that
+  has the default id of a class a runtime binds through a JSON connection, compiles since 2026-12-24.) Both lists:
   `docs/records/normalizer-on-demand-2026-12-16/probes/engine-compile-tests/RESULTS.md`. Since 2026-12-19 every
   model legend-engine's own compile tests compile (24 test classes, not the mapping ones alone) is asked of lite on
   each push beside legend-engine itself, and every model the two give another verdict is a row of
@@ -1119,8 +1157,8 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 
 - **What you see:** a database whose view has a column lite cannot read compiles, as it does in legend-engine: a
   column calling a function nothing declares, one whose arguments are of the wrong type, or one lite has no SQL for
-  yet (`array_first`, an `array_reduce`, a join's `{target}`, a join navigation that reads no column at its end (`x: @J`), a column reading a table the view never joins, a
-  filter reached through joins). A function that names the view compiles too. The first query that
+  yet (`array_first`, an `array_reduce`, a join's `{target}`, a join navigation that reads no column at its end (`x: @J`), a column reading a table the view never joins).
+  A function that names the view compiles too. The first query that
   needs the view's rows is refused, and the refusal says why. A query that names the view says which view, where
   the reason is a shape lite cannot write ("the view 'V' of model::DB is not supported: ..."); a query through a
   mapping on the view names the class and the mapping ("class 'model::A' is not mapped in mapping 'model::M'
@@ -1131,7 +1169,9 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   words ("The view V reads the table 'T2' in its filter, which it does not join: its root table is 'T'"); lite's own
   compile check (`model/check`) refuses the model when it is compiled.
   A filter's tables are named as legend-engine names them, by their plain name: a filter on `S.T`, or on
-  another database's `T`, over a view on `T` reads the view's root.
+  another database's `T`, over a view on `T` reads the view's root. A filter reached through joins reads the table
+  they end at and no other, the view's root among them: legend-engine fails there too, and lite's words are "The view
+  V reads the table 'T' in its filter, whose joins end at the table 'T2'".
 - **What is the same:** a view naming a table, a column, a join or a filter no database declares, or whose columns
   name no root table or more than one, is refused when the model compiles, as legend-engine refuses it, and by
   legend-engine's rule of a view's root table (two columns that each read another table are refused; one column

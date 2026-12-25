@@ -243,11 +243,23 @@ public final class PeRatchets {
                     + " parity program's climb): the test of one gap is deleted with the gap, a model-to-model"
                     + " property through an enumeration mapping (its one enumeration, two classes and mapping);"
                     + " ModelToModelEnumerationTest, a new file, holds its answers",
+            "own_corpus.rejected:src/test/java/com/legend/exec/DeployedAccessPoints.java 0 -> 1, a new test file (2026-12-24,"
+                    + " step 3 of docs/designs/2026-12-22-lakehouse-end-to-end.md, access points deployed as views:"
+                    + " docs/designs/2026-12-23-access-points-as-views.md, signed by the user that day): its one model"
+                    + " template, whose package, access points and database are each a %s a test fills, which the"
+                    + " reference parser cannot read; a ###Lakehouse ingest, a Deployment and a ###DataProduct, lite's own"
+                    + " declared grammar (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)",
+            "own_corpus.rejected:src/test/java/com/legend/planner/AccessPointPlannerTest.java 0 -> 1, a new test file"
+                    + " (2026-12-24, the same step and design): its one model template, whose deployment, access points and"
+                    + " history connection are each a %s a test fills; the same grammar of lite's own",
             "own_corpus.rejected:src/test/java/com/legend/javaclasses/GeneratedClassesRunTest.java 0 -> 1 (2026-12-24,"
                     + " PR #482, the Java class generator): its model of what the generator refuses holds a class with a"
                     + " property typed Relation<(x:Integer)>, which the reference parser refuses and lite reads; the"
                     + " generator's refusal of that property by name is what the test asserts. The file's other 2"
                     + " elements match",
+            "own_corpus.matched:src/test/java/com/legend/normalizer/MappingNormalizerTest.java 392 -> 389 (2026-12-24, a"
+                    + " runtime's JSON read from the runtime): the test of the deleted step, which wrote the JSON into"
+                    + " the mapping, is deleted with its model",
             "own_corpus.rejected:src/test/java/com/legend/javaclasses/TrickyModelsTest.java 0 -> 1 (2026-12-24, PR"
                     + " #482, the Java class generator's review fixes): its model of defaults is a text whose two"
                     + " negative defaults (= -1, = -2.5) the test fills into a %s, so the piece alone is no program."
@@ -259,6 +271,11 @@ public final class PeRatchets {
                     + " (2026-12-24, step 5 of docs/designs/2026-12-23-parity-program.md, signed by the user 2026-12-23): it"
                     + " writes legend-engine's mapping feature tests as SemiStructuredTests writes the others; one piece is"
                     + " in both files, and the sweep counts it in the first",
+            "own_corpus.rejected:src/test/java/com/legend/planner/DuckDbIngestPlansTest.java 2 -> 3 (2026-12-25, step 4"
+                    + " (e) of docs/designs/2026-12-24-materialized-views-and-availability.md, signed by the user"
+                    + " 2026-12-24): its model of materialized views deployed on a live target, ###Lakehouse ingests"
+                    + " and a Deployment, lite's own declared grammar, which legend-engine refuses"
+                    + " (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)",
             "own_corpus.rejected:src/test/java/com/legend/parser/MaterializedViewTest.java 0 -> 1, a new test file"
                     + " (2026-12-24, the first pull request of step 2 of"
                     + " docs/designs/2026-12-24-materialized-views-and-availability.md, signed by the user that day): its"

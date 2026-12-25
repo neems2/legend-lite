@@ -179,7 +179,7 @@ class LakehouseIngestTest {
      *  records: the same records, spans aside (compared as their JSON without spans, which the emitter writes whole). */
     @Test
     void theRecordsGoToJsonAndTextAndBack() {
-        for (String text : List.of(LEGENDS, DESK, WRITTEN, LAID_OUT, OVERWRITTEN)) {
+        for (String text : List.of(LEGENDS, DESK, WRITTEN, LAID_OUT, SCANNED, OVERWRITTEN, CLEANED)) {
             for (Protocol.Element e : parse(text)) {
                 String json = ProtocolEmitter.emitElement(e);
                 Protocol.Element read = ModelReader.readElement(json);
@@ -237,8 +237,42 @@ class LakehouseIngestTest {
                 {"CSV(timeZone='UTC', timeZone='UTC')", "timeZone"},
                 {"CSV(columnOverrides=[ColumnOverride(timeZone='UTC')])", "a column override names its column"},
                 {"CSV(columnOverrides=[Override(column='DAY')])", "unknown column override 'Override'"},
-                {"Parquet(timeZone='UTC')", "expected GREATER_THAN"}}) {
+                {"Parquet(timeZone='UTC')", "unknown Parquet field 'timeZone' (useVectorizedScanner,"}}) {
             String text = "###Lakehouse\nIngest test::I Delta<" + wrong[0] + "> [ T( DAY: StrictDate ); ]\n";
+            String message = String.valueOf(assertThrows(ParseException.class, () -> parse(text), text).getMessage());
+            assertTrue(message.contains(wrong[1]), wrong[1] + " in: " + message);
+        }
+    }
+
+    private static final String SCANNED = """
+            ###Lakehouse
+            Ingest test::Scanned Delta<Parquet(useVectorizedScanner=true, replaceInvalidCharacters=false)> writeMode=AppendOnly
+            [
+              TRADES( ID: BigInt );
+            ]
+            """;
+
+    /** What a Parquet format says of its reading, the spec's two settings: read from its text and from Legend's JSON,
+     *  where a setting left out may be a null. */
+    @Test
+    void aParquetFormatSaysHowItIsScanned() {
+        Protocol.PIngest written = ingest(SCANNED, "test::Scanned");
+        assertEquals(new Protocol.PIngestFormat("Parquet", Protocol.PIngestLayout.UNSAID, new Protocol.PIngestTimes(null, null,
+                null), List.of(), new Protocol.PIngestScan(true, false)), java.util.Objects.requireNonNull(
+                        written.readMode()).format());
+        String json = SourceInformation.stripAll(ProtocolEmitter.emitElement(written));
+        String said = "{\"_type\":\"Parquet\",\"replaceInvalidCharacters\":false,\"useVectorizedScanner\":true}";
+        assertTrue(json.contains(said), json);
+        for (String nothing : List.of("{\"_type\":\"Parquet\"}",
+                "{\"_type\":\"Parquet\",\"replaceInvalidCharacters\":null,\"useVectorizedScanner\":null}")) {
+            assertEquals(new Protocol.PIngestFormat("Parquet"), java.util.Objects.requireNonNull(((Protocol.PIngest)
+                    ModelReader.readElement(json.replace(said, nothing))).readMode()).format(), nothing);
+        }
+        for (String[] wrong : new String[][] {
+                {"Parquet(useVectorizedScanner='yes')", "expected true or false"},
+                {"Parquet(useVectorizedScanner=true, useVectorizedScanner=true)", "useVectorizedScanner"},
+                {"JSON(useVectorizedScanner=true)", "expected GREATER_THAN"}}) {
+            String text = "###Lakehouse\nIngest test::I Delta<" + wrong[0] + "> [ T( ID: BigInt ); ]\n";
             String message = String.valueOf(assertThrows(ParseException.class, () -> parse(text), text).getMessage());
             assertTrue(message.contains(wrong[1]), wrong[1] + " in: " + message);
         }
@@ -291,7 +325,7 @@ class LakehouseIngestTest {
                 {"CSV(headerRowsToSkipCount=-1)", "expected INTEGER"},
                 {"CSV(parseHeader='true')", "expected true or false"},
                 {"CSV(fieldDelimiter='|', fieldDelimiter='|')", "fieldDelimiter"},
-                {"Parquet(fieldDelimiter='|')", "expected GREATER_THAN"}}) {
+                {"Parquet(fieldDelimiter='|')", "unknown Parquet field 'fieldDelimiter' (useVectorizedScanner,"}}) {
             String text = "###Lakehouse\nIngest test::I Delta<" + wrong[0] + "> [ T( DAY: StrictDate ); ]\n";
             String message = String.valueOf(assertThrows(ParseException.class, () -> parse(text), text).getMessage());
             assertTrue(message.contains(wrong[1]), wrong[1] + " in: " + message);
@@ -319,11 +353,60 @@ class LakehouseIngestTest {
         assertTrue(json.contains(said) && json.contains("\"preprocessors\":[]"), json);
         assertEquals(List.of(), ((Protocol.PIngest) ModelReader.readElement(json.replace(said, "\"preprocessors\":[]")))
                 .datasets().get(0).preprocessors());
-        for (String other : List.of("TrimLeadingWhitespace", "FilterOutExactDuplicateRecords")) {
+        for (String other : List.of("IncludeInZOutZTimestamp", "NormaliseUnicode")) {
             String unread = String.valueOf(assertThrows(IllegalArgumentException.class, () -> ModelReader.readElement(
                     json.replace("OverwriteOnSnapshot", other))).getMessage());
             assertTrue(unread.contains(other), unread);
             refused(OVERWRITTEN.replace("###Lakehouse\n", "").replace("OverwriteOnSnapshot", other), other);
+        }
+    }
+
+    private static final String CLEANED = """
+            ###Lakehouse
+            Ingest test::Cleaned Delta<CSV> writeMode=BatchMilestoned
+            [
+              ORDERS( ID: Varchar(8)[1], AMOUNT: BigInt[1], NOTE: String ) pk=[ ID ] preprocessors=[ FilterOutExactDuplicateRecords, TakeMaxVersionFieldRecord(versionField='AMOUNT', requireIncreasingVersion=true), TrimLeadingWhitespace, TrimTrailingWhitespace ];
+              LINES( ID: Varchar(8)[1], AMOUNT: BigInt[1] ) pk=[ ID ] preprocessors=[ TakeMaxVersionFieldRecord(versionField='AMOUNT') ];
+              BARE( ID: Varchar(8)[1] ) pk=[ ID ] preprocessors=[ TakeMaxVersionFieldRecord ];
+            ]
+            """;
+
+    /** How a delivery is cleaned is its dataset's own setting too, in upstream's preprocessors: read from its text and from
+     *  Legend's JSON, where the one that takes the highest version may leave out its field and whether it must increase,
+     *  as legend-studio's own sample does; written back, the field left out stays out. */
+    @Test
+    void aDatasetSaysHowItsDeliveriesAreCleaned() {
+        Protocol.PIngest written = (Protocol.PIngest) parse(CLEANED).stream().filter(Protocol.PIngest.class::isInstance)
+                .findFirst().orElseThrow();
+        assertEquals(List.of(new Protocol.PIngestFilterOutExactDuplicateRecords(),
+                new Protocol.PIngestTakeMaxVersionFieldRecord("AMOUNT", true), new Protocol.PIngestTrimLeadingWhitespace(),
+                new Protocol.PIngestTrimTrailingWhitespace()), written.datasets().get(0).preprocessors());
+        assertEquals(List.of(new Protocol.PIngestTakeMaxVersionFieldRecord("AMOUNT", false)),
+                written.datasets().get(1).preprocessors());
+        assertEquals(List.of(new Protocol.PIngestTakeMaxVersionFieldRecord(null, false)),
+                written.datasets().get(2).preprocessors());
+        String json = SourceInformation.stripAll(ProtocolEmitter.emitElement(written));
+        String said = "\"preprocessors\":[{\"_type\":\"FilterOutExactDuplicateRecords\"},{\"_type\":"
+                + "\"TakeMaxVersionFieldRecord\",\"requireIncreasingVersion\":true,\"versionField\":\"AMOUNT\"},{\"_type\":"
+                + "\"TrimLeadingWhitespace\"},{\"_type\":\"TrimTrailingWhitespace\"}]";
+        assertTrue(json.contains(said) && json.contains("[{\"_type\":\"TakeMaxVersionFieldRecord\","
+                + "\"requireIncreasingVersion\":false}]"), json);
+        // as legend-studio's sample writes one: its field, and no word of increasing
+        assertEquals(List.of(new Protocol.PIngestFilterOutExactDuplicateRecords(),
+                new Protocol.PIngestTakeMaxVersionFieldRecord("amount", false)), ((Protocol.PIngest) ModelReader.readElement(
+                        json.replace(said, "\"preprocessors\":[{\"_type\":\"FilterOutExactDuplicateRecords\"},{\"_type\":"
+                                + "\"TakeMaxVersionFieldRecord\",\"versionField\":\"amount\"}]"))).datasets().get(0)
+                .preprocessors());
+        for (String[] wrong : new String[][] {
+                {"TakeMaxVersionFieldRecord(field='AMOUNT')", "unknown TakeMaxVersionFieldRecord field 'field' (versionField,"},
+                {"TakeMaxVersionFieldRecord(versionField='AMOUNT', versionField='AMOUNT')", "versionField"},
+                {"TakeMaxVersionFieldRecord(requireIncreasingVersion='yes')", "expected true or false"},
+                {"FilterOutExactDuplicateRecords()", "expected"},
+                {"IncludeInZOutZTimestamp", "the preprocessor IncludeInZOutZTimestamp: lite does not read it yet"},
+                {"DropEverything", "unknown preprocessor 'DropEverything' (OverwriteOnSnapshot, FilterOutExactDuplicateRecords,"}}) {
+            String text = "###Lakehouse\nIngest test::I Delta<CSV> [ T( ID: BigInt ) preprocessors=[ " + wrong[0] + " ]; ]\n";
+            String message = String.valueOf(assertThrows(ParseException.class, () -> parse(text), text).getMessage());
+            assertTrue(message.contains(wrong[1]), wrong[1] + " in: " + message);
         }
     }
 
