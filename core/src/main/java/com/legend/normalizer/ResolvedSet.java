@@ -44,11 +44,14 @@ final class ResolvedSet {
      * What is resolved of one line. {@code chain}: the chain the line itself carries (a join's, a join's terminal
      * column's, an Otherwise block's fallback's). {@code subs}: the same of the lines under it, one for each it
      * holds: a block's, a spliced set's, a mapping-local property's body. {@code spliced}: the set an Inline line
-     * splices, the first of the mapping's own relational sets of its id.
+     * splices, the first of the mapping's own relational sets of its id. {@code splice}: what the class of the
+     * set an Inline line reads declares of that set's lines: of {@code spliced}, else of the one set of the id an
+     * included mapping holds; null where there is no one such set, or the model has no class of its.
      */
-    record Line(@Nullable Chain chain, List<Line> subs, ClassMapping.@Nullable Relational spliced) {
+    record Line(@Nullable Chain chain, List<Line> subs, ClassMapping.@Nullable Relational spliced,
+            @Nullable Declared splice) {
         /** A line that carries no chain and holds no line: a column's, an expression's. */
-        static final Line PLAIN = new Line(null, List.of(), null);
+        static final Line PLAIN = new Line(null, List.of(), null, null);
     }
 
     /** A direct {@code ~filter}: the database it is looked up in, and the filter, null where the database lacks
@@ -151,24 +154,22 @@ final class ResolvedSet {
     }
 
     /** This set reading the lines {@code pms} of its own, and no other; {@code read}: what is resolved of each;
-     *  {@code kept}: where each was among the set's lines. */
-    ResolvedSet reading(List<PropertyMapping> pms, List<Line> read, int[] kept) {
+     *  {@code readDeclared}: what the set's class declares of them. */
+    ResolvedSet reading(List<PropertyMapping> pms, List<Line> read, @Nullable Declared readDeclared) {
         return new ResolvedSet(new ClassMapping.Relational(set.className(), set.setId(), set.extendsSetId(),
                 set.root(), set.mainTable(), set.filter(), set.distinct(), set.groupBy(), set.primaryKey(), pms,
-                set.propertyTargetSets(), set.aggregation()), main, read,
-                declared == null ? null : declared.select(kept, pms), inLines, inKeys, direct, inFilter,
-                throughFilter);
+                set.propertyTargetSets(), set.aggregation()), main, read, readDeclared, inLines, inKeys, direct,
+                inFilter, throughFilter);
     }
 
     /** {@code set} of {@code md} resolved, its main table {@code main}. {@code parent}: the set it extends, as it
      *  was resolved, where that is known: a set that writes no line of its own holds its parent's lines, and where
-     *  it looks in its parent's database they resolve as its parent's did. {@code declared}: what the set's class
-     *  declares of its lines, as the validation found it ({@link Declared#ofSet}). */
+     *  it looks in its parent's database they resolve as its parent's did. */
     static ResolvedSet of(ClassMapping.Relational set, LegacyMappingDefinition.@Nullable TableReference main,
-            ResolvedMapping md, ModelBuilder model, @Nullable ResolvedSet parent, @Nullable Declared declared) {
+            ResolvedMapping md, ModelBuilder model, @Nullable ResolvedSet parent) {
         String mainDb = main == null ? null : main.database();
         Resolver resolver = new Resolver(mainDb, md, model);
-        Declared own = Declared.ofSet(set, declared, model);
+        Declared own = md.declared(set, model);
         if (parent != null && sameLines(set.propertyMappings(), parent.set.propertyMappings())
                 && java.util.Objects.equals(mainDb, parent.main == null ? null : parent.main.database())) {
             return resolver.resolve(set, main, parent.lines, own, parent.inLines);
@@ -299,31 +300,53 @@ final class ResolvedSet {
                     yield Line.PLAIN;
                 }
                 case PropertyMapping.Join j ->
-                        new Line(chain(j.joins(), j.database(), j.propertyName()), List.of(), null);
+                        new Line(chain(j.joins(), j.database(), j.propertyName()), List.of(), null, null);
                 case PropertyMapping.JoinTerminalColumn jtc -> {
                     Chain own = chain(jtc.joins(), jtc.database(), null);
                     navigations(jtc.terminalColumn(), inLines);
-                    yield new Line(own, List.of(), null);
+                    yield new Line(own, List.of(), null, null);
                 }
                 case PropertyMapping.LocalProperty lp ->
-                        new Line(null, List.of(line(lp.body(), splicing, inLines)), null);
+                        new Line(null, List.of(line(lp.body(), splicing, inLines)), null, null);
                 case PropertyMapping.Embedded emb ->
-                        new Line(null, lines(emb.propertyMappings(), splicing, inLines), null);
+                        new Line(null, lines(emb.propertyMappings(), splicing, inLines), null, null);
                 case PropertyMapping.OtherwiseEmbedded oe -> new Line(
                         oe.fallback() instanceof PropertyMapping.Join fallback
                                 ? chain(fallback.joins(), fallback.database(), oe.propertyName()) : null,
-                        lines(oe.embedded(), splicing, inLines), null);
+                        lines(oe.embedded(), splicing, inLines), null, null);
                 case PropertyMapping.InlineEmbedded ie -> {
                     ClassMapping.Relational spliced = ownRelational(ie.setId());
+                    // an included mapping's set is read off the row with no chain of its own written: its lines
+                    // are resolved for the lines they hold, their navigations kept nowhere
+                    ClassMapping.Relational read = spliced != null ? spliced : includedRelational(ie.setId());
                     // a splice that returns to itself holds no lines: the walk refuses it before it reads them
                     List<Line> subs = List.of();
-                    if (spliced != null && splicing.add(ie.setId())) {
-                        subs = lines(spliced.propertyMappings(), splicing, inLines);
+                    if (read != null && splicing.add(ie.setId())) {
+                        subs = lines(read.propertyMappings(), splicing, spliced != null ? inLines : new ArrayList<>());
                         splicing.remove(ie.setId());
                     }
-                    yield new Line(null, subs, spliced);
+                    yield new Line(null, subs, spliced, read == null ? null : md.declared(read, model));
                 }
             };
+        }
+
+        /** The one Relational set with id {@code setId} the mappings this one includes hold; null where they
+         *  hold none, or several. */
+        private ClassMapping.@Nullable Relational includedRelational(String setId) {
+            ClassMapping.Relational only = null;
+            List<LegacyMappingDefinition> closure = md.closure();
+            for (int i = 1; i < closure.size(); i++) {
+                for (ClassMapping cm : closure.get(i).classMappings()) {
+                    if (cm instanceof ClassMapping.Relational r
+                            && java.util.Objects.equals(ResolvedMapping.idOf(r), setId)) {
+                        if (only != null) {
+                            return null;
+                        }
+                        only = r;
+                    }
+                }
+            }
+            return only;
         }
 
         /** The first of this mapping's own Relational sets with id {@code setId}. */

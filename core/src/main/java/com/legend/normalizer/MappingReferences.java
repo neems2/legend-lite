@@ -325,7 +325,7 @@ final class MappingReferences {
      * ({@link #shapes}).
      */
     static void embedded(PropertyMapping pm, TypeExpression.NameRef type, String owner, String mapping,
-            ModelBuilder model) {
+            ModelBuilder model, @com.legend.base.Nullable Declared block) {
         List<PropertyMapping> inside;
         if (pm instanceof PropertyMapping.Embedded emb) {
             inside = emb.propertyMappings();
@@ -344,34 +344,26 @@ final class MappingReferences {
         // every line inside names a property the embedded class declares or inherits (legend-engine's "Can't find
         // property 'x' in [Person, Any]"); until 2026-12-19 the line compiled on the upstream editions, and lite's
         // own refused it where it typed the set (legend-engine's own compile tests, testFaultyRelationalMapping)
-        ClassDefinition embeddedClass = linesClass(type.name(), model);
-        if (embeddedClass != null) {
-            for (PropertyMapping line : inside) {
-                if (!(line instanceof PropertyMapping.LocalProperty)
-                        && model.knowledge().propertyType(embeddedClass, line.propertyName()) == null
-                        && !edgePoint(line.propertyName(), embeddedClass, model)) {
-                    throw missingProperty(line.propertyName(), embeddedClass, mapping, model);
+        if (block != null) {
+            for (int i = 0; i < inside.size(); i++) {
+                PropertyMapping line = inside.get(i);
+                if (!(line instanceof PropertyMapping.LocalProperty) && block.type(i) == null
+                        && !edgePoint(line.propertyName(), block.owner(), model)) {
+                    throw missingProperty(line.propertyName(), block.owner(), mapping, model);
                 }
             }
+            embeddedEach(block, mapping, model);
         }
-        embeddedEach(inside, type.name(), mapping, model);
     }
 
-    /** {@link #embedded} of each of a run of lines. */
-    static void embeddedEach(List<PropertyMapping> pms, String owner, String mapping, ModelBuilder model) {
-        ClassDefinition oc = null;
-        for (PropertyMapping pm : pms) {
-            if (!(pm instanceof PropertyMapping.Embedded) && !(pm instanceof PropertyMapping.OtherwiseEmbedded)) {
-                continue;
-            }
-            if (oc == null) {
-                oc = linesClass(owner, model);
-                if (oc == null) {
-                    return;
-                }
-            }
-            if (model.knowledge().propertyType(oc, pm.propertyName()) instanceof TypeExpression.NameRef type) {
-                embedded(pm, type, owner, mapping, model);
+    /** {@link #embedded} of each of a run of lines: {@code declared}, what their class declares of them. */
+    static void embeddedEach(Declared declared, String mapping, ModelBuilder model) {
+        List<PropertyMapping> pms = declared.lines();
+        for (int i = 0; i < pms.size(); i++) {
+            PropertyMapping pm = pms.get(i);
+            if ((pm instanceof PropertyMapping.Embedded || pm instanceof PropertyMapping.OtherwiseEmbedded)
+                    && declared.type(i) instanceof TypeExpression.NameRef type) {
+                embedded(pm, type, declared.owner().qualifiedName(), mapping, model, declared.block(i));
             }
         }
     }
@@ -592,8 +584,8 @@ final class MappingReferences {
      * read the property. A class's property with two lines is no part of it (a navigation, read through its join
      * and its routes besides its binding: the normalizer on demand, the record's section 12).
      */
-    static boolean dataTypeMappedAgain(List<PropertyMapping> lines, PropertyMapping pm, String owner,
-            ModelBuilder model) {
+    static boolean dataTypeMappedAgain(List<PropertyMapping> lines, PropertyMapping pm,
+            @com.legend.base.Nullable TypeExpression declaredType, ModelBuilder model) {
         if (pm instanceof PropertyMapping.LocalProperty) {
             return false;
         }
@@ -607,14 +599,20 @@ final class MappingReferences {
                 break;
             }
         }
-        return before && dataTypeProperty(owner, pm.propertyName(), model);
+        return before && dataTypeProperty(declaredType, model);
     }
 
     /** Whether {@code property} of {@code owner} is a data type's: declared of a primitive, an enumeration, or a
      *  type no mapping maps as a class ({@link #mappableClass}). A property or a class the model lacks is none. */
     static boolean dataTypeProperty(String owner, String property, ModelBuilder model) {
         ClassDefinition oc = linesClass(owner, model);
-        return oc != null && model.knowledge().propertyType(oc, property) instanceof TypeExpression.NameRef type
+        return oc != null && dataTypeProperty(model.knowledge().propertyType(oc, property), model);
+    }
+
+    /** Whether a property declared as {@code declaredType} is a data type's ({@link #dataTypeProperty(String,
+     *  String, ModelBuilder)}); none where it is declared as nothing. */
+    static boolean dataTypeProperty(@com.legend.base.Nullable TypeExpression declaredType, ModelBuilder model) {
+        return declaredType instanceof TypeExpression.NameRef type
                 && !(model.findEnum(type.name()).isEmpty() && mappableClass(type.name(), model));
     }
 
@@ -654,23 +652,23 @@ final class MappingReferences {
      * the mapping's closure maps (the ledger's fact, {@link MappingLedger#mappedInClosure}); {@code aggregateViews}:
      * whether the expansion synthesizes the set's AggregationAware views after it (a root or sole set's). A
      * relational set as it was resolved, null for a set of another kind. {@code resolved}: the mapping's relational
-     * sets resolved so far, each by the set. {@code declared}: what each relational set's class declares of its
-     * lines, as the validation found it.
+     * sets resolved so far, each by the set.
      */
     static @com.legend.base.Nullable ResolvedSet checkSet(ClassMapping cm, ResolvedMapping md, ModelBuilder model,
             Set<String> mapped, boolean aggregateViews, Set<AssociationLine> associationLines,
-            Map<ClassMapping, ResolvedSet> resolvedSets, Map<ClassMapping, Declared> declared) {
+            Map<ClassMapping, ResolvedSet> resolvedSets) {
         switch (cm) {
             case ClassMapping.Relational rcm -> {
                 ResolvedSet resolved = relational(rcm, md, model, mapped, associationLines,
-                        rcm.extendsSetId() == null ? null : resolvedSets.get(md.set(rcm.extendsSetId())),
-                        declared.get(rcm));
+                        rcm.extendsSetId() == null ? null : resolvedSets.get(md.set(rcm.extendsSetId())));
                 if (aggregateViews && rcm.aggregation() != null) {
                     // AggregateViewLift: each view's set synthesizes after the main set's
                     for (ClassMapping.AggregateView view : rcm.aggregation().views()) {
-                        embeddedEach(view.set().propertyMappings(), view.set().className(), md.qualifiedName(),
-                                model);
-                        relational(view.set(), md, model, mapped, associationLines, null, null);
+                        Declared lines = md.declared(view.set(), model);
+                        if (lines != null) {
+                            embeddedEach(lines, md.qualifiedName(), model);
+                        }
+                        relational(view.set(), md, model, mapped, associationLines, null);
                     }
                 }
                 return resolved;
@@ -784,8 +782,8 @@ final class MappingReferences {
      *  apart. */
     private static @com.legend.base.Nullable ResolvedSet relational(ClassMapping.Relational rcm, ResolvedMapping md,
             ModelBuilder model, Set<String> mapped, Set<AssociationLine> associationLines,
-            @com.legend.base.Nullable ResolvedSet parent, @com.legend.base.Nullable Declared declared) {
-        ResolvedSet resolved = ResolvedSet.of(rcm, SetWalk.mainTableOf(rcm, model), md, model, parent, declared);
+            @com.legend.base.Nullable ResolvedSet parent) {
+        ResolvedSet resolved = ResolvedSet.of(rcm, SetWalk.mainTableOf(rcm, model), md, model, parent);
         if (parent != null && resolved.readsAs(parent)) {
             if (!java.util.Objects.equals(rcm.filter(), parent.set().filter())) {
                 new SetWalk(resolved, md, model, mapped, associationLines).decideFilter();
@@ -824,7 +822,7 @@ final class MappingReferences {
             return;     // a member shape lite cannot expand yet: the expansion stops there
         }
         if (members.size() == 1) {
-            relational(members.get(0), md, model, mapped, associationLines, null, null);
+            relational(members.get(0), md, model, mapped, associationLines, null);
         }
     }
 

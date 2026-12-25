@@ -107,6 +107,28 @@ final class ResolvedMapping {
         this.roots = java.util.Collections.unmodifiableMap(rootsByClass);
     }
 
+    /** {@code of} with other findings: the same mapping, so the same indexes of its sets. */
+    private ResolvedMapping(ResolvedMapping of, Map<String, String> invalid,
+            Map<Integer, String> invalidAssociations,
+            @com.legend.base.Nullable LegacyMappingDefinition expansionMapping,
+            Map<ClassMapping, ResolvedSet> resolvedSets, Map<ClassMapping, Declared> declaredSets) {
+        this.md = of.md;
+        this.names = of.names;
+        this.writtenIds = of.writtenIds;
+        this.closure = of.closure;
+        this.surface = of.surface;
+        this.declaredKeys = of.declaredKeys;
+        this.invalid = invalid;
+        this.invalidAssociations = invalidAssociations;
+        this.expansionMapping = expansionMapping;
+        this.resolvedSets = resolvedSets;
+        this.declaredSets = declaredSets;
+        this.views = of.views;
+        this.ownByClass = of.ownByClass;
+        this.ownById = of.ownById;
+        this.roots = of.roots;
+    }
+
     private static Set<String> writtenIds(LegacyMappingDefinition md, MappingClosures.Closure closure) {
         Set<String> ids = new HashSet<>();
         for (LegacyMappingDefinition.WrittenSet set : md.writtenSets()) {
@@ -139,16 +161,23 @@ final class ResolvedMapping {
      * association mappings the record refused (by position), the mapping
      * the expansion synthesizes, as the record checked it, and its relational sets as the record resolved them. */
     ResolvedMapping withInvalid(Map<String, String> walled, Map<Integer, String> walledAssociations,
-            LegacyMappingDefinition expansionMapping, Map<ClassMapping, ResolvedSet> resolvedSets,
-            Map<ClassMapping, Declared> declaredSets) {
-        return new ResolvedMapping(md, surface, declaredKeys, walled, walledAssociations, expansionMapping,
-                resolvedSets, declaredSets, closure, views, names, writtenIds);
+            LegacyMappingDefinition expansionMapping, Map<ClassMapping, ResolvedSet> resolvedSets) {
+        return new ResolvedMapping(this, walled, walledAssociations, expansionMapping, resolvedSets, declaredSets);
+    }
+
+    /** This record with what each of its relational sets' classes declares of its lines. */
+    ResolvedMapping withDeclared(Map<ClassMapping, Declared> declared) {
+        return new ResolvedMapping(this, invalid, invalidAssociations, expansionMapping, resolvedSets, declared);
     }
 
     /** What {@code set}'s class declares of its lines: as the validation found it where it read these lines of
      *  this set, else found now (a set whose lines the expansion's view added to, a view's set); null where the
      *  model has no class of the set's. */
     @com.legend.base.Nullable Declared declared(ClassMapping.Relational set, ModelBuilder model) {
+        ResolvedSet resolved = resolved(set);
+        if (resolved != null) {
+            return resolved.declared();
+        }
         return Declared.ofSet(set, declaredSets.isEmpty() ? null : declaredSets.get(set), model);
     }
 

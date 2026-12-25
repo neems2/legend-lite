@@ -288,29 +288,23 @@ final class UnionSynthesis {
      *  the property's class, a line to a subclass's set is never read (R-target,
      *  docs/LEG2_STACK_AUDIT_2026_09_14.md). Every stage of the set's synthesis sees what is left and nothing else. */
     static ResolvedSet readLines(ResolvedMapping md, ResolvedSet set, ModelBuilder model) {
-        List<PropertyMapping> pms = set.set().propertyMappings();
-        List<ResolvedSet.Line> read = new ArrayList<>(pms.size());
-        List<Integer> kept = new ArrayList<>(pms.size());
-        List<PropertyMapping> readPms = readLines(md, pms, set.lines(), set.set().className(), model, read, kept);
-        if (readPms == pms) {
-            return set;
-        }
-        int[] at = new int[kept.size()];
-        for (int i = 0; i < at.length; i++) {
-            at[i] = kept.get(i);
-        }
-        return set.reading(readPms, read, at);
+        Read read = readLines(md, set.set().propertyMappings(), set.lines(), set.declared(), model);
+        return read == null ? set : set.reading(read.pms(), read.lines(), read.declared());
     }
 
-    /** One block's lines, the set's own or an embedded property's: {@code pms} itself where each is read, else
-     *  the ones that are. {@code lines}: what is resolved of each; {@code read}: of each that is read;
-     *  {@code kept}: where each that is read was. */
-    private static List<PropertyMapping> readLines(ResolvedMapping md, List<PropertyMapping> pms,
-            List<ResolvedSet.Line> lines, String ownerCls, ModelBuilder model, List<ResolvedSet.Line> read,
-            List<Integer> kept) {
+    /** The lines of a block that are read: what is resolved of each, and what their class declares of them. */
+    private record Read(List<PropertyMapping> pms, List<ResolvedSet.Line> lines,
+            @com.legend.base.Nullable Declared declared) {
+    }
+
+    /** One block's lines, the set's own or an embedded property's: null where each is read, else the ones that
+     *  are. {@code lines}: what is resolved of each; {@code declared}: what their class declares of them. */
+    private static @com.legend.base.Nullable Read readLines(ResolvedMapping md, List<PropertyMapping> pms,
+            List<ResolvedSet.Line> lines, @com.legend.base.Nullable Declared declared, ModelBuilder model) {
         Map<String, String> rootRead = null;
-        for (PropertyMapping pm : pms) {
-            String target = pm instanceof PropertyMapping.Join j ? embeddedOwner(ownerCls, j.propertyName(), model) : null;
+        for (int i = 0; i < pms.size(); i++) {
+            PropertyMapping pm = pms.get(i);
+            String target = pm instanceof PropertyMapping.Join ? classOf(declared, i, model) : null;
             if (target != null && md.unionOf(target) == null && md.inheritanceOf(target) == null
                     && toRootOf(md, target, (PropertyMapping.Join) pm)) {
                 if (rootRead == null) {
@@ -320,6 +314,9 @@ final class UnionSynthesis {
             }
         }
         List<PropertyMapping> out = new ArrayList<>(pms.size());
+        List<ResolvedSet.Line> read = new ArrayList<>(pms.size());
+        List<@com.legend.base.Nullable Declared> blocks = new ArrayList<>(pms.size());
+        int[] kept = new int[pms.size()];
         boolean all = true;
         for (int i = 0; i < pms.size(); i++) {
             PropertyMapping pm = pms.get(i);
@@ -330,31 +327,42 @@ final class UnionSynthesis {
                 all = false;
                 continue;
             }
-            String inner = pm instanceof PropertyMapping.Embedded || pm instanceof PropertyMapping.OtherwiseEmbedded
-                    ? embeddedOwner(ownerCls, pm.propertyName(), model) : null;
-            if (inner != null) {
+            Declared block = declared == null ? null : declared.block(i);
+            if (block != null
+                    && (pm instanceof PropertyMapping.Embedded || pm instanceof PropertyMapping.OtherwiseEmbedded)) {
                 List<PropertyMapping> inside = pm instanceof PropertyMapping.Embedded e ? e.propertyMappings()
                         : ((PropertyMapping.OtherwiseEmbedded) pm).embedded();
-                List<ResolvedSet.Line> subs = new ArrayList<>(inside.size());
-                List<PropertyMapping> insideRead = readLines(md, inside, line.subs(), inner, model, subs,
-                        new ArrayList<>(inside.size()));
-                if (insideRead != inside) {
+                Read inner = readLines(md, inside, line.subs(), block, model);
+                if (inner != null) {
                     all = false;
                     pm = switch (pm) {
-                        case PropertyMapping.Embedded e -> new PropertyMapping.Embedded(e.propertyName(), insideRead,
+                        case PropertyMapping.Embedded e -> new PropertyMapping.Embedded(e.propertyName(), inner.pms(),
                                 e.primaryKey());
                         case PropertyMapping.OtherwiseEmbedded oe -> new PropertyMapping.OtherwiseEmbedded(
-                                oe.propertyName(), insideRead, oe.fallbackSetId(), oe.fallback());
+                                oe.propertyName(), inner.pms(), oe.fallbackSetId(), oe.fallback());
                         default -> throw new IllegalStateException("a line that is no block holds lines: " + pm);
                     };
-                    line = new ResolvedSet.Line(line.chain(), subs, line.spliced());
+                    line = new ResolvedSet.Line(line.chain(), inner.lines(), line.spliced(), line.splice());
+                    block = inner.declared();
                 }
             }
+            kept[out.size()] = i;
             out.add(pm);
             read.add(line);
-            kept.add(i);
+            blocks.add(block);
         }
-        return all ? pms : out;
+        if (all) {
+            return null;
+        }
+        return new Read(out, read, declared == null ? null
+                : declared.select(java.util.Arrays.copyOf(kept, out.size()), out, blocks));
+    }
+
+    /** The class line {@code at}'s property is declared to hold, where the model has it; else null. */
+    static @com.legend.base.Nullable String classOf(@com.legend.base.Nullable Declared declared, int at,
+            ModelBuilder model) {
+        return declared != null && declared.type(at) instanceof TypeExpression.NameRef nr
+                && model.knowledge().hierarchyClass(nr.name()).isPresent() ? nr.name() : null;
     }
 
     /** Whether {@code line} goes to the root set of {@code target}: the set it names, else the one of the default id,

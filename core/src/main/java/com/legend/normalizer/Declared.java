@@ -15,28 +15,47 @@ import java.util.Objects;
 /**
  * What a class declares of the property each of a run of mapping lines names: found once, where the lines' names
  * are first checked, and read by every later step. For each line, the property's declared type (a stored property's,
- * or an association end's), null where the class declares no property of the name; and the stored property of the
- * name, null where there is none.
+ * or an association end's), null where the class declares no property of the name; the stored property of the
+ * name, null where there is none; and, for a line that holds lines, what their class declares of them
+ * ({@link #block}).
  */
 final class Declared {
+    private static final com.legend.normalizer.@Nullable Declared[] NO_BLOCKS = new Declared[0];
+
     private final ClassDefinition owner;
     private final List<PropertyMapping> lines;
     private final com.legend.protocol.@Nullable TypeExpression[] types;
     private final ClassDefinition.@Nullable PropertyDefinition[] stored;
+    /** Parallel to the lines where one of them holds lines, else empty. */
+    private final com.legend.normalizer.@Nullable Declared[] blocks;
 
     private Declared(ClassDefinition owner, List<PropertyMapping> lines,
             com.legend.protocol.@Nullable TypeExpression[] types,
-            ClassDefinition.@Nullable PropertyDefinition[] stored) {
+            ClassDefinition.@Nullable PropertyDefinition[] stored,
+            com.legend.normalizer.@Nullable Declared[] blocks) {
         this.owner = owner;
         this.lines = lines;
         this.types = types;
         this.stored = stored;
+        this.blocks = blocks;
     }
 
     /** {@code lines} of a set or a block of {@code owner}, none resolved yet ({@link #resolve}). */
     Declared(ClassDefinition owner, List<PropertyMapping> lines) {
         this(owner, lines, new TypeExpression[lines.size()],
-                new ClassDefinition.PropertyDefinition[lines.size()]);
+                new ClassDefinition.PropertyDefinition[lines.size()],
+                holdsLines(lines) ? new Declared[lines.size()] : NO_BLOCKS);
+    }
+
+    private static boolean holdsLines(List<PropertyMapping> lines) {
+        for (int i = 0; i < lines.size(); i++) {
+            PropertyMapping pm = lines.get(i);
+            if (pm instanceof PropertyMapping.Embedded || pm instanceof PropertyMapping.OtherwiseEmbedded
+                    || pm instanceof PropertyMapping.LocalProperty) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Every line of {@code lines} resolved against {@code owner}. */
@@ -60,26 +79,24 @@ final class Declared {
             return null;
         }
         if (owner == parent.owner) {
-            return new Declared(owner, lines, parent.types, parent.stored);
+            return new Declared(owner, lines, parent.types, parent.stored, parent.blocks);
         }
         if (!model.knowledge().extendsOnly(owner, parent.owner)) {
             return null;
         }
-        com.legend.protocol.@Nullable TypeExpression[] types = parent.types;
-        ClassDefinition.@Nullable PropertyDefinition[] stored = parent.stored;
-        for (int i = 0; i < types.length; i++) {
-            String name = lines.get(i).propertyName();
-            if (model.knowledge().declaresItself(owner, name)) {
-                if (types == parent.types) {
-                    types = parent.types.clone();
-                    stored = parent.stored.clone();
+        Declared own = null;
+        for (int i = 0; i < lines.size(); i++) {
+            if (model.knowledge().declaresItself(owner, lines.get(i).propertyName())) {
+                if (own == null) {
+                    own = new Declared(owner, lines, parent.types.clone(), parent.stored.clone(),
+                            parent.blocks.length == 0 ? NO_BLOCKS : parent.blocks.clone());
                 }
-                types[i] = null;
-                stored[i] = null;
-                model.knowledge().declared(owner, name, types, stored, i);
+                own.types[i] = null;
+                own.stored[i] = null;
+                own.resolve(i, model);
             }
         }
-        return new Declared(owner, lines, types, stored);
+        return own != null ? own : new Declared(owner, lines, parent.types, parent.stored, parent.blocks);
     }
 
     /** Whether line {@code at}'s property is the one {@code parent}'s class has of the name. */
@@ -94,14 +111,32 @@ final class Declared {
         if (found != null && found.lines == set.propertyMappings()) {
             return found;
         }
-        java.util.Optional<ClassDefinition> owner = model.knowledge().hierarchyClass(set.className());
-        return owner.isPresent() ? of(owner.get(), set.propertyMappings(), model) : null;
+        ClassDefinition owner = MissProbe.knownMiss(model.knowledge().hierarchyClass(set.className()));
+        return owner == null ? null : of(owner, set.propertyMappings(), model);
     }
 
-    /** Line {@code at}'s property, resolved; its declared type. */
+    /** Line {@code at}'s property, resolved, and the lines it holds with it; its declared type. */
     @Nullable TypeExpression resolve(int at, ModelBuilder model) {
-        model.knowledge().declared(owner, lines.get(at).propertyName(), types, stored, at);
+        PropertyMapping pm = lines.get(at);
+        model.knowledge().declared(owner, pm.propertyName(), types, stored, at);
+        if (blocks.length != 0) {
+            blocks[at] = switch (pm) {
+                case PropertyMapping.Embedded emb -> block(types[at], emb.propertyMappings(), model);
+                case PropertyMapping.OtherwiseEmbedded oe -> block(types[at], oe.embedded(), model);
+                case PropertyMapping.LocalProperty lp -> of(owner, List.of(lp.body()), model);
+                default -> null;
+            };
+        }
         return types[at];
+    }
+
+    private static @Nullable Declared block(@Nullable TypeExpression type, List<PropertyMapping> inside,
+            ModelBuilder model) {
+        if (!(type instanceof TypeExpression.NameRef named)) {
+            return null;
+        }
+        ClassDefinition inner = MissProbe.knownMiss(model.knowledge().hierarchyClass(named.name()));
+        return inner == null ? null : of(inner, inside, model);
     }
 
     /** The class whose properties the lines name. */
@@ -124,6 +159,28 @@ final class Declared {
         return stored[at];
     }
 
+    /**
+     * What the lines line {@code at} holds are declared as: an embedded block's, by the class its property is
+     * declared to hold; a local property's one line, by this class. Null for a line that holds none, and for a
+     * block whose property is of no class of the model.
+     */
+    @Nullable Declared block(int at) {
+        return blocks.length == 0 ? null : blocks[at];
+    }
+
+    /** The stored property of the first line named {@code name} at or after {@code from[0]}, which is left at
+     *  that line: for names asked in the lines' order. */
+    ClassDefinition.@Nullable PropertyDefinition storedNamed(String name, int[] from) {
+        for (int i = from[0]; i < stored.length; i++) {
+            if (lines.get(i).propertyName().equals(name)) {
+                from[0] = i;
+                return stored[i];
+            }
+        }
+        throw new IllegalStateException("a field '" + name + "' of '" + owner.qualifiedName()
+                + "' that no line from " + from[0] + " on names");
+    }
+
     /** Whether {@code other}'s class declares the property of each line as this one's does: the same type, and the
      *  same stored property where it is one. Both are of the same lines. */
     boolean alike(Declared other) {
@@ -138,15 +195,21 @@ final class Declared {
         return true;
     }
 
-    /** These declarations of the lines {@code kept} alone, {@code read} the lines as they are read. */
-    Declared select(int[] kept, List<PropertyMapping> read) {
+    /** These declarations of the lines {@code kept} alone, {@code read} the lines as they are read;
+     *  {@code readBlocks}: of each that holds lines, what those it reads are declared as. */
+    Declared select(int[] kept, List<PropertyMapping> read, List<@Nullable Declared> readBlocks) {
         com.legend.protocol.@Nullable TypeExpression[] keptTypes = new TypeExpression[kept.length];
         ClassDefinition.@Nullable PropertyDefinition[] keptStored =
                 new ClassDefinition.PropertyDefinition[kept.length];
+        com.legend.normalizer.@Nullable Declared[] keptBlocks =
+                blocks.length == 0 ? NO_BLOCKS : new Declared[kept.length];
         for (int i = 0; i < kept.length; i++) {
             keptTypes[i] = types[kept[i]];
             keptStored[i] = stored[kept[i]];
+            if (keptBlocks.length != 0) {
+                keptBlocks[i] = readBlocks.get(i);
+            }
         }
-        return new Declared(owner, read, keptTypes, keptStored);
+        return new Declared(owner, read, keptTypes, keptStored, keptBlocks);
     }
 }

@@ -67,7 +67,7 @@ final class MappingPrePass {
                                 throw found.first();
                             }
                             validated.put(md.qualifiedName(), found);
-                            return r;
+                            return r.withDeclared(found.declared());
                         }));
             } catch (ModelException e) {
                 wall(md.qualifiedName(), e, wallSink);
@@ -95,8 +95,7 @@ final class MappingPrePass {
                     found.associations().forEach((i, e) ->
                             associationReasons.put(i, String.valueOf(e.getMessage())));
                     return r.withInvalid(reasons, associationReasons,
-                            java.util.Objects.requireNonNull(found.expansionMapping()), found.resolved(),
-                            found.declared());
+                            java.util.Objects.requireNonNull(found.expansionMapping()), found.resolved());
                 }));
             } catch (ModelException e) {
                 wall(name, e, wallSink);

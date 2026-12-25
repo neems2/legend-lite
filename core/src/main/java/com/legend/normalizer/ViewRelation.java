@@ -112,7 +112,7 @@ final class ViewRelation {
         }
         if (through != null && throughCondition != null && through.inner()) {
             source = JoinChainEmission.rowsKept(Pipeline.forView(source, views, views.names(db)), through,
-                    throughCondition, null, db, phys, model, md);
+                    throughCondition, db, phys, model, md);
         }
         // JOIN-NAVIGATING view columns (orderPnl: @Join | T.COL) hoist as
         // slots on a real Pipeline — the same pass-2 machinery PM bodies
@@ -125,7 +125,7 @@ final class ViewRelation {
             JoinChainEmission.collectJoinNavigations(vc0.expression(), navs0);
             for (JoinChainEmission.JoinNavSpec nav : navs0) {
                 JoinChainEmission.emitJoinChain(vp, nav.chain(), nav.chainDb(),
-                        vc0.name(), null, db, phys, r, model, md,
+                        vc0.name(), db, phys, r, model, md,
                         /*classTypedTerminus*/ false);
             }
         }
@@ -144,7 +144,7 @@ final class ViewRelation {
             JoinChainEmission.collectJoinNavigations(viewFilter, navs);
             for (JoinChainEmission.JoinNavSpec nav : navs) {
                 JoinChainEmission.emitJoinChain(vp, nav.chain(), nav.chainDb(),
-                        viewName + "_filter", null, db, phys, r, model, md,
+                        viewName + "_filter", db, phys, r, model, md,
                         /*classTypedTerminus*/ false);
             }
         }
@@ -153,7 +153,7 @@ final class ViewRelation {
             JoinChainEmission.collectJoinNavigations(keyOp, navs);
             for (JoinChainEmission.JoinNavSpec nav : navs) {
                 JoinChainEmission.emitJoinChain(vp, nav.chain(), nav.chainDb(),
-                        viewName + "_groupBy", null, db, phys, r, model, md,
+                        viewName + "_groupBy", db, phys, r, model, md,
                         /*classTypedTerminus*/ false);
             }
         }
@@ -168,7 +168,7 @@ final class ViewRelation {
             kept = RelOpTranslator.translate(viewFilter, scope, null, r, vp.view());
         } else if (through != null && throughCondition != null && !through.inner()) {
             // after the columns' scope: a table only the filter joins is none of theirs
-            JoinChainEmission.emitJoinChain(vp, through.joins(), through.sourceDb(), viewName + "_filter", null, db,
+            JoinChainEmission.emitJoinChain(vp, through.joins(), through.sourceDb(), viewName + "_filter", db,
                     phys, r, model, md, /*classTypedTerminus*/ false);
             kept = JoinChainEmission.filterThroughJoins(vp, through, throughCondition, r, db, phys, model, md);
         }

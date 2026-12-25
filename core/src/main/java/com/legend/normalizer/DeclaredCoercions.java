@@ -8,7 +8,6 @@ import com.legend.compiler.RelationalKinds;
 
 import com.legend.builtin.Pure;
 import com.legend.compiler.ModelBuilder;
-import com.legend.model.ClassDefinition;
 import com.legend.model.DatabaseDefinition;
 import com.legend.model.PropertyMapping;
 import com.legend.model.RelationalOperation;
@@ -49,8 +48,8 @@ final class DeclaredCoercions {
      * 'true'/'false' (where the two agree).
      */
     static SetNode coerceToDeclaredNumeric(SetNode value,
-            String propName, @com.legend.base.Nullable String ownerClassFqn, ModelBuilder model) {
-        String simple = declaredPlatformKind(propName, ownerClassFqn, model);
+            @com.legend.base.Nullable TypeExpression declaredType, ModelBuilder model) {
+        String simple = declaredPlatformKind(declaredType, model);
         if (simple == null || !Set.of("Float", "Integer", "Decimal",
                 "Number", "DateTime", "StrictDate", "Date", "Boolean")
                         .contains(simple)) {
@@ -75,14 +74,8 @@ final class DeclaredCoercions {
      * a DATE cast, an expression's castAsDeclared to the base). Suffix-matching
      * is the banned idiom.
      */
-    private static @com.legend.base.Nullable String declaredPlatformKind(String propName,
-            @com.legend.base.Nullable String ownerClassFqn, ModelBuilder model) {
-        if (ownerClassFqn == null) {
-            return null;
-        }
-        ClassDefinition owner = MissProbe.knownMiss(model.knowledge().hierarchyClass(ownerClassFqn));
-        TypeExpression t = owner == null ? null
-                : model.knowledge().propertyType(owner, propName);
+    private static @com.legend.base.Nullable String declaredPlatformKind(
+            @com.legend.base.Nullable TypeExpression t, ModelBuilder model) {
         String name = t instanceof TypeExpression.NameRef nr ? nr.name() : null;
         if (name == null) {
             return null;
@@ -117,10 +110,9 @@ final class DeclaredCoercions {
      * golden; the confirming audit's S4, RULINGS item 17). The normalizer
      * reads no edition. */
     static SetNode declaredAssertion(SetNode read,
-            PropertyMapping.JoinTerminalColumn jtc, String ownerClassFqn,
+            PropertyMapping.JoinTerminalColumn jtc, @com.legend.base.Nullable TypeExpression declaredType,
             ModelBuilder model, MappingLedger ledger) {
-        String declared = declaredPlatformKind(jtc.propertyName(),
-                ownerClassFqn, model);
+        String declared = declaredPlatformKind(declaredType, model);
         if (declared == null
                 || !(jtc.terminalColumn()
                         instanceof RelationalOperation.ColumnRef cr)) {
@@ -168,8 +160,8 @@ final class DeclaredCoercions {
      */
     static SetNode coerceColumnToDeclared(SetNode read,
             PropertyMapping.Column col,
-            String ownerClassFqn, ModelBuilder model, MappingLedger ledger) {
-        String declared = declaredPlatformKind(col.propertyName(), ownerClassFqn, model);
+            @com.legend.base.Nullable TypeExpression declaredType, ModelBuilder model, MappingLedger ledger) {
+        String declared = declaredPlatformKind(declaredType, model);
         if (declared == null) {
             return read;
         }

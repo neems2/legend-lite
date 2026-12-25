@@ -182,7 +182,7 @@ final class MappingValidation {
             }
             try {
                 ResolvedSet set = MappingReferences.checkSet(cm, view, model, mapped,
-                        aggregateViews(cm, setsPerClass), associationLines, resolved, validated.declared());
+                        aggregateViews(cm, setsPerClass), associationLines, resolved);
                 if (set != null) {
                     resolved.put(cm, set);
                 }
@@ -416,7 +416,7 @@ final class MappingValidation {
             }
             if (type instanceof com.legend.protocol.TypeExpression.NameRef named) {
                 MappingReferences.binding(pm, named, md.qualifiedName(), model);
-                MappingReferences.embedded(pm, named, rcm.className(), md.qualifiedName(), model);
+                MappingReferences.embedded(pm, named, rcm.className(), md.qualifiedName(), model, declared.block(i));
             }
         }
         return declared;
