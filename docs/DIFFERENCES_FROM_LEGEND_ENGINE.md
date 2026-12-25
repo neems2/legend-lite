@@ -758,7 +758,8 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **Not yet:** two sets that both map the id that one direct join compares, or that lead to two sets of people which both
   map the id the join compares, are still mixed in a query, as in legend-engine's column. So are two sets that lead to
   two sets of people by a last join with a part that reads neither side's key
-  (`PERSON.OFFICE = OFFICE.ID or OFFICE.HQ = 1`); there lite's graph fetch mixes them too, and legend-engine's does not.
+  (`PERSON.OFFICE = OFFICE.ID or OFFICE.HQ = 1`). In the first of the three and the last, lite's graph fetch mixes them
+  too, and legend-engine's does not.
 - **Measured:** legend-engine 4.145.0, 2026-12-24 and 2026-12-25 (F146, F147, F148).
 
 ### 51. A `~distinct` set is distinct by its embedded lines too (the parity program, 2026-12-24; ruled by the user for a line read through a join, register `distinct-embedded-line`)
