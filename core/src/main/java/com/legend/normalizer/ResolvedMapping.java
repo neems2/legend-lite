@@ -46,6 +46,8 @@ final class ResolvedMapping {
      *  routed association ends injected as class-typed join property mappings, included sets hoisted with them
      *  ({@link MappingReferences#expansionView}). Null until the record is written. */
     private final @com.legend.base.Nullable LegacyMappingDefinition expansionMapping;
+    /** The relational sets of {@link #expansionMapping} as the record resolved them, by set id. */
+    private final Map<String, ResolvedSet> resolvedSets;
     /** The lifted view bodies (E.5, LiftedViews) every view-expansion site of
      * this mapping reads — an input of the phase, never recomputed here. */
     private final LiftedViews views;
@@ -66,13 +68,15 @@ final class ResolvedMapping {
             Map<String, MappingDefinition.ClassBinding.DeclaredKeys> declaredKeys,
             Map<String, String> invalid, MappingClosures.Closure closure, LiftedViews views,
             SynthesizedNames.Section names) {
-        this(md, surface, declaredKeys, invalid, Map.of(), null, closure, views, names, writtenIds(md, closure));
+        this(md, surface, declaredKeys, invalid, Map.of(), null, Map.of(), closure, views, names,
+                writtenIds(md, closure));
     }
 
     private ResolvedMapping(LegacyMappingDefinition md, LegacyMappingDefinition surface,
             Map<String, MappingDefinition.ClassBinding.DeclaredKeys> declaredKeys,
             Map<String, String> invalid, Map<Integer, String> invalidAssociations,
             @com.legend.base.Nullable LegacyMappingDefinition expansionMapping,
+            Map<String, ResolvedSet> resolvedSets,
             MappingClosures.Closure closure, LiftedViews views, SynthesizedNames.Section names,
             Set<String> writtenIds) {
         this.md = md;
@@ -84,6 +88,7 @@ final class ResolvedMapping {
         this.invalid = invalid;
         this.invalidAssociations = invalidAssociations;
         this.expansionMapping = expansionMapping;
+        this.resolvedSets = resolvedSets;
         this.views = views;
         Map<String, List<ClassMapping>> byClass = new HashMap<>();
         Map<String, ClassMapping> byId = new HashMap<>();
@@ -123,16 +128,23 @@ final class ResolvedMapping {
             return this;
         }
         return new ResolvedMapping(rewritten, surface, declaredKeys, invalid, invalidAssociations, expansionMapping,
-                closure, views, names, writtenIds);
+                resolvedSets, closure, views, names, writtenIds);
     }
 
     /** The same record with the sets the validation walled (by set id), the
-     * association mappings the record refused (by position), and the mapping
-     * the expansion synthesizes, as the record checked it. */
+     * association mappings the record refused (by position), the mapping
+     * the expansion synthesizes, as the record checked it, and its relational sets as the record resolved them. */
     ResolvedMapping withInvalid(Map<String, String> walled, Map<Integer, String> walledAssociations,
-            LegacyMappingDefinition expansionMapping) {
-        return new ResolvedMapping(md, surface, declaredKeys, walled, walledAssociations, expansionMapping, closure,
-                views, names, writtenIds);
+            LegacyMappingDefinition expansionMapping, Map<String, ResolvedSet> resolvedSets) {
+        return new ResolvedMapping(md, surface, declaredKeys, walled, walledAssociations, expansionMapping,
+                resolvedSets, closure, views, names, writtenIds);
+    }
+
+    /** {@code set} as the record resolved it; null for a set the record did not resolve (a view's frame, an
+     *  aggregate view's set, a set whose id an earlier set has). */
+    @com.legend.base.Nullable ResolvedSet resolved(ClassMapping.Relational set) {
+        ResolvedSet resolved = resolvedSets.get(idOf(set));
+        return resolved != null && resolved.set() == set ? resolved : null;
     }
 
     /** The record the expansion reads: the mapping the record checked, its association ends injected and included

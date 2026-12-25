@@ -52,8 +52,8 @@ last guard): each of those is one of the rows below, and "one walk at load" need
 
 | # | Item | Old mechanism that goes | Status |
 |---|---|---|---|
-| 1.9 | The resolved set, riding the mapping's record; join hops resolved at load | the build's lookup of each hop's join and of the table it reaches | not started |
-| 1.10 | **Stop or go:** both doors timed on the JVM. If legend-engine's door is slower beyond noise, stop and bring it to the user | | not started |
+| 1.9 | The resolved set, riding the mapping's record; join hops resolved at load | the build's lookup of each hop's join; a second lookup of a direct filter; a scan of the mapping's sets for each Inline line | done `HASH19` |
+| 1.10 | **Stop or go:** both doors timed on the JVM. If legend-engine's door is slower beyond noise, stop and bring it to the user | | done: **go** (numbers below) |
 | 1.11 | A line's property resolved once a set; a set that extends another shares its parent's | the lookups of one property by the walk's passes, `declaredValues`, `coerceColumnToDeclared`, `declaredAlike` | not started |
 | 1.12 | Filters, enumeration mappings, embedded blocks, Inline splices, the main table, routes, unread lines | the build's second run of each decision | not started |
 | 1.13 | Columns: the load step's column check is part of the one pass, errors in today's order | `checkColumns` and its helpers, a third pass over every line | not started |
@@ -130,3 +130,11 @@ A model check, median. JVM: 160 runs, the later half, three pairs. Chromium: int
 | `main` at pull request 601's merge base | | | | | 871, 885 ms | 681, 750 ms |
 | Pull request 601's head | 119 to 121 ms | 115 ms | 227 to 230 ms | 203 to 211 ms | 749, 749 ms | 670, 656 ms |
 | Items 1.1 to 1.3 (`9ed50679`) | 115 to 116 ms | 117 ms | 226 to 232 ms | 207 to 212 ms | not run | not run |
+| Items 1.4 to 1.8 (`333e7384`) against item 1.9, the same hour, pairs interleaved | 122 to 127 against 118 to 127 ms | 117 to 120 against 118 to 121 ms | 221 to 242 against 228 to 247 ms (item 1.9's first form) | 219 to 225 against 216 to 226 ms (the same) | not run | not run |
+
+Item 1.10's reading: the resolved sets cost a compile at legend-engine's door nothing that the pairs can tell
+(the fastest runs: 112 to 114 against 112 to 117 ms on the trading model, 112 to 115 against 113 to 115 ms on the
+projects model). A first form that made an object for every line was 2 ms slower in every pair; the form that landed
+makes none for a line that carries no join and holds no line, and a set that holds its parent's lines takes its
+parent's. The machine ran about 5% slower in this hour than in the row above it: a row is compared with the row
+beside it, not above.

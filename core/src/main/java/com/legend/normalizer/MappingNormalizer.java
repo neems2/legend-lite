@@ -1569,7 +1569,9 @@ public final class MappingNormalizer {
                                                     ClassMapping.Relational rcm,
                                                     ModelBuilder model,
                                                     MappingLedger ledger) {
-        LegacyMappingDefinition.TableReference main = SetWalk.mainTableOf(rcm, model);
+        ResolvedSet resolved = md.resolved(rcm);
+        LegacyMappingDefinition.TableReference main = resolved != null ? resolved.main()
+                : SetWalk.mainTableOf(rcm, model);
         if (main == null) {
             throw new NotImplementedException(
                     "Relational mapping without ~mainTable or an"
@@ -1590,7 +1592,7 @@ public final class MappingNormalizer {
         if (view != null) {
             return synthViewBackedMapping(md, rcm, view, model, ledger);
         }
-        return synthTableBackedMapping(md, rcm, model, ledger, null);
+        return synthTableBackedMapping(md, rcm, resolved, model, ledger, null);
     }
 
     /**
@@ -1931,7 +1933,7 @@ public final class MappingNormalizer {
         String viewName = rcm.mainTable().table();
         SetNode viewSource = md.views().body(view);
         ClassMapping.Relational overView = ViewRelation.throughFrame(rcm, view, viewName, md);
-        return synthTableBackedMapping(md, overView, model, ledger, viewSource);
+        return synthTableBackedMapping(md, overView, null, model, ledger, viewSource);
     }
 
 
@@ -1967,6 +1969,7 @@ public final class MappingNormalizer {
 
     private static com.legend.model.SetBody synthTableBackedMapping(ResolvedMapping md,
                                                               ClassMapping.Relational rcm,
+                                                              @com.legend.base.Nullable ResolvedSet resolved,
                                                               ModelBuilder model,
                                                               MappingLedger ledger,
                                                               @com.legend.base.Nullable SetNode sourceOverride) {
@@ -1975,7 +1978,7 @@ public final class MappingNormalizer {
         Built built = parent == null ? null : extended(md, rcm, parent, model);
         if (built == null) {
             int written = ledger.written();
-            RelationalParts parts = synthTableBackedParts(md, rcm, model, ledger, sourceOverride);
+            RelationalParts parts = synthTableBackedParts(md, rcm, resolved, model, ledger, sourceOverride);
             java.util.Set<String> trusted = new java.util.HashSet<>();
             Map<String, SetNode.Bound> declared = declaredValues(classFqn, parts.fields(), model, trusted);
             Map<String, SetNode.Bound> again = parts.again();
@@ -2015,7 +2018,7 @@ public final class MappingNormalizer {
     private static @com.legend.base.Nullable Built extended(ResolvedMapping md, ClassMapping.Relational rcm,
             Built parent, ModelBuilder model) {
         ClassMapping.Relational of = parent.set();
-        if (!sameLines(rcm.propertyMappings(), of.propertyMappings())
+        if (!ResolvedSet.sameLines(rcm.propertyMappings(), of.propertyMappings())
                 || !java.util.Objects.equals(rcm.mainTable(), of.mainTable())
                 || rcm.distinct() || of.distinct() || !rcm.groupBy().isEmpty() || !of.groupBy().isEmpty()
                 || rcm.aggregation() != null || of.aggregation() != null
@@ -2048,20 +2051,6 @@ public final class MappingNormalizer {
                 canonicalTable(main.table()), parts.state(), model, filter, filterDb, md);
         return new Built(rcm, new RelationalParts(rows, parts.rowBind(), parts.fields(), parts.again(),
                 parts.state()), parent.lines());
-    }
-
-    /** Whether {@code lines} are {@code others}, line for line the same objects: a set that extends another and
-     *  writes no line of its own holds its parent's ({@code MappingPrePass}). */
-    private static boolean sameLines(List<PropertyMapping> lines, List<PropertyMapping> others) {
-        if (lines.size() != others.size()) {
-            return false;
-        }
-        for (int i = 0; i < lines.size(); i++) {
-            if (lines.get(i) != others.get(i)) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /** Whether {@code classFqn} declares the property of each of {@code lines} as {@code otherFqn} does: the same
@@ -2100,10 +2089,11 @@ public final class MappingNormalizer {
      */
     static RelationalParts synthTableBackedParts(ResolvedMapping md,
                                                              ClassMapping.Relational written,
+                                                             @com.legend.base.Nullable ResolvedSet resolved,
                                                              ModelBuilder model, MappingLedger ledger,
                                                               @com.legend.base.Nullable SetNode sourceOverride) {
         return java.util.Objects.requireNonNull(
-                new SetWalk(written, md, model, ledger, sourceOverride).run(),
+                new SetWalk(written, resolved, md, model, ledger, sourceOverride).run(),
                 "a walk with a ledger builds the set's parts");
     }
 

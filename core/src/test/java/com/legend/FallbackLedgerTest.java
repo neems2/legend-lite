@@ -102,8 +102,12 @@ class FallbackLedgerTest {
             // record's walk held in MappingReferences.java, moved here with it: a direct ~filter the database lacks
             // (refused by its name just after), and the class a line or an Inline splice is written under, which
             // the model lacks (refused by its name elsewhere, so there is nothing to walk beneath it). The package's
-            // total went from 40 to 35
-            Map.entry("SetWalk.java", 3),
+            // total went from 40 to 35.
+            // 2026-12-25, a mapping's names resolved once at load (docs/designs/
+            // 2026-12-25-a-mapping-is-resolved-once-at-load.md, item 1.9 of the mapping compile's plan): 3 -> 2.
+            // The direct ~filter is looked up where the set is resolved (ResolvedSet, which holds the filter or
+            // that the database lacks it), no longer in the walk. The package's total went from 35 to 34
+            Map.entry("SetWalk.java", 2),
             Map.entry("StoreSubstitutionRewrite.java", 1),
             Map.entry("UnionSynthesis.java", 4),
             Map.entry("ViewRelation.java", 5)));

@@ -46,7 +46,8 @@ final class MappingValidation {
      *  error a strict build rejects. */
     record Findings(Map<String, ModelException> sets, Map<Integer, ModelException> associations,
             @com.legend.base.Nullable ModelException first,
-            com.legend.model.@com.legend.base.Nullable LegacyMappingDefinition expansionMapping) {
+            com.legend.model.@com.legend.base.Nullable LegacyMappingDefinition expansionMapping,
+            Map<String, ResolvedSet> resolved) {
     }
 
     /** The invalid sets of {@code md} BY SET ID, in declaration order, with
@@ -141,7 +142,7 @@ final class MappingValidation {
                 keepFirst(invalid, ResolvedMapping.idOf(cm), e, inOrder);
             }
         }
-        return new Findings(invalid, Map.of(), inOrder.isEmpty() ? null : inOrder.get(0), null);
+        return new Findings(invalid, Map.of(), inOrder.isEmpty() ? null : inOrder.get(0), null, Map.of());
     }
 
     /**
@@ -165,13 +166,18 @@ final class MappingValidation {
         }
         // the closure's association lines, which the view injects into their source sets: read once, for every set
         Set<MappingReferences.AssociationLine> associationLines = MappingReferences.associationLines(view);
+        // the relational sets as they were resolved, by set id: the first of an id, as the record's sets are
+        Map<String, ResolvedSet> resolved = new HashMap<>();
         for (ClassMapping cm : view.classMappings()) {
             if (invalid.containsKey(ResolvedMapping.idOf(cm))) {
                 continue;
             }
             try {
-                MappingReferences.checkSet(cm, view, model, mapped, aggregateViews(cm, setsPerClass),
-                        associationLines);
+                ResolvedSet set = MappingReferences.checkSet(cm, view, model, mapped,
+                        aggregateViews(cm, setsPerClass), associationLines, resolved);
+                if (set != null) {
+                    resolved.putIfAbsent(ResolvedMapping.idOf(cm), set);
+                }
             } catch (ModelException e) {
                 keepFirst(invalid, ResolvedMapping.idOf(cm), e, inOrder);
             }
@@ -200,7 +206,8 @@ final class MappingValidation {
         }
         // the view these checks read is the one the expansion synthesizes: it rides the record (one view, computed
         // once)
-        return new Findings(invalid, invalidAssociations, inOrder.isEmpty() ? null : inOrder.get(0), view.raw());
+        return new Findings(invalid, invalidAssociations, inOrder.isEmpty() ? null : inOrder.get(0), view.raw(),
+                resolved);
     }
 
     /** A set's first reason, kept; the order a strict build rejects in. */

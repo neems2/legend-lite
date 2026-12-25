@@ -90,21 +90,21 @@ final class JoinChainEmission {
                                      ModelBuilder model, @com.legend.base.Nullable ResolvedMapping md,
                                      boolean classTypedTerminus,
                                      @com.legend.base.Nullable String routedSetId) {
-        walkChain(p, hops, chainDb, propName, ownerClassFqn, mainDb, mainTable, model, md, classTypedTerminus,
-                routedSetId, false);
+        walkChain(p, ResolvedSet.chain(hops, chainDb, propName, mainDb, model, md), propName, ownerClassFqn, mainDb,
+                mainTable, model, md, classTypedTerminus, routedSetId, false);
     }
 
     /**
-     * One join chain, walked once. Each hop's join is found in the hop's database (its own, else the chain's, else
-     * the set's main table's). Where {@code fromTable}, each hop is held to legend-pure's rule that its join reads
+     * One join chain, walked once: a hop the chain could not resolve is refused where the walk reaches it. Where
+     * {@code fromTable}, each hop is held to legend-pure's rule that its join reads
      * the table the chain has reached, while the chain runs through tables only: a property mapping's own chain
      * (its validator, {@code JoinTreeNodeValidation}), one inside a function and a class mapping's filter's (its
      * processor, {@code RelationalOperationElementProcessor.findAliasForJoinTreeNode}); not a {@code ~groupBy}
      * key's. With a pipeline, each hop is landed and written into it; with none the walk only decides, and a gap of
      * lite's ends the rule for this chain, never the walk.
      */
-    static void walkChain(@com.legend.base.Nullable Pipeline pipeline, List<JoinChainElement> hops,
-            @com.legend.base.Nullable String chainDb, @com.legend.base.Nullable String propName,
+    static void walkChain(@com.legend.base.Nullable Pipeline pipeline, ResolvedSet.Chain chain,
+            @com.legend.base.Nullable String propName,
             @com.legend.base.Nullable String ownerClassFqn, @com.legend.base.Nullable String mainDb,
             @com.legend.base.Nullable String mainTable, ModelBuilder model,
             @com.legend.base.Nullable ResolvedMapping md, boolean classTypedTerminus,
@@ -114,6 +114,7 @@ final class JoinChainEmission {
         ResolvedMapping owner = classTypedTerminus
                 ? Objects.requireNonNull(md, "class-typed join chain without its mapping") : md;
         String targetClassFqn = null;
+        List<JoinChainElement> hops = chain.written();
         // the hops the pipeline carries: all of them, or a per-arm route's first
         List<JoinChainElement> written = hops;
         if (pipeline != null && classTypedTerminus && propName != null) {
@@ -147,17 +148,16 @@ final class JoinChainEmission {
         String prevTable = mainTable;
         boolean held = fromTable && mainTable != null;
         for (int i = 0; i < hops.size(); i++) {
-            JoinChainElement hop = hops.get(i);
-            String hopDb = hop.databaseName() != null ? hop.databaseName()
-                    : (chainDb != null ? chainDb : mainDb);
-            if (hopDb == null) {
+            if (i == chain.hops().size()) {
+                if (chain.refusal() != null) {
+                    throw chain.refusal();
+                }
                 return;     // no database to look in: the set has no main table, a gap the pipeline meets first
             }
-            // the view lift's chain (E.5, no mapping) names its store: the view's record refuses a join the view
-            // itself navigates (ViewRecord), so what is refused here is one inside a database filter's condition
-            DatabaseDefinition.JoinDefinition jd = model.findJoin(hopDb, hop.joinName())
-                    .orElseThrow(() -> MappingReferences.refused("Join '" + hop.joinName() + "' not found in db '"
-                            + hopDb + "'; PM='" + propName + "', " + ViewRelation.owner(md, hopDb)));
+            ResolvedSet.Hop found = chain.hops().get(i);
+            JoinChainElement hop = found.written();
+            String hopDb = found.db();
+            DatabaseDefinition.JoinDefinition jd = found.join();
             Pipeline building = i < written.size() ? pipeline : null;
             if (held) {
                 String reached = Objects.requireNonNull(prevTable, "a held chain has reached a table");

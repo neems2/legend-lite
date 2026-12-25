@@ -284,45 +284,65 @@ final class UnionSynthesis {
                 && model.knowledge().hierarchyClass(nr.name()).isPresent() ? nr.name() : null;
     }
 
-    /** {@code rcm} with the lines a query reads: of a property's several lines, one of which goes to the root set of the
-     *  property's class, a line to a subclass's set is never read (R-target,
+    /** {@code set} with the lines a query reads: of a property's several lines, one of which goes to the root set of
+     *  the property's class, a line to a subclass's set is never read (R-target,
      *  docs/LEG2_STACK_AUDIT_2026_09_14.md). Every stage of the set's synthesis sees what is left and nothing else. */
-    static ClassMapping.Relational readLines(ResolvedMapping md, ClassMapping.Relational rcm, ModelBuilder model) {
-        List<PropertyMapping> read = readLines(md, rcm.propertyMappings(), rcm.className(), model);
-        return read.equals(rcm.propertyMappings()) ? rcm : new ClassMapping.Relational(rcm.className(), rcm.setId(),
-                rcm.extendsSetId(), rcm.root(), rcm.mainTable(), rcm.filter(), rcm.distinct(), rcm.groupBy(),
-                rcm.primaryKey(), read, rcm.propertyTargetSets(), rcm.aggregation());
+    static ResolvedSet readLines(ResolvedMapping md, ResolvedSet set, ModelBuilder model) {
+        List<PropertyMapping> pms = set.set().propertyMappings();
+        List<ResolvedSet.Line> read = new ArrayList<>(pms.size());
+        List<PropertyMapping> readPms = readLines(md, pms, set.lines(), set.set().className(), model, read);
+        return readPms == pms ? set : set.reading(readPms, read);
     }
 
-    /** One block's lines: the set's own, or an embedded property's. */
-    private static List<PropertyMapping> readLines(ResolvedMapping md, List<PropertyMapping> lines, String ownerCls,
-            ModelBuilder model) {
-        Map<String, String> rootRead = new HashMap<>();
-        for (PropertyMapping pm : lines) {
+    /** One block's lines, the set's own or an embedded property's: {@code pms} itself where each is read, else
+     *  the ones that are. {@code lines}: what is resolved of each; {@code read}: of each that is read. */
+    private static List<PropertyMapping> readLines(ResolvedMapping md, List<PropertyMapping> pms,
+            List<ResolvedSet.Line> lines, String ownerCls, ModelBuilder model, List<ResolvedSet.Line> read) {
+        Map<String, String> rootRead = null;
+        for (PropertyMapping pm : pms) {
             String target = pm instanceof PropertyMapping.Join j ? embeddedOwner(ownerCls, j.propertyName(), model) : null;
             if (target != null && md.unionOf(target) == null && md.inheritanceOf(target) == null
                     && toRootOf(md, target, (PropertyMapping.Join) pm)) {
+                if (rootRead == null) {
+                    rootRead = new HashMap<>();
+                }
                 rootRead.put(pm.propertyName(), target);
             }
         }
-        List<PropertyMapping> out = new ArrayList<>(lines.size());
-        for (PropertyMapping pm : lines) {
-            String target = rootRead.get(pm.propertyName());
+        List<PropertyMapping> out = new ArrayList<>(pms.size());
+        boolean all = true;
+        for (int i = 0; i < pms.size(); i++) {
+            PropertyMapping pm = pms.get(i);
+            ResolvedSet.Line line = lines.get(i);
+            String target = rootRead == null ? null : rootRead.get(pm.propertyName());
             if (target != null && pm instanceof PropertyMapping.Join j
                     && md.set(j.targetSetId()) instanceof ClassMapping named && !named.className().equals(target)) {
+                all = false;
                 continue;
             }
             String inner = pm instanceof PropertyMapping.Embedded || pm instanceof PropertyMapping.OtherwiseEmbedded
                     ? embeddedOwner(ownerCls, pm.propertyName(), model) : null;
-            out.add(inner == null ? pm : switch (pm) {
-                case PropertyMapping.Embedded e -> new PropertyMapping.Embedded(e.propertyName(),
-                        readLines(md, e.propertyMappings(), inner, model), e.primaryKey());
-                case PropertyMapping.OtherwiseEmbedded oe -> new PropertyMapping.OtherwiseEmbedded(oe.propertyName(),
-                        readLines(md, oe.embedded(), inner, model), oe.fallbackSetId(), oe.fallback());
-                default -> pm;
-            });
+            if (inner != null) {
+                List<PropertyMapping> inside = pm instanceof PropertyMapping.Embedded e ? e.propertyMappings()
+                        : ((PropertyMapping.OtherwiseEmbedded) pm).embedded();
+                List<ResolvedSet.Line> subs = new ArrayList<>(inside.size());
+                List<PropertyMapping> insideRead = readLines(md, inside, line.subs(), inner, model, subs);
+                if (insideRead != inside) {
+                    all = false;
+                    pm = switch (pm) {
+                        case PropertyMapping.Embedded e -> new PropertyMapping.Embedded(e.propertyName(), insideRead,
+                                e.primaryKey());
+                        case PropertyMapping.OtherwiseEmbedded oe -> new PropertyMapping.OtherwiseEmbedded(
+                                oe.propertyName(), insideRead, oe.fallbackSetId(), oe.fallback());
+                        default -> throw new IllegalStateException("a line that is no block holds lines: " + pm);
+                    };
+                    line = new ResolvedSet.Line(line.chain(), subs, line.spliced());
+                }
+            }
+            out.add(pm);
+            read.add(line);
         }
-        return out;
+        return all ? pms : out;
     }
 
     /** Whether {@code line} goes to the root set of {@code target}: the set it names, else the one of the default id,

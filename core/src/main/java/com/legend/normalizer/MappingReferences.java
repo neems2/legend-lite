@@ -652,21 +652,26 @@ final class MappingReferences {
     /**
      * The first refusal of {@code cm} as the expansion over {@code md} would meet it. {@code mapped}: the classes
      * the mapping's closure maps (the ledger's fact, {@link MappingLedger#mappedInClosure}); {@code aggregateViews}:
-     * whether the expansion synthesizes the set's AggregationAware views after it (a root or sole set's).
+     * whether the expansion synthesizes the set's AggregationAware views after it (a root or sole set's). A
+     * relational set as it was resolved, null for a set of another kind. {@code resolved}: the mapping's relational
+     * sets resolved so far, by set id.
      */
-    static void checkSet(ClassMapping cm, ResolvedMapping md, ModelBuilder model, Set<String> mapped,
-            boolean aggregateViews, Set<AssociationLine> associationLines) {
+    static @com.legend.base.Nullable ResolvedSet checkSet(ClassMapping cm, ResolvedMapping md, ModelBuilder model,
+            Set<String> mapped, boolean aggregateViews, Set<AssociationLine> associationLines,
+            Map<String, ResolvedSet> resolvedSets) {
         switch (cm) {
             case ClassMapping.Relational rcm -> {
-                relational(rcm, md, model, mapped, associationLines);
+                ResolvedSet resolved = relational(rcm, md, model, mapped, associationLines,
+                        rcm.extendsSetId() == null ? null : resolvedSets.get(rcm.extendsSetId()));
                 if (aggregateViews && rcm.aggregation() != null) {
                     // AggregateViewLift: each view's set synthesizes after the main set's
                     for (ClassMapping.AggregateView view : rcm.aggregation().views()) {
                         embeddedEach(view.set().propertyMappings(), view.set().className(), md.qualifiedName(),
                                 model);
-                        relational(view.set(), md, model, mapped, associationLines);
+                        relational(view.set(), md, model, mapped, associationLines, null);
                     }
                 }
+                return resolved;
             }
             case ClassMapping.Pure pcm -> {
                 MappingNormalizer.m2mBindings(pcm, md, model, null);
@@ -681,6 +686,7 @@ final class MappingReferences {
                     MappingNormalizer.relationCols(null, rf.columns(), null, rf.className(), md, model,
                             new HashSet<>());
         }
+        return null;
     }
 
     /** An association line through joins: its property and its chain. */
@@ -735,7 +741,7 @@ final class MappingReferences {
                 LegacyMappingDefinition.TableReference main = rcm.mainTable() != null ? rcm.mainTable()
                         : MappingNormalizer.inferMainTable(rcm, model);
                 try {
-                    new SetWalk(rcm, main, md, model, Set.of(), Set.of()).associationChainFromItsTable(join);
+                    SetWalk.fromItsTable(join.joins(), join.database(), join.propertyName(), main, md, model);
                 } catch (ModelException e) {
                     return new com.legend.model.MappingExpansion.Refusal(rcm.className(),
                             e.element() != null ? e : ModelException.attributed(e, md.qualifiedName()));
@@ -754,14 +760,17 @@ final class MappingReferences {
         }
         LegacyMappingDefinition.TableReference main = rcm.mainTable() != null ? rcm.mainTable()
                 : MappingNormalizer.inferMainTable(rcm, model);
-        new SetWalk(rcm, main, md, model, Set.of(), Set.of()).filterChainFromItsTable(jm);
+        SetWalk.fromItsTable(jm.joins(), jm.sourceDb(), null, main, md, model);
     }
 
-    /** MappingNormalizer.synthRelational. */
-    private static void relational(ClassMapping.Relational rcm, ResolvedMapping md, ModelBuilder model,
-            Set<String> mapped, Set<AssociationLine> associationLines) {
-        LegacyMappingDefinition.TableReference main = SetWalk.mainTableOf(rcm, model);
-        new SetWalk(rcm, main, md, model, mapped, associationLines).run();
+    /** MappingNormalizer.synthRelational: the set resolved, each of its rules held. {@code parent}: the set it
+     *  extends, as it was resolved, where that is known. */
+    private static ResolvedSet relational(ClassMapping.Relational rcm, ResolvedMapping md, ModelBuilder model,
+            Set<String> mapped, Set<AssociationLine> associationLines,
+            @com.legend.base.Nullable ResolvedSet parent) {
+        ResolvedSet resolved = ResolvedSet.of(rcm, SetWalk.mainTableOf(rcm, model), md, model, parent);
+        new SetWalk(resolved, md, model, mapped, associationLines).run();
+        return resolved;
     }
 
     /** A written {@code ~mainTable}: its database, then the relation it names, as the expansion's accessor
@@ -793,7 +802,7 @@ final class MappingReferences {
             return;     // a member shape lite cannot expand yet: the expansion stops there
         }
         if (members.size() == 1) {
-            relational(members.get(0), md, model, mapped, associationLines);
+            relational(members.get(0), md, model, mapped, associationLines, null);
         }
     }
 
