@@ -1,4 +1,4 @@
-From 047a0f987ee54d9b5faee3932e54564656761658 Mon Sep 17 00:00:00 2001
+From 2cef90c80f135cb4fc45e5924a52c84bf20b1dc8 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 25 Dec 2026 04:54:37 +0000
 Subject: [PATCH] Model to model: the objects inside a JSON record
@@ -50,9 +50,9 @@ Claude-Session: https://claude.ai/code/session_0195rQEkNmzrmp83Fk1HgqZ8
  .../climb/nested-json-over-tables/generate.py |  63 +++
  .../climb/nested-json-over-tables/rows.tsv    | 146 +++++++
  scripts/corpus/parity/features.tsv            |  24 +-
- scripts/corpus/parity/pure-rows.tsv           | 106 ++---
+ scripts/corpus/parity/pure-rows.tsv           |  98 ++---
  scripts/corpus/parity/stress-rows.tsv         | 408 +++++++++---------
- 35 files changed, 1668 insertions(+), 462 deletions(-)
+ 35 files changed, 1664 insertions(+), 458 deletions(-)
  create mode 100644 core/src/test/java/com/legend/integration/ModelToModelListsTest.java
  create mode 100644 docs/records/parity-program-2026-12-23/climb/nested-json-findings.md
  create mode 100644 docs/records/parity-program-2026-12-23/climb/nested-json-over-tables/generate.py
@@ -242,10 +242,10 @@ index c7355beda1..fa56e2b392 100644
                  rows(list, cr.column(),
                          Fold.named(lo.outputsOf(cr.info()), cr.column()), List.of()),
 diff --git a/core/src/main/java/com/legend/lowering/ListEncodings.java b/core/src/main/java/com/legend/lowering/ListEncodings.java
-index e52f6ddfd7..fc88f540ac 100644
+index bf56aff8ea..e21624b47d 100644
 --- a/core/src/main/java/com/legend/lowering/ListEncodings.java
 +++ b/core/src/main/java/com/legend/lowering/ListEncodings.java
-@@ -154,7 +154,9 @@ final class ListEncodings {
+@@ -155,7 +155,9 @@ final class ListEncodings {
       *  from its text. */
      static SqlExpr valuesIn(com.legend.compiler.spec.typed.TypedNativeCall n, SqlExpr json) {
          if (!isDate(n.info().type())) {
@@ -256,7 +256,7 @@ index e52f6ddfd7..fc88f540ac 100644
          }
          var text = com.legend.compiler.element.type.Type.Primitive.STRING;
          boolean many = n.info().multiplicity().requireBounded("a date's multiplicity").isMany();
-@@ -164,6 +166,38 @@ final class ListEncodings {
+@@ -165,6 +167,38 @@ final class ListEncodings {
                  com.legend.compiler.spec.typed.TypedCast.PURE_CAST), json, false), many);
      }
  
@@ -295,7 +295,7 @@ index e52f6ddfd7..fc88f540ac 100644
      static boolean isDate(com.legend.compiler.element.type.Type type) {
          return type == com.legend.compiler.element.type.Type.Primitive.DATE
                  || type == com.legend.compiler.element.type.Type.Primitive.DATE_TIME;
-@@ -179,7 +213,10 @@ final class ListEncodings {
+@@ -180,7 +214,10 @@ final class ListEncodings {
      /** The values {@code json} gives {@code n}'s list, each read as {@code type}. */
      private static SqlExpr valuesIn(com.legend.compiler.spec.typed.TypedNativeCall n, SqlExpr json,
              com.legend.compiler.element.type.Type type) {
@@ -307,7 +307,7 @@ index e52f6ddfd7..fc88f540ac 100644
                  new com.legend.compiler.element.type.ExprType(type,
                          com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_MANY),
                  com.legend.builtin.Pure.AT_VARIANT_CONVERT_TO_MANY.get(0)), json, true);
-@@ -188,23 +225,14 @@ final class ListEncodings {
+@@ -189,23 +226,14 @@ final class ListEncodings {
                          new com.legend.compiler.element.type.ExprType(type,
                                  com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE),
                          com.legend.compiler.spec.typed.TypedCast.PURE_CAST), json, false), false));
@@ -625,10 +625,10 @@ index e1b5084de3..f66d438be9 100644
      }
  
 diff --git a/core/src/main/java/com/legend/resolver/ClassSources.java b/core/src/main/java/com/legend/resolver/ClassSources.java
-index cf3abda8ea..cdaa3b0e86 100644
+index 2b2f3b32c1..600aa5c43e 100644
 --- a/core/src/main/java/com/legend/resolver/ClassSources.java
 +++ b/core/src/main/java/com/legend/resolver/ClassSources.java
-@@ -25,6 +25,7 @@ import com.legend.model.MappingDefinition;
+@@ -26,6 +26,7 @@ import com.legend.model.MappingDefinition;
  import com.legend.model.MappingInclude;
  import com.legend.model.Withheld;
  import java.util.ArrayList;
@@ -636,7 +636,7 @@ index cf3abda8ea..cdaa3b0e86 100644
  import java.util.LinkedHashMap;
  import java.util.LinkedHashSet;
  import java.util.List;
-@@ -348,6 +349,12 @@ public final class ClassSources {
+@@ -349,6 +350,12 @@ public final class ClassSources {
          if (cached != null) {
              return cached;
          }
@@ -649,7 +649,7 @@ index cf3abda8ea..cdaa3b0e86 100644
          MappingDefinition mapping = ctx.findMapping(mappingFqn).orElseThrow(() ->
                  new MappingResolutionException(
                          "unknown mapping '" + mappingFqn + "'", mappingFqn));
-@@ -368,6 +375,22 @@ public final class ClassSources {
+@@ -369,6 +376,22 @@ public final class ClassSources {
          return source;
      }
  
@@ -672,7 +672,7 @@ index cf3abda8ea..cdaa3b0e86 100644
      /** The subclass of {@code classFqn} whose set {@code setId} names, where it names none of the class's own: a
       *  property's line may name one, {@code owner[e]} with {@code owner} a Person and {@code e} an Employee's set. */
      private @com.legend.base.Nullable String subclassOfSet(MappingDefinition mapping, String classFqn, String setId) {
-@@ -621,7 +644,8 @@ public final class ClassSources {
+@@ -622,7 +645,8 @@ public final class ClassSources {
  
      /** Whether the class {@code step}, a navigate step of {@code source}, goes to is bound where the step finds it. */
      boolean bindsTarget(ClassSource source, com.legend.compiler.spec.typed.TypedNavigate step) {
@@ -682,7 +682,7 @@ index cf3abda8ea..cdaa3b0e86 100644
      }
  
      /** The id of the set an un-routed step's line goes to: the class the step navigates to has it, or
-@@ -1189,14 +1213,14 @@ public final class ClassSources {
+@@ -1207,14 +1231,14 @@ public final class ClassSources {
      static boolean ofRowsThatMayBeNone(TypedNativeCall c, String srcVar, boolean table) {
          return !c.args().isEmpty() && c.args().get(0).info().multiplicity() instanceof Multiplicity.Bounded b
                  && b.lower() == 0 && readsVariable(c.args().get(0), srcVar)
@@ -702,7 +702,7 @@ index cf3abda8ea..cdaa3b0e86 100644
      }
  
      private static boolean readsVariable(TypedSpec n, String name) {
-@@ -1259,11 +1283,18 @@ public final class ClassSources {
+@@ -1277,11 +1301,18 @@ public final class ClassSources {
                  set instanceof MappingDefinition.ClassBinding.Pure pure ? pure.versions() : List.of());
      }
  
@@ -723,7 +723,7 @@ index cf3abda8ea..cdaa3b0e86 100644
      }
  
      /** A constraint's function over {@code $this}, its calls inlined. */
-@@ -1437,8 +1468,8 @@ public final class ClassSources {
+@@ -1465,8 +1496,8 @@ public final class ClassSources {
              // schema.
              String jsonUrl = jsonConnection(classFqn, context);
              if (jsonUrl != null && withheld(List.of(mappingFqn), classFqn).isEmpty()) {
@@ -735,7 +735,7 @@ index cf3abda8ea..cdaa3b0e86 100644
              @com.legend.base.Nullable Withheld withheld = ctx.mappingPoison(mappingFqn, classFqn).orElse(null);
              throw Withheld.refusing(new MappingResolutionException("class '" + classFqn
 diff --git a/core/src/main/java/com/legend/resolver/CorrelatedSubselects.java b/core/src/main/java/com/legend/resolver/CorrelatedSubselects.java
-index a6e59ca754..16e34038d3 100644
+index d25a50b039..212c8bac35 100644
 --- a/core/src/main/java/com/legend/resolver/CorrelatedSubselects.java
 +++ b/core/src/main/java/com/legend/resolver/CorrelatedSubselects.java
 @@ -1224,9 +1224,28 @@ private static boolean referencesVar(TypedSpec n, String var) {
@@ -1384,10 +1384,10 @@ index 0d739a48a9..f0e8b327d5 100644
                  return List.of();
              } else {
 diff --git a/core/src/main/java/com/legend/resolver/SourceQueries.java b/core/src/main/java/com/legend/resolver/SourceQueries.java
-index 1b004e9f1a..283f0662bd 100644
+index 709e7e3dc9..88496186d0 100644
 --- a/core/src/main/java/com/legend/resolver/SourceQueries.java
 +++ b/core/src/main/java/com/legend/resolver/SourceQueries.java
-@@ -107,6 +107,8 @@ final class SourceQueries {
+@@ -118,6 +118,8 @@ final class SourceQueries {
      private final BiFunction<StoreResolver.Context, String, String> dispatch;
      private final StoreResolver.Context context;
      private StoreResolver.@com.legend.base.Nullable Context sourceContext;
@@ -1396,7 +1396,7 @@ index 1b004e9f1a..283f0662bd 100644
  
      SourceQueries(ClassSources sources, AssociationJoins joins, IntSupplier fresh,
              java.util.function.Function<ClassSource, String> held,
-@@ -134,11 +136,16 @@ final class SourceQueries {
+@@ -145,11 +147,16 @@ final class SourceQueries {
              if (sourceContext == null) {
                  return null;   // no class mapped in Pure is read
              }
@@ -1415,7 +1415,7 @@ index 1b004e9f1a..283f0662bd 100644
      /** {@code n}, a chain that ends in objects and is the query itself, over the source: the objects of a class
       *  mapped in Pure are written with the values its set gives one of; null where no class mapped in Pure is read. */
      @com.legend.base.Nullable Written ofObjects(TypedSpec n) {
-@@ -162,8 +169,7 @@ final class SourceQueries {
+@@ -173,8 +180,7 @@ final class SourceQueries {
              if (sourceContext == null) {
                  return null;
              }
@@ -1425,7 +1425,7 @@ index 1b004e9f1a..283f0662bd 100644
          }
      }
  
-@@ -357,8 +363,11 @@ final class SourceQueries {
+@@ -368,8 +374,11 @@ final class SourceQueries {
                              Multiplicity.Bounded.ZERO_ONE)));
                  }
                  Val to = linkedFrom(((Plain) s).n(), pa.property(), List.of(), false);
@@ -1439,7 +1439,7 @@ index 1b004e9f1a..283f0662bd 100644
              }
              case TypedMilestonedAccess ma -> {
                  Val s = eval(ma.source(), env);
-@@ -513,6 +522,15 @@ final class SourceQueries {
+@@ -539,6 +548,15 @@ final class SourceQueries {
          }
          Val b = eval(l.body().get(0), in);
          TypedSpec body = base(b);
@@ -1455,7 +1455,7 @@ index 1b004e9f1a..283f0662bd 100644
          TypedMap out = new TypedMap(base, typed(name, base, List.of(body), l),
                  new ExprType(b instanceof Mapped ? body.info().type() : m.info().type(), m.info().multiplicity()));
          if (b instanceof Mapped bm) {
-@@ -721,6 +739,54 @@ final class SourceQueries {
+@@ -747,6 +765,54 @@ final class SourceQueries {
                  m.shown() == null ? null : many, m.at()) : new Plain(many);
      }
  
@@ -1510,7 +1510,7 @@ index 1b004e9f1a..283f0662bd 100644
      /** The node of {@code value}, an expression over {@code v}: the source's own node where the value is one of its
       *  properties and all below it is read off the rows that property reaches; else a node that holds the value. */
      private TypedGraphTree written(String key, TypedVariable v, Val value, @com.legend.base.Nullable String as,
-@@ -1009,7 +1075,7 @@ final class SourceQueries {
+@@ -1066,7 +1132,7 @@ final class SourceQueries {
                      + " together, ";
              TypedSpec of = Pipelines.unwrapToOne(objects);
              if (reduced && n instanceof TypedPropertyAccess pa && Type.asClassType(of.info().type()) instanceof Type.ClassType
@@ -1519,7 +1519,7 @@ index 1b004e9f1a..283f0662bd 100644
                              java.util.Objects.requireNonNull(sourceContext))) {
                  return values + "a list that its class's mapping reads through a join";
              }
-@@ -1084,18 +1150,16 @@ final class SourceQueries {
+@@ -1145,18 +1211,16 @@ final class SourceQueries {
          }
          ClassSources.PureSet set = sources.pureSet(mapping, g.classFqn(), g.setId(), context);
          if (set == null) {
@@ -1543,7 +1543,7 @@ index 1b004e9f1a..283f0662bd 100644
          boolean datedClass = com.legend.compiler.element.Temporal.strategyOf(sources.ctx(), g.classFqn()) != null;
          if (!g.milestoning().isEmpty() || g.versionSweep() || g.forEachDate()) {
              extent = dated(extent, g);
-@@ -1107,6 +1171,20 @@ final class SourceQueries {
+@@ -1168,6 +1232,20 @@ final class SourceQueries {
                  : List.of());
      }
  
@@ -1978,7 +1978,7 @@ index 761e656d60..c3f2d601b2 100644
 +    }
  }
 diff --git a/core/src/test/resources/lanes/h2.txt b/core/src/test/resources/lanes/h2.txt
-index 42b6cc4a1a..408dcae154 100644
+index d709e1b931..120d75d329 100644
 --- a/core/src/test/resources/lanes/h2.txt
 +++ b/core/src/test/resources/lanes/h2.txt
 @@ -39,7 +39,14 @@ ListWithoutEmptyIntegrationTest#flattened	measured 2026-12-24: LIST_GET reached
@@ -2073,7 +2073,7 @@ index 0fb2881ed3..7b9364de6a 100644
  H2	H2	reducer	COUNT	emulated	h2Aggregate: COUNT		14
 diff --git a/docs/records/parity-program-2026-12-23/climb/nested-json-findings.md b/docs/records/parity-program-2026-12-23/climb/nested-json-findings.md
 new file mode 100644
-index 0000000000..41eef173e3
+index 0000000000..3e80a3bb85
 --- /dev/null
 +++ b/docs/records/parity-program-2026-12-23/climb/nested-json-findings.md
 @@ -0,0 +1,108 @@
@@ -2151,9 +2151,9 @@ index 0000000000..41eef173e3
 +
 +## legend-engine's own tests
 +
-+16 more answer the same than on steps 1 and 2, none fewer. 17 went from refused to another answer: 14 lack only the source
-+record of a checked fetch, which is step 4; 2 are sorts legend-engine passes over; 1 raises in the database, over a date that
-+is none (`returnCheckResultWithDefectForAParsingError...`). 4 that legend-engine refuses are answered.
++16 more answer the same than on steps 1 and 2, none fewer. 14 went from refused to another answer: 13 lack only the source
++record of a checked fetch, which is step 4, and 1 raises in the database, over a date that is none
++(`returnCheckResultWithDefectForAParsingError...`). 4 that legend-engine refuses are answered.
 +
 +## Two statements, on DuckDB
 +
@@ -2407,7 +2407,7 @@ index 0000000000..96f0f52398
 +T_Where_Many_Cut	right	right	
 +T_Where_Many_Totals	right	right	
 diff --git a/scripts/corpus/parity/features.tsv b/scripts/corpus/parity/features.tsv
-index cabb5fdaa3..d9228fd675 100644
+index cd988ad1d5..d9228fd675 100644
 --- a/scripts/corpus/parity/features.tsv
 +++ b/scripts/corpus/parity/features.tsv
 @@ -115,22 +115,22 @@ m5-m2m-transform-over-a-to-many	model-to-model	in	M5  M2M transform over a to-ma
@@ -2434,19 +2434,19 @@ index cabb5fdaa3..d9228fd675 100644
  nj-a-test-s-json	nested JSON	in	NJ a test's JSON	tested	right	
  nj-over-a-chain	nested JSON	in	NJ over a chain	tested	right	
 -nj-the-first-of-a-list	nested JSON	in	NJ the first of a list	tested	refused	m5-m2m-nested-set
--nj-two-levels	nested JSON	in	NJ two levels	tested	refused	a property lite finds no mapping for; m5-m2m-nested-set; q-graph-fetch
+-nj-two-levels	nested JSON	in	NJ two levels	tested	refused	a property lite finds no mapping for; m5-m2m-nested-set; m5-m2m-transform-over-a-to-many; q-graph-fetch
 -nj-two-mappings-that-compute	nested JSON	in	NJ two mappings that compute	tested	refused	m5-m2m-nested-set
 +nj-the-first-of-a-list	nested JSON	in	NJ the first of a list	tested	right	
 +nj-two-levels	nested JSON	in	NJ two levels	tested	right	
 +nj-two-mappings-that-compute	nested JSON	in	NJ two mappings that compute	tested	right	
  nj-under-a-chain	nested JSON	in	NJ under a chain	tested	right	
--nj-values-of-nested-lists	nested JSON	in	NJ values of nested lists	tested	refused	a property lite finds no mapping for; m5-m2m-nested-set
+-nj-values-of-nested-lists	nested JSON	in	NJ values of nested lists	tested	refused	a property lite finds no mapping for; m5-m2m-nested-set; m5-m2m-transform-over-a-to-many
 +nj-values-of-nested-lists	nested JSON	in	NJ values of nested lists	tested	right	
  o9-filter-through-an-inner-join	store	in	O9  ~filter through an INNER join	tested	right	
  o9-filter-through-an-outer-join	store	in	O9  ~filter through an OUTER join	tested	right	
  o9-filter-through-an-untyped-join	store	in	O9  ~filter through an untyped join	tested	right	
 diff --git a/scripts/corpus/parity/pure-rows.tsv b/scripts/corpus/parity/pure-rows.tsv
-index d8b9026827..8bb5a1f832 100644
+index 3ea6313aed..4640d8f2ae 100644
 --- a/scripts/corpus/parity/pure-rows.tsv
 +++ b/scripts/corpus/parity/pure-rows.tsv
 @@ -2,7 +2,7 @@
@@ -2478,15 +2478,6 @@ index d8b9026827..8bb5a1f832 100644
  mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::simpleTDS	refused	extra	lite answers a query legend-engine refuses
  mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::sliceGraphFetch	same	same	
  mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping::sliceTDS	refused	extra	lite answers a query legend-engine refuses
-@@ -149,7 +149,7 @@ mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::t
- mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::sliceGraphFetch	same	wrong	legend-engine's model-to-model fetch passes over drop(), slice(), take() and sortBy()
- mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::sliceTDS	refused	extra	lite answers a query legend-engine refuses
- mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::sortAssociationTDS	refused	refused	out of the program's scope: no answer of legend-engine's
--mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::sortGraphFetch	same	refused	unnamed: NotImplementedException: a query over a union with members mapped in Pure reads a member that does n
-+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::sortGraphFetch	same	wrong	legend-engine's model-to-model fetch passes over drop(), slice(), take() and sortBy()
- mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::sortTDS	refused	extra	lite answers a query legend-engine refuses
- mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::takeGraphFetch	same	wrong	legend-engine's model-to-model fetch passes over drop(), slice(), take() and sortBy()
- mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping::takeTDS	refused	extra	lite answers a query legend-engine refuses
 @@ -222,8 +222,8 @@ mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::rowexplos
  mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::distinctTDS	refused	extra	lite answers a query legend-engine refuses
  mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::dropGraphFetch	same	wrong	legend-engine's model-to-model fetch passes over drop(), slice(), take() and sortBy()
@@ -2507,15 +2498,6 @@ index d8b9026827..8bb5a1f832 100644
  mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::simpleTDS	refused	extra	lite answers a query legend-engine refuses
  mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::sliceGraphFetch	same	wrong	legend-engine's model-to-model fetch passes over drop(), slice(), take() and sortBy()
  mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::simple::testSimpleMapping::sliceTDS	refused	extra	lite answers a query legend-engine refuses
-@@ -265,7 +265,7 @@ mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::te
- mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::sliceGraphFetch	same	wrong	legend-engine's model-to-model fetch passes over drop(), slice(), take() and sortBy()
- mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::sliceTDS	refused	extra	lite answers a query legend-engine refuses
- mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::sortAssociationTDS	refused	refused	out of the program's scope: no answer of legend-engine's
--mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::sortGraphFetch	same	refused	unnamed: NotImplementedException: a query over a union with members mapped in Pure reads a member that does n
-+mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::sortGraphFetch	same	wrong	legend-engine's model-to-model fetch passes over drop(), slice(), take() and sortBy()
- mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::sortTDS	refused	extra	lite answers a query legend-engine refuses
- mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::takeGraphFetch	same	wrong	legend-engine's model-to-model fetch passes over drop(), slice(), take() and sortBy()
- mapping-feature	meta::pure::mapping::modelToModel::test::mft::mapping::union::testunionMapping::takeTDS	refused	extra	lite answers a query legend-engine refuses
 @@ -656,19 +656,19 @@ model-to-model	meta::pure::mapping::modelToModel::test::alloy::autoMapping::test
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::autoMapping::testComplexTypePassThroughWithSubType	same	refused	a function and a mapping of one name
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::autoMapping::testComplexTypePassThroughWithoutAnyOtherProperty	same	refused	a function and a mapping of one name
@@ -2547,8 +2529,8 @@ index d8b9026827..8bb5a1f832 100644
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnOptionalFieldCanSucceed	same	wrong	a checked fetch leaves out the source record
 @@ -677,16 +677,16 @@ model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::cons
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredComplexTypeViaQualifiedPropertyCanCompile	same	refused	a model-to-model transform lite does not plan yet
- model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredFieldCanFail	same	wrong	a checked fetch leaves out the source record
- model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredFieldCanSucceed	same	wrong	a checked fetch leaves out the source record
+ model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredFieldCanFail	same	refused	a property its class's own set does not map
+ model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredFieldCanSucceed	same	refused	a property its class's own set does not map
 -model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testGraphFetchWithPackageConflictingPropertyName	same	refused	a property its class's own set does not map
 +model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testGraphFetchWithPackageConflictingPropertyName	same	wrong	a checked fetch leaves out the source record
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testIsDistinctConstraint	same	wrong	a checked fetch leaves out the source record
@@ -2565,7 +2547,7 @@ index d8b9026827..8bb5a1f832 100644
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::canDefineConstraintAndInheritFromAClassThatDoesNotDefineConstraintsAndFailForInvalidData	same	wrong	a checked fetch leaves out the source record
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::canDefineConstraintAndInheritFromAClassThatDoesNotDefineConstraintsAndPassForValidData	same	wrong	a checked fetch leaves out the source record
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::canUseGraphFetchCheckedWhenNoConstraints	same	wrong	a checked fetch leaves out the source record
-@@ -696,22 +696,22 @@ model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::cons
+@@ -696,18 +696,18 @@ model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::cons
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::constraintsAreInheritedAndPassForValidData	same	wrong	a checked fetch leaves out the source record
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::constraintsFailForInvalidDataOneDefect	same	wrong	a checked fetch leaves out the source record
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::constraintsFailForInvalidDataTwoDefects	same	wrong	a checked fetch leaves out the source record
@@ -2581,7 +2563,7 @@ index d8b9026827..8bb5a1f832 100644
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::fetchGraphIsExpandedfForInheritedConstraintWithQualifier	same	wrong	a checked fetch leaves out the source record
 -model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithDefectForAParsingErrorWhichCausesMultiplicityConstructionViolationOnSource	same	refused	a model-to-model graph fetch child read from an object nested in its source
 +model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithDefectForAParsingErrorWhichCausesMultiplicityConstructionViolationOnSource	same	wrong	the database raises
- model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithDefectForConstraintViolationOnChildOfTarget	same	refused	a model-to-model transform lite does not plan yet
+ model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithDefectForConstraintViolationOnChildOfTarget	same	refused	a property its class's own set does not map
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithDefectForConstraintViolationOnSource	same	wrong	a checked fetch leaves out the source record
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithDefectForConstraintViolationOnTarget	same	wrong	a checked fetch leaves out the source record
 -model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithDefectForMultiplicityConstructionViolationOnSource	same	refused	a model-to-model graph fetch child read from an object nested in its source
@@ -2589,11 +2571,6 @@ index d8b9026827..8bb5a1f832 100644
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithoutDefectForConstraintViolationOnSourceWhenConstraintsSuppressed	same	wrong	a checked fetch leaves out the source record
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithoutDefectForConstraintViolationOnTargetWhenConstraintsSuppressed	same	wrong	a checked fetch leaves out the source record
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::testWordCountForM2MNonRecursiveFunction	same	same	
--model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::unmappedConstraintPropertiesCauseDefects	same	refused	a model-to-model graph fetch child read from an object nested in its source
-+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::unmappedConstraintPropertiesCauseDefects	same	wrong	a checked fetch leaves out the source record
- model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::unmappedConstraintPropertiesViaQualifierCauseDefects	same	wrong	a checked fetch leaves out the source record
- model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testBasicExplosion	same	refused	a model-to-model explosion (property*)
- model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testExplosionAtPropertyLevel	same	refused	a model-to-model property handed on to a class no Pure set maps
 @@ -726,10 +726,10 @@ model-to-model	meta::pure::mapping::modelToModel::test::alloy::extractEnumValue:
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::extractEnumValue::testExtractEnumValueM2MWithEmptyValue	same	refused	an expression over objects lite does not plan yet
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::extractEnumValue::testExtractEnumValueM2MWithNonEmptyInput	same	refused	an expression over objects lite does not plan yet
@@ -2645,7 +2622,7 @@ index d8b9026827..8bb5a1f832 100644
 +model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canUseFunctionsInAMapping	same	refused	unnamed: NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported ye
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::ignoresUnwantedValues	same	same	
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::mapFunction::simpleM2MUsingMap	same	refused	a function lite does not have
- model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::mapSourceToTargetBasedOnNameAndType	same	refused	a model-to-model transform lite does not plan yet
+ model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::mapSourceToTargetBasedOnNameAndType	same	refused	a property its class's own set does not map
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::multiplicities::multiplicityManyIsSupportedForOneValue	same	same	
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::multiplicities::multiplicityOneIsSupportedForOneValue	same	same	
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::multiplicities::multiplicityZeroOneIsSupportedForOneValue	same	same	
@@ -2662,7 +2639,7 @@ index d8b9026827..8bb5a1f832 100644
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObject	same	same	
 -model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithMultiLevelInheritance	same	refused	a model-to-model graph fetch child read from an object nested in its source
 -model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithMultipleSubTypes	same	refused	a JSON source class with no plain property of its own
-+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithMultiLevelInheritance	same	refused	unnamed: NotImplementedException: object-space operation TypedIf is not supported yet
++model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithMultiLevelInheritance	same	refused	a subtype test or a match over a source's object
 +model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithMultipleSubTypes	same	refused	a property a model-to-model set maps on several lines
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithMultipleSubTypesForAutoMapping	same	refused	a function lite does not have
 -model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithSubType	same	refused	a model-to-model query over a source association
@@ -2687,9 +2664,8 @@ index d8b9026827..8bb5a1f832 100644
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForPrimitivesAndEnumerationsChecked	same	wrong	a value differs
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testConcreteFunctionCallWithNoPropertyAccess	same	same	
 -model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testConflictVariableInMapping	same	refused	a property its class's own set does not map
--model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testDefaultIfEmptyFunctionUsageInMapping	same	refused	a property its class's own set does not map
 +model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testConflictVariableInMapping	same	same	
-+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testDefaultIfEmptyFunctionUsageInMapping	same	refused	unnamed: NotImplementedException: property 'name' of 'meta::pure::mapping::modelToModel::test::alloy::simple:
+ model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testDefaultIfEmptyFunctionUsageInMapping	same	refused	unnamed: NotImplementedException: property 'name' of 'meta::pure::mapping::modelToModel::test::alloy::simple:
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testDisjointUnionWithOptionalProperties	same	refused	a model-to-model transform lite does not plan yet
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testEqualityOperationsWithEmptyValues	same	same	
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testLargeUnionAtProperty	same	refused	a property a model-to-model set maps on several lines
@@ -2704,7 +2680,7 @@ index d8b9026827..8bb5a1f832 100644
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testNewOperatorInMapping	same	same	
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testPrimitiveTypeMapping	same	refused	unnamed: TypeInferenceException: in function 'meta::pure::mapping::modelToModel::test::shared::dest::Primitiv
 diff --git a/scripts/corpus/parity/stress-rows.tsv b/scripts/corpus/parity/stress-rows.tsv
-index 034ad0293b..b1b91dd6a3 100644
+index 6d09045131..80ebc52ba7 100644
 --- a/scripts/corpus/parity/stress-rows.tsv
 +++ b/scripts/corpus/parity/stress-rows.tsv
 @@ -4849,177 +4849,177 @@ stress::NETX_SubNettingSet / NETX_SubNettingSet_suite / expected_rows	same	same
@@ -3065,14 +3041,14 @@ index 034ad0293b..b1b91dd6a3 100644
 -stress::NJ_Values_Joined_Totals / NJ_Values_Joined_Totals_suite / expected_rows	F178	refused	a property lite finds no mapping for	e2-pure-m2m-src nj-a-test-s-json nj-values-of-nested-lists
 -stress::NJ_Values_Joined_Under / NJ_Values_Joined_Under_suite / expected_rows	same	refused	a property lite finds no mapping for	e2-pure-m2m-src nj-a-connection-s-json nj-under-a-chain nj-values-of-nested-lists
 -stress::NJ_Values_Kept / NJ_Values_Kept_suite / expected_rows	F178	refused	a property lite finds no mapping for	e2-pure-m2m-src nj-a-test-s-json nj-values-of-nested-lists
--stress::NJ_Values_Main / NJ_Values_Main_suite / expected_rows	same	refused	m5-m2m-nested-set	e2-pure-m2m-src nj-a-test-s-json nj-two-levels nj-values-of-nested-lists
+-stress::NJ_Values_Main / NJ_Values_Main_suite / expected_rows	same	refused	m5-m2m-transform-over-a-to-many	e2-pure-m2m-src nj-a-test-s-json nj-two-levels nj-values-of-nested-lists
 -stress::NJ_Values_Main_Cut / NJ_Values_Main_Cut_suite / expected_rows	F178	refused	m5-m2m-transform-over-a-to-many	e2-pure-m2m-src nj-a-test-s-json nj-two-levels nj-values-of-nested-lists
--stress::NJ_Values_Main_Held / NJ_Values_Main_Held_suite / expected_rows	same	refused	m5-m2m-nested-set	e2-pure-m2m-src nj-a-connection-s-json nj-two-levels nj-values-of-nested-lists
+-stress::NJ_Values_Main_Held / NJ_Values_Main_Held_suite / expected_rows	same	refused	m5-m2m-transform-over-a-to-many	e2-pure-m2m-src nj-a-connection-s-json nj-two-levels nj-values-of-nested-lists
 -stress::NJ_Values_Main_Kept / NJ_Values_Main_Kept_suite / expected_rows	F178	refused	m5-m2m-transform-over-a-to-many	e2-pure-m2m-src nj-a-test-s-json nj-two-levels nj-values-of-nested-lists
--stress::NJ_Values_Main_Over / NJ_Values_Main_Over_suite / expected_rows	same	refused	m5-m2m-nested-set	e2-pure-m2m-src nj-a-connection-s-json nj-over-a-chain nj-two-levels nj-values-of-nested-lists
+-stress::NJ_Values_Main_Over / NJ_Values_Main_Over_suite / expected_rows	same	refused	m5-m2m-transform-over-a-to-many	e2-pure-m2m-src nj-a-connection-s-json nj-over-a-chain nj-two-levels nj-values-of-nested-lists
 -stress::NJ_Values_Main_Tds / NJ_Values_Main_Tds_suite / expected_rows	F178	refused	m5-m2m-transform-over-a-to-many	e2-pure-m2m-src nj-a-test-s-json nj-two-levels nj-values-of-nested-lists
 -stress::NJ_Values_Main_Totals / NJ_Values_Main_Totals_suite / expected_rows	F178	refused	m5-m2m-transform-over-a-to-many	e2-pure-m2m-src nj-a-test-s-json nj-two-levels nj-values-of-nested-lists
--stress::NJ_Values_Main_Under / NJ_Values_Main_Under_suite / expected_rows	same	refused	m5-m2m-nested-set	e2-pure-m2m-src nj-a-connection-s-json nj-two-levels nj-under-a-chain nj-values-of-nested-lists
+-stress::NJ_Values_Main_Under / NJ_Values_Main_Under_suite / expected_rows	same	refused	m5-m2m-transform-over-a-to-many	e2-pure-m2m-src nj-a-connection-s-json nj-two-levels nj-under-a-chain nj-values-of-nested-lists
 -stress::NJ_Values_Over / NJ_Values_Over_suite / expected_rows	same	refused	m5-m2m-nested-set	e2-pure-m2m-src nj-a-connection-s-json nj-over-a-chain nj-values-of-nested-lists
 -stress::NJ_Values_Sorted / NJ_Values_Sorted_suite / expected_rows	same	refused	m5-m2m-nested-set	e2-pure-m2m-src nj-a-test-s-json nj-values-of-nested-lists
 +stress::NJ_Values / NJ_Values_suite / expected_rows	same	same		e2-pure-m2m-src nj-a-test-s-json nj-values-of-nested-lists

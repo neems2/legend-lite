@@ -48,15 +48,16 @@ No new difference from legend-engine, so no register row.
 
 ## Proof
 
-- The stress corpus on DuckDB, against `main`'s rows at 817dfb56 (steps 1 to 3 together): 380 more services right, none lost.
+- The stress corpus on DuckDB, against `main`'s rows at 3327010c (steps 1 to 3 together): 380 more services right, none lost.
   Against #604 alone: 187 more right, none lost.
-- legend-engine's own Pure tests, against #604: 16 more the same, none fewer. 14 now lack only a checked fetch's source record,
+- legend-engine's own Pure tests, against #604: 16 more the same, none fewer. 13 now lack only a checked fetch's source record,
   which is step 4.
-- The 478 probe queries of the model-to-model record: every answer is #604's.
+- The 478 probe queries of the model-to-model record: every answer was #604's, at its head bdbfdf65.
 - 30 fetches over nested documents, asked of legend-engine 4.145.0 and lite: 25 the same, 4 lite refuses by name, 1 both fail.
 - `//core:core_tests_integration` on DuckDB, H2 and SQLite; the resolver's, lowering's, normalizer's, compiler's and planner's
   tests; `//core:guardrails`, `//core:guardrails_edge`, `//compatibility/test-runner:guardrails`; `//scripts/corpus:parity_test`;
   `//docs`: green. Not run here: the relational corpus and PCT, which CI runs.
+  At #604's head 28dda838, all but these suites on H2 and SQLite whole: there the 823 model-to-model and JSON tests, green.
 
 ## Windows
 
