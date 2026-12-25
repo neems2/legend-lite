@@ -14,6 +14,7 @@ import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.TypedCast;
 import com.legend.compiler.spec.typed.TypedCollectionRelation;
 import com.legend.compiler.spec.typed.TypedCString;
+import com.legend.compiler.spec.typed.TypedFilter;
 import com.legend.compiler.spec.typed.TypedFuncCol;
 import com.legend.compiler.spec.typed.TypedGetAll;
 import com.legend.compiler.spec.typed.TypedLambda;
@@ -147,8 +148,9 @@ final class JsonSourceFrame {
         while (!from.children().isEmpty()) {
             from = from.children().get(0);
         }
+        Type.RelationType row = Type.requireRelationSchema(rows.info().type());
         return from instanceof TypedSourceUrl json && json.records()
-                ? places(Type.requireRelationSchema(rows.info().type())) : List.of();
+                || row.columns().stream().anyMatch(c -> c.name().equals(FRAME_ORDINAL)) ? places(row) : List.of();
     }
 
     static List<Type.Column> places(Type.RelationType row) {
@@ -172,10 +174,15 @@ final class JsonSourceFrame {
      *  own, those it inherits, and those an association gives it that {@code mappingFqn} does not map otherwise. */
     static Map<String, Type.ClassType> objects(ModelContext ctx, String mappingFqn, String classFqn) {
         Map<String, Type.ClassType> out = new LinkedHashMap<>();
+        if (classFqn.equals(PlatformTypes.ANY)) {
+            return out;   // a plain value
+        }
         for (Property p : properties(ctx, mappingFqn, classFqn)) {
             if (Type.asClassType(p.type()) instanceof Type.ClassType ct && !PlatformTypes.isVariant(ct)
                     && ctx.findClass(ct.fqn()).isPresent()) {
                 out.put(p.name(), ct);
+            } else if (p.multiplicity().isMany()) {
+                out.put(EACH + p.name(), new Type.ClassType(PlatformTypes.ANY));
             }
         }
         return out;
@@ -184,12 +191,71 @@ final class JsonSourceFrame {
     private static List<Property> properties(ModelContext ctx, String mappingFqn, String classFqn) {
         Map<String, Property> out = new LinkedHashMap<>();
         collect(ctx, mappingFqn, classFqn, out);
+        // an object may be of a subclass, whose properties its record then holds
+        for (String sub : ctx.subtree(classFqn)) {
+            Map<String, Property> its = new LinkedHashMap<>();
+            collect(ctx, mappingFqn, sub, its);
+            its.forEach((name, q) -> out.putIfAbsent(name, new Property.Stored(name, q.type(), q.multiplicity().isMany()
+                    ? Multiplicity.Bounded.ZERO_MANY : Multiplicity.Bounded.ZERO_ONE)));
+        }
         return List.copyOf(out.values());
+    }
+
+    /** What the property of a frame's object that is one of its keys starts with. */
+    static final String KEY = "u_key_";
+
+    /** The properties that say which object of its frame one is. */
+    static List<Type.Column> keysOf(ClassSource frame) {
+        return keys(frame.rowType());
+    }
+
+    /** What the property of an object that reaches each value of a plain list it holds, a row a value, starts with. */
+    static final String EACH = "u_each_";
+    /** The value such a row holds. */
+    static final String VALUE = "u_value";
+
+    private static final String OF = "u_of_";
+
+    /** The name an object of {@code classFqn} is asked {@code property} by: the property's own, but where classes of
+     *  its family declare it otherwise, the name of its declaring class's. */
+    static String asked(ModelContext ctx, String classFqn, String property) {
+        java.util.Set<String> up = new java.util.LinkedHashSet<>();
+        up(ctx, classFqn, up);
+        java.util.Set<String> family = new java.util.LinkedHashSet<>(up);
+        up.forEach(c -> family.addAll(ctx.subtree(c)));
+        java.util.Set<List<Object>> ways = new java.util.HashSet<>();
+        for (String c : family) {
+            own(ctx, c, property).ifPresent(q -> ways.add(List.of(q.type(), q.multiplicity().isMany())));
+        }
+        return ways.size() < 2 ? property : up.stream().filter(c -> own(ctx, c, property).isPresent()).findFirst()
+                .map(c -> OF + c.replace("::", "_") + "$$" + property).orElse(property);
+    }
+
+    private static void up(ModelContext ctx, String classFqn, java.util.Set<String> out) {
+        TypedClass cls = ctx.findClass(classFqn).orElseThrow();
+        if (!cls.isNative() && out.add(classFqn)) {
+            cls.superClassFqns().forEach(s -> up(ctx, s, out));
+        }
+    }
+
+    private static Optional<Property> own(ModelContext ctx, String classFqn, String property) {
+        return ctx.findClass(classFqn).orElseThrow().properties().stream().filter(q -> q instanceof Property.Stored
+                && q.name().equals(property)).findFirst();
+    }
+
+    /** The key a record holds the property asked by {@code name} under. */
+    private static String key(String name) {
+        return name.startsWith(OF) ? name.substring(name.indexOf("$$") + 2) : name;
     }
 
     private static void collect(ModelContext ctx, String mappingFqn, String classFqn, Map<String, Property> out) {
         TypedClass cls = ctx.findClass(classFqn).orElseThrow();
-        cls.properties().stream().filter(p -> p instanceof Property.Stored).forEach(p -> out.putIfAbsent(p.name(), p));
+        for (Property p : cls.properties()) {
+            if (p instanceof Property.Stored s) {
+                String name = asked(ctx, classFqn, p.name());
+                out.putIfAbsent(name, name.equals(p.name()) ? p : new Property.Stored(name, s.type(), s.multiplicity()));
+            }
+        }
         for (String name : ctx.associationProperties(classFqn)) {
             String of = ctx.findAssociationOf(classFqn, name).orElseThrow().qualifiedName();
             if (ctx.findMapping(mappingFqn).orElseThrow().withIncludes(ctx::findMapping).stream()
@@ -206,7 +272,10 @@ final class JsonSourceFrame {
     static ClassSource held(ModelContext ctx, ClassSource of, String property) {
         var one = Multiplicity.Bounded.ONE;
         Type variant = new Type.ClassType(PlatformTypes.VARIANT);
-        var p = ctx.findProperty(of.classFqn(), property).orElseThrow();
+        boolean plain = property.startsWith(EACH);
+        String name = plain ? property.substring(EACH.length()) : property;
+        var p = properties(ctx, of.mappingFqn(), of.classFqn()).stream().filter(q -> q.name().equals(name))
+                .findFirst().orElseThrow();
         TypedSpec records = records(of.pipeline());
         Type.RelationType record = Type.requireRelationSchema(records.info().type());
         List<Type.Column> keys = keys(record);
@@ -216,7 +285,7 @@ final class JsonSourceFrame {
         TypedVariable r = new TypedVariable("r_record", ExprType.one(record));
         Type any = new Type.ClassType(PlatformTypes.ANY);
         TypedSpec objects = new TypedNativeCall(fn(ctx, com.legend.builtin.Pure.Lite.VALUES_IN, 3),
-                List.of(get(ctx, column(r, "data", variant), property), new TypedTypeRef(variant, ExprType.one(variant)),
+                List.of(get(ctx, column(r, "data", variant), key(name)), new TypedTypeRef(variant, ExprType.one(variant)),
                         new TypedTypeRef(any, new ExprType(any, p.multiplicity()))),
                 new ExprType(variant, p.multiplicity()));
         List<Type.Column> both = new ArrayList<>(record.columns());
@@ -238,10 +307,70 @@ final class JsonSourceFrame {
             }
         }
         Type.RelationType rowType = new Type.RelationType(own);
+        if (plain) {
+            TypedVariable v = new TypedVariable("src_json", ExprType.one(rowType));
+            Map<String, TypedSpec> bindings = new LinkedHashMap<>();
+            bindings.put(VALUE, new TypedCast(get(ctx, column(v, "data", variant), "$"), p.type(),
+                    new ExprType(p.type(), Multiplicity.Bounded.ZERO_ONE), TypedCast.PURE_CAST));
+            keys(rowType).forEach(k -> bindings.put(KEY + k.name(), column(v, k.name(), k.type())));
+            return new ClassSource(of.mappingFqn(), PlatformTypes.ANY, heldId(of.setId(), of.classFqn(), property),
+                    new TypedProject(rows, columns, ExprType.one(Type.relation(rowType))), "src_json", bindings, rowType,
+                    false, of.context());
+        }
         Type.ClassType cls = (Type.ClassType) Objects.requireNonNull(Type.asClassType(p.type()));
         return source(ctx, of.mappingFqn(), ctx.findClass(cls.fqn()).orElseThrow(),
                 heldId(of.setId(), of.classFqn(), property),
                 new TypedProject(rows, columns, ExprType.one(Type.relation(rowType))), rowType, of.context());
+    }
+
+    /** SPIKE: the frame of the object a table's column holds, one row a row of {@code rows} whose column holds one:
+     *  the record is the column's value, its place the row's primary key. */
+    static ClassSource ofColumn(ModelContext ctx, String mappingFqn, String classFqn, String setId, TypedSpec of,
+            String rowVar, TypedSpec document, Type.Column key, StoreResolver.Context context) {
+        TypedSpec rows = own(of);
+        var one = Multiplicity.Bounded.ONE;
+        Type variant = new Type.ClassType(PlatformTypes.VARIANT);
+        Type.RelationType table = Type.requireRelationSchema(rows.info().type());
+        TypedVariable r = new TypedVariable(rowVar, ExprType.one(table));
+        TypedSpec there = new TypedFilter(rows, lambda(List.of(r), new TypedNativeCall(new Callees(ctx).isNotEmpty(),
+                List.of(document.withInfo(new ExprType(variant, Multiplicity.Bounded.ZERO_ONE))),
+                ExprType.one(Type.Primitive.BOOLEAN))), rows.info(), TypedFilter.Stamp.NONE);
+        Type.RelationType rowType = new Type.RelationType(List.of(new Type.Column("data", variant, one),
+                new Type.Column(FRAME_ORDINAL, key.type(), one)));
+        TypedSpec held = new TypedProject(there, List.of(
+                new TypedFuncCol("data", lambda(List.of(r), document.withInfo(ExprType.one(variant))), null),
+                new TypedFuncCol(FRAME_ORDINAL, lambda(List.of(r), column(r, key.name(), key.type())), null)),
+                ExprType.one(Type.relation(rowType)));
+        return source(ctx, mappingFqn, ctx.findClass(classFqn).orElseThrow(), setId, held, rowType, context);
+    }
+
+    /** A set's own rows, without what it joins. */
+    private static TypedSpec own(TypedSpec rows) {
+        return switch (rows) {
+            case TypedNavigate step -> own(step.source());
+            case com.legend.compiler.spec.typed.TypedJoin j -> own(j.left());
+            case TypedFilter f when own(f.source()) != f.source() -> own(f.source());
+            default -> rows;
+        };
+    }
+
+    /** SPIKE: {@code rows} with a step under {@code slot} to that frame. */
+    static TypedNavigate stepToColumn(ModelContext ctx, TypedSpec rows, String slot, Type.ClassType cls, String setId,
+            Type.Column key) {
+        var one = Multiplicity.Bounded.ONE;
+        Type.RelationType row = Type.requireRelationSchema(rows.info().type());
+        List<Type.Column> columns = new ArrayList<>(row.columns());
+        columns.add(new Type.Column(slot, cls, one));
+        TypedVariable r = new TypedVariable("r_record", ExprType.one(row));
+        TypedVariable h = new TypedVariable("r_held", ExprType.one(new Type.RelationType(List.of(
+                new Type.Column("data", new Type.ClassType(PlatformTypes.VARIANT), one),
+                new Type.Column(FRAME_ORDINAL, key.type(), one)))));
+        return new TypedNavigate(rows, Optional.of(slot), new TypedGetAll(cls.fqn(), List.of(), false, false,
+                new ExprType(cls, Multiplicity.Bounded.ZERO_MANY), setId), lambda(List.of(r, h),
+                new TypedNativeCall(Objects.requireNonNull(new Callees(ctx).equal()), List.of(
+                        column(r, key.name(), key.type()), column(h, FRAME_ORDINAL, key.type())),
+                        ExprType.one(Type.Primitive.BOOLEAN))),
+                TypedNavigate.Form.PRE_MAP, ExprType.one(Type.relation(new Type.RelationType(columns))));
     }
 
     /** A frame's rows, below its steps. */
@@ -292,6 +421,8 @@ final class JsonSourceFrame {
         TypedVariable each = new TypedVariable("src_json", ExprType.one(row));
         Map<String, TypedSpec> bindings = plain(ctx, properties(ctx, mappingFqn, cls.qualifiedName()), each);
         steps.forEach((property, step) -> bindings.put(property, column(each, step.name(), step.type())));
+        subclasses(ctx, cls.qualifiedName(), each, bindings);
+        keys(rowType).forEach(k -> bindings.put(KEY + k.name(), column(each, k.name(), k.type())));
         if (rowType.columns().stream().anyMatch(c -> c.name().equals(FRAME_ORDINAL))) {
             // what a record says of itself: its place in the payload, from one, and its text
             ExprType whole = ExprType.one(Type.Primitive.INTEGER);
@@ -313,6 +444,37 @@ final class JsonSourceFrame {
                 context);
     }
 
+    /** Whether an object of {@code classFqn} is one of each of its subclasses, which its {@code @type} says by path or
+     *  by simple name: a value where it is, none where it is not. */
+    private static void subclasses(ModelContext ctx, String classFqn, TypedVariable row,
+            Map<String, TypedSpec> bindings) {
+        ExprType text = ExprType.one(Type.Primitive.STRING);
+        ExprType maybe = new ExprType(Type.Primitive.STRING, Multiplicity.Bounded.ZERO_ONE);
+        for (String sub : ctx.subtree(classFqn)) {
+            List<TypedSpec> names = new ArrayList<>();
+            List<String> its = new ArrayList<>(ctx.subtree(sub));
+            its.add(sub);
+            for (String is : its) {
+                names.add(new com.legend.compiler.spec.typed.TypedCString(is, text));
+                names.add(new com.legend.compiler.spec.typed.TypedCString(is.substring(is.lastIndexOf(':') + 1), text));
+            }
+            TypedSpec said = new TypedCast(get(ctx, column(row, "data", new Type.ClassType(PlatformTypes.VARIANT)),
+                    "@type"), Type.Primitive.STRING, maybe, TypedCast.PURE_CAST);
+            TypedSpec is = new TypedNativeCall(ctx.findFunction("meta::pure::functions::collection::in").stream()
+                    .filter(f -> f.parameters().size() == 2 && f.parameters().get(0).multiplicity()
+                            .equals(Multiplicity.Bounded.ZERO_ONE)).findFirst().orElseThrow(),
+                    List.of(said, new com.legend.compiler.spec.typed.TypedCollection(names,
+                            new ExprType(Type.Primitive.STRING, Multiplicity.Bounded.ZERO_MANY))),
+                    ExprType.one(Type.Primitive.BOOLEAN));
+            bindings.put(isA(sub), new com.legend.compiler.spec.typed.TypedIf(is, said, Optional.empty(), maybe));
+        }
+    }
+
+    /** The property that says whether an object is of the class {@code sub}. */
+    static String isA(String sub) {
+        return "u_is_" + sub.replace("::", "__");
+    }
+
     /** Each property of {@code of} that holds plain values, a typed read of {@code row}'s record. */
     private static Map<String, TypedSpec> plain(ModelContext ctx, List<Property> of, TypedVariable row) {
         Type variant = new Type.ClassType(PlatformTypes.VARIANT);
@@ -323,7 +485,7 @@ final class JsonSourceFrame {
             if (Type.asClassType(p.type()) instanceof Type.ClassType ct && !PlatformTypes.isVariant(ct)) {
                 continue;
             }
-            TypedSpec v = get(ctx, column(row, "data", variant), p.name());
+            TypedSpec v = get(ctx, column(row, "data", variant), key(p.name()));
             if (p.multiplicity().isMany()) {
                 Type any = new Type.ClassType(PlatformTypes.ANY);
                 bindings.put(p.name(), new TypedNativeCall(fn(ctx, com.legend.builtin.Pure.Lite.VALUES_IN, 3),

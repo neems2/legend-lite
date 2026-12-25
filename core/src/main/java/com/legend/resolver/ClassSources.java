@@ -903,7 +903,7 @@ public final class ClassSources {
      *  from the object's class. Where they are several, each keeps other objects than the rest, so the set's ~filter is
      *  any of theirs and each line is that of the member that keeps the object. Null where the class is no union; a
      *  union that is no such set is refused. */
-    @com.legend.base.Nullable PureSet unionAsOne(String mapping, String classFqn, String value,
+    @com.legend.base.Nullable List<PureSet> unionAsOne(String mapping, String classFqn, String value,
             StoreResolver.Context context) {
         List<Member> members = unionIn(mapping, classFqn, context);
         if (members == null) {
@@ -923,7 +923,7 @@ public final class ClassSources {
             throw unionUnsolved("an object no member of its union maps from");
         }
         if (sets.size() == 1) {
-            return sets.get(0);
+            return sets;
         }
         PureSet one = sets.get(0);
         TypedVariable src = new TypedVariable(one.srcVar(), ExprType.one(one.from()));
@@ -931,7 +931,7 @@ public final class ClassSources {
         for (PureSet set : sets) {
             if (!(set.extent() instanceof TypedFilter f) || !(f.source() instanceof TypedGetAll all)
                     || !(sets.get(0).extent() instanceof TypedFilter g) || !all.equals(g.source())) {
-                throw unionUnsolved("an object given to a union whose members may each keep it");
+                return sets;   // each member keeps the object
             }
             keeps.add(com.legend.compiler.spec.typed.TypedSubst.apply(f.predicate().body().get(0),
                     Map.of(f.predicate().parameters().get(0), src)));
@@ -939,7 +939,7 @@ public final class ClassSources {
         for (int i = 0; i < keeps.size(); i++) {
             for (int j = i + 1; j < keeps.size(); j++) {
                 if (!apart(keeps.get(i), keeps.get(j))) {
-                    throw unionUnsolved("an object given to a union whose members may each keep it");
+                    return sets;
                 }
             }
         }
@@ -965,9 +965,10 @@ public final class ClassSources {
         }
         TypedLambda kept = new TypedLambda(List.of(one.srcVar()), List.of(Objects.requireNonNull(any)),
                 first.predicate().info(), first.predicate().quoted());
-        return new PureSet(mapping, classFqn, null, new TypedFilter(first.source(), kept, first.info(), first.stamp()),
-                one.srcVar(), new TypedNewInstance(classFqn, lines, one.ctor().info(), one.ctor().evaluation()),
-                one.from(), one.versions());
+        return List.of(new PureSet(mapping, classFqn, null,
+                new TypedFilter(first.source(), kept, first.info(), first.stamp()), one.srcVar(),
+                new TypedNewInstance(classFqn, lines, one.ctor().info(), one.ctor().evaluation()), one.from(),
+                List.of(), one.versions()));
     }
 
     private static NotImplementedException unionUnsolved(String what) {
@@ -1217,10 +1218,53 @@ public final class ClassSources {
 
     /** A set mapped in Pure, as the function that realizes it. */
     record PureSet(String mappingFqn, String classFqn, @com.legend.base.Nullable String setId, TypedSpec extent,
-            String srcVar, TypedNewInstance ctor, Type.ClassType from, java.util.Set<String> versions) {}
+            String srcVar, TypedNewInstance ctor, Type.ClassType from, List<String> exploded,
+            java.util.Set<String> versions) {
+        PureSet(String mappingFqn, String classFqn, @com.legend.base.Nullable String setId, TypedSpec extent,
+                String srcVar, TypedNewInstance ctor, Type.ClassType from) {
+            this(mappingFqn, classFqn, setId, extent, srcVar, ctor, from, List.of(), java.util.Set.of());
+        }
+
+        PureSet(String mappingFqn, String classFqn, @com.legend.base.Nullable String setId, TypedSpec extent,
+                String srcVar, TypedNewInstance ctor, Type.ClassType from, List<String> exploded) {
+            this(mappingFqn, classFqn, setId, extent, srcVar, ctor, from, exploded, java.util.Set.of());
+        }
+    }
+
+    /** SPIKE: sets made here, of several of the mapping's, by an id no mapping can write. */
+    final Map<String, PureSet> made = new LinkedHashMap<>();
+
+    /** SPIKE: the merge {@code classFqn} is mapped by: its condition's function, then its members; null where none. */
+    @com.legend.base.Nullable List<String> mergeOf(String mappingFqn, String classFqn) {
+        return ctx.findMapping(mappingFqn).flatMap(in -> in.withIncludes(ctx::findMapping).stream()
+                .map(m -> ctx.mixedUnionMembers(m.qualifiedName(), "\u0000merge:" + classFqn))
+                .filter(Objects::nonNull).findFirst()).orElse(null);
+    }
+
+    /** SPIKE: the ids of the sets {@code classFqn}'s root is, or puts together; null where it has no root. */
+    java.util.@com.legend.base.Nullable Set<String> rootSets(String mappingFqn, String classFqn,
+            StoreResolver.Context context) {
+        List<Member> members = unionIn(mappingFqn, classFqn, context);
+        if (members != null) {
+            return members.stream().map(Member::setId).collect(java.util.stream.Collectors.toSet());
+        }
+        MappingDefinition mapping = ctx.findMapping(mappingFqn).orElse(null);
+        MappingDefinition.ClassBinding root = mapping == null ? null
+                : findBinding(mapping, classFqn, new LinkedHashSet<>());
+        return root == null ? null : root instanceof MappingDefinition.ClassBinding.Operation op
+                ? java.util.Set.copyOf(op.memberSetIds()) : java.util.Set.of(setIdOf(root));
+    }
+
+    /** SPIKE: a merge's condition, as compiled. */
+    CompiledFunction mergeCondition(String fqn) {
+        return compileConstraintFn(fqn);
+    }
 
     @com.legend.base.Nullable PureSet pureSet(String mappingFqn, String classFqn,
             @com.legend.base.Nullable String setId, StoreResolver.Context context) {
+        if (setId != null && made.containsKey(setId)) {
+            return made.get(setId);
+        }
         MappingDefinition mapping = ctx.findMapping(mappingFqn).orElse(null);
         if (mapping == null) {
             return null;
@@ -1243,6 +1287,7 @@ public final class ClassSources {
         List<String> mappedAgain = set instanceof MappingDefinition.ClassBinding.Pure pure ? pure.mappedAgain()
                 : List.of();
         ctor.properties().forEach((k, v) -> transforms.put(k, mappedAgain.contains(k)
+                && !(Type.asClassType(v.info().type()) instanceof Type.ClassType)
                 ? new com.legend.compiler.spec.typed.TypedRefusal(k, classFqn, new NotImplementedException(
                         com.legend.error.CatalogFeature.M2M_TRANSFORM,
                         "its model-to-model set in '" + mappingFqn + "' maps it by more than one line, whose values"
@@ -1251,7 +1296,9 @@ public final class ClassSources {
         ctor = new TypedNewInstance(ctor.classFqn(), transforms, ctor.info(), ctor.evaluation());
         return new PureSet(mappingFqn, classFqn, setIdOf(set), extent, map.mapper().parameters().get(0), ctor,
                 (Type.ClassType) Objects.requireNonNull(Type.asClassType(map.source().info().type())),
-                set instanceof MappingDefinition.ClassBinding.Pure pure ? java.util.Set.copyOf(pure.versions()) : java.util.Set.of());
+                mappedAgain.stream().filter(k -> k.startsWith("*")).map(k -> k.substring(1)).toList(),
+                set instanceof MappingDefinition.ClassBinding.Pure pure ? java.util.Set.copyOf(pure.versions())
+                        : java.util.Set.of());
     }
 
     /** The source a JSON connection gives the class a set maps from. */
@@ -1638,8 +1685,30 @@ public final class ClassSources {
             pipeline = nested.get(0);
         }
 
+        // SPIKE: an object a column holds is reached as one a record holds is: a step to a frame of the column's values
+        String rowVar = mapper.parameters().get(0);
+        Type.Column key = identity.size() != 1 ? null : rowType.columns().stream().filter(c -> c.name().equals(
+                identity.get(0)) || RelationalRootForm.stripQ(c.name()).equals(identity.get(0))).findFirst().orElse(null);
+        TypedSpec rows = pipeline;
+        for (var b : key == null ? List.<Map.Entry<String, TypedSpec>>of() : List.copyOf(bindings.entrySet())) {
+            TypedSpec document = Pipelines.unwrapToOne(b.getValue()) instanceof TypedNewInstance held
+                    ? DocumentInstance.document(held) : null;
+            if (key == null || document == null || com.legend.model.ClassMapping.isSubTypeColumn(b.getKey())) {
+                continue;
+            }
+            Type.ClassType cls = new Type.ClassType(((TypedNewInstance) Pipelines.unwrapToOne(b.getValue())).classFqn());
+            Type.Column by = key;
+            String setId = "\u0000column " + classFqn + "." + b.getKey();
+            this.held.put(heldBy(mappingFqn, cls.fqn(), setId, context), () -> withHeld(JsonSourceFrame.ofColumn(ctx,
+                    mappingFqn, cls.fqn(), setId, rows, rowVar, document, by, context)));
+            String slot = "u_doc_" + b.getKey();
+            pipeline = JsonSourceFrame.stepToColumn(ctx, pipeline, slot, cls, setId, key);
+            rowType = Type.requireRelationSchema(pipeline.info().type());
+            bindings.put(b.getKey(), new TypedPropertyAccess(new TypedVariable(rowVar, ExprType.one(rowType)), slot,
+                    ExprType.one(cls)));
+        }
         return new ClassSource(mappingFqn, classFqn, setIdOf(binding),
-                pipeline, mapper.parameters().get(0), bindings, rowType, false, context);
+                pipeline, rowVar, bindings, rowType, false, context);
     }
 
     /** {@code n}, a set's own rows, each table read on the connection of the store the mapping substitutes for its

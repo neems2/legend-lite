@@ -61,5 +61,9 @@ A bug `main` has too, fixed here: a union's own order column was asked of a proj
 
 ## Not checked
 
-legend-engine's own answers for my 39 extra queries (`c2_union_more.txt`; I checked them by hand), H2, the guards, and
-what the SQL costs over large tables.
+legend-engine's own answers for my 39 extra queries (`c2_union_more.txt`; I checked them by hand), H2, and what the SQL
+costs over large tables.
+
+The guards were run and left red, as a spike's: beside the base branch's three (`nested-json-findings.md`), the spike's two
+environment switches, `NAME_COMPARE` up 2, `collectInheritanceMembers` read once more (`ShadowWalkerCensusTest`, 2 to 3),
+and refusals that name no feature up 3 in the core. All are in the spike's own code; I have not tried to remove them.

@@ -1,0 +1,33 @@
+@@model N
+###Pure
+Class s::V { rs: s::RV[*]; f: s::F[0..1]; }
+Class s::RV { w: Integer[1]; }
+Class s::Car extends s::RV { engine: Boolean[1]; type: String[*]; }
+Class s::Bike extends s::RV { type: String[1]; }
+Class s::Moto extends s::RV { type: String[0..1]; }
+Class s::F { fr: s::P[0..1]; }
+Class s::P { full: String[1]; }
+Class s::PA extends s::P { a: String[1]; }
+Class t::V { vs: t::RV[*]; fr: t::P[0..1]; }
+Class t::RV { s: String[0..1]; }
+Class t::Car extends t::RV { engine: Boolean[0..1]; types: String[*]; }
+Class t::Moto extends t::RV { type: String[0..1]; }
+Class t::P { n: String[1]; }
+###Mapping
+Mapping t::M (
+ *t::RV: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+ *t::V: Pure { ~src s::V vs[car]: $src.rs->map(v|$v->match([c: s::Car[1]|$c, a: Any[*]|[]])), vs[moto]: $src.rs->map(v|$v->match([c: s::Moto[1]|$c, a: Any[*]|[]])), fr: if($src.f.fr->isNotEmpty() && $src.f.fr->toOne()->instanceOf(s::PA), |$src.f.fr->cast(@s::PA)->toOne(), |[]) }
+ *t::Car[car]: Pure { ~src s::Car engine: $src.engine, types: $src.type }
+ *t::Moto[moto]: Pure { ~src s::Moto type: $src.type }
+ *t::P: Pure { ~src s::PA n: $src.full + $src.a }
+)
+###Connection
+JsonModelConnection t::J1 { class: s::V; url: 'data:application/json,[{"rs":[{"w":4,"engine":true,"type":["x","y"],"@type":"Car"},{"w":2,"type":"sp","@type":"Moto"},{"w":2,"type":"b","@type":"Bike"}],"f":{"fr":{"full":"J","a":"A","@type":"PA"}}},{"f":{"fr":{"full":"K"}}},{}]'; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ ModelStore: [ a: t::J1 ] ]; }
+@@q N vs t::RT
+t::V.all()->graphFetch(#{t::V{vs->subType(@t::Car){engine,types},vs->subType(@t::Moto){type}}}#)->serialize(#{t::V{vs->subType(@t::Car){engine,types},vs->subType(@t::Moto){type}}}#)
+@@q N fr t::RT
+t::V.all()->graphFetch(#{t::V{fr{n}}}#)->serialize(#{t::V{fr{n}}}#)
+@@q N moto t::RT
+t::V.all()->project(~[k: v|$v.fr.n])

@@ -81,6 +81,21 @@ JSON, 41 of the queries, that is one: a list property mapped to nothing (`J/miss
 
 Not begun: a subtype test over a nested object (7 tests), a property mapped by several lines (4).
 
+## The three guards the base branch fails
+
+Run at the base branch (`b48841723b`), here (`49f5dc2ab2`) and over the union spike. Nested JSON raises none of them. All
+three come from one commit of the base branch, `1b1ac30ad0`.
+
+| Guard | main | base branch, and here | What raised it | After `9c14c7a008` |
+|---|---|---|---|---|
+| `SystemEditionReadsLedgerTest`, and the core's | `OutsideAStoreQuery.all`: 1 in `StoreResolver`, 1 in `ClassSources` | 0 and 2 | `ClassSources.placed`: the read moved, the total is the same | 0 and 1 |
+| `OneSeamScoreboardTest` M7, rows | 22 | 26 | `Lowerer` reads an order key's expression back off the `Key` it just made, so the guard takes the only maker outside the edge for a copy; four casts to `Key` then count | 22 |
+| `IdentityGuardrailTest`, `NAME_COMPARE` | 207 | 208 | `StoreResolver.rowsRead` compares two class names as text | 207 |
+
+`9c14c7a008` is five lines and applies to the base branch as it is. No answer moves with it: the stress tests, the 334 Pure
+tests and the 425 probes. The design can end at main's numbers. The first guard and M2 then ask for pins to go **down**, by
+the one read that went; those pins are not changed here.
+
 ## The five corrected answers
 
 These expected rows were written wrong. legend-engine refuses them over JSON (F178); over tables it answers the rows under

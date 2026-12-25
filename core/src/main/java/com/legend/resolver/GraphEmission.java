@@ -417,7 +417,7 @@ final class GraphEmission {
                             : buildGraphNode0(cs, row, slotPrefixes, stripped, rowVar, node.children(),
                                     context, false, ExprType.one(rowType), Written.of(node));
                     children.add(answered(node, new TypedSerializeGraph.Child(node.property(),
-                            new TypedSerializeGraph(in.source(), in.rowVar(), in.leaves(), in.nested(), false, false,
+                            new TypedSerializeGraph(in.source(), in.rowVar(), in.leaves(), in.nested(), node.sweep(), false,
                                     in.classFqn(), in.info(), true, in.subTypePatches(), List.of(), null, false,
                                     in.checkedConstraints()))));
                 } else if (built.ofRow().containsKey(node.value())) {
