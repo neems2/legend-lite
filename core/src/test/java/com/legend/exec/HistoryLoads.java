@@ -543,7 +543,11 @@ abstract class HistoryLoads {
         assertEquals(List.of("id,q", "1,10", "1,10", "1,20", "1,20", "2,5"), p.query("|t::P.all()->project(~[id: x|$x.id,"
                 + " q: x|$x.items.qty])->sort([~id->ascending(), ~q->ascending()])", "t::OnKept"));
         assertEquals(List.of("value", "3"), p.query("|t::P.all()->count()", "t::OnKept"));
-        // each item the arrivals reach is one
+        // a total inside a filter reads each object again
+        assertEquals(List.of("id"), p.query("|t::P.all()->filter(x|$x.items.qty->sum() > 30)->project(~[id: x|$x.id])",
+                "t::OnKept"));
+        // the arrivals are no duplicates of each other, and each item they reach is one
+        assertEquals(List.of("value", "3"), p.query("|t::P.all()->removeDuplicates()->count()", "t::OnKept"));
         assertEquals(List.of("value", "3"), p.query("|t::P.all().items->removeDuplicates()->count()", "t::OnKept"));
 
         // a mapping that names the dataset's own key reads as one that names none
@@ -653,9 +657,9 @@ abstract class HistoryLoads {
             + " meta::pure::graphFetch::execution::alloyConfig(false, false, false, false, true))";
     static final String FOUND = "->filter(x|$x->meta::pure::functions::collection::objectReferenceIn(['%s']))";
     /** What a read that tells a class's rows apart is refused with, where its mapping's key is not known to. */
-    static final String UNKNOWN = "which this mapping's rows are not known to be told apart by (it names a key without the"
-            + " dataset's, is a union of sets, has rows that are not the table's own, or substitutes the table's store): not"
-            + " built for such a mapping yet";
+    static final String UNKNOWN = "and this mapping's rows are not known to be told apart by them (it names a key without"
+            + " the dataset's, is a union of sets, has rows that are not the table's own, or substitutes the table's store):"
+            + " not built for such a mapping yet";
     static final String PLAIN = "t::P: Relational { ~mainTable [t::Store] TN id: TN.ID, items: [t::Store] @Items }";
     static final String NAMED = PLAIN.replace("id: TN.ID,", "id: TN.ID, name: TN.NAME,");
 

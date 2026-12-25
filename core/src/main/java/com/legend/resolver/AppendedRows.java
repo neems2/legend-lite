@@ -57,18 +57,18 @@ final class AppendedRows {
             }
             String read = "the class " + cs.classFqn() + " is read through the mapping " + cs.mappingFqn() + " from the"
                     + " table " + table.table() + " of " + table.store() + ", an append-only dataset's, where every"
-                    + " arrival of a row is kept. Its objects are told apart (by their identity, and by a filter or a"
-                    + " total over a property that reads the object's own values) by the dataset's key and the batch a"
-                    + " row came in";
+                    + " arrival of a row is kept. This query tells the arrivals apart (for an object's identity, or for a"
+                    + " total or a filter over one of its properties), which takes the dataset's key and the batch a row"
+                    + " came in";
             // a declared key would be the class's, with the batch, only where the mapping reads its rows as the table's
             if (ctx.findTableDefinition(table.store(), table.table()).orElseThrow().columns().stream()
                     .noneMatch(c -> c.primaryKey()) && carries(cs.rowType(), arrival)) {
                 return new MappingResolutionException(read + ". The dataset declares no key: declare it (pk=[ ... ])",
                         cs.classFqn());
             }
-            return new NotImplementedException(LakehouseFeature.READS, read + ", which this mapping's rows are not known"
-                    + " to be told apart by (it names a key without the dataset's, is a union of sets, has rows that are"
-                    + " not the table's own, or substitutes the table's store): not built for such a mapping yet");
+            return new NotImplementedException(LakehouseFeature.READS, read + ", and this mapping's rows are not known"
+                    + " to be told apart by them (it names a key without the dataset's, is a union of sets, has rows that"
+                    + " are not the table's own, or substitutes the table's store): not built for such a mapping yet");
         }
         return null;
     }

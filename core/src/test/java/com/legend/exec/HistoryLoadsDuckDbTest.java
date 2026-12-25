@@ -137,6 +137,13 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
             refusedToTellApart("a union" + key, union);
             assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), union.query(SUMS, "t::OnKept"));
         }
+        // a total through a chain of joins reads each object again, whatever it totals
+        String chained = PLAIN.replace("[t::Store] @Items }", "[t::Store] @Items > @Same }");
+        String same = "Join Same(IX.IID = {target}.IID)";
+        assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), itemsOf(" pk=[ ID ]", same, chained).query(SUMS, "t::OnKept"));
+        Project noKey = itemsOf("", same, chained);
+        String said = refused("a total through a chain of joins", () -> noKey.query(SUMS, "t::OnKept"));
+        assertTrue(said.contains("The dataset declares no key: declare it"), said);
         String grouped = PLAIN.replace("~mainTable", "~groupBy([t::Store] TN.ID) ~mainTable");
         assertEquals(List.of("id,n", "1,30", "2,5"), itemsOf("", "", grouped).query(ordered, "t::OnKept"));
         refusedToTellApart("a grouping that leaves the key's column out of its rows", itemsOf(" pk=[ ID ]", "", grouped));
