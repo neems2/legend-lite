@@ -135,7 +135,8 @@ public final class ModelReader {
                 }
             }
         }
-        List<Element> all = elements == null ? new ArrayList<>() : elements;
+        // (an empty array is read as the one empty list, which takes nothing more)
+        List<Element> all = elements == null || elements.isEmpty() ? new ArrayList<>() : elements;
         if (domain != null) {
             for (String list : DOMAIN) {
                 addAll(all, domain.get(list));
