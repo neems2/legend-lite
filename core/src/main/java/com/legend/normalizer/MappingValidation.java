@@ -291,8 +291,11 @@ final class MappingValidation {
                     // the views whose sets the expansion synthesizes after their main set's (MappingReferences.checkSet)
                     if (aggregateViews(rcm, setsPerClass)) {
                         for (ClassMapping.AggregateView view : rcm.aggregation().views()) {
-                            MappingReferences.shapes(view.set().propertyMappings(), view.set().className(),
-                                    new MappingReferences.Within(view.set(), ""), null, md.qualifiedName(), model);
+                            Declared ofView = r.declared(view.set(), model);
+                            if (ofView != null) {
+                                MappingReferences.shapes(ofView, view.set().className(),
+                                        new MappingReferences.Within(view.set(), ""), null, md.qualifiedName(), model);
+                            }
                         }
                     }
                 }
@@ -314,7 +317,6 @@ final class MappingValidation {
         if (declared == null) {
             return;
         }
-        ClassDefinition cd = declared.owner();
         String mapping = r.raw().qualifiedName();
         MappingReferences.Within within = new MappingReferences.Within(rcm, "");
         Map<String, PropertyMapping> seen = null;
@@ -325,7 +327,7 @@ final class MappingValidation {
             ClassMapping.Relational own = java.util.Objects.requireNonNull(written, "the sets as written")
                     .get(ResolvedMapping.idOf(rcm));
             if (own != null) {
-                MappingReferences.onceEach(own.propertyMappings(), cd, rcm.className(), within, mapping, model);
+                MappingReferences.onceEach(own.propertyMappings(), declared, rcm.className(), within, mapping, model);
             }
         }
         List<PropertyMapping> pms = rcm.propertyMappings();
@@ -333,7 +335,8 @@ final class MappingValidation {
             PropertyMapping pm = pms.get(i);
             if (!(pm instanceof PropertyMapping.LocalProperty)
                     && declared.type(i) instanceof com.legend.protocol.TypeExpression.NameRef named) {
-                MappingReferences.shape(pm, named, rcm.className(), within, null, mapping, model, seen);
+                MappingReferences.shape(pm, named, declared.block(i), rcm.className(), within, null, mapping, model,
+                        seen);
             }
         }
         MappingReferences.filterJoinFromItsTable(rcm, r, model);

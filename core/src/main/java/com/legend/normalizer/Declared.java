@@ -154,6 +154,18 @@ final class Declared {
         return types[at];
     }
 
+    /** The declared type of the property {@code line} names, a line of the set these lines are of: the type of
+     *  the first of them that names it. */
+    @Nullable TypeExpression typeOf(PropertyMapping line) {
+        for (int i = 0; i < types.length; i++) {
+            if (lines.get(i).propertyName().equals(line.propertyName())) {
+                return types[i];
+            }
+        }
+        throw new IllegalStateException("a line of '" + line.propertyName() + "' of '" + owner.qualifiedName()
+                + "' among lines that do not name it");
+    }
+
     /** The stored property line {@code at} names; null where there is none of the name. */
     ClassDefinition.@Nullable PropertyDefinition stored(int at) {
         return stored[at];
