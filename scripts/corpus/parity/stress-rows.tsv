@@ -4792,7 +4792,7 @@ stress::MX_OpenTradeTop / MX_OpenTradeTop_suite / expected_rows	same	same		b2-fi
 stress::MX_OpenTradeTree / MX_OpenTradeTree_suite / expected_rows	same	same		b2-filter e2-pure-m2m-src m5-m2m-chained-relational m5-m2m-filter q-graph-fetch
 stress::MX_PartyGrade / MX_PartyGrade_suite / expected_rows	F87	same		e2-pure-m2m-src m5-m2m-chained-relational m5-m2m-enumeration-transform q-projection
 stress::MX_PartyGradeTree / MX_PartyGradeTree_suite / expected_rows	same	same		e2-pure-m2m-src m5-m2m-chained-relational m5-m2m-enumeration-transform q-graph-fetch
-stress::MX_PartyProfileTree / MX_PartyProfileTree_suite / expected_rows	F86	refused	u2-router-union	e2-pure-m2m-src e6-operation-union q-graph-fetch
+stress::MX_PartyProfileTree / MX_PartyProfileTree_suite / expected_rows	F86	same		e2-pure-m2m-src e6-operation-union q-graph-fetch
 stress::MX_PartyTier / MX_PartyTier_suite / expected_rows	same	same		e2-pure-m2m-src m5-m2m-chained-relational m5-m2m-enumeration-transform q-projection
 stress::MX_PartyTierPrime / MX_PartyTierPrime_suite / expected_rows	same	same		e2-pure-m2m-src m5-m2m-chained-relational m5-m2m-enumeration-transform q-projection q-query-filter q1-enumeration-literal
 stress::MX_TicketTree / MX_TicketTree_suite / expected_rows	same	same		b2-filter e2-pure-m2m-src e6-operation-union m5-m2m-chained-relational m5-m2m-union q-graph-fetch
@@ -5539,8 +5539,8 @@ stress::SD_Dates / SD_Dates_suite / expected_rows	same	same		a3-dynafunction q-p
 stress::SD_Explode / SD_Explode_suite / expected_rows	same	refused	a function lite does not have	d4-join-w-dynafunction q-projection s9-semi-structured-explode
 stress::SD_ExplodeAny / SD_ExplodeAny_suite / expected_rows	same	refused	a function lite does not have	d4-join-w-dynafunction q-emptiness-over-to-many q-projection s9-semi-structured-explode
 stress::SD_Fee / SD_Fee_suite / expected_rows	F90	same		a3-dynafunction q-projection
-stress::SD_Flatten / SD_Flatten_suite / expected_rows	same	refused	a property two steps past a nested or embedded object	a9-binding-transformer q-navigation-depth-3 q-projection s9-semi-structured-flatten
-stress::SD_FlattenLegs / SD_FlattenLegs_suite / expected_rows	same	refused	a property two steps past a nested or embedded object	a9-binding-transformer q-navigation-depth-3 q-projection s9-semi-structured-flatten
+stress::SD_Flatten / SD_Flatten_suite / expected_rows	same	same		a9-binding-transformer q-navigation-depth-3 q-projection s9-semi-structured-flatten
+stress::SD_FlattenLegs / SD_FlattenLegs_suite / expected_rows	same	same		a9-binding-transformer q-navigation-depth-3 q-projection s9-semi-structured-flatten
 stress::SD_HopList / SD_HopList_suite / expected_rows	same	same		a3-dynafunction q-projection s9-semi-structured-array-function s9-semi-structured-wildcard-path
 stress::SD_Index / SD_Index_suite / expected_rows	same	same		a3-dynafunction q-projection s9-semi-structured-array-index
 stress::SD_LegCount / SD_LegCount_suite / expected_rows	same	same		a3-dynafunction q-projection s9-semi-structured-array-function s9-semi-structured-wildcard-path

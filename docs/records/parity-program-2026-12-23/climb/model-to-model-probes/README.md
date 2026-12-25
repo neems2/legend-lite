@@ -136,6 +136,40 @@ to wrong in a step: of the 22 that do today, 16 wait for the fix of a list read 
 fixed or refused by name with nested JSON. The two-step child whose line joins a list is fixed with the first step,
 with its test. For nested JSON's tests: `isEmpty()` of a nested object that is `null` is true; `main` says false.
 
+## The whole on one branch (cb000af4)
+
+`claude/parity-corpus-growth` at 0fd6dc35 (merges, explosions, several lines, subtypes, JSON in a table's column:
+`pure-extras-findings.md`) merged into the spike, nine small conflicts, on the builder that asks the resolver
+nothing and with the source record. The design page still says "beside it, not merged": it is left as it was put to
+the owner, and these are the numbers of the two together.
+
+| Measure, DuckDB | `main` | the spike before | merged |
+|---|---|---|---|
+| the 425 probes: as `main` / more / both refuse / differ / lost | | 220 / 133 / 61 / 9 / 2 | the same, every answer the same text |
+| legend-engine's model-to-model tests, of 231 | 28 | 80 | 107 |
+| its mapping-feature tests | 253 | 260 | 268 |
+| its semi-structured tests, of 156 | 32 | 32 | 41 |
+| the stress corpus, of 7,049 | 6,528 | 6,902 | 6,905 |
+
+One row left `same`: `testEmbeddedMappingSemiStructuredAccess` (a column reached through a join, the column
+trial's known loss). No stress row left `same`; the 22 nested-JSON rows that answer and differ are unchanged.
+
+The core's tests: `core_tests_integration` 2,384 of 2,393; `core_tests_lowering` passes. The nine, the first two
+as before and the other seven the merged trial's:
+
+- expect a refusal and get an answer: `LineSetRowsTest.aUnionsMembersRouteApart`,
+  `GraphFetchCheckedIntegrationTest.aConstraintOnAnUnmappedPropertyIsRefused`, `LegendLiteGapTest.m2mExplosion`,
+  `M2MPropertyMappedTwiceTest.anObjectsPropertyIsRefusedWhereAQueryReadsIt`,
+  `BindingMappingIntegrationTest.refusesWhetherItIsThere`, `.refusesWhetherItIsThereInAModelToModelMapping` and
+  `.readsUnderAUnion`;
+- refused in other words: `M2MPropertyMappedTwiceTest.soIsAMilestonedPropertysAllVersions`;
+- **an error of lite's own where a refusal by name was**: `BindingMappingIntegrationTest.refusesWhatItDoesNotRead`
+  ("resolver bug: association-leaf rewrite hit TypedTypeRef"). To be a refusal by name again in the column's step.
+
+Also `MappingNormalizerTest.m2mExplosion_poisonsAccurately_evenWhenMultiplicityWouldPass` (expects the explosion's
+refusal) and `JsonSourceFrameArrayTextTest.theFrameIsThePayloadsDataSource` (the frame's hidden keys and the
+record's number and text are among its bindings on the spike).
+
 ## Before the spike (d1bf1eea)
 
 | | queries |
