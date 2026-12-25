@@ -3,8 +3,13 @@
 425 queries over mapped classes that no test in the repository asks, each run on DuckDB on `main` (ce1cc60778) and on
 this branch. One file an area: associations between sets (`a2`), dates (`b`), unions (`c`), checked fetches
 (`d`), chains of mappings (`e`), JSON sources (`f`), lists (`g`), kinds of property (`h`), the source's own queries
-(`j`), passed-on objects, filters and aggregates (`k`). `answers/` holds what each side said; a line that starts `!!`
-is a refusal.
+(`j`), passed-on objects, filters and aggregates (`k`). A line that starts `!!` is a refusal.
+
+**Where the files went (pull request #604).** The probes of the first two steps are tests now, each with its answer:
+`core/src/test/resources/model-to-model/` (`ModelToModelShapesTest`, on DuckDB, H2 and SQLite), where each file's
+head says who confirms its answers. `f_json.txt` and `j_src.txt` stay here for the steps that use them. The probe
+files that became tests, what each side answered (`answers/`) and the program that asked (`Probe.java.txt`) are in
+this branch's history up to bdbfdf6523; the paragraphs below name them as they were.
 
 ## The spike (2026-12-24, 88f5d98e to 17f25035), with the old code and both stopgaps deleted
 
@@ -179,7 +184,7 @@ written `1.50`). SQLite has 6, of the same kinds.
 
 | Probe | Here | `main` |
 |---|---|---|
-| `K/listed`, a checked fetch whose constraint asks `exists` of a navigation's list | DuckDB rejects the SQL ("Invalid LIST argument during lambda function binding") | refused by name |
+| `K/listed`, a checked fetch whose constraint asks `exists` of a navigation's list | DuckDB rejected the SQL ("Invalid LIST argument during lambda function binding"); refused by name since the second round | refused by name |
 | `G/tagged_filter`, `t::S.all()->filter(s\|$s.tagged->exists(n\|$n == 'tx'))`, no mapping in Pure | the same SQL error | the same |
 | `V/exists_root`, `t::T.all()->exists(t\|$t.k > 2)` | the same SQL error; SQLite answers `[[true]]` | an internal error |
 | `XK/rel_to_pure_join_cond` | an internal error ("undemanded navigation") | the same |
@@ -188,6 +193,43 @@ written `1.50`). SQLite has 6, of the same kinds.
 
 The first three are one defect of the source's own query: a list function over a navigation's values, written as a
 list lambda DuckDB will not bind.
+
+**What the source's own query answers a row a value for is refused by name (second round, bdbfdf6523).** A mapped
+class's query is its source's, so it inherits what that query gets wrong over plain tables, on `main` too. Measured
+on `main` (a56b6101) and here with the same models; each is a test now (`once-refused.txt`):
+
+| The source's own query, no mapping in Pure | `main` and here |
+|---|---|
+| `x\|$x.names->joinStrings(',')`, `->size()`, with `names: @J \| N.NAME` (a list read through a join) | a row for each name |
+| `x\|$x.body.legs.hop->joinStrings('+')` (a to-many navigation behind a to-one one) | a row for each value |
+| `Body.all().legs->project(~[a: l\|$l.stops.at->joinStrings('+')])` (the page's two-step defect) | a row for each stop |
+| `x\|$x.ps.name->isNotEmpty()`, `->isEmpty()`, `->contains('Bob')`, `'Bob'->in(..)`, `->first()`, `->at(0)` | the object's row once for each value |
+| `x\|$x.ps.name->exists(n\|..)`, `->forAll(n\|..)` | DuckDB rejects the SQL |
+| `x\|$x.ps.name->size()`, `->count()`, `->joinStrings(',')`, `->sum()`, `->max()`; `$x.ps->exists(p\|..)`, `->size()`, `->isEmpty()` | right |
+
+`main` refuses the mapped forms of these by name, but for three: a transform that reduces a joined list directly
+(`size: $src.names->size()`; wrong on `main`, refused here, as the same call behind a derived property is on `main`:
+a transform reaches the rewrite with its derived properties inlined, so the two cannot be told apart), and a FETCH of
+`$src.ps.name->forAll(n|..)` or `->exists(n|..)`, which `main` answers right through the old composition's leaf and
+which is refused here. That last one is a loss against `main`; the cure is the source's own query's (ask the objects,
+not their values), for plain tables as well.
+
+The refusal sits in `SourceQueries.call` and holds only in a query that reads a mapped class: a reducer over a list
+its class's mapping reads through a join, or over values behind a to-one then a to-many navigation; a lambda over
+each value of a navigation; and, outside a filter's condition, a function of a navigation's values as a whole. Two
+more places refuse the two-step shape: a mapped object read through two navigations whose value reduces a
+navigation, and a fetched child more than one step from its owner whose value does. `==` over a path, a reducer
+behind a to-many head, and `contains` over a joined list in a filter answer as on `main`.
+
+`GraphEmission.inTheRow` asked only the first property a value reads; `$src.name->map(n|$src.names)` then passed for
+a value of the row and one object came back for each name. Every property a value reads of the row's object must
+now be one the row holds, and such a value is refused as the child it is ("a child through name of f::Src, which is
+no join").
+
+`K/listed` is refused by name now; the other six probes of the table above are as they were. One more of the kind
+found since: a projection of two columns through the same mapped navigation, one of them a count
+(`t::B.all()->project(~[h: x|$x.hops.hop, a: x|$x.hops.n])`), ends in an `IsolationWall`, where `main` refuses the
+mapped form by name.
 
 ## The whole on one branch (cb000af4)
 
@@ -261,7 +303,7 @@ the first loses answers `main` gives.
 Of the 13: 7 are wrong here with no error (a checked fetch's defects, 6; a union's row written twice, 1), 2 are
 right here and wrong on `main`, 3 are wrong on both, 1 is a list of one written as its value.
 
-These are to become tests, or go, before any pull request. `Probe.java.txt` is the program that asked them.
+These became tests, or went, with pull request #604 (above).
 
 ## Checked on the same day
 
