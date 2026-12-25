@@ -2650,10 +2650,8 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
             if (path != null && path.size() == 2 && isCountFamily(nc)
                     && !toManyHead.test(cs, path.get(0))
                     && bareHead.test(cs, path.get(0))
-                    && !(nc.args().get(0).info().multiplicity()
-                            instanceof com.legend.compiler.element.type
-                                    .Multiplicity.Bounded bm
-                            && Integer.valueOf(1).equals(bm.upper()))) {
+                    // one object is counted as a list of them is; a plain value is no navigation
+                    && Type.asClassType(nc.args().get(0).info().type()) instanceof Type.ClassType) {
                 var one1 = com.legend.compiler.element.type.Multiplicity
                         .Bounded.ONE;
                 TypedLambda constMapper = new TypedLambda(List.of("_cnt"),
