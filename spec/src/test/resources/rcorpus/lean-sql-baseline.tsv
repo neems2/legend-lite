@@ -111,7 +111,7 @@ corpus	DuckDB	meta::relational::tests::mapping::inheritance::relational	1	535	65
 corpus	DuckDB	meta::relational::tests::mapping::inheritance::relational::multiJoins	1	778	13538	1	0	0
 corpus	DuckDB	meta::relational::tests::mapping::inheritance::relational::selfJoin	0	0	0	0	0	0
 corpus	DuckDB	meta::relational::tests::mapping::inheritance::relational::union	0	0	0	0	0	1
-corpus	DuckDB	meta::relational::tests::mapping::innerjoin::isolation	2	1416	35905	5	0	0
+corpus	DuckDB	meta::relational::tests::mapping::innerjoin::isolation	2	1394	35887	5	0	0
 corpus	DuckDB	meta::relational::tests::mapping::join	28	10231	240560	7	20	0
 corpus	DuckDB	meta::relational::tests::mapping::merge	1	562	15291	0	0	0
 corpus	DuckDB	meta::relational::tests::mapping::modelJoin::advanced	48	30905	291650	34	696	1
@@ -163,11 +163,11 @@ corpus	DuckDB	meta::relational::tests::mapping::sqlFunction::toString	2	165	8242
 corpus	DuckDB	meta::relational::tests::mapping::sqlFunction::trim	0	0	0	0	0	0
 corpus	DuckDB	meta::relational::tests::mapping::sqlFunction::upper	2	140	8054	0	0	0
 corpus	DuckDB	meta::relational::tests::mapping::subType	1	272	5339	1	0	0
-corpus	DuckDB	meta::relational::tests::mapping::tree	12	10589	204269	47	0	0
+corpus	DuckDB	meta::relational::tests::mapping::tree	12	10369	204189	47	0	0
 corpus	DuckDB	meta::relational::tests::mapping::union	22	17433	357163	63	826	1
 corpus	DuckDB	meta::relational::tests::mapping::union::biTemporal	3	3521	65436	4	16	0
 corpus	DuckDB	meta::relational::tests::mapping::union::extend	12	11194	229726	42	640	0
-corpus	DuckDB	meta::relational::tests::mapping::union::multipleChainedJoins	17	41363	856626	84	3280	0
+corpus	DuckDB	meta::relational::tests::mapping::union::multipleChainedJoins	17	47539	974104	96	3280	0
 corpus	DuckDB	meta::relational::tests::mapping::union::optimized	8	6118	107300	16	448	0
 corpus	DuckDB	meta::relational::tests::mapping::union::partial	6	6922	91408	12	102	0
 corpus	DuckDB	meta::relational::tests::mapping::union::relation	16	4948	107865	20	0	0
@@ -177,7 +177,7 @@ corpus	DuckDB	meta::relational::tests::mergerules	3	584	16685	1	0	0
 corpus	DuckDB	meta::relational::tests::milestoning::applyMilestoningFilters	0	0	0	0	0	1
 corpus	DuckDB	meta::relational::tests::milestoning::bitemporal	19	9073	193251	12	0	0
 corpus	DuckDB	meta::relational::tests::milestoning::bitemporal::propagation	7	2797	64502	1	0	0
-corpus	DuckDB	meta::relational::tests::milestoning::businessdate	88	90217	1367151	87	5293	5
+corpus	DuckDB	meta::relational::tests::milestoning::businessdate	88	90195	1367131	87	5293	5
 corpus	DuckDB	meta::relational::tests::milestoning::contextpropagation	42	19458	480692	21	60	0
 corpus	DuckDB	meta::relational::tests::milestoning::distinct	2	241	6026	1	0	0
 corpus	DuckDB	meta::relational::tests::milestoning::inclusive	12	6005	97433	4	0	0
@@ -192,7 +192,7 @@ corpus	DuckDB	meta::relational::tests::milestoning::snapshot	16	8264	128594	15	3
 corpus	DuckDB	meta::relational::tests::milestoning::temporalDate	9	2319	35276	0	0	0
 corpus	DuckDB	meta::relational::tests::milestoning::union	5	13501	190317	12	1914	0
 corpus	DuckDB	meta::relational::tests::platform::operations	8	2524	20526	4	400	0
-corpus	DuckDB	meta::relational::tests::postProcessor	9	3018	68519	8	0	2
+corpus	DuckDB	meta::relational::tests::postProcessor	9	3007	68512	8	0	2
 corpus	DuckDB	meta::relational::tests::postProcessor::cteExtraction	14	4346	97032	22	0	0
 corpus	DuckDB	meta::relational::tests::postProcessor::filterPushDown	16	6068	136822	21	0	1
 corpus	DuckDB	meta::relational::tests::postProcessor::nonExecutable	1	519	11442	2	0	0
@@ -229,7 +229,7 @@ corpus	DuckDB	meta::relational::tests::projection::qualifier	25	7793	201832	25	0
 corpus	DuckDB	meta::relational::tests::projection::simple	7	957	24268	1	0	0
 corpus	DuckDB	meta::relational::tests::projection::take	2	116	4424	0	0	0
 corpus	DuckDB	meta::relational::tests::projection::union	0	0	0	0	0	0
-corpus	DuckDB	meta::relational::tests::projection::view	9	6026	166142	18	0	0
+corpus	DuckDB	meta::relational::tests::projection::view	9	6015	166137	18	0	0
 corpus	DuckDB	meta::relational::tests::query::association::mixed	4	1503	39370	4	0	0
 corpus	DuckDB	meta::relational::tests::query::association::toMany	7	2360	53662	11	0	0
 corpus	DuckDB	meta::relational::tests::query::association::toOne	6	2022	49677	1	0	0
@@ -287,7 +287,7 @@ corpus	DuckDB	meta::relational::tests::query::simple	4	615	15492	3	0	0
 corpus	DuckDB	meta::relational::tests::query::slice	7	1170	24964	4	0	0
 corpus	DuckDB	meta::relational::tests::query::sort	9	2940	57287	10	0	0
 corpus	DuckDB	meta::relational::tests::query::take	5	862	18747	3	0	0
-corpus	DuckDB	meta::relational::tests::query::view	7	3370	83214	7	0	0
+corpus	DuckDB	meta::relational::tests::query::view	7	3359	83207	7	0	0
 corpus	DuckDB	meta::relational::tests::runtime::extractDBs	0	0	0	0	0	0
 corpus	DuckDB	meta::relational::tests::semistructured::explode	0	0	0	0	0	0
 corpus	DuckDB	meta::relational::tests::tds::distinct	4	971	25957	2	0	0
@@ -310,7 +310,7 @@ corpus	DuckDB	meta::relational::tests::tds::tdsWindow	5	2510	34051	1	355	0
 corpus	DuckDB	meta::relational::tests::tds::window::routing	0	0	0	0	0	0
 corpus	DuckDB	meta::relational::tests::typeInference	0	0	0	0	0	1
 corpus	DuckDB	meta::relational::transform::autogen::tests	0	0	0	0	0	1
-corpus	DuckDB	meta::relational::validation::complex	10	8468	196784	34	44	0
+corpus	DuckDB	meta::relational::validation::complex	10	8457	196775	34	44	0
 corpus	DuckDB	meta::relational::validation::showcase::standalone	8	11690	243355	17	0	0
 corpus	DuckDB	meta::relational::validation::tests::milestoning	14	9489	174827	20	0	0
 corpus	H2	meta::external::store::relational::modelJoins::test	0	0	0	0	0	2

@@ -401,7 +401,7 @@ final class StackBuilder {
                 ? collectLifts(mappingFqn, classFqn, mapping, srcs, armRows, emb, refused.keySet(), joins) : List.of();
         // the number of the set, where sets share a table's key or a condition asks for it
         boolean oneScan = collapsedTable(mapping, classFqn, arms) != null;
-        if (!oneScan && (joins.asks()
+        if (!oneScan && (joins.asks() || lifts.stream().anyMatch(Lift::asks)
                 || keyThreads(mappingFqn, classFqn).stream().anyMatch(KeyThread::shared))) {
             Col number = new Col(SET_NUMBER, Type.Primitive.INTEGER, optional);
             for (int i = 0; i < arms.size(); i++) {
@@ -511,34 +511,11 @@ final class StackBuilder {
         return at instanceof TypedConcatenate;
     }
 
-    /** {@code branches} one under the other, each with the columns of {@code row} it has, and its number. */
-    static TypedSpec branches(List<TypedSpec> branches, Type.RelationType row, String number) {
-        var one = Multiplicity.Bounded.ONE;
-        var optional = Multiplicity.Bounded.ZERO_ONE;
-        List<Type.Column> columns = new ArrayList<>();
-        for (Type.Column c : row.columns()) {
-            columns.add(new Type.Column(c.name(), c.type(), branches.stream().allMatch(b -> columnOf(
-                    Type.requireRelationSchema(b.info().type()), c.name()) != null) ? c.multiplicity() : optional));
-        }
-        columns.add(new Type.Column(number, Type.Primitive.INTEGER, one));
-        ExprType info = new ExprType(Type.relation(new Type.RelationType(columns)), Multiplicity.Bounded.ZERO_MANY);
-        TypedSpec out = null;
-        for (int i = 0; i < branches.size(); i++) {
-            Type.RelationType own = Type.requireRelationSchema(branches.get(i).info().type());
-            TypedVariable r = new TypedVariable("_b", new ExprType(own, one));
-            List<TypedFuncCol> cols = new ArrayList<>();
-            for (Type.Column c : columns) {
-                Type.Column has = columnOf(own, c.name());
-                TypedSpec value = c.name().equals(number)
-                        ? new TypedCInteger((long) i, ExprType.one(Type.Primitive.INTEGER))
-                        : has == null ? new TypedCollection(List.of(), new ExprType(c.type(), optional))
-                        : new TypedPropertyAccess(r, has.name(), new ExprType(has.type(), has.multiplicity()));
-                cols.add(funcCol(c.name(), value, own, r.name()));
-            }
-            TypedSpec branch = new TypedProject(branches.get(i), cols, info);
-            out = out == null ? branch : new TypedConcatenate(out, branch, info);
-        }
-        return java.util.Objects.requireNonNull(out, "no branch");
+    /** The numbers from 0 to {@code count}, one a row. */
+    static TypedSpec numbers(int count, String column) {
+        return new com.legend.compiler.spec.typed.TypedTds(java.util.stream.IntStream.range(0, count)
+                .mapToObj(i -> List.of(String.valueOf(i))).toList(), new ExprType(Type.relation(new Type.RelationType(List.of(
+                new Type.Column(column, Type.Primitive.INTEGER, Multiplicity.Bounded.ONE)))), Multiplicity.Bounded.ONE));
     }
 
     /** Whether a stack's {@code row} is of the set numbered {@code arm}. */
@@ -1203,11 +1180,12 @@ final class StackBuilder {
 
     /** One lifted navigation: its slot alias (a property, or a subtype
      * dispatch key), target class, source columns, routes, and the
-     * predicate builders over (stack row, routed union row). */
+     * predicate builders over (stack row, routed union row), and whether
+     * they ask a row for its set. */
     private record Lift(String alias, Type targetType, TypedSpec target, List<Col> srcCols,
             List<TypedNavigate.Route> routes, Type.RelationType urow,
             java.util.function.Function<Type.RelationType, TypedLambda> predicate,
-            java.util.function.@com.legend.base.Nullable Function<Type.RelationType, TypedLambda> paired) {
+            java.util.function.@com.legend.base.Nullable Function<Type.RelationType, TypedLambda> paired, boolean asks) {
         TypedSpec step(TypedSpec source, Type.RelationType srcRow, Type.RelationType outRow) {
             var one = Multiplicity.Bounded.ONE;
             return new TypedNavigate(source, Optional.of(alias), target, predicate.apply(srcRow),
@@ -1413,6 +1391,7 @@ final class StackBuilder {
             entries = shared;
         }
         entries = asking(entries, joins);
+        boolean asks = entries.stream().anyMatch(e -> !e.sets().isEmpty() || !e.pairSets().isEmpty());
         // the groups: one per target SET (or extent), each once — the OR
         // runs over every entry's condition
         Map<Object, Group> groups = new LinkedHashMap<>();
@@ -1518,7 +1497,7 @@ final class StackBuilder {
                         plainPredicate(gs0, srcRow, tRow0);
                 TypedSpec target = java.util.Objects.requireNonNull(steps.get(e0.arm())).target();
                 return new Lift(alias, new Type.ClassType(targetClass), target, srcCols,
-                        List.of(), tRow0, plain, null);
+                        List.of(), tRow0, plain, null, asks);
             }
         }
         // the routed union's row: the groups' keys, typed by the reads
@@ -1561,7 +1540,7 @@ final class StackBuilder {
         Entry first = entries.get(0);
         TypedSpec target = java.util.Objects.requireNonNull(steps.get(first.arm())).target();
         return new Lift(alias, new Type.ClassType(targetClass), target, srcCols, routes, urow,
-                strict, paired);
+                strict, paired, asks);
     }
 
     /** The source keys of an entry's reads: a read of a join above the stack

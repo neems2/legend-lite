@@ -50,11 +50,9 @@ final class StackJoins {
 
     private static final Set<FunctionId> COMPARISONS = java.util.stream.Stream.of(Comparisons.EQUAL, Comparisons.LESS_THAN,
             Comparisons.LESS_THAN_EQUAL, Comparisons.GREATER_THAN, Comparisons.GREATER_THAN_EQUAL)
-            .flatMap(List::stream).collect(Collectors.toUnmodifiableSet());
+            .flatMap(List::stream).collect(Collectors.toCollection(LinkedHashSet::new));
 
     private final Callees callees;
-    private boolean asks;
-
     private final List<StackBuilder.Arm> arms;
     private final List<Type.RelationType> armRows;
     /** by arm, the joins that may leave it */
@@ -179,19 +177,25 @@ final class StackJoins {
                     String key = keys.get(reads.indexOf(read));
                     return holds(key) ? filledIn(key) : own;
                 });
-        if (own.containsAll(holds)) {
-            return Set.of();
-        }
-        asks = true;
-        return own;
+        return own.containsAll(holds) ? Set.of() : own;
     }
 
-    /** Whether a condition asks for a row's set. */
+    /** Whether a join's condition asks for a row's set. */
     boolean asks() {
-        for (Upper u : uppers) {
-            asked(u);
+        return uppers.stream().anyMatch(u -> !asked(u).isEmpty());
+    }
+
+    /** Whether {@code condition} never holds where the columns of {@code row} are null. */
+    static boolean needs(TypedSpec condition, String row) {
+        if (!(condition instanceof TypedNativeCall c)) {
+            return false;
         }
-        return asks;
+        return switch (c.callee().qualifiedName()) {
+            case "meta::pure::functions::boolean::and" -> c.args().stream().anyMatch(a -> needs(a, row));
+            case "meta::pure::functions::boolean::or" -> c.args().stream().allMatch(a -> needs(a, row));
+            default -> COMPARISONS.contains(c.callee().id())
+                    && c.args().stream().anyMatch(a -> StackBuilder.readPath(a, row) != null);
+        };
     }
 
     private Set<Integer> asked(Upper u) {

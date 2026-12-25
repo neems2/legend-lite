@@ -295,6 +295,8 @@ own_corpus.matched:src/test/java/com/legend/integration/CypherIslandIntegrationT
 
 own_corpus.matched:src/test/java/com/legend/integration/DatePartMappingIntegrationTest.java	5
 
+own_corpus.matched:src/test/java/com/legend/integration/DatedJoinChainTest.java	7
+
 own_corpus.matched:src/test/java/com/legend/integration/DayOfWeekDatesIntegrationTest.java	5
 
 own_corpus.matched:src/test/java/com/legend/integration/DeclaredChainRuntimeTest.java	66
@@ -346,6 +348,8 @@ own_corpus.matched:src/test/java/com/legend/integration/InheritanceIntegrationTe
 own_corpus.matched:src/test/java/com/legend/integration/InheritanceSetsExpressionTest.java	8
 
 own_corpus.matched:src/test/java/com/legend/integration/IsDistinctByTreeIntegrationTest.java	6
+
+own_corpus.matched:src/test/java/com/legend/integration/JoinChainTest.java	7
 
 own_corpus.matched:src/test/java/com/legend/integration/JsonM2MIntegrationTest.java	87
 
@@ -466,6 +470,12 @@ own_corpus.matched:src/test/java/com/legend/integration/TsIslandTest.java	6
 own_corpus.matched:src/test/java/com/legend/integration/TsScaleMeasureTest.java	1
 
 own_corpus.matched:src/test/java/com/legend/integration/UnionJoinMappedPropertyTest.java	9
+
+own_corpus.matched:src/test/java/com/legend/integration/UnionOfChainedSetsTest.java	12
+
+own_corpus.matched:src/test/java/com/legend/integration/UnionOfPartingSetsTest.java	7
+
+own_corpus.matched:src/test/java/com/legend/integration/UnionSetsApartTest.java	2
 
 own_corpus.matched:src/test/java/com/legend/integration/UnionTargetLeanJoinTest.java	7
 
@@ -1022,6 +1032,8 @@ own_corpus.rejected:src/test/java/com/legend/integration/TsGsquantParityTest.jav
 own_corpus.rejected:src/test/java/com/legend/integration/TsIslandTest.java	1
 
 own_corpus.rejected:src/test/java/com/legend/integration/TsScaleMeasureTest.java	1
+
+own_corpus.rejected:src/test/java/com/legend/integration/UnionSetsApartTest.java	3
 
 own_corpus.rejected:src/test/java/com/legend/integration/UserFunctionIntegrationTest.java	24
 
