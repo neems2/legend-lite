@@ -108,9 +108,9 @@ final class Typer {
      *  the call's table of them. */
     private final java.util.IdentityHashMap<ValueSpecification, LegacyTdsColumns.Sources> unmet =
             new java.util.IdentityHashMap<>();
-    /** The access points whose functions are being typed, outermost first ({@link AccessPointReads}): one read again
-     *  inside its own function is refused by name. */
-    private final java.util.ArrayDeque<String> accessPointsTyping = new java.util.ArrayDeque<>();
+    /** The access points and the materialized views whose functions are being typed, outermost first ({@link
+     *  AccessPointReads}, {@link ViewReads}): one read again inside its own function is refused by name. */
+    private final java.util.ArrayDeque<String> readsTyping = new java.util.ArrayDeque<>();
 
     /**
      * {@code #P{product.accessPoint(values)}#} typed ({@link AccessPointReads}): the access point's function, applied
@@ -118,7 +118,8 @@ final class Typer {
      */
     private TypedSpec accessPointRead(com.legend.protocol.spec.DataProductAccessor read, Env env) {
         com.legend.protocol.Protocol.PLakehouseAccessPoint point = AccessPointReads.find(ctx, read);
-        com.legend.compiler.spec.typed.TypedLambda fn = accessPointFunction(read.product(), point);
+        com.legend.compiler.spec.typed.TypedLambda fn = readFunction(read.product(), read.product() + "." + point.id(),
+                "access point", com.legend.error.FrameKind.IN_ACCESS_POINT, point.func());
         List<TypedSpec> values = new ArrayList<>();
         for (int i = 0; i < read.values().size(); i++) {
             Variable p = point.func().parameters().get(i);
@@ -130,34 +131,48 @@ final class Typer {
         return AccessPointReads.read(read, point, fn, values);
     }
 
+    /** A table reference typed: a table's, or a relational view's, by its checker; an ingest's materialized view's here,
+     *  where its function is typed, since the model keeps no table for one ({@link ViewReads}). */
+    private TypedSpec tableReference(AppliedFunction af) {
+        TableReferenceChecker.Named named = TableReferenceChecker.named(af);
+        com.legend.model.IngestDefinition.View view = TableReferenceChecker.view(ctx, named);
+        if (view == null) {
+            return TableReferenceChecker.check(this, named);
+        }
+        com.legend.compiler.spec.typed.TypedLambda fn = readFunction(view.ingest().qualifiedName(), view.name(), "view",
+                com.legend.error.FrameKind.IN_VIEW, view.function());
+        return ViewReads.read(ctx, view, fn.body().get(0), named.database(), named.accessor(),
+                tableReferenceSignature().output().multiplicity());
+    }
+
     /**
-     * An access point's function typed, at each read, as a function's body is: in the product's own edition ({@link
-     * #inEditionOf}), as a body the query reaches, in an environment that holds its parameters alone (the query's
-     * variables are not the function's); one being typed already, read again inside its own function, refused by name.
+     * The function of an access point or of a materialized view ({@code what}) typed, at each read, as a function's
+     * body is: in its {@code owner}'s own edition ({@link #inEditionOf}), as a body the query reaches, in an environment
+     * that holds its parameters alone (the query's variables are not the function's); one being typed already, read
+     * again inside its own function, refused by name with the way round.
      */
-    private com.legend.compiler.spec.typed.TypedLambda accessPointFunction(String product,
-            com.legend.protocol.Protocol.PLakehouseAccessPoint point) {
-        String name = product + "." + point.id();
-        if (accessPointsTyping.contains(name)) {
-            List<String> path = new ArrayList<>(accessPointsTyping);
+    private com.legend.compiler.spec.typed.TypedLambda readFunction(String owner, String name, String what,
+            com.legend.error.FrameKind frame, LambdaFunction fn) {
+        if (readsTyping.contains(name)) {
+            List<String> path = new ArrayList<>(readsTyping);
             java.util.Collections.reverse(path);
             path.add(name);
-            throw new TypeInferenceException("the access point " + name + " reads itself ("
-                    + String.join(" -> ", path) + "): an access point's function cannot read its own access point");
+            String a = what.startsWith("a") ? "an " : "a ";
+            throw new TypeInferenceException("the " + what + " " + name + " reads itself ("
+                    + String.join(" -> ", path) + "): " + a + what + "'s function cannot read its own " + what);
         }
-        accessPointsTyping.push(name);
+        readsTyping.push(name);
         try {
-            return inEditionOf(product,
-                    () -> comparing(Compared.BODY, name, () -> accessPointFunction(point.func())));
+            return inEditionOf(owner, () -> comparing(Compared.BODY, name, () -> readFunction(fn, what)));
         } catch (TypeInferenceException e) {
-            throw new TypeInferenceException(new com.legend.error.ErrorRecord.Frame(
-                    com.legend.error.FrameKind.IN_ACCESS_POINT, List.of(name)), e);
+            throw new TypeInferenceException(new com.legend.error.ErrorRecord.Frame(frame, List.of(name)), e);
         } finally {
-            accessPointsTyping.pop();
+            readsTyping.pop();
         }
     }
 
-    private com.legend.compiler.spec.typed.TypedLambda accessPointFunction(LambdaFunction fn) {
+    private com.legend.compiler.spec.typed.TypedLambda readFunction(LambdaFunction written, String what) {
+        LambdaFunction fn = (LambdaFunction) takenUp(written);
         Env scope = Env.empty();
         List<String> names = new ArrayList<>();
         List<Type.Param> parameters = new ArrayList<>();
@@ -176,7 +191,7 @@ final class Typer {
         TypedSpec body = folded != null && folded.body().size() == 1 ? synth(folded.body().get(0), scope)
                 : synthBody(fn, scope);
         CrossTypeComparisons.refuse(List.of(body));
-        return AccessPointReads.function(names, parameters, body);
+        return AccessPointReads.function(names, parameters, body, what);
     }
 
     /** {@code given}, the type of a value {@code what} takes, held to its declared type and multiplicity. */
@@ -309,6 +324,30 @@ final class Typer {
             edition = was;
             crossTypes = wasRule;
         }
+    }
+
+    /** The bodies of functions taken up ({@link #bodyOf}), each by the body as its function holds it. */
+    private final java.util.IdentityHashMap<List<ValueSpecification>, List<ValueSpecification>> bodies =
+            new java.util.IdentityHashMap<>();
+
+    /** {@code fn}'s body as its own edition reads its calls ({@link PlatformPaths}): what types or folds a function's body
+     *  takes it from here. A relational set's record is lite's own code, and stands as it is. */
+    List<ValueSpecification> bodyOf(com.legend.compiler.element.TypedFunction fn) {
+        List<ValueSpecification> body = fn.body().orElseThrow();
+        com.legend.compiler.spec.edition.Edition own = editions.of(fn.qualifiedName());
+        return body instanceof com.legend.model.SetBody ? body
+                : bodies.computeIfAbsent(body, b -> b.stream().map(statement -> takenUp(statement, own)).toList());
+    }
+
+    /** {@code code}, of the edition being typed now, as that edition reads its calls ({@link PlatformPaths}): what
+     *  {@link #typeBody} types, asked for itself by a reader of whole code that reads it before it types it. */
+    ValueSpecification takenUp(ValueSpecification code) {
+        return takenUp(code, edition);
+    }
+
+    private ValueSpecification takenUp(ValueSpecification code, com.legend.compiler.spec.edition.Edition of) {
+        return com.legend.compiler.spec.edition.EditionRules.aPlatformPathIsItsLastName(of)
+                ? PlatformPaths.byLastName(code, path -> !functionCandidates(path).isEmpty()) : code;
     }
 
     /** Whose code {@code fn}'s body is, for the comparison setting: a body the query reaches, unless it is the
@@ -665,12 +704,13 @@ final class Typer {
     }
 
     /**
-     * Type-check {@code vs} in {@code env}, under the bidirectional {@code expected}
-     * mode &mdash; the expression-level entry point used by the {@link SpecCompiler}
-     * driver (and, via its delegate, by in-package tests).
+     * Type-check {@code vs}, a WHOLE piece of code, in {@code env}, under the bidirectional {@code expected} mode: its
+     * calls are first read as the edition being typed reads them ({@link #takenUp}). Code comes to the type-checker in
+     * one of two ways: a function's body by {@link #bodyOf}, and any other code (an expression of a mapping's, a
+     * property's default, a test's value) here. {@link #synth} types a node inside code that has come so.
      */
     TypedSpec typeBody(ValueSpecification vs, Env env, Expected expected) {
-        TypedSpec node = synth(vs, env);
+        TypedSpec node = synth(takenUp(vs), env);
         if (expected instanceof Expected.Check check) {
             requireConforms(node.info(), check.expected());
         }
@@ -745,7 +785,8 @@ final class Typer {
             // #P{product.accessPoint}#: the access point's function, typed at each read
             case com.legend.protocol.spec.DataProductAccessor dp -> accessPointRead(dp, env);
             // #I{ingest.DATASET}#: a read of the table the ingest makes
-            case com.legend.protocol.spec.IngestAccessor in -> IngestReads.read(this, in, env);
+            case com.legend.protocol.spec.IngestAccessor in ->
+                    IngestReads.of(ctx, in, tableReference(IngestReads.table(ctx, in)));
             case com.legend.protocol.spec.GqlIsland gi ->
                     throw new com.legend.error.NotImplementedException(
                             "#GQL{...}# expression islands are not compilable"
@@ -1383,7 +1424,7 @@ final class Typer {
             case COLUMNS -> ColumnsChecker.check(this, af, env);
             case TO_JSON -> TdsJsonChecker.check(this, af, env);
             case TDS_TO_JSON_KV -> TdsJsonChecker.checkKeyValue(this, af, env);
-            case TABLE_REFERENCE -> TableReferenceChecker.check(this, af, env);
+            case TABLE_REFERENCE -> tableReference(af);
             case TABLE_TO_TDS -> TableReferenceChecker.checkTableToTds(this, af, env);
             case PROJECT -> ProjectChecker.check(this, af, env);
             case EXTEND -> ExtendChecker.check(this, af, env);
@@ -2277,6 +2318,31 @@ final class Typer {
         Type.Column col = relationColumn(rowT, name);
         return new TypedPropertyAccess(row, col.name(),
                 new ExprType(col.type(), compose(row.info().multiplicity(), col.multiplicity())));
+    }
+
+    /**
+     * {@code $row.column} for a variable {@code row} that names one row of {@code rowT}, trusted to hold exactly one
+     * value where {@code one}: the typing the general read and the call of {@code trustOne} reach for it, for code
+     * whose writer knows it wrote that read and nothing more (a set's record). Null where the row declares no column
+     * of that name or is late bound: such a read is the general read's to decide.
+     */
+    @com.legend.base.Nullable TypedSpec declaredColumn(String row, Type.RelationType rowT, String column, boolean one) {
+        Type.Column declared = rowT.isLateBound() ? null : rowT.column(column);
+        if (declared == null) {
+            return null;
+        }
+        ExprType oneRow = new ExprType(rowT, com.legend.compiler.element.type.Multiplicity.Bounded.ONE);
+        TypedSpec read = new TypedPropertyAccess(new TypedVariable(row, oneRow), declared.name(),
+                new ExprType(declared.type(), compose(oneRow.multiplicity(), declared.multiplicity())));
+        if (!one) {
+            return read;
+        }
+        List<com.legend.compiler.element.TypedFunction> trusts = ctx.findFunction(com.legend.builtin.Pure.Lite.TRUST_ONE);
+        if (trusts.size() != 1) {
+            return null;
+        }
+        return CallNodes.mint(ctx.implementations(), trusts.get(0), List.of(read),
+                new ExprType(read.info().type(), com.legend.compiler.element.type.Multiplicity.Bounded.ONE));
     }
 
     /**

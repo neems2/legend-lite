@@ -19,6 +19,11 @@ is asked once of the ingest, where this page had it asked of each view and left 
 steps 3 and 4); (2) a batch's extra data is one document of a class its ingest names, where it was `name=value` pairs of
 text (step 4); (3) a `refresh` by hand has a break glass (step 4); (4) a view's partitions are agreed.
 
+**Amendment signed off:** the user, 2026-12-25: "3 yes great", to this text put to them as its four points (a barrier
+is a yes or no function over each feed's newest batch; an ingest's views land together or not at all; a batch carries
+one document of a class its ingest names, kept in the batch's record; a `refresh` by hand obeys the barrier unless it is
+forced, and a forced one is recorded) and their downsides.
+
 ## The flow
 
 | Step | After it | Built |
@@ -156,7 +161,7 @@ Its record says what it was computed from: `{"function": "5f1c…", "landed": [�
 | One key twice in a delivery | refused | the same; a view's delivery can hold several batches (5), and its function keeps one row of each key over them (below) |
 | The cleaning settings | step 2f's; refused by name until then | the same: they work on the staged rows, whoever staged them |
 | Its table, and reading it | made by its first batch, one whose columns differ from the model's refused; read in every version it keeps, as of a batch, and by `\|metadata` | the same, its columns the function's, in the types lite's plan gives them; its key and write mode stay as it was made (8) |
-| Lock, number, record, counts, whole or not at all; the databases | step 2's; DuckDB, Postgres, Snowflake, and BigQuery being built | the same, but that a view's rows are staged after the lock (1); BigQuery when its loads land |
+| Lock, number, record, counts, whole or not at all; the databases | step 2's; DuckDB, Postgres, Snowflake, and BigQuery being built | the same, but that a view's rows are staged after the lock (1); not BigQuery, here or in the order of work below (amended 2026-12-25: its loads landed and nothing more is built for it; the user: "Stop doing anything on bigquery") |
 | **What it reads** | a file, read by the ingest's format and dates | **datasets, each ingest as of a batch** (4 and 5 below); nothing is parsed |
 | **The same delivery twice** | lands once, by its request id: the caller's, or its files' SHA-256; refused where the model has since changed how it is read | **lands once, by its function, how it is landed and the batches it read** (7); what a change does is point 8 |
 | **An old delivery sent again** | refused once its rows have changed | **cannot be:** a function over the same batches gives the same rows, where its order leaves nothing open ("What it will not do") |
@@ -177,9 +182,10 @@ The last four rows are the differences: each is one the source forces, but the l
 7. **The same refresh twice lands once, and an ingest's views land together.** An ingest is behind when a view's
    function or landing is not what its last record names, or an ingest its views read has had a batch since the one they
    read (its own, a load's). A refresh of an ingest that is behind lands every view of it in the one batch, as a
-   delivery brings every file, and a view whose rows did not change changes no row. One that is not behind lands
-   nothing, and the answer says which batch each view was left at. It ends as `load` does: with 0 where its views are
-   current, 1 where it is refused or fails, 2 where its command line is wrong.
+   delivery brings every file, and a view whose rows did not change changes no row, but one that overwrites
+   (`OverwriteOnSnapshot`), which closes and adds every row at each batch. One that is not behind lands nothing, and
+   the answer says which batch each view was left at. It ends as `load` does: with 0 where its views are current, 1
+   where it is refused or fails, 2 where its command line is wrong.
 8. **What a view's table was made with cannot change under it:** its columns, its key (so an incremental view's
    partitions, which its key holds) and its write mode. The table is made once, its key the view's with `LAKE_IN_ID`,
    and lite changes no table: a refresh that finds one changed since the last record refuses by name, as for columns
@@ -277,10 +283,13 @@ that is not committed), and answered as their words say; Snowflake was not run. 
   want and it gets stored in the batch metadata table as a variant column". The ingest names the class in upstream's
   field `batchAttributesType`, and `load … --attributes '{"businessDate": "2026-12-24"}'` gives the document. It is
   checked against the class as the batch lands: one that does not fit, or that comes where no class is named, refuses
-  the delivery. It is kept in the batch's record, in `batch_metadata`'s variant column `additional_metadata`, and a
-  barrier reads it as `batch_attributes`, by `->to(@Class)`. A `refresh` by hand takes one the same way; a triggered one
-  carries the document of the command whose run made it, where its ingest names the same class. It is a fact about a
-  delivery, not a row's business time.
+  the delivery. It is kept in the batch's record, in `batch_metadata`'s variant column `additional_metadata`, under a
+  member of its own, `batch_attributes`, beside the members lite keeps there, and a barrier reads it by that name, by
+  `->to(@Class)`. A delivery that has landed, given again with another document, is refused by name, as one given again
+  with other files is: a record is never edited, and a delivery that is new though its files are the same takes an id
+  of its own (`--request`). A `refresh` by hand takes a document the same way; a triggered one carries the document of
+  the command whose run made it, where its ingest names the same class. It is a fact about a delivery, not a row's
+  business time.
 - **No clock:** `now()` and `today()` are refused in a barrier as in a view; a "today" is a parameter of the command.
 - **While it does not hold,** a triggered refresh is skipped: the load says the ingest waits, prints the rows its
   barrier was given, and can still end with 0, since a held ingest is not one left behind. A `refresh` by hand obeys the
@@ -343,7 +352,8 @@ lands what a file with its function's rows would land, on the same tables, count
   twice, the clock, `currentUserId()`, a view that reads itself.
 - What a view's delivery adds: two loads between two refreshes; a load landed in the middle of a refresh is in the next
   one; the same refresh twice lands once, and where one view is behind every view of its ingest lands, a current one
-  changing no row; a changed function or delete mark lands a new batch, a changed key or write mode is refused; one that
+  changing no row unless it overwrites; a changed function or delete mark lands a new batch, a changed key or write mode
+  is refused; one that
   breaks leaves no rows; two at once land no row twice; a view over a view, and across two ingests.
 - Speed, in the pull request: an incremental refresh after one more batch within 1 s at 100 million rows on DuckDB,
   3 s at 10 million on Postgres and 15 s at one billion on Snowflake.
@@ -357,7 +367,8 @@ once a run. Marked ingests whose views read each other's: the run lands its own 
 
 **An ingest's barrier, when it is built:** each example above over batches that make it true and false, on every history
 target; an ingest never refreshed, for which every landed batch is new and a feed that has landed nothing has none; an
-ingest of two views held until both feeds have landed, though one view reads one alone; a document that does not fit its
+ingest of two views held until both feeds have landed, though one view reads one alone; a landed delivery given again
+with another document, refused by name; a document that does not fit its
 ingest's class, or comes where none is named, refusing the load; a `refresh` by hand that ends with 0 for a current
 ingest and 1 for a held one, and with `--ignore-barrier` lands it and records that it was forced; the clock refused by
 name. **Watermarks:** each of step 5's four conditions, by a test that fails without it.
@@ -402,14 +413,18 @@ built as recommended unless they say otherwise, as they were told.
   chosen: every landed batch, as upstream's test relation has.
 - **Agreed, 2026-12-25: the views of one ingest land together or not at all, and its barrier is asked once of the
   ingest** (their words: step 4). Downsides: a view waits for a feed it does not read unless it is in an ingest of its
-  own; a current view lands with the others, changing no row; one view that fails undoes the others; ingests whose views
-  read each other's views cannot be triggered. It turned round this page's "asked of each view".
+  own; a current view lands with the others, changing no row unless it overwrites (`OverwriteOnSnapshot`), which is
+  then written again in full; a changed function, or a view added to the ingest, waits for the barrier as a new batch
+  does; one view that fails undoes the others; ingests whose views read each other's views cannot be triggered. It
+  turned round this page's "asked of each view".
 - **Agreed, 2026-12-25: a batch's extra data is a document of a modeled class, kept in the batch's record** (their
   words: step 4). *Where the class is named, recommended and put to them with this text:* on the feed's ingest, in
   upstream's own field `batchAttributesType`, so a document that does not fit is refused as its batch lands. Downsides:
   a register row for what that field means here; a barrier still says which class it reads, feeds being free to name
-  different ones. *Or* only where a barrier reads it: no field on the ingest, and a wrong document is found after its
-  batch has landed, in a record that is never edited.
+  different ones. A mistyped document that fits its class is not corrected once its batch has landed: the delivery given
+  again as a new one (`--request`) lands a batch of its own, which on an append-only feed adds its rows again. *Or*
+  only where a barrier reads it: no field on the ingest, and a wrong document is found after its batch has landed, in a
+  record that is never edited.
 - **Agreed, 2026-12-25: a `refresh` by hand obeys the barrier, and has a break glass** (their words: step 4). Downside:
   a forced batch is a picture its barrier did not allow, and the views and watermarks that read it take it in; its
   record says so.
@@ -429,7 +444,7 @@ built as recommended unless they say otherwise, as they were told.
 This page lands on the user's word. Each pull request is tier 2 with `Design:` this page. **Built now, `refresh`,** in
 order: (a) a view typed by its function, what it may read, the loops and the refusals, and `load` passing views by; (b)
 `refresh` on DuckDB and Postgres, views that give a snapshot, on step 2e's read as of a batch; (c) incremental views;
-(d) Snowflake, with `run-cloud`, and BigQuery once its loads have landed; (e) the tab; (f) Deephaven's loader. No pull
+(d) Snowflake, with `run-cloud` (not BigQuery: step 2's table); (e) the tab; (f) Deephaven's loader. No pull
 request lets a triggered view be empty before the user's answer on it. **Then the trigger:** `autoTrigger` read and
 written, and a load that goes on, through the phase's door for commands. **Each on the user's go:** an ingest's barrier,
 with a batch's document and the break glass; then watermarks, after step 2e and the data quality page. New register

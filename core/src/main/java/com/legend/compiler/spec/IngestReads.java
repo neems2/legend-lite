@@ -3,6 +3,7 @@
 
 package com.legend.compiler.spec;
 
+import com.legend.base.Nullable;
 import com.legend.builtin.Pure;
 import com.legend.compiler.element.ModelContext;
 import com.legend.compiler.element.StoreCompiler;
@@ -16,18 +17,23 @@ import com.legend.compiler.spec.typed.TypedAccessPointRead;
 import com.legend.compiler.spec.typed.TypedCInteger;
 import com.legend.compiler.spec.typed.TypedCString;
 import com.legend.compiler.spec.typed.TypedCast;
+import com.legend.compiler.spec.typed.TypedEnumValue;
 import com.legend.compiler.spec.typed.TypedExtend;
 import com.legend.compiler.spec.typed.TypedFilter;
 import com.legend.compiler.spec.typed.TypedFuncCol;
 import com.legend.compiler.spec.typed.TypedGetAll;
+import com.legend.compiler.spec.typed.TypedIf;
+import com.legend.compiler.spec.typed.TypedJoin;
 import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
+import com.legend.compiler.spec.typed.TypedRename;
 import com.legend.compiler.spec.typed.TypedSelect;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedTableReference;
 import com.legend.compiler.spec.typed.TypedUserCall;
 import com.legend.compiler.spec.typed.TypedVariable;
+import com.legend.error.LakehouseFeature;
 import com.legend.error.NotImplementedException;
 import com.legend.error.TypeInferenceException;
 import com.legend.model.DatabaseDefinition;
@@ -59,44 +65,107 @@ final class IngestReads {
     private IngestReads() {
     }
 
-    /** {@code read} typed as a read of its dataset's table, in the schema the ingest's dataset group names, or of the
-     *  record of its batches; an ingest or a dataset the model does not have, and what lite does not read of a dataset
-     *  yet, refused by name. */
-    static TypedSpec read(Typer t, IngestAccessor read, Env env) {
+    /** {@code read} as the read of its dataset's table that it is typed from, in the schema the ingest's dataset group
+     *  names; an ingest or a dataset the model does not have, and what lite does not read of a dataset yet, refused by
+     *  name. */
+    static AppliedFunction table(ModelContext model, IngestAccessor read) {
         String written = PureComposer.valueSpecification(read, PureComposer.Style.STANDARD);
-        IngestDefinition ingest = t.model().findIngest(read.ingest()).orElseThrow(() -> new TypeInferenceException(
+        IngestDefinition ingest = model.findIngest(read.ingest()).orElseThrow(() -> new TypeInferenceException(
                 written + " reads the ingest " + read.ingest() + ", which the model does not declare"));
         List<String> datasets = ingest.ingest().datasets().stream().map(d -> d.name()).toList();
         if (!datasets.contains(read.dataset())) {
             throw new TypeInferenceException("the ingest " + read.ingest() + " has no dataset '" + read.dataset()
                     + "': its datasets are " + datasets);
         }
-        IngestAccessor.Qualifier of = read.qualifier();
-        if (of == IngestAccessor.Qualifier.INCOMING || of == IngestAccessor.Qualifier.INCOMING_MILESTONED) {
-            throw new NotImplementedException(written + " reads the rows a batch brings to a materialized view, and lite"
-                    + " makes none yet: the dataset's rows are read without '|" + of.word() + "'");
-        }
         String group = ingest.ingest().datasetGroup();
-        TypedSpec rows = TableReferenceChecker.check(t, Calls.tableReference(read.ingest(),
-                group == null ? read.dataset() : group + "." + read.dataset(), read.pos()), env);
+        return Calls.tableReference(read.ingest(), group == null ? read.dataset() : group + "." + read.dataset(),
+                read.pos());
+    }
+
+    /** What {@code read} reads of its dataset, {@code rows} the read of the dataset's table: the rows, the record of
+     *  its batches, or the rows of the batches a materialized view has not read yet. */
+    static TypedSpec of(ModelContext model, IngestAccessor read, TypedSpec rows) {
+        IngestAccessor.Qualifier of = read.qualifier();
+        if (of == IngestAccessor.Qualifier.METADATA) {
+            return batchRecords(model, model.findIngest(read.ingest()).orElseThrow(), read.dataset(),
+                    (TypedTableReference) rows);
+        }
+        if (of == IngestAccessor.Qualifier.INCOMING || of == IngestAccessor.Qualifier.INCOMING_MILESTONED) {
+            return incoming(read, (TypedTableReference) rows, of == IngestAccessor.Qualifier.INCOMING);
+        }
         // legend-studio types a dataset's milestoned rows as its rows, and lite keeps one table a dataset
-        return of == IngestAccessor.Qualifier.METADATA ? batchRecords(t, ingest, (TypedTableReference) rows) : rows;
+        return rows;
+    }
+
+    /** The rows of the batches of {@code rows}' dataset that a materialized view has not read yet. {@code appended}:
+     *  as they were appended, the dataset's own columns, its digest where it keeps one, then the batch each came in and
+     *  that batch's time; else as a plain read of the dataset types them. Which batches those are is a refresh's to say
+     *  ({@link #asOf}), so the read is only marked here. */
+    private static TypedSpec incoming(IngestAccessor read, TypedTableReference rows, boolean appended) {
+        Type.RelationType row = Type.relationSchema(rows.info().type());
+        if (row == null || !appended) {
+            return rows.readingIncoming(rows.info(), TypedTableReference.Incoming.MILESTONED);
+        }
+        List<Type.Column> added = appendedColumns();
+        List<Type.Column> columns = new ArrayList<>();
+        for (Type.Column c : row.columns()) {
+            if (added.stream().anyMatch(a -> a.name().equalsIgnoreCase(c.name()))) {
+                throw new TypeInferenceException(PureComposer.valueSpecification(read, PureComposer.Style.STANDARD)
+                        + " reads the dataset " + read.dataset() + " of " + read.ingest() + ", which declares the column "
+                        + c.name() + ": its incoming rows have one of that name, the batch each came in or its time");
+            }
+            if (!IngestWords.BATCHES.contains(c.name())) {
+                columns.add(c);
+            }
+        }
+        columns.addAll(added);
+        return rows.readingIncoming(new ExprType(new Type.GenericType(PlatformTypes.RELATION_STORE_ACCESSOR,
+                List.of(new Type.RelationType(columns))), rows.info().multiplicity()),
+                TypedTableReference.Incoming.APPENDED);
+    }
+
+    /** What a dataset's rows have after its own columns where they are read as they were appended: the batch each came
+     *  in, and that batch's time as the record of batches keeps it. */
+    private static List<Type.Column> appendedColumns() {
+        Type.Column time = recordsTable().rows().columns().stream().filter(c -> c.name().equals(BATCH_TIME)).findFirst()
+                .orElseThrow();
+        return List.of(new Type.Column(IngestWords.LAKE_BATCH_ID, Type.Primitive.INTEGER, Multiplicity.Bounded.ONE),
+                new Type.Column(IngestWords.LAKE_APPEND_TIME, time.type(), Multiplicity.Bounded.ONE));
+    }
+
+    /** The columns of the record of batches that say a batch's number and its time: each is written with every batch. */
+    private static final String BATCH_NUMBER = "table_batch_id";
+    private static final String BATCH_TIME = "batch_end_ts_utc";
+
+    /** The record of batches as a refresh reads it for a row's batch: its number and its time sure to hold a value,
+     *  which every batch writes; every other column as legend-studio types it, none of them sure to. */
+    private static TypedTable recordsTable() {
+        DatabaseDefinition.TableDefinition record = IngestDefinition.BATCH_RECORDS;
+        return StoreCompiler.table(new DatabaseDefinition.TableDefinition(record.name(), record.columns().stream().map(c ->
+                new DatabaseDefinition.ColumnDefinition(c.name(), c.dataType(), c.name().equals(BATCH_NUMBER)
+                        || c.name().equals(BATCH_TIME), false)).toList()));
     }
 
     /** The rows of the record of batches that are of {@code rows}' dataset: every column of the record, none of them
      *  sure to hold a value, as legend-studio types them. */
-    private static TypedSpec batchRecords(Typer t, IngestDefinition ingest, TypedTableReference rows) {
+    private static TypedSpec batchRecords(ModelContext model, IngestDefinition ingest, String dataset,
+            TypedTableReference rows) {
         DatabaseDefinition.TableDefinition record = IngestDefinition.BATCH_RECORDS;
-        TypedTable typed = StoreCompiler.table(new DatabaseDefinition.TableDefinition(record.name(), record.columns()
-                .stream().map(c -> new DatabaseDefinition.ColumnDefinition(c.name(), c.dataType(), false, false))
-                .toList()));
+        return batchRecords(model, ingest, dataset, rows, StoreCompiler.table(new DatabaseDefinition.TableDefinition(
+                record.name(), record.columns().stream().map(c -> new DatabaseDefinition.ColumnDefinition(c.name(),
+                        c.dataType(), false, false)).toList())));
+    }
+
+    /** {@link #batchRecords(ModelContext, IngestDefinition, String, TypedTableReference)}, the record typed as
+     *  {@code typed} types it. */
+    private static TypedSpec batchRecords(ModelContext model, IngestDefinition ingest, String dataset,
+            TypedTableReference rows, TypedTable typed) {
+        DatabaseDefinition.TableDefinition record = IngestDefinition.BATCH_RECORDS;
         String group = ingest.ingest().datasetGroup();
         TypedTableReference table = new TypedTableReference(rows.store(), group == null ? record.name()
                 : group + "." + record.name(), new ExprType(new Type.GenericType(PlatformTypes.RELATION_STORE_ACCESSOR,
                         List.of(typed.rows())), rows.info().multiplicity()), true, null, typed.quotedColumns(), false,
                 typed.storedTypes(), false, rows.quotedSchema(), List.of(), rows.connectedStore(), rows.table());
-        ModelContext model = t.model();
-        String dataset = model.findOwnTableDefinition(ingest.qualifiedName(), rows.table()).orElseThrow().name();
         TypedVariable r = new TypedVariable("r", ExprType.one(typed.rows()));
         return filter(table, typed.rows(), new TypedNativeCall(CallNodes.platformFunction(model,
                 Pure.AND__BOOLEAN_1__BOOLEAN_1), List.of(recorded(model, r, IngestDefinition.RECORDED_INGEST,
@@ -164,8 +233,9 @@ final class IngestReads {
     static TypedSpec forVector(Typer t, AppliedFunction af, Env env) {
         Application a = t.checkGeneric(af, env);
         if (!(a.args().get(1) instanceof TypedCString written)) {
-            throw new NotImplementedException("forVectorJSON reads the batches where they are written, a string in the"
-                    + " query: a vector that is worked out, or held in a variable, is not read yet");
+            throw new NotImplementedException(LakehouseFeature.READING_THE_PAST, "forVectorJSON reads the batches where"
+                    + " they are written, a string in the query: a vector that is worked out, or held in a variable, is"
+                    + " not read yet");
         }
         Map<String, Long> batches = vector(written.value());
         ModelContext model = t.model();
@@ -229,52 +299,68 @@ final class IngestReads {
      * makes, a read that is of history already, and every variable made outside {@code relation}, whatever it holds.
      */
     static TypedSpec asOf(ModelContext model, TypedSpec relation, BatchOf batch) {
+        return asOf(model, relation, batch, null);
+    }
+
+    /** {@link #asOf(ModelContext, TypedSpec, BatchOf)} for a materialized view's function, which may also read the
+     *  batches it has not read yet ({@code |incoming}): those of each dataset after the batch {@code after} gives its
+     *  ingest, and no later than the one {@code batch} gives it. Null where no such read is admitted. */
+    static TypedSpec asOf(ModelContext model, TypedSpec relation, BatchOf batch, @Nullable BatchOf after) {
         Set<String> outside = FreeVars.of(relation);
         if (!outside.isEmpty()) {
             throw unreached("$" + outside.iterator().next() + " was made outside it, and what it holds was not read as of"
                     + " the batch");
         }
-        return reached(model, relation, batch);
+        return reached(model, relation, batch, after);
     }
 
     /** The refusal of {@code what}, which a read as of a batch does not see into. */
     private static NotImplementedException unreached(String what) {
-        return new NotImplementedException("forVectorJSON reads each dataset as it was at a batch where the read is written"
-                + " in its relation, #I{ingest.DATASET}#: " + what + ": apply forVectorJSON to the dataset's read itself,"
-                + " and write the rest after it");
+        return new NotImplementedException(LakehouseFeature.READING_THE_PAST, "forVectorJSON reads each dataset as it"
+                + " was at a batch where the read is written in its relation, #I{ingest.DATASET}#: " + what
+                + ": apply forVectorJSON to the dataset's read itself, and write the rest after it");
     }
 
-    private static TypedSpec reached(ModelContext model, TypedSpec n, BatchOf batch) {
+    private static TypedSpec reached(ModelContext model, TypedSpec n, BatchOf batch, @Nullable BatchOf after) {
         return switch (n) {
-            case TypedTableReference table -> asOf(model, table, batch);
+            case TypedTableReference table -> asOf(model, table, batch, after);
             case TypedUserCall call -> throw unreached("what the function " + call.callee().qualifiedName()
                     + " reads is not reached");
             case TypedAccessPointRead point -> throw unreached("what the access point " + point.product() + "."
                     + point.accessPoint() + " reads is not reached");
             case TypedGetAll all -> throw unreached("the class " + all.classFqn()
                     + " is read through its mapping, which is not reached");
-            default -> n.mapChildren(child -> reached(model, child, batch));
+            default -> n.mapChildren(child -> reached(model, child, batch, after));
         };
     }
 
-    /** {@code table}, a dataset's, as of {@code batch} of its ingest. */
-    private static TypedSpec asOf(ModelContext model, TypedTableReference table, BatchOf batch) {
+    /** {@code table}, a dataset's, as of {@code batch} of its ingest; or, where it reads the batches a view has not
+     *  read yet, those after {@code after}'s and up to {@code batch}'s. */
+    private static TypedSpec asOf(ModelContext model, TypedTableReference table, BatchOf batch,
+            @Nullable BatchOf after) {
         String name = "the table " + table.table() + " of " + table.store();
         if (table.historyOf() != null) {
             throw new TypeInferenceException("forVectorJSON's relation reads " + name + ", which is a dataset's history"
                     + " already: a read is as of one batch, and the record of a dataset's batches is not read as of one");
         }
-        IngestDefinition ingest = model.findTableOwner(table.store(), table.table()).flatMap(model::findIngest)
+        // the store that has the name, a materialized view found where a table of its ingest would be
+        IngestDefinition ingest = model.findDatasetOwner(table.store(), table.table()).flatMap(model::findIngest)
                 .orElse(null);
+        Protocol.PIngestDataset declared = ingest == null ? null : ingest.dataset(table.table()).orElse(null);
         Type.RelationType row = Type.relationSchema(table.info().type());
-        if (ingest == null || row == null || table.call()) {
+        if (ingest == null || declared == null || row == null || table.call()) {
             throw new TypeInferenceException("forVectorJSON's relation reads " + name + ", which no ingest makes: it has"
                     + " no batches to be read as of");
         }
-        String dataset = model.findOwnTableDefinition(ingest.qualifiedName(), table.table()).orElseThrow().name();
-        Protocol.PIngestDataset declared = ingest.ingest().datasets().stream().filter(d -> d.name().equals(dataset))
-                .findFirst().orElseThrow();
+        String dataset = declared.name();
         TypedSpec at = batch.of(ingest.qualifiedName());
+        if (table.incoming() != null) {
+            if (after == null) {
+                throw new TypeInferenceException("forVectorJSON's relation reads " + name + " by the batches a"
+                        + " materialized view has not read yet (|incoming), which are no rows as of a batch");
+            }
+            return incoming(model, table, ingest, declared, row, after.of(ingest.qualifiedName()), at);
+        }
         if ("batch_milestoned".equals(ingest.writeModeOf(declared))) {
             return open(filter(table.readingHistoryOf(table.table()), row, current(model, row, at)), row);
         }
@@ -297,6 +383,99 @@ final class IngestReads {
                 table.quotedTable(), table.quotedSchema(), List.of(), table.connectedStore(), table.table());
         return new TypedSelect(filter(history, keptRow, current(model, keptRow, at)),
                 row.columns().stream().map(Type.Column::name).toList(), ExprType.one(Type.relation(row)));
+    }
+
+    /** {@code table}, a marked read of the incoming rows of {@code dataset} of {@code ingest}, which shows the row
+     *  {@code shown}: the rows that came in after the batch {@code after} and no later than {@code upTo}, each as its
+     *  batch brought it. The table is read as a history target keeps it, the two batch columns after its own. Read as
+     *  they were appended, each has the batch it came in and that batch's time, from the record of the dataset's
+     *  batches; read as milestoned, a milestoned dataset's rows show the batch that closed each as it stood at
+     *  {@code upTo}, since a later batch may have closed one meanwhile. */
+    private static TypedSpec incoming(ModelContext model, TypedTableReference table, IngestDefinition ingest,
+            Protocol.PIngestDataset dataset, Type.RelationType shown, TypedSpec after, TypedSpec upTo) {
+        boolean appended = table.incoming() == TypedTableReference.Incoming.APPENDED;
+        boolean milestoned = "batch_milestoned".equals(ingest.writeModeOf(dataset));
+        ExprType integer = ExprType.one(Type.Primitive.INTEGER);
+        ExprType yes = ExprType.one(Type.Primitive.BOOLEAN);
+        // the dataset's own columns and its digest: what the read shows before the two columns it or a batch adds
+        List<Type.Column> own = shown.columns().subList(0, shown.columns().size() - (appended || milestoned ? 2 : 0));
+        List<String> names = shown.columns().stream().map(Type.Column::name).toList();
+        List<Type.Column> kept = new ArrayList<>(own);
+        Map<String, com.legend.sql.SqlDdl.ColumnType> stored = new LinkedHashMap<>(table.storedTypes());
+        for (String column : IngestWords.BATCHES) {
+            if (own.stream().anyMatch(c -> c.name().equalsIgnoreCase(column))) {
+                throw new TypeInferenceException("the dataset " + dataset.name() + " of " + ingest.qualifiedName()
+                        + " declares the column " + column + ": its history adds one of that name, so its incoming rows"
+                        + " are not read");
+            }
+            kept.add(new Type.Column(column, Type.Primitive.INTEGER, Multiplicity.Bounded.ONE));
+            stored.put(column, new com.legend.sql.SqlDdl.ColumnType.Plain(com.legend.sql.SqlDdl.ColumnType.Kind.BIGINT));
+        }
+        Type.RelationType keptRow = new Type.RelationType(kept);
+        TypedTableReference history = new TypedTableReference(table.store(), table.table(), new ExprType(
+                new Type.GenericType(PlatformTypes.RELATION_STORE_ACCESSOR, List.of(keptRow)),
+                table.info().multiplicity()), table.accessor(), table.frame(), table.quotedColumns(), false, stored,
+                table.quotedTable(), table.quotedSchema(), List.of(), table.connectedStore(), table.table());
+        TypedVariable r = new TypedVariable("r", ExprType.one(keptRow));
+        TypedFilter window = filter(history, keptRow, new TypedNativeCall(CallNodes.platformFunction(model,
+                Pure.AND__BOOLEAN_1__BOOLEAN_1), List.of(compared(model, Pure.GREATER_THAN__NUMBER_1__NUMBER_1, r,
+                        IngestWords.LAKE_IN_ID, after), compared(model, Pure.LESS_THAN_EQUAL__NUMBER_1__NUMBER_1, r,
+                                IngestWords.LAKE_IN_ID, upTo)), yes, null));
+        if (!appended && !milestoned) {
+            return new TypedSelect(window, names, ExprType.one(Type.relation(shown)));
+        }
+        if (!appended) {
+            // a name no column of the row has, for the closing batch as it stood, until it takes the column's own
+            String stood = IngestWords.LAKE_OUT_ID;
+            do {
+                stood += "_";
+            } while (kept.stream().map(Type.Column::name).anyMatch(stood::equalsIgnoreCase));
+            TypedSpec asItStood = new TypedIf(compared(model, Pure.GREATER_THAN_EQUAL__NUMBER_1__NUMBER_1, r,
+                    IngestWords.LAKE_OUT_ID, upTo), new TypedCInteger(IngestWords.OPEN_BATCH_ID, integer),
+                    java.util.Optional.of(new TypedPropertyAccess(r, IngestWords.LAKE_OUT_ID, integer)), integer);
+            List<Type.Column> with = new ArrayList<>(kept);
+            with.add(new Type.Column(stood, Type.Primitive.INTEGER, Multiplicity.Bounded.ONE));
+            List<Type.Column> chosen = new ArrayList<>(kept.subList(0, kept.size() - 1));
+            chosen.add(with.get(with.size() - 1));
+            return new TypedRename(new TypedSelect(new TypedExtend(window, List.of(new TypedFuncCol(stood, valueOf(keptRow,
+                    asItStood, integer))), ExprType.one(Type.relation(new Type.RelationType(with)))), chosen.stream().map(
+                            Type.Column::name).toList(), ExprType.one(Type.relation(new Type.RelationType(chosen)))),
+                    List.of(new TypedRename.ColRename(stood, IngestWords.LAKE_OUT_ID)), ExprType.one(Type.relation(shown)));
+        }
+        // each batch's number and time, named as the incoming rows have them, which no dataset's column is
+        TypedTable record = recordsTable();
+        Type.RelationType recordRow = record.rows();
+        List<Type.Column> added = appendedColumns();
+        TypedVariable b = new TypedVariable("r", ExprType.one(recordRow));
+        List<Type.Column> named = new ArrayList<>(recordRow.columns());
+        named.addAll(added);
+        ExprType time = ExprType.one(added.get(1).type());
+        TypedSpec batches = new TypedSelect(new TypedExtend(batchRecords(model, ingest, dataset.name(), table, record),
+                List.of(new TypedFuncCol(IngestWords.LAKE_BATCH_ID, valueOf(recordRow, new TypedPropertyAccess(b,
+                        BATCH_NUMBER, integer), integer)), new TypedFuncCol(IngestWords.LAKE_APPEND_TIME, valueOf(recordRow,
+                                new TypedPropertyAccess(b, BATCH_TIME, time), time))), ExprType.one(Type.relation(
+                                        new Type.RelationType(named)))), added.stream().map(Type.Column::name).toList(),
+                ExprType.one(Type.relation(new Type.RelationType(added))));
+        Type.RelationType batchRow = new Type.RelationType(added);
+        TypedLambda sameBatch = new TypedLambda(List.of("a", "b"), List.of(new TypedNativeCall(CallNodes.platformFunction(
+                model, Pure.EQUAL__ANY_MANY__ANY_MANY), List.of(new TypedPropertyAccess(new TypedVariable("a", ExprType.one(
+                        keptRow)), IngestWords.LAKE_IN_ID, integer), new TypedPropertyAccess(new TypedVariable("b",
+                                ExprType.one(batchRow)), IngestWords.LAKE_BATCH_ID, integer)), yes, null)), ExprType.one(
+                                        new Type.FunctionType(List.of(new Type.Param(keptRow, Multiplicity.Bounded.ONE),
+                                                new Type.Param(batchRow, Multiplicity.Bounded.ONE)), new Type.Param(
+                                                        yes.type(), yes.multiplicity()))));
+        List<Type.Column> joined = new ArrayList<>(kept);
+        joined.addAll(added);
+        String kinds = "meta::pure::functions::relation::JoinKind";
+        return new TypedSelect(new TypedJoin(window, batches, new TypedEnumValue(kinds, "INNER", ExprType.one(
+                new Type.EnumType(kinds))), sameBatch, java.util.Optional.empty(), null, ExprType.one(Type.relation(
+                        new Type.RelationType(joined))), false), names, ExprType.one(Type.relation(shown)));
+    }
+
+    /** The function of one row of {@code row} that gives {@code value}, of the type {@code of}. */
+    private static TypedLambda valueOf(Type.RelationType row, TypedSpec value, ExprType of) {
+        return new TypedLambda(List.of("r"), List.of(value), ExprType.one(new Type.FunctionType(List.of(new Type.Param(row,
+                Multiplicity.Bounded.ONE)), new Type.Param(of.type(), of.multiplicity()))));
     }
 
     /** {@code current}, a milestoned table's rows that were current at a batch, each shown open, as it then was: the

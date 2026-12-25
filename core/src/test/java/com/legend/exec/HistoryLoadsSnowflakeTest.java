@@ -114,8 +114,8 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
     }
 
     @Override
-    String member(String column, String name) {
-        return column + ":" + name + "::VARCHAR";
+    String member(String column, String... names) {
+        return column + Arrays.stream(names).map(name -> ":\"" + name + "\"").collect(Collectors.joining()) + "::VARCHAR";
     }
 
     /** {@inheritDoc} A time ends in no zeros. */
@@ -148,6 +148,44 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
                 .collect(Collectors.joining(" UNION ALL ")) + " ORDER BY 1");
     }
 
+    /** {@inheritDoc} Its session changes the table's rows in a transaction it leaves open: a change of them waits for
+     *  it. */
+    @Override
+    AutoCloseable holding(Project p, String table) {
+        Fixture held = account();
+        held.execute("BEGIN");
+        held.execute("UPDATE " + p.database.own() + "." + table + " SET lake_out_id = lake_out_id");
+        return () -> held.execute("ROLLBACK");
+    }
+
+    /** The session {@link #waiting} asks on, made when it first asks. */
+    private Fixture asking;
+
+    @Override
+    boolean waiting(Project p) {
+        if (asking == null) {
+            asking = account();
+        }
+        return asking.texts("SHOW LOCKS").stream().anyMatch(lock -> lock.getFirst().contains("." + p.database.own() + ".")
+                && lock.contains("WAITING"));
+    }
+
+    @Override
+    boolean keepsAWholeNumberOfAnySize() {
+        return true;
+    }
+
+    @Override
+    boolean holdsRowsToAKey() {
+        return false;
+    }
+
+    /** {@inheritDoc} Not here: the description a load reads says a table's columns, and its key is not read from it. */
+    @Override
+    boolean holdsATableToItsKey() {
+        return false;
+    }
+
     /** {@inheritDoc} Fewer: each takes seconds here. */
     @Override
     int sent(int random) {
@@ -157,6 +195,11 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
     @Override
     void landed(int loads) {
         assertEquals(6, loads, "each waited for the one before it");
+    }
+
+    @Override
+    boolean readsPastAByteOrderMark() {
+        return true;
     }
 
     @Override
@@ -187,8 +230,8 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
     /** A table its owner has given a cluster key takes what another does, and refuses what it does. */
     @Test
     void aTableWithAClusterKeyIsLoaded() throws Exception {
-        Project p = new Project(database(), "t::One", "CSV(columnOverrides=[ColumnOverride(column='HERE',"
-                + " timestampFormat='dd-MMM-yyyy hh:mm:ss a', timeZone='America/New_York')])", "[ T( ID: Varchar(9)[1], N: BigInt,"
+        Project p = new Project(database(), "t::One", headed("CSV(columnOverrides=[ColumnOverride(column='HERE',"
+                + " timestampFormat='dd-MMM-yyyy hh:mm:ss a', timeZone='America/New_York')])"), "[ T( ID: Varchar(9)[1], N: BigInt,"
                 + " PX: Decimal(10,2), D: Double, AT: Timestamp, HERE: Timestamp, DAY: StrictDate, OK: Boolean ); ]");
         String file = "ID,N,PX,D,AT,HERE,DAY,OK\na,7,1.50,0.1,2026-12-22T09:00:00.5Z,04-Jul-2026 01:05:09 PM,2026-12-22,true\n"
                 + "b,,,,,,,\n";

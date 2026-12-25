@@ -83,7 +83,7 @@ public final class DataProducts {
     }
 
     /** Each relational class binding's main table, through the mapping's includes, in order: the compiled mapping's
-     *  stamped source (MappingDefinition.RelationalSource.Table, docs/LEGACY_MAPPING_REACHBACK_CENSUS.md's razor: a
+     *  stamped source (MappingDefinition.RelationalSource, docs/LEGACY_MAPPING_REACHBACK_CENSUS.md's razor: a
      *  closed fact read verbatim from the binding, never from the parse). */
     private static List<LegacyMappingDefinition.TableReference> mainTables(ModelContext ctx, String mapping,
             List<String> unlanded) {
@@ -95,7 +95,7 @@ public final class DataProducts {
         List<LegacyMappingDefinition.TableReference> tables = new ArrayList<>();
         for (com.legend.model.MappingDefinition.ClassBinding b : com.legend.compiler.element.MappingIncludes.bindings(ctx, m.get())) {
             if (b instanceof com.legend.model.MappingDefinition.ClassBinding.Relational r
-                    && r.source() instanceof com.legend.model.MappingDefinition.RelationalSource.Table t) {
+                    && r.source() instanceof com.legend.model.MappingDefinition.RelationalSource t) {
                 LegacyMappingDefinition.TableReference ref = new LegacyMappingDefinition.TableReference(t.database(),
                         t.table());
                 if (!tables.contains(ref)) {
@@ -106,17 +106,17 @@ public final class DataProducts {
         return tables;
     }
 
-    /** The dataset {@code table} ({@code T}, or {@code SCHEMA.T}) of {@code database} is; null where no ingest makes the
-     *  table. */
+    /** The dataset {@code table} ({@code T}, or {@code SCHEMA.T}) of {@code database} is, a materialized view among
+     *  them, which has no table in the model; null where no ingest makes the table. */
     static @com.legend.base.Nullable Dataset datasetOf(ModelContext ctx, String database, String table) {
         String owner = ownerOf(ctx, database, table);
-        return owner == null || ctx.findIngest(owner).isEmpty() ? null
-                : new Dataset(owner, ctx.findOwnTableDefinition(owner, table).orElseThrow().name());
+        return owner == null ? null : ctx.findIngest(owner).flatMap(ingest -> ingest.dataset(table)).map(d ->
+                new Dataset(owner, d.name())).orElse(null);
     }
 
-    /** The database that declares {@code table}, as a read of {@code database} finds it; null where none does. */
+    /** The store that has {@code table}, as a read of {@code database} finds it; null where none does. */
     static @com.legend.base.Nullable String ownerOf(ModelContext ctx, String database, String table) {
-        return ctx.findTableOwner(database, table).orElse(null);
+        return ctx.findDatasetOwner(database, table).orElse(null);
     }
 
     /** {@code table} of {@code database} added to what is read: the dataset it is, or a table no ingest makes. */

@@ -92,7 +92,6 @@ CAUSES: list[tuple[str, str, str | None]] = [
     (r"^execute: property '[^']*' of class '[^']*' is not mapped in mapping", "refused",
      "a property lite finds no mapping for"),
     (r"^execute: class '[^']*' is not mapped in mapping", "refused", "a class lite finds no mapping for"),
-    (r"^execute: u_serial_ord__", "refused", "a union cut and fetched as a graph"),
     (r"multi-hop navigation \S+ through an embedded/slot head", "refused",
      "a property two steps past a nested or embedded object"),
     (r"class-typed property '[^']*' used as a whole value is graph output", "refused",
@@ -167,8 +166,8 @@ def family(name: str) -> str:
     table = {"A": "mapping", "B": "mapping", "C2": "mapping", "C5": "mapping", "D": "store", "E2": "model-to-model",
              "E3": "cross-store", "E4": "mapping", "E5": "relation mapping", "E6": "mapping", "U": "mapping",
              "O9": "store", "S9": "semi-structured", "Q": "query", "Q4": "query", "M3": "milestoning",
-             "M5": "model-to-model", "R6": "relation mapping", "C8": "constraints", "T8": "tests", "CM": "class mapping",
-             "NJ": "nested JSON"}
+             "M5": "model-to-model", "R6": "relation mapping", "C8": "constraints", "T8": "tests", "V8": "service",
+             "CM": "class mapping", "NJ": "nested JSON"}
     for key in (code, code[0]):
         if key in table:
             return table[key]
