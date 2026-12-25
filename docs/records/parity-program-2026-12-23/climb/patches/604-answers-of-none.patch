@@ -1,0 +1,115 @@
+From 4871f95dbabd7159cdcfa17cdaff9fd46bdc89fd Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 03:45:02 +0000
+Subject: [PATCH] What a graph fetch asks of no values answers as Pure does
+
+$src.parts.opt->joinStrings(',') of an object with no such value gave null, and so did and() and or(): the database
+answers no value over no rows. main answers the first as legend-engine does, '', and refuses the others. Each is now
+what Pure answers of none: '' (the prefix and the suffix, where it is given them), true and false. A projection still
+gives null, as legend-engine's does.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_0195rQEkNmzrmp83Fk1HgqZ8
+---
+ .../com/legend/resolver/ClassSources.java     | 14 +++++++----
+ .../com/legend/resolver/SourceQueries.java    | 25 ++++++++++++++++++-
+ .../ModelToModelGraphFetchTest.java           | 14 +++++++++++
+ 3 files changed, 47 insertions(+), 6 deletions(-)
+
+diff --git a/core/src/main/java/com/legend/resolver/ClassSources.java b/core/src/main/java/com/legend/resolver/ClassSources.java
+index c4f09eedef..cf3abda8ea 100644
+--- a/core/src/main/java/com/legend/resolver/ClassSources.java
++++ b/core/src/main/java/com/legend/resolver/ClassSources.java
+@@ -1178,16 +1178,20 @@ public final class ClassSources {
+     /** Whether {@code transform} sums values of its source that may be none: Pure's sum of none is 0, the
+      *  database's is no value. */
+     boolean sumsWhatMayBeNone(PureSet set, TypedSpec transform, StoreResolver.Context context) {
+-        if (transform instanceof TypedNativeCall c && !c.args().isEmpty()
+-                && com.legend.builtin.Pure.AT_MATH_SUM.contains(c.callee().id())
+-                && c.args().get(0).info().multiplicity() instanceof Multiplicity.Bounded b && b.lower() == 0
+-                && readsVariable(c.args().get(0), set.srcVar())
+-                && (contextOf(set, context) != null || navigates(c.args().get(0), set.srcVar()))) {
++        if (transform instanceof TypedNativeCall c && com.legend.builtin.Pure.AT_MATH_SUM.contains(c.callee().id())
++                && ofRowsThatMayBeNone(c, set.srcVar(), contextOf(set, context) != null)) {
+             return true;
+         }
+         return transform.children().stream().anyMatch(k -> sumsWhatMayBeNone(set, k, context));
+     }
+ 
++    /** Whether {@code c} is asked of values of the object {@code srcVar} that may be none, each a row of its own. */
++    static boolean ofRowsThatMayBeNone(TypedNativeCall c, String srcVar, boolean table) {
++        return !c.args().isEmpty() && c.args().get(0).info().multiplicity() instanceof Multiplicity.Bounded b
++                && b.lower() == 0 && readsVariable(c.args().get(0), srcVar)
++                && (table || navigates(c.args().get(0), srcVar));
++    }
++
+     /** Whether {@code n} reads through objects of the source: a list a document holds as a value sums to 0. */
+     private static boolean navigates(TypedSpec n, String srcVar) {
+         return Type.asClassType(n.info().type()) instanceof Type.ClassType
+diff --git a/core/src/main/java/com/legend/resolver/SourceQueries.java b/core/src/main/java/com/legend/resolver/SourceQueries.java
+index d709df621f..81e1449751 100644
+--- a/core/src/main/java/com/legend/resolver/SourceQueries.java
++++ b/core/src/main/java/com/legend/resolver/SourceQueries.java
+@@ -672,10 +672,33 @@ final class SourceQueries {
+         }
+         // one value of a property that holds many is written as its list
+         boolean oneOfAList = cls == null && list && toOne(n);
+-        return written(key, v, cls == null ? value : listed(value, list), t.valueClass(),
++        return written(key, v, cls == null ? new Plain(ofNone(n, v.name())) : listed(value, list), t.valueClass(),
+                 cls == null ? List.of() : plainTree(t.children(), cls), t.rules(), t.defectsOnly(), oneOfAList);
+     }
+ 
++    /** {@code n}, a value of the fetched object {@code row}: what a call answers of no values, where the database
++     *  answers no value, is what Pure answers. */
++    private TypedSpec ofNone(TypedSpec n, String row) {
++        TypedSpec now = n.mapChildren(k -> ofNone(k, row));
++        if (!(now instanceof TypedNativeCall c) || !ClassSources.ofRowsThatMayBeNone(c, row, sourceContext != null)) {
++            return now;
++        }
++        FunctionId id = c.callee().id();
++        ExprType bool = ExprType.one(Type.Primitive.BOOLEAN);
++        TypedSpec none = null;
++        if (Pure.AT_COLLECTION_AND.contains(id) || Pure.AT_COLLECTION_OR.contains(id)) {
++            none = new com.legend.compiler.spec.typed.TypedCBoolean(Pure.AT_COLLECTION_AND.contains(id), bool);
++        } else if (Pure.AT_STRING_JOIN_STRINGS.contains(id)) {
++            ExprType text = ExprType.one(Type.Primitive.STRING);
++            // the prefix and the suffix, where it is given them
++            none = c.args().size() == 4 ? new TypedNativeCall(GraphEmission.stringPlusCallee(sources.ctx()), List.of(
++                    new TypedCollection(List.of(c.args().get(1), c.args().get(3)),
++                            new ExprType(Type.Primitive.STRING, new Multiplicity.Bounded(2, 2)), false)), text)
++                    : new com.legend.compiler.spec.typed.TypedCString("", text);
++        }
++        return none == null ? now : new TypedNativeCall(new Callees(sources.ctx()).coalesce(), List.of(now, none), c.info());
++    }
++
+     /** {@code value}, one object, as the list of one a property of many holds; itself where it is the row's own
+      *  object, which the builder writes under its key as it is. */
+     private static Val listed(Val value, boolean list) {
+diff --git a/core/src/test/java/com/legend/integration/ModelToModelGraphFetchTest.java b/core/src/test/java/com/legend/integration/ModelToModelGraphFetchTest.java
+index a5756bbec3..b64ef888dd 100644
+--- a/core/src/test/java/com/legend/integration/ModelToModelGraphFetchTest.java
++++ b/core/src/test/java/com/legend/integration/ModelToModelGraphFetchTest.java
+@@ -169,6 +169,20 @@ class ModelToModelGraphFetchTest {
+         }
+     }
+ 
++    /** Each as legend-engine 4.145.0 gives it. */
++    @Test
++    void whatIsAskedOfNoValuesIsWhatPureAnswersOfNone() {
++        assertEquals("[[{\"v\":\"O\"}], [{\"v\":\"P\"}], [{\"v\":\"\"}]]", v("String[1]", "$src.parts.opt->joinStrings(',')"));
++        assertEquals("[[{\"v\":\"[O]\"}], [{\"v\":\"[P]\"}], [{\"v\":\"[]\"}]]",
++                v("String[1]", "$src.parts.opt->joinStrings('[', ',', ']')"));
++        assertEquals("[[{\"v\":\"\"}], [{\"v\":\"P\"}], [{\"v\":\"\"}]]",
++                v("String[1]", "$src.parts->filter(p|$p.name == 'k3').opt->joinStrings(',')"));
++        assertEquals("[[{\"v\":false}], [{\"v\":true}], [{\"v\":true}]]",
++                v("Boolean[1]", "$src.parts->map(p|$p.opt->isNotEmpty())->and()"));
++        assertEquals("[[{\"v\":true}], [{\"v\":true}], [{\"v\":false}]]",
++                v("Boolean[1]", "$src.parts->map(p|$p.opt->isNotEmpty())->or()"));
++    }
++
+     private static final String PARTS = """
+             ###Relational
+             Database t::DB
+-- 
+2.43.0
+
