@@ -333,7 +333,8 @@ class UnionSetsApartTest {
         for (Case c : cases) {
             boolean oneTable = c.people() == People.ONE_TABLE;
             boolean plain = c.people() == People.PLAIN || oneTable;
-            boolean id = !oneTable && c.offices().size() > 1 && c.shops().size() != 1;
+            boolean direct = c.offices().size() == 1 || c.shops().size() == 1;
+            boolean id = !oneTable && (!direct || c.people() != People.OTHERS && c.people() != People.LEFT_OUT);
             String name = "name: String[1]; ";
             classes.append(element("Class", (dated ? "<<temporal.businesstemporal>> " : "") + c.type() + " { "
                     + (id ? "id: Integer[1]; " : "") + (c.oneScan() ? "" : name + "skip: String[1]; ") + "people: m::"

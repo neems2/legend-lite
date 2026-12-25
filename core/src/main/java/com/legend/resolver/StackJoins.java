@@ -187,16 +187,16 @@ final class StackJoins {
 
     /** The arms {@code condition}, one of {@code own}, must ask a row's set for: {@code own} where it may hold for
      *  another arm's row, else none. Its {@code reads} of the row are the stack's row's {@code keys}: a lifted join's
-     *  column, or a key that {@code own} fill. A property several arms map is taken for such a key: its rows are not told
-     *  apart here (register union-navigation-by-set). */
-    Set<Integer> ask(TypedLambda condition, List<String> reads, List<String> keys, Set<Integer> own) {
+     *  column, one of {@code properties}, which every arm may fill, or a key that {@code own} fill. */
+    Set<Integer> ask(TypedLambda condition, List<String> reads, List<String> keys, Set<String> properties,
+            Set<Integer> own) {
         if (everyRowIsEveryArms) {
             return Set.of();
         }
         Set<Integer> holds = holdsFor(condition.body().get(condition.body().size() - 1), condition.parameters().get(0),
                 read -> {
                     String key = keys.get(reads.indexOf(read));
-                    return holds(key) ? filledIn(key) : own;
+                    return holds(key) ? filledIn(key) : properties.contains(key) ? everyArm() : own;
                 });
         return own.containsAll(holds) ? Set.of() : own;
     }
@@ -227,7 +227,7 @@ final class StackJoins {
     }
 
     private Set<Integer> asked(Upper u) {
-        return ask(u.slot().condition(), sourceReads(u.slot()), u.reads(), armsOf(u));
+        return ask(u.slot().condition(), sourceReads(u.slot()), u.reads(), Set.of(), armsOf(u));
     }
 
     /** {@code condition}, over the stack's {@code row}, and that the row is of one of {@code sets}, where any is asked. */
