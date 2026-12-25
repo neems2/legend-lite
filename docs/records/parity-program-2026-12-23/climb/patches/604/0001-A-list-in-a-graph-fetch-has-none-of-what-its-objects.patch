@@ -1,8 +1,8 @@
-From 5ba1f86e8a95e6713708828bbbc39ea20f461aeb Mon Sep 17 00:00:00 2001
+From 2b99123c3f8762aa36baa925078c4824b4abf1cd Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 25 Dec 2026 03:35:26 +0000
-Subject: [PATCH] A list in a graph fetch has none of what its objects do not
- hold, and a union's objects are sorted
+Subject: [PATCH 1/3] A list in a graph fetch has none of what its objects do
+ not hold, and a union's objects are sorted
 
 - $src.parts.opt over a property that may be none gave [null, "O"]: a value that is not there is no element of the list.
 - What orders a union's objects was taken for a leaf of theirs where it is a plain property, so every sort of a union in a
@@ -20,10 +20,10 @@ Claude-Session: https://claude.ai/code/session_0195rQEkNmzrmp83Fk1HgqZ8
  5 files changed, 106 insertions(+), 10 deletions(-)
 
 diff --git a/core/src/main/java/com/legend/resolver/SourceQueries.java b/core/src/main/java/com/legend/resolver/SourceQueries.java
-index 4d0393fb35..d709df621f 100644
+index e5a0eec75a..30cd3006e2 100644
 --- a/core/src/main/java/com/legend/resolver/SourceQueries.java
 +++ b/core/src/main/java/com/legend/resolver/SourceQueries.java
-@@ -709,15 +709,29 @@ final class SourceQueries {
+@@ -719,15 +719,29 @@ final class SourceQueries {
                          && toOne(n) != sources.ctx().findProperty(of.fqn(), pa.property())
                                  .map(p -> p.multiplicity() instanceof Multiplicity.Bounded b && b.isToOne())
                                  .orElse(toOne(n)));
@@ -178,10 +178,10 @@ index 3eff219fb2..a5756bbec3 100644
 +    }
  }
 diff --git a/core/src/test/resources/model-to-model/unions-more.txt b/core/src/test/resources/model-to-model/unions-more.txt
-index cef5ca8026..6c4f015e2a 100644
+index ed93017650..de894b6ded 100644
 --- a/core/src/test/resources/model-to-model/unions-more.txt
 +++ b/core/src/test/resources/model-to-model/unions-more.txt
-@@ -127,15 +127,15 @@ t::T.all()->sortBy(t|$t.name->toOne())->sortBy(t|$t.k)->project(~[k: t|$t.k, n:
+@@ -129,15 +129,15 @@ t::T.all()->sortBy(t|$t.name->toOne())->sortBy(t|$t.k)->project(~[k: t|$t.k, n:
  @@q U drop_fetch t::RT
  t::T.all()->sortBy(t|$t.name->toOne())->drop(3)->graphFetch(#{t::T{k,parts{txt}}}#)->serialize(#{t::T{k,parts{txt}}}#)
  @@a
@@ -201,10 +201,10 @@ index cef5ca8026..6c4f015e2a 100644
  t::T.all().parts->project(~[x: p|$p.txt])->sort(~x->ascending())
  @@a
 diff --git a/core/src/test/resources/model-to-model/unions.txt b/core/src/test/resources/model-to-model/unions.txt
-index 3207518b5e..548b3ee322 100644
+index 1ae897540f..1619d01c65 100644
 --- a/core/src/test/resources/model-to-model/unions.txt
 +++ b/core/src/test/resources/model-to-model/unions.txt
-@@ -108,19 +108,19 @@ t::T.all()->filter(t|$t.only->isEmpty())->graphFetch(#{t::T{k}}#)->serialize(#{t
+@@ -110,19 +110,19 @@ t::T.all()->filter(t|$t.only->isEmpty())->graphFetch(#{t::T{k}}#)->serialize(#{t
  @@q U leaf_sort t::RT
  t::T.all()->sortBy(t|$t.name->toOne())->graphFetch(#{t::T{k,name}}#)->serialize(#{t::T{k,name}}#)
  @@a
@@ -228,7 +228,7 @@ index 3207518b5e..548b3ee322 100644
  @@q U limit_filter t::RT
  t::T.all()->limit(4)->filter(t|$t.k == 2)->graphFetch(#{t::T{k,name}}#)->serialize(#{t::T{k,name}}#)
  @@a
-@@ -200,4 +200,4 @@ t::T.all()->groupBy([t|$t.name], [agg(t|$t.k, y|$y->sum())], ['n', 's'])->sort('
+@@ -202,4 +202,4 @@ t::T.all()->groupBy([t|$t.name], [agg(t|$t.k, y|$y->sum())], ['n', 's'])->sort('
  @@q U first t::RT
  t::T.all()->sortBy(t|$t.name->toOne())->first()->graphFetch(#{t::T{k,name}}#)->serialize(#{t::T{k,name}}#)
  @@a

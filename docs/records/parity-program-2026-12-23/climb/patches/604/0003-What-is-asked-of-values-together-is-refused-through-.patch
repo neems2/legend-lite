@@ -1,0 +1,163 @@
+From 30945e614cbc0b83788d5338d4cef49bb7450f24 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:10:24 +0000
+Subject: [PATCH 3/3] What is asked of values together is refused through a map
+ and a filter too
+
+$src.one.many->map(p|$p.name)->joinStrings(','), the same through a filter, and a map or a filter given to contains(),
+first() or isNotEmpty() gave an object for each value: the refusal looked at a property read alone. main refuses them.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_0195rQEkNmzrmp83Fk1HgqZ8
+---
+ .../com/legend/resolver/SourceQueries.java    | 45 +++++++++++++------
+ .../ModelToModelGraphFetchTest.java           | 31 ++++++++++---
+ 2 files changed, 55 insertions(+), 21 deletions(-)
+
+diff --git a/core/src/main/java/com/legend/resolver/SourceQueries.java b/core/src/main/java/com/legend/resolver/SourceQueries.java
+index 61142d5eba..f7d89d1677 100644
+--- a/core/src/main/java/com/legend/resolver/SourceQueries.java
++++ b/core/src/main/java/com/legend/resolver/SourceQueries.java
+@@ -993,20 +993,22 @@ final class SourceQueries {
+         if (toOne(n)) {
+             return null;
+         }
+-        if (n instanceof TypedPropertyAccess pa && !(Type.asClassType(pa.info().type()) instanceof Type.ClassType)) {
+-            TypedSpec of = Pipelines.unwrapToOne(pa.source());
+-            if (reduced && Type.asClassType(of.info().type()) instanceof Type.ClassType owner && sources
+-                    .readThroughAJoin(owner.fqn(), pa.property(), java.util.Objects.requireNonNull(sourceContext))) {
+-                return "the values of '" + pa.property() + "' together, a list that its class's mapping reads"
+-                        + " through a join";
++        TypedSpec objects = n instanceof TypedPropertyAccess pa ? pa.source() : n instanceof TypedMap m ? m.source() : null;
++        if (objects != null && !(Type.asClassType(n.info().type()) instanceof Type.ClassType)) {
++            String values = "the values " + (n instanceof TypedPropertyAccess pa ? "of '" + pa.property() + "'" : "of a map")
++                    + " together, ";
++            TypedSpec of = Pipelines.unwrapToOne(objects);
++            if (reduced && n instanceof TypedPropertyAccess pa && Type.asClassType(of.info().type()) instanceof Type.ClassType
++                    owner && sources.readThroughAJoin(owner.fqn(), pa.property(),
++                            java.util.Objects.requireNonNull(sourceContext))) {
++                return values + "a list that its class's mapping reads through a join";
+             }
+             if (reduced && aManyBehindAOne(of)) {
+-                return "the values of '" + pa.property() + "' together, read through a navigation to many behind"
+-                        + " one to one";
++                return values + "read through a navigation to many behind one to one";
+             }
+-            if (!reduced && !toOne(of) && (of instanceof TypedPropertyAccess || of instanceof TypedMilestonedAccess)) {
+-                return "the values of '" + pa.property() + "' together, read through a navigation, by a function"
+-                        + " that does not reduce them to one";
++            TypedSpec from = someOf(of);
++            if (!reduced && !toOne(of) && (from instanceof TypedPropertyAccess || from instanceof TypedMilestonedAccess)) {
++                return values + "read through a navigation, by a function that does not reduce them to one";
+             }
+         }
+         for (TypedSpec k : n.children()) {
+@@ -1018,19 +1020,34 @@ final class SourceQueries {
+         return null;
+     }
+ 
++    /** What {@code objects} are some of, or all in another order. */
++    private static TypedSpec someOf(TypedSpec objects) {
++        return switch (Pipelines.unwrapToOne(objects)) {
++            case TypedFilter f -> someOf(f.source());
++            case TypedSortBy s -> someOf(s.source());
++            case TypedLimit l -> someOf(l.source());
++            case TypedDrop d -> someOf(d.source());
++            case TypedSlice s -> someOf(s.source());
++            case TypedDistinct d -> someOf(d.source());
++            case TypedSpec s -> s;
++        };
++    }
++
+     /** Whether {@code objects}, several, are read through a navigation whose first step is to one. */
+     private static boolean aManyBehindAOne(TypedSpec objects) {
+-        TypedSpec head = objects;
++        TypedSpec head = someOf(objects);
++        boolean behind = false;
+         while (true) {
+             TypedSpec from = head instanceof TypedPropertyAccess pa ? pa.source()
+                     : head instanceof TypedMilestonedAccess ma ? ma.source() : null;
+-            from = from == null ? null : Pipelines.unwrapToOne(from);
++            from = from == null ? null : someOf(from);
+             if (!(from instanceof TypedPropertyAccess || from instanceof TypedMilestonedAccess)) {
+                 break;
+             }
+             head = from;
++            behind = true;
+         }
+-        return head != objects && !toOne(objects) && toOne(head);
++        return behind && !toOne(objects) && toOne(head);
+     }
+ 
+     // ---- the mapping -----------------------------------------------------
+diff --git a/core/src/test/java/com/legend/integration/ModelToModelGraphFetchTest.java b/core/src/test/java/com/legend/integration/ModelToModelGraphFetchTest.java
+index b64ef888dd..e66ec2e28d 100644
+--- a/core/src/test/java/com/legend/integration/ModelToModelGraphFetchTest.java
++++ b/core/src/test/java/com/legend/integration/ModelToModelGraphFetchTest.java
+@@ -183,13 +183,30 @@ class ModelToModelGraphFetchTest {
+                 v("Boolean[1]", "$src.parts->map(p|$p.opt->isNotEmpty())->or()"));
+     }
+ 
++    /** legend-engine answers each of what it is asked together; the source's own query would ask it of each value. */
++    @Test
++    void whatIsAskedOfValuesTogetherIsNeverAskedOfEach() {
++        for (var asked : Map.of("$src.main.kin->map(p|$p.name)->joinStrings(',')", "String[1]",
++                "$src.main.kin->filter(p|$p.name != 'a').name->joinStrings(',')", "String[1]",
++                "$src.main.kin->map(p|$p.name)->max()", "String[0..1]",
++                "$src.parts->map(p|$p.name)->contains('a')", "Boolean[1]",
++                "$src.parts->filter(p|$p.name != 'a').name->first()", "String[0..1]").entrySet()) {
++            org.junit.jupiter.api.Assertions.assertThrows(com.legend.error.NotImplementedException.class,
++                    () -> v(asked.getValue(), asked.getKey()), asked.getKey());
++        }
++        assertEquals("[[{\"v\":2}], [{\"v\":1}], [{\"v\":0}]]", v("Integer[1]", "$src.main.kin->size()"));
++        assertEquals("[[{\"v\":\"k1\"}], [{\"v\":\"k3\"}], [{\"v\":null}]]", v("String[0..1]", "$src.parts->map(p|$p.name)->max()"));
++    }
++
+     private static final String PARTS = """
+             ###Relational
+             Database t::DB
+             (
+-              Table T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20))
++              Table T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), M INTEGER)
+               Table N (ID INTEGER PRIMARY KEY, TID INTEGER, NAME VARCHAR(20), OPT VARCHAR(20))
+               Join J(T.ID = N.TID)
++              Join K(T.M = N.ID)
++              Join L(N.TID = {target}.TID)
+             )
+             """;
+ 
+@@ -197,16 +214,16 @@ class ModelToModelGraphFetchTest {
+     private static String v(String type, String line) {
+         String model = """
+                 ###Pure
+-                Class s::Src { id: Integer[1]; name: String[1]; parts: s::Part[*]; }
+-                Class s::Part { name: String[1]; opt: String[0..1]; }
++                Class s::Src { id: Integer[1]; name: String[1]; parts: s::Part[*]; main: s::Part[0..1]; }
++                Class s::Part { name: String[1]; opt: String[0..1]; kin: s::Part[*]; }
+                 Class t::V { v: %s; }
+                 Class t::P { name: String[1]; }
+                 """.formatted(type) + PARTS + """
+                 ###Mapping
+                 Mapping s::Tables
+                 (
+-                  *s::Src: Relational { ~mainTable [t::DB] T id: [t::DB] T.ID, name: [t::DB] T.NAME, parts: [t::DB] @J }
+-                  *s::Part: Relational { ~mainTable [t::DB] N name: [t::DB] N.NAME, opt: [t::DB] N.OPT }
++                  *s::Src: Relational { ~mainTable [t::DB] T id: [t::DB] T.ID, name: [t::DB] T.NAME, parts: [t::DB] @J, main: [t::DB] @K }
++                  *s::Part: Relational { ~mainTable [t::DB] N name: [t::DB] N.NAME, opt: [t::DB] N.OPT, kin: [t::DB] @L }
+                 )
+                 Mapping t::Up ( *t::V: Pure { ~src s::Src v: %s } *t::P: Pure { ~src s::Part name: $src.name } )
+                 ###Connection
+@@ -218,8 +235,8 @@ class ModelToModelGraphFetchTest {
+         String tree = "#{t::V{" + (type.startsWith("t::") ? "v{name}" : "v") + "}}#";
+         try (Sessions.Session session = LaneFloor.backend().openSession()) {
+             try (Fixture tables = Fixture.on(session)) {
+-                tables.seed(Compiler.parseModel(PARTS).elements(), Map.of("T", List.of(Fixture.cells(1, "a"),
+-                        Fixture.cells(2, "b"), Fixture.cells(3, "c")), "N", List.of(Fixture.cells(11, 1, "k1", null),
++                tables.seed(Compiler.parseModel(PARTS).elements(), Map.of("T", List.of(Fixture.cells(1, "a", 11),
++                        Fixture.cells(2, "b", 21), Fixture.cells(3, "c", null)), "N", List.of(Fixture.cells(11, 1, "k1", null),
+                         Fixture.cells(12, 1, "a", "O"), Fixture.cells(21, 2, "k3", "P"))));
+             }
+             return Lean.run(model, "t::V.all()->graphFetch(" + tree + ")->serialize(" + tree + ")", "t::R", session).rows().toString();
+-- 
+2.43.0
+

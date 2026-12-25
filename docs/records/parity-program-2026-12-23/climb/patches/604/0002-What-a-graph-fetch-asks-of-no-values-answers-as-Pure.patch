@@ -1,7 +1,7 @@
-From 4871f95dbabd7159cdcfa17cdaff9fd46bdc89fd Mon Sep 17 00:00:00 2001
+From 7127c4ca4cfda3cc753062e474dc69699dd17df8 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 25 Dec 2026 03:45:02 +0000
-Subject: [PATCH] What a graph fetch asks of no values answers as Pure does
+Subject: [PATCH 2/3] What a graph fetch asks of no values answers as Pure does
 
 $src.parts.opt->joinStrings(',') of an object with no such value gave null, and so did and() and or(): the database
 answers no value over no rows. main answers the first as legend-engine does, '', and refuses the others. Each is now
@@ -47,10 +47,10 @@ index c4f09eedef..cf3abda8ea 100644
      private static boolean navigates(TypedSpec n, String srcVar) {
          return Type.asClassType(n.info().type()) instanceof Type.ClassType
 diff --git a/core/src/main/java/com/legend/resolver/SourceQueries.java b/core/src/main/java/com/legend/resolver/SourceQueries.java
-index d709df621f..81e1449751 100644
+index 30cd3006e2..61142d5eba 100644
 --- a/core/src/main/java/com/legend/resolver/SourceQueries.java
 +++ b/core/src/main/java/com/legend/resolver/SourceQueries.java
-@@ -672,10 +672,33 @@ final class SourceQueries {
+@@ -682,10 +682,33 @@ final class SourceQueries {
          }
          // one value of a property that holds many is written as its list
          boolean oneOfAList = cls == null && list && toOne(n);
