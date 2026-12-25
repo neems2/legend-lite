@@ -114,7 +114,8 @@ final class SetWalk {
         this.written = written;
         this.main = java.util.Objects.requireNonNull(written.mainTable(), "relational set without ~mainTable");
         this.tree = UnionSynthesis.readLines(md,
-                resolved != null ? resolved.over(written) : ResolvedSet.of(written, main, md, model, null), model);
+                resolved != null ? resolved.over(written) : ResolvedSet.of(written, main, md, model, null, null),
+                model);
         this.rcm = tree.set();
         this.md = md;
         this.model = model;

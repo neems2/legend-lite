@@ -59,6 +59,7 @@ final class ResolvedSet {
     private final ClassMapping.Relational set;
     private final LegacyMappingDefinition.@Nullable TableReference main;
     private final List<Line> lines;
+    private final @Nullable Declared declared;
     private final List<Chain> inLines;
     private final List<Chain> inKeys;
     private final @Nullable Direct direct;
@@ -66,11 +67,12 @@ final class ResolvedSet {
     private final @Nullable Chain throughFilter;
 
     private ResolvedSet(ClassMapping.Relational set, LegacyMappingDefinition.@Nullable TableReference main,
-            List<Line> lines, List<Chain> inLines, List<Chain> inKeys, @Nullable Direct direct,
-            List<Chain> inFilter, @Nullable Chain throughFilter) {
+            List<Line> lines, @Nullable Declared declared, List<Chain> inLines, List<Chain> inKeys,
+            @Nullable Direct direct, List<Chain> inFilter, @Nullable Chain throughFilter) {
         this.set = set;
         this.main = main;
         this.lines = lines;
+        this.declared = declared;
         this.inLines = inLines;
         this.inKeys = inKeys;
         this.direct = direct;
@@ -90,6 +92,11 @@ final class ResolvedSet {
     /** What is resolved of the set's lines, one for each of {@link #set}'s, in order. */
     List<Line> lines() {
         return lines;
+    }
+
+    /** What the set's class declares of each of {@link #set}'s lines; null where the model has no such class. */
+    @Nullable Declared declared() {
+        return declared;
     }
 
     /** The join navigations inside the lines' expressions, in the order the lines hold them. */
@@ -126,30 +133,36 @@ final class ResolvedSet {
             throw new IllegalStateException("set '" + ResolvedMapping.idOf(same) + "' of " + same.className()
                     + " is not the set that was resolved");
         }
-        return new ResolvedSet(same, same.mainTable(), lines, inLines, inKeys, direct, inFilter, throughFilter);
+        return new ResolvedSet(same, same.mainTable(), lines, declared, inLines, inKeys, direct, inFilter,
+                throughFilter);
     }
 
-    /** This set reading the lines {@code pms} of its own, and no other; {@code read}: what is resolved of each. */
-    ResolvedSet reading(List<PropertyMapping> pms, List<Line> read) {
+    /** This set reading the lines {@code pms} of its own, and no other; {@code read}: what is resolved of each;
+     *  {@code kept}: where each was among the set's lines. */
+    ResolvedSet reading(List<PropertyMapping> pms, List<Line> read, int[] kept) {
         return new ResolvedSet(new ClassMapping.Relational(set.className(), set.setId(), set.extendsSetId(),
                 set.root(), set.mainTable(), set.filter(), set.distinct(), set.groupBy(), set.primaryKey(), pms,
-                set.propertyTargetSets(), set.aggregation()), main, read, inLines, inKeys, direct, inFilter,
+                set.propertyTargetSets(), set.aggregation()), main, read,
+                declared == null ? null : declared.select(kept, pms), inLines, inKeys, direct, inFilter,
                 throughFilter);
     }
 
     /** {@code set} of {@code md} resolved, its main table {@code main}. {@code parent}: the set it extends, as it
      *  was resolved, where that is known: a set that writes no line of its own holds its parent's lines, and where
-     *  it looks in its parent's database they resolve as its parent's did. */
+     *  it looks in its parent's database they resolve as its parent's did. {@code declared}: what the set's class
+     *  declares of its lines, as the validation found it ({@link Declared#ofSet}). */
     static ResolvedSet of(ClassMapping.Relational set, LegacyMappingDefinition.@Nullable TableReference main,
-            ResolvedMapping md, ModelBuilder model, @Nullable ResolvedSet parent) {
+            ResolvedMapping md, ModelBuilder model, @Nullable ResolvedSet parent, @Nullable Declared declared) {
         String mainDb = main == null ? null : main.database();
         Resolver resolver = new Resolver(mainDb, md, model);
+        Declared own = Declared.ofSet(set, declared, model);
         if (parent != null && sameLines(set.propertyMappings(), parent.set.propertyMappings())
                 && java.util.Objects.equals(mainDb, parent.main == null ? null : parent.main.database())) {
-            return resolver.resolve(set, main, parent.lines, parent.inLines);
+            return resolver.resolve(set, main, parent.lines, own, parent.inLines);
         }
         List<Chain> inLines = new ArrayList<>(0);
-        return resolver.resolve(set, main, resolver.lines(set.propertyMappings(), new HashSet<>(), inLines), inLines);
+        return resolver.resolve(set, main, resolver.lines(set.propertyMappings(), new HashSet<>(), inLines), own,
+                inLines);
     }
 
     /** Whether {@code lines} are {@code others}, line for line the same objects. */
@@ -202,7 +215,7 @@ final class ResolvedSet {
         }
 
         ResolvedSet resolve(ClassMapping.Relational set, LegacyMappingDefinition.@Nullable TableReference main,
-                List<Line> lines, List<Chain> inLines) {
+                List<Line> lines, @Nullable Declared declared, List<Chain> inLines) {
             List<Chain> inKeys = set.groupBy().isEmpty() ? List.of() : new ArrayList<>();
             for (RelationalOperation key : set.groupBy()) {
                 navigations(key, inKeys);
@@ -226,7 +239,7 @@ final class ResolvedSet {
             } else if (set.filter() instanceof FilterMapping.JoinMediated jm) {
                 throughFilter = chain(jm.joins(), jm.sourceDb(), null);
             }
-            return new ResolvedSet(set, main, lines, inLines, inKeys, direct, inFilter, throughFilter);
+            return new ResolvedSet(set, main, lines, declared, inLines, inKeys, direct, inFilter, throughFilter);
         }
 
         private Chain chain(List<JoinChainElement> hops, @Nullable String chainDb, @Nullable String property) {

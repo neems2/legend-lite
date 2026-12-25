@@ -1942,9 +1942,11 @@ public final class MappingNormalizer {
     /**
      * A relational set as its mapping's expansion built it, kept while the mapping is expanded: a set that extends
      * it and maps nothing of its own is built from it ({@link #extended}), not expanded again. {@code set}: the set
-     * as it was expanded; {@code lines}: its record's lines.
+     * as it was expanded; {@code lines}: its record's lines; {@code resolved}: the set as the mapping's record
+     * resolved it, null for a set the record did not resolve.
      */
-    record Built(ClassMapping.Relational set, RelationalParts parts, List<com.legend.model.SetBody.Line> lines) {
+    record Built(ClassMapping.Relational set, RelationalParts parts, List<com.legend.model.SetBody.Line> lines,
+            @com.legend.base.Nullable ResolvedSet resolved) {
     }
 
     /** A binding as the set's record holds it, its column named where its value reads one column of the set's own
@@ -1966,7 +1968,7 @@ public final class MappingNormalizer {
                                                               @com.legend.base.Nullable SetNode sourceOverride) {
         String classFqn = rcm.className();
         Built parent = sourceOverride == null ? ledger.built(rcm.extendsSetId()) : null;
-        Built built = parent == null ? null : extended(md, rcm, parent, model);
+        Built built = parent == null ? null : extended(md, rcm, resolved, parent, model);
         if (built == null) {
             int written = ledger.written();
             RelationalParts parts = synthTableBackedParts(md, rcm, resolved, model, ledger, sourceOverride);
@@ -1977,7 +1979,7 @@ public final class MappingNormalizer {
             declared.forEach((name, key) -> lines.add(line(name, key, parts.rowBind(), trusted.contains(name))));
             again.forEach((name, key) -> lines.add(new com.legend.model.SetBody.Line(name, key.value(),
                     key.isLocal(), null, false)));
-            built = new Built(rcm, parts, List.copyOf(lines));
+            built = new Built(rcm, parts, List.copyOf(lines), resolved);
             if (sourceOverride != null || ledger.written() != written) {
                 // what the expansion recorded is recorded against this set's class: a set built from this one
                 // would record nothing
@@ -2007,18 +2009,18 @@ public final class MappingNormalizer {
      * against the set's own.
      */
     private static @com.legend.base.Nullable Built extended(ResolvedMapping md, ClassMapping.Relational rcm,
-            Built parent, ModelBuilder model) {
+            @com.legend.base.Nullable ResolvedSet resolved, Built parent, ModelBuilder model) {
         ClassMapping.Relational of = parent.set();
         if (!ResolvedSet.sameLines(rcm.propertyMappings(), of.propertyMappings())
                 || !java.util.Objects.equals(rcm.mainTable(), of.mainTable())
                 || rcm.distinct() || of.distinct() || !rcm.groupBy().isEmpty() || !of.groupBy().isEmpty()
                 || rcm.aggregation() != null || of.aggregation() != null
-                || !declaredAlike(rcm.className(), of.className(), rcm.propertyMappings(), model)) {
+                || !declaredAlike(rcm, resolved, of, parent.resolved(), model)) {
             return null;
         }
         RelationalParts parts = parent.parts();
         if (java.util.Objects.equals(rcm.filter(), of.filter())) {
-            return new Built(rcm, parts, parent.lines());
+            return new Built(rcm, parts, parent.lines(), resolved);
         }
         if (of.filter() != null || !(rcm.filter() instanceof FilterMapping.Direct direct)) {
             return null;
@@ -2041,33 +2043,20 @@ public final class MappingNormalizer {
         SetNode rows = applyDirectFilter(parts.pipeline(), parts.rowBind(), mainDb,
                 canonicalTable(main.table()), parts.state(), model, filter, filterDb, md);
         return new Built(rcm, new RelationalParts(rows, parts.rowBind(), parts.fields(), parts.again(),
-                parts.state()), parent.lines());
+                parts.state()), parent.lines(), resolved);
     }
 
-    /** Whether {@code classFqn} declares the property of each of {@code lines} as {@code otherFqn} does: the same
-     *  type, and the same stored property where it is one. */
-    private static boolean declaredAlike(String classFqn, String otherFqn, List<PropertyMapping> lines,
-            ModelBuilder model) {
-        if (classFqn.equals(otherFqn)) {
+    /** Whether {@code set}'s class declares the property of each of its lines as {@code other}'s does: the same
+     *  type, and the same stored property where it is one. The two hold the same lines. A class the model lacks is
+     *  like no other: its set is expanded as any set is. */
+    private static boolean declaredAlike(ClassMapping.Relational set, @com.legend.base.Nullable ResolvedSet resolved,
+            ClassMapping.Relational other, @com.legend.base.Nullable ResolvedSet otherResolved, ModelBuilder model) {
+        if (set.className().equals(other.className())) {
             return true;
         }
-        // a class the model lacks is like no other: its set is expanded as any set is
-        java.util.Optional<ClassDefinition> own = model.knowledge().hierarchyClass(classFqn);
-        java.util.Optional<ClassDefinition> parents = model.knowledge().hierarchyClass(otherFqn);
-        if (own.isEmpty() || parents.isEmpty()) {
-            return false;
-        }
-        ClassDefinition cd = own.get();
-        ClassDefinition other = parents.get();
-        for (PropertyMapping line : lines) {
-            String name = line.propertyName();
-            if (!java.util.Objects.equals(model.knowledge().propertyType(cd, name),
-                            model.knowledge().propertyType(other, name))
-                    || model.knowledge().propertyDef(cd, name) != model.knowledge().propertyDef(other, name)) {
-                return false;
-            }
-        }
-        return true;
+        Declared own = resolved != null ? resolved.declared() : Declared.ofSet(set, null, model);
+        Declared others = otherResolved != null ? otherResolved.declared() : Declared.ofSet(other, null, model);
+        return own != null && others != null && own.alike(others);
     }
 
 

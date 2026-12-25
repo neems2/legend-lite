@@ -290,14 +290,24 @@ final class UnionSynthesis {
     static ResolvedSet readLines(ResolvedMapping md, ResolvedSet set, ModelBuilder model) {
         List<PropertyMapping> pms = set.set().propertyMappings();
         List<ResolvedSet.Line> read = new ArrayList<>(pms.size());
-        List<PropertyMapping> readPms = readLines(md, pms, set.lines(), set.set().className(), model, read);
-        return readPms == pms ? set : set.reading(readPms, read);
+        List<Integer> kept = new ArrayList<>(pms.size());
+        List<PropertyMapping> readPms = readLines(md, pms, set.lines(), set.set().className(), model, read, kept);
+        if (readPms == pms) {
+            return set;
+        }
+        int[] at = new int[kept.size()];
+        for (int i = 0; i < at.length; i++) {
+            at[i] = kept.get(i);
+        }
+        return set.reading(readPms, read, at);
     }
 
     /** One block's lines, the set's own or an embedded property's: {@code pms} itself where each is read, else
-     *  the ones that are. {@code lines}: what is resolved of each; {@code read}: of each that is read. */
+     *  the ones that are. {@code lines}: what is resolved of each; {@code read}: of each that is read;
+     *  {@code kept}: where each that is read was. */
     private static List<PropertyMapping> readLines(ResolvedMapping md, List<PropertyMapping> pms,
-            List<ResolvedSet.Line> lines, String ownerCls, ModelBuilder model, List<ResolvedSet.Line> read) {
+            List<ResolvedSet.Line> lines, String ownerCls, ModelBuilder model, List<ResolvedSet.Line> read,
+            List<Integer> kept) {
         Map<String, String> rootRead = null;
         for (PropertyMapping pm : pms) {
             String target = pm instanceof PropertyMapping.Join j ? embeddedOwner(ownerCls, j.propertyName(), model) : null;
@@ -326,7 +336,8 @@ final class UnionSynthesis {
                 List<PropertyMapping> inside = pm instanceof PropertyMapping.Embedded e ? e.propertyMappings()
                         : ((PropertyMapping.OtherwiseEmbedded) pm).embedded();
                 List<ResolvedSet.Line> subs = new ArrayList<>(inside.size());
-                List<PropertyMapping> insideRead = readLines(md, inside, line.subs(), inner, model, subs);
+                List<PropertyMapping> insideRead = readLines(md, inside, line.subs(), inner, model, subs,
+                        new ArrayList<>(inside.size()));
                 if (insideRead != inside) {
                     all = false;
                     pm = switch (pm) {
@@ -341,6 +352,7 @@ final class UnionSynthesis {
             }
             out.add(pm);
             read.add(line);
+            kept.add(i);
         }
         return all ? pms : out;
     }

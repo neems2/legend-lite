@@ -3,6 +3,7 @@
 package com.legend.normalizer;
 
 import com.legend.model.AssociationMapping;
+import com.legend.compiler.ModelBuilder;
 import com.legend.model.ClassMapping;
 import com.legend.model.EnumerationMapping;
 import com.legend.model.LegacyMappingDefinition;
@@ -48,6 +49,8 @@ final class ResolvedMapping {
     private final @com.legend.base.Nullable LegacyMappingDefinition expansionMapping;
     /** The relational sets of {@link #expansionMapping} as the record resolved them, by set id. */
     private final Map<String, ResolvedSet> resolvedSets;
+    /** What each relational set's class declares of its lines, by set id, as the validation found it. */
+    private final Map<String, Declared> declaredSets;
     /** The lifted view bodies (E.5, LiftedViews) every view-expansion site of
      * this mapping reads — an input of the phase, never recomputed here. */
     private final LiftedViews views;
@@ -68,7 +71,7 @@ final class ResolvedMapping {
             Map<String, MappingDefinition.ClassBinding.DeclaredKeys> declaredKeys,
             Map<String, String> invalid, MappingClosures.Closure closure, LiftedViews views,
             SynthesizedNames.Section names) {
-        this(md, surface, declaredKeys, invalid, Map.of(), null, Map.of(), closure, views, names,
+        this(md, surface, declaredKeys, invalid, Map.of(), null, Map.of(), Map.of(), closure, views, names,
                 writtenIds(md, closure));
     }
 
@@ -76,7 +79,7 @@ final class ResolvedMapping {
             Map<String, MappingDefinition.ClassBinding.DeclaredKeys> declaredKeys,
             Map<String, String> invalid, Map<Integer, String> invalidAssociations,
             @com.legend.base.Nullable LegacyMappingDefinition expansionMapping,
-            Map<String, ResolvedSet> resolvedSets,
+            Map<String, ResolvedSet> resolvedSets, Map<String, Declared> declaredSets,
             MappingClosures.Closure closure, LiftedViews views, SynthesizedNames.Section names,
             Set<String> writtenIds) {
         this.md = md;
@@ -89,6 +92,7 @@ final class ResolvedMapping {
         this.invalidAssociations = invalidAssociations;
         this.expansionMapping = expansionMapping;
         this.resolvedSets = resolvedSets;
+        this.declaredSets = declaredSets;
         this.views = views;
         Map<String, List<ClassMapping>> byClass = new HashMap<>();
         Map<String, ClassMapping> byId = new HashMap<>();
@@ -128,16 +132,24 @@ final class ResolvedMapping {
             return this;
         }
         return new ResolvedMapping(rewritten, surface, declaredKeys, invalid, invalidAssociations, expansionMapping,
-                resolvedSets, closure, views, names, writtenIds);
+                resolvedSets, declaredSets, closure, views, names, writtenIds);
     }
 
     /** The same record with the sets the validation walled (by set id), the
      * association mappings the record refused (by position), the mapping
      * the expansion synthesizes, as the record checked it, and its relational sets as the record resolved them. */
     ResolvedMapping withInvalid(Map<String, String> walled, Map<Integer, String> walledAssociations,
-            LegacyMappingDefinition expansionMapping, Map<String, ResolvedSet> resolvedSets) {
+            LegacyMappingDefinition expansionMapping, Map<String, ResolvedSet> resolvedSets,
+            Map<String, Declared> declaredSets) {
         return new ResolvedMapping(md, surface, declaredKeys, walled, walledAssociations, expansionMapping,
-                resolvedSets, closure, views, names, writtenIds);
+                resolvedSets, declaredSets, closure, views, names, writtenIds);
+    }
+
+    /** What {@code set}'s class declares of its lines: as the validation found it where it read these lines of
+     *  this set, else found now (a set whose lines the expansion's view added to, a view's set); null where the
+     *  model has no class of the set's. */
+    @com.legend.base.Nullable Declared declared(ClassMapping.Relational set, ModelBuilder model) {
+        return Declared.ofSet(set, declaredSets.get(idOf(set)), model);
     }
 
     /** {@code set} as the record resolved it; null for a set the record did not resolve (a view's frame, an
