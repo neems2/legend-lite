@@ -110,4 +110,37 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
         }
         assertEquals(1, jsonReadersOwn(JSON_NOTHING_IN_A_TEXT).size());
     }
+
+    /** A read that tells a class's rows apart is made where its key is known to: a mapping that makes its rows one for
+     *  each value of the key's columns (a distinct, a grouping) answers as it did, and so does a store substituted for
+     *  one it includes. A filter through an inner join and a union of sets are not known to, and are refused by name;
+     *  their other reads answer. */
+    @Test
+    void aReadIsMadeWhereItsKeyIsKnownToTellTheRowsApart() throws Exception {
+        String ordered = TOTALS + "->sort(~id->ascending())";
+        for (String key : List.of(" pk=[ ID ]", "")) {
+            Project distinct = itemsOf(key, "", PLAIN.replace("~mainTable", "~distinct ~mainTable"));
+            assertEquals(List.of("id,n", "1,30", "2,5"), distinct.query(ordered, "t::OnKept"), "a distinct" + key);
+            Project inner = itemsOf(key, "Filter Some(IX.QTY > 0)", PLAIN.replace("~mainTable",
+                    "~filter [t::Store] (INNER) @Items | [t::Store] Some ~mainTable"));
+            assertTrue(refused("an inner join's filter" + key, () -> inner.query(TOTALS, "t::OnKept")).contains(
+                    "tells its rows apart, by the dataset's key and the batch a row came in"));
+            assertEquals(List.of("id,n", "1,30", "1,30", "1,30", "1,30", "2,5"), inner.query(SUMS, "t::OnKept"));
+            Project union = itemsOf(key, "Filter Low(TN.ID < 2) Filter High(TN.ID >= 2)", """
+                    *t::P: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+                      t::P[a]: Relational { ~filter [t::Store] Low ~mainTable [t::Store] TN id: TN.ID, items: [t::Store] @Items }
+                      t::P[b]: Relational { ~filter [t::Store] High ~mainTable [t::Store] TN id: TN.ID, items: [t::Store] @Items }
+                    """);
+            assertTrue(refused("a union" + key, () -> union.query(TOTALS, "t::OnKept")).contains(
+                    "tells its rows apart, by the dataset's key and the batch a row came in"));
+            assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), union.query(SUMS, "t::OnKept"));
+        }
+        String grouped = PLAIN.replace("~mainTable", "~groupBy([t::Store] TN.ID) ~mainTable");
+        assertEquals(List.of("id,n", "1,30", "2,5"), itemsOf("", "", grouped).query(ordered, "t::OnKept"));
+        Project keyed = itemsOf(" pk=[ ID ]", "", grouped);
+        assertTrue(refused("a grouping that leaves the key's column out of its rows", () -> keyed.query(TOTALS, "t::OnKept"))
+                .contains("not built for such a mapping yet"));
+        assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), itemsOf(" pk=[ ID ]", "", PLAIN).query(ordered, "t::OnOther"),
+                "through a store substituted for one it includes");
+    }
 }

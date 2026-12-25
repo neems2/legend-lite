@@ -201,6 +201,12 @@ class HistoryLoadsBigQueryTest extends HistoryLoads {
         return false;
     }
 
+    /** {@inheritDoc} Not here: nothing new is run on this database for now. */
+    @Override
+    boolean readsAClassOverAnAppendedDataset() {
+        return false;
+    }
+
 /** {@inheritDoc} Not here: a table's key is not read from what a load asks of its table. */
     @Override
     boolean holdsATableToItsKey() {

@@ -531,6 +531,9 @@ abstract class HistoryLoads {
      *  each reads its own. */
     @Test
     void aClassOverAnAppendedDatasetHasAnObjectForEachArrival() throws Exception {
+        if (!readsAClassOverAnAppendedDataset()) {
+            return;
+        }
         Project p = itemsOf(" pk=[ ID ]", "", PLAIN);
         String totals = TOTALS + "->sort(~id->ascending())";
         // ID 1 came in two batches: each of its two objects sees the 30 of its items once
@@ -547,6 +550,9 @@ abstract class HistoryLoads {
      *  through a mapping that names a key of its own. */
     @Test
     void aReadThatTellsAnAppendedDatasetsRowsApartNeedsTheirBatch() throws Exception {
+        if (!readsAClassOverAnAppendedDataset()) {
+            return;
+        }
         Project noKey = itemsOf("", "", PLAIN);
         String said = refused("no key", () -> noKey.query(TOTALS, "t::OnKept"));
         assertTrue(said.contains("the class t::P is read through the mapping t::M from the table T of t::Store, an"
@@ -562,57 +568,36 @@ abstract class HistoryLoads {
         assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), ownKey.query(SUMS, "t::OnKept"));
     }
 
-    private static String triedTo(Callable<?> c) {
-        try {
-            return "OK " + c.call();
-        } catch (Throwable e) {
-            return "REFUSED " + String.valueOf(e.getMessage()).lines().findFirst().orElse("");
-        }
-    }
-
+    /** A delivery that has an append-only dataset's key twice does not land, whatever its rows: the key and the batch
+     *  a row came in tell every row of the table apart. */
     @Test
-    void probeShapes() throws Exception {
-        StringBuilder out = new StringBuilder("\nSHAPES on " + type() + "\n");
-        Map<String, String[]> shapes = new LinkedHashMap<>();
-        shapes.put("plain", new String[] {"", PLAIN});
-        shapes.put("own key", new String[] {"", PLAIN.replace("~mainTable", "~primaryKey ([t::Store] TN.ID) ~mainTable")});
-        shapes.put("distinct", new String[] {"", PLAIN.replace("~mainTable", "~distinct ~mainTable")});
-        shapes.put("groupBy", new String[] {"", PLAIN.replace("~mainTable", "~groupBy([t::Store] TN.ID) ~mainTable")});
-        shapes.put("inner filter", new String[] {"Filter Some(IX.QTY > 0)", PLAIN.replace("~mainTable",
-                "~filter [t::Store] (INNER) @Items | [t::Store] Some ~mainTable")});
-        shapes.put("union", new String[] {"Filter Low(TN.ID < 2) Filter High(TN.ID >= 2)", """
-                *t::P: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
-                  t::P[a]: Relational { ~filter [t::Store] Low ~mainTable [t::Store] TN id: TN.ID, items: [t::Store] @Items }
-                  t::P[b]: Relational { ~filter [t::Store] High ~mainTable [t::Store] TN id: TN.ID, items: [t::Store] @Items }
-                """});
-        for (var shape : shapes.entrySet()) {
-            for (String key : List.of(" pk=[ ID ]", "")) {
-                String name = shape.getKey() + (key.isEmpty() ? ", no key" : ", keyed");
-                Project p;
-                try {
-                    p = itemsOf(key, shape.getValue()[0], shape.getValue()[1]);
-                } catch (Throwable e) {
-                    out.append(name).append(": MODEL ").append(String.valueOf(e.getMessage()).lines().findFirst().orElse(""))
-                            .append('\n');
-                    continue;
-                }
-                Project q = p;
-                out.append(name).append(": totals ").append(triedTo(() -> q.query(TOTALS + "->sort(~id->ascending())",
-                        "t::OnKept"))).append(" | sums ").append(triedTo(() -> q.query(SUMS, "t::OnKept"))).append('\n');
-            }
+    void anAppendedDeliveryThatHasAKeyTwiceDoesNotLand() throws Exception {
+        if (!readsAClassOverAnAppendedDataset()) {
+            return;
         }
-        org.junit.jupiter.api.Assertions.fail(out.toString());
+        Project p = new Project(database(), "t::One", "[ T( ID: BigInt[1], QTY: BigInt ) pk=[ ID ]; ]");
+        for (String rows : List.of("1,10\n1,20\n", "1,10\n1,10\n")) {
+            String said = refused("a key twice", () -> p.load(null, "T", "ID,QTY\n" + rows));
+            assertTrue(holdsRowsToAKey() || said.contains("two of its rows have the same ID"), said);
+        }
+        assertEquals(List.of("T,1,false,2,2,0,0"), p.load(null, "T", "ID,QTY\n1,10\n2,20\n"), "no batch was taken");
+        assertEquals(List.of("1,10,1", "2,20,1"), p.rows("SELECT id, qty, lake_in_id FROM t ORDER BY 1"));
     }
 
-    private static final String TOTALS = "|t::P.all()->project(~[id: x|$x.id, n: x|$x.items->filter(i|$i.qty > $x.id).qty"
+    /** Whether the cases of a class read over an append-only dataset run on this database. */
+    boolean readsAClassOverAnAppendedDataset() {
+        return true;
+    }
+
+    static final String TOTALS = "|t::P.all()->project(~[id: x|$x.id, n: x|$x.items->filter(i|$i.qty > $x.id).qty"
             + "->sum()])";
-    private static final String SUMS = "|t::P.all()->project(~[id: x|$x.id, n: x|$x.items.qty->sum()])->sort(~id->ascending())";
-    private static final String PLAIN = "t::P: Relational { ~mainTable [t::Store] TN id: TN.ID, items: [t::Store] @Items }";
+    static final String SUMS = "|t::P.all()->project(~[id: x|$x.id, n: x|$x.items.qty->sum()])->sort(~id->ascending())";
+    static final String PLAIN = "t::P: Relational { ~mainTable [t::Store] TN id: TN.ID, items: [t::Store] @Items }";
 
     /** A project of the append-only datasets T, whose key is as {@code key} says, and I, its items, with {@code store}
      *  more of their database; P is a class of T's rows as {@code mapped} maps it. ID 1 landed by two batches, its
      *  items of 10 and 20 by the first. */
-    private Project itemsOf(String key, String store, String mapped) throws Exception {
+    Project itemsOf(String key, String store, String mapped) throws Exception {
         Db database = database();
         Project p = new Project(database, "t::One", "Delta<" + HEADED + "> writeMode=AppendOnly", "[ T( ID: BigInt[1] )" + key
                 + "; I( PID: BigInt[1], QTY: BigInt[1] ) pk=[ PID, QTY ]; ]", ("""
@@ -631,10 +616,18 @@ abstract class HistoryLoads {
                   t::Item: Relational { ~mainTable [t::Store] IX qty: IX.QTY }
                 )
 
+                ###Relational
+                Database t::Other ( include t::Store )
+
+                ###Mapping
+                Mapping t::Sub ( include t::M[t::Store -> t::Other] )
+
                 ###Runtime
                 Runtime t::OnKept { mappings: [ t::M ]; connections: [ t::Store: [ kept: t::Kept ] ]; }
+                Runtime t::OnOther { mappings: [ t::Sub ]; connections: [ t::Other: [ kept: t::KeptOther ] ]; }
                 """.formatted(store, mapped)).replace("TN", database.table("T")).replace("IX", database.table("I"))
-                + "\n###Connection\nRelationalDatabaseConnection t::Kept { store: t::Store; " + database.body() + " }\n");
+                + "\n###Connection\nRelationalDatabaseConnection t::Kept { store: t::Store; " + database.body() + " }\n"
+                + "RelationalDatabaseConnection t::KeptOther { store: t::Other; " + database.body() + " }\n");
         p.load(null, "T", "ID\n1\n2\n", "I", "PID,QTY\n1,10\n1,20\n2,5\n");
         p.loadMaybeEmpty(null, "T", "ID\n1\n", "I", "PID,QTY\n");
         return p;
