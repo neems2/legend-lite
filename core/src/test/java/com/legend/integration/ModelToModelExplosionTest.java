@@ -83,6 +83,19 @@ class ModelToModelExplosionTest {
                 fetch("t::TF", "", "name,fes{firm,full,street}"));
     }
 
+    /** engine: the source of a checked object is the whole object its element is of, with what every line of the set reads. */
+    @Test
+    void aCheckedObjectsSourceIsTheObjectItsElementIsOf() {
+        String n = "{\"defects\":[],\"source\":{\"defects\":[],\"source\":{\"number\":1,\"record\":%s},\"value\":{\"name\":\"F\",\"notes\":[\"n1\",\"n2\"]}},"
+                + "\"value\":{\"note\":\"%s\"}}";
+        String record = "\"{\\\"name\\\":\\\"F\\\",\\\"notes\\\":[\\\"n1\\\",\\\"n2\\\"]}\"";
+        String query = "t::N.all()->graphFetchChecked(#{t::N{note}}#)->serialize(#{t::N{note}}#)";
+        try (Sessions.Session session = LaneFloor.backend().openSession()) {
+            assertEquals("[[" + n.formatted(record, "n1") + "], [" + n.formatted(record, "n2") + "]]", Lean.run(MODEL.replaceFirst(
+                    "application/json,.*'; }", "application/json,[{\"name\":\"F\",\"notes\":[\"n1\",\"n2\"]}]'; }"), query, "t::R", session).rows().toString());
+        }
+    }
+
     /** engine. */
     @Test
     void aFilterIsOverTheObjectsMade() {

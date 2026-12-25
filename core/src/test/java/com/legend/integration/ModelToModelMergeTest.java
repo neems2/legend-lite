@@ -40,6 +40,7 @@ class ModelToModelMergeTest {
             Class t::Ad { street: String[0..1]; post: String[0..1]; }
             Class t::Kid { t: String[1]; }
             Class t::F { n: Integer[1]; boss: t::P[0..1]; }
+            Class t::Co { ceo: t::P[0..1]; }
             Class u::Q { full: String[1]; street: String[0..1]; }
             """;
     private static final String SETS = """
@@ -54,6 +55,11 @@ class ModelToModelMergeTest {
               t::Ad[a2]: Pure { ~src s::Bd post: $src.post }
               *t::Kid: Pure { ~src s::Kid t: $src.t }
               *t::F: Pure { ~src s::A n: $src.id, boss[p1]: $src }
+              *t::Co: Operation { meta::pure::router::operations::merge_OperationSetImplementation_1__SetImplementation_MANY_([c1,c2,c3],
+                {a:s::A[1],b:s::B[1],c:s::C[1]| $a.id == $b.id && $a.id == $c.id}) }
+              t::Co[c1]: Pure { ~src s::A ceo[p1]: $src }
+              t::Co[c2]: Pure { ~src s::B ceo[p2]: $src }
+              t::Co[c3]: Pure { ~src s::C ceo[p3]: $src }
             """;
     private static final String CHAIN = """
             ###Mapping
@@ -170,6 +176,22 @@ class ModelToModelMergeTest {
         String b = "[{\"id\":1,\"last\":\"b\",\"addr\":{\"id\":5,\"post\":\"p\"}}]";
         assertEquals("[[{\"last\":\"b\",\"addr\":{\"street\":\"s\",\"post\":\"p\"}}]]", merged(a, b, ONE_C, "last,addr{street,post}"));
         assertEquals("[[{\"last\":\"b\",\"kids\":[{\"t\":\"k1\"},{\"t\":\"k2\"}]}]]", merged(a, b, ONE_C, "last,kids{t}"));
+    }
+
+    /** engine ({@code testMergeNonRoot}): each source's own object, handed on, is merged with the others'. */
+    @ParameterizedTest
+    @EnumSource
+    void theSourcesThemselvesAreMergedToo(Held held) {
+        assertEquals("[[{\"ceo\":{\"first\":\"a\",\"last\":\"b\",\"age\":10}}], [{\"ceo\":{\"first\":\"aa\",\"last\":\"bb\",\"age\":20}}]]",
+                held.rows(fetch("t::Co", "ceo{first,last,age}"), "t::R"));
+    }
+
+    /** legend-engine fails on it with a ClassCastException. */
+    @Test
+    void aCheckedFetchOfAMergeIsRefusedByName() {
+        RuntimeException refusal = assertThrows(RuntimeException.class, () -> rows(OVER_JSON.formatted(ONE_A, ONE_B, ONE_C),
+                fetch("t::P", "first").replace("graphFetch(", "graphFetchChecked("), "t::R"));
+        assertTrue(String.valueOf(refusal.getMessage()).contains("the source a merged object is made from"), refusal.getMessage());
     }
 
     /** rule: an object no source holds is none. legend-engine fails on it with a NullPointerException. */

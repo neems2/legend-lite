@@ -39,6 +39,7 @@ ListWithoutEmptyIntegrationTest#orderedAndThinned	measured 2026-12-24: LIST_GET 
 ListWithoutEmptyIntegrationTest#parts	measured 2026-12-24: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 ListWithoutEmptyIntegrationTest#variants	measured 2026-12-24: LIST_GET reached a dialect without a list encoding
 M2MPropertyMappedTwiceTest#anObjectsPropertyHoldsThoseOfBothSetsOfAUnion	measured 2026-12-25 (H2 has no LATERAL, so rows put together inside a value cannot read the row around them): Column "t0.NAME" not found; SQL statement: SELECT CAST(JSON_OBJECT('name': "t0".NAME, 'children': (SELECT COALESCE(
+ModelToModelExplosionTest#aCheckedObjectsSourceIsTheObjectItsElementIsOf	measured 2026-12-25: LIST_FILTER reached a dialect without a list encoding
 ModelToModelExplosionTest#aCutIsOfTheObjectsMade	measured 2026-12-25 (lite's H2 dialect reads no document's list yet): a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 ModelToModelExplosionTest#aFilterIsOverTheObjectsMade	measured 2026-12-25 (lite's H2 dialect reads no document's list yet): a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 ModelToModelExplosionTest#aPlainValueIsAnObject	measured 2026-12-25 (lite's H2 dialect reads no document's list yet): a list's places over a list that is no literal reached H2, which writes a literal's places alone here

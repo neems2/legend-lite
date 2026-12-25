@@ -143,4 +143,13 @@ class ModelToModelGraphFetchTest {
         answers("[[{\"part\":{\"txt\":\"y\"}}], [{\"part\":{\"txt\":\"pure b\"}}]]",
                 "t::Either.all()->filter(e|$e.k == 2)", "t::Either{part{txt}}");
     }
+
+    /** What the objects are sorted by is no property of theirs, asked for or not. */
+    @Test
+    void aUnionsObjectsAreSortedByAPropertyOfTheirs() {
+        answers("[[{\"k\":2}], [{\"k\":2}], [{\"k\":1}], [{\"k\":1}]]",
+                "t::Either.all()->sortByReversed(e|$e.k)", "t::Either{k}");
+        answers("[[{\"part\":{\"txt\":\"x\"}}], [{\"part\":{\"txt\":\"pure a\"}}]]",
+                "t::Either.all()->sortBy(e|$e.k)->limit(2)", "t::Either{part{txt}}");
+    }
 }

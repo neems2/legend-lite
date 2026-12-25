@@ -253,6 +253,9 @@ final class SourceQueries {
         }
     }
 
+    /** The sets a merge makes one of. */
+    private final Set<ClassSources.PureSet> merges = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
     /** The links a merge reaches its other sources by, and those of them the query reads, each {@code owner.property}. */
     private final Set<String> mergeLinks = new java.util.HashSet<>();
     private final Set<String> mergedRead = new java.util.HashSet<>();
@@ -934,21 +937,37 @@ final class SourceQueries {
      *  beside the nodes, or under the source an earlier layer wrote. */
     private List<TypedGraphTree> withSource(List<TypedGraphTree> nodes,
             @com.legend.base.Nullable List<TypedGraphTree.Rule> rules, ClassSources.PureSet set) {
-        String from = set.from().fqn();
+        if (merges.contains(set)) {
+            throw new Cannot("the source a merged object is made from, which is of several records");
+        }
+        Exploded explosion = explosions.get(set);
+        Type.ClassType source = explosion == null ? set.from() : explosion.written().from();
+        String from = source.fqn();
         if (!ofRecords && !mappedInPure(from)) {
             // read from a store that has no record: legend-engine's tests say nothing of a source there, so none
             return nodes.stream().filter(t -> !TypedSerializeGraph.SOURCE.equals(t.property())).toList();
         }
         ConstraintReads reads = new ConstraintReads();
         read(nodes, rules, List.of(reads));
+        if (explosion != null) {
+            // whatever is asked of an exploded object, its source shows what each line of its set reads
+            reads = explosion.ofOwner(reads);
+            for (TypedSpec line : explosion.written().ctor().properties().values()) {
+                ConstraintReads.read(over(new TypedVariable(explosion.written().srcVar(), ExprType.one(source)),
+                        sources.callsInlined(line)), List.of(reads));
+            }
+        }
         reads.add(CheckedObject.root().checks(from, List.of(), sources.ctx(), sources::constraintFunctions).read());
         List<TypedGraphTree> kids = new ArrayList<>(asked(reads, from));
         if (ofRecords) {
-            kids.add(itself(TypedSerializeGraph.RECORD, set.from(), List.of(
+            kids.add(itself(TypedSerializeGraph.RECORD, source, List.of(
                     new TypedGraphTree(TypedSerializeGraph.RECORD_NUMBER, List.of(), "number"),
                     new TypedGraphTree(TypedSerializeGraph.RECORD_TEXT, List.of(), "record"))));
         }
-        return under(nodes, itself(TypedSerializeGraph.SOURCE, set.from(), kids));
+        TypedVariable x = new TypedVariable("_g" + fresh.getAsInt(), ExprType.one(set.from()));
+        return under(nodes, new TypedGraphTree(TypedSerializeGraph.SOURCE, kids, TypedSerializeGraph.SOURCE, List.of(),
+                false, null, over(x, explosion == null ? x : new TypedPropertyAccess(x, explosion.owner(),
+                        ExprType.one(source))), null, null, false));
     }
 
     /** Whether the class a set maps from is itself made by a set, where it is read. */
@@ -1178,7 +1197,8 @@ final class SourceQueries {
                         && toOne(n) != sources.ctx().findProperty(of.fqn(), pa.property())
                                 .map(p -> p.multiplicity() instanceof Multiplicity.Bounded b && b.isToOne())
                                 .orElse(toOne(n)));
-        if (plain && read instanceof TypedPropertyAccess pa && pa.source() == v) {
+        // what orders the objects is held beside them, never one of their own leaves
+        if (plain && !key.startsWith(UnionQueries.KEY) && read instanceof TypedPropertyAccess pa && pa.source() == v) {
             return new TypedGraphTree(pa.property(), kids, key, List.of(), false, null, null, as, rules, defects);
         }
         String cls = as != null ? as : Type.asClassType(n.info().type()) instanceof Type.ClassType c ? c.fqn() : null;
@@ -1698,8 +1718,12 @@ final class SourceQueries {
             return set;
         }
         try {
-            return merge != null ? merged(mappingFqn, classFqn, merge)
-                    : exploded(java.util.Objects.requireNonNull(set));
+            if (merge == null) {
+                return exploded(java.util.Objects.requireNonNull(set));
+            }
+            ClassSources.PureSet one = merged(mappingFqn, classFqn, merge);
+            merges.add(one);
+            return one;
         } catch (Cannot why) {
             throw new NotImplementedException(why.feature, "class '" + classFqn + "' as '" + mappingFqn
                     + (merge != null ? "' merges it" : "' explodes it") + " is not supported yet: " + why.what);
@@ -1708,8 +1732,23 @@ final class SourceQueries {
 
     // ---- an explosion -------------------------------------------------------
 
-    /** What an exploded set maps from as written, and the list whose elements its objects are of. */
-    private record Exploded(ClassSources.PureSet written, TypedSpec list) {}
+    /** What an exploded set maps from as written, the list whose elements its objects are of, as it is written
+     *  ({@code read}) and a row an element ({@code list}), and the property an element reaches its owner by. */
+    private record Exploded(ClassSources.PureSet written, TypedSpec list, TypedLambda read, String owner) {
+
+        /** What {@code reads}, of an element, reads of its owner. */
+        ConstraintReads ofOwner(ConstraintReads reads) {
+            ConstraintReads out = reads.childOrNone(owner).copy();
+            ConstraintReads element = new ConstraintReads();
+            reads.children().forEach((property, below) -> {
+                if (!property.equals(owner)) {
+                    element.child(property).add(below);
+                }
+            });
+            ConstraintReads.read(read, List.of(out)).forEach(e -> e.add(element));
+            return out;
+        }
+    }
 
     private final Map<ClassSources.PureSet, Exploded> explosions = new java.util.IdentityHashMap<>();
 
@@ -1763,7 +1802,7 @@ final class SourceQueries {
         ClassSources.PureSet out = new ClassSources.PureSet(set.mappingFqn(), set.classFqn(), set.setId(), extent,
                 e.name(), new TypedNewInstance(set.classFqn(), lines, set.ctor().info(), set.ctor().evaluation()),
                 element);
-        explosions.put(out, new Exploded(set, all));
+        explosions.put(out, new Exploded(set, all, over(s, read), link.property()));
         return out;
     }
 
@@ -1911,9 +1950,12 @@ final class SourceQueries {
         }
         TypedSpec ties = com.legend.compiler.spec.typed.TypedSubst.apply(sources.callsInlined(
                 condition.body().get(condition.body().size() - 1)), of);
-        return over(src, either(java.util.Objects.requireNonNull(none),
-                new com.legend.compiler.spec.typed.TypedCBoolean(false, ExprType.one(Type.Primitive.BOOLEAN)),
-                either(ties, notOne("0"))));
+        TypedSpec one = either(ties, notOne("0"));
+        // the source's own object is there
+        return over(src, parts.stream().anyMatch(p -> Pipelines.unwrapToOne(p.source()) instanceof TypedVariable) ? one
+                : either(java.util.Objects.requireNonNull(none),
+                        new com.legend.compiler.spec.typed.TypedCBoolean(false, ExprType.one(Type.Primitive.BOOLEAN)),
+                        one));
     }
 
     private static void conjuncts(TypedSpec n, List<TypedSpec> out) {

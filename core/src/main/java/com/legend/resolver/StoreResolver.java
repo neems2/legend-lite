@@ -3304,7 +3304,7 @@ public final class StoreResolver {
                 out.add(t);
             } else if (TypedSerializeGraph.RECORD.equals(t.property())) {
                 continue;   // what a record says of itself is the frame's own
-            } else if (root != null && GraphEmission.itsOwnSource(t)) {
+            } else if (root != null && GraphEmission.itsOwnSource(t) && GraphEmission.ownObject(t.value())) {
                 // a source with a store: what is asked of it, and what its own constraints read
                 out.addAll(new GraphEmission(ctx, sources, assocMaterial, temporal, this::dispatch,
                         () -> freshVarCounter++).readOfRoot(root.classFqn(), ofTheRow(t.children(), root)));
@@ -3413,8 +3413,8 @@ public final class StoreResolver {
                     JsonSourceFrame.places(g.source()).isEmpty() ? List.of() : g.orderKeys()));
         }
         TypedSpec chain = replaced(value, hop, root);
-        TypedSerializeGraph g = nodeOf(new TypedGraphFetch(chain, node.children(), chain.info(), false,
-                node.valueClass(), node.rules()), context);
+        TypedSerializeGraph g = nodeOf(new TypedGraphFetch(chain, node.children(), chain.info(),
+                GraphEmission.itsOwnSource(node), node.valueClass(), node.rules()), context);
         return new TypedSerializeGraph.Child(node.property(), many ? g : new TypedSerializeGraph(g.source(),
                 g.rowVar(), g.leaves(), g.nested(), false, g.bareValue(), g.classFqn(),
                 new ExprType(g.info().type(), value.info().multiplicity()), g.inlineChild(), g.subTypePatches(),
