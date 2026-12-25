@@ -1416,6 +1416,16 @@ final class Substitution {
                 && many.isMany();
     }
 
+    /** Whether {@code source} reads one value its own row's record holds, a document's: what asks for exactly one of
+     *  it is asked of the value, which no column's own rule answers. */
+    private boolean heldValue(TypedSpec source) {
+        return source instanceof TypedPropertyAccess pa && pa.source() instanceof TypedVariable v
+                && v.name().equals(target.userVar())
+                && target.bindings().get(pa.property()) instanceof TypedSpec held
+                && Pipelines.unwrapToOne(held) instanceof com.legend.compiler.spec.typed.TypedCast to
+                && com.legend.compiler.element.type.PlatformTypes.isVariant(to.source().info().type());
+    }
+
     /** A LIST VALUE's map (a computed, many-valued String[*] — the
      * residual {@code if(..)->concatenate(..)} of toPostgresModel's
      * qualifiedName parts — never a row path, never a class collection):
@@ -1953,7 +1963,8 @@ final class Substitution {
             }
         }
         if (n instanceof TypedNativeCall one && one.args().size() == 1
-                && com.legend.builtin.Pure.isToOneCall(one.callee().qualifiedName()) && heldList(one.args().get(0))) {
+                && com.legend.builtin.Pure.isToOneCall(one.callee().qualifiedName())
+                && (heldList(one.args().get(0)) || heldValue(one.args().get(0)))) {
             return one.mapChildren(this::rewrite);
         }
         List<String> path = pathOf(n, target.userVar());

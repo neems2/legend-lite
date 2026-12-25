@@ -26,8 +26,9 @@ final class Coercions {
     private Coercions() {
     }
 
-    /** Pure's raise for {@code n}, a toOne() of what holds no value in any row, typed as the value it stands for: a
-     *  database that reads a raise of no type as a NULL never runs the function around it, and answers NULL. */
+    /** Pure's raise for {@code n}, a toOne() of a value that may be there and is written as none, typed as the value
+     *  it stands for: a database that reads a raise of no type as a NULL never runs the function around it, and
+     *  answers NULL. */
     private static SqlExpr noValue(TypedNativeCall n) {
         SqlExpr raise = SqlExpr.Call.of(SqlFn.ERROR, SqlExpr.RaiseText.placed(
                 com.legend.sql.RaiseKind.SIZE_NOT_MULTIPLICITY, "[1]"));
@@ -75,7 +76,8 @@ final class Coercions {
                         .multiplicity().requireBounded("toOne operand");
                 // STATICALLY empty ([] literal): pure raises — size 0
                 if (m.upper() != null && m.upper() == 0) {
-                    return noValue(n);
+                    return SqlExpr.Call.of(SqlFn.ERROR, SqlExpr.RaiseText.placed(
+                            com.legend.sql.RaiseKind.SIZE_NOT_MULTIPLICITY, "[1]"));
                 }
                 if (args.get(0) instanceof SqlExpr.TaggedList mixed) {
                     // the one element of a list whose elements carry their kinds: the element at its one position,

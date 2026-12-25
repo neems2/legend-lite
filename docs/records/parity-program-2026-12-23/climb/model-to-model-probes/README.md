@@ -153,12 +153,22 @@ one object a navigation hands to a union counts it where its member keeps it. `n
 through a navigation to a union whose members may both keep the object reads each member's values, one member's
 after another's (`SourceQueries.Several`). Fetching such an object as a graph child stays refused, as on `main`.
 
-**A defect of `main`'s the rewrite would have widened, fixed at its cause.** On DuckDB a `toOne()` of what holds no
-value in any row, inside another function, answered NULL where Pure raises: `|[]->cast(@String)->toOne()->toUpper()`
-gave `[[null]]`. DuckDB reads an `error()` of no type as a NULL and never runs the function around it. `main` refuses
-a property with no line, so it seldom met this; here such a property is empty, and `$x.unmapped->toOne()->toUpper()`
-would have answered a NULL. The raise is now written with the type of the value it stands for (`Coercions`), on every
-database; H2 and SQLite raised already.
+**A defect of `main`'s the rewrite would have reached, closed where it would have.** On DuckDB a `toOne()` of what
+holds no value, inside another function, answers NULL where Pure raises: `|[]->cast(@String)->toOne()->toUpper()`
+gives `[[null]]` on `main`. DuckDB reads an `error()` of no type as a NULL and never runs the function around it.
+`main` refuses a property with no line, so it seldom meets this; here such a property is empty, and
+`$x.unmapped->toOne()->toUpper()` would have answered a NULL. Where the value under the `toOne()` is written as none
+(a property with no line, a property one member of a union does not map), the raise is now written with the type of
+the value it stands for (`Coercions`), and DuckDB raises as H2 and SQLite do. **Left as it is on `main`:** the literal
+`[]->toOne()` inside a function. Typing that raise too makes four families of the core's SQL size pins longer (the
+write statements, which hold such a raise in a branch), and a pin rises only on the user's word: a finding for a
+change of its own.
+
+**A `toOne()` over a value a JSON record holds keeps its check.** The old composition wrote
+`$src.name->toOne()` over a JSON source as a checked value, and the source's own query let it through unchecked, as
+it does a column. With a mapped class now its source's query, that would have answered where `main` raises, and H2
+could not write the list it became. The source's query now asks the value, as it asks a list a record holds: the
+same SQL the composition wrote.
 
 **The probes as tests.** `ModelToModelShapesTest` holds 395 of them, each with its answer or its refusal's class, in
 `core/src/test/resources/model-to-model/`. DuckDB answers all 395. H2 has 20 on its floor (15 checked fetches, which
