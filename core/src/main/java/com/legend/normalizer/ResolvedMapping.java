@@ -46,6 +46,9 @@ final class ResolvedMapping {
     private final Map<Integer, String> invalidAssociations;
     /** The association each of {@link #associationMappings()} maps, by position; null where the model has none. */
     private final com.legend.model.@com.legend.base.Nullable AssociationDefinition[] associations;
+    /** What the record resolved of each of {@link #associationMappings()}, by position; null for one it refused
+     *  and for a model join, of which it resolves nothing. Empty until the record is written. */
+    private final com.legend.normalizer.@com.legend.base.Nullable ResolvedAssociation[] resolvedAssociations;
     /** The mapping the expansion synthesizes, as the record checked it (the normalizer on demand): the multi-hop and
      *  routed association ends injected as class-typed join property mappings, included sets hoisted with them
      *  ({@link MappingReferences#expansionView}). Null until the record is written. */
@@ -75,20 +78,22 @@ final class ResolvedMapping {
             Map<String, String> invalid, MappingClosures.Closure closure, LiftedViews views,
             SynthesizedNames.Section names,
             com.legend.model.@com.legend.base.Nullable AssociationDefinition[] associations) {
-        this(md, surface, declaredKeys, invalid, Map.of(), associations, null, Map.of(), Map.of(), closure, views,
-                names, writtenIds(md, closure));
+        this(md, surface, declaredKeys, invalid, Map.of(), associations, new ResolvedAssociation[0], null, Map.of(),
+                Map.of(), closure, views, names, writtenIds(md, closure));
     }
 
     private ResolvedMapping(LegacyMappingDefinition md, LegacyMappingDefinition surface,
             Map<String, MappingDefinition.ClassBinding.DeclaredKeys> declaredKeys,
             Map<String, String> invalid, Map<Integer, String> invalidAssociations,
             com.legend.model.@com.legend.base.Nullable AssociationDefinition[] associations,
+            com.legend.normalizer.@com.legend.base.Nullable ResolvedAssociation[] resolvedAssociations,
             @com.legend.base.Nullable LegacyMappingDefinition expansionMapping,
             Map<ClassMapping, ResolvedSet> resolvedSets, Map<ClassMapping, Declared> declaredSets,
             MappingClosures.Closure closure, LiftedViews views, SynthesizedNames.Section names,
             Set<String> writtenIds) {
         this.md = md;
         this.associations = associations;
+        this.resolvedAssociations = resolvedAssociations;
         this.names = names;
         this.writtenIds = writtenIds;
         this.closure = closure;
@@ -116,10 +121,12 @@ final class ResolvedMapping {
     /** {@code of} with other findings: the same mapping, so the same indexes of its sets. */
     private ResolvedMapping(ResolvedMapping of, Map<String, String> invalid,
             Map<Integer, String> invalidAssociations,
+            com.legend.normalizer.@com.legend.base.Nullable ResolvedAssociation[] resolvedAssociations,
             @com.legend.base.Nullable LegacyMappingDefinition expansionMapping,
             Map<ClassMapping, ResolvedSet> resolvedSets, Map<ClassMapping, Declared> declaredSets) {
         this.md = of.md;
         this.associations = of.associations;
+        this.resolvedAssociations = resolvedAssociations;
         this.names = of.names;
         this.writtenIds = of.writtenIds;
         this.closure = of.closure;
@@ -161,20 +168,25 @@ final class ResolvedMapping {
             return this;
         }
         return new ResolvedMapping(rewritten, surface, declaredKeys, invalid, invalidAssociations, associations,
-                expansionMapping, resolvedSets, declaredSets, closure, views, names, writtenIds);
+                resolvedAssociations, expansionMapping, resolvedSets, declaredSets, closure, views, names,
+                writtenIds);
     }
 
     /** The same record with the sets the validation walled (by set id), the
      * association mappings the record refused (by position), the mapping
-     * the expansion synthesizes, as the record checked it, and its relational sets as the record resolved them. */
+     * the expansion synthesizes, as the record checked it, and its relational sets and its association mappings as
+     * the record resolved them. */
     ResolvedMapping withInvalid(Map<String, String> walled, Map<Integer, String> walledAssociations,
-            LegacyMappingDefinition expansionMapping, Map<ClassMapping, ResolvedSet> resolvedSets) {
-        return new ResolvedMapping(this, walled, walledAssociations, expansionMapping, resolvedSets, declaredSets);
+            LegacyMappingDefinition expansionMapping, Map<ClassMapping, ResolvedSet> resolvedSets,
+            com.legend.normalizer.@com.legend.base.Nullable ResolvedAssociation[] resolvedAssociations) {
+        return new ResolvedMapping(this, walled, walledAssociations, resolvedAssociations, expansionMapping,
+                resolvedSets, declaredSets);
     }
 
     /** This record with what each of its relational sets' classes declares of its lines. */
     ResolvedMapping withDeclared(Map<ClassMapping, Declared> declared) {
-        return new ResolvedMapping(this, invalid, invalidAssociations, expansionMapping, resolvedSets, declared);
+        return new ResolvedMapping(this, invalid, invalidAssociations, resolvedAssociations, expansionMapping,
+                resolvedSets, declared);
     }
 
     /** What {@code set}'s class declares of its lines: as the validation found it where it read these lines of
@@ -211,6 +223,12 @@ final class ResolvedMapping {
      *  where this record was made; null where the model has none, which the record refuses the mapping for. */
     @com.legend.base.Nullable AssociationDefinition association(int position) {
         return associations[position];
+    }
+
+    /** What the record resolved of the association mapping at {@code position}; null for one it refused, and
+     *  for a model join. */
+    @com.legend.base.Nullable ResolvedAssociation resolvedAssociation(int position) {
+        return resolvedAssociations[position];
     }
 
     /** The record's reason for the association mapping at {@code position}

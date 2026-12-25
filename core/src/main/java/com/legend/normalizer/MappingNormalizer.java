@@ -1161,7 +1161,8 @@ public final class MappingNormalizer {
      * the oriented condition off the call.
      */
     static FunctionDefinition synthesizeXStoreMapping(ResolvedMapping md,
-            AssociationMapping.Cross xs, AssociationDefinition ad, ModelBuilder model) {
+            AssociationMapping.Cross xs, AssociationDefinition ad, ResolvedAssociation.Ends ends,
+            ModelBuilder model) {
         String classA = ad.property1().targetClassFqn();
         String classB = ad.property2().targetClassFqn();
         // the line's [srcSet, tgtSet] ids select the sets: srcSet = the
@@ -1171,7 +1172,7 @@ public final class MappingNormalizer {
         String setB = null;
         if (!xs.propertyMappings2().isEmpty()) {
             var l0 = xs.propertyMappings2().get(0);
-            boolean p1 = l0.propertyName().equals(ad.property1().propertyName());
+            boolean p1 = ends.first()[0];
             setA = p1 ? l0.targetSetId() : l0.sourceSetId();
             setB = p1 ? l0.sourceSetId() : l0.targetSetId();
         }
@@ -1186,16 +1187,11 @@ public final class MappingNormalizer {
             // the set's bindings carries them (the engine compiles the
             // property mapping's own relational operation into the
             // condition). An exact view keeps the column-space emission.
-            return XStorePureEnds.synthesize(md, xs, ad, classA, classB,
+            return XStorePureEnds.synthesize(md, xs, ends, classA, classB,
                     endA, endB);
         }
         ClassMapping.RelationFunction rfA = endA.colsView();
         ClassMapping.RelationFunction rfB = endB.colsView();
-        if (xs.propertyMappings2().isEmpty()) {
-            // the record refuses it first (MappingReferences)
-            throw MappingReferences.missedByRecord(
-                    MappingReferences.xstoreNoLines(xs.associationName(), md.qualifiedName()));
-        }
         SetNode.Row srcRow = new SetNode.Row("srcRow");
         SetNode.Row tgtRow = new SetNode.Row("tgtRow");
         boolean selfAssoc = classA.equals(classB);
@@ -1207,13 +1203,9 @@ public final class MappingNormalizer {
         // destination on tgtRow" (the table-backed emission binds {target}
         // there), which is the INVERSE mapping (audit 8 S1).
         List<SetNode.Pure> conds = new ArrayList<>();
-        for (AssociationMapping.Cross.XStoreProperty cand : xs.propertyMappings2()) {
-            boolean isProp1 = cand.propertyName().equals(ad.property1().propertyName());
-            if (!isProp1 && !cand.propertyName().equals(ad.property2().propertyName())) {
-                // the record refuses it first (MappingReferences)
-                throw MappingReferences.missedByRecord(MappingReferences.xstoreLineMatchesNeitherEnd(
-                        cand.propertyName(), xs.associationName(), md.qualifiedName()));
-            }
+        for (int at = 0; at < xs.propertyMappings2().size(); at++) {
+            AssociationMapping.Cross.XStoreProperty cand = xs.propertyMappings2().get(at);
+            boolean isProp1 = ends.first()[at];
             SetNode.Row thatRow;
             if (selfAssoc) {
                 thatRow = isProp1 ? tgtRow : srcRow;

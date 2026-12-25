@@ -47,7 +47,8 @@ final class MappingValidation {
     record Findings(Map<String, ModelException> sets, Map<Integer, ModelException> associations,
             @com.legend.base.Nullable ModelException first,
             com.legend.model.@com.legend.base.Nullable LegacyMappingDefinition expansionMapping,
-            Map<ClassMapping, ResolvedSet> resolved, Map<ClassMapping, Declared> declared) {
+            Map<ClassMapping, ResolvedSet> resolved, Map<ClassMapping, Declared> declared,
+            com.legend.normalizer.@com.legend.base.Nullable ResolvedAssociation[] resolvedAssociations) {
     }
 
     /** The invalid sets of {@code md} BY SET ID, in declaration order, with
@@ -150,7 +151,8 @@ final class MappingValidation {
                 keepFirst(invalid, ResolvedMapping.idOf(cm), e, inOrder);
             }
         }
-        return new Findings(invalid, Map.of(), inOrder.isEmpty() ? null : inOrder.get(0), null, Map.of(), declared);
+        return new Findings(invalid, Map.of(), inOrder.isEmpty() ? null : inOrder.get(0), null, Map.of(), declared,
+                new ResolvedAssociation[0]);
     }
 
     /**
@@ -195,9 +197,11 @@ final class MappingValidation {
         // the association mappings, by position (MappingNormalizer.normalizeMapping's association loop)
         Map<Integer, ModelException> invalidAssociations = new LinkedHashMap<>();
         List<AssociationMapping> associations = view.associationMappings();
+        com.legend.normalizer.@com.legend.base.Nullable ResolvedAssociation[] resolvedAssociations =
+                new ResolvedAssociation[associations.size()];
         for (int i = 0; i < associations.size(); i++) {
             try {
-                MappingReferences.checkAssociation(i, view, model);
+                resolvedAssociations[i] = MappingReferences.checkAssociation(i, view, model);
             } catch (ModelException e) {
                 invalidAssociations.put(i, e);
                 inOrder.add(e);
@@ -209,7 +213,7 @@ final class MappingValidation {
         // the view these checks read is the one the expansion synthesizes: it rides the record (one view, computed
         // once)
         return new Findings(invalid, invalidAssociations, inOrder.isEmpty() ? null : inOrder.get(0), view.raw(),
-                resolved, validated.declared());
+                resolved, validated.declared(), resolvedAssociations);
     }
 
     /** A set's first reason, kept; the order a strict build rejects in. */

@@ -65,13 +65,6 @@ final class MappingReferences {
     private MappingReferences() {
     }
 
-    /** The expansion meeting what its record refuses first: a bug in the record (a check missing), never the
-     *  model's error (the design's guard: the expansion constructs no model error). */
-    static IllegalStateException missedByRecord(String refusal) {
-        return new IllegalStateException("the mapping's record (MappingReferences) refuses this before the"
-                + " expansion runs, so the expansion reaching it is a bug: " + refusal);
-    }
-
     /** The record's refusal: the site's words, the site's phase. */
     static ModelException refused(String message) {
         return new ModelException(LegendCompileException.Phase.NORMALIZE, message);
@@ -84,7 +77,7 @@ final class MappingReferences {
     }
 
     // ====================================================================
-    // The sites' words: one spelling each, the record's refusal and the site's assertion
+    // The record's refusals: one spelling each
     // ====================================================================
 
     static String joinNotFound(String join, String db, @com.legend.base.Nullable String property, String mapping) {
@@ -845,7 +838,8 @@ final class MappingReferences {
      * pre-pass's own refusal of a Relational one, {@code ImplicitInheritance.implicitOpsForRoutedTargets}, in
      * legend-engine's words); then the kind's own steps.
      */
-    static void checkAssociation(int position, ResolvedMapping md, ModelBuilder model) {
+    static @com.legend.base.Nullable ResolvedAssociation checkAssociation(int position, ResolvedMapping md,
+            ModelBuilder model) {
         AssociationMapping am = md.associationMappings().get(position);
         AssociationDefinition ad = md.association(position);
         if (ad == null) {
@@ -853,15 +847,19 @@ final class MappingReferences {
                     List.of("association", am.associationName()));
         }
         switch (am) {
-            case AssociationMapping.Relational rel -> predicate(rel, ad, md, model);
+            case AssociationMapping.Relational rel -> {
+                return predicate(rel, ad, md, model);
+            }
             case AssociationMapping.Cross xs -> {
                 // synthesizeXStoreMapping / XStorePureEnds.synthesize: the same lines, either route
                 if (xs.propertyMappings2().isEmpty()) {
                     throw refused(xstoreNoLines(xs.associationName(), md.qualifiedName()));
                 }
-                for (AssociationMapping.Cross.XStoreProperty line : xs.propertyMappings2()) {
-                    if (!line.propertyName().equals(ad.property1().propertyName())
-                            && !line.propertyName().equals(ad.property2().propertyName())) {
+                boolean[] first = new boolean[xs.propertyMappings2().size()];
+                for (int at = 0; at < first.length; at++) {
+                    AssociationMapping.Cross.XStoreProperty line = xs.propertyMappings2().get(at);
+                    first[at] = line.propertyName().equals(ad.property1().propertyName());
+                    if (!first[at] && !line.propertyName().equals(ad.property2().propertyName())) {
                         throw refused(xstoreLineMatchesNeitherEnd(line.propertyName(), xs.associationName(),
                                 md.qualifiedName()));
                     }
@@ -878,8 +876,10 @@ final class MappingReferences {
                         }
                     }
                 }
+                return new ResolvedAssociation.Ends(first);
             }
             case AssociationMapping.ModelJoin ignored -> {
+                return null;
             }
         }
     }
@@ -899,8 +899,8 @@ final class MappingReferences {
 
     /** The predicate path's steps over the FIRST line (a multi-hop or routed line's joins are the injected ends',
      *  checked on the sets that receive them), stopping where it withholds the predicate. */
-    private static void predicate(AssociationMapping.Relational rel, AssociationDefinition ad, ResolvedMapping md,
-            ModelBuilder model) {
+    private static ResolvedAssociation.Predicate predicate(AssociationMapping.Relational rel,
+            AssociationDefinition ad, ResolvedMapping md, ModelBuilder model) {
         String name = rel.associationName();
         if (rel.propertyMappings().isEmpty()) {
             throw refused(associationNoPropertyMappings(name, md.qualifiedName()));
@@ -916,7 +916,7 @@ final class MappingReferences {
                         md.qualifiedName());
             }
         }
-        firstLine(rel, ad, md, model, name);
+        ResolvedAssociation.Predicate resolved = firstLine(rel, ad, md, model, name);
         // every line's joins are names the mapping writes, each bound to its join as legend-engine binds them ("Can't
         // find join"), though the predicate reads the first line's alone (the audit of PR #323, M2)
         for (AssociationPropertyMapping line : rel.propertyMappings()) {
@@ -929,44 +929,45 @@ final class MappingReferences {
                 }
             }
         }
+        return resolved;
     }
 
-    /** The predicate's own steps over the first line. */
-    private static void firstLine(AssociationMapping.Relational rel, AssociationDefinition ad, ResolvedMapping md,
-            ModelBuilder model, String name) {
+    /** The predicate's own steps over the first line: what it reads, as far as it reads. */
+    private static ResolvedAssociation.Predicate firstLine(AssociationMapping.Relational rel,
+            AssociationDefinition ad, ResolvedMapping md, ModelBuilder model, String name) {
         AssociationPropertyMapping first = AssociationSynthesis.predicateLine(md, ad, rel);
         if (first == null || !(first.body() instanceof PropertyMapping.Join join) || join.joins().size() >= 2) {
-            return;
+            return new ResolvedAssociation.Predicate(first, null, null);
         }
         AssociationSynthesis.OwnAnchors anchors = AssociationSynthesis.lineAnchors(md, ad, first, join, model);
         if (anchors.a() == null && anchors.b() == null) {
-            return;     // withheld: neither end has a table to anchor on
+            // withheld: neither end has a table to anchor on
+            return new ResolvedAssociation.Predicate(first, anchors, null);
         }
         if (anchors.a() == null || anchors.b() == null) {
-            // endAnchors derives the missing end from the join (and the predicate reads that join again, found)
-            if (join.joins().size() == 1) {
-                JoinChainElement hop = join.joins().get(0);
-                String db = hop.databaseName() != null ? hop.databaseName() : join.database();
-                if (model.findJoin(db, hop.joinName()).isEmpty()) {
-                    throw refused(associationAnchorJoinNotFound(hop.joinName(), db, md.qualifiedName()));
-                }
+            // the missing end's table is taken from the join, where the line has one hop
+            if (join.joins().size() != 1) {
+                return new ResolvedAssociation.Predicate(first, anchors, null);
             }
-            return;
+            JoinChainElement hop = join.joins().get(0);
+            String db = hop.databaseName() != null ? hop.databaseName() : join.database();
+            return new ResolvedAssociation.Predicate(first, anchors, model.findJoin(db, hop.joinName())
+                    .orElseThrow(() -> refused(associationAnchorJoinNotFound(hop.joinName(), db, md.qualifiedName()))));
         }
         String classA = ad.property1().targetClassFqn();
         String classB = ad.property2().targetClassFqn();
         if (md.unionOf(classA) != null || md.inheritanceOf(classA) != null
                 || md.unionOf(classB) != null || md.inheritanceOf(classB) != null) {
-            return;     // withheld: an operation-mapped end
+            // withheld: an operation-mapped end
+            return new ResolvedAssociation.Predicate(first, anchors, null);
         }
         if (join.joins().isEmpty()) {
             throw refused(associationEmptyJoinChain(name, md.qualifiedName()));
         }
         JoinChainElement hop = join.joins().get(0);
         String hopDb = hop.databaseName() != null ? hop.databaseName() : join.database();
-        if (model.findJoin(hopDb, hop.joinName()).isEmpty()) {
-            throw refused(associationJoinNotFound(hop.joinName(), hopDb, name, md.qualifiedName()));
-        }
+        return new ResolvedAssociation.Predicate(first, anchors, model.findJoin(hopDb, hop.joinName())
+                .orElseThrow(() -> refused(associationJoinNotFound(hop.joinName(), hopDb, name, md.qualifiedName()))));
     }
 
     /** A table or column the mapping reads that its store does not declare: the model's reference error, as an
