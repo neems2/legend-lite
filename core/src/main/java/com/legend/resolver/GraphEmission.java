@@ -969,8 +969,10 @@ final class GraphEmission {
                 instanceof com.legend.compiler.element.type.Multiplicity.Bounded held && held.lower() == 1)) {
             // a row that holds no value gives no element; what an expression declares is not what a joined row holds
             var one = com.legend.compiler.element.type.Multiplicity.Bounded.ONE;
+            TypedSpec each = value.withInfo(new ExprType(value.info().type(),
+                    com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE));
             childRel = new TypedFilter(childRel, new TypedLambda(List.of(childVar),
-                    List.of(new TypedNativeCall(new Callees(ctx).isNotEmpty(), List.of(value),
+                    List.of(new TypedNativeCall(new Callees(ctx).isNotEmpty(), List.of(each),
                             ExprType.one(Type.Primitive.BOOLEAN))),
                     new ExprType(new Type.FunctionType(List.of(new Type.Param(targetRow, one)),
                             new Type.Param(Type.Primitive.BOOLEAN, one)), one)),

@@ -63,7 +63,6 @@ final class StackJoins {
     private final Set<String> paths = new LinkedHashSet<>();
     /** by arm, the path the stack's row has a path of the arm's under */
     private final List<Map<String, String>> known = new ArrayList<>();
-    private final Set<String> listReads = new LinkedHashSet<>();
     /** by arm, the navigations that go through a join */
     private final List<Map<String, Set<String>>> navigations = new ArrayList<>();
     private final boolean everyRowIsEveryArms;
@@ -109,15 +108,19 @@ final class StackJoins {
         return joins;
     }
 
-    /** Tells that {@code navigation} reads {@code paths} of {@code arm}'s row, so that it goes through their joins. */
-    void reads(int arm, String navigation, List<String> paths) {
+    /** Tells that {@code navigation} reads {@code paths} of {@code arm}'s row, so that it goes through their joins;
+     *  whether it goes through any. */
+    boolean reads(int arm, String navigation, List<String> paths) {
+        boolean any = false;
         for (String path : paths) {
             String alias = path.substring(0, Math.max(0, path.indexOf('.')));
             TypedJoinSlot slot = free.get(arm).get(alias);
+            any |= slot != null;
             if (slot != null && navigations.get(arm).computeIfAbsent(alias, a -> new LinkedHashSet<>()).add(navigation)) {
                 reads(arm, navigation, sourceReads(slot));
             }
         }
+        return any;
     }
 
     /** The path the stack's row has {@code path} under, read by a navigation of {@code arm}; null where the arm
@@ -149,7 +152,7 @@ final class StackJoins {
             above.add(lifted(arm, read));
         }
         Object shape = List.of(slot.target(), named(slot.condition().body().get(0), slot.condition(), own, above),
-                everyRowIsEveryArms ? "" : java.util.Objects.requireNonNull(navigations.get(arm).get(alias), alias));
+                java.util.Objects.requireNonNull(navigations.get(arm).get(alias), alias));
         Upper upper = uppers.stream().filter(u -> u.shape().equals(shape) && !byArm.get(arm).containsValue(u))
                 .findFirst().orElse(null);
         if (upper == null) {
@@ -180,20 +183,14 @@ final class StackJoins {
         for (String read : all) {
             if (!known.get(arm).containsKey(read)) {
                 String up = lifted(arm, read);
-                known.get(arm).put(read, up != null ? up : projected(
-                        "__v" + (everyRowIsEveryArms ? "" : arm + "_") + readIx(read), arm, read));
+                known.get(arm).put(read, up != null ? up : projected("__v" + arm + "_" + known.get(arm).size(), arm, read));
             }
         }
     }
 
-    /** {@code value}, whose {@link #reads} are made, over the stack's row. */
+    /** {@code value}, that the stack {@link #gathers}, over the stack's row. */
     TypedSpec above(int arm, TypedSpec value, TypedVariable row, Type.RelationType rowType) {
         return StackBuilder.renameReads(value, arms.get(arm).src().rowVar(), known.get(arm), row, rowType);
-    }
-
-    private int readIx(String read) {
-        listReads.add(read);
-        return List.copyOf(listReads).indexOf(read);
     }
 
     private String projected(String name, int arm, String read) {
@@ -205,7 +202,7 @@ final class StackJoins {
         return name;
     }
 
-    /** Whether what {@code arm}'s {@link #reads} read above the stack is filled in the rows of {@code own} alone. */
+    /** Whether what {@code arm}'s lists ({@link #gathers}) read above the stack is filled in the rows of {@code own} alone. */
     boolean only(Set<Integer> own, int arm) {
         return known.get(arm).values().stream().allMatch(key -> !holds(key) || own.containsAll(filledIn(key)));
     }

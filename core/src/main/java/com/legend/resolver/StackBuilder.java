@@ -27,7 +27,6 @@ import com.legend.compiler.spec.typed.TypedDistinct;
 import com.legend.compiler.spec.typed.TypedFilter;
 import com.legend.compiler.spec.typed.TypedJoin;
 import com.legend.compiler.spec.typed.TypedJoinSlot;
-import com.legend.error.CatalogFeature;
 import com.legend.error.NotImplementedException;
 import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedNativeCall;
@@ -401,20 +400,26 @@ final class StackBuilder {
         cols.removeIf(c -> refused.containsKey(c.name()));
         byName.keySet().removeAll(refused.keySet());
         List<Col> lists = cols.stream().filter(c -> gathered.contains(c.name())).toList();
+        List<Col> above = new ArrayList<>();
         cols.removeAll(lists);
         // A6 / A9 — the lifts: their source columns join the row
         boolean oneScan = collapsedTable(mapping, classFqn, arms) != null;
         StackJoins joins = new StackJoins(arms, armRows, armValues(arms.size(), cols), oneScan, callees);
-        lists.forEach(list -> list.perArm().forEach((arm, value) -> {
-            List<String> reads = new ArrayList<>();
-            collectReads(value, srcs.get(arm).rowVar(), reads);
-            joins.reads(arm, "| " + list.name(), reads);
-        }));
+        for (Col list : lists) {
+            boolean lifted = false;
+            for (var pe : list.perArm().entrySet()) {
+                List<String> reads = new ArrayList<>();
+                collectReads(pe.getValue(), srcs.get(pe.getKey()).rowVar(), reads);
+                lifted |= joins.reads(pe.getKey(), "| " + list.name(), reads);
+            }
+            // joins that stay in the arms give the arms' own rows their values: a column like any other
+            (lifted ? above : cols).add(list);
+        }
         List<Lift> lifts = liftsWanted
                 ? collectLifts(mappingFqn, classFqn, mapping, srcs, armRows, emb, refused.keySet(), joins) : List.of();
-        lists.forEach(list -> list.perArm().forEach(joins::gathers));
+        above.forEach(list -> list.perArm().forEach(joins::gathers));
         // the number of the set, where sets share a table's key, a condition asks for it, or a list is each set's own way
-        if (!oneScan && (joins.asks() || lifts.stream().anyMatch(Lift::asks) || !lists.isEmpty()
+        if (!oneScan && (joins.asks() || lifts.stream().anyMatch(Lift::asks) || !above.isEmpty()
                 || keyThreads(mappingFqn, classFqn).stream().anyMatch(KeyThread::shared))) {
             Col number = new Col(SET_NUMBER, Type.Primitive.INTEGER, optional);
             for (int i = 0; i < arms.size(); i++) {
@@ -495,17 +500,17 @@ final class StackBuilder {
             bindings.put(l.alias(), new TypedPropertyAccess(row, l.alias(),
                     new ExprType(l.targetType(), one)));
         }
-        Map<String, TypedSpec> above = new LinkedHashMap<>();
-        for (Col list : lists) {
-            above.put(list.name(), gatheredValue(list, classFqn, arms.size(), oneScan, joins, row, fullRow));
+        Map<String, TypedSpec> values = new LinkedHashMap<>();
+        for (Col list : above) {
+            values.put(list.name(), gatheredValue(list, arms.size(), joins, row, fullRow));
         }
-        above.forEach((name, value) -> {
+        values.forEach((name, value) -> {
             if (ClassMapping.isSubTypeColumn(name) || embeddedTopOf(name, emb) == null) {
                 bindings.put(name, value);
             }
         });
         for (String top : emb.tops()) {
-            bindings.put(top, rebuildCtor(top, emb, row, above));
+            bindings.put(top, rebuildCtor(top, emb, row, values));
         }
         bindings.putAll(refused);
         ClassSource out = new ClassSource(mappingFqn, classFqn, ClassSource.UNION_SET_ID, pipeline,
@@ -537,21 +542,15 @@ final class StackBuilder {
     }
 
     /** One value of a list the arms gather through joins, read off the stack's row: the arm's own, which the row's
-     *  number tells where they differ. A row of one table's inheritance is every arm's, and has no number. */
-    private TypedSpec gatheredValue(Col list, String classFqn, int arms, boolean oneScan, StackJoins joins,
-            TypedVariable row, Type.RelationType rowType) {
+     *  number tells where they differ. */
+    private TypedSpec gatheredValue(Col list, int arms, StackJoins joins, TypedVariable row, Type.RelationType rowType) {
         ExprType none = new ExprType(list.type(), Multiplicity.Bounded.ZERO_ONE);
         Map<TypedSpec, List<Integer>> byValue = new LinkedHashMap<>();
         list.perArm().forEach((arm, value) -> byValue.computeIfAbsent(joins.above(arm, value, row, rowType),
                 v -> new ArrayList<>()).add(arm));
         TypedSpec alone = byValue.keySet().iterator().next();
         Set<Integer> own = list.perArm().keySet();
-        if (oneScan && byValue.size() > 1) {
-            return new TypedRefusal(list.name(), classFqn, new NotImplementedException(CatalogFeature.JOIN_CHAIN, "property '"
-                    + list.name() + "' of class '" + classFqn + "' is a list of values that the sets of one table's"
-                    + " inheritance gather through different joins: not supported yet"), none);
-        }
-        if (byValue.size() == 1 && (oneScan || own.size() == arms || ValueLists.noneOfNoRow(alone, row.name())
+        if (byValue.size() == 1 && (own.size() == arms || ValueLists.noneOfNoRow(alone, row.name())
                 && own.stream().allMatch(arm -> joins.only(own, arm)))) {
             return alone;
         }

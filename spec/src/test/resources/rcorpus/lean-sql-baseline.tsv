@@ -11,7 +11,7 @@ corpus	DuckDB	meta::pure::graphFetch::tests::XStore::milestoning	4	1952	26961	6	
 corpus	DuckDB	meta::pure::graphFetch::tests::XStore::ordered	0	0	0	0	0	0
 corpus	DuckDB	meta::pure::graphFetch::tests::XStoreUnion::inMemoryAndRelational	0	0	536	0	0	0
 corpus	DuckDB	meta::pure::graphFetch::tests::m2m2r::milestoning::milestonedSourceToMilestonedTargetProperty	1	648	9595	1	0	0
-corpus	DuckDB	meta::pure::graphFetch::tests::m2m2r::milestoning::milestonedSourceToNonMilestonedTargetProperty	3	1541	26498	3	0	2
+corpus	DuckDB	meta::pure::graphFetch::tests::m2m2r::milestoning::milestonedSourceToNonMilestonedTargetProperty	3	1521	25500	3	0	2
 corpus	DuckDB	meta::pure::graphFetch::tests::m2m2r::milestoning::nonMilestonedSourceToMilestonedTargetProperty	1	539	8200	1	0	0
 corpus	DuckDB	meta::pure::lineage::scanColumns::test	0	0	0	0	0	1
 corpus	DuckDB	meta::pure::lineage::scanRelations::test	0	0	0	0	0	0
@@ -164,7 +164,7 @@ corpus	DuckDB	meta::relational::tests::mapping::sqlFunction::trim	0	0	0	0	0	0
 corpus	DuckDB	meta::relational::tests::mapping::sqlFunction::upper	2	140	8054	0	0	0
 corpus	DuckDB	meta::relational::tests::mapping::subType	1	272	5339	1	0	0
 corpus	DuckDB	meta::relational::tests::mapping::tree	12	10369	204189	47	0	0
-corpus	DuckDB	meta::relational::tests::mapping::union	22	17586	360057	63	843	1
+corpus	DuckDB	meta::relational::tests::mapping::union	22	17433	357163	63	826	1
 corpus	DuckDB	meta::relational::tests::mapping::union::biTemporal	3	3521	65436	4	16	0
 corpus	DuckDB	meta::relational::tests::mapping::union::extend	12	11194	229726	42	640	0
 corpus	DuckDB	meta::relational::tests::mapping::union::multipleChainedJoins	17	47539	974104	96	3280	0

@@ -198,6 +198,17 @@ class GatheredListTest {
     }
 
     @Test
+    void anEmptyTextIsAValueOfTheList() {
+        try (Fixture f = Fixture.on(session)) {
+            f.execute("INSERT INTO TAG VALUES (3, '')");
+        }
+        assertEquals("[{\"id\":3,\"tags\":[\"\"]}]", fetched("m::Person.all()->filter(p|$p.id == 3)", "m::Person", "id, tags",
+                "m::R"));
+        assertEquals("[[3, 1, false]]", Lean.run(MODEL, "m::Person.all()->filter(p|$p.id == 3)->project(~[id: p|$p.id,"
+                + " n: p|$p.tags->size(), e: p|$p.tags->isEmpty()])", "m::R", session).rows().toString());
+    }
+
+    @Test
     void aFetchedChildWritesIt() {
         assertEquals("[{\"id\":2,\"people\":[{\"id\":3,\"tags\":[]}],\"tags\":[]},"
                 + "{\"id\":3,\"people\":[],\"tags\":[]}]",
