@@ -125,7 +125,9 @@ values its graph fetch gives; legend-engine has not been asked this one yet, and
   with `ats: $src.stops.at->joinStrings('+')`) comes back once a value, and as one empty object where there is none.
   The rewrite is right and the source's own query is wrong, on `main` too:
   `Body.all().legs->project(~[a: l|$l.stops.at->joinStrings('+')])`. It is fixed in the resolver in the first step's
-  pull request, with its test (`n_twostep.txt` in the record).
+  pull request, with its test (`n_twostep.txt` in the record). (Corrected 2026-12-25: that pull request refuses it by
+  name wherever a class mapped in Pure asks it, so there is no wrong answer there. The source's own query is fixed with
+  the lists gathered through joins, a pull request of its own, since it needs no mapping to go wrong.)
 - The parts marked "not" in the table. Out of this design: XML (12 tests), units of measure (6), a model connection
   of objects (7). 58 more fail on something else: 48 outside model to model, 10 small ones inside it, each listed in
   the record.
