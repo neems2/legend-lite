@@ -121,16 +121,16 @@ final class SetTyper {
 
     /** A call of a function over values, none a function written in place, typed from its arguments typed. */
     private static @Nullable TypedSpec call(Typer t, SetNode.Call call, Env env) {
-        // an argument that is a call of a helper whose value is a function over a legacy TDS's rows is written
-        // out in its place before the call is typed
+        // a function of the model can stand before a name a person wrote, never before one the normalizer chose
         for (SetNode parameter : call.parameters()) {
-            if (parameter instanceof SetNode.Call helper && Overloads.functionValuedHelper(
+            // a call of a helper whose value is a function over a legacy TDS's rows is written out in its place
+            if (parameter instanceof SetNode.Call helper && helper.written() && Overloads.functionValuedHelper(
                     t.functionCandidates(helper.function(), helper.referents()), helper.parameters().size())) {
                 return null;
             }
         }
-        // a variable's own qualified property of the call's name is what the call runs
-        if (!call.parameters().isEmpty() && call.parameters().get(0) instanceof SetNode.Row first) {
+        if (call.written() && !call.parameters().isEmpty() && call.parameters().get(0) instanceof SetNode.Row first) {
+            // a variable's own qualified property of the call's name is what the call runs
             ExprType held = env.lookup(first.name()).orElse(null);
             if (held == null || t.ownedByVariable(call.function(), held, call.parameters().size()) != null) {
                 return null;
@@ -179,9 +179,9 @@ final class SetTyper {
      *  that has no rule here yet. */
     private static @Nullable TypedSpec form(Typer t, CoreFn form, SetNode.Call call, Env env) {
         List<SetNode> parameters = call.parameters();
-        // a function of the model that its receiver's class owns stands before the form: the typing of the call's
-        // Pure asks the receiver
-        if (ReceiverOwnedFunctions.among(t.functionCandidates(call.function(), call.referents()), parameters.size())) {
+        // a function its receiver's class owns stands before the form: the typing of the call's Pure asks the receiver
+        if (call.written() && ReceiverOwnedFunctions.among(
+                t.functionCandidates(call.function(), call.referents()), parameters.size())) {
             return null;
         }
         return switch (form) {

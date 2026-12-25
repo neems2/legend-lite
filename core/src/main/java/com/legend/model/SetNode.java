@@ -142,9 +142,10 @@ public sealed interface SetNode {
 
     /**
      * A call. {@code referents}: the full names {@code function} can mean, empty where {@code function} is itself a
-     * full name. {@code infix}: an operator run, its operands one collection.
+     * full name. {@code infix}: an operator run, its operands one collection. {@code written}: a person wrote the
+     * name, so a function of their model may be what it means; a call the normalizer chose means the platform's.
      */
-    record Call(String function, List<SetNode> parameters, List<String> referents, boolean infix)
+    record Call(String function, List<SetNode> parameters, List<String> referents, boolean infix, boolean written)
             implements SetNode {
         public Call {
             Objects.requireNonNull(function, "function");
@@ -152,14 +153,14 @@ public sealed interface SetNode {
             referents = List.copyOf(referents);
         }
 
-        /** A call of the function {@code function} names in full. */
+        /** A call the normalizer chose, of the function {@code function} names in full. */
         public Call(String function, List<SetNode> parameters) {
-            this(function, parameters, List.of(), false);
+            this(function, parameters, List.of(), false, false);
         }
 
         /** This call over {@code parameters}. */
         public Call withParameters(List<SetNode> parameters) {
-            return new Call(function, parameters, referents, infix);
+            return new Call(function, parameters, referents, infix, written);
         }
     }
 

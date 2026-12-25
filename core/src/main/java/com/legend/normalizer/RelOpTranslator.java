@@ -861,7 +861,7 @@ final class RelOpTranslator {
         List<String> candidates = dynaFnCandidates(call);
         if (candidates.isEmpty() && (d == null || d.resolution() == DynaFn.Resolution.PURE)) {
             com.legend.compiler.NameResolver.CallNames named = pipeline.names().call(name, args.size());
-            return SetNodes.among(named.function(), named.referents(), args);
+            return SetNodes.written(named.function(), named.referents(), args);
         }
         return operatorCall(name, candidates, args);
     }

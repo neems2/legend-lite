@@ -23,6 +23,7 @@ import com.legend.model.RelationalOperation;
 import com.legend.protocol.TypeExpression;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -1484,7 +1485,7 @@ final class MappingReferences {
     // ====================================================================
 
     /** The first column {@code cm}'s property mappings read that its table or view does not declare. */
-    static void checkColumns(ClassMapping cm, ModelBuilder model, String mapping, boolean aggregateViews) {
+    static void checkColumns(ClassMapping cm, Relations model, String mapping, boolean aggregateViews) {
         if (!(cm instanceof ClassMapping.Relational rcm)) {
             return;
         }
@@ -1496,7 +1497,56 @@ final class MappingReferences {
         }
     }
 
-    private static void columnsOf(ClassMapping.Relational rcm, ModelBuilder model, String mapping) {
+    /**
+     * The relations a mapping's lines read, each resolved once for the mapping: its view, or its table with its
+     * columns' names. A set's lines read one table over and over, and the sets of a mapping the same few.
+     */
+    static final class Relations {
+        private final ModelBuilder model;
+        private final Map<String, Map<String, Relation>> byDatabase = new HashMap<>();
+
+        Relations(ModelBuilder model) {
+            this.model = model;
+        }
+
+        /** What {@code table} of {@code db} is: a view, else a table, else neither ({@code database}: whether the
+         *  model has the database at all). */
+        private record Relation(DatabaseDefinition.@com.legend.base.Nullable ViewDefinition view, boolean database,
+                @com.legend.base.Nullable Set<String> columns) {
+        }
+
+        private Relation of(String db, String table) {
+            Map<String, Relation> ofDb = byDatabase.computeIfAbsent(db, k -> new HashMap<>());
+            Relation known = ofDb.get(table);
+            if (known == null) {
+                known = resolve(db, table);
+                ofDb.put(table, known);
+            }
+            return known;
+        }
+
+        private Relation resolve(String db, String table) {
+            DatabaseDefinition.ViewDefinition view =
+                    model.findView(db, MappingNormalizer.canonicalTable(table)).orElse(null);
+            if (view != null) {
+                return new Relation(view, true, null);
+            }
+            if (model.findDatabase(db).isEmpty()) {
+                return new Relation(null, false, null);
+            }
+            DatabaseDefinition.TableDefinition td = model.knowledge().table(db, table).orElse(null);
+            if (td == null) {
+                return new Relation(null, true, null);
+            }
+            Set<String> columns = new HashSet<>();
+            for (DatabaseDefinition.ColumnDefinition cd : td.columns()) {
+                columns.add(cd.name());
+            }
+            return new Relation(null, true, columns);
+        }
+    }
+
+    private static void columnsOf(ClassMapping.Relational rcm, Relations model, String mapping) {
         // an expression's column written without a database reads the set's main table's (the door elides it there)
         LegacyMappingDefinition.TableReference main = rcm.mainTable() != null ? rcm.mainTable()
                 : MappingNormalizer.inferMainTableQuiet(rcm);
@@ -1513,7 +1563,7 @@ final class MappingReferences {
         }
     }
 
-    private static void columns(PropertyMapping pm, @com.legend.base.Nullable String mainDb, ModelBuilder model,
+    private static void columns(PropertyMapping pm, @com.legend.base.Nullable String mainDb, Relations model,
             String mapping) {
         switch (pm) {
             case PropertyMapping.Column c -> column(c.propertyName(), c.database(), c.table(), c.column(), model,
@@ -1547,15 +1597,15 @@ final class MappingReferences {
     /** An operation a set writes: the columns it reads, then legend-engine's rules of an array operation
      *  ({@link com.legend.compiler.RelationalArrayRules}), which read a column's declared type. */
     private static void operation(String property, RelationalOperation op, @com.legend.base.Nullable String db,
-            ModelBuilder model, String mapping) {
+            Relations model, String mapping) {
         columnRefs(property, op, db, model, mapping);
-        com.legend.compiler.RelationalArrayRules.check(op, db, model);
+        com.legend.compiler.RelationalArrayRules.check(op, db, model.model);
     }
 
     /** Every column an operation reads, a join navigation's terminal among them: the terminal is read in the
      *  joined relation, whose table it writes, in the navigation's database or the operation's. */
     private static void columnRefs(String property, RelationalOperation op, @com.legend.base.Nullable String db,
-            ModelBuilder model, String mapping) {
+            Relations model, String mapping) {
         if (op instanceof RelationalOperation.ColumnRef cr) {
             String crDb = cr.databaseName() != null && !cr.databaseName().isEmpty() ? cr.databaseName() : db;
             if (crDb != null) {
@@ -1579,31 +1629,28 @@ final class MappingReferences {
 
     /** {@code column} of {@code table} in {@code db}: a view's declared column (case aside, as the frame reads a
      *  view's row), else the table's, through the database's includes. */
-    private static void column(String property, String db, String table, String column, ModelBuilder model,
+    private static void column(String property, String db, String table, String column, Relations model,
             String mapping) {
-        java.util.Optional<DatabaseDefinition.ViewDefinition> view =
-                model.findView(db, MappingNormalizer.canonicalTable(table));
-        if (view.isPresent()) {
-            for (DatabaseDefinition.ViewDefinition.ViewColumnMapping vc : view.get().columnMappings()) {
+        Relations.Relation relation = model.of(db, table);
+        if (relation.view() != null) {
+            for (DatabaseDefinition.ViewDefinition.ViewColumnMapping vc : relation.view().columnMappings()) {
                 if (vc.name().equalsIgnoreCase(column)) {
                     return;
                 }
             }
             throw unknown("column", column);
         }
-        if (model.findDatabase(db).isEmpty()) {
+        if (!relation.database()) {
             // the database itself is missing: said so, in legend-engine's words for a mapping's table reference
             // (HelperRelationalBuilder.getDatabase), as the typer's TableReferenceChecker says it of a body's
             throw new ModelException(LegendCompileException.Phase.MODEL, CompileKind.MISSING, List.of("database", db));
         }
-        DatabaseDefinition.TableDefinition td = model.knowledge().table(db, table)
-                .orElseThrow(() -> unknown("table", table));
-        for (DatabaseDefinition.ColumnDefinition cd : td.columns()) {
-            if (cd.name().equals(column)) {
-                return;
-            }
+        if (relation.columns() == null) {
+            throw unknown("table", table);
         }
-        throw unknown("column", column);
+        if (!relation.columns().contains(column)) {
+            throw unknown("column", column);
+        }
     }
 
     /** A table or column the mapping reads that its store does not declare: the model's reference error, as an

@@ -188,12 +188,14 @@ final class MappingValidation {
             }
         }
         // the columns the property mappings read, last: an error the expansion raised before stays first
+        MappingReferences.Relations relations = new MappingReferences.Relations(model);
         for (ClassMapping cm : view.classMappings()) {
             if (invalid.containsKey(ResolvedMapping.idOf(cm))) {
                 continue;
             }
             try {
-                MappingReferences.checkColumns(cm, model, view.qualifiedName(), aggregateViews(cm, setsPerClass));
+                MappingReferences.checkColumns(cm, relations, view.qualifiedName(),
+                        aggregateViews(cm, setsPerClass));
             } catch (ModelException e) {
                 keepFirst(invalid, ResolvedMapping.idOf(cm), e, inOrder);
             }

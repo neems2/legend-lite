@@ -3407,7 +3407,7 @@ public final class MappingNormalizer {
             return null;
         }
         return new SetNode.Call(af.function(), List.of(new SetNode.Pure(af.parameters().get(0)),
-                thunk(then, first), thunk(otherwise, second)), af.referents(), af.infix());
+                thunk(then, first), thunk(otherwise, second)), af.referents(), af.infix(), true);
     }
 
     /** A branch of no parameter whose one expression is {@code value}, or the one {@code written} holds. */

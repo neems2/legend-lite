@@ -23,7 +23,7 @@ public final class SetNodes {
     /** A platform function by its bare name ({@link Calls#platform}). */
     public static SetNode.Call platform(String name, List<SetNode> args) {
         NameResolver.CallNames named = NameResolver.builtCallNames(name, args.size());
-        return new SetNode.Call(named.function(), args, named.referents(), false);
+        return new SetNode.Call(named.function(), args, named.referents(), false, false);
     }
 
     /** A language form by its parse name ({@link Calls#form}). */
@@ -49,7 +49,7 @@ public final class SetNodes {
     /** An operator run ({@link Calls#infixRun}). */
     public static SetNode.Call infixRun(String op, List<SetNode> operands) {
         NameResolver.CallNames named = NameResolver.builtCallNames(op, 1);
-        return new SetNode.Call(named.function(), List.of(new SetNode.Many(operands)), named.referents(), true);
+        return new SetNode.Call(named.function(), List.of(new SetNode.Many(operands)), named.referents(), true, false);
     }
 
     /** A read of {@code store}'s {@code table} ({@link Calls#tableRead}). */
@@ -59,12 +59,17 @@ public final class SetNodes {
 
     /** A call whose names a registry row gives ({@link Calls#among}). */
     public static SetNode.Call among(String name, List<String> referents, List<SetNode> args) {
-        return new SetNode.Call(name, args, referents, false);
+        return new SetNode.Call(name, args, referents, false, false);
+    }
+
+    /** A call of a name a person wrote, {@code referents} what their section's names make of it. */
+    public static SetNode.Call written(String name, List<String> referents, List<SetNode> args) {
+        return new SetNode.Call(name, args, referents, false, true);
     }
 
     /** {@link #among} as an operator run ({@link Calls#infixRunAmong}). */
     public static SetNode.Call infixRunAmong(String op, List<String> referents, List<SetNode> operands) {
-        return new SetNode.Call(op, List.of(new SetNode.Many(operands)), referents, true);
+        return new SetNode.Call(op, List.of(new SetNode.Many(operands)), referents, true, false);
     }
 
     /** An instance of {@code classFqn} built from {@code bounds}. */

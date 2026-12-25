@@ -152,10 +152,60 @@ public final class TokenStream {
         return ends[i];
     }
 
-    /** Verbatim source slice for token at index {@code i}. Allocates one {@code String}. */
+    /** Verbatim source slice for token at index {@code i}: {@link #name} of its characters. */
     public String text(int i) {
-        return source.substring(starts[i], ends[i]);
+        return name(starts[i], ends[i]);
     }
+
+    /**
+     * The source's characters from {@code start} to {@code end}, one {@code String} for each distinct run of them
+     * that is short enough to be a name. A model writes each of its names many times, and everything after the
+     * parser looks names up by their text: two of one text that are one object compare without reading a
+     * character, and hash once.
+     */
+    public synchronized String name(int start, int end) {
+        int length = end - start;
+        if (length == 0 || length > LONGEST_SHARED) {
+            return source.substring(start, end);
+        }
+        int hash = 0;
+        for (int i = start; i < end; i++) {
+            hash = 31 * hash + source.charAt(i);
+        }
+        int mask = shared.length - 1;
+        int at = (hash ^ (hash >>> 16)) & mask;
+        for (String held = shared[at]; held != null; held = shared[at]) {
+            if (held.length() == length && source.startsWith(held, start)) {
+                return held;
+            }
+            at = (at + 1) & mask;
+        }
+        String made = source.substring(start, end);
+        shared[at] = made;
+        if (++sharedCount * 2 > shared.length) {
+            String[] old = shared;
+            shared = new String[old.length * 2];
+            int wide = shared.length - 1;
+            for (String held : old) {
+                if (held != null) {
+                    int h = held.hashCode();
+                    int to = (h ^ (h >>> 16)) & wide;
+                    while (shared[to] != null) {
+                        to = (to + 1) & wide;
+                    }
+                    shared[to] = held;
+                }
+            }
+        }
+        return made;
+    }
+
+    /** The longest run of characters {@link #name} shares: a name's, never a long text's. */
+    private static final int LONGEST_SHARED = 120;
+
+    /** {@link #name}'s strings, open-addressed by their hash, at most half full. */
+    private String[] shared = new String[1 << 10];
+    private int sharedCount;
 
     // ---- source positions -------------------------------------------------
     //
