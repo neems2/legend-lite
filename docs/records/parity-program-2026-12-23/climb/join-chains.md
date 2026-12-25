@@ -70,9 +70,11 @@ from 10 subselects to 4; `union::multipleChainedJoins` and `inheritance::relatio
 grows. No row of the parity files moves.
 
 **Not here.** Two ways a union still mixes, as on `main`, both where two sets lead to two sets of people of their own.
-Where both of those map the id the join compares, a column gives an object the other set's person of the same id, as
-legend-engine's does; the fetch is right. Dropping the shared id from what the people are known by raised the size pins
-of five groups of the lean SQL baseline. Where the last join has a part that reads neither side's key
+Where the sets, or the people, map the id the joins compare, a column gives an object the other set's person of the same
+id, as legend-engine's does; the fetch is right. The people's side can be told apart only with a column more in each of
+their sets, and that raised the size pins of five groups of the lean SQL baseline. The objects' side alone would be
+neither answer: legend-engine's `testDeepUnionOperationWithNonTemporalAndNonUnionRoot` goes through both, twice, and
+expects 8 rows where Pure has 2; one side apart gave 4. So the whole shape is as on `main`. Where the last join has a part that reads neither side's key
 (`PERSON.OFFICE = OFFICE.ID or OFFICE.HQ = 1`), an object it holds for gets both sets' people in a column, as
 legend-engine's does, and in the fetch too, where legend-engine's is right. That one needs the set's number on the
 people's side as well.

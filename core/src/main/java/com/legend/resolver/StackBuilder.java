@@ -1160,10 +1160,12 @@ final class StackBuilder {
             arms.add(e.arm());
             of.add(arms);
         }
+        // sets that lead to several may share the key on both sides, and one side apart alone is neither answer
+        boolean oneTarget = entries.stream().map(e -> targetIdentity(e.target())).distinct().count() == 1;
         List<Set<Integer>> out = new ArrayList<>();
         for (Entry e : entries) {
             Set<String> shared = new LinkedHashSet<>(keys.apply(e));
-            shared.removeIf(key -> key.startsWith("__s_"));   // (any other is a property every arm may map)
+            shared.removeIf(key -> !oneTarget || key.startsWith("__s_"));   // (any other is a property every arm may map)
             out.add(joins.ask(e.cond(), e.sourceReads(), keys.apply(e), shared, of.get(out.size())));
         }
         return out;
