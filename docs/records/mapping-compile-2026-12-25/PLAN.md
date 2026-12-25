@@ -54,7 +54,7 @@ last guard): each of those is one of the rows below, and "one walk at load" need
 |---|---|---|---|
 | 1.9 | The resolved set, riding the mapping's record; join hops resolved at load | the build's lookup of each hop's join; a second lookup of a direct filter; a scan of the mapping's sets for each Inline line | done `55727785` |
 | 1.10 | **Stop or go:** both doors timed on the JVM. If legend-engine's door is slower beyond noise, stop and bring it to the user | | done: **go** (numbers below) |
-| 1.11 | A line's property resolved once a set; a set that extends another shares its parent's | the lookups of one property by the walk's passes, `declaredValues`, `coerceColumnToDeclared`, `declaredAlike` | not started |
+| 1.11 | A line's property resolved once a set; a set that extends another shares its parent's | the lookups of one property by the walk's passes, `declaredValues`, `coerceColumnToDeclared`, `declaredAlike` | **in progress.** Done: found once at load, read by the shape rules and the comparison of a set with its parent (`d93723d7`); a set that reads as its parent is held as its parent was, its filter apart (`b4c44535`); kept by the set itself (`b0bcbc04`). Open: the build's value step, the coercions, `declaredValues` and the routes still look a property up |
 | 1.12 | Filters, enumeration mappings, embedded blocks, Inline splices, the main table, routes, unread lines | the build's second run of each decision | not started |
 | 1.13 | Columns: the load step's column check is part of the one pass, errors in today's order | `checkColumns` and its helpers, a third pass over every line | not started |
 | 1.14 | The load step's shape rules read the resolved properties | the lookups in `shapes`, `onceEach`, `structureOf` | not started |
@@ -138,3 +138,12 @@ projects model). A first form that made an object for every line was 2 ms slower
 makes none for a line that carries no join and holds no line, and a set that holds its parent's lines takes its
 parent's. The machine ran about 5% slower in this hour than in the row above it: a row is compared with the row
 beside it, not above.
+| Item 1.9 against item 1.11 so far (`b0bcbc04`), pairs interleaved | 115 to 121 against 115 to 116 ms (means) | 119 to 128 against 118 to 124 ms (means) | 234 to 246 against 218 to 231 ms | 213 to 226 against 212 to 214 ms | not run | not run |
+
+Item 1.11 so far, by the load step's own clock (a timer around each phase, the later half of 240 compiles at
+legend-engine's door, three pairs). The trading model, where 1,853 of 2,681 relational sets extend another: the
+rules of each mapping 5.3 to 5.9 ms became 3.8 to 3.9 ms; the record's walk of the sets 5.6 to 5.8 ms became 4.9 to
+5.2 ms. The projects model, where 124 of 1,363 do: the rules 3.2 to 3.4 ms became 3.4 to 3.6 ms (the one walk now
+finds a property's stored definition too), the sets 4.1 to 4.7 ms became 3.9 to 4.2 ms. What is left of the load
+step on the trading model, of a 115 ms compile: the rules 3.9 ms, the expansion's view 2.5 ms, the sets 5.0 ms, the
+columns 4.5 to 5.0 ms (item 1.13), the rest 1.6 ms.
