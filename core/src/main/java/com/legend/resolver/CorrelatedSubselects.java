@@ -2564,10 +2564,8 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
             if (path != null && path.size() == 2 && isCountFamily(nc)
                     && !toManyHead.test(cs, path.get(0))
                     && bareHead.test(cs, path.get(0))
-                    && !(nc.args().get(0).info().multiplicity()
-                            instanceof com.legend.compiler.element.type
-                                    .Multiplicity.Bounded bm
-                            && Integer.valueOf(1).equals(bm.upper()))) {
+                    // one object is counted as a list of them is; a plain value is no navigation
+                    && Type.asClassType(nc.args().get(0).info().type()) instanceof Type.ClassType) {
                 var one1 = com.legend.compiler.element.type.Multiplicity
                         .Bounded.ONE;
                 TypedLambda constMapper = new TypedLambda(List.of("_cnt"),
@@ -2618,8 +2616,7 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
                         + " to-many navigation " + String.join(".", path)
                         + " is not supported yet");
             }
-            // CHAIN aggregate behind a TO-ONE head (STUDY #12's class) —
-            // the eliding reducers register under the dotted chain key
+            // CHAIN aggregate behind a TO-ONE head (STUDY #12's class)
             if (chainTailAggArm(nc, path, userVar, cs, aggOut, bareOut,
                     toManyHead, bareHead)) {
                 return;
@@ -2628,9 +2625,7 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
             // escaped both audit-9 guards. For the IDENTITY-ELIDING
             // reducer family (sum/average/mean — Scalars' to-one elision)
             // that silently EATS the aggregate (the witnessed wrong
-            // rows); list-space reducers (joinStrings, count) reduce the
-            // exploded values correctly and stay allowed. Chain-demand
-            // registration for this class is the real fix (own slice).
+            // rows).
             if (path != null && path.size() >= 2
                     && !toManyHead.test(cs, path.get(0))
                     && isElidingReducer(nc)
@@ -2677,9 +2672,9 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
     }
 
 
-    /** STUDY #12's class, the chain-demand registration: an IDENTITY-
-     * ELIDING reducer (sum/average/mean) over a navigation whose to-many
-     * hop sits behind a TO-ONE association/navigate head —
+    /** STUDY #12's class, the chain-demand registration: a reducer
+     * over a navigation whose to-many hop sits behind a TO-ONE
+     * association/navigate head —
      * {@code sum($p.firm.employees.age)}, the qualifier-inlined
      * {@code $p.firm->toOne().sumEmployeesAge()} (testFilterTimesWith
      * ManyOperands; engine golden: a grouped subselect keyed on the firm,
@@ -2689,16 +2684,14 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
      * anchors the final material at the mid hop's target and the fold
      * joins it back through the mid LEFT join; the reducer aggregates the
      * exploded tail values in the grouped subselect — never the flat
-     * join's to-one elision. List-space reducers (joinStrings, count)
-     * keep their routes (an embedded to-one head's joinStrings, the
-     * aggregationAware goldens). True = registered. */
+     * join's to-one elision. True = registered. */
     private static boolean chainTailAggArm(TypedNativeCall nc,
             @com.legend.base.Nullable List<String> path, String userVar, ClassSource cs,
             Map<String, List<StoreResolver.AggDemand>> aggOut,
             Set<List<String>> bareOut,
             java.util.function.BiPredicate<ClassSource, String> toManyHead,
             java.util.function.BiPredicate<ClassSource, String> bareHead) {
-        if (path == null || path.size() < 3 || !isElidingReducer(nc)
+        if (path == null || path.size() < 3
                 || toManyHead.test(cs, path.get(0))
                 || !bareHead.test(cs, path.get(0))
                 || (nc.args().get(0).info().multiplicity()

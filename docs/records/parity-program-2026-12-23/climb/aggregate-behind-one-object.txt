@@ -1,0 +1,198 @@
+An aggregate of a list reached through one object, over plain tables (DuckDB), 2026-12-25.
+main is a86bf8bc4c; now is this branch; legend-engine is 4.145.0's test runner, asked of the first eight.
+
+@@ t.txt
+@@seed R
+A|1|Paris
+F|1|1|Acme
+F|2|null|Bolt
+P|1|1|Al
+P|2|1|Bo
+P|3|2|Cy
+T|1|1|t1
+T|2|1|t2
+@@model R
+###Pure
+Class m::Person { name: String[1]; firm: m::Firm[0..1]; }
+Class m::Firm { name: String[1]; seat: m::Address[0..1]; desks: m::Desk[*]; staff: m::Person[*]; }
+Class m::Address { city: String[1]; }
+Class m::Desk { t: String[1]; }
+###Relational
+Database m::DB ( Table A (ID INTEGER PRIMARY KEY, CITY VARCHAR(9)) Table F (ID INTEGER PRIMARY KEY, AID INTEGER, NAME VARCHAR(9)) Table P (ID INTEGER PRIMARY KEY, FID INTEGER, NAME VARCHAR(9)) Table T (ID INTEGER PRIMARY KEY, FID INTEGER, T VARCHAR(9))
+ Join PF (P.FID = F.ID) Join FA (F.AID = A.ID) Join FT (F.ID = T.FID) )
+###Mapping
+Mapping m::M (
+ *m::Person: Relational { ~mainTable [m::DB]P name: [m::DB]P.NAME, firm: [m::DB]@PF }
+ *m::Firm: Relational { ~mainTable [m::DB]F name: [m::DB]F.NAME, seat: [m::DB]@FA, desks: [m::DB]@FT, staff: [m::DB]@PF }
+ *m::Address: Relational { ~mainTable [m::DB]A city: [m::DB]A.CITY }
+ *m::Desk: Relational { ~mainTable [m::DB]T t: [m::DB]T.T }
+)
+###Connection
+RelationalDatabaseConnection m::C { store: m::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime m::R { mappings: [ m::M ]; connections: [ m::DB: [ c: m::C ] ]; }
+
+seat_size: m::Person.all()->project([p|$p.name,p|$p.firm.seat->size()],['n','v'])
+  main   !! IsolationWall: extend/project columns [n, v] reference names unresolvable even after isolation [col='v' ref='firm_seat'] over [null, firm_ID, firm_AID, firm_NAME, firm_seat_ID, firm_seat_CITY]
+  now    [[Al, 1], [Bo, 1], [Cy, 0]]
+  engine fails: java.lang.RuntimeException: org.h2.jdbc.JdbcSQLSyntaxErrorException: Column "root.NAME" must be in the GROUP BY list; SQL statement: -- "executionTrac
+seat_empty: m::Person.all()->project([p|$p.name,p|$p.firm.seat->isEmpty()],['n','v'])
+  main   [[Al, false], [Bo, false], [Cy, true]]
+  now    [[Al, false], [Bo, false], [Cy, true]]
+  engine [{"n": "Al", "v": false}, {"n": "Bo", "v": false}, {"n": "Cy", "v": true}]
+desks_size: m::Person.all()->project([p|$p.name,p|$p.firm.desks->size()],['n','v'])
+  main   [[Al, 2], [Bo, 2], [Cy, 0]]
+  now    [[Al, 2], [Bo, 2], [Cy, 0]]
+  engine fails: java.lang.RuntimeException: org.h2.jdbc.JdbcSQLSyntaxErrorException: Column "root.NAME" must be in the GROUP BY list; SQL statement: -- "executionTrac
+desks_join: m::Person.all()->project([p|$p.name,p|$p.firm.desks.t->joinStrings('+')],['n','v'])
+  main   [[Al, t2], [Bo, t2], [Cy, ], [Al, t1], [Bo, t1]]
+  now    [[Al, t1+t2], [Bo, t1+t2], [Cy, null]]
+  engine [{"n": "Al", "v": "t1+t2"}, {"n": "Bo", "v": "t1+t2"}, {"n": "Cy", "v": null}]
+desks_count: m::Person.all()->project([p|$p.name,p|$p.firm.desks.t->count()],['n','v'])
+  main   !! IsolationWall: extend/project columns [n, v] reference names unresolvable even after isolation [col='v' ref='aggregate 'meta::pure::functions::collection::count' in scalar position (aggregation mac
+  now    [[Al, 2], [Bo, 2], [Cy, 0]]
+  engine [{"n": "Al", "v": 2}, {"n": "Bo", "v": 2}, {"n": "Cy", "v": 0}]
+desks_max: m::Person.all()->project([p|$p.name,p|$p.firm.desks.t->max()],['n','v'])
+  main   [[Al, t2], [Bo, t2], [Cy, null], [Al, t1], [Bo, t1]]
+  now    [[Al, t2], [Bo, t2], [Cy, null]]
+  engine fails: java.lang.RuntimeException: Error initializing test suite session for 'RR_desks_max_suite' <- caused by: Execution error at (resource:/core_relational
+f_desks_count: m::Person.all()->filter(p|$p.firm.desks.t->count() == 2)->project([p|$p.name],['n'])
+  main   !! IsolationWall: filter predicate references column 'aggregate 'meta::pure::functions::collection::count' in scalar position (aggregation machinery owns it)', unresolvable even after isolation [param
+  now    !! NotImplementedException: aggregate over the chained navigation 'desks' in filter position is not supported yet
+  engine [{"n": "Al"}, {"n": "Bo"}]
+direct: m::Firm.all()->project([p|$p.name,p|$p.desks.t->joinStrings('+')],['n','v'])
+  main   [[Acme, t1+t2], [Bolt, null]]
+  now    [[Acme, t1+t2], [Bolt, null]]
+  engine [{"n": "Acme", "v": "t1+t2"}, {"n": "Bolt", "v": null}]
+seat_city: m::Person.all()->project([p|$p.name,p|$p.firm.seat.city->joinStrings('+')],['n','v'])
+  main   [[Al, Paris], [Bo, Paris], [Cy, ]]
+  now    [[Al, Paris], [Bo, Paris], [Cy, ]]
+  engine [{"n": "Al", "v": "Paris"}, {"n": "Bo", "v": "Paris"}, {"n": "Cy", "v": null}]
+
+@@ t2.txt
+@@seed R
+A|1|Paris
+F|1|1|Acme
+F|2|null|Bolt
+P|1|1|Al
+P|2|1|Bo
+P|3|2|Cy
+T|1|1|t1
+T|2|1|t2
+@@model R
+###Pure
+Class m::Person { name: String[1]; firm: m::Firm[0..1]; }
+Class m::Firm { name: String[1]; seat: m::Address[0..1]; desks: m::Desk[*]; ts() { $this.desks.t->joinStrings('+') }: String[1]; staff: m::Person[*]; }
+Class m::Address { city: String[1]; }
+Class m::Desk { id: Integer[1]; t: String[1]; }
+###Relational
+Database m::DB ( Table A (ID INTEGER PRIMARY KEY, CITY VARCHAR(9)) Table F (ID INTEGER PRIMARY KEY, AID INTEGER, NAME VARCHAR(9)) Table P (ID INTEGER PRIMARY KEY, FID INTEGER, NAME VARCHAR(9)) Table T (ID INTEGER PRIMARY KEY, FID INTEGER, T VARCHAR(9))
+ Join PF (P.FID = F.ID) Join FA (F.AID = A.ID) Join FT (F.ID = T.FID) )
+###Mapping
+Mapping m::M (
+ *m::Person: Relational { ~mainTable [m::DB]P name: [m::DB]P.NAME, firm: [m::DB]@PF }
+ *m::Firm: Relational { ~mainTable [m::DB]F name: [m::DB]F.NAME, seat: [m::DB]@FA, desks: [m::DB]@FT, staff: [m::DB]@PF }
+ *m::Address: Relational { ~mainTable [m::DB]A city: [m::DB]A.CITY }
+ *m::Desk: Relational { ~mainTable [m::DB]T id: [m::DB]T.ID, t: [m::DB]T.T }
+)
+###Connection
+RelationalDatabaseConnection m::C { store: m::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime m::R { mappings: [ m::M ]; connections: [ m::DB: [ c: m::C ] ]; }
+
+desks_sum: m::Person.all()->project([p|$p.name,p|$p.firm.desks.id->sum()],['n','v'])
+  main   [[Al, 3], [Bo, 3], [Cy, null]]
+  now    [[Al, 3], [Bo, 3], [Cy, null]]
+rel_join: m::Person.all()->project(~[n: p|$p.name, v: p|$p.firm.desks.t->joinStrings('+')])
+  main   [[Al, t2], [Bo, t2], [Cy, ], [Al, t1], [Bo, t1]]
+  now    [[Al, t1+t2], [Bo, t1+t2], [Cy, null]]
+f_join: m::Person.all()->filter(p|$p.firm.desks.t->joinStrings('+') == 't1+t2')->project([p|$p.name],['n'])
+  main   []
+  now    !! NotImplementedException: aggregate over the chained navigation 'desks' in filter position is not supported yet
+f_max: m::Person.all()->filter(p|$p.firm.desks.t->max() == 't2')->project([p|$p.name],['n'])
+  main   [[Al], [Bo]]
+  now    !! NotImplementedException: aggregate over the chained navigation 'desks' in filter position is not supported yet
+filtered_join: m::Person.all()->project([p|$p.name,p|$p.firm.desks->filter(d|$d.t != 't1').t->joinStrings('+')],['n','v'])
+  main   [[Al, t2], [Bo, t2], [Cy, ]]
+  now    [[Al, t2], [Bo, t2], [Cy, null]]
+map_join: m::Person.all()->project([p|$p.name,p|$p.firm.desks->map(d|$d.t)->joinStrings('+')],['n','v'])
+  main   [[Al, t2], [Bo, t2], [Cy, ], [Al, t1], [Bo, t1]]
+  now    [[Al, t2], [Bo, t2], [Cy, ], [Al, t1], [Bo, t1]]
+graph: m::Person.all()->graphFetch(#{m::Person{name,firm{name,ts}}}#)->serialize(#{m::Person{name,firm{name,ts}}}#)
+  main   !! NotImplementedException: derived graph leaf 'ts' body node TypedPropertyAccess referencing $this is not inlinable yet
+  now    !! NotImplementedException: derived graph leaf 'ts' body node TypedPropertyAccess referencing $this is not inlinable yet
+derived: m::Person.all()->project([p|$p.name,p|$p.firm.ts],['n','v'])
+  main   [[Al, t2], [Bo, t2], [Cy, ], [Al, t1], [Bo, t1]]
+  now    [[Al, t1+t2], [Bo, t1+t2], [Cy, null]]
+toone: m::Person.all()->project([p|$p.name,p|$p.firm->toOne().desks.t->joinStrings('+')],['n','v'])
+  main   [[Al, t2], [Bo, t2], [Cy, ], [Al, t1], [Bo, t1]]
+  now    [[Al, t1+t2], [Bo, t1+t2], [Cy, null]]
+sorted: m::Person.all()->sortBy(p|$p.firm.desks.t->max())->project([p|$p.name],['n'])
+  main   [[Al], [Bo], [Al], [Bo], [Cy]]
+  now    [[Al], [Bo], [Cy]]
+
+@@ g.txt
+@@seed G
+A|1|Paris
+F|1|1|Acme
+F|2|null|Bolt
+P|1|1|Al
+P|2|1|Bo
+P|3|2|Cy
+T|1|1|t1
+T|2|1|t2
+@@model G
+###Pure
+Class m::Person { name: String[1]; firm: m::Firm[0..1]; job: m::Job[0..1]; }
+Class m::Job { boss: m::Firm[0..1]; desks: m::Desk[*]; note: String[0..1]; }
+Class m::Firm { name: String[1]; seat: m::Address[0..1]; desks: m::Desk[*]; staff: m::Person[*]; }
+Class m::Address { city: String[1]; firms: m::Firm[*]; }
+Class m::Desk { t: String[1]; }
+###Relational
+Database m::DB ( Table A (ID INTEGER PRIMARY KEY, CITY VARCHAR(9)) Table F (ID INTEGER PRIMARY KEY, AID INTEGER, NAME VARCHAR(9)) Table P (ID INTEGER PRIMARY KEY, FID INTEGER, NAME VARCHAR(9)) Table T (ID INTEGER PRIMARY KEY, FID INTEGER, T VARCHAR(9))
+ Join PF (P.FID = F.ID) Join FA (F.AID = A.ID) Join FT (F.ID = T.FID) )
+###Mapping
+Mapping m::M (
+ *m::Person: Relational { ~mainTable [m::DB]P name: [m::DB]P.NAME, firm: [m::DB]@PF, job ( note: [m::DB]P.NAME, boss: [m::DB]@PF, desks: [m::DB]@PF > @FT ) }
+ *m::Firm: Relational { ~mainTable [m::DB]F name: [m::DB]F.NAME, seat: [m::DB]@FA, desks: [m::DB]@FT, staff: [m::DB]@PF }
+ *m::Address: Relational { ~mainTable [m::DB]A city: [m::DB]A.CITY, firms: [m::DB]@FA }
+ *m::Desk: Relational { ~mainTable [m::DB]T t: [m::DB]T.T }
+)
+###Connection
+RelationalDatabaseConnection m::C { store: m::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime m::R { mappings: [ m::M ]; connections: [ m::DB: [ c: m::C ] ]; }
+
+deep: m::Person.all()->project([p|$p.name,p|$p.firm.seat.firms.name->joinStrings('+')],['n','v'])->sort(asc('n'))
+  now    [[Al, Acme], [Bo, Acme], [Cy, null]]
+deepcount: m::Person.all()->project([p|$p.name,p|$p.firm.seat.firms.name->count()],['n','v'])->sort(asc('n'))
+  now    [[Al, 1], [Bo, 1], [Cy, 0]]
+deepsum: m::Person.all()->project([p|$p.name,p|$p.firm.seat.firms->size()],['n','v'])->sort(asc('n'))
+  now    !! NotImplementedException: class-typed property '$_agm.firms' used as a whole value is graph output (Phase H4)
+deeper: m::Person.all()->project([p|$p.name,p|$p.firm.seat.firms.desks.t->joinStrings('+')],['n','v'])->sort(asc('n'))
+  now    !! NotImplementedException: multi-hop navigation firms.desks.t through an embedded/slot head is not supported yet [assocs=[firms]; head subNavs=[]; head binding=TypedPropertyAccess]
+desksdeep: m::Person.all()->project([p|$p.name,p|$p.firm.desks->filter(d|$d.t == 't2').t->joinStrings('+')],['n','v'])->sort(asc('n'))
+  now    [[Al, t2], [Bo, t2], [Cy, null]]
+emb: m::Person.all()->project([p|$p.name,p|$p.job.desks.t->joinStrings('+')],['n','v'])->sort(asc('n'))
+  now    [[Al, t2], [Al, t1], [Bo, t2], [Bo, t1], [Cy, null]]
+embmax: m::Person.all()->project([p|$p.name,p|$p.job.desks.t->max()],['n','v'])->sort(asc('n'))
+  now    [[Al, t2], [Al, t1], [Bo, t2], [Bo, t1], [Cy, null]]
+embcount: m::Person.all()->project([p|$p.name,p|$p.job.desks.t->count()],['n','v'])->sort(asc('n'))
+  now    !! IsolationWall: extend/project columns [n, v] reference names unresolvable even after isolation [col='v' ref='aggregate 'meta::pure::functions::collection::count' in scalar position (aggregation mac
+embsize: m::Person.all()->project([p|$p.name,p|$p.job.desks->size()],['n','v'])->sort(asc('n'))
+  now    !! IllegalStateException: resolver bug: undemanded navigation — consumed expression reads STRIPPED join slot 'desks' (the demand scan and the rewrite disagreed)
+embboss: m::Person.all()->project([p|$p.name,p|$p.job.boss.desks.t->joinStrings('+')],['n','v'])->sort(asc('n'))
+  now    [[Al, t2], [Al, t1], [Bo, t2], [Bo, t1], [Cy, ]]
+tomany2: m::Person.all()->project([p|$p.name,p|$p.firm.staff.firm.name->joinStrings('+')],['n','v'])->sort(asc('n'))
+  now    [[Al, Acme+Acme], [Bo, Acme+Acme], [Cy, Bolt]]
+mapj: m::Person.all()->project([p|$p.name,p|$p.firm.desks->map(d|$d.t)->joinStrings('+')],['n','v'])->sort(asc('n'))
+  now    [[Al, t2], [Al, t1], [Bo, t2], [Bo, t1], [Cy, ]]
+mapj1: m::Person.all()->project([p|$p.name,p|$p.firm.desks->map(d|$d.t + '!')->joinStrings('+')],['n','v'])->sort(asc('n'))
+  now    !! NotImplementedException: reducer 'meta::pure::functions::string::joinStrings' over an unregistered computed ->map is not supported (the aggregate demand scan did not recognize this shape)
+sorted: m::Person.all()->project([p|$p.name,p|$p.firm.desks->sortBy(d|$d.t).t->joinStrings('+')],['n','v'])->sort(asc('n'))
+  now    !! NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary): TypedSortBy[source=TypedPropertyAccess[source=TypedPropertyAccess[source=TypedVariable[na
+two: m::Person.all()->project([p|$p.name,p|$p.firm.desks.t->joinStrings('+') + $p.name],['n','v'])->sort(asc('n'))
+  now    [[Al, t1+t2Al], [Bo, t1+t2Bo], [Cy, Cy]]
+dist: m::Person.all()->project([p|$p.name,p|$p.firm.desks.t->distinct()->joinStrings('+')],['n','v'])->sort(asc('n'))
+  now    [[Al, t2], [Al, t1], [Bo, t2], [Bo, t1], [Cy, ]]
+
