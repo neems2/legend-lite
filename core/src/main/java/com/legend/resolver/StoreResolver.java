@@ -3169,7 +3169,7 @@ public final class StoreResolver {
             temporal.collectTemporalSpecs(fn, specs);
         }
         if (tree != null) {
-            temporal.collectTreeSweeps(ofTheRow(tree), specs);
+            temporal.collectTreeSweeps(ofTheRow(tree, null), specs);
         }
         return specs;
     }
@@ -3288,7 +3288,7 @@ public final class StoreResolver {
 
     /** The nodes of {@code tree} read off the row itself: its own, and those of the objects written under a key over
      *  the same row. */
-    private static List<TypedGraphTree> ofTheRow(List<TypedGraphTree> tree) {
+    private List<TypedGraphTree> ofTheRow(List<TypedGraphTree> tree, @com.legend.base.Nullable ClassSource root) {
         if (tree.stream().allMatch(t -> t.value() == null)) {
             return tree;
         }
@@ -3296,8 +3296,14 @@ public final class StoreResolver {
         for (TypedGraphTree t : tree) {
             if (t.value() == null) {
                 out.add(t);
+            } else if (TypedSerializeGraph.RECORD.equals(t.property())) {
+                continue;   // what a record says of itself is the frame's own
+            } else if (root != null && GraphEmission.itsOwnSource(t)) {
+                // a source with a store: what is asked of it, and what its own constraints read
+                out.addAll(new GraphEmission(ctx, sources, assocMaterial, temporal, this::dispatch,
+                        () -> freshVarCounter++).readOfRoot(root.classFqn(), ofTheRow(t.children(), root)));
             } else if (GraphEmission.ownObject(t.value())) {
-                out.addAll(ofTheRow(t.children()));
+                out.addAll(ofTheRow(t.children(), root));
             }
         }
         return out;
@@ -3490,8 +3496,8 @@ public final class StoreResolver {
         if (tree != null) {
             // GRAPH terminal: LEAF paths feed slot demand; class-typed
             // children correlate — buildGraphNode materializes them
-            InnerDemand.treeDemandPaths(written != null ? ofTheRow(tree) : readOfRoot(ofTheRow(tree), cs0), cs0, ctx,
-                    projectionPaths);
+            InnerDemand.treeDemandPaths(written != null ? ofTheRow(tree, cs0) : readOfRoot(ofTheRow(tree, cs0), cs0),
+                    cs0, ctx, projectionPaths);
         }
         for (TypedLambda fn : lambdasOf(top)) {
             for (TypedSpec b : fn.body()) {

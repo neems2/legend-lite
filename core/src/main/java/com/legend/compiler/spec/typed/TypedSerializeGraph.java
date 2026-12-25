@@ -149,6 +149,13 @@ public record TypedSerializeGraph(TypedSpec source, String rowVar,
      * typed HIR: the lowering layer must not consult the mapping model. */
     public static final String PK_ORDER_PREFIX = "pk_ord__";
 
+    /** The node of a checked object's source: the checked object of what it was made from, over the same row. */
+    public static final String SOURCE = "\u0000source";
+    /** The node of the record a source was read from, and the two things it says of it. */
+    public static final String RECORD = "\u0000record";
+    public static final String RECORD_NUMBER = "\u0000number";
+    public static final String RECORD_TEXT = "\u0000text";
+
     /** One class constraint riding a CHECKED envelope: the per-row defect
      * gate. Predicate/message are row lambdas (bindings already inlined);
      * the remaining fields are the defect object's constants. {@code message}
