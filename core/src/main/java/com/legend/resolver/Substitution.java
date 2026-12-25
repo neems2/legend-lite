@@ -1406,15 +1406,18 @@ final class Substitution {
     /** Whether {@code source} reads a list its own row holds as one value, as a document's: no navigation, a row an
      *  element, but a value whose elements are its own. */
     private boolean heldList(TypedSpec source) {
-        if (!(source instanceof TypedPropertyAccess pa) || !(pa.source() instanceof TypedVariable v)
-                || !v.name().equals(target.userVar())) {
+        List<String> path = pathOf(source, target.userVar());
+        if (path == null || path.isEmpty() || !isMany(source)) {
             return false;
         }
-        TypedSpec held = target.bindings().get(pa.property());
-        return held != null && !(Pipelines.unwrapToOne(held) instanceof TypedPropertyAccess)
-                && !(Type.asClassType(held.info().type()) instanceof Type.ClassType)
-                && held.info().multiplicity() instanceof com.legend.compiler.element.type.Multiplicity.Bounded many
-                && many.isMany();
+        TypedSpec held = target.bindings().get(path.get(0));
+        return held != null && (path.size() > 1 ? heldObject(held) != null
+                : isMany(held) && !(Pipelines.unwrapToOne(held) instanceof TypedPropertyAccess)
+                        && !(Type.asClassType(held.info().type()) instanceof Type.ClassType));
+    }
+
+    private static boolean isMany(TypedSpec n) {
+        return n.info().multiplicity() instanceof Multiplicity.Bounded b && b.isMany();
     }
 
     /** Whether {@code source} reads one value its own row's record holds, a document's: what asks for exactly one of
@@ -1440,22 +1443,7 @@ final class Substitution {
                 && m.source().info().multiplicity() instanceof
                         com.legend.compiler.element.type.Multiplicity.Bounded mb
                 && mb.isMany()
-                && (pathOf(m.source(), target.userVar()) == null || heldList(m.source())
-                        || listOfADocument(m.source()));
-    }
-
-    /** Whether {@code source} is a property whose values a JSON document holds as one list, where a table's to-many
-     *  property is read a row a value. */
-    private boolean listOfADocument(TypedSpec source) {
-        List<String> path = pathOf(source, target.userVar());
-        TypedSpec held = path == null || path.size() != 1 ? null : target.bindings().get(path.get(0));
-        return held != null && held.info().multiplicity().requireBounded("resolution").isMany() && readsADocument(held);
-    }
-
-    private static boolean readsADocument(TypedSpec n) {
-        return n instanceof TypedNativeCall c && com.legend.builtin.Pure.AT_LEGEND_LITE_VALUES_IN.contains(c.callee().id())
-                || n instanceof TypedCast d && d.pure()
-                || n.children().stream().anyMatch(Substitution::readsADocument);
+                && (pathOf(m.source(), target.userVar()) == null || heldList(m.source()));
     }
 
     /** ->map(l|...) over a navigation IS the auto-map spelling
@@ -1589,6 +1577,9 @@ final class Substitution {
         if (prop != null) {
             TypedSpec said = SyntheticHeads.branchOf(prop, target.sourceRowVar());
             TypedSpec binding = said != null ? said : target.bindings().get(prop);
+            if (heldObject(binding) instanceof TypedSpec objects && isMany(objects)) {
+                return renameRowVar(objects);   // the lowering, which reads the record, says what it makes of them
+            }
             if (binding != null) {
                 // A CLASS-typED binding used as a whole value ($p.firm bare,
                 // $p.addr bare): graph output territory — the honest story,
@@ -2065,7 +2056,7 @@ final class Substitution {
                         && !c.args().isEmpty()
                         && c.args().get(0) instanceof TypedMap rm
                         && !Type.isRelation(rm.source().info().type())
-                        && !heldList(rm.source())
+                        && !heldList(rm.source()) && !offAnObject(rm.source())
                         && pathOf(rm.mapper().body().get(0),
                                 rm.mapper().parameters().get(0)) == null) {
                     throw new NotImplementedException(
@@ -2073,6 +2064,16 @@ final class Substitution {
                             + "' over an unregistered computed ->map is not"
                             + " supported (the aggregate demand scan did not"
                             + " recognize this shape)");
+                }
+                if ((Pure.AT_COLLECTION_EXISTS.contains(c.callee().id()) || Pure.AT_COLLECTION_FOR_ALL.contains(
+                        c.callee().id())) && !isMany(c.args().get(0)) && offAnObject(c.args().get(0))) {
+                    throw new NotImplementedException(com.legend.error.CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY,
+                            "exists() or forAll() of one value of a JSON record's object is not supported yet");
+                }
+                if (Pure.AT_MATH_SUM.contains(c.callee().id()) && !isMany(c.args().get(0))
+                        && ofAnObjectThatMayBeNone(c.args().get(0))) {
+                    throw new NotImplementedException(com.legend.error.CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY,
+                            "the sum of a value of a JSON record's object that may not be there is not supported yet");
                 }
                 yield c.mapChildren(this::rewrite);
             }
@@ -2107,6 +2108,9 @@ final class Substitution {
             case TypedLimit d when listValue(d.source()) -> d.mapChildren(this::rewrite);
             case com.legend.compiler.spec.typed.TypedSlice d when listValue(d.source()) ->
                     d.mapChildren(this::rewrite);
+            case TypedMap m when ofEachHeldObject(m) ->
+                    throw new NotImplementedException(com.legend.error.CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY,
+                            "a value computed of each object of a list inside a JSON record is not supported yet");
             case TypedMap m when objectSpaceFanOut(m) ->
                     rewrite(appliedWhereItHoldsAValue(m, inlineParam(withAggReads(m.mapper().body().get(0)),
                             m.mapper().parameters().get(0), m.source())));
@@ -2483,6 +2487,27 @@ final class Substitution {
                 && Type.asClassType(to.info().type()) instanceof Type.ClassType of
                 && !com.legend.compiler.element.type.PlatformTypes.isVariant(of)
                 && com.legend.compiler.element.type.PlatformTypes.isVariant(to.source().info().type()) ? binding : null;
+    }
+
+    /** Whether {@code source} is read off an object the row's own record holds. */
+    private boolean offAnObject(TypedSpec source) {
+        List<String> path = pathOf(source, target.userVar());
+        return path != null && path.size() > 1 && heldObject(target.bindings().get(path.get(0))) != null;
+    }
+
+    /** Whether {@code m} computes a value of each object of a list the row's own record holds. */
+    private boolean ofEachHeldObject(TypedMap m) {
+        List<String> path = pathOf(m.source(), target.userVar());
+        return path != null && !path.isEmpty() && isMany(m.source())
+                && Type.asClassType(m.source().info().type()) instanceof Type.ClassType
+                && heldObject(target.bindings().get(path.get(0))) != null && m.mapper().parameters().size() == 1
+                && pathOf(m.mapper().body().get(m.mapper().body().size() - 1), m.mapper().parameters().get(0)) == null;
+    }
+
+    /** Whether {@code n} is of an object the row's own record holds, or holds none of. */
+    private boolean ofAnObjectThatMayBeNone(TypedSpec n) {
+        return offAnObject(n) && n.info().multiplicity() instanceof Multiplicity.Bounded b && b.lower() == 0
+                || n.children().stream().anyMatch(this::ofAnObjectThatMayBeNone);
     }
 
     /** {@code path}, a read from the scope's variable through such an object, as the same read off {@code held}. */

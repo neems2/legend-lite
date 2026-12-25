@@ -139,11 +139,15 @@ final class SourceQueries {
     }
 
     /** {@code n}, a terminal over an object chain, over the source of the set its root class is mapped by; null where
-     *  its root class is not mapped in Pure. */
-    @com.legend.base.Nullable Written of(TypedSpec n) {
+     *  its root class is not mapped in Pure. {@code written}: it is itself such a query over a source, whose reads
+     *  are a set's own and not a query's. */
+    @com.legend.base.Nullable Written of(TypedSpec n, boolean written) {
         TypedGetAll root = root(n);
         if (root == null || context.isNone()) {
             return null;
+        }
+        if (!written) {
+            refuseWhatAListAnswersOtherwise(n);
         }
         try {
             Val v = eval(n, Map.of());
@@ -158,12 +162,22 @@ final class SourceQueries {
         }
     }
 
+    private void refuseWhatAListAnswersOtherwise(TypedSpec query) {
+        String read = sources.answeredOtherwise(query, context);
+        if (read != null) {
+            throw new NotImplementedException(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, read + " is not supported yet");
+        }
+    }
+
     /** {@code n}, a chain that ends in objects and is the query itself, over the source: the objects of a class
      *  mapped in Pure are written with the values its set gives one of; null where no class mapped in Pure is read. */
-    @com.legend.base.Nullable Written ofObjects(TypedSpec n) {
+    @com.legend.base.Nullable Written ofObjects(TypedSpec n, boolean written) {
         TypedGetAll root = root(n);
         if (root == null || context.isNone() || n instanceof TypedSerialize || n instanceof TypedGraphFetch) {
             return null;
+        }
+        if (!written) {
+            refuseWhatAListAnswersOtherwise(n);
         }
         try {
             Val v = eval(n, Map.of());
@@ -380,9 +394,14 @@ final class SourceQueries {
                     yield new Plain(new TypedCollection(List.of(), new ExprType(pa.info().type(),
                             Multiplicity.Bounded.ZERO_ONE)));
                 }
-                Val to = linkedFrom(((Plain) s).n(), pa.property(), List.of(), false);
-                yield to != null ? to : new Plain(new TypedPropertyAccess(((Plain) s).n(), pa.property(),
-                        through(((Plain) s).n(), pa.info())));
+                TypedSpec objects = ((Plain) s).n();
+                if (!path(objects) && ofAClass(objects) && ofADocument(objects) && !toOne(objects.children().get(0))) {
+                    throw new Cannot(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "a value of some of the objects of a list"
+                            + " inside a JSON record");
+                }
+                Val to = linkedFrom(objects, pa.property(), List.of(), false);
+                yield to != null ? to : new Plain(new TypedPropertyAccess(objects, pa.property(),
+                        through(objects, pa.info())));
             }
             case TypedMilestonedAccess ma -> {
                 Val s = eval(ma.source(), env);
@@ -409,7 +428,7 @@ final class SourceQueries {
     }
 
     /** {@code info}, a property's, read of {@code source}: it may lack what its source may, and be as many. */
-    private static ExprType through(TypedSpec source, ExprType info) {
+    static ExprType through(TypedSpec source, ExprType info) {
         if (!(source.info().multiplicity() instanceof Multiplicity.Bounded s)
                 || !(info.multiplicity() instanceof Multiplicity.Bounded p) || s.isToOne() && s.lower() > 0) {
             return info;
@@ -664,13 +683,15 @@ final class SourceQueries {
     }
 
     private Val map(Val s, TypedMap m, Map<String, Val> env) {
-        if (s instanceof Mapped o && ofARow(o.base()) && m.mapper().body().size() == 1) {
-            Map<String, Val> in = new HashMap<>(env);
-            in.put(m.mapper().parameters().get(0), new Mapped(o.base(), o.set(), o.at()));
-            Val value = eval(m.mapper().body().get(0), in);
-            return where(and(o.when(), there(o.base(), value)), value);
-        }
         TypedLambda l = m.mapper();
+        TypedSpec objects = s instanceof Mapped o ? o.base() : s instanceof Plain p && env.containsKey(A_SETS_CODE)
+                && ofAClass(p.values()) ? p.values() : null;
+        if (objects != null && ofARow(objects) && l.body().size() == 1) {
+            Map<String, Val> in = new HashMap<>(env);
+            in.put(l.parameters().get(0), s instanceof Mapped o ? new Mapped(objects, o.set(), o.at()) : new Plain(objects));
+            Val value = eval(l.body().get(0), in);
+            return where(and(s instanceof Mapped o ? o.when() : ((Plain) s).when(), there(objects, value)), value);
+        }
         if (s instanceof Plain of && ofEach(of.values()) instanceof TypedMap inner && inner.mapper().body().size() == 1
                 && l.body().size() == 1 && navigationOf(inner.source()) != null) {
             // a value computed of each value of an object is computed of the object
@@ -708,20 +729,25 @@ final class SourceQueries {
         if (b instanceof Mapped bm) {
             return new Mapped(out, bm.set(), bm.at());
         }
-        if (s instanceof Mapped && !toOne(base) && !reads(body, name)) {
+        if (objects == null || s instanceof Plain own && own.when() != null) {
+            return new Plain(out, ((Plain) s).when());
+        }
+        if (!toOne(base) && !reads(body, name)) {
             // the objects are what says how many values there are
             throw new Cannot("a value that reads nothing of its object, for each object of a navigation to many");
         }
+        if (!path(body) && ofADocument(base)) {
+            throw ofEachInADocument();
+        }
         // a value of an object that is not there is not there, which a computed one does not say of itself
-        return s instanceof Plain own ? new Plain(out, own.when()) : toOne(base) || path(body) ? new Plain(out)
-                : computed(out);
+        return toOne(base) || path(body) ? new Plain(out) : computed(out);
     }
 
     /** {@code values}, a property that each object of a navigation to many always has, as a map of the objects; any
      *  other values as they are. */
     private TypedSpec ofEach(TypedSpec values) {
         if (!(values instanceof TypedPropertyAccess pa) || sourceContext == null || toOne(pa.source())
-                || navigationOf(pa.source()) == null
+                || navigationOf(pa.source()) == null || ofADocument(pa.source())
                 || !(Type.asClassType(pa.source().info().type()) instanceof Type.ClassType of)
                 || Type.asClassType(pa.info().type()) instanceof Type.ClassType
                 || sources.propertyOf(of.fqn(), pa.property()).filter(p -> p.multiplicity().equals(
@@ -901,7 +927,8 @@ final class SourceQueries {
      *  answers no value, is what Pure answers. */
     private TypedSpec ofNone(TypedSpec n, String row) {
         TypedSpec now = n.mapChildren(k -> ofNone(k, row));
-        if (!(now instanceof TypedNativeCall c) || !ClassSources.ofRowsThatMayBeNone(c, row, sourceContext != null)) {
+        if (!(now instanceof TypedNativeCall c) || !sources.ofRowsThatMayBeNone(c, row,
+                java.util.Objects.requireNonNull(sourceContext))) {
             return now;
         }
         FunctionId id = c.callee().id();
@@ -1151,6 +1178,9 @@ final class SourceQueries {
                 return new Plain(c.withChildren(condition ? args.stream().map(this::ofTheRow).toList() : args));
             }
             boolean reduces = CorrelatedSubselects.isAggregate((TypedNativeCall) c.withChildren(args));
+            for (int i = 0; !reduces && i < args.size(); i++) {
+                args.set(i, toOne(c.args().get(i)) ? ofOne(args.get(i)) : args.get(i));
+            }
             for (TypedSpec a : args) {
                 String each = aRowForEachValue(a, reduces);
                 if (each != null) {
@@ -1272,7 +1302,7 @@ final class SourceQueries {
         TypedSpec values = args.get(in ? 1 : 0);
         TypedSpec objects = values instanceof TypedMap m && m.mapper().body().size() == 1 ? m.source()
                 : values instanceof TypedPropertyAccess pa ? pa.source() : null;
-        if (objects == null || toOne(objects) || root(objects) != null
+        if (objects == null || toOne(objects) || root(objects) != null || ofADocument(objects)
                 || !(Type.asClassType(objects.info().type()) instanceof Type.ClassType of)
                 || Type.asClassType(values.info().type()) instanceof Type.ClassType) {
             return null;
@@ -1314,7 +1344,7 @@ final class SourceQueries {
             return null;
         }
         TypedSpec objects = n instanceof TypedPropertyAccess pa ? pa.source() : n instanceof TypedMap m ? m.source() : null;
-        if (objects != null && !(Type.asClassType(n.info().type()) instanceof Type.ClassType)) {
+        if (objects != null && !(Type.asClassType(n.info().type()) instanceof Type.ClassType) && !ofADocument(objects)) {
             String values = "the values " + (n instanceof TypedPropertyAccess pa ? "of '" + pa.property() + "'" : "of a map")
                     + " together, ";
             TypedSpec of = Pipelines.unwrapToOne(objects);
@@ -1331,7 +1361,8 @@ final class SourceQueries {
                 return values + "read through a navigation, by a function that does not reduce them to one";
             }
         }
-        if (n instanceof TypedMap m && !reduced && !toOne(m.source()) && navigationOf(m.source()) != null) {
+        if (n instanceof TypedMap m && !reduced && !toOne(m.source()) && navigationOf(m.source()) != null
+                && !ofADocument(m.source())) {
             return "the values computed of '" + navigationOf(m.source()) + "' together, by a function that does not"
                     + " reduce them to one";
         }
@@ -1342,6 +1373,27 @@ final class SourceQueries {
             }
         }
         return null;
+    }
+
+    private static boolean ofAClass(TypedSpec values) {
+        return Type.asClassType(values.info().type()) instanceof Type.ClassType of
+                && !com.legend.compiler.element.type.PlatformTypes.isVariant(of);
+    }
+
+    private boolean ofADocument(TypedSpec objects) {
+        return sourceContext != null && sources.ofADocument(objects, sourceContext);
+    }
+
+    /** {@code read}, of a query's own objects, as it is of one of them. */
+    private static TypedSpec ofOneOfThem(TypedSpec read) {
+        if (read instanceof TypedGetAll all) {
+            return new TypedVariable("_o", ExprType.one(all.info().type()));
+        }
+        List<TypedSpec> of = new ArrayList<>(read.children());
+        if (!of.isEmpty()) {
+            of.set(0, ofOneOfThem(of.get(0)));
+        }
+        return read.withChildren(of);
     }
 
     /** What {@code objects} are some of, or all in another order. */
@@ -1596,8 +1648,16 @@ final class SourceQueries {
             // the objects are what says how many values there are
             throw new Cannot("nothing of its source, and is read through a navigation to many");
         }
+        if (!one && ofADocument(base)) {
+            throw ofEachInADocument();
+        }
         // a property of an object that is not there is not there, which a computed value does not say of itself
         return one || m.when() != null ? where(and(m.when(), any(base)), new Plain(out)) : computed(out);
+    }
+
+    private static Cannot ofEachInADocument() {
+        return new Cannot(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "a value computed of each object of a list inside a"
+                + " JSON record");
     }
 
     private static boolean reads(TypedSpec e, String name) {
@@ -1618,9 +1678,45 @@ final class SourceQueries {
      *  it, seen through the one set whose lines are that member's; null where they are no such navigation. */
     private @com.legend.base.Nullable Val branched(TypedSpec objects, String mapping, String classFqn,
             List<ClassSources.PureSet> members) {
-        TypedSpec from = objects instanceof TypedFilter f ? f.source() : objects;
+        TypedSpec from = counted(objects instanceof TypedFilter f ? f.source() : objects, Multiplicity.Bounded.ZERO_MANY);
         TypedSpec each = numbered(from, members.stream().map(m -> ((Mapped) seen(from, m)).base()).toList());
         return each == null ? null : new Mapped(keptAs(objects, each), sources.byBranch(mapping, classFqn, members));
+    }
+
+    /** {@code nav}, a navigation, of {@code many} objects; anything else as it is. */
+    private static TypedSpec counted(TypedSpec nav, Multiplicity many) {
+        ExprType info = new ExprType(nav.info().type(), many);
+        return nav instanceof TypedPropertyAccess pa ? new TypedPropertyAccess(pa.source(), pa.property(), info)
+                : nav instanceof TypedMilestonedAccess ma ? new TypedMilestonedAccess(ma.source(), ma.property(),
+                        ma.dates(), ma.sweep(), info) : nav;
+    }
+
+    /** Whether {@code objects} are the one that a property gives, there once for every member of a union that keeps
+     *  it. */
+    private boolean oneOfAUnion(TypedSpec objects) {
+        TypedSpec nav = objects instanceof TypedFilter f ? f.source() : objects;
+        TypedSpec of = nav instanceof TypedPropertyAccess pa ? pa.source() : nav instanceof TypedMilestonedAccess ma
+                ? ma.source() : null;
+        return of != null && !toOne(nav) && Type.asClassType(of.info().type()) instanceof Type.ClassType owner
+                && joins.synthetics().numberedBranches(navigated(nav)) != null
+                && sources.propertyOf(owner.fqn(), SyntheticHeads.realHead(navigated(nav))).filter(p ->
+                        p.multiplicity() instanceof Multiplicity.Bounded b && b.isToOne()).isPresent();
+    }
+
+    /** {@code values}, read or computed of such an object, as what asks it of one value has it: a row for each. */
+    private TypedSpec ofOne(TypedSpec values) {
+        if (values instanceof TypedPropertyAccess pa && oneOfAUnion(pa.source())) {
+            return new TypedPropertyAccess(counted(pa.source(), Multiplicity.Bounded.ZERO_ONE), pa.property(),
+                    new ExprType(pa.info().type(), Multiplicity.Bounded.ZERO_ONE));
+        }
+        if (!(values instanceof TypedMap m) || !oneOfAUnion(m.source()) || m.mapper().body().size() != 1) {
+            return values;
+        }
+        TypedSpec object = counted(m.source(), Multiplicity.Bounded.ZERO_ONE);
+        String name = m.mapper().parameters().get(0);
+        TypedSpec body = m.mapper().body().get(0);
+        return !readsOne(body, name) ? values : ((Plain) where(there(object, new Plain(object)),
+                new Plain(ofObjects(body, name, object)))).n();
     }
 
     /** {@code property} of {@code m}'s source, a navigation whose rows say which of {@code branches} gave them: they
@@ -1647,7 +1743,8 @@ final class SourceQueries {
 
     /** {@code each}, objects of {@code objects} or of what it is a filter of, kept as {@code objects} are. */
     private TypedSpec keptAs(TypedSpec objects, TypedSpec each) {
-        return objects instanceof TypedFilter f ? filter(each, f.predicate(), f.info(), f.stamp()) : each;
+        return objects instanceof TypedFilter f ? filter(each, f.predicate(), new ExprType(f.info().type(),
+                each.info().multiplicity()), f.stamp()) : each;
     }
 
     /** {@code nav}, a navigation of its own, whose objects are each there once for every one of {@code kept}, some of
@@ -1747,7 +1844,7 @@ final class SourceQueries {
         return n instanceof TypedVariable v && v.name().equals(from) ? to : n.mapChildren(k -> renamed(k, from, to));
     }
 
-    private static boolean toOne(TypedSpec n) {
+    static boolean toOne(TypedSpec n) {
         return n.info().multiplicity() instanceof Multiplicity.Bounded b && b.isToOne();
     }
 
@@ -2064,7 +2161,7 @@ final class SourceQueries {
 
         Transforms(ClassSources.PureSet set, TypedSpec source) {
             this.set = set;
-            this.env = new HashMap<>(Map.of(set.srcVar(), new Plain(source)));
+            this.env = new HashMap<>(Map.of(set.srcVar(), new Plain(source), A_SETS_CODE, MARK));
         }
 
         Transforms(Map<String, Val> env) {
@@ -2088,11 +2185,15 @@ final class SourceQueries {
                             context);
                     to = members == null ? null : sources.asOne(mapping, cast.classFqn(), members);
                     if (members != null && to == null) {
-                        if (toOne(p.n())) {
+                        if (ofADocument(ofOneOfThem(p.n()))) {
+                            throw new Cannot(CatalogFeature.M2M_NESTED_SET, "objects inside a JSON record, of the union"
+                                    + " that maps '" + cast.classFqn() + "', several of whose members may keep one");
+                        }
+                        Val branched = branched(p.n(), mapping, cast.classFqn(), members);
+                        if (branched == null && toOne(p.n())) {
                             return new Several(cast.classFqn(), members.stream().map(m -> (Mapped) seen(p.n(), m))
                                     .toList());
                         }
-                        Val branched = branched(p.n(), mapping, cast.classFqn(), members);
                         if (branched == null) {
                             throw new Cannot(CatalogFeature.M2M_NESTED_SET, "the objects of the union that maps '"
                                     + cast.classFqn() + "', several of whose members may keep one, other than by a"

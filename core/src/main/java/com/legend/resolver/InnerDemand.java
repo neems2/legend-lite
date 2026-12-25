@@ -832,7 +832,7 @@ final class InnerDemand {
                 TypedSpec coll = isContains ? mc.args().get(0) : mc.args().get(1);
                 TypedSpec other = isContains ? mc.args().get(1) : mc.args().get(0);
                 List<String> cp = coll
-                        instanceof TypedPropertyAccess
+                        instanceof TypedPropertyAccess && !SourceQueries.toOne(coll)
                         ? Substitution.pathOf(coll, userVar) : null;
                 if (cp != null && cp.size() == 2 && isToManyAssocHead.test(cs, cp.get(0))) {
                     out.add(List.of(cp.get(0)));

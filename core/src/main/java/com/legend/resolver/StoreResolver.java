@@ -321,6 +321,14 @@ public final class StoreResolver {
         return n;
     }
 
+    /** The query last written over the source of the Pure set its class is mapped by, not the program's own. */
+    private @com.legend.base.Nullable TypedSpec overASource;
+
+    private TypedSpec overASource(SourceQueries.Written w) {
+        overASource = w.query();
+        return resolveNode(w.query(), w.context());
+    }
+
     /** POST-CONDITION (core/README rule 9) — {@link StoreEscapees}. */
     static void assertNoStoreOnlyEscapees(TypedSpec n) {
         StoreEscapees.check(n);
@@ -491,17 +499,17 @@ public final class StoreResolver {
         if (over != null && anchors.spaceOf(n) == Space.ANCHORED
                 && objectSpace(over instanceof TypedGraphFetch gf0 ? gf0.source() : over)) {
             SourceQueries.Written w = new SourceQueries(sources, assocMaterial, () -> freshVarCounter++, this::held,
-                    this::dispatch, RoutingContext.spineContext(n, context, this::fromContext)).of(n);
+                    this::dispatch, RoutingContext.spineContext(n, context, this::fromContext)).of(n, n == overASource);
             if (w != null) {
-                return resolveNode(w.query(), w.context());
+                return overASource(w);
             }
         }
         if (anchors.spaceOf(n) == Space.OBJECT && !(n instanceof com.legend.compiler.spec.typed.TypedPackageableRef
                 || n instanceof com.legend.compiler.spec.typed.TypedNewInstance || n instanceof TypedMap)) {
             SourceQueries.Written w = new SourceQueries(sources, assocMaterial, () -> freshVarCounter++, this::held,
-                    this::dispatch, RoutingContext.spineContext(n, context, this::fromContext)).ofObjects(n);
+                    this::dispatch, RoutingContext.spineContext(n, context, this::fromContext)).ofObjects(n, n == overASource);
             if (w != null && w.query() != n) {
-                return resolveNode(w.query(), w.context());
+                return overASource(w);
             }
         }
         return switch (anchors.spaceOf(n)) {
@@ -935,9 +943,11 @@ public final class StoreResolver {
         Type rootClass = sourceClassType(src);
         TypedSpec read = new TypedVariable("p", ExprType.one(rootClass));
         boolean toOnePath = true;
+        // what a JSON record holds of itself is one value where its property is, however many records there are
+        boolean ofARecord = sources.ofADocument(read, context);
         for (TypedPropertyAccess hp : path) {
-            read = new TypedPropertyAccess(read, hp.property(), hp.info());
-            toOnePath &= !hp.info().multiplicity().isMany();
+            read = ofARecord ? sources.ofOne(read, hp) : new TypedPropertyAccess(read, hp.property(), hp.info());
+            toOnePath &= !read.info().multiplicity().isMany();
         }
         // the leaf read inside the lambda is PER ROW: over an all-to-one
         // path its multiplicity is the property's own, not the chain's
@@ -949,7 +959,7 @@ public final class StoreResolver {
                     .map(pr -> new ExprType(pa.info().type(), pr.multiplicity()))
                     .orElse(pa.info());
         }
-        read = new TypedPropertyAccess(read, pa.property(), leafInfo);
+        read = ofARecord && toOnePath ? sources.ofOne(read, pa) : new TypedPropertyAccess(read, pa.property(), leafInfo);
         TypedLambda fn = new TypedLambda(List.of("p"), List.of(read),
                 new ExprType(
                         new Type.FunctionType(

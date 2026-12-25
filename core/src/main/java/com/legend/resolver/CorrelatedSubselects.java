@@ -2614,6 +2614,7 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
             // registration for this class is the real fix (own slice).
             if (path != null && path.size() >= 2
                     && !toManyHead.test(cs, path.get(0))
+                    && Substitution.heldObject(cs.bindings().get(path.get(0))) == null
                     && isElidingReducer(nc)
                     && !(nc.args().get(0).info().multiplicity()
                             instanceof com.legend.compiler.element.type

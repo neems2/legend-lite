@@ -307,7 +307,8 @@ final class AssociationJoins {
                         .map(a -> !(a.property1().propertyName().equals(real)
                                 ? a.property1() : a.property2()).isToOne())
                         .orElse(false));
-        return toMany && isAssocOrNavHead(cs, real);
+        // an object that several members of a union keep is there once for each
+        return (toMany || synthetics.numberedBranches(head) != null) && isAssocOrNavHead(cs, real);
     }
 
     boolean isAssocOrNavHead(ClassSource cs, String head) {

@@ -1284,25 +1284,123 @@ public final class ClassSources {
     /** Whether {@code transform} sums values of its source that may be none: Pure's sum of none is 0, the
      *  database's is no value. */
     boolean sumsWhatMayBeNone(PureSet set, TypedSpec transform, StoreResolver.Context context) {
-        if (transform instanceof TypedNativeCall c && com.legend.builtin.Pure.AT_MATH_SUM.contains(c.callee().id())
-                && ofRowsThatMayBeNone(c, set.srcVar(), contextOf(set, context) != null)) {
-            return true;
-        }
-        return transform.children().stream().anyMatch(k -> sumsWhatMayBeNone(set, k, context));
+        StoreResolver.Context in = contextOf(set, context);
+        return sums(transform, set.srcVar(), in == null ? context : in);
+    }
+
+    private boolean sums(TypedSpec transform, String srcVar, StoreResolver.Context in) {
+        return transform instanceof TypedNativeCall c && com.legend.builtin.Pure.AT_MATH_SUM.contains(c.callee().id())
+                && ofRowsThatMayBeNone(c, srcVar, in) || transform.children().stream().anyMatch(k -> sums(k, srcVar, in));
     }
 
     /** Whether {@code c} is asked of values of the object {@code srcVar} that may be none, each a row of its own. */
-    static boolean ofRowsThatMayBeNone(TypedNativeCall c, String srcVar, boolean table) {
+    boolean ofRowsThatMayBeNone(TypedNativeCall c, String srcVar, StoreResolver.Context in) {
         return !c.args().isEmpty() && c.args().get(0).info().multiplicity() instanceof Multiplicity.Bounded b
                 && b.lower() == 0 && readsVariable(c.args().get(0), srcVar)
-                && (table || navigates(c.args().get(0), srcVar));
+                && !(b.isMany() && ofADocument(c.args().get(0), in));
     }
 
-    /** Whether {@code n} reads through objects of the source: a list a document holds as a value sums to 0. */
-    private static boolean navigates(TypedSpec n, String srcVar) {
-        return Type.asClassType(n.info().type()) instanceof Type.ClassType
-                && !(n instanceof TypedVariable v && v.name().equals(srcVar))
-                || n.children().stream().anyMatch(k -> navigates(k, srcVar));
+    /** Whether what {@code read} reads of an object is in the JSON record that gives the object: its lists, those read
+     *  through objects too, are values in hand, where a table's have a row each. */
+    boolean ofADocument(TypedSpec read, StoreResolver.Context in) {
+        return switch (read) {
+            case TypedVariable v -> Type.asClassType(v.info().type()) instanceof Type.ClassType of && givenAsJson(of.fqn(), in);
+            case TypedPropertyAccess pa -> ofADocument(pa.source(), in)
+                    && !(Type.asClassType(pa.source().info().type()) instanceof Type.ClassType of
+                            && ctx.findAssociationOf(of.fqn(), pa.property()).isPresent());
+            case TypedSpec n -> !n.children().isEmpty() && ofADocument(n.children().get(0), in);
+        };
+    }
+
+    /** What {@code query} reads of the objects inside a JSON record that tables, with a row for each object, answer
+     *  otherwise than the record's values, a list in hand; null where it reads none so. */
+    @com.legend.base.Nullable String answeredOtherwise(TypedSpec query, StoreResolver.Context in) {
+        java.util.stream.Stream<String> here = switch (query) {
+            case com.legend.compiler.spec.typed.TypedProject p -> p.columns().stream().map(c -> inAColumn(valueOf(c.fn()),
+                    in, false));
+            case com.legend.compiler.spec.typed.TypedGroupBy g -> java.util.stream.Stream.concat(
+                    g.keys().stream().flatMap(k -> k.fn().stream()), g.aggs().stream().map(a -> a.map()))
+                    .map(f -> inAColumn(valueOf(f), in, true));
+            case TypedNativeCall c when com.legend.builtin.Comparisons.EQUAL.contains(c.callee().id())
+                    && c.args().stream().anyMatch(SourceQueries::toOne) -> c.args().stream().map(a -> inARecord(a, in))
+                    .map(r -> r == null || !r.ofAList() ? null : "'" + r.path() + "', values of the objects of a list"
+                            + " inside a JSON record, compared with one value");
+            default -> java.util.stream.Stream.empty();
+        };
+        return java.util.stream.Stream.concat(here, query.children().stream().map(k -> answeredOtherwise(k, in)))
+                .filter(Objects::nonNull).findFirst().orElse(null);
+    }
+
+    private static TypedSpec valueOf(TypedLambda f) {
+        return f.body().get(f.body().size() - 1);
+    }
+
+    private @com.legend.base.Nullable String inAColumn(TypedSpec value, StoreResolver.Context in, boolean grouped) {
+        if (SourceQueries.toOne(value) || value instanceof TypedLambda) {
+            return null;
+        }
+        if (!(value instanceof TypedPropertyAccess)) {
+            return value.children().stream().map(k -> inAColumn(k, in, grouped)).filter(Objects::nonNull).findFirst()
+                    .orElse(null);
+        }
+        InARecord r = inARecord(value, in);
+        return r == null ? null : grouped ? "a group or an aggregate of '" + r.path() + "', a list inside a JSON record"
+                : r.ofAList() && r.mayBeNone() ? "a column with a row for each object of a list inside a JSON record, where one"
+                        + " may have no '" + r.path() + "'," : null;
+    }
+
+    /** Values read through the objects inside a JSON record: whether a list of these gives them, and whether one of
+     *  the list may give none. */
+    private record InARecord(String path, boolean ofAList, boolean mayBeNone) {}
+
+    private @com.legend.base.Nullable InARecord inARecord(TypedSpec values, StoreResolver.Context in) {
+        java.util.ArrayDeque<TypedPropertyAccess> path = new java.util.ArrayDeque<>();
+        TypedSpec base = values;
+        while (base instanceof TypedPropertyAccess step) {
+            path.addFirst(step);
+            base = step.source();
+        }
+        if (path.size() < 2 || SourceQueries.toOne(values) || !(base instanceof TypedVariable) || !ofADocument(values, in)) {
+            return null;
+        }
+        boolean ofAList = false;
+        boolean mayBeNone = false;
+        for (TypedPropertyAccess step : path) {
+            Multiplicity.Bounded own = ownMultiplicity(step);
+            mayBeNone |= ofAList && own != null && !(own.isToOne() && own.lower() > 0);
+            ofAList |= step != values && own != null && own.isMany();
+        }
+        return new InARecord(path.stream().map(TypedPropertyAccess::property).collect(java.util.stream.Collectors.joining(
+                ".")), ofAList, mayBeNone);
+    }
+
+    private Multiplicity.@com.legend.base.Nullable Bounded ownMultiplicity(TypedPropertyAccess read) {
+        return Type.asClassType(read.source().info().type()) instanceof Type.ClassType of
+                && propertyOf(of.fqn(), read.property()).map(p -> p.multiplicity()).orElse(null)
+                        instanceof Multiplicity.Bounded own ? own : null;
+    }
+
+    /** {@code read}, a property in a chain from many objects, of the one {@code object}. */
+    TypedPropertyAccess ofOne(TypedSpec object, TypedPropertyAccess read) {
+        ExprType own = Type.asClassType(object.info().type()) instanceof Type.ClassType of
+                ? propertyOf(of.fqn(), read.property()).map(p -> new ExprType(read.info().type(), p.multiplicity()))
+                        .orElse(read.info()) : read.info();
+        return new TypedPropertyAccess(object, read.property(), SourceQueries.through(object, own));
+    }
+
+    /** Whether a JSON connection gives the objects of {@code classFqn}, or those its Pure set maps from. */
+    private boolean givenAsJson(String classFqn, StoreResolver.Context in) {
+        if (jsonConnection(classFqn, in) != null) {
+            return true;
+        }
+        PureSet set;
+        try {
+            set = pureSet(dispatch(in, classFqn), classFqn, null, in);
+        } catch (MappingResolutionException unmapped) {
+            return false;   // whatever reads the class says so
+        }
+        StoreResolver.Context from = set == null ? null : contextOf(set, in);
+        return set != null && (from == null || givenAsJson(set.from().fqn(), from));
     }
 
     private static boolean readsVariable(TypedSpec n, String name) {

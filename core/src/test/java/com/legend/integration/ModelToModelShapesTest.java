@@ -42,7 +42,7 @@ class ModelToModelShapesTest {
 
     private static final List<String> FILES = List.of("keys", "dated", "unions", "unions-more", "checked", "chains",
             "lists", "kinds", "more", "unmapped", "once-refused",
-            "unions-own", "sets-linked", "computed", "unions-many", "read-on");
+            "unions-own", "sets-linked", "computed", "unions-many", "read-on", "json-lists", "nested-objects");
 
     private record Asked(String file, String model, String name, String runtime, String query, String answer) {
         @Override
