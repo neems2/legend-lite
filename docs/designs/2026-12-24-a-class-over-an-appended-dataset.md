@@ -7,8 +7,8 @@ Postgres and Snowflake). The one gap: a dataset with no declared key. There, the
 (a filter or total across a link back to the parent) is refused, with a message saying to declare a key. Today on main
 these reads answer, and that one kind can double count", and the question "... and approve ... the append key rule (key
 plus batch-in, refused where no key is declared)?". Those words cover a dataset with no key. The same refusal for the
-other mappings whose key cannot take the batch ("Where the batch cannot be in the key") is not in them: it is put to
-the user before this page lands, and their answer is recorded here.
+other mappings whose key cannot take the batch ("Where the batch cannot be in the key"), and what an object's identity
+says, are not in them: both are put to the user before this page lands, and their answers are recorded here.
 
 **Asked by the user, before.** 2026-12-24: "2 Class reads - why refuse?  The point of Legend is to read through
 models?  Teach me what is going on here". 2026-12-25: "5 if we make the primary key include batch IN are we always
@@ -103,7 +103,8 @@ same build with this change switched off.
 | a store substituted for one it includes | none | 30 | 60 and 60 | refused |
 | a store substituted for an unrelated one | declared, or none | 30 | 60 and 60 | refused |
 
-"Fails" is "resolver bug: equi-key column 'ID' missing from the grouping row". A total that does not read its parent
+"Fails" is "resolver bug: equi-key column 'ID' missing from the grouping row". It is `main`'s own, on any database, as
+the `(INNER)` filter's wrong answer is: both are fixed apart, after this lands. A total that does not read its parent
 (`$x.items.qty->sum()`) answered the same before and after in every row, landed once and twice.
 
 **Said plainly: some reads that are right today stop.** The check reads the mapping, not the data. While no key has come
@@ -150,25 +151,32 @@ refuses reads that are right.
 - `LAKE_IN_ID` is identity only, not a property: a mapping cannot map it, since a tab's table has no such column.
 - A tab is unchanged: its table is made with the key and refuses a second arrival.
 
-## What an object's identity says (to be answered by the user)
+## What an object's identity says (for the user to confirm)
 
-Three things ask for an object's identity: `elementId`, the reference a graph fetch gives an object
-(`objectReferenceIn` finds objects by it), and a class write. Cypher compares nodes by `elementId` and writes it in each
-one as `"@id"`. Lite spells an identity of one column, `<class>:<key>` (the register's S76), and refuses one of two.
-Measured on DuckDB with the batch in the key and nothing more built: `MATCH (p:P) RETURN p`, `count(DISTINCT p)` and
-every pattern that follows a link are refused on a history target, and answer on `main`. So one of two is built:
+It is the dataset's key and the batch, wherever it is asked for: in `elementId`, by which Cypher compares nodes and
+which it writes in each as `"@id"`; and in the reference a graph fetch gives an object, by which `objectReferenceIn`
+finds it.
+So a graph query agrees with `all()`, which gives an object for each arrival. Measured on DuckDB, over the plain mapping
+of a keyed dataset, ID 1 landed by two batches and ID 2 by one:
 
-- **The key and the batch (recommended).** `elementId` is `t::P:1:2` for ID 1 of batch 2: a batch is a whole number, so
-  the last part is always it. Two arrivals are two nodes, a total for each node is right, and a reference finds its own
-  arrival. Downsides: S76 gains the second form; a reference saved with the key alone names no object there, and is
-  refused by name.
-- **The key alone, as on `main`.** Less code, and nothing in Cypher moves. Downside: two arrivals share one identity.
-  Measured on `main`: `count(DISTINCT p)` is 2 for three arrivals; a row sent again unchanged is one node, whose total
-  is 60; where the two arrivals differ they are two nodes of 30 each, with one `"@id"`.
+| On a history target | On `main` | With this change |
+|---|---|---|
+| `elementId` of ID 1's two arrivals | `t::P:1`, twice | `t::P:1:1` and `t::P:1:2` |
+| Cypher's `count(DISTINCT p)`, of three arrivals | 2 | 3 |
+| Cypher's total for each node, ID 1 sent again unchanged | one node of 60 | two nodes of 30 |
+| the same, ID 1's second arrival different | two nodes of 30, one identity | two nodes of 30, two identities |
+| what a reference given there finds | both arrivals of its key | its own arrival |
+| what a reference of the key alone finds | both arrivals | refused by name: it names no object there |
+| a class write | a delete is planned against the history table (not run) | refused by name |
 
-A class write needs a key of one column. With the first it is refused by name on a history target, where only a load
-writes; with the second it stays as on `main`, where a delete is planned against the history table itself (planned, not
-run).
+- **The text gains a part,** the batch, a whole number, always the last: the register's S76, `<class>:<key>`, says so.
+- **A reference of the key alone** is one saved before this change, or made in a tab, where a key is an object.
+- **A class write is refused by the table it would write,** whatever key its mapping names: the rows of a history target
+  are its loads', and a write would change what a batch brought.
+- Every mapping of the table above that cannot have the batch in its key keeps the identity it has on `main`, or none.
+
+Weighed and not chosen: the key alone, as on `main`. It is less code, and leaves the third row's 60. If the user chooses
+it, this section and what it builds come out again.
 
 ## What it will not do
 
@@ -183,19 +191,19 @@ On DuckDB, Postgres and Snowflake: the 60-for-30 case answers 30 and 30, through
 delivery with a key twice is refused (no test pins that today where no cleaning setting is named); the one read is
 refused over a dataset with no key and over a mapping with a key of its own, and their other reads answer. On DuckDB:
 the table's other rows, and the relation function's `distinct()`. In the planner's tests: an unrelated store's
-substitute, and a database that is no history target, where nothing changes. An object's identity: with the user's
-answer.
+substitute, and a database that is no history target, where nothing changes. On DuckDB, Postgres and Snowflake: the
+identity's table above, but for its column of `main`.
 
-Nothing is run or tested on BigQuery (the user, 2026-12-25: "Stop doing anything on bigquery"): the rule knows no
-database, so a BigQuery history target reads the same way, unproven there, and the new cases are kept off it.
+Nothing new is built for BigQuery or tested on it (the user, 2026-12-25: "Stop doing anything on bigquery"; then, of the
+tests that exist, "That's fine you can use the label and run bq tests"): the rule knows no database, so a BigQuery
+history target reads the same way, unproven there, and the new cases are kept off it.
 
-Tier 2 (`core/`). Two pull requests: this page, then the build, its cases run on Snowflake by hand on its final commit
-(the label `run-cloud` runs BigQuery's suites too), and the register's `history-target` row saying how a class reads
-such a table. Downsides: on a history target the resolver has a compiler of its own, over the view; an object's identity
-differs between a tab and a history target; the mappings of "Where the batch cannot be in the key" wait for their one
-read.
+Tier 2 (`core/`). Two pull requests: this page, then the build, with `run-cloud` once on its final commit and the
+register's `history-target` and `S76` rows amended. Downsides: on a history target the resolver has a compiler of its
+own, over the view; an object's identity differs between a tab and a history target; the mappings of "Where the batch
+cannot be in the key" wait for their one read.
 
-By the guards as they are on `main` (read, not built): no pin of `OneSeamLedgerTest` or `OneEqualityLedgerTest` rises,
+By the guards, run on the build: no pin of `OneSeamLedgerTest` or `OneEqualityLedgerTest` rises,
 no hook type joins a one-seam place, and there is no door switch. What differs is where a statement runs, a fact of the
 deployment as a connection is, not who is asking; the change is in the model's view, the resolver and the planner's
 placement, none of them a hook type, and it writes no new comparison.
