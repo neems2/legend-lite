@@ -185,7 +185,7 @@ public final class StoreResolver {
         this.assocMaterial = new AssociationJoins(ctx, sources, specs,
                 synthetics);
         this.corrSubs = new CorrelatedSubselects(sources, assocMaterial);
-        this.dottedExists = new DottedExists(sources, assocMaterial, ctx, synthetics);
+        this.dottedExists = new DottedExists(sources, assocMaterial, ctx, synthetics, corrSubs);
         this.navProvenance = new NavProvenance(sources, assocMaterial,
                 callees::coalesce);
         this.corrSubs.setOwnStepSplicer(navProvenance::spliceOwnStep);
@@ -2032,8 +2032,8 @@ public final class StoreResolver {
                         mat.slotPrefixes(), mat.stripped(), mat.subNavs()));
             }
             if (compositedNavs.contains(alias)) {
-                demanded = OccurrenceBundling.composite(cs, corrSubs,
-                        alias, navSteps, navMats, compositeConds,
+                demanded = OccurrenceBundling.composite(cs, corrSubs, temporal,
+                        navHeadByAlias.getOrDefault(alias, alias), alias, navSteps, navMats, compositeConds,
                         demanded, slotAliases);
             }
         }
@@ -2352,28 +2352,16 @@ public final class StoreResolver {
             // PARENT extent (with the navs the pred demands), filters by
             // the pred over the joined row, groups by the PARENT-side
             // equi keys, and joins back on key equality.
-            TypedLambda corrAgg = filterPos ? null
-                    : synthetics.correlatedPred(head);
+            TypedLambda corrAgg = synthetics.correlatedPred(head);
             CorrelatedSubselects.CorrAggSub cas =
-                    corrSubs.corrAggSubSource(cs, head, java.util.Objects.requireNonNull(aj), corrAgg,
+                    corrSubs.corrAggSubSource(temporal, cs, head, java.util.Objects.requireNonNull(aj), corrAgg,
                             filterPos);
             String corrRowVar = cas.rowVar();
             String corrTp = cas.targetPrefix();
             Type.RelationType corrJoinedRow = cas.joinedRow();
             TypedSpec subSource = cas.subSource();
-            List<String> keyCols = cas.keyCols();
+            List<String> keyCols = CorrelatedSubselects.columnsOf(cas.keys());
             Type.RelationType keyRow = cas.keyRow();
-            // UNION-mapped parent: equi-keys split per member (ID ->
-            // ID_0/ID_1) — group by ALL split columns, join back on OR
-            // of same-name pairs (engine unionBase model, task #27 U4)
-            List<String> keyCols2 = CorrelatedSubselects
-                    .expandSplitKeys(java.util.Objects.requireNonNull(keyCols, "keyCols"), keyRow);
-            // a STACK parent's keys are per-member columns (a thread's key
-            // is NULL in the other arms) whatever their spelling: the
-            // join-back is the OR of the pairs, never their conjunction
-            boolean splitKeys = !keyCols2.equals(keyCols)
-                    || Pipelines.containsConcatenate(cs.pipeline());
-            keyCols = keyCols2;
             CorrelatedSubselects.ParentCopy pc = cas.pc();
             List<TypedGroupBy.GroupKey>
                     keys = new ArrayList<>();
@@ -2417,9 +2405,8 @@ public final class StoreResolver {
             // targetPrefix set) already carries the association condition
             // INSIDE — the outer joins back on parent-key equality only.
             TypedLambda backCond = cas.targetPrefix() == null ? aj.condition()
-                    : assocMaterial.pkEqualityCond(keyCols, keyCols,
-                            Type.requireRelationSchema(withJoins.info().type()), subRow,
-                            splitKeys);
+                    : assocMaterial.sameObjectCond(cas.keys(), Map.of(),
+                            Type.requireRelationSchema(withJoins.info().type()), subRow);
             withJoins = new TypedJoin(withJoins,
                     sub, AssociationJoins.leftKind(), java.util.Objects.requireNonNull(backCond, "backCond"),
                     Optional.of(prefix), null,
@@ -2554,7 +2541,7 @@ public final class StoreResolver {
         tPipe = synthetics.applyToPipe(exPredKey, tPipe, (p, pred) ->
                 CorrelatedSubselects.predFilteredPipe(p, target,
                         mat.slotPrefixes(), mat.subNavs(), pred));
-        var exc = OccurrenceBundling.extraComposite(cs, corrSubs,
+        var exc = OccurrenceBundling.extraComposite(cs, corrSubs, temporal,
                 compositedNavs.contains(alias), nav, tPipe, headKey, alias);
         tPipe = exc.pipe();
         AssociationJoins.AssocJoin aj = new AssociationJoins.AssocJoin(
@@ -2801,14 +2788,15 @@ public final class StoreResolver {
             tPipe = synthetics.applyToPipe(headKey, tPipe, (p, pred) ->
                     CorrelatedSubselects.predFilteredPipe(p, target, mat.slotPrefixes(),
                             mat.subNavs(), pred));
-            AssociationJoins.AssocJoin aj = new AssociationJoins.AssocJoin(
+            AssociationJoins.AssocJoin aj = corrSubs.reached(temporal, headKey, temporal.root(), cs,
+                    new AssociationJoins.AssocJoin(
                     AssociationJoins.prefixFor(headKey, cs), target, tPipe,
                     Type.requireRelationSchema(tPipe.info().type()),
                     AssociationJoins.withOuterDatedWindow(temporal, cs, target,
                             headKey, nav.predicate(), tPipe),
                     mat.slotPrefixes(), mat.subNavs(),
                     synthetics.correlatedPred(headKey), null,
-                    synthetics.isInnerValueHead(headKey));
+                    synthetics.isInnerValueHead(headKey)));
             assocJoins.add(aj);
             joinsByChain.put(headKey, aj);
             assocs.put(headKey, new Substitution.AssocSub(aj.prefix(),
@@ -3328,7 +3316,7 @@ public final class StoreResolver {
         Map<String, AssociationJoins.AssocJoin> aggMaterials =
                 corrSubs.buildAggMaterials(temporal, cs, context, aggDemands,
                         chainMids);
-        TypedSpec keyWidenedPipe = Pipelines.widenPipeForJoinKeys(materializedPipe,
+        TypedSpec keyWidenedPipe = Pipelines.widenPipeForJoinKeys(materializedPipe, Pipelines.slotAliases(cs.pipeline()),
                 assocJoins, aggMaterials, existsSubs);
         if (keyWidenedPipe != materializedPipe) {
             m = new Pipelines.Materialized(keyWidenedPipe, m.slotPrefixes(),

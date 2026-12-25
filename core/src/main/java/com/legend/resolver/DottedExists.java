@@ -34,13 +34,15 @@ final class DottedExists {
     private final AssociationJoins assocMaterial;
     private final ModelContext ctx;
     private final SyntheticHeads synthetics;
+    private final CorrelatedSubselects corrSubs;
 
     DottedExists(ClassSources sources, AssociationJoins assocMaterial,
-            ModelContext ctx, SyntheticHeads synthetics) {
+            ModelContext ctx, SyntheticHeads synthetics, CorrelatedSubselects corrSubs) {
         this.sources = sources;
         this.assocMaterial = assocMaterial;
         this.ctx = ctx;
         this.synthetics = synthetics;
+        this.corrSubs = corrSubs;
     }
 
     /** The emptiness-consumed navigation paths of a scope: its ops'
@@ -229,7 +231,14 @@ final class DottedExists {
                         + " the chain prefix pre-prefixing assumes joined-row"
                         + " reads (audit 14 B-F7)");
             }
-            String pv = java.util.Objects.requireNonNull(cond, "cond").parameters().get(0);
+            CorrelatedSubselects.CompositeChain way =
+                    corrSubs.reached(parent, java.util.Objects.requireNonNull(cond, "cond"), tPipe,
+                            temporal.midTables(dotted, t.classFqn(), temporal.contextAt(
+                                    String.join(".", path.subList(0, path.size() - 1)), parent.classFqn(),
+                                    temporal.root())));
+            cond = way.orientedCond();
+            tPipe = way.pipeline();
+            String pv = cond.parameters().get(0);
             TypedSpec cbody = Pipelines.prefixColumns(
                     cond.body().get(cond.body().size() - 1), pv,
                     chain.prefix(), v -> v);

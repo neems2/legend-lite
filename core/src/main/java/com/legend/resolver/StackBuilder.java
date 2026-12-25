@@ -224,6 +224,9 @@ final class StackBuilder {
     // the row
     // ------------------------------------------------------------------
 
+    /** The column with the number of the set a row is of. */
+    private static final String SET_NUMBER = "__set";
+
     /** One column of the stack row: its name and type, and per arm the
      * value the arm projects (absent = a typed NULL). */
     private record Col(String name, Type type, Multiplicity mult, Map<Integer, TypedSpec> perArm) {
@@ -393,8 +396,25 @@ final class StackBuilder {
         cols.removeIf(c -> refused.containsKey(c.name()));
         byName.keySet().removeAll(refused.keySet());
         // A6 / A9 — the lifts: their source columns join the row
+        boolean oneScan = collapsedTable(mapping, classFqn, arms) != null;
+        StackJoins joins = new StackJoins(arms, armRows, armValues(arms.size(), cols), oneScan, callees);
         List<Lift> lifts = liftsWanted
-                ? collectLifts(mappingFqn, classFqn, mapping, srcs, armRows, emb, refused.keySet()) : List.of();
+                ? collectLifts(mappingFqn, classFqn, mapping, srcs, armRows, emb, refused.keySet(), joins) : List.of();
+        // the number of the set, where sets share a table's key or a condition asks for it
+        if (!oneScan && (joins.asks() || lifts.stream().anyMatch(Lift::asks)
+                || keyThreads(mappingFqn, classFqn).stream().anyMatch(KeyThread::shared))) {
+            Col number = new Col(SET_NUMBER, Type.Primitive.INTEGER, optional);
+            for (int i = 0; i < arms.size(); i++) {
+                number.perArm().put(i, new TypedCInteger((long) i, ExprType.one(Type.Primitive.INTEGER)));
+            }
+            byName.put(SET_NUMBER, number);
+            cols.add(number);
+        }
+        for (Extra key : joins.keys()) {
+            Col c = new Col(key.name(), key.type(), optional, key.perArm());
+            byName.put(c.name(), c);
+            cols.add(c);
+        }
         for (Lift l : lifts) {
             for (Col c : l.srcCols()) {
                 byName.put(c.name(), c);
@@ -404,7 +424,7 @@ final class StackBuilder {
         // a SINGLE-TABLE hierarchy scans its table once: every arm's reads
         // re-root onto the first arm's row (collapseOntoOneScan)
         int emitted = arms.size();
-        if (collapsedTable(mapping, classFqn, arms) != null) {
+        if (oneScan) {
             collapseOntoOneScan(srcs, armRows, cols, byName, classFqn, emb);
             emitted = 1;
         }
@@ -432,8 +452,9 @@ final class StackBuilder {
                     : new TypedConcatenate(union, arm, new ExprType(Type.relation(rowType), many));
         }
         TypedSpec pipeline = java.util.Objects.requireNonNull(union, "a stack with no arms");
-        // the lifted navigations sit ABOVE the concatenate, one slot each
+        // the lifted navigations sit ABOVE the concatenate, one slot each, over the joins on their way
         List<Type.Column> withSlots = new ArrayList<>(rowCols);
+        pipeline = joins.above(pipeline, withSlots);
         for (Lift l : lifts) {
             Type.RelationType srcRow = new Type.RelationType(withSlots);
             withSlots.add(new Type.Column(l.alias(), l.targetType(), one));
@@ -477,6 +498,46 @@ final class StackBuilder {
             }
         }
         leaves.put(out, ls);
+        return out;
+    }
+
+    /** Whether {@code cs} is a stack of several sets. */
+    static boolean isStack(ClassSource cs) {
+        TypedSpec at = cs.pipeline();
+        while (at instanceof TypedJoinSlot || at instanceof TypedNavigate
+                || at instanceof com.legend.compiler.spec.typed.TypedFilter) {
+            at = at.children().get(0);
+        }
+        return at instanceof TypedConcatenate;
+    }
+
+    /** The numbers from 0 to {@code count}, one a row. */
+    static TypedSpec numbers(int count, String column) {
+        return new com.legend.compiler.spec.typed.TypedTds(java.util.stream.IntStream.range(0, count)
+                .mapToObj(i -> List.of(String.valueOf(i))).toList(), new ExprType(Type.relation(new Type.RelationType(List.of(
+                new Type.Column(column, Type.Primitive.INTEGER, Multiplicity.Bounded.ONE)))), Multiplicity.Bounded.ONE));
+    }
+
+    /** Whether a stack's {@code row} is of the set numbered {@code arm}. */
+    static TypedSpec isOfSet(Callees callees, TypedVariable row, int arm) {
+        return isNumbered(callees, row, SET_NUMBER, arm);
+    }
+
+    static TypedSpec isNumbered(Callees callees, TypedVariable row, String column, int number) {
+        return new TypedNativeCall(java.util.Objects.requireNonNull(callees.equal(), "equal"),
+                List.of(new TypedPropertyAccess(row, column,
+                        new ExprType(Type.Primitive.INTEGER, Multiplicity.Bounded.ZERO_ONE)),
+                        new TypedCInteger((long) number, ExprType.one(Type.Primitive.INTEGER))),
+                ExprType.one(Type.Primitive.BOOLEAN));
+    }
+
+    /** By arm, the values its projection gives. */
+    private static List<List<TypedSpec>> armValues(int arms, List<Col> cols) {
+        List<List<TypedSpec>> out = new ArrayList<>(arms);
+        for (int i = 0; i < arms; i++) {
+            final int arm = i;
+            out.add(cols.stream().map(c -> c.perArm().get(arm)).filter(java.util.Objects::nonNull).toList());
+        }
         return out;
     }
 
@@ -951,6 +1012,45 @@ final class StackBuilder {
     // A11 — primary keys
     // ------------------------------------------------------------------
 
+    /** The columns an object of a stack is known by, one list for each set; empty where not every set has a key; null
+     *  where {@code cs} is no stack. Sets over one table share its key, and the set's number tells their objects apart:
+     *  two of them may each have the table's row. */
+    @com.legend.base.Nullable List<List<String>> keysBySet(ClassSource cs) {
+        List<KeyThread> threads = keyThreads(cs.mappingFqn(), cs.classFqn());
+        Type.RelationType row = Type.requireRelationSchema(cs.pipeline().info().type());
+        if (threads.isEmpty() || threads.stream().anyMatch(t -> columnOf(row, t.name()) == null)) {
+            return null;
+        }
+        TypedSpec at = cs.pipeline();
+        while (!(at instanceof TypedConcatenate) && !(at instanceof TypedProject)) {
+            at = at.children().get(0);
+        }
+        List<TypedSpec> arms = new ArrayList<>();
+        flattenConcatenate(at, arms);
+        List<List<String>> bySet = arms.stream().map(arm -> keysOf(arm, threads)).toList();
+        if (bySet.stream().anyMatch(List::isEmpty)) {
+            return List.of();
+        }
+        return bySet.stream().map(keys -> java.util.Collections.frequency(bySet, keys) == 1 ? keys
+                : java.util.stream.Stream.concat(keys.stream(), java.util.stream.Stream.of(SET_NUMBER)).toList())
+                .distinct().toList();
+    }
+
+    /** The key columns {@code arm} fills: the other sets' are null in it. */
+    private static List<String> keysOf(TypedSpec arm, List<KeyThread> threads) {
+        TypedSpec at = arm;
+        while (!(at instanceof TypedProject)) {
+            at = at.children().get(0);
+        }
+        Set<String> filled = new LinkedHashSet<>();
+        for (TypedFuncCol c : ((TypedProject) at).columns()) {
+            if (!(c.fn().body().get(0) instanceof TypedCollection none && none.children().isEmpty())) {
+                filled.add(c.name());
+            }
+        }
+        return threads.stream().map(KeyThread::name).filter(filled::contains).toList();
+    }
+
     /** The key-thread fact of the operation: on this mapping, else on the
      * include that defines the operation. */
     private List<KeyThread> keyThreads(String mappingFqn, String classFqn) {
@@ -1024,10 +1124,47 @@ final class StackBuilder {
     /** {@code sourceKeys}: the SQL-path source key per read (a modeled read
      * is the stack's property column, else the per-entry column);
      * {@code pairSourceKeys}: the per-entry column always (graph fetch
-     * pairs each arm with its own route). */
+     * pairs each arm with its own route); {@code sets}, {@code pairSets}:
+     * the sets the condition asks a row for ({@link StackJoins#ask}). */
     private record Entry(int arm, TypedSpec target, TypedSpec rows, TypedLambda cond,
             List<String> targetReads, List<String> sourceReads, List<String> sourceKeys,
-            List<String> pairSourceKeys) {
+            List<String> pairSourceKeys, Set<Integer> sets, Set<Integer> pairSets) {
+
+        /** The entry's condition as the stack's row spells it, by the keys given. */
+        List<Object> spelled(List<String> keys) {
+            return List.of(targetIdentity(target), StackJoins.named(cond.body().get(cond.body().size() - 1), cond,
+                    sourceReads, new ArrayList<>(keys)));
+        }
+    }
+
+    /** The entries, each with the sets its condition asks a row for. */
+    private static List<Entry> asking(List<Entry> entries, StackJoins joins) {
+        List<Set<Integer>> sets = asked(entries, Entry::sourceKeys, joins);
+        List<Set<Integer>> pairSets = asked(entries, Entry::pairSourceKeys, joins);
+        List<Entry> out = new ArrayList<>();
+        for (Entry e : entries) {
+            int at = out.size();
+            out.add(new Entry(e.arm(), e.target(), e.rows(), e.cond(), e.targetReads(), e.sourceReads(), e.sourceKeys(),
+                    e.pairSourceKeys(), sets.get(at), pairSets.get(at)));
+        }
+        return out;
+    }
+
+    /** By entry, the sets it asks for under {@code keys}: arms whose entries spell one condition ask as one. */
+    private static List<Set<Integer>> asked(List<Entry> entries, java.util.function.Function<Entry, List<String>> keys,
+            StackJoins joins) {
+        Map<Object, Set<Integer>> own = new LinkedHashMap<>();
+        List<Set<Integer>> of = new ArrayList<>();
+        for (Entry e : entries) {
+            Set<Integer> arms = own.computeIfAbsent(e.spelled(keys.apply(e)), k -> new LinkedHashSet<>());
+            arms.add(e.arm());
+            of.add(arms);
+        }
+        List<Set<Integer>> out = new ArrayList<>();
+        for (Entry e : entries) {
+            out.add(joins.ask(e.cond(), e.sourceReads(), keys.apply(e), of.get(out.size())));
+        }
+        return out;
     }
 
     /** One shape GROUP = one route: the entries of one target identity and
@@ -1043,11 +1180,12 @@ final class StackBuilder {
 
     /** One lifted navigation: its slot alias (a property, or a subtype
      * dispatch key), target class, source columns, routes, and the
-     * predicate builders over (stack row, routed union row). */
+     * predicate builders over (stack row, routed union row), and whether
+     * they ask a row for its set. */
     private record Lift(String alias, Type targetType, TypedSpec target, List<Col> srcCols,
             List<TypedNavigate.Route> routes, Type.RelationType urow,
             java.util.function.Function<Type.RelationType, TypedLambda> predicate,
-            java.util.function.@com.legend.base.Nullable Function<Type.RelationType, TypedLambda> paired) {
+            java.util.function.@com.legend.base.Nullable Function<Type.RelationType, TypedLambda> paired, boolean asks) {
         TypedSpec step(TypedSpec source, Type.RelationType srcRow, Type.RelationType outRow) {
             var one = Multiplicity.Bounded.ONE;
             return new TypedNavigate(source, Optional.of(alias), target, predicate.apply(srcRow),
@@ -1058,7 +1196,8 @@ final class StackBuilder {
     }
 
     private List<Lift> collectLifts(String mappingFqn, String classFqn, MappingDefinition mapping,
-            List<ClassSource> arms, List<Type.RelationType> armRows, Embedded emb, Set<String> refused) {
+            List<ClassSource> arms, List<Type.RelationType> armRows, Embedded emb, Set<String> refused,
+            StackJoins joins) {
         // alias -> per arm the step it navigates under that alias
         Map<String, Map<Integer, TypedNavigate>> byAlias = new LinkedHashMap<>();
         Map<String, String> targetClassByAlias = new LinkedHashMap<>();
@@ -1125,12 +1264,13 @@ final class StackBuilder {
             }
         }
         byAlias.keySet().removeAll(refused);
+        byAlias.forEach((alias, steps) -> steps.forEach((arm, st) -> joins.reads(arm, alias, sourceReads(st))));
         List<Lift> out = new ArrayList<>();
         int liftIx = 0;
         for (var ae : byAlias.entrySet()) {
             Lift l = liftOf(ae.getKey(), liftIx++,
                     java.util.Objects.requireNonNull(targetClassByAlias.get(ae.getKey())), mapping,
-                    ae.getValue(), arms, armRows);
+                    ae.getValue(), arms, armRows, joins);
             if (l != null) {
                 out.add(l);
             }
@@ -1138,9 +1278,19 @@ final class StackBuilder {
         return out;
     }
 
+    /** What a navigation reads of its arm's row. */
+    private static List<String> sourceReads(TypedNavigate step) {
+        List<String> out = new ArrayList<>();
+        for (TypedLambda cond : step.routes().isEmpty() ? List.of(step.predicate())
+                : step.routes().stream().map(TypedNavigate.Route::cond).toList()) {
+            collectReads(cond.body().get(cond.body().size() - 1), cond.parameters().get(0), out);
+        }
+        return out;
+    }
+
     private @com.legend.base.Nullable Lift liftOf(String alias, int liftIx, String targetClass,
             MappingDefinition mapping, Map<Integer, TypedNavigate> steps, List<ClassSource> arms,
-            List<Type.RelationType> armRows) {
+            List<Type.RelationType> armRows, StackJoins joins) {
         var one = Multiplicity.Bounded.ONE;
         var optional = Multiplicity.Bounded.ZERO_ONE;
         // R-key (engine receipt): with an arm that has no route every key is
@@ -1164,16 +1314,16 @@ final class StackBuilder {
                 List<String> sReads = new ArrayList<>();
                 collectReads(body, pred.parameters().get(0), sReads);
                 entries.add(new Entry(arm, st.target(), st.target(), pred, tReads, sReads,
-                        sourceKeys(liftIx, entries.size(), sReads, modeledSrc),
-                        sourceKeys(liftIx, entries.size(), sReads, Map.of())));
+                        sourceKeys(liftIx, entries.size(), sReads, modeledSrc, arm, joins),
+                        sourceKeys(liftIx, entries.size(), sReads, Map.of(), arm, joins), Set.of(), Set.of()));
             } else {
                 for (TypedNavigate.Route r : st.routes()) {
                     TypedSpec body = r.cond().body().get(r.cond().body().size() - 1);
                     List<String> sReads = new ArrayList<>();
                     collectReads(body, r.cond().parameters().get(0), sReads);
                     entries.add(new Entry(arm, r.target(), r.rows(), r.cond(), r.targetReads(),
-                            sReads, sourceKeys(liftIx, entries.size(), sReads, modeledSrc),
-                            sourceKeys(liftIx, entries.size(), sReads, Map.of())));
+                            sReads, sourceKeys(liftIx, entries.size(), sReads, modeledSrc, arm, joins),
+                            sourceKeys(liftIx, entries.size(), sReads, Map.of(), arm, joins), Set.of(), Set.of()));
                 }
             }
         }
@@ -1242,15 +1392,17 @@ final class StackBuilder {
             for (Entry e : entries) {
                 List<String> keys = new ArrayList<>(e.sourceKeys());
                 for (int k = 0; k < keys.size(); k++) {
-                    if (keys.get(k).equals(e.pairSourceKeys().get(k))) {   // not a modeled column
+                    if (keys.get(k).equals(e.pairSourceKeys().get(k)) && !joins.holds(keys.get(k))) {   // not modeled
                         keys.set(k, "__s_" + liftIx + "_all_" + k);
                     }
                 }
                 shared.add(new Entry(e.arm(), e.target(), e.rows(), e.cond(), e.targetReads(),
-                        e.sourceReads(), keys, e.pairSourceKeys()));
+                        e.sourceReads(), keys, e.pairSourceKeys(), Set.of(), Set.of()));
             }
             entries = shared;
         }
+        entries = asking(entries, joins);
+        boolean asks = entries.stream().anyMatch(e -> !e.sets().isEmpty() || !e.pairSets().isEmpty());
         // the groups: one per target SET (or extent), each once — the OR
         // runs over every entry's condition
         Map<Object, Group> groups = new LinkedHashMap<>();
@@ -1291,6 +1443,9 @@ final class StackBuilder {
             for (int k = 0; k < e.sourceReads().size(); k++) {
                 String path = e.sourceReads().get(k);
                 String name = e.pairSourceKeys().get(k);
+                if (joins.holds(name)) {
+                    continue;
+                }
                 Type t = pathType(aRow, path);
                 if (t == null) {
                     throw new MappingResolutionException("lift '" + alias + "': arm "
@@ -1353,7 +1508,7 @@ final class StackBuilder {
                         plainPredicate(gs0, srcRow, tRow0);
                 TypedSpec target = java.util.Objects.requireNonNull(steps.get(e0.arm())).target();
                 return new Lift(alias, new Type.ClassType(targetClass), target, srcCols,
-                        List.of(), tRow0, plain, null);
+                        List.of(), tRow0, plain, null, asks);
             }
         }
         // the routed union's row: the groups' keys, typed by the reads
@@ -1396,17 +1551,19 @@ final class StackBuilder {
         Entry first = entries.get(0);
         TypedSpec target = java.util.Objects.requireNonNull(steps.get(first.arm())).target();
         return new Lift(alias, new Type.ClassType(targetClass), target, srcCols, routes, urow,
-                strict, paired);
+                strict, paired, asks);
     }
 
-    /** The source keys of an entry's reads: a modeled read is its property
-     * (the stack's column), any other a per-entry column. */
+    /** The source keys of an entry's reads: a read of a join above the stack
+     * is that join's column, a modeled read its property (the stack's
+     * column), any other a per-entry column. */
     private static List<String> sourceKeys(int liftIx, int entryIx, List<String> reads,
-            Map<String, String> modeled) {
+            Map<String, String> modeled, int arm, StackJoins joins) {
         List<String> out = new ArrayList<>(reads.size());
         for (int k = 0; k < reads.size(); k++) {
+            String joined = joins.lifted(arm, reads.get(k));
             String prop = modeled.get(reads.get(k));
-            out.add(prop != null ? prop : "__s_" + liftIx + "_" + entryIx + "_" + k);
+            out.add(joined != null ? joined : prop != null ? prop : "__s_" + liftIx + "_" + entryIx + "_" + k);
         }
         return out;
     }
@@ -1451,7 +1608,7 @@ final class StackBuilder {
             TypedSpec call = new TypedUserCall(fn, List.of(),
                     new ExprType(fn.returnType(), fn.returnMultiplicity()));
             out.add(new Entry(e.arm(), call, call, e.cond(), e.targetReads(), e.sourceReads(),
-                    e.sourceKeys(), e.pairSourceKeys()));
+                    e.sourceKeys(), e.pairSourceKeys(), Set.of(), Set.of()));
         }
         return out;
     }
@@ -1538,7 +1695,8 @@ final class StackBuilder {
         Set<TypedSpec> seen = new LinkedHashSet<>();
         for (Group g : gs) {
             for (Entry e : g.entries()) {
-                TypedSpec re = repoint(e, g, s, u, srcRow, urow, perPair);
+                TypedSpec re = StackJoins.ofItsSets(repoint(e, g, s, u, srcRow, urow, perPair),
+                        perPair ? e.pairSets() : e.sets(), s, callees);
                 if (!seen.add(re)) {
                     continue;   // two routes spelling one conjunct (a self-join's arms)
                 }
@@ -1590,7 +1748,7 @@ final class StackBuilder {
                     sMap.put(e.sourceReads().get(k), e.sourceKeys().get(k));
                 }
                 TypedSpec re = renameReads(body, c.parameters().get(0), sMap, s, srcRow);
-                re = renameVar(re, c.parameters().get(1), u);
+                re = StackJoins.ofItsSets(renameVar(re, c.parameters().get(1), u), e.sets(), s, callees);
                 if (!seen.add(re)) {
                     continue;
                 }
@@ -1655,7 +1813,7 @@ final class StackBuilder {
         return renameReads(re, tv, tMap, u, urow);
     }
 
-    private static TypedSpec renameReads(TypedSpec n, String var, Map<String, String> byPath,
+    static TypedSpec renameReads(TypedSpec n, String var, Map<String, String> byPath,
             TypedVariable to, Type.RelationType row) {
         String path = readPath(n, var);
         if (path != null) {
@@ -1663,9 +1821,13 @@ final class StackBuilder {
             if (col == null) {
                 throw new IllegalStateException("resolver bug: lift read '" + path + "' not collected");
             }
-            Type.Column c = java.util.Objects.requireNonNull(columnOf(row, col),
+            Type.Column c = columnOf(row, col);
+            if (c != null) {
+                return new TypedPropertyAccess(to, c.name(), new ExprType(c.type(), c.multiplicity()));
+            }
+            Type t = java.util.Objects.requireNonNull(pathType(row, col),
                     "resolver bug: lift column '" + col + "' missing from its row");
-            return new TypedPropertyAccess(to, c.name(), new ExprType(c.type(), c.multiplicity()));
+            return pathRead(to, row, col, new ExprType(t, n.info().multiplicity()));
         }
         if (n instanceof TypedVariable v && v.name().equals(var)) {
             return to;
@@ -1947,7 +2109,9 @@ final class StackBuilder {
                 yield inner == nav.source() ? pipeline : nav.withSource(inner, nav.info());
             }
             case TypedJoinSlot js -> {
-                TypedSpec inner = demandBelow(js.source(), cols);
+                Set<String> below = new LinkedHashSet<>(cols);
+                below.remove(js.alias());
+                TypedSpec inner = demandBelow(js.source(), below);
                 yield inner == js.source() ? pipeline
                         : new TypedJoinSlot(inner, js.alias(), js.target(),
                                 js.condition(), js.frameName(), js.info());

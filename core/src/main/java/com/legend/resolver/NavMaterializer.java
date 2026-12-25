@@ -237,7 +237,8 @@ final class NavMaterializer {
                     subTails, midByAlias, subMats,
                     subClsByAlias, chainPrefix, hopCtx);
             CorrelatedSubselects.CompositeChain cc =
-                    corrSubs.compositeChainTarget(t, st.predicate(), java.util.Objects.requireNonNull(sub0));
+                    corrSubs.compositeChainTarget(t, st.predicate(), java.util.Objects.requireNonNull(sub0),
+                            temporal.midTables(prefix + "." + midByAlias.get(na), ng.classFqn(), hopCtx));
             if (cc == null) {
                 // composite not applicable: the flat sibling-reading
                 // predicate stands. NOT walled (audit 23 B6 probe): the
@@ -493,7 +494,8 @@ final class NavMaterializer {
                     .requireRelationSchema(pipe.info().type());
             // the prefix bumps against the MATERIALIZED row: a plain slot
             // demand of the same head already rides it under head_
-            AssociationJoins.AssocJoin aj = new AssociationJoins.AssocJoin(
+            AssociationJoins.AssocJoin aj = corrSubs.reached(temporal, subChain, hopCtx, t,
+                    new AssociationJoins.AssocJoin(
                     AssociationJoins.prefixFor(head, leftRow), target, tPipe,
                     com.legend.compiler.element.type.Type.requireRelationSchema(
                             tPipe.info().type()),
@@ -501,7 +503,7 @@ final class NavMaterializer {
                             subChain, nav.predicate(), tPipe),
                     mat.slotPrefixes(), mat.subNavs(),
                     synthetics.correlatedPred(head), null,
-                    synthetics.isInnerValueHead(head));
+                    synthetics.isInnerValueHead(head)));
             CorrelatedSubselects.ExplodingSub ex =
                     corrSubs.explodingSubselect(t, aj, leftRow);
             List<com.legend.compiler.element.type.Type.Column> cols =
@@ -979,14 +981,10 @@ final class NavMaterializer {
             // (testJoinIsolationDeeperTwoIsolations: 'OrgName2' came back
             // empty). The engine copies the chain per qualifier
             // (orgtreeoptimizationtable_0 / _2).
-            com.legend.compiler.spec.typed.TypedLambda xCond = step.predicate();
-            CorrelatedSubselects.CompositeChain xcc =
-                    corrSubs.compositeChainTarget(t, step.predicate(), xPipe);
-            if (xcc != null) {
-                xPipe = xcc.pipeline();
-                xCond = xcc.orientedCond();
-            }
-            xPipe = StackBuilder.demandForCondition(xPipe, xCond, 1);
+            CorrelatedSubselects.CompositeChain way = corrSubs.reached(t, step.predicate(), xPipe,
+                    temporal.midTables(subChain, xg.classFqn(), hopCtx));
+            com.legend.compiler.spec.typed.TypedLambda xCond = way.orientedCond();
+            xPipe = StackBuilder.demandForCondition(way.pipeline(), xCond, 1);
             // the synthetic identity's own suffix keys the join prefix
             // (synonyms#f1 -> alias_f1_) — deterministic, collision-free
             // per identity by construction
