@@ -755,8 +755,8 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   error.
 - **Lite** gives each object its own set's people, in every edition, as legend-engine's graph fetch does.
 - **Not yet:** where the two sets lead to two sets of people of their own, a column still mixes them, as legend-engine's
-  does, if both map the id the join compares, or if the last join has a part that reads neither side's key
-  (`PERSON.OFFICE = OFFICE.ID or OFFICE.HQ = 1`). In the second case lite's graph fetch mixes them too, and
+  does, if the sets or the people map the id the joins compare, or if the last join has a part that reads neither side's
+  key (`PERSON.OFFICE = OFFICE.ID or OFFICE.HQ = 1`). In the second case lite's graph fetch mixes them too, and
   legend-engine's does not.
 - **Measured:** legend-engine 4.145.0, 2026-12-24 and 2026-12-25 (F146, F147, F148).
 

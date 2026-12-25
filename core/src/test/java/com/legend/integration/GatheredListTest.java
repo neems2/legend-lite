@@ -26,8 +26,10 @@ class GatheredListTest {
 
     private static final String MODEL = """
             ###Pure
-            Class m::Person { id: Integer[1]; name: String[0..1]; tags: String[*]; loud: String[*]; box: m::Box[0..1]; firm: m::Firm[0..1]; }
-            Class m::Box { tags: String[*]; }
+            Class m::Person { id: Integer[1]; name: String[0..1]; tags: String[*]; loud: String[*]; box: m::Box[0..1]; firm: m::Firm[0..1];
+              tagText() { $this.tags->joinStrings(',') }: String[1]; notB() { $this.tags->filter(t|$t != 'b') }: String[*];
+              firmTags() { $this.firm.tags->count() }: Integer[1]; }
+            Class m::Box { tags: String[*]; text() { $this.tags->joinStrings(',') }: String[1]; }
             Class m::Firm { id: Integer[1]; tags: String[*]; people: m::Person[*]; }
             Class m::Card { id: Integer[1]; text: String[1]; tags: String[*]; }
             Class <<temporal.businesstemporal>> m::Offer { id: Integer[1]; tags: String[*]; loud: String[*]; own: String[*]; }
@@ -128,6 +130,8 @@ class GatheredListTest {
             "$p.tags->filter(t|$t != 'b')->count() => 2; 0; 0; 0",
             "$p.tags->map(t|$t->length())->sum() => 2; 1; null; null",
             "$p.box.tags->count() => 2; 1; 0; 0",
+            "$p.tagText() => a,a; b; null; null",
+            "$p.firmTags() => 3; 3; 0; 0",
             "$p.loud->filter(t|$t->endsWith('a'))->count() => 2; 0; 0; 0",
             "[$p.tags->joinStrings(','), 'x']->joinStrings('-') => a,a-x; b-x; -x; -x",
             "[$p.tags->joinStrings('<', ',', '>'), 'x']->joinStrings('-') => <a,a>-x; <b>-x; <>-x; <>-x",
@@ -221,6 +225,14 @@ class GatheredListTest {
                 "m::Person.all()->project(~[id: p|$p.id, v: p|" + read + "])", "m::R", session));
         assertTrue(refused.getMessage().contains(" of a list of values that is gathered through joins is not supported"
                 + " yet"), refused.getMessage());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"tagText()", "notB()", "firmTags()", "box{text()}", "firm{people{tagText()}}"})
+    void aFetchedDerivedPropertyThatReadsItIsRefusedByName(String leaf) {
+        RuntimeException refused = assertThrows(RuntimeException.class, () -> fetched("m::Person", "id, " + leaf, "m::R"));
+        assertTrue(refused.getMessage().contains("a list of values that is gathered through joins: not supported in a graph"
+                + " fetch yet"), refused.getMessage());
     }
 
     @Test

@@ -4,6 +4,8 @@
 package com.legend.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.legend.exec.Sessions;
 import com.legend.testbackend.Fixture;
@@ -16,6 +18,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -23,8 +26,10 @@ import org.junit.jupiter.params.provider.CsvSource;
  *  one table by the same column, by another, or through tables of their own, links among them; to one set of people, to
  *  two, or with no people for the second; by equalities, or with one join that holds without its key; dated or not. The
  *  offices and the shops have the same ids. What each query must answer is worked out here from the rows, a set at a
- *  time. Two shapes are left out, for two sets of people alone (register union-navigation-by-set): people that map the id
- *  the join compares, and a last join with a part that reads neither side's key. */
+ *  time. Two shapes are left out, for two sets of people alone (register union-navigation-by-set): offices, shops or
+ *  people that map the id the join compares, and a last join with a part that reads neither side's key. A list of plain
+ *  values that joins gather by the same ways, the people's names, is each set's own too; a dated object's in a union is
+ *  refused. */
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class UnionSetsApartTest {
 
@@ -125,6 +130,19 @@ class UnionSetsApartTest {
                 wrong.size() + " of " + asked);
     }
 
+    @Test
+    void aDatedObjectsListIsRefusedByName() {
+        load(true);
+        List<Case> cases = cases(1, true);
+        for (String read : List.of("->project(~[s: x|$x.names->size()])",
+                "->graphFetch(#{m::S0{name, names}}#)->serialize(#{m::S0{name, names}}#)")) {
+            RuntimeException refused = assertThrows(RuntimeException.class,
+                    () -> Lean.run(model(cases, true), "m::S0.all(%2021-01-01)" + read, "m::R", session));
+            assertTrue(refused.getMessage().contains("not supported yet for") && refused.getMessage().contains("a dated object"),
+                    refused.getMessage());
+        }
+    }
+
     private static List<Case> cases(int joins, boolean dated) {
         List<Case> out = new ArrayList<>();
         for (People people : People.values()) {
@@ -184,6 +202,13 @@ class UnionSetsApartTest {
                 lines(people, p -> p.contains("Bob") ? List.of("") : List.of()));
         out.put(all + "->filter(x|$x.people->size() > 1)->project(~[n: x|$x.name])",
                 lines(people, p -> p.size() > 1 ? List.of("") : List.of()));
+        String tree = "(#{" + c.type() + "{name, people{name}}}#)";
+        out.put(all + "->graphFetch" + tree + "->serialize" + tree, people.entrySet().stream().map(e -> "{\"name\":\"" + e.getKey()
+                + "\",\"people\":[" + String.join(",", e.getValue().stream().map(n -> "{\"name\":\"" + n + "\"}").toList())
+                + "]}").toList().toString().replace("}, {\"name\":\"o", "},{\"name\":\"o").replace("}, {\"name\":\"s", "},{\"name\":\"s"));
+        if (dated) {
+            return out;
+        }
         out.put(all + "->project(~[n: x|$x.name, s: x|$x.names->size()])", lines(people, p -> List.of("" + p.size())));
         out.put(all + "->project(~[n: x|$x.name, s: x|$x.names->filter(n|$n != 'Ann')->size()])",
                 lines(people, p -> List.of("" + p.stream().filter(n -> !n.equals("Ann")).count())));
@@ -195,10 +220,6 @@ class UnionSetsApartTest {
         out.put(all + "->graphFetch" + names + "->serialize" + names, people.entrySet().stream().map(e -> "{\"name\":\"" + e.getKey()
                 + "\",\"names\":[" + String.join(",", e.getValue().stream().map(n -> "\"" + n + "\"").toList()) + "]}")
                 .toList().toString().replace("}, {", "},{"));
-        String tree = "(#{" + c.type() + "{name, people{name}}}#)";
-        out.put(all + "->graphFetch" + tree + "->serialize" + tree, people.entrySet().stream().map(e -> "{\"name\":\"" + e.getKey()
-                + "\",\"people\":[" + String.join(",", e.getValue().stream().map(n -> "{\"name\":\"" + n + "\"}").toList())
-                + "]}").toList().toString().replace("}, {\"name\":\"o", "},{\"name\":\"o").replace("}, {\"name\":\"s", "},{\"name\":\"s"));
         return out;
     }
 
@@ -234,52 +255,60 @@ class UnionSetsApartTest {
     }
 
     private static String model(List<Case> cases, boolean dated) {
-        StringBuilder classes = new StringBuilder();
-        StringBuilder sets = new StringBuilder();
+        StringBuilder classes = new StringBuilder(element("Class", "m::Staff { id: Integer[1]; name: String[1]; }")
+                + element("Class", "m::Person { name: String[1]; }"));
+        StringBuilder sets = new StringBuilder("*m::Staff: " + set("STAFF", "id: [m::DB] STAFF.ID")
+                + "*m::Person: " + union("pa", "pb") + "m::Person[pa]: " + set("STAFF", "") + "m::Person[pb]: " + set("TEMP", ""));
         Map<String, String> joins = new TreeMap<>();
         for (Case c : cases) {
             boolean plain = c.people() == People.PLAIN;
-            classes.append("Class ").append(dated ? "<<temporal.businesstemporal>> " : "").append(c.type())
-                    .append(" { id: Integer[1]; name: String[1]; skip: String[1]; people: m::").append(plain ? "Staff" : "Person").append("[*]; names: String[*]; }\n");
-            String id = c.type().substring(3);
-            sets.append("*").append(c.type()).append(": Operation { meta::pure::router::operations::"
-                    + "union_OperationSetImplementation_1__SetImplementation_MANY_(").append(id).append("o, ").append(id).append("s) }\n");
+            boolean id = c.people() != People.OTHERS;
+            classes.append(element("Class", (dated ? "<<temporal.businesstemporal>> " : "") + c.type() + " { "
+                    + (id ? "id: Integer[1]; " : "") + "name: String[1]; skip: String[1]; people: m::"
+                    + (plain ? "Staff" : "Person") + "[*]; names: String[*]; }"));
+            String set = c.type().substring(3);
+            sets.append("*").append(c.type()).append(": ").append(union(set + "o", set + "s"));
             for (var arm : List.of(c.offices(), c.shops())) {
                 String table = arm == c.offices() ? "OFFICE" : "SHOP";
                 arm.forEach(s -> joins.put(s.name(), s.join()));
-                String target = plain ? "" : arm.isEmpty() ? "" : arm.get(arm.size() - 1).far().equals("TEMP") ? "[pb]" : "[pa]";
-                sets.append(c.type()).append("[").append(id).append(table.equals("OFFICE") ? "o" : "s")
-                        .append("]: Relational { ~mainTable [m::DB] ").append(table).append(" id: [m::DB] ").append(table).append(".ID, name: [m::DB] ").append(table)
-                        .append(".NAME, skip: [m::DB] ").append(table).append(".SKIP")
-                        .append(arm.isEmpty() ? "" : ", people" + target + ": "
-                                + way(arm) + ", names: " + way(arm) + " | " + arm.get(arm.size() - 1).far() + ".NAME")
-                        .append(" }\n");
+                String target = plain || arm.isEmpty() ? "" : arm.get(arm.size() - 1).far().equals("TEMP") ? "[pb]" : "[pa]";
+                sets.append(c.type()).append("[").append(set).append(table.equals("OFFICE") ? "o" : "s").append("]: ")
+                        .append(set(table, (id ? "id: [m::DB] " + table + ".ID, " : "") + "skip: [m::DB] " + table + ".SKIP"
+                                + (arm.isEmpty() ? "" : ", people" + target + ": " + way(arm) + ", names: " + way(arm)
+                                        + " | " + arm.get(arm.size() - 1).far() + ".NAME")));
             }
         }
         StringBuilder tables = new StringBuilder();
         for (String t : ROWS.keySet()) {
             boolean versions = dated && !t.equals("STAFF") && !t.equals("TEMP");
-            tables.append("Table ").append(t).append(" (").append(versions ? "milestoning(business(BUS_FROM = FRM, BUS_THRU = THR)) " : "")
-                    .append("ID INTEGER PRIMARY KEY, NAME VARCHAR(20), SKIP VARCHAR(20), K1 INTEGER, K2 INTEGER, HQ INTEGER")
-                    .append(versions ? ", FRM DATE PRIMARY KEY, THR DATE" : "").append(")\n");
+            tables.append(element("Table", t + " (" + (versions ? "milestoning(business(BUS_FROM = FRM, BUS_THRU = THR)) " : "")
+                    + "ID INTEGER PRIMARY KEY, NAME VARCHAR(20), SKIP VARCHAR(20), K1 INTEGER, K2 INTEGER, HQ INTEGER"
+                    + (versions ? ", FRM DATE PRIMARY KEY, THR DATE" : "") + ")"));
         }
-        return "###Pure\nClass m::Staff { id: Integer[1]; name: String[1]; }\nClass m::Person { name: String[1]; }\n" + classes
-                + "###Relational\nDatabase m::DB\n(\n" + tables + String.join("\n", joins.values()) + "\n)\n###Mapping\nMapping m::M\n(\n"
-                + "*m::Staff: Relational { ~mainTable [m::DB] STAFF id: [m::DB] STAFF.ID, name: [m::DB] STAFF.NAME }\n"
-                + "*m::Person: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(pa, pb) }\n"
-                + "m::Person[pa]: Relational { ~mainTable [m::DB] STAFF name: [m::DB] STAFF.NAME }\n"
-                + "m::Person[pb]: Relational { ~mainTable [m::DB] TEMP name: [m::DB] TEMP.NAME }\n" + sets + ")\n"
-                + """
-                ###Connection
-                RelationalDatabaseConnection m::Connection
-                { store: m::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
-                ###Runtime
-                Runtime m::R { mappings: [ m::M ]; connections: [ m::DB: [ c: m::Connection ] ]; }
-                """;
+        return "###Pure\n" + classes + "###Relational\n" + element("Database", "m::DB (") + tables
+                + String.join("\n", joins.values()) + ")\n###Mapping\n" + element("Mapping", "m::M (") + sets
+                + ")\n###Connection\n" + element("RelationalDatabaseConnection",
+                        "m::Connection { store: m::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }")
+                + "###Runtime\n" + element("Runtime",
+                        "m::R { mappings: [ m::M ]; connections: [ m::DB: [ c: m::Connection ] ]; }");
     }
 
     private static String way(List<Step> steps) {
         return String.join(" > ", steps.stream().map(s -> "[m::DB] @" + s.name()).toList());
+    }
+
+    private static String element(String kind, String rest) {
+        return kind + " " + rest + "\n";
+    }
+
+    private static String union(String first, String second) {
+        return "Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_("
+                + first + ", " + second + ") }\n";
+    }
+
+    private static String set(String table, String lines) {
+        return "Relational { ~mainTable [m::DB] " + table + " name: [m::DB] " + table + ".NAME"
+                + (lines.isEmpty() ? "" : ", " + lines) + " }\n";
     }
 
     /** A dated table's rows, and before 2020 others, whose keys lead elsewhere. */
