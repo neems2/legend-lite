@@ -116,40 +116,76 @@ public sealed interface RelationalOperation
      *  only its terminal is beneath it). A new list each call, the
      *  caller's own. */
     default List<RelationalOperation> descendants() {
-        // a list filled by one loop, where it was a stream concatenated at every node: asked of every join and
-        // property mapping a model's mappings read, the streams were a measured share of reading a large model in the
-        // browser's module (2026-12-16, docs/records/pmcd-json-speed-2026-12-15/)
         List<RelationalOperation> out = new java.util.ArrayList<>();
-        addDescendants(this, out);
+        walk(this, out::add);
         return out;
     }
 
-    private static void addDescendants(RelationalOperation op, List<RelationalOperation> out) {
-        out.add(op);
-        for (RelationalOperation child : op.children()) {
-            addDescendants(child, out);
+    /** Hands {@code visit} {@code op} and every expression under it, in reading order: {@link #children()}'s
+     *  recursion with no list made of a node's children. Exhaustive, no default arm, as {@link #children()} is. */
+    private static void walk(RelationalOperation op, java.util.function.Consumer<RelationalOperation> visit) {
+        visit.accept(op);
+        switch (op) {
+            case ColumnRef ignored -> {
+            }
+            case TargetColumnRef ignored -> {
+            }
+            case Literal ignored -> {
+            }
+            case LambdaParam ignored -> {
+            }
+            case FunctionCall f -> {
+                List<RelationalOperation> args = f.args();
+                for (int i = 0; i < args.size(); i++) {
+                    walk(args.get(i), visit);
+                }
+            }
+            case ArrayLiteral a -> {
+                List<RelationalOperation> elements = a.elements();
+                for (int i = 0; i < elements.size(); i++) {
+                    walk(elements.get(i), visit);
+                }
+            }
+            case Comparison c -> {
+                walk(c.left(), visit);
+                walk(c.right(), visit);
+            }
+            case BooleanOp b -> {
+                walk(b.left(), visit);
+                walk(b.right(), visit);
+            }
+            case IsNull n -> walk(n.operand(), visit);
+            case IsNotNull n -> walk(n.operand(), visit);
+            case Group g -> walk(g.inner(), visit);
+            case JoinNavigation j -> {
+                if (j.terminal() != null) {
+                    walk(j.terminal(), visit);
+                }
+            }
+            case Lambda l -> walk(l.body(), visit);
         }
     }
 
     /** Whether a join is navigated anywhere in this expression. */
     default boolean navigatesJoin() {
-        for (RelationalOperation o : descendants()) {
+        boolean[] found = {false};
+        walk(this, o -> {
             if (o instanceof JoinNavigation) {
-                return true;
+                found[0] = true;
             }
-        }
-        return false;
+        });
+        return found[0];
     }
 
     /** Every table this expression's column references read, as spelled,
      *  in reading order (a navigated join's terminal reads count). */
     default java.util.Set<String> tables() {
         java.util.Set<String> out = new java.util.LinkedHashSet<>();
-        for (RelationalOperation o : descendants()) {
+        walk(this, o -> {
             if (o instanceof ColumnRef cr) {
                 out.add(cr.table());
             }
-        }
+        });
         return out;
     }
 
