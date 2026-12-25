@@ -648,6 +648,16 @@ final class AssociationJoins {
      * declaration order — the class-binding resolution's exact rule). */
     private java.util.Optional<com.legend.model.MappingDefinition.AssociationBinding>
             associationBindingInClosure(String mappingFqn, String assocFqn) {
+        return inClosure(mappingFqn, m -> m.associationBinding(assocFqn));
+    }
+
+    /** Why {@code mappingFqn}, or a mapping it includes, withholds its lines for {@code assocFqn}. */
+    private java.util.Optional<com.legend.model.Withheld> withheldInClosure(String mappingFqn, String assocFqn) {
+        return inClosure(mappingFqn, m -> ctx.mappingAssociationPoison(m.qualifiedName(), assocFqn).orElse(null));
+    }
+
+    private <T> java.util.Optional<T> inClosure(String mappingFqn,
+            java.util.function.Function<com.legend.model.MappingDefinition, @com.legend.base.Nullable T> of) {
         java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>();
         Set<String> seen = new LinkedHashSet<>();
         queue.add(mappingFqn);
@@ -660,7 +670,7 @@ final class AssociationJoins {
             if (m.isEmpty()) {
                 continue;
             }
-            var hit = m.get().associationBinding(assocFqn);
+            T hit = of.apply(m.get());
             if (hit != null) {
                 return java.util.Optional.of(hit);
             }
@@ -1178,7 +1188,7 @@ final class AssociationJoins {
      *  back, or maps it. */
     @com.legend.base.Nullable RuntimeException heldBack(String mappingFqn, com.legend.model.AssociationDefinition assoc) {
         var withheld = associationBindingInClosure(mappingFqn, assoc.qualifiedName()).isPresent() ? null
-                : ctx.mappingAssociationPoison(mappingFqn, assoc.qualifiedName()).orElse(null);
+                : withheldInClosure(mappingFqn, assoc.qualifiedName()).orElse(null);
         return withheld == null ? null : notMapped(mappingFqn, assoc, withheld);
     }
 
@@ -1236,7 +1246,7 @@ final class AssociationJoins {
         // a dropped/poisoned property route often lands here (the assoc
         // fallback) — surface the recorded reason (the per-ASSOCIATION
         // poison, or the class-keyed)
-        var withheld = ctx.mappingAssociationPoison(mappingFqn, assoc.qualifiedName())
+        var withheld = withheldInClosure(mappingFqn, assoc.qualifiedName())
                 .or(() -> ctx.mappingPoison(mappingFqn, classFqn));
         var binding = associationBindingInClosure(mappingFqn,
                 assoc.qualifiedName())

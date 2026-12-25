@@ -381,11 +381,11 @@ t::L3.all()->graphFetchChecked(#{t::L3{id}}#)->serialize(#{t::L3{id}}#)
 @@q K l4 t::RT
 t::L4.all()->graphFetchChecked(#{t::L4{id}}#)->serialize(#{t::L4{id}}#)
 @@a
-!! NotImplementedException
+[[{"defects":[],"value":{"id":1}}], [{"defects":[{"id":"hasBob","externalId":null,"message":"Constraint :[hasBob] violated in the Class L4","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L4","path":[]}],"value":{"id":2}}], [{"defects":[{"id":"hasBob","externalId":null,"message":"Constraint :[hasBob] violated in the Class L4","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L4","path":[]}],"value":{"id":3}}]]
 @@q K l5 t::RT
 t::L5.all()->graphFetchChecked(#{t::L5{id}}#)->serialize(#{t::L5{id}}#)
 @@a
-!! NotImplementedException
+[[{"defects":[],"value":{"id":1}}], [{"defects":[],"value":{"id":2}}], [{"defects":[{"id":"some","externalId":null,"message":"Constraint :[some] violated in the Class L5","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L5","path":[]}],"value":{"id":3}}]]
 @@q K l7_all t::RT
 t::L7.all()->project(~[i: x|$x.id, v: x|$x.all])->sort(~i->ascending())
 @@a

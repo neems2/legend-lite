@@ -3,16 +3,22 @@
 
 package com.legend.resolver;
 
+import com.legend.compiler.element.type.ExprType;
+import com.legend.compiler.element.type.Type;
+import com.legend.compiler.spec.typed.TypedCInteger;
+import com.legend.compiler.spec.typed.TypedDistinct;
 import com.legend.compiler.spec.typed.TypedLambda;
+import com.legend.compiler.spec.typed.TypedLimit;
 import com.legend.compiler.spec.typed.TypedNativeCall;
+import com.legend.compiler.spec.typed.TypedSlice;
 import com.legend.compiler.spec.typed.TypedSortBy;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedVariable;
+import java.util.List;
 
 /**
- * Class-space sorts recognized as the relation sort ({@code sortBy(coll,
- * key)}, {@code sort(key, {x,y|compare})}). Extracted from StoreResolver
- * (file-size guardrail).
+ * Functions over a class's objects recognized as operations on their rows: the sorts ({@code sortBy(coll,
+ * key)}, {@code sort(key, {x,y|compare})}), and those that keep some of the objects.
  */
 final class ClassSorts {
 
@@ -29,6 +35,34 @@ final class ClassSorts {
         String fqn = c.callee().qualifiedName();
         return c.args().size() == 1
                 && (StoreResolver.FIRST_FQN.equals(fqn) || StoreResolver.HEAD_FQN.equals(fqn));
+    }
+
+    /** {@code call}, a collection function over a class's objects, as the operation on their rows it is, or its
+     *  argument where it only says how many there are; null where it is none. */
+    static @com.legend.base.Nullable TypedSpec onRows(TypedNativeCall call) {
+        TypedSpec objects = call.args().isEmpty() ? null : call.args().get(0);
+        if (objects == null) {
+            return null;
+        }
+        if (Pipelines.isClassDistinct(call)) {
+            // the whole row: a union's extent may hold one twice
+            return new TypedDistinct(objects, List.of(), call.info());
+        }
+        if (isFirstLike(call)) {
+            return new TypedLimit(objects, integer(1), call.info());
+        }
+        if (StoreResolver.isClassToOne(call)) {
+            return objects;
+        }
+        if (Anchors.isStaticAt(call)) {
+            long k = ((TypedCInteger) call.args().get(1)).value().longValue();
+            return new TypedSlice(objects, integer(k), integer(k + 1), call.info(), TypedSlice.OF_A_LIST);
+        }
+        return classSortOf(call);
+    }
+
+    private static TypedCInteger integer(long value) {
+        return new TypedCInteger(value, ExprType.one(Type.Primitive.INTEGER));
     }
 
     /**

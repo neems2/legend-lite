@@ -873,6 +873,34 @@ public final class ClassSources {
     }
 
 
+    /** The key of what the objects of the set {@code setId} are made of, each column by the name an object reads it
+     *  by; none where that has no key. */
+    Map<String, ExprType> keyOf(String mapping, String classFqn, @com.legend.base.Nullable String setId,
+            StoreResolver.Context context) {
+        PureSet set = pureSet(mapping, classFqn, setId, context);
+        if (set != null) {
+            return keyOf(set, context);
+        }
+        Map<String, ExprType> key = new LinkedHashMap<>();
+        get(mapping, classFqn, setId, context).bindings().forEach((name, read) -> {
+            if (com.legend.model.ClassMapping.isPrimaryKeyBinding(name)) {
+                key.put(name, read.info());
+            }
+        });
+        return key;
+    }
+
+    /** What the objects {@code set} maps from are told apart by. */
+    Map<String, ExprType> keyOf(PureSet set, StoreResolver.Context context) {
+        String from = set.from().fqn();
+        StoreResolver.Context in = contextOf(set, context);
+        if (in == null) {
+            return Map.of();   // a JSON document's objects have none
+        }
+        String next = dispatch(in, from);
+        return unionIn(next, from, in) != null ? Map.of() : keyOf(next, from, null, in);
+    }
+
     /** The members of the union {@code classFqn} is mapped by that make an object of one of {@code value}: those
      *  that map from its class. Null where the class is no union; a union with a member that cannot make one of it is
      *  refused. */
@@ -948,6 +976,66 @@ public final class ClassSources {
         return new PureSet(mapping, classFqn, null, new TypedFilter(first.source(), kept, first.info(), first.stamp()),
                 one.srcVar(), new TypedNewInstance(classFqn, lines, one.ctor().info(), one.ctor().evaluation()),
                 one.from(), one.versions());
+    }
+
+    /** {@code sets}, members of a union that may keep the same object, as one set over objects that say which of them
+     *  keeps each ({@link SyntheticHeads#BRANCH}): a line is that member's. */
+    PureSet byBranch(String mapping, String classFqn, List<PureSet> sets) {
+        PureSet one = sets.get(0);
+        TypedVariable src = new TypedVariable(one.srcVar(), ExprType.one(one.from()));
+        java.util.Set<String> names = new LinkedHashSet<>();
+        sets.forEach(set -> names.addAll(set.ctor().properties().keySet()));
+        Map<String, TypedSpec> lines = new LinkedHashMap<>();
+        for (String property : names) {
+            List<TypedSpec> each = new ArrayList<>();
+            for (PureSet set : sets) {
+                TypedSpec line = set.ctor().properties().get(property);
+                each.add(line == null ? null : com.legend.compiler.spec.typed.TypedSubst.apply(line,
+                        Map.of(set.srcVar(), src)));
+            }
+            lines.put(property, ofItsBranch(classFqn, property, each, src));
+        }
+        TypedSpec all = one.extent();
+        while (all instanceof TypedFilter f) {
+            all = f.source();
+        }
+        return new PureSet(mapping, classFqn, null, all, one.srcVar(), new TypedNewInstance(classFqn, lines,
+                one.ctor().info(), one.ctor().evaluation()), one.from(), one.versions());
+    }
+
+    /** The line of the member that {@code src} says keeps it; one line where all are the same. */
+    private TypedSpec ofItsBranch(String classFqn, String property, List<TypedSpec> lines, TypedVariable src) {
+        if (lines.stream().distinct().count() == 1) {
+            return lines.get(0);
+        }
+        TypedSpec said = lines.stream().filter(Objects::nonNull).findFirst().orElseThrow();
+        boolean each = true;
+        for (TypedSpec line : lines) {
+            if (line != null && (Type.asClassType(line.info().type()) instanceof Type.ClassType
+                    || !(line.info().multiplicity() instanceof com.legend.compiler.element.type.Multiplicity.Bounded b
+                            && b.isToOne()))) {
+                return new com.legend.compiler.spec.typed.TypedRefusal(property, "", unionRefused(classFqn,
+                        "is given an object, and its members write the object or list '" + property + "' differently"),
+                        said.info());
+            }
+            each &= line != null && ((com.legend.compiler.element.type.Multiplicity.Bounded) line.info()
+                    .multiplicity()).lower() > 0;
+        }
+        ExprType info = new ExprType(said.info().type(), each ? com.legend.compiler.element.type.Multiplicity.Bounded.ONE
+                : com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE);
+        var equal = ctx.findFunction("meta::pure::functions::boolean::equal").stream()
+                .filter(f -> f.parameters().size() == 2).findFirst().orElseThrow();
+        TypedSpec out = null;
+        for (int i = lines.size() - 1; i >= 0; i--) {
+            TypedSpec line = lines.get(i) != null ? lines.get(i)
+                    : new com.legend.compiler.spec.typed.TypedCollection(List.of(), info);
+            out = out == null ? line : new com.legend.compiler.spec.typed.TypedIf(
+                    new com.legend.compiler.spec.typed.TypedNativeCall(equal, List.of(
+                            new TypedPropertyAccess(src, SyntheticHeads.BRANCH, ExprType.one(Type.Primitive.INTEGER)),
+                            new com.legend.compiler.spec.typed.TypedCInteger((long) i, ExprType.one(Type.Primitive.INTEGER))),
+                            ExprType.one(Type.Primitive.BOOLEAN)), line, java.util.Optional.of(out), info);
+        }
+        return Objects.requireNonNull(out);
     }
 
     private static NotImplementedException unionRefused(String classFqn, String what) {

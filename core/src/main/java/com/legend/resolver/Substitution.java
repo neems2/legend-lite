@@ -1248,7 +1248,8 @@ final class Substitution {
                     String leaf = path.get(path.size() - 1);
                     String hops = String.join(".",
                             path.subList(0, path.size() - 1));
-                    TypedSpec leafBinding = sub.bindings().get(leaf);
+                    TypedSpec said = SyntheticHeads.branchOf(leaf, sub.rowVar());
+                    TypedSpec leafBinding = said != null ? said : sub.bindings().get(leaf);
                     if (leafBinding == null) {
                         throw new MappingResolutionException("property '"
                                 + SyntheticHeads.realHead(leaf)
@@ -1534,7 +1535,8 @@ final class Substitution {
             }
             String acc = sub.prefix();
             String leaf = path.get(path.size() - 1);
-            TypedSpec leafBinding = sub.bindings().get(leaf);
+            TypedSpec said = SyntheticHeads.branchOf(leaf, sub.rowVar());
+            TypedSpec leafBinding = said != null ? said : sub.bindings().get(leaf);
             if (leafBinding == null) {
                 throw new MappingResolutionException("property '"
                         + SyntheticHeads.realHead(leaf)
@@ -1570,7 +1572,8 @@ final class Substitution {
      * continue the walk. */
     private @com.legend.base.Nullable TypedSpec rewriteHeadProp(String prop, TypedSpec n) {
         if (prop != null) {
-            TypedSpec binding = target.bindings().get(prop);
+            TypedSpec said = SyntheticHeads.branchOf(prop, target.sourceRowVar());
+            TypedSpec binding = said != null ? said : target.bindings().get(prop);
             if (binding != null) {
                 // A CLASS-typED binding used as a whole value ($p.firm bare,
                 // $p.addr bare): graph output territory — the honest story,
@@ -1650,6 +1653,11 @@ final class Substitution {
                 if (target.row().castGate() != null
                         && n instanceof TypedPropertyAccess gpa) {
                     return castLeafRead(target.row().castGate(), gpa.source(), gpa);
+                }
+                if (!SyntheticHeads.realHead(prop).equals(prop)) {
+                    throw new NotImplementedException(com.legend.error.CatalogFeature.M2M_NESTED_SET,
+                            "class-typed property '$" + target.userVar() + "." + SyntheticHeads.realHead(prop)
+                                    + "' used as a whole value is graph output (Phase H4)");
                 }
                 throw new MappingResolutionException("property '" + prop
                         + "' of class '" + target.classFqn()
@@ -2618,7 +2626,8 @@ final class Substitution {
                 }
             }
         }
-        TypedSpec leafBinding = a.targetBindings().get(leaf);
+        TypedSpec said = SyntheticHeads.branchOf(leaf, a.targetRowVar());
+        TypedSpec leafBinding = said != null ? said : a.targetBindings().get(leaf);
         if (leafBinding == null) {
             // GENERATED temporal-context property on the TARGET instance:
             // the head's explicit property-function date wins, else the

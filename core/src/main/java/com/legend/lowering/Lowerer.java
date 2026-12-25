@@ -2755,8 +2755,9 @@ public final class Lowerer {
         // row IS the cell (the encoding's value semantics); wider rows
         // stay unfoldable (isolate-or-loud), never NPE
         if (column == null) {
-            column = select.projections().size() == 1
-                    ? select.projections().get(0).outputName() : null;
+            column = select.projections().size() == 1 ? select.projections().get(0).outputName()
+                    : select.projections().isEmpty() && select.outputs().size() == 1
+                            ? select.outputs().get(0).name() : null;
             if (column == null) { throw new UnfoldableRef("<whole variable>"); }
         }
         SqlExpr resolved = Fold.resolveInto(select, column);
@@ -2809,8 +2810,7 @@ public final class Lowerer {
             boolean own = var == null || var.equals(ownVar);
             if (own && attempt(() -> resolveOrThrow(select, name))
                     instanceof Resolution.Resolved o) {
-                // a whole-variable read (no name) spends nothing: isolation could not cure its refusal, the
-                // isolated base having no projection to read whole
+                // (a whole-variable read, which has no name, spends nothing)
                 if (correlatedReads == 0 && name != null) {
                     if (groupedVariantKey(select, name, o.expr())) {
                         // a Variant grouping key read into a computation over its grouped select (2026-10-17,

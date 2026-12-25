@@ -241,15 +241,66 @@ final class SyntheticHeads {
             // stores an empty list; the old code returned NULL here)
             return pipe;
         }
-        TypedLambda b0 = branches.get(0);
-        TypedSpec out = b0 == null ? pipe : filter.apply(pipe, b0);
-        for (TypedLambda b : branches.subList(1, branches.size())) {
+        TypedSpec out = null;
+        for (int i = 0; i < branches.size(); i++) {
+            TypedLambda b = branches.get(i);
             TypedSpec member = b == null ? pipe : filter.apply(pipe, b);
-            out = new com.legend.compiler.spec.typed.TypedConcatenate(out, member,
+            if (numbered.contains(head)) {
+                member = saying(member, i);
+            }
+            out = out == null ? member : new com.legend.compiler.spec.typed.TypedConcatenate(out, member,
                     com.legend.compiler.spec.typed.TypedConcatenate.unionInfo(out, member,
                             member.info().multiplicity()));
         }
-        return out;
+        return java.util.Objects.requireNonNull(out);
+    }
+
+    /** What a row of a numbered head says of itself: which of the head's branches gave it. */
+    static final String BRANCH = "$branch";
+
+    /** The {@code #cN} heads whose rows say which branch gave them. */
+    private final Set<String> numbered = new LinkedHashSet<>();
+
+    /** The synthetic identity of {@code prop}'s objects, read at {@code dates}, each once for every one of {@code
+     *  keeps} that keeps it: the rows say which did ({@link #BRANCH}). {@code joined} is what the objects they are
+     *  read of have to say of it too. The same objects asked for twice are one join. */
+    String parkBranches(String prop, List<Object> dates, List<TypedLambda> keeps,
+            @com.legend.base.Nullable TypedLambda joined) {
+        return concatMemo.computeIfAbsent(List.of(prop, BRANCH, dates, keeps.stream().map(k -> k == null ? ""
+                : (Object) canonicalPred(k)).toList(), joined == null ? "" : canonicalPred(joined)), k -> {
+                    String synth = mintConcatName(prop);
+                    branchPreds.put(synth, Collections.unmodifiableList(new java.util.ArrayList<>(keeps)));
+                    if (joined != null) {
+                        corrPreds.put(synth, joined);
+                    }
+                    numbered.add(synth);
+                    return synth;
+                });
+    }
+
+    /** The branches of a head whose rows say which gave them; null of any other property. */
+    @com.legend.base.Nullable List<TypedLambda> numberedBranches(String head) {
+        return numbered.contains(head) ? branchPreds.get(head) : null;
+    }
+
+    /** What {@code leaf} is of a target's row {@code rowVar}, where it is the row's {@link #BRANCH}; else null. */
+    static @com.legend.base.Nullable TypedSpec branchOf(String leaf, String rowVar) {
+        return !leaf.equals(BRANCH) ? null : new TypedPropertyAccess(new TypedVariable(rowVar, ExprType.one(
+                new Type.RelationType(List.of(new Type.Column(BRANCH, Type.Primitive.INTEGER,
+                        Multiplicity.Bounded.ONE))))), BRANCH, ExprType.one(Type.Primitive.INTEGER));
+    }
+
+    private static TypedSpec saying(TypedSpec rows, int branch) {
+        Type.RelationType row = Type.requireRelationSchema(rows.info().type());
+        List<Type.Column> columns = new java.util.ArrayList<>(row.columns());
+        columns.add(new Type.Column(BRANCH, Type.Primitive.INTEGER, Multiplicity.Bounded.ONE));
+        TypedLambda number = new TypedLambda(List.of("_b"), List.of(new com.legend.compiler.spec.typed.TypedCInteger(
+                (long) branch, ExprType.one(Type.Primitive.INTEGER))), ExprType.one(new Type.FunctionType(
+                        List.of(new Type.Param(row, Multiplicity.Bounded.ONE)),
+                        new Type.Param(Type.Primitive.INTEGER, Multiplicity.Bounded.ONE))));
+        return new com.legend.compiler.spec.typed.TypedExtend(rows,
+                List.of(new com.legend.compiler.spec.typed.TypedFuncCol(BRANCH, number)),
+                new ExprType(Type.relation(new Type.RelationType(columns)), rows.info().multiplicity()));
     }
 
     /** A fresh date-fingerprinted identity for {@code prop}. */
@@ -1414,7 +1465,7 @@ final class SyntheticHeads {
      * collision and get applied inside the target pipeline where the
      * outer row does not exist. (Conservative the other way stays fine:
      * over-refusing the lift is loud.) */
-    private static boolean predClosedOverParam(TypedLambda pred) {
+    static boolean predClosedOverParam(TypedLambda pred) {
         Set<String> bound = new LinkedHashSet<>(pred.parameters());
         return pred.body().stream().allMatch(b -> readsOnly(b, bound));
     }

@@ -105,7 +105,7 @@ t::T.all()->sortBy(t|$t.name->toOne())->limit(4)->filter(t|$t.k == 2)->project(~
 @@q U cut_parts t::RT
 t::T.all()->sortBy(t|$t.name->toOne())->limit(4)->project(~[k: t|$t.k, p: t|$t.parts.txt])
 @@a
-!! NotImplementedException
+[[1, ax], [2, ay], [3, null], [2, by]]
 @@q U cut_count t::RT
 t::T.all()->limit(4)->size()
 @@a
@@ -141,7 +141,7 @@ t::T.all()->sortByReversed(t|$t.name->toOne())->limit(2)->graphFetch(#{t::T{k,na
 @@q U hop t::RT
 t::T.all().parts->project(~[x: p|$p.txt])->sort(~x->ascending())
 @@a
-[[a], [ax], [ay], [by], [bz]]
+[[ax], [ay], [by], [bz], [null]]
 @@q U hop_fetch t::RT
 t::T.all().own->graphFetch(#{t::O{loud}}#)->serialize(#{t::O{loud}}#)
 @@a

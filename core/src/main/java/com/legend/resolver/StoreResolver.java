@@ -2038,8 +2038,7 @@ public final class StoreResolver {
             // (silent-skip = unfiltered join = wrong rows)
             String predKey = liftedHead.substring(
                     liftedHead.lastIndexOf('.') + 1);
-            if (synthetics.hasPred(predKey)
-                    && synthetics.correlatedPred(predKey) == null) {
+            if (synthetics.hasPred(predKey)) {
                 ClassSource target = sources.stepTarget(cs, targetClass, nav);
                 var mat = java.util.Objects.requireNonNull(
                         navMats.get(alias));
@@ -2851,7 +2850,7 @@ public final class StoreResolver {
     /** PHASE 1 — collect the op chain (terminal detection, native-shape
      * normalization, from() re-scoping), validate the fetch, construct
      * THE root temporal context, bind the class source. */
-    private OpChain collectOpChain(TypedSpec top, Context context) {
+    private OpChain collectOpChain(TypedSpec top, Context context, boolean objects) {
         // PRE-REWRITE (before the demand scan, ledger design): filtered
         // navigations consumed as bare collections lift into SYNTHETIC
         // 2-hop heads whose join target carries the predicate.
@@ -2936,48 +2935,9 @@ public final class StoreResolver {
                 cur = tc.source();
                 continue;
             }
-            // Normalize collection natives with relation shapes BEFORE
-            // collecting: first()/head() IS limit 1; class-space
-            // sort(key, comparator) IS sortBy with a direction.
-            if (cur instanceof TypedNativeCall nc && Pipelines.isClassDistinct(nc)) {
-                // instance distinct = dedup by the SERIALIZED VALUE. Over a
-                // single-table extent rows are pk-unique and DISTINCT is a
-                // no-op; over a UNION/concatenate extent duplicates are
-                // REAL (audit 19d B7 — the old drop-the-node assumption
-                // pushed this to a host-side JSON dedup in the harness).
-                // Empty column list = the whole materialized row (§A.6).
-                cur = new TypedDistinct(nc.args().get(0), List.of(), nc.info());
-                continue;
-            }
-            if (cur instanceof TypedNativeCall nc && ClassSorts.isFirstLike(nc)) {
-                cur = new TypedLimit(nc.args().get(0),
-                        new TypedCInteger(1L, com.legend.compiler.element.type
-                                .ExprType.one(com.legend.compiler.element.type
-                                        .Type.Primitive.INTEGER)),
-                        nc.info());
-                continue;
-            }
-            if (cur instanceof TypedNativeCall nc && isClassToOne(nc)) {
-                cur = nc.args().get(0);
-                continue;
-            }
-            if (cur instanceof TypedNativeCall nc && Anchors.isStaticAt(nc)) {
-                // at(k) over instances = the k-th row: slice(k, k+1)
-                long k = ((TypedCInteger)
-                        nc.args().get(1)).value().longValue();
-                cur = new TypedSlice(nc.args().get(0),
-                        new TypedCInteger(k, com.legend.compiler.element.type
-                                .ExprType.one(com.legend.compiler.element.type
-                                        .Type.Primitive.INTEGER)),
-                        new TypedCInteger(k + 1, com.legend.compiler.element.type
-                                .ExprType.one(com.legend.compiler.element.type
-                                        .Type.Primitive.INTEGER)),
-                        nc.info(), TypedSlice.OF_A_LIST);
-                continue;
-            }
-            TypedSortBy asSort = ClassSorts.classSortOf(cur);
-            if (asSort != null) {
-                cur = asSort;
+            TypedSpec onRows = cur instanceof TypedNativeCall nc ? ClassSorts.onRows(nc) : null;
+            if (onRows != null) {
+                cur = onRows;
                 continue;
             }
             // in-chain from() re-scopes BOTH locals — dispatch reads chainContext (#18 2-binder root cause)
@@ -3062,7 +3022,8 @@ public final class StoreResolver {
         ClassSource correlated = g.setId() == null ? null : correlatedSources.get(g.setId());
         if (correlated != null) {
             Map<String, Substitution.AssocSub> fa = new LinkedHashMap<>();
-            ClassSource ccs = applyFlattenHops(correlated, flattenHops, flattenHopMany, flatSegs, ops, top, fctx, fa);
+            ClassSource ccs = applyFlattenHops(correlated, flattenHops, flattenHopMany, flatSegs, ops, top, fctx, fa,
+                    objects);
             return new OpChain(top, tree, implicitSerialize, ops, g, context,
                     castGate == null ? ccs : ccs.withCastGate(castGate), fa);
         }
@@ -3085,7 +3046,7 @@ public final class StoreResolver {
 
         Map<String, Substitution.AssocSub> flattenAssocs = new LinkedHashMap<>();
         cs = applyFlattenHops(cs, flattenHops, flattenHopMany, flatSegs, ops, top,
-                fctx, flattenAssocs);
+                fctx, flattenAssocs, objects);
         cs = castGate == null ? cs : cs.withCastGate(castGate);
         return new OpChain(top, tree, implicitSerialize, ops, g, context, cs,
                 flattenAssocs);
@@ -3099,7 +3060,7 @@ public final class StoreResolver {
     private ClassSource applyFlattenHops(ClassSource cs0, List<String> flattenHops,
             List<Boolean> flattenHopMany, List<List<TypedSpec>> flatSegs,
             List<TypedSpec> ops, TypedSpec top, Context fctx,
-            Map<String, Substitution.AssocSub> flattenAssocs) {
+            Map<String, Substitution.AssocSub> flattenAssocs, boolean objects) {
         ClassSource cs = cs0;
         for (int i = flattenHops.size() - 1; i >= 0; i--) {
             if (flattenHops.get(i).startsWith(ChainDispatch.CAST_HOP)) {
@@ -3126,7 +3087,7 @@ public final class StoreResolver {
                             ? Set.<String>of() : Set.of(flattenHops.get(i - 1)),
                     nextTails,
                     flattenAssocs, flatSegs.get(i),
-                    top instanceof TypedProject || top instanceof TypedGroupBy);
+                    !objects && (top instanceof TypedProject || top instanceof TypedGroupBy));
         }
         return cs;
     }
@@ -3337,6 +3298,9 @@ public final class StoreResolver {
         List<TypedSpec> dates = hop instanceof TypedMilestonedAccess ma
                 ? em.temporal().normalizeContextDates(ma.dates()) : List.of();
         boolean versions = hop instanceof TypedMilestonedAccess ma && ma.sweep();
+        if (synthetics.numberedBranches(through) != null) {
+            throw unread("the objects, or a list of their values, of a union several of whose members may keep one");
+        }
         GraphEmission.HopJoin j = em.at(Map.of(through, new TemporalFrame.TemporalSpec(dates, versions)),
                 hop instanceof TypedMilestonedAccess).hopJoin(cs, through, context);
         if (j == null) {
@@ -3461,7 +3425,7 @@ public final class StoreResolver {
         TypedGraphFetch fetch = graph != null && graph.source() instanceof TypedGraphFetch gf ? gf : null;
         Map<TypedLambda, String> named = new java.util.IdentityHashMap<>();
         TypedSpec top = graph == null ? asked : valuesAsColumns(graph, fetch, context, named);
-        OpChain phase1 = collectOpChain(top, context);
+        OpChain phase1 = collectOpChain(top, context, graph != null);
         List<TypedSpec> ops = phase1.ops();
         top = DateSplit.splitDatedHeads(ops, phase1.top(), temporal, synthetics);
         List<TypedGraphTree> tree = phase1.tree();

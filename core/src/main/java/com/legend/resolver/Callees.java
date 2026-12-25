@@ -57,6 +57,15 @@ final class Callees {
                         "resolver bug: no toString(Any) registration"));
     }
 
+    /** The comparison {@code named} of two integers. */
+    TypedFunction integers(String named) {
+        return ctx.findFunction("meta::pure::functions::boolean::" + named).stream()
+                .filter(f -> f.parameters().stream().allMatch(p -> p.type().equals(
+                        com.legend.compiler.element.type.Type.Primitive.NUMBER)
+                        && p.multiplicity().equals(com.legend.compiler.element.type.Multiplicity.Bounded.ONE)))
+                .findFirst().orElseThrow();
+    }
+
     TypedFunction bool(String n2) {
         return ctx.findFunction("meta::pure::functions::boolean::" + n2).get(0);
     }
