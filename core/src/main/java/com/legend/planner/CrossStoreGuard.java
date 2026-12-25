@@ -134,15 +134,16 @@ public final class CrossStoreGuard {
                             TreeSet::new));
         }
         var rt = ctx.findRuntime(runtimeFqn).orElse(null);
-        var kept = new TreeMap<String, java.util.List<String>>();
+        var kept = new TreeSet<String>();
         if (rt != null) {
-            rt.connectionBindings().forEach((store, bound) -> {
+            // a store the runtime binds by name is read from its own binding, whatever store includes it
+            withIncludes(rt.connectionBindings(), ctx).forEach((store, bound) -> {
                 if (bound.size() == 1 && DeploymentPlanner.historyTarget(ctx, bound.get(0))) {
-                    kept.put(store, bound);
+                    kept.add(store);
                 }
             });
         }
-        return kept.isEmpty() ? java.util.Set.of() : withIncludes(kept, ctx).keySet();
+        return kept;
     }
 
     /** The resolver of a statement of {@code env}: it reads the model as the statement's target keeps its tables, so a

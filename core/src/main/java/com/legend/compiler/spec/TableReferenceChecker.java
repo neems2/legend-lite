@@ -35,8 +35,10 @@ final class TableReferenceChecker {
 
     /** A table reference's names as written: its {@code database}; the table's name as the model keeps it,
      *  {@code resolved} with its schema and {@code bare} without; whether the schema is the default one, spelled
-     *  ({@code strictDefault}); and whether it is the island form ({@code accessor}) or the native's call. */
-    record Named(String database, String resolved, String bare, boolean strictDefault, boolean accessor) {
+     *  ({@code strictDefault}); whether it is the island form ({@code accessor}) or the native's call; and whether a
+     *  mapping's function reads it to make its class's rows ({@code Calls.tableRead}), which no one writes. */
+    record Named(String database, String resolved, String bare, boolean strictDefault, boolean accessor,
+            boolean mapped) {
 
         /** The name a scan carries, and a view is found by: the default schema's tables by their bare names. */
         String carried() {
@@ -85,7 +87,7 @@ final class TableReferenceChecker {
                 name = schemaName + "." + name;
             }
         }
-        return new Named(dbRef.fullPath(), name, tableBare, strictDefault, n == 2);
+        return new Named(dbRef.fullPath(), name, tableBare, strictDefault, n == 2, n == 2 && !af.island());
     }
 
     /** The materialized view of an ingest that {@code named} reads, which has no table in the model since its columns
@@ -109,8 +111,8 @@ final class TableReferenceChecker {
 
         String database = named.database();
         final String resolvedName = named.resolved();
-        java.util.Optional<com.legend.compiler.element.TypedTable> table =
-                t.model().findTable(database, resolvedName);
+        java.util.Optional<com.legend.compiler.element.TypedTable> table = named.mapped()
+                ? t.model().findMappedTable(database, resolvedName) : t.model().findTable(database, resolvedName);
         if (table.isEmpty()) {
             // #>{db.View}# — a VIEW is a lifted zero-arg relation function
             // (E.5, docs/VIEWS_COMPILED_ONCE_HOMEWORK_2026_09_22.md §7): its

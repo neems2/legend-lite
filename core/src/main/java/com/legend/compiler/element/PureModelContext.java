@@ -73,7 +73,7 @@ public final class PureModelContext implements ModelContext {
     private final com.legend.model.@com.legend.base.Nullable ConnectionData connectionData;
     /** The deployment this view reads as keeping history alone ({@link #onHistoryOf}); null on any other context. */
     private final @com.legend.base.Nullable String onHistory;
-    /** The stores whose append-only datasets this view reads as a history target keeps them
+    /** The stores whose append-only datasets a mapping reads as a history target keeps them
      *  ({@link #withAppendedAsKept}); none on any other context. */
     private final java.util.Set<String> appendedAsKept;
 
@@ -659,13 +659,6 @@ public final class PureModelContext implements ModelContext {
                         ingest.writeModeOf(dataset))).isPresent()).map(ingest -> com.legend.protocol.IngestWords.LAKE_IN_ID);
     }
 
-    /** {@code def}, the table {@code name} of {@code dbFqn}, as this context reads it: an append-only dataset's as a
-     *  history target keeps it, where this is a view of one ({@link #withAppendedAsKept}). */
-    private com.legend.model.DatabaseDefinition.TableDefinition asKept(String dbFqn, String name,
-            com.legend.model.DatabaseDefinition.TableDefinition def) {
-        return arrivalOfAppended(dbFqn, name).isPresent() ? com.legend.model.IngestDefinition.appendedAsKept(def) : def;
-    }
-
     @Override
     public java.util.Optional<com.legend.model.DataProductDefinition> findDataProduct(String fqn) {
         Objects.requireNonNull(fqn, "fqn");
@@ -966,14 +959,22 @@ public final class PureModelContext implements ModelContext {
     public Optional<TypedTable> findTable(String dbFqn, String name) {
         Objects.requireNonNull(dbFqn, "dbFqn");
         Objects.requireNonNull(name, "name");
-        return model.findTableDefinition(dbFqn, name).map(def -> asKept(dbFqn, name, def)).map(def -> {
-            TypedTable typed = tableCache.get(def);
-            if (typed == null) {
-                typed = StoreCompiler.table(def);
-                tableCache.put(def, typed);
-            }
-            return typed;
-        });
+        return model.findTableDefinition(dbFqn, name).map(this::typed);
+    }
+
+    @Override
+    public Optional<TypedTable> findMappedTable(String dbFqn, String name) {
+        return arrivalOfAppended(dbFqn, name).isEmpty() ? findTable(dbFqn, name) : model.findTableDefinition(dbFqn, name)
+                .map(com.legend.model.IngestDefinition::appendedAsKept).map(this::typed);
+    }
+
+    private TypedTable typed(com.legend.model.DatabaseDefinition.TableDefinition def) {
+        TypedTable typed = tableCache.get(def);
+        if (typed == null) {
+            typed = StoreCompiler.table(def);
+            tableCache.put(def, typed);
+        }
+        return typed;
     }
 
     @Override
@@ -1108,7 +1109,7 @@ public final class PureModelContext implements ModelContext {
     @Override
     public Optional<com.legend.model.DatabaseDefinition.TableDefinition>
             findTableDefinition(String dbFqn, String name) {
-        return model.findTableDefinition(dbFqn, name).map(def -> asKept(dbFqn, name, def));
+        return model.findTableDefinition(dbFqn, name);
     }
 
 }

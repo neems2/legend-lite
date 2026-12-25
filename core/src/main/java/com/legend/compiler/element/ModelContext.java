@@ -282,15 +282,18 @@ public interface ModelContext extends StoreLookups {
      *  {@link #withConnectionData}'s. */
     ModelContext onHistoryOf(String deployment);
 
-    /** This context, each append-only dataset's table of {@code stores} read as a history target keeps it: its own
-     *  columns, then the two its batches add, its key the dataset's with the batch a row came in. A dataset with no
-     *  key has none there either. A view, as {@link #withConnectionData}'s. */
+    /** This context, what a mapping reads of an append-only dataset's table in {@code stores} being the table as a
+     *  history target keeps it ({@link #findMappedTable}). A view, as {@link #withConnectionData}'s. */
     ModelContext withAppendedAsKept(java.util.Set<String> stores);
 
     /** The column that says the batch each row of {@code table} of {@code store} came in, where the table is an
-     *  append-only dataset's that this context reads as a history target keeps it ({@link #withAppendedAsKept}); none
-     *  of any other table. */
+     *  append-only dataset's in a store of {@link #withAppendedAsKept}; none of any other table. */
     Optional<String> arrivalOfAppended(String store, String table);
+
+    /** {@link #findTable}, as a mapping reads it to make a class's rows: an append-only dataset's table with the batch
+     *  each row came in, and the one that closed it, after its own columns where {@link #arrivalOfAppended} names one,
+     *  its key the dataset's with that batch. A read a person wrote is of {@link #findTable}'s, which shows neither. */
+    Optional<TypedTable> findMappedTable(String dbFqn, String name);
 
     /** Whether {@code fqn} names a MODEL-store connection (Json/Xml/
      *  ModelChain) — defined, but carrying no database type, so dialect

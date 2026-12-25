@@ -142,5 +142,9 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
                 .contains("not built for such a mapping yet"));
         assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), itemsOf(" pk=[ ID ]", "", PLAIN).query(ordered, "t::OnOther"),
                 "through a store substituted for one it includes");
+        // what a person writes of the dataset shows no batch, in a mapping's function as in a query
+        assertEquals(List.of("id", "1", "2"), itemsOf(" pk=[ ID ]", "", "t::P: Relation { ~func"
+                + " t::distinctRows__Relation_1_ id: ID }").query("|t::P.all()->project(~[id: x|$x.id])->sort(~id->ascending())",
+                        "t::OnKept"));
     }
 }

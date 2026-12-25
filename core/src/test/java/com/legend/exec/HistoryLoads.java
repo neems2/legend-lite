@@ -563,8 +563,8 @@ abstract class HistoryLoads {
         Project ownKey = itemsOf(" pk=[ ID ]", "", PLAIN.replace("~mainTable", "~primaryKey ([t::Store] TN.ID) ~mainTable"));
         said = refused("a key of the mapping's own", () -> ownKey.query(TOTALS, "t::OnKept"));
         assertTrue(said.contains("which this mapping's rows are not known to be told apart by (it names a key of its own,"
-                + " is a union of sets, keeps the table's declared columns alone, or substitutes the table's store): not"
-                + " built for such a mapping yet"), said);
+                + " is a union of sets, groups its rows or keeps some of the table's columns alone, or substitutes the"
+                + " table's store): not built for such a mapping yet"), said);
         assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), ownKey.query(SUMS, "t::OnKept"));
     }
 
@@ -605,6 +605,7 @@ abstract class HistoryLoads {
                 ###Pure
                 Class t::P { id: Integer[1]; items: t::Item[*]; }
                 Class t::Item { qty: Integer[1]; }
+                function t::distinctRows(): meta::pure::metamodel::relation::Relation<Any>[1] { #>{t::Store.TN}#->distinct() }
 
                 ###Relational
                 Database t::Store ( include Ingest t::One Join Items(TN.ID = IX.PID) %s )

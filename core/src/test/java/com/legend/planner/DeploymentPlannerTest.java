@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -855,6 +856,62 @@ class DeploymentPlannerTest {
                 + " t::Own, which no ingest makes: the deployment t::InTabDeployment does not load it");
         refusedOn(ctx, "t::InTabDeployment", "|t::Book.all()->project(~[b: q|$q.book])->from(t::OverTape,"
                 + " t::OnTab)", "the query reads the dataset t::Books.BOOKS: the deployment t::InTabDeployment does not load it");
+    }
+
+    /** A class over an append-only dataset is told apart by the batch each row came in where its table is a history
+     *  target's, and by the dataset's key alone elsewhere. Through a mapping of another store's table, for which the
+     *  dataset's store is substituted, the batch is not known, and the read that needs it is refused by name alone. */
+    @Test
+    void aClassOverAnAppendedDatasetIsReadAsItsDatabaseKeepsIt() {
+        String traded = """
+                Mapping %s
+                (
+                  t::Trade: Relational { ~mainTable [%s] TRADES id: TRADES.ID, news: [%2$s] @Told }
+                  t::Story: Relational { ~mainTable [%2$s] NEWS story: NEWS.STORY }
+                )
+                """;
+        com.legend.compiler.element.ModelContext ctx = Compiler.compileModel(STORES + DEPLOYMENT + QUERIED + """
+                ###Relational
+                Database t::Joined ( include t::DB Join Told(TRADES.ID = NEWS.STORY) )
+                Database t::Own
+                (
+                  Table TRADES (ID VARCHAR(20) PRIMARY KEY) Table NEWS (STORY VARCHAR(20) PRIMARY KEY)
+                  Join Told(TRADES.ID = NEWS.STORY)
+                )
+
+                ###Pure
+                Class t::Trade { id: String[1]; news: t::Story[*]; }
+                Class t::Story { story: String[1]; }
+
+                ###Connection
+                RelationalDatabaseConnection t::Kept
+                { store: t::Joined; type: DuckDB; specification: DuckDB { path: 'lake.duckdb'; }; auth: Test; }
+                RelationalDatabaseConnection t::Plain
+                { store: t::Joined; type: DuckDB; specification: DuckDB { path: 'plain.duckdb'; }; auth: Test; }
+
+                ###Runtime
+                Runtime t::OnKept { mappings: [ ]; connections: [ t::Joined: [ a: t::Kept ] ]; }
+                Runtime t::OnPlain { mappings: [ ]; connections: [ t::Joined: [ a: t::Plain ] ]; }
+
+                ###Mapping
+                """ + traded.formatted("t::Traded", "t::Joined") + traded.formatted("t::OverOwnTrades", "t::Own")
+                + "Mapping t::Substituted ( include t::OverOwnTrades[t::Own->t::Joined] )\n");
+        String told = "|t::Trade.all()->project(~[id: x|$x.id, n: x|$x.news->filter(s|$s.story > $x.id)->count()])"
+                + "->from(t::%s, t::%s)";
+        assertTrue(planOn(ctx, told.formatted("Traded", "OnKept"), "t::OnKept").contains("LAKE_IN_ID"));
+        String plain = planOn(ctx, told.formatted("Traded", "OnPlain"), "t::OnPlain");
+        assertFalse(plain.contains("LAKE_IN_ID"), plain);
+        String unknown = String.valueOf(assertThrows(com.legend.error.NotImplementedException.class, () -> planOn(ctx,
+                told.formatted("Substituted", "OnKept"), "t::OnKept")).getMessage());
+        assertTrue(unknown.contains("or substitutes the table's store): not built for such a mapping yet"), unknown);
+        assertTrue(planOn(ctx, "|t::Trade.all()->project(~[id: x|$x.id])->from(t::Substituted, t::OnKept)", "t::OnKept")
+                .contains("TRADES"));
+        // an object's reference has the values its rows are told apart by, so two arrivals of a key have two
+        String references = "|t::Trade.all()->graphFetch(#{t::Trade{id}}#)->serialize(#{t::Trade{id}}#,"
+                + " meta::pure::graphFetch::execution::alloyConfig(false, false, false, false, true))->from(t::Traded, t::%s)";
+        String kept = planOn(ctx, references.formatted("OnKept"), "t::OnKept");
+        assertTrue(kept.contains("pk$_1") && kept.contains("LAKE_IN_ID"), kept);
+        assertFalse(planOn(ctx, references.formatted("OnPlain"), "t::OnPlain").contains("pk$_1"));
     }
 
     /** Every dataset and access point, with the deployments a query on it runs on, or why there is none. */

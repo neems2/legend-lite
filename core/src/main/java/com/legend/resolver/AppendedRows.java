@@ -53,8 +53,9 @@ final class AppendedRows {
                         cs.classFqn());
             }
             throw new NotImplementedException(LakehouseFeature.READS, read + ", which this mapping's rows are not known"
-                    + " to be told apart by (it names a key of its own, is a union of sets, keeps the table's declared"
-                    + " columns alone, or substitutes the table's store): not built for such a mapping yet");
+                    + " to be told apart by (it names a key of its own, is a union of sets, groups its rows or"
+                    + " keeps some of the table's columns alone, or substitutes the table's store): not built for such a"
+                    + " mapping yet");
         }
     }
 
