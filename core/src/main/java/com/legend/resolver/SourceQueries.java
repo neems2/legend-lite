@@ -1,3 +1,6 @@
+// Copyright 2026 Legend Contributors
+// SPDX-License-Identifier: Apache-2.0
+
 package com.legend.resolver;
 
 import com.legend.builtin.Pure;
@@ -572,7 +575,7 @@ final class SourceQueries {
     /** A constraint's function of an object {@code set} makes, over the object it makes it of. */
     private TypedLambda rule(ClassSources.Derived d, ClassSources.PureSet set) {
         TypedVariable v = new TypedVariable("_g" + fresh.getAsInt(), ExprType.one(set.from()));
-        Map<String, Val> env = new HashMap<>(Map.of("\u0000transform", new Plain(v), d.thisVar(), new Mapped(v, set)));
+        Map<String, Val> env = new HashMap<>(Map.of(A_SETS_CODE, new Plain(v), d.thisVar(), new Mapped(v, set)));
         return over(v, plain(d.body(), env));
     }
 
@@ -585,7 +588,7 @@ final class SourceQueries {
 
     private TypedLambda again(TypedLambda l, ClassSources.PureSet set) {
         TypedVariable v = new TypedVariable("_g" + fresh.getAsInt(), ExprType.one(set.from()));
-        return over(v, plain(l.body().get(0), new HashMap<>(Map.of("\u0000transform", new Plain(v),
+        return over(v, plain(l.body().get(0), new HashMap<>(Map.of(A_SETS_CODE, new Plain(v),
                 l.parameters().get(0), new Mapped(v, set)))));
     }
 
@@ -593,7 +596,7 @@ final class SourceQueries {
     private TypedGraphTree again(TypedGraphTree t, ClassSources.PureSet set) {
         TypedLambda l = java.util.Objects.requireNonNull(t.value());
         TypedVariable v = new TypedVariable("_g" + fresh.getAsInt(), ExprType.one(set.from()));
-        Val value = eval(l.body().get(0), new HashMap<>(Map.of("\u0000transform", new Plain(v),
+        Val value = eval(l.body().get(0), new HashMap<>(Map.of(A_SETS_CODE, new Plain(v),
                 l.parameters().get(0), new Mapped(v, set))));
         if (value instanceof Mapped m) {
             Tree kids = tree(t.children(), m.set(), t.rules(), m.at());
@@ -764,7 +767,7 @@ final class SourceQueries {
         ClassSources.Derived d = sources.derived(set.classFqn(), t.property(), t.args().size());
         if (d != null) {
             Map<String, Val> env = new HashMap<>();
-            env.put("\u0000transform", new Plain(v));
+            env.put(A_SETS_CODE, new Plain(v));
             env.put(d.thisVar(), new Mapped(v, set, at));
             for (int i = 0; i < t.args().size(); i++) {
                 env.put(d.params().get(i), new Plain(t.args().get(i)));
@@ -867,6 +870,9 @@ final class SourceQueries {
 
     /** In an environment where a set's own source is read: a class there is the source's, read as it is. */
     private static final String SOURCE = "\u0000source";
+    /** In an environment where a set's own code is read: a lambda's parameter there is named afresh, so that none
+     *  is read as a variable of the query around it. */
+    private static final String A_SETS_CODE = "\u0000transform";
 
     private Val extent(TypedGetAll g) {
         if (g.setId() != null && g.setId().startsWith("\u0000")) {
@@ -1277,7 +1283,7 @@ final class SourceQueries {
         TypedVariable a = new TypedVariable("_a" + fresh.getAsInt(), ExprType.one(new Type.ClassType(owner)));
         TypedVariable b = new TypedVariable("_b" + fresh.getAsInt(), ExprType.one(new Type.ClassType(target)));
         Map<String, Val> env = new HashMap<>();
-        env.put("\u0000transform", new Plain(a));
+        env.put(A_SETS_CODE, new Plain(a));
         env.put(cond.parameters().get(pm.reverse() ? 1 : 0), from != null ? new Mapped(a, from) : new Plain(a));
         env.put(cond.parameters().get(pm.reverse() ? 0 : 1), to != null ? new Mapped(b, to) : new Plain(b));
         TypedSpec body = plain(sources.callsInlined(cond.body().get(cond.body().size() - 1)), env);
@@ -1298,7 +1304,7 @@ final class SourceQueries {
 
     /** What the target set's own ~filter says of the one value it is given. */
     private TypedSpec holds(TypedSpec value, TypedFilter f) {
-        Map<String, Val> in = new HashMap<>(Map.of("\u0000transform", new Plain(value)));
+        Map<String, Val> in = new HashMap<>(Map.of(A_SETS_CODE, new Plain(value)));
         in.put(f.predicate().parameters().get(0), new Plain(value));
         TypedSpec here = plain(f.predicate().body().get(0), in);
         return f.source() instanceof TypedFilter g ? java.util.Objects.requireNonNull(and(holds(value, g), here))
@@ -1311,7 +1317,7 @@ final class SourceQueries {
         if (!(f.source() instanceof TypedFilter || f.source() instanceof TypedGetAll)) {
             throw new Cannot("a target set over " + f.source().getClass().getSimpleName());
         }
-        TypedLambda keep = inner(f.predicate(), new HashMap<>(Map.of("\u0000transform", new Plain(values))));
+        TypedLambda keep = inner(f.predicate(), new HashMap<>(Map.of(A_SETS_CODE, new Plain(values))));
         Multiplicity m = of.info().multiplicity() instanceof Multiplicity.Bounded b && b.isToOne()
                 ? Multiplicity.Bounded.ZERO_ONE : Multiplicity.Bounded.ZERO_MANY;
         return filter(of, keep, new ExprType(of.info().type(), m), f.stamp());
@@ -1330,7 +1336,7 @@ final class SourceQueries {
         Transforms(Map<String, Val> env) {
             this.set = null;
             this.env = new HashMap<>(env);
-            this.env.put("\u0000transform", new Plain(new TypedVariable("", ExprType.one(Type.Primitive.BOOLEAN))));
+            this.env.put(A_SETS_CODE, new Plain(new TypedVariable("", ExprType.one(Type.Primitive.BOOLEAN))));
         }
 
         Val of(TypedSpec e) {

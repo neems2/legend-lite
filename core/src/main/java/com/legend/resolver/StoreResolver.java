@@ -3436,22 +3436,7 @@ public final class StoreResolver {
         TypedSerialize graph = asked instanceof TypedSerialize sz ? sz : null;
         TypedGraphFetch fetch = graph != null && graph.source() instanceof TypedGraphFetch gf ? gf : null;
         Map<TypedLambda, String> named = new java.util.IdentityHashMap<>();
-        TypedSpec top = asked;
-        if (graph != null) {
-            TypedSpec chain = serializedChain(graph);
-            Context at = context;
-            List<TypedFuncCol> columns = new ArrayList<>();
-            rowValues(graph.tree(), fetch == null ? null : fetch.rules(), () -> rowsRead(chain, at), named, columns);
-            if (!columns.isEmpty()) {
-                List<Type.Column> cols = new ArrayList<>();
-                for (TypedFuncCol c : columns) {
-                    var r = c.fn().functionType().result();
-                    cols.add(new Type.Column(c.name(), r.type(), r.multiplicity()));
-                }
-                top = new TypedProject(chain, columns, new ExprType(new Type.RelationType(cols),
-                        com.legend.compiler.element.type.Multiplicity.Bounded.ONE));
-            }
-        }
+        TypedSpec top = graph == null ? asked : valuesAsColumns(graph, fetch, context, named);
         OpChain phase1 = collectOpChain(top, context);
         List<TypedSpec> ops = phase1.ops();
         top = DateSplit.splitDatedHeads(ops, phase1.top(), temporal, synthetics);
@@ -3672,46 +3657,74 @@ public final class StoreResolver {
         Function<TypedLambda, TypedLambda> sub = fn -> substitution(cs, rows, assocs, assocEnds, existsSubs,
                 aggReads, inQueryReads, false, fresh, fn).rewriteLambda(fn);
         if (tree != null) {   // 4a. GRAPH terminal (H4a snapshot envelope)
-            // the node's class is the extent's, its multiplicity the serialized chain's own (serializedChain)
-            Function<TypedLambda, TypedLambda> rowValue = !(lambdas instanceof TypedProject p) ? null
-                    : value -> sub.apply(p.columns().stream().filter(c -> c.name().equals(named.get(value)))
-                            .findFirst().orElseThrow().fn());
-            // the resolver builds what a query of its own reads, then the builder emits: it asks nothing back
-            GraphEmission plain = new GraphEmission(ctx, sources, assocMaterial, temporal, this::dispatch,
-                    () -> freshVarCounter++);
             Map<TypedLambda, TypedLambda> ofRow = new java.util.IdentityHashMap<>();
-            if (rowValue != null) {
+            if (lambdas instanceof TypedProject p) {
                 for (TypedLambda value : named.keySet()) {
-                    ofRow.put(value, rowValue.apply(value));
+                    ofRow.put(value, sub.apply(p.columns().stream().filter(c -> c.name().equals(named.get(value)))
+                            .findFirst().orElseThrow().fn()));
                 }
             }
-            TypedSpec row = plain.demanded(cs, pipeline, tree, checkedEnvelope, written);
-            Map<TypedGraphTree, GraphEmission.HopJoin> hops = new java.util.IdentityHashMap<>();
-            row = hops(plain, cs, tree, context, ofRow.keySet(), hops, row);
-            Type.RelationType rowType = Type.requireRelationSchema(row.info().type());
-            Map<TypedGraphTree, TypedSerializeGraph.Child> children = new java.util.IdentityHashMap<>();
-            for (var hop : hops.entrySet()) {
-                children.put(hop.getKey(), child(plain, cs, hop.getKey(), hop.getValue(), fresh, rowType, context));
-            }
-            TypedSerializeGraph env = new GraphEmission(ctx, sources, assocMaterial, temporal, this::dispatch,
-                    () -> freshVarCounter++, null, new GraphEmission.Built(ofRow, children))
-                    .buildGraphNode(cs, row, m.slotPrefixes(), m.stripped(), fresh, tree, context, /*arrayWrap*/ true,
-                            new ExprType(g.info().type(), serializedChain(asked).info().multiplicity()), checkedEnvelope,
-                            written);
-            return serializeTypeCfg == null ? env : GraphEmission.withTypeKey(
-                    env, serializeTypeCfg, GraphEmission.stringPlusCallee(ctx),
-                    serializeTypeCfg.includeObjectReference() ? GraphEmission.asorPrefix(ctx, cs) : null);
+            // the node's class is the extent's, its multiplicity the serialized chain's own (serializedChain)
+            return graphOf(cs, pipeline, m, fresh, tree, context, ofRow, written,
+                    new ExprType(g.info().type(), serializedChain(asked).info().multiplicity()));
         }
-
         // An agg map may be the BARE instance var (x|$x : y|$y->count()) —
         // COUNT(*)-style; it becomes the identity over the row.
+        Function<TypedLambda, TypedLambda> whole = fn -> substitution(cs, rows, assocs, assocEnds, existsSubs,
+                aggReads, inQueryReads, false, fresh, fn).identityLambda(fn);
+        return shaped(top, base, sub, whole);
+    }
+
+    /** A graph's own chain with the values its rows hold of their own objects as columns, each named in
+     *  {@code named}; the graph as it is where its rows hold none. */
+    private TypedSpec valuesAsColumns(TypedSerialize graph, @com.legend.base.Nullable TypedGraphFetch fetch,
+            Context context, Map<TypedLambda, String> named) {
+        TypedSpec chain = serializedChain(graph);
+        List<TypedFuncCol> columns = new ArrayList<>();
+        rowValues(graph.tree(), fetch == null ? null : fetch.rules(), () -> rowsRead(chain, context), named, columns);
+        if (columns.isEmpty()) {
+            return graph;
+        }
+        List<Type.Column> cols = new ArrayList<>();
+        for (TypedFuncCol c : columns) {
+            var r = c.fn().functionType().result();
+            cols.add(new Type.Column(c.name(), r.type(), r.multiplicity()));
+        }
+        return new TypedProject(chain, columns, new ExprType(new Type.RelationType(cols),
+                com.legend.compiler.element.type.Multiplicity.Bounded.ONE));
+    }
+
+    /** The graph of {@code tree} over {@code pipeline}'s rows. The resolver builds what a query of its own reads,
+     *  then the builder emits: it asks nothing back. */
+    private TypedSpec graphOf(ClassSource cs, TypedSpec pipeline, Pipelines.Materialized m, String fresh,
+            List<TypedGraphTree> tree, Context context, Map<TypedLambda, TypedLambda> ofRow,
+            GraphEmission.@com.legend.base.Nullable Written written, ExprType info) {
+        GraphEmission plain = new GraphEmission(ctx, sources, assocMaterial, temporal, this::dispatch,
+                () -> freshVarCounter++);
+        TypedSpec row = plain.demanded(cs, pipeline, tree, checkedEnvelope, written);
+        Map<TypedGraphTree, GraphEmission.HopJoin> hops = new java.util.IdentityHashMap<>();
+        row = hops(plain, cs, tree, context, ofRow.keySet(), hops, row);
+        Type.RelationType rowType = Type.requireRelationSchema(row.info().type());
+        Map<TypedGraphTree, TypedSerializeGraph.Child> children = new java.util.IdentityHashMap<>();
+        for (var hop : hops.entrySet()) {
+            children.put(hop.getKey(), child(plain, cs, hop.getKey(), hop.getValue(), fresh, rowType, context));
+        }
+        TypedSerializeGraph env = new GraphEmission(ctx, sources, assocMaterial, temporal, this::dispatch,
+                () -> freshVarCounter++, null, new GraphEmission.Built(ofRow, children))
+                .buildGraphNode(cs, row, m.slotPrefixes(), m.stripped(), fresh, tree, context, /*arrayWrap*/ true,
+                        info, checkedEnvelope, written);
+        return serializeTypeCfg == null ? env : GraphEmission.withTypeKey(
+                env, serializeTypeCfg, GraphEmission.stringPlusCallee(ctx),
+                serializeTypeCfg.includeObjectReference() ? GraphEmission.asorPrefix(ctx, cs) : null);
+    }
+
+    /** {@code top}, a projection or a grouping, over {@code base}: {@code sub} writes a lambda over the rows, and
+     *  {@code whole} one that is its object itself. */
+    private static TypedSpec shaped(TypedSpec top, TypedSpec base, Function<TypedLambda, TypedLambda> sub,
+            Function<TypedLambda, TypedLambda> whole) {
         Function<TypedAggCol, TypedAggCol> subAgg = a ->
                 new TypedAggCol(a.name(),
-                        isBareUserVar(a.map())
-                                ? substitution(cs, rows, assocs, assocEnds, existsSubs,
-                                        aggReads, inQueryReads, false, fresh,
-                                        a.map()).identityLambda(a.map())
-                                : sub.apply(a.map()),
+                        isBareUserVar(a.map()) ? whole.apply(a.map()) : sub.apply(a.map()),
                         a.reduce(),
                         a.order().stream().map(o -> new TypedAggCol.AggOrder(
                                 sub.apply(o.key()), o.ascending(), o.nullOrder())).toList());

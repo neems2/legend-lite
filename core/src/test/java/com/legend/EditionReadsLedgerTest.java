@@ -230,7 +230,9 @@ class EditionReadsLedgerTest {
             Map.entry("planner.BodyPlanner -> compiler.spec.edition.OfTheDatabase.settle", 1),
             Map.entry("resolver.ClassSources -> compiler.spec.edition.OutsideAStoreQuery.all", 1),
             Map.entry("resolver.ClassSources -> compiler.spec.edition.OutsideAStoreQuery.node", 1),
-            Map.entry("resolver.StoreResolver -> compiler.spec.edition.OutsideAStoreQuery.all", 1),
+            // (resolver.StoreResolver -> compiler.spec.edition.OutsideAStoreQuery.all, 1: gone 2026-12-25, PR #604, model
+            // to model's steps 1 and 2, docs/designs/2026-12-24-model-to-model-whole.md -- a query's own filter on a
+            // class mapped in Pure is placed by ClassSources.placed, the read in the row above; a down move)
             // (planner.FramePlanner -> lowering.ProductLoweringForms.envelopeRefused, 2: the refusal is the frame
             // planner's own, FramePlanner.envelopeRefused (2026-12-03, the one-edition program's L7, census C12d, the user's "Connection - okay": the two-form kind lowering.LoweringForms deleted with its last form; an object reference's connection is the door's connection data, PlanStyle#objectReferenceConnection, L6's kind); a down move)
             // (planner.Placement -> planner.Edition.programsRunInTheStore, 1: gone 2026-12-03, L5, census C16b -- every

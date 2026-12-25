@@ -1849,7 +1849,7 @@ public final class Lowerer {
         for (TypedFuncCol leaf : g.leaves()) {
             kv.add(new SqlExpr.StringLit(leaf.name()));
             if (noValues(leaf)) {
-                kv.add(new SqlExpr.ArrayLit(List.of()));
+                kv.add(new SqlExpr.JsonArray(List.of()));
                 continue;
             }
             kv.add(GraphAggDecorrelate.apply(fr, Fold.jsonDateWrap(
@@ -2049,7 +2049,7 @@ public final class Lowerer {
         for (TypedFuncCol leaf : g.leaves()) {
             kv.add(new SqlExpr.StringLit(leaf.name()));
             if (noValues(leaf)) {
-                kv.add(new SqlExpr.ArrayLit(List.of()));
+                kv.add(new SqlExpr.JsonArray(List.of()));
                 continue;
             }
             switch (attempt(() -> scalar(LambdaBinding.last(leaf.fn()),

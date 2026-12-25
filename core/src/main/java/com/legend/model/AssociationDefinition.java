@@ -62,8 +62,8 @@ public record AssociationDefinition(
         AssociationEndDefinition to = first ? property1 : property2;
         AssociationEndDefinition back = first ? property2 : property1;
         return new AssociationDefinition(qualifiedName + "." + name,
-                new AssociationEndDefinition(name, new TypeExpression.NameRef(targetClass), to.multiplicity()),
-                new AssociationEndDefinition(name + "_of", new TypeExpression.NameRef(ownerClass), back.multiplicity()),
+                new AssociationEndDefinition(name, TypeExpression.nameRef(targetClass), to.multiplicity()),
+                new AssociationEndDefinition(name + "_of", TypeExpression.nameRef(ownerClass), back.multiplicity()),
                 List.of());
     }
 
