@@ -396,11 +396,11 @@ final class StackBuilder {
         cols.removeIf(c -> refused.containsKey(c.name()));
         byName.keySet().removeAll(refused.keySet());
         // A6 / A9 — the lifts: their source columns join the row
-        StackJoins joins = new StackJoins(arms, armRows, armValues(arms.size(), cols), callees);
+        boolean oneScan = collapsedTable(mapping, classFqn, arms) != null;
+        StackJoins joins = new StackJoins(arms, armRows, armValues(arms.size(), cols), oneScan, callees);
         List<Lift> lifts = liftsWanted
                 ? collectLifts(mappingFqn, classFqn, mapping, srcs, armRows, emb, refused.keySet(), joins) : List.of();
         // the number of the set, where sets share a table's key or a condition asks for it
-        boolean oneScan = collapsedTable(mapping, classFqn, arms) != null;
         if (!oneScan && (joins.asks() || lifts.stream().anyMatch(Lift::asks)
                 || keyThreads(mappingFqn, classFqn).stream().anyMatch(KeyThread::shared))) {
             Col number = new Col(SET_NUMBER, Type.Primitive.INTEGER, optional);
@@ -1138,9 +1138,9 @@ final class StackBuilder {
     }
 
     /** The entries, each with the sets its condition asks a row for. */
-    private static List<Entry> asking(List<Entry> entries, StackJoins joins) {
-        List<Set<Integer>> sets = asked(entries, Entry::sourceKeys, joins);
-        List<Set<Integer>> pairSets = asked(entries, Entry::pairSourceKeys, joins);
+    private static List<Entry> asking(List<Entry> entries, Set<Integer> dropped, StackJoins joins) {
+        List<Set<Integer>> sets = asked(entries, Entry::sourceKeys, dropped, joins);
+        List<Set<Integer>> pairSets = asked(entries, Entry::pairSourceKeys, dropped, joins);
         List<Entry> out = new ArrayList<>();
         for (Entry e : entries) {
             int at = out.size();
@@ -1152,11 +1152,11 @@ final class StackBuilder {
 
     /** By entry, the sets it asks for under {@code keys}: arms whose entries spell one condition ask as one. */
     private static List<Set<Integer>> asked(List<Entry> entries, java.util.function.Function<Entry, List<String>> keys,
-            StackJoins joins) {
+            Set<Integer> dropped, StackJoins joins) {
         Map<Object, Set<Integer>> own = new LinkedHashMap<>();
         List<Set<Integer>> of = new ArrayList<>();
         for (Entry e : entries) {
-            Set<Integer> arms = own.computeIfAbsent(e.spelled(keys.apply(e)), k -> new LinkedHashSet<>());
+            Set<Integer> arms = own.computeIfAbsent(e.spelled(keys.apply(e)), k -> new LinkedHashSet<>(dropped));
             arms.add(e.arm());
             of.add(arms);
         }
@@ -1268,6 +1268,7 @@ final class StackBuilder {
             }
         }
         byAlias.keySet().removeAll(refused);
+        byAlias.forEach((alias, steps) -> steps.forEach((arm, st) -> joins.reads(arm, alias, sourceReads(st))));
         List<Lift> out = new ArrayList<>();
         int liftIx = 0;
         for (var ae : byAlias.entrySet()) {
@@ -1277,6 +1278,16 @@ final class StackBuilder {
             if (l != null) {
                 out.add(l);
             }
+        }
+        return out;
+    }
+
+    /** What a navigation reads of its arm's row. */
+    private static List<String> sourceReads(TypedNavigate step) {
+        List<String> out = new ArrayList<>();
+        for (TypedLambda cond : step.routes().isEmpty() ? List.of(step.predicate())
+                : step.routes().stream().map(TypedNavigate.Route::cond).toList()) {
+            collectReads(cond.body().get(cond.body().size() - 1), cond.parameters().get(0), out);
         }
         return out;
     }
@@ -1394,7 +1405,9 @@ final class StackBuilder {
             }
             entries = shared;
         }
-        entries = asking(entries, joins);
+        Set<Integer> dropped = new LinkedHashSet<>(steps.keySet());
+        entries.forEach(e -> dropped.remove(e.arm()));
+        entries = asking(entries, dropped, joins);
         boolean asks = entries.stream().anyMatch(e -> !e.sets().isEmpty() || !e.pairSets().isEmpty());
         // the groups: one per target SET (or extent), each once — the OR
         // runs over every entry's condition

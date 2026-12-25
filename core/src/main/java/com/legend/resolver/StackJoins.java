@@ -34,12 +34,14 @@ import java.util.stream.Stream;
  * first tables joined into its own pipeline, and an arm is its set's rows: joined there, an object would come back once
  * for each joined row, whatever the query reads. A join that only the arm's navigations read stands above the stack
  * instead, where it joins for the query that navigates, as in a set that is no stack. Arms that join one table by the
- * same columns of it share the join, each giving it its own row's key.
+ * same columns of it, for the same navigations, share the join, each giving it its own row's key. For the same ones
+ * alone: a query of one navigation would join the other's rows to an arm that goes another way. So every navigation's
+ * joins are told ({@link #reads}) before the first is lifted.
  *
  * <p>A condition above the stack, a join's or a navigation's, meets the rows of every arm, and must hold for its own
  * arms' alone. A key that is null in the other arms' rows sees to that where the condition compares it. Where the key is
  * a shared join's or a property's, filled in more arms, or the condition may hold without it, the condition asks for the
- * row's set too ({@link #ask}).
+ * row's set too ({@link #ask}). In a stack that scans one table once every row is every arm's: nothing is asked there.
  *
  * <p>A join the arm's own columns or filter read stays in the arm: they and the navigation read one joined row.
  */
@@ -59,16 +61,21 @@ final class StackJoins {
     private final List<Upper> uppers = new ArrayList<>();
     private final Map<String, StackBuilder.Extra> keys = new LinkedHashMap<>();
     private final Set<String> paths = new LinkedHashSet<>();
+    /** by arm, the navigations that go through a join */
+    private final List<Map<String, Set<String>>> navigations = new ArrayList<>();
+    private final boolean everyRowIsEveryArms;
 
     /** {@code armValues}: by arm, the values its projection gives before any navigation's. */
     StackJoins(List<StackBuilder.Arm> arms, List<Type.RelationType> armRows, List<List<TypedSpec>> armValues,
-            Callees callees) {
+            boolean everyRowIsEveryArms, Callees callees) {
         this.callees = callees;
+        this.everyRowIsEveryArms = everyRowIsEveryArms;
         this.arms = arms;
         this.armRows = armRows;
         for (int i = 0; i < arms.size(); i++) {
             free.add(freeJoins(arms.get(i), armValues.get(i)));
             byArm.add(new HashMap<>());
+            navigations.add(new HashMap<>());
         }
     }
 
@@ -96,6 +103,17 @@ final class StackJoins {
         joins.keySet().removeAll(Pipelines.closeOverConditions(arm.pipe(), read));
         joins.values().removeIf(js -> js.condition().body().size() != 1);
         return joins;
+    }
+
+    /** Tells that {@code navigation} reads {@code paths} of {@code arm}'s row, so that it goes through their joins. */
+    void reads(int arm, String navigation, List<String> paths) {
+        for (String path : paths) {
+            String alias = path.substring(0, Math.max(0, path.indexOf('.')));
+            TypedJoinSlot slot = free.get(arm).get(alias);
+            if (slot != null && navigations.get(arm).computeIfAbsent(alias, a -> new LinkedHashSet<>()).add(navigation)) {
+                reads(arm, navigation, sourceReads(slot));
+            }
+        }
     }
 
     /** The path the stack's row has {@code path} under, read by a navigation of {@code arm}; null where the arm
@@ -126,7 +144,8 @@ final class StackJoins {
         for (String read : own) {
             above.add(lifted(arm, read));
         }
-        Object shape = List.of(slot.target(), named(slot.condition().body().get(0), slot.condition(), own, above));
+        Object shape = List.of(slot.target(), named(slot.condition().body().get(0), slot.condition(), own, above),
+                java.util.Objects.requireNonNull(navigations.get(arm).get(alias), alias));
         Upper upper = uppers.stream().filter(u -> u.shape().equals(shape) && !byArm.get(arm).containsValue(u))
                 .findFirst().orElse(null);
         if (upper == null) {
@@ -171,6 +190,9 @@ final class StackJoins {
      *  column, one of {@code shared}, which every arm may fill, or a key that only {@code own} do. */
     Set<Integer> ask(TypedLambda condition, List<String> reads, List<String> keys, Set<String> shared,
             Set<Integer> own) {
+        if (everyRowIsEveryArms) {
+            return Set.of();
+        }
         Set<Integer> holds = holdsFor(condition.body().get(condition.body().size() - 1), condition.parameters().get(0),
                 read -> {
                     String key = keys.get(reads.indexOf(read));
