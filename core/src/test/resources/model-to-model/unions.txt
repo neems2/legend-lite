@@ -1,3 +1,5 @@
+# 34 queries. 11 answers are main's too (a56b6101); 9 are refused on both; 12 answer where main refuses: lite's own,
+# read against the rows here, not asked of legend-engine. Other than main's: mixed_own, mixed_parts.
 @@seed U
 S|1|a|10
 S|2|b|20

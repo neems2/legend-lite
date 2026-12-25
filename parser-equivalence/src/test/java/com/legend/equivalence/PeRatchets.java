@@ -282,14 +282,7 @@ public final class PeRatchets {
                     + " legend-pure declares its own functions with type parameters (first<T>, head<T>) and lite reads"
                     + " them; legend-engine's grammar reads none on a function, so the reference parser refuses the"
                     + " piece. A table's first() written in such a function is what the test asserts. The file's"
-                    + " other elements match",
-            "own_corpus.matched:src/test/java/com/legend/error/RefusalFeatureTest.java 16 -> 15 and"
-                    + " src/test/java/com/legend/resolver/ClassSourceTest.java 11 -> 7 (2026-12-25, PR #604, model to"
-                    + " model's steps 1 and 2, docs/designs/2026-12-24-model-to-model-whole.md): the transforms"
-                    + " RefusalFeatureTest held as refused now answer, and its model lost the one function only they"
-                    + " called; ClassSourceTest's composedWithNoRuntime went with the composition it tested, its model"
-                    + " of four elements with it (ResolveM2mTest.aSetIsReadWhereNoRuntimeIsNamed holds the case as a"
-                    + " query)");
+                    + " other elements match");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {

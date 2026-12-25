@@ -22,8 +22,17 @@ class RefusalFeatureTest {
             Class f::Part { name: String[1]; }
             Association f::Parts { whole: f::Src[0..1]; parts: f::Part[*]; }
             Association f::Main { of: f::Src[0..1]; main: f::Part[0..1]; }
-            Class f::View { id: Integer[1]; total: Integer[1]; kids: f::Named[*]; passed: f::Part[0..1]; }
-            Class f::Calls { kept: String[1]; total: Integer[1]; }
+            Class f::View
+            {
+              id: Integer[1]; loud: String[*]; each: String[*]; any: Boolean[1]; alone: Boolean[1];
+              routed: f::Named[0..1]; passed: f::Part[0..1]; total: Integer[1]; kids: f::Named[*];
+            }
+            Class f::Calls
+            {
+              kept: String[1]; loud: String[*]; all: String[1]; made: f::Part[1]; derived: Integer[1]; called: Integer[1];
+              total: Integer[1];
+            }
+            function f::twice(s: f::Src[1]): Integer[1] { $s.id * 2 }
             Class f::Named { name: String[1]; fixed: String[1]; }
             Class f::Row { id: Integer[1]; best: Integer[0..1]; }
             ###Relational
@@ -40,9 +49,14 @@ class RefusalFeatureTest {
               {
                 ~src f::Src
                 id: $src.id,
+                loud: $src.names->map(n|$n->toUpper()),
+                each: $src.name->map(n|$src.names),
+                any: $src.parts->isNotEmpty(),
+                alone: $src.main->isNotEmpty(),
+                routed[named]: $src.main,
+                passed: $src.main,
                 total: $src.names->map(n|$n->length())->sum(),
-                kids[named]: $src.parts,
-                passed: $src.main
+                kids[named]: $src.parts
               }
               *f::Row: Relational { ~mainTable [f::DB] T id: [f::DB] T.ID, best: array_max([f::DB] T.NAME) }
             )
@@ -52,6 +66,11 @@ class RefusalFeatureTest {
               {
                 ~src f::Src
                 kept: $src.names->filter(n|$n != 'x')->joinStrings(','),
+                loud: $src.names->map(n|$n->toUpper()),
+                all: $src.all(),
+                made: ^f::Part(name = $src.id->toString()),
+                derived: $src.first,
+                called: f::twice($src),
                 total: $src.names->map(n|$n->length())->sum()
               }
             )
@@ -81,17 +100,12 @@ class RefusalFeatureTest {
         assertEquals(feature, of("|f::View.all()->project(~[v: x|$x." + read + "])", "f::R"));
     }
 
-    @Test
-    void aTransformOverAChainedSourceNamesIt() {
+    /** What a transform says of a list's values together, where its source's own query would say it of each. */
+    @ParameterizedTest
+    @CsvSource({"kept", "all", "total"})
+    void aTransformOverAChainedSourceNamesIt(String read) {
         assertEquals(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY,
-                of("|f::Calls.all()->project(~[v: x|$x.total])", "f::Over"));
-    }
-
-    /** A query over a mapped class is its source's query: what the source's own query is refused for, it is. */
-    @Test
-    void aTransformItsSourcesQueryIsRefusedForIsRefusedAsThatIs() {
-        assertEquals(of("|f::Src.all()->project(~[v: x|$x.names->filter(n|$n != 'x')->joinStrings(',')])", "f::R"),
-                of("|f::Calls.all()->project(~[v: x|$x.kept])", "f::Over"));
+                of("|f::Calls.all()->project(~[v: x|$x." + read + "])", "f::Over"));
     }
 
     @Test

@@ -1,3 +1,5 @@
+# 22 queries. 10 answers are main's too (a56b6101); 2 are refused on both; 10 answer where main refuses: lite's own,
+# read against the rows here, not asked of legend-engine.
 @@seed C
 S|1|a|10
 S|2|b|-20

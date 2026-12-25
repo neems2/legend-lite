@@ -1,3 +1,5 @@
+# 30 queries. 22 answers are main's too (a56b6101); 4 are refused on both; 2 answer where main refuses: lite's own,
+# read against the rows here, not asked of legend-engine. Other than main's: tagged_graph, t_miss.
 @@seed G
 S|1|a|["p","q"]
 S|2|b|[]

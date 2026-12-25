@@ -60,6 +60,7 @@ ModelToModelShapesTest#answers[#316]	measured 2026-12-25 (a new test): kinds: H/
 ModelToModelShapesTest#answers[#347]	measured 2026-12-25 (a new test): more: V/firstp answers !! DataError: Column "t0.K" not found; SQL statement: SELECT to t::T.all()->graphFetch(#{t::T{k,f
 ModelToModelShapesTest#answers[#349]	measured 2026-12-25 (a new test): more: V/filt1 answers !! DataError: Column "t0.K" not found; SQL statement: SELECT to t::T.all()->graphFetch(#{t::T{k,fi
 ModelToModelShapesTest#answers[#382]	measured 2026-12-25 (a new test): more: V/distinct_vals answers !! DialectCapability to t::T.all().deepG.label->distinct()->sort()
+ModelToModelShapesTest#answers[#437]	measured 2026-12-25 (a new test): once-refused: K/l1 answers !! DialectCapability to t::L1.all()->graphFetchChecked(#{t::L1{id}}#)->serialize(#{t::L1{id}}#)
 UserFunctionIntegrationTest$RelationGeneric#aChainOfCallsIsTypedOnceEach	not run 2026-10-29 (T-d2): twenty chained calls of a window-extending generic function lower to twenty nested derived tables; H2's planner re-plans every level per candidate plan (QueryExpressionIndex.getQuery) and exhausts the 512 MB heap in Select.getPlanSQL, which JUnit rethrows as unrecoverable, ending the run; passes on DuckDB and SQLite; the start page's track F
 CorrelatedRelationCheckerTest#aRootMapToOneOverAWindowFilter	measured 2026-10-29: LIST_GET reached a dialect without a list encoding
 CypherIslandIntegrationTest#aMarkedListOfTemporalsReadsItsElementsBackOrIsReadWhole	measured 2026-10-29: LIST_GET reached a dialect without a list encoding
@@ -125,7 +126,7 @@ GetCheckerTest$UntypedFieldAccess#testChainedFieldAccess	measured 2026-11-05 (H2
 GetCheckerTest$UntypedFieldAccess#testDeeplyNested	measured 2026-11-05 (H2 2.5.252): Cannot invoke "java.lang.Number.intValue()" because the return value of "java.util.List.get(int)" is null
 GetCheckerTest$UntypedFieldAccess#testTopLevelField	measured 2026-11-05 (H2 2.5.252): expected: not <null>
 GraphFetchCheckedIntegrationTest#aClassMetAgainIsCheckedByWhatWasReadOfIt	measured 2026-12-24: nested checked defects reached a dialect without list lambdas
-GraphFetchCheckedIntegrationTest#aConstraintOnAnUnmappedPropertyIsRefusedOverAStoreAndCheckedOverAModel	measured 2026-12-25: LIST_FILTER reached a dialect without a list encoding
+GraphFetchCheckedIntegrationTest#aConstraintOnAnUnmappedPropertyIsCheckedOverAModel	measured 2026-12-25: LIST_FILTER reached a dialect without a list encoding
 GraphFetchCheckedIntegrationTest#aConstraintsNavigationsAreEvaluatedAndCheckedInTheirTurn	measured 2026-12-24: nested checked defects reached a dialect without list lambdas
 GraphFetchCheckedIntegrationTest#aDefectHasWhatItsConstraintSays	measured 2026-12-23: LIST_FILTER reached a dialect without a list encoding
 GraphFetchCheckedIntegrationTest#aFromBeforeTheSerializeOfACheckedFetchIsTheQuerysOwn	measured 2026-12-24: nested checked defects reached a dialect without list lambdas

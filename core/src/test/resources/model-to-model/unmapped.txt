@@ -1,3 +1,4 @@
+# 4 queries, not asked of main: lite's own answers, read against the rows here.
 @@seed V
 S|1|a|10|1|{"n":"j1","l":["u","v"]}
 S|2|b|20|2|{"n":"j2","l":[]}

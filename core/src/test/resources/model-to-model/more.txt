@@ -1,3 +1,5 @@
+# 49 queries. 28 answers are main's too (a56b6101); 2 are refused on both; 18 answer where main refuses: lite's own,
+# read against the rows here, not asked of legend-engine. Other than main's: words.
 @@seed V
 S|1|a|10|1|{"n":"j1","l":["u","v"]}
 S|2|b|20|2|{"n":"j2","l":[]}

@@ -1,3 +1,5 @@
+# 59 queries. 23 answers are main's too (a56b6101); 8 are refused on both; 25 answer where main refuses: lite's own,
+# read against the rows here, not asked of legend-engine. Other than main's: t_vs_dated_w_passed, dt_vs_passed, dv_w_passed.
 @@seed D
 S|1|a
 S|2|b

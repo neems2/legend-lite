@@ -1,3 +1,5 @@
+# 77 queries. 47 answers are main's too (a56b6101); 11 are refused on both; 16 answer where main refuses: lite's own,
+# read against the rows here, not asked of legend-engine. Other than main's: g_tagged, g_joined, p_joined.
 @@seed H
 S|1|a|x1|z1|10|{"p":1,"q":{"r":"deep"},"l":["u","v"]}|2020-01-02|1.50|1
 S|2|b|x2|z2|20|{"p":2,"q":{"r":"down"},"l":[]}|2021-03-04|2.25|9
