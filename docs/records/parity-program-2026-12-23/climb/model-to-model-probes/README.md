@@ -85,6 +85,13 @@ on `main`: `s::Body.all().legs->project(~[h: l|$l.hop, a: l|$l.stops.at->joinStr
 `[[h1, a], [h1, b], [h2, c], [null, null]]`. A projection over a navigation keeps a row for an owner with none and
 loses the aggregate of what is one step further; `main` refuses the model-to-model query, so it never showed there.
 
+The same probe on `claude/parity-lists-and-long-chains` (d8b5e882, `answers/n_lists_and_long_chains.txt`), whose
+work is a list read through joins: the source's two queries answer as on `main`, so that work does not clear this
+shape. The shape: a projection whose rows are a navigation from an extent (`Body.all().legs`), with a column that
+aggregates a to-many property of those rows (`$l.stops.at->joinStrings('+')`). The aggregate is dropped, the row is
+repeated once a value, and an owner with none keeps a row of nulls. Asked of the rows' own class it is right
+(`s::Leg.all()->project(…)`: `[[h1, a+b], [h2, c]]`).
+
 **One object under a property of many (290e0ce0)** is written as a list of one, and `[]` for none
 (`N/one_object_in_a_list`). No probe of the 425 and none of the 252 Pure tests moved.
 
