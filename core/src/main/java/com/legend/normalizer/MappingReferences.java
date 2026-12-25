@@ -205,10 +205,6 @@ final class MappingReferences {
         return "TargetColumnRef {target}." + column + " outside a join condition context";
     }
 
-    static String associationUnknown(String association, String mapping) {
-        return "AssociationMapping references unknown association '" + association + "'; mapping=" + mapping;
-    }
-
     static String associationNoPropertyMappings(String association, String mapping) {
         return "AssociationMapping for '" + association + "' has no property mappings; mapping=" + mapping;
     }
@@ -741,13 +737,11 @@ final class MappingReferences {
      */
     static com.legend.model.MappingExpansion.@com.legend.base.Nullable Refusal associationChainsFromTheirTables(
             ResolvedMapping md, ModelBuilder model) {
-        for (AssociationMapping am : md.raw().associationMappings()) {
-            if (!(am instanceof AssociationMapping.Relational rel)) {
-                continue;
-            }
+        List<AssociationMapping> associations = md.associationMappings();
+        for (int position = 0; position < associations.size(); position++) {
             // an association the model does not have is refused by its name where the model is built
-            AssociationDefinition ad = MissProbe.knownMiss(AssociationSynthesis.resolveAssociation(model, md, am));
-            if (ad == null) {
+            AssociationDefinition ad = md.association(position);
+            if (!(associations.get(position) instanceof AssociationMapping.Relational rel) || ad == null) {
                 continue;
             }
             for (AssociationPropertyMapping line : rel.propertyMappings()) {
@@ -846,14 +840,18 @@ final class MappingReferences {
     // ====================================================================
 
     /**
-     * The first refusal of {@code am}: its association resolves, for every kind, before the kind dispatch (the
+     * The first refusal of the association mapping at {@code position}: the model has its association, whichever
+     * its kind, before the kind dispatch (the
      * pre-pass's own refusal of a Relational one, {@code ImplicitInheritance.implicitOpsForRoutedTargets}, in
      * legend-engine's words); then the kind's own steps.
      */
-    static void checkAssociation(AssociationMapping am, ResolvedMapping md, ModelBuilder model) {
-        AssociationDefinition ad = AssociationSynthesis.resolveAssociation(model, md, am)
-                .orElseThrow(() -> new ModelException(LegendCompileException.Phase.MAPPING, CompileKind.MISSING,
-                        List.of("association", am.associationName())));
+    static void checkAssociation(int position, ResolvedMapping md, ModelBuilder model) {
+        AssociationMapping am = md.associationMappings().get(position);
+        AssociationDefinition ad = md.association(position);
+        if (ad == null) {
+            throw new ModelException(LegendCompileException.Phase.MAPPING, CompileKind.MISSING,
+                    List.of("association", am.associationName()));
+        }
         switch (am) {
             case AssociationMapping.Relational rel -> predicate(rel, ad, md, model);
             case AssociationMapping.Cross xs -> {

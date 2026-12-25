@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.legend.normalizer;
 
+import com.legend.model.AssociationDefinition;
 import com.legend.model.AssociationMapping;
 import com.legend.compiler.ModelBuilder;
 import com.legend.model.ClassMapping;
@@ -43,6 +44,8 @@ final class ResolvedMapping {
      * POSITION in {@link #associationMappings()} (no construction step
      * rebuilds or reorders that list), with the recorded reason. */
     private final Map<Integer, String> invalidAssociations;
+    /** The association each of {@link #associationMappings()} maps, by position; null where the model has none. */
+    private final com.legend.model.@com.legend.base.Nullable AssociationDefinition[] associations;
     /** The mapping the expansion synthesizes, as the record checked it (the normalizer on demand): the multi-hop and
      *  routed association ends injected as class-typed join property mappings, included sets hoisted with them
      *  ({@link MappingReferences#expansionView}). Null until the record is written. */
@@ -70,19 +73,22 @@ final class ResolvedMapping {
     ResolvedMapping(LegacyMappingDefinition md, LegacyMappingDefinition surface,
             Map<String, MappingDefinition.ClassBinding.DeclaredKeys> declaredKeys,
             Map<String, String> invalid, MappingClosures.Closure closure, LiftedViews views,
-            SynthesizedNames.Section names) {
-        this(md, surface, declaredKeys, invalid, Map.of(), null, Map.of(), Map.of(), closure, views, names,
-                writtenIds(md, closure));
+            SynthesizedNames.Section names,
+            com.legend.model.@com.legend.base.Nullable AssociationDefinition[] associations) {
+        this(md, surface, declaredKeys, invalid, Map.of(), associations, null, Map.of(), Map.of(), closure, views,
+                names, writtenIds(md, closure));
     }
 
     private ResolvedMapping(LegacyMappingDefinition md, LegacyMappingDefinition surface,
             Map<String, MappingDefinition.ClassBinding.DeclaredKeys> declaredKeys,
             Map<String, String> invalid, Map<Integer, String> invalidAssociations,
+            com.legend.model.@com.legend.base.Nullable AssociationDefinition[] associations,
             @com.legend.base.Nullable LegacyMappingDefinition expansionMapping,
             Map<ClassMapping, ResolvedSet> resolvedSets, Map<ClassMapping, Declared> declaredSets,
             MappingClosures.Closure closure, LiftedViews views, SynthesizedNames.Section names,
             Set<String> writtenIds) {
         this.md = md;
+        this.associations = associations;
         this.names = names;
         this.writtenIds = writtenIds;
         this.closure = closure;
@@ -113,6 +119,7 @@ final class ResolvedMapping {
             @com.legend.base.Nullable LegacyMappingDefinition expansionMapping,
             Map<ClassMapping, ResolvedSet> resolvedSets, Map<ClassMapping, Declared> declaredSets) {
         this.md = of.md;
+        this.associations = of.associations;
         this.names = of.names;
         this.writtenIds = of.writtenIds;
         this.closure = of.closure;
@@ -153,8 +160,8 @@ final class ResolvedMapping {
         if (rewritten == md) {
             return this;
         }
-        return new ResolvedMapping(rewritten, surface, declaredKeys, invalid, invalidAssociations, expansionMapping,
-                resolvedSets, declaredSets, closure, views, names, writtenIds);
+        return new ResolvedMapping(rewritten, surface, declaredKeys, invalid, invalidAssociations, associations,
+                expansionMapping, resolvedSets, declaredSets, closure, views, names, writtenIds);
     }
 
     /** The same record with the sets the validation walled (by set id), the
@@ -199,6 +206,12 @@ final class ResolvedMapping {
 
     /** The validation's recorded reason for {@code cm}'s set, else null. */
     @com.legend.base.Nullable String invalidReason(ClassMapping cm) { return invalid.get(idOf(cm)); }
+
+    /** The association the association mapping at {@code position} in {@link #associationMappings()} maps, found
+     *  where this record was made; null where the model has none, which the record refuses the mapping for. */
+    @com.legend.base.Nullable AssociationDefinition association(int position) {
+        return associations[position];
+    }
 
     /** The record's reason for the association mapping at {@code position}
      * in {@link #associationMappings()}, else null. */

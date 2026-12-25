@@ -124,16 +124,20 @@ final class ImplicitInheritance {
             mappedClasses.add(cm.className());
         }
         Set<String> implied = new java.util.LinkedHashSet<>();
-        for (com.legend.model.AssociationMapping am : md.associationMappings()) {
+        List<com.legend.model.AssociationMapping> associations = md.associationMappings();
+        for (int position = 0; position < associations.size(); position++) {
+            com.legend.model.AssociationMapping am = associations.get(position);
             if (!(am instanceof com.legend.model.AssociationMapping.Relational rel)) {
                 continue;
             }
             // a mapping of an association the model has not is that model's error, in legend-engine's words
             // (2026-10-21, the independent audit: this "never fired" default was reachable from a user's text)
-            var ad = AssociationSynthesis.resolveAssociation(model, r, am)
-                    .orElseThrow(() -> new com.legend.error.ModelException(
-                            com.legend.error.LegendCompileException.Phase.MAPPING,
-                            com.legend.error.CompileKind.MISSING, java.util.List.of("association", am.associationName())));
+            var ad = r.association(position);
+            if (ad == null) {
+                throw new com.legend.error.ModelException(
+                        com.legend.error.LegendCompileException.Phase.MAPPING,
+                        com.legend.error.CompileKind.MISSING, java.util.List.of("association", am.associationName()));
+            }
             for (com.legend.model.AssociationPropertyMapping apm
                     : rel.propertyMappings()) {
                 String tgtSet = apm.body() instanceof PropertyMapping.Join j

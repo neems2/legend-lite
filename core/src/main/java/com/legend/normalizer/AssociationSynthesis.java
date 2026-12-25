@@ -383,12 +383,9 @@ final class AssociationSynthesis {
      * mapped" wall can say it (audit 2026-09-15 P3-3: these paths withheld
      * the binding with no reason and the user got a reasonless wall). Not an
      * error: the reason surfaces only if someone navigates. */
-    private static void recordWithheld(ResolvedMapping md, AssociationMapping am,
-            ModelBuilder model, MappingLedger ledger, String reason) {
-        ledger.poison(new com.legend.model.PoisonKey.ForAssociation(
-                resolveAssociation(model, md, am)
-                        .map(a -> a.qualifiedName())
-                        .orElse(am.associationName())),
+    private static void recordWithheld(ResolvedMapping md, AssociationDefinition ad, MappingLedger ledger,
+            String reason) {
+        ledger.poison(new com.legend.model.PoisonKey.ForAssociation(ad.qualifiedName()),
                 "no predicate binding was emitted: " + reason
                         + "; mapping=" + md.qualifiedName());
     }
@@ -421,12 +418,24 @@ final class AssociationSynthesis {
         return null;
     }
 
+    /** The association each association mapping of {@code md} maps, by position; null where the model has none. */
+    static com.legend.model.@com.legend.base.Nullable AssociationDefinition[] associations(
+            LegacyMappingDefinition md, ModelBuilder model) {
+        List<AssociationMapping> written = md.associationMappings();
+        com.legend.model.@com.legend.base.Nullable AssociationDefinition[] found =
+                new AssociationDefinition[written.size()];
+        for (int i = 0; i < found.length; i++) {
+            found[i] = resolveAssociation(model, md, written.get(i)).orElseGet(MissProbe::miss);
+        }
+        return found;
+    }
+
     /** The mapped association, resolved through the MAPPING's import
      * scope when the header spells a SIMPLE name (the engine grammar:
      * {@code Driver : Relational { AssociationMapping (...) }} inside a
      * file importing the model package). */
-    static java.util.Optional<AssociationDefinition> resolveAssociation(
-            ModelBuilder model, ResolvedMapping md,
+    private static java.util.Optional<AssociationDefinition> resolveAssociation(
+            ModelBuilder model, LegacyMappingDefinition md,
             AssociationMapping am) {
         String name = am.associationName();
         var direct = model.findAssociation(name);
@@ -475,32 +484,26 @@ final class AssociationSynthesis {
                         ad.property2().targetClassFqn()));
     }
 
+    /** The function of the association mapping at {@code position} of {@code md}, one the record did not refuse
+     *  (it refuses a mapping of an association the model has not, whichever its kind). */
     static @com.legend.base.Nullable FunctionDefinition synthesizeAssociationMapping(ResolvedMapping md,
-                                                                  AssociationMapping am,
+                                                                  int position,
                                                                   ModelBuilder model,
                                                                   MappingLedger ledger) {
-        AssociationDefinition ad0 = resolveAssociation(model, md, am)
-                .orElseGet(MissProbe::miss);
-        if (am instanceof AssociationMapping.ModelJoin mj && ad0 != null) {
-            return MappingNormalizer.synthesizeModelJoinMapping(md, mj, model,
-                    ad0.property1().targetClassFqn(),
-                    ad0.property2().targetClassFqn());
+        AssociationMapping am = md.associationMappings().get(position);
+        AssociationDefinition ad = java.util.Objects.requireNonNull(md.association(position),
+                "the association of an association mapping the record did not refuse");
+        AssociationMapping.Relational rel;
+        switch (am) {
+            case AssociationMapping.ModelJoin mj -> {
+                return MappingNormalizer.synthesizeModelJoinMapping(md, mj, ad, model);
+            }
+            case AssociationMapping.Cross xs -> {
+                return MappingNormalizer.synthesizeXStoreMapping(md, xs, ad, model);
+            }
+            case AssociationMapping.Relational relational -> rel = relational;
         }
-        if (am instanceof AssociationMapping.Cross xs && ad0 != null) {
-            return MappingNormalizer.synthesizeXStoreMapping(md, xs, model,
-                    ad0.property1().targetClassFqn(),
-                    ad0.property2().targetClassFqn());
-        }
-        if (!(am instanceof AssociationMapping.Relational rel)) {
-            throw new NotImplementedException(
-                    "Association mapping kind " + am.getClass().getSimpleName()
-                  + " not supported; mapping=" + md.qualifiedName());
-        }
-        // the record refuses an unknown association (every kind, before this dispatch) and a mapping with no
-        // property mappings first (MappingReferences)
-        AssociationDefinition ad = resolveAssociation(model, md, am)
-                .orElseThrow(() -> MappingReferences.missedByRecord(
-                        MappingReferences.associationUnknown(am.associationName(), md.qualifiedName())));
+        // the record refuses a mapping with no property mappings first (MappingReferences)
         String classA = ad.property1().targetClassFqn();
         String classB = ad.property2().targetClassFqn();
 
@@ -514,7 +517,7 @@ final class AssociationSynthesis {
             for (AssociationPropertyMapping line : rel.propertyMappings()) {
                 written.add("'" + line.propertyName() + "' from '" + sourceId(md, ad, line) + "'");
             }
-            recordWithheld(md, am, model, ledger, "each of its lines is read from the set it is written for, "
+            recordWithheld(md, ad, ledger, "each of its lines is read from the set it is written for, "
                     + String.join(", ", written));
             return null;
         }
@@ -555,7 +558,7 @@ final class AssociationSynthesis {
             // WITHHELD, with the reason recorded: navigating this association
             // is loud at resolve time, and before audit 2026-09-15 P3-3 the
             // wall had NO reason to read — the binding simply was not there
-            recordWithheld(md, am, model, ledger, "end class '"
+            recordWithheld(md, ad, ledger, "end class '"
                     + (anchorTableOf(md, classA, model) == null ? classA : classB)
                     + "' has no table to anchor a (source, target) predicate on"
                     + " (its properties live only as Join property mappings on the"
@@ -571,7 +574,7 @@ final class AssociationSynthesis {
         // loud at demand
         if (md.unionOf(classA) != null || md.inheritanceOf(classA) != null
                 || md.unionOf(classB) != null || md.inheritanceOf(classB) != null) {
-            recordWithheld(md, am, model, ledger, "an end class is OPERATION-mapped"
+            recordWithheld(md, ad, ledger, "an end class is OPERATION-mapped"
                     + " (union or inheritance), so there is no single table to anchor a"
                     + " (source, target) predicate on — the pair entries inject onto the"
                     + " member sets instead; a navigation that finds no step here is loud");

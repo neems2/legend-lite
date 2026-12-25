@@ -108,7 +108,13 @@ class FallbackLedgerTest {
             // out of this file into SetWalk, which the expansion runs too, and the record's copies of a Pure set's
             // and a Relation set's walks went (the expansion's functions decide for both). Three of its sites moved
             // with the walk to SetWalk.java's row below, two went with the copies (7 -> 2)
-            Map.entry("MappingReferences.java", 2),
+            // 2026-12-25, a mapping's names resolved once at load (docs/designs/
+            // 2026-12-25-a-mapping-is-resolved-once-at-load.md, item 1.15 of the mapping compile's plan): 2 -> 1.
+            // An association mapping's association is found once, where the mapping's record is made
+            // (AssociationSynthesis.associations, that file's one site), and the structure rules read it from the
+            // record; their own lookup of it by name, with its empty answer, is gone. The package's total went from
+            // 30 to 29
+            Map.entry("MappingReferences.java", 1),
             Map.entry("MappingValidation.java", 2),
             Map.entry("MissProbe.java", 1),
             Map.entry("RelOpTranslator.java", 1),

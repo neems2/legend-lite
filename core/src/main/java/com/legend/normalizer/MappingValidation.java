@@ -197,7 +197,7 @@ final class MappingValidation {
         List<AssociationMapping> associations = view.associationMappings();
         for (int i = 0; i < associations.size(); i++) {
             try {
-                MappingReferences.checkAssociation(associations.get(i), view, model);
+                MappingReferences.checkAssociation(i, view, model);
             } catch (ModelException e) {
                 invalidAssociations.put(i, e);
                 inOrder.add(e);

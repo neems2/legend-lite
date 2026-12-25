@@ -135,7 +135,7 @@ final class MappingPrePass {
         // construction and asks its closure questions of that record
         ResolvedMapping r = new ResolvedMapping(surface, surface, declaredKeys, Map.of(),
                 MappingClosures.of(model).closure(surface.qualifiedName()), views,
-                names.of(surface.qualifiedName()));
+                names.of(surface.qualifiedName()), AssociationSynthesis.associations(surface, model));
         r = r.withMapping(resolveExtends(r, model));
         r = r.withMapping(ImplicitInheritance.apply(r, model));
         // Pre-pass: IMPORT-SCOPE store-ref qualification (see

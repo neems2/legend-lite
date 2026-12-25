@@ -561,18 +561,16 @@ public final class MappingNormalizer {
             // demand, 2026-12-16): poisoned with its reason, never synthesized
             // — a strict build rejected it in the pre-pass already
             String invalidAssociation = pp.invalidAssociationReason(position);
+            AssociationDefinition mapped = md.association(position);
+            String association = mapped != null ? mapped.qualifiedName() : am.associationName();
             if (invalidAssociation != null) {
-                ledger.poison(new PoisonKey.ForAssociation(
-                        AssociationSynthesis.resolveAssociation(model, md, am)
-                                .map(a -> a.qualifiedName())
-                                .orElse(am.associationName())),
-                        invalidAssociation);
+                ledger.poison(new PoisonKey.ForAssociation(association), invalidAssociation);
                 continue;
             }
             // null => multi-hop association (per-end navigation above).
             FunctionDefinition fn;
             try {
-                fn = AssociationSynthesis.synthesizeAssociationMapping(md, am, model, ledger);
+                fn = AssociationSynthesis.synthesizeAssociationMapping(md, position, model, ledger);
             } catch (NotImplementedException | ModelException e) {
                 // PER-ASSOCIATION fault isolation (mirrors the per-class arm
                 // above): one XStore/ModelJoin association on roadmap
@@ -588,17 +586,13 @@ public final class MappingNormalizer {
                 if (e instanceof ModelException && !com.legend.error.CompileKind.raisedAtRun(e)) {
                     ledger.strictErrors.add(e);
                 }
-                ledger.poison(new PoisonKey.ForAssociation(
-                        AssociationSynthesis.resolveAssociation(model, md, am)
-                                .map(a -> a.qualifiedName())
-                                .orElse(am.associationName())),
-                        Withheld.by(e));
+                ledger.poison(new PoisonKey.ForAssociation(association), Withheld.by(e));
                 continue;
             }
             if (fn != null) {
                 lifted.add(fn);
                 // a predicate is written of an association the model has
-                AssociationDefinition ad = AssociationSynthesis.resolveAssociation(model, md, am).orElseThrow();
+                AssociationDefinition ad = java.util.Objects.requireNonNull(mapped);
                 assocBindings.add(new MappingDefinition.AssociationBinding(ad.qualifiedName(), fn.qualifiedName(),
                         AssociationSynthesis.ends(md, ad, am)));
             }
@@ -660,8 +654,8 @@ public final class MappingNormalizer {
                 continue;
             }
             try {
-                FunctionDefinition fn = AssociationSynthesis.synthesizeAssociationMapping(md, associations.get(position),
-                        model, ledger);
+                FunctionDefinition fn = AssociationSynthesis.synthesizeAssociationMapping(md, position, model,
+                        ledger);
                 if (fn != null) {
                     out.add(fn);
                 }
@@ -1167,9 +1161,9 @@ public final class MappingNormalizer {
      * the oriented condition off the call.
      */
     static FunctionDefinition synthesizeXStoreMapping(ResolvedMapping md,
-            AssociationMapping.Cross xs, ModelBuilder model,
-            String classA, String classB) {
-        AssociationDefinition ad = model.findAssociation(xs.associationName()).orElseThrow();
+            AssociationMapping.Cross xs, AssociationDefinition ad, ModelBuilder model) {
+        String classA = ad.property1().targetClassFqn();
+        String classB = ad.property2().targetClassFqn();
         // the line's [srcSet, tgtSet] ids select the sets: srcSet = the
         // OWNING end's, tgtSet = the line's target end's (engine
         // PropertyMappingBuilder uses them the same way)
@@ -1266,9 +1260,9 @@ public final class MappingNormalizer {
      * is by DECLARED TYPE (the corpus writes them fully qualified).
      */
     static FunctionDefinition synthesizeModelJoinMapping(ResolvedMapping md,
-            AssociationMapping.ModelJoin mj, ModelBuilder model,
-            String classA, String classB) {
-        AssociationDefinition ad2 = model.findAssociation(mj.associationName()).orElseThrow();
+            AssociationMapping.ModelJoin mj, AssociationDefinition ad2, ModelBuilder model) {
+        String classA = ad2.property1().targetClassFqn();
+        String classB = ad2.property2().targetClassFqn();
         // ends resolve like the XStore path: a Relation(~func) set
         // directly, or a TABLE-backED Relational set converted to its
         // column view (the testRelational*/mixed sub-family)
