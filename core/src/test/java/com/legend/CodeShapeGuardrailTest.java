@@ -523,6 +523,14 @@ class CodeShapeGuardrailTest {
             // normalizer emission frame: Pipeline IS the frame object; expr
             // is the accumulating pipeline AST
             "Pipeline.expr",
+            // 2026-12-25, a mapping's names resolved once at load (docs/designs/
+            // 2026-12-25-a-mapping-is-resolved-once-at-load.md, item 1.12 of the mapping compile's plan): the routes
+            // of one relational set as its lines are resolved. ResolvedSet.Gathered IS the frame object, one for a
+            // set's resolution and gone when the set is resolved (the resolved set holds what was gathered, in
+            // final fields). gap and refusal: how the gathering ended, a property routed under two classes or a
+            // splice that returns to itself, after which nothing more is gathered; apart: the routes of the set as
+            // written, gathered apart from those of the lines it reads from the first line no query reads
+            "ResolvedSet.gap", "ResolvedSet.refusal", "ResolvedSet.apart",
             // regex artifact, NOT mutable: implicitly public-static-final
             // interface constant (interfaces cannot spell 'final' on fields)
             "TokenStreamCursor.IDENTIFIER_TOKENS",

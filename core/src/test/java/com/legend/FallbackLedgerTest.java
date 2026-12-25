@@ -118,7 +118,13 @@ class FallbackLedgerTest {
             // that the database lacks it), no longer in the walk. The package's total went from 35 to 34
             // 2026-12-25, item 1.11 (Declared.java's note above): SetWalk.java, 2 -> 0, its row gone
             Map.entry("StoreSubstitutionRewrite.java", 1),
-            Map.entry("UnionSynthesis.java", 4),
+            // 2026-12-25, a mapping's names resolved once at load (docs/designs/
+            // 2026-12-25-a-mapping-is-resolved-once-at-load.md, item 1.12 of the mapping compile's plan): 4 -> 3.
+            // The class a routed property holds is read from what the set's class declares of its lines, where
+            // the set's routes are gathered as it is resolved (ResolvedSet); the routes' classifier no longer
+            // looks the property's owner up by name, so its empty answer for an owner the model lacks is gone.
+            // The package's total went from 31 to 30
+            Map.entry("UnionSynthesis.java", 3),
             Map.entry("ViewRelation.java", 5)));
 
     /** Loud "this default never fired" sites. Growth is GOOD (a silent

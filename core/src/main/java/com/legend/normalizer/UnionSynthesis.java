@@ -21,7 +21,6 @@ import com.legend.model.PropertyMapping;
 import com.legend.model.RelationalOperation;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -171,17 +170,16 @@ final class UnionSynthesis {
             String ownerCls, ResolvedMapping md, ModelBuilder model,
             Map<String, List<PropertyMapping.Join>> routedByProp,
             Map<String, String> ownerByProp) {
-        collectRoutedJoins(pms, ownerCls, md, model, routedByProp, new HashMap<>(), ownerByProp,
-                new LinkedHashSet<>());
+        collectRoutedJoins(pms, ownerCls, md, model, routedByProp, ownerByProp, new LinkedHashSet<>());
     }
 
-    /** {@code unnamed}: the lines that name no set, by {@link #ownedProperty}. {@code splicing}: the Inline embedded
+    /** {@code splicing}: the Inline embedded
      * set ids being descended right now — the one way this walk can recurse (set a splices set b splices
      * set a); re-entry is a model error, never a StackOverflowError
      * (audit 2026-09-15 P0-3). */
-    static void collectRoutedJoins(List<PropertyMapping> pms,
+    private static void collectRoutedJoins(List<PropertyMapping> pms,
             String ownerCls, ResolvedMapping md, ModelBuilder model,
-            Map<String, List<PropertyMapping.Join>> routedByProp, Map<String, List<PropertyMapping.Join>> unnamed,
+            Map<String, List<PropertyMapping.Join>> routedByProp,
             Map<String, String> ownerByProp, Set<String> splicing) {
         for (PropertyMapping pm : pms) {
             switch (pm) {
@@ -190,14 +188,12 @@ final class UnionSynthesis {
                             k -> new ArrayList<>()).add(j);
                     recordOwner(ownerByProp, j.propertyName(), ownerCls, md);
                 }
-                case PropertyMapping.Join j -> unnamed.computeIfAbsent(ownedProperty(ownerCls, j.propertyName()),
-                        k -> new ArrayList<>()).add(j);
                 case PropertyMapping.Embedded emb -> {
                     String inner = embeddedOwner(ownerCls,
                             emb.propertyName(), model);
                     if (inner != null) {
                         collectRoutedJoins(emb.propertyMappings(), inner,
-                                md, model, routedByProp, unnamed, ownerByProp, splicing);
+                                md, model, routedByProp, ownerByProp, splicing);
                     }
                 }
                 case PropertyMapping.OtherwiseEmbedded oe -> {
@@ -214,7 +210,7 @@ final class UnionSynthesis {
                             oe.propertyName(), model);
                     if (inner != null) {
                         collectRoutedJoins(oe.embedded(), inner, md, model,
-                                routedByProp, unnamed, ownerByProp, splicing);
+                                routedByProp, ownerByProp, splicing);
                     }
                 }
                 case PropertyMapping.InlineEmbedded ie -> {
@@ -233,7 +229,7 @@ final class UnionSynthesis {
                                             ie.setId())) {
                                 collectRoutedJoins(r2.propertyMappings(),
                                         r2.className(), md, model,
-                                        routedByProp, unnamed, ownerByProp, splicing);
+                                        routedByProp, ownerByProp, splicing);
                                 break;
                             }
                         }
@@ -243,15 +239,11 @@ final class UnionSynthesis {
                 }
                 case PropertyMapping.LocalProperty lp ->
                         collectRoutedJoins(List.of(lp.body()), ownerCls,
-                                md, model, routedByProp, unnamed, ownerByProp, splicing);
+                                md, model, routedByProp, ownerByProp, splicing);
                 default -> {
                 }
             }
         }
-    }
-
-    private static String ownedProperty(String ownerCls, String prop) {
-        return ownerCls + "." + prop;
     }
 
     /** The owner class a routed property name resolves against — a fact
@@ -267,12 +259,14 @@ final class UnionSynthesis {
             ownerByProp.put(prop, ownerCls);
         } else if (!prior.equals(ownerCls)) {
             // a gap of lite's, refused when a query needs it (the normalizer on demand, 2026-12-16)
-            throw new NotImplementedException(
-                    "property '" + prop + "' is routed under two owners, '" + prior
-                    + "' and '" + ownerCls + "', in one class mapping; routes are keyed"
-                    + " by property name, so the mapping cannot be normalized; mapping="
-                    + md.qualifiedName());
+            throw new NotImplementedException(routedUnderTwoOwners(prop, prior, ownerCls, md.qualifiedName()));
         }
+    }
+
+    static String routedUnderTwoOwners(String prop, String prior, String ownerCls, String mapping) {
+        return "property '" + prop + "' is routed under two owners, '" + prior
+                + "' and '" + ownerCls + "', in one class mapping; routes are keyed"
+                + " by property name, so the mapping cannot be normalized; mapping=" + mapping;
     }
 
     private static @com.legend.base.Nullable String embeddedOwner(String ownerCls,
@@ -284,80 +278,6 @@ final class UnionSynthesis {
                 && model.knowledge().hierarchyClass(nr.name()).isPresent() ? nr.name() : null;
     }
 
-    /** {@code set} with the lines a query reads: of a property's several lines, one of which goes to the root set of
-     *  the property's class, a line to a subclass's set is never read (R-target,
-     *  docs/LEG2_STACK_AUDIT_2026_09_14.md). Every stage of the set's synthesis sees what is left and nothing else. */
-    static ResolvedSet readLines(ResolvedMapping md, ResolvedSet set, ModelBuilder model) {
-        Read read = readLines(md, set.set().propertyMappings(), set.lines(), set.declared(), model);
-        return read == null ? set : set.reading(read.pms(), read.lines(), read.declared());
-    }
-
-    /** The lines of a block that are read: what is resolved of each, and what their class declares of them. */
-    private record Read(List<PropertyMapping> pms, List<ResolvedSet.Line> lines,
-            @com.legend.base.Nullable Declared declared) {
-    }
-
-    /** One block's lines, the set's own or an embedded property's: null where each is read, else the ones that
-     *  are. {@code lines}: what is resolved of each; {@code declared}: what their class declares of them. */
-    private static @com.legend.base.Nullable Read readLines(ResolvedMapping md, List<PropertyMapping> pms,
-            List<ResolvedSet.Line> lines, @com.legend.base.Nullable Declared declared, ModelBuilder model) {
-        Map<String, String> rootRead = null;
-        for (int i = 0; i < pms.size(); i++) {
-            PropertyMapping pm = pms.get(i);
-            String target = pm instanceof PropertyMapping.Join ? classOf(declared, i, model) : null;
-            if (target != null && md.unionOf(target) == null && md.inheritanceOf(target) == null
-                    && toRootOf(md, target, (PropertyMapping.Join) pm)) {
-                if (rootRead == null) {
-                    rootRead = new HashMap<>();
-                }
-                rootRead.put(pm.propertyName(), target);
-            }
-        }
-        List<PropertyMapping> out = new ArrayList<>(pms.size());
-        List<ResolvedSet.Line> read = new ArrayList<>(pms.size());
-        List<@com.legend.base.Nullable Declared> blocks = new ArrayList<>(pms.size());
-        int[] kept = new int[pms.size()];
-        boolean all = true;
-        for (int i = 0; i < pms.size(); i++) {
-            PropertyMapping pm = pms.get(i);
-            ResolvedSet.Line line = lines.get(i);
-            String target = rootRead == null ? null : rootRead.get(pm.propertyName());
-            if (target != null && pm instanceof PropertyMapping.Join j
-                    && md.set(j.targetSetId()) instanceof ClassMapping named && !named.className().equals(target)) {
-                all = false;
-                continue;
-            }
-            Declared block = declared == null ? null : declared.block(i);
-            if (block != null
-                    && (pm instanceof PropertyMapping.Embedded || pm instanceof PropertyMapping.OtherwiseEmbedded)) {
-                List<PropertyMapping> inside = pm instanceof PropertyMapping.Embedded e ? e.propertyMappings()
-                        : ((PropertyMapping.OtherwiseEmbedded) pm).embedded();
-                Read inner = readLines(md, inside, line.subs(), block, model);
-                if (inner != null) {
-                    all = false;
-                    pm = switch (pm) {
-                        case PropertyMapping.Embedded e -> new PropertyMapping.Embedded(e.propertyName(), inner.pms(),
-                                e.primaryKey());
-                        case PropertyMapping.OtherwiseEmbedded oe -> new PropertyMapping.OtherwiseEmbedded(
-                                oe.propertyName(), inner.pms(), oe.fallbackSetId(), oe.fallback());
-                        default -> throw new IllegalStateException("a line that is no block holds lines: " + pm);
-                    };
-                    line = line.reading(inner.lines());
-                    block = inner.declared();
-                }
-            }
-            kept[out.size()] = i;
-            out.add(pm);
-            read.add(line);
-            blocks.add(block);
-        }
-        if (all) {
-            return null;
-        }
-        return new Read(out, read, declared == null ? null
-                : declared.select(java.util.Arrays.copyOf(kept, out.size()), out, blocks));
-    }
-
     /** The class line {@code at}'s property is declared to hold, where the model has it; else null. */
     static @com.legend.base.Nullable String classOf(@com.legend.base.Nullable Declared declared, int at,
             ModelBuilder model) {
@@ -367,7 +287,7 @@ final class UnionSynthesis {
 
     /** Whether {@code line} goes to the root set of {@code target}: the set it names, else the one of the default id,
      *  else, where the mapping has none, the root itself. */
-    private static boolean toRootOf(ResolvedMapping md, String target, PropertyMapping.Join line) {
+    static boolean toRootOf(ResolvedMapping md, String target, PropertyMapping.Join line) {
         ClassMapping set = md.set(line.targetSetId() != null ? line.targetSetId()
                 : com.legend.model.SetId.defaultFor(target));
         return set == null ? line.targetSetId() == null && md.roots().get(target) != null
@@ -399,17 +319,10 @@ final class UnionSynthesis {
      * </ul>
      */
     static void classifyUnionRoutes(ResolvedMapping md,
-            ClassMapping.Relational rcm, ModelBuilder model, Pipeline p,
-            Map<String, List<PropertyMapping.Join>> routedByProp, Map<String, List<PropertyMapping.Join>> unnamed,
-            Map<String, String> ownerByProp) {
-        for (var e : routedByProp.entrySet()) {
+            ClassMapping.Relational rcm, ModelBuilder model, Pipeline p, ResolvedSet.Routed routed) {
+        for (var e : routed.byProperty().entrySet()) {
             String prop = e.getKey();
-            ClassDefinition owner = model.knowledge().hierarchyClass(ownerByProp
-                    .getOrDefault(prop, rcm.className())).orElseGet(MissProbe::miss);
-            TypeExpression pt = owner == null ? null
-                    : model.knowledge().propertyType(owner, prop);
-            String targetClass = pt instanceof TypeExpression.NameRef nr
-                    && model.knowledge().hierarchyClass(nr.name()).isPresent() ? nr.name() : null;
+            String targetClass = routed.targets().get(prop);
             ClassMapping.Union tu = targetClass == null ? null
                     : md.unionOf(targetClass);
             // FIX-A (audit-17 bucket analysis): an INHERITANCE op is a
@@ -425,8 +338,7 @@ final class UnionSynthesis {
                 }
             }
             List<PropertyMapping.Join> lines = new ArrayList<>(e.getValue());
-            List<PropertyMapping.Join> withoutSet = unnamed.getOrDefault(
-                    ownedProperty(ownerByProp.getOrDefault(prop, rcm.className()), prop), List.of());
+            List<PropertyMapping.Join> withoutSet = routed.unnamed().getOrDefault(prop, List.of());
             String defaultId = targetClass == null ? null : com.legend.model.SetId.defaultFor(targetClass);
             // beside a line to a subclass's set (in a set an Inline splices, which readLines does not see), a line that
             // names no set goes to the root where none has the default id (toRootOf)

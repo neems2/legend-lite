@@ -36,13 +36,11 @@ import static com.legend.normalizer.MappingReferences.*;
  * refuses is refused. With a pipeline the set's function is built as the walk goes; with none the walk only decides.
  */
 final class SetWalk {
-    /** The set as it was resolved, with the lines it reads. */
+    /** The set as it was resolved: with every line it writes where the walk only decides, with the lines it
+     *  reads where it builds ({@link ResolvedSet#read}). */
     private final ResolvedSet tree;
     /** {@link #tree}'s set. */
     private final ClassMapping.Relational rcm;
-    /** The set with every line it writes: {@link #rcm} where the walk only decides, and where it builds unless the
-     *  set reads fewer lines than it writes ({@link UnionSynthesis#readLines}). */
-    private final ClassMapping.Relational written;
     private final LegacyMappingDefinition.@com.legend.base.Nullable TableReference main;
     private final ResolvedMapping md;
     private final ModelBuilder model;
@@ -91,7 +89,6 @@ final class SetWalk {
             Set<AssociationLine> associationLines) {
         this.tree = tree;
         this.rcm = tree.set();
-        this.written = rcm;
         this.main = tree.main();
         this.md = md;
         this.model = model;
@@ -108,10 +105,9 @@ final class SetWalk {
      *  {@code sourceOverride}: a source the pipeline starts from that is no table, a view's frame. */
     SetWalk(ClassMapping.Relational written, @com.legend.base.Nullable ResolvedSet resolved, ResolvedMapping md,
             ModelBuilder model, MappingLedger ledger, com.legend.model.@com.legend.base.Nullable SetNode sourceOverride) {
-        this.written = written;
         this.main = java.util.Objects.requireNonNull(written.mainTable(), "relational set without ~mainTable");
-        this.tree = UnionSynthesis.readLines(md,
-                resolved != null ? resolved.over(written) : ResolvedSet.of(written, main, md, model, null), model);
+        this.tree = (resolved != null ? resolved.over(written) : ResolvedSet.of(written, main, md, model, null))
+                .read();
         this.rcm = tree.set();
         this.md = md;
         this.model = model;
@@ -365,42 +361,30 @@ final class SetWalk {
     }
 
     /**
-     * The routed joins ({@code prop[setId]}), collected once: an Inline splice that returns to itself is refused
-     * here. With a pipeline they are classified into it. Null where a property is routed under two owners, a gap
-     * of lite's: nothing is built past it, and nothing more of this set is decided.
+     * The routed joins ({@code prop[setId]}), as the set's resolution gathered them: an Inline splice that returns
+     * to itself is refused here. With a pipeline the routes of the lines the set reads are classified into it.
+     * Null where a property is routed under two owners, a gap of lite's: nothing is built past it, and nothing
+     * more of this set is decided.
      */
     private @com.legend.base.Nullable Routes routes() {
-        Map<String, List<PropertyMapping.Join>> routed = new LinkedHashMap<>();
-        Map<String, List<PropertyMapping.Join>> unnamed = new java.util.HashMap<>();
-        Map<String, String> owners = new LinkedHashMap<>();
-        try {
-            UnionSynthesis.collectRoutedJoins(rcm.propertyMappings(), rcm.className(), md, model, routed, unnamed,
-                    owners, new LinkedHashSet<>());
-        } catch (NotImplementedException gap) {
+        ResolvedSet.Routed routed = p == null ? tree.routed() : tree.routedRead();
+        if (routed.refusal() != null) {
+            throw refused(routed.refusal());
+        }
+        if (routed.gap() != null) {
             if (p != null) {
-                throw gap;
+                throw new NotImplementedException(routed.gap());
             }
             return null;
         }
         if (p == null) {
-            return new Routes(routed.keySet(), true);
+            return new Routes(routed.byProperty().keySet(), true);
         }
-        UnionSynthesis.classifyUnionRoutes(md, rcm, model, p, routed, unnamed, owners);
-        return written == rcm ? new Routes(routed.keySet(), true) : routedAsWritten();
-    }
-
-    /** The routes of the set with every line it writes: a line it does not read still routes its property, so the
-     *  chains of the lines it reads are held to the rule the set as written holds them to, and to none where its
-     *  routes are a gap. */
-    private Routes routedAsWritten() {
-        Map<String, List<PropertyMapping.Join>> routed = new LinkedHashMap<>();
-        try {
-            UnionSynthesis.collectRoutedJoins(written.propertyMappings(), written.className(), md, model, routed,
-                    new java.util.HashMap<>(), new LinkedHashMap<>(), new LinkedHashSet<>());
-        } catch (NotImplementedException gap) {
-            return new Routes(routed.keySet(), false);
-        }
-        return new Routes(routed.keySet(), true);
+        UnionSynthesis.classifyUnionRoutes(md, rcm, model, p, routed);
+        // a line the set does not read still routes its property, so the chains of the lines it reads are held to
+        // the rule the set as written holds them to, and to none where its routes are a gap
+        ResolvedSet.Routed written = tree.routed();
+        return new Routes(written.byProperty().keySet(), written.gap() == null);
     }
 
     /**

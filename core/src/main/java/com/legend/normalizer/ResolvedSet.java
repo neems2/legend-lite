@@ -19,6 +19,7 @@ import com.legend.protocol.TypeExpression;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -47,15 +48,22 @@ final class ResolvedSet {
      * holds: a block's, a spliced set's, a mapping-local property's body. {@code decode}: the enumeration mapping
      * an enumerated line is read through, or why it has none; null for any other line, and for a reference by the
      * property's type under a class the model lacks. {@code splice}: the set an Inline line splices.
+     * {@code unread}: a join to a subclass's set, beside a line of its property that goes to the root set of the
+     * property's class: no query reads it (R-target, docs/LEG2_STACK_AUDIT_2026_09_14.md).
      */
     record Line(@Nullable Chain chain, List<Line> subs, MappingNormalizer.@Nullable EnumDecode decode,
-            @Nullable Splice splice) {
+            @Nullable Splice splice, boolean unread) {
         /** A line that carries no chain and holds no line: a column's, an expression's. */
-        static final Line PLAIN = new Line(null, List.of(), null, null);
+        static final Line PLAIN = new Line(null, List.of(), null, null, false);
+
+        Line(@Nullable Chain chain, List<Line> subs, MappingNormalizer.@Nullable EnumDecode decode,
+                @Nullable Splice splice) {
+            this(chain, subs, decode, splice, false);
+        }
 
         /** This line holding {@code read} of the lines it holds. */
         Line reading(List<Line> read) {
-            return new Line(chain, read, decode, splice);
+            return new Line(chain, read, decode, splice, unread);
         }
     }
 
@@ -70,6 +78,30 @@ final class ResolvedSet {
      */
     record Splice(ClassMapping.@Nullable Relational own, ClassMapping.@Nullable Relational read,
             @Nullable Declared declared, @Nullable String refusal) {
+    }
+
+    /**
+     * The routed joins ({@code prop[setId]}) of a run of a set's lines, gathered down its blocks and the sets its
+     * Inline lines splice from the mapping's own, each line under the class that holds it. {@code byProperty}: a
+     * routed property's lines, in order; the fallback of an Otherwise block is one. {@code unnamed}: the lines of
+     * a routed property, under the class it is routed under, that name no set. {@code targets}: the class a
+     * routed property holds, where the model has it. {@code gap}: why the routes are a gap of lite's (a property
+     * routed under two classes; routes are keyed by property name), the routes as far as they were gathered.
+     * {@code refusal}: an Inline splice that returns to itself. {@code top}: the class the set's own lines were
+     * gathered under; {@code under}: the classes the lines below them were.
+     */
+    record Routed(Map<String, List<PropertyMapping.Join>> byProperty,
+            Map<String, List<PropertyMapping.Join>> unnamed, Map<String, String> targets, @Nullable String gap,
+            @Nullable String refusal, String top, Set<String> under) {
+        /** Of lines that route nothing. */
+        static final Routed NONE = new Routed(Map.of(), Map.of(), Map.of(), null, null, "", Set.of());
+
+        /** Whether the same lines gathered for a set of the class {@code cls} are these: the class a set's own
+         *  lines are gathered under is told from the classes below it by name alone, so they are unless one
+         *  below has either set's name. */
+        boolean of(String cls) {
+            return gap == null && refusal == null && !under.contains(top) && !under.contains(cls);
+        }
     }
 
     /** A direct {@code ~filter}: the database it is looked up in, and the filter, null where the database lacks
@@ -88,11 +120,14 @@ final class ResolvedSet {
     private final @Nullable Chain throughFilter;
     private final @Nullable Direct joined;
     private final boolean innerMainMissing;
+    private final Routed routed;
+    private final Routed routedRead;
+    private final boolean anyUnread;
 
     private ResolvedSet(ClassMapping.Relational set, LegacyMappingDefinition.@Nullable TableReference main,
             List<Line> lines, @Nullable Declared declared, List<Chain> inLines, List<Chain> inKeys,
             @Nullable Direct direct, List<Chain> inFilter, @Nullable Chain throughFilter, @Nullable Direct joined,
-            boolean innerMainMissing) {
+            boolean innerMainMissing, Routed routed, Routed routedRead, boolean anyUnread) {
         this.set = set;
         this.main = main;
         this.lines = lines;
@@ -104,6 +139,9 @@ final class ResolvedSet {
         this.throughFilter = throughFilter;
         this.joined = joined;
         this.innerMainMissing = innerMainMissing;
+        this.routed = routed;
+        this.routedRead = routedRead;
+        this.anyUnread = anyUnread;
     }
 
     ClassMapping.Relational set() {
@@ -175,6 +213,16 @@ final class ResolvedSet {
         return innerMainMissing;
     }
 
+    /** The routed joins of every line the set writes: a line it does not read still routes its property. */
+    Routed routed() {
+        return routed;
+    }
+
+    /** The routed joins of the lines the set reads. */
+    Routed routedRead() {
+        return routedRead;
+    }
+
     /** This set over {@code same}: the same lines, the set as another step holds it (its main table written). */
     ResolvedSet over(ClassMapping.Relational same) {
         if (same == set) {
@@ -185,16 +233,71 @@ final class ResolvedSet {
                     + " is not the set that was resolved");
         }
         return new ResolvedSet(same, same.mainTable(), lines, declared, inLines, inKeys, direct, inFilter,
-                throughFilter, joined, innerMainMissing);
+                throughFilter, joined, innerMainMissing, routed, routedRead, anyUnread);
     }
 
-    /** This set reading the lines {@code pms} of its own, and no other; {@code read}: what is resolved of each;
-     *  {@code readDeclared}: what the set's class declares of them. */
-    ResolvedSet reading(List<PropertyMapping> pms, List<Line> read, @Nullable Declared readDeclared) {
-        return new ResolvedSet(new ClassMapping.Relational(set.className(), set.setId(), set.extendsSetId(),
-                set.root(), set.mainTable(), set.filter(), set.distinct(), set.groupBy(), set.primaryKey(), pms,
-                set.propertyTargetSets(), set.aggregation()), main, read, readDeclared, inLines, inKeys, direct,
-                inFilter, throughFilter, joined, innerMainMissing);
+    /** This set reading the lines it reads and no other: itself where it reads each line it writes. Every stage
+     *  of the set's synthesis sees what is left and nothing else. */
+    ResolvedSet read() {
+        Read read = anyUnread ? read(set.propertyMappings(), lines, declared) : null;
+        if (read == null) {
+            return this;
+        }
+        ClassMapping.Relational reads = new ClassMapping.Relational(set.className(), set.setId(),
+                set.extendsSetId(), set.root(), set.mainTable(), set.filter(), set.distinct(), set.groupBy(),
+                set.primaryKey(), read.pms(), set.propertyTargetSets(), set.aggregation());
+        return new ResolvedSet(reads, main, read.lines(), read.declared(), inLines, inKeys, direct, inFilter,
+                throughFilter, joined, innerMainMissing, routed, routedRead, false);
+    }
+
+    /** The lines of a block that are read: what is resolved of each, and what their class declares of them. */
+    private record Read(List<PropertyMapping> pms, List<Line> lines, @Nullable Declared declared) {
+    }
+
+    /** One block's lines, the set's own or an embedded property's: null where each is read, else the ones that
+     *  are. {@code lines}: what is resolved of each; {@code declared}: what their class declares of them. */
+    private static @Nullable Read read(List<PropertyMapping> pms, List<Line> lines, @Nullable Declared declared) {
+        List<PropertyMapping> out = new ArrayList<>(pms.size());
+        List<Line> read = new ArrayList<>(pms.size());
+        List<@Nullable Declared> blocks = new ArrayList<>(pms.size());
+        int[] kept = new int[pms.size()];
+        boolean all = true;
+        for (int i = 0; i < pms.size(); i++) {
+            PropertyMapping pm = pms.get(i);
+            Line line = lines.get(i);
+            if (line.unread()) {
+                all = false;
+                continue;
+            }
+            Declared block = declared == null ? null : declared.block(i);
+            if (block != null
+                    && (pm instanceof PropertyMapping.Embedded || pm instanceof PropertyMapping.OtherwiseEmbedded)) {
+                List<PropertyMapping> inside = pm instanceof PropertyMapping.Embedded e ? e.propertyMappings()
+                        : ((PropertyMapping.OtherwiseEmbedded) pm).embedded();
+                Read inner = read(inside, line.subs(), block);
+                if (inner != null) {
+                    all = false;
+                    pm = switch (pm) {
+                        case PropertyMapping.Embedded e -> new PropertyMapping.Embedded(e.propertyName(), inner.pms(),
+                                e.primaryKey());
+                        case PropertyMapping.OtherwiseEmbedded oe -> new PropertyMapping.OtherwiseEmbedded(
+                                oe.propertyName(), inner.pms(), oe.fallbackSetId(), oe.fallback());
+                        default -> throw new IllegalStateException("a line that is no block holds lines: " + pm);
+                    };
+                    line = line.reading(inner.lines());
+                    block = inner.declared();
+                }
+            }
+            kept[out.size()] = i;
+            out.add(pm);
+            read.add(line);
+            blocks.add(block);
+        }
+        if (all) {
+            return null;
+        }
+        return new Read(out, read, declared == null ? null
+                : declared.select(java.util.Arrays.copyOf(kept, out.size()), out, blocks));
     }
 
     /** {@code set} of {@code md} resolved, its main table {@code main}. {@code parent}: the set it extends, as it
@@ -208,12 +311,19 @@ final class ResolvedSet {
         Declared own = md.declared(set, model);
         if (parent != null && sameLines(set.propertyMappings(), parent.set.propertyMappings())
                 && java.util.Objects.equals(mainDb, parent.main == null ? null : parent.main.database())
-                && (own == null ? parent.declared == null : parent.declared != null && own.alike(parent.declared))) {
-            return resolver.resolve(set, main, parent.lines, own, parent.inLines);
+                && (own == null ? parent.declared == null : parent.declared != null && own.alike(parent.declared))
+                && parent.routed.of(set.className()) && parent.routedRead.of(set.className())) {
+            return resolver.resolve(set, main, parent.lines, own, parent.inLines, parent.routed, parent.routedRead,
+                    parent.anyUnread);
         }
         List<Chain> inLines = new ArrayList<>(0);
-        return resolver.resolve(set, main, resolver.lines(set.propertyMappings(), own, new HashSet<>(), inLines),
-                own, inLines);
+        Gathered routes = new Gathered(md.qualifiedName());
+        List<Line> lines = resolver.lines(set.propertyMappings(), routes,
+                new In(own, set.className(), false, new java.util.LinkedHashSet<>(), inLines));
+        Routed read = routes.routed(set.className());
+        Gathered written = routes.apart;
+        return resolver.resolve(set, main, lines, own, inLines,
+                written == null ? read : written.routed(set.className()), read, written != null);
     }
 
     /** Whether {@code lines} are {@code others}, line for line the same objects. */
@@ -251,6 +361,133 @@ final class ResolvedSet {
         return new Chain(hops, found, null);
     }
 
+    /**
+     * The routed joins of one set's lines as its lines are resolved, gathered line by line, a block's and a
+     * spliced set's lines in their place, and nothing more once they are a gap or refused. A line no query reads
+     * routes its property in the set as written alone: from the first such line the set as written is gathered
+     * apart.
+     */
+    private static final class Gathered {
+        private final String mapping;
+        private final Map<String, List<PropertyMapping.Join>> byProperty = new java.util.LinkedHashMap<>();
+        /** The class a routed property is routed under: one for each, the first. */
+        private final Map<String, String> owners = new java.util.HashMap<>();
+        private final Map<String, String> targets = new java.util.HashMap<>();
+        /** The lines that name no set, and the class each is a line of. */
+        private final List<PropertyMapping.Join> unnamed = new ArrayList<>();
+        private final List<String> unnamedUnder = new ArrayList<>();
+        private final Set<String> under = new HashSet<>();
+        private @Nullable String gap;
+        private @Nullable String refusal;
+        /** The routes of every line the set writes, where a line of its is not read. */
+        private @Nullable Gathered apart;
+
+        Gathered(String mapping) {
+            this.mapping = mapping;
+        }
+
+        private boolean ended() {
+            return gap != null || refusal != null;
+        }
+
+        /** A line no query reads is met: what is gathered from here is gathered of the set as written too. */
+        void unread() {
+            if (apart == null) {
+                Gathered copy = new Gathered(mapping);
+                byProperty.forEach((property, lines) -> copy.byProperty.put(property, new ArrayList<>(lines)));
+                copy.owners.putAll(owners);
+                copy.targets.putAll(targets);
+                copy.unnamed.addAll(unnamed);
+                copy.unnamedUnder.addAll(unnamedUnder);
+                copy.under.addAll(under);
+                copy.gap = gap;
+                copy.refusal = refusal;
+                apart = copy;
+            }
+        }
+
+        /** A routed line of the class {@code owner}, of a property that holds {@code target}. */
+        void routed(PropertyMapping.Join line, String owner, @Nullable String target, boolean read) {
+            if (apart != null) {
+                apart.routed(line, owner, target, true);
+            }
+            if (!read || ended()) {
+                return;
+            }
+            String property = line.propertyName();
+            byProperty.computeIfAbsent(property, k -> new ArrayList<>(2)).add(line);
+            String prior = owners.putIfAbsent(property, owner);
+            if (prior == null) {
+                if (target != null) {
+                    targets.put(property, target);
+                }
+            } else if (!prior.equals(owner)) {
+                gap = UnionSynthesis.routedUnderTwoOwners(property, prior, owner, mapping);
+            }
+        }
+
+        /** A line of the class {@code owner} that names no set. */
+        void unnamed(PropertyMapping.Join line, String owner) {
+            if (apart != null) {
+                apart.unnamed(line, owner);
+            }
+            if (!ended()) {
+                unnamed.add(line);
+                unnamedUnder.add(owner);
+            }
+        }
+
+        /** {@code cls}, a class lines below the set's own are gathered under. */
+        String under(String cls) {
+            if (apart != null) {
+                apart.under(cls);
+            }
+            under.add(cls);
+            return cls;
+        }
+
+        /** An Inline splice returns to itself. */
+        void refuse(String cycle) {
+            if (apart != null) {
+                apart.refuse(cycle);
+            }
+            if (!ended()) {
+                refusal = cycle;
+            }
+        }
+
+        /** What was gathered, of a set of the class {@code top}. */
+        Routed routed(String top) {
+            if (byProperty.isEmpty() && !ended()) {
+                return Routed.NONE;
+            }
+            Map<String, List<PropertyMapping.Join>> without = new java.util.HashMap<>();
+            for (int i = 0; i < unnamed.size(); i++) {
+                PropertyMapping.Join line = unnamed.get(i);
+                if (unnamedUnder.get(i).equals(owners.get(line.propertyName()))) {
+                    without.computeIfAbsent(line.propertyName(), k -> new ArrayList<>(1)).add(line);
+                }
+            }
+            return new Routed(byProperty, without, targets, gap, refusal, top, under);
+        }
+    }
+
+    /**
+     * The block whose lines are in hand: the set's own, an embedded block's, a spliced set's. {@code declared}:
+     * what their class declares of them, null where the model has no such class. {@code owner}: the class they
+     * are routed under; null where their routes are not gathered: under a block of no class the model has, in a
+     * set an included mapping holds. {@code spliced}: whether they are a spliced set's, each of them read.
+     * {@code splicing}: the sets being spliced, outermost first. {@code inLines}: where the navigations inside
+     * them are kept.
+     */
+    private record In(@Nullable Declared declared, @Nullable String owner, boolean spliced, Set<String> splicing,
+            List<Chain> inLines) {
+        /** The lines held by line {@code at} of this block, routed under {@code owner}. */
+        In holding(@Nullable Declared block, @Nullable String owner) {
+            return new In(block, owner, spliced, splicing, inLines);
+        }
+    }
+
     /** The resolution of one set. */
     private static final class Resolver {
         private final @Nullable String mainDb;
@@ -266,7 +503,8 @@ final class ResolvedSet {
         }
 
         ResolvedSet resolve(ClassMapping.Relational set, LegacyMappingDefinition.@Nullable TableReference main,
-                List<Line> lines, @Nullable Declared declared, List<Chain> inLines) {
+                List<Line> lines, @Nullable Declared declared, List<Chain> inLines, Routed routed, Routed routedRead,
+                boolean anyUnread) {
             List<Chain> inKeys = set.groupBy().isEmpty() ? List.of() : new ArrayList<>();
             for (RelationalOperation key : set.groupBy()) {
                 navigations(key, inKeys);
@@ -304,7 +542,7 @@ final class ResolvedSet {
                         && model.knowledge().table(main.database(), main.table()).isEmpty();
             }
             return new ResolvedSet(set, main, lines, declared, inLines, inKeys, direct, inFilter, throughFilter,
-                    joined, innerMainMissing);
+                    joined, innerMainMissing, routed, routedRead, anyUnread);
         }
 
         private Chain chain(List<JoinChainElement> hops, @Nullable String chainDb, @Nullable String property) {
@@ -319,14 +557,12 @@ final class ResolvedSet {
             specs.clear();
         }
 
-        /** What is resolved of each of {@code pms}, in order; the navigations inside them gathered into
-         *  {@code inLines} as they are met. {@code declared}: what their class declares of them, null where the
-         *  model has no such class. */
-        List<Line> lines(List<PropertyMapping> pms, @Nullable Declared declared, Set<String> splicing,
-                List<Chain> inLines) {
+        /** What is resolved of each of {@code pms}, the lines of the block {@code in}, in order; their routes
+         *  gathered into {@code routes} as they are met. */
+        List<Line> lines(List<PropertyMapping> pms, Gathered routes, In in) {
             List<Line> out = null;
             for (int i = 0; i < pms.size(); i++) {
-                Line line = line(pms.get(i), declared, i, splicing, inLines);
+                Line line = line(pms.get(i), pms, i, routes, in);
                 if (out == null && line != Line.PLAIN) {
                     out = new ArrayList<>(pms.size());
                     for (int before = 0; before < i; before++) {
@@ -340,40 +576,95 @@ final class ResolvedSet {
             return out != null ? out : java.util.Collections.nCopies(pms.size(), Line.PLAIN);
         }
 
-        private Line line(PropertyMapping pm, @Nullable Declared declared, int at, Set<String> splicing,
-                List<Chain> inLines) {
+        /** {@code among}: the lines of the block {@code pm} is line {@code at} of. */
+        private Line line(PropertyMapping pm, List<PropertyMapping> among, int at, Gathered routes, In in) {
+            Declared declared = in.declared();
             return switch (pm) {
                 case PropertyMapping.Column c -> Line.PLAIN;
                 case PropertyMapping.EnumeratedColumn c ->
                         new Line(null, List.of(), decode(c.propertyName(), c.enumMappingId(), declared, at), null);
                 case PropertyMapping.Expression e -> {
-                    navigations(e.expression(), inLines);
+                    navigations(e.expression(), in.inLines());
                     yield Line.PLAIN;
                 }
                 case PropertyMapping.EnumeratedExpression e -> {
-                    navigations(e.expression(), inLines);
+                    navigations(e.expression(), in.inLines());
                     yield new Line(null, List.of(), decode(e.propertyName(), e.enumMappingId(), declared, at),
                             null);
                 }
-                case PropertyMapping.Join j ->
-                        new Line(chain(j.joins(), j.database(), j.propertyName()), List.of(), null, null);
+                case PropertyMapping.Join j -> join(j, among, at, routes, in);
                 case PropertyMapping.JoinTerminalColumn jtc -> {
                     Chain own = chain(jtc.joins(), jtc.database(), null);
-                    navigations(jtc.terminalColumn(), inLines);
+                    navigations(jtc.terminalColumn(), in.inLines());
                     yield new Line(own, List.of(), jtc.enumMapped()
                             ? decode(jtc.propertyName(), jtc.enumMappingId(), declared, at) : null, null);
                 }
-                case PropertyMapping.LocalProperty lp -> new Line(null, List.of(line(lp.body(),
-                        declared == null ? null : declared.block(at), 0, splicing, inLines)), null, null);
-                case PropertyMapping.Embedded emb -> new Line(null, lines(emb.propertyMappings(),
-                        declared == null ? null : declared.block(at), splicing, inLines), null, null);
-                case PropertyMapping.OtherwiseEmbedded oe -> new Line(
-                        oe.fallback() instanceof PropertyMapping.Join fallback
-                                ? chain(fallback.joins(), fallback.database(), oe.propertyName()) : null,
-                        lines(oe.embedded(), declared == null ? null : declared.block(at), splicing, inLines),
-                        null, null);
-                case PropertyMapping.InlineEmbedded ie -> inline(ie, declared, at, splicing, inLines);
+                // the body is a line of its set's class, and the one line of its property
+                case PropertyMapping.LocalProperty lp -> new Line(null, List.of(line(lp.body(), List.of(), 0, routes,
+                        in.holding(declared == null ? null : declared.block(at), in.owner()))), null, null);
+                case PropertyMapping.Embedded emb ->
+                        new Line(null, block(emb.propertyMappings(), at, routes, in), null, null);
+                case PropertyMapping.OtherwiseEmbedded oe -> {
+                    Chain fallback = null;
+                    if (oe.fallback() instanceof PropertyMapping.Join fj) {
+                        fallback = chain(fj.joins(), fj.database(), oe.propertyName());
+                        // the fallback is a route of the block's property, to the set it or the block names
+                        if (in.owner() != null) {
+                            routes.routed(new PropertyMapping.Join(oe.propertyName(), fj.database(), fj.joins(),
+                                    fj.targetSetId() != null ? fj.targetSetId() : oe.fallbackSetId()), in.owner(),
+                                    UnionSynthesis.classOf(declared, at, model), true);
+                        }
+                    }
+                    yield new Line(fallback, block(oe.embedded(), at, routes, in), null, null);
+                }
+                case PropertyMapping.InlineEmbedded ie -> inline(ie, at, routes, in);
             };
+        }
+
+        /** A join line: its chain; whether a query reads it; its route, or that it names no set. */
+        private Line join(PropertyMapping.Join j, List<PropertyMapping> among, int at, Gathered routes, In in) {
+            Chain chain = chain(j.joins(), j.database(), j.propertyName());
+            if (j.targetSetId() == null) {
+                if (in.owner() != null) {
+                    routes.unnamed(j, in.owner());
+                }
+                return new Line(chain, List.of(), null, null);
+            }
+            String target = UnionSynthesis.classOf(in.declared(), at, model);
+            boolean unread = !in.spliced() && target != null && unread(j, target, among);
+            if (unread) {
+                routes.unread();
+            }
+            if (in.owner() != null) {
+                routes.routed(j, in.owner(), target, !unread);
+            }
+            return new Line(chain, List.of(), null, null, unread);
+        }
+
+        /** Whether {@code j}, a line of a property of the class {@code target}, goes to a subclass's set beside a
+         *  line of the property that goes to the root set of {@code target}. */
+        private boolean unread(PropertyMapping.Join j, String target, List<PropertyMapping> among) {
+            if (!(md.set(j.targetSetId()) instanceof ClassMapping named) || named.className().equals(target)
+                    || md.unionOf(target) != null || md.inheritanceOf(target) != null) {
+                return false;
+            }
+            for (PropertyMapping other : among) {
+                if (other instanceof PropertyMapping.Join line && line.propertyName().equals(j.propertyName())
+                        && UnionSynthesis.toRootOf(md, target, line)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** The lines the block at line {@code at} holds, resolved: their routes gathered under the class the
+         *  block's property holds, where the model has it. */
+        private List<Line> block(List<PropertyMapping> inside, int at, Gathered routes, In in) {
+            Declared declared = in.declared();
+            Declared block = declared == null ? null : declared.block(at);
+            String owner = in.owner() != null && declared != null && block != null
+                    && declared.type(at) instanceof TypeExpression.NameRef held ? routes.under(held.name()) : null;
+            return lines(inside, routes, in.holding(block, owner));
         }
 
         /** The enumeration mapping an enumerated line of {@code property} is read through: the one of the id, or
@@ -390,8 +681,8 @@ final class ResolvedSet {
 
         /** An Inline line: the set it splices, exactly one across the include closure (legend-engine asserts it,
          *  "Found too many or not enough matches"), of the declared class or a subclass. */
-        private Line inline(PropertyMapping.InlineEmbedded ie, @Nullable Declared declared, int at,
-                Set<String> splicing, List<Chain> inLines) {
+        private Line inline(PropertyMapping.InlineEmbedded ie, int at, Gathered routes, In in) {
+            Declared declared = in.declared();
             ClassMapping.Relational own = ownRelational(ie.setId());
             List<ClassMapping.Relational> matches = new ArrayList<>(1);
             for (LegacyMappingDefinition m : md.closure()) {
@@ -416,13 +707,18 @@ final class ResolvedSet {
             }
             ClassMapping.Relational of = read != null ? read : own;
             Declared splice = of == null ? null : md.declared(of, model);
-            // a splice that returns to itself holds no lines: the walk refuses it before it reads them. An
-            // included mapping's set is read off the row with no chain of its own written: its lines are
-            // resolved for the lines they hold, their navigations kept nowhere
+            // a splice that returns to itself holds no lines: the walk refuses it before it reads them, and its
+            // routes are refused here. An included mapping's set is read off the row with no chain of its own
+            // written: its lines are resolved for the lines they hold, their navigations and routes kept nowhere
             List<Line> subs = List.of();
-            if (of != null && splicing.add(ie.setId())) {
-                subs = lines(of.propertyMappings(), splice, splicing, own != null ? inLines : new ArrayList<>());
-                splicing.remove(ie.setId());
+            if (of != null && in.splicing().add(ie.setId())) {
+                subs = lines(of.propertyMappings(), routes, new In(splice,
+                        in.owner() != null && own != null ? routes.under(own.className()) : null, true,
+                        in.splicing(), own != null ? in.inLines() : new ArrayList<>()));
+                in.splicing().remove(ie.setId());
+            } else if (of != null && in.owner() != null) {
+                routes.refuse(MappingReferences.inlineCycle(ie.setId(), ie.propertyName(), in.owner(),
+                        in.splicing(), md.qualifiedName()));
             }
             return new Line(null, subs, null, new Splice(own, read, splice, refusal));
         }
