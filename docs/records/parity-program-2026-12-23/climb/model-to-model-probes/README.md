@@ -170,6 +170,31 @@ Also `MappingNormalizerTest.m2mExplosion_poisonsAccurately_evenWhenMultiplicityW
 refusal) and `JsonSourceFrameArrayTextTest.theFrameIsThePayloadsDataSource` (the frame's hidden keys and the
 record's number and text are among its bindings on the spike).
 
+## With `main` merged (b4551e93), and the first step alone
+
+`main` at a86bf8bc, 90 commits on, merged into the branch: two conflicts, `JsonSourceFrame` and the generated
+Pure-test rows. `main` there answers the 425 probes exactly as at ce1cc607, every file the same text, so the
+comparison stands: 220 as `main`, 133 more, 61 refused by both, 9 differ, 2 lost. The stress corpus: 6,905 of 7,049
+right (`main` 6,528), 377 more right, the same 22 nested-JSON rows answer and differ, none left `same`.
+Legend-engine's tests: model to model 107 of 231 (`main` 28), mapping features 268 (253), semi-structured 41 of 156
+(32), graph fetch 1 (0); one row left `same`, the column trial's.
+
+The core's tests there: `core_tests_integration` 2,390 of 2,399, the same nine; `core_tests_resolver` and
+`core_tests_normalizer` the same one each; `core_tests_compiler` the three of `TypedSpecChildrenTest`, which wants
+a dummy for `TypedGraphTree.Rule`; `core_tests_lowering` passes. `//core:guardrails` objects ten ways, all for the
+build to clear and none by moving a pin: `ObservabilityGuardrailTest`, `ShadowWalkerCensusTest`,
+`NoSaltedIterationOrderTest`, `ErrorShapeGuardrailTest` (refusals without a feature), `CodeShapeGuardrailTest`
+(methods over the limit, dead private methods, mutable state, class names as logic), `IdentityGuardrailTest`,
+`CarrierPurityRatchetTest`.
+
+**The first step alone.** The spike as it stood before any union code (f2ef698a: the query, the one graph builder,
+associations, chains, passed-on objects and dates, with the old composition and the rows route deleted), merged
+with the same `main`, in a scratch copy. The stress corpus: 6,667 right, 144 more than `main`, and **5 lost**, each
+a union of Pure sets refused: `CM_M2M_Union`, `MXC_Gross_Compute_Union_Root2`, `MXC_Gross_Equals_Union_Root2`,
+`MXC_Qty_Groups_Union_Root1`, `MXC_Ref_Distinct_Union_Root2`. On `main` such a union is answered through the old
+composition, which the first step deletes. So the first two steps of the build order land in one pull request, or
+the first loses answers `main` gives.
+
 ## Before the spike (d1bf1eea)
 
 | | queries |
