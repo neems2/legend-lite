@@ -58,9 +58,38 @@ last guard): each of those is one of the rows below, and "one walk at load" need
 | 1.12 | Filters, enumeration mappings, embedded blocks, Inline splices, the main table, routes, unread lines | the build's second run of each decision; the walk's collection of the routes at load and twice at build, `readLines`, the lookups in `classifyUnionRoutes`; the main table looked up again for a set that writes its parent's (`collectRoutedJoins` stays for the implied-inheritance step alone, item 1.15); 1 guard | done `a82a9070`, `165a2f66`, `33e61881` |
 | 1.13 | Columns: the load step's column check is part of the one pass, errors in today's order; the build reads the column each line's resolution found | `checkColumns` and its helpers, a third pass over every line; the build's two lookups of a column by name, for every column line and every join terminal (`coerceColumnToDeclared`, `declaredAssertion`) | done `63fc983f`, `950cc6bb` |
 | 1.14 | The load step's shape rules read the resolved properties | the lookups in `shapes`, `onceEach`, `structureOf`: an embedded block's class and each of its lines' properties by name, an AggregationAware view's lines, a second written line's property | done `f9c24cfe` |
-| 1.15 | Association mappings, unions, inheritance sets, Pure sets, Relation sets, cross-store lines | the check's `checkAssociation`, `predicate`, `firstLine`, `inheritance`; the implied-inheritance step's own collection of routes (`collectRoutedJoins`, 1.9 to 2.4 ms of a compile at legend-engine's door); the nine places that work out another set's main table again (`inferMainTableQuiet`); the structure rules' second resolution of a filter's chain and of an association line's (`filterJoinFromItsTable`, `associationChainsFromTheirTables`, left by item 1.14); the last 9 guards | not started |
+| 1.15 | Association mappings, unions, inheritance sets, Pure sets, Relation sets, cross-store lines | the check's `checkAssociation`, `predicate`, `firstLine`, `inheritance`; the implied-inheritance step's own collection of routes (`collectRoutedJoins`, 1.9 to 2.4 ms of a compile at legend-engine's door); the nine places that work out another set's main table again (`inferMainTableQuiet`); the structure rules' second resolution of a filter's chain and of an association line's (`filterJoinFromItsTable`, `associationChainsFromTheirTables`, left by item 1.14); the last 9 guards | **in progress**: steps 1 and 2 of seven done (`8c246ab6`, `bfcf0008`); the steps are listed below the table |
 | 1.16 | A set over a view: its frame resolved at load | `ViewRelation.throughFrame` as a pass at build; the kind of a column read in a view, still asked by name (`coerceColumnToDeclared`'s view case, left by item 1.13) | not started |
-| 1.17 | The guard: the writing code calls no lookup of the model by name, zero; `missedByRecord` deleted | the guard function itself; the build's question of a second line's property kind by name (`dataTypeMappedAgain`, from `putField`) | not started |
+| 1.17 | The guard: the writing code calls no lookup of the model by name, zero (`missedByRecord` went with item 1.15's second step, its last caller gone) | the guard function itself; the build's question of a second line's property kind by name (`dataTypeMappedAgain`, from `putField`) | not started |
+
+**Item 1.15's steps**, in order (each a commit; an item is done when the last is):
+
+| Step | What | State |
+|---|---|---|
+| 1 | An association mapping's association is found once, where the mapping's record is made (it was looked up by name in nine places: the implied-inheritance step, the check, the structure rules, the build six times) | done `8c246ab6` |
+| 2 | What the check finds of an association mapping is kept on the record and read where its function is written: the line its predicate is made of, the two ends' tables, the join; for a cross-store one, which end each line maps. The build's last 9 guards and `missedByRecord` are deleted | done `bfcf0008` |
+| 3 | A union's and an inheritance set's member sets, found at load and read by the build and by the routes' classifier (which finds an inheritance set's members again for every routed property that goes to its class) | not started |
+| 4 | A Pure set's and a Relation set's lines: what their class declares of each is found at load (the check runs the build's own walk in a deciding mode today, and the build runs it again) | not started |
+| 5 | The structure rules read a filter's chain and an association line's from the resolved set (`filterJoinFromItsTable`, `associationChainsFromTheirTables`) | not started |
+| 6 | A set's main table is found once (`inferMainTableQuiet`, eight call sites) | not started; see the finding below |
+| 7 | The implied-inheritance step reads the routes the set's resolution gathered (`collectRoutedJoins`) | not started; see the finding below |
+
+**A finding for steps 6 and 7 (2026-12-25).** Both are asked before a set is resolved: the pre-pass gives a set
+its ancestor's lines by its main table, and adds the implied inheritance sets from the routes, and only then does
+the record resolve the sets (over the expansion's view, which is made from the implied sets). And a set of an
+included mapping reaches the mapping that includes it as written, not as its own mapping's record resolved it, so
+its main table is inferred again from its written lines. So these two steps need the pre-pass's rewrites (a
+parent's lines, an ancestor's lines, the implied sets) to be the first part of the one pass over a set, and an
+included set to be read from its own mapping's record. That is the design's "one pass over each set", and it is
+the largest piece of item 1.15. A probe of the main table's eight call sites (never committed): no set of either
+large model reaches one without a written main table; in the unit tests three of them do, and one is asked of a
+set the record did not resolve.
+
+By a count of the source (2026-12-25, after step 2): the classes that write a mapping's functions hold 104
+lookups of the model by name (`MappingNormalizer` 24, `JoinChainEmission` 24, `UnionSynthesis` 13, `M2mTypings`
+13, `AssociationSynthesis` 9, `ViewRelation` 6, `RelationReads` 4, `BoundDocument` 4, `DeclaredCoercions` 3,
+`ModelJoinNesting` 2, `SetWalk` 1, `M2mRouteGuards` 1). Items 1.15 to 1.17 take that to zero; item 1.17's guard
+will count it by the compiled calls.
 
 ## Part 2. Typed nodes from the start (the signed design's step 2, and step 1's second half)
 
@@ -108,7 +137,7 @@ Measured for 3.1 to 3.3 together, Chromium, lite's door, 21 pairs each order: th
 | 4.1 | The one-seam scoreboard: the count of calls into the edition rows 144 to 146, and one new chain end at the type-checker's table-reference method, for pull request 601 | **your word** (asked, not answered) |
 | 4.2 | Pull request 601: CI green, the independent review, a merge of `main`, landed | waits on 4.1 |
 | 4.3 | Pull request 628 (items 1.1 to 1.8, stacked on 601): CI, the review of its own commits, then after 601 lands a merge of `main` and a review of its whole diff | CI ran: red only on 4.1's guard; waits on 4.1 |
-| 4.4 | Items 1.9 to 1.17: one pull request, stacked on 628, its commits in the items' order | **in progress**: pull request 633, a draft, items 1.9 to 1.14 in it; its CI red only on 4.1's guard |
+| 4.4 | Items 1.9 to 1.17: one pull request, stacked on 628, its commits in the items' order | **in progress**: pull request 633, a draft, items 1.9 to 1.14 and the first steps of 1.15 in it; its CI red only on 4.1's guard |
 | 4.5 | Part 2: one pull request a family of construct, as the design orders them, each deleting what it replaces | not started |
 | 4.6 | Close what this replaces: pull request 540 (a proposed design), the spikes 547 and 554 | at the end |
 
