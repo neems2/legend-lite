@@ -102,7 +102,7 @@ final class ValueLists {
     }
 
     private static TypedSpec applied(TypedMap m, TypedFunction holdsAValue) {
-        return Substitution.appliedWhereItHoldsAValue(m, applied(m.mapper(), m.source()), holdsAValue);
+        return Substitution.appliedWhereItHoldsAValue(m, applied(m.mapper(), m.source()), ROW, holdsAValue);
     }
 
     private static TypedSpec applied(TypedLambda f, TypedSpec value) {

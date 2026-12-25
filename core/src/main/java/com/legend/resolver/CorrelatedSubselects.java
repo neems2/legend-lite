@@ -107,7 +107,8 @@ final class CorrelatedSubselects {
                 AssociationJoins.AssocJoin rows =
                         assocMaterial.aggJoinMaterial(temporal, cs, key,
                                 context, leaves, mapperPaths);
-                aggMaterials.put(key, SyntheticHeads.isValues(key) ? reached(cs, rows) : rows);
+                aggMaterials.put(key, SyntheticHeads.isValues(key)
+                        ? reached(temporal, key, temporal.root(), cs, rows) : rows);
                 continue;
             }
             // CHAIN-AGG key (mid.final — the aggScan chain arm): the MID

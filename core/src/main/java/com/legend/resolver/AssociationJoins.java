@@ -387,7 +387,7 @@ final class AssociationJoins {
         TypedSpec value = own.value(each, cs, new com.legend.compiler.spec.typed.TypedVariable(var,
                 new ExprType(row, com.legend.compiler.element.type.Multiplicity.Bounded.ONE)));
         ClassSource rows = new ClassSource(cs.mappingFqn(), cs.classFqn(), null, own.pipeline(), var,
-                Map.of(property, value), row, cs.context());
+                Map.of(property, value), row, cs.merged(), cs.context());
         return new AssocJoin(prefixFor(head, cs), rows, own.pipeline(), row, own.sameObject(), Map.of(), Map.of(), null,
                 onFormOf(own.pipeline(), own.sameObject()), false);
     }
@@ -421,7 +421,7 @@ final class AssociationJoins {
         }
         Pipelines.Materialized own = Pipelines.materialize(cs.pipeline(),
                 Pipelines.closeOverConditions(cs.pipeline(), joins), cs.classFqn());
-        return new OwnRows(own, pkEqualityCond(keys, objectRow,
+        return new OwnRows(own, sameObjectCond(List.of(keys), Map.of(), objectRow,
                 Type.requireRelationSchema(own.pipeline().info().type())));
     }
 

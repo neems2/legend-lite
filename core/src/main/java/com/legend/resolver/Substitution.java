@@ -1429,12 +1429,12 @@ final class Substitution {
      * path is empty where the object is absent; another body is not: a KNOWN GAP), and so is a value that always holds
      * one: no statement of theirs grows.
      */
-    static TypedSpec appliedWhereItHoldsAValue(TypedMap m, TypedSpec applied,
+    static TypedSpec appliedWhereItHoldsAValue(TypedMap m, TypedSpec applied, String object,
             @com.legend.base.Nullable TypedFunction holdsAValue) {
         if (Type.asClassType(m.source().info().type()) instanceof Type.ClassType
                 || !(m.source().info().multiplicity()
                         instanceof com.legend.compiler.element.type.Multiplicity.Bounded held)
-                || held.lower() != 0 || pathOf(applied, target.userVar()) != null) {
+                || held.lower() != 0 || pathOf(applied, object) != null) {
             return applied;
         }
         // (a navigation to many is read a row an element, so the element there is asked, not the navigation)
@@ -2058,7 +2058,8 @@ final class Substitution {
                     d.mapChildren(this::rewrite);
             case TypedMap m when objectSpaceFanOut(m) ->
                     rewrite(appliedWhereItHoldsAValue(m, inlineParam(withAggReads(m.mapper().body().get(0)),
-                            m.mapper().parameters().get(0), m.source()), target.regs().isNotEmptyCallee()));
+                            m.mapper().parameters().get(0), m.source()), target.userVar(),
+                            target.regs().isNotEmptyCallee()));
             // Literals: nothing to substitute.
             case TypedCString ignored -> n;
             case TypedCInteger ignored -> n;

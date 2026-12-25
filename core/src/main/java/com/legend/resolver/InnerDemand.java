@@ -865,8 +865,6 @@ final class InnerDemand {
                 }
             }
         }
-        scanTdsContainsFns(n, userVar,
-                (b, pv) -> memberScan(b, pv, cs, out, isToManyAssocHead, isAssocOrNavHead));
         // FILTER-POSITION to-many aggregate (audit 9's join-explosion
         // hazard): the node routes through the AGG DEMAND SCAN (the same
         // parent-copy grouped-subselect machinery as projection position —
