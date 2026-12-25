@@ -393,7 +393,7 @@ own_corpus.matched:src/test/java/com/legend/integration/MilestonedGroupByTest.ja
 
 own_corpus.matched:src/test/java/com/legend/integration/ModelToModelEnumerationTest.java	9
 
-own_corpus.matched:src/test/java/com/legend/integration/ModelToModelGraphFetchTest.java	17
+own_corpus.matched:src/test/java/com/legend/integration/ModelToModelGraphFetchTest.java	26
 
 own_corpus.matched:src/test/java/com/legend/integration/ModelToModelNavigationTest.java	39
 
@@ -980,8 +980,6 @@ own_corpus.rejected:src/test/java/com/legend/integration/LegendLiteGapTest.java	
 own_corpus.rejected:src/test/java/com/legend/integration/LetSharingTest.java	1
 
 own_corpus.rejected:src/test/java/com/legend/integration/MappingFidelityIntegrationTest.java	1
-
-own_corpus.rejected:src/test/java/com/legend/integration/ModelToModelGraphFetchTest.java	2
 
 own_corpus.rejected:src/test/java/com/legend/integration/PlanHandleAtACompatibilityDoorTest.java	1
 

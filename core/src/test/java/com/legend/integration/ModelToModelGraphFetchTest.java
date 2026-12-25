@@ -216,22 +216,22 @@ class ModelToModelGraphFetchTest {
                 ###Pure
                 Class s::Src { id: Integer[1]; name: String[1]; parts: s::Part[*]; main: s::Part[0..1]; }
                 Class s::Part { name: String[1]; opt: String[0..1]; kin: s::Part[*]; }
-                Class t::V { v: %s; }
+                Class t::V { v: String[*]; }
                 Class t::P { name: String[1]; }
-                """.formatted(type) + PARTS + """
+                """.replace("v: String[*];", "v: " + type + ";") + PARTS + """
                 ###Mapping
                 Mapping s::Tables
                 (
                   *s::Src: Relational { ~mainTable [t::DB] T id: [t::DB] T.ID, name: [t::DB] T.NAME, parts: [t::DB] @J, main: [t::DB] @K }
                   *s::Part: Relational { ~mainTable [t::DB] N name: [t::DB] N.NAME, opt: [t::DB] N.OPT, kin: [t::DB] @L }
                 )
-                Mapping t::Up ( *t::V: Pure { ~src s::Src v: %s } *t::P: Pure { ~src s::Part name: $src.name } )
+                Mapping t::Up ( *t::V: Pure { ~src s::Src v: $src.name } *t::P: Pure { ~src s::Part name: $src.name } )
                 ###Connection
                 ModelChainConnection s::Chain { mappings: [ s::Tables ]; }
                 RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
                 ###Runtime
                 Runtime t::R { mappings: [ t::Up ]; connections: [ ModelStore: [ m: s::Chain ], t::DB: [ c: t::C ] ]; }
-                """.formatted(line);
+                """.replace("~src s::Src v: $src.name }", "~src s::Src v: " + line + " }");
         String tree = "#{t::V{" + (type.startsWith("t::") ? "v{name}" : "v") + "}}#";
         try (Sessions.Session session = LaneFloor.backend().openSession()) {
             try (Fixture tables = Fixture.on(session)) {
