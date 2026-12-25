@@ -563,8 +563,8 @@ abstract class HistoryLoads {
         Project ownKey = itemsOf(" pk=[ ID ]", "", PLAIN.replace("~mainTable", "~primaryKey ([t::Store] TN.ID) ~mainTable"));
         said = refused("a key of the mapping's own", () -> ownKey.query(TOTALS, "t::OnKept"));
         assertTrue(said.contains("which this mapping's rows are not known to be told apart by (it names a key of its own,"
-                + " is a union of sets, groups its rows or keeps some of the table's columns alone, or substitutes the"
-                + " table's store): not built for such a mapping yet"), said);
+                + " is a union of sets, has rows that are not the table's own, or substitutes the table's store): not"
+                + " built for such a mapping yet"), said);
         assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), ownKey.query(SUMS, "t::OnKept"));
     }
 
@@ -601,7 +601,7 @@ abstract class HistoryLoads {
         Db database = database();
         String model = """
                 ###Pure
-                Class t::P { id: Integer[1]; items: t::Item[*]; }
+                Class t::P { id: Integer[1]; name: String[0..1]; items: t::Item[*]; }
                 Class t::Item { qty: Integer[1]; }
                 function t::distinctRows(): meta::pure::metamodel::relation::Relation<Any>[1] { #>{t::Store.TN}#->distinct() }
 
@@ -627,13 +627,13 @@ abstract class HistoryLoads {
                 Runtime t::OnKept { mappings: [ t::M ]; connections: [ t::Store: [ kept: t::Kept ] ]; }
                 Runtime t::OnOther { mappings: [ t::Sub ]; connections: [ t::Other: [ kept: t::KeptOther ] ]; }
                 """;
-        Project p = new Project(database, "t::One", "Delta<" + HEADED + "> writeMode=AppendOnly", "[ T( ID: BigInt[1] )" + key
-                + "; I( PID: BigInt[1], QTY: BigInt[1] ) pk=[ PID, QTY ]; ]", "\n" + model.replace(PLAIN, mapped)
+        Project p = new Project(database, "t::One", "Delta<" + HEADED + "> writeMode=AppendOnly", "[ T( ID: BigInt[1], NAME:"
+                + " Varchar(8) )" + key + "; I( PID: BigInt[1], QTY: BigInt[1] ) pk=[ PID, QTY ]; ]", "\n" + model.replace(PLAIN, mapped)
                         .replace("IX.PID) )", "IX.PID) " + store + " )").replace("TN", database.table("T")).replace("IX",
                                 database.table("I")).replace("type: DuckDB; specification: DuckDB { path: 'kept'; }; auth:"
                                         + " Test;", database.body()));
-        p.load(null, "T", "ID\n1\n2\n", "I", "PID,QTY\n1,10\n1,20\n2,5\n");
-        p.loadMaybeEmpty(null, "T", "ID\n1\n", "I", "PID,QTY\n");
+        p.load(null, "T", "ID,NAME\n1,a\n2,b\n", "I", "PID,QTY\n1,10\n1,20\n2,5\n");
+        p.loadMaybeEmpty(null, "T", "ID,NAME\n1,a\n", "I", "PID,QTY\n");
         return p;
     }
 

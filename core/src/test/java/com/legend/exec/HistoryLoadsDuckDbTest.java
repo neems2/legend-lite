@@ -123,11 +123,17 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
             assertEquals(List.of("id,n", "1,30", "2,5"), distinct.query(ordered, "t::OnKept"), "a distinct" + key);
             Project own = itemsOf(key, "", PLAIN.replace("~mainTable", "~primaryKey ([t::Store] TN.ID) ~mainTable"));
             assertTrue(refused("a key of the mapping's own" + key, () -> own.query(TOTALS, "t::OnKept")).contains(
-                    "tells its rows apart, by the dataset's key and the batch a row came in"));
+                    "not built for such a mapping yet"));
+            // rows distinct in more than the key: two of one key where they differ in the rest
+            Project wider = itemsOf(key, "", PLAIN.replace("~mainTable", "~distinct ~mainTable").replace("id: TN.ID,",
+                    "id: TN.ID, name: TN.NAME,"));
+            assertTrue(refused("a distinct of more than the key" + key, () -> wider.query(TOTALS, "t::OnKept")).contains(
+                    "not built for such a mapping yet"));
+            assertEquals(List.of("id,n", "1,30", "2,5"), wider.query(SUMS, "t::OnKept"));
             Project inner = itemsOf(key, "Filter Some(IX.QTY > 0)", PLAIN.replace("~mainTable",
                     "~filter [t::Store] (INNER) @Items | [t::Store] Some ~mainTable"));
             assertTrue(refused("an inner join's filter" + key, () -> inner.query(TOTALS, "t::OnKept")).contains(
-                    "tells its rows apart, by the dataset's key and the batch a row came in"));
+                    "not built for such a mapping yet"));
             assertEquals(List.of("id,n", "1,30", "1,30", "1,30", "1,30", "2,5"), inner.query(SUMS, "t::OnKept"));
             Project union = itemsOf(key, "Filter Low(TN.ID < 2) Filter High(TN.ID >= 2)", """
                     *t::P: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
@@ -135,7 +141,7 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
                       t::P[b]: Relational { ~filter [t::Store] High ~mainTable [t::Store] TN id: TN.ID, items: [t::Store] @Items }
                     """);
             assertTrue(refused("a union" + key, () -> union.query(TOTALS, "t::OnKept")).contains(
-                    "tells its rows apart, by the dataset's key and the batch a row came in"));
+                    "not built for such a mapping yet"));
             assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), union.query(SUMS, "t::OnKept"));
         }
         String grouped = PLAIN.replace("~mainTable", "~groupBy([t::Store] TN.ID) ~mainTable");

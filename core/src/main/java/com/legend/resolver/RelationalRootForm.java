@@ -31,20 +31,9 @@ public final class RelationalRootForm {
     /** The primary key columns of {@code classFqn}'s rows, {@code source} its relation; none where neither declares one. */
     static List<String> primaryKeyColumns(@com.legend.base.Nullable String classFqn, TypedSpec source,
             @com.legend.base.Nullable String mappingFqn, ModelContext ctx) {
-        if (mappingFqn != null && classFqn != null) {
-            var mapping = ctx.findMapping(mappingFqn).orElse(null);
-            if (mapping != null) {
-                // through the INCLUDES (own first): a class bound by an
-                // included mapping declares its ~primaryKey there, and this
-                // walked the queried mapping's own bindings only — the
-                // fourth "find the binding" rule of audit 2026-09-15 P2-3
-                for (MappingDefinition.ClassBinding cb
-                        : com.legend.compiler.element.MappingIncludes.ofClass(ctx, mapping, classFqn)) {
-                    if (!cb.primaryKeyColumns().isEmpty()) {
-                        return dedup(cb.primaryKeyColumns());
-                    }
-                }
-            }
+        List<String> named = namedByItsMapping(classFqn, mappingFqn, ctx);
+        if (!named.isEmpty()) {
+            return named;
         }
         TypedSpec cur = source;
         TypedTableReference tref = null;
@@ -76,6 +65,29 @@ public final class RelationalRootForm {
             out.add(arrival);
         }
         return out;
+    }
+
+    /** The columns {@code classFqn}'s mapping names as its key ({@code ~primaryKey}); none where it names none. */
+    static List<String> namedByItsMapping(@com.legend.base.Nullable String classFqn,
+            @com.legend.base.Nullable String mappingFqn, ModelContext ctx) {
+        if (mappingFqn == null || classFqn == null) {
+            return List.of();
+        }
+        var mapping = ctx.findMapping(mappingFqn).orElse(null);
+        if (mapping == null) {
+            return List.of();
+        }
+        // through the INCLUDES (own first): a class bound by an
+        // included mapping declares its ~primaryKey there, and this
+        // walked the queried mapping's own bindings only — the
+        // fourth "find the binding" rule of audit 2026-09-15 P2-3
+        for (MappingDefinition.ClassBinding cb
+                : com.legend.compiler.element.MappingIncludes.ofClass(ctx, mapping, classFqn)) {
+            if (!cb.primaryKeyColumns().isEmpty()) {
+                return dedup(cb.primaryKeyColumns());
+            }
+        }
+        return List.of();
     }
 
     /** Quote-bearing row columns match their bare store pk spelling. */

@@ -47,15 +47,16 @@ final class AppendedRows {
                     + " table " + table.table() + " of " + table.store() + ", an append-only dataset's, where every"
                     + " arrival of a row is kept: a filter or a total over one of its properties that reads its own"
                     + " values tells its rows apart, by the dataset's key and the batch a row came in";
+            // a declared key would be the class's, with the batch, only where the mapping reads its rows as the table's
             if (ctx.findTableDefinition(table.store(), table.table()).orElseThrow().columns().stream()
-                    .noneMatch(c -> c.primaryKey())) {
+                    .noneMatch(c -> c.primaryKey()) && carries(cs.rowType(), arrival)
+                    && RelationalRootForm.namedByItsMapping(cs.classFqn(), cs.mappingFqn(), ctx).isEmpty()) {
                 throw new MappingResolutionException(read + ". The dataset declares no key: declare it (pk=[ ... ])",
                         cs.classFqn());
             }
             throw new NotImplementedException(LakehouseFeature.READS, read + ", which this mapping's rows are not known"
-                    + " to be told apart by (it names a key of its own, is a union of sets, groups its rows or"
-                    + " keeps some of the table's columns alone, or substitutes the table's store): not built for such a"
-                    + " mapping yet");
+                    + " to be told apart by (it names a key of its own, is a union of sets, has rows that are not the"
+                    + " table's own, or substitutes the table's store): not built for such a mapping yet");
         }
     }
 
