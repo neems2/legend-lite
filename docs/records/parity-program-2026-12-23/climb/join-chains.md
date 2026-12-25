@@ -89,13 +89,14 @@ other answer right that is not given now.
 from 10 subselects to 4; `union::multipleChainedJoins` and `inheritance::relational::multiJoins` shrink too, and nothing
 grows. No row of the parity files moves.
 
-**Not here.** Two ways a union still mixes, as on `main`. Where one direct join compares an id that the sets both map,
-or the last join compares one that two sets of people both map, a query gives an object the people of the other set's
-object with the same id, as legend-engine's column does. By one direct join the fetch does too, where legend-engine's is
-right; on the people's side it is right. Telling the people's side apart takes a column more in each of their sets,
-which raised the size pins of five groups of the lean SQL baseline. Where the sets lead to two sets of people by a last
-join with a part that reads neither side's key (`PERSON.OFFICE = OFFICE.ID or OFFICE.HQ = 1`), an object it holds for
-gets both sets' people in a column, as legend-engine's does, and in the fetch too, where legend-engine's is right.
+**Not here.** Two ways a union still mixes, as on `main`. Where the sets both map an id that a direct join of one of
+them compares, or the last join compares one that two sets of people both map, a query gives an object the people of the
+other set's object with the same id, as legend-engine's column does. By a direct join the fetch does too where the sets
+lead to one set of people, and there legend-engine's is right. Telling the people's side apart takes a column more in
+each of their sets, which raised the size pins of five groups of the lean SQL baseline. Where the sets lead to two sets
+of people by a last join with a part that reads neither side's key (`PERSON.OFFICE = OFFICE.ID or OFFICE.HQ = 1`), an
+object it holds for gets both sets' people in a column, as legend-engine's does, and in the fetch too, where
+legend-engine's is right.
 
 A list of plain values that joins gather (`tags: @Person_Tag | TAG.NAME`), in a union, still multiplies its
 set's rows: wrong on `main` today, and a cause of its own. A condition that reads the object two navigations down
