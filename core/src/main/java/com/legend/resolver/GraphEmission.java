@@ -342,33 +342,48 @@ final class GraphEmission {
                                 com.legend.compiler.element.type.Multiplicity.Bounded.ONE))));
     }
 
-    /** Whether the list {@code value} reads of {@code self} is held by its own row, a document's, and not joined. */
+    /** Whether all that {@code value} reads of {@code self} is held by its own row, a document's, and not joined. */
     private static boolean inTheRow(TypedSpec value, String self, ClassSource rows) {
-        TypedSpec at = value;
-        TypedSpec of = null;
-        while (true) {
-            TypedSpec from = at instanceof TypedPropertyAccess pa ? pa.source() : null;
-            if (from != null && Pipelines.unwrapToOne(from) instanceof TypedVariable x && x.name().equals(self)) {
-                of = at;
-                break;
-            }
-            if (at.children().isEmpty()) {
-                break;
-            }
-            at = at.children().get(0);
-        }
-        if (!(of instanceof TypedPropertyAccess read)) {
-            return false;
-        }
-        TypedSpec b = rows.bindings().get(read.property());
-        if (b == null || Type.asClassType(b.info().type()) instanceof Type.ClassType) {
-            return false;
-        }
+        Set<String> properties = new LinkedHashSet<>();
+        readOf(value, self, properties);
         Set<String> joined = new LinkedHashSet<>(Pipelines.navSteps(rows.pipeline()).keySet());
         joined.addAll(Pipelines.slotAliases(rows.pipeline()));
-        Set<String> reads = new LinkedHashSet<>();
-        CorrelatedSubselects.collectAliasReads(b, rows.rowVar(), joined, reads);
-        return reads.isEmpty();
+        for (String property : properties) {
+            TypedSpec b = rows.bindings().get(property);
+            if (b == null || Type.asClassType(b.info().type()) instanceof Type.ClassType) {
+                return false;
+            }
+            Set<String> reads = new LinkedHashSet<>();
+            CorrelatedSubselects.collectAliasReads(b, rows.rowVar(), joined, reads);
+            if (!reads.isEmpty()) {
+                return false;
+            }
+        }
+        return !properties.isEmpty();
+    }
+
+    /** The properties {@code n} reads of the object {@code self} is, wherever it stands in it. */
+    private static void readOf(TypedSpec n, String self, Set<String> out) {
+        if (n instanceof TypedPropertyAccess pa && Pipelines.unwrapToOne(pa.source()) instanceof TypedVariable x
+                && x.name().equals(self)) {
+            out.add(pa.property());
+        }
+        n.children().forEach(k -> readOf(k, self, out));
+    }
+
+    /** What says that the objects or the list {@code value} is are there, where they are of a query of their own; null
+     *  where nothing does. */
+    static @com.legend.base.Nullable TypedLambda under(TypedLambda value) {
+        TypedSpec body = value.body().get(0);
+        return ownObject(value) || !(body instanceof TypedIf i) || i.elseBranch().isPresent()
+                || Type.asClassType(body.info().type()) == null && body.info().multiplicity()
+                        instanceof com.legend.compiler.element.type.Multiplicity.Bounded b && b.isToOne() ? null : there(value);
+    }
+
+    /** The objects or the list {@code value} is, where {@link #under} holds. */
+    static TypedSpec objects(TypedLambda value) {
+        TypedSpec body = value.body().get(0);
+        return under(value) == null ? body : ((TypedIf) body).thenBranch();
     }
 
     /** Whether {@code node}'s value is a value of the row itself: one value, or a list the row holds. */
@@ -379,12 +394,20 @@ final class GraphEmission {
         if (node.valueClass() != null || Type.asClassType(body.info().type()) instanceof Type.ClassType) {
             return false;
         }
-        if (body.info().multiplicity() instanceof com.legend.compiler.element.type.Multiplicity.Bounded b
-                && b.isToOne() || body instanceof com.legend.compiler.spec.typed.TypedCollection none && none.elements().isEmpty()) {
+        if (ofOnes(body)) {
             return true;
         }
         ClassSource held = rows.get();
         return held != null && inTheRow(body, fn.parameters().get(0), held);
+    }
+
+    /** Whether {@code n} is one value, or a list written of single values: no row of its own is read for it. */
+    static boolean ofOnes(TypedSpec n) {
+        return n.info().multiplicity() instanceof com.legend.compiler.element.type.Multiplicity.Bounded b && b.isToOne()
+                || n instanceof com.legend.compiler.spec.typed.TypedCollection c
+                        && c.elements().stream().allMatch(GraphEmission::ofOnes)
+                || n instanceof TypedIf i && i.elseBranch().isPresent() && ofOnes(LiteralFolds.unthunk(i.thenBranch()))
+                        && ofOnes(LiteralFolds.unthunk(i.elseBranch().get()));
     }
 
     private static TypedSerializeGraph.Child answered(TypedGraphTree node, TypedSerializeGraph.Child child) {

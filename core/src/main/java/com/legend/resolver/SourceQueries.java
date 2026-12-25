@@ -494,7 +494,10 @@ final class SourceQueries {
                 String property = env.containsKey(JSON) && Type.asClassType(of.info().type()) instanceof Type.ClassType c
                         && !pa.property().startsWith("u_") ? JsonSourceFrame.asked(sources.ctx(), c.fqn(), pa.property())
                         : pa.property();
-                yield to != null ? to : new Plain(new TypedPropertyAccess(of, property, through(of, pa.info())));
+                TypedSpec lists = to != null || Pipelines.unwrapToOne(of) instanceof TypedVariable ? null
+                        : inOne(of, property, pa.info().type());
+                yield to != null ? to : new Plain(lists != null ? lists
+                        : new TypedPropertyAccess(of, property, through(of, pa.info())));
             }
             case TypedMilestonedAccess ma -> {
                 Val s = eval(ma.source(), env);
@@ -662,6 +665,15 @@ final class SourceQueries {
                         base.info().multiplicity()), f.stamp()));
             }
         }
+        if (b instanceof Plain && !toOne(body) && Type.asClassType(base.info().type()) instanceof Type.ClassType of
+                && ofARecord(of.fqn()) && !(Type.asClassType(body.info().type()) instanceof Type.ClassType)) {
+            TypedSpec lists = body instanceof TypedPropertyAccess pa && Pipelines.unwrapToOne(pa.source())
+                    instanceof TypedVariable x && x.name().equals(name) ? inOne(base, pa.property(), body.info().type()) : null;
+            if (lists == null) {
+                throw new Cannot("the lists each of its objects gives, put together in one");
+            }
+            return new Plain(lists);
+        }
         TypedMap out = new TypedMap(base, typed(name, base, List.of(body), l),
                 new ExprType(b instanceof Mapped ? body.info().type() : m.info().type(), m.info().multiplicity()));
         if (b instanceof Mapped bm) {
@@ -686,11 +698,13 @@ final class SourceQueries {
             known.forEach(k -> held0.pop());
         }
         Val e = i.elseBranch().map(b -> eval(LiteralFolds.unthunk(b), env)).orElse(null);
-        if (t instanceof Plain p && Type.asClassType(p.n().info().type()) instanceof Type.ClassType && !empty(p.n())
-                && (e == null || e instanceof Plain q && empty(q.n()))) {
+        boolean none = e == null || e instanceof Plain q && empty(q.n());
+        if (t instanceof Plain p && Type.asClassType(p.n().info().type()) instanceof Type.ClassType && none
+                && !empty(p.n())) {
             return new Plain(kept(p.n(), c));   // the objects, where the condition holds
         }
-        if (!(t instanceof Plain) || e != null && !(e instanceof Plain)) {
+        if (!(t instanceof Plain) || !none && (!(e instanceof Plain q)
+                || Type.asClassType(q.n().info().type()) instanceof Type.ClassType)) {
             throw new Cannot("an object chosen by an if");
         }
         return new Plain(new TypedIf(c, rethunk(i.thenBranch(), ((Plain) t).n()),
@@ -761,16 +775,19 @@ final class SourceQueries {
         return each.contains(isA(v, fqn)) || f.source() instanceof TypedFilter g && kept(g, fqn);
     }
 
-    /** {@code objects} where {@code when} holds, which may read them. */
+    /** {@code objects} where {@code when} holds. What it says of one object alone is asked of the object itself. */
     private TypedSpec kept(TypedSpec objects, TypedSpec when) {
         TypedVariable w = new TypedVariable("_w" + fresh.getAsInt(), ExprType.one(objects.info().type()));
         List<TypedSpec> each = new ArrayList<>();
-        conjuncts(replaced(when, objects, w), each);
+        conjuncts(when, each);
         TypedSpec holds = null;
         for (TypedSpec c : each) {
-            boolean there = c instanceof TypedNativeCall n && Pure.AT_COLLECTION_IS_NOT_EMPTY.contains(n.callee().id())
-                    && n.args().size() == 1 && Pipelines.unwrapToOne(n.args().get(0)).equals(w);
-            holds = there ? holds : and(holds, c);   // an object that is there is there
+            TypedSpec ofIt = toOne(objects) ? replaced(c, objects, w) : c;
+            if (ofIt instanceof TypedNativeCall n && Pure.AT_COLLECTION_IS_NOT_EMPTY.contains(n.callee().id())
+                    && n.args().size() == 1 && Pipelines.unwrapToOne(n.args().get(0)).equals(w)) {
+                continue;   // an object that is there is there
+            }
+            holds = and(holds, free(ofIt, Set.of()).equals(Set.of(w.name())) ? ofIt : c);
         }
         if (holds == null) {
             return objects;
@@ -778,6 +795,70 @@ final class SourceQueries {
         return new TypedFilter(objects, over(w, holds), new ExprType(objects.info().type(),
                 toOne(objects) ? Multiplicity.Bounded.ZERO_ONE : Multiplicity.Bounded.ZERO_MANY),
                 TypedFilter.Stamp.NONE);
+    }
+
+    /** The variables {@code n} reads that it does not bind, beside {@code bound}. */
+    private static Set<String> free(TypedSpec n, Set<String> bound) {
+        if (n instanceof TypedVariable v) {
+            return bound.contains(v.name()) ? Set.of() : Set.of(v.name());
+        }
+        Set<String> in = new java.util.LinkedHashSet<>(bound);
+        if (n instanceof TypedLambda l) {
+            in.addAll(l.parameters());
+        }
+        Set<String> out = new java.util.LinkedHashSet<>();
+        n.children().forEach(k -> out.addAll(free(k, in)));
+        return out;
+    }
+
+    /** {@code n}, objects or a list read of {@code v}, with what its filters say of {@code v} alone before it: such a
+     *  condition holds of all of them or of none. */
+    private TypedSpec conditioned(TypedSpec n, TypedVariable v) {
+        List<TypedSpec> when = new ArrayList<>();
+        TypedSpec rest = without(n, v, when);
+        TypedSpec all = null;
+        for (TypedSpec c : when) {
+            all = and(all, c);
+        }
+        return all == null ? n : new TypedIf(all, rest, java.util.Optional.empty(), new ExprType(n.info().type(),
+                toOne(n) ? Multiplicity.Bounded.ZERO_ONE : Multiplicity.Bounded.ZERO_MANY));
+    }
+
+    private TypedSpec without(TypedSpec n, TypedVariable v, List<TypedSpec> when) {
+        if (n instanceof TypedVariable || n.children().isEmpty()) {
+            return n;
+        }
+        if (n instanceof TypedIf i && (i.elseBranch().isEmpty() || empty(LiteralFolds.unthunk(i.elseBranch().get())))) {
+            when.add(i.condition());
+            return without(LiteralFolds.unthunk(i.thenBranch()), v, when);
+        }
+        TypedSpec from = without(n.children().get(0), v, when);
+        if (!(n instanceof TypedFilter) && n.children().stream().skip(1).anyMatch(k -> free(k, Set.of()).contains(v.name()))) {
+            throw new Cannot("a list made of what its objects and their owner say together");
+        }
+        if (n instanceof TypedFilter f) {
+            String x = f.predicate().parameters().get(0);
+            List<TypedSpec> each = new ArrayList<>();
+            conjuncts(f.predicate().body().get(0), each);
+            TypedSpec stays = null;
+            for (TypedSpec c : each) {
+                Set<String> reads = free(c, Set.of());
+                if (reads.equals(Set.of(v.name()))) {
+                    when.add(c);
+                } else if (reads.contains(v.name())) {
+                    throw new Cannot("objects kept by what they and their owner say together");
+                } else {
+                    stays = and(stays, c);
+                }
+            }
+            return stays == null ? from : new TypedFilter(from, typed(x, from, List.of(stays)), f.info(), f.stamp());
+        }
+        if (from == n.children().get(0)) {
+            return n;
+        }
+        List<TypedSpec> kids = new ArrayList<>(n.children());
+        kids.set(0, from);
+        return n.withChildren(kids);
     }
 
     private static TypedSpec replaced(TypedSpec in, TypedSpec what, TypedSpec by) {
@@ -847,23 +928,47 @@ final class SourceQueries {
     /** {@code nodes}, a tree of {@code set}'s class, written over the class the set maps from. {@code under} is how
      *  its objects are checked: a {@link CheckedObject} for the class's own constraints, the rules an earlier layer
      *  wrote, or null. */
-    private Tree tree(List<TypedGraphTree> asked, ClassSources.PureSet set, @com.legend.base.Nullable Object under,
+    private Tree tree(List<TypedGraphTree> nodes, ClassSources.PureSet set, @com.legend.base.Nullable Object under,
             List<TypedSpec> at) {
-        List<TypedGraphTree> nodes = new ArrayList<>();
-        for (TypedGraphTree t : asked) {
-            // one property asked twice, each time as another subtype's, is one node
-            int had = t.value() != null || t.children().stream().noneMatch(k -> k.subTypeFqn() != null) ? -1
-                    : nodes.stream().map(TypedGraphTree::property).toList().indexOf(t.property());
-            if (had < 0) {
-                nodes.add(t);
-                continue;
-            }
-            TypedGraphTree one = nodes.get(had);
-            List<TypedGraphTree> both = new ArrayList<>(one.children());
-            both.addAll(t.children());
-            nodes.set(had, new TypedGraphTree(one.property(), both, one.alias(), one.args(), one.sweep(),
-                    one.subTypeFqn(), null, one.valueClass(), one.rules(), one.defectsOnly()));
+        Tree each = eachNode(nodes, set, under, at);
+        Map<String, Integer> keys = new HashMap<>();
+        each.nodes().forEach(t -> keys.merge(key(t), 1, Integer::sum));
+        if (keys.values().stream().allMatch(n -> n == 1)) {
+            return each;
         }
+        // one property asked twice under one key, each time as another subtype's: what each asks, in one list
+        Map<String, List<TypedGraphTree>> there = new HashMap<>();
+        each.nodes().stream().filter(t -> !isNothing(t)).forEach(t -> there.computeIfAbsent(key(t),
+                k -> new ArrayList<>()).add(t));
+        Set<String> kept = new java.util.HashSet<>();
+        List<TypedGraphTree> out = new ArrayList<>();
+        for (TypedGraphTree t : each.nodes()) {
+            if (there.containsKey(key(t)) ? !isNothing(t) : kept.add(key(t))) {
+                out.add(t);
+            }
+        }
+        for (TypedGraphTree t : nodes) {
+            List<TypedGraphTree> same = there.getOrDefault(key(t), List.of());
+            if (same.size() > 1 && nodes.stream().filter(n -> key(n).equals(key(t))).count() > 1 && sources.ctx()
+                    .findProperty(set.classFqn(), t.property()).filter(p -> p.multiplicity()
+                            instanceof Multiplicity.Bounded b && b.isToOne()).isPresent()) {
+                throw new Cannot("one object asked for as of several subtypes that may each be its own");
+            }
+        }
+        return new Tree(out, each.rules());
+    }
+
+    private static String key(TypedGraphTree t) {
+        return t.alias() != null ? t.alias() : t.property();
+    }
+
+    /** Whether {@code t} holds no value: a property its set gives nothing. */
+    private static boolean isNothing(TypedGraphTree t) {
+        return t.value() != null && empty(t.value().body().get(0));
+    }
+
+    private Tree eachNode(List<TypedGraphTree> nodes, ClassSources.PureSet set, @com.legend.base.Nullable Object under,
+            List<TypedSpec> at) {
         List<TypedGraphTree> out = new ArrayList<>();
         if (under instanceof List<?> given) {
             for (TypedGraphTree t : nodes) {
@@ -1121,6 +1226,13 @@ final class SourceQueries {
         Val value = property(t, set, v, at, passed);
         String key = t.alias() != null ? t.alias() : passedKey(set, t, passed);
         if (value instanceof Several s) {
+            List<Mapped> asked = s.parts().stream().filter(p -> askedOf(t, p.set())).toList();
+            value = asked.isEmpty() ? new Plain(new TypedCollection(List.of(), s.parts().get(0).base().info()))
+                    : asked.size() == 1 ? asked.get(0) : new Several(asked);
+        } else if (value instanceof Mapped m && !askedOf(t, m.set())) {
+            value = new Plain(new TypedCollection(List.of(), m.base().info()));
+        }
+        if (value instanceof Several s) {
             if (under != null || t.rules() != null) {
                 throw new Cannot("a checked property that several lines, or several members of a union, give");
             }
@@ -1149,22 +1261,63 @@ final class SourceQueries {
         if (cls == null && !t.children().isEmpty()) {
             throw new Cannot("a tree below a value of no class");
         }
-        if (cls == null && toOne(n) && ownValue(n, v) && t.args().isEmpty() && sources.ctx()
-                .findProperty(set.classFqn(), t.property())
-                .filter(p -> !(p.multiplicity() instanceof Multiplicity.Bounded b && b.isToOne())).isPresent()) {
+        if (cls == null && list) {
             // one value of a property that holds many is its list
-            value = new Plain(new TypedCollection(List.of(n), new ExprType(n.info().type(), Multiplicity.Bounded.ZERO_MANY)));
+            value = new Plain(toOne(n) ? listOf(n) : n);
         }
         return List.of(written(key, v, value, t.valueClass(), cls == null ? List.of() : plainTree(t.children(), cls),
                 t.rules(), t.defectsOnly(), cls != null && list));
     }
 
-    /** Whether {@code n} reads of {@code v} only its own properties: nothing reached through another object. */
-    private static boolean ownValue(TypedSpec n, TypedVariable v) {
-        if (n instanceof TypedMilestonedAccess || n instanceof TypedPropertyAccess pa && pa.source() != v) {
-            return false;
+    /** The list of the one value {@code n} is, empty where it is not there. */
+    private TypedSpec listOf(TypedSpec n) {
+        ExprType many = new ExprType(n.info().type(), Multiplicity.Bounded.ZERO_MANY);
+        TypedSpec list = new TypedCollection(List.of(n.withInfo(ExprType.one(n.info().type()))), many);
+        return n.info().multiplicity() instanceof Multiplicity.Bounded b && b.lower() > 0 ? list
+                : new TypedIf(new TypedNativeCall(new Callees(sources.ctx()).isNotEmpty(), List.of(n),
+                        ExprType.one(Type.Primitive.BOOLEAN)), list, java.util.Optional.of(new TypedCollection(List.of(), many)), many);
+    }
+
+    /** Whether {@code t} asks for objects of the class {@code set} maps: where it asks for those of subtypes alone, one of
+     *  theirs. */
+    private boolean askedOf(TypedGraphTree t, ClassSources.PureSet set) {
+        return t.children().isEmpty() || t.children().stream().anyMatch(k -> k.subTypeFqn() == null
+                || sources.ctx().isSubtype(set.classFqn(), k.subTypeFqn()));
+    }
+
+    /** The values of the plain lists {@code objects}, held by a JSON record, each hold under {@code property}, in one;
+     *  null where the property is no such list. */
+    private @com.legend.base.Nullable TypedSpec inOne(TypedSpec objects, String property, Type value) {
+        if (!(Type.asClassType(objects.info().type()) instanceof Type.ClassType of) || !ofARecord(of.fqn()) || made(objects)
+                || Type.asClassType(value) instanceof Type.ClassType || sources.ctx().findProperty(of.fqn(), property)
+                        .filter(p -> !(p.multiplicity() instanceof Multiplicity.Bounded b && b.isToOne())).isEmpty()) {
+            return null;
         }
-        return n.children().stream().allMatch(k -> ownValue(k, v));
+        ExprType each = new ExprType(new Type.ClassType(com.legend.compiler.element.type.PlatformTypes.ANY),
+                Multiplicity.Bounded.ZERO_MANY);
+        TypedSpec rows = new TypedPropertyAccess(objects, JsonSourceFrame.EACH + property, each);
+        TypedVariable e = new TypedVariable("_e" + fresh.getAsInt(), ExprType.one(each.type()));
+        TypedSpec one = new TypedPropertyAccess(e, JsonSourceFrame.VALUE, ExprType.one(value));
+        // an object with an empty list has no value there
+        return new TypedMap(new TypedFilter(rows, over(e, new TypedNativeCall(new Callees(sources.ctx()).isNotEmpty(),
+                List.of(one.withInfo(new ExprType(value, Multiplicity.Bounded.ZERO_ONE))),
+                ExprType.one(Type.Primitive.BOOLEAN))), each, TypedFilter.Stamp.NONE), over(e, one),
+                new ExprType(value, Multiplicity.Bounded.ZERO_MANY));
+    }
+
+    /** Whether {@code objects} are of a transform's own making, not of the source. */
+    private static boolean made(TypedSpec objects) {
+        return objects instanceof TypedNewInstance || !objects.children().isEmpty() && made(objects.children().get(0));
+    }
+
+    /** Whether the objects of {@code classFqn} the source reaches are held by its JSON records. */
+    private boolean ofARecord(String classFqn) {
+        try {
+            return ofRecords && !sources.binds(dispatch.apply(java.util.Objects.requireNonNull(sourceContext), classFqn),
+                    classFqn);
+        } catch (MappingResolutionException unmapped) {
+            return true;
+        }
     }
 
     /** The node of {@code value}, an expression over {@code v}: the source's own node where the value is one of its
@@ -1186,7 +1339,8 @@ final class SourceQueries {
             String cls = as != null ? as : ((Type.ClassType) java.util.Objects.requireNonNull(
                     Type.asClassType(n.info().type()))).fqn();
             own |= Pipelines.unwrapToOne(n) instanceof TypedVariable;
-            TypedSpec many = own ? n : n.withInfo(new ExprType(n.info().type(), Multiplicity.Bounded.ZERO_MANY));
+            TypedSpec many = own ? n : conditioned(n.withInfo(new ExprType(n.info().type(),
+                    Multiplicity.Bounded.ZERO_MANY)), v);
             return new TypedGraphTree(key, kids, key, List.of(), own, null, over(v, many), cls, rules, defects);
         }
         TypedSpec read = Pipelines.unwrapToOne(n);
@@ -1202,7 +1356,8 @@ final class SourceQueries {
             return new TypedGraphTree(pa.property(), kids, key, List.of(), false, null, null, as, rules, defects);
         }
         String cls = as != null ? as : Type.asClassType(n.info().type()) instanceof Type.ClassType c ? c.fqn() : null;
-        return TypedGraphTree.of(key, over(v, n), cls, kids).written(cls, rules, defects);
+        return TypedGraphTree.of(key, over(v, own || cls == null && GraphEmission.ofOnes(n) ? n : conditioned(n, v)), cls, kids)
+                .written(cls, rules, defects);
     }
 
     /** Whether {@code node} is read off the rows its owner's property reaches with no value computed of them: a

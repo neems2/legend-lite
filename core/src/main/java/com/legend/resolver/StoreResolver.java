@@ -3288,9 +3288,15 @@ public final class StoreResolver {
                 rowValues(t.children(), t.rules(), rows, named, columns);
             } else if (GraphEmission.rowValue(t, rows)) {
                 held.accept(value);
+            } else if (GraphEmission.under(value) instanceof TypedLambda under) {
+                named.put(value, UNDER + columns.size());
+                columns.add(new TypedFuncCol(UNDER + columns.size(), under, null));
             }
         }
     }
+
+    /** What a column that says whether a child's objects are there is named by. */
+    private static final String UNDER = "under";
 
     /** The nodes of {@code tree} read off the row itself: its own, and those of the objects written under a key over
      *  the same row. */
@@ -3338,10 +3344,10 @@ public final class StoreResolver {
     /** The join the value of {@code node}, objects or a list, starts at. */
     private GraphEmission.HopJoin hop(GraphEmission em, ClassSource cs, TypedGraphTree node, Context context) {
         TypedLambda fn = Objects.requireNonNull(node.value());
-        TypedSpec hop = head(fn.body().get(0), fn.parameters().get(0));
+        TypedSpec value = GraphEmission.objects(fn);
+        TypedSpec hop = head(value, fn.parameters().get(0));
         if (hop == null) {
-            throw unread("a child whose value does not start at a navigation: "
-                    + fn.body().get(0).getClass().getSimpleName());
+            throw unread("a child whose value does not start at a navigation: " + value.getClass().getSimpleName());
         }
         String through = hop instanceof TypedMilestonedAccess ma ? ma.property()
                 : ((TypedPropertyAccess) hop).property();
@@ -3356,12 +3362,14 @@ public final class StoreResolver {
         return j;
     }
 
-    /** The child {@code node} is, its rows those {@code j} matches to the row {@code rowVar}: a query of its own. */
+    /** The child {@code node} is, its rows those {@code j} matches to the row {@code rowVar}, where {@code under} holds
+     *  of that row: a query of its own. */
     private TypedSerializeGraph.Child child(GraphEmission em, ClassSource cs, TypedGraphTree node,
-            GraphEmission.HopJoin j, String rowVar, Type.RelationType row, Context context) {
+            GraphEmission.HopJoin j, String rowVar, Type.RelationType row, Context context,
+            @com.legend.base.Nullable TypedLambda under) {
         var one = com.legend.compiler.element.type.Multiplicity.Bounded.ONE;
         TypedLambda fn = Objects.requireNonNull(node.value());
-        TypedSpec value = fn.body().get(0);
+        TypedSpec value = GraphEmission.objects(fn);
         TypedSpec hop = Objects.requireNonNull(head(value, fn.parameters().get(0)));
         List<TypedSpec> dates = hop instanceof TypedMilestonedAccess ma
                 ? em.temporal().normalizeContextDates(ma.dates())
@@ -3373,6 +3381,12 @@ public final class StoreResolver {
         Type.RelationType targetRow = Type.requireRelationSchema(pipe.info().type());
         List<TypedSpec> body = cond.body().stream().map(b -> Pipelines.rewriteRowReads(b, cond.parameters().get(0),
                 Map.of(), Set.of(), v -> new TypedVariable(rowVar, new ExprType(row, one)))).toList();
+        if (under != null) {
+            body = List.of(new TypedNativeCall(new Callees(ctx).and(), List.of(body.get(body.size() - 1),
+                    com.legend.compiler.spec.typed.TypedSubst.apply(under.body().get(0), Map.of(under.parameters().get(0),
+                            new TypedVariable(rowVar, new ExprType(row, one))))),
+                    ExprType.one(Type.Primitive.BOOLEAN)));
+        }
         TypedLambda corr = new TypedLambda(List.of(cond.parameters().get(1)), body, new ExprType(
                 new Type.FunctionType(List.of(new Type.Param(targetRow, one)),
                         new Type.Param(Type.Primitive.BOOLEAN, one)), one));
@@ -3391,19 +3405,29 @@ public final class StoreResolver {
             TypedSpec v = Pipelines.unwrapToOne(value);
             TypedSpec owner;
             TypedLambda read;
+            boolean maybe;
             if (v instanceof TypedPropertyAccess pa
-                    && Type.asClassType(pa.source().info().type()) instanceof Type.ClassType) {
+                    && Type.asClassType(pa.source().info().type()) instanceof Type.ClassType of) {
                 owner = pa.source();
+                maybe = mayBeNone(ctx.findProperty(of.fqn(), pa.property()).orElseThrow().multiplicity());
                 TypedVariable o = new TypedVariable("_o" + freshVarCounter++, ExprType.one(owner.info().type()));
                 read = lambdaOver(o, new TypedPropertyAccess(o, pa.property(), new ExprType(pa.info().type(), one)));
             } else if (v instanceof TypedMap m
                     && Type.asClassType(m.source().info().type()) instanceof Type.ClassType) {
                 owner = m.source();
                 read = m.mapper();
+                maybe = mayBeNone(read.functionType().result().multiplicity());
             } else {
                 throw unread("a to-many value of " + v.getClass().getSimpleName());
             }
             TypedSpec chain = replaced(owner, hop, root);
+            if (maybe) {
+                // a value that is not there is no element of the list
+                TypedVariable o = new TypedVariable("_o" + freshVarCounter++, ExprType.one(chain.info().type()));
+                chain = new TypedFilter(chain, lambdaOver(o, new TypedNativeCall(new Callees(ctx).isNotEmpty(), List.of(
+                        com.legend.compiler.spec.typed.TypedSubst.apply(read.body().get(0), Map.of(read.parameters().get(0), o))),
+                        ExprType.one(Type.Primitive.BOOLEAN))), chain.info(), TypedFilter.Stamp.NONE);
+            }
             List<TypedGraphTree> leaf = List.of(TypedGraphTree.of("value", read, null, List.of()));
             TypedSerializeGraph g = nodeOf(new TypedGraphFetch(chain, leaf, chain.info(), false), context);
             return new TypedSerializeGraph.Child(node.property(), new TypedSerializeGraph(g.source(), g.rowVar(),
@@ -3419,6 +3443,10 @@ public final class StoreResolver {
                 g.rowVar(), g.leaves(), g.nested(), false, g.bareValue(), g.classFqn(),
                 new ExprType(g.info().type(), value.info().multiplicity()), g.inlineChild(), g.subTypePatches(),
                 List.of(), null, false, g.checkedConstraints()));
+    }
+
+    private static boolean mayBeNone(com.legend.compiler.element.type.Multiplicity m) {
+        return !(m instanceof com.legend.compiler.element.type.Multiplicity.Bounded b) || b.lower() == 0;
     }
 
     /** The graph of a child's own chain; what the graph around it is written with stays as it was. */
@@ -3670,14 +3698,15 @@ public final class StoreResolver {
                 aggReads, inQueryReads, false, fresh, fn).rewriteLambda(fn);
         if (tree != null) {   // 4a. GRAPH terminal (H4a snapshot envelope)
             Map<TypedLambda, TypedLambda> ofRow = new java.util.IdentityHashMap<>();
+            Map<TypedLambda, TypedLambda> under = new java.util.IdentityHashMap<>();
             if (lambdas instanceof TypedProject p) {
                 for (TypedLambda value : named.keySet()) {
-                    ofRow.put(value, sub.apply(p.columns().stream().filter(c -> c.name().equals(named.get(value)))
+                    (java.util.Objects.requireNonNull(named.get(value)).startsWith(UNDER) ? under : ofRow).put(value, sub.apply(p.columns().stream().filter(c -> c.name().equals(named.get(value)))
                             .findFirst().orElseThrow().fn()));
                 }
             }
             // the node's class is the extent's, its multiplicity the serialized chain's own (serializedChain)
-            return graphOf(cs, pipeline, m, fresh, tree, context, ofRow, written,
+            return graphOf(cs, pipeline, m, fresh, tree, context, ofRow, under, written,
                     new ExprType(g.info().type(), serializedChain(asked).info().multiplicity()));
         }
         // An agg map may be the BARE instance var (x|$x : y|$y->count()) —
@@ -3710,7 +3739,7 @@ public final class StoreResolver {
      *  then the builder emits: it asks nothing back. */
     private TypedSpec graphOf(ClassSource cs, TypedSpec pipeline, Pipelines.Materialized m, String fresh,
             List<TypedGraphTree> tree, Context context, Map<TypedLambda, TypedLambda> ofRow,
-            GraphEmission.@com.legend.base.Nullable Written written, ExprType info) {
+            Map<TypedLambda, TypedLambda> under, GraphEmission.@com.legend.base.Nullable Written written, ExprType info) {
         GraphEmission plain = new GraphEmission(ctx, sources, assocMaterial, temporal, this::dispatch,
                 () -> freshVarCounter++);
         TypedSpec row = plain.demanded(cs, pipeline, tree, checkedEnvelope, written);
@@ -3719,7 +3748,8 @@ public final class StoreResolver {
         Type.RelationType rowType = Type.requireRelationSchema(row.info().type());
         Map<TypedGraphTree, TypedSerializeGraph.Child> children = new java.util.IdentityHashMap<>();
         for (var hop : hops.entrySet()) {
-            children.put(hop.getKey(), child(plain, cs, hop.getKey(), hop.getValue(), fresh, rowType, context));
+            children.put(hop.getKey(), child(plain, cs, hop.getKey(), hop.getValue(), fresh, rowType, context,
+                    under.get(hop.getKey().value())));
         }
         TypedSerializeGraph env = new GraphEmission(ctx, sources, assocMaterial, temporal, this::dispatch,
                 () -> freshVarCounter++, null, new GraphEmission.Built(ofRow, children))

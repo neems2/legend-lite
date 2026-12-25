@@ -131,4 +131,70 @@ class ModelToModelSubtypesTest {
             assertTrue(String.valueOf(raised.getMessage()).contains("cannot be cast to Loc"), raised.getMessage());
         }
     }
+
+    private static final String VEHICLES = """
+            ###Pure
+            Class s::V { rs: s::RV[*]; }
+            Class s::RV { w: Integer[1]; }
+            Class s::Car extends s::RV { engine: Boolean[1]; }
+            Class s::Moto extends s::RV { type: String[0..1]; }
+            Class t::V { vs: t::RV[*]; first: t::RV[0..1]; }
+            Class t::RV { s: String[0..1]; }
+            Class t::Car extends t::RV { engine: Boolean[0..1]; }
+            Class t::Moto extends t::RV { type: String[0..1]; }
+            ###Relational
+            Database t::DB ( )
+            ###Mapping
+            Mapping t::M (
+              *t::RV: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+              *t::V: Pure { ~src s::V vs[car]: $src.rs->map(v|$v->match([c: s::Car[1]|$c, a: Any[*]|[]])), vs[moto]: $src.rs->map(v|$v->match([c: s::Moto[1]|$c, a: Any[*]|[]])) }
+              *t::Car[car]: Pure { ~src s::Car s: 'c', engine: $src.engine }
+              *t::Moto[moto]: Pure { ~src s::Moto s: 'm', type: $src.type }
+            )
+            ###Connection
+            RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+            JsonModelConnection t::J { class: s::V; url: 'data:application/json,[{"rs":[{"w":2,"type":"sp","@type":"Moto"},{"w":4,"engine":true,"@type":"Car"}]},{}]'; }
+            ###Runtime
+            Runtime t::R { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ j: t::J ] ]; }
+            """;
+
+    /** engine, but the last two, which it fails on: each time a property is asked is a list of its own, of the objects
+     *  of the subtype asked for, and those under one key follow each other. */
+    @Test
+    void aPropertyAskedForAsASubtypesHoldsThatSubtypesObjects() {
+        for (var asked : java.util.Map.of(
+                "vs->subType(@t::Car){engine}", "{\"vs\":[{\"engine\":true}]}], [{\"vs\":[]}",
+                "vs->subType(@t::Car){engine},vs->subType(@t::Moto){type}", "{\"vs\":[{\"engine\":true},{\"type\":\"sp\"}]}], [{\"vs\":[]}",
+                "vs{s},vs->subType(@t::Car){engine}", "{\"vs\":[{\"s\":\"c\"},{\"s\":\"m\"},{\"engine\":true}]}], [{\"vs\":[]}",
+                "'a': vs->subType(@t::Car){engine},'b': vs->subType(@t::Moto){type}",
+                "{\"a\":[{\"engine\":true}],\"b\":[{\"type\":\"sp\"}]}], [{\"a\":[],\"b\":[]}",
+                "'a': vs{s},'b': vs->subType(@t::Moto){type}",
+                "{\"a\":[{\"s\":\"c\"},{\"s\":\"m\"}],\"b\":[{\"type\":\"sp\"}]}], [{\"a\":[],\"b\":[]}").entrySet()) {
+            String tree = "#{t::V{" + asked.getKey() + "}}#";
+            try (Sessions.Session session = LaneFloor.backend().openSession()) {
+                assertEquals("[[" + asked.getValue() + "]]", Lean.run(VEHICLES, "t::V.all()->graphFetch(" + tree + ")->serialize("
+                        + tree + ")", "t::R", session).rows().toString(), asked.getKey());
+            }
+        }
+    }
+
+    /** What {@code t::W}'s {@code v}, mapped to {@code line}, is of the documents' first object. */
+    private static String v(String line) {
+        String model = MODEL.formatted("[]").replace("nStreets: Integer[1]; }", "nStreets: Integer[1]; v: String[*]; }")
+                .replace("*t::W: Pure { ~src s::W w: $src.w,", "*t::W: Pure { ~src s::W w: $src.w, v: " + line + ",");
+        try (Sessions.Session session = LaneFloor.backend().openSession()) {
+            return Lean.run(model, "t::W.all()->filter(w|$w.w == 1)->graphFetch(#{t::W{v}}#)->serialize(#{t::W{v}}#)", "t::R", session)
+                    .rows().toString();
+        }
+    }
+
+    /** A test of an object's class says nothing of another object, whatever a lambda names it. */
+    @Test
+    void aTestedClassIsTheTestedObjectsAlone() {
+        String tested = "if($src.loc->toOne()->instanceOf(s::Street), |$src.locs->%s, |[])";
+        assertEquals("[[{\"v\":[\"B\",\"C\"]}]]", v(tested.formatted("map(l|if($l->instanceOf(s::Street), |$l->cast(@s::Street).street, |[]))")));
+        assertEquals("[[{\"v\":[\"B\",\"C\"]}]]", v(tested.formatted("filter(src|$src->instanceOf(s::Street))->map(src|$src->cast(@s::Street).street)")));
+        RuntimeException raised = assertThrows(RuntimeException.class, () -> v(tested.formatted("map(src|$src->cast(@s::Street).street)")));
+        assertTrue(String.valueOf(raised.getMessage()).contains("cannot be cast to Street"), raised.getMessage());
+    }
 }

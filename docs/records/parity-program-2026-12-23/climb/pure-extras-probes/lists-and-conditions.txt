@@ -1,0 +1,302 @@
+# Lists and conditions in a graph fetch of a class mapped in Pure: the transform asked, then what #604 at 9de220843c,
+# this branch and legend-engine 4.145.0 answer. T is over tables, D over a JSON document.
+
+T a1: $src.parts.opt
+  #604   [[{"id":1,"a1":[null,"O"]}], [{"id":2,"a1":["P"]}], [{"id":3,"a1":[]}]]
+  branch [[{"id":1,"a1":["O"]}], [{"id":2,"a1":["P"]}], [{"id":3,"a1":[]}]]
+  engine [{"id": 1, "a1": ["O"]}, {"id": 2, "a1": ["P"]}, {"id": 3, "a1": []}]
+
+T a2: $src.parts->map(p|$p.opt)
+  #604   [[{"id":1,"a2":[null,"O"]}], [{"id":2,"a2":["P"]}], [{"id":3,"a2":[]}]]
+  branch [[{"id":1,"a2":["O"]}], [{"id":2,"a2":["P"]}], [{"id":3,"a2":[]}]]
+  engine [{"id": 1, "a2": ["O"]}, {"id": 2, "a2": ["P"]}, {"id": 3, "a2": []}]
+
+T a3: $src.main.opt
+  #604   [[{"id":1,"a3":null}], [{"id":2,"a3":"P"}], [{"id":3,"a3":null}]]
+  branch [[{"id":1,"a3":[]}], [{"id":2,"a3":["P"]}], [{"id":3,"a3":[]}]]
+  engine [{"id": 1, "a3": []}, {"id": 2, "a3": ["P"]}, {"id": 3, "a3": []}]
+
+T a4: $src.name
+  #604   [[{"id":1,"a4":["a"]}], [{"id":2,"a4":["b"]}], [{"id":3,"a4":["c"]}]]
+  branch [[{"id":1,"a4":["a"]}], [{"id":2,"a4":["b"]}], [{"id":3,"a4":["c"]}]]
+  engine [{"id": 1, "a4": ["a"]}, {"id": 2, "a4": ["b"]}, {"id": 3, "a4": ["c"]}]
+
+T a5: $src.opt
+  #604   [[{"id":1,"a5":["x"]}], [{"id":2,"a5":[null]}], [{"id":3,"a5":["y"]}]]
+  branch [[{"id":1,"a5":["x"]}], [{"id":2,"a5":[]}], [{"id":3,"a5":["y"]}]]
+  engine [{"id": 1, "a5": ["x"]}, {"id": 2, "a5": []}, {"id": 3, "a5": ["y"]}]
+
+T a6: if($src.id == 1, |$src.parts.name, |[])
+  #604   [[{"id":1,"a6":"k1"}], [{"id":1,"a6":"a"}], [{"id":2,"a6":null}], [{"id":3,"a6":null}]]
+  branch [[{"id":1,"a6":["k1","a"]}], [{"id":2,"a6":[]}], [{"id":3,"a6":[]}]]
+  engine [{"id": 1, "a6": ["k1", "a"]}, {"id": 2, "a6": []}, {"id": 3, "a6": []}]
+
+T a7: if($src.id == 1, |$src.parts, |[])
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through id of f::Src, which is no join, which is not supported yet
+  branch [[{"id":1,"a7":[{"name":"k1"},{"name":"a"}]}], [{"id":2,"a7":[]}], [{"id":3,"a7":[]}]]
+  engine [{"id": 1, "a7": [{"name": "k1"}, {"name": "a"}]}, {"id": 2, "a7": []}, {"id": 3, "a7": []}]
+
+T a8: if($src.opt->isNotEmpty(), |$src.parts, |[])
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through opt of f::Src, which is no join, which is not supported yet
+  branch [[{"id":1,"a8":[{"name":"k1"},{"name":"a"}]}], [{"id":2,"a8":[]}], [{"id":3,"a8":[]}]]
+  engine [{"id": 1, "a8": [{"name": "k1"}, {"name": "a"}]}, {"id": 2, "a8": []}, {"id": 3, "a8": []}]
+
+T a9: $src.parts->filter(p|$src.id == 1)
+  #604   !! UnfoldableRef: id
+  branch [[{"id":1,"a9":[{"name":"k1"},{"name":"a"}]}], [{"id":2,"a9":[]}], [{"id":3,"a9":[]}]]
+  engine [{"id": 1, "a9": [{"name": "k1"}, {"name": "a"}]}, {"id": 2, "a9": []}, {"id": 3, "a9": []}]
+
+T b1: $src.parts->filter(p|$p.name != $src.name)
+  #604   !! UnfoldableRef: name
+  branch !! NotImplementedException: a query over a class mapped in Pure, 'f::V', reads objects kept by what they and their owner say together, which is not supported yet
+  engine [{"id": 1, "b1": [{"name": "k1"}]}, {"id": 2, "b1": [{"name": "k3"}]}, {"id": 3, "b1": []}]
+
+T b2: $src.parts->map(p|$p.name + $src.name)
+  #604   !! IllegalStateException: serialize leaf 'value' references column 'name', unresolvable in the envelope source
+  branch !! NotImplementedException: a query over a class mapped in Pure, 'f::V', reads a list made of what its objects and their owner say together, which is not supported yet
+  engine [{"id": 1, "b2": ["k1a", "aa"]}, {"id": 2, "b2": ["k3b"]}, {"id": 3, "b2": []}]
+
+T b3: $src.main.name
+  #604   [[{"id":1,"b3":"k1"}], [{"id":2,"b3":"k3"}], [{"id":3,"b3":null}]]
+  branch [[{"id":1,"b3":["k1"]}], [{"id":2,"b3":["k3"]}], [{"id":3,"b3":[]}]]
+  engine [{"id": 1, "b3": ["k1"]}, {"id": 2, "b3": ["k3"]}, {"id": 3, "b3": []}]
+
+T b4: $src.name->concatenate($src.parts.name)
+  #604   [[{"id":1,"b4":["a","a"]}], [{"id":1,"b4":["a","k1"]}], [{"id":2,"b4":["b","k3"]}], [{"id":3,"b4":["c"]}]]
+  branch !! NotImplementedException: a query over a class mapped in Pure, 'f::V', reads a list made of what its objects and their owner say together, which is not supported yet
+  engine [{"id": 1, "b4": ["a", "k1", "a"]}, {"id": 2, "b4": ["b", "k3"]}, {"id": 3, "b4": ["c"]}]
+
+T b5: $src.parts.opt->size()
+  #604   [[{"id":1,"b5":1}], [{"id":2,"b5":1}], [{"id":3,"b5":0}]]
+  branch [[{"id":1,"b5":1}], [{"id":2,"b5":1}], [{"id":3,"b5":0}]]
+  engine [{"id": 1, "b5": 1}, {"id": 2, "b5": 1}, {"id": 3, "b5": 0}]
+
+T b6: $src.parts.opt->joinStrings(',')
+  #604   [[{"id":1,"b6":"O"}], [{"id":2,"b6":"P"}], [{"id":3,"b6":null}]]
+  branch [[{"id":1,"b6":"O"}], [{"id":2,"b6":"P"}], [{"id":3,"b6":null}]]
+  engine [{"id": 1, "b6": "O"}, {"id": 2, "b6": "P"}, {"id": 3, "b6": ""}]
+
+T b7: if($src.id == 1, |$src.main, |[])
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through id of f::Src, which is no join, which is not supported yet
+  branch [[{"id":1,"b7":{"name":"k1"}}], [{"id":2,"b7":null}], [{"id":3,"b7":null}]]
+  engine [{"id": 1, "b7": {"name": "k1"}}, {"id": 2, "b7": null}, {"id": 3, "b7": null}]
+
+T b8: $src.main->map(m|$m.opt)
+  #604   [[{"id":1,"b8":null}], [{"id":2,"b8":"P"}], [{"id":3,"b8":null}]]
+  branch [[{"id":1,"b8":null}], [{"id":2,"b8":"P"}], [{"id":3,"b8":null}]]
+  engine [{"id": 1, "b8": null}, {"id": 2, "b8": "P"}, {"id": 3, "b8": null}]
+
+D p2a: if($src->instanceOf(s::M), |$src.kids->map(src|$src->cast(@s::KA).a), |[])
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child whose value does not start at a navigation: TypedIf, which is not supported yet
+  branch !! DataError: Cast exception: <computed> cannot be cast to KA
+  engine fails: org.finos.legend.engine.shared.javaCompiler.JavaCompileException: 1 error compiling /_pure/plan/root/n1/localGraph/Execute.java /_pure/plan/root/n1/localGraph/E
+
+D p2b: if($src->instanceOf(s::M), |$src.kids->map(k|if($k->instanceOf(s::KA), |$k->cast(@s::KA).a, |[])), |[])
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child whose value does not start at a navigation: TypedIf, which is not supported yet
+  branch [[{"id":1,"p2b":["A"]}], [{"id":2,"p2b":[]}], [{"id":3,"p2b":[]}]]
+  engine [{"id": 1, "p2b": ["A"]}, {"id": 2, "p2b": []}, {"id": 3, "p2b": []}]
+
+D p2c: if($src->instanceOf(s::M), |$src.kids->filter(src|$src->instanceOf(s::KA))->map(src|$src->cast(@s::KA).a), |[])
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child whose value does not start at a navigation: TypedIf, which is not supported yet
+  branch [[{"id":1,"p2c":["A"]}], [{"id":2,"p2c":[]}], [{"id":3,"p2c":[]}]]
+  engine fails: org.finos.legend.engine.shared.javaCompiler.JavaCompileException: 2 errors compiling /_pure/plan/root/n1/localGraph/Execute.java /_pure/plan/root/n1/localGraph/
+
+D p2d: if($src->instanceOf(s::M), |$src->cast(@s::M).m, |[])
+  #604   !! NotImplementedException: instanceOf(s::M) over a row of s::L: the row carries no columns of 's::M' (not a mapped subtype on this row) — the run-time type is undecidable here [row columns [data, u_frame_ord__]; subtype tables []
+  branch [[{"id":1,"p2d":"M1"}], [{"id":2,"p2d":null}], [{"id":3,"p2d":null}]]
+  engine [{"id": 1, "p2d": "M1"}, {"id": 2, "p2d": null}, {"id": 3, "p2d": null}]
+
+D p2e: if($src.one->toOne()->instanceOf(s::KA), |$src.kids->map(one|$one->cast(@s::KA).a), |[])
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through one of s::L, which is no join, which is not supported yet
+  branch !! DataError: Cast exception: <computed> cannot be cast to KA
+  engine fails: Error instantiating property 'p2e' on Target class 't::T [t_T]' on Mapping 'm::M'. class _pure.plan.root.n1.localGraph.n1.s_KB_Impl cannot be cast to class _pur
+
+D p3a: if($src.tags->isNotEmpty(), |$src.kids, |[])
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through tags of s::L, which is no join, which is not supported yet
+  branch [[{"id":1,"p3a":[{"n":"k1"},{"n":"k2"},{"n":"k3"}]}], [{"id":2,"p3a":[]}], [{"id":3,"p3a":[]}]]
+  engine [{"id": 1, "p3a": [{"n": "k1"}, {"n": "k2"}, {"n": "k3"}]}, {"id": 2, "p3a": []}, {"id": 3, "p3a": []}]
+
+D p3b: if($src.tags->isNotEmpty() || ($src.id == 2), |$src.kids, |[])
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through tags of s::L, which is no join, which is not supported yet
+  branch [[{"id":1,"p3b":[{"n":"k1"},{"n":"k2"},{"n":"k3"}]}], [{"id":2,"p3b":[{"n":"k4"}]}], [{"id":3,"p3b":[]}]]
+  engine [{"id": 1, "p3b": [{"n": "k1"}, {"n": "k2"}, {"n": "k3"}]}, {"id": 2, "p3b": [{"n": "k4"}]}, {"id": 3, "p3b": []}]
+
+D p3c: if($src.kids->isNotEmpty() && ($src.id == 1), |$src.kids, |[])
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through kids of s::L, which is no join, which is not supported yet
+  branch [[{"id":1,"p3c":[{"n":"k1"},{"n":"k2"},{"n":"k3"}]}], [{"id":2,"p3c":[]}], [{"id":3,"p3c":[]}]]
+  engine [{"id": 1, "p3c": [{"n": "k1"}, {"n": "k2"}, {"n": "k3"}]}, {"id": 2, "p3c": []}, {"id": 3, "p3c": []}]
+
+D p3d: if($src.other->exists(o|$o.n == 'o1'), |$src.kids, |[])
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through other of s::L, which is no join, which is not supported yet
+  branch [[{"id":1,"p3d":[{"n":"k1"},{"n":"k2"},{"n":"k3"}]}], [{"id":2,"p3d":[]}], [{"id":3,"p3d":[]}]]
+  engine [{"id": 1, "p3d": [{"n": "k1"}, {"n": "k2"}, {"n": "k3"}]}, {"id": 2, "p3d": []}, {"id": 3, "p3d": []}]
+
+D p3e: if($src.kids->exists(o|$o.n == 'k2'), |$src.kids, |[])
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through kids of s::L, which is no join, which is not supported yet
+  branch [[{"id":1,"p3e":[{"n":"k1"},{"n":"k2"},{"n":"k3"}]}], [{"id":2,"p3e":[]}], [{"id":3,"p3e":[]}]]
+  engine [{"id": 1, "p3e": [{"n": "k1"}, {"n": "k2"}, {"n": "k3"}]}, {"id": 2, "p3e": []}, {"id": 3, "p3e": []}]
+
+D p3f: if($src.kids->size() == 1, |$src.kids, |[])
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through kids of s::L, which is no join, which is not supported yet
+  branch [[{"id":1,"p3f":[]}], [{"id":2,"p3f":[{"n":"k4"}]}], [{"id":3,"p3f":[]}]]
+  engine [{"id": 1, "p3f": []}, {"id": 2, "p3f": [{"n": "k4"}]}, {"id": 3, "p3f": []}]
+
+D p3g: if($src.id == 1, |$src.kids, |$src.other)
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through id of s::L, which is no join, which is not supported yet
+  branch !! NotImplementedException: property 'p3g' of 't::T' is not supported: its transform in 'm::M' reads an object chosen by an if
+  engine [{"id": 1, "p3g": [{"n": "k1"}, {"n": "k2"}, {"n": "k3"}]}, {"id": 2, "p3g": []}, {"id": 3, "p3g": [{"n": "o3"}]}]
+
+D p3h: if($src.one->isNotEmpty() || ($src.id == 1), |$src.one, |[])
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through one of s::L, which is no join, which is not supported yet
+  branch [[{"id":1,"p3h":{"n":"k9"}}], [{"id":2,"p3h":null}], [{"id":3,"p3h":null}]]
+  engine [{"id": 1, "p3h": {"n": "k9"}}, {"id": 2, "p3h": null}, {"id": 3, "p3h": null}]
+
+D p3i: if($src.tags->isNotEmpty(), |$src.kids.n, |[])
+  #604   !! MappingResolutionException: property 'kids' of class 's::L' is not mapped in mapping 'm::M'
+  branch [[{"id":1,"p3i":["k1","k2","k3"]}], [{"id":2,"p3i":[]}], [{"id":3,"p3i":[]}]]
+  engine [{"id": 1, "p3i": ["k1", "k2", "k3"]}, {"id": 2, "p3i": []}, {"id": 3, "p3i": []}]
+
+D p3j: if($src.other->isNotEmpty(), |$src.kids->size(), |0)
+  #604   !! MappingResolutionException: property 'other' of class 's::L' has no binding in mapping 'm::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)
+  branch [[{"id":1,"p3j":3}], [{"id":2,"p3j":0}], [{"id":3,"p3j":0}]]
+  engine [{"id": 1, "p3j": 3}, {"id": 2, "p3j": 0}, {"id": 3, "p3j": 0}]
+
+D q1: $src.kids->map(k|if($k->instanceOf(s::KA), |$k->cast(@s::KA).a, |[]))
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through kids of s::L, which is no join, which is not supported yet
+  branch [[{"id":1,"q1":["A"]}], [{"id":2,"q1":[]}], [{"id":3,"q1":[]}]]
+  engine [{"id": 1, "q1": ["A"]}, {"id": 2, "q1": []}, {"id": 3, "q1": []}]
+
+D q2: $src.kids->filter(k|$k->instanceOf(s::KA))->map(k|$k->cast(@s::KA).a)
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through kids of s::L, which is no join, which is not supported yet
+  branch [[{"id":1,"q2":["A"]}], [{"id":2,"q2":[]}], [{"id":3,"q2":[]}]]
+  engine [{"id": 1, "q2": ["A"]}, {"id": 2, "q2": []}, {"id": 3, "q2": []}]
+
+D q3: $src.kids.opt
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through kids of s::L, which is no join, which is not supported yet
+  branch [[{"id":1,"q3":["O"]}], [{"id":2,"q3":[]}], [{"id":3,"q3":[]}]]
+  engine [{"id": 1, "q3": ["O"]}, {"id": 2, "q3": []}, {"id": 3, "q3": []}]
+
+D q4: $src.kids->map(k|$k.opt)
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through kids of s::L, which is no join, which is not supported yet
+  branch [[{"id":1,"q4":["O"]}], [{"id":2,"q4":[]}], [{"id":3,"q4":[]}]]
+  engine [{"id": 1, "q4": ["O"]}, {"id": 2, "q4": []}, {"id": 3, "q4": []}]
+
+D q5: $src.kids.opt->size()
+  #604   !! MappingResolutionException: property 'kids' of class 's::L' is not mapped in mapping 'm::M'
+  branch [[{"id":1,"q5":1}], [{"id":2,"q5":0}], [{"id":3,"q5":0}]]
+  engine [{"id": 1, "q5": 1}, {"id": 2, "q5": 0}, {"id": 3, "q5": 0}]
+
+D q6: $src.kids->filter(k|$k.n == $src.tags->at(0))
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through kids of s::L, which is no join, which is not supported yet
+  branch !! NotImplementedException: a query over a class mapped in Pure, 't::T', reads objects kept by what they and their owner say together, which is not supported yet
+  engine fails: java.lang.IllegalStateException: The system is trying to get an element at offset 0 where the collection is of size 0 at org.finos.legend.engine.plan.dependenci
+
+D q7: $src.kids->filter(k|($k.n == 'k1') && ($src.id == 1))
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through kids of s::L, which is no join, which is not supported yet
+  branch [[{"id":1,"q7":[{"n":"k1"}]}], [{"id":2,"q7":[]}], [{"id":3,"q7":[]}]]
+  engine [{"id": 1, "q7": [{"n": "k1"}]}, {"id": 2, "q7": []}, {"id": 3, "q7": []}]
+
+D q8: $src.kids->filter(k|$k.n != $src.name)
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through kids of s::L, which is no join, which is not supported yet
+  branch !! NotImplementedException: a query over a class mapped in Pure, 't::T', reads objects kept by what they and their owner say together, which is not supported yet
+  engine [{"id": 1, "q8": [{"n": "k2"}, {"n": "k3"}]}, {"id": 2, "q8": [{"n": "k4"}]}, {"id": 3, "q8": []}]
+
+D q9: $src.kids->map(k|$k.n + $src.name)
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through kids of s::L, which is no join, which is not supported yet
+  branch !! NotImplementedException: a query over a class mapped in Pure, 't::T', reads a list made of what its objects and their owner say together, which is not supported yet
+  engine [{"id": 1, "q9": ["k1k1", "k2k1", "k3k1"]}, {"id": 2, "q9": ["k4b"]}, {"id": 3, "q9": []}]
+
+D q10: $src.kids.tags
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through kids of s::L, which is no join, which is not supported yet
+  branch [[{"id":1,"q10":["t1","t2"]}], [{"id":2,"q10":[]}], [{"id":3,"q10":[]}]]
+  engine [{"id": 1, "q10": ["t1", "t2"]}, {"id": 2, "q10": []}, {"id": 3, "q10": []}]
+
+D q11: $src.kids->map(k|$k.tags)
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through kids of s::L, which is no join, which is not supported yet
+  branch [[{"id":1,"q11":["t1","t2"]}], [{"id":2,"q11":[]}], [{"id":3,"q11":[]}]]
+  engine [{"id": 1, "q11": ["t1", "t2"]}, {"id": 2, "q11": []}, {"id": 3, "q11": []}]
+
+D q12: $src.one.tags
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through one of s::L, which is no join, which is not supported yet
+  branch [[{"id":1,"q12":["u1","u2"]}], [{"id":2,"q12":[]}], [{"id":3,"q12":[]}]]
+  engine [{"id": 1, "q12": ["u1", "u2"]}, {"id": 2, "q12": []}, {"id": 3, "q12": []}]
+
+D q13: $src.one.opt
+  #604   !! MappingResolutionException: property 'one' of class 's::L' is not mapped in mapping 'm::M'
+  branch [[{"id":1,"q13":[]}], [{"id":2,"q13":[]}], [{"id":3,"q13":[]}]]
+  engine [{"id": 1, "q13": []}, {"id": 2, "q13": []}, {"id": 3, "q13": []}]
+
+D q14: $src.name->map(n|$src.tags)
+  #604   [[{"id":1,"q14":["x"]}], [{"id":2,"q14":[]}], [{"id":3,"q14":["y"]}]]
+  branch !! NotImplementedException: a query over a class mapped in Pure, 't::T', reads a list made of what its objects and their owner say together, which is not supported yet
+  engine [{"id": 1, "q14": ["x"]}, {"id": 2, "q14": []}, {"id": 3, "q14": ["y"]}]
+
+D q15: $src.name->map(n|$src.kids.n)
+  #604   !! MappingResolutionException: property 'kids' of class 's::L' is not mapped in mapping 'm::M'
+  branch !! NotImplementedException: a query over a class mapped in Pure, 't::T', reads a list made of what its objects and their owner say together, which is not supported yet
+  engine [{"id": 1, "q15": ["k1", "k2", "k3"]}, {"id": 2, "q15": ["k4"]}, {"id": 3, "q15": []}]
+
+D q16: $src.name->concatenate($src.kids.n)
+  #604   !! MappingResolutionException: property 'kids' of class 's::L' is not mapped in mapping 'm::M'
+  branch !! NotImplementedException: a query over a class mapped in Pure, 't::T', reads a list made of what its objects and their owner say together, which is not supported yet
+  engine [{"id": 1, "q16": ["k1", "k1", "k2", "k3"]}, {"id": 2, "q16": ["b", "k4"]}, {"id": 3, "q16": ["c"]}]
+
+D q17: if($src.id == 1, |$src.kids.n, |$src.tags)
+  #604   !! MappingResolutionException: property 'kids' of class 's::L' is not mapped in mapping 'm::M'
+  branch !! NotImplementedException: a query over a class mapped in Pure, 't::T', reads a list made of what its objects and their owner say together, which is not supported yet
+  engine [{"id": 1, "q17": ["k1", "k2", "k3"]}, {"id": 2, "q17": []}, {"id": 3, "q17": ["y"]}]
+
+D q18: $src.own
+  #604   [[{"id":1,"q18":["me"]}], [{"id":2,"q18":[]}], [{"id":3,"q18":[]}]]
+  branch [[{"id":1,"q18":["me"]}], [{"id":2,"q18":[]}], [{"id":3,"q18":[]}]]
+  engine [{"id": 1, "q18": ["me"]}, {"id": 2, "q18": []}, {"id": 3, "q18": []}]
+
+D q19: $src.one.n
+  #604   !! MappingResolutionException: property 'one' of class 's::L' is not mapped in mapping 'm::M'
+  branch [[{"id":1,"q19":["k9"]}], [{"id":2,"q19":[]}], [{"id":3,"q19":[]}]]
+  engine [{"id": 1, "q19": ["k9"]}, {"id": 2, "q19": []}, {"id": 3, "q19": []}]
+
+D q20: $src.kids.sub.deep
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through kids of s::L, which is no join, which is not supported yet
+  branch [[{"id":1,"q20":["d1","d2","d3"]}], [{"id":2,"q20":[]}], [{"id":3,"q20":[]}]]
+  engine [{"id": 1, "q20": ["d1", "d2", "d3"]}, {"id": 2, "q20": []}, {"id": 3, "q20": []}]
+
+D q21: $src.kids.tags->size()
+  #604   !! MappingResolutionException: property 'kids' of class 's::L' is not mapped in mapping 'm::M'
+  branch !! NotImplementedException: nested navigation 'u_each_tags#f0.u_value' inside an exists/isEmpty predicate is not supported yet
+  engine [{"id": 1, "q21": 2}, {"id": 2, "q21": 0}, {"id": 3, "q21": 0}]
+
+D q22: $src.one.n->toOne() + '!'
+  #604   !! MappingResolutionException: property 'one' of class 's::L' is not mapped in mapping 'm::M'
+  branch [[{"id":1,"q22":["k9!"]}], [{"id":2,"q22":["!"]}], [{"id":3,"q22":["!"]}]]
+  engine fails: Error instantiating property 'q22' on Target class 't::T [t_T]' on Mapping 'm::M'. Cannot cast a collection of size 0 to multiplicity [1] at _pure.plan.root.n1.
+
+D q23: $src.kids->filter(k|$k.tags->contains('t1'))->size()
+  #604   !! MappingResolutionException: property 'kids#f0' of class 's::L' has no binding in mapping 'm::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)
+  branch [[{"id":1,"q23":1}], [{"id":2,"q23":0}], [{"id":3,"q23":0}]]
+  engine [{"id": 1, "q23": 1}, {"id": 2, "q23": 0}, {"id": 3, "q23": 0}]
+
+D q24: $src.kids->filter(k|$k.tags->contains('t1')).n
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through kids of s::L, which is no join, which is not supported yet
+  branch [[{"id":1,"q24":["k1"]}], [{"id":2,"q24":[]}], [{"id":3,"q24":[]}]]
+  engine [{"id": 1, "q24": ["k1"]}, {"id": 2, "q24": []}, {"id": 3, "q24": []}]
+
+D q25: $src.kids->exists(k|$k.tags->size() == 2)
+  #604   !! MappingResolutionException: property 'kids' of class 's::L' has no binding in mapping 'm::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)
+  branch !! NotImplementedException: object-space expression node TypedTypeRef is not substitutable yet (H2 vocabulary): TypedTypeRef[target=STRING, info=ExprType[type=STRING, multiplicity=Bounded[lower=1, upper=1]]]
+  engine [{"id": 1, "q25": true}, {"id": 2, "q25": false}, {"id": 3, "q25": false}]
+
+D q26: $src.kids.tags->joinStrings('+')
+  #604   !! MappingResolutionException: property 'kids' of class 's::L' is not mapped in mapping 'm::M'
+  branch !! NotImplementedException: nested navigation 'u_each_tags#f0.u_value' inside an exists/isEmpty predicate is not supported yet
+  engine [{"id": 1, "q26": "t1+t2"}, {"id": 2, "q26": ""}, {"id": 3, "q26": ""}]
+
+D q27: $src.kids->map(k|$k.tags->joinStrings('-'))->joinStrings('+')
+  #604   !! MappingResolutionException: property 'kids' of class 's::L' is not mapped in mapping 'm::M'
+  branch !! NotImplementedException: property 'tags' of 'an object of a JSON document' is not supported: its list of plain values is read as one value of a joined row
+  engine [{"id": 1, "q27": "t1-t2++"}, {"id": 2, "q27": ""}, {"id": 3, "q27": ""}]
+
+D p3k: if($src.one->isNotEmpty(), |$src.kids, |[])
+  #604   !! NotImplementedException: a graph over a class mapped in Pure reads a child through one of s::L, which is no join, which is not supported yet
+  branch [[{"id":1,"p3k":[{"n":"k1"},{"n":"k2"},{"n":"k3"}]}], [{"id":2,"p3k":[]}], [{"id":3,"p3k":[]}]]
+  engine [{"id": 1, "p3k": [{"n": "k1"}, {"n": "k2"}, {"n": "k3"}]}, {"id": 2, "p3k": []}, {"id": 3, "p3k": []}]

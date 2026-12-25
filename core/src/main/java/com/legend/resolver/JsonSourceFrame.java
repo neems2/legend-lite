@@ -431,6 +431,13 @@ final class JsonSourceFrame {
                 ExprType.one(Type.Primitive.BOOLEAN));
     }
 
+    /** The key of the list of plain values {@code read} reads of a record; null where it reads no such list. */
+    static @com.legend.base.Nullable String listRead(TypedSpec read) {
+        return read instanceof TypedNativeCall c && com.legend.builtin.Pure.AT_LEGEND_LITE_VALUES_IN.contains(c.callee().id())
+                && c.args().get(0) instanceof TypedNativeCall get && get.args().get(1) instanceof TypedCString key
+                ? key.value() : null;
+    }
+
     /** The property that says whether an object is of the class {@code sub}. */
     static String isA(String sub) {
         return "u_is_" + sub.replace("::", "__");
