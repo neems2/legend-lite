@@ -249,11 +249,6 @@ public final class SqlTyping {
                     first = bc.origin();
                 }
                 nul |= bc.nullable();
-                // a branch whose cells are all NULL says nothing of the column's type
-                if (b instanceof SqlSelect s && s.projections().size() == bo.size()
-                        && s.projections().get(i).expr() instanceof SqlExpr.NullLit) {
-                    continue;
-                }
                 if (t == null) {
                     t = bc.type();
                 } else if (!t.equals(bc.type())) {

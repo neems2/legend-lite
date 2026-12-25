@@ -26,7 +26,6 @@ import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A StrictTime property mapped to a column of text, in each edition: lite's and legend-pure's read the time, and refuse
  *  text that is none; legend-engine's answers the text as written, and compares it as the time it is. */
@@ -34,31 +33,32 @@ class StrictTimeTextEditionsTest {
 
     private static final String MODEL = """
             ###Pure
-            Class t::Desk { id: Integer[1]; cutoff: StrictTime[0..1]; parentCutoff: StrictTime[0..1]; opens: StrictTime[0..1]; }
-            Class t::Seat { id: Integer[1]; cutoff: StrictTime[0..1]; }
+            Class t::Desk { id: Integer[1]; cutoff: StrictTime[0..1]; parentCutoff: StrictTime[0..1]; }
+            Class t::Seat { id: Integer[1]; cutoff: StrictTime[0..1]; number: Number[0..1]; day: Date[0..1]; }
             ###Relational
-            Database t::DB ( Table DESK ( ID INTEGER PRIMARY KEY, PARENT INTEGER, CUTOFF VARCHAR(16), OPENS VARCHAR(8) )
+            Database t::DB ( Table DESK ( ID INTEGER PRIMARY KEY, PARENT INTEGER, CUTOFF VARCHAR(16), DAY DATE )
                Join Parent(DESK.PARENT = {target}.ID) )
             ###Mapping
             Mapping t::M ( *t::Desk: Relational { ~mainTable [t::DB]DESK id: [t::DB]DESK.ID, cutoff: [t::DB]DESK.CUTOFF,
-               parentCutoff: [t::DB]@Parent | DESK.CUTOFF, opens: [t::DB]DESK.OPENS }
+               parentCutoff: [t::DB]@Parent | DESK.CUTOFF }
                *t::Seat: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(own, other) }
-               t::Seat[own]: Relational { ~mainTable [t::DB]DESK id: [t::DB]DESK.ID, cutoff: [t::DB]DESK.CUTOFF }
+               t::Seat[own]: Relational { ~mainTable [t::DB]DESK id: [t::DB]DESK.ID, cutoff: [t::DB]DESK.CUTOFF,
+                  number: [t::DB]DESK.ID, day: [t::DB]DESK.DAY }
                t::Seat[other]: Relational { ~mainTable [t::DB]DESK id: [t::DB]DESK.PARENT } )
             ###Connection
             RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
             ###Runtime
             Runtime t::R { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
-            """.replace("OPENS VARCHAR(8)", "OPENS TIME");   // lite's own column type: legend-engine's grammar has none
+            """;
 
     private static final String CUTOFFS = "->sortBy(d|$d.id)->project(~[c: d|$d.cutoff, p: d|$d.parentCutoff])";
 
     /** {@code query}'s rows through {@code door}, over desks 1, 2, ... holding {@code cutoffs}, each the next one's
-     *  parent and open from 17:30:00: a query of the desks, or a whole one where it starts with {@code |}. */
+     *  parent: a query of the desks, or a whole one where it starts with {@code |}. */
     private static String rows(Lean.Door door, String query, String... cutoffs) {
         List<List<String>> desks = new ArrayList<>();
         for (int i = 0; i < cutoffs.length; i++) {
-            desks.add(Arrays.asList(Integer.toString(i + 1), i == 0 ? null : Integer.toString(i), cutoffs[i], "17:30:00"));
+            desks.add(Arrays.asList(Integer.toString(i + 1), i == 0 ? null : Integer.toString(i), cutoffs[i], "2024-01-01"));
         }
         try (Sessions.Session on = LaneFloor.backend().openSession(door.opens()); Fixture tables = Fixture.on(on)) {
             tables.seed(Compiler.parseModel(MODEL).elements(), Map.of("DESK", desks));
@@ -114,13 +114,45 @@ class StrictTimeTextEditionsTest {
     }
 
     @Test
-    @DisplayName("in a query that holds no time, legend-engine's edition reads the column as it stands on every database")
-    void theColumnBare() {
+    @DisplayName("in a query that holds no time, legend-engine's edition writes the SQL of a String property over the column")
+    void aStringsSql() {
+        String strings = MODEL.replace("utoff: StrictTime[0..1]", "utoff: String[0..1]");
         for (DatabaseType database : Databases.relational()) {
             for (String query : HOLDING_NO_TIME.keySet()) {
-                String sql = sql(Edition.ENGINE, database, query.startsWith("|") ? query : "|t::Desk.all()" + query);
-                assertTrue(readsOfTheColumn(sql).stream().noneMatch(read -> read.endsWith(" AS TIME")), database + sql);
+                // (an empty list cast to a time has no String of its own to be compared with)
+                String asked = (query.startsWith("|") ? query : "|t::Desk.all()" + query)
+                        .replace(", e: d|[]->cast(@StrictTime)", "");
+                assertEquals(noText(sql(strings, Edition.ENGINE, database, asked)),
+                        noText(sql(MODEL, Edition.ENGINE, database, asked)), database + asked);
             }
+        }
+    }
+
+    /** {@code sql} with a text that is not there written one way: a database may take the bare NULL for it. */
+    private static String noText(String sql) {
+        return sql.replaceAll("CAST\\(NULL AS (?!TIME)[^)]*\\)", "NULL");
+    }
+
+    @Test
+    @DisplayName("a union with a member that lacks a property answers its other properties as every edition does")
+    void aUnionsOtherProperties() {
+        for (Lean.Door door : List.of(Lean.Door.LITE, EdgeDoors.PURE, EdgeDoors.ENGINE)) {
+            assertEquals("[[1.0, 2024-01-01T00:00:00.000000000], [2.0, 2024-01-01T00:00:00.000000000], [null, null]]",
+                    rows(door, "|t::Seat.all()->filter(s|$s.id->isNotEmpty())->project(~[n: s|$s.number, d: s|$s.day])"
+                            + "->distinct()->sort(~n->ascending())", "17:30", "noon"));
+        }
+    }
+
+    /** A store with a column of the database's own time type, which legend-engine's grammar has none of. */
+    @Test
+    @DisplayName("a query over a table with a time column holds a time, whatever it reads of it")
+    void besideATimeColumn() {
+        String timed = MODEL.replace("DAY DATE", "DAY TIME").replace("day: Date[0..1]", "day: StrictTime[0..1]");
+        for (String query : List.of("|t::Desk.all()" + BOTH, "|t::Seat.all()->filter(s|$s.cutoff == $s.day)->project(~[i: s|$s.id])",
+                "|#>{t::DB.DESK}#->select(~[DAY])->rename(~DAY, ~c)->concatenate(t::Desk.all()->project(~[c: d|$d.cutoff]))"
+                        + "->distinct()->size()->from(t::R)")) {
+            assertEquals(readsOfTheColumn(sql(timed, Edition.LITE, Databases.PLATFORM, query)),
+                    readsOfTheColumn(sql(timed, Edition.ENGINE, Databases.PLATFORM, query)), query);
         }
     }
 
@@ -159,7 +191,6 @@ class StrictTimeTextEditionsTest {
             "->filter(d|'17:30:00'->cast(@StrictTime) == $d.cutoff)" + IDS,
             "->filter(d|$d.cutoff->isNotEmpty())->filter(d|$d.cutoff->toOne()->toString()->cast(@StrictTime)"
                     + "->in([1, %17:30:00, 'a']))" + IDS,
-            "->filter(d|$d.cutoff == $d.opens)" + IDS,
             "->filter(d|$d.id < 4)->filter(d|newMap([pair($d.cutoff->toOne(), 1)])->get(%17:30:00) == 1)" + IDS,
             "->filter(d|$d.id < 4)->filter(d|newMap([pair(%17:30:00, 1)])->get($d.cutoff->toOne()) == 1)" + IDS,
             BOTH + "->extend(over(~i->ascending()), ~z: {p, w, r|if($r.i == 9, |%18:00:00, |$p->lag($r, 0).c->toOne())})"
@@ -169,8 +200,12 @@ class StrictTimeTextEditionsTest {
     /** The SQL {@code edition}'s code plans for {@code query}, or the sentence it is refused by, over a connection to
      *  {@code database}. */
     private static String sql(Edition edition, DatabaseType database, String query) {
+        return sql(MODEL, edition, database, query);
+    }
+
+    private static String sql(String model, Edition edition, DatabaseType database, String query) {
         try {
-            return Compiler.query(Compiler.compileModel(MODEL.replace("type: DuckDB;", "type: " + database.name() + ";")), query).inEdition(edition).plan("t::R")
+            return Compiler.query(Compiler.compileModel(model.replace("type: DuckDB;", "type: " + database.name() + ";")), query).inEdition(edition).plan("t::R")
                     .sql();
         } catch (DialectCapability refused) {
             return refused.getMessage();
@@ -189,9 +224,8 @@ class StrictTimeTextEditionsTest {
             for (String query : queries) {
                 String lites = sql(Edition.LITE, database, "|t::Desk.all()" + query);
                 String engines = sql(Edition.ENGINE, database, "|t::Desk.all()" + query);
-                if (query.contains(") == pair(") || query.contains(") == list(") || query.contains("== $d.opens")) {
-                    // (legend-engine's own equality of two containers, and of two columns: the operator differs, the
-                    // values do not)
+                if (query.contains(") == pair(") || query.contains(") == list(")) {
+                    // (legend-engine's own equality of two containers: the operator differs, the values do not)
                     assertEquals(readsOfTheColumn(lites), readsOfTheColumn(engines), database + query);
                 } else {
                     assertEquals(lites, engines, database + query);

@@ -22,14 +22,21 @@ text, as legend-engine does.
 
 **A query that holds a time.** Legend-engine runs none: asked eight queries that write one, even one that only projects
 `%09:00:00`, it failed every time (F63). So legend-engine's edition reads the property as the time in the whole of such a
-query, as the other editions do, and as the text in the whole of any other (`compiler.spec.TimesInText`, once a statement, after
-its store is resolved). Two earlier shapes of this read the text as a time only where the lowering put it beside one, and
-two reviews found containers that rule did not look inside (a mixed list, `list(...)`, a map). "Holds a time" is asked of
-what makes one: a literal, a parameter, a cast or a function that computes one, a column of the database's own time type
-that is read. A third review found it asked of types, so that a window or a union's empty value counted as one. The proof is that in such a
-query legend-engine's edition writes lite's SQL, on every relational database lite implements, whatever holds the two,
-and in one that holds none it reads the column bare. A parameter counts as a time by the same rule, but the product binds no StrictTime parameter (PARK-21), and lite reads no
-StrictTime column in a table written in a query; both are refused by name.
+query, as the other editions do, and as the text in the whole of any other (`compiler.spec.TimesInText`, once a statement, at
+the resolver's end). A query holds a time where something in it makes one (a literal, a parameter, a cast or a function that
+computes one), or where it reads a table with a column of the database's own time type, which legend-engine compiles no store
+with. In a query that holds none, a property a union's member does not map is a text that is not there, as its siblings are
+text.
+
+**The proof.** In a query that holds a time legend-engine's edition writes lite's SQL, and in one that holds none the SQL of a
+String property over the same column, on every relational database lite implements. A parameter counts as a time by the same
+rule, but the product binds no StrictTime parameter (PARK-21), and lite reads no StrictTime column in a table written in a
+query; both are refused by name.
+
+**What five reviews found on the way.** The first shapes read the text as a time only where the lowering put it beside one, and
+missed containers (a mixed list, `list(...)`, a map). Then "holds a time" was asked of types, so a window counted. Then every
+union's column took its type from the branches that are not all NULL, in place of the empty text: a Number over an INTEGER
+column failed in every edition.
 
 An assert's two sides are read apart, so the property's side is the text there: `assertEquals(%17:30:00, ...)` against it is
 not judged ("TimeWithSecond vs String"), and two lists that hold the two are not equal. An `assert(... == %17:30:00)` is

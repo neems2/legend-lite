@@ -665,7 +665,10 @@ final class Scalars {
         // own type kept (OutsideAStoreQuery.call); it lowers to the value unchanged only because both ids share this
         // rule (DeclaredTextEditionsTest.aNumericTypeAsDeclaredOutsideAStoreQueryKeepsItsTypeAndItsSql)
         for (com.legend.model.FunctionId f : Pure.AT_LEGEND_LITE_TYPE_AS_DECLARED) {
-            RULES.put(f, (n, args) -> args.get(0));
+            // (a text that is not there is a NULL of text, not of the time it is declared: TimesInText)
+            RULES.put(f, (n, args) -> args.get(0) instanceof SqlExpr.NullLit && n.info().type() == Type.Primitive.STRICT_TIME
+                    && n.args().get(0).info().type() == Type.Primitive.STRING
+                    ? new SqlExpr.Cast(args.get(0), SqlType.Scalar.VARCHAR, SqlExpr.Reason.CARRIER) : args.get(0));
         }
         // castAsDeclared never reaches here — the Typer types it as a
         // WIRE-flagged TypedCast (the Lowerer's cast() reads the flag)
