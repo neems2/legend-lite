@@ -1,7 +1,7 @@
 From 7127c4ca4cfda3cc753062e474dc69699dd17df8 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 25 Dec 2026 03:45:02 +0000
-Subject: [PATCH 2/3] What a graph fetch asks of no values answers as Pure does
+Subject: [PATCH 2/4] What a graph fetch asks of no values answers as Pure does
 
 $src.parts.opt->joinStrings(',') of an object with no such value gave null, and so did and() and or(): the database
 answers no value over no rows. main answers the first as legend-engine does, '', and refuses the others. Each is now

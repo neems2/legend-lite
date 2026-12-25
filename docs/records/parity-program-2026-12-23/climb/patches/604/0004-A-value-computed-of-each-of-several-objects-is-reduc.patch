@@ -1,0 +1,117 @@
+From c54013d211633134db67dc443d5f3962c6b6dcd7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:50:46 +0000
+Subject: [PATCH 4/4] A value computed of each of several objects is reduced as
+ one read of them is
+
+$x.parts.loud->joinStrings(','), max() or isDistinct(), loud a computed line, failed inside the database, and count() in
+the resolver: the values came wrapped in 'if there is one of them', which only a read of them as they are needs.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_0195rQEkNmzrmp83Fk1HgqZ8
+---
+ .../com/legend/resolver/SourceQueries.java    | 10 +++++++
+ .../ModelToModelGraphFetchTest.java           | 28 ++++++++++++++++---
+ 2 files changed, 34 insertions(+), 4 deletions(-)
+
+diff --git a/core/src/main/java/com/legend/resolver/SourceQueries.java b/core/src/main/java/com/legend/resolver/SourceQueries.java
+index f7d89d1677..1b004e9f1a 100644
+--- a/core/src/main/java/com/legend/resolver/SourceQueries.java
++++ b/core/src/main/java/com/legend/resolver/SourceQueries.java
+@@ -920,6 +920,9 @@ final class SourceQueries {
+             }
+             if (sourceContext != null && Pipelines.unwrapToOne(c) == c) {
+                 boolean reduces = CorrelatedSubselects.isAggregate((TypedNativeCall) c.withChildren(args));
++                if (reduces) {
++                    args.set(0, ofThoseThere(args.get(0)));
++                }
+                 FunctionId called = c.callee().id();
+                 // a filter keeps an object for any of its values, which is what such a function asks there
+                 if (reduces || OVER_EACH.contains(called)
+@@ -977,6 +980,13 @@ final class SourceQueries {
+         return keeps ? new Mapped(out.withInfo(at(m.base(), c.info())), m.set(), m.at()) : new Plain(out);
+     }
+ 
++    /** {@code values}, given to a call that reduces them: one computed of each of several objects says that there is one
++     *  ({@link #read}), which the rows of those objects say themselves. */
++    private TypedSpec ofThoseThere(TypedSpec values) {
++        return values instanceof TypedIf i && i.elseBranch().isEmpty() && i.thenBranch() instanceof TypedMap m
++                && !toOne(m.source()) && i.condition().equals(any(m.source())) ? m : values;
++    }
++
+     /** Functions of a lambda over each value of a list. */
+     private static final Set<FunctionId> OVER_EACH = ids(Pure.AT_COLLECTION_EXISTS, Pure.AT_COLLECTION_FOR_ALL);
+     /** Functions that ask of a list as a whole, and do not reduce it as an aggregate does. */
+diff --git a/core/src/test/java/com/legend/integration/ModelToModelGraphFetchTest.java b/core/src/test/java/com/legend/integration/ModelToModelGraphFetchTest.java
+index e66ec2e28d..635806437b 100644
+--- a/core/src/test/java/com/legend/integration/ModelToModelGraphFetchTest.java
++++ b/core/src/test/java/com/legend/integration/ModelToModelGraphFetchTest.java
+@@ -198,6 +198,22 @@ class ModelToModelGraphFetchTest {
+         assertEquals("[[{\"v\":\"k1\"}], [{\"v\":\"k3\"}], [{\"v\":null}]]", v("String[0..1]", "$src.parts->map(p|$p.name)->max()"));
+     }
+ 
++    /** What a line computes of each of several objects is reduced as a value read of them is; read as it is, an owner of
++     *  none has none, whatever the line computes. */
++    @Test
++    void aValueComputedOfEachObjectIsReduced() {
++        for (var expected : Map.of("$x.v.loud->joinStrings(',')", "[[K1,A], [K3], [null]]", "$x.v.loud->max()", "[[K1], [K3], [null]]",
++                "$x.v.loud->count()", "[[2], [1], [0]]", "$x.v.loud->isDistinct()", "[[true], [true], [true]]",
++                "$x.v.none", "[[false], [false], [null], [true]]").entrySet()) {
++            String rows = asked("t::P[*]", "$src.parts", "t::V.all()->project(~[r: x|" + expected.getKey() + "])");
++            assertEquals(expected.getValue(), expected.getKey().equals("$x.v.none") ? sorted(rows) : rows, expected.getKey());
++        }
++    }
++
++    private static String sorted(String rows) {
++        return java.util.Arrays.stream(rows.substring(1, rows.length() - 1).split(", ")).sorted().toList().toString();
++    }
++
+     private static final String PARTS = """
+             ###Relational
+             Database t::DB
+@@ -212,12 +228,17 @@ class ModelToModelGraphFetchTest {
+ 
+     /** The property {@code v}, of type {@code type}, of three objects mapped to {@code line}. */
+     private static String v(String type, String line) {
++        String tree = "#{t::V{" + (type.startsWith("t::") ? "v{name}" : "v") + "}}#";
++        return asked(type, line, "t::V.all()->graphFetch(" + tree + ")->serialize(" + tree + ")");
++    }
++
++    private static String asked(String type, String line, String query) {
+         String model = """
+                 ###Pure
+                 Class s::Src { id: Integer[1]; name: String[1]; parts: s::Part[*]; main: s::Part[0..1]; }
+                 Class s::Part { name: String[1]; opt: String[0..1]; kin: s::Part[*]; }
+                 Class t::V { v: %s; }
+-                Class t::P { name: String[1]; }
++                Class t::P { name: String[1]; loud: String[1]; none: Boolean[1]; }
+                 """.formatted(type) + PARTS + """
+                 ###Mapping
+                 Mapping s::Tables
+@@ -225,21 +246,20 @@ class ModelToModelGraphFetchTest {
+                   *s::Src: Relational { ~mainTable [t::DB] T id: [t::DB] T.ID, name: [t::DB] T.NAME, parts: [t::DB] @J, main: [t::DB] @K }
+                   *s::Part: Relational { ~mainTable [t::DB] N name: [t::DB] N.NAME, opt: [t::DB] N.OPT, kin: [t::DB] @L }
+                 )
+-                Mapping t::Up ( *t::V: Pure { ~src s::Src v: %s } *t::P: Pure { ~src s::Part name: $src.name } )
++                Mapping t::Up ( *t::V: Pure { ~src s::Src v: %s } *t::P: Pure { ~src s::Part name: $src.name, loud: $src.name->toUpper(), none: $src.opt->isEmpty() } )
+                 ###Connection
+                 ModelChainConnection s::Chain { mappings: [ s::Tables ]; }
+                 RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+                 ###Runtime
+                 Runtime t::R { mappings: [ t::Up ]; connections: [ ModelStore: [ m: s::Chain ], t::DB: [ c: t::C ] ]; }
+                 """.formatted(line);
+-        String tree = "#{t::V{" + (type.startsWith("t::") ? "v{name}" : "v") + "}}#";
+         try (Sessions.Session session = LaneFloor.backend().openSession()) {
+             try (Fixture tables = Fixture.on(session)) {
+                 tables.seed(Compiler.parseModel(PARTS).elements(), Map.of("T", List.of(Fixture.cells(1, "a", 11),
+                         Fixture.cells(2, "b", 21), Fixture.cells(3, "c", null)), "N", List.of(Fixture.cells(11, 1, "k1", null),
+                         Fixture.cells(12, 1, "a", "O"), Fixture.cells(21, 2, "k3", "P"))));
+             }
+-            return Lean.run(model, "t::V.all()->graphFetch(" + tree + ")->serialize(" + tree + ")", "t::R", session).rows().toString();
++            return Lean.run(model, query, "t::R", session).rows().toString();
+         }
+     }
+ }
+-- 
+2.43.0
+

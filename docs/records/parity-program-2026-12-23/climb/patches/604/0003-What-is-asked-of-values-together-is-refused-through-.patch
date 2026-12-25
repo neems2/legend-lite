@@ -1,7 +1,7 @@
 From 30945e614cbc0b83788d5338d4cef49bb7450f24 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 25 Dec 2026 04:10:24 +0000
-Subject: [PATCH 3/3] What is asked of values together is refused through a map
+Subject: [PATCH 3/4] What is asked of values together is refused through a map
  and a filter too
 
 $src.one.many->map(p|$p.name)->joinStrings(','), the same through a filter, and a map or a filter given to contains(),
