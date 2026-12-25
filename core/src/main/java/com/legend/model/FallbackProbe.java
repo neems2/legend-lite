@@ -7,24 +7,30 @@ package com.legend.model;
 public final class FallbackProbe {
     private static final java.util.Map<String, String> HITS = new java.util.concurrent.ConcurrentHashMap<>();
 
-    static {
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            if (HITS.isEmpty()) {
-                return;
-            }
-            HITS.forEach((k, v) -> System.err.println("FALLBACK-PROBE " + k + " :: " + v));
-            System.err.flush();
-            // a build step reports and goes on, so that the tests after it run
-            if (System.getenv("TEST_TARGET") != null) {
-                Runtime.getRuntime().halt(97);
-            }
-        }));
+    private static volatile boolean hooked;
+
+    /** The JVM's end hook, loaded by a name the browser's compiler does not follow. */
+    private static void hook() {
+        if (hooked) {
+            return;
+        }
+        hooked = true;
+        try {
+            Class.forName(String.join(".", "com", "legend", "model", "FallbackProbeHook"));
+        } catch (ClassNotFoundException | LinkageError none) {
+            System.err.println("FALLBACK-PROBE no hook here");
+        }
+    }
+
+    public static java.util.Map<String, String> hits() {
+        return HITS;
     }
 
     private FallbackProbe() {
     }
 
     public static void hit(String kind, java.util.function.Supplier<String> detail) {
+        hook();
         HITS.computeIfAbsent(kind, k -> {
             String d = detail.get().replaceAll("referents=\\[[^\\]]*\\], infix=false", "")
                     .replaceAll("SourceInfo\\[[^\\]]*\\]", "@").replaceAll(", function2=null, alias=null", "");
