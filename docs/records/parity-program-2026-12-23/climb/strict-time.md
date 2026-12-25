@@ -24,17 +24,19 @@ text, as legend-engine does.
 `%09:00:00`, it failed every time (F63). So legend-engine's edition reads the property as the time in the whole of such a
 query, as the other editions do, and as the text in the whole of any other (`compiler.spec.TimesInText`, once a statement, after
 its store is resolved). Two earlier shapes of this read the text as a time only where the lowering put it beside one, and
-two reviews found containers that rule did not look inside (a mixed list, `list(...)`, a map). The proof is that in such a
-query legend-engine's edition writes lite's SQL, on every relational database lite implements, whatever holds the two. A
-parameter counts as a time by the same rule, but the product binds no StrictTime parameter (PARK-21), and lite reads no
+two reviews found containers that rule did not look inside (a mixed list, `list(...)`, a map). "Holds a time" is asked of
+what makes one: a literal, a parameter, a cast or a function that computes one, a column of the database's own time type
+that is read. A third review found it asked of types, so that a window or a union's empty value counted as one. The proof is that in such a
+query legend-engine's edition writes lite's SQL, on every relational database lite implements, whatever holds the two,
+and in one that holds none it reads the column bare. A parameter counts as a time by the same rule, but the product binds no StrictTime parameter (PARK-21), and lite reads no
 StrictTime column in a table written in a query; both are refused by name.
 
 An assert's two sides are read apart, so the property's side is the text there: `assertEquals(%17:30:00, ...)` against it is
 not judged ("TimeWithSecond vs String"), and two lists that hold the two are not equal. An `assert(... == %17:30:00)` is
 one statement that holds a time, and is true.
 
-**What is left.** A BINARY column, which lite types as a Byte too, still fails where its cell is read. The cast was not measured on
-Postgres, MariaDB, Trino or the warehouses. Two shapes over text are still refused at compile: a join that ends in a
+**What is left.** A table with a BINARY column, which lite types as a Byte too, is refused by name when a query is planned (on
+`main` by an internal error). The cast was not measured on Postgres, MariaDB, Trino or the warehouses. Two shapes over text are still refused at compile: a join that ends in a
 view's column, and a `case` with an arm of `sqlNull()`. On MariaDB two lists or pairs of times compare as JSON text, where
 a time cast from text has six decimals and a written one none, so `Desk.all()->filter(d|$d.id == 1).cutoff == %17:30:00` is
 false in every edition (the second review's S2, read from the planned SQL).

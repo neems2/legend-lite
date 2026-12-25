@@ -98,7 +98,7 @@ final class PureSql {
             case DATE_TIME, DATE, LATEST_DATE -> SqlType.Scalar.TIMESTAMP;
             // a time of day is the database's TIME (the Cypher island's time-of-day leg, 2026-10-16)
             case STRICT_TIME -> SqlType.Scalar.TIME;
-            // a Byte is a whole number; a BINARY column's bytes, typed Byte too, are refused where a cell is read
+            // a Byte is a whole number; a BINARY column's bytes, typed Byte too, are refused where the table is read
             case BYTE -> SqlType.Scalar.BIGINT;
         };
     }

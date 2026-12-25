@@ -26,6 +26,7 @@ import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A StrictTime property mapped to a column of text, in each edition: lite's and legend-pure's read the time, and refuse
  *  text that is none; legend-engine's answers the text as written, and compares it as the time it is. */
@@ -33,13 +34,17 @@ class StrictTimeTextEditionsTest {
 
     private static final String MODEL = """
             ###Pure
-            Class t::Desk { id: Integer[1]; cutoff: StrictTime[0..1]; parentCutoff: StrictTime[0..1]; }
+            Class t::Desk { id: Integer[1]; cutoff: StrictTime[0..1]; parentCutoff: StrictTime[0..1]; opens: StrictTime[0..1]; }
+            Class t::Seat { id: Integer[1]; cutoff: StrictTime[0..1]; }
             ###Relational
-            Database t::DB ( Table DESK ( ID INTEGER PRIMARY KEY, PARENT INTEGER, CUTOFF VARCHAR(16) )
+            Database t::DB ( Table DESK ( ID INTEGER PRIMARY KEY, PARENT INTEGER, CUTOFF VARCHAR(16), OPENS TIME )
                Join Parent(DESK.PARENT = {target}.ID) )
             ###Mapping
             Mapping t::M ( *t::Desk: Relational { ~mainTable [t::DB]DESK id: [t::DB]DESK.ID, cutoff: [t::DB]DESK.CUTOFF,
-               parentCutoff: [t::DB]@Parent | DESK.CUTOFF } )
+               parentCutoff: [t::DB]@Parent | DESK.CUTOFF, opens: [t::DB]DESK.OPENS }
+               *t::Seat: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(own, other) }
+               t::Seat[own]: Relational { ~mainTable [t::DB]DESK id: [t::DB]DESK.ID, cutoff: [t::DB]DESK.CUTOFF }
+               t::Seat[other]: Relational { ~mainTable [t::DB]DESK id: [t::DB]DESK.PARENT } )
             ###Connection
             RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
             ###Runtime
@@ -48,15 +53,16 @@ class StrictTimeTextEditionsTest {
 
     private static final String CUTOFFS = "->sortBy(d|$d.id)->project(~[c: d|$d.cutoff, p: d|$d.parentCutoff])";
 
-    /** {@code query}'s rows through {@code door}, over desks 1, 2, ... holding {@code cutoffs}, each the next one's parent. */
+    /** {@code query}'s rows through {@code door}, over desks 1, 2, ... holding {@code cutoffs}, each the next one's
+     *  parent and open from 17:30:00: a query of the desks, or a whole one where it starts with {@code |}. */
     private static String rows(Lean.Door door, String query, String... cutoffs) {
         List<List<String>> desks = new ArrayList<>();
         for (int i = 0; i < cutoffs.length; i++) {
-            desks.add(Arrays.asList(Integer.toString(i + 1), i == 0 ? null : Integer.toString(i), cutoffs[i]));
+            desks.add(Arrays.asList(Integer.toString(i + 1), i == 0 ? null : Integer.toString(i), cutoffs[i], "17:30:00"));
         }
         try (Sessions.Session on = LaneFloor.backend().openSession(door.opens()); Fixture tables = Fixture.on(on)) {
             tables.seed(Compiler.parseModel(MODEL).elements(), Map.of("DESK", desks));
-            return Lean.runAt(MODEL, "|t::Desk.all()" + query, "t::R", on, door).rows().stream()
+            return Lean.runAt(MODEL, query.startsWith("|") ? query : "|t::Desk.all()" + query, "t::R", on, door).rows().stream()
                     .map(r -> r.stream().map(v -> v instanceof PureTimeLiteral at ? "%" + at.canonicalText() : v).toList())
                     .toList().toString();
         }
@@ -72,22 +78,49 @@ class StrictTimeTextEditionsTest {
         }
     }
 
+    private static final String BOTH = "->project(~[i: d|$d.id, c: d|$d.cutoff])";
+
+    /** Queries that hold no time, with legend-engine's edition's answers over desks of {@code 17:30}, {@code 7:30:00},
+     *  {@code noon} and none. */
+    private static final Map<String, String> HOLDING_NO_TIME = Map.ofEntries(
+            Map.entry(CUTOFFS, "[[17:30, null], [7:30:00, 17:30], [noon, 7:30:00], [null, noon]]"),
+            Map.entry("->sortBy(d|$d.id)->project(~[t: d|$d.cutoff->map(c|$c->toString() + 'x')])",
+                    "[[17:30x], [7:30:00x], [noonx], [null]]"),
+            Map.entry(BOTH + "->sort(~c->ascending())", "[[1, 17:30], [2, 7:30:00], [3, noon], [4, null]]"),
+            Map.entry(BOTH + "->groupBy(~[c], ~[n: r|$r.i : y|$y->count()])->sort(~c->ascending())",
+                    "[[17:30, 1], [7:30:00, 1], [noon, 1], [null, 1]]"),
+            Map.entry(BOTH + "->rename(~c, ~k)->select(~[k])->distinct()->sort(~k->ascending())",
+                    "[[17:30], [7:30:00], [noon], [null]]"),
+            Map.entry("->filter(d|$d.cutoff->isEmpty())->project(~[i: d|$d.id])", "[[4]]"),
+            Map.entry(BOTH + "->extend(over(~i->ascending()), ~n: {p, w, r|$p->rowNumber($r)})->sort(~i->ascending())",
+                    "[[1, 17:30, 1], [2, 7:30:00, 2], [3, noon, 3], [4, null, 4]]"),
+            Map.entry(BOTH + "->extend(over(~i->ascending()), ~n: {p, w, r|$p->lag($r).c})->sort(~i->ascending())",
+                    "[[1, 17:30, null], [2, 7:30:00, 17:30], [3, noon, 7:30:00], [4, null, noon]]"),
+            Map.entry("->project([d|$d.id, d|$d.cutoff], ['i', 'c'])->olapGroupBy([], asc('i'), y|$y->rank(), 'r')->sort('i')",
+                    "[[1, 17:30, 1], [2, 7:30:00, 2], [3, noon, 3], [4, null, 4]]"),
+            Map.entry("->project(~[i: d|$d.id, c: d|$d.cutoff, q: d|$d.parentCutoff])->extend(over(~i->ascending()),"
+                    + " ~n: {p, w, r|$p->rowNumber($r)})->filter(r|$r.c == $r.q)->select(~[i])", "[]"),
+            Map.entry(BOTH + "->pivot(~[i], ~[n: x|$x.c : y|$y->max()])", "[[17:30, 7:30:00, noon, null]]"),
+            Map.entry("->project(~[i: d|$d.id, c: d|if($d.id == 1, |[], |$d.cutoff), e: d|[]->cast(@StrictTime)])",
+                    "[[1, null, null], [2, 7:30:00, null], [3, noon, null], [4, null, null]]"),
+            Map.entry("|t::Seat.all()->filter(s|$s.id->isNotEmpty())->project(~[c: s|$s.cutoff])->distinct()->sort(~c->ascending())",
+                    "[[17:30], [7:30:00], [noon], [null]]"));
+
     @Test
-    @DisplayName("legend-engine's edition holds the text as written, a word too, wherever a query reads it")
+    @DisplayName("legend-engine's edition holds the text as written, a word too, in a query that holds no time")
     void theText() {
-        for (var asked : Map.of(
-                CUTOFFS, "[[17:30, null], [7:30:00, 17:30], [noon, 7:30:00], [null, noon]]",
-                "->sortBy(d|$d.id)->project(~[t: d|$d.cutoff->map(c|$c->toString() + 'x')])",
-                "[[17:30x], [7:30:00x], [noonx], [null]]",
-                "->project(~[c: d|$d.cutoff, i: d|$d.id])->sort(~c->ascending())",
-                "[[17:30, 1], [7:30:00, 2], [noon, 3], [null, 4]]",
-                "->project(~[c: d|$d.cutoff, i: d|$d.id])->groupBy(~[c], ~[n: r|$r.i : y|$y->count()])->sort(~c->ascending())",
-                "[[17:30, 1], [7:30:00, 1], [noon, 1], [null, 1]]",
-                "->project(~[c: d|$d.cutoff, i: d|$d.id])->rename(~c, ~k)->select(~[k])->distinct()->sort(~k->ascending())",
-                "[[17:30], [7:30:00], [noon], [null]]",
-                "->filter(d|$d.cutoff->isEmpty())->project(~[i: d|$d.id])", "[[4]]").entrySet()) {
-            assertEquals(asked.getValue(), rows(EdgeDoors.ENGINE, asked.getKey(), "17:30", "7:30:00", "noon", null),
-                    asked.getKey());
+        HOLDING_NO_TIME.forEach((query, answer) -> assertEquals(answer,
+                rows(EdgeDoors.ENGINE, query, "17:30", "7:30:00", "noon", null), query));
+    }
+
+    @Test
+    @DisplayName("in a query that holds no time, legend-engine's edition reads the column as it stands on every database")
+    void theColumnBare() {
+        for (DatabaseType database : Databases.relational()) {
+            for (String query : HOLDING_NO_TIME.keySet()) {
+                String sql = sql(Edition.ENGINE, database, query.startsWith("|") ? query : "|t::Desk.all()" + query);
+                assertTrue(readsOfTheColumn(sql).stream().noneMatch(read -> read.endsWith(" AS TIME")), database + sql);
+            }
         }
     }
 
@@ -102,8 +135,6 @@ class StrictTimeTextEditionsTest {
     }
 
     private static final String IDS = "->sortBy(d|$d.id)->project(~[i: d|$d.id])";
-
-    private static final String BOTH = "->project(~[i: d|$d.id, c: d|$d.cutoff])";
 
     private static final String SAME = "->filter(r|$r.c == %17:30:00)->sort(~i->ascending())->select(~[i])";
 
@@ -125,6 +156,10 @@ class StrictTimeTextEditionsTest {
             "->filter(d|$d.cutoff->toOne()->in([1, %17:30:00, 'a']))" + IDS,
             "->filter(d|[1, %17:30:00, 'a']->contains($d.cutoff->toOne()))" + IDS,
             "->filter(d|[1, $d.cutoff->toOne()] == [1, %17:30:00])" + IDS,
+            "->filter(d|'17:30:00'->cast(@StrictTime) == $d.cutoff)" + IDS,
+            "->filter(d|$d.cutoff->isNotEmpty())->filter(d|$d.cutoff->toOne()->toString()->cast(@StrictTime)"
+                    + "->in([1, %17:30:00, 'a']))" + IDS,
+            "->filter(d|$d.cutoff == $d.opens)" + IDS,
             "->filter(d|$d.id < 4)->filter(d|newMap([pair($d.cutoff->toOne(), 1)])->get(%17:30:00) == 1)" + IDS,
             "->filter(d|$d.id < 4)->filter(d|newMap([pair(%17:30:00, 1)])->get($d.cutoff->toOne()) == 1)" + IDS,
             BOTH + "->extend(over(~i->ascending()), ~z: {p, w, r|if($r.i == 9, |%18:00:00, |$p->lag($r, 0).c->toOne())})"
@@ -154,8 +189,9 @@ class StrictTimeTextEditionsTest {
             for (String query : queries) {
                 String lites = sql(Edition.LITE, database, "|t::Desk.all()" + query);
                 String engines = sql(Edition.ENGINE, database, "|t::Desk.all()" + query);
-                if (query.contains(") == pair(") || query.contains(") == list(")) {
-                    // (legend-engine's own equality of two containers: the operator differs, the values do not)
+                if (query.contains(") == pair(") || query.contains(") == list(") || query.contains("== $d.opens")) {
+                    // (legend-engine's own equality of two containers, and of two columns: the operator differs, the
+                    // values do not)
                     assertEquals(readsOfTheColumn(lites), readsOfTheColumn(engines), database + query);
                 } else {
                     assertEquals(lites, engines, database + query);

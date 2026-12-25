@@ -168,6 +168,15 @@ class StrictTimeMappingIntegrationTest {
     }
 
     @Test
+    @DisplayName("a table with a column of bytes, which are no number, is refused by name when a query is planned")
+    void bytesThatAreNoNumber() {
+        String binary = MODEL.replace("OCTET TINYINT", "OCTET BINARY(4)");
+        var refused = assertThrows(com.legend.error.NotImplementedException.class, () -> com.legend.Compiler.query(
+                com.legend.Compiler.compileModel(binary), "|t::Desk.all()->project(~[o: d|$d.octet])").plan("t::R"));
+        assertTrue(refused.getMessage().contains("'OCTET' of the table 'DESK' holds bytes"), refused.getMessage());
+    }
+
+    @Test
     @DisplayName("is read out of text alone: an expression of another kind is refused by its type")
     void readsTextAlone() {
         for (String kind : List.of("DateTime", "StrictDate", "Integer")) {
