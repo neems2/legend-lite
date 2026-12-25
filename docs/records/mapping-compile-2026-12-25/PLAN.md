@@ -5,7 +5,8 @@ forget/skip/get off track", and "I would like to make sure we do all of these no
 architecture - so I don't want to skip any of them".
 
 This page is that plan. The design it executes is `docs/designs/2026-12-23-mapping-compile.md` (signed off, steps 1
-and 2). Nothing here is a new design; the two places that need the user's word are marked **your word**.
+and 2), and for part 1's end state `docs/designs/2026-12-25-a-mapping-is-resolved-once-at-load.md` (signed off).
+The places that need the user's word are marked **your word**.
 
 ## How this plan is kept
 
@@ -27,8 +28,8 @@ Why, for architecture: the check at load was a hand-kept copy of the build that 
 copy's lookups behind 33 "the check ran first" guards. Two pieces of code had to agree on every rule. After this part
 there is one piece of code a kind of set: it always decides, and builds where it is given something to build into.
 
-Finish test for the part: `MappingReferences.missedByRecord` has no caller and is deleted, and `MappingReferences`
-holds no walk of a set's or an association's lines.
+Finish test for the part: `MappingReferences.missedByRecord` has no caller and is deleted, and the code that writes a
+mapping's functions calls no lookup of the model by name (a guard, at zero).
 
 | # | Item | Old mechanism that goes | Status |
 |---|---|---|---|
@@ -39,22 +40,27 @@ holds no walk of a set's or an association's lines.
 | 1.5 | Its filter, its main table, a route's joins | second lookups of the filter and the main table; 7 guards | done `af4d5f0c` |
 | 1.6 | Built from the set as written | the build's own notion of which properties are routed | done `e153e3c7` |
 | 1.7 | Union members; model-to-model bindings; relation-function columns | the check's `union`, `m2m`, `relationColumns`; 6 guards | done `78c11757` |
-| 1.8 | Association mappings: the relational predicate, cross-store lines, model joins | the check's `checkAssociation`, `predicate`, `firstLine`; 9 guards | not started |
-| 1.9 | Inheritance sets; a set built from its parent's parts | the check's `inheritance`; 1 guard | not started |
-| 1.10 | The columns a line reads, checked in the line's value step, errors reported in today's order | `checkColumns` and its helpers, a third pass over every line | not started |
-| 1.11 | A line's property is found once a walk | the repeated lookups of one property by `shapes`, `onceEach`, `structureOf`, `declaredValues`, `coerceColumnToDeclared`, the chain steps | not started |
-| 1.12 | The whole-set rewrites move inside the walk (a view's frame a line; unread lines skipped in place) | `ViewRelation.throughFrame` and `UnionSynthesis.readLines` as passes ahead of the walk | not started |
-| 1.13 | On a full check at lite's door a set is walked once, at load | the second run of the walk for a set that is built | **your word** (below) |
-| 1.14 | Delete `missedByRecord` | the guard itself | not started (16 callers left at `e153e3c7`; 10 once 1.7 is in) |
+| 1.8 | The walk's state is final; the guards' records follow the code | four mutable fields; a lazily filled field of the ledger | done `333e7384` |
 
-**1.13, what needs your word.** Today the load step always decides and never builds; the build runs when the
-type-checker first asks for a mapping's functions. Walking once needs the record of a mapping to come from whichever
-walk runs first. Proposed, with no new switch: a mapping's record is made when first asked for; lite's check asks for
-the functions first (so the one walk decides and builds), legend-engine's check and a model loaded for queries ask for
-the record alone (so the walk only decides, as today). Errors keep their text and order. It changes one sentence of
-the normalizer-on-demand design ("each mapping's record checked in E"), so it needs a design page signed by you.
-Measured ceiling of the gain on the JVM: about 1% of a lite-door check on the trading model, about 3% on the projects
-model (the trading model's 1,848 sets that extend another are already walked once).
+Items 1.1 to 1.8 are pull request 628: one walk, run decide-only at load and decide-and-build on demand.
+
+**From here part 1 follows `docs/designs/2026-12-25-a-mapping-is-resolved-once-at-load.md`** (the user, 2026-12-25:
+"Yes write it and then let's do it"): load resolves every name once and keeps what it found; a mapping's functions are
+written from that, by code that looks nothing up. It replaces what this table held as 1.8 to 1.14 (association
+mappings, inheritance sets, the column check, a property found once, the whole-set rewrites, one walk at load, the
+last guard): each of those is one of the rows below, and "one walk at load" needs no separate switch any more.
+
+| # | Item | Old mechanism that goes | Status |
+|---|---|---|---|
+| 1.9 | The resolved set, riding the mapping's record; join hops resolved at load | the build's lookup of each hop's join and of the table it reaches | not started |
+| 1.10 | **Stop or go:** both doors timed on the JVM. If legend-engine's door is slower beyond noise, stop and bring it to the user | | not started |
+| 1.11 | A line's property resolved once a set; a set that extends another shares its parent's | the lookups of one property by the walk's passes, `declaredValues`, `coerceColumnToDeclared`, `declaredAlike` | not started |
+| 1.12 | Filters, enumeration mappings, embedded blocks, Inline splices, the main table, routes, unread lines | the build's second run of each decision | not started |
+| 1.13 | Columns: the load step's column check is part of the one pass, errors in today's order | `checkColumns` and its helpers, a third pass over every line | not started |
+| 1.14 | The load step's shape rules read the resolved properties | the lookups in `shapes`, `onceEach`, `structureOf` | not started |
+| 1.15 | Association mappings, unions, inheritance sets, Pure sets, Relation sets, cross-store lines | the check's `checkAssociation`, `predicate`, `firstLine`, `inheritance`; the last 10 guards | not started |
+| 1.16 | A set over a view: its frame resolved at load | `ViewRelation.throughFrame` as a pass at build | not started |
+| 1.17 | The guard: the writing code calls no lookup of the model by name, zero; `missedByRecord` deleted | the guard function itself | not started |
 
 ## Part 2. Typed nodes from the start (the signed design's step 2, and step 1's second half)
 
@@ -101,8 +107,8 @@ Measured for 3.1 to 3.3 together, Chromium, lite's door, 21 pairs each order: th
 |---|---|---|
 | 4.1 | The one-seam scoreboard: the count of calls into the edition rows 144 to 146, and one new chain end at the type-checker's table-reference method, for pull request 601 | **your word** (asked, not answered) |
 | 4.2 | Pull request 601: CI green, the independent review, a merge of `main`, landed | waits on 4.1 |
-| 4.3 | Pull request 628 (items 1.1 to 1.6, stacked on 601): CI, the review of its own commits, then after 601 lands a merge of `main` and a review of its whole diff | CI running |
-| 4.4 | Items 1.7 to 1.14: one pull request, stacked the same way | not started |
+| 4.3 | Pull request 628 (items 1.1 to 1.8, stacked on 601): CI, the review of its own commits, then after 601 lands a merge of `main` and a review of its whole diff | CI running |
+| 4.4 | Items 1.9 to 1.17: one pull request, stacked on 628, its commits in the items' order | not started |
 | 4.5 | Part 2: one pull request a family of construct, as the design orders them, each deleting what it replaces | not started |
 | 4.6 | Close what this replaces: pull request 540 (a proposed design), the spikes 547 and 554 | at the end |
 
