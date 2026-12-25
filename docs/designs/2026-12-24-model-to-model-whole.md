@@ -1,6 +1,9 @@
 # Model to model, whole: one rewrite and one graph builder (2026-12-24)
 
-**Signed off:** Not yet signed off.
+**Signed off:** the user, 2026-12-25: "Yes to both model to model and dates in json", their answer in the parity
+program's coordinating session to "Do you sign off the model-to-model design and its build order, including the two
+tests that change, and may #600 raise those two SQL size limits?". That session saw the answer typed and wrote this
+line. It signs items 1 and 2 under "For your decision"; item 3 was not put to them and comes with the subtypes step.
 
 **In one line:** a query over a class mapped in Pure is rewritten, before anything else reads it, into the same query
 over the class it is mapped from. From there it is an ordinary query, planned by the code every other query uses.
