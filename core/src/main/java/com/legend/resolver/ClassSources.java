@@ -871,11 +871,6 @@ public final class ClassSources {
         return out;
     }
 
-    /** No source is a Pure set's rows: a query over its class is its source's query. */
-    boolean rowsOfAPureSet(ClassSource source) {
-        return false;
-    }
-
 
     /** The members of the union {@code classFqn} is mapped by that make an object of one of {@code value}: those
      *  that map from its class. Null where the class is no union; a union with a member that cannot make one of it is

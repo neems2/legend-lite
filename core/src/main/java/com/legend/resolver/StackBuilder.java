@@ -34,7 +34,6 @@ import com.legend.compiler.spec.typed.TypedNavigate;
 import com.legend.compiler.spec.typed.TypedNewInstance;
 import com.legend.compiler.spec.typed.TypedProject;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
-import com.legend.compiler.spec.typed.TypedRefusal;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedTableReference;
 import com.legend.compiler.spec.typed.TypedUserCall;
@@ -389,12 +388,9 @@ final class StackBuilder {
                 c.perArm().put(pe.getKey(), pe.getValue());
             }
         }
-        Map<String, TypedRefusal> refused = refused(classFqn, srcs);
-        cols.removeIf(c -> refused.containsKey(c.name()));
-        byName.keySet().removeAll(refused.keySet());
         // A6 / A9 — the lifts: their source columns join the row
         List<Lift> lifts = liftsWanted
-                ? collectLifts(mappingFqn, classFqn, mapping, srcs, armRows, emb, refused.keySet()) : List.of();
+                ? collectLifts(mappingFqn, classFqn, mapping, srcs, armRows, emb) : List.of();
         for (Lift l : lifts) {
             for (Col c : l.srcCols()) {
                 byName.put(c.name(), c);
@@ -464,7 +460,6 @@ final class StackBuilder {
         for (String top : emb.tops()) {
             bindings.put(top, rebuildCtor(top, emb, row));
         }
-        bindings.putAll(refused);
         ClassSource out = new ClassSource(mappingFqn, classFqn, ClassSource.UNION_SET_ID, pipeline,
                 ROW_VAR, bindings, fullRow, srcs.stream().anyMatch(ClassSource::merged), context);
         List<ClassSource> ls = new ArrayList<>();
@@ -477,36 +472,6 @@ final class StackBuilder {
             }
         }
         leaves.put(out, ls);
-        return out;
-    }
-
-    /** What the stack refuses because a model-to-model arm does, by the stack's own name for it (a property, or a
-     *  subtype's): a read of it would answer for the other arms alone. Projected by no arm, it leaves a query that does
-     *  not read it be. What an arm that reads its own rows refuses stays in its projection, and refuses every query. */
-    private Map<String, TypedRefusal> refused(String classFqn, List<ClassSource> arms) {
-        Map<String, TypedRefusal> out = new LinkedHashMap<>();
-        for (ClassSource a : arms) {
-            if (!sources.rowsOfAPureSet(a)) {
-                continue;
-            }
-            for (var e : a.bindings().entrySet()) {
-                if (Pipelines.unwrapToOne(e.getValue()) instanceof TypedNewInstance) {
-                    continue;   // an embedded constructor's refusals are its own properties'
-                }
-                List<TypedRefusal> in = TypedRefusal.in(List.of(e.getValue()));
-                if (in.isEmpty()) {
-                    continue;
-                }
-                if (ctx.findProperty(classFqn, e.getKey()).isPresent()) {
-                    out.putIfAbsent(e.getKey(), in.get(0));
-                }
-                for (String target : ancestorsBelow(a.classFqn(), classFqn)) {
-                    if (ctx.findProperty(target, e.getKey()).isPresent()) {
-                        out.putIfAbsent(ClassMapping.subTypeColumn(target, e.getKey()), in.get(0));
-                    }
-                }
-            }
-        }
         return out;
     }
 
@@ -1058,7 +1023,7 @@ final class StackBuilder {
     }
 
     private List<Lift> collectLifts(String mappingFqn, String classFqn, MappingDefinition mapping,
-            List<ClassSource> arms, List<Type.RelationType> armRows, Embedded emb, Set<String> refused) {
+            List<ClassSource> arms, List<Type.RelationType> armRows, Embedded emb) {
         // alias -> per arm the step it navigates under that alias
         Map<String, Map<Integer, TypedNavigate>> byAlias = new LinkedHashMap<>();
         Map<String, String> targetClassByAlias = new LinkedHashMap<>();
@@ -1120,7 +1085,6 @@ final class StackBuilder {
                 }
             }
         }
-        byAlias.keySet().removeAll(refused);
         List<Lift> out = new ArrayList<>();
         int liftIx = 0;
         for (var ae : byAlias.entrySet()) {

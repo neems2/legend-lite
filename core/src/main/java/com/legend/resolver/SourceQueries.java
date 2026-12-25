@@ -1169,7 +1169,8 @@ final class SourceQueries {
             return read(m, at(m.set(), property, passed, false));
         }
         if (mapped(m.set(), property, e) == null) {
-            return unmapped(m.set(), property);   // it passes on a property its source's own mapping leaves out
+            throw noBinding(m.set(), property, ": its line passes on a property that its source's own mapping"
+                    + " leaves out");
         }
         try {
             return read(m, e);
@@ -1178,14 +1179,22 @@ final class SourceQueries {
         }
     }
 
-    /** A property {@code set} gives no line is nothing. */
+    /** A property {@code set} gives no line is nothing, where it may be: one its class requires is refused. */
     private Val unmapped(ClassSources.PureSet set, String property) {
         var p = sources.ctx().findProperty(set.classFqn(), property).orElse(null);
         if (p == null) {
             throw new MappingResolutionException("property '" + property + "' of class '" + set.classFqn()
                     + "' is not mapped in mapping '" + set.mappingFqn() + "'", set.classFqn());
         }
+        if (p.multiplicity() instanceof Multiplicity.Bounded b && b.lower() > 0) {
+            throw noBinding(set, property, ": its class requires it, and its set gives it no line");
+        }
         return new Plain(new TypedCollection(List.of(), new ExprType(p.type(), Multiplicity.Bounded.ZERO_ONE)));
+    }
+
+    private static MappingResolutionException noBinding(ClassSources.PureSet set, String property, String why) {
+        return new MappingResolutionException("property '" + property + "' of class '" + set.classFqn()
+                + "' has no binding in mapping '" + set.mappingFqn() + "'" + why, set.classFqn());
     }
 
     /** The transform {@code e} of {@code m}'s set, over what {@code m} is. */
