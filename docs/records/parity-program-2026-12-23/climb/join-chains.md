@@ -38,7 +38,7 @@ the ways, written after it, found a third, in an ordinary model: where the sets 
 of their own, a fetch and a filtered list joined both tables to a person side by side, and the person came back once for
 each row of the other's. The person is there once for each way now, by its number, and a table joins its own way alone;
 unless each table has one row at most, when side by side is exact (`CorrelatedSubselects.compositeStep`).
-`UnionSetsApartTest` keeps the cross: 2,317 questions, their answers worked out from the rows. `main` has 1,520 of them wrong or refused.
+`UnionSetsApartTest` keeps the cross: 2,317 questions, their answers worked out from the rows. `main` has 1,494 of them wrong.
 
 **How it was compared.** 491 queries that no test asks, over 36 small models, on `main` (`a86bf8bc4c`), on this change
 and on legend-engine 4.145.0: chains of two to four joins, both ways, behind another navigation, back to the same table,
