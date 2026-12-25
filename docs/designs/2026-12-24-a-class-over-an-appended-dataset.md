@@ -5,6 +5,9 @@ Not yet signed off: a draft for the user. Nothing is built until it is.
 **Asked by the user.** 2026-12-24: "2 Class reads - why refuse?  The point of Legend is to read through models?  Teach
 me what is going on here". 2026-12-25: "5 if we make the primary key include batch IN are we always good?"
 
+On `main` these reads are not refused: they answer, and one of them answers wrong ("The problem"). The refusal the
+first question was about was a draft (#574), closed unmerged.
+
 **The answer this page gives: yes, for every dataset that declares its key.** A dataset that declares none has no key to
 add the batch to; "A dataset with no key", below, says what is done there.
 
@@ -99,13 +102,22 @@ it refuses reads that are right.
 ## What it will not do
 
 - A Deephaven server, whose table has no batch column: a class read there stays as it is on `main`.
-- A class read as of a batch (`forVectorJSON` over a class): refused today, and still.
+- Read a class as of a batch (`forVectorJSON` over a class read): not built here; it stays refused by name, as #556
+  landed it.
 - Show only a key's newest arrival: that is the other meaning, not chosen.
 
 ## Tests and cost
 
-On DuckDB, Postgres, Snowflake and BigQuery: the 60-for-30 case answers 30 and 30; an append-only delivery with a key
-twice is refused (no test pins that today where no cleaning setting is named); the read refused over a dataset with no
-key. One to two days after sign-off (an estimate, from the size of #556). Downsides: a new seam, a mapping typed for
-where its statement runs; an object's identity differs between a tab and a history target; unions, join chains and a
+On DuckDB, Postgres and Snowflake: the 60-for-30 case answers 30 and 30; an append-only delivery with a key twice is
+refused (no test pins that today where no cleaning setting is named); the read refused over a dataset with no key.
+Nothing is run or tested on BigQuery (the user, 2026-12-25: "Stop doing anything on bigquery"): the rule knows no
+database, so a BigQuery history target reads the same way, unproven there, and the new cases are kept off it.
+
+One to two days after sign-off (an estimate, from the size of #556). Downsides: a mapping's function is typed once
+more, for a history target; an object's identity differs between a tab and a history target; unions, join chains and a
 mapping's own `~primaryKey` over such a table wait.
+
+By the guards as they are on `main` (read, not built): no pin of `OneSeamLedgerTest` or `OneEqualityLedgerTest` rises,
+no hook type joins a one-seam place, and there is no door switch. What differs is where a statement runs, a fact of the
+deployment as a connection is, not who is asking; the change is in the resolver, the typing of a mapping's function and
+the planner's placement, none of them a hook type, and it writes no new comparison.
