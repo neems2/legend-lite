@@ -653,20 +653,17 @@ public final class PureModelContext implements ModelContext {
     }
 
     @Override
-    public boolean readsAppendedAsKept(String store) {
-        return appendedAsKept.contains(store);
+    public Optional<String> arrivalOfAppended(String store, String table) {
+        return !appendedAsKept.contains(store) ? Optional.empty() : findDatasetOwner(store, table)
+                .flatMap(this::findIngest).filter(ingest -> ingest.dataset(table).filter(dataset -> "append_only".equals(
+                        ingest.writeModeOf(dataset))).isPresent()).map(ingest -> com.legend.protocol.IngestWords.LAKE_IN_ID);
     }
 
     /** {@code def}, the table {@code name} of {@code dbFqn}, as this context reads it: an append-only dataset's as a
      *  history target keeps it, where this is a view of one ({@link #withAppendedAsKept}). */
     private com.legend.model.DatabaseDefinition.TableDefinition asKept(String dbFqn, String name,
             com.legend.model.DatabaseDefinition.TableDefinition def) {
-        if (!appendedAsKept.contains(dbFqn)) {
-            return def;
-        }
-        return findDatasetOwner(dbFqn, name).flatMap(this::findIngest).filter(ingest -> ingest.dataset(name)
-                .filter(dataset -> "append_only".equals(ingest.writeModeOf(dataset))).isPresent())
-                .map(ingest -> com.legend.model.IngestDefinition.appendedAsKept(def)).orElse(def);
+        return arrivalOfAppended(dbFqn, name).isPresent() ? com.legend.model.IngestDefinition.appendedAsKept(def) : def;
     }
 
     @Override

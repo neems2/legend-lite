@@ -561,6 +561,49 @@ abstract class HistoryLoads {
         assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), p.query(totals + "->from(t::M, t::OnKept)"));
         assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), p.query(totals, "t::OnKept"),
                 "on a runtime of another connection to the database the deployment keeps its history in");
+        assertEquals(List.of("id,q", "1,10", "1,10", "1,20", "1,20", "2,5"), p.query("|t::P.all()->project(~[id: x|$x.id,"
+                + " q: x|$x.items.qty])->sort([~id->ascending(), ~q->ascending()])", "t::OnKept"));
+        assertEquals(List.of("value", "3"), p.query("|t::P.all()->count()", "t::OnKept"));
+    }
+
+    /** Where the batch cannot be part of what tells a class's rows apart, the one read that tells them apart is
+     *  refused by name, and every other read of the class is as it was: over a dataset that declares no key, and
+     *  through a mapping that names a key of its own. */
+    @Test
+    void aReadThatTellsAnAppendedDatasetsRowsApartNeedsTheirBatch() throws Exception {
+        Db database = database();
+        String model = """
+
+                ###Pure
+                Class t::P { id: Integer[1]; items: t::Item[*]; }
+                Class t::Item { qty: Integer[1]; }
+
+                ###Relational
+                Database t::Store ( include Ingest t::One Join Items(TN.ID = IN.PID) )
+
+                ###Mapping
+                Mapping t::M
+                (
+                  t::P: Relational { KEY~mainTable [t::Store] TN id: TN.ID, items: [t::Store] @Items }
+                  t::Item: Relational { ~mainTable [t::Store] IN qty: IN.QTY }
+                )
+
+                ###Runtime
+                Runtime t::OnKept { mappings: [ t::M ]; connections: [ t::Store: [ kept: t::Kept ] ]; }
+                """.replace("TN", database.table("T")).replace("IN", database.table("I"))
+                + "\n###Connection\nRelationalDatabaseConnection t::Kept { store: t::Store; " + database.body() + " }\n";
+        String totals = "|t::P.all()->project(~[id: x|$x.id, n: x|$x.items->filter(i|$i.qty > $x.id).qty->sum()])";
+        String plain = "|t::P.all()->project(~[id: x|$x.id, n: x|$x.items.qty->sum()])->sort(~id->ascending())";
+        String appended = "Delta<" + HEADED + "> writeMode=AppendOnly";
+        Project noKey = new Project(database, "t::One", appended, "[ T( ID: BigInt[1] ); I( PID: BigInt[1], QTY: BigInt[1] )"
+                + " pk=[ PID, QTY ]; ]", model.replace("KEY", ""));
+        noKey.load(null, "T", "ID\n1\n2\n", "I", "PID,QTY\n1,10\n1,20\n2,5\n");
+        noKey.loadMaybeEmpty(null, "T", "ID\n1\n", "I", "PID,QTY\n");
+        String said = refused("no key", () -> noKey.query(totals, "t::OnKept"));
+        assertTrue(said.contains("the class t::P is read through the mapping t::M from the table T of t::Store, an"
+                + " append-only dataset's, where every arrival of a row is kept") && said.contains("The dataset declares"
+                        + " no key: declare it (pk=[ ... ])"), said);
+        assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), noKey.query(plain, "t::OnKept"));
     }
 
     /** The call that reads a relation's datasets as they were at {@code batch} of the ingest a vector writes
