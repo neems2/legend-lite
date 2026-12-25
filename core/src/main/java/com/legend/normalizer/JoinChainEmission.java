@@ -8,8 +8,6 @@ import com.legend.builtin.DynaFn;
 import com.legend.builtin.Pure;
 import com.legend.compiler.ModelBuilder;
 import com.legend.error.CatalogFeature;
-import com.legend.error.LegendCompileException;
-import com.legend.error.ModelException;
 import com.legend.error.NotImplementedException;
 import com.legend.protocol.TypeExpression;
 import com.legend.model.ClassDefinition;
@@ -264,12 +262,34 @@ final class JoinChainEmission {
                                      ModelBuilder model, @com.legend.base.Nullable ResolvedMapping md,
                                      boolean classTypedTerminus,
                                      @com.legend.base.Nullable String routedSetId) {
+        walkChain(p, hops, chainDb, propName, ownerClassFqn, mainDb, mainTable, model, md, classTypedTerminus,
+                routedSetId, false);
+    }
+
+    /**
+     * One join chain, walked once. Each hop's join is found in the hop's database (its own, else the chain's, else
+     * the set's main table's). Where {@code fromTable}, each hop is held to legend-pure's rule that its join reads
+     * the table the chain has reached, while the chain runs through tables only: a property mapping's own chain
+     * (its validator, {@code JoinTreeNodeValidation}), one inside a function and a class mapping's filter's (its
+     * processor, {@code RelationalOperationElementProcessor.findAliasForJoinTreeNode}); not a {@code ~groupBy}
+     * key's. With a pipeline, each hop is landed and written into it; with none the walk only decides, and a gap of
+     * lite's ends the rule for this chain, never the walk.
+     */
+    static void walkChain(@com.legend.base.Nullable Pipeline pipeline, List<JoinChainElement> hops,
+            @com.legend.base.Nullable String chainDb, @com.legend.base.Nullable String propName,
+            @com.legend.base.Nullable String ownerClassFqn, @com.legend.base.Nullable String mainDb,
+            @com.legend.base.Nullable String mainTable, ModelBuilder model,
+            @com.legend.base.Nullable ResolvedMapping md, boolean classTypedTerminus,
+            @com.legend.base.Nullable String routedSetId, boolean fromTable) {
         // a CLASS-TYPED chain is a mapping's; the view lift (E.5) emits
         // physical hops only and carries no mapping
         ResolvedMapping owner = classTypedTerminus
                 ? Objects.requireNonNull(md, "class-typed join chain without its mapping") : md;
         String targetClassFqn = null;
-        if (classTypedTerminus && propName != null) {
+        // the hops the pipeline carries: all of them, or a per-arm route's first
+        List<JoinChainElement> written = hops;
+        if (pipeline != null && classTypedTerminus && propName != null) {
+            Pipeline p = pipeline;
             // a class-typed property ALWAYS ends in a navigate (legacy routes
             // as composition, §11 A15): its target resolves under the QUERIED
             // mapping at demand — a class no closure maps is loud there, never
@@ -290,13 +310,56 @@ final class JoinChainEmission {
                 p.unionRoutes.remove(propName);
             }
         }
-        hops = perArmHops(p, propName, targetClassFqn, hops);
-        int lastIdx = hops.size() - 1;
+        if (pipeline != null) {
+            written = perArmHops(pipeline, propName, targetClassFqn, hops);
+        }
+        int lastIdx = written.size() - 1;
         List<String> prefixPath = new ArrayList<>();
         String prevAlias = null;
         String prevTable = mainTable;
+        boolean held = fromTable && mainTable != null;
         for (int i = 0; i < hops.size(); i++) {
             JoinChainElement hop = hops.get(i);
+            String hopDb = hop.databaseName() != null ? hop.databaseName()
+                    : (chainDb != null ? chainDb : mainDb);
+            if (hopDb == null) {
+                return;     // no database to look in: the set has no main table, a gap the pipeline meets first
+            }
+            // the view lift's chain (E.5, no mapping) names its store: the view's record refuses a join the view
+            // itself navigates (ViewRecord), so what is refused here is one inside a database filter's condition
+            DatabaseDefinition.JoinDefinition jd = model.findJoin(hopDb, hop.joinName())
+                    .orElseThrow(() -> MappingReferences.refused("Join '" + hop.joinName() + "' not found in db '"
+                            + hopDb + "'; PM='" + propName + "', " + ViewRelation.owner(md, hopDb)));
+            Pipeline building = i < written.size() ? pipeline : null;
+            if (held) {
+                String reached = Objects.requireNonNull(prevTable, "a held chain has reached a table");
+                if (model.findView(hopDb, reached).isPresent() || namesAView(jd.operation(), hopDb, model)) {
+                    held = false;       // the view resolution lands this hop
+                } else {
+                    try {
+                        Set<String> read = new LinkedHashSet<>();
+                        RelOpTranslator.collectTablesIn(jd.operation(), read);
+                        if (!read.contains(reached)) {
+                            throw MappingReferences.refused(MappingReferences.joinNotFromTable(hop.joinName(),
+                                    reached, propName, Objects.requireNonNull(md, "a held chain is a mapping's")
+                                            .qualifiedName()));
+                        }
+                        if (building == null) {
+                            prevTable = MappingNormalizer.determineTargetTable(jd.operation(), reached,
+                                    hop.joinName(), propName == null ? "<nested>" : propName, i + 1,
+                                    ViewRelation.owner(md, hopDb));
+                        }
+                    } catch (NotImplementedException gap) {
+                        held = false;   // a join navigation in the condition, a join over several tables
+                    }
+                }
+            }
+            if (building == null) {
+                continue;
+            }
+            Pipeline p = building;
+            String setDb = Objects.requireNonNull(mainDb, "a pipeline's set has its main table's database");
+            String setTable = Objects.requireNonNull(mainTable, "a pipeline's set has its main table");
             prefixPath.add(hop.joinName());
             boolean isLastHop = i == lastIdx;
             boolean emitNavigate = isLastHop && targetClassFqn != null;
@@ -308,7 +371,7 @@ final class JoinChainEmission {
             // their slot is the property, not a flattened chain.
             List<String> pathKey = emitNavigate ? null : List.copyOf(prefixPath);
             String navAlias = emitNavigate
-                    ? mintNavSlotAlias(p, model, mainDb, mainTable, Objects
+                    ? mintNavSlotAlias(p, model, setDb, setTable, Objects
                             .requireNonNull(propName, "nav hop needs propName")) : null;
             // A hop's declared join type ({@code > (INNER) @J}) is read by
             // NOTHING here, on purpose: the engine ISOLATES a property
@@ -341,19 +404,6 @@ final class JoinChainEmission {
             // the name, is the identity readers resolve through slotFor).
             String slotAlias = emitNavigate ? navAlias : uniqueSlotName(p, pathKey);
 
-            String hopDb = hop.databaseName() != null ? hop.databaseName()
-                    : (chainDb != null ? chainDb : mainDb);
-            // a mapping's chain: the record refuses an unknown join first (MappingReferences). The view lift's
-            // (E.5, no mapping): the view's record refuses one the view itself navigates (ViewRecord); what reaches
-            // here is a join navigated inside a database filter's condition, the store's own error
-            DatabaseDefinition.JoinDefinition jd = model.findJoin(hopDb, hop.joinName())
-                    .orElseThrow(() -> md == null
-                            ? new ModelException(LegendCompileException.Phase.NORMALIZE,
-                                    "Join '" + hop.joinName() + "' not found in db '"
-                                  + hopDb + "'; PM='" + propName + "', "
-                                  + ViewRelation.owner(md, hopDb))
-                            : MappingReferences.missedByRecord(MappingReferences.joinNotFound(hop.joinName(), hopDb,
-                                    propName, md.qualifiedName())));
             // a SOLE non-source view candidate in the condition is the
             // join's TARGET — expanded as a relation, never substituted
             RelationalOperation joinCond = jd.operation();
@@ -378,7 +428,7 @@ final class JoinChainEmission {
                     hop.joinName(), propName, i, p, model, md);
             joinCond = ht.cond();
             if (prevAlias == null) {
-                collectColumnsOf(mainTable, joinCond, p.joinKeys);
+                collectColumnsOf(setTable, joinCond, p.joinKeys);
             }
             String targetTable = ht.table();
             viewTarget = ht.view();
@@ -419,7 +469,7 @@ final class JoinChainEmission {
                     // union publishes nothing; the navigator composed it.
                     p.expr = SetNodes.exact(Pure.Lite.LEGACY_NAVIGATE,
                             List.of(p.expr, slot, new SetNode.Many(routeList(p, routes,
-                                    propName, prevTable, prevAlias, mainTable, s, t, model,
+                                    propName, prevTable, prevAlias, setTable, s, t, model,
                                     Objects.requireNonNull(owner)))));
                 } else {
                     p.expr = SetNodes.exact(Pure.Lite.LEGACY_NAVIGATE,
@@ -451,6 +501,23 @@ final class JoinChainEmission {
             prevTable = targetTable;
             prevAlias = slotAlias;
         }
+    }
+
+    /** Whether a column reference of {@code condition} names a view, by any spelling the hop's view resolution
+     *  looks it up by. */
+    private static boolean namesAView(RelationalOperation condition, String hopDb, ModelBuilder model) {
+        for (RelationalOperation o : condition.descendants()) {
+            if (o instanceof RelationalOperation.ColumnRef cr) {
+                String db = cr.databaseName() != null && !cr.databaseName().isEmpty() ? cr.databaseName() : hopDb;
+                String canonical = MappingNormalizer.canonicalTable(cr.table());
+                if (model.findView(db, cr.table()).isPresent() || model.findView(db, canonical).isPresent()
+                        || model.findView(hopDb, cr.table()).isPresent()
+                        || model.findView(hopDb, canonical).isPresent()) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** One physical hop's join: from the table it leaves, in the row itself or in the sub-row {@code fromAlias}, to

@@ -1110,82 +1110,13 @@ final class MappingReferences {
             noTarget(condition);
         }
 
-        /**
-         * One join chain as JoinChainEmission.emitJoinChain walks it: each hop's join, looked up in the hop's
-         * database (its own, else the chain's, else the set's main table's); and, while the chain runs through
-         * tables only, each hop's landing by the expansion's own {@link MappingNormalizer#determineTargetTable} on
-         * the same condition and source table (a self-join with no {@code {target}}). {@code landings}: whether the
-         * expansion lands the hops this way (not a routed property's, whose routes land them; not where it meets a
-         * gap first). {@code fromTable}: whether legend-pure refuses a hop that does not read the table the chain
-         * has reached: a property mapping's own chain (its validator, {@code JoinTreeNodeValidation}), one inside a
-         * function and a class mapping's filter's (its processor,
-         * {@code RelationalOperationElementProcessor.findAliasForJoinTreeNode}); not a {@code ~groupBy} key's.
-         */
+        /** One join chain ({@link JoinChainEmission#walkChain}, with no pipeline). {@code landings}: whether the
+         *  expansion lands the hops this way (not a routed property's, whose routes land them). */
         private void chain(List<JoinChainElement> hops, @com.legend.base.Nullable String chainDb,
                 @com.legend.base.Nullable String property, @com.legend.base.Nullable String source,
                 boolean landings, boolean fromTable) {
-            String prev = source;
-            boolean exact = landings && prev != null;
-            for (int i = 0; i < hops.size(); i++) {
-                JoinChainElement hop = hops.get(i);
-                String hopDb = hop.databaseName() != null ? hop.databaseName()
-                        : (chainDb != null ? chainDb : mainDb);
-                if (hopDb == null) {
-                    return;     // no database to look in: the set has no main table, a gap the expansion meets first
-                }
-                String db = hopDb;
-                DatabaseDefinition.JoinDefinition jd = model.findJoin(db, hop.joinName())
-                        .orElseThrow(() -> refused(joinNotFound(hop.joinName(), db, property, md.qualifiedName())));
-                if (exact) {
-                    prev = landing(jd.operation(), java.util.Objects.requireNonNull(prev), hopDb, hop.joinName(),
-                            property, i, fromTable);
-                    exact = prev != null;
-                }
-            }
-        }
-
-        /** Where hop {@code i} lands, as hopTarget decides it when no view is in reach (null otherwise: the view
-         *  resolution decides there, resolveViewRefsInJoin and plainClassViewCond), or null when the expansion meets
-         *  a gap first (a join navigation in the condition, a join over several tables). */
-        private @com.legend.base.Nullable String landing(RelationalOperation condition, String prev, String hopDb,
-                String join, @com.legend.base.Nullable String property, int i, boolean fromTable) {
-            if (model.findView(hopDb, prev).isPresent() || namesAView(condition, hopDb)) {
-                return null;
-            }
-            try {
-                // emitJoinChain collects the condition's tables first
-                Set<String> tables = new LinkedHashSet<>();
-                RelOpTranslator.collectTablesIn(condition, tables);
-                // a hop's join reads the table the chain has reached: the set's own for the first, the one before's
-                // landing for each next (legend-pure refuses one that does not, its validator for a property
-                // mapping's own chain and its processor for one inside a function or a filter; legend-engine's
-                // HelperRelationalBuilder refuses it but in a class mapping's filter; until 2026-12-18 lite took it
-                // for a join over several tables, a gap)
-                if (fromTable && !tables.contains(prev)) {
-                    throw refused(joinNotFromTable(join, prev, property, md.qualifiedName()));
-                }
-                return MappingNormalizer.determineTargetTable(condition, prev, join,
-                        property == null ? "<nested>" : property, i + 1, ViewRelation.owner(md, hopDb));
-            } catch (NotImplementedException gap) {
-                return null;
-            }
-        }
-
-        /** Whether a column reference of {@code condition} names a view, by any spelling the hop's view
-         *  resolution looks it up by. */
-        private boolean namesAView(RelationalOperation condition, String hopDb) {
-            for (RelationalOperation o : condition.descendants()) {
-                if (o instanceof RelationalOperation.ColumnRef cr) {
-                    String db = cr.databaseName() != null && !cr.databaseName().isEmpty() ? cr.databaseName() : hopDb;
-                    String canonical = MappingNormalizer.canonicalTable(cr.table());
-                    if (model.findView(db, cr.table()).isPresent() || model.findView(db, canonical).isPresent()
-                            || model.findView(hopDb, cr.table()).isPresent()
-                            || model.findView(hopDb, canonical).isPresent()) {
-                        return true;
-                    }
-                }
-            }
-            return false;
+            JoinChainEmission.walkChain(null, hops, chainDb, property, null, mainDb, source, model, md, false, null,
+                    landings && fromTable);
         }
 
         /** Pass 1 (JoinChainEmission.emitHopsForStructuralPm): the chains a property mapping emits, descending
