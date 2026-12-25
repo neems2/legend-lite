@@ -37,7 +37,7 @@ class StrictTimeTextEditionsTest {
             Class t::Desk { id: Integer[1]; cutoff: StrictTime[0..1]; parentCutoff: StrictTime[0..1]; opens: StrictTime[0..1]; }
             Class t::Seat { id: Integer[1]; cutoff: StrictTime[0..1]; }
             ###Relational
-            Database t::DB ( Table DESK ( ID INTEGER PRIMARY KEY, PARENT INTEGER, CUTOFF VARCHAR(16), OPENS TIME )
+            Database t::DB ( Table DESK ( ID INTEGER PRIMARY KEY, PARENT INTEGER, CUTOFF VARCHAR(16), OPENS VARCHAR(8) )
                Join Parent(DESK.PARENT = {target}.ID) )
             ###Mapping
             Mapping t::M ( *t::Desk: Relational { ~mainTable [t::DB]DESK id: [t::DB]DESK.ID, cutoff: [t::DB]DESK.CUTOFF,
@@ -49,7 +49,7 @@ class StrictTimeTextEditionsTest {
             RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
             ###Runtime
             Runtime t::R { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
-            """;
+            """.replace("OPENS VARCHAR(8)", "OPENS TIME");   // lite's own column type: legend-engine's grammar has none
 
     private static final String CUTOFFS = "->sortBy(d|$d.id)->project(~[c: d|$d.cutoff, p: d|$d.parentCutoff])";
 

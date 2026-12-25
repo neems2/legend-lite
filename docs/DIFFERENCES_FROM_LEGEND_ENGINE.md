@@ -792,7 +792,7 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **To write a service both take,** give `get` the service's parameter as its first key, or make the service a `Single`.
 - **Measured:** legend-engine 4.145.0, 2026-12-24.
 
-### 58. A StrictTime property mapped to a text column (the parity program, 2026-12-24; ruled by the user, register `strict-time-over-text`)
+### 59. A StrictTime property mapped to a text column (the parity program, 2026-12-24; ruled by the user, register `strict-time-over-text`)
 - **You write** a class with a StrictTime property, and a mapping that gives it a text column.
 - **legend-engine** answers the text as written ('17:30', 'noon') and fails when it is compared with a time: it runs no
   query that writes one (`%17:30:00`).
