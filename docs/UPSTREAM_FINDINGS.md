@@ -2904,6 +2904,14 @@ A graph fetch of the same people is right in both. An inheritance answers as the
 the way (`DEPT.UNIT = UNIT.ID` and `DEPT.UNIT = UNITB.ID`) the `exists` is right. Found 2026-12-24 by
 `//tools/engine-runner:testable`. Lite keeps the object that has such a person (register: union-navigation-by-set).
 
+## F148 — A condition on a union's list that reads another navigation of the object gives each row once per set
+
+**A wrong answer, silently.** A union of two filtered sets over one table, each with `boss: @BO` and `people: @PA`.
+`Site.all()->project(~[n: x|$x.name, p: x|$x.people->filter(p|$p.name != $x.boss.name).name])` gives Bob twice and Dan
+twice for `a1`, and an empty row twice for each site with nobody. A condition that reads the object's own column
+(`$p.id > $x.id`) gives each once. Found 2026-12-24 by `//tools/engine-runner:testable`. Lite gives each person once
+(register: union-navigation-by-set).
+
 ## F160 — A nested Pure set's `~filter` is applied to its parent, or not at all
 
 **A wrong answer, silently, or an error.** Found 2026-12-24 by the model-to-model matrix (`scripts/corpus/m2m_cross.py`).
