@@ -26,21 +26,30 @@ until the condition reads the object's own row. Each is read at the date of the 
 date of the row it leaves from (`TemporalFrame.midTables`), which is what a direct join did already. In a stack of sets
 the joins that only navigations read stand above the stack (`StackJoins`), each set giving the key it has for them, so a
 stack is read as any set is: they join for the query that navigates, and nowhere else. Sets that join one table by the
-same columns of it share the join, so an `OR` of the sets' keys becomes one equality. Every condition above the stack, a
+same columns of it, for the same navigations, share the join, so an `OR` of the sets' keys becomes one equality. Every condition above the stack, a
 lifted join's or a navigation's own, meets the rows of all the sets, and must hold for its own sets' alone. A null key
 sees to that where the condition compares it; where the key is filled in other sets' rows too, or the condition may hold
 without it, the condition asks for the row's set (`StackJoins.ask`). A join that a set's own columns or
 filter read stays in the set. An object of a stack is known by one set's columns together, and sets over one table also
 by the set's number (`StackBuilder.keysBySet`): two of them may each have the table's row.
 
-**What the review and a cross found.** The review of the first version found the last two of these. A cross of all
-the ways, written after it, found a third, in an ordinary model: where the sets reach the people through link tables
+**What two reviews and a cross found.** The review of the first version found the last two of these: sets that share a
+join and go on to people of their own, and a join that holds without its key. A cross of all the ways, written after it,
+found a third, in an ordinary model: where the sets reach the people through link tables
 of their own, a fetch and a filtered list joined both tables to a person side by side, and the person came back once for
 each row of the other's. The person is there once for each way now, by its number, and a table joins its own way alone;
 unless each table has one row at most, when side by side is exact (`CorrelatedSubselects.compositeStep`).
-`UnionSetsApartTest` keeps the cross: 2,317 questions, their answers worked out from the rows. `main` has 1,494 of them wrong.
 
-**How it was compared.** 491 queries that no test asks, over 36 small models, on `main` (`a86bf8bc4c`), on this change
+The second review found that a navigation from an inheritance whose sets read one table was refused: a row is every
+set's there, so there is no number to ask for, and nothing asks now. Two navigations probed together found the last: a
+join was shared, and a condition asked, before the other navigations were known. A set that goes through the shared
+table for another navigation had its rows multiplied, and an object got people that are not its own. Every navigation's
+joins are told first now (`StackJoins.reads`), and a join is shared by sets that go through it for the same ones.
+
+`UnionSetsApartTest` keeps the cross, with a second navigation in every case, by the other set's way: 2,979 questions,
+their answers worked out from the rows. `main` has 2,578 of them wrong.
+
+**How it was compared.** 524 queries that no test asks, over 40 small models, on `main` (`a86bf8bc4c`), on this change
 and on legend-engine 4.145.0: chains of two to four joins, both ways, behind another navigation, back to the same table,
 through views, typed joins, an `Otherwise`, an `Inline`, included and extended sets, `~filter` and `~distinct` sets,
 unions (over two tables, over one, with keys of two columns), inheritances and dated tables, as a column, a count, a
@@ -49,11 +58,11 @@ filter, an `exists`, a sort, a group, a graph, and with a condition that reads t
 | | queries |
 |---|---|
 | refused on `main`, legend-engine's answer now | 88 |
-| wrong on `main`, legend-engine's answer now | 47 |
-| legend-engine's answer on both | 113 |
-| refused on `main`, answered now, where legend-engine fails or is wrong | 78 |
-| wrong on `main`, right now, where legend-engine fails or is wrong | 53 |
-| the same answer on both, where legend-engine fails or is wrong | 87 |
+| wrong on `main`, legend-engine's answer now | 52 |
+| legend-engine's answer on both | 120 |
+| refused on `main`, answered now, where legend-engine fails or is wrong | 80 |
+| wrong on `main`, right now, where legend-engine fails or is wrong | 56 |
+| the same answer on both, where legend-engine fails or is wrong | 103 |
 | refused on both | 18 |
 | legend-engine's answer on `main`, not now | 7 |
 

@@ -25,11 +25,11 @@ import org.junit.jupiter.params.provider.CsvSource;
 /** Each object of a union keeps its own set's people, however the two sets reach them: by one join, two or three; through
  *  one table by the same column, by another, or through tables of their own, links among them; to one set of people, to
  *  two, or with no people for the second; by equalities, or with one join that holds without its key; dated or not. Each
- *  has others too, whom it reaches by the other set's way. The offices and the shops have the same ids. What each query must answer is worked out here from the rows, a set at a
- *  time. Two shapes are left out, for two sets of people alone (register union-navigation-by-set): offices, shops or
- *  people that map the id the join compares, and a last join with a part that reads neither side's key. A list of plain
- *  values that joins gather by the same ways, the people's names, is each set's own too; a dated object's is refused
- *  where the sets gather it in ways of their own. */
+ *  has others too, whom it reaches by the other set's way. The offices and the shops have the same ids. What each query
+ *  must answer is worked out here from the rows, a set at a time. Two shapes are left out, for two sets of people alone
+ *  (register union-navigation-by-set): offices, shops or people that map the id the join compares, and a last join with a
+ *  part that reads neither side's key. A list of plain values that joins gather by the same ways, the people's names, is
+ *  each set's own too; a dated object's is refused where the sets gather it in ways of their own. */
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class UnionSetsApartTest {
 
