@@ -35,7 +35,8 @@ import static com.legend.normalizer.MappingReferences.*;
  * refuses is refused. With a pipeline the set's function is built as the walk goes; with none the walk only decides.
  */
 final class SetWalk {
-    private final ClassMapping.Relational rcm;
+    /** The set as the walk reads it: with a ledger, without the filter an (INNER) source has taken. */
+    private ClassMapping.Relational rcm;
     private final LegacyMappingDefinition.@com.legend.base.Nullable TableReference main;
     private final ResolvedMapping md;
     private final ModelBuilder model;
@@ -43,27 +44,24 @@ final class SetWalk {
     /** The set's main relation as the pipeline names it (canonical), and its database. */
     private final @com.legend.base.Nullable String mainTable;
     private final @com.legend.base.Nullable String mainDb;
-    /** The properties a routed join reaches (classifyUnionRoutes' input): their chains land where the routes
-     *  say (per arm, or from the navigation's route list), in the expansion alone. */
+    /** The properties a routed join reaches: their chains land where the routes say (per arm, or from the
+     *  navigation's route list), in the pipeline alone. */
     private Set<String> routedProps = Set.of();
 
     /** The closure's association lines through joins ({@link MappingReferences#associationLines}). */
     private final Set<AssociationLine> associationLines;
 
-    /** The pipeline the walk writes the set's function into; none while it only decides. */
-    private final @com.legend.base.Nullable Pipeline p;
+    /** What the mapping's expansion records into; none while the walk only decides. */
+    private final @com.legend.base.Nullable MappingLedger ledger;
+    /** With a ledger, a source the pipeline starts from that is no table: a view's frame. */
+    private final com.legend.model.@com.legend.base.Nullable SetNode sourceOverride;
+    /** The pipeline the walk writes the set's function into, with a ledger. */
+    private @com.legend.base.Nullable Pipeline p;
 
+    /** A walk that only decides. */
     SetWalk(ClassMapping.Relational rcm,
             LegacyMappingDefinition.@com.legend.base.Nullable TableReference main, ResolvedMapping md,
             ModelBuilder model, Set<String> mapped, Set<AssociationLine> associationLines) {
-        this(rcm, main, md, model, mapped, associationLines, null);
-    }
-
-    SetWalk(ClassMapping.Relational rcm,
-            LegacyMappingDefinition.@com.legend.base.Nullable TableReference main, ResolvedMapping md,
-            ModelBuilder model, Set<String> mapped, Set<AssociationLine> associationLines,
-            @com.legend.base.Nullable Pipeline p) {
-        this.p = p;
         this.rcm = rcm;
         this.main = main;
         this.md = md;
@@ -72,6 +70,23 @@ final class SetWalk {
         this.associationLines = associationLines;
         this.mainTable = main == null ? null : MappingNormalizer.canonicalTable(main.table());
         this.mainDb = main == null ? null : main.database();
+        this.ledger = null;
+        this.sourceOverride = null;
+    }
+
+    /** A walk that decides and builds the set's function as it goes. */
+    SetWalk(ClassMapping.Relational rcm, ResolvedMapping md, ModelBuilder model, MappingLedger ledger,
+            com.legend.model.@com.legend.base.Nullable SetNode sourceOverride) {
+        this.rcm = rcm;
+        this.main = java.util.Objects.requireNonNull(rcm.mainTable(), "relational set without ~mainTable");
+        this.md = md;
+        this.model = model;
+        this.mapped = ledger.mapped();
+        this.associationLines = ledger.associationLines(md);
+        this.mainTable = MappingNormalizer.canonicalTable(main.table());
+        this.mainDb = main.database();
+        this.ledger = ledger;
+        this.sourceOverride = sourceOverride;
     }
 
     /** {@link MappingReferences#filterJoinFromItsTable}: the filter's chain, each hop from
@@ -92,9 +107,17 @@ final class SetWalk {
         return associationLines.contains(new AssociationLine(j.propertyName(), j.joins()));
     }
 
-    void run() {
-        // an (INNER) ~filter's row-exploding source comes first (JoinChainEmission.innerFilteredSource): its
-        // chain from the main table as written, its filter, its main table
+    /**
+     * The walk, in the order the set's function is written: an (INNER) filter's source, the routes, the lines'
+     * own chains, the navigations inside expressions, the filter, the grouping, each line's value. Every step
+     * decides first (a name found, a rule held, a refusal raised) and then, with a ledger, writes its part of the
+     * pipeline. The set's parts where it builds, null where it only decides.
+     */
+    MappingNormalizer.@com.legend.base.Nullable RelationalParts run() {
+        com.legend.model.SetNode source = sourceOverride;
+        // an (INNER) ~filter's row-exploding source comes first: its chain from the main table as written, its
+        // filter, its main table. The engine swaps the main table for a subselect that joins the filter's chain,
+        // applies the condition and projects every base column under its own name: one row a matching child
         if (rcm.filter() instanceof FilterMapping.JoinMediated inner && inner.inner()) {
             chain(inner.joins(), inner.sourceDb(), null, main == null ? null : main.table(), true, true);
             filter(inner);
@@ -103,14 +126,33 @@ final class SetWalk {
                 throw refused(innerMainTableNotFound(main.table(), main.database(), rcm.className(),
                         md.qualifiedName()));
             }
+            if (ledger != null) {
+                source = JoinChainEmission.innerFilteredSource(rcm, inner, model, md, ledger);
+                rcm = new ClassMapping.Relational(rcm.className(), rcm.setId(), rcm.extendsSetId(), rcm.root(),
+                        rcm.mainTable(), null, rcm.distinct(), rcm.groupBy(), rcm.primaryKey(),
+                        rcm.propertyMappings(), rcm.propertyTargetSets(), rcm.aggregation());
+            }
         }
+        com.legend.model.SetNode.Row rowBind = new com.legend.model.SetNode.Row("row");
+        if (ledger != null) {
+            // the database is an element and the table a string, the shapes #>{db.TABLE}# produces
+            p = new Pipeline(source != null ? source : com.legend.compiler.spec.SetNodes.tableRead(
+                    java.util.Objects.requireNonNull(mainDb), java.util.Objects.requireNonNull(mainTable)),
+                    ledger, md.views(), md.names());
+        }
+        Pipeline p = this.p;
         if (!routes()) {
-            return;
+            return null;
         }
-        // pass 1: the structural chains
+        // pass 1: the lines' own chains. On a ~groupBy set a class's line waits: its navigation lands after
+        // the grouping, over the grouped rows, on the group's key columns
+        boolean grouped = !rcm.groupBy().isEmpty();
         for (PropertyMapping pm : rcm.propertyMappings()) {
-            structural(pm, rcm.className(), new HashSet<>());
+            structural(pm, rcm.className(), new HashSet<>(), grouped && pm instanceof PropertyMapping.Join ? null : p);
         }
+        // the lines' own joins: a ~distinct set is distinct by their keys and reads their slots
+        Set<String> joinKeys = p == null ? Set.of() : new LinkedHashSet<>(p.joinKeys);
+        Set<String> lineSlots = p == null ? Set.of() : new LinkedHashSet<>(p.aliasToTargetTable.keySet());
         // pass 2: the navigations in expressions and terminals, ~groupBy keys, a direct ~filter's condition.
         // A property mapping's are from the table, as legend-pure refuses them otherwise; a ~groupBy key's it
         // compiles (the probe g1, 2026-12-18); a store filter's are not probed, and keep main's answer
@@ -135,14 +177,16 @@ final class SetWalk {
         }
         for (int i = 0; i < nested.size(); i++) {
             JoinChainEmission.JoinNavSpec spec = nested.get(i);
-            chain(spec.chain(), spec.chainDb(), null, mainTable, true, i < ofProperties);
+            JoinChainEmission.walkChain(p, spec.chain(), spec.chainDb(), null, rcm.className(), mainDb, mainTable,
+                    model, md, false, null, i < ofProperties);
         }
         // pass 3: a join-mediated ~filter's chain. That it starts at the set's table is legend-pure's rule
         // alone (legend-engine compiles the probe j1): an edition's check, filterJoinFromItsTable
         if (rcm.filter() instanceof FilterMapping.JoinMediated jm && !jm.inner()) {
-            chain(jm.joins(), jm.sourceDb(), null, mainTable, true, false);
+            JoinChainEmission.walkChain(p, jm.joins(), jm.sourceDb(), null, rcm.className(), mainDb, mainTable,
+                    model, md, false, null, false);
         }
-        // the ~filter (applyFilter); a direct one's condition is translated with no join target
+        // the ~filter; a direct one's condition is translated with no join target
         if (rcm.filter() instanceof FilterMapping.Direct d && directDb != null) {
             if (direct == null) {
                 throw refused(filterNotFound(d.filter().name(), directDb, rcm.className(), md.qualifiedName()));
@@ -152,9 +196,13 @@ final class SetWalk {
         if (rcm.filter() instanceof FilterMapping.JoinMediated jm && !jm.inner()) {
             filter(jm);
         }
-        if (!rcm.groupBy().isEmpty()) {
-            // ~groupBy (GroupBySynthesis.applyGroupBy): the keys and the aggregates' selectors are translated
-            // with no join target; the properties read the grouped row
+        if (p != null && rcm.filter() != null) {
+            p.expr = MappingNormalizer.applyFilter(p.expr, rcm, rowBind, java.util.Objects.requireNonNull(mainDb),
+                    java.util.Objects.requireNonNull(mainTable), p, model, md);
+        }
+        if (grouped) {
+            // ~groupBy: the keys and the aggregates' selectors are translated with no join target; the
+            // properties read the grouped row
             for (RelationalOperation key : rcm.groupBy()) {
                 noTarget(key);
             }
@@ -170,12 +218,37 @@ final class SetWalk {
                     terminal(pm, rcm.className(), new LinkedHashSet<>());
                 }
             }
-            return;
+            if (p != null) {
+                String table = java.util.Objects.requireNonNull(mainTable);
+                p.expr = GroupBySynthesis.applyGroupBy(p.expr, rcm, rowBind, table, p, md);
+                // the class's lines that waited navigate the grouped relation: the join condition's reads of the
+                // set's row go to the grouped columns (one that is no group's key is a gap: a grouped set
+                // cannot be navigated on what is not a key)
+                Map<String, String> groupedNames = GroupBySynthesis.groupedKeyColumnNames(rcm, table);
+                for (PropertyMapping pm : rcm.propertyMappings()) {
+                    if (!(pm instanceof PropertyMapping.Join j)) {
+                        continue;
+                    }
+                    if (j.joins().size() != 1) {
+                        throw new NotImplementedException("multi-hop Join PM '" + j.propertyName()
+                                + "' on a ~groupBy class is not supported yet; mapping=" + md.qualifiedName());
+                    }
+                    structural(j, rcm.className(), new HashSet<>(), p);
+                    p.expr = GroupBySynthesis.renameGroupedNavCond(p.expr, groupedNames, j.propertyName(), md);
+                }
+            }
+        } else {
+            // each line's value
+            for (PropertyMapping pm : rcm.propertyMappings()) {
+                terminal(pm, rcm.className(), new LinkedHashSet<>());
+            }
         }
-        // the terminal: each property's value (translatePmToField)
-        for (PropertyMapping pm : rcm.propertyMappings()) {
-            terminal(pm, rcm.className(), new LinkedHashSet<>());
+        if (p == null) {
+            return null;
         }
+        String table = java.util.Objects.requireNonNull(mainTable);
+        MappingNormalizer.applyDistinct(p, rcm, rowBind, table, joinKeys, lineSlots, grouped, md, model);
+        return MappingNormalizer.terminal(p, rcm, rowBind, table, grouped, md, model);
     }
 
     /** A join-mediated ~filter's filter (applyJoinMediatedFilter, innerFilteredSource). */
@@ -246,7 +319,8 @@ final class SetWalk {
      * classification dropped writes nothing; that an association's line starts at the set's table is legend-pure's
      * rule alone, an edition's check ({@link MappingReferences#associationChainsFromTheirTables}).
      */
-    void structural(PropertyMapping pm, String owner, Set<String> splicing) {
+    private void structural(PropertyMapping pm, String owner, Set<String> splicing,
+            @com.legend.base.Nullable Pipeline p) {
         switch (pm) {
             case PropertyMapping.Join j -> JoinChainEmission.walkChain(
                     p != null && p.droppedRoutedProps.contains(j.propertyName()) ? null : p, j.joins(),
@@ -254,8 +328,8 @@ final class SetWalk {
                     !routedProps.contains(j.propertyName()) && !associationLine(j));
             case PropertyMapping.JoinTerminalColumn jtc -> JoinChainEmission.walkChain(p, jtc.joins(),
                     jtc.database(), null, owner, mainDb, mainTable, model, md, false, null, true);
-            case PropertyMapping.LocalProperty lp -> structural(lp.body(), owner, splicing);
-            case PropertyMapping.OtherwiseEmbedded oe -> otherwise(oe, owner, splicing);
+            case PropertyMapping.LocalProperty lp -> structural(lp.body(), owner, splicing, p);
+            case PropertyMapping.OtherwiseEmbedded oe -> otherwise(oe, owner, splicing, p);
             case PropertyMapping.Embedded emb -> {
                 // the block's lines share the set's row, so their chains are the set's own; they map the
                 // embedded class's properties
@@ -263,8 +337,8 @@ final class SetWalk {
                 if (inner != null) {
                     for (PropertyMapping sub : emb.propertyMappings()) {
                         subLine(sub, inner, "Embedded", "; distinct same-named class-typed joins across embedded"
-                                + " levels are a roadmap feature.");
-                        structural(sub, inner, splicing);
+                                + " levels are a roadmap feature.", p);
+                        structural(sub, inner, splicing, p);
                     }
                 }
             }
@@ -273,8 +347,8 @@ final class SetWalk {
                 ClassMapping.Relational referenced = ownRelational(ie.setId());
                 if (referenced != null && classOf(owner, ie.propertyName()) != null && splicing.add(ie.setId())) {
                     for (PropertyMapping sub : referenced.propertyMappings()) {
-                        subLine(sub, referenced.className(), "Inline-embedded", ".");
-                        structural(sub, referenced.className(), splicing);
+                        subLine(sub, referenced.className(), "Inline-embedded", ".", p);
+                        structural(sub, referenced.className(), splicing, p);
                     }
                     splicing.remove(ie.setId());
                 }
@@ -295,7 +369,8 @@ final class SetWalk {
 
     /** A line of an embedded block or of a spliced set, as the pipeline takes it: a navigation's slot is its
      *  property's name, so one the pipeline holds already for another class's property is a gap of lite's. */
-    private void subLine(PropertyMapping sub, String inner, String kind, String rest) {
+    private void subLine(PropertyMapping sub, String inner, String kind, String rest,
+            @com.legend.base.Nullable Pipeline p) {
         if (p == null) {
             return;
         }
@@ -311,7 +386,8 @@ final class SetWalk {
 
     /** An Otherwise-embedded line: its fallback's chain, a navigation the pipeline writes under the property's
      *  name (the terminal reads it beside the partial instance), then the partial's own lines. */
-    private void otherwise(PropertyMapping.OtherwiseEmbedded oe, String owner, Set<String> splicing) {
+    private void otherwise(PropertyMapping.OtherwiseEmbedded oe, String owner, Set<String> splicing,
+            @com.legend.base.Nullable Pipeline p) {
         if (!(oe.fallback() instanceof PropertyMapping.Join fallback)) {
             if (p != null) {
                 throw new NotImplementedException("OtherwiseEmbedded PM '" + oe.propertyName() + "' fallback kind "
@@ -337,8 +413,8 @@ final class SetWalk {
                 fallback.targetSetId() != null ? fallback.targetSetId() : oe.fallbackSetId(),
                 !routedProps.contains(oe.propertyName()) && targetMapped);
         for (PropertyMapping sub : oe.embedded()) {
-            subLine(sub, nr.name(), "Otherwise-embedded", ".");
-            structural(sub, nr.name(), splicing);
+            subLine(sub, nr.name(), "Otherwise-embedded", ".", p);
+            structural(sub, nr.name(), splicing, p);
         }
     }
 

@@ -2041,123 +2041,16 @@ public final class MappingNormalizer {
                                                              ClassMapping.Relational written,
                                                              ModelBuilder model, MappingLedger ledger,
                                                               @com.legend.base.Nullable SetNode sourceOverride) {
-        ClassMapping.Relational rcm = UnionSynthesis.readLines(md, written, model);
-        // A mapping ~filter whose first join is (INNER) row-explodes:
-        // the engine swaps the main table for a subselect that joins the
-        // filter chain, applies the condition, and projects every base
-        // column under its original name (getRelationalElementWithInnerJoin,
-        // pureToSQLQuery.pure:5077; chosen at :5101) — one row PER MATCHING CHILD
-        // survives (testInnerJoinClassMappingFilterWithChainedJoins expects
-        // Firm X x4). The exists-shaped filter route below keeps one row
-        // per parent, so it cannot serve this form.
-        // (the recursion below passes the filtered source with the filter
-        // removed, so a frame source with an INNER filter takes this path
-        // once — the frame is rebuilt view-aware inside innerFilteredSource)
-        if (rcm.filter() instanceof FilterMapping.JoinMediated jmi && jmi.inner()) {
-            SetNode innerSrc = JoinChainEmission.innerFilteredSource(rcm, jmi, model, md, ledger);
-            ClassMapping.Relational noFilter = new ClassMapping.Relational(
-                    rcm.className(), rcm.setId(), rcm.extendsSetId(), rcm.root(),
-                    rcm.mainTable(), null, rcm.distinct(), rcm.groupBy(),
-                    rcm.primaryKey(), rcm.propertyMappings(),
-                    rcm.propertyTargetSets(), rcm.aggregation());
-            return synthTableBackedParts(md, noFilter, model, ledger, innerSrc);
-        }
+        return java.util.Objects.requireNonNull(
+                new SetWalk(UnionSynthesis.readLines(md, written, model), md, model, ledger, sourceOverride).run(),
+                "a walk with a ledger builds the set's parts");
+    }
 
-        var mMain = java.util.Objects.requireNonNull(rcm.mainTable(),
-                "relational set without ~mainTable");
-        String mainDb    = mMain.database();
-        String mainTable = canonicalTable(mMain.table());
-        SetNode.Row rowBind = new SetNode.Row("row");
-
-        // Query-parser parity (H1): the database is a SetNode.Element,
-        // the table a string — the same shapes #>{db.TABLE}# produces, so
-        // TableReferenceChecker serves both surfaces.
-        Pipeline p = new Pipeline(sourceOverride != null ? sourceOverride
-                : SetNodes.tableRead(mainDb, mainTable),
-                ledger, md.views(), md.names());
-        SetWalk walk = new SetWalk(rcm, mMain, md, model, ledger.mapped(), ledger.associationLines(md), p);
-        walk.routes();
-
-        // Pass 1: structural chain emission (Join, JoinTerminalColumn,
-        // LocalProperty-wrapping-JTC). Class-typed Join PMs to mapped
-        // targets emit a final-hop legacyNavigate. On a ~groupBy class the
-        // Join PMs DEFER: their navigate lands AFTER the groupBy (stage 2 —
-        // the engine navigates a grouped set through the join over the
-        // GROUPED subselect, on the group-key columns).
-        boolean grouped = !rcm.groupBy().isEmpty();
-        for (PropertyMapping pm : rcm.propertyMappings()) {
-            if (grouped && pm instanceof PropertyMapping.Join) {
-                continue;
-            }
-            walk.structural(pm, rcm.className(), new java.util.HashSet<>());
-        }
-        // the lines' own joins: a ~distinct set is distinct by their keys and reads their slots; a join only an
-        // expression or the filter reads (the passes below) gives it neither
-        Set<String> joinKeys = new LinkedHashSet<>(p.joinKeys);
-        Set<String> lineSlots = new LinkedHashSet<>(p.aliasToTargetTable.keySet());
-        // Pass 2: hoist JoinNavigation chains nested inside Expression
-        // bodies, LocalProperty wrappers, Embedded sub-PMs,
-        // OtherwiseEmbedded eager/fallback bodies, groupBy keys, and
-        // Direct filter conditions. Each unique chain becomes a clean
-        // join(...) step; dedup via aliasToTargetTable.
-        List<JoinChainEmission.JoinNavSpec> nested = new ArrayList<>();
-        JoinChainEmission.collectJoinNavigationsInPms(rcm.propertyMappings(), nested, md);
-        for (RelationalOperation key : rcm.groupBy()) {
-            JoinChainEmission.collectJoinNavigations(key, nested);
-        }
-        if (rcm.filter() instanceof FilterMapping.Direct dfilt) {
-            String dbFqn = switch (dfilt.filter()) {
-                case FilterPointer.Cross c -> c.db();
-                case FilterPointer.Local l -> mainDb;
-            };
-            model.findFilter(dbFqn, dfilt.filter().name()).ifPresent(fd ->
-                    JoinChainEmission.collectJoinNavigations(fd.condition(), nested));
-        }
-        for (JoinChainEmission.JoinNavSpec spec : nested) {
-            JoinChainEmission.emitJoinChain(p, spec.chain(), spec.chainDb(),
-                    /* propName */ null, rcm.className(),
-                    mainDb, mainTable, rowBind, model, md,
-                    /* classTypedTerminus */ false);
-        }
-        // Pass 3: JoinMediated filter's join chain (extends pipeline).
-        if (rcm.filter() instanceof FilterMapping.JoinMediated jm) {
-            JoinChainEmission.emitJoinChain(p, jm.joins(), jm.sourceDb(),
-                    /* propName */ null, rcm.className(),
-                    mainDb, mainTable, rowBind, model, md,
-                    /* classTypedTerminus */ false);
-        }
-
-        // Apply ~filter (Direct inlined or JoinMediated chain-anchored).
-        if (rcm.filter() != null) {
-            p.expr = applyFilter(p.expr, rcm, rowBind, mainDb, mainTable, p, model, md);
-        }
-
-        // Apply ~groupBy (with aggregate decomposition).
-        if (!rcm.groupBy().isEmpty()) {
-            p.expr = GroupBySynthesis.applyGroupBy(p.expr, rcm, rowBind, mainTable, p, md);
-            // stage 2: the deferred class-typed Join PMs navigate the
-            // GROUPED relation — the join condition's source-side reads
-            // redirect to the grouped OUTPUT columns (a condition column
-            // that is not a group key is loud: a grouped set cannot be
-            // navigated on a non-key).
-            Map<String, String> groupedNames =
-                    GroupBySynthesis.groupedKeyColumnNames(rcm, mainTable);
-            for (PropertyMapping pm : rcm.propertyMappings()) {
-                if (!(pm instanceof PropertyMapping.Join j)) {
-                    continue;
-                }
-                if (j.joins().size() != 1) {
-                    throw new NotImplementedException("multi-hop Join PM '"
-                            + j.propertyName() + "' on a ~groupBy class is"
-                            + " not supported yet; mapping="
-                            + md.qualifiedName());
-                }
-                walk.structural(j, rcm.className(), new java.util.HashSet<>());
-                p.expr = GroupBySynthesis.renameGroupedNavCond(p.expr, groupedNames,
-                        j.propertyName(), md);
-            }
-        }
-
+    /** The walk's {@code ~distinct} step, into its pipeline. {@code joinKeys}, {@code lineSlots}: the lines' own
+     *  joins, the main table's columns they start from and their slots: a join only an expression or the filter
+     *  reads gives the distinct neither. */
+    static void applyDistinct(Pipeline p, ClassMapping.Relational rcm, SetNode.Row rowBind, String mainTable,
+            Set<String> joinKeys, Set<String> lineSlots, boolean grouped, ResolvedMapping md, ModelBuilder model) {
         // ~primaryKey is intentionally NOT lowered into the realizing
         // function. In the engine it is object-identity metadata used at
         // graph-fetch time (PK columns/getters to correlate rows to objects
@@ -2240,6 +2133,11 @@ public final class MappingNormalizer {
             }
         }
 
+    }
+
+    /** The walk's terminal, from its pipeline: {@code map(row | ^Class(...))}, a field a line. */
+    static RelationalParts terminal(Pipeline p, ClassMapping.Relational rcm, SetNode.Row rowBind, String mainTable,
+            boolean grouped, ResolvedMapping md, ModelBuilder model) {
         // Terminal: map(row | ^Class(...)).
         Map<String, SetNode> tableScope = new LinkedHashMap<>();
         tableScope.put(mainTable, rowBind);
@@ -2722,7 +2620,7 @@ public final class MappingNormalizer {
     // ~filter (Direct + JoinMediated)  —  doc §5.3.2, §5.3.3
     // ====================================================================
 
-    private static SetNode applyFilter(SetNode source,
+    static SetNode applyFilter(SetNode source,
                                                  ClassMapping.Relational rcm,
                                                  SetNode.Row rowBind, String mainDb,
                                                  String mainTable, Pipeline p,
