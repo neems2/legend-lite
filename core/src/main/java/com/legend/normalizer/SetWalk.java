@@ -41,6 +41,11 @@ import static com.legend.normalizer.MappingReferences.*;
 final class SetWalk {
     /** The set as the walk reads it: with a ledger, without the filter an (INNER) source has taken. */
     private ClassMapping.Relational rcm;
+    /** The set with every line it writes: {@link #rcm} where the walk only decides, and where it builds unless the
+     *  set reads fewer lines than it writes ({@link UnionSynthesis#readLines}). */
+    private final ClassMapping.Relational written;
+    /** Whether a chain is held to legend-pure's rule that each hop reads the table the chain has reached. */
+    private boolean held = true;
     private final LegacyMappingDefinition.@com.legend.base.Nullable TableReference main;
     private final ResolvedMapping md;
     private final ModelBuilder model;
@@ -88,6 +93,7 @@ final class SetWalk {
             LegacyMappingDefinition.@com.legend.base.Nullable TableReference main, ResolvedMapping md,
             ModelBuilder model, Set<String> mapped, Set<AssociationLine> associationLines) {
         this.rcm = rcm;
+        this.written = rcm;
         this.main = main;
         this.md = md;
         this.model = model;
@@ -100,9 +106,10 @@ final class SetWalk {
     }
 
     /** A walk that decides and builds the set's function as it goes. */
-    SetWalk(ClassMapping.Relational rcm, ResolvedMapping md, ModelBuilder model, MappingLedger ledger,
+    SetWalk(ClassMapping.Relational written, ResolvedMapping md, ModelBuilder model, MappingLedger ledger,
             com.legend.model.@com.legend.base.Nullable SetNode sourceOverride) {
-        this.rcm = rcm;
+        this.written = written;
+        this.rcm = UnionSynthesis.readLines(md, written, model);
         this.main = java.util.Objects.requireNonNull(rcm.mainTable(), "relational set without ~mainTable");
         this.md = md;
         this.model = model;
@@ -205,7 +212,7 @@ final class SetWalk {
         for (int i = 0; i < nested.size(); i++) {
             JoinChainEmission.JoinNavSpec spec = nested.get(i);
             JoinChainEmission.walkChain(p, spec.chain(), spec.chainDb(), null, rcm.className(), mainDb, mainTable,
-                    model, md, false, null, i < ofProperties);
+                    model, md, false, null, held && i < ofProperties);
         }
         // pass 3: a join-mediated ~filter's chain. That it starts at the set's table is legend-pure's rule
         // alone (legend-engine compiles the probe j1): an edition's check, filterJoinFromItsTable
@@ -356,9 +363,26 @@ final class SetWalk {
         }
         routedProps = routed.keySet();
         if (p != null) {
+            if (written != rcm) {
+                routedProps = routedAsWritten();
+            }
             UnionSynthesis.classifyUnionRoutes(md, rcm, model, p, routed, unnamed, owners);
         }
         return true;
+    }
+
+    /** The properties the set routes with every line it writes: a line it does not read still routes its
+     *  property, so the chains of the lines it reads are held to the rule the set as written holds them to, and
+     *  to none where its routes are a gap. */
+    private Set<String> routedAsWritten() {
+        Map<String, List<PropertyMapping.Join>> routed = new LinkedHashMap<>();
+        try {
+            UnionSynthesis.collectRoutedJoins(written.propertyMappings(), written.className(), md, model, routed,
+                    new java.util.HashMap<>(), new LinkedHashMap<>(), new LinkedHashSet<>());
+        } catch (NotImplementedException gap) {
+            held = false;
+        }
+        return routed.keySet();
     }
 
     /**
@@ -373,9 +397,9 @@ final class SetWalk {
             case PropertyMapping.Join j -> JoinChainEmission.walkChain(
                     p != null && p.droppedRoutedProps.contains(j.propertyName()) ? null : p, j.joins(),
                     j.database(), j.propertyName(), owner, mainDb, mainTable, model, md, true, j.targetSetId(),
-                    !routedProps.contains(j.propertyName()) && !associationLine(j));
+                    held && !routedProps.contains(j.propertyName()) && !associationLine(j));
             case PropertyMapping.JoinTerminalColumn jtc -> JoinChainEmission.walkChain(p, jtc.joins(),
-                    jtc.database(), null, owner, mainDb, mainTable, model, md, false, null, true);
+                    jtc.database(), null, owner, mainDb, mainTable, model, md, false, null, held);
             case PropertyMapping.LocalProperty lp -> structural(lp.body(), owner, splicing, p);
             case PropertyMapping.OtherwiseEmbedded oe -> otherwise(oe, owner, splicing, p);
             case PropertyMapping.Embedded emb -> {
@@ -459,7 +483,7 @@ final class SetWalk {
         JoinChainEmission.walkChain(p, fallback.joins(), fallback.database(), oe.propertyName(), owner, mainDb,
                 mainTable, model, md, true,
                 fallback.targetSetId() != null ? fallback.targetSetId() : oe.fallbackSetId(),
-                !routedProps.contains(oe.propertyName()) && targetMapped);
+                held && !routedProps.contains(oe.propertyName()) && targetMapped);
         for (PropertyMapping sub : oe.embedded()) {
             subLine(sub, nr.name(), "Otherwise-embedded", ".", p);
             structural(sub, nr.name(), splicing, p);

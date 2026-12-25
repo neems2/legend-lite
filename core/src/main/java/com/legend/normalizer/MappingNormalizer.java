@@ -2035,7 +2035,7 @@ public final class MappingNormalizer {
                                                              ModelBuilder model, MappingLedger ledger,
                                                               @com.legend.base.Nullable SetNode sourceOverride) {
         return java.util.Objects.requireNonNull(
-                new SetWalk(UnionSynthesis.readLines(md, written, model), md, model, ledger, sourceOverride).run(),
+                new SetWalk(written, md, model, ledger, sourceOverride).run(),
                 "a walk with a ledger builds the set's parts");
     }
 
