@@ -19,6 +19,7 @@ import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedUserCall;
 import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedVariable;
+import com.legend.error.CatalogFeature;
 import com.legend.error.MappingResolutionException;
 import com.legend.error.NotImplementedException;
 import com.legend.model.MappingDefinition;
@@ -1311,7 +1312,7 @@ public final class ClassSources {
         Map<String, TypedSpec> lets = new LinkedHashMap<>();
         for (TypedSpec statement : cf.body().subList(0, cf.body().size() - 1)) {
             if (!(statement instanceof com.legend.compiler.spec.typed.TypedLet let)) {
-                throw new NotImplementedException(com.legend.error.CatalogFeature.M2M_TRANSFORM, "derived graph leaf '" + property
+                throw new NotImplementedException(CatalogFeature.M2M_TRANSFORM, "derived graph leaf '" + property
                         + "' of '" + classFqn + "' has a statement before its last that is no let, which is not"
                         + " supported yet");
             }
