@@ -1,0 +1,319 @@
+@@model MA
+###Pure
+Class s::A { id: Integer[1]; first: String[1]; addr: s::Ad[0..1]; kids: s::Kid[*]; }
+Class s::B { id: Integer[1]; last: String[0..1]; addr: s::Bd[0..1]; }
+Class s::Ad { id: Integer[1]; street: String[0..1]; }
+Class s::Bd { id: Integer[1]; post: String[0..1]; }
+Class s::Kid { t: String[1]; }
+Class t::P { first: String[0..1]; last: String[0..1]; addr: t::Ad[0..1]; kids: t::Kid[*]; full() { $this.first->toOne() + ' ' + $this.last->toOne() }: String[1]; }
+Class t::Ad { street: String[0..1]; post: String[0..1]; }
+Class t::Kid { t: String[1]; }
+###Mapping
+Mapping t::M (
+  *t::P: Operation { meta::pure::router::operations::merge_OperationSetImplementation_1__SetImplementation_MANY_([p1,p2],{a:s::A[1],b:s::B[1]| $a.id == $b.id}) }
+  t::P[p1]: Pure { ~src s::A first: $src.first, addr[a1]: $src.addr, kids: $src.kids }
+  t::P[p2]: Pure { ~src s::B last: $src.last, addr[a2]: $src.addr }
+  *t::Ad: Operation { meta::pure::router::operations::merge_OperationSetImplementation_1__SetImplementation_MANY_([a1,a2],{a:s::Ad[1],b:s::Bd[1]| $a.id == $b.id}) }
+  t::Ad[a1]: Pure { ~src s::Ad street: $src.street }
+  t::Ad[a2]: Pure { ~src s::Bd post: $src.post }
+  *t::Kid: Pure { ~src s::Kid t: $src.t }
+)
+###Connection
+JsonModelConnection t::JA { class: s::A; url: 'data:application/json,{"id":1,"first":"a"}'; }
+###Connection
+JsonModelConnection t::JB { class: s::B; url: 'data:application/json,{"id":1,"last":"b"}'; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ ModelStore: [ jA: t::JA, jB: t::JB ] ]; }
+
+@@q MA neither_has_the_object t::RT
+t::P.all()->graphFetch(#{t::P{first,last,addr{street,post}}}#)->serialize(#{t::P{first,last,addr{street,post}}}#)
+@@q MA only_the_firsts t::RT
+t::P.all()->graphFetch(#{t::P{first}}#)->serialize(#{t::P{first}}#)
+@@q MA only_the_seconds t::RT
+t::P.all()->graphFetch(#{t::P{last}}#)->serialize(#{t::P{last}}#)
+@@q MA derived t::RT
+t::P.all()->graphFetch(#{t::P{full}}#)->serialize(#{t::P{full}}#)
+@@q MA filter t::RT
+t::P.all()->filter(p|$p.last == 'b')->graphFetch(#{t::P{first,last}}#)->serialize(#{t::P{first,last}}#)
+@@q MA filter_none t::RT
+t::P.all()->filter(p|$p.last == 'z')->graphFetch(#{t::P{first,last}}#)->serialize(#{t::P{first,last}}#)
+@@model MB
+###Pure
+Class s::A { id: Integer[1]; first: String[1]; addr: s::Ad[0..1]; kids: s::Kid[*]; }
+Class s::B { id: Integer[1]; last: String[0..1]; addr: s::Bd[0..1]; }
+Class s::Ad { id: Integer[1]; street: String[0..1]; }
+Class s::Bd { id: Integer[1]; post: String[0..1]; }
+Class s::Kid { t: String[1]; }
+Class t::P { first: String[0..1]; last: String[0..1]; addr: t::Ad[0..1]; kids: t::Kid[*]; full() { $this.first->toOne() + ' ' + $this.last->toOne() }: String[1]; }
+Class t::Ad { street: String[0..1]; post: String[0..1]; }
+Class t::Kid { t: String[1]; }
+###Mapping
+Mapping t::M (
+  *t::P: Operation { meta::pure::router::operations::merge_OperationSetImplementation_1__SetImplementation_MANY_([p1,p2],{a:s::A[1],b:s::B[1]| $a.id == $b.id}) }
+  t::P[p1]: Pure { ~src s::A first: $src.first, addr[a1]: $src.addr, kids: $src.kids }
+  t::P[p2]: Pure { ~src s::B last: $src.last, addr[a2]: $src.addr }
+  *t::Ad: Operation { meta::pure::router::operations::merge_OperationSetImplementation_1__SetImplementation_MANY_([a1,a2],{a:s::Ad[1],b:s::Bd[1]| $a.id == $b.id}) }
+  t::Ad[a1]: Pure { ~src s::Ad street: $src.street }
+  t::Ad[a2]: Pure { ~src s::Bd post: $src.post }
+  *t::Kid: Pure { ~src s::Kid t: $src.t }
+)
+###Connection
+JsonModelConnection t::JA { class: s::A; url: 'data:application/json,{"id":1,"first":"a"}'; }
+###Connection
+JsonModelConnection t::JB { class: s::B; url: 'data:application/json,{"id":2,"last":"b"}'; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ ModelStore: [ jA: t::JA, jB: t::JB ] ]; }
+
+@@q MB false_only_the_firsts t::RT
+t::P.all()->graphFetch(#{t::P{first}}#)->serialize(#{t::P{first}}#)
+@@q MB false_only_the_seconds t::RT
+t::P.all()->graphFetch(#{t::P{last}}#)->serialize(#{t::P{last}}#)
+@@q MB false_both t::RT
+t::P.all()->graphFetch(#{t::P{first,last}}#)->serialize(#{t::P{first,last}}#)
+@@model MC
+###Pure
+Class s::A { id: Integer[1]; first: String[1]; addr: s::Ad[0..1]; kids: s::Kid[*]; }
+Class s::B { id: Integer[1]; last: String[0..1]; addr: s::Bd[0..1]; }
+Class s::Ad { id: Integer[1]; street: String[0..1]; }
+Class s::Bd { id: Integer[1]; post: String[0..1]; }
+Class s::Kid { t: String[1]; }
+Class t::P { first: String[0..1]; last: String[0..1]; addr: t::Ad[0..1]; kids: t::Kid[*]; full() { $this.first->toOne() + ' ' + $this.last->toOne() }: String[1]; }
+Class t::Ad { street: String[0..1]; post: String[0..1]; }
+Class t::Kid { t: String[1]; }
+###Mapping
+Mapping t::M (
+  *t::P: Operation { meta::pure::router::operations::merge_OperationSetImplementation_1__SetImplementation_MANY_([p1,p2],{a:s::A[1],b:s::B[1]| $a.id == $b.id}) }
+  t::P[p1]: Pure { ~src s::A first: $src.first, addr[a1]: $src.addr, kids: $src.kids }
+  t::P[p2]: Pure { ~src s::B last: $src.last, addr[a2]: $src.addr }
+  *t::Ad: Operation { meta::pure::router::operations::merge_OperationSetImplementation_1__SetImplementation_MANY_([a1,a2],{a:s::Ad[1],b:s::Bd[1]| $a.id == $b.id}) }
+  t::Ad[a1]: Pure { ~src s::Ad street: $src.street }
+  t::Ad[a2]: Pure { ~src s::Bd post: $src.post }
+  *t::Kid: Pure { ~src s::Kid t: $src.t }
+)
+###Connection
+JsonModelConnection t::JA { class: s::A; url: 'data:application/json,{"id":1,"first":"a","kids":[{"t":"k1"},{"t":"k2"}],"addr":{"id":5,"street":"s"}}'; }
+###Connection
+JsonModelConnection t::JB { class: s::B; url: 'data:application/json,{"id":1,"last":"b","addr":{"id":5,"post":"p"}}'; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ ModelStore: [ jA: t::JA, jB: t::JB ] ]; }
+
+@@q MC kids t::RT
+t::P.all()->graphFetch(#{t::P{last,kids{t}}}#)->serialize(#{t::P{last,kids{t}}}#)
+@@q MC nested t::RT
+t::P.all()->graphFetch(#{t::P{last,addr{street,post}}}#)->serialize(#{t::P{last,addr{street,post}}}#)
+@@q MC nested_firsts t::RT
+t::P.all()->graphFetch(#{t::P{last,addr{street}}}#)->serialize(#{t::P{last,addr{street}}}#)
+@@model MD
+###Pure
+Class s::A { id: Integer[1]; first: String[1]; addr: s::Ad[0..1]; kids: s::Kid[*]; }
+Class s::B { id: Integer[1]; last: String[0..1]; addr: s::Bd[0..1]; }
+Class s::Ad { id: Integer[1]; street: String[0..1]; }
+Class s::Bd { id: Integer[1]; post: String[0..1]; }
+Class s::Kid { t: String[1]; }
+Class t::P { first: String[0..1]; last: String[0..1]; addr: t::Ad[0..1]; kids: t::Kid[*]; full() { $this.first->toOne() + ' ' + $this.last->toOne() }: String[1]; }
+Class t::Ad { street: String[0..1]; post: String[0..1]; }
+Class t::Kid { t: String[1]; }
+###Mapping
+Mapping t::M (
+  *t::P: Operation { meta::pure::router::operations::merge_OperationSetImplementation_1__SetImplementation_MANY_([p1,p2],{a:s::A[1],b:s::B[1]| $a.id == $b.id}) }
+  t::P[p1]: Pure { ~src s::A first: $src.first, addr[a1]: $src.addr, kids: $src.kids }
+  t::P[p2]: Pure { ~src s::B last: $src.last, addr[a2]: $src.addr }
+  *t::Ad: Operation { meta::pure::router::operations::merge_OperationSetImplementation_1__SetImplementation_MANY_([a1,a2],{a:s::Ad[1],b:s::Bd[1]| $a.id == $b.id}) }
+  t::Ad[a1]: Pure { ~src s::Ad street: $src.street }
+  t::Ad[a2]: Pure { ~src s::Bd post: $src.post }
+  *t::Kid: Pure { ~src s::Kid t: $src.t }
+)
+###Connection
+JsonModelConnection t::JA { class: s::A; url: 'data:application/json,[]'; }
+###Connection
+JsonModelConnection t::JB { class: s::B; url: 'data:application/json,{"id":1,"last":"b"}'; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ ModelStore: [ jA: t::JA, jB: t::JB ] ]; }
+
+@@q MD no_first t::RT
+t::P.all()->graphFetch(#{t::P{first,last}}#)->serialize(#{t::P{first,last}}#)
+@@model SA
+###Pure
+Class s::Loc { id: Integer[1]; place: String[0..1]; }
+Class s::Street extends s::Loc { street: String[0..1]; no: Integer[0..1]; }
+Class s::Ave extends s::Street { trees: Integer[0..1]; }
+Class s::Bridge extends s::Loc { span: Integer[0..1]; }
+Class s::Other { x: Integer[1]; }
+Class s::W { w: Integer[1]; loc: s::Loc[0..1]; locs: s::Loc[*]; }
+Class t::T { id: Integer[1]; isStreet: Boolean[1]; kind: String[1]; street: String[0..1]; hard: String[0..1]; }
+Class t::W { w: Integer[1]; loc: t::T[0..1]; locs: t::T[*]; streets: t::S[*]; bridges: t::S[*]; nStreets: Integer[1]; }
+Class t::S { n: String[0..1]; }
+function s::kind(l: s::Loc[1]): String[1] { $l->match([a: s::Ave[1]|'ave ' + $a.trees->toOne()->toString(), s: s::Street[1]|'street ' + $s.street->toOne(), b: s::Bridge[1]|'bridge', l: s::Loc[1]|'loc']) }
+###Mapping
+Mapping t::M (
+  *t::T: Pure { ~src s::Loc id: $src.id, isStreet: $src->instanceOf(s::Street), kind: s::kind($src), street: if($src->instanceOf(s::Street), |$src->cast(@s::Street).street, |'no'), hard: $src->cast(@s::Street).street }
+  *t::W: Pure { ~src s::W w: $src.w, loc: $src.loc, locs: $src.locs, streets[st]: $src.locs->filter(l|$l->instanceOf(s::Street))->cast(@s::Street), bridges[br]: $src.locs->map(l|$l->match([b: s::Bridge[1]|$b, a: Any[*]|[]])), nStreets: $src.locs->filter(l|$l->instanceOf(s::Street))->size() }
+  *t::S[st]: Pure { ~src s::Street n: $src.street }
+  t::S[br]: Pure { ~src s::Bridge n: $src.span->toOne()->toString() }
+)
+###Connection
+JsonModelConnection t::J1 { class: s::Loc; url: 'data:application/json,[{"id":1},{"id":2,"@type":"s::Loc"},{"id":3,"@type":"s::Street","street":"A"},{"id":4,"@type":"Street","street":"B"},{"id":5,"@type":"s::Ave","street":"C","trees":7},{"id":6,"@type":"s::Bridge","span":9}]'; }
+JsonModelConnection t::J2 { class: s::W; url: 'data:application/json,[{"w":1,"loc":{"id":3,"@type":"s::Street","street":"A"},"locs":[{"id":4,"@type":"Street","street":"B"},{"id":5,"@type":"s::Ave","street":"C","trees":7},{"id":6,"@type":"s::Bridge","span":9},{"id":1}]},{"w":2,"locs":[]}]'; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ ModelStore: [ a: t::J1, b: t::J2 ] ]; }
+
+@@q SA is t::RT
+t::T.all()->graphFetch(#{t::T{id,isStreet}}#)->serialize(#{t::T{id,isStreet}}#)
+@@q SA cast t::RT
+t::T.all()->graphFetch(#{t::T{id,street}}#)->serialize(#{t::T{id,street}}#)
+@@q SA match t::RT
+t::T.all()->graphFetch(#{t::T{id,kind}}#)->serialize(#{t::T{id,kind}}#)
+@@q SA hard t::RT
+t::T.all()->filter(t|$t.isStreet)->graphFetch(#{t::T{id,hard}}#)->serialize(#{t::T{id,hard}}#)
+@@q SA hard_fails t::RT
+t::T.all()->graphFetch(#{t::T{id,hard}}#)->serialize(#{t::T{id,hard}}#)
+@@q SA filter t::RT
+t::T.all()->filter(t|$t.isStreet)->graphFetch(#{t::T{id}}#)->serialize(#{t::T{id}}#)
+@@q SA in_one t::RT
+t::W.all()->graphFetch(#{t::W{w,loc{id,kind,street}}}#)->serialize(#{t::W{w,loc{id,kind,street}}}#)
+@@q SA in_many t::RT
+t::W.all()->graphFetch(#{t::W{w,locs{id,isStreet,kind}}}#)->serialize(#{t::W{w,locs{id,isStreet,kind}}}#)
+@@q SA streets t::RT
+t::W.all()->graphFetch(#{t::W{w,streets{n}}}#)->serialize(#{t::W{w,streets{n}}}#)
+@@q SA bridges t::RT
+t::W.all()->graphFetch(#{t::W{w,bridges{n}}}#)->serialize(#{t::W{w,bridges{n}}}#)
+@@q SA n t::RT
+t::W.all()->graphFetch(#{t::W{w,nStreets}}#)->serialize(#{t::W{w,nStreets}}#)
+@@q SA filter_in t::RT
+t::W.all()->filter(t|$t.locs->exists(l|$l.isStreet))->graphFetch(#{t::W{w}}#)->serialize(#{t::W{w}}#)
+
+@@model SB
+###Pure
+Class s::Loc { id: Integer[1]; place: String[0..1]; }
+Class s::Street extends s::Loc { street: String[0..1]; no: Integer[0..1]; }
+Class s::Ave extends s::Street { trees: Integer[0..1]; }
+Class s::Bridge extends s::Loc { span: Integer[0..1]; }
+Class s::Other { x: Integer[1]; }
+Class s::W { w: Integer[1]; loc: s::Loc[0..1]; locs: s::Loc[*]; }
+Class t::T { id: Integer[1]; isStreet: Boolean[1]; kind: String[1]; street: String[0..1]; hard: String[0..1]; }
+Class t::W { w: Integer[1]; loc: t::T[0..1]; locs: t::T[*]; streets: t::S[*]; bridges: t::S[*]; nStreets: Integer[1]; }
+Class t::S { n: String[0..1]; }
+function s::kind(l: s::Loc[1]): String[1] { $l->match([a: s::Ave[1]|'ave ' + $a.trees->toOne()->toString(), s: s::Street[1]|'street ' + $s.street->toOne(), b: s::Bridge[1]|'bridge', l: s::Loc[1]|'loc']) }
+###Mapping
+Mapping t::M (
+  *t::T: Pure { ~src s::Loc id: $src.id, isStreet: $src->instanceOf(s::Street), kind: s::kind($src), street: if($src->instanceOf(s::Street), |$src->cast(@s::Street).street, |'no'), hard: $src->cast(@s::Street).street }
+  *t::W: Pure { ~src s::W w: $src.w, loc: $src.loc, locs: $src.locs, streets[st]: $src.locs->filter(l|$l->instanceOf(s::Street))->cast(@s::Street), bridges[br]: $src.locs->map(l|$l->match([b: s::Bridge[1]|$b, a: Any[*]|[]])), nStreets: $src.locs->filter(l|$l->instanceOf(s::Street))->size() }
+  *t::S[st]: Pure { ~src s::Street n: $src.street }
+  t::S[br]: Pure { ~src s::Bridge n: $src.span->toOne()->toString() }
+)
+###Connection
+JsonModelConnection t::J1 { class: s::Loc; url: 'data:application/json,[{"id":7,"@type":"s::Nothing"},{"id":8,"@type":"s::Other"}]'; }
+JsonModelConnection t::J2 { class: s::W; url: 'data:application/json,[{"w":1,"loc":{"id":3,"@type":"s::Street","street":"A"},"locs":[{"id":4,"@type":"Street","street":"B"},{"id":5,"@type":"s::Ave","street":"C","trees":7},{"id":6,"@type":"s::Bridge","span":9},{"id":1}]},{"w":2,"locs":[]}]'; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ ModelStore: [ a: t::J1, b: t::J2 ] ]; }
+
+@@q SB is t::RT
+t::T.all()->graphFetch(#{t::T{id,isStreet}}#)->serialize(#{t::T{id,isStreet}}#)
+@@q SB cast t::RT
+t::T.all()->graphFetch(#{t::T{id,street}}#)->serialize(#{t::T{id,street}}#)
+@@q SB match t::RT
+t::T.all()->graphFetch(#{t::T{id,kind}}#)->serialize(#{t::T{id,kind}}#)
+@@model SC
+###Pure
+Class s::Loc { id: Integer[1]; place: String[0..1]; }
+Class s::Street extends s::Loc { street: String[0..1]; no: Integer[0..1]; }
+Class s::Ave extends s::Street { trees: Integer[0..1]; }
+Class s::Bridge extends s::Loc { span: Integer[0..1]; }
+Class s::Other { x: Integer[1]; }
+Class s::W { w: Integer[1]; loc: s::Loc[0..1]; locs: s::Loc[*]; }
+Class t::T { id: Integer[1]; isStreet: Boolean[1]; kind: String[1]; street: String[0..1]; hard: String[0..1]; }
+Class t::W { w: Integer[1]; loc: t::T[0..1]; locs: t::T[*]; streets: t::S[*]; bridges: t::S[*]; nStreets: Integer[1]; }
+Class t::S { n: String[0..1]; }
+###Mapping
+Mapping t::M (
+  *t::T: Pure { ~src s::Loc id: $src.id, isStreet: $src->instanceOf(s::Street), kind: $src->match([a: s::Ave[1]|'ave ' + $a.trees->toOne()->toString(), s: s::Street[1]|'street ' + $s.street->toOne(), b: s::Bridge[1]|'bridge', l: s::Loc[1]|'loc']), street: if($src->instanceOf(s::Street), |$src->cast(@s::Street).street, |'no'), hard: $src->cast(@s::Street).street }
+  *t::W: Pure { ~src s::W w: $src.w, loc: $src.loc, locs: $src.locs, streets[st]: $src.locs->filter(l|$l->instanceOf(s::Street))->cast(@s::Street), bridges[br]: $src.locs->map(l|$l->match([b: s::Bridge[1]|$b, a: Any[*]|[]])), nStreets: $src.locs->filter(l|$l->instanceOf(s::Street))->size() }
+  *t::S[st]: Pure { ~src s::Street n: $src.street }
+  t::S[br]: Pure { ~src s::Bridge n: $src.span->toOne()->toString() }
+)
+###Connection
+JsonModelConnection t::J1 { class: s::Loc; url: 'data:application/json,[{"id":1},{"id":2,"@type":"s::Loc"},{"id":3,"@type":"s::Street","street":"A"},{"id":4,"@type":"Street","street":"B"},{"id":5,"@type":"s::Ave","street":"C","trees":7},{"id":6,"@type":"s::Bridge","span":9}]'; }
+JsonModelConnection t::J2 { class: s::W; url: 'data:application/json,[{"w":1,"loc":{"id":3,"@type":"s::Street","street":"A"},"locs":[{"id":4,"@type":"Street","street":"B"},{"id":5,"@type":"s::Ave","street":"C","trees":7},{"id":6,"@type":"s::Bridge","span":9},{"id":1}]},{"w":2,"locs":[]}]'; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ ModelStore: [ a: t::J1, b: t::J2 ] ]; }
+
+@@q SC match t::RT
+t::T.all()->graphFetch(#{t::T{id,kind}}#)->serialize(#{t::T{id,kind}}#)
+@@q SC in_one t::RT
+t::W.all()->graphFetch(#{t::W{w,loc{id,kind,street}}}#)->serialize(#{t::W{w,loc{id,kind,street}}}#)
+@@q SC in_many t::RT
+t::W.all()->graphFetch(#{t::W{w,locs{id,isStreet,kind}}}#)->serialize(#{t::W{w,locs{id,isStreet,kind}}}#)
+@@model XA
+###Pure
+Class s::Firm { name: String[1]; emps: s::Emp[*]; notes: String[*]; }
+Class s::Emp { full: String[1]; street: String[0..1]; }
+Class t::FE { firm: String[1]; full: String[0..1]; street: String[0..1]; }
+Class u::X { label: String[1]; }
+Class t::Two { firm: String[1]; full: String[0..1]; note: String[0..1]; }
+Class t::Lit { side: String[0..1]; }
+###Mapping
+Mapping t::M ( *t::FE: Pure { ~src s::Firm firm: $src.name, full*: $src.emps.full, street*: $src.emps.street }
+ *t::Two: Pure { ~src s::Firm firm: $src.name, full*: $src.emps.full, note*: $src.notes }
+ *t::Lit: Pure { ~src s::Firm side*: [$src.name, $src.name] } )
+###Connection
+JsonModelConnection t::J { class: s::Firm; url: 'data:application/json,[{"name":"F","emps":[{"full":"x"},{"full":"y","street":"sy"}],"notes":["n1","n2"]},{"name":"G","emps":[],"notes":[]},{"name":"H","emps":[{"full":"z"}],"notes":["n3"]}]'; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ ModelStore: [ j: t::J ] ]; }
+
+@@q XA fetch t::RT
+t::FE.all()->graphFetch(#{t::FE{firm,full,street}}#)->serialize(#{t::FE{firm,full,street}}#)
+@@q XA limit t::RT
+t::FE.all()->limit(1)->graphFetch(#{t::FE{full}}#)->serialize(#{t::FE{full}}#)
+@@q XA slice t::RT
+t::FE.all()->slice(1,2)->graphFetch(#{t::FE{full}}#)->serialize(#{t::FE{full}}#)
+@@q XA drop t::RT
+t::FE.all()->drop(1)->graphFetch(#{t::FE{full}}#)->serialize(#{t::FE{full}}#)
+@@q XA filter t::RT
+t::FE.all()->filter(e|$e.full == 'y')->graphFetch(#{t::FE{full}}#)->serialize(#{t::FE{full}}#)
+@@q XA sort t::RT
+t::FE.all()->sortBy(e|$e.full->toOne())->graphFetch(#{t::FE{full}}#)->serialize(#{t::FE{full}}#)
+@@q XA two_lists t::RT
+t::Two.all()->graphFetch(#{t::Two{firm,full,note}}#)->serialize(#{t::Two{firm,full,note}}#)
+@@q XA written_out t::RT
+t::Lit.all()->graphFetch(#{t::Lit{side}}#)->serialize(#{t::Lit{side}}#)
+@@model PL
+###Pure
+Class s::Firm { name: String[1]; emps: s::Emp[*]; }
+Class s::Emp { full: String[1]; }
+Class t::Plain { firm: String[1]; }
+Class t::FE { firm: String[1]; full: String[0..1]; }
+###Mapping
+Mapping t::M ( *t::Plain: Pure { ~src s::Firm firm: $src.name } *t::FE: Pure { ~src s::Firm firm: $src.name, full*: $src.emps.full } )
+###Connection
+JsonModelConnection t::J { class: s::Firm; url: 'data:application/json,[{"name":"F","emps":[{"full":"x"},{"full":"y"}]},{"name":"G","emps":[]},{"name":"H","emps":[{"full":"z"}]}]'; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ ModelStore: [ j: t::J ] ]; }
+
+@@q PL plain_limit t::RT
+t::Plain.all()->limit(1)->graphFetch(#{t::Plain{firm}}#)->serialize(#{t::Plain{firm}}#)
+@@q PL exploded_limit t::RT
+t::FE.all()->limit(1)->graphFetch(#{t::FE{firm,full}}#)->serialize(#{t::FE{firm,full}}#)
+@@q PL plain_take t::RT
+t::Plain.all()->take(1)->graphFetch(#{t::Plain{firm}}#)->serialize(#{t::Plain{firm}}#)
+@@q PL exploded_take t::RT
+t::FE.all()->take(1)->graphFetch(#{t::FE{firm,full}}#)->serialize(#{t::FE{firm,full}}#)
+@@q PL plain_slice t::RT
+t::Plain.all()->slice(1,2)->graphFetch(#{t::Plain{firm}}#)->serialize(#{t::Plain{firm}}#)
+@@q PL exploded_slice t::RT
+t::FE.all()->slice(1,2)->graphFetch(#{t::FE{firm,full}}#)->serialize(#{t::FE{firm,full}}#)
+@@q PL plain_drop t::RT
+t::Plain.all()->drop(1)->graphFetch(#{t::Plain{firm}}#)->serialize(#{t::Plain{firm}}#)
+@@q PL exploded_drop t::RT
+t::FE.all()->drop(1)->graphFetch(#{t::FE{firm,full}}#)->serialize(#{t::FE{firm,full}}#)
+@@q PL plain_first t::RT
+t::Plain.all()->first()->graphFetch(#{t::Plain{firm}}#)->serialize(#{t::Plain{firm}}#)
+@@q PL exploded_first t::RT
+t::FE.all()->first()->graphFetch(#{t::FE{firm,full}}#)->serialize(#{t::FE{firm,full}}#)
+@@q PL plain_sorted_limit t::RT
+t::Plain.all()->sortBy(p|$p.firm)->limit(1)->graphFetch(#{t::Plain{firm}}#)->serialize(#{t::Plain{firm}}#)
+@@q PL exploded_sorted_limit t::RT
+t::FE.all()->sortBy(p|$p.firm)->limit(1)->graphFetch(#{t::FE{firm,full}}#)->serialize(#{t::FE{firm,full}}#)
+@@q PL plain_filtered_limit t::RT
+t::Plain.all()->filter(p|$p.firm != 'F')->limit(1)->graphFetch(#{t::Plain{firm}}#)->serialize(#{t::Plain{firm}}#)
+@@q PL exploded_filtered_limit t::RT
+t::FE.all()->filter(p|$p.firm != 'F')->limit(1)->graphFetch(#{t::FE{firm,full}}#)->serialize(#{t::FE{firm,full}}#)

@@ -1,0 +1,111 @@
+# Both engines on step-5-questions.txt, 2026-12-25: legend-engine 4.145.0, and lite on this branch's spike (DuckDB).
+# SAME: one answer. DIFF: both answers. ENGINE FAILS: legend-engine's error, then lite's answer.
+ENGINE FAILS MA/neither_has_the_object java.lang.NullPointerException: Cannot invoke "_pure.plan.root.n1.n1.localGraph.n2.localChild0.GraphFetch_Node3_Ad_Impl.getPost()" because "<local3>" is null at _pure.plan.root.n1.n1.localGraph.Execute.merge_localChild0(Execute.ja
+   lite   [[{"first":"a","last":"b","addr":{"street":null,"post":null}}]]
+SAME MA/only_the_firsts
+SAME MA/only_the_seconds
+ENGINE FAILS MA/derived java.lang.IllegalStateException: Cannot cast a collection of size 0 to multiplicity [1] at org.finos.legend.engine.plan.dependencies.util.Library.toOne(Library.java:1188) at _pure.plan.root.n1.n1.localGraph.n1.GraphFetch_Node0_P_I
+   lite   [[{"full()":"a b"}]]
+ENGINE FAILS MA/filter java.lang.IndexOutOfBoundsException: Index 0 out of bounds for length 0 at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100) at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditi
+   lite   [[{"first":"a","last":"b"}]]
+ENGINE FAILS MA/filter_none java.lang.IndexOutOfBoundsException: Index 0 out of bounds for length 0 at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100) at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditi
+   lite   []
+ENGINE FAILS MB/false_only_the_firsts java.lang.IllegalStateException: Merge Mapping Validation function for class: t::P returned false. Please ensure the input data returns true for the validation function at _pure.plan.root.n1.n1.localGraph.Execute.validate(Execute.
+   lite   [[{"first":"a"}]]
+ENGINE FAILS MB/false_only_the_seconds java.lang.IllegalStateException: Merge Mapping Validation function for class: t::P returned false. Please ensure the input data returns true for the validation function at _pure.plan.root.n1.n1.localGraph.Execute.validate(Execute.
+   lite   [[{"last":null}]]
+ENGINE FAILS MB/false_both java.lang.IllegalStateException: Merge Mapping Validation function for class: t::P returned false. Please ensure the input data returns true for the validation function at _pure.plan.root.n1.n1.localGraph.Execute.validate(Execute.
+   lite   [[{"first":"a","last":null}]]
+SAME MC/kids
+SAME MC/nested
+SAME MC/nested_firsts
+ENGINE FAILS MD/no_first java.lang.IndexOutOfBoundsException: Index 0 out of bounds for length 0 at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100) at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditi
+   lite   []
+SAME SA/is
+SAME SA/cast
+ENGINE FAILS SA/match java.lang.RuntimeException: Error initializing test suite session for 'match_suite' <- caused by: org.finos.legend.engine.shared.javaCompiler.JavaCompileException: 1 error compiling /_pure/functions/Functions__s.java /_pure/functi
+   lite   [[{"id":1,"kind":"loc"}], [{"id":2,"kind":"loc"}], [{"id":3,"kind":"street A"}], [{"id":4,"kind":"street B"}], [{"id":5,"kind":"ave 7"}], [{"id":6,"kind":"bridge"}]]
+ENGINE FAILS SA/hard java.lang.RuntimeException: Error initializing test suite session for 'hard_suite' <- caused by: Execution error at (resource:/core/pure/graphFetch/graphFetchExecutionPlan.pure line:189 column:141), "Cast exception: StoreMappingRo
+   lite   [[{"id":3,"hard":"A"}], [{"id":4,"hard":"B"}], [{"id":5,"hard":"C"}]]
+ENGINE FAILS SA/hard_fails java.lang.RuntimeException: Error instantiating property 'hard' on Target class 't::T [t_T]' on Mapping 't::M'. class _pure.plan.root.n1.localGraph.n1.s_Loc_Impl cannot be cast to class _pure.app.s.Street (_pure.plan.root.n1.local
+   lite   !! DataError: Cast exception: <computed> cannot be cast to Street
+ENGINE FAILS SA/filter java.lang.RuntimeException: Error initializing test suite session for 'filter_suite' <- caused by: Execution error at (resource:/core/pure/graphFetch/graphFetchExecutionPlan.pure line:189 column:141), "Cast exception: StoreMapping
+   lite   [[{"id":3}], [{"id":4}], [{"id":5}]]
+ENGINE FAILS SA/in_one java.lang.RuntimeException: Error initializing test suite session for 'in_one_suite' <- caused by: org.finos.legend.engine.shared.javaCompiler.JavaCompileException: 7 errors compiling /_pure/functions/Functions__s.java, /_pure/pla
+   lite   [[{"w":1,"loc":{"id":3,"kind":"street A","street":"A"}}], [{"w":2,"loc":null}]]
+ENGINE FAILS SA/in_many java.lang.RuntimeException: Error initializing test suite session for 'in_many_suite' <- caused by: org.finos.legend.engine.shared.javaCompiler.JavaCompileException: 6 errors compiling /_pure/functions/Functions__s.java /_pure/fun
+   lite   [[{"w":1,"locs":[{"id":4,"isStreet":true,"kind":"street B"},{"id":5,"isStreet":true,"kind":"ave 7"},{"id":6,"isStreet":false,"kind":"bridge"},{"id":1,"isStreet":false,"kind":"loc"}]}], [{"w":2,"locs":[]}]]
+SAME SA/streets
+SAME SA/bridges
+SAME SA/n
+ENGINE FAILS SA/filter_in java.lang.RuntimeException: Error initializing test suite session for 'filter_in_suite' <- caused by: Execution error at (resource:/core/pure/graphFetch/graphFetchExecutionPlan.pure line:189 column:141), "Cast exception: StoreMapp
+   lite   [[{"w":1}]]
+SAME SB/is
+SAME SB/cast
+ENGINE FAILS SB/match java.lang.RuntimeException: Error initializing test suite session for 'match_suite' <- caused by: org.finos.legend.engine.shared.javaCompiler.JavaCompileException: 1 error compiling /_pure/functions/Functions__s.java /_pure/functi
+   lite   [[{"id":7,"kind":"loc"}], [{"id":8,"kind":"loc"}]]
+SAME SC/match
+ENGINE FAILS SC/in_one java.lang.RuntimeException: Error initializing test suite session for 'in_one_suite' <- caused by: org.finos.legend.engine.shared.javaCompiler.JavaCompileException: 6 errors compiling /_pure/plan/root/n1/localGraph/localChild0/Exe
+   lite   [[{"w":1,"loc":{"id":3,"kind":"street A","street":"A"}}], [{"w":2,"loc":null}]]
+ENGINE FAILS SC/in_many java.lang.RuntimeException: Error initializing test suite session for 'in_many_suite' <- caused by: org.finos.legend.engine.shared.javaCompiler.JavaCompileException: 5 errors compiling /_pure/plan/root/n1/localGraph/localChild0/Ex
+   lite   [[{"w":1,"locs":[{"id":4,"isStreet":true,"kind":"street B"},{"id":5,"isStreet":true,"kind":"ave 7"},{"id":6,"isStreet":false,"kind":"bridge"},{"id":1,"isStreet":false,"kind":"loc"}]}], [{"w":2,"locs":[]}]]
+SAME XA/fetch
+DIFF XA/limit
+   lite   [{"full": "x"}]
+   engine [{"full": "x"}, {"full": "y"}, {"full": "z"}]
+DIFF XA/slice
+   lite   [{"full": "y"}]
+   engine [{"full": "x"}, {"full": "y"}, {"full": "z"}]
+DIFF XA/drop
+   lite   [{"full": "y"}, {"full": "z"}]
+   engine [{"full": "x"}, {"full": "y"}, {"full": "z"}]
+SAME XA/filter
+SAME XA/sort
+DIFF XA/two_lists
+   lite   "!! NotImplementedException: class 't::Two' is mapped in Pure in 't::M', and is read here as rows of its own, which is not supported yet"
+   engine [{"firm": "F", "full": "x", "note": "n1"}, {"firm": "F", "full": "y", "note": "n2"}, {"firm": "H", "full": "z", "note": "n3"}]
+DIFF XA/written_out
+   lite   "!! NotImplementedException: class 't::Lit' is mapped in Pure in 't::M', and is read here as rows of its own, which is not supported yet"
+   engine [{"side": "F"}, {"side": "F"}, {"side": "G"}, {"side": "G"}, {"side": "H"}, {"side": "H"}]
+DIFF PL/plain_limit
+   lite   [{"firm": "F"}]
+   engine [{"firm": "F"}, {"firm": "G"}, {"firm": "H"}]
+DIFF PL/exploded_limit
+   lite   [{"firm": "F", "full": "x"}]
+   engine [{"firm": "F", "full": "x"}, {"firm": "F", "full": "y"}, {"firm": "H", "full": "z"}]
+DIFF PL/plain_take
+   lite   [{"firm": "F"}]
+   engine [{"firm": "F"}, {"firm": "G"}, {"firm": "H"}]
+DIFF PL/exploded_take
+   lite   [{"firm": "F", "full": "x"}]
+   engine [{"firm": "F", "full": "x"}, {"firm": "F", "full": "y"}, {"firm": "H", "full": "z"}]
+DIFF PL/plain_slice
+   lite   [{"firm": "G"}]
+   engine [{"firm": "F"}, {"firm": "G"}, {"firm": "H"}]
+DIFF PL/exploded_slice
+   lite   [{"firm": "F", "full": "y"}]
+   engine [{"firm": "F", "full": "x"}, {"firm": "F", "full": "y"}, {"firm": "H", "full": "z"}]
+DIFF PL/plain_drop
+   lite   [{"firm": "G"}, {"firm": "H"}]
+   engine [{"firm": "F"}, {"firm": "G"}, {"firm": "H"}]
+DIFF PL/exploded_drop
+   lite   [{"firm": "F", "full": "y"}, {"firm": "H", "full": "z"}]
+   engine [{"firm": "F", "full": "x"}, {"firm": "F", "full": "y"}, {"firm": "H", "full": "z"}]
+DIFF PL/plain_first
+   lite   [{"firm": "F"}]
+   engine [{"firm": "F"}, {"firm": "G"}, {"firm": "H"}]
+DIFF PL/exploded_first
+   lite   [{"firm": "F", "full": "x"}]
+   engine [{"firm": "F", "full": "x"}, {"firm": "F", "full": "y"}, {"firm": "H", "full": "z"}]
+DIFF PL/plain_sorted_limit
+   lite   [{"firm": "F"}]
+   engine [{"firm": "F"}, {"firm": "G"}, {"firm": "H"}]
+DIFF PL/exploded_sorted_limit
+   lite   [{"firm": "F", "full": "y"}]
+   engine [{"firm": "F", "full": "x"}, {"firm": "F", "full": "y"}, {"firm": "H", "full": "z"}]
+DIFF PL/plain_filtered_limit
+   lite   [{"firm": "G"}]
+   engine [{"firm": "F"}, {"firm": "G"}, {"firm": "H"}]
+DIFF PL/exploded_filtered_limit
+   lite   [{"firm": "H", "full": "z"}]
+   engine [{"firm": "F", "full": "x"}, {"firm": "F", "full": "y"}, {"firm": "H", "full": "z"}]

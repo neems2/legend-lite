@@ -21,7 +21,10 @@ probes against the branch this sits on.
 I also asked both engines the same 67 fetches (`pure-extras-probes/`). legend-engine answers 39 of them. Lite gives the
 same in 30, refuses 3, and differs in 6: five merges of several records, and a count in a derived property.
 
-What Pure's executor does is read from its source (`core/store/m2m/inMemory.pure`), not run.
+**Corrected 2026-12-25** (`step-5-tests-and-rows.md`, with 53 more fetches). What this page calls "Pure's executor"
+(`core/store/m2m/inMemory.pure`, read, not run) is legend-engine's own older executor, written in Pure. legend-pure
+parses and checks a merge and `p*` and never runs them, so it has no answer of its own for parts 1 and 2. And legend-engine does
+not cut the source's objects before it explodes them, as this page said: it passes over the cut.
 
 ## 1. A merge
 
@@ -32,12 +35,14 @@ sets are merged too. The SQL is one left join a source.
 
 **For the owner: what a merge of several records is.** The three differ, and no upstream test has more than one record.
 
-| | legend-engine | Pure's executor | the spike |
+| | legend-engine | its older executor | the spike |
 |---|---|---|---|
 | two records in each source | one object, of the first of each | refused: two map the same property | one object for each record of the first |
 | the condition is false, or a source has none | raises | does not look at the condition | the object, without that source's values |
 
-Two members that map one property are refused, as legend-engine and Pure refuse them.
+Two members that map one property are refused, as legend-engine refuses them. **Wrong in the spike, found 2026-12-25:** a
+nested merge does not look at its condition (it gives `{s, p}` where the two addresses are not one), and an object neither
+source holds is written as an object of nulls.
 
 ## 2. An explosion
 
@@ -52,14 +57,14 @@ A list of plain values (`note*: $src.notes`) is the same, a row a value. Right a
 - The other 11: 8 cut the set (below), 2 read an enumeration of an absent address, and 1 checked fetch lacks its source
   record, as 24 others do.
 
-| | legend-engine | Pure's executor | the spike |
+| | legend-engine | its older executor | the spike |
 |---|---|---|---|
 | an empty list | no object | one object, without the value | no object |
 | an element without the value | keeps its place, null | dropped, so later values move up | keeps its place, null |
-| `first()`, `slice`, `drop` | cut the source's objects, then explode | cut the objects made | as Pure |
+| `first()`, `take`, `slice`, `drop` | passed over: every object, exploded or not | cut the objects made | cut the objects made |
 
-The first two are legend-engine's because the rule gives them, and Pure's second one mixes up two people's values. The third
-fails those 8 tests. All three want the owner's word.
+The first two are what legend-engine's own tests expect (`testExplosion.pure:189`; `mft/rowExposion.pure`, whose second
+person has no rows and makes no object), so there is one answer for everyone. The third fails those 8 tests.
 
 ## 3. Several lines, and an object given to a union
 
@@ -83,7 +88,7 @@ together: a list is concatenated, a count added, `exists` is or, `isEmpty` is an
 `instanceOf(C)` is a read of `@type`, `cast(@C)` keeps the object and raises where it is not one, `match` is a chain of
 ifs. So filters, maps, `exists` and projections need nothing new. A record's frame also holds its subclasses' properties.
 It gives every row of lane 4's table (`JSON-OBJECT-TYPES.md`) but the last: `"@type": null` is read as the connection's
-class, as Pure reads it, where legend-engine fails.
+class, as `fromJson` reads it (a second reader of legend-engine's), where a mapping's fetch fails.
 
 - Where two subclasses declare one property differently, each has a read of its own.
 - **Not solved:** `typeName()`, which lite does not carry (2 tests); a `match` that gives a list of plain values (1
