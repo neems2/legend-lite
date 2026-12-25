@@ -3,7 +3,7 @@
 Prepared for the pull request that builds several lines and merges, explosions and subtypes
 (`docs/designs/2026-12-24-model-to-model-whole.md`, signed 2026-12-25).
 
-**In short.** 48 core tests are written, and the step's code passes all of them on DuckDB and SQLite, 23 of them on H2.
+**In short.** 49 core tests are written, and the step's code passes all of them on DuckDB and SQLite, 24 of them on H2.
 Asking legend-engine 53 more questions corrected two things the signed page rests on, both mine:
 
 1. **legend-engine does not cut the source's objects.** It passes over `take`, `limit`, `slice`, `drop` and `first`, and
@@ -23,7 +23,7 @@ answers nothing.
 |---|---|---|
 | `ModelToModelMergeTest` | 19 | 14 pass: all over tables, 6 over JSON, and the refusals |
 | `ModelToModelSeveralLinesTest` | 14 | 6 pass: all but 2 over tables |
-| `ModelToModelExplosionTest` | 8 | 1 passes, the refusals |
+| `ModelToModelExplosionTest` | 9 | 2 pass |
 | `ModelToModelSubtypesTest` | 7 | 2 pass |
 
 H2's failures over JSON are one gap, which its lane lists already: lite does not read a document's list there yet. The two
@@ -31,7 +31,7 @@ over tables put rows together inside a value that reads the row around it, which
 line in `core/src/test/resources/lanes/h2.txt`.
 
 **What the step still refuses, by name:** an explosion of two lists side by side; one of a list written out in the line; one
-whose property is of one value; one object given by several lines; a list property that several sets of a merge map; several
+of a value that may be none; one object given by several lines; a list property that several sets of a merge map; several
 lines read as a column; and a checked fetch of a merge, which legend-engine fails on too.
 
 **A checked fetch of an exploded class** gives legend-engine's answer: the source of each object is the whole object its element

@@ -31,6 +31,7 @@ class ModelToModelExplosionTest {
             Class t::Two { firm: String[1]; full: String[0..1]; note: String[0..1]; }
             Class t::Written { name: String[0..1]; }
             Class t::One { name: String[0..1]; }
+            Class t::Maybe { city: String[0..1]; }
             ###Relational
             Database t::DB ( )
             ###Mapping
@@ -41,6 +42,7 @@ class ModelToModelExplosionTest {
               *t::Two: Pure { ~src s::Firm firm: $src.name, full*: $src.emps.full, note*: $src.notes }
               *t::Written: Pure { ~src s::Firm name*: [$src.name, $src.name] }
               *t::One: Pure { ~src s::Firm name*: $src.name }
+              *t::Maybe: Pure { ~src s::Firm city*: $src.city.c }
             )
             ###Connection
             RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
@@ -73,6 +75,12 @@ class ModelToModelExplosionTest {
     @Test
     void aPlainValueIsAnObject() {
         assertEquals("[[{\"firm\":\"F\",\"note\":\"n1\"}], [{\"firm\":\"F\",\"note\":\"n2\"}]]", fetch("t::N", "", "firm,note"));
+    }
+
+    /** engine: one value makes one object. */
+    @Test
+    void oneValueIsOneObject() {
+        assertEquals("[[{\"name\":\"F\"}], [{\"name\":\"G\"}], [{\"name\":\"H\"}]]", fetch("t::One", "", "name"));
     }
 
     /** engine. */
@@ -128,7 +136,7 @@ class ModelToModelExplosionTest {
     void anotherExplosionIsRefusedByName() {
         refused("t::Two.all()->graphFetch(#{t::Two{full,note}}#)->serialize(#{t::Two{full,note}}#)");
         refused("t::Written.all()->graphFetch(#{t::Written{name}}#)->serialize(#{t::Written{name}}#)");
-        refused("t::One.all()->graphFetch(#{t::One{name}}#)->serialize(#{t::One{name}}#)");
+        refused("t::Maybe.all()->graphFetch(#{t::Maybe{city}}#)->serialize(#{t::Maybe{city}}#)");
     }
 
     private static void refused(String query) {

@@ -1755,6 +1755,12 @@ final class SourceQueries {
     /** {@code set}, whose exploded lines give each object one value of a list, as a set over the elements of the one
      *  list of objects they all read: what else it reads of its source is read of the element's owner. */
     private ClassSources.PureSet exploded(ClassSources.PureSet set) {
+        if (set.exploded().stream().allMatch(p -> oneValue(java.util.Objects.requireNonNull(
+                set.ctor().properties().get(p)), set.srcVar()))) {
+            // one value each: one object, as if the lines were not exploded
+            return new ClassSources.PureSet(set.mappingFqn(), set.classFqn(), set.setId(), set.extent(), set.srcVar(),
+                    set.ctor(), set.from(), List.of(), set.versions());
+        }
         TypedSpec list = null;
         for (String property : set.exploded()) {
             TypedSpec from = many(java.util.Objects.requireNonNull(set.ctor().properties().get(property)), set.srcVar());
@@ -1804,6 +1810,12 @@ final class SourceQueries {
                 element);
         explosions.put(out, new Exploded(set, all, over(s, read), link.property()));
         return out;
+    }
+
+    /** Whether {@code line} is one value of {@code src}, always there, and no list's. */
+    private static boolean oneValue(TypedSpec line, String src) {
+        TypedSpec value = Pipelines.unwrapToOne(line);
+        return value.info().multiplicity().equals(Multiplicity.Bounded.ONE) && many(value, src) == null;
     }
 
     /** The first list of objects {@code line} reads of {@code src}; null where it reads none. */
