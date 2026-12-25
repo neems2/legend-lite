@@ -669,16 +669,17 @@ final class MappingReferences {
                 }
             }
             case ClassMapping.Pure pcm -> {
-                m2m(pcm, md, model);
+                MappingNormalizer.m2mBindings(pcm, md, model, null);
                 // an AggregationAware set's views, its main mapping Pure: each view's set is a Pure set of the class
                 for (ClassMapping.Pure.PureAggregateView view : pcm.aggregateViews()) {
-                    m2m(view.set(), md, model);
+                    MappingNormalizer.m2mBindings(view.set(), md, model, null);
                 }
             }
-            case ClassMapping.Union u -> union(u, md, model);
+            case ClassMapping.Union u -> UnionSynthesis.unionMembers(md, u, model, null);
             case ClassMapping.Inheritance ih -> inheritance(ih, md, model, mapped, associationLines);
             case ClassMapping.RelationFunction rf ->
-                    relationColumns(rf.columns(), rf.className(), md, model, new HashSet<>());
+                    MappingNormalizer.relationCols(null, rf.columns(), null, rf.className(), md, model,
+                            new HashSet<>());
         }
     }
 
@@ -793,133 +794,6 @@ final class MappingReferences {
         }
         if (members.size() == 1) {
             relational(members.get(0), md, model, mapped, associationLines);
-        }
-    }
-
-    /** UnionSynthesis.synthUnion's member walk: every member maps the operation's class or a subclass, up to the
-     *  first member the expansion cannot stack yet (a Pure set's mixed-kind union, a missing set). */
-    private static void union(ClassMapping.Union u, ResolvedMapping md, ModelBuilder model) {
-        Map<String, ClassMapping> bySetId = new LinkedHashMap<>(md.includedSets());
-        for (ClassMapping cm : md.classMappings()) {
-            bySetId.put(ResolvedMapping.idOf(cm), cm);
-        }
-        for (String setId : u.memberSetIds()) {
-            ClassMapping member = bySetId.get(setId);
-            if (!(member instanceof ClassMapping.Relational) && !(member instanceof ClassMapping.RelationFunction)) {
-                return;
-            }
-            if (!model.knowledge().isSubtype(member.className(), u.className())) {
-                throw refused(unionMemberUnrelated(setId, member.className(), u.className(), md.qualifiedName()));
-            }
-        }
-    }
-
-    /** MappingNormalizer.synthM2M's binding walk, up to the first binding it cannot expand yet (a local colliding
-     *  with a declared property, an explosion); no {@code ~src} expands nothing. */
-    private static void m2m(ClassMapping.Pure pcm, ResolvedMapping md, ModelBuilder model) {
-        // a property's enumeration mapping is one the mapping or its includes hold, by its id (legend-engine's
-        // "Can't find enumeration mapping")
-        for (ClassMapping.Pure.PropertyBinding pb : pcm.propertyBindings()) {
-            String id = pb.enumMappingId();
-            if (id != null && md.enumerationMappingsWithIncludes().stream()
-                    .noneMatch(em -> id.equals(com.legend.model.SetId.of(em.mappingId(), em.enumName())))) {
-                throw new ModelException(LegendCompileException.Phase.MAPPING, CompileKind.MISSING,
-                        List.of("enumeration mapping", id), md.qualifiedName());
-            }
-        }
-        if (pcm.sourceClass() == null) {
-            return;
-        }
-        ClassDefinition tgt = MissProbe.knownMiss(model.knowledge().hierarchyClass(pcm.className()));
-        for (ClassMapping.Pure.PropertyBinding pb : pcm.propertyBindings()) {
-            if (pb.local()) {
-                // M2mRouteGuards.localField's collision: a gap of lite's (legend-engine compiles it)
-                if (tgt != null && model.knowledge().propertyType(tgt, pb.propertyName()) != null) {
-                    return;
-                }
-                continue;
-            }
-            if (pb.explode()) {
-                return;
-            }
-            if (pb.enumMappingId() != null) {
-                enumMapped(pb.propertyName(), pb.enumMappingId(), pcm.className(), md, model);
-            }
-            String undeclared = M2mRouteGuards.undeclaredBinding(pb, tgt, md,
-                    b -> model.knowledge().propertyType(tgt, b) != null);
-            if (undeclared != null) {
-                throw refused(undeclared);
-            }
-            // a class-typed property whose class no set maps is no name to check: the value passes through as
-            // written, and the typer checks its type against the property's where the set's function is typed (on
-            // the compile route, as every M2M set's is: the source's object of the property's own class passes, as
-            // legend-engine passes it; a value of another type is refused there, as legend-engine refuses it --
-            // register m2m-passthrough-refused-at-build)
-        }
-    }
-
-    /** MappingNormalizer.putRelationCols: a Relation set's columns, its inline and embedded blocks. */
-    private static void relationColumns(List<ClassMapping.RelationFunction.Col> cols, String owner,
-            ResolvedMapping md, ModelBuilder model, Set<String> splicing) {
-        for (ClassMapping.RelationFunction.Col c : cols) {
-            if (c.local()) {
-                continue;
-            }
-            if (c.inlineSetId() != null) {
-                ClassMapping.RelationFunction sibling = null;
-                for (ClassMapping cm : md.classMappings()) {
-                    if (cm instanceof ClassMapping.RelationFunction rf2
-                            && c.inlineSetId().equals(ResolvedMapping.idOf(rf2))) {
-                        sibling = rf2;
-                        break;
-                    }
-                }
-                if (sibling == null) {
-                    throw refused(relationInlineNotARelationSet(c.property(), c.inlineSetId(), md.qualifiedName()));
-                }
-                // a splice that returns to itself is walked once (the expansion recurses without end there)
-                if (splicing.add(c.inlineSetId())) {
-                    relationColumns(sibling.columns(), sibling.className(), md, model, splicing);
-                    splicing.remove(c.inlineSetId());
-                }
-                continue;
-            }
-            if (c.isEmbedded()) {
-                ClassDefinition oc = model.knowledge().hierarchyClass(owner)
-                        .orElseThrow(() -> refused(relationEmbeddedUnknownOwner(c.property(), owner)));
-                if (!(model.knowledge().propertyType(oc, c.property()) instanceof TypeExpression.NameRef nr)) {
-                    throw refused(relationEmbeddedNonClass(c.property(), owner));
-                }
-                relationColumns(c.embedded(), nr.name(), md, model, splicing);
-                continue;
-            }
-            if (c.binding() != null) {
-                // a line read through a Binding: legend-engine's rule, as a relational line's; its column is the
-                // binding's input, never typed against the property (MappingNormalizer.putRelationCols leaves the
-                // property out, lite reading through no Binding yet). An unknown owner or property is refused
-                // elsewhere
-                ClassDefinition oc = linesClass(owner, model);
-                if (oc != null && model.knowledge().propertyType(oc, c.property()) instanceof TypeExpression.NameRef nr) {
-                    binding(c.property(), c.binding(), nr, md.qualifiedName(), model);
-                }
-                continue;
-            }
-            if (c.enumMappingId() != null) {
-                enumMapped(c.property(), c.enumMappingId(), owner, md, model);
-            }
-        }
-    }
-
-    /** An enum-mapped read's mapping, the expansion's own resolution ({@link MappingNormalizer#enumDecode}). */
-    static void enumMapped(String property, @com.legend.base.Nullable String enumMappingId, String owner,
-            ResolvedMapping md, ModelBuilder model) {
-        if (enumMappingId == null && model.knowledge().hierarchyClass(owner).isEmpty()) {
-            // an anonymous reference under an unknown owner: the expansion's own assertion (F7.8), not a refusal
-            return;
-        }
-        String refusal = MappingNormalizer.enumDecode(property, enumMappingId, md, owner, model).refusal();
-        if (refusal != null) {
-            throw refused(refusal);
         }
     }
 

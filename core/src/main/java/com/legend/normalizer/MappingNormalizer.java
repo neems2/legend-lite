@@ -1006,7 +1006,7 @@ public final class MappingNormalizer {
         SetNode pipeline = relationFunctionPipeline(rf, model);
         SetNode.Row row = relationRow();
         Map<String, SetNode.Bound> fields = new LinkedHashMap<>();
-        putRelationCols(fields, rf.columns(), row, rf.className(), md, model);
+        relationCols(fields, rf.columns(), row, rf.className(), md, model, new java.util.HashSet<>());
         return mapOver(pipeline, new SetNode.Lambda(List.of(row),
                 List.of(buildNewInstanceToOne(rf.className(), fields, model))));
     }
@@ -1022,23 +1022,20 @@ public final class MappingNormalizer {
         return SetNodes.platform("map", List.of(source, f));
     }
 
-    /** Bindings for a Relation mapping's column list — EMBEDDED blocks
-     * ({@code prop ( sub: COL, ... )}) synthesize an inner instance over
-     * the SAME row (the Relational-kind embedded emission's shape),
-     * recursively. */
-    static void putRelationCols(Map<String, SetNode.Bound> fields,
-            List<ClassMapping.RelationFunction.Col> cols, SetNode.Row row,
-            String ownerClassFqn, ResolvedMapping md,
-            ModelBuilder model) {
+    /**
+     * A Relation set's columns, its inline and embedded blocks: each decided (a spliced set is a Relation set of
+     * the mapping, an embedded block's property a class's, an enumeration's mapping found) and, with
+     * {@code fields}, bound over {@code row}: an embedded block is an inner instance over the same row, an inline
+     * one the sibling set's shape in its place.
+     */
+    static void relationCols(@com.legend.base.Nullable Map<String, SetNode.Bound> fields,
+            List<ClassMapping.RelationFunction.Col> cols, SetNode.@com.legend.base.Nullable Row row,
+            String ownerClassFqn, ResolvedMapping md, ModelBuilder model, java.util.Set<String> splicing) {
         for (ClassMapping.RelationFunction.Col c : cols) {
             if (c.local()) {
                 continue;
             }
             if (c.inlineSetId() != null) {
-                // INLINE-embedded (prop () Inline [set]): the SIBLING set's
-                // column list gives the sub-object's shape; its bindings
-                // read THIS row (engine inline semantics: reuse the set's
-                // mapping shape in place)
                 ClassMapping.RelationFunction sibling = null;
                 for (ClassMapping cm : md.classMappings()) {
                     if (cm instanceof ClassMapping.RelationFunction rf2
@@ -1048,48 +1045,80 @@ public final class MappingNormalizer {
                     }
                 }
                 if (sibling == null) {
-                    // the record refuses it first (MappingReferences)
-                    throw MappingReferences.missedByRecord(MappingReferences.relationInlineNotARelationSet(
+                    throw MappingReferences.refused(MappingReferences.relationInlineNotARelationSet(
                             c.property(), c.inlineSetId(), md.qualifiedName()));
                 }
-                Map<String, SetNode.Bound> inner = new LinkedHashMap<>();
-                putRelationCols(inner, sibling.columns(), row,
-                        sibling.className(), md, model);
-                fields.put(c.property(), new SetNode.Bound(c.property(),
-                        buildNewInstanceToOne(sibling.className(), inner, model), false));
+                if (!splicing.add(c.inlineSetId())) {
+                    // a splice that returns to itself has no instance to end at
+                    if (fields != null) {
+                        throw new NotImplementedException("Relation set's Inline '" + c.property() + "' returns to"
+                                + " set '" + c.inlineSetId() + "', which is being spliced; mapping="
+                                + md.qualifiedName());
+                    }
+                    continue;
+                }
+                Map<String, SetNode.Bound> inner = fields == null ? null : new LinkedHashMap<>();
+                relationCols(inner, sibling.columns(), row, sibling.className(), md, model, splicing);
+                splicing.remove(c.inlineSetId());
+                if (fields != null) {
+                    fields.put(c.property(), new SetNode.Bound(c.property(), buildNewInstanceToOne(
+                            sibling.className(), java.util.Objects.requireNonNull(inner), model), false));
+                }
                 continue;
             }
             if (c.isEmbedded()) {
-                // the record refuses an unknown owner and a non-class property first (MappingReferences)
                 ClassDefinition owner = model.knowledge().hierarchyClass(ownerClassFqn)
-                        .orElseThrow(() -> MappingReferences.missedByRecord(
+                        .orElseThrow(() -> MappingReferences.refused(
                                 MappingReferences.relationEmbeddedUnknownOwner(c.property(), ownerClassFqn)));
-                TypeExpression t = model.knowledge().propertyType(owner, c.property());
-                if (!(t instanceof TypeExpression.NameRef nr)) {
-                    throw MappingReferences.missedByRecord(
+                if (!(model.knowledge().propertyType(owner, c.property()) instanceof TypeExpression.NameRef nr)) {
+                    throw MappingReferences.refused(
                             MappingReferences.relationEmbeddedNonClass(c.property(), ownerClassFqn));
                 }
-                Map<String, SetNode.Bound> inner = new LinkedHashMap<>();
-                putRelationCols(inner, c.embedded(), row, nr.name(), md, model);
-                fields.put(c.property(), new SetNode.Bound(c.property(),
-                        buildNewInstanceToOne(nr.name(), inner, model), false));
+                Map<String, SetNode.Bound> inner = fields == null ? null : new LinkedHashMap<>();
+                relationCols(inner, c.embedded(), row, nr.name(), md, model, splicing);
+                if (fields != null) {
+                    fields.put(c.property(), new SetNode.Bound(c.property(), buildNewInstanceToOne(nr.name(),
+                            java.util.Objects.requireNonNull(inner), model), false));
+                }
                 continue;
             }
-            String bound = BoundDocument.readClass(ownerClassFqn, c.property(), c.binding(), model);
-            if (c.binding() != null && bound == null) {
-                // not read yet: left out of the instance, so a query that reads it is refused
+            String bound = null;
+            if (c.binding() != null) {
+                // a line read through a Binding: legend-engine's rule, as a relational line's; its column is the
+                // binding's input, never typed against the property. An unknown owner or property is refused
+                // elsewhere
+                ClassDefinition oc = MappingReferences.linesClass(ownerClassFqn, model);
+                if (oc != null
+                        && model.knowledge().propertyType(oc, c.property()) instanceof TypeExpression.NameRef nr) {
+                    MappingReferences.binding(c.property(), c.binding(), nr, md.qualifiedName(), model);
+                }
+                if (fields == null) {
+                    continue;
+                }
+                bound = BoundDocument.readClass(ownerClassFqn, c.property(), c.binding(), model);
+                if (bound == null) {
+                    // not read yet: left out of the instance, so a query that reads it is refused
+                    continue;
+                }
+            }
+            EnumerationMapping em = null;
+            if (c.enumMappingId() != null) {
+                EnumDecode decode = enumDecode(c.property(), c.enumMappingId(), md, ownerClassFqn, model);
+                if (decode.refusal() != null) {
+                    throw MappingReferences.refused(decode.refusal());
+                }
+                em = decode.mapping();
+            }
+            if (fields == null) {
                 continue;
             }
             // a line's expression reads this row as $src, the row's name
             SetNode read = c.expr() != null
                     ? new SetNode.Pure(c.expr())
-                    : new SetNode.Read(row, java.util.Objects.requireNonNull(
+                    : new SetNode.Read(java.util.Objects.requireNonNull(row), java.util.Objects.requireNonNull(
                             c.column(), "column read on an embedded ~func col"));
-            if (c.enumMappingId() != null) {
-                // enum-decoded column: the same source-value decode chain
-                // every other enum-mapped read synthesizes
-                read = translateEnumeratedSource(c.property(), c.enumMappingId(),
-                        read, md, ownerClassFqn, model);
+            if (em != null) {
+                read = decode(em, read);
             }
             fields.put(c.property(), new SetNode.Bound(c.property(),
                     bound == null ? read : BoundDocument.instance(bound, read, model), false));
@@ -1339,40 +1368,78 @@ public final class MappingNormalizer {
         // Terminal: map(src | ^Class(...)).
         SetNode.Row srcBind = new SetNode.Row("src");
         Map<String, SetNode.Bound> fields = new LinkedHashMap<>();
-        ClassDefinition tgt = MissProbe.knownMiss(model.knowledge().hierarchyClass(pcm.className()));
-        for (ClassMapping.Pure.PropertyBinding pb : pcm.propertyBindings()) {
-            // Audit 21a: the parsed mappingLine heads are honored or
-            // poisoned by DESIGN — never dropped. A local (+prop) is
-            // checked FIRST so a name collision with a real/inherited/
-            // association property can never silently retarget it (the
-            // engine keeps local mapping properties distinct).
-            if (pb.local()) {
-                // mapping-LOCAL property (the XStore assoc-key idiom):
-                // composes as an extra isLocal binding column;
-                // collision with a declared property stays the audit
-                // 21a poison (M2mRouteGuards.localField)
-                fields.put(pb.propertyName(), M2mRouteGuards.localField(
-                        pb, tgt, md, model,
-                        model.knowledge().propertyType(tgt, pb.propertyName()) != null));
-                continue;
-            }
-            if (pb.explode()) {
-                // a gap of lite's, refused when a query needs it (the normalizer on demand, 2026-12-16)
-                throw new NotImplementedException(
-                        CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "M2M explosion '" + pb.propertyName() + "*' is a"
-                      + " roadmap feature (index-aligned zip fan-out — one"
-                      + " target instance per source element); mapping="
-                      + md.qualifiedName());
-            }
-            String keyName = M2mRouteGuards.m2mBindingKey(pb, tgt, md,
-                    b -> model.knowledge().propertyType(tgt, b) != null);
-            SetNode value = pb.enumMappingId() == null ? m2mPropertyValue(pb, tgt, md, model)
-                    : m2mEnumeration(pb, pcm.className(), md, model);
-            fields.put(keyName, new SetNode.Bound(keyName, value, false));
-        }
+        m2mBindings(pcm, md, model, fields);
         return SetNodes.platform("map", List.of(source,
                 new SetNode.Lambda(List.of(srcBind),
                                    List.of(buildNewInstance(pcm.className(), fields)))));
+    }
+
+    /**
+     * A Pure set's bindings: each decided (its enumeration mapping is one the mapping or its includes hold, its
+     * class declares the property) and, with {@code fields}, written. A binding lite cannot expand yet (a local
+     * colliding with a declared property, an explosion) is a gap with {@code fields}; without, where nothing is
+     * built, it ends the bindings decided. No {@code ~src} expands nothing.
+     */
+    static void m2mBindings(ClassMapping.Pure pcm, ResolvedMapping md, ModelBuilder model,
+            @com.legend.base.Nullable Map<String, SetNode.Bound> fields) {
+        // legend-engine's "Can't find enumeration mapping", by the mapping's id
+        for (ClassMapping.Pure.PropertyBinding pb : pcm.propertyBindings()) {
+            String id = pb.enumMappingId();
+            if (id != null && md.enumerationMappingsWithIncludes().stream()
+                    .noneMatch(em -> id.equals(com.legend.model.SetId.of(em.mappingId(), em.enumName())))) {
+                throw new ModelException(LegendCompileException.Phase.MAPPING,
+                        com.legend.error.CompileKind.MISSING, List.of("enumeration mapping", id),
+                        md.qualifiedName());
+            }
+        }
+        if (pcm.sourceClass() == null) {
+            return;
+        }
+        ClassDefinition tgt = MissProbe.knownMiss(model.knowledge().hierarchyClass(pcm.className()));
+        for (ClassMapping.Pure.PropertyBinding pb : pcm.propertyBindings()) {
+            // a local is checked first, so a name it shares with a declared, inherited or association property
+            // never retargets it (legend-engine keeps a mapping's local properties distinct)
+            if (pb.local()) {
+                boolean collides = model.knowledge().propertyType(tgt, pb.propertyName()) != null;
+                if (fields != null) {
+                    fields.put(pb.propertyName(), M2mRouteGuards.localField(pb, tgt, md, model, collides));
+                } else if (collides) {
+                    return;
+                }
+                continue;
+            }
+            if (pb.explode()) {
+                if (fields == null) {
+                    return;
+                }
+                throw new NotImplementedException(
+                        CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "M2M explosion '" + pb.propertyName() + "*' is a"
+                      + " roadmap feature (index-aligned zip fan-out \u2014 one"
+                      + " target instance per source element); mapping="
+                      + md.qualifiedName());
+            }
+            EnumerationMapping em = null;
+            if (pb.enumMappingId() != null) {
+                EnumDecode decode = enumDecode(pb.propertyName(), pb.enumMappingId(), md, pcm.className(), model);
+                if (decode.refusal() != null) {
+                    throw MappingReferences.refused(decode.refusal());
+                }
+                em = java.util.Objects.requireNonNull(decode.mapping());
+            }
+            java.util.function.Predicate<String> declared = b -> model.knowledge().propertyType(tgt, b) != null;
+            String keyName = M2mRouteGuards.declaredKey(pb, tgt, declared);
+            if (keyName == null) {
+                throw MappingReferences.refused(java.util.Objects.requireNonNull(
+                        M2mRouteGuards.undeclaredBinding(pb, tgt, md, declared)));
+            }
+            // a class-typed property whose class no set maps is no name to decide: the value passes through as
+            // written, and the typer checks its type against the property's where the set's function is typed
+            // (register m2m-passthrough-refused-at-build)
+            if (fields != null) {
+                fields.put(keyName, new SetNode.Bound(keyName, em == null ? m2mPropertyValue(pb, tgt, md, model)
+                        : m2mEnumeration(pb, pcm.className(), em), false));
+            }
+        }
     }
 
     /** The class an M2M binding's value constructs: the property's declared class (the base property's for the
@@ -1393,8 +1460,7 @@ public final class MappingNormalizer {
     /** A property's enumeration transform, Pure's {@code toDomainValue} of each value it is given: one the enumeration
      *  mapping does not list raises, where a column's answers nothing. */
     private static SetNode m2mEnumeration(ClassMapping.Pure.PropertyBinding pb, String ownerClassFqn,
-            ResolvedMapping md, ModelBuilder model) {
-        EnumerationMapping em = enumMapping(pb.propertyName(), pb.enumMappingId(), md, ownerClassFqn, model);
+            EnumerationMapping em) {
         if (em.valueMappings().isEmpty()) {
             throw new NotImplementedException(CatalogFeature.M2M_ENUMERATION, "property '" + pb.propertyName() + "' of '"
                     + ownerClassFqn + "' is given through enumeration mapping '" + pb.enumMappingId() + "', which lists no value");
@@ -2517,30 +2583,6 @@ public final class MappingNormalizer {
             }
         }
         return new EnumDecode(em, null);
-    }
-
-    /**
-     * The enum-decode if/equal chain over ANY source read — a column or a
-     * translated expression ({@code role: EnumerationMapping M : case(...)},
-     * constants included). Each mapped enum value tests its source values
-     * in turn; no match yields {@code []}.
-     */
-    static SetNode translateEnumeratedSource(
-            String propertyName, @com.legend.base.Nullable String enumMappingId, SetNode sourceRead,
-            ResolvedMapping md, String ownerClassFqn, ModelBuilder model) {
-        return decoded(enumMapping(propertyName, enumMappingId, md, ownerClassFqn, model), sourceRead,
-                List.of(new SetNode.Many(List.of()))).get(0);
-    }
-
-    /** The enumeration mapping {@code propertyName} is read through; the record refuses a mapping that has none. */
-    private static EnumerationMapping enumMapping(String propertyName, @com.legend.base.Nullable String enumMappingId,
-            ResolvedMapping md, String ownerClassFqn, ModelBuilder model) {
-        EnumDecode decode = enumDecode(propertyName, enumMappingId, md, ownerClassFqn, model);
-        if (decode.refusal() != null) {
-            // the record refuses it first (MappingReferences)
-            throw MappingReferences.missedByRecord(decode.refusal());
-        }
-        return java.util.Objects.requireNonNull(decode.mapping());
     }
 
     /** The value {@code em} gives {@code read}: each mapped value tests its source values in turn, and no match
