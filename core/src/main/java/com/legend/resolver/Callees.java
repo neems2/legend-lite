@@ -41,6 +41,14 @@ final class Callees {
                         "resolver bug: no concatenate(T[*], T[*]) registration"));
     }
 
+    /** {@code exists(T[*], Function):Boolean[1]}: whether any of the objects is one a condition holds of. */
+    TypedFunction exists() {
+        return ctx.findFunction(com.legend.builtin.Pure.EXISTS__T_MANY__FUNCTION_1.qualifiedName())
+                .stream().filter(f -> com.legend.builtin.Pure.AT_COLLECTION_EXISTS.contains(f.id()))
+                .findFirst().orElseThrow(() -> new IllegalStateException(
+                        "resolver bug: no exists(T[*], Function) registration"));
+    }
+
     /** The one-arg {@code string::toString} — the identity read's text (StoreResolver.elementIdRead). */
     TypedFunction toStringFn() {
         return ctx.findFunction(com.legend.builtin.Pure.TO_STRING__ANY_1.qualifiedName())

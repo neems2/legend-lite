@@ -1285,12 +1285,22 @@ public final class ClassSources {
             return null;
         }
         CompiledFunction cf = compileSynthFn(d.bodyFunctionFqn());
-        if (cf.body().size() != 1) {
-            return null;
+        // each let's value stands where the statements after it read it
+        Map<String, TypedSpec> lets = new LinkedHashMap<>();
+        for (TypedSpec statement : cf.body().subList(0, cf.body().size() - 1)) {
+            if (!(statement instanceof com.legend.compiler.spec.typed.TypedLet let)) {
+                throw new NotImplementedException(com.legend.error.CatalogFeature.M2M_TRANSFORM, "derived graph leaf '" + property
+                        + "' of '" + classFqn + "' has a statement before its last that is no let, which is not"
+                        + " supported yet");
+            }
+            lets.put(let.name(), com.legend.compiler.spec.typed.TypedSubst.apply(let.value(), lets));
         }
+        TypedSpec last = cf.body().get(cf.body().size() - 1);
+        TypedSpec value = com.legend.compiler.spec.typed.TypedSubst.apply(
+                last instanceof com.legend.compiler.spec.typed.TypedLet let ? let.value() : last, lets);
         var ps = cf.signature().parameters();
         return new Derived(ps.get(0).name(), ps.subList(1, ps.size()).stream().map(q -> q.name()).toList(),
-                callsInlined(cf.body().get(0)));
+                callsInlined(value));
     }
 
     /** The key a node is written under. */

@@ -1174,6 +1174,14 @@ final class AssociationJoins {
         return pm.propertySpace() ? pm : null;
     }
 
+    /** The refusal of {@code assoc}, which the mapping holds back for a reason it recorded; null where it holds none
+     *  back, or maps it. */
+    @com.legend.base.Nullable RuntimeException heldBack(String mappingFqn, com.legend.model.AssociationDefinition assoc) {
+        var withheld = associationBindingInClosure(mappingFqn, assoc.qualifiedName()).isPresent() ? null
+                : ctx.mappingAssociationPoison(mappingFqn, assoc.qualifiedName()).orElse(null);
+        return withheld == null ? null : notMapped(mappingFqn, assoc, withheld);
+    }
+
     /** The property that walks a self-association's join AS WRITTEN: the
      *  synthesized predicate's provenance names it (the mapping's first
      *  property mapping — FunctionDefinition.Synthesized.forwardProperty);
@@ -1212,6 +1220,13 @@ final class AssociationJoins {
         return predicateMaterial(cs.mappingFqn(), cs.classFqn(), cs, assoc, real, targetClass);
     }
 
+    private static RuntimeException notMapped(String mappingFqn, com.legend.model.AssociationDefinition assoc,
+            com.legend.model.@com.legend.base.Nullable Withheld withheld) {
+        return com.legend.model.Withheld.refusing(new MappingResolutionException("association '"
+                + assoc.qualifiedName() + "' is not mapped in mapping '" + mappingFqn + "'"
+                + (withheld == null ? "" : " (" + withheld.reason() + ")"), assoc.qualifiedName()), withheld);
+    }
+
     private PredMaterial predicateMaterial(String mappingFqn, String classFqn, @com.legend.base.Nullable ClassSource cs,
             com.legend.model.AssociationDefinition assoc, String real,
             String targetClass) {
@@ -1225,11 +1240,7 @@ final class AssociationJoins {
                 .or(() -> ctx.mappingPoison(mappingFqn, classFqn));
         var binding = associationBindingInClosure(mappingFqn,
                 assoc.qualifiedName())
-                .orElseThrow(() -> com.legend.model.Withheld.refusing(new MappingResolutionException("association '"
-                        + assoc.qualifiedName() + "' is not mapped in mapping '"
-                        + mappingFqn + "'"
-                        + withheld.map(r -> " (" + r.reason() + ")").orElse(""),
-                        assoc.qualifiedName()), withheld.orElse(null)));
+                .orElseThrow(() -> notMapped(mappingFqn, assoc, withheld.orElse(null)));
         var fns = ctx.findFunction(binding.predicateFunctionFqn());
         if (fns.size() != 1) {
             throw new IllegalStateException("resolver bug: association predicate '"

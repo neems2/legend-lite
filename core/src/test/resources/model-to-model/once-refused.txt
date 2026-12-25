@@ -373,11 +373,11 @@ t::L1.all()->graphFetchChecked(#{t::L1{id}}#)->serialize(#{t::L1{id}}#)
 @@q K l2 t::RT
 t::L2.all()->graphFetchChecked(#{t::L2{id}}#)->serialize(#{t::L2{id}}#)
 @@a
-!! NotImplementedException
+[[{"defects":[{"id":"noBob","externalId":null,"message":"Constraint :[noBob] violated in the Class L2","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L2","path":[]}],"value":{"id":1}}], [{"defects":[],"value":{"id":2}}], [{"defects":[],"value":{"id":3}}]]
 @@q K l3 t::RT
 t::L3.all()->graphFetchChecked(#{t::L3{id}}#)->serialize(#{t::L3{id}}#)
 @@a
-!! NotImplementedException
+[[{"defects":[],"value":{"id":1}}], [{"defects":[{"id":"hasBob","externalId":null,"message":"Constraint :[hasBob] violated in the Class L3","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L3","path":[]}],"value":{"id":2}}], [{"defects":[{"id":"hasBob","externalId":null,"message":"Constraint :[hasBob] violated in the Class L3","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L3","path":[]}],"value":{"id":3}}]]
 @@q K l4 t::RT
 t::L4.all()->graphFetchChecked(#{t::L4{id}}#)->serialize(#{t::L4{id}}#)
 @@a
@@ -389,11 +389,11 @@ t::L5.all()->graphFetchChecked(#{t::L5{id}}#)->serialize(#{t::L5{id}}#)
 @@q K l7_all t::RT
 t::L7.all()->project(~[i: x|$x.id, v: x|$x.all])->sort(~i->ascending())
 @@a
-!! NotImplementedException
+[[1, false], [2, true], [3, true]]
 @@q K l7_any t::RT
 t::L7.all()->project(~[i: x|$x.id, v: x|$x.any])->sort(~i->ascending())
 @@a
-!! NotImplementedException
+[[1, true], [2, false], [3, false]]
 @@q K l7_n t::RT
 t::L7.all()->project(~[i: x|$x.id, v: x|$x.n])->sort(~i->ascending())
 @@a
@@ -401,8 +401,8 @@ t::L7.all()->project(~[i: x|$x.id, v: x|$x.n])->sort(~i->ascending())
 @@q K l7_g t::RT
 t::L7.all()->graphFetch(#{t::L7{id,all}}#)->serialize(#{t::L7{id,all}}#)
 @@a
-!! NotImplementedException
+[[{"id":1,"all":false}], [{"id":2,"all":true}], [{"id":3,"all":true}]]
 @@q K l7_g2 t::RT
 t::L7.all()->graphFetch(#{t::L7{id,any,n}}#)->serialize(#{t::L7{id,any,n}}#)
 @@a
-!! NotImplementedException
+[[{"id":1,"any":true,"n":2}], [{"id":2,"any":false,"n":1}], [{"id":3,"any":false,"n":0}]]

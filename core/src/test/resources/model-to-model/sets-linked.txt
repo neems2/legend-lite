@@ -1,0 +1,150 @@
+# An association between two sets mapped in Pure, a line for each member of a union, one the mapping holds back, a
+# required property with no line, a computed property of several statements. T.owner over the union is main's answer
+# too (a56b6101), and legend-engine 4.145.0's fetch gives the same owners but for two empty keys, which it takes for
+# equal; the rest are worked out by hand from the rows here. Not asked: Own.ts with a line for each member, which
+# reaches the first member's objects alone, here as on main.
+@@seed U
+S|1|x|5
+S|2|y|null
+S|3|z|5
+O|1|5|p
+O|2|null|q
+O|5|9|r
+@@model U
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; key: Integer[0..1]; }
+Class t::O { id: Integer[1]; ref: Integer[0..1]; nm: String[1]; }
+Class t::T { id: Integer[1]; label: String[1]; key: Integer[0..1]; need: String[1]; two() { let a = $this.label; $a + '!'; }: String[0..1]; twos() { let a = $this.label; [$a, ($a + '!')]; }: String[*]; two1() { let a = $this.label; $a + '!'; }: String[1]; }
+Class t::Own { id: Integer[1]; ref: Integer[0..1]; nm: String[1]; }
+Association t::OwnT { owner: t::Own[0..1]; ts: t::T[*]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, KY INTEGER)
+  Table O (ID INTEGER PRIMARY KEY, REF INTEGER, NM VARCHAR(20) NOT NULL)
+)
+###Mapping
+Mapping t::Low
+(
+  *t::S[s]: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, key: [t::DB]S.KY }
+  *t::O[o]: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ref: [t::DB]O.REF, nm: [t::DB]O.NM }
+)
+Mapping t::Up
+(
+  t::T[a]: Pure { ~src t::S id: $src.k, label: 'a' + $src.name, key: $src.key }
+  t::T[b]: Pure { ~src t::S id: $src.k + 100, label: 'b' + $src.name, key: $src.key }
+  *t::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+  *t::Own[own]: Pure { ~src t::O id: $src.id, ref: $src.ref, nm: $src.nm }
+  t::OwnT: XStore { ts[own, a]: $this.ref == $that.key, ts[own, b]: $this.ref == $that.key }
+)
+Mapping t::UpD
+(
+  t::T[a]: Pure { ~src t::S id: $src.k, label: 'a' + $src.name, key: $src.key }
+  t::T[b]: Pure { ~src t::S id: $src.k + 100, label: 'b' + $src.name, key: $src.key }
+  *t::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+  *t::Own[own]: Pure { ~src t::O id: $src.id, ref: $src.ref, nm: $src.nm }
+  t::OwnT: XStore { ts[own, a]: $this.ref == $that.key, ts[own, b]: $this.id == $that.key }
+)
+Mapping t::UpO
+(
+  t::T[a]: Pure { ~src t::S id: $src.k, label: 'a' + $src.name, key: $src.key }
+  t::T[b]: Pure { ~src t::S id: $src.k + 100, label: 'b' + $src.name, key: $src.key }
+  *t::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+  *t::Own[own]: Pure { ~src t::O id: $src.id, ref: $src.ref, nm: $src.nm }
+  t::OwnT: XStore { ts[own, a]: $this.ref == $that.key, ts[own, b]: $this.ref == $that.key, owner[a, own]: $this.key == $that.ref, owner[b, own]: $this.key == $that.ref }
+)
+Mapping t::UpA
+(
+  t::T[a]: Pure { ~src t::S id: $src.k, label: 'a' + $src.name, key: $src.key }
+  t::T[b]: Pure { ~src t::S id: $src.k + 100, label: 'b' + $src.name, key: $src.key }
+  *t::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+  *t::Own[own]: Pure { ~src t::O id: $src.id, ref: $src.ref, nm: $src.nm }
+  t::OwnT: XStore { ts[own, a]: $this.ref == $that.key }
+)
+Mapping t::One
+(
+  *t::T[t1]: Pure { ~src t::S id: $src.k, label: $src.name, +lk: Integer[0..1]: $src.key }
+  *t::Own[own]: Pure { ~src t::O id: $src.id, nm: $src.nm, +lr: Integer[0..1]: $src.ref }
+  t::OwnT: XStore { ts[own, t1]: $this.lr == $that.lk }
+)
+###Connection
+ModelChainConnection t::Chain { mappings: [ t::Low ]; }
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::R { mappings: [ t::Up ]; connections: [ ModelStore: [ m: t::Chain ], t::DB: [ c: t::C ] ]; }
+Runtime t::RD { mappings: [ t::UpD ]; connections: [ ModelStore: [ m: t::Chain ], t::DB: [ c: t::C ] ]; }
+Runtime t::RO { mappings: [ t::UpO ]; connections: [ ModelStore: [ m: t::Chain ], t::DB: [ c: t::C ] ]; }
+Runtime t::RA { mappings: [ t::UpA ]; connections: [ ModelStore: [ m: t::Chain ], t::DB: [ c: t::C ] ]; }
+Runtime t::R1 { mappings: [ t::One ]; connections: [ ModelStore: [ m: t::Chain ], t::DB: [ c: t::C ] ]; }
+@@q U t_owner t::R
+t::T.all()->project(~[i: t|$t.id, o: t|$t.owner.nm])->sort(~i->ascending())
+@@a
+[[1, p], [2, null], [3, p], [101, p], [102, null], [103, p]]
+@@q U t_owner_g t::R
+t::T.all()->graphFetch(#{t::T{id,owner{nm}}}#)->serialize(#{t::T{id,owner{nm}}}#)
+@@a
+[[{"id":1,"owner":{"nm":"p"}}], [{"id":2,"owner":null}], [{"id":3,"owner":{"nm":"p"}}], [{"id":101,"owner":{"nm":"p"}}], [{"id":102,"owner":null}], [{"id":103,"owner":{"nm":"p"}}]]
+@@q U d_t_owner t::RD
+t::T.all()->project(~[i: t|$t.id, o: t|$t.owner.nm])->sort(~i->ascending())
+@@a
+!! MappingResolutionException
+@@q U d_own_ts t::RD
+t::Own.all()->project(~[i: o|$o.id, t: o|$o.ts.label])->sort([~i->ascending(), ~t->ascending()])
+@@a
+!! MappingResolutionException
+@@q U d_own_ts_g t::RD
+t::Own.all()->graphFetch(#{t::Own{id,ts{label}}}#)->serialize(#{t::Own{id,ts{label}}}#)
+@@a
+!! MappingResolutionException
+@@q U o_t_owner t::RO
+t::T.all()->project(~[i: t|$t.id, o: t|$t.owner.nm])->sort(~i->ascending())
+@@a
+[[1, p], [2, null], [3, p], [101, p], [102, null], [103, p]]
+@@q U a_t_owner t::RA
+t::T.all()->project(~[i: t|$t.id, o: t|$t.owner.nm])->sort(~i->ascending())
+@@a
+[[1, p], [2, null], [3, p], [101, p], [102, null], [103, p]]
+@@q U a_own_ts t::RA
+t::Own.all()->project(~[i: o|$o.id, t: o|$o.ts.label])->sort([~i->ascending(), ~t->ascending()])
+@@a
+[[1, ax], [1, az], [2, null], [5, null]]
+@@q U need_p t::R
+t::T.all()->project(~[i: t|$t.id, n: t|$t.need])->sort(~i->ascending())
+@@a
+!! MappingResolutionException
+@@q U need_g t::R
+t::T.all()->graphFetch(#{t::T{id,need}}#)->serialize(#{t::T{id,need}}#)
+@@a
+!! MappingResolutionException
+@@q U one_two_p t::R1
+t::T.all()->project(~[i: t|$t.id, x: t|$t.two()])->sort(~i->ascending())
+@@a
+[[1, x!], [2, y!], [3, z!]]
+@@q U one_two_g t::R1
+t::T.all()->graphFetch(#{t::T{id,two()}}#)->serialize(#{t::T{id,two()}}#)
+@@a
+[[{"id":1,"two()":"x!"}], [{"id":2,"two()":"y!"}], [{"id":3,"two()":"z!"}]]
+@@q U one_twos_g t::R1
+t::T.all()->graphFetch(#{t::T{id,twos()}}#)->serialize(#{t::T{id,twos()}}#)
+@@a
+[[{"id":1,"twos()":["x","x!"]}], [{"id":2,"twos()":["y","y!"]}], [{"id":3,"twos()":["z","z!"]}]]
+@@q U one_two1_g t::R1
+t::T.all()->graphFetch(#{t::T{id,two1()}}#)->serialize(#{t::T{id,two1()}}#)
+@@a
+[[{"id":1,"two1()":"x!"}], [{"id":2,"two1()":"y!"}], [{"id":3,"two1()":"z!"}]]
+@@q U one_ts_g t::R1
+t::Own.all()->graphFetch(#{t::Own{id,ts{label}}}#)->serialize(#{t::Own{id,ts{label}}}#)
+@@a
+[[{"id":1,"ts":[{"label":"x"},{"label":"z"}]}], [{"id":2,"ts":[]}], [{"id":5,"ts":[]}]]
+@@q U one_ts_p t::R1
+t::Own.all()->project(~[i: o|$o.id, t: o|$o.ts.label])->sort([~i->ascending(), ~t->ascending()])
+@@a
+[[1, x], [1, z], [2, null], [5, null]]
+@@q U one_sortjoin t::R1
+t::Own.all()->project(~[i: o|$o.id, j: o|$o.ts.label->sort()->joinStrings(',')])->sort(~i->ascending())
+@@a
+!! NotImplementedException
+@@q U one_join t::R1
+t::Own.all()->project(~[i: o|$o.id, j: o|$o.ts.label->joinStrings(',')])->sort(~i->ascending())
+@@a
+[[1, x,z], [2, null], [5, null]]

@@ -868,9 +868,10 @@ final class SourceQueries {
         if (date != null) {
             return new Plain(date);
         }
+        refuseHeldBack(set, t.property());
         var p = sources.ctx().findProperty(set.classFqn(), t.property()).orElse(null);
         if (p == null || !(p.multiplicity() instanceof Multiplicity.Bounded b) || b.lower() > 0) {
-            throw new Cannot("property " + t.property() + " has no transform");
+            throw noBinding(set, t.property(), ": its class requires it, and its set gives it no line");
         }
         return new Plain(new TypedCollection(List.of(), new ExprType(p.type(), Multiplicity.Bounded.ZERO_ONE)));
     }
@@ -917,6 +918,11 @@ final class SourceQueries {
             args.add(h.n());
             for (TypedSpec a : c.args().subList(1, c.args().size())) {
                 args.add(plain(a, env));
+            }
+            TypedSpec ofObjects = sourceContext == null || !OVER_EACH.contains(c.callee().id()) || args.size() != 2
+                    || !(args.get(1) instanceof TypedLambda asked) ? null : overTheirObjects(c, args.get(0), asked);
+            if (ofObjects != null) {
+                return new Plain(ofObjects);
             }
             if (sourceContext != null && Pipelines.unwrapToOne(c) == c) {
                 boolean reduces = CorrelatedSubselects.isAggregate((TypedNativeCall) c.withChildren(args));
@@ -984,6 +990,40 @@ final class SourceQueries {
             Pure.AT_COLLECTION_IS_NOT_EMPTY, Pure.AT_COLLECTION_CONTAINS, Pure.AT_COLLECTION_IN,
             Pure.AT_COLLECTION_FIRST, Pure.AT_COLLECTION_AT, Pure.AT_COLLECTION_LAST, Pure.AT_COLLECTION_HEAD,
             Pure.AT_COLLECTION_FIND, Pure.AT_COLLECTION_INDEX_OF);
+
+    /** {@code c}, an {@code exists} or a {@code forAll} of {@code asked} over {@code values}, asked of the objects a
+     *  navigation reaches where the values are one property of theirs: the source's own query answers that, and
+     *  rejects a lambda over values read through a navigation. An object that lacks the value has none to ask of.
+     *  Null where the values are not that. */
+    private @com.legend.base.Nullable TypedSpec overTheirObjects(TypedNativeCall c, TypedSpec values,
+            TypedLambda asked) {
+        if (!(values instanceof TypedPropertyAccess pa) || asked.parameters().size() != 1
+                || Type.asClassType(pa.info().type()) instanceof Type.ClassType || toOne(pa.source())
+                || !(pa.source() instanceof TypedPropertyAccess || pa.source() instanceof TypedMilestonedAccess)
+                || !(Type.asClassType(pa.source().info().type()) instanceof Type.ClassType of)) {
+            return null;
+        }
+        var held = sources.ctx().findProperty(of.fqn(), pa.property()).orElse(null);
+        if (held == null || !(held.multiplicity() instanceof Multiplicity.Bounded b) || !b.isToOne()) {
+            return null;
+        }
+        ExprType bool = ExprType.one(Type.Primitive.BOOLEAN);
+        TypedVariable o = new TypedVariable("_o" + fresh.getAsInt(), ExprType.one(of));
+        TypedSpec value = new TypedPropertyAccess(o, pa.property(), new ExprType(pa.info().type(), b));
+        TypedSpec holds = com.legend.compiler.spec.typed.TypedSubst.apply(
+                asked.body().get(asked.body().size() - 1), Map.of(asked.parameters().get(0), value));
+        // all of them hold it where none of them fails it
+        boolean all = Pure.AT_COLLECTION_FOR_ALL.contains(c.callee().id());
+        TypedSpec told = all ? not(holds) : holds;
+        if (b.lower() == 0) {
+            told = and(new TypedNativeCall(new Callees(sources.ctx()).isNotEmpty(), List.of(value), bool), told);
+        }
+        TypedLambda of1 = new TypedLambda(List.of(o.name()), List.of(java.util.Objects.requireNonNull(told)),
+                ExprType.one(new Type.FunctionType(List.of(new Type.Param(of, Multiplicity.Bounded.ONE)),
+                        new Type.Param(Type.Primitive.BOOLEAN, Multiplicity.Bounded.ONE))));
+        TypedSpec some = new TypedNativeCall(new Callees(sources.ctx()).exists(), List.of(pa.source(), of1), bool);
+        return all ? not(some) : some;
+    }
 
     /** The values {@code n} is, or is made of value by value, of which the source's own query asks one by one what
      *  a call asks of them together; null where it is none. One that reduces them: a list its class's mapping reads
@@ -1179,8 +1219,10 @@ final class SourceQueries {
         }
     }
 
-    /** A property {@code set} gives no line is nothing, where it may be: one its class requires is refused. */
+    /** A property {@code set} gives no line is nothing, where it may be: one its class requires is refused, and so
+     *  is an end of an association the mapping holds back. */
     private Val unmapped(ClassSources.PureSet set, String property) {
+        refuseHeldBack(set, property);
         var p = sources.ctx().findProperty(set.classFqn(), property).orElse(null);
         if (p == null) {
             throw new MappingResolutionException("property '" + property + "' of class '" + set.classFqn()
@@ -1190,6 +1232,16 @@ final class SourceQueries {
             throw noBinding(set, property, ": its class requires it, and its set gives it no line");
         }
         return new Plain(new TypedCollection(List.of(), new ExprType(p.type(), Multiplicity.Bounded.ZERO_ONE)));
+    }
+
+    /** Only a property with no line is nothing: an association's end whose lines the mapping holds back is refused
+     *  for the reason it recorded. */
+    private void refuseHeldBack(ClassSources.PureSet set, String property) {
+        var association = sources.associationOf(set.classFqn(), property).orElse(null);
+        RuntimeException held = association == null ? null : joins.heldBack(set.mappingFqn(), association);
+        if (held != null) {
+            throw held;
+        }
     }
 
     private static MappingResolutionException noBinding(ClassSources.PureSet set, String property, String why) {
@@ -1482,11 +1534,6 @@ final class SourceQueries {
         ClassSources.PureSet to = sources.pureSet(mappingFqn, targetClass, pm.targetSetId(), context);
         if (from == null && to == null) {
             return null;
-        }
-        if (from != null && pm.parentSetId() != null && !pm.parentSetId().equals(from.setId())) {
-            throw new MappingResolutionException("property '" + property + "' of class '" + classFqn
-                    + "' is not mapped in set '" + from.setId() + "' of mapping '" + mappingFqn
-                    + "': its association maps it for set '" + pm.parentSetId() + "'", classFqn);
         }
         String owner = from != null ? from.from().fqn() : classFqn;
         String target = to != null ? to.from().fqn() : targetClass;
