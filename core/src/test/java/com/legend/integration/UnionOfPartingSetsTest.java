@@ -26,6 +26,8 @@ class UnionOfPartingSetsTest {
             Class m::Site { name: String[1]; people: m::Person[*]; }
             Class m::Loose { name: String[1]; people: m::Person[*]; }
             Class m::Person { name: String[1]; }
+            Class m::Stand { name: String[1]; people: m::Person[*]; work: m::Worker[*]; }
+            Class m::Worker { name: String[1]; }
             Class m::Place { }
             Class m::Seat extends m::Place { label: String[1]; staff: m::Staff[*]; }
             Class m::Yard extends m::Place { label: String[1]; }
@@ -66,6 +68,20 @@ class UnionOfPartingSetsTest {
                 *m::Person: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(pa, pb) }
                 m::Person[pa]: Relational { ~mainTable [m::DB] STAFF name: [m::DB] STAFF.NAME }
                 m::Person[pb]: Relational { ~mainTable [m::DB] TEMP name: [m::DB] TEMP.NAME }
+                m::Person[pz]: Relational { ~mainTable [m::DB] TEMP name: [m::DB] TEMP.NAME }
+                *m::Worker[w1]: Relational { ~mainTable [m::DB] STAFF name: [m::DB] STAFF.NAME }
+                m::Worker[w2]: Relational { ~mainTable [m::DB] STAFF name: concat('w2-', [m::DB] STAFF.NAME) }
+                *m::Stand: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(to, ts) }
+                m::Stand[to]: Relational
+                {
+                    ~mainTable [m::DB] OFFICE name: [m::DB] OFFICE.NAME, people[pa]: [m::DB] @OfOffice > [m::DB] @StaffIn,
+                    work[w1]: [m::DB] @OfOffice > [m::DB] @StaffIn
+                }
+                m::Stand[ts]: Relational
+                {
+                    ~mainTable [m::DB] SHOP name: [m::DB] SHOP.NAME, people[pz]: [m::DB] @OfShop > [m::DB] @TempIn,
+                    work[w2]: [m::DB] @OfShop > [m::DB] @StaffIn
+                }
                 *m::Place: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
                 m::Seat: Relational { ~mainTable [m::DB] OFFICE label: [m::DB] OFFICE.NAME, staff: [m::DB] @LooseStaff }
                 m::Yard: Relational { ~mainTable [m::DB] OFFICE label: [m::DB] OFFICE.NAME }
@@ -140,6 +156,19 @@ class UnionOfPartingSetsTest {
         assertEquals("[{\"name\":\"o1\",\"people\":[{\"name\":\"Ann\"},{\"name\":\"Hal\"}]},"
                 + "{\"name\":\"o2\",\"people\":[{\"name\":\"Hal\"}]},{\"name\":\"s1\",\"people\":[{\"name\":\"Ann\"}]}]",
                 fetched("m::Loose"));
+    }
+
+    /** The second set's people are of a set that the class's root leaves out: a navigation finds nobody there, and never
+     *  the first set's. */
+    @ParameterizedTest
+    @CsvSource(delimiterString = " => ", value = {
+            "->project(~[n: x|$x.name, p: x|$x.people.name]) => [[o1, Ann], [o2, null], [s1, null]]",
+            "->project(~[n: x|$x.name, p: x|$x.people->size()]) => [[o1, 1], [o2, 0], [s1, 0]]",
+            "->filter(x|$x.people->exists(p|$p.name == 'Ann'))->project(~[n: x|$x.name]) => [[o1]]",
+            "->project(~[n: x|$x.name, p: x|$x.work.name]) => [[o1, Ann], [o2, null], [s1, null]]",
+            "->project(~[n: x|$x.name, p: x|$x.work->size()]) => [[o1, 1], [o2, 0], [s1, 0]]"})
+    void aSetLeftOutGivesNoOneElsesPeople(String query, String rows) {
+        assertEquals(rows, rows("m::Stand", query));
     }
 
     /** The sets of an inheritance read one table, so a row is every set's and no condition asks for one. */
