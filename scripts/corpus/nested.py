@@ -5,7 +5,7 @@ Model-to-model over a JSON record with objects inside it: the services of 99-nes
 Each SHAPE is what one mapping reads of the nested objects, asked for as a graph by four ROUTES: the mapping over a
 service's test data, over the JSON its connection holds, over a second mapping that copies the objects, and beneath one.
 Each is a projection too, which legend-engine refuses over a JSON connection (F178): its rows are what legend-engine
-answers of the same projection over a relational source, a row for each value and one where a step has none. The expected
+answers of the same projection over a relational source, a row for each value and one where there is none. The expected
 answers are computed here, from RECORDS and each line's own Python; no engine is asked and the Pure is never read.
 """
 from __future__ import annotations
@@ -86,8 +86,6 @@ class Shape:
     filters: dict[str, Line] = field(default_factory=dict)
     # a filter of the query itself
     where: Line | None = None
-    # the values a projection of the path reads of a record, where they are not the object's: a row where a step has none
-    seen: Callable[[dict], list] | None = None
     # the lines of a second mapping over this one, each read of the object this one makes; and the routes it is for
     above: dict[str, dict[str, Line]] = field(default_factory=dict)
     routes: tuple[str, ...] = ("direct", "held", "over", "under")
@@ -157,11 +155,9 @@ SHAPES = [
         "$src.main.name->map(n | $n + '!')", lambda g: main(g)["name"] + "!" if main(g).get("name") else None)}}),
     Shape("Values", {"many": None}, "many", {"Group": {"many": Line("$src.firms.name", lambda g: names(g, "firms"))}}),
     Shape("Values_Deep", {"many": None}, "many", {"Group": {"many": Line("$src.firms.staff.who", lambda g: [
-        p["who"] for f in many(g, "firms") for p in many(f, "staff") if p["who"] is not None])}},
-        seen=lambda g: [p["who"] for f in many(g, "firms") or [{}] for p in many(f, "staff") or [{"who": None}]]),
+        p["who"] for f in many(g, "firms") for p in many(f, "staff") if p["who"] is not None])}}),
     Shape("Values_Joined", {"one": None}, "one", {"Group": {"one": Line(
-        "$src.firms.name->joinStrings(',')", lambda g: ",".join(names(g, "firms")))}},
-        seen=lambda g: [",".join(names(g, "firms")) or None]),
+        "$src.firms.name->joinStrings(',')", lambda g: ",".join(names(g, "firms")))}}),
     Shape("Values_Main", {"many": None}, "many", {"Group": {"many": Line("$src.main.staff.who", lambda g: [
         p["who"] for p in many(main(g), "staff") if p["who"] is not None])}}),
     Shape("Values_Sorted", {"many": None}, "many", {"Group": {"many": Line(
@@ -244,8 +240,7 @@ def leaves(o: dict, path: str) -> list:
 def rows(shape: Shape, form: str = "tds") -> tuple[str, list[dict]] | None:
     """What follows the projection of the shape's path, and its rows: a row a value, and one where there is none;
     then kept by a value, sorted and cut, or counted by value. None where the rows leave a form nothing to tell."""
-    out = [{"id": g["id"], "leaf": v} for g in RECORDS for v in shape.seen(g)] if shape.seen else [
-        {"id": o["id"], "leaf": v} for o in objects(shape) for v in leaves(o, shape.path)]
+    out = [{"id": o["id"], "leaf": v} for o in objects(shape) for v in leaves(o, shape.path)]
     if form in ("tds", "relation"):
         return "", out
     said = [r["leaf"] for r in out if r["leaf"] is not None]
@@ -258,13 +253,13 @@ def rows(shape: Shape, form: str = "tds") -> tuple[str, list[dict]] | None:
     if form == "cut":
         # an order of the rows that no engine's place for a null decides
         ids = {r["id"] for r in out if r["leaf"] is None} & {r["id"] for r in out if r["leaf"] is not None}
-        if (ids or len(out) < 5) and not shape.seen:
+        if ids or len(out) < 5:
             return None
         ordered = sorted(sorted((r for r in out), key=lambda r: (r["leaf"] is not None, r["leaf"])),
                          key=lambda r: -r["id"])
         return "->sort([desc('id'), asc('leaf')])->limit(4)", ordered[:4]
     groups = {v: sum(r["leaf"] == v for r in out) for v in dict.fromkeys(r["leaf"] for r in out)}
-    if len(groups) < 2 or None in groups and list(groups.values()).count(groups[None]) > 1 and not shape.seen:
+    if len(groups) < 2 or None in groups and list(groups.values()).count(groups[None]) > 1:
         return None
     counted = sorted(((v, n) for v, n in groups.items() if v is not None), key=lambda g: g[0])
     counted = sorted([*counted, *((None, groups[None]) for _ in [0] if None in groups)], key=lambda g: -g[1])

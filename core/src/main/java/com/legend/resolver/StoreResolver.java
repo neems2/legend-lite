@@ -3169,7 +3169,7 @@ public final class StoreResolver {
             temporal.collectTemporalSpecs(fn, specs);
         }
         if (tree != null) {
-            temporal.collectTreeSweeps(ofTheRow(tree, null), specs);
+            temporal.collectTreeSweeps(ofTheRow(tree), specs);
         }
         return specs;
     }
@@ -3288,7 +3288,7 @@ public final class StoreResolver {
 
     /** The nodes of {@code tree} read off the row itself: its own, and those of the objects written under a key over
      *  the same row. */
-    private List<TypedGraphTree> ofTheRow(List<TypedGraphTree> tree, @com.legend.base.Nullable ClassSource root) {
+    private static List<TypedGraphTree> ofTheRow(List<TypedGraphTree> tree) {
         if (tree.stream().allMatch(t -> t.value() == null)) {
             return tree;
         }
@@ -3296,14 +3296,8 @@ public final class StoreResolver {
         for (TypedGraphTree t : tree) {
             if (t.value() == null) {
                 out.add(t);
-            } else if (TypedSerializeGraph.RECORD.equals(t.property())) {
-                continue;   // what a record says of itself is the frame's own
-            } else if (root != null && GraphEmission.itsOwnSource(t)) {
-                // a source with a store: what is asked of it, and what its own constraints read
-                out.addAll(new GraphEmission(ctx, sources, assocMaterial, temporal, this::dispatch,
-                        () -> freshVarCounter++).readOfRoot(root.classFqn(), ofTheRow(t.children(), root)));
             } else if (GraphEmission.ownObject(t.value())) {
-                out.addAll(ofTheRow(t.children(), root));
+                out.addAll(ofTheRow(t.children()));
             }
         }
         return out;
@@ -3403,7 +3397,7 @@ public final class StoreResolver {
             return new TypedSerializeGraph.Child(node.property(), new TypedSerializeGraph(g.source(), g.rowVar(),
                     g.leaves(), List.of(), true, true, null,
                     new ExprType(value.info().type(), value.info().multiplicity()), false, List.of(),
-                    g.orderKeys()));
+                    List.of()));
         }
         TypedSpec chain = replaced(value, hop, root);
         TypedSerializeGraph g = nodeOf(new TypedGraphFetch(chain, node.children(), chain.info(), false,
@@ -3496,8 +3490,8 @@ public final class StoreResolver {
         if (tree != null) {
             // GRAPH terminal: LEAF paths feed slot demand; class-typed
             // children correlate — buildGraphNode materializes them
-            InnerDemand.treeDemandPaths(written != null ? ofTheRow(tree, cs0) : readOfRoot(ofTheRow(tree, cs0), cs0),
-                    cs0, ctx, projectionPaths);
+            InnerDemand.treeDemandPaths(written != null ? ofTheRow(tree) : readOfRoot(ofTheRow(tree), cs0), cs0, ctx,
+                    projectionPaths);
         }
         for (TypedLambda fn : lambdasOf(top)) {
             for (TypedSpec b : fn.body()) {

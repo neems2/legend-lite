@@ -424,10 +424,6 @@ public final class MappingNormalizer {
         for (ClassMapping cm : md.classMappings()) {
             if (cm instanceof ClassMapping.Union un) {
                 unionRooted.add(un.className());
-                if (un.condition() != null) {
-                    lifted.add(UnionSynthesis.mergeCondition(md, un));
-                    continue;
-                }
                 // MIXED-KIND (route b): resolver arms need PER-SET bindings
                 for (String sid : un.memberSetIds()) {
                     if (md.set(sid) instanceof ClassMapping.Pure) {
@@ -1439,22 +1435,18 @@ public final class MappingNormalizer {
                         model.knowledge().propertyType(tgt, pb.propertyName()) != null));
                 continue;
             }
+            if (pb.explode()) {
+                // a gap of lite's, refused when a query needs it (the normalizer on demand, 2026-12-16)
+                throw new NotImplementedException(
+                        CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "M2M explosion '" + pb.propertyName() + "*' is a"
+                      + " roadmap feature (index-aligned zip fan-out — one"
+                      + " target instance per source element); mapping="
+                      + md.qualifiedName());
+            }
             String keyName = M2mRouteGuards.m2mBindingKey(pb, tgt, md,
                     b -> model.knowledge().propertyType(tgt, b) != null);
             ValueSpecification value = pb.enumMappingId() == null ? m2mPropertyValue(pb, tgt, md, model)
                     : m2mEnumeration(pb, pcm.className(), md, model);
-            // a property of several lines is all their values, line by line
-            KeyExpression had = fields.get(keyName);
-            if (had != null) {
-                boolean one = tgt != null && model.knowledge().propertyMultiplicity(tgt, pb.propertyName())
-                        instanceof com.legend.protocol.Multiplicity.Concrete m && Integer.valueOf(1).equals(m.upperBound());
-                value = Calls.platform("concatenate", List.of(had.value(), value));
-                value = one ? Calls.platform("toOne", List.of(value)) : value;
-            }
-            if (pb.explode()) {
-                // SPIKE: each object has one of the values, which the resolver gives it
-                value = Calls.platform("toOne", List.of(value));
-            }
             fields.put(keyName, new KeyExpression(value, false, false));
         }
         return Calls.platform("map", List.of(source,
@@ -1945,9 +1937,10 @@ public final class MappingNormalizer {
      *           propB = $row.data-&gt;get('propB', @TypeB),
      *           ...))
      * </pre>
-     * Property bindings are derived from the class's declared
-     * properties; the class mapping itself carries no PMs (the cross-
-     * bake from ModelBuilder synthesizes an empty PM list).
+     * Property bindings are derived from the class's stored
+     * properties, inherited ones with its own; the class mapping itself
+     * carries no PMs (the cross-bake from ModelBuilder synthesizes an
+     * empty PM list).
      */
     private static ValueSpecification synthJsonSourceMapping(ResolvedMapping md,
                                                             ClassMapping.Relational rcm,
@@ -1957,11 +1950,12 @@ public final class MappingNormalizer {
                         "sourceUrl-backed set without a source url"))));
         Variable rowBind = new Variable("row");
         // the record refuses an unknown class first (MappingReferences)
-        ClassDefinition cd = model.knowledge().hierarchyClass(rcm.className()).orElseThrow(() ->
-                MappingReferences.missedByRecord(
-                        MappingReferences.jsonSourceUnknownClass(rcm.className(), md.qualifiedName())));
+        if (model.knowledge().hierarchyClass(rcm.className()).isEmpty()) {
+            throw MappingReferences.missedByRecord(
+                    MappingReferences.jsonSourceUnknownClass(rcm.className(), md.qualifiedName()));
+        }
         Map<String, KeyExpression> fields = new LinkedHashMap<>();
-        for (ClassDefinition.PropertyDefinition prop : cd.properties()) {
+        for (ClassDefinition.PropertyDefinition prop : model.knowledge().storedProperties(rcm.className())) {
             // get($row.data, 'propName') — 2-arg variant access. The only
             // `get` native is get(Variant[1], Any[1]):Variant[0..1]; the
             // single VARIANT `data` column is fanned into property values
@@ -2817,9 +2811,10 @@ public final class MappingNormalizer {
         // a set over a VIEW: the filter's references to the view's root table
         // resolve through the frame; a set over a TABLE whose filter names a
         // view's columns reads the view's expressions (the base table in scope)
+        RelationalOperation written = JoinChainEmission.nullSafe(fd.condition(), dbFqn, model);
         RelationalOperation fcond = model.findView(mainDb, mainTable).isPresent()
-                ? ViewRelation.frameRewriteIfView(fd.condition(), mainDb, mainTable, md, model)
-                : ViewRelation.inlineViewRefs(fd.condition(), dbFqn, model);
+                ? ViewRelation.frameRewriteIfView(written, mainDb, mainTable, md, model)
+                : ViewRelation.inlineViewRefs(written, dbFqn, model);
         ValueSpecification cond = RelOpTranslator.translate(fcond, scope, null, rowBind, p.view());
         return Calls.platform("filter", List.of(source,
                 new LambdaFunction(List.of(rowBind), List.of(cond))));

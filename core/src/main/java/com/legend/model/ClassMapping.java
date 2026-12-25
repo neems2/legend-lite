@@ -458,14 +458,7 @@ public sealed interface ClassMapping permits ClassMapping.Relational,
             @com.legend.base.Nullable String extendsSetId,
             boolean root,
             List<String> memberSetIds,
-            boolean merge,
-            /** SPIKE: which sources make one object, of a merge of Pure sets: a function of an object of each */
-            com.legend.protocol.spec.@com.legend.base.Nullable LambdaFunction condition) implements ClassMapping {
-        public Union(String className, @com.legend.base.Nullable String setId,
-                @com.legend.base.Nullable String extendsSetId, boolean root, List<String> memberSetIds, boolean merge) {
-            this(className, setId, extendsSetId, root, memberSetIds, merge, null);
-        }
-
+            boolean merge) implements ClassMapping {
         public Union {
             Objects.requireNonNull(className, "Class name cannot be null");
             memberSetIds = memberSetIds == null ? List.of() : List.copyOf(memberSetIds);

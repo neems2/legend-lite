@@ -1224,28 +1224,9 @@ private static boolean referencesVar(TypedSpec n, String var) {
                             java.util.Objects.requireNonNull(corrRowVar, "corrRowVar"),
                             java.util.Objects.requireNonNull(corrJoinedRow, "corrJoinedRow"));
         }
-        List<TypedAggCol.AggOrder> order = new ArrayList<>();
-        if (orderLambda != null) {
-            order.add(new TypedAggCol.AggOrder(orderLambda, d.orderAsc(), null));
-        }
-        if (com.legend.builtin.Pure.AT_STRING_JOIN_STRINGS.contains(d.node().callee().id())) {
-            order.addAll(listed(map));
-        }
-        return new TypedAggCol(alias, map, reduce, order);
+        return new TypedAggCol(alias, map, reduce, orderLambda == null ? List.of()
+                : List.of(new TypedAggCol.AggOrder(orderLambda, d.orderAsc(), null)));
     }
-
-    /** The order of the list {@code map} reads each value of, where its rows say their places in one. */
-    private static List<TypedAggCol.AggOrder> listed(TypedLambda map) {
-        Type.Param row = map.functionType().params().get(0);
-        TypedVariable r = new TypedVariable(map.parameters().get(0), new ExprType(row.type(), row.multiplicity()));
-        return JsonSourceFrame.places(Objects.requireNonNull(Type.schemaView(row.type()))).stream().map(c -> {
-            ExprType place = new ExprType(c.type(), c.multiplicity());
-            return new TypedAggCol.AggOrder(new TypedLambda(map.parameters(),
-                    List.of(new TypedPropertyAccess(r, c.name(), place)), new ExprType(new Type.FunctionType(List.of(row),
-                    new Type.Param(place.type(), place.multiplicity())), map.info().multiplicity())), true, null);
-        }).toList();
-    }
-
     /** The bare column a side of an equi conjunct reads on {@code var}. */
     private static @com.legend.base.Nullable String bareColumnOn(TypedSpec n, String var) {
         return n instanceof TypedPropertyAccess pa
@@ -2564,8 +2545,10 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
             if (path != null && path.size() == 2 && isCountFamily(nc)
                     && !toManyHead.test(cs, path.get(0))
                     && bareHead.test(cs, path.get(0))
-                    // one object is counted as a list of them is; a plain value is no navigation
-                    && Type.asClassType(nc.args().get(0).info().type()) instanceof Type.ClassType) {
+                    && !(nc.args().get(0).info().multiplicity()
+                            instanceof com.legend.compiler.element.type
+                                    .Multiplicity.Bounded bm
+                            && Integer.valueOf(1).equals(bm.upper()))) {
                 var one1 = com.legend.compiler.element.type.Multiplicity
                         .Bounded.ONE;
                 TypedLambda constMapper = new TypedLambda(List.of("_cnt"),
@@ -2616,7 +2599,8 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
                         + " to-many navigation " + String.join(".", path)
                         + " is not supported yet");
             }
-            // CHAIN aggregate behind a TO-ONE head (STUDY #12's class)
+            // CHAIN aggregate behind a TO-ONE head (STUDY #12's class) —
+            // the eliding reducers register under the dotted chain key
             if (chainTailAggArm(nc, path, userVar, cs, aggOut, bareOut,
                     toManyHead, bareHead)) {
                 return;
@@ -2625,7 +2609,9 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
             // escaped both audit-9 guards. For the IDENTITY-ELIDING
             // reducer family (sum/average/mean — Scalars' to-one elision)
             // that silently EATS the aggregate (the witnessed wrong
-            // rows).
+            // rows); list-space reducers (joinStrings, count) reduce the
+            // exploded values correctly and stay allowed. Chain-demand
+            // registration for this class is the real fix (own slice).
             if (path != null && path.size() >= 2
                     && !toManyHead.test(cs, path.get(0))
                     && isElidingReducer(nc)
@@ -2672,9 +2658,9 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
     }
 
 
-    /** STUDY #12's class, the chain-demand registration: a reducer
-     * over a navigation whose to-many hop sits behind a TO-ONE
-     * association/navigate head —
+    /** STUDY #12's class, the chain-demand registration: an IDENTITY-
+     * ELIDING reducer (sum/average/mean) over a navigation whose to-many
+     * hop sits behind a TO-ONE association/navigate head —
      * {@code sum($p.firm.employees.age)}, the qualifier-inlined
      * {@code $p.firm->toOne().sumEmployeesAge()} (testFilterTimesWith
      * ManyOperands; engine golden: a grouped subselect keyed on the firm,
@@ -2684,14 +2670,16 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
      * anchors the final material at the mid hop's target and the fold
      * joins it back through the mid LEFT join; the reducer aggregates the
      * exploded tail values in the grouped subselect — never the flat
-     * join's to-one elision. True = registered. */
+     * join's to-one elision. List-space reducers (joinStrings, count)
+     * keep their routes (an embedded to-one head's joinStrings, the
+     * aggregationAware goldens). True = registered. */
     private static boolean chainTailAggArm(TypedNativeCall nc,
             @com.legend.base.Nullable List<String> path, String userVar, ClassSource cs,
             Map<String, List<StoreResolver.AggDemand>> aggOut,
             Set<List<String>> bareOut,
             java.util.function.BiPredicate<ClassSource, String> toManyHead,
             java.util.function.BiPredicate<ClassSource, String> bareHead) {
-        if (path == null || path.size() < 3
+        if (path == null || path.size() < 3 || !isElidingReducer(nc)
                 || toManyHead.test(cs, path.get(0))
                 || !bareHead.test(cs, path.get(0))
                 || (nc.args().get(0).info().multiplicity()

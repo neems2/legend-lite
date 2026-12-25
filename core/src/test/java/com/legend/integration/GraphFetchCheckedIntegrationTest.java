@@ -526,10 +526,10 @@ class GraphFetchCheckedIntegrationTest {
                 """, defects(model, "test::FRT", "test::Firm", "legalName"));
     }
 
-    /** A constraint on a property the mapping leaves out is refused over a store, a model and a union of models:
-     *  legend-engine skips it over a store and checks it without the property over a model. */
+    /** A constraint on a property the mapping leaves out. Over a store it is refused, where legend-engine skips it.
+     *  Over a model and a union of models the property is empty, and the constraint is checked of that. */
     @Test
-    void aConstraintOnAnUnmappedPropertyIsRefused() {
+    void aConstraintOnAnUnmappedPropertyIsRefusedOverAStoreAndCheckedOverAModel() {
         String over = "Class test::Over [ kept: $this.lost->isNotEmpty() ] { id: Integer[1]; lost: String[0..1]; }\n";
         String both = "Class test::Both [ kept: $this.lost->isNotEmpty() ] { id: Integer[1]; lost: String[0..1]; }\n";
         String table = "Class test::Table [ kept: $this.lost->isNotEmpty() ] { id: Integer[1]; lost: String[0..1]; }\n";
@@ -541,10 +541,67 @@ class GraphFetchCheckedIntegrationTest {
                         + "::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }\n"
                         + "    test::Both[a]: Pure { ~src test::Edge id: $src.id }\n"
                         + "    test::Both[b]: Pure { ~src test::Edge id: $src.id }");
-        for (String c : java.util.List.of("test::Table", "test::Over", "test::Both")) {
-            String said = org.junit.jupiter.api.Assertions.assertThrows(com.legend.error.NotImplementedException.class,
-                    () -> defects(model, "test::RT", c, "id"), c).getMessage();
-            assertTrue(said.contains("reads 'lost' which is not a stored binding"), c + ": " + said);
+        String said = org.junit.jupiter.api.Assertions.assertThrows(com.legend.error.NotImplementedException.class,
+                () -> defects(model, "test::RT", "test::Table", "id")).getMessage();
+        assertTrue(said.contains("reads 'lost' which is not a stored binding"), said);
+        assertEquals("1: kept\n2: kept\n5: kept\n", defects(model, "test::RT", "test::Over", "id"));
+        assertEquals("1: kept\n2: kept\n5: kept\n1: kept\n2: kept\n5: kept\n",
+                defects(model, "test::RT", "test::Both", "id"));
+    }
+
+    /** legend-engine's own order: {@code from} between the fetch and its serialize. */
+    @Test
+    void aFromBeforeTheSerializeIsTheQuerysOwn() {
+        fromBeforeTheSerialize("graphFetch", "test::Person");
+    }
+
+    @Test
+    void aFromBeforeTheSerializeOfACheckedFetchIsTheQuerysOwn() {
+        fromBeforeTheSerialize("graphFetchChecked", "meta::pure::dataQuality::Checked<test::Person>");
+    }
+
+    /** The answer of {@code fetch} without a {@code from}, whether the {@code from} is written beside it or a let or a
+     *  function stands between the two, or between the {@code from} and the serialize. */
+    private void fromBeforeTheSerialize(String fetch, String type) {
+        String tree = "(#{test::Person {name, firm {legalName}}}#)";
+        String all = "test::Person.all()->" + fetch + tree;
+        String from = "->from(test::NM, test::NRT)";
+        String model = NESTED_MODEL + "###Pure" + function("test::fetched", type, all + from) + function("test::bare", type, all);
+        String answer = Lean.run(NESTED_MODEL, all + "->serialize" + tree, "test::NRT", conn).json();
+        assertTrue(answer.contains("Good Firm"), answer);
+        for (String query : java.util.List.of(all + from + "->serialize" + tree,
+                "{|let r = " + all + from + "; $r->serialize" + tree + ";}",
+                "{|let r = " + all + "; $r" + from + "->serialize" + tree + ";}",
+                "{|let r = " + all + "; $r->serialize" + tree + ";}",
+                "test::fetched()->serialize" + tree,
+                "test::bare()" + from + "->serialize" + tree)) {
+            assertEquals(answer, Lean.run(model, query, "test::NRT", conn).json(), query);
+        }
+    }
+
+    private static String function(String name, String type, String body) {
+        return "\nfunction " + name + "(): " + type + "[*] { " + body + " }";
+    }
+
+    /** Of several, the {@code from} nearest the fetch is the fetch's, whatever runtime the query is run with. */
+    @Test
+    void theNearestFromIsTheFetchs() {
+        String model = NESTED_MODEL + """
+                ###Mapping
+                Mapping test::Firms
+                (
+                    test::Person: Relational { ~mainTable [store::NDB] T_NFIRM name: [store::NDB] T_NFIRM.LEGAL_NAME }
+                )
+                ###Runtime
+                Runtime test::FirmsRT { mappings: [ test::Firms ]; connections: [ store::NDB: [ environment: store::NConn ] ]; }
+                """;
+        String tree = "(#{test::Person {name}}#)";
+        String firms = "test::Person.all()->sortBy(p|$p.name)->graphFetch" + tree + "->from(test::Firms, test::FirmsRT)";
+        for (String query : java.util.List.of(firms + "->serialize" + tree,
+                firms + "->from(test::NM, test::NRT)->serialize" + tree,
+                firms + "->serialize" + tree + "->from(test::NM, test::NRT)")) {
+            Object names = com.legend.sql.Json.parse(Lean.run(model, query, "test::NRT", conn).json());
+            assertEquals("[{name=}, {name=Good Firm}]", names.toString(), query);
         }
     }
 }

@@ -365,22 +365,6 @@ public final class MappingFromProtocol {
                 relational.add(SetId.of(r.id(), r.className()));
             }
         }
-        java.util.Set<String> pure = new java.util.HashSet<>();
-        for (Protocol.PClassMapping cm : m.classMappings()) {
-            if (cm instanceof Protocol.PClassMappingPure p) {
-                pure.add(SetId.of(p.id(), p.className()));
-            }
-        }
-        com.legend.protocol.spec.ValueSpecification said = merge.validationLambda();
-        while (said instanceof com.legend.protocol.spec.LambdaFunction l && l.parameters().isEmpty()
-                && l.body().size() == 1) {
-            said = l.body().get(0);
-        }
-        if (!merge.parameters().isEmpty() && pure.containsAll(merge.parameters())
-                && said instanceof com.legend.protocol.spec.LambdaFunction condition) {
-            return new ClassMapping.Union(merge.className(), merge.id(), merge.extendsClassMappingId(), merge.root(),
-                    merge.parameters(), true, condition);
-        }
         return merge.parameters().isEmpty() || !relational.containsAll(merge.parameters()) ? null
                 : new ClassMapping.Union(merge.className(), merge.id(), merge.extendsClassMappingId(), merge.root(),
                         merge.parameters(), true);

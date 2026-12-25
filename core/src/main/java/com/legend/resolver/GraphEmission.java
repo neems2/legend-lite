@@ -296,9 +296,7 @@ final class GraphEmission {
         for (TypedGraphTree node : tree) {
             if (node.value() != null) {
                 if (ownObject(node.value())) {
-                    pipeline = demandAssociationParentKeys(cs, pipeline, !itsOwnSource(node) ? node.children()
-                            : withReads(node.children(), CheckedObject.root().checks(cs, node.children(), ctx,
-                                    this::constraintBodies).read()));
+                    pipeline = demandAssociationParentKeys(cs, pipeline, node.children());
                 }
                 continue;
             }
@@ -319,11 +317,6 @@ final class GraphEmission {
             throw new NotImplementedException(CatalogFeature.MERGE, "a graph fetch of '" + cs.classFqn()
                     + "', whose sets a merge operation merges, is not supported yet: the objects its lambda matches are one object");
         }
-    }
-
-    /** Whether {@code node} is the source of a checked object, of a class with a store: no set wrote its rules. */
-    static boolean itsOwnSource(TypedGraphTree node) {
-        return TypedSerializeGraph.SOURCE.equals(node.property()) && node.valueClass() == null && node.rules() == null;
     }
 
     /** Whether {@code value} is its own object: a node written under a key over the same row. */
@@ -407,17 +400,10 @@ final class GraphEmission {
         for (TypedGraphTree node : tree) {
             if (node.value() != null) {
                 if (ownObject(node.value())) {
-                    // a source that has a store is checked as any object of its class is
-                    TypedSerializeGraph in = itsOwnSource(node)
-                            ? checking(CheckedObject.root()).buildGraphNode0(cs, row, slotPrefixes, stripped, rowVar,
-                                    node.children(), context, false, ExprType.one(rowType), null)
-                            : TypedSerializeGraph.RECORD.equals(node.property())
-                            ? checking(null).buildGraphNode0(cs, row, slotPrefixes, stripped, rowVar,
-                                    node.children(), context, false, ExprType.one(rowType), null)
-                            : buildGraphNode0(cs, row, slotPrefixes, stripped, rowVar, node.children(),
-                                    context, false, ExprType.one(rowType), Written.of(node));
+                    TypedSerializeGraph in = buildGraphNode0(cs, row, slotPrefixes, stripped, rowVar, node.children(),
+                            context, false, ExprType.one(rowType), Written.of(node));
                     children.add(answered(node, new TypedSerializeGraph.Child(node.property(),
-                            new TypedSerializeGraph(in.source(), in.rowVar(), in.leaves(), in.nested(), node.sweep(), false,
+                            new TypedSerializeGraph(in.source(), in.rowVar(), in.leaves(), in.nested(), false, false,
                                     in.classFqn(), in.info(), true, in.subTypePatches(), List.of(), null, false,
                                     in.checkedConstraints()))));
                 } else if (built.ofRow().containsKey(node.value())) {
@@ -698,8 +684,7 @@ final class GraphEmission {
             Type.RelationType rowType, String rowVar,
             java.util.function.Function<@com.legend.base.Nullable TypedSpec, TypedSpec> toRow) {
         List<TypedFuncCol> keys = new ArrayList<>();
-        List<String> places = JsonSourceFrame.places(pipeline).stream().map(Type.Column::name).toList();
-        for (String pk : !places.isEmpty() ? places : RelationalRootForm.primaryKeyColumns(
+        for (String pk : RelationalRootForm.primaryKeyColumns(
                 cs.classFqn(), pipeline, cs.mappingFqn(), ctx)) {
             Type.Column col = rowType.columns().stream()
                     .filter(c -> c.name().equals(pk)
@@ -950,7 +935,7 @@ final class GraphEmission {
      *  read in the one the context names for it. */
     private ClassSource stepTarget(ClassSource cs, TypedNavigate step, StoreResolver.Context context) {
         String target = ((TypedGetAll) step.target()).classFqn();
-        return !step.routes().isEmpty() || sources.bindsTarget(cs, step)
+        return !step.routes().isEmpty() || sources.binds(cs.mappingFqn(), target)
                 ? sources.stepTarget(cs, target, step)
                 : sources.get(dispatch.apply(context, target), target, ClassSources.lineSet(step), cs.context());
     }

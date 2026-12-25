@@ -133,9 +133,14 @@ values its graph fetch gives; legend-engine has not been asked this one yet, and
 **Differences from legend-engine, posted as the fidelity tenet asks.** Each gets its register row in its own step's
 pull request; the tables are on the pages named above. A merge of several records: legend-engine makes one object of
 the first of each and drops the rest; here, one for each record of the first source. An exploded set cut by
-`first()`, `slice` or `drop`: legend-engine cuts the source's objects; here the objects made are cut, as Pure does (8
-of its tests). A record whose `@type` is `null`: legend-engine fails; here it is the connection's class, as Pure reads
-it. A `@type` that names nothing usable: legend-engine reads the connection's class and says nothing, Pure raises.
+`first()`, `slice` or `drop`: legend-engine passes over the cut; here the objects made are cut (8 of its tests).
+(Corrected 2026-12-25: this page said legend-engine cuts the source's objects. It does not: it passes over `take`,
+`limit`, `slice`, `drop` and `first`, and a filter before them, for any class mapped in Pure over JSON.) A record
+whose `@type` is `null`: legend-engine fails; here it is the connection's class. A `@type` that names nothing usable:
+legend-engine reads the connection's class and says nothing. (Corrected 2026-12-25: this page called three of these
+answers Pure's. For a merge, an explosion and an `@type` there is no answer of Pure's: legend-pure never runs them.
+What was meant is legend-engine's own older executor, `core/store/m2m/inMemory.pure`, and its `fromJson`. The record:
+`climb/step-5-tests-and-rows.md` on `claude/parity-corpus-growth`.)
 
 ### What typed objects need of the builder
 
@@ -171,7 +176,10 @@ Tier 2, DuckDB first, H2 and SQLite green. The spike is not for merging: the bui
 with the probes turned into tests, one pull request a step, `main` (140 commits on) merged first. The order: the query
 and the graph fetch with associations, chains, passed-on objects, shape and dates; unions; nested JSON; the checked
 fetch's source record; merges, several lines, explosions and subtypes; JSON in a column; last, the relational
-derived-property evaluators.
+derived-property evaluators. The first two land in one pull request: the first alone, on today's `main`, loses five
+stress tests `main` answers, each a union of Pure sets (`CM_M2M_Union`, `MXC_Gross_Compute_Union_Root2`,
+`MXC_Gross_Equals_Union_Root2`, `MXC_Qty_Groups_Union_Root1`, `MXC_Ref_Distinct_Union_Root2`), which `main` answers
+through the composition the first step deletes.
 
 ## For your decision
 

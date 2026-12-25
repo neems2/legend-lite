@@ -9,8 +9,6 @@ import com.legend.testing.Lean;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What a model-to-model transform reads of a JSON source as its source's own query reads it. */
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
@@ -104,69 +102,5 @@ class ModelToModelOverJsonTest {
     void aPropertyMappedToNothingIsNull() {
         assertEquals("[[{\"n\":\"a\",\"none\":null,\"part\":null}]]", rows(LISTS, "t::T.all()->filter(t|$t.n == 'a')"
                 + "->graphFetch(#{t::T{n,none,part{a}}}#)->serialize(#{t::T{n,none,part{a}}}#)", "t::R"));
-    }
-
-    private static final String HELD = """
-            ###Pure
-            Class t::Base { boss: t::Man[0..1]; }
-            Class t::S extends t::Base { n: String[1]; firms: t::Firm[*]; }
-            Class t::Firm { name: String[1]; }
-            Class t::Man { who: String[1]; }
-            Association t::FirmMen { of: t::Firm[0..1]; men: t::Man[*]; }
-            Class t::TS { n: String[1]; boss: t::TMan[0..1]; firms: t::TFirm[*]; names: String[1]; first: t::TFirm[0..1]; }
-            Class t::TFirm { name: String[1]; men: t::TMan[*]; }
-            Class t::TMan { who: String[1]; }
-            ###Relational
-            Database t::DB ( )
-            ###Mapping
-            Mapping t::M ( *t::TS: Pure { ~src t::S n: $src.n, boss: $src.boss, firms: $src.firms,
-                names: $src.firms.name->joinStrings(','), first: $src.firms->first() }
-              *t::TFirm: Pure { ~src t::Firm name: $src.name, men: $src.men } *t::TMan: Pure { ~src t::Man who: $src.who } )
-            ###Connection
-            RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
-            ###Runtime
-            Runtime t::R { mappings: [t::M]; connections: [ t::DB: [ c: t::C ], ModelStore: [ j: #{ JsonModelConnection { class: t::S;
-              url: 'data:application/json,%s'; } }# ] ]; }
-            """;
-    private static final String HOLDS = "[{\"n\":\"a\",\"boss\":{\"who\":\"Al\"},\"firms\":[{\"name\":\"Z\",\"men\":[{\"who\":\"Cy\"},"
-            + "{\"who\":\"Bo\"}]},{\"name\":\"Y\",\"men\":[]},{\"name\":\"X\"}]},{\"n\":\"b\",\"boss\":null,\"firms\":[]}]";
-
-    private static String fetched(String document, String tree) {
-        return rows(HELD.formatted(document), "t::TS.all()->graphFetch(#{t::TS{" + tree + "}}#)->serialize(#{t::TS{"
-                + tree + "}}#)", "t::R");
-    }
-
-    /** An object a record holds, one its class inherits and one an association gives among them, is an object of its own,
-     *  and a list of them is in the document's order. */
-    @Test
-    void anObjectARecordHoldsIsReadAsAnyOther() {
-        assertEquals("[[{\"n\":\"a\",\"boss\":{\"who\":\"Al\"}}], [{\"n\":\"b\",\"boss\":null}]]",
-                fetched(HOLDS, "n,boss{who}"));
-        assertEquals("[[{\"n\":\"a\",\"firms\":[{\"name\":\"Z\",\"men\":[{\"who\":\"Cy\"},{\"who\":\"Bo\"}]},"
-                + "{\"name\":\"Y\",\"men\":[]},{\"name\":\"X\",\"men\":[]}]}], [{\"n\":\"b\",\"firms\":[]}]]",
-                fetched(HOLDS, "n,firms{name,men{who}}"));
-        assertEquals("[[a, Z,Y,X]]", rows(HELD.formatted(HOLDS), "t::TS.all()->filter(x|$x.firms->exists(f|$f.name == 'Y'))"
-                + "->project(~[n: x|$x.n, l: x|$x.names])", "t::R"));
-        assertEquals("[[{\"n\":\"a\",\"first\":{\"name\":\"Z\"}}], [{\"n\":\"b\",\"first\":null}]]",
-                fetched(HOLDS, "n,first{name}"));
-        // the source's own query reads them the same
-        assertEquals("[[Al], [null]]", rows(HELD.formatted(HOLDS), "t::S.all()->project(~[w: s|$s.boss.who])->sort(~w->ascending())",
-                "t::R"));
-        assertEquals("[[{\"n\":\"a\",\"firms\":[{\"name\":\"Z\"},{\"name\":\"Y\"},{\"name\":\"X\"}]}], [{\"n\":\"b\",\"firms\":[]}]]",
-                rows(HELD.formatted(HOLDS), "t::S.all()->graphFetch(#{t::S{n,firms{name}}}#)->serialize(#{t::S{n,firms{name}}}#)",
-                        "t::R"));
-    }
-
-    /** As legend-engine reads a document: one object alone is a list of it, a list of one is the object, and a list of two
-     *  is no one object. */
-    @Test
-    void howManyObjectsAPropertyHoldsIsItsDocumentsToSay() {
-        assertEquals("[[{\"n\":\"a\",\"firms\":[{\"name\":\"Z\"}]}]]",
-                fetched("[{\"n\":\"a\",\"firms\":{\"name\":\"Z\"}}]", "n,firms{name}"));
-        assertEquals("[[{\"n\":\"a\",\"boss\":{\"who\":\"Al\"}}]]",
-                fetched("[{\"n\":\"a\",\"boss\":[{\"who\":\"Al\"}]}]", "n,boss{who}"));
-        RuntimeException two = assertThrows(RuntimeException.class,
-                () -> fetched("[{\"n\":\"a\",\"boss\":[{\"who\":\"Al\"},{\"who\":\"Bo\"}]}]", "n,boss{who}"));
-        assertTrue(String.valueOf(two.getMessage()).contains("to multiplicity [0..1]"), two.getMessage());
     }
 }
