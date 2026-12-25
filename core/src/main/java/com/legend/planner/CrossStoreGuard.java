@@ -123,7 +123,7 @@ public final class CrossStoreGuard {
      *  keeps every arrival of a row with the batch it came in: every store, on a deployment whose queries run on its
      *  history target; on a runtime, each it binds to a connection to a history target's database. */
     static java.util.Set<String> onAHistoryTarget(ModelContext ctx, @com.legend.base.Nullable String runtimeFqn) {
-        if (runtimeFqn == null) {
+        if (runtimeFqn == null || ctx.deployments().noneMatch(d -> d.deployment().history() != null)) {
             return java.util.Set.of();
         }
         var deployment = ctx.findDeployment(runtimeFqn).orElse(null);
@@ -134,15 +134,25 @@ public final class CrossStoreGuard {
                             TreeSet::new));
         }
         var rt = ctx.findRuntime(runtimeFqn).orElse(null);
-        var kept = new TreeSet<String>();
+        var kept = new TreeMap<String, java.util.List<String>>();
         if (rt != null) {
-            withIncludes(rt.connectionBindings(), ctx).forEach((store, bound) -> {
+            rt.connectionBindings().forEach((store, bound) -> {
                 if (bound.size() == 1 && DeploymentPlanner.historyTarget(ctx, bound.get(0))) {
-                    kept.add(store);
+                    kept.put(store, bound);
                 }
             });
         }
-        return kept;
+        return kept.isEmpty() ? java.util.Set.of() : withIncludes(kept, ctx).keySet();
+    }
+
+    /** The resolver of a statement of {@code env}: it reads the model as the statement's target keeps its tables, so a
+     *  class's rows over an append-only dataset are told apart on a history target by the batch each came in too. */
+    static com.legend.resolver.StoreResolver resolverOf(com.legend.compiler.spec.SpecCompiler specs, PlanEnv env,
+            com.legend.resolver.StampedCode outside) {
+        java.util.Set<String> kept = onAHistoryTarget(env.ctx(), env.runtimeFqn());
+        ModelContext model = kept.isEmpty() ? env.ctx() : env.ctx().withAppendedAsKept(kept);
+        return new com.legend.resolver.StoreResolver(model, kept.isEmpty() ? specs : specs.over(model), outside,
+                env::served);
     }
 
     /** {@code body} with each read of an appended dataset's table carrying no key: a batch may bring a key again, and

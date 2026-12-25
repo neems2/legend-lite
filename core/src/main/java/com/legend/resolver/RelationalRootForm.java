@@ -62,9 +62,13 @@ public final class RelationalRootForm {
         if (td == null) {
             return List.of();
         }
+        // the batch a row came in tells apart only rows that carry it: a set that leaves it out is told apart as it was
+        String arrival = ctx.arrivalOfAppended(tref.store(), tref.table()).orElse(null);
+        var row = com.legend.compiler.element.type.Type.relationSchema(source.info().type());
         List<String> out = new ArrayList<>();
         for (var cd : td.columns()) {
-            if (cd.primaryKey()) {
+            if (cd.primaryKey() && !(arrival != null && cd.name().equals(arrival) && row != null
+                    && !AppendedRows.carries(row, arrival))) {
                 out.add(cd.name());
             }
         }

@@ -249,6 +249,7 @@ final class CorrelatedSubselects {
         if (keyCols.isEmpty()) {
             keyCols = parentEquiKeys(aj.condition(), head);
         }
+        AppendedRows.toldApartBy(cs, keyCols, sources.ctx());
         ParentCopy pc = java.util.Objects.requireNonNull(
                 parentCopyFor(cs, corrAgg));
         Type.RelationType pcRow = Type.requireRelationSchema(pc.mat().pipeline().info().type());
@@ -322,6 +323,7 @@ final class CorrelatedSubselects {
         List<String> pkKeys = parentKeyColumns(cs);
         List<String> keyCols = !pkKeys.isEmpty() ? pkKeys
                 : parentEquiKeys(aj.condition(), aj.prefix());
+        AppendedRows.toldApartBy(cs, keyCols, sources.ctx());
         List<TypedLambda> allCorrs = new ArrayList<>();
         if (aj.corrSubPred() != null) {
             allCorrs.add(aj.corrSubPred());
@@ -482,10 +484,8 @@ private static @com.legend.base.Nullable List<String> parentEquiKeys(@com.legend
     /** The parent's declared ~primaryKey columns, deduplicated; empty for a
      *  PK-less parent (the caller falls back to the condition's keys). */
     private List<String> parentKeyColumns(ClassSource cs) {
-        List<String> key = RelationalRootForm.primaryKeyColumns(cs.classFqn(), cs.pipeline(),
+        return RelationalRootForm.primaryKeyColumns(cs.classFqn(), cs.pipeline(),
                 cs.mappingFqn(), sources.ctx());
-        AppendedRows.toldApartBy(cs, key, sources.ctx());
-        return key;
     }
 
 
@@ -879,6 +879,7 @@ private static @com.legend.base.Nullable List<String> targetEquiKeysOrNull(Typed
             }
         }
         keyCols = new ArrayList<>(new LinkedHashSet<>(keyCols));
+        AppendedRows.toldApartBy(cs, keyCols, sources.ctx());
         // The head's navigate step: materialize the parent pipeline with
         // the condition's mid slots demanded AND the head's navigate join
         // flattened onto it (materialize rewrites the predicate's slot

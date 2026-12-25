@@ -531,9 +531,8 @@ abstract class HistoryLoads {
      *  each reads its own. */
     @Test
     void aClassOverAnAppendedDatasetHasAnObjectForEachArrival() throws Exception {
-        Project p = itemsOf("T( ID: BigInt[1] ) pk=[ ID ]", "");
-        String totals = "|t::P.all()->project(~[id: x|$x.id, n: x|$x.items->filter(i|$i.qty > $x.id).qty->sum()])"
-                + "->sort(~id->ascending())";
+        Project p = itemsOf(" pk=[ ID ]", "", PLAIN);
+        String totals = TOTALS + "->sort(~id->ascending())";
         // ID 1 came in two batches: each of its two objects sees the 30 of its items once
         assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), p.query(totals + "->from(t::M, t::OnKept)"));
         assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), p.query(totals, "t::OnKept"),
@@ -548,46 +547,93 @@ abstract class HistoryLoads {
      *  through a mapping that names a key of its own. */
     @Test
     void aReadThatTellsAnAppendedDatasetsRowsApartNeedsTheirBatch() throws Exception {
-        String totals = "|t::P.all()->project(~[id: x|$x.id, n: x|$x.items->filter(i|$i.qty > $x.id).qty->sum()])";
-        String plain = "|t::P.all()->project(~[id: x|$x.id, n: x|$x.items.qty->sum()])->sort(~id->ascending())";
-        Project noKey = itemsOf("T( ID: BigInt[1] )", "");
-        String said = refused("no key", () -> noKey.query(totals, "t::OnKept"));
+        Project noKey = itemsOf("", "", PLAIN);
+        String said = refused("no key", () -> noKey.query(TOTALS, "t::OnKept"));
         assertTrue(said.contains("the class t::P is read through the mapping t::M from the table T of t::Store, an"
                 + " append-only dataset's, where every arrival of a row is kept") && said.contains("The dataset declares"
                         + " no key: declare it (pk=[ ... ])"), said);
-        assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), noKey.query(plain, "t::OnKept"));
+        assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), noKey.query(SUMS, "t::OnKept"));
 
-        Project ownKey = itemsOf("T( ID: BigInt[1] ) pk=[ ID ]", "~primaryKey ([t::Store] TN.ID) ");
-        said = refused("a key of the mapping's own", () -> ownKey.query(totals, "t::OnKept"));
-        assertTrue(said.contains("which this mapping's rows do not carry (it names a key of its own, is a union of sets,"
-                + " or keeps the table's declared columns alone): not built for such a mapping yet"), said);
-        assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), ownKey.query(plain, "t::OnKept"));
+        Project ownKey = itemsOf(" pk=[ ID ]", "", PLAIN.replace("~mainTable", "~primaryKey ([t::Store] TN.ID) ~mainTable"));
+        said = refused("a key of the mapping's own", () -> ownKey.query(TOTALS, "t::OnKept"));
+        assertTrue(said.contains("which this mapping's rows are not known to be told apart by (it names a key of its own,"
+                + " is a union of sets, keeps the table's declared columns alone, or substitutes the table's store): not"
+                + " built for such a mapping yet"), said);
+        assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), ownKey.query(SUMS, "t::OnKept"));
     }
 
-    /** A project of the dataset {@code parents} and its items, both append-only, each parent a class whose mapping
-     *  begins with {@code key}: ID 1 landed by two batches, its items of 10 and 20 by the first. */
-    private Project itemsOf(String parents, String key) throws Exception {
+    private static String triedTo(Callable<?> c) {
+        try {
+            return "OK " + c.call();
+        } catch (Throwable e) {
+            return "REFUSED " + String.valueOf(e.getMessage()).lines().findFirst().orElse("");
+        }
+    }
+
+    @Test
+    void probeShapes() throws Exception {
+        StringBuilder out = new StringBuilder("\nSHAPES on " + type() + "\n");
+        Map<String, String[]> shapes = new LinkedHashMap<>();
+        shapes.put("plain", new String[] {"", PLAIN});
+        shapes.put("own key", new String[] {"", PLAIN.replace("~mainTable", "~primaryKey ([t::Store] TN.ID) ~mainTable")});
+        shapes.put("distinct", new String[] {"", PLAIN.replace("~mainTable", "~distinct ~mainTable")});
+        shapes.put("groupBy", new String[] {"", PLAIN.replace("~mainTable", "~groupBy([t::Store] TN.ID) ~mainTable")});
+        shapes.put("inner filter", new String[] {"Filter Some(IX.QTY > 0)", PLAIN.replace("~mainTable",
+                "~filter [t::Store] (INNER) @Items | [t::Store] Some ~mainTable")});
+        shapes.put("union", new String[] {"Filter Low(TN.ID < 2) Filter High(TN.ID >= 2)", """
+                *t::P: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }
+                  t::P[a]: Relational { ~filter [t::Store] Low ~mainTable [t::Store] TN id: TN.ID, items: [t::Store] @Items }
+                  t::P[b]: Relational { ~filter [t::Store] High ~mainTable [t::Store] TN id: TN.ID, items: [t::Store] @Items }
+                """});
+        for (var shape : shapes.entrySet()) {
+            for (String key : List.of(" pk=[ ID ]", "")) {
+                String name = shape.getKey() + (key.isEmpty() ? ", no key" : ", keyed");
+                Project p;
+                try {
+                    p = itemsOf(key, shape.getValue()[0], shape.getValue()[1]);
+                } catch (Throwable e) {
+                    out.append(name).append(": MODEL ").append(String.valueOf(e.getMessage()).lines().findFirst().orElse(""))
+                            .append('\n');
+                    continue;
+                }
+                Project q = p;
+                out.append(name).append(": totals ").append(triedTo(() -> q.query(TOTALS + "->sort(~id->ascending())",
+                        "t::OnKept"))).append(" | sums ").append(triedTo(() -> q.query(SUMS, "t::OnKept"))).append('\n');
+            }
+        }
+        org.junit.jupiter.api.Assertions.fail(out.toString());
+    }
+
+    private static final String TOTALS = "|t::P.all()->project(~[id: x|$x.id, n: x|$x.items->filter(i|$i.qty > $x.id).qty"
+            + "->sum()])";
+    private static final String SUMS = "|t::P.all()->project(~[id: x|$x.id, n: x|$x.items.qty->sum()])->sort(~id->ascending())";
+    private static final String PLAIN = "t::P: Relational { ~mainTable [t::Store] TN id: TN.ID, items: [t::Store] @Items }";
+
+    /** A project of the append-only datasets T, whose key is as {@code key} says, and I, its items, with {@code store}
+     *  more of their database; P is a class of T's rows as {@code mapped} maps it. ID 1 landed by two batches, its
+     *  items of 10 and 20 by the first. */
+    private Project itemsOf(String key, String store, String mapped) throws Exception {
         Db database = database();
-        Project p = new Project(database, "t::One", "Delta<" + HEADED + "> writeMode=AppendOnly", "[ " + parents
-                + "; I( PID: BigInt[1], QTY: BigInt[1] ) pk=[ PID, QTY ]; ]", """
+        Project p = new Project(database, "t::One", "Delta<" + HEADED + "> writeMode=AppendOnly", "[ T( ID: BigInt[1] )" + key
+                + "; I( PID: BigInt[1], QTY: BigInt[1] ) pk=[ PID, QTY ]; ]", ("""
 
                 ###Pure
                 Class t::P { id: Integer[1]; items: t::Item[*]; }
                 Class t::Item { qty: Integer[1]; }
 
                 ###Relational
-                Database t::Store ( include Ingest t::One Join Items(TN.ID = IN.PID) )
+                Database t::Store ( include Ingest t::One Join Items(TN.ID = IX.PID) %s )
 
                 ###Mapping
                 Mapping t::M
                 (
-                  t::P: Relational { KEY~mainTable [t::Store] TN id: TN.ID, items: [t::Store] @Items }
-                  t::Item: Relational { ~mainTable [t::Store] IN qty: IN.QTY }
+                  %s
+                  t::Item: Relational { ~mainTable [t::Store] IX qty: IX.QTY }
                 )
 
                 ###Runtime
                 Runtime t::OnKept { mappings: [ t::M ]; connections: [ t::Store: [ kept: t::Kept ] ]; }
-                """.replace("KEY", key).replace("TN", database.table("T")).replace("IN", database.table("I"))
+                """.formatted(store, mapped)).replace("TN", database.table("T")).replace("IX", database.table("I"))
                 + "\n###Connection\nRelationalDatabaseConnection t::Kept { store: t::Store; " + database.body() + " }\n");
         p.load(null, "T", "ID\n1\n2\n", "I", "PID,QTY\n1,10\n1,20\n2,5\n");
         p.loadMaybeEmpty(null, "T", "ID\n1\n", "I", "PID,QTY\n");

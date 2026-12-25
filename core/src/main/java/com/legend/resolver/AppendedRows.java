@@ -4,7 +4,13 @@
 package com.legend.resolver;
 
 import com.legend.compiler.element.ModelContext;
+import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.TypedConcatenate;
+import com.legend.compiler.spec.typed.TypedDistinct;
+import com.legend.compiler.spec.typed.TypedFilter;
+import com.legend.compiler.spec.typed.TypedGroupBy;
+import com.legend.compiler.spec.typed.TypedNavigate;
+import com.legend.compiler.spec.typed.TypedSort;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedTableReference;
 import com.legend.error.LakehouseFeature;
@@ -16,23 +22,25 @@ import java.util.List;
 
 /**
  * A class's rows that are an append-only dataset's, read from a history target: every arrival of a row is kept there,
- * so two rows are told apart by the dataset's key and the batch each came in. A read that tells them apart by a key
- * without the batch would take two arrivals for one row, and is refused by name.
+ * so two rows are told apart by the dataset's key and the batch each came in. A read that tells them apart is made
+ * only where its key is known to: it has the batch and the rows carry it, or the mapping makes its rows one for each
+ * value of columns of the key. Any other would take two arrivals for one row, and is refused by name.
  */
 final class AppendedRows {
 
     private AppendedRows() {
     }
 
-    /** Refuses a read that tells {@code cs}'s rows apart by {@code key} where a history target keeps them and the key,
-     *  or the row, has not the batch a row came in. */
-    static void toldApartBy(ClassSource cs, List<String> key, ModelContext ctx) {
+    /** Refuses a read that tells {@code cs}'s rows apart by the columns {@code key}, where a history target keeps them
+     *  and those columns are not known to: {@code key} is null or empty where the read found none. */
+    static void toldApartBy(ClassSource cs, @com.legend.base.Nullable List<String> key, ModelContext ctx) {
+        List<String> by = key == null ? List.of() : key;
         List<TypedTableReference> tables = new ArrayList<>();
         startingFrom(cs.pipeline(), tables);
         for (TypedTableReference table : tables) {
-            String arrival = ctx.arrivalOfAppended(table.store(), table.table()).orElse(null);
-            if (arrival == null || key.contains(arrival)
-                    && cs.rowType().columns().stream().anyMatch(c -> c.name().equals(arrival))) {
+            String arrival = ctx.arrivalOfAppended(table.connectedStore(), table.table()).orElse(null);
+            if (arrival == null || by.contains(arrival) && carries(cs.rowType(), arrival)
+                    || onePerValueOf(cs.pipeline(), by)) {
                 continue;
             }
             String read = "the class " + cs.classFqn() + " is read through the mapping " + cs.mappingFqn() + " from the"
@@ -44,14 +52,18 @@ final class AppendedRows {
                 throw new MappingResolutionException(read + ". The dataset declares no key: declare it (pk=[ ... ])",
                         cs.classFqn());
             }
-            throw new NotImplementedException(LakehouseFeature.READS, read + ", which this mapping's rows do not carry"
-                    + " (it names a key of its own, is a union of sets, or keeps the table's declared columns alone):"
-                    + " not built for such a mapping yet");
+            throw new NotImplementedException(LakehouseFeature.READS, read + ", which this mapping's rows are not known"
+                    + " to be told apart by (it names a key of its own, is a union of sets, keeps the table's declared"
+                    + " columns alone, or substitutes the table's store): not built for such a mapping yet");
         }
     }
 
+    static boolean carries(Type.RelationType row, String column) {
+        return row.columns().stream().anyMatch(c -> RelationalRootForm.stripQ(c.name()).equals(column));
+    }
+
     /** The tables a pipeline's rows start from: the first source of each step, each side of a union. */
-    private static void startingFrom(TypedSpec n, List<TypedTableReference> out) {
+    static void startingFrom(TypedSpec n, List<TypedTableReference> out) {
         if (n instanceof TypedTableReference table) {
             out.add(table);
         } else if (n instanceof TypedConcatenate union) {
@@ -60,5 +72,28 @@ final class AppendedRows {
         } else if (!n.children().isEmpty()) {
             startingFrom(n.children().get(0), out);
         }
+    }
+
+    /** Whether {@code n} makes its rows one for each value of columns that are all among {@code key}: its own
+     *  {@code distinct} or grouping, under steps that keep each row as it is. */
+    private static boolean onePerValueOf(TypedSpec n, List<String> key) {
+        return switch (n) {
+            case TypedFilter kept -> onePerValueOf(kept.source(), key);
+            case TypedSort sorted -> onePerValueOf(sorted.source(), key);
+            case TypedNavigate reached -> onePerValueOf(reached.source(), key);
+            // a property that is another class's objects is no value of the row: it is reached from the row's own
+            case TypedDistinct distinct -> among(Type.requireRelationSchema(distinct.info().type()).columns().stream()
+                    .filter(c -> Type.asClassType(c.type()) == null).map(Type.Column::name).toList(), key);
+            case TypedGroupBy grouped -> among(grouped.keys().stream().map(TypedGroupBy.GroupKey::column).toList(), key);
+            default -> false;
+        };
+    }
+
+    private static boolean among(List<String> columns, List<String> key) {
+        return !columns.isEmpty() && bare(key).containsAll(bare(columns));
+    }
+
+    private static List<String> bare(List<String> columns) {
+        return columns.stream().map(RelationalRootForm::stripQ).toList();
     }
 }
