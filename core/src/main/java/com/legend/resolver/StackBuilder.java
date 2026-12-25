@@ -1293,8 +1293,7 @@ final class StackBuilder {
         for (var se : steps.entrySet()) {
             int arm = se.getKey();
             TypedNavigate st = se.getValue();
-            Map<String, String> modeledSrc = everyArmRoutes
-                    ? modeledOf(arms.get(arm), classFqnOf(arms)) : Map.of();
+            Map<String, String> modeledSrc = Map.of();
             if (st.routes().isEmpty()) {
                 TypedLambda pred = st.predicate();
                 TypedSpec body = pred.body().get(pred.body().size() - 1);

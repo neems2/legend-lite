@@ -164,9 +164,9 @@ corpus	DuckDB	meta::relational::tests::mapping::sqlFunction::trim	0	0	0	0	0	0
 corpus	DuckDB	meta::relational::tests::mapping::sqlFunction::upper	2	140	8054	0	0	0
 corpus	DuckDB	meta::relational::tests::mapping::subType	1	272	5339	1	0	0
 corpus	DuckDB	meta::relational::tests::mapping::tree	12	10369	204189	47	0	0
-corpus	DuckDB	meta::relational::tests::mapping::union	22	17433	357163	63	826	1
+corpus	DuckDB	meta::relational::tests::mapping::union	22	17876	363569	63	868	1
 corpus	DuckDB	meta::relational::tests::mapping::union::biTemporal	3	3521	65436	4	16	0
-corpus	DuckDB	meta::relational::tests::mapping::union::extend	12	11194	229726	42	640	0
+corpus	DuckDB	meta::relational::tests::mapping::union::extend	12	11545	235244	42	691	0
 corpus	DuckDB	meta::relational::tests::mapping::union::multipleChainedJoins	17	47539	974104	96	3280	0
 corpus	DuckDB	meta::relational::tests::mapping::union::optimized	8	6118	107300	16	448	0
 corpus	DuckDB	meta::relational::tests::mapping::union::partial	6	6922	91408	12	102	0
