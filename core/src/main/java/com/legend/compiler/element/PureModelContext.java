@@ -559,6 +559,12 @@ public final class PureModelContext implements ModelContext {
     }
 
     @Override
+    public com.legend.model.MappingDefinition.@com.legend.base.Nullable PureMerge pureMerge(String mappingFqn,
+            String classFqn) {
+        return model.findMapping(mappingFqn).map(md -> md.facts().pureMerges().get(classFqn)).orElse(null);
+    }
+
+    @Override
     public java.util.@com.legend.base.Nullable List<String> mixedUnionMembers(String mappingFqn,
             String classFqn) {
         return model.findMapping(mappingFqn)

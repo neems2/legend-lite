@@ -56,6 +56,8 @@ final class MappingLedger {
     final List<RuntimeException> strictErrors = new java.util.ArrayList<>();
     /** class &rarr; member set ids of a MIXED-KIND Operation union. */
     final Map<String, List<String>> mixedUnions = new LinkedHashMap<>();
+    /** class &rarr; the merge of Pure sets that maps it. */
+    final Map<String, MappingDefinition.PureMerge> pureMerges = new LinkedHashMap<>();
     /** operation set id &rarr; the member set ids its function's body
      * concatenates, in member order (the stack's arms as a FACT on the
      * binding — {@code ClassBinding.Operation.memberSetIds}). */
@@ -93,7 +95,7 @@ final class MappingLedger {
      * the SURFACE facts Phase F reads off the artifact (T4.1 step 4b). */
     MappingDefinition.NormalizationFacts facts(LegacyMappingDefinition surface) {
         return new MappingDefinition.NormalizationFacts(
-                poisons, mixedUnions, unionKeyThreads,
+                poisons, mixedUnions, pureMerges, unionKeyThreads,
                 MappingFacts.unionMembers(surface), MappingFacts.routedTargetClasses(surface));
     }
 }

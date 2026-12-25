@@ -5439,12 +5439,9 @@ class MappingNormalizerTest {
     }
 
     @Test
-    @DisplayName("m2mExplosion_poisonsAccurately_evenWhenMultiplicityWouldPass")
-    void m2mExplosion_poisonsAccurately_evenWhenMultiplicityWouldPass() {
-        // 'name*' over a [1]-shaped expression: before audit 21a the marker
-        // was dropped and this compiled SILENTLY (the corpus site was loud
-        // only via a [*]-into-[1] multiplicity accident). Now: designed
-        // poison naming the real feature gap.
+    @DisplayName("m2mExplosion_keepsItsMark: the set says which lines are exploded, one over a single value too")
+    void m2mExplosion_keepsItsMark() {
+        // dropped, the mark would leave a line of one value that compiles and is read as any other
         ParsedModel parsed = com.legend.testing.Own.model(
                 "Class model::T { name: String[1]; } "
                         + "Class model::S { x: String[1]; } "
@@ -5453,9 +5450,10 @@ class MappingNormalizerTest {
                         + "    name*: $src.x "
                         + "  } "
                         + ")");
-        String reason = poisonReasons(parsed);
-        assertTrue(reason.contains("explosion"),
-                () -> "Expected the designed explosion wall; got: " + reason);
+        assertEquals("", poisonReasons(parsed));
+        assertEquals(java.util.List.of(java.util.List.of("name")), normalizeViaPipeline(parsed).elements().stream()
+                .filter(MappingDefinition.class::isInstance).flatMap(m -> ((MappingDefinition) m).classBindings().stream())
+                .map(b -> ((MappingDefinition.ClassBinding.Pure) b).exploded()).toList());
     }
 
     @Test

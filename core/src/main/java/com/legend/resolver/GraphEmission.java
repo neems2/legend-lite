@@ -668,7 +668,7 @@ final class GraphEmission {
             }
         }
         TypedSerializeGraph node = new TypedSerializeGraph(pipeline, rowVar,
-                leaves, children, arrayWrap, false,
+                leaves, inOneList(children, rowVar, rowType), arrayWrap, false,
                 written != null && written.classFqn() != null ? written.classFqn() : cs.classFqn(), info,
                 false, subTypePatches, orderKeys);
         if (written != null && written.rules() != null) {
@@ -687,6 +687,58 @@ final class GraphEmission {
         return checks == null ? node : withChecked(node, cs, slotPrefixes, stripped,
                 rowVar, rowType, context, toRow, checks.own(),
                 unwrittenChildren(cs, tree, checks, context, rowVar, rowType, pipeline));
+    }
+
+    /** {@code children} with those of one key, the parts of one list, as one child: their objects put together as rows,
+     *  in order, before any is written. */
+    private static List<TypedSerializeGraph.Child> inOneList(List<TypedSerializeGraph.Child> children, String rowVar,
+            Type.RelationType row) {
+        Map<String, List<TypedSerializeGraph.Child>> by = new java.util.LinkedHashMap<>();
+        children.stream().filter(c -> !c.defectsOnly()).forEach(c -> by.computeIfAbsent(c.property(),
+                k -> new ArrayList<>()).add(c));
+        if (by.values().stream().allMatch(parts -> parts.size() == 1)) {
+            return children;
+        }
+        List<TypedSerializeGraph.Child> out = new ArrayList<>();
+        for (TypedSerializeGraph.Child c : children) {
+            List<TypedSerializeGraph.Child> parts = c.defectsOnly() ? List.of(c)
+                    : by.getOrDefault(c.property(), List.of(c));
+            if (parts.size() == 1) {
+                out.add(c);
+            } else if (parts.get(0) == c) {
+                out.add(new TypedSerializeGraph.Child(c.property(), UnionQueries.inOrder(parts.stream().map(p ->
+                        p.node().inlineChild() ? asARow(p.node(), rowVar, row) : p.node()).toList())));
+            }
+        }
+        return out;
+    }
+
+    /** {@code own}, an object written over the row {@code rowVar}, as a relation of that one object. */
+    private static TypedSerializeGraph asARow(TypedSerializeGraph own, String rowVar, Type.RelationType row) {
+        var one = com.legend.compiler.element.type.Multiplicity.Bounded.ONE;
+        Set<String> reads = new LinkedHashSet<>();
+        own.children().stream().skip(1).forEach(k -> Pipelines.collectVarReads(k, rowVar, reads));
+        List<Type.Column> read = row.columns().stream().filter(c -> reads.contains(c.name())).toList();
+        Type.RelationType unit = new Type.RelationType(List.of(new Type.Column("u_one", Type.Primitive.INTEGER, one)));
+        List<TypedFuncCol> columns = new ArrayList<>();
+        for (Type.Column c : read) {
+            columns.add(new TypedFuncCol(c.name(), new TypedLambda(List.of("u_unit"), List.of(new TypedPropertyAccess(
+                    new TypedVariable(rowVar, ExprType.one(row)), c.name(), new ExprType(c.type(), c.multiplicity()))),
+                    ExprType.one(new Type.FunctionType(List.of(new Type.Param(unit, one)),
+                            new Type.Param(c.type(), c.multiplicity())))), null));
+        }
+        TypedSpec rows = new com.legend.compiler.spec.typed.TypedProject(new com.legend.compiler.spec.typed.TypedTds(List.of(List.of("1")),
+                ExprType.one(Type.relation(unit))), columns, ExprType.one(Type.relation(new Type.RelationType(read))));
+        List<TypedFuncCol> leaves = new ArrayList<>();
+        for (TypedFuncCol leaf : own.leaves()) {
+            if (TypedSerializeGraph.THERE.equals(leaf.name())) {
+                rows = new TypedFilter(rows, leaf.fn(), rows.info(), TypedFilter.Stamp.NONE);
+            } else {
+                leaves.add(leaf);
+            }
+        }
+        return new TypedSerializeGraph(rows, rowVar, leaves, own.nested(), true, false, own.classFqn(), own.info(), false,
+                own.subTypePatches(), List.of());
     }
 
     /** An explicit {@code sortBy} anywhere in the pipeline (the user's

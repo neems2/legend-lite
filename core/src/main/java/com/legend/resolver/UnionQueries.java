@@ -223,7 +223,7 @@ final class UnionQueries {
     }
 
     /** What the query does above its first cut, over {@code rows}. */
-    private TypedSpec over(Chain c, TypedSpec rows, List<TypedSort.TypedSortKey> last) {
+    private static TypedSpec over(Chain c, TypedSpec rows, List<TypedSort.TypedSortKey> last) {
         TypedSpec at = rows;
         List<TypedSort.TypedSortKey> order = new ArrayList<>();
         int said = 0;
@@ -367,8 +367,14 @@ final class UnionQueries {
         return out;
     }
 
+    /** The objects of {@code parts}, one list: each part's after the one's before it, in the order it has. */
+    static TypedSerializeGraph inOrder(List<TypedSerializeGraph> parts) {
+        TypedGetAll none = new TypedGetAll(PlatformTypes.ANY, List.of(), false, false, parts.get(0).info(), null);
+        return together(parts, new Chain(none, List.of(), none), 0, Multiplicity.Bounded.ZERO_MANY).asArrayWrapped();
+    }
+
     /** The members' objects as one answer, each member's in its own order below the query's. */
-    private TypedSerializeGraph together(List<TypedSerializeGraph> members, Chain c, int said, Multiplicity of) {
+    private static TypedSerializeGraph together(List<TypedSerializeGraph> members, Chain c, int said, Multiplicity of) {
         ExprType object = new ExprType(new Type.ClassType(PlatformTypes.VARIANT), Multiplicity.Bounded.ONE);
         List<Type.Column> columns = new ArrayList<>(List.of(new Type.Column(RESULT, object.type(),
                 object.multiplicity())));

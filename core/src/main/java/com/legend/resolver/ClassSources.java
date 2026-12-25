@@ -1231,17 +1231,17 @@ public final class ClassSources {
         }
     }
 
-    /** SPIKE: sets made here, of several of the mapping's, by an id no mapping can write. */
+    /** Sets made here, of several of the mapping's, by an id no mapping can write. */
     final Map<String, PureSet> made = new LinkedHashMap<>();
 
-    /** SPIKE: the merge {@code classFqn} is mapped by: its condition's function, then its members; null where none. */
-    @com.legend.base.Nullable List<String> mergeOf(String mappingFqn, String classFqn) {
+    /** The merge {@code classFqn} is mapped by; null where it is by none. */
+    MappingDefinition.@com.legend.base.Nullable PureMerge mergeOf(String mappingFqn, String classFqn) {
         return ctx.findMapping(mappingFqn).flatMap(in -> in.withIncludes(ctx::findMapping).stream()
-                .map(m -> ctx.mixedUnionMembers(m.qualifiedName(), "\u0000merge:" + classFqn))
+                .map(m -> ctx.pureMerge(m.qualifiedName(), classFqn))
                 .filter(Objects::nonNull).findFirst()).orElse(null);
     }
 
-    /** SPIKE: the ids of the sets {@code classFqn}'s root is, or puts together; null where it has no root. */
+    /** The ids of the sets {@code classFqn}'s root is, or puts together; null where it has no root. */
     java.util.@com.legend.base.Nullable Set<String> rootSets(String mappingFqn, String classFqn,
             StoreResolver.Context context) {
         List<Member> members = unionIn(mappingFqn, classFqn, context);
@@ -1255,7 +1255,7 @@ public final class ClassSources {
                 ? java.util.Set.copyOf(op.memberSetIds()) : java.util.Set.of(setIdOf(root));
     }
 
-    /** SPIKE: a merge's condition, as compiled. */
+    /** A merge's condition, as compiled. */
     CompiledFunction mergeCondition(String fqn) {
         return compileConstraintFn(fqn);
     }
@@ -1287,7 +1287,8 @@ public final class ClassSources {
         List<String> mappedAgain = set instanceof MappingDefinition.ClassBinding.Pure pure ? pure.mappedAgain()
                 : List.of();
         ctor.properties().forEach((k, v) -> transforms.put(k, mappedAgain.contains(k)
-                && !(Type.asClassType(v.info().type()) instanceof Type.ClassType)
+                && !(Type.asClassType(v.info().type()) instanceof Type.ClassType of
+                        && com.legend.compiler.element.Temporal.strategyOf(ctx, of.fqn()) == null)
                 ? new com.legend.compiler.spec.typed.TypedRefusal(k, classFqn, new NotImplementedException(
                         com.legend.error.CatalogFeature.M2M_TRANSFORM,
                         "its model-to-model set in '" + mappingFqn + "' maps it by more than one line, whose values"
@@ -1296,7 +1297,7 @@ public final class ClassSources {
         ctor = new TypedNewInstance(ctor.classFqn(), transforms, ctor.info(), ctor.evaluation());
         return new PureSet(mappingFqn, classFqn, setIdOf(set), extent, map.mapper().parameters().get(0), ctor,
                 (Type.ClassType) Objects.requireNonNull(Type.asClassType(map.source().info().type())),
-                mappedAgain.stream().filter(k -> k.startsWith("*")).map(k -> k.substring(1)).toList(),
+                set instanceof MappingDefinition.ClassBinding.Pure pure ? pure.exploded() : List.of(),
                 set instanceof MappingDefinition.ClassBinding.Pure pure ? java.util.Set.copyOf(pure.versions())
                         : java.util.Set.of());
     }

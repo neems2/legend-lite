@@ -490,7 +490,7 @@ public final class MappingNormalizer {
                                         cm.extendsSetId(), /*root*/ false,
                                         setFn.qualifiedName(),
                                         declaredPrimaryKeyColumns(cm), M2mRouteGuards.mappedAgain(cm, model),
-                            M2mRouteGuards.versions(cm, model)));
+                            M2mRouteGuards.versions(cm, model), M2mRouteGuards.exploded(cm, model)));
                     } catch (NotImplementedException | ModelException e) {
                         // per-SET fault isolation, same line as per-class
                         if (e instanceof ModelException && !com.legend.error.CompileKind.raisedAtRun(e)) {
@@ -559,7 +559,7 @@ public final class MappingNormalizer {
                             cm.className(), cm.setId(), cm.extendsSetId(),
                             cm.root(), fn.qualifiedName(),
                             declaredPrimaryKeyColumns(cm), M2mRouteGuards.mappedAgain(cm, model),
-                            M2mRouteGuards.versions(cm, model)));
+                            M2mRouteGuards.versions(cm, model), M2mRouteGuards.exploded(cm, model)));
         }
         // a set the mapping writes and the model does not keep (a merge Operation): a line that goes to it is refused
         // with this reason, never read from another set of its class
@@ -751,7 +751,7 @@ public final class MappingNormalizer {
             } else {
                 classBindings.add(new MappingDefinition.ClassBinding.Pure(
                         cb.classFqn(), cb.setId(), cb.extendsSetId(),
-                        cb.root(), fnFqn, cb.primaryKeyColumns(), List.of(), List.of()));
+                        cb.root(), fnFqn, cb.primaryKeyColumns(), List.of(), List.of(), List.of()));
             }
         }
         List<MappingDefinition.AssociationBinding> assocBindings =
@@ -1452,7 +1452,7 @@ public final class MappingNormalizer {
                 value = one ? Calls.platform("toOne", List.of(value)) : value;
             }
             if (pb.explode()) {
-                // SPIKE: each object has one of the values, which the resolver gives it
+                // each object has one of the values, which the resolver gives it
                 value = Calls.platform("toOne", List.of(value));
             }
             fields.put(keyName, new KeyExpression(value, false, false));

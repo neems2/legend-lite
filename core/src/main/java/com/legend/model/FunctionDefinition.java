@@ -239,6 +239,7 @@ public record FunctionDefinition(
                 case CONSTRAINT_MSG -> "constraint message '" + memberName + "' of " + ownerFqn;
                 case CLASS      -> "class mapping '" + memberName + "' of " + ownerFqn;
                 case ASSOC      -> "association mapping '" + memberName + "' of " + ownerFqn;
+                case MERGE      -> "merge condition of '" + memberName + "' in " + ownerFqn;
                 case QUERY      -> "service query of " + ownerFqn;
                 case VIEW       -> "view '" + memberName + "' of " + ownerFqn;
                 case DEFAULT    -> "default value of property '" + memberName + "' of " + ownerFqn;

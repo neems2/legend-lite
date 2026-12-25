@@ -58,7 +58,8 @@ public record MappingDefinition(
      * association whose synthesis hit a roadmap/user-model wall &mdash;
      * the binding is withheld and the reason raises at use), the
      * mixed-kind Operation unions (class &rarr; member set ids; the
-     * resolver synthesizes their arms), the Operation unions' primary-key
+     * resolver synthesizes their arms), the merges of Pure sets (class
+     * &rarr; {@link PureMerge}), the Operation unions' primary-key
      * threads (class &rarr; the engine's importDataFlow columns), and the
      * [1]-property-over-nullable-column census rows this mapping
      * contributes (bucket &rarr; witnesses).
@@ -66,13 +67,14 @@ public record MappingDefinition(
     public record NormalizationFacts(
             java.util.Map<PoisonKey, Withheld> poisons,
             java.util.Map<String, List<String>> mixedUnions,
+            java.util.Map<String, PureMerge> pureMerges,
             java.util.Map<String, List<KeyThread>> unionKeyThreads,
             java.util.Map<String, List<String>> unionMembers,
             java.util.Map<String, java.util.Map<String, String>> routedTargetClasses) {
 
         public static final NormalizationFacts NONE = new NormalizationFacts(
                 java.util.Map.of(), java.util.Map.of(), java.util.Map.of(),
-                java.util.Map.of(), java.util.Map.of());
+                java.util.Map.of(), java.util.Map.of(), java.util.Map.of());
 
         public NormalizationFacts {
             // T4.1 step 4b — the SURFACE facts Phase F used to re-read off the
@@ -92,8 +94,18 @@ public record MappingDefinition(
             }
             poisons = poisons == null ? java.util.Map.of() : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(poisons));
             mixedUnions = mixedUnions == null ? java.util.Map.of() : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(mixedUnions));
+            pureMerges = pureMerges == null ? java.util.Map.of() : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(pureMerges));
             unionKeyThreads = unionKeyThreads == null
                     ? java.util.Map.of() : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(unionKeyThreads));
+        }
+    }
+
+    /** A merge of sets mapped in Pure, whose objects are one: {@code condition}, the function that says which objects of
+     *  its sources make one, and the ids of the sets, in the order written. */
+    public record PureMerge(String condition, List<String> sets) {
+        public PureMerge {
+            Objects.requireNonNull(condition, "condition");
+            sets = List.copyOf(sets);
         }
     }
 
@@ -379,7 +391,8 @@ public record MappingDefinition(
         /** A pure (m2m) class binding: no physical source exists. {@code mappedAgain}: the properties its set maps by
          *  more than one line, whose value is every line's and no one line's. {@code versions}: the dated properties
          *  its lines give every version of ({@code <property>AllVersions}), where a line of the property itself gives
-         *  its value at the date asked. */
+         *  its value at the date asked. {@code exploded}: the properties it writes {@code p*}, each object it makes
+         *  having one of the line's values. */
         record Pure(
                 String classFqn,
                 @com.legend.base.Nullable String setId,
@@ -388,7 +401,8 @@ public record MappingDefinition(
                 String functionFqn,
                 List<String> primaryKeyColumns,
                 List<String> mappedAgain,
-                List<String> versions) implements ClassBinding {
+                List<String> versions,
+                List<String> exploded) implements ClassBinding {
             public Pure {
                 Objects.requireNonNull(classFqn, "classFqn");
                 Objects.requireNonNull(functionFqn, "functionFqn");
@@ -396,6 +410,7 @@ public record MappingDefinition(
                         : List.copyOf(primaryKeyColumns);
                 mappedAgain = List.copyOf(mappedAgain);
                 versions = List.copyOf(versions);
+                exploded = List.copyOf(exploded);
             }
         }
     }

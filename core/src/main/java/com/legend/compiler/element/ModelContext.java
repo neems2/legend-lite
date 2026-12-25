@@ -256,6 +256,12 @@ public interface ModelContext extends StoreLookups {
         return null;
     }
 
+    /** The merge of Pure sets {@code classFqn} is mapped by in {@code mappingFqn} itself; null where it is by none. */
+    default com.legend.model.MappingDefinition.@com.legend.base.Nullable PureMerge pureMerge(String mappingFqn,
+            String classFqn) {
+        return null;
+    }
+
     default java.util.@com.legend.base.Nullable List<String> mixedUnionMembers(String mappingFqn,
             String classFqn) {
         return null;

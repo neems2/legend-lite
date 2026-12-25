@@ -84,12 +84,21 @@ final class M2mRouteGuards {
                 if (key != null && !seen.add(key)) {
                     again.add(key);
                 }
-                if (key != null && pb.explode()) {
-                    again.add("*" + key);   // SPIKE: an exploded line
-                }
             }
         }
         return again;
+    }
+
+    /** The properties a Pure set's lines explode ({@code p*}), by their storage keys. */
+    static java.util.List<String> exploded(ClassMapping cm, ModelBuilder model) {
+        if (!(cm instanceof ClassMapping.Pure pcm)) {
+            return java.util.List.of();
+        }
+        ClassDefinition tgt = MappingReferences.linesClass(pcm.className(), model);
+        return pcm.propertyBindings().stream().filter(ClassMapping.Pure.PropertyBinding::explode)
+                .map(pb -> pb.local() ? pb.propertyName()
+                        : declaredKey(pb, tgt, name -> model.knowledge().propertyType(tgt, name) != null))
+                .filter(java.util.Objects::nonNull).toList();
     }
 
     /** The dated properties a Pure set's lines name by their edge point ({@code <property>AllVersions}), by their

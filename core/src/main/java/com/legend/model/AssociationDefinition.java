@@ -67,7 +67,7 @@ public record AssociationDefinition(
                 List.of());
     }
 
-    /** SPIKE: an association whose end {@code end} reaches one object at most, and so does its other. */
+    /** An association whose end {@code end} reaches one object at most, and so does its other. */
     public static AssociationDefinition toOne(String qualifiedName, String end, String ownerClass, String targetClass) {
         var one = new com.legend.protocol.Multiplicity.Concrete(0, 1);
         return new AssociationDefinition(qualifiedName,

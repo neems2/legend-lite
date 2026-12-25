@@ -19,9 +19,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** A model-to-model set that maps a property by two lines: legend-engine answers both lines' objects, which lite does
- *  not do, so a query that reads the property is refused by its name and any other answers. One line's value alone is
- *  never the answer. */
+/** A model-to-model set that maps a property by two lines. Of objects, each line to a set the class's root is or puts
+ *  together gives its own, as in legend-engine; plain values, and objects that keep dates, are refused by the property's
+ *  name where a query reads it, and any other query answers. */
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class M2MPropertyMappedTwiceTest {
 
@@ -138,11 +138,26 @@ class M2MPropertyMappedTwiceTest {
     }
 
     @Test
-    void anObjectsPropertyIsRefusedWhereAQueryReadsIt() {
-        refused(fetch("name, children { text }"), "children");
-        refused("model::Root.all()->project(~[t: x | $x.children.text])", "children");
-        refused("model::Root.all()->filter(x | $x.children->exists(c | $c.text == 'Ann_b'))"
-                + "->project(~[n: x | $x.name])", "children");
+    void anObjectsPropertyHoldsThoseOfTheRootsSet() {
+        for (String runtime : RUNTIMES) {
+            assertEquals("[[{\"name\":\"Ann\",\"children\":[{\"text\":\"Ann_a\"}]}]]",
+                    Lean.run(MODEL, fetch("name, children { text }"), runtime, connection).rows().toString());
+            assertEquals("[[Ann_a]]", Lean.run(MODEL, "model::Root.all()->project(~[t: x | $x.children.text])", runtime,
+                    connection).rows().toString());
+            assertEquals("[]", Lean.run(MODEL, "model::Root.all()->filter(x | $x.children->exists(c | $c.text == 'Ann_b'))"
+                    + "->project(~[n: x | $x.name])", runtime, connection).rows().toString());
+        }
+    }
+
+    /** Where the root puts both sets together, the property holds the objects of both lines. */
+    @Test
+    void anObjectsPropertyHoldsThoseOfBothSetsOfAUnion() {
+        String union = MODEL.replace("*model::Child[a]: Pure", "*model::Child: Operation { meta::pure::router::operations"
+                + "::union_OperationSetImplementation_1__SetImplementation_MANY_(a, b) }\n    model::Child[a]: Pure");
+        assertEquals("[[{\"name\":\"Ann\",\"children\":[{\"text\":\"Ann_a\"},{\"text\":\"Ann_b\"}]}]]",
+                Lean.run(union, fetch("name, children { text }"), "test::Base", connection).rows().toString());
+        assertEquals("[[Ann]]", Lean.run(union, "model::Root.all()->filter(x | $x.children->exists(c | $c.text == 'Ann_b'))"
+                + "->project(~[n: x | $x.name])", "test::Base", connection).rows().toString());
     }
 
     @Test

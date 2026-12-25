@@ -30,6 +30,7 @@ class ModelToModelExplosionTest {
             Class t::N { firm: String[1]; note: String[0..1]; }
             Class t::Two { firm: String[1]; full: String[0..1]; note: String[0..1]; }
             Class t::Written { name: String[0..1]; }
+            Class t::One { name: String[0..1]; }
             ###Relational
             Database t::DB ( )
             ###Mapping
@@ -39,6 +40,7 @@ class ModelToModelExplosionTest {
               *t::N: Pure { ~src s::Firm firm: $src.name, note*: $src.notes }
               *t::Two: Pure { ~src s::Firm firm: $src.name, full*: $src.emps.full, note*: $src.notes }
               *t::Written: Pure { ~src s::Firm name*: [$src.name, $src.name] }
+              *t::One: Pure { ~src s::Firm name*: $src.name }
             )
             ###Connection
             RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
@@ -108,11 +110,12 @@ class ModelToModelExplosionTest {
         assertEquals("[[F, 2], [G, 0], [H, 1]]", rows("t::TF.all()->project(~[n: f|$f.name, c: f|$f.fes->size()])->sort(~n->ascending())"));
     }
 
-    /** legend-engine answers both: two lists of one length side by side, and a list written out in the line. */
+    /** legend-engine answers the first two: two lists of one length side by side, and a list written out in the line. */
     @Test
     void anotherExplosionIsRefusedByName() {
         refused("t::Two.all()->graphFetch(#{t::Two{full,note}}#)->serialize(#{t::Two{full,note}}#)");
         refused("t::Written.all()->graphFetch(#{t::Written{name}}#)->serialize(#{t::Written{name}}#)");
+        refused("t::One.all()->graphFetch(#{t::One{name}}#)->serialize(#{t::One{name}}#)");
     }
 
     private static void refused(String query) {

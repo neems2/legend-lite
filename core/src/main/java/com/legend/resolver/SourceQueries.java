@@ -1695,7 +1695,7 @@ final class SourceQueries {
     private ClassSources.@com.legend.base.Nullable PureSet setOf(String mappingFqn, String classFqn,
             @com.legend.base.Nullable String setId) {
         ClassSources.PureSet set = sources.pureSet(mappingFqn, classFqn, setId, context);
-        List<String> merge = set != null ? null : sources.mergeOf(mappingFqn, classFqn);
+        var merge = set != null ? null : sources.mergeOf(mappingFqn, classFqn);
         if (merge == null && (set == null || set.exploded().isEmpty())) {
             return set;
         }
@@ -1812,10 +1812,11 @@ final class SourceQueries {
 
     /** The merge of {@code classFqn} as one set over the first member's source: each other member's source is reached
      *  from it by what the merge's condition says of the two, and each property is its member's line. */
-    private ClassSources.PureSet merged(String mappingFqn, String classFqn, List<String> merge) {
-        var condition = sources.mergeCondition(merge.get(0));
+    private ClassSources.PureSet merged(String mappingFqn, String classFqn,
+            com.legend.model.MappingDefinition.PureMerge merge) {
+        var condition = sources.mergeCondition(merge.condition());
         List<ClassSources.PureSet> sets = new ArrayList<>();
-        for (String id : merge.subList(1, merge.size())) {
+        for (String id : merge.sets()) {
             ClassSources.PureSet member = sources.pureSet(mappingFqn, classFqn, id, context);
             if (member == null) {
                 throw new Cannot("its set '" + id + "' is not mapped in Pure");
@@ -1901,8 +1902,8 @@ final class SourceQueries {
 
     /** Whether the one object {@code parts} make of {@code classFqn} is there: where one of them is, the rest are too
      *  and the merge's condition ties them, or it raises. */
-    private TypedLambda whole(List<Part> parts, List<String> merge, TypedVariable src) {
-        var condition = sources.mergeCondition(merge.get(0));
+    private TypedLambda whole(List<Part> parts, com.legend.model.MappingDefinition.PureMerge merge, TypedVariable src) {
+        var condition = sources.mergeCondition(merge.condition());
         Map<String, TypedSpec> of = new HashMap<>();
         TypedSpec none = null;
         for (Part part : parts) {
@@ -1967,13 +1968,13 @@ final class SourceQueries {
             }
             List<Part> below = new ArrayList<>();
             String target = null;
-            List<String> of = List.of();
+            com.legend.model.MappingDefinition.PureMerge of = null;
             for (TypedSpec line : each) {
                 TypedSpec one = Pipelines.unwrapToOne(line);
                 ClassSources.PureSet set = one instanceof TypedNewInstanceCast c
                         ? sources.pureSet(mappingFqn, c.classFqn(), c.targetSetId(), context) : null;
-                List<String> merge = set == null ? null : sources.mergeOf(mappingFqn, set.classFqn());
-                if (set == null || merge == null || !merge.contains(set.setId())) {
+                var merge = set == null ? null : sources.mergeOf(mappingFqn, set.classFqn());
+                if (set == null || merge == null || !merge.sets().contains(set.setId())) {
                     throw new Cannot("several of its sets map property " + property);
                 }
                 if (!toOne(one)) {
@@ -1987,7 +1988,7 @@ final class SourceQueries {
             TypedSpec all = new TypedGetAll(((Type.ClassType) src.info().type()).fqn(), List.of(), false, false,
                     new ExprType(src.info().type(), Multiplicity.Bounded.ZERO_MANY), null);
             sources.made.put(id, new ClassSources.PureSet(mappingFqn, java.util.Objects.requireNonNull(target), id,
-                    new TypedFilter(all, whole(below, of, src), all.info(), TypedFilter.Stamp.NONE), src.name(),
+                    new TypedFilter(all, whole(below, java.util.Objects.requireNonNull(of), src), all.info(), TypedFilter.Stamp.NONE), src.name(),
                     together(mappingFqn, target, below, src), (Type.ClassType) src.info().type()));
             lines.put(property, new TypedNewInstanceCast(target, src, each.get(0).info(), id));
         }

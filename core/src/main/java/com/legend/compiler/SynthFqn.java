@@ -104,6 +104,11 @@ public final class SynthFqn {
      * the {@code $assoc$} hat segment keeps it distinct from a class transform
      * of the same target FQN.
      */
+    /** The condition of the merge {@code classFqn} is mapped by. */
+    public static String mappingMerge(String mappingFqn, String classFqn) {
+        return hatFqn(mappingFqn, SynthHat.MERGE, classFqn);
+    }
+
     public static String mappingAssoc(String mappingFqn, String associationFqn) {
         return hatFqn(mappingFqn, SynthHat.ASSOC, associationFqn);
     }

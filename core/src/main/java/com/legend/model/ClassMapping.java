@@ -459,7 +459,7 @@ public sealed interface ClassMapping permits ClassMapping.Relational,
             boolean root,
             List<String> memberSetIds,
             boolean merge,
-            /** SPIKE: which sources make one object, of a merge of Pure sets: a function of an object of each */
+            /** Of a merge of Pure sets, which objects of its sources make one: a function of an object of each. */
             com.legend.protocol.spec.@com.legend.base.Nullable LambdaFunction condition) implements ClassMapping {
         public Union(String className, @com.legend.base.Nullable String setId,
                 @com.legend.base.Nullable String extendsSetId, boolean root, List<String> memberSetIds, boolean merge) {

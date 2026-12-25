@@ -29,6 +29,8 @@ public enum SynthHat {
     CLASS,
     /** An association-mapping predicate: {@code <mapping>$assoc$<assocFqn>}. */
     ASSOC,
+    /** The condition of a merge of Pure sets, over an object of each source: {@code <mapping>$merge$<classFqn>}. */
+    MERGE,
     /** A class constraint {@code ~message}: {@code <class>$constraintMsg$<name>}. */
     CONSTRAINT_MSG,
     /** A store VIEW lifted as a zero-arg relation function (E.5): {@code <db>$view$<name>}. */

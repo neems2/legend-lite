@@ -137,17 +137,6 @@ class LegendLiteGapTest {
     }
 
     @Test
-    @DisplayName("an M2M explosion (prop*:) compiles, and its class is refused when used")
-    void m2mExplosion() {
-        refusedWhenUsed("an M2M explosion", "M2M explosion", """
-                Class demo::Src { k: String[1]; parts: String[*]; }
-                Class demo::Tgt { k: String[1]; part: String[0..1]; }
-                ###Mapping
-                Mapping demo::M ( demo::Tgt: Pure { ~src demo::Src k: $src.k, part*: $src.parts } )
-                """, "demo::M", "demo::Tgt");
-    }
-
-    @Test
     @DisplayName("an M2M local property colliding with a declared one compiles, and its class is refused when used")
     void m2mLocalPropertyCollision() {
         // legend-engine 4.145.0 compiles it, a local being distinct from the declared property (the record's probe
