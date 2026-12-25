@@ -406,7 +406,7 @@ final class JsonSourceFrame {
                     "@type"), Type.Primitive.STRING, maybe, TypedCast.PURE_CAST);
             TypedSpec stray = new TypedNativeCall(new Callees(ctx).and(), List.of(
                     new TypedNativeCall(new Callees(ctx).isNotEmpty(), List.of(said), bool),
-                    new TypedNativeCall(ctx.findFunction("meta::pure::functions::boolean::not").get(0),
+                    new TypedNativeCall(new Callees(ctx).bool("not"),
                             List.of(names(ctx, said, classFqn)), bool)), bool);
             bindings.put(isA(sub), new com.legend.compiler.spec.typed.TypedIf(names(ctx, said, sub), said,
                     Optional.of(new com.legend.compiler.spec.typed.TypedIf(stray, ChainDispatch.typeRaise(

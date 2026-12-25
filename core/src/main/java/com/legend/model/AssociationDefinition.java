@@ -62,17 +62,17 @@ public record AssociationDefinition(
         AssociationEndDefinition to = first ? property1 : property2;
         AssociationEndDefinition back = first ? property2 : property1;
         return new AssociationDefinition(qualifiedName + "." + name,
-                new AssociationEndDefinition(name, new TypeExpression.NameRef(targetClass), to.multiplicity()),
-                new AssociationEndDefinition(name + "_of", new TypeExpression.NameRef(ownerClass), back.multiplicity()),
+                new AssociationEndDefinition(name, TypeExpression.nameRef(targetClass), to.multiplicity()),
+                new AssociationEndDefinition(name + "_of", TypeExpression.nameRef(ownerClass), back.multiplicity()),
                 List.of());
     }
 
     /** An association whose end {@code end} reaches one object at most, and so does its other. */
     public static AssociationDefinition toOne(String qualifiedName, String end, String ownerClass, String targetClass) {
-        var one = new com.legend.protocol.Multiplicity.Concrete(0, 1);
+        var one = com.legend.protocol.Multiplicity.Concrete.ZERO_ONE;
         return new AssociationDefinition(qualifiedName,
-                new AssociationEndDefinition(end, new TypeExpression.NameRef(targetClass), one),
-                new AssociationEndDefinition(end + "_of", new TypeExpression.NameRef(ownerClass), one));
+                new AssociationEndDefinition(end, TypeExpression.nameRef(targetClass), one),
+                new AssociationEndDefinition(end + "_of", TypeExpression.nameRef(ownerClass), one));
     }
 
     /** The common two-end form (no qualified properties). */

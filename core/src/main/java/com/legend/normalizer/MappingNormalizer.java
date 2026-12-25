@@ -1446,13 +1446,13 @@ public final class MappingNormalizer {
             // a property of several lines is all their values, line by line
             KeyExpression had = fields.get(keyName);
             if (had != null) {
-                boolean one = tgt != null && model.knowledge().propertyMultiplicity(tgt, pb.propertyName())
-                        instanceof com.legend.protocol.Multiplicity.Concrete m && Integer.valueOf(1).equals(m.upperBound());
                 value = Calls.platform("concatenate", List.of(had.value(), value));
-                value = one ? Calls.platform("toOne", List.of(value)) : value;
             }
-            if (pb.explode()) {
-                // each object has one of the values, which the resolver gives it
+            // an object of an exploded set has one of the values, which the resolver gives it
+            if (pb.explode() || had != null && tgt != null
+                    && model.knowledge().propertyMultiplicity(tgt, pb.propertyName())
+                            instanceof com.legend.protocol.Multiplicity.Concrete m
+                    && Integer.valueOf(1).equals(m.upperBound())) {
                 value = Calls.platform("toOne", List.of(value));
             }
             fields.put(keyName, new KeyExpression(value, false, false));

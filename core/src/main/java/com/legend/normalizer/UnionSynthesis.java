@@ -6,6 +6,7 @@ import com.legend.compiler.spec.Calls;
 import com.legend.builtin.Pure;
 import com.legend.compiler.ModelBuilder;
 import com.legend.compiler.SynthFqn;
+import com.legend.error.CatalogFeature;
 import com.legend.error.LegendCompileException;
 import com.legend.error.ModelException;
 import com.legend.error.NotImplementedException;
@@ -511,7 +512,7 @@ final class UnionSynthesis {
         return new FunctionDefinition(com.legend.compiler.SynthFqn.mappingMerge(md.qualifiedName(), u.className()), List.of(), List.of(),
                 condition.parameters().stream().map(v -> new FunctionDefinition.ParameterDefinition(v.name(),
                         java.util.Objects.requireNonNull(v.type()), com.legend.protocol.Multiplicity.Concrete.PURE_ONE))
-                        .toList(), new com.legend.protocol.TypeExpression.NameRef("meta::pure::metamodel::type::Boolean"),
+                        .toList(), new com.legend.protocol.TypeExpression.NameRef(com.legend.builtin.Pure.BOOLEAN.qualifiedName()),
                 com.legend.protocol.Multiplicity.Concrete.PURE_ONE, condition.body(), List.of(), List.of())
                 .withSynthesizedFrom(new FunctionDefinition.Synthesized(SynthHat.MERGE, md.qualifiedName(),
                         u.className()));
@@ -533,7 +534,7 @@ final class UnionSynthesis {
             // the resolver makes one set of the members: they have no rows here
             ledger.pureMerges.put(u.className(), new com.legend.model.MappingDefinition.PureMerge(
                     com.legend.compiler.SynthFqn.mappingMerge(md.qualifiedName(), u.className()), u.memberSetIds()));
-            throw new NotImplementedException(com.legend.error.CatalogFeature.M2M_NESTED_SET,
+            throw new NotImplementedException(CatalogFeature.M2M_NESTED_SET,
                     "a merge of Pure sets is read by a query over its class only; class=" + u.className());
         }
         if (u.memberSetIds().isEmpty()) {
@@ -649,14 +650,12 @@ final class UnionSynthesis {
         // the ordered member enumeration is SHARED with route
         // classification (inheritanceMembers): ordinal alignment by
         // construction.
-        // SPIKE: a member mapped in Pure has no rows here; the resolver asks each member
-        LinkedHashSet<ClassMapping> chosen = new LinkedHashSet<>();
-        collectInheritanceMembers(md, ih.className(), model, chosen);
+        LinkedHashSet<ClassMapping> chosen = chosenMembers(md, ih, model);
         if (chosen.stream().anyMatch(m -> m instanceof ClassMapping.Pure)) {
+            // a member mapped in Pure has no rows here: the resolver asks each member
             ledger.mixedUnions.put(ih.className(), chosen.stream().map(ResolvedMapping::idOf).toList());
         }
-        List<ClassMapping.Relational> members =
-                inheritanceMembers(md, ih, model);
+        List<ClassMapping.Relational> members = inheritanceMembers(md, chosen);
         if (members.isEmpty()) {
             throw new NotImplementedException(
                     "inheritance Operation for '" + ih.className()
@@ -712,8 +711,19 @@ final class UnionSynthesis {
     static List<ClassMapping.Relational> inheritanceMembers(
             ResolvedMapping md, ClassMapping.Inheritance ih,
             ModelBuilder model) {
+        return inheritanceMembers(md, chosenMembers(md, ih, model));
+    }
+
+    /** The sets an inheritance operation's class is read from, in the order its subclasses are found. */
+    private static LinkedHashSet<ClassMapping> chosenMembers(ResolvedMapping md, ClassMapping.Inheritance ih,
+            ModelBuilder model) {
         LinkedHashSet<ClassMapping> chosen = new LinkedHashSet<>();
         collectInheritanceMembers(md, ih.className(), model, chosen);
+        return chosen;
+    }
+
+    private static List<ClassMapping.Relational> inheritanceMembers(ResolvedMapping md,
+            LinkedHashSet<ClassMapping> chosen) {
         List<ClassMapping.Relational> members = new ArrayList<>();
         for (ClassMapping cm : chosen) {
             switch (cm) {

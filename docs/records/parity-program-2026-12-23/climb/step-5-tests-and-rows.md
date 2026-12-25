@@ -1,10 +1,10 @@
 # Step 5 of model to model: its tests, and the register rows it needs (2026-12-25)
 
 Prepared for the pull request that builds several lines and merges, explosions and subtypes
-(`docs/designs/2026-12-24-model-to-model-whole.md`, signed 2026-12-25). Nothing here is product code.
+(`docs/designs/2026-12-24-model-to-model-whole.md`, signed 2026-12-25).
 
-**In short.** 44 core tests are written. 37 pass on the spike; the other 7 are what the step still has to build. Asking
-legend-engine 53 more questions corrected two things the signed page rests on, both mine:
+**In short.** 44 core tests are written, and the step's code passes all of them on DuckDB and SQLite, 20 of them on H2.
+Asking legend-engine 53 more questions corrected two things the signed page rests on, both mine:
 
 1. **legend-engine does not cut the source's objects.** It passes over `take`, `limit`, `slice`, `drop` and `first`, and
    over a filter written before one, for any class mapped in Pure over JSON, exploded or not. Lite's answer on the page
@@ -19,28 +19,23 @@ In `core/src/test/java/com/legend/integration/`. Each says beside it where its a
 answer to the same fetch, a register row, or the rule that an object made is an object like any other, where legend-engine
 answers nothing.
 
-| Class | Tests | On the spike: DuckDB, SQLite | H2 |
-|---|---|---|---|
-| `ModelToModelMergeTest` | 16 | 12 pass | 9 pass: all over tables, 5 over JSON |
-| `ModelToModelSeveralLinesTest` | 14 | 13 pass | 5 pass: over tables all but the 2 that join two lists |
-| `ModelToModelExplosionTest` | 7 | 6 pass | none: each reads a list in a JSON document |
-| `ModelToModelSubtypesTest` | 7 | 6 pass | 1 passes |
-
-H2's failures over JSON are one gap its lane already lists for nested JSON: lite does not write a list's places there yet.
-The two over tables are the spike's own fault. It joins lists after they are JSON; joined before, they need no list.
-
-**The 7 that are red, which the step must turn green:**
-
-| Test | The spike today | Wanted |
+| Class | Tests | H2 |
 |---|---|---|
-| `aSourceWithNoRecordOfTheObjectsRaises` | nulls; a nested merge does not look at its condition at all | an error, as legend-engine |
-| `aSourceWithTwoRecordsOfTheObjectsRaises` | two objects | an error |
-| `anObjectNoSourceHoldsIsNone` | `{"street":null,"post":null}` | `null` |
-| `aTypeThatNamesNoClassOfTheConnectionsRaises` | the connection's class | an error naming the type |
-| `aPropertyTwoOfTheSetsMapIsRefused`, `severalLinesForOneObjectAreRefusedByName`, `anotherExplosionIsRefusedByName` | refused, for a reason that is not the reason | refused, naming the property and why |
+| `ModelToModelMergeTest` | 16 | 11 pass: all over tables, 5 over JSON |
+| `ModelToModelSeveralLinesTest` | 14 | 6 pass: all but 2 over tables |
+| `ModelToModelExplosionTest` | 7 | 1 passes, the refusals |
+| `ModelToModelSubtypesTest` | 7 | 2 pass |
+
+H2's failures over JSON are one gap, which its lane lists already: lite does not read a document's list there yet. The two
+over tables put rows together inside a value that reads the row around it, which H2 cannot do without LATERAL. Each has its
+line in `core/src/test/resources/lanes/h2.txt`.
+
+**What the step still refuses, by name:** an explosion of two lists side by side; one of a list written out in the line; one
+whose property is of one value; one object given by several lines; a list property that several sets of a merge map; several
+lines read as a column.
 
 The two known gaps in explosions, two lists side by side and a list written out in the line, have legend-engine's answers in
-`step-5-answers.txt` (`XA/two_lists`, `XA/written_out`). They stay refused unless the step reaches them.
+`step-5-answers.txt` (`XA/two_lists`, `XA/written_out`).
 
 ## The register rows
 
@@ -57,7 +52,7 @@ The two known gaps in explosions, two lists side by side and a list written out 
   does not. `scripts/corpus/parity/pure-rows.tsv` says so and the register does not. That row is owed now.
 - **No row for an explosion's empty list or missing value, and no answer by edition.** legend-engine's own tests give both: a
   value an element does not have keeps its place (`testExplosion.pure:189`), and a source object with no element makes no
-  object (`mft/rowExposion.pure`, whose second person has none). The spike gives the same, for everyone.
+  object (`mft/rowExposion.pure`, whose second person has none). Lite gives the same, for everyone.
 
 ## For the owner
 

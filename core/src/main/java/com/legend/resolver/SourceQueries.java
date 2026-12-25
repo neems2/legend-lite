@@ -1,3 +1,6 @@
+// Copyright 2026 Legend Contributors
+// SPDX-License-Identifier: Apache-2.0
+
 package com.legend.resolver;
 
 import com.legend.builtin.Pure;
@@ -170,11 +173,9 @@ final class SourceQueries {
     @com.legend.base.Nullable List<String> readable(String classFqn) {
         TypedGetAll all = new TypedGetAll(classFqn, List.of(), false, false,
                 new ExprType(new Type.ClassType(classFqn), Multiplicity.Bounded.ZERO_MANY), null);
-        Val whole;
-        try {
-            whole = extent(all);
-        } catch (NotImplementedException unsupported) {
-            return List.of();   // a query over it is refused, whatever it reads
+        Val whole = unlessRefused(all);
+        if (whole == null) {
+            return List.of();
         }
         if (!(whole instanceof Mapped m)) {
             return null;
@@ -186,6 +187,15 @@ final class SourceQueries {
             }
         }
         return read;
+    }
+
+    /** The objects {@code all} is; null where a query over them is refused, whatever it reads. */
+    private @com.legend.base.Nullable Val unlessRefused(TypedGetAll all) {
+        try {
+            return extent(all);
+        } catch (NotImplementedException refused) {
+            return null;
+        }
     }
 
     private boolean reads(Mapped m, String property) {
@@ -246,7 +256,7 @@ final class SourceQueries {
     /** The links a merge reaches its other sources by, and those of them the query reads, each {@code owner.property}. */
     private final Set<String> mergeLinks = new java.util.HashSet<>();
     private final Set<String> mergedRead = new java.util.HashSet<>();
-    private Set<String> checkedLinks = Set.of();
+    private final Set<String> checkedLinks = new java.util.HashSet<>();
 
     /** What {@code query} writes, each object of a merge checked to have one record of every other source that is read:
      *  written once to know which are, and again with those checked. */
@@ -255,7 +265,7 @@ final class SourceQueries {
         if (mergedRead.isEmpty()) {
             return once;
         }
-        checkedLinks = Set.copyOf(mergedRead);
+        checkedLinks.addAll(mergedRead);
         sourceContext = null;
         return query.get();
     }
@@ -359,8 +369,7 @@ final class SourceQueries {
         List<TypedSpec> answers = each.stream().map(v -> ((Plain) v).n()).toList();
         boolean all = Pure.AT_COLLECTION_IS_EMPTY.contains(id) || Pure.AT_COLLECTION_FOR_ALL.contains(id);
         if (all || Pure.AT_COLLECTION_IS_NOT_EMPTY.contains(id) || Pure.AT_COLLECTION_EXISTS.contains(id)) {
-            var both = sources.ctx().findFunction("meta::pure::functions::boolean::" + (all ? "and" : "or")).stream()
-                    .filter(f -> f.parameters().size() == 2).findFirst().orElseThrow();
+            var both = new Callees(sources.ctx()).bool(all ? "and" : "or");
             return new Plain(answers.stream().reduce((a, b) -> new TypedNativeCall(both, List.of(a, b), n.info()))
                     .orElseThrow());
         }
@@ -771,8 +780,7 @@ final class SourceQueries {
     private static TypedSpec replaced(TypedSpec in, TypedSpec what, TypedSpec by) {
         TypedSpec n = Pipelines.unwrapToOne(in);
         TypedSpec object = Pipelines.unwrapToOne(what);
-        boolean same = n.equals(object) || n.getClass() == object.getClass() && n.withInfo(object.info()).equals(object);
-        return same ? by : in.mapChildren(k -> replaced(k, what, by));
+        return n.withInfo(object.info()).equals(object) ? by : in.mapChildren(k -> replaced(k, what, by));
     }
 
     private Val match(com.legend.compiler.spec.typed.TypedMatchRuntime m, Map<String, Val> env) {
@@ -807,8 +815,7 @@ final class SourceQueries {
                             : java.util.Objects.requireNonNull(and(not(before), whens.get(i)));
                     kept.add(new Plain(kept(values.get(i), when)));
                 }
-                var or = sources.ctx().findFunction("meta::pure::functions::boolean::or").stream()
-                        .filter(f -> f.parameters().size() == 2).findFirst().orElseThrow();
+                var or = new Callees(sources.ctx()).bool("or");
                 before = before == null ? whens.get(i)
                         : new TypedNativeCall(or, List.of(before, whens.get(i)), bool);
             }
@@ -1026,7 +1033,7 @@ final class SourceQueries {
     /** A constraint's function of an object {@code set} makes, over the object it makes it of. */
     private TypedLambda rule(ClassSources.Derived d, ClassSources.PureSet set) {
         TypedVariable v = new TypedVariable("_g" + fresh.getAsInt(), ExprType.one(set.from()));
-        Map<String, Val> env = new HashMap<>(Map.of("\u0000transform", new Plain(v), d.thisVar(), new Mapped(v, set)));
+        Map<String, Val> env = new HashMap<>(Map.of(A_SETS_CODE, new Plain(v), d.thisVar(), new Mapped(v, set)));
         return over(v, plain(d.body(), env));
     }
 
@@ -1039,7 +1046,7 @@ final class SourceQueries {
 
     private TypedLambda again(TypedLambda l, ClassSources.PureSet set) {
         TypedVariable v = new TypedVariable("_g" + fresh.getAsInt(), ExprType.one(set.from()));
-        return over(v, plain(l.body().get(0), new HashMap<>(Map.of("\u0000transform", new Plain(v),
+        return over(v, plain(l.body().get(0), new HashMap<>(Map.of(A_SETS_CODE, new Plain(v),
                 l.parameters().get(0), new Mapped(v, set)))));
     }
 
@@ -1047,7 +1054,7 @@ final class SourceQueries {
     private List<TypedGraphTree> again(TypedGraphTree t, ClassSources.PureSet set) {
         TypedLambda l = java.util.Objects.requireNonNull(t.value());
         TypedVariable v = new TypedVariable("_g" + fresh.getAsInt(), ExprType.one(set.from()));
-        Val value = eval(l.body().get(0), new HashMap<>(Map.of("\u0000transform", new Plain(v),
+        Val value = eval(l.body().get(0), new HashMap<>(Map.of(A_SETS_CODE, new Plain(v),
                 l.parameters().get(0), new Mapped(v, set))));
         if (value instanceof Mapped m && TypedSerializeGraph.SOURCE.equals(t.property())) {
             // a source that is itself made by a set: its class's own checks, over what it is made from
@@ -1131,18 +1138,6 @@ final class SourceQueries {
         }
         return List.of(written(key, v, value, t.valueClass(), cls == null ? List.of() : plainTree(t.children(), cls),
                 t.rules(), t.defectsOnly(), cls != null && list));
-    }
-
-    /** {@code value}, one object, as the list of one a property of many holds; itself where it is the row's own
-     *  object, which the builder writes under its key as it is. */
-    private static Val listed(Val value, boolean list) {
-        TypedSpec n = value instanceof Mapped m ? m.child() : ((Plain) value).n();
-        if (!list || !toOne(n) || Pipelines.unwrapToOne(n) instanceof TypedVariable) {
-            return value;
-        }
-        TypedSpec many = n.withInfo(new ExprType(n.info().type(), Multiplicity.Bounded.ZERO_MANY));
-        return value instanceof Mapped m ? new Mapped(m.shown() == null ? many : m.base(), m.set(), m.when(),
-                m.shown() == null ? null : many, m.at()) : new Plain(many);
     }
 
     /** Whether {@code n} reads of {@code v} only its own properties: nothing reached through another object. */
@@ -1277,7 +1272,7 @@ final class SourceQueries {
         ClassSources.Derived d = sources.derived(set.classFqn(), t.property(), t.args().size());
         if (d != null) {
             Map<String, Val> env = new HashMap<>();
-            env.put("\u0000transform", new Plain(v));
+            env.put(A_SETS_CODE, new Plain(v));
             env.put(d.thisVar(), new Mapped(v, set, at));
             for (int i = 0; i < t.args().size(); i++) {
                 env.put(d.params().get(i), new Plain(t.args().get(i)));
@@ -1417,6 +1412,9 @@ final class SourceQueries {
 
     /** In an environment where a set's own source is read: a class there is the source's, read as it is. */
     private static final String SOURCE = "\u0000source";
+    /** In an environment where a set's own code is read: a lambda's parameter there is named afresh, so that none
+     *  is read as a variable of the query around it. */
+    private static final String A_SETS_CODE = "\u0000transform";
 
     private Val extent(TypedGetAll g) {
         if (g.setId() != null && g.setId().startsWith("\u0000")) {
@@ -1651,7 +1649,7 @@ final class SourceQueries {
     }
 
     private TypedSpec not(TypedSpec a) {
-        var fn = sources.ctx().findFunction("meta::pure::functions::boolean::not").get(0);
+        var fn = new Callees(sources.ctx()).bool("not");
         return new TypedNativeCall(fn, List.of(a), ExprType.one(Type.Primitive.BOOLEAN));
     }
 
@@ -1871,8 +1869,7 @@ final class SourceQueries {
     /** True where {@code object}, what a merge's condition finds of a source, is one record; none or several raise. */
     private TypedSpec oneOf(TypedSpec object) {
         ExprType whole = ExprType.one(Type.Primitive.INTEGER);
-        TypedSpec count = new TypedNativeCall(sources.ctx().findFunction("meta::pure::functions::collection::size")
-                .stream().findFirst().orElseThrow(), List.of(object.withInfo(new ExprType(object.info().type(),
+        TypedSpec count = new TypedNativeCall(new Callees(sources.ctx()).size(), List.of(object.withInfo(new ExprType(object.info().type(),
                 Multiplicity.Bounded.ZERO_MANY))), whole);
         return either(same(count, new com.legend.compiler.spec.typed.TypedCInteger(1L, whole)),
                 either(same(count, new com.legend.compiler.spec.typed.TypedCInteger(0L, whole)), notOne("0"),
@@ -1920,7 +1917,7 @@ final class SourceQueries {
     }
 
     private static void conjuncts(TypedSpec n, List<TypedSpec> out) {
-        if (n instanceof TypedNativeCall c && c.callee().qualifiedName().equals("meta::pure::functions::boolean::and")
+        if (n instanceof TypedNativeCall c && Pure.AT_BOOLEAN_AND.contains(c.callee().id())
                 && c.args().size() == 2) {
             c.args().forEach(a -> conjuncts(a, out));
         } else {
@@ -1933,7 +1930,7 @@ final class SourceQueries {
             ClassSources.PureSet set) {
         TypedVariable a = new TypedVariable("_a" + fresh.getAsInt(), src.info());
         TypedVariable b = new TypedVariable("_b" + fresh.getAsInt(), ExprType.one(set.from()));
-        Map<String, Val> env = new HashMap<>(Map.of("\u0000transform", new Plain(a), param, new Plain(b)));
+        Map<String, Val> env = new HashMap<>(Map.of(A_SETS_CODE, new Plain(a), param, new Plain(b)));
         reached.forEach((p, object) -> {
             if (!p.equals(param)) {
                 env.put(p, new Plain(com.legend.compiler.spec.typed.TypedSubst.apply(object, Map.of(src.name(), a))));
@@ -2143,7 +2140,7 @@ final class SourceQueries {
         TypedVariable a = new TypedVariable("_a" + fresh.getAsInt(), ExprType.one(new Type.ClassType(owner)));
         TypedVariable b = new TypedVariable("_b" + fresh.getAsInt(), ExprType.one(new Type.ClassType(target)));
         Map<String, Val> env = new HashMap<>();
-        env.put("\u0000transform", new Plain(a));
+        env.put(A_SETS_CODE, new Plain(a));
         env.put(cond.parameters().get(pm.reverse() ? 1 : 0), from != null ? new Mapped(a, from) : new Plain(a));
         env.put(cond.parameters().get(pm.reverse() ? 0 : 1), to != null ? new Mapped(b, to) : new Plain(b));
         TypedSpec body = plain(sources.callsInlined(cond.body().get(cond.body().size() - 1)), env);
@@ -2164,7 +2161,7 @@ final class SourceQueries {
 
     /** What the target set's own ~filter says of the one value it is given. */
     private TypedSpec holds(TypedSpec value, TypedFilter f, ClassSources.PureSet to) {
-        Map<String, Val> in = envOf(to, "\u0000transform", new Plain(value));
+        Map<String, Val> in = envOf(to, A_SETS_CODE, new Plain(value));
         in.put(f.predicate().parameters().get(0), new Plain(value));
         TypedSpec here = plain(f.predicate().body().get(0), in);
         return f.source() instanceof TypedFilter g ? java.util.Objects.requireNonNull(and(holds(value, g, to), here))
@@ -2177,7 +2174,7 @@ final class SourceQueries {
         if (!(f.source() instanceof TypedFilter || f.source() instanceof TypedGetAll)) {
             throw new Cannot("a target set over " + f.source().getClass().getSimpleName());
         }
-        TypedLambda keep = inner(f.predicate(), envOf(to, "\u0000transform", new Plain(values)));
+        TypedLambda keep = inner(f.predicate(), envOf(to, A_SETS_CODE, new Plain(values)));
         Multiplicity m = of.info().multiplicity() instanceof Multiplicity.Bounded b && b.isToOne()
                 ? Multiplicity.Bounded.ZERO_ONE : Multiplicity.Bounded.ZERO_MANY;
         return filter(of, keep, new ExprType(of.info().type(), m), f.stamp());
@@ -2196,7 +2193,7 @@ final class SourceQueries {
         Transforms(Map<String, Val> env) {
             this.set = null;
             this.env = new HashMap<>(env);
-            this.env.put("\u0000transform", new Plain(new TypedVariable("", ExprType.one(Type.Primitive.BOOLEAN))));
+            this.env.put(A_SETS_CODE, new Plain(new TypedVariable("", ExprType.one(Type.Primitive.BOOLEAN))));
         }
 
         private void lines(TypedSpec n, List<TypedSpec> out) {
@@ -2265,7 +2262,7 @@ final class SourceQueries {
                     // the elements of the object's own list
                     TypedSpec list = com.legend.compiler.spec.typed.TypedSubst.apply(explosion.list(),
                             Map.of(explosion.written().srcVar(), p.n()));
-                    return new Mapped(plain(list, envOf(explosion.written(), "\u0000transform", p)), to);
+                    return new Mapped(plain(list, envOf(explosion.written(), A_SETS_CODE, p)), to);
                 }
                 if (Type.asClassType(p.n().info().type()) instanceof Type.ClassType from
                         && !sources.ctx().isSubtype(from.fqn(), to.from().fqn())) {

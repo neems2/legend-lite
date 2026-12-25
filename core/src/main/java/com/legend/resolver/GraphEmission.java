@@ -435,17 +435,8 @@ final class GraphEmission {
                             new TypedSerializeGraph(in.source(), in.rowVar(), its, in.nested(), node.sweep(), false,
                                     in.classFqn(), in.info(), true, in.subTypePatches(), List.of(), null, false,
                                     in.checkedConstraints()))));
-                } else if (built.ofRow().containsKey(node.value())) {
-                    (node.property().startsWith(UnionQueries.KEY) ? said : leaves)
-                            .add(new TypedFuncCol(node.property(), built.ofRow(node.value())));
                 } else {
-                    TypedSerializeGraph.Child child = built.children().get(node);
-                    if (child == null) {
-                        throw new NotImplementedException(CatalogFeature.M2M_NESTED_SET, "a graph over a class mapped"
-                                + " in Pure reads the computed child '" + node.property() + "' below a child read off"
-                                + " its parent's rows, which is not supported yet");
-                    }
-                    children.add(answered(node, child));
+                    held(node, leaves, said, children);
                 }
                 continue;
             }
@@ -635,6 +626,56 @@ final class GraphEmission {
                             new ExprType(fnType,
                                     com.legend.compiler.element.type.Multiplicity.Bounded.ONE))));
         }
+        TypedSerializeGraph node = new TypedSerializeGraph(pipeline, rowVar,
+                leaves, inOneList(children, rowVar, rowType), arrayWrap, false,
+                written != null && written.classFqn() != null ? written.classFqn() : cs.classFqn(), info,
+                false, subTypePatches, orderKeys(cs, pipeline, rowType, rowVar, toRow, arrayWrap, said));
+        if (written != null && written.rules() != null) {
+            return ruled(node, written.rules());
+        }
+        return checks == null ? node : withChecked(node, cs, slotPrefixes, stripped,
+                rowVar, rowType, context, toRow, checks.own(),
+                unwrittenChildren(cs, tree, checks, context, rowVar, rowType, pipeline));
+    }
+
+    /** A node that holds its line's value: a value of the row, or the child the resolver built of its own query. */
+    private void held(TypedGraphTree node, List<TypedFuncCol> leaves, List<TypedFuncCol> said,
+            List<TypedSerializeGraph.Child> children) {
+        TypedLambda value = java.util.Objects.requireNonNull(node.value());
+        if (built.ofRow().containsKey(value)) {
+            (node.property().startsWith(UnionQueries.KEY) ? said : leaves)
+                    .add(new TypedFuncCol(node.property(), built.ofRow(value)));
+            return;
+        }
+        TypedSerializeGraph.Child child = built.children().get(node);
+        if (child == null) {
+            throw new NotImplementedException(CatalogFeature.M2M_NESTED_SET, "a graph over a class mapped"
+                    + " in Pure reads the computed child '" + node.property() + "' below a child read off"
+                    + " its parent's rows, which is not supported yet");
+        }
+        children.add(answered(node, child));
+    }
+
+    /** {@code node}, its objects checked by the rules the resolver wrote over their rows. */
+    private TypedSerializeGraph ruled(TypedSerializeGraph node, List<TypedGraphTree.Rule> rules) {
+        List<TypedSerializeGraph.CheckedConstraint> by = new ArrayList<>();
+        for (TypedGraphTree.Rule r : rules) {
+            TypedLambda message = r.message();
+            by.add(new TypedSerializeGraph.CheckedConstraint(r.id(), r.externalId(),
+                    new TypedFuncCol("constraint$" + r.id(), built.ofRow(r.predicate())),
+                    message == null ? null : new TypedFuncCol("constraintMsg$" + r.id(), built.ofRow(message)),
+                    r.level(), r.definer()));
+        }
+        return new TypedSerializeGraph(node.source(), node.rowVar(), node.leaves(), node.nested(),
+                node.arrayWrap(), node.bareValue(), node.classFqn(), node.info(), node.inlineChild(),
+                node.subTypePatches(), node.orderKeys(), null, false, by);
+    }
+
+    /** What orders a node's rows: what the query says of each ({@code said}), then, for the rows of an array, the
+     *  member each is of and its primary key. */
+    private List<TypedFuncCol> orderKeys(ClassSource cs, TypedSpec pipeline, Type.RelationType rowType, String rowVar,
+            java.util.function.Function<@com.legend.base.Nullable TypedSpec, TypedSpec> toRow, boolean arrayWrap,
+            List<TypedFuncCol> said) {
         // UNION-root row order: the engine serializes members in BRANCH
         // DECLARATION order (serial union); DuckDB's aggregation is scan-
         // ordered. The member WITNESS columns (row-type column order =
@@ -667,26 +708,7 @@ final class GraphEmission {
                 orderKeys.addAll(pkOrderKeys(cs, pipeline, rowType, rowVar, toRow));
             }
         }
-        TypedSerializeGraph node = new TypedSerializeGraph(pipeline, rowVar,
-                leaves, inOneList(children, rowVar, rowType), arrayWrap, false,
-                written != null && written.classFqn() != null ? written.classFqn() : cs.classFqn(), info,
-                false, subTypePatches, orderKeys);
-        if (written != null && written.rules() != null) {
-            List<TypedSerializeGraph.CheckedConstraint> by = new ArrayList<>();
-            for (TypedGraphTree.Rule r : written.rules()) {
-                TypedLambda message = r.message();
-                by.add(new TypedSerializeGraph.CheckedConstraint(r.id(), r.externalId(),
-                        new TypedFuncCol("constraint$" + r.id(), built.ofRow(r.predicate())),
-                        message == null ? null : new TypedFuncCol("constraintMsg$" + r.id(), built.ofRow(message)),
-                        r.level(), r.definer()));
-            }
-            return new TypedSerializeGraph(node.source(), node.rowVar(), node.leaves(), node.nested(),
-                    node.arrayWrap(), node.bareValue(), node.classFqn(), node.info(), node.inlineChild(),
-                    node.subTypePatches(), node.orderKeys(), null, false, by);
-        }
-        return checks == null ? node : withChecked(node, cs, slotPrefixes, stripped,
-                rowVar, rowType, context, toRow, checks.own(),
-                unwrittenChildren(cs, tree, checks, context, rowVar, rowType, pipeline));
+        return orderKeys;
     }
 
     /** {@code children} with those of one key, the parts of one list, as one child: their objects put together as rows,

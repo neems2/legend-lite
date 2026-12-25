@@ -40,9 +40,9 @@ import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.function.IntSupplier;
 
-/** SPIKE, not for merging. A query over a class whose set is a union with members mapped in Pure: each member answers
- *  it from its own source, and the rows are put together. What a sort, a cut or a filter above a cut reads of an object
- *  is a column of each member's own answer, so those are done over the rows. */
+/** A query over a class whose set is a union with members mapped in Pure: each member answers it from its own source,
+ *  and the rows are put together. What a sort, a cut or a filter above a cut reads of an object is a column of each
+ *  member's own answer, so those are done over the rows. */
 final class UnionQueries {
 
     /** A column a graph's object carries beside itself: what the query orders or keeps it by. */
@@ -64,8 +64,9 @@ final class UnionQueries {
         this.fresh = fresh;
     }
 
-    private static NotImplementedException unsolved(String what) {
-        return new NotImplementedException(CatalogFeature.M2M_NESTED_SET, "UNION SPIKE, not solved: " + what);
+    private static NotImplementedException refused(String what) {
+        return new NotImplementedException(CatalogFeature.M2M_NESTED_SET, "a query over a union with members mapped in"
+                + " Pure reads " + what + ", which is not supported yet");
     }
 
     /** What is done to the objects, each member's own and then the rows'. */
@@ -145,23 +146,27 @@ final class UnionQueries {
         List<TypedSpec> kids = new ArrayList<>(chain.children());
         kids.set(0, of(kids.get(0), root, m, all));
         for (int i = 1; i < kids.size(); i++) {
-            kids.set(i, read(kids.get(i), root.classFqn(), m, all));
+            kids.set(i, read(kids.get(i), new Type.ClassType(root.classFqn()), m, all));
         }
         return chain.withChildren(kids);
     }
 
+    private static Type union(Chain c) {
+        return new Type.ClassType(c.root().classFqn());
+    }
+
     /** {@code n}, code that reads the union's objects, over {@code m}'s: a property {@code m} does not map and another
      *  member does is nothing there. */
-    private TypedSpec read(TypedSpec n, String union, ClassSources.Member m, List<ClassSources.Member> all) {
-        if (n instanceof TypedPropertyAccess pa && Type.asClassType(pa.source().info().type()) instanceof Type.ClassType c
-                && c.fqn().equals(union) && !m.maps().contains(pa.property())
+    private TypedSpec read(TypedSpec n, Type union, ClassSources.Member m, List<ClassSources.Member> all) {
+        if (n instanceof TypedPropertyAccess pa && union.equals(Type.asClassType(pa.source().info().type()))
+                && !m.maps().contains(pa.property())
                 && all.stream().anyMatch(o -> o.maps().contains(pa.property()))) {
             return new TypedCollection(List.of(), new ExprType(pa.info().type(), Multiplicity.Bounded.ZERO_ONE));
         }
         return n.mapChildren(k -> read(k, union, m, all));
     }
 
-    private List<TypedFuncCol> read(List<TypedFuncCol> columns, String union, ClassSources.Member m,
+    private List<TypedFuncCol> read(List<TypedFuncCol> columns, Type union, ClassSources.Member m,
             List<ClassSources.Member> all) {
         return columns.stream().map(k -> new TypedFuncCol(k.name(), (TypedLambda) read(k.fn(), union, m, all),
                 k.documentation())).toList();
@@ -175,7 +180,7 @@ final class UnionQueries {
                     : null;
             if (reads != null) {
                 if (reads.body().size() != 1) {
-                    throw unsolved("a lambda of several statements above a cut");
+                    throw refused("a lambda of several statements above a cut");
                 }
                 out.add(new TypedFuncCol(KEY + out.size(), reads));
             }
@@ -187,7 +192,7 @@ final class UnionQueries {
         List<TypedFuncCol> said = said(c);
         boolean cut = c.overRows().stream().anyMatch(o -> !(o instanceof TypedSortBy));
         if (cut && p.columns().stream().anyMatch(k -> !toOne(k.fn()))) {
-            throw unsolved("a list projected of objects that were cut first");
+            throw refused("a list projected of objects that were cut first");
         }
         List<TypedFuncCol> columns = new ArrayList<>(p.columns());
         columns.addAll(said);
@@ -216,7 +221,7 @@ final class UnionQueries {
         TypedSpec all = null;
         for (ClassSources.Member id : members) {
             TypedSpec one = resolve.apply(new TypedProject(of(c.perMember(), c.root(), id, members),
-                    read(columns, c.root().classFqn(), id, members), info), context);
+                    read(columns, union(c), id, members), info), context);
             all = all == null ? one : new TypedConcatenate(all, one, info);
         }
         return Objects.requireNonNull(all);
@@ -245,7 +250,7 @@ final class UnionQueries {
                     yield new TypedFilter(at, lambda(row, column(row, KEY + said++)), at.info(),
                             TypedFilter.Stamp.NONE);
                 }
-                default -> throw unsolved(op.getClass().getSimpleName() + " over a union's objects");
+                default -> throw refused(op.getClass().getSimpleName() + " over a union's objects");
             };
         }
         return sorted(at, order);
@@ -267,7 +272,7 @@ final class UnionQueries {
         }
         for (TypedAggCol a : g.aggs()) {
             if (!a.order().isEmpty()) {
-                throw unsolved("an aggregate of a union with an order of its own");
+                throw refused("an aggregate of a union with an order of its own");
             }
             columns.add(new TypedFuncCol("u_by_" + columns.size(), whole(a.map()) ? one(a.map()) : a.map()));
         }
@@ -313,14 +318,14 @@ final class UnionQueries {
     /** One value an object, or a list of them. */
     private TypedSpec values(TypedSpec n, Chain c, List<ClassSources.Member> members, StoreResolver.Context context) {
         if (!c.overRows().isEmpty()) {
-            throw unsolved("the values of objects that were sorted or cut");
+            throw refused("the values of objects that were sorted or cut");
         }
         TypedSpec all = null;
         for (ClassSources.Member id : members) {
             List<TypedSpec> kids = new ArrayList<>(n.children());
             kids.set(0, of(kids.get(0), c.root(), id, members));
             for (int i = 1; i < kids.size(); i++) {
-                kids.set(i, read(kids.get(i), c.root().classFqn(), id, members));
+                kids.set(i, read(kids.get(i), union(c), id, members));
             }
             TypedSpec one = resolve.apply(n.withChildren(kids), context);
             all = all == null ? one : new TypedConcatenate(all, one, Type.isRelation(one.info().type())
@@ -333,7 +338,7 @@ final class UnionQueries {
 
     private TypedSpec serialize(TypedSerialize s, Chain c, List<ClassSources.Member> members, StoreResolver.Context context) {
         if (s.config().isPresent()) {
-            throw unsolved("a serialize config");
+            throw refused("a serialize config");
         }
         boolean checked = s.source() instanceof TypedGraphFetch f && f.checked();
         List<TypedFuncCol> said = said(c);
@@ -343,7 +348,7 @@ final class UnionQueries {
             List<TypedGraphTree> tree = forMember(s.tree(), id);
             if (!said.isEmpty()) {
                 tree = new ArrayList<>(tree);
-                for (TypedFuncCol k : read(said, c.root().classFqn(), id, members)) {
+                for (TypedFuncCol k : read(said, union(c), id, members)) {
                     tree.add(TypedGraphTree.of(k.name(), k.fn(), null, List.of()));
                 }
             }
@@ -381,7 +386,7 @@ final class UnionQueries {
         for (int e = 0; e < said; e++) {
             String name = KEY + e;
             columns.add(new Type.Column(name, members.get(0).orderKeys().stream().filter(k -> k.name().equals(name))
-                    .findFirst().orElseThrow(() -> unsolved("a member that does not say " + name)).fn().functionType()
+                    .findFirst().orElseThrow(() -> refused("a member that does not say " + name)).fn().functionType()
                     .result().type(), Multiplicity.Bounded.ZERO_ONE));
         }
         columns.add(new Type.Column(MEMBER, Type.Primitive.INTEGER, Multiplicity.Bounded.ONE));

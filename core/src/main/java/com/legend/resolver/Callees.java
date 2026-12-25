@@ -45,6 +45,10 @@ final class Callees {
         return ctx.findFunction("meta::pure::functions::boolean::" + n2).get(0);
     }
 
+    TypedFunction size() {
+        return ctx.findFunction(com.legend.builtin.Pure.SIZE__ANY_MANY.qualifiedName()).get(0);
+    }
+
     /** {@code coalesce(T[0..1], T[0..1]):T[0..1]} — the member-thread read. */
     TypedFunction coalesce() {
         var fns = ctx.findFunction("meta::pure::functions::flow::coalesce")

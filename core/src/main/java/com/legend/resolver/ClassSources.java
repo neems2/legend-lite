@@ -268,14 +268,14 @@ public final class ClassSources {
      * its tree's qualified properties off the objects the mapping made, in the audience's own Java. */
     CompiledFunction compileSynthFn(String fqn) {
         CompiledFunction cf = compiled(fqn);
-        return outside.transforms() && !composedClasses.isEmpty() ? stamped(cf) : cf;
+        return rowsAsTheirTables(outside.transforms() && !composedClasses.isEmpty() ? stamped(cf) : cf);
     }
 
     /** The compiled body of a class constraint's function, for a checked graph fetch: stamped where this resolution
      *  stamps constraints. */
     CompiledFunction compileConstraintFn(String fqn) {
         CompiledFunction cf = compiled(fqn);
-        return outside.constraints() ? stamped(cf) : cf;
+        return rowsAsTheirTables(outside.constraints() ? stamped(cf) : cf);
     }
 
     private CompiledFunction compiled(String fqn) {
@@ -296,6 +296,11 @@ public final class ClassSources {
         return new CompiledFunction(cf.signature(), cf.body().stream()
                 .map(n -> served == null ? n : accessPointsInlined(n))
                 .map(com.legend.compiler.spec.UserCallInliner::tablesPicked).toList());
+    }
+
+    private static CompiledFunction rowsAsTheirTables(CompiledFunction cf) {
+        return new CompiledFunction(cf.signature(), cf.body().stream()
+                .map(com.legend.compiler.spec.UserCallInliner::rowsAsTheirTables).toList());
     }
 
     private TypedSpec accessPointsInlined(TypedSpec n) {
@@ -844,7 +849,7 @@ public final class ClassSources {
         return null;
     }
 
-    /** SPIKE: a member of a union: its set, the class that maps, and the properties it maps. */
+    /** A member of a union: its set, the class that maps, and the properties it maps. */
     record Member(String classFqn, String setId, boolean pure, java.util.Set<String> maps) {}
 
     /** The members of the union {@code classFqn} is mapped by in {@code context}, in the union's order; null where it
@@ -868,11 +873,6 @@ public final class ClassSources {
         List<String> ids = in == null || findBinding(in, classFqn, new LinkedHashSet<>()) != null ? null
                 : in.withIncludes(ctx::findMapping).stream().map(m -> ctx.mixedUnionMembers(m.qualifiedName(), classFqn))
                         .filter(Objects::nonNull).findFirst().orElse(null);
-        if (ids == null && System.getenv("SPIKE_ALL_UNIONS") != null && in != null
-                && findBinding(in, classFqn, new LinkedHashSet<>()) instanceof MappingDefinition.ClassBinding.Operation op
-                && op.memberSetIds().size() > 1 && !op.merge()) {
-            ids = op.memberSetIds();
-        }
         if (ids == null) {
             return null;
         }
@@ -882,7 +882,9 @@ public final class ClassSources {
                 MappingDefinition.ClassBinding set = com.legend.compiler.element.MappingIncludes.bindings(ctx,
                         Objects.requireNonNull(in)).stream()
                         .filter(b -> id.equals(setIdOf(b))).findFirst().orElseThrow(() -> new NotImplementedException(
-                                "UNION SPIKE: the member set '" + id + "' of '" + classFqn + "' is not realized"));
+                                com.legend.error.CatalogFeature.M2M_NESTED_SET, "the union that maps '" + classFqn
+                                        + "' in '" + mapping + "' names the set '" + id + "', which no mapping there"
+                                        + " writes"));
                 if (set instanceof MappingDefinition.ClassBinding.Pure == pure) {
                     PureSet p = pure ? pureSet(mapping, set.classFqn(), id, context) : null;
                     out.add(new Member(set.classFqn(), id, p != null, p != null ? p.ctor().properties().keySet()
@@ -899,7 +901,7 @@ public final class ClassSources {
     }
 
 
-    /** SPIKE: the union {@code classFqn} is mapped by, as one set for an object of {@code value}: its members that map
+    /** The union {@code classFqn} is mapped by, as one set for an object of {@code value}: its members that map
      *  from the object's class. Where they are several, each keeps other objects than the rest, so the set's ~filter is
      *  any of theirs and each line is that of the member that keeps the object. Null where the class is no union; a
      *  union that is no such set is refused. */
@@ -915,12 +917,12 @@ public final class ClassSources {
             if (set != null && ctx.isSubtype(value, set.from().fqn())) {
                 sets.add(set);
             } else if (set == null || ctx.isSubtype(set.from().fqn(), value)) {
-                throw unionUnsolved("an object given to a union with a member that is " + (set == null ? "relational"
-                        : "mapped from a subclass of the object's"));
+                throw unionRefused(classFqn, "is given an object, and has a member that is " + (set == null
+                        ? "relational" : "mapped from a subclass of the object's"));
             }
         }
         if (sets.isEmpty()) {
-            throw unionUnsolved("an object no member of its union maps from");
+            throw unionRefused(classFqn, "is given an object none of its members maps from");
         }
         if (sets.size() == 1) {
             return sets;
@@ -953,7 +955,7 @@ public final class ClassSources {
                 each.add(line == null ? null : com.legend.compiler.spec.typed.TypedSubst.apply(line,
                         Map.of(set.srcVar(), src)));
             }
-            lines.put(property, chosen(property, each, keeps));
+            lines.put(property, chosen(classFqn, property, each, keeps));
         }
         TypedFilter first = (TypedFilter) one.extent();
         TypedSpec any = null;
@@ -971,13 +973,13 @@ public final class ClassSources {
                 List.of(), one.versions()));
     }
 
-    private static NotImplementedException unionUnsolved(String what) {
-        return new NotImplementedException(com.legend.error.CatalogFeature.M2M_NESTED_SET, "UNION SPIKE, not solved: "
-                + what);
+    private static NotImplementedException unionRefused(String classFqn, String what) {
+        return new NotImplementedException(com.legend.error.CatalogFeature.M2M_NESTED_SET, "the union that maps '"
+                + classFqn + "' " + what + ", which is not supported yet");
     }
 
     /** The line of whichever of the members keeps the object; one line where all are the same. */
-    private static TypedSpec chosen(String property, List<TypedSpec> lines, List<TypedSpec> keeps) {
+    private static TypedSpec chosen(String classFqn, String property, List<TypedSpec> lines, List<TypedSpec> keeps) {
         if (lines.stream().distinct().count() == 1) {
             return lines.get(0);
         }
@@ -985,8 +987,9 @@ public final class ClassSources {
         if (Type.asClassType(said.info().type()) instanceof Type.ClassType || lines.stream().anyMatch(l -> l != null
                 && !(l.info().multiplicity() instanceof com.legend.compiler.element.type.Multiplicity.Bounded b
                         && b.isToOne()))) {
-            return new com.legend.compiler.spec.typed.TypedRefusal(property, "", unionUnsolved("the object or list '"
-                    + property + "', which the union's members write differently"), said.info());
+            return new com.legend.compiler.spec.typed.TypedRefusal(property, "", unionRefused(classFqn,
+                    "is given an object, and its members write the object or list '" + property + "' differently"),
+                    said.info());
         }
         ExprType info = new ExprType(said.info().type(),
                 com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE);
@@ -1010,8 +1013,7 @@ public final class ClassSources {
             for (TypedSpec y : and) {
                 if (x instanceof com.legend.compiler.spec.typed.TypedNativeCall p
                         && y instanceof com.legend.compiler.spec.typed.TypedNativeCall q
-                        && (com.legend.builtin.Pure.AT_BOOLEAN_EQUAL.contains(p.callee().id())
-                                || p.callee().qualifiedName().startsWith("meta::legend::lite::equal"))
+                        && com.legend.builtin.Comparisons.EQUAL.contains(p.callee().id())
                         && p.callee().id().equals(q.callee().id()) && p.args().size() == 2
                         && p.args().get(0).equals(q.args().get(0)) && literal(p.args().get(1))
                         && literal(q.args().get(1)) && !p.args().get(1).equals(q.args().get(1))) {
@@ -1219,15 +1221,15 @@ public final class ClassSources {
     /** A set mapped in Pure, as the function that realizes it. */
     record PureSet(String mappingFqn, String classFqn, @com.legend.base.Nullable String setId, TypedSpec extent,
             String srcVar, TypedNewInstance ctor, Type.ClassType from, List<String> exploded,
-            java.util.Set<String> versions) {
+            List<String> versions) {
         PureSet(String mappingFqn, String classFqn, @com.legend.base.Nullable String setId, TypedSpec extent,
                 String srcVar, TypedNewInstance ctor, Type.ClassType from) {
-            this(mappingFqn, classFqn, setId, extent, srcVar, ctor, from, List.of(), java.util.Set.of());
+            this(mappingFqn, classFqn, setId, extent, srcVar, ctor, from, List.of(), List.of());
         }
 
         PureSet(String mappingFqn, String classFqn, @com.legend.base.Nullable String setId, TypedSpec extent,
                 String srcVar, TypedNewInstance ctor, Type.ClassType from, List<String> exploded) {
-            this(mappingFqn, classFqn, setId, extent, srcVar, ctor, from, exploded, java.util.Set.of());
+            this(mappingFqn, classFqn, setId, extent, srcVar, ctor, from, exploded, List.of());
         }
     }
 
@@ -1252,7 +1254,7 @@ public final class ClassSources {
         MappingDefinition.ClassBinding root = mapping == null ? null
                 : findBinding(mapping, classFqn, new LinkedHashSet<>());
         return root == null ? null : root instanceof MappingDefinition.ClassBinding.Operation op
-                ? java.util.Set.copyOf(op.memberSetIds()) : java.util.Set.of(setIdOf(root));
+                ? new LinkedHashSet<>(op.memberSetIds()) : java.util.Set.of(setIdOf(root));
     }
 
     /** A merge's condition, as compiled. */
@@ -1298,8 +1300,7 @@ public final class ClassSources {
         return new PureSet(mappingFqn, classFqn, setIdOf(set), extent, map.mapper().parameters().get(0), ctor,
                 (Type.ClassType) Objects.requireNonNull(Type.asClassType(map.source().info().type())),
                 set instanceof MappingDefinition.ClassBinding.Pure pure ? pure.exploded() : List.of(),
-                set instanceof MappingDefinition.ClassBinding.Pure pure ? java.util.Set.copyOf(pure.versions())
-                        : java.util.Set.of());
+                set instanceof MappingDefinition.ClassBinding.Pure pure ? pure.versions() : List.of());
     }
 
     /** The source a JSON connection gives the class a set maps from. */
@@ -1511,7 +1512,7 @@ public final class ClassSources {
             return stacks.build(mappingFqn, classFqn, mapping, op, context);
         }
 
-        CompiledFunction cf = broughtIn(realizing(binding));
+        CompiledFunction cf = rowsAsTheirTables(broughtIn(realizing(binding)));
 
         // The terminal contract: a single-statement body whose last statement
         // is map(pipeline, row | ^Class(...)). Anything else is a normalizer
