@@ -26,17 +26,18 @@ class JoinChainTest {
             Class m::Trade { id: Integer[1]; side: String[1]; place: String[0..1]; region: m::Region[0..1]; kept: m::Region[0..1];
               desk: m::Desk[0..1]; }
             Class m::Desk { id: Integer[1]; trades: m::Trade[*]; }
-            Class m::Region { id: Integer[1]; name: String[1]; trades: m::Trade[*]; }
+            Class m::Region { id: Integer[1]; name: String[1]; lead: m::Trade[0..1]; trades: m::Trade[*]; }
             ###Relational
             Database m::DB
             (
                 Table TRADE (ID INTEGER PRIMARY KEY, SIDE VARCHAR(4), BOOK INTEGER)
                 Table BOOK (ID INTEGER PRIMARY KEY, DESK INTEGER)
                 Table DESK (ID INTEGER PRIMARY KEY, REGION INTEGER)
-                Table REGION (ID INTEGER PRIMARY KEY, NAME VARCHAR(20))
+                Table REGION (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), LEAD INTEGER)
                 Join InBook(TRADE.BOOK = BOOK.ID)
                 Join OfDesk(BOOK.DESK = DESK.ID)
                 Join InRegion(DESK.REGION = REGION.ID)
+                Join LedBy(REGION.LEAD = TRADE.ID)
             )
             ###Mapping
             Mapping m::M
@@ -55,7 +56,7 @@ class JoinChainTest {
                 *m::Region: Relational
                 {
                     ~mainTable [m::DB] REGION
-                    id: [m::DB] REGION.ID, name: [m::DB] REGION.NAME,
+                    id: [m::DB] REGION.ID, name: [m::DB] REGION.NAME, lead: [m::DB] @LedBy,
                     trades: [m::DB] @InRegion > [m::DB] @OfDesk > [m::DB] @InBook
                 }
             )
@@ -78,8 +79,8 @@ class JoinChainTest {
                 "CREATE TABLE BOOK (ID INTEGER, DESK INTEGER)", "INSERT INTO BOOK VALUES (1, 1), (2, 2), (3, 3)",
                 "CREATE TABLE DESK (ID INTEGER, REGION INTEGER)",
                 "INSERT INTO DESK VALUES (1, 1), (2, 2), (3, NULL), (4, 3), (5, 1)",
-                "CREATE TABLE REGION (ID INTEGER, NAME VARCHAR(20))",
-                "INSERT INTO REGION VALUES (1, 'EU'), (2, 'US'), (3, 'APAC'), (4, 'MEA')")) {
+                "CREATE TABLE REGION (ID INTEGER, NAME VARCHAR(20), LEAD INTEGER)",
+                "INSERT INTO REGION VALUES (1, 'EU', 1), (2, 'US', 3), (3, 'APAC', 1), (4, 'MEA', 1)")) {
             try (Fixture f = Fixture.on(session)) {
                 f.execute(sql);
             }
@@ -122,9 +123,22 @@ class JoinChainTest {
             "$r.trades->isEmpty() => [3, 4]",
             "$r.trades->exists(t|$t.side == 'SELL') => [1]",
             "$r.trades->exists(t|$t.desk.trades->exists(o|$o.id == 2)) => [1]",
-            "$r.trades->size() > 1 => [1]"})
+            "$r.trades->size() > 1 => [1]",
+            "$r.trades->filter(t|$t.id > $r.id)->size() > 0 => [1, 2]",
+            "$r.trades->filter(t|$t.side != $r.lead.side)->size() > 0 => [1]"})
     void aRegionReadsItsTrades(String condition, String kept) {
         assertEquals(kept, ids("m::Region.all()->filter(r|" + condition + ")->project(~[id: r|$r.id])"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiterString = " => ", value = {
+            "$r.trades->filter(t|$t.id > $r.id)->size() => [[1, 1], [2, 1], [3, 0], [4, 0]]",
+            "$r.trades->filter(t|$t.side != $r.name).id->sum() => [[1, 3], [2, 3], [3, null], [4, null]]",
+            "$r.trades->filter(t|$t.side != $r.lead.side)->size() => [[1, 1], [2, 0], [3, 0], [4, 0]]",
+            "$r.trades->filter(t|$t.side != $r.lead.side).id => [[1, 2], [2, null], [3, null], [4, null]]"})
+    void aConditionOnTheTradesReadsTheRegion(String read, String rows) {
+        assertEquals(rows, Lean.run(MODEL, "m::Region.all()->project(~[id: r|$r.id, v: r|" + read
+                + "])->sort(~id->ascending())", "m::R", session).rows().toString());
     }
 
     @Test
@@ -140,8 +154,8 @@ class JoinChainTest {
     void aFetchFollowsTheChainBothWays() {
         assertEquals("[{\"id\":3,\"region\":{\"name\":\"US\"}},{\"id\":4,\"region\":null},{\"id\":5,\"region\":null}]",
                 fetched("m::Trade.all()->filter(t|$t.id > 2)", "m::Trade", "id, region{name}"));
-        assertEquals("[{\"name\":\"US\",\"trades\":[{\"id\":3}]},{\"name\":\"APAC\",\"trades\":[]},"
-                + "{\"name\":\"MEA\",\"trades\":[]}]",
+        assertEquals("[{\"name\":\"APAC\",\"trades\":[]},{\"name\":\"MEA\",\"trades\":[]},"
+                + "{\"name\":\"US\",\"trades\":[{\"id\":3}]}]",
                 fetched("m::Region.all()->filter(r|$r.id > 1)", "m::Region", "name, trades{id}"));
     }
 
@@ -151,6 +165,6 @@ class JoinChainTest {
 
     private String fetched(String objects, String type, String tree) {
         String of = "(#{" + type + "{" + tree + "}}#)";
-        return Lean.run(MODEL, objects + "->graphFetch" + of + "->serialize" + of, "m::R", session).json();
+        return Lean.run(MODEL, objects + "->graphFetch" + of + "->serialize" + of, "m::R", session).jsonInAnyOrder();
     }
 }

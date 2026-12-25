@@ -2844,6 +2844,66 @@ parent's). In a union beside an unrelated set its own line stands alone. Run on 
 `//tools/engine-runner:testable` at the pin, on the model of `ExtendedSetOverridesTest`. Lite's own line stands alone in
 each (register: childs-line-in-a-union).
 
+## F143 — `isEmpty()` of a property mapped through a chain of joins reads its first join alone
+
+**A wrong answer, silently.** With `unit: @PD > @DU` (PERSON to DEPT, DEPT to UNIT), Ann's department has a unit, Bob's
+has none, and Cat has no department.
+
+| legend-engine 4.145.0 | Ann | Bob | Cat |
+|---|---|---|---|
+| `$p.unit->isEmpty()` | false | **false** | true |
+| `$p.unit.id->isEmpty()` | false | true | true |
+
+So `filter(p|$p.unit->isNotEmpty())` keeps Bob, who has no unit. The same with a chain of three joins, in a filter and in
+a column. Found by comparing shapes no test asks, 2026-12-24, by `//tools/engine-runner:testable`. Lite answers true for
+Bob (register: join-chain-emptiness).
+
+## F144 — A navigation to many through a chain of joins has an empty row for each row on the way that reaches nothing
+
+**A wrong answer, silently.** With `people: @DU > @PD` (UNIT to DEPT, DEPT to PERSON), a unit with two departments, one of
+them with Ann and one with nobody: `Unit.all()->project(~[id: u|$u.id, p: u|$u.people.name])` answers `1, Ann` and
+`1, null`. The unit has one person. `count()` counts the empty row too (F6's cause, on a unit that does have people).
+Behind another navigation, `$p.unit.people.name`, it is the same. Found 2026-12-24 by `//tools/engine-runner:testable`.
+Lite leaves the row out behind another navigation and in every count, and still has it in the first form (register:
+join-chain-empty-row).
+
+## F145 — Navigating on from a chain with `(INNER)` joins reads another object's rows
+
+**A wrong answer, silently.** `division: @PD > (INNER) @DU > (INNER) @UV` (PERSON to DEPT, UNIT, DIV) and the way back,
+`people: @UV > @DU > @PD`. Ann, Bob and Cat are in division v1, Dan in v2.
+
+| legend-engine 4.145.0 | Ann | Bob | Cat | Dan |
+|---|---|---|---|---|
+| `$p.division.name` | v1 | v1 | v1 | v2 |
+| `$p.division.people.name` | Ann, Bob, Cat | Ann, Bob, Cat | **Dan** | **nobody** |
+| the same without `(INNER)` | Ann, Bob, Cat | Ann, Bob, Cat | Ann, Bob, Cat | Dan |
+
+The rows look keyed by the wrong column of the chain: Cat's department is 2, and unit 2 is Dan's. (That reading is a
+guess; the answers are measured, 2026-12-24, by `//tools/engine-runner:testable`.) Lite answers the last line for both
+(register: inner-join-chain-navigated-on).
+
+## F146 — A union gives a set the objects another set's equal key reaches
+
+**A wrong answer, silently.** A union of two sets over two tables, each with its people through a chain of joins
+(`people: @DA > @PD` over SA, `people: @DB > @PD` over SB) and its `id` from its table's key. SA has 1 `a1` and 2 `a2`, SB
+has 1 `b1` and 3 `b3`; Ann is in `a1`, Cat in `a2`, Bob in `b1` and Dan in `b3`.
+
+| legend-engine 4.145.0, `$x.people.name` | a1 | a2 | b1 | b3 |
+|---|---|---|---|---|
+| the sets map `id: SA.ID`, `id: SB.ID` | Ann, **Bob** | Cat | **Ann**, Bob | Dan |
+| the same sets without the `id` line | Ann | Cat | Bob | Dan |
+
+A graph fetch of the same people is right in both. An inheritance answers as the union does. Found 2026-12-24 by
+`//tools/engine-runner:testable`. Lite answers the second line for both (register: union-navigation-by-set).
+
+## F147 — `exists` over a union's navigation finds nobody
+
+**A wrong answer, silently.** On F146's sets, and on the same with one direct join in place of each chain,
+`Site.all()->filter(x|$x.people->exists(p|$p.name == 'Bob'))` answers no row, whichever name is asked, `!= 'Dan'` too.
+`isNotEmpty()` keeps all four and `$x.people.name` gives each its person. On two sets that read one column of the table on
+the way (`DEPT.UNIT = UNIT.ID` and `DEPT.UNIT = UNITB.ID`) the `exists` is right. Found 2026-12-24 by
+`//tools/engine-runner:testable`. Lite keeps the object that has such a person (register: union-navigation-by-set).
+
 ## F160 — A nested Pure set's `~filter` is applied to its parent, or not at all
 
 **A wrong answer, silently, or an error.** Found 2026-12-24 by the model-to-model matrix (`scripts/corpus/m2m_cross.py`).
