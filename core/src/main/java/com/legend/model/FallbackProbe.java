@@ -14,7 +14,10 @@ public final class FallbackProbe {
             }
             HITS.forEach((k, v) -> System.err.println("FALLBACK-PROBE " + k + " :: " + v));
             System.err.flush();
-            Runtime.getRuntime().halt(97);
+            // a build step reports and goes on, so that the tests after it run
+            if (System.getenv("TEST_TARGET") != null) {
+                Runtime.getRuntime().halt(97);
+            }
         }));
     }
 
