@@ -169,4 +169,26 @@ class ModelToModelOverJsonTest {
                 () -> fetched("[{\"n\":\"a\",\"boss\":[{\"who\":\"Al\"},{\"who\":\"Bo\"}]}]", "n,boss{who}"));
         assertTrue(String.valueOf(two.getMessage()).contains("to multiplicity [0..1]"), two.getMessage());
     }
+
+    /** An object of the source's, passed on: legend-engine 4.145.0 gives the same. */
+    @Test
+    void anObjectOfTheSourceIsPassedOn() {
+        String model = """
+                ###Pure
+                Class demo::Firm { name: String[1]; }
+                Class demo::Src { k: String[1]; firm: demo::Firm[0..1]; }
+                Class demo::Tgt { k: String[1]; firm: demo::Firm[0..1]; }
+                ###Relational
+                Database t::DB ( )
+                ###Mapping
+                Mapping demo::M ( *demo::Tgt: Pure { ~src demo::Src k: $src.k, firm: $src.firm } )
+                ###Connection
+                RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+                JsonModelConnection t::J { class: demo::Src; url: 'data:application/json,[{"k":"a","firm":{"name":"F"}},{"k":"b"}]'; }
+                ###Runtime
+                Runtime t::R { mappings: [ demo::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ j: t::J ] ]; }
+                """;
+        assertEquals("[[{\"k\":\"a\",\"firm\":{\"name\":\"F\"}}], [{\"k\":\"b\",\"firm\":null}]]", rows(model,
+                "demo::Tgt.all()->graphFetch(#{demo::Tgt{k,firm{name}}}#)->serialize(#{demo::Tgt{k,firm{name}}}#)", "t::R"));
+    }
 }

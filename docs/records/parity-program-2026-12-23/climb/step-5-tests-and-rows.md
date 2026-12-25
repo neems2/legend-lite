@@ -45,13 +45,13 @@ The two known gaps in explosions, two lists side by side and a list written out 
 | Row | legend-engine | lite | On the signed page? |
 |---|---|---|---|
 | `merge-of-several-records` | one object, of the first record of each source; it raises where those do not match, whatever is read | one object a record of the first source. A source with no match, or two, raises when something is read of it | the first sentence only |
-| `cuts-over-a-class-mapped-in-pure` | passes over `take`, `limit`, `slice` and `drop`, and a filter before them | the objects are cut | yes, for explosions, with the wrong reason |
+| `cuts-over-a-class-mapped-in-pure` | passes over `sortBy`, `take`, `limit`, `slice` and `drop`, and a filter before a cut | the objects are sorted and cut | yes, for explosions, with the wrong reason |
 | `json-type-null` | a mapping's fetch fails with a NullPointerException | the connection's class | yes |
 | `json-type-names-no-class` | the connection's class, silently | raises | yes; for the `engine` edition it is the open question 3 |
 | `count-of-several-lines-in-a-derived-property` | `$this.kids->size()` counts 0, where the same count in a filter is 3 | 3 | **no** |
 
 - **`first()` needs no new row:** `order-functions-over-stored-objects`, ruled 2026-12-24, covers it.
-- **The cut's row need not wait for this step.** `main` cuts a class mapped in Pure today, exploded or not, and legend-engine
+- **The cut's row need not wait for this step.** `main` sorts and cuts a class mapped in Pure today, exploded or not, and legend-engine
   does not. `scripts/corpus/parity/pure-rows.tsv` says so and the register does not. That row is owed now.
 - **No row for an explosion's empty list or missing value, and no answer by edition.** legend-engine's own tests give both: a
   value an element does not have keeps its place (`testExplosion.pure:189`), and a source object with no element makes no

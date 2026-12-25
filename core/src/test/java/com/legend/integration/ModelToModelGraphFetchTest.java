@@ -144,7 +144,8 @@ class ModelToModelGraphFetchTest {
                 "t::Either.all()->filter(e|$e.k == 2)", "t::Either{part{txt}}");
     }
 
-    /** What the objects are sorted by is no property of theirs, asked for or not. */
+    /** What the objects are sorted by is no property of theirs, asked for or not. Over documents legend-engine leaves them
+     *  in the documents' order: register cuts-over-a-class-mapped-in-pure. */
     @Test
     void aUnionsObjectsAreSortedByAPropertyOfTheirs() {
         answers("[[{\"k\":2}], [{\"k\":2}], [{\"k\":1}], [{\"k\":1}]]",

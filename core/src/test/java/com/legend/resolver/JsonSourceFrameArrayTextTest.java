@@ -5,6 +5,7 @@ package com.legend.resolver;
 
 import com.legend.Compiler;
 import com.legend.compiler.element.ModelContext;
+import com.legend.compiler.spec.typed.TypedSerializeGraph;
 import com.legend.compiler.spec.typed.TypedSourceUrl;
 import com.legend.error.NotImplementedException;
 import org.junit.jupiter.api.DisplayName;
@@ -37,8 +38,9 @@ class JsonSourceFrameArrayTextTest {
                 String.valueOf(source.pipeline()));
         assertEquals(List.of("data", TypedSourceUrl.ORDINAL),
                 source.rowType().columns().stream().map(c -> c.name()).toList());
-        // the class's properties are its bindings; the place is never one
-        assertEquals(List.of("a", "b"), List.copyOf(source.bindings().keySet()));
+        // beside the class's properties, by names no property has: which record an object is, and what one says of itself
+        assertEquals(List.of("a", "b", JsonSourceFrame.KEY + TypedSourceUrl.ORDINAL, TypedSerializeGraph.RECORD_NUMBER,
+                TypedSerializeGraph.RECORD_TEXT), List.copyOf(source.bindings().keySet()));
     }
 
     @Test
