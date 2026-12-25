@@ -1,0 +1,11 @@
+# main (a56b6101)
+P	C/mapjoin	[[F, x!,y!], [G, null]]
+P	C/mapsize	[[F, 2], [G, 0]]
+P	C/mapcol	[[F, y!], [F, x!], [G, !]]
+P	C/size	[[F, 2], [G, 0]]
+P	C/none	[[F, false], [F, false], [G, false]]
+P	C/has	[[F, false], [F, true], [G, false]]
+P	C/mapsum	[[F, 120], [G, null]]
+P	C/both	[[F, 4], [G, 0]]
+P	C/conv	[[F, x!,y!p!,q!], [G, ]]
+P	C/sumsum	[[F, 64], [G, null]]

@@ -1,16 +1,19 @@
-From e3d8d52e6368d0eaf544e1c141d79f3e1364348d Mon Sep 17 00:00:00 2001
+From e9b5d778c1a01dc191cb73f6f27d729cc7adca00 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
-Date: Fri, 25 Dec 2026 04:54:37 +0000
-Subject: [PATCH] Model to model: the objects inside a JSON record
+Date: Fri, 25 Dec 2026 08:47:25 +0000
+Subject: [PATCH 2/4] Model to model: the objects inside a JSON record
 
 An object, or a list of them, inside a JSON connection's record is read as any other object, at any depth: fetched,
-projected, filtered by, counted. Such a property is a step to rows of its own, one an object, as a mapping's join is, so
-whatever reads a join reads it (JsonSourceFrame, ClassSources.held). One object is read off its record's own row, and a
-list of plain values inside it is a value of that row. Rows read inside the records keep the document's order, and a cut
-without a sort is made in it (DataSources). A document's own class is read by the rules a mapped class's source is.
+projected, filtered by, counted. A plain value, the record's own or one of the objects in it, is read off the record; the
+objects are rows of their own, reached by a step as a mapping's join is, so whatever reads a join reads them (RecordReads,
+JsonSourceFrame, ClassSources.held). Rows read inside the records keep the document's order, and a cut without a sort is
+made in it (DataSources); a file's records have the file's.
+
+Three refusals of steps 1 and 2 go with it: a list of objects used as a value, a value of some of the objects, and one read
+of an object that may be none.
 
 Step 3 of docs/designs/2026-12-24-model-to-model-whole.md; docs/records/parity-program-2026-12-23/climb/
-nested-json-findings.md has what it answers, what still fails, and the five expected answers that were wrong.
+nested-json-findings.md has what it answers and what still fails.
 
 H2 spells JSON_ARRAY_LENGTH as CARDINALITY: it has no json_array_length.
 
@@ -27,19 +30,19 @@ Claude-Session: https://claude.ai/code/session_0195rQEkNmzrmp83Fk1HgqZ8
  .../legend/lowering/CollectionRelations.java  |   9 +-
  .../com/legend/lowering/ListEncodings.java    |  41 +-
  .../java/com/legend/planner/DataSources.java  | 287 +++++++-----
- .../com/legend/resolver/ClassSources.java     | 154 +++----
+ .../com/legend/resolver/ClassSources.java     | 156 +++----
  .../legend/resolver/CorrelatedSubselects.java |  23 +-
  .../com/legend/resolver/GraphEmission.java    |   5 +-
- .../com/legend/resolver/JsonSourceFrame.java  | 410 +++++++++++++++---
+ .../com/legend/resolver/JsonSourceFrame.java  | 415 +++++++++++++++---
  .../java/com/legend/resolver/Pipelines.java   |   9 +
- .../java/com/legend/resolver/RecordReads.java | 370 ++++++++++++++++
+ .../java/com/legend/resolver/RecordReads.java | 371 ++++++++++++++++
  .../legend/resolver/RelationalRootForm.java   |   8 +
  .../com/legend/resolver/SourceQueries.java    | 151 ++++---
- .../com/legend/resolver/StoreResolver.java    |   5 +-
+ .../com/legend/resolver/StoreResolver.java    |   8 +-
  .../com/legend/resolver/Substitution.java     |  37 +-
  .../java/com/legend/sql/dialect/DuckDb.java   |  13 +-
  .../main/java/com/legend/sql/dialect/H2.java  |   2 +-
- .../com/legend/builtin/native-claims.tsv      |  10 +-
+ .../com/legend/builtin/native-claims.tsv      |  46 +-
  .../com/legend/CodeShapeGuardrailTest.java    |   3 +
  .../JsonM2MChainIntegrationTest.java          |  41 ++
  .../integration/JsonM2MIntegrationTest.java   |  14 +-
@@ -52,14 +55,14 @@ Claude-Session: https://claude.ai/code/session_0195rQEkNmzrmp83Fk1HgqZ8
  .../model-to-model/nested-objects.txt         |  60 +--
  docs/dialect-capability/functions.md          |   2 +-
  docs/dialect-capability/matrix.tsv            |   2 +-
- .../climb/nested-json-findings.md             | 108 +++++
+ .../climb/nested-json-findings.md             | 106 +++++
  .../climb/nested-json-over-tables/generate.py |  63 +++
- .../climb/nested-json-over-tables/rows.tsv    | 146 +++++++
- .../com/legend/equivalence/ratchets.tsv       |   6 +-
+ .../climb/nested-json-over-tables/rows.tsv    | 146 ++++++
+ .../com/legend/equivalence/ratchets.tsv       |   8 +-
  scripts/corpus/parity/features.tsv            |  24 +-
- scripts/corpus/parity/pure-rows.tsv           |  98 ++---
+ scripts/corpus/parity/pure-rows.tsv           | 100 ++---
  scripts/corpus/parity/stress-rows.tsv         | 408 ++++++++---------
- 42 files changed, 2268 insertions(+), 725 deletions(-)
+ 42 files changed, 2297 insertions(+), 745 deletions(-)
  create mode 100644 core/src/main/java/com/legend/resolver/RecordReads.java
  create mode 100644 core/src/test/java/com/legend/integration/ModelToModelListsTest.java
  create mode 100644 docs/records/parity-program-2026-12-23/climb/nested-json-findings.md
@@ -746,7 +749,7 @@ index 6df6b27d0f..cbfef133e9 100644
  
      /** Whether {@code e} is one value for every row: a literal, or a parameter the run binds once. */
 diff --git a/core/src/main/java/com/legend/resolver/ClassSources.java b/core/src/main/java/com/legend/resolver/ClassSources.java
-index 1520881e8d..f6455cc99a 100644
+index 95cf5afb61..168e25fb98 100644
 --- a/core/src/main/java/com/legend/resolver/ClassSources.java
 +++ b/core/src/main/java/com/legend/resolver/ClassSources.java
 @@ -26,6 +26,7 @@ import com.legend.model.MappingDefinition;
@@ -803,7 +806,7 @@ index 1520881e8d..f6455cc99a 100644
      }
  
      /** The id of the set an un-routed step's line goes to: the class the step navigates to has it, or
-@@ -1297,87 +1321,32 @@ public final class ClassSources {
+@@ -1298,87 +1322,32 @@ public final class ClassSources {
      boolean ofRowsThatMayBeNone(TypedNativeCall c, String srcVar, StoreResolver.Context in) {
          return !c.args().isEmpty() && c.args().get(0).info().multiplicity() instanceof Multiplicity.Bounded b
                  && b.lower() == 0 && readsVariable(c.args().get(0), srcVar)
@@ -909,7 +912,7 @@ index 1520881e8d..f6455cc99a 100644
      }
  
      /** {@code read}, a property in a chain from many objects, of the one {@code object}. */
-@@ -1388,19 +1357,24 @@ public final class ClassSources {
+@@ -1389,19 +1358,26 @@ public final class ClassSources {
          return new TypedPropertyAccess(object, read.property(), SourceQueries.through(object, own));
      }
  
@@ -921,6 +924,9 @@ index 1520881e8d..f6455cc99a 100644
 +    }
 +
      private boolean givenAsJson(String classFqn, StoreResolver.Context in) {
++        if (!hasJsonConnections(in)) {
++            return false;   // and no set is compiled to say so
++        }
          if (jsonConnection(classFqn, in) != null) {
              return true;
          }
@@ -932,15 +938,14 @@ index 1520881e8d..f6455cc99a 100644
 +            return set != null && (from == null || givenAsJson(set.from().fqn(), from));
          } catch (MappingResolutionException unmapped) {
 -            return false;   // whatever reads the class says so
-+            // a class that no mapping gives, a record holds; where there is none, whatever reads the class says so
-+            return hasJsonConnections(in);
++            return true;   // a class that no mapping gives, a record holds
          }
 -        StoreResolver.Context from = set == null ? null : contextOf(set, in);
 -        return set != null && (from == null || givenAsJson(set.from().fqn(), from));
      }
  
      private static boolean readsVariable(TypedSpec n, String name) {
-@@ -1463,11 +1437,18 @@ public final class ClassSources {
+@@ -1464,11 +1440,18 @@ public final class ClassSources {
                  set instanceof MappingDefinition.ClassBinding.Pure pure ? pure.versions() : List.of());
      }
  
@@ -961,7 +966,7 @@ index 1520881e8d..f6455cc99a 100644
      }
  
      /** A constraint's function over {@code $this}, its calls inlined. */
-@@ -1616,6 +1597,11 @@ public final class ClassSources {
+@@ -1617,6 +1600,11 @@ public final class ClassSources {
                  .findFirst().map(com.legend.model.JsonModelConnection::url).orElse(null);
      }
  
@@ -973,7 +978,7 @@ index 1520881e8d..f6455cc99a 100644
      /** The mappings {@code context}'s model store is a chain of: those the query or its runtime value carries, or
       *  those the declared runtime binds where neither says. */
      private List<String> chainOf(StoreResolver.Context context) {
-@@ -1651,8 +1637,8 @@ public final class ClassSources {
+@@ -1652,8 +1640,8 @@ public final class ClassSources {
              // schema.
              String jsonUrl = jsonConnection(classFqn, context);
              if (jsonUrl != null && withheld(List.of(mappingFqn), classFqn).isEmpty()) {
@@ -1043,7 +1048,7 @@ index b1b2dc7f3b..d1f00e2754 100644
                  : sources.get(dispatch.apply(context, target), target, ClassSources.lineSet(step), cs.context());
      }
 diff --git a/core/src/main/java/com/legend/resolver/JsonSourceFrame.java b/core/src/main/java/com/legend/resolver/JsonSourceFrame.java
-index e39a724196..8038ba70d8 100644
+index e39a724196..17a959649e 100644
 --- a/core/src/main/java/com/legend/resolver/JsonSourceFrame.java
 +++ b/core/src/main/java/com/legend/resolver/JsonSourceFrame.java
 @@ -5,24 +5,37 @@ package com.legend.resolver;
@@ -1123,7 +1128,7 @@ index e39a724196..8038ba70d8 100644
          // one row per record: its RAW TEXT, a Variant cell the database parses,
          // and the HIDDEN ROW ORDINAL, its place in the payload: two sets
          // composed over the SAME frame read one table and correlate on it
-@@ -102,60 +114,325 @@ final class JsonSourceFrame {
+@@ -102,60 +114,330 @@ final class JsonSourceFrame {
          // read ever sees it. The payload's records are the planner's cut
          // (DataSources), loaded by the plan: never rows in the statement.
          Type.Column record = new Type.Column("data", variant, one);
@@ -1232,6 +1237,11 @@ index e39a724196..8038ba70d8 100644
 +
 +    static boolean isGiven(String property) {
 +        return property.startsWith(GIVEN);
++    }
++
++    /** {@code property}'s own name, whichever way it is read. */
++    static String named(String property) {
++        return isGiven(property) ? property.substring(GIVEN.length()) : property;
 +    }
 +
 +    /** Whether {@code values} are read through objects as their record gives them. */
@@ -1493,7 +1503,7 @@ index e39a724196..8038ba70d8 100644
      }
  
      /** The document's reader of a property's values ({@code Pure.Lite.VALUES_IN}). */
-@@ -166,6 +443,29 @@ final class JsonSourceFrame {
+@@ -166,6 +448,29 @@ final class JsonSourceFrame {
                          new TypedTypeRef(any, new ExprType(any, size))), new ExprType(type, size));
      }
  
@@ -1559,10 +1569,10 @@ index 934ea575c1..5bcebb2445 100644
              default -> throw new IllegalStateException(
 diff --git a/core/src/main/java/com/legend/resolver/RecordReads.java b/core/src/main/java/com/legend/resolver/RecordReads.java
 new file mode 100644
-index 0000000000..7da548e5a1
+index 0000000000..bad5588bf9
 --- /dev/null
 +++ b/core/src/main/java/com/legend/resolver/RecordReads.java
-@@ -0,0 +1,370 @@
+@@ -0,0 +1,371 @@
 +// Copyright 2026 Legend Contributors
 +// SPDX-License-Identifier: Apache-2.0
 +
@@ -1605,6 +1615,7 @@ index 0000000000..7da548e5a1
 +import java.util.ArrayList;
 +import java.util.List;
 +import java.util.Map;
++import java.util.Objects;
 +import java.util.Optional;
 +import java.util.function.IntSupplier;
 +import java.util.function.Predicate;
@@ -1759,7 +1770,7 @@ index 0000000000..7da548e5a1
 +    /** {@code same}, a comparison of such values with one, as whether one of them is it. */
 +    private TypedSpec oneIs(TypedNativeCall same, Place at) {
 +        int many = ofAListOfObjects(same.args().get(0)) != null ? 0 : 1;
-+        TypedPropertyAccess values = java.util.Objects.requireNonNull(ofAListOfObjects(same.args().get(many)));
++        TypedPropertyAccess values = Objects.requireNonNull(ofAListOfObjects(same.args().get(many)));
 +        if (at != Place.CONDITION) {
 +            throw notYet("'" + values.property() + "', a value of each object of a list inside a JSON record, compared with"
 +                    + " one value " + (at == Place.NEGATED ? "under a not()" : "outside a filter"));
@@ -1882,7 +1893,7 @@ index 0000000000..7da548e5a1
 +    private TypedSpec lists(TypedPropertyAccess read) {
 +        TypedSpec objects = in(read.source());
 +        if (toOne(objects) && !(objects instanceof TypedVariable || objects instanceof TypedPropertyAccess)) {
-+            return JsonSourceFrame.listOf(sources.ctx(), objects, java.util.Objects.requireNonNull(list(read)));
++            return JsonSourceFrame.listOf(sources.ctx(), objects, Objects.requireNonNull(list(read)));
 +        }
 +        ExprType each = new ExprType(new Type.ClassType(PlatformTypes.ANY), Multiplicity.Bounded.ZERO_MANY);
 +        TypedSpec rows = new TypedPropertyAccess(objects, JsonSourceFrame.EACH + read.property(), each);
@@ -1965,7 +1976,7 @@ index 0d739a48a9..f0e8b327d5 100644
                  return List.of();
              } else {
 diff --git a/core/src/main/java/com/legend/resolver/SourceQueries.java b/core/src/main/java/com/legend/resolver/SourceQueries.java
-index 8adc70252c..03e5186667 100644
+index 8adc70252c..810337a7fa 100644
 --- a/core/src/main/java/com/legend/resolver/SourceQueries.java
 +++ b/core/src/main/java/com/legend/resolver/SourceQueries.java
 @@ -51,7 +51,7 @@ import java.util.function.IntSupplier;
@@ -2002,7 +2013,7 @@ index 8adc70252c..03e5186667 100644
 -        }
          try {
 -            Val v = eval(n, Map.of());
-+            Val v = eval(written ? n : asked(n), Map.of());
++            Val v = eval(written ? n : asked(n, root), Map.of());
              // the class's whole objects are its set's own rows
 -            return sourceContext != null && v instanceof Plain p ? new Written(p.n(), sourceContext) : null;
 +            return sourceContext != null && v instanceof Plain p ? written(p.n(), sourceContext) : null;
@@ -2020,8 +2031,8 @@ index 8adc70252c..03e5186667 100644
 -        String read = sources.answeredOtherwise(query, context);
 -        if (read != null) {
 -            throw new NotImplementedException(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, read + " is not supported yet");
-+    private TypedSpec asked(TypedSpec query) {
-+        return new RecordReads(sources, of -> sources.givenAsJson(new Type.ClassType(of), context), fresh).asked(query);
++    private TypedSpec asked(TypedSpec query, TypedGetAll root) {
++        return !sources.givenAsJson(root.info().type(), context) ? query : new RecordReads(sources, of -> sources.givenAsJson(new Type.ClassType(of), context), fresh).asked(query);
 +    }
 +
 +    private Written written(TypedSpec query, StoreResolver.Context in) {
@@ -2053,7 +2064,7 @@ index 8adc70252c..03e5186667 100644
 -        }
          try {
 -            Val v = eval(n, Map.of());
-+            Val v = eval(written ? n : asked(n), Map.of());
++            Val v = eval(written ? n : asked(n, root), Map.of());
              if (sourceContext == null) {
                  return null;
              }
@@ -2303,7 +2314,7 @@ index 8adc70252c..03e5186667 100644
                                      + " that maps '" + cast.classFqn() + "', several of whose members may keep one");
                          }
 diff --git a/core/src/main/java/com/legend/resolver/StoreResolver.java b/core/src/main/java/com/legend/resolver/StoreResolver.java
-index 24002eaffc..e35f6b05bc 100644
+index 24002eaffc..17adcb138c 100644
 --- a/core/src/main/java/com/legend/resolver/StoreResolver.java
 +++ b/core/src/main/java/com/legend/resolver/StoreResolver.java
 @@ -944,7 +944,7 @@ public final class StoreResolver {
@@ -2315,7 +2326,17 @@ index 24002eaffc..e35f6b05bc 100644
          for (TypedPropertyAccess hp : path) {
              read = ofARecord ? sources.ofOne(read, hp) : new TypedPropertyAccess(read, hp.property(), hp.info());
              toOnePath &= !read.info().multiplicity().isMany();
-@@ -3382,7 +3382,8 @@ public final class StoreResolver {
+@@ -3314,7 +3314,8 @@ public final class StoreResolver {
+         GraphEmission.HopJoin j = em.at(Map.of(through, new TemporalFrame.TemporalSpec(dates, versions)),
+                 hop instanceof TypedMilestonedAccess).hopJoin(cs, through, context);
+         if (j == null) {
+-            throw unread("a child through " + through + " of " + cs.classFqn() + ", which is no join");
++            throw unread("a child through " + JsonSourceFrame.named(through) + " of " + cs.classFqn()
++                    + ", which is no join");
+         }
+         return j;
+     }
+@@ -3382,7 +3383,8 @@ public final class StoreResolver {
              return new TypedSerializeGraph.Child(node.property(), new TypedSerializeGraph(g.source(), g.rowVar(),
                      g.leaves(), List.of(), true, true, null,
                      new ExprType(value.info().type(), value.info().multiplicity()), false, List.of(),
@@ -2451,7 +2472,7 @@ index 451e1f150d..a5ff525d73 100644
              // refused by name (D1, measured 2026-10-13: H2 cannot run DuckDB's spelling)
              case JSON_MERGE_PATCH ->
 diff --git a/core/src/main/resources/com/legend/builtin/native-claims.tsv b/core/src/main/resources/com/legend/builtin/native-claims.tsv
-index 5b43d0d2fd..8673a5ff53 100644
+index 5b43d0d2fd..cd4613ef69 100644
 --- a/core/src/main/resources/com/legend/builtin/native-claims.tsv
 +++ b/core/src/main/resources/com/legend/builtin/native-claims.tsv
 @@ -208,7 +208,7 @@ meta::legend::lite::typeAsDeclared	<T>(value:meta::pure::metamodel::type::Any[0.
@@ -2459,10 +2480,101 @@ index 5b43d0d2fd..8673a5ff53 100644
  meta::legend::lite::unlink	<X,T,Z,Y>(pairs:meta::pure::metamodel::relation::Relation<X>[1], type:meta::pure::metamodel::type::Class<T>[1], end:meta::pure::metamodel::relation::ColSpec<ZSUBSETX>[1], key:meta::pure::metamodel::relation::ColSpec<YSUBSETX>[1]):meta::pure::metamodel::type::Integer[1]	UNLINK__RELATION_1__CLASS_1__COL_SPEC_1__COL_SPEC_1	FAMILY	NativeFn.ResolverForm	
  meta::legend::lite::update	<T,Z>(table:meta::pure::metamodel::relation::RelationElementAccessor<T>[1], where:meta::pure::metamodel::function::Function<{T[1]->meta::pure::metamodel::type::Boolean[1]}>[1], set:meta::pure::metamodel::relation::FuncColSpecArray<{T[1]->meta::pure::metamodel::type::Any[*]},Z>[1]):meta::pure::metamodel::type::Integer[1]	UPDATE__ACCESSOR_1__FUNCTION_1__FUNC_COL_SPEC_ARRAY_1	CORE_FN	CoreFn.UPDATE	SqlToPure
 -meta::legend::lite::valuesIn	<T|z>(json:meta::pure::metamodel::variant::Variant[0..1], type:T[1], size:meta::pure::metamodel::type::Any[z]):T[z]	VALUES_IN__VARIANT_0_1__T_1__ANY_Z	SCALAR_RULE	Scalars.RULES	CollectionLanes;Scalars;Substitution;VariantShapes
-+meta::legend::lite::valuesIn	<T|z>(json:meta::pure::metamodel::variant::Variant[0..1], type:T[1], size:meta::pure::metamodel::type::Any[z]):T[z]	VALUES_IN__VARIANT_0_1__T_1__ANY_Z	SCALAR_RULE	Scalars.RULES	JsonSourceFrame;Scalars
++meta::legend::lite::valuesIn	<T|z>(json:meta::pure::metamodel::variant::Variant[0..1], type:T[1], size:meta::pure::metamodel::type::Any[z]):T[z]	VALUES_IN__VARIANT_0_1__T_1__ANY_Z	SCALAR_RULE	Scalars.RULES	CollectionLanes;JsonSourceFrame;Scalars;VariantShapes
  meta::legend::lite::without	<T,Z>(r:meta::pure::metamodel::relation::Relation<T>[1], cols:meta::pure::metamodel::relation::ColSpec<ZSUBSETT>[1]):meta::pure::metamodel::relation::Relation<TDIFFERENCEZ>[1]	WITHOUT__RELATION_1__COL_SPEC_1	CORE_FN	CoreFn.WITHOUT	
  meta::legend::lite::without	<T,Z>(r:meta::pure::metamodel::relation::Relation<T>[1], cols:meta::pure::metamodel::relation::ColSpecArray<ZSUBSETT>[1]):meta::pure::metamodel::relation::Relation<TDIFFERENCEZ>[1]	WITHOUT__RELATION_1__COL_SPEC_ARRAY_1	CORE_FN	CoreFn.WITHOUT	
  meta::legend::lite::writeInstances	<X,T,Z>(rows:meta::pure::metamodel::relation::Relation<X>[1], type:meta::pure::metamodel::type::Class<T>[1], key:meta::pure::metamodel::relation::ColSpec<ZSUBSETX>[1]):meta::pure::metamodel::type::Integer[1]	WRITE_INSTANCES__RELATION_1__CLASS_1__COL_SPEC_1	FAMILY	NativeFn.ResolverForm	CypherToPure
+@@ -300,12 +300,12 @@ meta::pure::functions::asserts::assertSize	(collection:meta::pure::metamodel::ty
+ meta::pure::functions::asserts::assertSize	(collection:meta::pure::metamodel::type::Any[*], size:meta::pure::metamodel::type::Integer[1], message:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Boolean[1]	ASSERT_SIZE__ANY_MANY__INTEGER_1__STRING_1	FAMILY	NativeFn.Verdict	
+ meta::pure::functions::asserts::fail	():meta::pure::metamodel::type::Boolean[1]	FAIL	SCALAR_RULE	Scalars.RULES	Callees;IfChecker;LambdaBodies;Lowerer;QueryDoor;Scalars
+ meta::pure::functions::asserts::fail	(message:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Boolean[1]	FAIL__STRING_1	SCALAR_RULE	Scalars.RULES	Callees;IfChecker;LambdaBodies;Lowerer;QueryDoor;Scalars
+-meta::pure::functions::boolean::and	(first:meta::pure::metamodel::type::Boolean[1], second:meta::pure::metamodel::type::Boolean[1]):meta::pure::metamodel::type::Boolean[1]	AND__BOOLEAN_1__BOOLEAN_1	SCALAR_RULE	Scalars.RULES	AssertConditions;AssociationJoins;Callees;ClassSources;CorrelatedSubselects;GraphEmission;IngestReads;LiteralUnroll;Lowerer;MappingNormalizer;NormalizeFolds;PlatformTypes;Scalars;StaticFold;SyntheticHeads;TemporalFrame
++meta::pure::functions::boolean::and	(first:meta::pure::metamodel::type::Boolean[1], second:meta::pure::metamodel::type::Boolean[1]):meta::pure::metamodel::type::Boolean[1]	AND__BOOLEAN_1__BOOLEAN_1	SCALAR_RULE	Scalars.RULES	AssertConditions;AssociationJoins;Callees;ClassSources;CorrelatedSubselects;GraphEmission;IngestReads;LiteralUnroll;Lowerer;MappingNormalizer;NormalizeFolds;PlatformTypes;RecordReads;Scalars;StaticFold;SyntheticHeads;TemporalFrame
+ meta::pure::functions::boolean::between	(value:meta::pure::metamodel::type::Date[0..1], lower:meta::pure::metamodel::type::Date[0..1], upper:meta::pure::metamodel::type::Date[0..1]):meta::pure::metamodel::type::Boolean[1]	BETWEEN__DATE	SCALAR_RULE	Scalars.RULES	NullSemantics;Scalars
+ meta::pure::functions::boolean::between	(value:meta::pure::metamodel::type::Number[0..1], lower:meta::pure::metamodel::type::Number[0..1], upper:meta::pure::metamodel::type::Number[0..1]):meta::pure::metamodel::type::Boolean[1]	BETWEEN__NUMBER	SCALAR_RULE	Scalars.RULES	NullSemantics;Scalars
+ meta::pure::functions::boolean::between	(value:meta::pure::metamodel::type::String[0..1], lower:meta::pure::metamodel::type::String[0..1], upper:meta::pure::metamodel::type::String[0..1]):meta::pure::metamodel::type::Boolean[1]	BETWEEN__STRING	SCALAR_RULE	Scalars.RULES	NullSemantics;Scalars
+ meta::pure::functions::boolean::eq	(left:meta::pure::metamodel::type::Any[1], right:meta::pure::metamodel::type::Any[1]):meta::pure::metamodel::type::Boolean[1]	EQ__ANY_1__ANY_1	SCALAR_RULE	Scalars.RULES	AssertConditions;Comparisons;EqualityClasses;HeldKinds;InstanceEquality;LiteralFolds;NormalizeFolds;Scalars;StoreResolver
+-meta::pure::functions::boolean::equal	(left:meta::pure::metamodel::type::Any[*], right:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1]	EQUAL__ANY_MANY__ANY_MANY	SCALAR_RULE	Scalars.RULES	AggAwareActivities;AssertConditions;AssociationJoins;Callees;ChainNormalizer;Comparisons;CorrelatedSubselects;EqualityClasses;HeldKinds;IngestReads;InstanceEquality;JsonChecker;LiteralFolds;Lowerer;MappingNormalizer;NormalizeFolds;RootComparison;Scalars;SpecCompiler;StaticFold;StoreResolver;SyntheticHeads;TemporalFrame
++meta::pure::functions::boolean::equal	(left:meta::pure::metamodel::type::Any[*], right:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1]	EQUAL__ANY_MANY__ANY_MANY	SCALAR_RULE	Scalars.RULES	AggAwareActivities;AssertConditions;AssociationJoins;Callees;ChainNormalizer;ClassSources;Comparisons;CorrelatedSubselects;EqualityClasses;HeldKinds;IngestReads;InstanceEquality;JsonChecker;LiteralFolds;Lowerer;MappingNormalizer;NormalizeFolds;RootComparison;Scalars;SpecCompiler;StaticFold;StoreResolver;SyntheticHeads;TemporalFrame
+ meta::pure::functions::boolean::greaterThan	(left:meta::pure::metamodel::type::Boolean[0..1], right:meta::pure::metamodel::type::Boolean[0..1]):meta::pure::metamodel::type::Boolean[1]	GREATER_THAN__BOOLEAN_0_1__BOOLEAN_0_1	SCALAR_RULE	Scalars.RULES	Comparisons;EqualityClasses;HeldKinds;NullSemantics;Scalars;TemporalFrame
+ meta::pure::functions::boolean::greaterThan	(left:meta::pure::metamodel::type::Boolean[0..1], right:meta::pure::metamodel::type::Boolean[1]):meta::pure::metamodel::type::Boolean[1]	GREATER_THAN__BOOLEAN_0_1__BOOLEAN_1	SCALAR_RULE	Scalars.RULES	Comparisons;EqualityClasses;HeldKinds;NullSemantics;Scalars;TemporalFrame
+ meta::pure::functions::boolean::greaterThan	(left:meta::pure::metamodel::type::Boolean[1], right:meta::pure::metamodel::type::Boolean[0..1]):meta::pure::metamodel::type::Boolean[1]	GREATER_THAN__BOOLEAN_1__BOOLEAN_0_1	SCALAR_RULE	Scalars.RULES	Comparisons;EqualityClasses;HeldKinds;NullSemantics;Scalars;TemporalFrame
+@@ -372,26 +372,26 @@ meta::pure::functions::boolean::lessThanEqual	(left:meta::pure::metamodel::type:
+ meta::pure::functions::boolean::lessThanEqual	(left:meta::pure::metamodel::type::String[0..1], right:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Boolean[1]	LESS_THAN_EQUAL__STRING_0_1__STRING_1	SCALAR_RULE	Scalars.RULES	Comparisons;EqualityClasses;HeldKinds;NullSemantics;Scalars;TemporalFrame
+ meta::pure::functions::boolean::lessThanEqual	(left:meta::pure::metamodel::type::String[1], right:meta::pure::metamodel::type::String[0..1]):meta::pure::metamodel::type::Boolean[1]	LESS_THAN_EQUAL__STRING_1__STRING_0_1	SCALAR_RULE	Scalars.RULES	Comparisons;EqualityClasses;HeldKinds;NullSemantics;Scalars;TemporalFrame
+ meta::pure::functions::boolean::lessThanEqual	(left:meta::pure::metamodel::type::String[1], right:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::Boolean[1]	LESS_THAN_EQUAL__STRING_1__STRING_1	SCALAR_RULE	Scalars.RULES	Comparisons;EqualityClasses;HeldKinds;NullSemantics;Scalars;TemporalFrame
+-meta::pure::functions::boolean::not	(first:meta::pure::metamodel::type::Boolean[1]):meta::pure::metamodel::type::Boolean[1]	NOT__BOOLEAN_1	SCALAR_RULE	Scalars.RULES	AssertConditions;ChainDispatch;GraphEmission;LiteralFolds;LiteralUnroll;Lowerer;Scalars;SourceQueries;StaticFold;Substitution;SyntheticHeads;ValidateDesugar
+-meta::pure::functions::boolean::or	(first:meta::pure::metamodel::type::Boolean[1], second:meta::pure::metamodel::type::Boolean[1]):meta::pure::metamodel::type::Boolean[1]	OR__BOOLEAN_1__BOOLEAN_1	SCALAR_RULE	Scalars.RULES	ClassSources;CorrelatedSubselects;GraphEmission;LiteralUnroll;Lowerer;MappingNormalizer;NavigateChecker;NormalizeFolds;PlatformTypes;Scalars;StaticFold;TemporalFrame
++meta::pure::functions::boolean::not	(first:meta::pure::metamodel::type::Boolean[1]):meta::pure::metamodel::type::Boolean[1]	NOT__BOOLEAN_1	SCALAR_RULE	Scalars.RULES	AssertConditions;ChainDispatch;GraphEmission;LiteralFolds;LiteralUnroll;Lowerer;RecordReads;Scalars;SourceQueries;StaticFold;Substitution;SyntheticHeads;ValidateDesugar
++meta::pure::functions::boolean::or	(first:meta::pure::metamodel::type::Boolean[1], second:meta::pure::metamodel::type::Boolean[1]):meta::pure::metamodel::type::Boolean[1]	OR__BOOLEAN_1__BOOLEAN_1	SCALAR_RULE	Scalars.RULES	ClassSources;CorrelatedSubselects;GraphEmission;LiteralUnroll;Lowerer;MappingNormalizer;NavigateChecker;NormalizeFolds;PlatformTypes;RecordReads;Scalars;StaticFold;TemporalFrame
+ meta::pure::functions::boolean::xor	(first:meta::pure::metamodel::type::Boolean[1], second:meta::pure::metamodel::type::Boolean[1]):meta::pure::metamodel::type::Boolean[1]	XOR__BOOLEAN_1__BOOLEAN_1	SCALAR_RULE	Scalars.RULES	Scalars
+ meta::pure::functions::collection::add	<T>(set:T[*], offset:meta::pure::metamodel::type::Integer[1], val:T[1]):T[1..*]	ADD__T_MANY__INTEGER_1__T_1	SCALAR_RULE	Scalars.RULES	CollectionLanes;PlatformTypes
+ meta::pure::functions::collection::add	<T>(set:T[*], val:T[1]):T[1..*]	ADD__T_MANY__T_1	SCALAR_RULE	Scalars.RULES	CollectionLanes;PlatformTypes
+ meta::pure::functions::collection::and	(vals:meta::pure::metamodel::type::Boolean[*]):meta::pure::metamodel::type::Boolean[1]	AND__BOOLEAN_MANY	REDUCER|SCALAR_RULE	Aggregates.REDUCERS|Scalars.RULES	Aggregates;LiteralUnroll;Reducers;Scalars;SourceQueries;StaticFold
+ meta::pure::functions::collection::at	<T>(set:T[*], key:meta::pure::metamodel::type::Integer[1]):T[1]	AT__T_MANY__INTEGER_1	SCALAR_RULE	Scalars.RULES	Anchors;CallNodes;CastChecker;ChainNormalizer;HeldValues;LiteralUnroll;OrderView;OrderedAsserts;ResultEnvelopeSplice;Scalars;SourceQueries;StaticFold;TdsDesugars
+-meta::pure::functions::collection::concatenate	<T>(set1:T[*], set2:T[*]):T[*]	CONCATENATE__T_MANY__T_MANY	CORE_FN|SCALAR_RULE	CoreFn.CONCATENATE|Scalars.RULES	Callees;CollectionLanes;Fold;InnerDemand;ListEncodings;LiteralUnroll;OrderView;StaticFold;StoreResolver;Substitution;SyntheticHeads;TypedFold
++meta::pure::functions::collection::concatenate	<T>(set1:T[*], set2:T[*]):T[*]	CONCATENATE__T_MANY__T_MANY	CORE_FN|SCALAR_RULE	CoreFn.CONCATENATE|Scalars.RULES	Callees;CollectionLanes;Fold;InnerDemand;ListEncodings;LiteralUnroll;OrderView;SourceQueries;StaticFold;StoreResolver;Substitution;SyntheticHeads;TypedFold
+ meta::pure::functions::collection::contains	(collection:meta::pure::metamodel::type::Any[*], value:meta::pure::metamodel::type::Any[1]):meta::pure::metamodel::type::Boolean[1]	CONTAINS__ANY_MANY__ANY_1	SCALAR_RULE	Scalars.RULES	AssertConditions;Comparisons;EqSame;Equalities;EqualityClasses;HeldKinds;LiteralUnroll;Scalars;SourceQueries;StaticFold
+ meta::pure::functions::collection::contains	<Z>(collection:Z[*], value:Z[1], comparator:meta::pure::metamodel::function::Function<{Z[1],Z[1]->meta::pure::metamodel::type::Boolean[1]}>[1]):meta::pure::metamodel::type::Boolean[1]	CONTAINS__Z_MANY__Z_1__FUNCTION_1	SCALAR_RULE	Scalars.RULES	Comparisons;EqSame;Equalities;LiteralUnroll;Scalars;SourceQueries;StaticFold
+ meta::pure::functions::collection::count	(s:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Integer[1]	COUNT__ANY_MANY	REDUCER	Aggregates.REDUCERS	Aggregates;CorrelatedSubselects;PlatformTypes;Reducers;RelationPredicates;SourceQueries;StoreResolver;UnionQueries
+ meta::pure::functions::collection::defaultIfEmpty	<T>(collection:T[*], default:T[1..*]):T[1..*]	DEFAULT_IF_EMPTY__T_MANY__T_ONEMANY	SCALAR_RULE	Scalars.RULES	LiteralUnroll;Scalars
+ meta::pure::functions::collection::distinct	<T>(s:T[*]):T[*]	DISTINCT__T_MANY	CORE_FN|SCALAR_RULE	CoreFn.DISTINCT|Scalars.RULES	AssertConditions;CollectionLanes;EqSame;GroupLists;HeldValues;InnerDemand;OrderView;Pipelines;Scalars;SourceQueries
+ meta::pure::functions::collection::drop	<T>(set:T[*], count:meta::pure::metamodel::type::Integer[1]):T[*]	DROP__T_MANY__INTEGER_1	CORE_FN	CoreFn.DROP	OrderView;SourceQueries
+-meta::pure::functions::collection::exists	<T>(value:T[*], func:meta::pure::metamodel::function::Function<{T[1]->meta::pure::metamodel::type::Boolean[1]}>[1]):meta::pure::metamodel::type::Boolean[1]	EXISTS__T_MANY__FUNCTION_1	SCALAR_RULE	Scalars.RULES	AggregationAwareRouting;Callees;CorrelatedSubselects;GraphEmission;InnerDemand;LambdaBinding;Lowerer;RelationPredicates;Scalars;SourceQueries;Substitution;SyntheticHeads
++meta::pure::functions::collection::exists	<T>(value:T[*], func:meta::pure::metamodel::function::Function<{T[1]->meta::pure::metamodel::type::Boolean[1]}>[1]):meta::pure::metamodel::type::Boolean[1]	EXISTS__T_MANY__FUNCTION_1	SCALAR_RULE	Scalars.RULES	AggregationAwareRouting;Callees;CorrelatedSubselects;GraphEmission;InnerDemand;LambdaBinding;Lowerer;RecordReads;RelationPredicates;Scalars;SourceQueries;Substitution;SyntheticHeads
+ meta::pure::functions::collection::filter	<T>(value:T[*], func:meta::pure::metamodel::function::Function<{T[1]->meta::pure::metamodel::type::Boolean[1]}>[1]):T[*]	FILTER__T_MANY__FUNCTION_1	CORE_FN	CoreFn.FILTER	OrderView;StaticFold
+-meta::pure::functions::collection::find	<T>(value:T[*], func:meta::pure::metamodel::function::Function<{T[1]->meta::pure::metamodel::type::Boolean[1]}>[1]):T[0..1]	FIND__T_MANY__FUNCTION_1	SCALAR_RULE	Scalars.RULES	CollectionLanes;Lowerer;Scalars;SourceQueries
+-meta::pure::functions::collection::first	<T>(set:T[*]):T[0..1]	FIRST__T_MANY	REDUCER|SCALAR_RULE|WINDOW_FN	Aggregates.REDUCERS|Scalars.RULES|Windows.FNS	Aggregates;AggregationAwareRouting;Anchors;AssociationJoins;CallNodes;ChainNormalizer;ConstBounds;GraphEmission;HeldValues;InnerDemand;LiteralUnroll;OrderedAsserts;PlatformTypes;Reducers;ResultEnvelopeSplice;Scalars;SourceQueries;StoreResolver;SubQueryLift;Substitution;SyntheticHeads;TdsDesugars;UnionQueries;Windows
++meta::pure::functions::collection::find	<T>(value:T[*], func:meta::pure::metamodel::function::Function<{T[1]->meta::pure::metamodel::type::Boolean[1]}>[1]):T[0..1]	FIND__T_MANY__FUNCTION_1	SCALAR_RULE	Scalars.RULES	CollectionLanes;Lowerer;Scalars
++meta::pure::functions::collection::first	<T>(set:T[*]):T[0..1]	FIRST__T_MANY	REDUCER|SCALAR_RULE|WINDOW_FN	Aggregates.REDUCERS|Scalars.RULES|Windows.FNS	Aggregates;AggregationAwareRouting;Anchors;AssociationJoins;CallNodes;ChainNormalizer;ConstBounds;GraphEmission;HeldValues;InnerDemand;LiteralUnroll;OrderedAsserts;PlatformTypes;Reducers;ResultEnvelopeSplice;Scalars;SourceQueries;StoreResolver;SubQueryLift;Substitution;SyntheticHeads;TdsDesugars;Windows
+ meta::pure::functions::collection::fold	<T,V|m>(value:T[*], func:meta::pure::metamodel::function::Function<{T[1],V[m]->V[m]}>[1], accumulator:V[m]):V[m]	FOLD__T_MANY__FUNCTION_1__V_m	CORE_FN	CoreFn.FOLD	
+-meta::pure::functions::collection::forAll	<T>(value:T[*], func:meta::pure::metamodel::function::Function<{T[1]->meta::pure::metamodel::type::Boolean[1]}>[1]):meta::pure::metamodel::type::Boolean[1]	FOR_ALL__T_MANY__FUNCTION_1	SCALAR_RULE	Scalars.RULES	AssertConditions;GraphEmission;InnerDemand;LambdaBinding;RelationPredicates;Scalars;SourceQueries
++meta::pure::functions::collection::forAll	<T>(value:T[*], func:meta::pure::metamodel::function::Function<{T[1]->meta::pure::metamodel::type::Boolean[1]}>[1]):meta::pure::metamodel::type::Boolean[1]	FOR_ALL__T_MANY__FUNCTION_1	SCALAR_RULE	Scalars.RULES	AssertConditions;GraphEmission;InnerDemand;LambdaBinding;RecordReads;RelationPredicates;Scalars;SourceQueries
+ meta::pure::functions::collection::get	<U,V>(m:meta::pure::functions::collection::Map<U,V>[1], key:U[1]):V[0..1]	MAP_GET__MAP_1__U_1	SCALAR_RULE	Scalars.RULES	EqSame;LiteralUnroll;Lowerer;Scalars
+ meta::pure::functions::collection::getAll	<T>(type:meta::pure::metamodel::type::Class<T>[1]):T[*]	GET_ALL__CLASS_1	CORE_FN	CoreFn.GET_ALL	ScanRelations;ValidateDesugar
+ meta::pure::functions::collection::getAll	<T>(type:meta::pure::metamodel::type::Class<T>[1], milestoningDate:meta::pure::metamodel::type::Date[1]):T[*]	GET_ALL__CLASS_1__DATE_1	CORE_FN	CoreFn.GET_ALL	
+@@ -405,14 +405,14 @@ meta::pure::functions::collection::groupBy	<X,K>(set:X[*], f:meta::pure::metamod
+ meta::pure::functions::collection::head	<T>(set:T[*]):T[0..1]	HEAD__T_MANY	SCALAR_RULE	Scalars.RULES	CallNodes;HeldValues;InnerDemand;OrderedAsserts;Scalars;SourceQueries;StoreResolver;Substitution;SyntheticHeads
+ meta::pure::functions::collection::in	(value:meta::pure::metamodel::type::Any[0..1], collection:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1]	IN__ANY_0_1__ANY_MANY	SCALAR_RULE	Scalars.RULES	AsWritten;Callees;Comparisons;EqSame;Equalities;EqualityClasses;HeldKinds;Scalars;SourceQueries;StaticFold
+ meta::pure::functions::collection::in	(value:meta::pure::metamodel::type::Any[1], collection:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1]	IN__ANY_1__ANY_MANY	SCALAR_RULE	Scalars.RULES	Callees;Comparisons;EqSame;Equalities;EqualityClasses;HeldKinds;Scalars;SourceQueries;StaticFold
+-meta::pure::functions::collection::indexOf	<T>(set:T[*], value:T[1]):meta::pure::metamodel::type::Integer[1]	INDEX_OF__T_MANY__T_1	SCALAR_RULE	Scalars.RULES	Comparisons;EqSame;EqualityClasses;Scalars;SourceQueries;StaticFold
++meta::pure::functions::collection::indexOf	<T>(set:T[*], value:T[1]):meta::pure::metamodel::type::Integer[1]	INDEX_OF__T_MANY__T_1	SCALAR_RULE	Scalars.RULES	Comparisons;EqSame;EqualityClasses;Scalars;StaticFold
+ meta::pure::functions::collection::init	<T>(set:T[*]):T[*]	INIT__T_MANY	SCALAR_RULE	Scalars.RULES	ChainNormalizer;CollectionLanes;HeldValues;LiteralUnroll;Scalars;SourceQueries
+ meta::pure::functions::collection::isDistinct	<T>(collection:T[*], graphFetchTree:meta::pure::graphFetch::RootGraphFetchTree<T>[1]):meta::pure::metamodel::type::Boolean[1]	IS_DISTINCT__T_MANY__ROOT_GRAPH_FETCH_TREE_1	CORE_FN	CoreFn.IS_DISTINCT	EqSame
+ meta::pure::functions::collection::isDistinct	<T>(set:T[*]):meta::pure::metamodel::type::Boolean[1]	IS_DISTINCT__T_MANY	CORE_FN|REDUCER|SCALAR_RULE	Aggregates.REDUCERS|CoreFn.IS_DISTINCT|Scalars.RULES	Aggregates;CorrelatedSubselects;EqSame;Reducers;Scalars
+-meta::pure::functions::collection::isEmpty	(p:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1]	IS_EMPTY__T_MANY	SCALAR_RULE	Scalars.RULES	AssertConditions;ClassSources;CorrelatedSubselects;GraphEmission;GroupLists;InnerDemand;LiteralFolds;LiteralUnroll;Lowerer;Pipelines;PlatformTypes;RelationPredicates;Scalars;SourceQueries;StaticFold;SubQueryLift;Substitution;TemporalFrame;VariantShapes
+-meta::pure::functions::collection::isEmpty	(p:meta::pure::metamodel::type::Any[0..1]):meta::pure::metamodel::type::Boolean[1]	IS_EMPTY__ANY_0_1	SCALAR_RULE	Scalars.RULES	AssertConditions;ClassSources;CorrelatedSubselects;GraphEmission;GroupLists;InnerDemand;LiteralFolds;LiteralUnroll;Lowerer;Pipelines;PlatformTypes;RelationPredicates;Scalars;SourceQueries;SubQueryLift;Substitution;TemporalFrame;VariantShapes
+-meta::pure::functions::collection::isNotEmpty	(p:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1]	IS_NOT_EMPTY__ANY_MANY	SCALAR_RULE	Scalars.RULES	Callees;ClassSources;CorrelatedSubselects;GraphEmission;GroupLists;InnerDemand;LiteralFolds;LiteralUnroll;MatchChecker;Pipelines;PlatformTypes;RelationPredicates;Scalars;SourceQueries;StaticFold;SubQueryLift;Substitution;VariantShapes
+-meta::pure::functions::collection::isNotEmpty	(p:meta::pure::metamodel::type::Any[0..1]):meta::pure::metamodel::type::Boolean[1]	IS_NOT_EMPTY__ANY_0_1	SCALAR_RULE	Scalars.RULES	Callees;ClassSources;CorrelatedSubselects;GraphEmission;GroupLists;InnerDemand;LiteralFolds;LiteralUnroll;MatchChecker;Pipelines;PlatformTypes;RelationPredicates;Scalars;SourceQueries;StaticFold;SubQueryLift;Substitution;VariantShapes
++meta::pure::functions::collection::isEmpty	(p:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1]	IS_EMPTY__T_MANY	SCALAR_RULE	Scalars.RULES	AssertConditions;ClassSources;CorrelatedSubselects;GraphEmission;GroupLists;InnerDemand;LiteralFolds;LiteralUnroll;Lowerer;Pipelines;PlatformTypes;RecordReads;RelationPredicates;Scalars;SourceQueries;StaticFold;SubQueryLift;Substitution;TemporalFrame;VariantShapes
++meta::pure::functions::collection::isEmpty	(p:meta::pure::metamodel::type::Any[0..1]):meta::pure::metamodel::type::Boolean[1]	IS_EMPTY__ANY_0_1	SCALAR_RULE	Scalars.RULES	AssertConditions;ClassSources;CorrelatedSubselects;GraphEmission;GroupLists;InnerDemand;LiteralFolds;LiteralUnroll;Lowerer;Pipelines;PlatformTypes;RecordReads;RelationPredicates;Scalars;SourceQueries;SubQueryLift;Substitution;TemporalFrame;VariantShapes
++meta::pure::functions::collection::isNotEmpty	(p:meta::pure::metamodel::type::Any[*]):meta::pure::metamodel::type::Boolean[1]	IS_NOT_EMPTY__ANY_MANY	SCALAR_RULE	Scalars.RULES	Callees;ClassSources;CorrelatedSubselects;GraphEmission;GroupLists;InnerDemand;LiteralFolds;LiteralUnroll;MatchChecker;Pipelines;PlatformTypes;RecordReads;RelationPredicates;Scalars;SourceQueries;StaticFold;SubQueryLift;Substitution;VariantShapes
++meta::pure::functions::collection::isNotEmpty	(p:meta::pure::metamodel::type::Any[0..1]):meta::pure::metamodel::type::Boolean[1]	IS_NOT_EMPTY__ANY_0_1	SCALAR_RULE	Scalars.RULES	Callees;ClassSources;CorrelatedSubselects;GraphEmission;GroupLists;InnerDemand;LiteralFolds;LiteralUnroll;MatchChecker;Pipelines;PlatformTypes;RecordReads;RelationPredicates;Scalars;SourceQueries;StaticFold;SubQueryLift;Substitution;VariantShapes
+ meta::pure::functions::collection::keyValues	<U,V>(m:meta::pure::functions::collection::Map<U,V>[1]):meta::pure::functions::collection::Pair<U,V>[*]	KEY_VALUES__MAP_1	FAMILY	NativeFn.LiteralForm	
+ meta::pure::functions::collection::keys	<U,V>(m:meta::pure::functions::collection::Map<U,V>[1]):U[*]	MAP_KEYS__MAP_1	SCALAR_RULE	Scalars.RULES	EqSame;Scalars
+ meta::pure::functions::collection::last	<T>(set:T[*]):T[0..1]	LAST__T_MANY	SCALAR_RULE|WINDOW_FN	Scalars.RULES|Windows.FNS	CallNodes;ChainNormalizer;HeldValues;LiteralUnroll;OrderedAsserts;Scalars;SourceQueries;TdsDesugars;Windows
+@@ -718,9 +718,9 @@ meta::pure::functions::math::stdDevPopulation	(numbers:meta::pure::metamodel::ty
+ meta::pure::functions::math::stdDevPopulation	<T>(partition:meta::pure::metamodel::relation::Relation<T>[1], window:meta::pure::functions::relation::_Window<T>[1], row:T[1], colToAgg:meta::pure::metamodel::relation::ColSpec<(?:meta::pure::metamodel::type::Number)SUBSETT>[1]):meta::pure::metamodel::type::Number[1]	STD_DEV_POPULATION__RELATION_1__WINDOW_1__T_1__COL_SPEC_1	REDUCER|SCALAR_RULE|WINDOW_AGG	Aggregates.REDUCERS|Scalars.RULES|Windows.AGGREGATES	Aggregates;Reducers;ScalarStats;Windows
+ meta::pure::functions::math::stdDevSample	(numbers:meta::pure::metamodel::type::Number[*]):meta::pure::metamodel::type::Number[1]	STD_DEV_SAMPLE__NUMBER_MANY	REDUCER|SCALAR_RULE	Aggregates.REDUCERS|Scalars.RULES	Aggregates;Reducers;ScalarStats
+ meta::pure::functions::math::stdDevSample	(numbers:meta::pure::metamodel::type::Number[1..*]):meta::pure::metamodel::type::Number[1]	STD_DEV_SAMPLE__NUMBER_1_MANY	REDUCER|SCALAR_RULE	Aggregates.REDUCERS|Scalars.RULES	Aggregates;Reducers;ScalarStats
+-meta::pure::functions::math::sum	(numbers:meta::pure::metamodel::type::Float[*]):meta::pure::metamodel::type::Float[1]	SUM__FLOAT_MANY	REDUCER|SCALAR_RULE	Aggregates.REDUCERS|Scalars.RULES	Aggregates;ClassSources;CorrelatedSubselects;HeldValues;Reducers;Scalars
+-meta::pure::functions::math::sum	(numbers:meta::pure::metamodel::type::Integer[*]):meta::pure::metamodel::type::Integer[1]	SUM__INTEGER_MANY	REDUCER|SCALAR_RULE	Aggregates.REDUCERS|Scalars.RULES	Aggregates;ClassSources;CorrelatedSubselects;HeldValues;Reducers;Scalars
+-meta::pure::functions::math::sum	(numbers:meta::pure::metamodel::type::Number[*]):meta::pure::metamodel::type::Number[1]	SUM__NUMBER_MANY	REDUCER|SCALAR_RULE	Aggregates.REDUCERS|Scalars.RULES	Aggregates;ClassSources;CorrelatedSubselects;HeldValues;Reducers;Scalars
++meta::pure::functions::math::sum	(numbers:meta::pure::metamodel::type::Float[*]):meta::pure::metamodel::type::Float[1]	SUM__FLOAT_MANY	REDUCER|SCALAR_RULE	Aggregates.REDUCERS|Scalars.RULES	Aggregates;ClassSources;CorrelatedSubselects;HeldValues;RecordReads;Reducers;Scalars
++meta::pure::functions::math::sum	(numbers:meta::pure::metamodel::type::Integer[*]):meta::pure::metamodel::type::Integer[1]	SUM__INTEGER_MANY	REDUCER|SCALAR_RULE	Aggregates.REDUCERS|Scalars.RULES	Aggregates;ClassSources;CorrelatedSubselects;HeldValues;RecordReads;Reducers;Scalars
++meta::pure::functions::math::sum	(numbers:meta::pure::metamodel::type::Number[*]):meta::pure::metamodel::type::Number[1]	SUM__NUMBER_MANY	REDUCER|SCALAR_RULE	Aggregates.REDUCERS|Scalars.RULES	Aggregates;ClassSources;CorrelatedSubselects;HeldValues;RecordReads;Reducers;Scalars
+ meta::pure::functions::math::tan	(number:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Float[1]	TAN__NUMBER_1	SCALAR_RULE	Scalars.RULES	Scalars
+ meta::pure::functions::math::tanh	(number:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Float[1]	TANH__NUMBER_1	SCALAR_RULE	Scalars.RULES	Scalars
+ meta::pure::functions::math::times	(decimal:meta::pure::metamodel::type::Decimal[*]):meta::pure::metamodel::type::Decimal[1]	TIMES__DECIMAL_MANY	SCALAR_RULE	Scalars.RULES	HeldValues;PlatformTypes;Scalars
+@@ -777,7 +777,7 @@ meta::pure::functions::relation::assertTdsEquivalent	(one:meta::pure::metamodel:
+ meta::pure::functions::relation::columns	<T>(rel:meta::pure::metamodel::relation::Relation<T>[1]):meta::pure::metamodel::relation::Column<meta::pure::metamodel::type::Nil,meta::pure::metamodel::type::Any>[*]	COLUMNS__REL_1	CORE_FN	CoreFn.COLUMNS	ColumnsChecker
+ meta::pure::functions::relation::concatenate	<T>(rel1:meta::pure::metamodel::relation::Relation<T>[1], rel2:meta::pure::metamodel::relation::Relation<T>[1]):meta::pure::metamodel::relation::Relation<T>[1]	CONCATENATE__RELATION_1__RELATION_1	CORE_FN|SCALAR_RULE	CoreFn.CONCATENATE|Scalars.RULES	ListEncodings;LiteralUnroll;OrderView;StaticFold
+ meta::pure::functions::relation::cumulativeDistribution	<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], w:meta::pure::functions::relation::_Window<T>[1], row:T[1]):meta::pure::metamodel::type::Float[1]	CUMULATIVE_DISTRIBUTION__RELATION_1__WINDOW_1__T_1	WINDOW_FN	Windows.FNS	Windows
+-meta::pure::functions::relation::denseRank	<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], w:meta::pure::functions::relation::_Window<T>[1], row:T[1]):meta::pure::metamodel::type::Integer[1]	DENSE_RANK__RELATION_1__WINDOW_1__T_1	WINDOW_FN	Windows.FNS	PlatformTypes;Windows
++meta::pure::functions::relation::denseRank	<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], w:meta::pure::functions::relation::_Window<T>[1], row:T[1]):meta::pure::metamodel::type::Integer[1]	DENSE_RANK__RELATION_1__WINDOW_1__T_1	WINDOW_FN	Windows.FNS	PlatformTypes;UnionQueries;Windows
+ meta::pure::functions::relation::descending	<T>(column:meta::pure::metamodel::relation::ColSpec<T>[1]):meta::pure::functions::relation::SortInfo<T>[1]	DESCENDING__COL_SPEC_1	CORE_FN	CoreFn.DESC	
+ meta::pure::functions::relation::descending	<T>(column:meta::pure::metamodel::relation::ColSpec<T>[1], nullOrder:meta::pure::functions::relation::NullOrder[1]):meta::pure::functions::relation::SortInfo<T>[1]	DESCENDING__COL_SPEC_1__NULL_ORDER_1	CORE_FN	CoreFn.DESC	
+ meta::pure::functions::relation::distinct	<T>(rel:meta::pure::metamodel::relation::Relation<T>[1]):meta::pure::metamodel::relation::Relation<T>[1]	DISTINCT__RELATION_1	CORE_FN	CoreFn.DISTINCT	InnerDemand;OrderView
 @@ -819,7 +819,7 @@ meta::pure::functions::relation::joinStrings	<T>(rel:meta::pure::metamodel::rela
  meta::pure::functions::relation::lag	<T>(w:meta::pure::metamodel::relation::Relation<T>[1], r:T[1]):T[0..1]	LAG__RELATION_1__T_1	WINDOW_FN	Windows.FNS	Windows
  meta::pure::functions::relation::lag	<T>(w:meta::pure::metamodel::relation::Relation<T>[1], r:T[1], offset:meta::pure::metamodel::type::Integer[1]):T[0..1]	LAG__RELATION_1__T_1__INTEGER_1	WINDOW_FN	Windows.FNS	Windows
@@ -3529,54 +3641,65 @@ index 0fb2881ed3..7b9364de6a 100644
  H2	H2	reducer	COUNT	emulated	h2Aggregate: COUNT		14
 diff --git a/docs/records/parity-program-2026-12-23/climb/nested-json-findings.md b/docs/records/parity-program-2026-12-23/climb/nested-json-findings.md
 new file mode 100644
-index 0000000000..3e80a3bb85
+index 0000000000..f2173d2208
 --- /dev/null
 +++ b/docs/records/parity-program-2026-12-23/climb/nested-json-findings.md
-@@ -0,0 +1,108 @@
+@@ -0,0 +1,106 @@
 +# Nested JSON as rows (step 3 of the model-to-model design)
 +
 +`docs/designs/2026-12-24-model-to-model-whole.md`, step 3, on steps 1 and 2. An object, or a list of them, inside a JSON
-+connection's record is read as any other object: fetched, projected, filtered by, counted.
++connection's record is read as any other object: fetched, projected, filtered by, counted, at any depth.
 +
-+## The mechanism
++## Two ways a record is read
 +
-+A property that holds objects is an ordinary navigation step (`TypedNavigate`, as a mapping's join makes) to a frame of its
-+own: one row an object, with the object's JSON, its record's keys and its place in the list. The step matches on the keys.
-+Whatever reads a join reads it: graph children, projections, filters, `exists`.
++**A plain value is read off the record**, its own or that of the objects in it: a list of them is a value in hand, with no
++join (`$src.boss.who`, `$src.firms.name->joinStrings(',')`).
++
++**The objects themselves are rows.** A property that holds objects is an ordinary navigation step (`TypedNavigate`, as a
++mapping's join makes) to a frame of its own: one row an object, with the object's JSON, its record's keys and its place in
++the list. Whatever reads a join reads it: graph children, projections, filters, `exists`.
 +
 +| Where | What |
 +|---|---|
 +| `JsonSourceFrame` | makes the steps and the frames, inherited properties and unmapped association ends included |
 +| `ClassSources.held` | a step's target, by an id no mapping can write; made when first asked for, so a class may hold itself |
++| `RecordReads` | says of each read of a record which of the two it is |
 +| `TypedCollectionRelation.place` | a list's elements with their places, lowered to the existing `SqlSource.ListElements` |
-+| `JsonSourceFrame.places` | the order of a list, read by `first()`, `joinStrings` and a graph's lists |
-+| `ListEncodings.oneIn` | one object is read off its record's row, with no list: H2 answers it |
-+| `JsonSourceFrame.listOf` | a list of plain values inside one object is a value of the record's row |
-+| `DataSources.joined` | rows read inside a payload's records keep the payload's order, and `take` cuts in it |
++| `DataSources` | rows read inside a payload's records keep the payload's order, and `take` cuts in it |
 +
 +**How many objects a property holds** agrees with legend-engine, checked by running it: one object under a list is a list
 +of one; a list of one under a single property is the object; two are refused; none under a required one is refused.
 +
-+**The document's own class** (`s::Src.all()` over its JSON connection) is read by the same rules as a mapped class's
-+source: what is asked of a list's values together is refused by name where the resolver would ask it of each value.
++**A `file:` source's records have an order too**, the file's, so lists and objects are read in them the same way (DuckDB).
 +
-+## Four things the first version lost, and has again
++## A mapping's list, and a query's own
 +
-+Each was `main`'s own answer, found by asking `main` the same queries:
++They differ where an object has no such value, and lite keeps both:
 +
-+- **H2** had no single nested object, for one was read through a list.
-+- **A plain list inside one object** (`$src.one.tags->joinStrings(',')`, `size`, `contains`, `first`, `sort`, `sum`) was
-+  refused.
-+- **The document's order.** `$src.boss.who`, projected, came back in any order, and `->limit(3)` kept any three.
-+- **`exists`-like questions over a list of values** (`$s.firms.name->contains('Y')`) gave a row a value on the document's own
-+  class, where `main` refuses.
++- **A mapping's code reads a list**, as Pure does. An absent value is not in it, and `joinStrings` of none is `''`.
++- **A query's own column has a row for each object**, null where the object has no value, as over tables.
 +
-+One cell moves, with no test on it: a projected list of an object that is not there is `[]` where `main` gives `null`. For a
-+list the record itself does not hold, `main` gives `[]` too.
++`$x.firms.name == 'F'` in a query's own filter asks whether one of them is F, as over tables; the record is kept once. Under
++a `not()`, or outside a filter, it is refused by name.
++
++## What it answers now
++
++| Questions | Refused before | Refused now |
++|---|---|---|
++| 234, shapes asked of a record's own class | 65 | 0 |
++| 432, of classes mapped over records and over tables | 200 | 144 |
++| 64, a query's own reads through lists | 26 | 0 |
++
++"Before" is steps 1 and 2, whose answers all stand. Of the 144 left, 112 ask a union several of whose members may keep one
++object, which is step 5.
++
++33 questions the tests held as refused are answered, each checked by hand
++(`core/src/test/resources/model-to-model/nested-objects.txt`, `json-lists.txt`), and
++`JsonM2MIntegrationTest.aListOfObjectsAsAValueIsRefused` holds the answers of two queries it held refused.
 +
 +## The stress corpus: 221 of the 242 nested services
 +
-+Against `main`'s rows, steps 1 to 3 together: 380 more services right, none lost. Over tables the 21 that are left fail too:
++Against `main`'s rows, steps 1 to 3 together: 352 more services right, none lost. The 21 that are left:
 +
 +| Tests | Lite | Cause | One service | legend-engine over tables |
 +|---|---|---|---|---|
@@ -3586,24 +3709,17 @@ index 0000000000..3e80a3bb85
 +| 3 | refused | a child's own size, projected | `NJ_Size_Child_Tds` | fails |
 +| 2 | wrong | a `~filter` two lists down shares the projection's join, so rows go missing | `NJ_RootFilter_Deep_Tds`, `_Totals` | the same missing rows |
 +
-+Also refused by name, and answered by legend-engine: a list two steps down fetched with lists of its own
-+(`$src.one.many`, `{m, cs{v}}`), and a reduction of values read through a list behind one object
-+(`$src.one.many.m->joinStrings(',')`), which over plain tables `main` answers a row a value.
++`nested-json-over-tables/` has the generator, and both engines' result for each of 145 of these services over tables. For
++five of them (`T_Values_Deep_*`, `T_Values_Joined_*`) both engines answer null over tables where a JSON record's own list has
++no value, so both are "wrong" there by the JSON services' expected rows.
 +
-+`nested-json-over-tables/` has the generator, and both engines' result for each of 145 of these services over tables.
++Also refused by name:
 +
-+## The five corrected answers
-+
-+These expected rows were written wrong. legend-engine refuses them over JSON (F178); over tables it answers the rows under
-+"now". They are for the owner, with the pull request.
-+
-+| Service | Before | Now, and legend-engine over tables |
-+|---|---|---|
-+| `NJ_Values_Deep_Tds` | no row for group 1's firm with no staff | a row, `leaf` null |
-+| `NJ_Values_Deep_Totals` | null counted 4 times | 5 times |
-+| `NJ_Values_Joined_Tds` | `''` for groups 2, 5 and 6 | null |
-+| `NJ_Values_Joined_Cut` | `''` for group 6 | null |
-+| `NJ_Values_Joined_Totals` | `''` counted 3 times | null counted 3 times |
++- the objects of a union several of whose members may keep one (step 5);
++- a list two steps down fetched with lists of its own (`$src.one.many`, `{m, cs{v}}`);
++- values read together through a filtered or mapped list behind one object
++  (`$x.one.many->filter(m|$m.v != 'y').v->joinStrings(',')`), which steps 1 and 2 answer `''`, wrongly;
++- in a branch of an `if`, a column of a list whose objects may have no value.
 +
 +## legend-engine's own tests
 +
@@ -3614,29 +3730,23 @@ index 0000000000..3e80a3bb85
 +## Two statements, on DuckDB
 +
 +`RECORDS` stands for the document's rows, `(SELECT value AS data, CAST(key AS BIGINT) AS u_frame_ord__ FROM
-+json_each(CAST(? AS JSON)))`. Casts are cut.
++json_each(CAST(? AS JSON)))`. Casts and `NULLS LAST` are cut.
 +
-+One object, `who: $src.boss.who` projected. `BOSS` is `CASE WHEN json_type(t1.data -> 'boss') = 'ARRAY' THEN CASE WHEN
-+json_array_length(t1.data -> 'boss') > 1 THEN error(...) ELSE t1.data -> 'boss' -> 0 END ELSE <the object, or no value for a
-+JSON null> END`:
++One object, `who: $src.boss.who` projected:
 +
 +```sql
-+SELECT t2.data ->> 'who' AS w
-+FROM RECORDS AS t0
-+LEFT OUTER JOIN (SELECT BOSS AS data, t1.u_frame_ord__ FROM RECORDS AS t1 WHERE BOSS IS NOT NULL) AS t2
-+  ON t0.u_frame_ord__ = t2.u_frame_ord__
-+ORDER BY t0.u_frame_ord__
++SELECT t0.data -> 'boss' ->> 'who' AS w FROM RECORDS AS t0 ORDER BY t0.u_frame_ord__
 +```
 +
 +A list, `firms: $src.firms` fetched. `FIRMS` is the list's elements, or the one object as a list of it:
 +
 +```sql
 +SELECT json_object('n', t0.data ->> 'n', 'firms',
-+    (SELECT coalesce(to_json(list(json_object('name', t3.u_frame_held__ ->> 'name')
-+                                  ORDER BY t1.u_frame_ord__, t3.u_frame_at_firms)), '[]')
-+     FROM RECORDS AS t1
-+     CROSS JOIN LATERAL (SELECT * FROM UNNEST(FIRMS) WITH ORDINALITY AS t2(u_frame_held__, u_frame_at_firms)) AS t3
-+     WHERE t0.u_frame_ord__ = t1.u_frame_ord__))
++    (SELECT coalesce(to_json(list(json_object('name', t4.u_frame_held__ ->> 'name')
++                                  ORDER BY t2.u_frame_ord__, t4.u_frame_at_firms)), '[]')
++     FROM RECORDS AS t2
++     CROSS JOIN LATERAL (SELECT * FROM UNNEST(FIRMS) WITH ORDINALITY AS t3(u_frame_held__, u_frame_at_firms)) AS t4
++     WHERE t0.u_frame_ord__ = t2.u_frame_ord__))
 +FROM RECORDS AS t0 ORDER BY t0.u_frame_ord__
 +```
 +
@@ -3712,7 +3822,7 @@ index 0000000000..d2f7e4d7b6
 +print(len(names))
 diff --git a/docs/records/parity-program-2026-12-23/climb/nested-json-over-tables/rows.tsv b/docs/records/parity-program-2026-12-23/climb/nested-json-over-tables/rows.tsv
 new file mode 100644
-index 0000000000..96f0f52398
+index 0000000000..8c252f57c2
 --- /dev/null
 +++ b/docs/records/parity-program-2026-12-23/climb/nested-json-over-tables/rows.tsv
 @@ -0,0 +1,146 @@
@@ -3818,27 +3928,27 @@ index 0000000000..96f0f52398
 +T_Value_Computed_Kept	right	right	
 +T_Value_Computed_Cut	wrong	right	
 +T_Value_Computed_Totals	wrong	right	
-+T_Values	right	wrong	matchesOracle: $.values[4] expected {id=5, many=[]} has no equal element in the actual array (nearest actual {id=5, many=[null]} differs: $.values[4].many expec
++T_Values	right	right	
 +T_Values_Tds	right	right	
 +T_Values_Kept	right	right	
 +T_Values_Cut	right	right	
 +T_Values_Totals	right	right	
-+T_Values_Deep	right	wrong	matchesOracle: $.values[0] expected {id=1, many=[Cy, Di, Ed]} has no equal element in the actual array (nearest actual {id=1, many=[Cy, Di, null, Ed]} differs: 
-+T_Values_Deep_Tds	right	right	
++T_Values_Deep	right	right	
++T_Values_Deep_Tds	wrong	wrong	matchesOracle: $ expected 12 elements, got 13
 +T_Values_Deep_Kept	right	right	
 +T_Values_Deep_Cut	right	right	
-+T_Values_Deep_Totals	right	right	
-+T_Values_Joined	right	wrong	matchesOracle: $.values[1] expected {id=2, one=} has no equal element in the actual array (nearest actual {id=2, one=null} differs: $.values[1].one expected '',
-+T_Values_Joined_Tds	right	right	
++T_Values_Deep_Totals	wrong	wrong	matchesOracle: $[0] expected {leaf=null, n=4} has no equal element in the actual array (nearest actual {leaf=null, n=5} differs: $[0].n expected 4, got 5)
++T_Values_Joined	right	right	
++T_Values_Joined_Tds	wrong	wrong	matchesOracle: $[1] expected {id=2, leaf=} has no equal element in the actual array (nearest actual {id=2, leaf=null} differs: $[1].leaf expected '', got null)
 +T_Values_Joined_Kept	right	right	
-+T_Values_Joined_Cut	right	right	
-+T_Values_Joined_Totals	right	right	
-+T_Values_Main	right	wrong	matchesOracle: $.values[1] expected {id=2, many=[]} has no equal element in the actual array (nearest actual {id=2, many=[null]} differs: $.values[1].many expec
++T_Values_Joined_Cut	wrong	wrong	matchesOracle: $[3] expected {id=6, leaf=} has no equal element in the actual array (nearest actual {id=6, leaf=null} differs: $[3].leaf expected '', got null)
++T_Values_Joined_Totals	wrong	wrong	matchesOracle: $[0] expected {leaf=, n=3} has no equal element in the actual array (no actual element shares its first field)
++T_Values_Main	right	right	
 +T_Values_Main_Tds	right	right	
 +T_Values_Main_Kept	right	right	
 +T_Values_Main_Cut	right	right	
 +T_Values_Main_Totals	right	right	
-+T_Values_Sorted	right	wrong	matchesOracle: $.values[4] expected {id=5, many=[]} has no equal element in the actual array (nearest actual {id=5, many=[null]} differs: $.values[4].many expec
++T_Values_Sorted	right	right	
 +T_Values_Sorted_Tds	fails	fails	execute: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary): TypedSortBy[source=TypedPropertyAccess[source=TypedVariable[name=x, 
 +T_Values_Sorted_Kept	fails	fails	execute: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary): TypedSortBy[source=TypedPropertyAccess[source=TypedVariable[name=x, 
 +T_Values_Sorted_Cut	fails	fails	execute: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary): TypedSortBy[source=TypedPropertyAccess[source=TypedVariable[name=x, 
@@ -3863,10 +3973,16 @@ index 0000000000..96f0f52398
 +T_Where_Many_Cut	right	right	
 +T_Where_Many_Totals	right	right	
 diff --git a/parser-equivalence/src/test/resources/com/legend/equivalence/ratchets.tsv b/parser-equivalence/src/test/resources/com/legend/equivalence/ratchets.tsv
-index b8c46fc508..55bc097059 100644
+index b8c46fc508..6993957dbe 100644
 --- a/parser-equivalence/src/test/resources/com/legend/equivalence/ratchets.tsv
 +++ b/parser-equivalence/src/test/resources/com/legend/equivalence/ratchets.tsv
-@@ -353,7 +353,7 @@ own_corpus.matched:src/test/java/com/legend/integration/JsonM2MIntegrationTest.j
+@@ -349,11 +349,13 @@ own_corpus.matched:src/test/java/com/legend/integration/InheritanceSetsExpressio
+ 
+ own_corpus.matched:src/test/java/com/legend/integration/IsDistinctByTreeIntegrationTest.java	6
+ 
++own_corpus.matched:src/test/java/com/legend/integration/JsonM2MChainIntegrationTest.java	9
++
+ own_corpus.matched:src/test/java/com/legend/integration/JsonM2MIntegrationTest.java	103
  
  own_corpus.matched:src/test/java/com/legend/integration/JsonMappingIntegrationTest.java	44
  
@@ -3875,7 +3991,7 @@ index b8c46fc508..55bc097059 100644
  
  own_corpus.matched:src/test/java/com/legend/integration/LetSharingTest.java	5
  
-@@ -395,9 +395,11 @@ own_corpus.matched:src/test/java/com/legend/integration/ModelToModelEnumerationT
+@@ -395,9 +397,11 @@ own_corpus.matched:src/test/java/com/legend/integration/ModelToModelEnumerationT
  
  own_corpus.matched:src/test/java/com/legend/integration/ModelToModelGraphFetchTest.java	26
  
@@ -3928,7 +4044,7 @@ index cd988ad1d5..d9228fd675 100644
  o9-filter-through-an-outer-join	store	in	O9  ~filter through an OUTER join	tested	right	
  o9-filter-through-an-untyped-join	store	in	O9  ~filter through an untyped join	tested	right	
 diff --git a/scripts/corpus/parity/pure-rows.tsv b/scripts/corpus/parity/pure-rows.tsv
-index 3ea6313aed..4640d8f2ae 100644
+index 3ea6313aed..692ce30ee1 100644
 --- a/scripts/corpus/parity/pure-rows.tsv
 +++ b/scripts/corpus/parity/pure-rows.tsv
 @@ -2,7 +2,7 @@
@@ -4121,7 +4237,7 @@ index 3ea6313aed..4640d8f2ae 100644
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObject	same	same	
 -model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithMultiLevelInheritance	same	refused	a model-to-model graph fetch child read from an object nested in its source
 -model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithMultipleSubTypes	same	refused	a JSON source class with no plain property of its own
-+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithMultiLevelInheritance	same	refused	a subtype test or a match over a source's object
++model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithMultiLevelInheritance	same	refused	unnamed: NotImplementedException: object-space operation TypedIf is not supported yet
 +model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithMultipleSubTypes	same	refused	a property a model-to-model set maps on several lines
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithMultipleSubTypesForAutoMapping	same	refused	a function lite does not have
 -model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithSubType	same	refused	a model-to-model query over a source association
@@ -4141,14 +4257,15 @@ index 3ea6313aed..4640d8f2ae 100644
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithSubTypeWithoutAssoc	same	refused	unnamed: NotImplementedException: class-typed property '$_gN.address' used as a whole value is graph output (
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOneObjectReverse	same	same	
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForDateTimeNoSubsecondsSerializedWithNanoseconds	same	refused	a serialize option lite does not have
-@@ -807,16 +807,16 @@ model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportFo
+@@ -807,17 +807,17 @@ model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportFo
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForPrimitivesAndEnumerations	same	wrong	a value differs
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForPrimitivesAndEnumerationsChecked	same	wrong	a value differs
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testConcreteFunctionCallWithNoPropertyAccess	same	same	
 -model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testConflictVariableInMapping	same	refused	a property its class's own set does not map
 +model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testConflictVariableInMapping	same	same	
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testDefaultIfEmptyFunctionUsageInMapping	same	refused	unnamed: NotImplementedException: property 'name' of 'meta::pure::mapping::modelToModel::test::alloy::simple:
- model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testDisjointUnionWithOptionalProperties	same	refused	a model-to-model transform lite does not plan yet
+-model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testDisjointUnionWithOptionalProperties	same	refused	a model-to-model transform lite does not plan yet
++model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testDisjointUnionWithOptionalProperties	same	refused	unnamed: NotImplementedException: property 'unionOfInputClass' of 'meta::pure::mapping::modelToModel::test::a
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testEqualityOperationsWithEmptyValues	same	same	
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testLargeUnionAtProperty	same	refused	a property a model-to-model set maps on several lines
 -model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testM2MQueryWithMappingUsingSuperTypeProperties	same	refused	a JSON source class with no plain property of its own
@@ -4156,11 +4273,12 @@ index 3ea6313aed..4640d8f2ae 100644
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testMappingWithTypeNameAndTypePath	same	refused	typeName of a semi-structured value
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testMappingWithTypeNameAndTypePathAtPropertyLevel	same	refused	typeName of a semi-structured value
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testMappingWithTypeNameAndTypePathOnEnum	same	refused	typeName of a semi-structured value
--model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testMatchInMapping	same	refused	a model-to-model graph fetch child read from an object nested in its source
-+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testMatchInMapping	same	refused	unnamed: NotImplementedException: match arm 'meta::pure::mapping::modelToModel::test::alloy::simple::function
- model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testMultiLevelUnion	same	refused	a model-to-model transform lite does not plan yet
+ model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testMatchInMapping	same	refused	a model-to-model graph fetch child read from an object nested in its source
+-model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testMultiLevelUnion	same	refused	a model-to-model transform lite does not plan yet
++model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testMultiLevelUnion	same	refused	unnamed: NotImplementedException: property 'nested' of 'meta::pure::mapping::modelToModel::test::alloy::prope
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testNewOperatorInMapping	same	same	
  model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testPrimitiveTypeMapping	same	refused	unnamed: TypeInferenceException: in function 'meta::pure::mapping::modelToModel::test::shared::dest::Primitiv
+ model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::testPrimitiveTypeMapping2	same	refused	unnamed: TypeInferenceException: in function 'meta::pure::mapping::modelToModel::test::shared::dest::Primitiv
 diff --git a/scripts/corpus/parity/stress-rows.tsv b/scripts/corpus/parity/stress-rows.tsv
 index 6d09045131..80ebc52ba7 100644
 --- a/scripts/corpus/parity/stress-rows.tsv

@@ -1,0 +1,44 @@
+From ae80ab545d97396703c1a0a347df065d9f871db9 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 08:47:25 +0000
+Subject: [PATCH 1/4] A chain's next mapping need not map a sum's source
+
+ClassSources.sumsWhatMayBeNone asked for the source's own context of every transform, and the next mapping of a chain that
+does not map the source's class refuses the question. It is asked at a sum alone. Ten of legend-engine's chain tests
+(model/test/alloy/chain, modelChain) were refused by it.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_0195rQEkNmzrmp83Fk1HgqZ8
+---
+ .../java/com/legend/resolver/ClassSources.java    | 15 ++++++++-------
+ 1 file changed, 8 insertions(+), 7 deletions(-)
+
+diff --git a/core/src/main/java/com/legend/resolver/ClassSources.java b/core/src/main/java/com/legend/resolver/ClassSources.java
+index 1520881e8d..95cf5afb61 100644
+--- a/core/src/main/java/com/legend/resolver/ClassSources.java
++++ b/core/src/main/java/com/legend/resolver/ClassSources.java
+@@ -1284,13 +1284,14 @@ public final class ClassSources {
+     /** Whether {@code transform} sums values of its source that may be none: Pure's sum of none is 0, the
+      *  database's is no value. */
+     boolean sumsWhatMayBeNone(PureSet set, TypedSpec transform, StoreResolver.Context context) {
+-        StoreResolver.Context in = contextOf(set, context);
+-        return sums(transform, set.srcVar(), in == null ? context : in);
+-    }
+-
+-    private boolean sums(TypedSpec transform, String srcVar, StoreResolver.Context in) {
+-        return transform instanceof TypedNativeCall c && com.legend.builtin.Pure.AT_MATH_SUM.contains(c.callee().id())
+-                && ofRowsThatMayBeNone(c, srcVar, in) || transform.children().stream().anyMatch(k -> sums(k, srcVar, in));
++        if (transform instanceof TypedNativeCall c && com.legend.builtin.Pure.AT_MATH_SUM.contains(c.callee().id())) {
++            // asked for at a sum alone: the next mapping of a chain may not map the source's class
++            StoreResolver.Context in = contextOf(set, context);
++            if (ofRowsThatMayBeNone(c, set.srcVar(), in == null ? context : in)) {
++                return true;
++            }
++        }
++        return transform.children().stream().anyMatch(k -> sumsWhatMayBeNone(set, k, context));
+     }
+ 
+     /** Whether {@code c} is asked of values of the object {@code srcVar} that may be none, each a row of its own. */
+-- 
+2.43.0
+

@@ -1,0 +1,27 @@
+# main (a56b6101)
+P	C/joinf	!! NotImplementedException: property 'all' of 't::R' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+P	C/joinp	!! NotImplementedException: property 'all' of 't::R' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+P	C/sizef	!! NotImplementedException: property 'n' of 't::R' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+P	C/sizep	!! NotImplementedException: property 'n' of 't::R' is not supported: model-to-model binding node TypedMap is not substitutable yet (H5 vocabulary)
+P	C/manyf	!! NotImplementedException: graph leaf 'many' reads a TO-MANY slot through a computed expression — the joined-scalar emission would explode parent rows
+P	C/src	[[F, y!,q!], [F, x!,q!], [F, y!,p!], [F, x!,p!], [G, !,!]]
+P	C/srcsize	[[F, 2], [F, 2], [F, 2], [F, 2], [G, 2]]
+P	C/srctwo	[[F, x,y, p,q], [G, null, null]]
+# #604 at 0cf6d5bf5b
+P	C/joinf	[[{"name":"F","all":"y!,q!"}], [{"name":"F","all":"x!,q!"}], [{"name":"F","all":"y!,p!"}], [{"name":"F","all":"x!,p!"}], [{"name":"G","all":"!,!"}]]
+P	C/joinp	[[F, y!,q!], [F, x!,q!], [F, y!,p!], [F, x!,p!], [G, !,!]]
+P	C/sizef	[[{"name":"F","n":2}], [{"name":"F","n":2}], [{"name":"F","n":2}], [{"name":"F","n":2}], [{"name":"G","n":2}]]
+P	C/sizep	[[F, 2], [F, 2], [F, 2], [F, 2], [G, 2]]
+P	C/manyf	!! NotImplementedException: a graph over a class mapped in Pure reads a to-many value of TypedNativeCall, which is not supported yet
+P	C/src	[[F, y!,q!], [F, x!,q!], [F, y!,p!], [F, x!,p!], [G, !,!]]
+P	C/srcsize	[[F, 2], [F, 2], [F, 2], [F, 2], [G, 2]]
+P	C/srctwo	[[F, x,y, p,q], [G, null, null]]
+# steps 3 and 5 on it, held
+P	C/joinf	!! NotImplementedException: property 'all' of 't::R' is not supported: its transform in 't::M' reads the values of several navigations together
+P	C/joinp	!! NotImplementedException: property 'all' of 't::R' is not supported: its transform in 't::M' reads the values of several navigations together
+P	C/sizef	[[{"name":"F","n":4}], [{"name":"G","n":0}]]
+P	C/sizep	[[F, 4], [G, 0]]
+P	C/manyf	!! NotImplementedException: a graph over a class mapped in Pure reads a to-many value of TypedNativeCall, which is not supported yet
+P	C/src	[[F, y!,q!], [F, x!,q!], [F, y!,p!], [F, x!,p!], [G, !,!]]
+P	C/srcsize	[[F, 2], [F, 2], [F, 2], [F, 2], [G, 2]]
+P	C/srctwo	[[F, x,y, p,q], [G, null, null]]

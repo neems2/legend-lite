@@ -1,0 +1,46 @@
+@@seed C
+F|1|F
+F|2|G
+E|1|1|x|20
+E|2|1|y|40
+P|1|1|p
+P|2|1|q
+@@model C
+###Pure
+Class s::F { id: Integer[1]; name: String[1]; emps: s::E[*]; pets: s::P[*]; }
+Class s::E { full: String[1]; age: Integer[1]; }
+Class s::P { nick: String[1]; }
+Class t::R { name: String[1]; all: String[1]; n: Integer[1]; many: String[*]; }
+###Relational
+Database t::DB (
+  Table F (ID INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL)
+  Table E (EID INTEGER PRIMARY KEY, FID INTEGER, FULLN VARCHAR(20) NOT NULL, AGE INTEGER NOT NULL)
+  Table P (PID INTEGER PRIMARY KEY, FID INTEGER, NICK VARCHAR(20) NOT NULL)
+  Join FE (F.ID = E.FID) Join FP (F.ID = P.FID) )
+###Mapping
+Mapping t::M (
+  *t::R: Pure { ~src s::F name: $src.name, all: $src.emps->map(e|$e.full + '!')->concatenate($src.pets->map(p|$p.nick + '!'))->joinStrings(','), n: $src.emps->map(e|$e.full + '!')->concatenate($src.pets->map(p|$p.nick + '!'))->size(), many: $src.emps.full->concatenate($src.pets.nick) }
+  *s::F: Relational { ~mainTable [t::DB]F id: [t::DB]F.ID, name: [t::DB]F.NAME, emps: [t::DB]@FE, pets: [t::DB]@FP }
+  *s::E: Relational { ~mainTable [t::DB]E full: [t::DB]E.FULLN, age: [t::DB]E.AGE }
+  *s::P: Relational { ~mainTable [t::DB]P nick: [t::DB]P.NICK }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::R0 { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q C joinf t::R0
+t::R.all()->graphFetch(#{t::R{name,all}}#)->serialize(#{t::R{name,all}}#)
+@@q C joinp t::R0
+t::R.all()->project(~[n: r|$r.name, a: r|$r.all])
+@@q C sizef t::R0
+t::R.all()->graphFetch(#{t::R{name,n}}#)->serialize(#{t::R{name,n}}#)
+@@q C sizep t::R0
+t::R.all()->project(~[n: r|$r.name, a: r|$r.n])
+@@q C manyf t::R0
+t::R.all()->graphFetch(#{t::R{name,many}}#)->serialize(#{t::R{name,many}}#)
+@@q C src t::R0
+s::F.all()->project(~[n: r|$r.name, a: r|$r.emps->map(e|$e.full + '!')->concatenate($r.pets->map(p|$p.nick + '!'))->joinStrings(',')])
+@@q C srcsize t::R0
+s::F.all()->project(~[n: r|$r.name, a: r|$r.emps->map(e|$e.full + '!')->concatenate($r.pets->map(p|$p.nick + '!'))->size()])
+@@q C srctwo t::R0
+s::F.all()->project(~[n: r|$r.name, a: r|$r.emps.full->joinStrings(','), b: r|$r.pets.nick->joinStrings(',')])
