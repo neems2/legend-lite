@@ -3380,19 +3380,29 @@ public final class StoreResolver {
             TypedSpec v = Pipelines.unwrapToOne(value);
             TypedSpec owner;
             TypedLambda read;
+            boolean maybe;
             if (v instanceof TypedPropertyAccess pa
-                    && Type.asClassType(pa.source().info().type()) instanceof Type.ClassType) {
+                    && Type.asClassType(pa.source().info().type()) instanceof Type.ClassType of) {
                 owner = pa.source();
+                maybe = mayBeNone(ctx.findProperty(of.fqn(), pa.property()).orElseThrow().multiplicity());
                 TypedVariable o = new TypedVariable("_o" + freshVarCounter++, ExprType.one(owner.info().type()));
                 read = lambdaOver(o, new TypedPropertyAccess(o, pa.property(), new ExprType(pa.info().type(), one)));
             } else if (v instanceof TypedMap m
                     && Type.asClassType(m.source().info().type()) instanceof Type.ClassType) {
                 owner = m.source();
                 read = m.mapper();
+                maybe = mayBeNone(read.functionType().result().multiplicity());
             } else {
                 throw unread("a to-many value of " + v.getClass().getSimpleName());
             }
             TypedSpec chain = replaced(owner, hop, root);
+            if (maybe) {
+                // a value that is not there is no element of the list
+                TypedVariable o = new TypedVariable("_o" + freshVarCounter++, ExprType.one(chain.info().type()));
+                chain = new TypedFilter(chain, lambdaOver(o, new TypedNativeCall(new Callees(ctx).isNotEmpty(), List.of(
+                        com.legend.compiler.spec.typed.TypedSubst.apply(read.body().get(0), Map.of(read.parameters().get(0), o))),
+                        ExprType.one(Type.Primitive.BOOLEAN))), chain.info(), TypedFilter.Stamp.NONE);
+            }
             List<TypedGraphTree> leaf = List.of(TypedGraphTree.of("value", read, null, List.of()));
             TypedSerializeGraph g = nodeOf(new TypedGraphFetch(chain, leaf, chain.info(), false), context);
             return new TypedSerializeGraph.Child(node.property(), new TypedSerializeGraph(g.source(), g.rowVar(),
@@ -3417,6 +3427,10 @@ public final class StoreResolver {
                 g.rowVar(), g.leaves(), g.nested(), false, g.bareValue(), g.classFqn(),
                 new ExprType(g.info().type(), value.info().multiplicity()), g.inlineChild(), g.subTypePatches(),
                 List.of(), null, false, g.checkedConstraints()));
+    }
+
+    private static boolean mayBeNone(com.legend.compiler.element.type.Multiplicity m) {
+        return !(m instanceof com.legend.compiler.element.type.Multiplicity.Bounded b) || b.lower() == 0;
     }
 
     /** The graph of a child's own chain; what the graph around it is written with stays as it was. */

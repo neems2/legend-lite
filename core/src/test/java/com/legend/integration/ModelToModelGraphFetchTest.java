@@ -143,4 +143,72 @@ class ModelToModelGraphFetchTest {
         answers("[[{\"part\":{\"txt\":\"y\"}}], [{\"part\":{\"txt\":\"pure b\"}}]]",
                 "t::Either.all()->filter(e|$e.k == 2)", "t::Either{part{txt}}");
     }
+
+    /** What the objects are sorted by is no property of theirs, asked for or not. Over documents legend-engine leaves them
+     *  in the documents' order. */
+    @Test
+    void aUnionsObjectsAreSortedByAPropertyOfTheirs() {
+        answers("[[{\"k\":2}], [{\"k\":2}], [{\"k\":1}], [{\"k\":1}]]",
+                "t::Either.all()->sortByReversed(e|$e.k)", "t::Either{k}");
+        answers("[[{\"part\":{\"txt\":\"x\"}}], [{\"part\":{\"txt\":\"pure a\"}}]]",
+                "t::Either.all()->sortBy(e|$e.k)->limit(2)", "t::Either{part{txt}}");
+    }
+
+    /** legend-engine 4.145.0 gives the first two. The rest it answers and lite refuses by name. */
+    @Test
+    void aListOfWhatItsObjectsHoldHasNoneOfWhatTheyDoNot() {
+        assertEquals("[[{\"v\":[\"O\"]}], [{\"v\":[\"P\"]}], [{\"v\":[]}]]", v("String[*]", "$src.parts.opt"));
+        assertEquals("[[{\"v\":[\"O\"]}], [{\"v\":[\"P\"]}], [{\"v\":[]}]]", v("String[*]", "$src.parts->map(p|$p.opt)"));
+        for (var asked : Map.of("$src.parts->filter(p|$src.id == 1)", "t::P[*]",
+                "$src.parts->filter(p|$p.name != $src.name)", "t::P[*]",
+                "$src.parts->map(p|$p.name + $src.name)", "String[*]",
+                "if($src.id == 1, |$src.parts.name, |[])", "String[*]",
+                "$src.name->map(n|$src.parts.name)", "String[*]").entrySet()) {
+            org.junit.jupiter.api.Assertions.assertThrows(com.legend.error.NotImplementedException.class,
+                    () -> v(asked.getValue(), asked.getKey()), asked.getKey());
+        }
+    }
+
+    private static final String PARTS = """
+            ###Relational
+            Database t::DB
+            (
+              Table T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20))
+              Table N (ID INTEGER PRIMARY KEY, TID INTEGER, NAME VARCHAR(20), OPT VARCHAR(20))
+              Join J(T.ID = N.TID)
+            )
+            """;
+
+    /** The property {@code v}, of type {@code type}, of three objects mapped to {@code line}. */
+    private static String v(String type, String line) {
+        String model = """
+                ###Pure
+                Class s::Src { id: Integer[1]; name: String[1]; parts: s::Part[*]; }
+                Class s::Part { name: String[1]; opt: String[0..1]; }
+                Class t::V { v: %s; }
+                Class t::P { name: String[1]; }
+                """.formatted(type) + PARTS + """
+                ###Mapping
+                Mapping s::Tables
+                (
+                  *s::Src: Relational { ~mainTable [t::DB] T id: [t::DB] T.ID, name: [t::DB] T.NAME, parts: [t::DB] @J }
+                  *s::Part: Relational { ~mainTable [t::DB] N name: [t::DB] N.NAME, opt: [t::DB] N.OPT }
+                )
+                Mapping t::Up ( *t::V: Pure { ~src s::Src v: %s } *t::P: Pure { ~src s::Part name: $src.name } )
+                ###Connection
+                ModelChainConnection s::Chain { mappings: [ s::Tables ]; }
+                RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+                ###Runtime
+                Runtime t::R { mappings: [ t::Up ]; connections: [ ModelStore: [ m: s::Chain ], t::DB: [ c: t::C ] ]; }
+                """.formatted(line);
+        String tree = "#{t::V{" + (type.startsWith("t::") ? "v{name}" : "v") + "}}#";
+        try (Sessions.Session session = LaneFloor.backend().openSession()) {
+            try (Fixture tables = Fixture.on(session)) {
+                tables.seed(Compiler.parseModel(PARTS).elements(), Map.of("T", List.of(Fixture.cells(1, "a"),
+                        Fixture.cells(2, "b"), Fixture.cells(3, "c")), "N", List.of(Fixture.cells(11, 1, "k1", null),
+                        Fixture.cells(12, 1, "a", "O"), Fixture.cells(21, 2, "k3", "P"))));
+            }
+            return Lean.run(model, "t::V.all()->graphFetch(" + tree + ")->serialize(" + tree + ")", "t::R", session).rows().toString();
+        }
+    }
 }

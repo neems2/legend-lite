@@ -129,15 +129,15 @@ t::T.all()->sortBy(t|$t.name->toOne())->sortBy(t|$t.k)->project(~[k: t|$t.k, n: 
 @@q U drop_fetch t::RT
 t::T.all()->sortBy(t|$t.name->toOne())->drop(3)->graphFetch(#{t::T{k,parts{txt}}}#)->serialize(#{t::T{k,parts{txt}}}#)
 @@a
-!! NotImplementedException
+[[{"k":2,"parts":[{"txt":"by"}]}], [{"k":9,"parts":[{"txt":"bz"}]}]]
 @@q U slice_fetch t::RT
 t::T.all()->sortBy(t|$t.name->toOne())->slice(1,3)->graphFetch(#{t::T{k}}#)->serialize(#{t::T{k}}#)
 @@a
-!! NotImplementedException
+[[{"k":2}], [{"k":3}]]
 @@q U sort_reverse t::RT
 t::T.all()->sortByReversed(t|$t.name->toOne())->limit(2)->graphFetch(#{t::T{k,name}}#)->serialize(#{t::T{k,name}}#)
 @@a
-!! NotImplementedException
+[[{"k":9,"name":"rz"}], [{"k":2,"name":"rb"}]]
 @@q U hop t::RT
 t::T.all().parts->project(~[x: p|$p.txt])->sort(~x->ascending())
 @@a

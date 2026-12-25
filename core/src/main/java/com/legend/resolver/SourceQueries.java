@@ -719,13 +719,27 @@ final class SourceQueries {
                         && toOne(n) != sources.ctx().findProperty(of.fqn(), pa.property())
                                 .map(p -> p.multiplicity() instanceof Multiplicity.Bounded b && b.isToOne())
                                 .orElse(toOne(n)));
-        if (plain && read instanceof TypedPropertyAccess pa && pa.source() == v) {
+        // what orders the objects is held beside them, never one of their own leaves
+        if (plain && !key.startsWith(UnionQueries.KEY) && read instanceof TypedPropertyAccess pa && pa.source() == v) {
             return new TypedGraphTree(pa.property(), kids, key, List.of(), false, null, null, as, rules, defects);
         }
         String cls = as != null ? as : Type.asClassType(n.info().type()) instanceof Type.ClassType c ? c.fqn() : null;
+        if (!toOne(n) && !(value instanceof Mapped && own(n)) && inALambda(n, v.name())) {
+            throw new Cannot("a list by what its objects and their owner say together");
+        }
         // a value its class declares a list says so, and the object that holds it writes the list of it
         TypedLambda holds = oneOfAList ? over(v, n, Multiplicity.Bounded.ZERO_MANY) : over(v, n);
         return TypedGraphTree.of(key, holds, cls, kids).written(cls, rules, defects);
+    }
+
+    private static boolean own(TypedSpec n) {
+        return Pipelines.unwrapToOne(n) instanceof TypedVariable;
+    }
+
+    /** Whether a lambda of {@code n} reads the variable {@code name}. */
+    private static boolean inALambda(TypedSpec n, String name) {
+        return n.children().stream().anyMatch(k -> k instanceof TypedLambda l && !l.parameters().isEmpty() ? reads(l, name)
+                : inALambda(k, name));
     }
 
     /** Whether {@code node} is read off the rows its owner's property reaches with no value computed of them: a

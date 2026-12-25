@@ -110,19 +110,19 @@ t::T.all()->filter(t|$t.only->isEmpty())->graphFetch(#{t::T{k}}#)->serialize(#{t
 @@q U leaf_sort t::RT
 t::T.all()->sortBy(t|$t.name->toOne())->graphFetch(#{t::T{k,name}}#)->serialize(#{t::T{k,name}}#)
 @@a
-!! NotImplementedException
+[[{"k":1,"name":"a"}], [{"k":2,"name":"b"}], [{"k":3,"name":"c"}], [{"k":2,"name":"rb"}], [{"k":9,"name":"rz"}]]
 @@q U own_sort t::RT
 t::T.all()->sortBy(t|$t.name->toOne())->graphFetch(#{t::T{k,own{loud}}}#)->serialize(#{t::T{k,own{loud}}}#)
 @@a
-!! NotImplementedException
+[[{"k":1,"own":{"loud":"A"}}], [{"k":2,"own":{"loud":"B"}}], [{"k":3,"own":{"loud":"C"}}], [{"k":2,"own":{"loud":"rrb"}}], [{"k":9,"own":{"loud":"rrz"}}]]
 @@q U leaf_limit t::RT
 t::T.all()->sortBy(t|$t.name->toOne())->limit(2)->graphFetch(#{t::T{k,name}}#)->serialize(#{t::T{k,name}}#)
 @@a
-!! NotImplementedException
+[[{"k":1,"name":"a"}], [{"k":2,"name":"b"}]]
 @@q U own_limit t::RT
 t::T.all()->sortBy(t|$t.name->toOne())->limit(2)->graphFetch(#{t::T{k,own{loud}}}#)->serialize(#{t::T{k,own{loud}}}#)
 @@a
-!! NotImplementedException
+[[{"k":1,"own":{"loud":"A"}}], [{"k":2,"own":{"loud":"B"}}]]
 @@q U limit_filter t::RT
 t::T.all()->limit(4)->filter(t|$t.k == 2)->graphFetch(#{t::T{k,name}}#)->serialize(#{t::T{k,name}}#)
 @@a
@@ -202,4 +202,4 @@ t::T.all()->groupBy([t|$t.name], [agg(t|$t.k, y|$y->sum())], ['n', 's'])->sort('
 @@q U first t::RT
 t::T.all()->sortBy(t|$t.name->toOne())->first()->graphFetch(#{t::T{k,name}}#)->serialize(#{t::T{k,name}}#)
 @@a
-!! NotImplementedException
+[[{"k":1,"name":"a"}]]
