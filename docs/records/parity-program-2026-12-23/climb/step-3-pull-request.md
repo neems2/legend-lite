@@ -18,7 +18,7 @@ function H2 does not have.
 
 ## Answers that move, for the owner
 
-**Five expected answers of the stress corpus were written wrong.** legend-engine refuses these over JSON; over tables it
+**Five expected answers of the stress corpus were computed wrong** (`scripts/corpus/nested.py`, corrected). legend-engine refuses these over JSON; over tables it
 gives the rows under "now", which lite gives over both.
 
 | Service | Expected before | Expected now | Why |
@@ -34,6 +34,22 @@ source passes on was refused, and gives the object, as legend-engine does.
 
 **One cell with no test on it.** A projected list of an object that is not there is `[]`, where `main` gives `null`. For a
 list the record itself does not hold, `main` gives `[]` too.
+
+## Two size pins rise, for the owner
+
+Both are one family of the relational corpus, `graphFetch::tests::XStore::milestoning`, in a commit of their own:
+
+| Database | Characters | Its plans' JSON |
+|---|---|---|
+| DuckDB | 1,952 -> 2,134 | 26,961 -> 27,717 |
+| H2 | 2,589 -> 2,723 | 29,144 -> 29,856 |
+
+Two of its fetches read a JSON document's records beside a table's rows and answer one text. **`main` (checked at a56b6101) can give that text out of
+the document's order:** 20,000 records came back in shuffled blocks of 2,048 on DuckDB. It is now written in the document's
+order (`ORDER BY` each record's place). On DuckDB, at 1,000,000 records, the two took the same time. No answer of the corpus moves, and
+`ModelToModelOverJsonTest.aLongDocumentReadAsOneTextIsInItsOrder` fails without it.
+
+Every other pin that moves goes down: a list read out of a document was checked twice for being an array.
 
 ## What still fails
 
@@ -58,6 +74,9 @@ No new difference from legend-engine, so no register row.
   tests; `//core:guardrails`, `//core:guardrails_edge`, `//compatibility/test-runner:guardrails`; `//scripts/corpus:parity_test`;
   `//docs`: green. Not run here: the relational corpus and PCT, which CI runs.
   At #604's head 28dda838, all but these suites on H2 and SQLite whole: there the 823 model-to-model and JSON tests, green.
+- At #604's head 13f07a3d: 750 model-to-model, JSON and graph tests on DuckDB, H2 and SQLite, green.
+- At #604's head 5c8258cf, the 228 lane tests that hold guards, size pins, generated files, both parsers and the door's plans:
+  226 passed and 2 found a generated file out of date; both files are written again, and the 228 are being run once more.
 
 ## Windows
 

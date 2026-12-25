@@ -1,0 +1,46 @@
+From 1c8ffcabfc63ff6d54421a5beee244a2889a21e7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 06:00:49 +0000
+Subject: [PATCH 2/2] A graph over a JSON document's two SQL size pins rise:
+ written in the document's order
+
+graphFetch::tests::XStore::milestoning, 2026-12-25 (the parity program, step 3 of the model-to-model design): 1,952 ->
+2,134 characters on DuckDB (its plans' JSON 26,961 -> 27,717) and 2,589 -> 2,723 on H2 (29,144 -> 29,856). Two of its
+four fetches read a JSON connection's records beside a table's rows and answer one text. The records were put together in
+the order the database came to them: on DuckDB, 20,000 of them came back in shuffled blocks of 2,048. The text is now
+written in the document's order, by each record's place, as the answer of a row an object already was.
+ModelToModelOverJsonTest.aLongDocumentReadAsOneTextIsInItsOrder holds it.
+
+For the owner: no answer of the corpus changes.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_0195rQEkNmzrmp83Fk1HgqZ8
+---
+ spec/src/test/resources/rcorpus/lean-sql-baseline.tsv | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/spec/src/test/resources/rcorpus/lean-sql-baseline.tsv b/spec/src/test/resources/rcorpus/lean-sql-baseline.tsv
+index e5a5d3fd4a..948c98c36e 100644
+--- a/spec/src/test/resources/rcorpus/lean-sql-baseline.tsv
++++ b/spec/src/test/resources/rcorpus/lean-sql-baseline.tsv
+@@ -7,7 +7,7 @@ corpus	DuckDB	meta::pure::executionPlan::tests	0	0	0	0	0	48
+ corpus	DuckDB	meta::pure::executionPlan::tests::datetime	0	0	0	0	0	6
+ corpus	DuckDB	meta::pure::executionPlan::tests::execution	0	0	0	0	0	3
+ corpus	DuckDB	meta::pure::graphFetch::tests::XStore::inMemoryAndRelational	0	0	0	0	0	2
+-corpus	DuckDB	meta::pure::graphFetch::tests::XStore::milestoning	4	1952	26961	6	0	2
++corpus	DuckDB	meta::pure::graphFetch::tests::XStore::milestoning	4	2134	27717	6	0	2
+ corpus	DuckDB	meta::pure::graphFetch::tests::XStore::ordered	0	0	0	0	0	0
+ corpus	DuckDB	meta::pure::graphFetch::tests::XStoreUnion::inMemoryAndRelational	0	0	536	0	0	0
+ corpus	DuckDB	meta::pure::graphFetch::tests::m2m2r::milestoning::milestonedSourceToMilestonedTargetProperty	1	648	9595	1	0	0
+@@ -320,7 +320,7 @@ corpus	H2	meta::pure::executionPlan::tests	0	0	0	0	0	48
+ corpus	H2	meta::pure::executionPlan::tests::datetime	0	0	0	0	0	6
+ corpus	H2	meta::pure::executionPlan::tests::execution	0	0	0	0	0	3
+ corpus	H2	meta::pure::graphFetch::tests::XStore::inMemoryAndRelational	0	0	0	0	0	4
+-corpus	H2	meta::pure::graphFetch::tests::XStore::milestoning	4	2589	29144	4	258	2
++corpus	H2	meta::pure::graphFetch::tests::XStore::milestoning	4	2723	29856	4	258	2
+ corpus	H2	meta::pure::graphFetch::tests::XStore::ordered	0	0	0	0	0	4
+ corpus	H2	meta::pure::graphFetch::tests::XStoreUnion::inMemoryAndRelational	0	0	0	0	0	4
+ corpus	H2	meta::pure::graphFetch::tests::m2m2r::milestoning::milestonedSourceToMilestonedTargetProperty	1	694	10188	1	0	0
+-- 
+2.43.0
+
