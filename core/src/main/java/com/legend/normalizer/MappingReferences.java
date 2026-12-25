@@ -734,7 +734,7 @@ final class MappingReferences {
                 LegacyMappingDefinition.TableReference main = rcm.mainTable() != null ? rcm.mainTable()
                         : MappingNormalizer.inferMainTable(rcm, model);
                 try {
-                    new RelationalWalk(rcm, main, md, model, Set.of(), Set.of()).associationChainFromItsTable(join);
+                    new SetWalk(rcm, main, md, model, Set.of(), Set.of()).associationChainFromItsTable(join);
                 } catch (ModelException e) {
                     return new com.legend.model.MappingExpansion.Refusal(rcm.className(),
                             e.element() != null ? e : ModelException.attributed(e, md.qualifiedName()));
@@ -753,7 +753,7 @@ final class MappingReferences {
         }
         LegacyMappingDefinition.TableReference main = rcm.mainTable() != null ? rcm.mainTable()
                 : MappingNormalizer.inferMainTable(rcm, model);
-        new RelationalWalk(rcm, main, md, model, Set.of(), Set.of()).filterChainFromItsTable(jm);
+        new SetWalk(rcm, main, md, model, Set.of(), Set.of()).filterChainFromItsTable(jm);
     }
 
     /** MappingNormalizer.synthRelational. */
@@ -774,7 +774,7 @@ final class MappingReferences {
             throw new ModelException(LegendCompileException.Phase.NORMALIZE, CompileKind.MAIN_TABLE_UNNAMED,
                     List.of(com.legend.protocol.Protocol.splitFqn(rcm.className())[1], "[]"));
         }
-        new RelationalWalk(rcm, main, md, model, mapped, associationLines).run();
+        new SetWalk(rcm, main, md, model, mapped, associationLines).run();
     }
 
     /** A written {@code ~mainTable}: its database, then the relation it names, as the expansion's accessor
@@ -925,7 +925,7 @@ final class MappingReferences {
     }
 
     /** An enum-mapped read's mapping, the expansion's own resolution ({@link MappingNormalizer#enumDecode}). */
-    private static void enumMapped(String property, @com.legend.base.Nullable String enumMappingId, String owner,
+    static void enumMapped(String property, @com.legend.base.Nullable String enumMappingId, String owner,
             ResolvedMapping md, ModelBuilder model) {
         if (enumMappingId == null && model.knowledge().hierarchyClass(owner).isEmpty()) {
             // an anonymous reference under an unknown owner: the expansion's own assertion (F7.8), not a refusal
@@ -934,348 +934,6 @@ final class MappingReferences {
         String refusal = MappingNormalizer.enumDecode(property, enumMappingId, md, owner, model).refusal();
         if (refusal != null) {
             throw refused(refusal);
-        }
-    }
-
-    // ====================================================================
-    // A relational set: the walks of MappingNormalizer.synthTableBackedParts, emitting nothing
-    // ====================================================================
-
-    private static final class RelationalWalk {
-        private final ClassMapping.Relational rcm;
-        private final LegacyMappingDefinition.@com.legend.base.Nullable TableReference main;
-        private final ResolvedMapping md;
-        private final ModelBuilder model;
-        private final Set<String> mapped;
-        /** The set's main relation as the pipeline names it (canonical), and its database. */
-        private final @com.legend.base.Nullable String mainTable;
-        private final @com.legend.base.Nullable String mainDb;
-        /** The properties a routed join reaches (classifyUnionRoutes' input): their chains land where the routes
-         *  say (per arm, or from the navigation's route list), in the expansion alone. */
-        private Set<String> routedProps = Set.of();
-
-        /** The closure's association lines through joins ({@link MappingReferences#associationLines}). */
-        private final Set<AssociationLine> associationLines;
-
-        RelationalWalk(ClassMapping.Relational rcm,
-                LegacyMappingDefinition.@com.legend.base.Nullable TableReference main, ResolvedMapping md,
-                ModelBuilder model, Set<String> mapped, Set<AssociationLine> associationLines) {
-            this.rcm = rcm;
-            this.main = main;
-            this.md = md;
-            this.model = model;
-            this.mapped = mapped;
-            this.associationLines = associationLines;
-            this.mainTable = main == null ? null : MappingNormalizer.canonicalTable(main.table());
-            this.mainDb = main == null ? null : main.database();
-        }
-
-        /** {@link MappingReferences#filterJoinFromItsTable}: the filter's chain, each hop from
-         *  the table it has reached. */
-        void filterChainFromItsTable(FilterMapping.JoinMediated jm) {
-            chain(jm.joins(), jm.sourceDb(), null, mainTable, true, true);
-        }
-
-        /** {@link MappingReferences#associationChainsFromTheirTables}: an association line's chain, each hop from
-         *  the table it has reached, the first from this set's. */
-        void associationChainFromItsTable(PropertyMapping.Join line) {
-            chain(line.joins(), line.database(), line.propertyName(), mainTable, true, true);
-        }
-
-        /** Whether {@code j} is a line of an association mapping of the closure, which the expansion's view injects
-         *  into its source set (AssociationSynthesis.injectMultiHopAssociationPMs). */
-        private boolean associationLine(PropertyMapping.Join j) {
-            return associationLines.contains(new AssociationLine(j.propertyName(), j.joins()));
-        }
-
-        void run() {
-            // an (INNER) ~filter's row-exploding source comes first (JoinChainEmission.innerFilteredSource): its
-            // chain from the main table as written, its filter, its main table
-            if (rcm.filter() instanceof FilterMapping.JoinMediated inner && inner.inner()) {
-                chain(inner.joins(), inner.sourceDb(), null, main == null ? null : main.table(), true, true);
-                filter(inner);
-                if (main != null && model.findView(main.database(), main.table()).isEmpty()
-                        && model.knowledge().table(main.database(), main.table()).isEmpty()) {
-                    throw refused(innerMainTableNotFound(main.table(), main.database(), rcm.className(),
-                            md.qualifiedName()));
-                }
-            }
-            // the routed joins, collected as classifyUnionRoutes collects them: an Inline splice that returns to
-            // itself is refused there; a property routed under two owners is a gap of lite's, where the expansion
-            // stops this set
-            Map<String, List<PropertyMapping.Join>> routed = new LinkedHashMap<>();
-            try {
-                UnionSynthesis.collectRoutedJoins(rcm.propertyMappings(), rcm.className(), md, model, routed,
-                        new LinkedHashMap<>());
-            } catch (NotImplementedException gap) {
-                return;
-            }
-            routedProps = routed.keySet();
-            // pass 1: the structural chains
-            for (PropertyMapping pm : rcm.propertyMappings()) {
-                structural(pm, rcm.className(), new HashSet<>());
-            }
-            // pass 2: the navigations in expressions and terminals, ~groupBy keys, a direct ~filter's condition.
-            // A property mapping's are from the table, as legend-pure refuses them otherwise; a ~groupBy key's it
-            // compiles (the probe g1, 2026-12-18); a store filter's are not probed, and keep main's answer
-            List<JoinChainEmission.JoinNavSpec> nested = new ArrayList<>();
-            JoinChainEmission.collectJoinNavigationsInPms(rcm.propertyMappings(), nested, md);
-            int ofProperties = nested.size();
-            for (RelationalOperation key : rcm.groupBy()) {
-                JoinChainEmission.collectJoinNavigations(key, nested);
-            }
-            DatabaseDefinition.FilterDefinition direct = null;
-            String directDb = null;
-            if (rcm.filter() instanceof FilterMapping.Direct d) {
-                directDb = switch (d.filter()) {
-                    case FilterPointer.Cross c -> c.db();
-                    case FilterPointer.Local l -> mainDb;
-                };
-                // a filter the database lacks is refused below, by its name (the miss is the answer here)
-                direct = directDb == null ? null : MissProbe.knownMiss(model.findFilter(directDb, d.filter().name()));
-                if (direct != null) {
-                    JoinChainEmission.collectJoinNavigations(direct.condition(), nested);
-                }
-            }
-            for (int i = 0; i < nested.size(); i++) {
-                JoinChainEmission.JoinNavSpec spec = nested.get(i);
-                chain(spec.chain(), spec.chainDb(), null, mainTable, true, i < ofProperties);
-            }
-            // pass 3: a join-mediated ~filter's chain. That it starts at the set's table is legend-pure's rule
-            // alone (legend-engine compiles the probe j1): an edition's check, filterJoinFromItsTable
-            if (rcm.filter() instanceof FilterMapping.JoinMediated jm && !jm.inner()) {
-                chain(jm.joins(), jm.sourceDb(), null, mainTable, true, false);
-            }
-            // the ~filter (applyFilter); a direct one's condition is translated with no join target
-            if (rcm.filter() instanceof FilterMapping.Direct d && directDb != null) {
-                if (direct == null) {
-                    throw refused(filterNotFound(d.filter().name(), directDb, rcm.className(), md.qualifiedName()));
-                }
-                directFilterTarget(direct, directDb);
-            }
-            if (rcm.filter() instanceof FilterMapping.JoinMediated jm && !jm.inner()) {
-                filter(jm);
-            }
-            if (!rcm.groupBy().isEmpty()) {
-                // ~groupBy (GroupBySynthesis.applyGroupBy): the keys and the aggregates' selectors are translated
-                // with no join target; the properties read the grouped row
-                for (RelationalOperation key : rcm.groupBy()) {
-                    noTarget(key);
-                }
-                for (PropertyMapping pm : rcm.propertyMappings()) {
-                    if (GroupBySynthesis.isAggregatePm(pm)
-                            && GroupBySynthesis.pmAsRelationalOp(pm) instanceof RelationalOperation.FunctionCall fc
-                            && fc.args().size() == 1) {
-                        noTarget(fc.args().get(0));
-                    }
-                    if (pm instanceof PropertyMapping.EnumeratedColumn
-                            || pm instanceof PropertyMapping.EnumeratedExpression
-                            || pm instanceof PropertyMapping.JoinTerminalColumn jtc && jtc.enumMapped()) {
-                        terminal(pm, rcm.className(), new LinkedHashSet<>());
-                    }
-                }
-                return;
-            }
-            // the terminal: each property's value (translatePmToField)
-            for (PropertyMapping pm : rcm.propertyMappings()) {
-                terminal(pm, rcm.className(), new LinkedHashSet<>());
-            }
-        }
-
-        /** A join-mediated ~filter's filter (applyJoinMediatedFilter, innerFilteredSource). */
-        private void filter(FilterMapping.JoinMediated jm) {
-            String db = switch (jm.filter()) {
-                case FilterPointer.Cross c -> c.db();
-                case FilterPointer.Local l -> jm.sourceDb();
-            };
-            if (db != null && model.findFilter(db, jm.filter().name()).isEmpty()) {
-                throw refused(filterNotFound(jm.filter().name(), db, rcm.className(), md.qualifiedName()));
-            }
-        }
-
-        /** A direct ~filter's condition as applyDirectFilter translates it: through the set's view frame, or with
-         *  a view's columns read through to their expressions. */
-        private void directFilterTarget(DatabaseDefinition.FilterDefinition fd, String filterDb) {
-            if (mainDb == null || mainTable == null) {
-                return;
-            }
-            RelationalOperation condition;
-            try {
-                condition = model.findView(mainDb, mainTable).isPresent()
-                        ? ViewRelation.frameRewriteIfView(fd.condition(), mainDb, mainTable, md, model)
-                        : ViewRelation.inlineViewRefs(fd.condition(), filterDb, model);
-            } catch (NotImplementedException gap) {
-                return;
-            }
-            noTarget(condition);
-        }
-
-        /** One join chain ({@link JoinChainEmission#walkChain}, with no pipeline). {@code landings}: whether the
-         *  expansion lands the hops this way (not a routed property's, whose routes land them). */
-        private void chain(List<JoinChainElement> hops, @com.legend.base.Nullable String chainDb,
-                @com.legend.base.Nullable String property, @com.legend.base.Nullable String source,
-                boolean landings, boolean fromTable) {
-            JoinChainEmission.walkChain(null, hops, chainDb, property, null, mainDb, source, model, md, false, null,
-                    landings && fromTable);
-        }
-
-        /** Pass 1 (JoinChainEmission.emitHopsForStructuralPm): the chains a property mapping emits, descending
-         *  where the expansion descends. */
-        private void structural(PropertyMapping pm, String owner, Set<String> splicing) {
-            switch (pm) {
-                // a line an association mapping injected: that its chain starts at the set's table is legend-pure's
-                // rule alone, an edition's check (associationChainsFromTheirTables)
-                case PropertyMapping.Join j -> chain(j.joins(), j.database(), j.propertyName(), mainTable,
-                        !routedProps.contains(j.propertyName()), !associationLine(j));
-                case PropertyMapping.JoinTerminalColumn jtc ->
-                        chain(jtc.joins(), jtc.database(), null, mainTable, true, true);
-                case PropertyMapping.LocalProperty lp -> structural(lp.body(), owner, splicing);
-                case PropertyMapping.OtherwiseEmbedded oe -> otherwise(oe, owner, splicing);
-                case PropertyMapping.Embedded emb -> {
-                    ClassDefinition oc = MissProbe.knownMiss(model.knowledge().hierarchyClass(owner));
-                    if (model.knowledge().propertyType(oc, emb.propertyName()) instanceof TypeExpression.NameRef nr) {
-                        for (PropertyMapping sub : emb.propertyMappings()) {
-                            structural(sub, nr.name(), splicing);
-                        }
-                    }
-                }
-                case PropertyMapping.InlineEmbedded ie -> {
-                    ClassMapping.Relational referenced = ownRelational(ie.setId());
-                    ClassDefinition oc = MissProbe.knownMiss(model.knowledge().hierarchyClass(owner));
-                    if (referenced != null
-                            && model.knowledge().propertyType(oc, ie.propertyName()) instanceof TypeExpression.NameRef
-                            && splicing.add(ie.setId())) {
-                        for (PropertyMapping sub : referenced.propertyMappings()) {
-                            structural(sub, referenced.className(), splicing);
-                        }
-                        splicing.remove(ie.setId());
-                    }
-                }
-                default -> {
-                }
-            }
-        }
-
-        /** JoinChainEmission.emitOtherwiseEmbeddedHop, then the partial's own structural hops. */
-        private void otherwise(PropertyMapping.OtherwiseEmbedded oe, String owner, Set<String> splicing) {
-            if (!(oe.fallback() instanceof PropertyMapping.Join fallback)) {
-                return;     // a fallback other than a join: a gap of lite's, where the expansion stops this set
-            }
-            ClassDefinition oc = model.knowledge().hierarchyClass(owner)
-                    .orElseThrow(() -> refused(otherwiseUnknownOwner(oe.propertyName(), owner, md.qualifiedName())));
-            if (!(model.knowledge().propertyType(oc, oe.propertyName()) instanceof TypeExpression.NameRef nr)) {
-                throw refused(otherwiseNonClass(oe.propertyName(), md.qualifiedName()));
-            }
-            // the fallback is a pinned route (its routes land it); an unmapped target is a gap of lite's met before
-            // its chain: its joins are names still
-            chain(fallback.joins(), fallback.database(), oe.propertyName(), mainTable,
-                    !routedProps.contains(oe.propertyName()) && mapped.contains(nr.name()), true);
-            for (PropertyMapping sub : oe.embedded()) {
-                structural(sub, nr.name(), splicing);
-            }
-        }
-
-        /** The terminal (MappingNormalizer.translatePmToField): what each property's value reads. */
-        private void terminal(PropertyMapping pm, String owner, Set<String> inlineStack) {
-            switch (pm) {
-                case PropertyMapping.EnumeratedExpression ee -> {
-                    noTarget(ee.expression());
-                    enumMapped(ee.propertyName(), ee.enumMappingId(), owner, md, model);
-                }
-                case PropertyMapping.EnumeratedColumn ec ->
-                        enumMapped(ec.propertyName(), ec.enumMappingId(), owner, md, model);
-                case PropertyMapping.Expression e -> noTarget(e.expression());
-                case PropertyMapping.JoinTerminalColumn jtc -> {
-                    noTarget(jtc.terminalColumn());
-                    if (jtc.enumMapped()) {
-                        enumMapped(jtc.propertyName(), jtc.enumMappingId(), owner, md, model);
-                    }
-                }
-                case PropertyMapping.LocalProperty lp -> terminal(lp.body(), owner, inlineStack);
-                case PropertyMapping.Embedded emb ->
-                        embedded(emb.propertyName(), emb.propertyMappings(), owner, null, inlineStack);
-                case PropertyMapping.OtherwiseEmbedded oe ->
-                        embedded(oe.propertyName(), oe.embedded(), owner, null, inlineStack);
-                case PropertyMapping.InlineEmbedded ie -> inline(ie, owner, inlineStack);
-                case PropertyMapping.Column ignored -> {
-                }
-                case PropertyMapping.Join ignored -> {
-                }
-            }
-        }
-
-        /** MappingNormalizer.materializeEmbedded. */
-        private void embedded(String property, List<PropertyMapping> subs, String owner,
-                @com.legend.base.Nullable String innerOverride, Set<String> inlineStack) {
-            ClassDefinition oc = model.knowledge().hierarchyClass(owner)
-                    .orElseThrow(() -> refused(embeddedUnknownOwner(property, owner, md.qualifiedName())));
-            String inner = innerOverride != null ? innerOverride
-                    : model.knowledge().propertyType(oc, property) instanceof TypeExpression.NameRef nr
-                            ? nr.name() : null;
-            if (inner == null) {
-                throw refused(embeddedNonClass(property, owner, md.qualifiedName()));
-            }
-            for (PropertyMapping sub : subs) {
-                terminal(sub, inner, inlineStack);
-            }
-        }
-
-        /** MappingNormalizer.materializeInlineEmbedded: the referenced set, exactly one across the include
-         *  closure, of the declared class or a subclass, never splicing itself. */
-        private void inline(PropertyMapping.InlineEmbedded ie, String owner, Set<String> inlineStack) {
-            List<ClassMapping.Relational> matches = new ArrayList<>();
-            for (LegacyMappingDefinition m : md.closure()) {
-                for (ClassMapping cm : m.classMappings()) {
-                    if (cm instanceof ClassMapping.Relational r
-                            && java.util.Objects.equals(ResolvedMapping.idOf(r), ie.setId())) {
-                        matches.add(r);
-                    }
-                }
-            }
-            if (matches.isEmpty()) {
-                throw refused(inlineUnknownSet(ie.propertyName(), ie.setId(), md.qualifiedName()));
-            }
-            if (matches.size() > 1) {
-                throw refused(inlineAmbiguousSet(ie.propertyName(), ie.setId(), matches.size(),
-                        matches.stream().map(ClassMapping::className).distinct().toList(), md.qualifiedName()));
-            }
-            ClassMapping.Relational referenced = matches.get(0);
-            ClassDefinition oc = MissProbe.knownMiss(model.knowledge().hierarchyClass(owner));
-            if (model.knowledge().propertyType(oc, ie.propertyName()) instanceof TypeExpression.NameRef dn
-                    && !model.knowledge().isSubtype(referenced.className(), dn.name())) {
-                throw refused(inlineNotSubtype(ie.propertyName(), ie.setId(), referenced.className(), dn.name(),
-                        md.qualifiedName()));
-            }
-            if (!inlineStack.add(ie.setId())) {
-                throw refused(inlineCycle(ie.setId(), ie.propertyName(), owner, inlineStack, md.qualifiedName()));
-            }
-            try {
-                embedded(ie.propertyName(), referenced.propertyMappings(), owner, referenced.className(),
-                        inlineStack);
-            } finally {
-                inlineStack.remove(ie.setId());
-            }
-        }
-
-        /** A relational operation translated with no join target (RelOpTranslator.translate): no {@code {target}}
-         *  in it, a join navigation's terminal included. */
-        private void noTarget(RelationalOperation op) {
-            for (RelationalOperation o : op.descendants()) {
-                if (o instanceof RelationalOperation.TargetColumnRef t) {
-                    throw refused(targetOutsideJoin(t.column()));
-                }
-            }
-        }
-
-        /** The first of this mapping's own Relational sets with id {@code setId} (the structural walks' rule). */
-        private ClassMapping.@com.legend.base.Nullable Relational ownRelational(String setId) {
-            for (ClassMapping cm : md.classMappings()) {
-                if (cm instanceof ClassMapping.Relational r2
-                        && java.util.Objects.equals(ResolvedMapping.idOf(r2), setId)) {
-                    return r2;
-                }
-            }
-            return null;
         }
     }
 

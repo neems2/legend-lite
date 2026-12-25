@@ -179,7 +179,7 @@ final class UnionSynthesis {
      * set ids being descended right now — the one way this walk can recurse (set a splices set b splices
      * set a); re-entry is a model error, never a StackOverflowError
      * (audit 2026-09-15 P0-3). */
-    private static void collectRoutedJoins(List<PropertyMapping> pms,
+    static void collectRoutedJoins(List<PropertyMapping> pms,
             String ownerCls, ResolvedMapping md, ModelBuilder model,
             Map<String, List<PropertyMapping.Join>> routedByProp, Map<String, List<PropertyMapping.Join>> unnamed,
             Map<String, String> ownerByProp, Set<String> splicing) {
@@ -359,18 +359,9 @@ final class UnionSynthesis {
      * </ul>
      */
     static void classifyUnionRoutes(ResolvedMapping md,
-            ClassMapping.Relational rcm, ModelBuilder model, Pipeline p) {
-        Map<String, List<PropertyMapping.Join>> routedByProp = new LinkedHashMap<>();
-        Map<String, List<PropertyMapping.Join>> unnamed = new HashMap<>();
-        Map<String, String> ownerByProp = new LinkedHashMap<>();
-        try {
-            collectRoutedJoins(rcm.propertyMappings(), rcm.className(), md,
-                    model, routedByProp, unnamed, ownerByProp, new LinkedHashSet<>());
-        } catch (ModelException refused) {
-            // an Inline splice returning to itself: the record collects the same routes first and refuses it
-            // there (MappingReferences; the pre-pass's own sets in ImplicitInheritance before it)
-            throw MappingReferences.missedByRecord(String.valueOf(refused.getMessage()));
-        }
+            ClassMapping.Relational rcm, ModelBuilder model, Pipeline p,
+            Map<String, List<PropertyMapping.Join>> routedByProp, Map<String, List<PropertyMapping.Join>> unnamed,
+            Map<String, String> ownerByProp) {
         for (var e : routedByProp.entrySet()) {
             String prop = e.getKey();
             ClassDefinition owner = model.knowledge().hierarchyClass(ownerByProp

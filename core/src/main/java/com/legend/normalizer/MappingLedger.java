@@ -97,6 +97,23 @@ final class MappingLedger {
         return mappedInClosure.contains(classFqn);
     }
 
+    /** The classes with a set in this mapping's closure. */
+    Set<String> mapped() {
+        return mappedInClosure;
+    }
+
+    private @com.legend.base.Nullable Set<MappingReferences.AssociationLine> associationLines;
+
+    /** The closure's association lines through joins, read once an expansion. */
+    Set<MappingReferences.AssociationLine> associationLines(ResolvedMapping md) {
+        Set<MappingReferences.AssociationLine> lines = associationLines;
+        if (lines == null) {
+            lines = MappingReferences.associationLines(md);
+            associationLines = lines;
+        }
+        return lines;
+    }
+
     /** The mapped classes of {@code md}'s pre-passed closure. */
     static Set<String> mappedInClosure(ResolvedMapping md, Map<String, ResolvedMapping> resolved) {
         Set<String> out = new java.util.HashSet<>();

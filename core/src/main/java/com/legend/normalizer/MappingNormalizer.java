@@ -2075,7 +2075,8 @@ public final class MappingNormalizer {
         Pipeline p = new Pipeline(sourceOverride != null ? sourceOverride
                 : SetNodes.tableRead(mainDb, mainTable),
                 ledger, md.views(), md.names());
-        UnionSynthesis.classifyUnionRoutes(md, rcm, model, p);
+        SetWalk walk = new SetWalk(rcm, mMain, md, model, ledger.mapped(), ledger.associationLines(md), p);
+        walk.routes();
 
         // Pass 1: structural chain emission (Join, JoinTerminalColumn,
         // LocalProperty-wrapping-JTC). Class-typed Join PMs to mapped
@@ -2088,8 +2089,7 @@ public final class MappingNormalizer {
             if (grouped && pm instanceof PropertyMapping.Join) {
                 continue;
             }
-            JoinChainEmission.emitHopsForStructuralPm(p, pm, rcm.className(), mainDb, mainTable,
-                    rowBind, model, md);
+            walk.structural(pm, rcm.className(), new java.util.HashSet<>());
         }
         // the lines' own joins: a ~distinct set is distinct by their keys and reads their slots; a join only an
         // expression or the filter reads (the passes below) gives it neither
@@ -2152,8 +2152,7 @@ public final class MappingNormalizer {
                             + " not supported yet; mapping="
                             + md.qualifiedName());
                 }
-                JoinChainEmission.emitHopsForStructuralPm(p, j,
-                        rcm.className(), mainDb, mainTable, rowBind, model, md);
+                walk.structural(j, rcm.className(), new java.util.HashSet<>());
                 p.expr = GroupBySynthesis.renameGroupedNavCond(p.expr, groupedNames,
                         j.propertyName(), md);
             }
