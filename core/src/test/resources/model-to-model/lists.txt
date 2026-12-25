@@ -1,0 +1,150 @@
+@@seed G
+S|1|a|["p","q"]
+S|2|b|[]
+S|3|c|["r"]
+N|1|1|x|5
+N|2|1|y|6
+N|3|2|z|7
+@@model G
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; names: String[*]; tagged: String[*]; upper: String[*]; ns: Integer[*]; plus: Integer[*]; nav: t::N[*]; }
+Class t::N { txt: String[1]; n: Integer[1]; }
+Class t::T { k: Integer[1]; names: String[*]; tagged: String[*]; loud: String[*]; joined: String[1]; plusTwo: Integer[*]; miss: String[*]; missOne: String[0..1]; one: String[0..1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, TAGS VARCHAR(200))
+  Table N (ID INTEGER PRIMARY KEY, SK INTEGER NOT NULL, TXT VARCHAR(20) NOT NULL, NUM INTEGER NOT NULL)
+  Join SN (S.K = N.SK)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, names: [t::DB]@SN | N.TXT, tagged: concat('t', [t::DB]@SN | N.TXT), upper: toUpper([t::DB]@SN | N.TXT), ns: [t::DB]@SN | N.NUM, plus: plus([t::DB]@SN | N.NUM, 1), nav: [t::DB]@SN }
+  *t::N: Relational { ~mainTable [t::DB]N txt: [t::DB]N.TXT, n: [t::DB]N.NUM }
+  *t::T: Pure { ~src t::S k: $src.k, names: $src.names, tagged: $src.tagged, loud: $src.names->map(n|$n->toUpper()), joined: $src.names->joinStrings(','), plusTwo: $src.plus->map(n|$n + 2) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q G names t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.names])->sort([~k->ascending(), ~g->ascending()])
+@@a
+[[1, x], [1, y], [2, z], [3, null]]
+@@q G names_map t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.names->map(n|$n->toUpper())])->sort([~k->ascending(), ~g->ascending()])
+@@a
+[[1, X], [1, Y], [2, Z], [3, null]]
+@@q G names_map2 t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.names->map(n|$n + $n)])->sort([~k->ascending(), ~g->ascending()])
+@@a
+[[1, xx], [1, yy], [2, zz], [3, null]]
+@@q G names_join t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.names->joinStrings(',')])->sort([~k->ascending(), ~g->ascending()])
+@@a
+[[1, x], [1, y], [2, z], [3, null]]
+@@q G names_size t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.names->size()])->sort([~k->ascending(), ~g->ascending()])
+@@a
+[[1, 1], [1, 1], [2, 1], [3, 0]]
+@@q G names_toone t::RT
+t::S.all()->filter(s|$s.k == 2)->project(~[k: s|$s.k, g: s|$s.names->toOne()])->sort([~k->ascending(), ~g->ascending()])
+@@a
+[[2, z]]
+@@q G tagged t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.tagged])->sort([~k->ascending(), ~g->ascending()])
+@@a
+[[1, tx], [1, ty], [2, tz], [3, t]]
+@@q G tagged_map t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.tagged->map(n|$n->toUpper())])->sort([~k->ascending(), ~g->ascending()])
+@@a
+[[1, TX], [1, TY], [2, TZ], [3, T]]
+@@q G tagged_map2 t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.tagged->map(n|$n + $n)])->sort([~k->ascending(), ~g->ascending()])
+@@a
+[[1, txtx], [1, tyty], [2, tztz], [3, tt]]
+@@q G tagged_toone t::RT
+t::S.all()->filter(s|$s.k == 2)->project(~[k: s|$s.k, g: s|$s.tagged->toOne()])->sort([~k->ascending(), ~g->ascending()])
+@@a
+[[2, tz]]
+@@q G tagged_join t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.tagged->joinStrings(',')])->sort([~k->ascending(), ~g->ascending()])
+@@a
+[[1, tx], [1, ty], [2, tz], [3, t]]
+@@q G tagged_size t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.tagged->size()])->sort([~k->ascending(), ~g->ascending()])
+@@a
+[[1, 1], [1, 1], [2, 1], [3, 1]]
+@@q G tagged_contains t::RT
+t::S.all()->filter(s|$s.tagged->contains('tx'))->project(~[k: s|$s.k])
+@@a
+[[1]]
+@@q G tagged_graph t::RT
+t::S.all()->graphFetch(#{t::S{k,tagged}}#)->serialize(#{t::S{k,tagged}}#)
+@@a
+[[{"k":1,"tagged":"tx"}], [{"k":1,"tagged":"ty"}], [{"k":2,"tagged":"tz"}], [{"k":3,"tagged":"t"}]]
+@@q G names_graph t::RT
+t::S.all()->graphFetch(#{t::S{k,names}}#)->serialize(#{t::S{k,names}}#)
+@@a
+[[{"k":1,"names":["x","y"]}], [{"k":2,"names":["z"]}], [{"k":3,"names":[]}]]
+@@q G plus_sum t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.plus->sum()])->sort([~k->ascending(), ~g->ascending()])
+@@a
+[[1, 6], [1, 7], [2, 8], [3, null]]
+@@q G plus_map_sum t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.plus->map(n|$n * 2)->sum()])->sort([~k->ascending(), ~g->ascending()])
+@@a
+!! NotImplementedException
+@@q G plus_max t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.plus->max()])->sort([~k->ascending(), ~g->ascending()])
+@@a
+[[1, 6], [1, 7], [2, 8], [3, null]]
+@@q G upper_map t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.upper->map(n|$n + '!')])->sort([~k->ascending(), ~g->ascending()])
+@@a
+[[1, X!], [1, Y!], [2, Z!], [3, null]]
+@@q G tagged_map_const t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.tagged->map(n|7)])->sort([~k->ascending(), ~g->ascending()])
+@@a
+[[1, 7], [1, 7], [2, 7], [3, 7]]
+@@q G tagged_take t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.tagged->take(1)])->sort([~k->ascending(), ~g->ascending()])
+@@a
+!! NotImplementedException
+@@q G tagged_first t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.tagged->first()])->sort([~k->ascending(), ~g->ascending()])
+@@a
+[[1, tx], [1, ty], [2, tz], [3, t]]
+@@q G tagged_at t::RT
+t::S.all()->project(~[k: s|$s.k, g: s|$s.tagged->at(0)])->sort([~k->ascending(), ~g->ascending()])
+@@a
+[[1, tx], [1, ty], [2, tz], [3, t]]
+@@q G t_graph t::RT
+t::T.all()->graphFetch(#{t::T{k,names,tagged,loud,joined}}#)->serialize(#{t::T{k,names,tagged,loud,joined}}#)
+@@a
+!! NotImplementedException
+@@q G t_plus t::RT
+t::T.all()->graphFetch(#{t::T{k,plusTwo}}#)->serialize(#{t::T{k,plusTwo}}#)
+@@a
+!! NotImplementedException
+@@q G t_project t::RT
+t::T.all()->project(~[k: s|$s.k, g: s|$s.tagged, l: s|$s.loud])->sort([~k->ascending(), ~g->ascending()])
+@@a
+[[1, tx, X], [1, ty, Y], [2, tz, Z], [3, t, null]]
+@@q G t_project_names t::RT
+t::T.all()->project(~[k: s|$s.k, g: s|$s.names])->sort([~k->ascending(), ~g->ascending()])
+@@a
+[[1, x], [1, y], [2, z], [3, null]]
+@@q G t_miss t::RT
+t::T.all()->graphFetch(#{t::T{k,miss,missOne}}#)->serialize(#{t::T{k,miss,missOne}}#)
+@@a
+[[{"k":1,"miss":[],"missOne":null}], [{"k":2,"miss":[],"missOne":null}], [{"k":3,"miss":[],"missOne":null}]]
+@@q G t_miss_one t::RT
+t::T.all()->graphFetch(#{t::T{k,missOne}}#)->serialize(#{t::T{k,missOne}}#)
+@@a
+[[{"k":1,"missOne":null}], [{"k":2,"missOne":null}], [{"k":3,"missOne":null}]]
+@@q G t_miss_project t::RT
+t::T.all()->project(~[k: s|$s.k, g: s|$s.miss])->sort([~k->ascending()])
+@@a
+[[1, null], [2, null], [3, null]]

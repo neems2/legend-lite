@@ -104,8 +104,13 @@ class MappedPropertiesTest {
     void theListedPropertiesAreTheOnesAQueryReads() {
         listed("t::Desks", "t::Desk", List.of("head", "name", "site"), "name", "country", "head", "floor");
         listed("t::Union", "t::Party", List.of("name"), "name", "country");
-        // a class made of another: one of its properties reads one the other leaves unmapped
-        listed("t::Labels", "t::Label", List.of("made", "text"), "text", "note", "from", "made");
+        // a class made of another: a property with no line, and one whose line passes on a property the other leaves
+        // unmapped, are not listed. A query that reads either is not refused: it reads nothing
+        assertEquals(List.of("made", "text"), MappedProperties.of(Compiler.query(CTX, "|t::Label.all()"), "t::Labels",
+                "t::RT").stream().sorted().toList());
+        for (String property : List.of("text", "made", "note", "from")) {
+            assertEquals("read", read("t::Labels", "t::Label", property), property);
+        }
     }
 
     /** {@code loud}'s transform computes with a property its source's mapping leaves out: a query that reads it is

@@ -33,6 +33,14 @@ final class Callees {
         return fns.get(0);
     }
 
+    /** {@code concatenate(T[*], T[*]):T[*]}: the values of a union's members, put together. */
+    TypedFunction concatenate() {
+        return ctx.findFunction(com.legend.builtin.Pure.CONCATENATE__T_MANY__T_MANY.qualifiedName())
+                .stream().filter(f -> f.parameters().size() == 2)
+                .findFirst().orElseThrow(() -> new IllegalStateException(
+                        "resolver bug: no concatenate(T[*], T[*]) registration"));
+    }
+
     /** The one-arg {@code string::toString} — the identity read's text (StoreResolver.elementIdRead). */
     TypedFunction toStringFn() {
         return ctx.findFunction(com.legend.builtin.Pure.TO_STRING__ANY_1.qualifiedName())

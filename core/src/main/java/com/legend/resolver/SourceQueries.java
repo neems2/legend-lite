@@ -66,7 +66,16 @@ final class SourceQueries {
         }
     }
 
-    sealed interface Val permits Plain, Mapped {}
+    sealed interface Val permits Plain, Mapped, Several {}
+
+    /** One value given to a union several of whose members may keep it: the object each member makes of it. Their
+     *  values are read, each member's and then the next's; nothing else is. */
+    record Several(String classFqn, List<Mapped> of) implements Val {
+        Cannot refused() {
+            return new Cannot(CatalogFeature.M2M_NESTED_SET, "an object of the union that maps '" + classFqn
+                    + "', several of whose members may keep it, other than by a value of its properties");
+        }
+    }
 
     /** A value as it is. */
     record Plain(TypedSpec n) implements Val {}
@@ -177,6 +186,9 @@ final class SourceQueries {
 
     private boolean reads(Mapped m, String property) {
         try {
+            if (mapped(m.set(), property, m.set().ctor().properties().get(property)) == null) {
+                return false;   // it passes on a property its source's own mapping leaves out
+            }
             read(m, property);
             return true;
         } catch (Cannot | NotImplementedException | MappingResolutionException refused) {
@@ -242,6 +254,15 @@ final class SourceQueries {
     }
 
     private Val eval(TypedSpec n, Map<String, Val> env) {
+        Val v = evalAny(n, env);
+        if (v instanceof Several several) {
+            throw several.refused();
+        }
+        return v;
+    }
+
+    /** {@link #eval}, for what reads a value of each of {@link Several}. */
+    private Val evalAny(TypedSpec n, Map<String, Val> env) {
         return switch (n) {
             case TypedVariable v -> env.getOrDefault(v.name(), new Plain(v));
             case TypedGetAll g -> env.containsKey(SOURCE) ? new Plain(g) : extent(g);
@@ -322,7 +343,10 @@ final class SourceQueries {
                 yield new Plain(out);
             }
             case TypedPropertyAccess pa -> {
-                Val s = eval(pa.source(), env);
+                Val s = evalAny(pa.source(), env);
+                if (s instanceof Several several) {
+                    yield valuesOf(several, pa.property());
+                }
                 if (s instanceof Mapped m) {
                     TypedSpec date = ownDate(m, pa.property(), pa.info());
                     yield date != null ? where(m.when(), new Plain(date)) : read(m, pa.property());
@@ -375,7 +399,24 @@ final class SourceQueries {
     }
 
     private static TypedSpec base(Val v) {
+        if (v instanceof Several several) {
+            throw several.refused();
+        }
         return v instanceof Mapped m ? m.base() : ((Plain) v).n();
+    }
+
+    /** The values of {@code property} of each member's object, one member's after another's. */
+    private Val valuesOf(Several several, String property) {
+        TypedSpec all = null;
+        for (Mapped m : several.of()) {
+            if (!(read(m, property) instanceof Plain p)) {
+                throw several.refused();
+            }
+            ExprType many = new ExprType(p.n().info().type(), Multiplicity.Bounded.ZERO_MANY);
+            all = all == null ? p.n() : new TypedNativeCall(new Callees(sources.ctx()).concatenate(),
+                    List.of(all, p.n()), many);
+        }
+        return new Plain(java.util.Objects.requireNonNull(all));
     }
 
     private static Val withBase(Val v, java.util.function.UnaryOperator<TypedSpec> f) {
@@ -857,6 +898,13 @@ final class SourceQueries {
                     ExprType.one(Type.Primitive.BOOLEAN)) : there;
             return new Plain(isThere ? is : not(is));
         }
+        if (toOne(m.base()) && args.size() == 1 && there != null
+                && (Pure.AT_COLLECTION_SIZE.contains(id) || Pure.AT_COLLECTION_COUNT.contains(id))) {
+            // one object at most: it counts where it is there and its set keeps it
+            ExprType integer = ExprType.one(Type.Primitive.INTEGER);
+            return new Plain(new TypedIf(there, new com.legend.compiler.spec.typed.TypedCInteger(1L, integer),
+                    java.util.Optional.of(new com.legend.compiler.spec.typed.TypedCInteger(0L, integer)), integer));
+        }
         if (m.when() != null) {
             if (Pure.AT_COLLECTION_EXISTS.contains(id)) {
                 return new Plain(java.util.Objects.requireNonNull(and(m.when(), out)));
@@ -1107,6 +1155,9 @@ final class SourceQueries {
         if (when == null) {
             return v;
         }
+        if (v instanceof Several several) {
+            return new Several(several.classFqn(), several.of().stream().map(m -> (Mapped) where(when, m)).toList());
+        }
         if (v instanceof Mapped m) {
             TypedLambda kept = typed("_w" + fresh.getAsInt(), m.child(), List.of(when));
             return new Mapped(m.base(), m.set(), and(when, m.when()),
@@ -1286,7 +1337,7 @@ final class SourceQueries {
         env.put(A_SETS_CODE, new Plain(a));
         env.put(cond.parameters().get(pm.reverse() ? 1 : 0), from != null ? new Mapped(a, from) : new Plain(a));
         env.put(cond.parameters().get(pm.reverse() ? 0 : 1), to != null ? new Mapped(b, to) : new Plain(b));
-        TypedSpec body = plain(sources.callsInlined(cond.body().get(cond.body().size() - 1)), env);
+        TypedSpec body = plain(sources.conditionInlined(cond.body().get(cond.body().size() - 1)), env);
         return new TypedLambda(List.of(a.name(), b.name()), List.of(body), ExprType.one(new Type.FunctionType(
                 List.of(new Type.Param(a.info().type(), Multiplicity.Bounded.ONE),
                         new Type.Param(b.info().type(), Multiplicity.Bounded.ONE)),
@@ -1347,11 +1398,15 @@ final class SourceQueries {
                 if (!(v instanceof Plain p)) {
                     throw new Cannot("a cast of a cast");
                 }
-                ClassSources.PureSet to = sources.pureSet(java.util.Objects.requireNonNull(set).mappingFqn(),
-                        cast.classFqn(), cast.targetSetId(), context);
+                String mapping = java.util.Objects.requireNonNull(set).mappingFqn();
+                ClassSources.PureSet to = sources.pureSet(mapping, cast.classFqn(), cast.targetSetId(), context);
                 if (to == null && Type.asClassType(p.n().info().type()) instanceof Type.ClassType value) {
-                    to = sources.unionAsOne(java.util.Objects.requireNonNull(set).mappingFqn(), cast.classFqn(),
-                            value.fqn(), context);
+                    List<ClassSources.PureSet> members = sources.unionMembersOf(mapping, cast.classFqn(), value.fqn(),
+                            context);
+                    to = members == null ? null : sources.asOne(mapping, cast.classFqn(), members);
+                    if (members != null && to == null) {
+                        return new Several(cast.classFqn(), members.stream().map(m -> (Mapped) seen(p.n(), m)).toList());
+                    }
                 }
                 if (to == null) {
                     if (Type.asClassType(p.n().info().type()) instanceof Type.ClassType is

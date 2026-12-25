@@ -76,7 +76,7 @@ class RefusalFeatureTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"total, M2M_TRANSFORM_OVER_TO_MANY", "kids.fixed, M2M_TRANSFORM", "passed.name, M2M_COMPLEX_PROPERTY"})
+    @CsvSource({"total, M2M_TRANSFORM_OVER_TO_MANY", "kids.fixed, M2M_TRANSFORM"})
     void aPropertyRefusedAtUseNamesIt(String read, CatalogFeature feature) {
         assertEquals(feature, of("|f::View.all()->project(~[v: x|$x." + read + "])", "f::R"));
     }

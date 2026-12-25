@@ -866,6 +866,12 @@ final class Substitution {
         }
         if (n instanceof TypedNativeCall call && !call.args().isEmpty()) {
             List<String> headPath = pathOf(call.args().get(0), target.userVar());
+            TypedSpec held = headPath != null && headPath.size() == 1 && call.args().size() == 1
+                    && asksWhetherThere(call) ? heldObject(target.bindings().get(headPath.get(0))) : null;
+            if (held != null) {
+                // an object the row's own record holds is there where the record gives it
+                return call.withChildren(List.of(renameRowVar(held)));
+            }
             // exists over an EMBEDDED (same-row) head whose predicate reads
             // only embedded leaves: the predicate applies DIRECTLY over the
             // parent row's columns (engine: BOND_DETAILS like 'Bond%' — no
@@ -1168,6 +1174,10 @@ final class Substitution {
      * hop-agnostic SubNav walk, chained association leaves, embedded
      * ctor drills — always resolves or throws loud. */
     private TypedSpec rewriteMultiHop(List<String> path, TypedSpec n) {
+            TypedSpec held = heldObject(target.bindings().get(path.get(0)));
+            if (held != null) {
+                return offHeldObject(n, renameRowVar(held));
+            }
             // EMBEDDED milestone struct: the embedded instance SHARES the
             // owner's row — $p.embedded.milestoning.from reads the OWNER
             // table's milestone column
@@ -2432,6 +2442,31 @@ final class Substitution {
                 ? read.withInfo(new ExprType(read.info().type(), Multiplicity.Bounded.ZERO_ONE)) : read;
     }
 
+    /** {@code binding} where it is an object the row's own record holds, a document's value read as a class; else
+     *  null. */
+    private static @com.legend.base.Nullable TypedSpec heldObject(@com.legend.base.Nullable TypedSpec binding) {
+        return binding != null && Pipelines.unwrapToOne(binding) instanceof com.legend.compiler.spec.typed.TypedCast to
+                && Type.asClassType(to.info().type()) instanceof Type.ClassType of
+                && !com.legend.compiler.element.type.PlatformTypes.isVariant(of)
+                && com.legend.compiler.element.type.PlatformTypes.isVariant(to.source().info().type()) ? binding : null;
+    }
+
+    /** {@code path}, a read from the scope's variable through such an object, as the same read off {@code held}. */
+    private TypedSpec offHeldObject(TypedSpec path, TypedSpec held) {
+        if (path instanceof TypedPropertyAccess pa && pa.source() instanceof TypedVariable v
+                && v.name().equals(target.userVar())) {
+            return held;
+        }
+        List<TypedSpec> kids = new ArrayList<>(path.children());
+        kids.set(0, offHeldObject(kids.get(0), held));
+        return path.withChildren(kids);
+    }
+
+    private static boolean asksWhetherThere(TypedNativeCall call) {
+        return Pure.AT_COLLECTION_IS_EMPTY.contains(call.callee().id())
+                || Pure.AT_COLLECTION_IS_NOT_EMPTY.contains(call.callee().id());
+    }
+
     /** {@code $p.head.leaf}: embedded ctor look-through, or association leaf. */
     private TypedSpec rewritePath(String head, String leaf, TypedSpec original) {
         // the generated milestone STRUCT: $p.milestoning.from/.thru reads
@@ -2514,6 +2549,10 @@ final class Substitution {
                     return renameRowVar(leafExpr);
                 }
                 return assocLeaf(head, leaf);
+            }
+            TypedSpec held = heldObject(headBinding);
+            if (held != null) {
+                return offHeldObject(original, renameRowVar(held));
             }
             throw new NotImplementedException("navigation through class-typed"
                     + " slot property '" + head + "' is not supported yet"

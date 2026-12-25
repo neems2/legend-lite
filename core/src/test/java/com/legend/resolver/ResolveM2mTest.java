@@ -196,6 +196,19 @@ class ResolveM2mTest {
     }
 
     @Test
+    @DisplayName("a model-to-model set is read under a mapping where no runtime is named")
+    void aSetIsReadWhereNoRuntimeIsNamed() {
+        var ctx = Compiler.compileModel(MODEL);
+        SpecCompiler specs = new SpecCompiler(ctx);
+        List<TypedSpec> body = specs.typeQueryBody(NameResolver.resolveQuery(
+                com.legend.testing.Own.spec("m::Person.all()->project(~[f: p|$p.fullName])")));
+        String sql = TestBackends.platform().dialect().render(
+                new Lowerer(com.legend.lowering.PlatformRegistrations.catalogTable())
+                        .lower(new StoreResolver(ctx, specs).resolve(body, null, "m::M")));
+        assertEquals(List.of("Ann Ash", "Bob Bay"), exec(sql).stream().sorted().toList(), sql);
+    }
+
+    @Test
     @DisplayName("H5-4: association navigation from an M2M source is LOUD (H5b)")
     void m2mAssociationNavigationIsLoud() {
         String badModel = MODEL.replace("age: $src.age }",

@@ -877,11 +877,10 @@ public final class ClassSources {
     }
 
 
-    /** The union {@code classFqn} is mapped by, as one set for an object of {@code value}: its members that map
-     *  from the object's class. Where they are several, each keeps other objects than the rest, so the set's ~filter is
-     *  any of theirs and each line is that of the member that keeps the object. Null where the class is no union; a
-     *  union that is no such set is refused. */
-    @com.legend.base.Nullable PureSet unionAsOne(String mapping, String classFqn, String value,
+    /** The members of the union {@code classFqn} is mapped by that make an object of one of {@code value}: those
+     *  that map from its class. Null where the class is no union; a union with a member that cannot make one of it is
+     *  refused. */
+    @com.legend.base.Nullable List<PureSet> unionMembersOf(String mapping, String classFqn, String value,
             StoreResolver.Context context) {
         List<Member> members = unionIn(mapping, classFqn, context);
         if (members == null) {
@@ -900,6 +899,13 @@ public final class ClassSources {
         if (sets.isEmpty()) {
             throw unionRefused(classFqn, "is given an object none of its members maps from");
         }
+        return sets;
+    }
+
+    /** {@code sets}, the members of a union that make an object of one value, as one set: each keeps other objects
+     *  than the rest, so the set's ~filter is any of theirs and each line is that of the member that keeps the
+     *  object. Null where two of them may keep the same object. */
+    @com.legend.base.Nullable PureSet asOne(String mapping, String classFqn, List<PureSet> sets) {
         if (sets.size() == 1) {
             return sets.get(0);
         }
@@ -909,7 +915,7 @@ public final class ClassSources {
         for (PureSet set : sets) {
             if (!(set.extent() instanceof TypedFilter f) || !(f.source() instanceof TypedGetAll all)
                     || !(sets.get(0).extent() instanceof TypedFilter g) || !all.equals(g.source())) {
-                throw unionRefused(classFqn, "is given an object that several of its members may keep");
+                return null;
             }
             keeps.add(com.legend.compiler.spec.typed.TypedSubst.apply(f.predicate().body().get(0),
                     Map.of(f.predicate().parameters().get(0), src)));
@@ -917,7 +923,7 @@ public final class ClassSources {
         for (int i = 0; i < keeps.size(); i++) {
             for (int j = i + 1; j < keeps.size(); j++) {
                 if (!apart(keeps.get(i), keeps.get(j))) {
-                    throw unionRefused(classFqn, "is given an object that several of its members may keep");
+                    return null;
                 }
             }
         }
@@ -1295,6 +1301,15 @@ public final class ClassSources {
     TypedSpec callsInlined(TypedSpec n) {
         return n instanceof TypedUserCall uc && uc.callee().body().isPresent()
                 ? inlined(n) : n.mapChildren(this::callsInlined);
+    }
+
+    /** {@code n}, an association's condition between sets one of which is mapped in Pure, its calls inlined: the code
+     *  of a function it calls is placed as a qualified property's is ({@link #compileSynthFn}). */
+    TypedSpec conditionInlined(TypedSpec n) {
+        if (n instanceof TypedUserCall uc && uc.callee().body().isPresent()) {
+            return outside.transforms() && !composedClasses.isEmpty() ? outsideStore(n) : inlined(n);
+        }
+        return n.mapChildren(this::conditionInlined);
     }
 
     /** The context a set's source class is read in; null where a JSON connection gives it. */

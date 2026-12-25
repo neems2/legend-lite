@@ -35,6 +35,12 @@ GraphFetchCheckedIntegrationTest#anAbsentObjectHasNoDefects	measured 2026-12-24:
 GraphFetchCheckedIntegrationTest#anObjectBelowAnInheritedPropertyIsChecked	measured 2026-12-24: nested checked defects reached a dialect without list lambdas
 GraphFetchCheckedIntegrationTest#nestedObjectConstraintsHoistWithPath	measured 2026-10-29: nested checked defects reached a dialect without list lambdas
 GraphFetchCheckedIntegrationTest#theFirstElementThatDecidesDoes	measured 2026-12-24: nested checked defects reached a dialect without list lambdas
+ModelToModelShapesTest#answers[#201]	measured 2026-12-25 (a new test): checked: K/child_many answers !! DialectCapability to t::Firm.all()->graphFetchChecked(#{t::Firm{id,people{name}}}#)->se
+ModelToModelShapesTest#answers[#202]	measured 2026-12-25 (a new test): checked: K/child_two answers !! DialectCapability to t::Firm.all()->graphFetchChecked(#{t::Firm{id,people{name},addresse
+ModelToModelShapesTest#answers[#205]	measured 2026-12-25 (a new test): checked: K/person_firm answers !! DialectCapability to t::Person.all()->graphFetchChecked(#{t::Person{name,firm{legal}}}
+ModelToModelShapesTest#answers[#209]	measured 2026-12-25 (a new test): checked: K/reach_one answers !! DialectCapability to t::ReachOne.all()->graphFetchChecked(#{t::ReachOne{name}}#)->serial
+ModelToModelShapesTest#answers[#212]	measured 2026-12-25 (a new test): checked: K/filtered answers !! DialectCapability to t::Firm.all()->filter(f|$f.id == 2)->graphFetchChecked(#{t::Firm{id,
+ModelToModelShapesTest#answers[#284]	measured 2026-12-25 (a new test): kinds: H/g_dec answers [[{"k":1,"dec":1.50}], [{"k":2,"dec":2.25}]] to t::T.all()->graphFetch(#{t::T{k,dec}}#)->serializ
 JsonM2MChainIntegrationTest$FileSource#testArrayFilter	measured 2026-10-29: sourceUrl reached a dialect without an external-source encoding: file:///root/.cache/bazel/_bazel_root/e8817d619d2dbe750
 JsonM2MChainIntegrationTest$FileSource#testArrayGraphFetch	measured 2026-10-29: sourceUrl reached a dialect without an external-source encoding: file:///root/.cache/bazel/_bazel_root/e8817d619d2dbe750
 JsonM2MChainIntegrationTest$FileSource#testArrayProject	measured 2026-10-29: sourceUrl reached a dialect without an external-source encoding: file:///root/.cache/bazel/_bazel_root/e8817d619d2dbe750
