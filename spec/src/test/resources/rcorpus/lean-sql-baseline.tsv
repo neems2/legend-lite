@@ -324,7 +324,7 @@ corpus	H2	meta::pure::graphFetch::tests::XStore::milestoning	4	2589	29144	4	258	
 corpus	H2	meta::pure::graphFetch::tests::XStore::ordered	0	0	0	0	0	4
 corpus	H2	meta::pure::graphFetch::tests::XStoreUnion::inMemoryAndRelational	0	0	0	0	0	4
 corpus	H2	meta::pure::graphFetch::tests::m2m2r::milestoning::milestonedSourceToMilestonedTargetProperty	1	694	10188	1	0	0
-corpus	H2	meta::pure::graphFetch::tests::m2m2r::milestoning::milestonedSourceToNonMilestonedTargetProperty	3	1673	28255	3	0	2
+corpus	H2	meta::pure::graphFetch::tests::m2m2r::milestoning::milestonedSourceToNonMilestonedTargetProperty	3	1637	27241	3	0	2
 corpus	H2	meta::pure::graphFetch::tests::m2m2r::milestoning::nonMilestonedSourceToMilestonedTargetProperty	1	577	8777	1	0	0
 corpus	H2	meta::pure::lineage::scanColumns::test	0	0	0	0	0	1
 corpus	H2	meta::pure::lineage::scanRelations::test	0	0	0	0	0	0
@@ -477,7 +477,7 @@ corpus	H2	meta::relational::tests::mapping::sqlFunction::trim	0	0	0	0	0	0
 corpus	H2	meta::relational::tests::mapping::sqlFunction::upper	2	154	9104	0	0	0
 corpus	H2	meta::relational::tests::mapping::subType	1	300	5906	1	0	0
 corpus	H2	meta::relational::tests::mapping::tree	12	11507	212577	47	0	0
-corpus	H2	meta::relational::tests::mapping::union	22	19934	375773	63	817	1
+corpus	H2	meta::relational::tests::mapping::union	22	19761	372839	63	800	1
 corpus	H2	meta::relational::tests::mapping::union::biTemporal	3	3893	67597	4	16	0
 corpus	H2	meta::relational::tests::mapping::union::extend	12	12718	238696	42	640	0
 corpus	H2	meta::relational::tests::mapping::union::multipleChainedJoins	17	54225	995107	96	3280	0

@@ -275,6 +275,8 @@ own_corpus.matched:src/test/java/com/legend/integration/AbsentArgumentIntegratio
 
 own_corpus.matched:src/test/java/com/legend/integration/AbstractDatabaseTest.java	25
 
+own_corpus.matched:src/test/java/com/legend/integration/AggregateBehindAToOneTest.java	8
+
 own_corpus.matched:src/test/java/com/legend/integration/AssociationIntegrationTest.java	100
 
 own_corpus.matched:src/test/java/com/legend/integration/AssociationLinesTest.java	7
