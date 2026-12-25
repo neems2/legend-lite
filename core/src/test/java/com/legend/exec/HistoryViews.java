@@ -187,6 +187,47 @@ abstract class HistoryViews {
         assertEquals(List.of("t::Feed,4"), on.last(p, "t::Feed"));
     }
 
+    /** A view that is as its last batch left it is left alone while others of its ingest land: it has no row in that
+     *  batch, and the refresh answers the batch it was left at. A view is behind where a dataset it reads has had a
+     *  batch, or a view of its refresh that it reads is behind; a batch of a dataset it does not read leaves it. */
+    @Test
+    void aCurrentViewIsLeftAsItIsWhileOthersLand() throws Exception {
+        String rows = "->latest()->select(~[ID, N])";
+        HistoryLoads.Project p = on.new Project(on.database(), List.of(
+                new HistoryLoads.Declared("t::Feed", FEED, "[ T( ID: Varchar(4)[1], N: BigInt ) pk=[ ID ];"
+                        + " OWN( |#I{t::Other.U}#" + rows + " ) pk=[ ID ] writeMode=BatchMilestoned; ]"),
+                new HistoryLoads.Declared("t::Other", FEED, "[ U( ID: Varchar(4)[1], N: BigInt ) pk=[ ID ]; ]"),
+                new HistoryLoads.Declared("t::Views", "", "[ C( |#I{t::Views.A}#" + rows + " ) pk=[ ID ]"
+                        + " writeMode=BatchMilestoned; A( |#I{t::Feed.T}#" + rows + " ) pk=[ ID ] writeMode=BatchMilestoned;"
+                        + " B( |#I{t::Other.U}#" + rows + " ) pk=[ ID ] writeMode=BatchMilestoned; ]")), "");
+        if (!lands(p)) {
+            return;
+        }
+        p.loadOf("t::Feed", "T", "ID,N\na,1\n");
+        p.loadOf("t::Other", "U", "ID,N\nx,1\n");
+        assertEquals(List.of("A,1,false,1,1,0,0,t::Feed 1", "B,1,false,1,1,0,0,t::Other 1", "C,1,false,1,1,0,0,t::Views 1"),
+                p.refresh("t::Views"));
+        // a batch of what A reads: A lands, and C, which reads A; B is left at its batch
+        p.loadOf("t::Feed", "T", "ID,N\na,2\n");
+        assertEquals(List.of("A,2,false,1,0,1,0,t::Feed 2", "B,1,true,1,1,0,0,t::Other 1", "C,2,false,1,0,1,0,t::Views 2"),
+                p.refresh("t::Views"));
+        assertEquals(List.of("A,2,true,1,0,1,0,t::Feed 2", "B,1,true,1,1,0,0,t::Other 1", "C,2,true,1,0,1,0,t::Views 2"),
+                p.refresh("t::Views"));
+        // a batch of what B reads: B lands in the ingest's next batch, and A and C are left
+        p.loadOf("t::Other", "U", "ID,N\nx,1\ny,2\n");
+        assertEquals(List.of("A,2,true,1,0,1,0,t::Feed 2", "B,3,false,2,1,0,0,t::Other 2", "C,2,true,1,0,1,0,t::Views 2"),
+                p.refresh("t::Views"));
+        assertEquals(List.of("a,1", "a,2", "b,1", "b,3", "c,1", "c,2"), p.rows("SELECT table_name, table_batch_id FROM"
+                + " batch_metadata WHERE table_name IN ('a', 'b', 'c') ORDER BY 1, 2"));
+        assertEquals(List.of("x,1,1,999999999", "y,2,3,999999999"), p.rows("SELECT x.id, x.n, x.lake_in_id, x.lake_out_id"
+                + " FROM b x ORDER BY 1"));
+        // a view of an ingest that is delivered files, which reads another ingest alone: the ingest's own load is no
+        // batch of what it reads
+        assertEquals(List.of("OWN,3,false,2,2,0,0,t::Other 2"), p.refresh("t::Feed"));
+        p.loadOf("t::Feed", "T", "ID,N\na,3\n");
+        assertEquals(List.of("OWN,3,true,2,2,0,0,t::Other 2"), p.refresh("t::Feed"));
+    }
+
     /** A view keeps a document and a time as the dataset it reads keeps them, a time its function computes too: to the
      *  last digit of a second the database keeps, and under the digest a file of the same rows has. */
     @Test
