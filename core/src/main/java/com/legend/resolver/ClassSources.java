@@ -1178,14 +1178,18 @@ public final class ClassSources {
     /** Whether {@code transform} sums values of its source that may be none: Pure's sum of none is 0, the
      *  database's is no value. */
     boolean sumsWhatMayBeNone(PureSet set, TypedSpec transform, StoreResolver.Context context) {
-        if (transform instanceof TypedNativeCall c && !c.args().isEmpty()
-                && com.legend.builtin.Pure.AT_MATH_SUM.contains(c.callee().id())
-                && c.args().get(0).info().multiplicity() instanceof Multiplicity.Bounded b && b.lower() == 0
-                && readsVariable(c.args().get(0), set.srcVar())
-                && (contextOf(set, context) != null || navigates(c.args().get(0), set.srcVar()))) {
+        if (transform instanceof TypedNativeCall c && com.legend.builtin.Pure.AT_MATH_SUM.contains(c.callee().id())
+                && ofRowsThatMayBeNone(c, set.srcVar(), contextOf(set, context) != null)) {
             return true;
         }
         return transform.children().stream().anyMatch(k -> sumsWhatMayBeNone(set, k, context));
+    }
+
+    /** Whether {@code c} is asked of values of the object {@code srcVar} that may be none, each a row of its own. */
+    static boolean ofRowsThatMayBeNone(TypedNativeCall c, String srcVar, boolean table) {
+        return !c.args().isEmpty() && c.args().get(0).info().multiplicity() instanceof Multiplicity.Bounded b
+                && b.lower() == 0 && readsVariable(c.args().get(0), srcVar)
+                && (table || navigates(c.args().get(0), srcVar));
     }
 
     /** Whether {@code n} reads through objects of the source: a list a document holds as a value sums to 0. */

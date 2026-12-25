@@ -169,6 +169,20 @@ class ModelToModelGraphFetchTest {
         }
     }
 
+    /** Each as legend-engine 4.145.0 gives it. */
+    @Test
+    void whatIsAskedOfNoValuesIsWhatPureAnswersOfNone() {
+        assertEquals("[[{\"v\":\"O\"}], [{\"v\":\"P\"}], [{\"v\":\"\"}]]", v("String[1]", "$src.parts.opt->joinStrings(',')"));
+        assertEquals("[[{\"v\":\"[O]\"}], [{\"v\":\"[P]\"}], [{\"v\":\"[]\"}]]",
+                v("String[1]", "$src.parts.opt->joinStrings('[', ',', ']')"));
+        assertEquals("[[{\"v\":\"\"}], [{\"v\":\"P\"}], [{\"v\":\"\"}]]",
+                v("String[1]", "$src.parts->filter(p|$p.name == 'k3').opt->joinStrings(',')"));
+        assertEquals("[[{\"v\":false}], [{\"v\":true}], [{\"v\":true}]]",
+                v("Boolean[1]", "$src.parts->map(p|$p.opt->isNotEmpty())->and()"));
+        assertEquals("[[{\"v\":true}], [{\"v\":true}], [{\"v\":false}]]",
+                v("Boolean[1]", "$src.parts->map(p|$p.opt->isNotEmpty())->or()"));
+    }
+
     private static final String PARTS = """
             ###Relational
             Database t::DB

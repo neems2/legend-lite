@@ -682,8 +682,31 @@ final class SourceQueries {
         }
         // one value of a property that holds many is written as its list
         boolean oneOfAList = cls == null && list && toOne(n);
-        return written(key, v, cls == null ? value : listed(value, list), t.valueClass(),
+        return written(key, v, cls == null ? new Plain(ofNone(n, v.name())) : listed(value, list), t.valueClass(),
                 cls == null ? List.of() : plainTree(t.children(), cls), t.rules(), t.defectsOnly(), oneOfAList);
+    }
+
+    /** {@code n}, a value of the fetched object {@code row}: what a call answers of no values, where the database
+     *  answers no value, is what Pure answers. */
+    private TypedSpec ofNone(TypedSpec n, String row) {
+        TypedSpec now = n.mapChildren(k -> ofNone(k, row));
+        if (!(now instanceof TypedNativeCall c) || !ClassSources.ofRowsThatMayBeNone(c, row, sourceContext != null)) {
+            return now;
+        }
+        FunctionId id = c.callee().id();
+        ExprType bool = ExprType.one(Type.Primitive.BOOLEAN);
+        TypedSpec none = null;
+        if (Pure.AT_COLLECTION_AND.contains(id) || Pure.AT_COLLECTION_OR.contains(id)) {
+            none = new com.legend.compiler.spec.typed.TypedCBoolean(Pure.AT_COLLECTION_AND.contains(id), bool);
+        } else if (Pure.AT_STRING_JOIN_STRINGS.contains(id)) {
+            ExprType text = ExprType.one(Type.Primitive.STRING);
+            // the prefix and the suffix, where it is given them
+            none = c.args().size() == 4 ? new TypedNativeCall(GraphEmission.stringPlusCallee(sources.ctx()), List.of(
+                    new TypedCollection(List.of(c.args().get(1), c.args().get(3)),
+                            new ExprType(Type.Primitive.STRING, new Multiplicity.Bounded(2, 2)), false)), text)
+                    : new com.legend.compiler.spec.typed.TypedCString("", text);
+        }
+        return none == null ? now : new TypedNativeCall(new Callees(sources.ctx()).coalesce(), List.of(now, none), c.info());
     }
 
     /** {@code value}, one object, as the list of one a property of many holds; itself where it is the row's own
