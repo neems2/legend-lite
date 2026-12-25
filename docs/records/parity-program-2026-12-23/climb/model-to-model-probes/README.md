@@ -90,6 +90,26 @@ loses the aggregate of what is one step further; `main` refuses the model-to-mod
 
 **The stress corpus against `main` today** (9517ca25, the same 7,049 tests): `main` 6,528 right, the spike 6,902.
 
+**A checked object's source (the head after 290e0ce0).** `SourceQueries` adds one node to a checked fetch's tree:
+the source's own object over the same row, with what the lines and the rules read of it and what its own
+constraints read; a source that is itself made by a set is checked by that set's class, one that has a store as any
+object of its class is; under the innermost, the JSON record's number and text, which its frame gives. The lowering
+writes it beside `value`, with defects of its own. Legend-engine's model-to-model tests: 48 to 80 of 231, none lost;
+the stress rows and the 425 probes: nothing moved. `core_tests_integration`: the same two. `core_tests_resolver`:
+`JsonSourceFrameArrayTextTest.theFrameIsThePayloadsDataSource` fails, because the spike holds the record's number
+and text among the frame's bindings; in the build they are the frame's own and no binding of the class. Written over
+tables too, 9 probes gain `"source":{"defects":[],"value":{…}}` (8 of `d`, 1 of `c`): not kept, legend-engine has
+no test of it. The 12 tests that expect a source and still fail: `constraintOnUnmappedRequiredFieldCanFail`,
+`unmappedConstraintPropertiesCauseDefects`, `unmappedConstraintPropertiesViaQualifierCauseDefects` (the defect's
+words); `testGraphFetchWithPackageConflictingPropertyName`,
+`testTargetConstraintsWhenRequiredPropertiesAreNotSpecifiedOnGraphFetchTree` (the source's value lacks
+`"employees":[]`, a list read whole); `testIsDistinctConstraint`, `testIsEqualConstraint` (functions);
+`testSourceConstraintsWhenRelatedTargetPropertiesAreNotSpecifiedOnGraphFetchTree`, `testSourceConstraintsWithNew`
+(a source's constraint lite cannot evaluate over a record);
+`returnCheckResultWithDefectForMultiplicityConstructionViolationOnSource` (no input);
+`returnCheckResultWithoutDefectForConstraintViolationOnSourceWhenConstraintsSuppressed` and `…OnTarget…` (an
+option).
+
 ## Before the spike (d1bf1eea)
 
 | | queries |

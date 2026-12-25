@@ -63,7 +63,7 @@ spike and is not merged into it; its counts are of legend-engine's own tests.
 | An object passed on to a class no set maps | written as the source's object | in the rows above | solved |
 | Shape and absence | a node is written as its own class declares, one or a list; a property with no line is empty | 3 of legend-engine's tests more | solved; answers change, below |
 | A union | each member answers and the rows are put together; a sort or a cut is over those rows; a navigation to members told apart by a literal reads them as one set (`union-findings.md`) | 11 / 13 / 0; legend-engine's 4 union tests | solved. Not: a list after a cut |
-| A checked fetch | the class's constraints are rules on its node, each written over the source as a line is | 9 / 4 / 0 | **partly: the source record is not built** (44 tests; 37 are right but for it) |
+| A checked fetch | the class's constraints are rules on its node, each written over the source as a line is; its source is the source's own checked object, one more node over the same row, and under it the JSON record's number and text | 9 / 4 / 0; 32 of legend-engine's tests more | solved where the chain ends at a JSON record; 12 tests left, below. Over tables no source is written, as on `main` |
 | Dates | the query's date is the source's; a line of `p` is its value at the date asked; a line of `pAllVersions` gives versions, picked by their own dates; an object with no dates is the same at every date | 23 / 25 / 0; legend-engine's 13 dated tests: 5 to 9 | solved. Not: dates held inside a JSON record (4 tests) |
 | Nested JSON | an object in a record is a row of its own, reached as a join is; a list keeps the document's order (`nested-json-findings.md`) | its own page; the stress tests below | solved there; 22 answers differ from the calculator, listed there |
 | A merge | one set over the first member's source; each other source is reached by the merge's condition, as an association is | beside it: 4 of 4 | solved beside it |
@@ -75,7 +75,7 @@ spike and is not merged into it; its counts are of legend-engine's own tests.
 
 **Totals on the spike.** Probes: 220 as `main`, 133 more, 61 refused by both, 9 differ, 2 lost; those 11 are the
 "answers that change". Stress corpus: 6,902 of 7,049 right (`main` today: 6,528); 374 more right, none lost.
-Legend-engine's own Pure tests: model to model 28 to 48 of 231, mapping features 253 to 260, none lost; beside it, 35
+Legend-engine's own Pure tests: model to model 28 to 80 of 231, mapping features 253 to 260, none lost; beside it, 35
 more. Its relational tests in this area: 26 of 30 and 5 of 7, the others on the roster as before; the 12 this lane
 began with pass. The core's own tests: 2,391 of 2,393 on each of DuckDB, H2 and SQLite; the two are below.
 
@@ -112,17 +112,17 @@ values its graph fetch gives; legend-engine has not been asked this one yet, and
 
 ## What it will not do: not solved, or not this design's
 
-- **The source record of a checked fetch.** Legend-engine's checked object carries its source: the source's own
-  checked object, and under it the record's number and text. 44 of its 231 tests expect one, and 37 of them are
-  right in everything else. The rule fits: the source's row is at hand, so it is one more node over the same row.
-  It is being tried next, on this lane.
+- **A checked object's source, over tables.** Legend-engine's tests show the source only over a JSON record, and
+  there the spike writes it, through a chain of three too. Over tables `main` writes none and legend-engine has no
+  test: the spike keeps `main`'s answer. Written there as well, 9 probe answers would gain one; legend-engine is to
+  be asked first. Of the 44 tests that expect a source, 12 are left: the words of a defect for a required property
+  with no line (3), a source's object or list read whole (2), a constraint lite cannot yet evaluate over a record or
+  a function it lacks (4), a record that cannot be read at all (1), and constraints switched off by an option (2).
 - **A known wrong answer, with no error.** A child two steps away whose line joins a list (`hops: $src.body.legs`,
   with `ats: $src.stops.at->joinStrings('+')`) comes back once a value, and as one empty object where there is none.
   The rewrite is right and the source's own query is wrong, on `main` too:
   `Body.all().legs->project(~[a: l|$l.stops.at->joinStrings('+')])`. It is fixed in the resolver in the first step's
   pull request, with its test (`n_twostep.txt` in the record).
-- A required property with no line, read by a constraint: the defect is right, its words are lite's relational ones
-  ("data not available") where legend-engine names the property.
 - The parts marked "not" in the table. Out of this design: XML (12 tests), units of measure (6), a model connection
   of objects (7). 58 more fail on something else: 48 outside model to model, 10 small ones inside it, each listed in
   the record.
