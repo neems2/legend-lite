@@ -101,6 +101,58 @@ class TListIteratorsTest {
         }
     }
 
+    /** A loop over five elements that changes the list after its {@code after}-th: how many it read, and whether it
+     *  was refused, {@code "3 refused"} or {@code "4 ended"}. */
+    private static String loop(int after, int remove) {
+        TArrayList<String> list = mutable(words(5));
+        int read = 0;
+        try {
+            for (TIterator<String> it = list.iterator(); it.hasNext();) {
+                it.next();
+                if (++read == after) {
+                    for (int i = 0; i < remove && !list.isEmpty(); i++) {
+                        list.remove(0);
+                    }
+                }
+            }
+        } catch (TConcurrentModificationException e) {
+            return read + " refused";
+        }
+        return read + " ended";
+    }
+
+    /** {@link #loop} over the JDK's list. */
+    private static String jdkLoop(int after, int remove) {
+        List<String> list = new ArrayList<>(words(5));
+        int read = 0;
+        try {
+            for (Iterator<String> it = list.iterator(); it.hasNext();) {
+                it.next();
+                if (++read == after) {
+                    for (int i = 0; i < remove && !list.isEmpty(); i++) {
+                        list.remove(0);
+                    }
+                }
+            }
+        } catch (java.util.ConcurrentModificationException e) {
+            return read + " refused";
+        }
+        return read + " ended";
+    }
+
+    @Test
+    void aListShrunkUnderALoopIsRefusedWhereTheJdkRefusesIt() {
+        // a loop asks hasNext before each element: a list cleared or shortened past the iterator must not read as
+        // the loop's end
+        for (int after = 1; after <= 5; after++) {
+            for (int remove = 1; remove <= 5; remove++) {
+                assertEquals(jdkLoop(after, remove), loop(after, remove), "after " + after + " remove " + remove);
+            }
+        }
+        assertEquals("1 refused", loop(1, 5));
+        assertEquals("3 refused", loop(3, 3));
+    }
+
     @Test
     void anArrayListsIteratorRefusesWhatTheJdksRefuses() {
         TArrayList<String> list = mutable(words(3));

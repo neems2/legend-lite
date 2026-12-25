@@ -61,6 +61,27 @@ final class Ordering {
                 out.add("remove size " + size + " step " + step, removed + "| " + String.join(",", list));
             }
         }
+        // a loop over five elements that removes from the front after one of them: where it ends, and how
+        for (int after = 1; after <= 5; after++) {
+            for (int remove = 1; remove <= 5; remove++) {
+                List<String> list = new ArrayList<>(List.of("a", "b", "c", "d", "e"));
+                int read = 0;
+                String end = "ended";
+                try {
+                    for (java.util.Iterator<String> it = list.iterator(); it.hasNext();) {
+                        it.next();
+                        if (++read == after) {
+                            for (int i = 0; i < remove && !list.isEmpty(); i++) {
+                                list.remove(0);
+                            }
+                        }
+                    }
+                } catch (RuntimeException e) {
+                    end = e.getClass().getName();
+                }
+                out.add("shrink after " + after + " remove " + remove, read + " " + end);
+            }
+        }
         List<String> mutable = new ArrayList<>(List.of("a", "b", "c"));
         java.util.Iterator<String> fresh = mutable.iterator();
         out.add("remove before the first", thrown(fresh::remove));

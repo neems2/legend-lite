@@ -85,7 +85,7 @@ public class TArrayList<E> extends TAbstractList<E> implements TCloneable, TSeri
     }
 
     /** The list's elements in order, read from its array; a change to the list not made through this iterator is
-     *  refused at the next element, as the general list's iterator refuses it. */
+     *  refused at the next element, as the JDK's ArrayList refuses it. */
     private final class ArrayIterator implements TIterator<E> {
         private int index;
         private int removeIndex = -1;
@@ -93,7 +93,8 @@ public class TArrayList<E> extends TAbstractList<E> implements TCloneable, TSeri
 
         @Override
         public boolean hasNext() {
-            return index < size;
+            // not "index < size": a list shrunk under the iterator still has a next, which refuses the change
+            return index != size;
         }
 
         @Override
