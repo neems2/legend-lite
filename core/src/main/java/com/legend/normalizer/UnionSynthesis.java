@@ -933,10 +933,9 @@ final class UnionSynthesis {
             JoinChainElement midHop = j.joins().get(h);
             String midDb = midHop.databaseName() != null
                     ? midHop.databaseName() : j.database();
-            // the record refuses an unknown join first (MappingReferences)
             DatabaseDefinition.JoinDefinition mjd =
                     model.findJoin(midDb, midHop.joinName()).orElseThrow(() ->
-                            MappingReferences.missedByRecord(MappingReferences.joinNotFound(midHop.joinName(),
+                            MappingReferences.refused(MappingReferences.joinNotFound(midHop.joinName(),
                                     midDb, prop, md.qualifiedName())));
             String midTgt = MappingNormalizer.determineTargetTable(mjd.operation(),
                     prevTable, midHop.joinName(), prop, h,

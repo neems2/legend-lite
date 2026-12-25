@@ -759,21 +759,7 @@ final class MappingReferences {
     /** MappingNormalizer.synthRelational. */
     private static void relational(ClassMapping.Relational rcm, ResolvedMapping md, ModelBuilder model,
             Set<String> mapped, Set<AssociationLine> associationLines) {
-        if (rcm.mainTable() != null) {
-            mainTable(rcm.mainTable(), model);
-        }
-        // the main table as written, or as the expansion infers it: the inference's own refusals (CompileKind
-        // MAIN_TABLE_UNNAMED, MAIN_TABLE_DATABASES_INCONSISTENT); none to name or infer and no set to extend, where
-        // neither upstream finds a table, is legend-pure's and legend-engine's refusal at compile, in legend-pure's
-        // words (the second audit of PR #323, M1(b), and the third's M1, 2026-12-17: until then the expansion's, at
-        // plan time where an XStore end needed it); otherwise a null is a gap of lite's inference the expansion stops
-        // at -- the names are checked still
-        LegacyMappingDefinition.TableReference main = rcm.mainTable() != null ? rcm.mainTable()
-                : MappingNormalizer.inferMainTable(rcm, model);
-        if (main == null && rcm.extendsSetId() == null && MappingNormalizer.upstreamsFindNoTable(rcm)) {
-            throw new ModelException(LegendCompileException.Phase.NORMALIZE, CompileKind.MAIN_TABLE_UNNAMED,
-                    List.of(com.legend.protocol.Protocol.splitFqn(rcm.className())[1], "[]"));
-        }
+        LegacyMappingDefinition.TableReference main = SetWalk.mainTableOf(rcm, model);
         new SetWalk(rcm, main, md, model, mapped, associationLines).run();
     }
 
@@ -784,7 +770,7 @@ final class MappingReferences {
      *  included); until 2026-12-17 only typing the class function found it, on the compile route alone (research R2,
      *  2026-12-17: the reference probes main-table, main-db and view-main). An inferred main table is read off the
      *  columns, which {@link #checkColumns} checks. */
-    private static void mainTable(LegacyMappingDefinition.TableReference main, ModelBuilder model) {
+    static void mainTable(LegacyMappingDefinition.TableReference main, ModelBuilder model) {
         if (model.findDatabase(main.database()).isEmpty()) {
             throw new ModelException(LegendCompileException.Phase.MODEL, CompileKind.MISSING,
                     List.of("database", main.database()));

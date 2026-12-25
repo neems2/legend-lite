@@ -62,6 +62,27 @@ final class SetWalk {
     /** The pipeline the walk writes the set's function into, with a ledger. */
     private @com.legend.base.Nullable Pipeline p;
 
+    /**
+     * The main table of {@code rcm}: the one it writes, whose database and relation the model holds, else the one
+     * its lines' columns name (the inference's own refusals: none named by one table's columns, two databases).
+     * None to name or infer and no set to extend, where neither upstream finds a table, is legend-pure's and
+     * legend-engine's refusal at compile, in legend-pure's words; otherwise null is a gap of lite's inference:
+     * nothing is built of the set, and its names are checked still.
+     */
+    static LegacyMappingDefinition.@com.legend.base.Nullable TableReference mainTableOf(ClassMapping.Relational rcm,
+            ModelBuilder model) {
+        if (rcm.mainTable() != null) {
+            MappingReferences.mainTable(rcm.mainTable(), model);
+            return rcm.mainTable();
+        }
+        LegacyMappingDefinition.TableReference main = MappingNormalizer.inferMainTable(rcm, model);
+        if (main == null && rcm.extendsSetId() == null && MappingNormalizer.upstreamsFindNoTable(rcm)) {
+            throw new ModelException(LegendCompileException.Phase.NORMALIZE, CompileKind.MAIN_TABLE_UNNAMED,
+                    List.of(com.legend.protocol.Protocol.splitFqn(rcm.className())[1], "[]"));
+        }
+        return main;
+    }
+
     /** A walk that only decides. */
     SetWalk(ClassMapping.Relational rcm,
             LegacyMappingDefinition.@com.legend.base.Nullable TableReference main, ResolvedMapping md,
@@ -124,14 +145,16 @@ final class SetWalk {
         // applies the condition and projects every base column under its own name: one row a matching child
         if (rcm.filter() instanceof FilterMapping.JoinMediated inner && inner.inner()) {
             chain(inner.joins(), inner.sourceDb(), null, main == null ? null : main.table(), true, true);
-            filter(inner);
+            DatabaseDefinition.FilterDefinition kept = filter(inner);
             if (main != null && model.findView(main.database(), main.table()).isEmpty()
                     && model.knowledge().table(main.database(), main.table()).isEmpty()) {
                 throw refused(innerMainTableNotFound(main.table(), main.database(), rcm.className(),
                         md.qualifiedName()));
             }
             if (ledger != null) {
-                source = JoinChainEmission.innerFilteredSource(rcm, inner, model, md, ledger);
+                source = JoinChainEmission.innerFilteredSource(rcm, inner,
+                        java.util.Objects.requireNonNull(kept, "a set the walk builds names its filter's database"),
+                        model, md, ledger);
                 rcm = new ClassMapping.Relational(rcm.className(), rcm.setId(), rcm.extendsSetId(), rcm.root(),
                         rcm.mainTable(), null, rcm.distinct(), rcm.groupBy(), rcm.primaryKey(),
                         rcm.propertyMappings(), rcm.propertyTargetSets(), rcm.aggregation());
@@ -196,13 +219,19 @@ final class SetWalk {
                 throw refused(filterNotFound(d.filter().name(), directDb, rcm.className(), md.qualifiedName()));
             }
             directFilterTarget(direct, directDb);
+            if (p != null) {
+                p.expr = MappingNormalizer.applyDirectFilter(p.expr, rowBind, java.util.Objects.requireNonNull(mainDb),
+                        java.util.Objects.requireNonNull(mainTable), p, model, direct, directDb, md);
+            }
         }
         if (rcm.filter() instanceof FilterMapping.JoinMediated jm && !jm.inner()) {
-            filter(jm);
-        }
-        if (p != null && rcm.filter() != null) {
-            p.expr = MappingNormalizer.applyFilter(p.expr, rcm, rowBind, java.util.Objects.requireNonNull(mainDb),
-                    java.util.Objects.requireNonNull(mainTable), p, model, md);
+            DatabaseDefinition.FilterDefinition through = filter(jm);
+            if (p != null) {
+                p.expr = MappingNormalizer.applyJoinMediatedFilter(p.expr, rowBind,
+                        java.util.Objects.requireNonNull(mainDb), java.util.Objects.requireNonNull(mainTable), p,
+                        model, jm, java.util.Objects.requireNonNull(through,
+                                "a set the walk builds names its filter's database"), md);
+            }
         }
         if (grouped) {
             // ~groupBy: the keys and the aggregates' selectors are translated with no join target; the
@@ -267,15 +296,18 @@ final class SetWalk {
         return p == null ? null : new MappingNormalizer.RelationalParts(p.expr, rowBind, fields, again, p);
     }
 
-    /** A join-mediated ~filter's filter (applyJoinMediatedFilter, innerFilteredSource). */
-    private void filter(FilterMapping.JoinMediated jm) {
+    /** The database's filter a ~filter through joins names; null where the filter names no database to look in
+     *  (the chain has none and the set no main table). */
+    private DatabaseDefinition.@com.legend.base.Nullable FilterDefinition filter(FilterMapping.JoinMediated jm) {
         String db = switch (jm.filter()) {
             case FilterPointer.Cross c -> c.db();
             case FilterPointer.Local l -> jm.sourceDb();
         };
-        if (db != null && model.findFilter(db, jm.filter().name()).isEmpty()) {
-            throw refused(filterNotFound(jm.filter().name(), db, rcm.className(), md.qualifiedName()));
+        if (db == null) {
+            return null;
         }
+        return model.findFilter(db, jm.filter().name()).orElseThrow(
+                () -> refused(filterNotFound(jm.filter().name(), db, rcm.className(), md.qualifiedName())));
     }
 
     /** A direct ~filter's condition as applyDirectFilter translates it: through the set's view frame, or with

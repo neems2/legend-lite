@@ -1501,24 +1501,17 @@ public final class MappingNormalizer {
                                                     ClassMapping.Relational rcm,
                                                     ModelBuilder model,
                                                     MappingLedger ledger) {
+        LegacyMappingDefinition.TableReference main = SetWalk.mainTableOf(rcm, model);
+        if (main == null) {
+            throw new NotImplementedException(
+                    "Relational mapping without ~mainTable or an"
+                  + " inferable column binding; class="
+                  + rcm.className() + ", mapping=" + md.qualifiedName()
+                  + ". See docs/MAPPING_LEGACY_TO_FUNCTION.md §5.2.3.");
+        }
         if (rcm.mainTable() == null) {
-            // the model told, so one table's name under two databases is told one table from two (exact, as upstream);
-            // the record infers every set's main table first and refuses what cannot be (MappingReferences)
-            LegacyMappingDefinition.TableReference inferred;
-            try {
-                inferred = inferMainTable(rcm, model);
-            } catch (ModelException refused) {
-                throw MappingReferences.missedByRecord(String.valueOf(refused.getMessage()));
-            }
-            if (inferred == null) {
-                throw new NotImplementedException(
-                        "Relational mapping without ~mainTable or an"
-                      + " inferable column binding; class="
-                      + rcm.className() + ", mapping=" + md.qualifiedName()
-                      + ". See docs/MAPPING_LEGACY_TO_FUNCTION.md §5.2.3.");
-            }
             rcm = new ClassMapping.Relational(rcm.className(), rcm.setId(),
-                    rcm.extendsSetId(), rcm.root(), inferred, rcm.filter(),
+                    rcm.extendsSetId(), rcm.root(), main, rcm.filter(),
                     rcm.distinct(), rcm.groupBy(), rcm.primaryKey(),
                     rcm.propertyMappings(), rcm.propertyTargetSets(), rcm.aggregation());
         }
@@ -1983,8 +1976,8 @@ public final class MappingNormalizer {
         if (!walked.isEmpty()) {
             return null;
         }
-        SetNode rows = applyDirectFilter(parts.pipeline(), rcm, parts.rowBind(), mainDb,
-                canonicalTable(main.table()), parts.state(), model, direct, md);
+        SetNode rows = applyDirectFilter(parts.pipeline(), parts.rowBind(), mainDb,
+                canonicalTable(main.table()), parts.state(), model, filter, filterDb, md);
         return new Built(rcm, new RelationalParts(rows, parts.rowBind(), parts.fields(), parts.again(),
                 parts.state()), parent.lines());
     }
@@ -2345,38 +2338,10 @@ public final class MappingNormalizer {
     // ~filter (Direct + JoinMediated)  —  doc §5.3.2, §5.3.3
     // ====================================================================
 
-    static SetNode applyFilter(SetNode source,
-                                                 ClassMapping.Relational rcm,
-                                                 SetNode.Row rowBind, String mainDb,
-                                                 String mainTable, Pipeline p,
-                                                 ModelBuilder model, ResolvedMapping md) {
-        return switch (rcm.filter()) {
-            case null -> source;
-            case FilterMapping.Direct direct ->
-                    applyDirectFilter(source, rcm, rowBind, mainDb, mainTable, p,
-                            model, direct, md);
-            case FilterMapping.JoinMediated jm ->
-                    applyJoinMediatedFilter(source, rcm, rowBind, mainDb, mainTable,
-                            p, model, jm, md);
-        };
-    }
-
-    private static SetNode applyDirectFilter(SetNode source,
-                                                       ClassMapping.Relational rcm,
-                                                       SetNode.Row rowBind, String mainDb,
-                                                       String mainTable, Pipeline p,
-                                                       ModelBuilder model,
-                                                       FilterMapping.Direct direct,
-                                                       ResolvedMapping md) {
-        String dbFqn = switch (direct.filter()) {
-            case FilterPointer.Cross c -> c.db();
-            case FilterPointer.Local l -> mainDb;
-        };
-        // the record refuses an unknown filter first (MappingReferences)
-        DatabaseDefinition.FilterDefinition fd = model.findFilter(
-                dbFqn, direct.filter().name()).orElseThrow(() -> MappingReferences.missedByRecord(
-                        MappingReferences.filterNotFound(direct.filter().name(), dbFqn, rcm.className(),
-                                md.qualifiedName())));
+    /** The walk's direct {@code ~filter}, the database's filter {@code fd} it found, over {@code source}. */
+    static SetNode applyDirectFilter(SetNode source, SetNode.Row rowBind, String mainDb, String mainTable,
+            Pipeline p, ModelBuilder model, DatabaseDefinition.FilterDefinition fd, String dbFqn,
+            ResolvedMapping md) {
         Map<String, SetNode> scope = new LinkedHashMap<>();
         scope.put(mainTable, rowBind);
         seedAliasScope(scope, p, rowBind, mainTable);
@@ -2392,22 +2357,15 @@ public final class MappingNormalizer {
                 new SetNode.Lambda(List.of(rowBind), List.of(cond))));
     }
 
-    private static SetNode applyJoinMediatedFilter(SetNode source,
-                                                             ClassMapping.Relational rcm,
-                                                             SetNode.Row rowBind, String mainDb,
-                                                             String mainTable, Pipeline p,
-                                                             ModelBuilder model,
-                                                             FilterMapping.JoinMediated jm,
-                                                             ResolvedMapping md) {
+    /** The walk's {@code ~filter} through joins, the database's filter {@code fd} it found, over
+     *  {@code source}. */
+    static SetNode applyJoinMediatedFilter(SetNode source, SetNode.Row rowBind, String mainDb, String mainTable,
+            Pipeline p, ModelBuilder model, FilterMapping.JoinMediated jm, DatabaseDefinition.FilterDefinition fd,
+            ResolvedMapping md) {
         String dbFqn = switch (jm.filter()) {
             case FilterPointer.Cross c -> c.db();
             case FilterPointer.Local l -> jm.sourceDb();
         };
-        // the record refuses an unknown filter first (MappingReferences)
-        DatabaseDefinition.FilterDefinition fd = model.findFilter(
-                dbFqn, jm.filter().name()).orElseThrow(() -> MappingReferences.missedByRecord(
-                        MappingReferences.filterNotFound(jm.filter().name(), dbFqn, rcm.className(),
-                                md.qualifiedName())));
         // The chain was emitted as join hops in Pass 3 of
         // synthTableBackedMapping.
         SetNode cond = JoinChainEmission.filterThroughJoins(p, jm,

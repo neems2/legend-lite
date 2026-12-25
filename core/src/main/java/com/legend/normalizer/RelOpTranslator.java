@@ -288,12 +288,11 @@ final class RelOpTranslator {
             }
             case RelationalOperation.TargetColumnRef tref -> {
                 if (targetVarOrNull == null) {
-                    // in a mapping the record refuses it first (MappingReferences). In a view's column
-                    // legend-engine compiles it, so the lift has a gap: lite writes no {target} outside a join's
-                    // condition (legend-pure refuses such a view, its edition's rule and lite's:
-                    // ViewRecord.tableOfAnotherDatabase)
+                    // a mapping's is refused. In a view's column legend-engine compiles it, so the lift has a
+                    // gap: lite writes no {target} outside a join's condition (legend-pure refuses such a view,
+                    // its edition's rule and lite's: ViewRecord.tableOfAnotherDatabase)
                     String reason = MappingReferences.targetOutsideJoin(tref.column());
-                    throw pipeline.expandsMapping() ? MappingReferences.missedByRecord(reason) : gap(reason);
+                    throw pipeline.expandsMapping() ? MappingReferences.refused(reason) : gap(reason);
                 }
                 yield new SetNode.Read(targetVarOrNull, tref.column());
             }

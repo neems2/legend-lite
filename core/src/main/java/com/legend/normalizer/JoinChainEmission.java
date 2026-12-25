@@ -562,9 +562,8 @@ final class JoinChainEmission {
             }
             JoinChainElement hop = inArm ? chain.get(0) : chain.get(chain.size() - 1);
             String db = hop.databaseName() != null ? hop.databaseName() : j.database();
-            // the record refuses an unknown join first (MappingReferences)
             DatabaseDefinition.JoinDefinition jd = model.findJoin(db, hop.joinName()).orElseThrow(() ->
-                    MappingReferences.missedByRecord(MappingReferences.joinNotFound(hop.joinName(), db, propName,
+                    MappingReferences.refused(MappingReferences.joinNotFound(hop.joinName(), db, propName,
                             md.qualifiedName())));
             if (inArm || prevAlias == null) {
                 collectColumnsOf(mainTable, jd.operation(), p.joinKeys);   // each route starts from the set's table
@@ -965,7 +964,7 @@ final class JoinChainEmission {
      * ({@link #filterThroughJoins}).
      */
     static SetNode innerFilteredSource(
-            ClassMapping.Relational rcm, FilterMapping.JoinMediated jm,
+            ClassMapping.Relational rcm, FilterMapping.JoinMediated jm, DatabaseDefinition.FilterDefinition fd,
             ModelBuilder model, ResolvedMapping md, MappingLedger ledger) {
         var jmMain = java.util.Objects.requireNonNull(rcm.mainTable(),
                 "join-mediated filter on a set without ~mainTable");
@@ -975,11 +974,6 @@ final class JoinChainEmission {
             case FilterPointer.Cross c -> c.db();
             case FilterPointer.Local l -> jm.sourceDb();
         };
-        // the record refuses an unknown filter first (MappingReferences)
-        DatabaseDefinition.FilterDefinition fd = model.findFilter(
-                dbFqn, jm.filter().name()).orElseThrow(() -> MappingReferences.missedByRecord(
-                        MappingReferences.filterNotFound(jm.filter().name(), dbFqn, rcm.className(),
-                                md.qualifiedName())));
         // NOTE (leg 4, sweep-bisected): threading the class's backingView
         // here converts the view-to-view (INNER) ~filter pair BUT breaks
         // unionOfViews + a milestoned-view single under FULL-corpus
