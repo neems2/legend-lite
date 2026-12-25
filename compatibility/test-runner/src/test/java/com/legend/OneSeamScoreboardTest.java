@@ -1661,9 +1661,12 @@ class OneSeamScoreboardTest {
             // CrossTypeRule 42 -> 41 and EditionRows 145 -> 144 (2026-12-23, PR #469, a runtime's model connections are
             // read off its inlined value; a shrink): the resolver, the edge and the harness each inlined an execute's
             // runtime argument, and ExecuteChainAssembly.contextOf does
-            Map.entry("com.legend.compiler.spec.CrossTypeRule", c(41, 38, 38, 0, 41, 0, 0)),
+            // CrossTypeRule 41 -> 40 and EditionRows 144 -> 143 (2026-12-25, PR #604, model to model's steps 1 and 2,
+            // docs/designs/2026-12-24-model-to-model-whole.md; a shrink): a query's own filter on a class mapped in Pure
+            // was placed by the store resolver and by ClassSources each, and ClassSources.placed does
+            Map.entry("com.legend.compiler.spec.CrossTypeRule", c(40, 37, 37, 0, 40, 0, 0)),
             Map.entry("com.legend.compiler.spec.OrderedAsserts$AtAssert", c(4, 4, 4, 0, 4, 0, 0)),
-            Map.entry("com.legend.compiler.spec.edition.EditionRows", c(144, 144, 0, 0, 144, 0, 0)),
+            Map.entry("com.legend.compiler.spec.edition.EditionRows", c(143, 143, 0, 0, 143, 0, 0)),
             Map.entry("com.legend.compiler.spec.typed.TypedJudgedAtEdge$Judgment", c(0, 0, 0, 0, 0, 0, 0)),
             Map.entry("com.legend.compiler.spec.typed.TypedPrinted$Print", c(0, 0, 0, 0, 0, 0, 0)),
             Map.entry("com.legend.error.ErrorRecord$Words", c(15, 15, 15, 0, 15, 0, 0)),
@@ -1713,11 +1716,14 @@ class OneSeamScoreboardTest {
     // 2026-12-23, PR #469, a runtime's model connections are read off its inlined value (a shrink): ruled 159 -> 158,
     // raw 311 -> 309, method level 308 -> 306, layer 248 -> 246 -- the inlinings of an execute's runtime argument, now
     // one
-    static final int RULED_TOTAL = 158;
-    static final int RAW_TOTAL = 309;
-    static final int METHOD_TOTAL = 306;
+    // 2026-12-25, PR #604, model to model's steps 1 and 2 (a shrink): ruled 158 -> 157, raw 309 -> 307, method level
+    // 306 -> 304, layer 246 -> 244 -- the store resolver's own placing of a query's filter on a class mapped in Pure,
+    // which ClassSources.placed does
+    static final int RULED_TOTAL = 157;
+    static final int RAW_TOTAL = 307;
+    static final int METHOD_TOTAL = 304;
     static final int COUNTED_TOTAL = 23;
-    static final int LAYER_TOTAL = 246;
+    static final int LAYER_TOTAL = 244;
 
     /** M2's chain ends: every method where a wrapper's chain ends (the raw view), a label in effect. */
     static final Set<String> CHAIN_ENDS = Set.of(

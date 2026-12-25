@@ -1633,6 +1633,8 @@ public final class Lowerer {
             case TypedConcatenate c -> SqlSelect.starOf(
                     new SqlSource.Subselect(union(c), nextAlias(), null));
 
+            case TypedSerializeGraph g -> serializeGraph(g.asArrayWrapped(), false, true);
+
             case TypedExtendWindow w -> extendWindow(w);
 
             case TypedJoin j -> join(j);
@@ -1825,6 +1827,18 @@ public final class Lowerer {
 
     private SqlSelect serializeGraph(TypedSerializeGraph g,
             boolean streamRoot) {
+        return serializeGraph(g, streamRoot, false);
+    }
+
+    /** Whether {@code leaf} is a list that holds nothing: written as the empty list, where one value at most is null. */
+    private static boolean noValues(TypedFuncCol leaf) {
+        return LambdaBinding.last(leaf.fn()) instanceof TypedCollection c && c.elements().isEmpty()
+                && !(c.info().multiplicity() instanceof com.legend.compiler.element.type.Multiplicity.Bounded b
+                        && b.isToOne());
+    }
+
+    /** {@code rows}: an object a row, beside the keys that order them. */
+    private SqlSelect serializeGraph(TypedSerializeGraph g, boolean streamRoot, boolean rows) {
         SqlSelect src = relation(g.source());
         SqlSelect base0 = Fold.groupByFolds(src) ? src : isolate(src);
         SqlSelect[] fr = {base0};
@@ -1833,6 +1847,10 @@ public final class Lowerer {
         List<SqlExpr> kv = new ArrayList<>(2 * (g.leaves().size() + g.nested().size()));
         for (TypedFuncCol leaf : g.leaves()) {
             kv.add(new SqlExpr.StringLit(leaf.name()));
+            if (noValues(leaf)) {
+                kv.add(new SqlExpr.JsonArray(List.of()));
+                continue;
+            }
             kv.add(GraphAggDecorrelate.apply(fr, Fold.jsonLeaf(
                     envelopeScalar(leaf, fr[0], "serialize leaf"), leaf), this::nextAlias));
         }
@@ -1930,11 +1948,13 @@ public final class Lowerer {
         if (g.arrayWrap()) {
             List<SqlExpr.JsonArrayAgg.Key> okeys =
                     new ArrayList<>(g.orderKeys().size());
+            Map<String, SqlExpr> named = new LinkedHashMap<>();
             for (TypedFuncCol k : g.orderKeys()) {
                 if (!k.name().startsWith(TypedSerializeGraph.PK_ORDER_PREFIX)) {
                     // union WITNESS key: DESC (TRUE-first), load-bearing
-                    okeys.add(new SqlExpr.JsonArrayAgg.Key(
-                            envelopeScalar(k, fr[0], "envelope order key"), true));
+                    SqlExpr witness = envelopeScalar(k, fr[0], "envelope order key");
+                    okeys.add(new SqlExpr.JsonArrayAgg.Key(witness, true));
+                    named.put(k.name(), witness);
                     continue;
                 }
                 // PK determinism key: ASC and BEST-EFFORT — an explicit
@@ -1965,7 +1985,11 @@ public final class Lowerer {
                 }
                 if (pkE != null) {
                     okeys.add(new SqlExpr.JsonArrayAgg.Key(pkE, false));
+                    named.put(k.name(), pkE);
                 }
+            }
+            if (rows) {
+                return StreamingGraphRoot.keyed(envelope, obj, g.orderKeys(), named, this::sqlTypeOf);
             }
             // UNION-MEMBER serial order (engine contract: union members
             // serialize in BRANCH DECLARATION order — the engine's stitch
@@ -2014,6 +2038,10 @@ public final class Lowerer {
         List<SqlExpr> kv = new ArrayList<>(2 * (g.leaves().size() + g.nested().size()));
         for (TypedFuncCol leaf : g.leaves()) {
             kv.add(new SqlExpr.StringLit(leaf.name()));
+            if (noValues(leaf)) {
+                kv.add(new SqlExpr.JsonArray(List.of()));
+                continue;
+            }
             switch (attempt(() -> scalar(LambdaBinding.last(leaf.fn()),
                     (v, name) -> resolveOrThrow(base, name)))) {
                 case Resolution.Resolved r -> kv.add(Fold.jsonLeaf(r.expr(), leaf));
@@ -2727,8 +2755,9 @@ public final class Lowerer {
         // row IS the cell (the encoding's value semantics); wider rows
         // stay unfoldable (isolate-or-loud), never NPE
         if (column == null) {
-            column = select.projections().size() == 1
-                    ? select.projections().get(0).outputName() : null;
+            column = select.projections().size() == 1 ? select.projections().get(0).outputName()
+                    : select.projections().isEmpty() && select.outputs().size() == 1
+                            ? select.outputs().get(0).name() : null;
             if (column == null) { throw new UnfoldableRef("<whole variable>"); }
         }
         SqlExpr resolved = Fold.resolveInto(select, column);
@@ -2781,8 +2810,7 @@ public final class Lowerer {
             boolean own = var == null || var.equals(ownVar);
             if (own && attempt(() -> resolveOrThrow(select, name))
                     instanceof Resolution.Resolved o) {
-                // a whole-variable read (no name) spends nothing: isolation could not cure its refusal, the
-                // isolated base having no projection to read whole
+                // (a whole-variable read, which has no name, spends nothing)
                 if (correlatedReads == 0 && name != null) {
                     if (groupedVariantKey(select, name, o.expr())) {
                         // a Variant grouping key read into a computation over its grouped select (2026-10-17,

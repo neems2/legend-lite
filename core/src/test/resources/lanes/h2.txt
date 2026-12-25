@@ -39,6 +39,30 @@ ListWithoutEmptyIntegrationTest#flattened	measured 2026-12-24: LIST_GET reached 
 ListWithoutEmptyIntegrationTest#orderedAndThinned	measured 2026-12-24: LIST_GET reached a dialect without a list encoding
 ListWithoutEmptyIntegrationTest#parts	measured 2026-12-24: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 ListWithoutEmptyIntegrationTest#variants	measured 2026-12-24: LIST_GET reached a dialect without a list encoding
+ModelToModelOverJsonTest#aDocumentsListIsAValueOfItsElements	measured 2026-12-24: LIST_TRANSFORM reached a dialect without a list encoding
+ModelToModelShapesTest#answers[#143]	measured 2026-12-25 (a new test): unions: U/checked answers !! DialectCapability to t::CT.all()->graphFetchChecked(#{t::CT{k}}#)->serialize(#{t::CT{k}}#)
+ModelToModelShapesTest#answers[#144]	measured 2026-12-25 (a new test): unions: U/checked_own answers !! DialectCapability to t::CT.all()->graphFetchChecked(#{t::CT{k,own{loud}}}#)->serialize(
+ModelToModelShapesTest#answers[#199]	measured 2026-12-25 (a new test): checked: K/inherited answers !! DialectCapability to t::Firm.all()->graphFetchChecked(#{t::Firm{id}}#)->serialize(#{t::F
+ModelToModelShapesTest#answers[#200]	measured 2026-12-25 (a new test): checked: K/inherited_full answers !! DialectCapability to t::Firm.all()->graphFetchChecked(#{t::Firm{id,legal,n}}#)->ser
+ModelToModelShapesTest#answers[#201]	measured 2026-12-25 (a new test): checked: K/child_many answers !! DialectCapability to t::Firm.all()->graphFetchChecked(#{t::Firm{id,people{name}}}#)->se
+ModelToModelShapesTest#answers[#202]	measured 2026-12-25 (a new test): checked: K/child_two answers !! DialectCapability to t::Firm.all()->graphFetchChecked(#{t::Firm{id,people{name},addresse
+ModelToModelShapesTest#answers[#203]	measured 2026-12-25 (a new test): checked: K/whole_source_child answers !! DialectCapability to t::Firm.all()->graphFetchChecked(#{t::Firm{id,me{legal}}}#
+ModelToModelShapesTest#answers[#204]	measured 2026-12-25 (a new test): checked: K/whole_source_two answers !! DialectCapability to t::Firm.all()->graphFetchChecked(#{t::Firm{id,me{legal,inner
+ModelToModelShapesTest#answers[#205]	measured 2026-12-25 (a new test): checked: K/person_firm answers !! DialectCapability to t::Person.all()->graphFetchChecked(#{t::Person{name,firm{legal}}}
+ModelToModelShapesTest#answers[#206]	measured 2026-12-25 (a new test): checked: K/person_only answers !! DialectCapability to t::Person.all()->graphFetchChecked(#{t::Person{name}}#)->serializ
+ModelToModelShapesTest#answers[#209]	measured 2026-12-25 (a new test): checked: K/reach_one answers !! DialectCapability to t::ReachOne.all()->graphFetchChecked(#{t::ReachOne{name}}#)->serial
+ModelToModelShapesTest#answers[#210]	measured 2026-12-25 (a new test): checked: K/lost answers !! DialectCapability to t::Lost.all()->graphFetchChecked(#{t::Lost{id}}#)->serialize(#{t::Lost{i
+ModelToModelShapesTest#answers[#211]	measured 2026-12-25 (a new test): checked: K/derived_constraint answers !! DialectCapability to t::Derived.all()->graphFetchChecked(#{t::Derived{legal}}#)
+ModelToModelShapesTest#answers[#212]	measured 2026-12-25 (a new test): checked: K/filtered answers !! DialectCapability to t::Firm.all()->filter(f|$f.id == 2)->graphFetchChecked(#{t::Firm{id,
+ModelToModelShapesTest#answers[#284]	measured 2026-12-25 (a new test): kinds: H/g_dec answers [[{"k":1,"dec":1.50}], [{"k":2,"dec":2.25}]] to t::T.all()->graphFetch(#{t::T{k,dec}}#)->serializ
+ModelToModelShapesTest#answers[#310]	measured 2026-12-25 (a new test): kinds: H/g_nav1 answers !! DataError: Column "t0.K" not found; SQL statement: SELECT to t::T.all()->graphFetch(#{t::T{k,
+ModelToModelShapesTest#answers[#316]	measured 2026-12-25 (a new test): kinds: H/g_navsort answers !! DataError: Column "t0.K" not found; SQL statement: SELECT to t::T.all()->graphFetch(#{t::T
+ModelToModelShapesTest#answers[#347]	measured 2026-12-25 (a new test): more: V/firstp answers !! DataError: Column "t0.K" not found; SQL statement: SELECT to t::T.all()->graphFetch(#{t::T{k,f
+ModelToModelShapesTest#answers[#349]	measured 2026-12-25 (a new test): more: V/filt1 answers !! DataError: Column "t0.K" not found; SQL statement: SELECT to t::T.all()->graphFetch(#{t::T{k,fi
+ModelToModelShapesTest#answers[#382]	measured 2026-12-25 (a new test): more: V/distinct_vals answers !! DialectCapability to t::T.all().deepG.label->distinct()->sort()
+ModelToModelShapesTest#answers[#437]	measured 2026-12-25 (a new test): once-refused: K/l1 answers !! DialectCapability to t::L1.all()->graphFetchChecked(#{t::L1{id}}#)->serialize(#{t::L1{id}}#)
+ModelToModelShapesTest#answers[#438]	measured 2026-12-25 (a new test): once-refused: K/l2 answers !! DialectCapability to t::L2.all()->graphFetchChecked(#{t::L2{id}}#)->serialize(#{t::L2{id}}#)
+ModelToModelShapesTest#answers[#439]	measured 2026-12-25 (a new test): once-refused: K/l3 answers !! DialectCapability to t::L3.all()->graphFetchChecked(#{t::L3{id}}#)->serialize(#{t::L3{id}}#)
 UserFunctionIntegrationTest$RelationGeneric#aChainOfCallsIsTypedOnceEach	not run 2026-10-29 (T-d2): twenty chained calls of a window-extending generic function lower to twenty nested derived tables; H2's planner re-plans every level per candidate plan (QueryExpressionIndex.getQuery) and exhausts the 512 MB heap in Select.getPlanSQL, which JUnit rethrows as unrecoverable, ending the run; passes on DuckDB and SQLite; the start page's track F
 CorrelatedRelationCheckerTest#aRootMapToOneOverAWindowFilter	measured 2026-10-29: LIST_GET reached a dialect without a list encoding
 CypherIslandIntegrationTest#aMarkedListOfTemporalsReadsItsElementsBackOrIsReadWhole	measured 2026-10-29: LIST_GET reached a dialect without a list encoding
@@ -104,6 +128,7 @@ GetCheckerTest$UntypedFieldAccess#testChainedFieldAccess	measured 2026-11-05 (H2
 GetCheckerTest$UntypedFieldAccess#testDeeplyNested	measured 2026-11-05 (H2 2.5.252): Cannot invoke "java.lang.Number.intValue()" because the return value of "java.util.List.get(int)" is null
 GetCheckerTest$UntypedFieldAccess#testTopLevelField	measured 2026-11-05 (H2 2.5.252): expected: not <null>
 GraphFetchCheckedIntegrationTest#aClassMetAgainIsCheckedByWhatWasReadOfIt	measured 2026-12-24: nested checked defects reached a dialect without list lambdas
+GraphFetchCheckedIntegrationTest#aConstraintOnAnUnmappedPropertyIsCheckedOverAModel	measured 2026-12-25: LIST_FILTER reached a dialect without a list encoding
 GraphFetchCheckedIntegrationTest#aConstraintsNavigationsAreEvaluatedAndCheckedInTheirTurn	measured 2026-12-24: nested checked defects reached a dialect without list lambdas
 GraphFetchCheckedIntegrationTest#aDefectHasWhatItsConstraintSays	measured 2026-12-23: LIST_FILTER reached a dialect without a list encoding
 GraphFetchCheckedIntegrationTest#aFromBeforeTheSerializeOfACheckedFetchIsTheQuerysOwn	measured 2026-12-24: nested checked defects reached a dialect without list lambdas
@@ -166,7 +191,6 @@ JsonMappingIntegrationTest$OrderScalarItemsJsonTests#testOrderItemJsonProperties
 LetSharingTest#aLateralOverALet	measured 2026-12-23: Function "LATERAL" not found; SQL statement: WITH __let0 AS (SELECT "t0".ID AS "ID"
 MergeOperationIntegrationTest#aConstraintOverItsRows	measured 2026-12-24: LIST_FILTER reached a dialect without a list encoding
 MergeOperationIntegrationTest#aConstraintOverWhatEverySetMaps	measured 2026-12-24: LIST_FILTER reached a dialect without a list encoding
-ModelToModelEnumerationTest#aComputedValueIsReadLikeAColumns	measured 2026-12-23: LIST_GET reached a dialect without a list encoding
 PivotCheckerTest$MultiColumnPivot#testTwoColumnPivot	measured 2026-11-11 (B3, the text plan is the keyed plan the lane runs; H2 has no EXCLUDE): Should use EXCLUDE to remove pivot columns ==> expected: <true> but was: <false>
 PivotCheckerTest$SqlGeneration#testMultiColumnPivotSql	measured 2026-11-11 (B3, the text plan is the keyed plan the lane runs; H2 has no EXCLUDE): Should use EXCLUDE clause ==> expected: <true> but was: <false>
 PricingValuesTest#aBookUnderAScenarioIsWorthWhatItsTradesAreOnTheCurvesItMoves	measured 2026-12-23: UNNEST reached a dialect without an unnest placement

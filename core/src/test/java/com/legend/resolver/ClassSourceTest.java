@@ -139,9 +139,10 @@ class ClassSourceTest {
             Mapping m::M ( *m::P: Relational { ~mainTable [s::DB] T name: T.NAME }
               *m::Q: Pure { ~src m::P title: $src.name } )
             """);
-        ClassSource cs = c.sources().get("m::M", "m::Q", StoreResolver.Context.NONE);
-        assertEquals(List.of("title"), List.copyOf(cs.bindings().keySet()));
-        assertEquals("m::P", cs.over().classFqn());
+        ClassSources.PureSet set = java.util.Objects.requireNonNull(
+                c.sources().pureSet("m::M", "m::Q", null, StoreResolver.Context.NONE));
+        assertEquals(List.of("title"), List.copyOf(set.ctor().properties().keySet()));
+        assertEquals("m::P", set.from().fqn());
     }
 
     @Test

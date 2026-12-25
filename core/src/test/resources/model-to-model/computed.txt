@@ -1,0 +1,292 @@
+# Values that a transform computes, taken together: read through a list a transform passes on (ts), through an association
+# between two sets (xs), and through two mappings one on the other (L). Owner 2 has no objects. The answers are worked
+# out from the rows here; main answers xs in a column and a filter with a '?' for owner 2, and refuses the rest.
+@@seed A
+S|1|x|5
+S|2|y|null
+S|3|z|5
+S|4|x|9
+O|1|5|p
+O|2|null|q
+O|5|9|r
+@@model A
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; key: Integer[0..1]; }
+Class t::O { id: Integer[1]; ref: Integer[0..1]; nm: String[1]; }
+Association t::OS { o: t::O[0..1]; ss: t::S[*]; }
+Class t::T { n: Integer[1]; label: String[1]; made: String[1]; twice: Integer[1]; opt: String[0..1]; }
+Class t::X { n: Integer[1]; label: String[1]; made: String[1]; twice: Integer[1]; opt: String[0..1]; }
+Class t::Own { id: Integer[1]; ts: t::T[*];
+  tsJoin() { $this.ts.made->joinStrings(',') }: String[1];
+  tsSize() { $this.ts.made->size() }: Integer[1];
+  tsCount() { $this.ts.opt->count() }: Integer[1];
+  tsSum() { $this.ts.twice->sum() }: Integer[1];
+  tsMax() { $this.ts.twice->max() }: Integer[0..1];
+  xsJoin() { $this.xs.made->joinStrings(',') }: String[1];
+  xsSize() { $this.xs.made->size() }: Integer[1];
+  xsCount() { $this.xs.opt->count() }: Integer[1];
+  xsSum() { $this.xs.twice->sum() }: Integer[1];
+  xsMax() { $this.xs.twice->max() }: Integer[0..1];
+}
+Association t::OX { owner: t::Own[0..1]; xs: t::X[*]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, KY INTEGER)
+  Table O (ID INTEGER PRIMARY KEY, REF INTEGER, NM VARCHAR(20) NOT NULL)
+  Join OS(O.REF = S.KY)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S[s]: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, key: [t::DB]S.KY }
+  *t::O[o]: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ref: [t::DB]O.REF, nm: [t::DB]O.NM }
+  t::OS: Relational { AssociationMapping ( ss[o, s]: [t::DB]@OS, o[s, o]: [t::DB]@OS ) }
+  *t::T[t]: Pure { ~src t::S n: $src.k, label: $src.name, made: $src.name + '?', twice: $src.k * 2, opt: if($src.k > 1, |$src.name, |[]) }
+  *t::X[x]: Pure { ~src t::S n: $src.k, label: $src.name, made: $src.name + '?', twice: $src.k * 2, opt: if($src.k > 1, |$src.name, |[]), +lk: Integer[0..1]: $src.key }
+  *t::Own[own]: Pure { ~src t::O id: $src.id, ts[t]: $src.ss, +lr: Integer[0..1]: $src.ref }
+  t::OX: XStore { xs[own, x]: $this.lr == $that.lk }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q A ts_join t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.made->joinStrings(',')])->sort(~i->ascending())
+@@a
+[[1, x?,z?], [2, null], [5, x?]]
+@@q A ts_join_kept t::RT
+t::Own.all()->filter(o|$o.ts.made->joinStrings(',') == 'x?,z?')->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[[1]]
+@@q A ts_join_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,tsJoin}}#)->serialize(#{t::Own{id,tsJoin}}#)
+@@a
+[[{"id":1,"tsJoin()":"x?,z?"}], [{"id":2,"tsJoin()":""}], [{"id":5,"tsJoin()":"x?"}]]
+@@q A ts_size t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.made->size()])->sort(~i->ascending())
+@@a
+[[1, 2], [2, 0], [5, 1]]
+@@q A ts_size_kept t::RT
+t::Own.all()->filter(o|$o.ts.made->size() == 2)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[[1]]
+@@q A ts_size_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,tsSize}}#)->serialize(#{t::Own{id,tsSize}}#)
+@@a
+[[{"id":1,"tsSize()":2}], [{"id":2,"tsSize()":0}], [{"id":5,"tsSize()":1}]]
+@@q A ts_count t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.opt->count()])->sort(~i->ascending())
+@@a
+[[1, 1], [2, 0], [5, 1]]
+@@q A ts_count_kept t::RT
+t::Own.all()->filter(o|$o.ts.opt->count() == 1)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[[1], [5]]
+@@q A ts_count_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,tsCount}}#)->serialize(#{t::Own{id,tsCount}}#)
+@@a
+[[{"id":1,"tsCount()":1}], [{"id":2,"tsCount()":0}], [{"id":5,"tsCount()":1}]]
+@@q A ts_sum t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.twice->sum()])->sort(~i->ascending())
+@@a
+[[1, 8], [2, null], [5, 8]]
+@@q A ts_sum_kept t::RT
+t::Own.all()->filter(o|$o.ts.twice->sum() == 8)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[[1], [5]]
+@@q A ts_sum_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,tsSum}}#)->serialize(#{t::Own{id,tsSum}}#)
+@@a
+[[{"id":1,"tsSum()":8}], [{"id":2,"tsSum()":null}], [{"id":5,"tsSum()":8}]]
+@@q A ts_max t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.twice->max()])->sort(~i->ascending())
+@@a
+[[1, 6], [2, null], [5, 8]]
+@@q A ts_max_kept t::RT
+t::Own.all()->filter(o|$o.ts.twice->max() == 6)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[[1]]
+@@q A ts_max_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,tsMax}}#)->serialize(#{t::Own{id,tsMax}}#)
+@@a
+[[{"id":1,"tsMax()":6}], [{"id":2,"tsMax()":null}], [{"id":5,"tsMax()":8}]]
+@@q A xs_join t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.xs.made->joinStrings(',')])->sort(~i->ascending())
+@@a
+[[1, x?,z?], [2, null], [5, x?]]
+@@q A xs_join_kept t::RT
+t::Own.all()->filter(o|$o.xs.made->joinStrings(',') == 'x?,z?')->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[[1]]
+@@q A xs_join_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,xsJoin}}#)->serialize(#{t::Own{id,xsJoin}}#)
+@@a
+[[{"id":1,"xsJoin()":"x?,z?"}], [{"id":2,"xsJoin()":""}], [{"id":5,"xsJoin()":"x?"}]]
+@@q A xs_size t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.xs.made->size()])->sort(~i->ascending())
+@@a
+[[1, 2], [2, 0], [5, 1]]
+@@q A xs_size_kept t::RT
+t::Own.all()->filter(o|$o.xs.made->size() == 2)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[[1]]
+@@q A xs_size_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,xsSize}}#)->serialize(#{t::Own{id,xsSize}}#)
+@@a
+[[{"id":1,"xsSize()":2}], [{"id":2,"xsSize()":0}], [{"id":5,"xsSize()":1}]]
+@@q A xs_count t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.xs.opt->count()])->sort(~i->ascending())
+@@a
+[[1, 1], [2, 0], [5, 1]]
+@@q A xs_count_kept t::RT
+t::Own.all()->filter(o|$o.xs.opt->count() == 1)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[[1], [5]]
+@@q A xs_count_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,xsCount}}#)->serialize(#{t::Own{id,xsCount}}#)
+@@a
+[[{"id":1,"xsCount()":1}], [{"id":2,"xsCount()":0}], [{"id":5,"xsCount()":1}]]
+@@q A xs_sum t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.xs.twice->sum()])->sort(~i->ascending())
+@@a
+[[1, 8], [2, null], [5, 8]]
+@@q A xs_sum_kept t::RT
+t::Own.all()->filter(o|$o.xs.twice->sum() == 8)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[[1], [5]]
+@@q A xs_sum_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,xsSum}}#)->serialize(#{t::Own{id,xsSum}}#)
+@@a
+[[{"id":1,"xsSum()":8}], [{"id":2,"xsSum()":null}], [{"id":5,"xsSum()":8}]]
+@@q A xs_max t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.xs.twice->max()])->sort(~i->ascending())
+@@a
+[[1, 6], [2, null], [5, 8]]
+@@q A xs_max_kept t::RT
+t::Own.all()->filter(o|$o.xs.twice->max() == 6)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[[1]]
+@@q A xs_max_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,xsMax}}#)->serialize(#{t::Own{id,xsMax}}#)
+@@a
+[[{"id":1,"xsMax()":6}], [{"id":2,"xsMax()":null}], [{"id":5,"xsMax()":8}]]
+@@q A ts_rows t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.made])->sort([~i->ascending(), ~v->ascending()])
+@@a
+[[1, x?], [1, z?], [2, null], [5, x?]]
+@@q A ts_each t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.made->map(z|$z + '!')])->sort([~i->ascending(), ~v->ascending()])
+@@a
+[[1, x?!], [1, z?!], [2, null], [5, x?!]]
+@@q A ts_each_join t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.made->map(z|$z + '!')->joinStrings(',')])->sort(~i->ascending())
+@@a
+[[1, x?!,z?!], [2, null], [5, x?!]]
+@@q A ts_kept_join t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts->filter(t|$t.n > 1).made->joinStrings(',')])->sort(~i->ascending())
+@@a
+[[1, z?], [2, null], [5, x?]]
+@@seed L
+S|1|x|5
+S|2|y|null
+S|3|z|5
+S|4|x|9
+O|1|5|p
+O|2|null|q
+O|5|9|r
+@@model L
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; key: Integer[0..1]; }
+Class t::O { id: Integer[1]; ref: Integer[0..1]; nm: String[1]; ss: t::S[*]; }
+Class t::T1 { n: Integer[1]; label: String[1]; made: String[1]; twice: Integer[1]; opt: String[0..1]; }
+Class t::Own1 { id: Integer[1]; ts: t::T1[*]; }
+Class t::T { n: Integer[1]; label: String[1]; made: String[1]; twice: Integer[1]; opt: String[0..1]; }
+Class t::Own { id: Integer[1]; ts: t::T[*];
+  tsJoin() { $this.ts.made->joinStrings(',') }: String[1];
+  tsSize() { $this.ts.made->size() }: Integer[1];
+  tsCount() { $this.ts.opt->count() }: Integer[1];
+  tsSum() { $this.ts.twice->sum() }: Integer[1];
+  tsMax() { $this.ts.twice->max() }: Integer[0..1];
+}
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, KY INTEGER)
+  Table O (ID INTEGER PRIMARY KEY, REF INTEGER, NM VARCHAR(20) NOT NULL)
+  Join OS(O.REF = S.KY)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S[s]: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, key: [t::DB]S.KY }
+  *t::O[o]: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ref: [t::DB]O.REF, nm: [t::DB]O.NM, ss[s]: [t::DB]@OS }
+  *t::T1[t1]: Pure { ~src t::S n: $src.k, label: $src.name, made: $src.name + '?', twice: $src.k * 2, opt: if($src.k > 1, |$src.name, |[]) }
+  *t::Own1[own1]: Pure { ~src t::O id: $src.id, ts[t1]: $src.ss }
+  *t::T[t]: Pure { ~src t::T1 n: $src.n, label: $src.label, made: $src.made + '!', twice: $src.twice + 1, opt: $src.opt }
+  *t::Own[own]: Pure { ~src t::Own1 id: $src.id, ts[t]: $src.ts }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q L ts_join t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.made->joinStrings(',')])->sort(~i->ascending())
+@@a
+[[1, x?!,z?!], [2, null], [5, x?!]]
+@@q L ts_join_kept t::RT
+t::Own.all()->filter(o|$o.ts.made->joinStrings(',') == 'x?!,z?!')->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[[1]]
+@@q L ts_join_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,tsJoin}}#)->serialize(#{t::Own{id,tsJoin}}#)
+@@a
+[[{"id":1,"tsJoin()":"x?!,z?!"}], [{"id":2,"tsJoin()":""}], [{"id":5,"tsJoin()":"x?!"}]]
+@@q L ts_size t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.made->size()])->sort(~i->ascending())
+@@a
+[[1, 2], [2, 0], [5, 1]]
+@@q L ts_size_kept t::RT
+t::Own.all()->filter(o|$o.ts.made->size() == 2)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[[1]]
+@@q L ts_size_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,tsSize}}#)->serialize(#{t::Own{id,tsSize}}#)
+@@a
+[[{"id":1,"tsSize()":2}], [{"id":2,"tsSize()":0}], [{"id":5,"tsSize()":1}]]
+@@q L ts_count t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.opt->count()])->sort(~i->ascending())
+@@a
+[[1, 1], [2, 0], [5, 1]]
+@@q L ts_count_kept t::RT
+t::Own.all()->filter(o|$o.ts.opt->count() == 1)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[[1], [5]]
+@@q L ts_count_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,tsCount}}#)->serialize(#{t::Own{id,tsCount}}#)
+@@a
+[[{"id":1,"tsCount()":1}], [{"id":2,"tsCount()":0}], [{"id":5,"tsCount()":1}]]
+@@q L ts_sum t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.twice->sum()])->sort(~i->ascending())
+@@a
+[[1, 10], [2, null], [5, 9]]
+@@q L ts_sum_kept t::RT
+t::Own.all()->filter(o|$o.ts.twice->sum() == 10)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[[1]]
+@@q L ts_sum_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,tsSum}}#)->serialize(#{t::Own{id,tsSum}}#)
+@@a
+[[{"id":1,"tsSum()":10}], [{"id":2,"tsSum()":null}], [{"id":5,"tsSum()":9}]]
+@@q L ts_max t::RT
+t::Own.all()->project(~[i: o|$o.id, v: o|$o.ts.twice->max()])->sort(~i->ascending())
+@@a
+[[1, 7], [2, null], [5, 9]]
+@@q L ts_max_kept t::RT
+t::Own.all()->filter(o|$o.ts.twice->max() == 7)->project(~[i: o|$o.id])->sort(~i->ascending())
+@@a
+[[1]]
+@@q L ts_max_fetched t::RT
+t::Own.all()->graphFetch(#{t::Own{id,tsMax}}#)->serialize(#{t::Own{id,tsMax}}#)
+@@a
+[[{"id":1,"tsMax()":7}], [{"id":2,"tsMax()":null}], [{"id":5,"tsMax()":9}]]

@@ -1,7 +1,6 @@
 package com.legend.resolver;
 
 import com.legend.compiler.element.ModelContext;
-import com.legend.compiler.element.Temporal;
 import com.legend.compiler.element.TypedFunction;
 import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.Multiplicity;
@@ -9,27 +8,16 @@ import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.CompiledFunction;
 import com.legend.compiler.spec.SpecCompiler;
 import com.legend.compiler.spec.typed.TypedAccessPointRead;
-import com.legend.compiler.spec.typed.TypedCBoolean;
-import com.legend.compiler.spec.typed.TypedCDate;
-import com.legend.compiler.spec.typed.TypedCDecimal;
-import com.legend.compiler.spec.typed.TypedCFloat;
-import com.legend.compiler.spec.typed.TypedCInteger;
-import com.legend.compiler.spec.typed.TypedCString;
-import com.legend.compiler.spec.typed.TypedCollection;
-import com.legend.compiler.spec.typed.TypedEnumValue;
 import com.legend.compiler.spec.typed.TypedFilter;
 import com.legend.compiler.spec.typed.TypedGetAll;
-import com.legend.compiler.spec.typed.TypedIf;
 import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedMap;
-import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedNavigate;
 import com.legend.compiler.spec.typed.TypedNewInstance;
-import com.legend.compiler.spec.typed.TypedNewInstanceCast;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
-import com.legend.compiler.spec.typed.TypedRefusal;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedUserCall;
+import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedVariable;
 import com.legend.error.CatalogFeature;
 import com.legend.error.MappingResolutionException;
@@ -80,6 +68,73 @@ public final class ClassSources {
         return ctx;
     }
 
+    /** An association between two sets, one of them mapped in Pure at least, as one between the classes their rows
+     *  are read from: {@code condition} is the mapping's own, each property of a Pure set written as its transform. */
+    record SourceLink(com.legend.model.AssociationDefinition association, String owner, String property,
+            com.legend.compiler.element.Property end, TypedLambda condition, ClassSource target) {}
+
+    private final Map<String, SourceLink> sourceLinks = new LinkedHashMap<>();
+    private final Map<List<Object>, SourceLink> linksAsked = new java.util.HashMap<>();
+
+    /** The link asked for by {@code key}, made once. Its property is a name of its own on {@code owner}. */
+    SourceLink sourceLink(List<Object> key, String owner, String property, String targetClass, Multiplicity many,
+            com.legend.model.AssociationDefinition real, java.util.function.Supplier<TypedLambda> condition,
+            java.util.function.Supplier<ClassSource> target) {
+        SourceLink known = linksAsked.get(key);
+        if (known != null) {
+            return known;
+        }
+        String name = property;
+        for (int n = 0; ctx.findProperty(owner, name).isPresent() || sourceLinks.containsKey(owner + "." + name); n++) {
+            name = property + "_" + n;
+        }
+        var association = real.between(name, property, owner, targetClass);
+        SourceLink link = new SourceLink(association, owner, name,
+                new com.legend.compiler.element.Property.Stored(name, new Type.ClassType(targetClass), many),
+                condition.get(), target.get());
+        sourceLinks.put(owner + "." + name, link);
+        linksAsked.put(key, link);
+        return link;
+    }
+
+    private @com.legend.base.Nullable SourceLink sourceLink(String classFqn, String property) {
+        if (sourceLinks.isEmpty()) {
+            return null;
+        }
+        SourceLink own = sourceLinks.get(classFqn + "." + property);
+        if (own != null) {
+            return own;
+        }
+        for (SourceLink l : sourceLinks.values()) {
+            if (l.property().equals(property) && ctx.isSubtype(classFqn, l.owner())) {
+                return l;
+            }
+        }
+        return null;
+    }
+
+    /** The link {@code association} is, null where it is the model's own. */
+    @com.legend.base.Nullable SourceLink linkOf(com.legend.model.AssociationDefinition association) {
+        for (SourceLink l : sourceLinks.values()) {
+            if (l.association() == association) {
+                return l;
+            }
+        }
+        return null;
+    }
+
+    /** The association {@code property} of {@code classFqn} is an end of: a link's, or the model's. */
+    java.util.Optional<com.legend.model.AssociationDefinition> associationOf(String classFqn, String property) {
+        SourceLink link = sourceLink(classFqn, property);
+        return link != null ? java.util.Optional.of(link.association()) : ctx.findAssociationOf(classFqn, property);
+    }
+
+    /** The property {@code name} of {@code classFqn}: a link's, or the model's. */
+    java.util.Optional<com.legend.compiler.element.Property> propertyOf(String classFqn, String name) {
+        SourceLink link = sourceLink(classFqn, name);
+        return link != null ? java.util.Optional.of(link.end()) : ctx.findProperty(classFqn, name);
+    }
+
     /** tree id -> (store table -> rows): the resolver's constructed
      * instances, read as inline rows under their tree's scope. */
     private java.util.function.Function<String, Map<String, List<List<String>>>>
@@ -123,7 +178,7 @@ public final class ClassSources {
         ClassSource copy = new ClassSource(built.mappingFqn(), built.classFqn(), built.setId(),
                 rows.isEmpty() ? built.pipeline()
                         : inlineStoreLeaves(built.pipeline(), rows, constructedParameters.apply(scope)),
-                built.rowVar(), built.bindings(), built.rowType(), built.over(),
+                built.rowVar(), built.bindings(), built.rowType(),
                 built.composedPrefix(), built.castGate(), built.merged(), context);
         // a stack's leaf registry follows its scoped copy
         stacks.alias(built, copy);
@@ -194,6 +249,12 @@ public final class ClassSources {
     /** The leaf arms of a stack source (null for a non-stack source). */
     @com.legend.base.Nullable List<ClassSource> stackLeaves(ClassSource cs) {
         return stacks.leavesOf(cs);
+    }
+
+    /** A query's own filter on a class a model-to-model mapping makes, placed where the statement runs it. */
+    TypedLambda placed(TypedLambda predicate) {
+        return outside.filters()
+                ? (TypedLambda) outsideStore(predicate) : predicate;
     }
 
     /** Whether this resolution made {@code classFqn} through a model-to-model mapping. */
@@ -337,7 +398,7 @@ public final class ClassSources {
             }
         }
         ClassSource read = new ClassSource(set.mappingFqn(), classFqn, set.setId(), set.pipeline(), set.rowVar(), bindings,
-                set.rowType(), set.over(), set.composedPrefix(), set.castGate(), set.merged(), set.context());
+                set.rowType(), set.composedPrefix(), set.castGate(), set.merged(), set.context());
         stacks.alias(set, read);
         return read;
     }
@@ -448,8 +509,7 @@ public final class ClassSources {
     /**
      * MIXED-KIND UNION extent (route b, docs/XSTORE_LEG.md): each member
      * set resolves to its OWN ClassSource (Relational members compose as
-     * ever; Pure members ride the M2M/JSON-frame composition, their
-     * whole-source children as navigate steps — wholeSourceStep) and the
+     * ever; a Pure member's rows are its source's query) and the
      * STACK builder makes the union exactly as it makes an operation's:
      * the class's scalar properties per arm, every arm's own key, the
      * arms' class-typed steps lifted above the stack as routes.
@@ -469,8 +529,7 @@ public final class ClassSources {
             throw new IllegalStateException("resolver bug: mixed union of '" + classFqn
                     + "' with no members");
         }
-        // the arms' class-typed steps (a Relational member's pinned join, a
-        // Pure member's whole-source child) lift above the stack as routes —
+        // the arms' class-typed steps (a Relational member's pinned join) lift above the stack as routes —
         // the same keyed child union every operation's stack builds
         return stacks.stackOf(mappingFqn, classFqn, mapping, arms, context);
     }
@@ -507,25 +566,18 @@ public final class ClassSources {
     private final java.util.IdentityHashMap<List<com.legend.compiler.spec.typed.TypedNavigate.Route>,
             Map<Asked, ClassSource>> routedSources = new java.util.IdentityHashMap<>();
 
-    /**
-     * THE TARGET OF A NAVIGATION — the one lookup: what {@code property} of {@code source}, whose binding reads
-     * {@code step}, is read through. That is the rows the step goes to ({@link #stepTarget}) and, over them, the set a
-     * model-to-model transform hands them on to: read off the step's own class, a property would be found by its name
-     * alone. {@code property} may be a synthetic head of the property. No caller looks a target up on its own.
-     */
-    ClassSource navTarget(ClassSource source, String classFqn,
-            com.legend.compiler.spec.typed.@com.legend.base.Nullable TypedNavigate step, String property) {
-        ClassSource to = stepTarget(source, classFqn, step);
-        TypedNewInstanceCast cast = castOver(source, step, property);
-        if (cast == null) {
-            return to;
+    /** The class at hop {@code upto} of {@code path}, navigations from {@code cs} by declared properties; null where
+     *  a hop is not class-typed. */
+    @com.legend.base.Nullable String classAtHop(ClassSource cs, List<String> path, int upto) {
+        String cur = cs.classFqn();
+        for (int i = 0; i < upto; i++) {
+            var pr = propertyOf(cur, SyntheticHeads.realHead(path.get(i))).orElse(null);
+            if (pr == null || !(pr.type() instanceof Type.ClassType ct)) {
+                return null;
+            }
+            cur = ct.fqn();
         }
-        if (Temporal.strategyOf(ctx, to.classFqn()) != Temporal.strategyOf(ctx, cast.classFqn())) {
-            throw new NotImplementedException("navigation '" + SyntheticHeads.realHead(property) + "' of '"
-                    + source.classFqn() + "' reads '" + to.classFqn() + "' as '" + cast.classFqn()
-                    + "', which is not milestoned the same way — not supported yet");
-        }
-        return handedOn(source, cast, to);
+        return cur;
     }
 
     /** What the class at the end of {@code path}, navigations from {@code source}, is read through; null where one of
@@ -540,32 +592,9 @@ public final class ClassSources {
             if (step == null || !(step.target() instanceof TypedGetAll to) || !bindsTarget(at, step)) {
                 return null;
             }
-            at = navTarget(at, to.classFqn(), step, hop);
+            at = stepTarget(at, to.classFqn(), step);
         }
         return at;
-    }
-
-    /** The cast that {@code property}, a property of {@code source} that reads {@code step}, hands the step's rows on
-     *  with; null for a property that reads them as they are. */
-    private static @com.legend.base.Nullable TypedNewInstanceCast castOver(ClassSource source,
-            com.legend.compiler.spec.typed.@com.legend.base.Nullable TypedNavigate step, String property) {
-        String alias = step == null ? null : step.alias().orElse(null);
-        if (alias == null) {
-            return null;
-        }
-        TypedSpec read = source.bindings().get(SyntheticHeads.realHead(property));
-        if (read != null && alias.equals(InnerDemand.navSlotAlias(read, source.rowVar(), java.util.Set.of(alias)))) {
-            return Pipelines.unwrapToOne(read) instanceof TypedNewInstanceCast cast ? cast : null;
-        }
-        for (var e : source.bindings().entrySet()) {
-            if (Pipelines.unwrapToOne(e.getValue()) instanceof TypedNewInstanceCast
-                    && alias.equals(InnerDemand.navSlotAlias(e.getValue(), source.rowVar(), java.util.Set.of(alias)))) {
-                throw new IllegalStateException("resolver bug: the target of step '" + alias + "' of '"
-                        + source.classFqn() + "' asked for by '" + property + "', which is not the property that reads"
-                        + " it: '" + e.getKey() + "' does, through a set of its own");
-            }
-        }
-        return null;
     }
 
     /**
@@ -574,12 +603,11 @@ public final class ClassSources {
      * its routed union (built from the navigator's own routes, memoized per
      * step); a step without routes lands on the set its line goes to.
      * {@code source} is the class source whose pipeline holds the step: the
-     * target is found in the mapping that step is of ({@link ClassSource#mappingOf})
-     * and read in the source's own context.
+     * target is found in the source's mapping and read in the source's own context.
      */
     ClassSource stepTarget(ClassSource source, String classFqn,
             com.legend.compiler.spec.typed.@com.legend.base.Nullable TypedNavigate step) {
-        String mappingFqn = step == null ? source.mappingFqn() : source.mappingOf(step);
+        String mappingFqn = source.mappingFqn();
         if (step != null && !step.routes().isEmpty()) {
             // the routed union is the STEP's target class's (its routes are
             // the navigator's, its rows carry every arm's subtype columns and
@@ -594,7 +622,7 @@ public final class ClassSources {
 
     /** Whether the class {@code step}, a navigate step of {@code source}, goes to is bound where the step finds it. */
     boolean bindsTarget(ClassSource source, com.legend.compiler.spec.typed.TypedNavigate step) {
-        return step.target() instanceof TypedGetAll ga && binds(source.mappingOf(step), ga.classFqn());
+        return step.target() instanceof TypedGetAll ga && binds(source.mappingFqn(), ga.classFqn());
     }
 
     /** The id of the set an un-routed step's line goes to: the class the step navigates to has it, or
@@ -798,6 +826,307 @@ public final class ClassSources {
         return null;
     }
 
+    /** A member of a union: its set, the class that maps, and the properties it maps. */
+    record Member(String classFqn, String setId, boolean pure, java.util.Set<String> maps) {}
+
+    /** The members of the union {@code classFqn} is mapped by in {@code context}, in the union's order; null where it
+     *  is mapped by one set, or by a union with none mapped in Pure. */
+    @com.legend.base.Nullable List<Member> unionWithPure(String classFqn, StoreResolver.Context context,
+            java.util.function.BiFunction<StoreResolver.Context, String, String> dispatch) {
+        if (context.isNone()) {
+            return null;
+        }
+        String mapping;
+        try {
+            mapping = dispatch.apply(context, classFqn);
+        } catch (MappingResolutionException unmapped) {
+            return null;   // whatever reads the class says so
+        }
+        return unionIn(mapping, classFqn, context);
+    }
+
+    @com.legend.base.Nullable List<Member> unionIn(String mapping, String classFqn, StoreResolver.Context context) {
+        MappingDefinition in = ctx.findMapping(mapping).orElse(null);
+        List<String> ids = in == null || findBinding(in, classFqn, new LinkedHashSet<>()) != null ? null
+                : in.withIncludes(ctx::findMapping).stream().map(m -> ctx.mixedUnionMembers(m.qualifiedName(), classFqn))
+                        .filter(Objects::nonNull).findFirst().orElse(null);
+        if (ids == null) {
+            return null;
+        }
+        List<Member> out = new ArrayList<>();
+        for (boolean pure : new boolean[] {false, true}) {   // the relational members first, as they are today
+            for (String id : ids) {
+                MappingDefinition.ClassBinding set = com.legend.compiler.element.MappingIncludes.bindings(ctx,
+                        Objects.requireNonNull(in)).stream()
+                        .filter(b -> id.equals(setIdOf(b))).findFirst().orElseThrow(() -> new NotImplementedException(
+                                com.legend.error.CatalogFeature.M2M_NESTED_SET, "the union that maps '" + classFqn
+                                        + "' in '" + mapping + "' names the set '" + id + "', which no mapping there"
+                                        + " writes"));
+                if (set instanceof MappingDefinition.ClassBinding.Pure == pure) {
+                    PureSet p = pure ? pureSet(mapping, set.classFqn(), id, context) : null;
+                    out.add(new Member(set.classFqn(), id, p != null, p != null ? p.ctor().properties().keySet()
+                            : get(mapping, set.classFqn(), id, context).bindings().keySet()));
+                }
+            }
+        }
+        return out;
+    }
+
+
+    /** The key of what the objects of the set {@code setId} are made of, each column by the name an object reads it
+     *  by; none where that has no key. */
+    Map<String, ExprType> keyOf(String mapping, String classFqn, @com.legend.base.Nullable String setId,
+            StoreResolver.Context context) {
+        PureSet set = pureSet(mapping, classFqn, setId, context);
+        if (set != null) {
+            return keyOf(set, context);
+        }
+        Map<String, ExprType> key = new LinkedHashMap<>();
+        get(mapping, classFqn, setId, context).bindings().forEach((name, read) -> {
+            if (com.legend.model.ClassMapping.isPrimaryKeyBinding(name)) {
+                key.put(name, read.info());
+            }
+        });
+        return key;
+    }
+
+    /** What the objects {@code set} maps from are told apart by. */
+    Map<String, ExprType> keyOf(PureSet set, StoreResolver.Context context) {
+        String from = set.from().fqn();
+        StoreResolver.Context in = contextOf(set, context);
+        if (in == null) {
+            return Map.of();   // a JSON document's objects have none
+        }
+        String next = dispatch(in, from);
+        return unionIn(next, from, in) != null ? Map.of() : keyOf(next, from, null, in);
+    }
+
+    /** The members of the union {@code classFqn} is mapped by that make an object of one of {@code value}: those
+     *  that map from its class. Null where the class is no union; a union with a member that cannot make one of it is
+     *  refused. */
+    @com.legend.base.Nullable List<PureSet> unionMembersOf(String mapping, String classFqn, String value,
+            StoreResolver.Context context) {
+        List<Member> members = unionIn(mapping, classFqn, context);
+        if (members == null) {
+            return null;
+        }
+        List<PureSet> sets = new ArrayList<>();
+        for (Member m : members) {
+            PureSet set = m.pure() ? pureSet(mapping, m.classFqn(), m.setId(), context) : null;
+            if (set != null && ctx.isSubtype(value, set.from().fqn())) {
+                sets.add(set);
+            } else if (set == null || ctx.isSubtype(set.from().fqn(), value)) {
+                throw unionRefused(classFqn, "is given an object, and has a member that is " + (set == null
+                        ? "relational" : "mapped from a subclass of the object's"));
+            }
+        }
+        if (sets.isEmpty()) {
+            throw unionRefused(classFqn, "is given an object none of its members maps from");
+        }
+        return sets;
+    }
+
+    /** {@code sets}, the members of a union that make an object of one value, as one set: each keeps other objects
+     *  than the rest, so the set's ~filter is any of theirs and each line is that of the member that keeps the
+     *  object. Null where two of them may keep the same object. */
+    @com.legend.base.Nullable PureSet asOne(String mapping, String classFqn, List<PureSet> sets) {
+        if (sets.size() == 1) {
+            return sets.get(0);
+        }
+        PureSet one = sets.get(0);
+        TypedVariable src = new TypedVariable(one.srcVar(), ExprType.one(one.from()));
+        List<TypedSpec> keeps = new ArrayList<>();
+        for (PureSet set : sets) {
+            if (!(set.extent() instanceof TypedFilter f) || !(f.source() instanceof TypedGetAll all)
+                    || !(sets.get(0).extent() instanceof TypedFilter g) || !all.equals(g.source())) {
+                return null;
+            }
+            keeps.add(com.legend.compiler.spec.typed.TypedSubst.apply(f.predicate().body().get(0),
+                    Map.of(f.predicate().parameters().get(0), src)));
+        }
+        for (int i = 0; i < keeps.size(); i++) {
+            for (int j = i + 1; j < keeps.size(); j++) {
+                if (!apart(keeps.get(i), keeps.get(j))) {
+                    return null;
+                }
+            }
+        }
+        java.util.Set<String> names = new LinkedHashSet<>();
+        sets.forEach(set -> names.addAll(set.ctor().properties().keySet()));
+        Map<String, TypedSpec> lines = new LinkedHashMap<>();
+        for (String property : names) {
+            List<TypedSpec> each = new ArrayList<>();
+            for (PureSet set : sets) {
+                TypedSpec line = set.ctor().properties().get(property);
+                each.add(line == null ? null : com.legend.compiler.spec.typed.TypedSubst.apply(line,
+                        Map.of(set.srcVar(), src)));
+            }
+            lines.put(property, chosen(classFqn, property, each, keeps));
+        }
+        TypedFilter first = (TypedFilter) one.extent();
+        TypedSpec any = null;
+        var or = ctx.findFunction("meta::pure::functions::boolean::or").stream()
+                .filter(f -> f.parameters().size() == 2).findFirst().orElseThrow();
+        for (TypedSpec k : keeps) {
+            any = any == null ? k : new com.legend.compiler.spec.typed.TypedNativeCall(or, List.of(any, k),
+                    ExprType.one(Type.Primitive.BOOLEAN));
+        }
+        TypedLambda kept = new TypedLambda(List.of(one.srcVar()), List.of(Objects.requireNonNull(any)),
+                first.predicate().info(), first.predicate().quoted());
+        return new PureSet(mapping, classFqn, null, new TypedFilter(first.source(), kept, first.info(), first.stamp()),
+                one.srcVar(), new TypedNewInstance(classFqn, lines, one.ctor().info(), one.ctor().evaluation()),
+                one.from(), one.versions());
+    }
+
+    /** {@code sets}, members of a union that may keep the same object, as one set over objects that say which of them
+     *  keeps each ({@link SyntheticHeads#BRANCH}): a line is that member's. */
+    PureSet byBranch(String mapping, String classFqn, List<PureSet> sets) {
+        PureSet one = sets.get(0);
+        TypedVariable src = new TypedVariable(one.srcVar(), ExprType.one(one.from()));
+        java.util.Set<String> names = new LinkedHashSet<>();
+        sets.forEach(set -> names.addAll(set.ctor().properties().keySet()));
+        Map<String, TypedSpec> lines = new LinkedHashMap<>();
+        for (String property : names) {
+            List<TypedSpec> each = new ArrayList<>();
+            for (PureSet set : sets) {
+                TypedSpec line = set.ctor().properties().get(property);
+                each.add(line == null ? null : com.legend.compiler.spec.typed.TypedSubst.apply(line,
+                        Map.of(set.srcVar(), src)));
+            }
+            lines.put(property, ofItsBranch(classFqn, property, each, src));
+        }
+        TypedSpec all = one.extent();
+        while (all instanceof TypedFilter f) {
+            all = f.source();
+        }
+        return new PureSet(mapping, classFqn, null, all, one.srcVar(), new TypedNewInstance(classFqn, lines,
+                one.ctor().info(), one.ctor().evaluation()), one.from(), one.versions());
+    }
+
+    /** The line of the member that {@code src} says keeps it; one line where all are the same. */
+    private TypedSpec ofItsBranch(String classFqn, String property, List<TypedSpec> lines, TypedVariable src) {
+        if (lines.stream().distinct().count() == 1) {
+            return lines.get(0);
+        }
+        TypedSpec said = lines.stream().filter(Objects::nonNull).findFirst().orElseThrow();
+        boolean each = true;
+        for (TypedSpec line : lines) {
+            if (line != null && (Type.asClassType(line.info().type()) instanceof Type.ClassType
+                    || !(line.info().multiplicity() instanceof com.legend.compiler.element.type.Multiplicity.Bounded b
+                            && b.isToOne()))) {
+                return new com.legend.compiler.spec.typed.TypedRefusal(property, "", unionRefused(classFqn,
+                        "is given an object, and its members write the object or list '" + property + "' differently"),
+                        said.info());
+            }
+            each &= line != null && ((com.legend.compiler.element.type.Multiplicity.Bounded) line.info()
+                    .multiplicity()).lower() > 0;
+        }
+        ExprType info = new ExprType(said.info().type(), each ? com.legend.compiler.element.type.Multiplicity.Bounded.ONE
+                : com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE);
+        var equal = ctx.findFunction("meta::pure::functions::boolean::equal").stream()
+                .filter(f -> f.parameters().size() == 2).findFirst().orElseThrow();
+        TypedSpec out = null;
+        for (int i = lines.size() - 1; i >= 0; i--) {
+            TypedSpec line = lines.get(i) != null ? lines.get(i)
+                    : new com.legend.compiler.spec.typed.TypedCollection(List.of(), info);
+            out = out == null ? line : new com.legend.compiler.spec.typed.TypedIf(
+                    new com.legend.compiler.spec.typed.TypedNativeCall(equal, List.of(
+                            new TypedPropertyAccess(src, SyntheticHeads.BRANCH, ExprType.one(Type.Primitive.INTEGER)),
+                            new com.legend.compiler.spec.typed.TypedCInteger((long) i, ExprType.one(Type.Primitive.INTEGER))),
+                            ExprType.one(Type.Primitive.BOOLEAN)), line, java.util.Optional.of(out), info);
+        }
+        return Objects.requireNonNull(out);
+    }
+
+    private static NotImplementedException unionRefused(String classFqn, String what) {
+        return new NotImplementedException(com.legend.error.CatalogFeature.M2M_NESTED_SET, "the union that maps '"
+                + classFqn + "' " + what + ", which is not supported yet");
+    }
+
+    /** The line of whichever of the members keeps the object; one line where all are the same. */
+    private static TypedSpec chosen(String classFqn, String property, List<TypedSpec> lines, List<TypedSpec> keeps) {
+        if (lines.stream().distinct().count() == 1) {
+            return lines.get(0);
+        }
+        TypedSpec said = lines.stream().filter(Objects::nonNull).findFirst().orElseThrow();
+        if (Type.asClassType(said.info().type()) instanceof Type.ClassType || lines.stream().anyMatch(l -> l != null
+                && !(l.info().multiplicity() instanceof com.legend.compiler.element.type.Multiplicity.Bounded b
+                        && b.isToOne()))) {
+            return new com.legend.compiler.spec.typed.TypedRefusal(property, "", unionRefused(classFqn,
+                    "is given an object, and its members write the object or list '" + property + "' differently"),
+                    said.info());
+        }
+        ExprType info = new ExprType(said.info().type(),
+                com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE);
+        TypedSpec out = new com.legend.compiler.spec.typed.TypedCollection(List.of(), info);
+        for (int i = lines.size() - 1; i >= 0; i--) {
+            TypedSpec line = lines.get(i);
+            if (line != null) {
+                out = new com.legend.compiler.spec.typed.TypedIf(keeps.get(i), line, java.util.Optional.of(out), info);
+            }
+        }
+        return out;
+    }
+
+    /** Whether no object can satisfy both: each asks one path to be another literal, or the two ask of the same
+     *  values what cannot hold together. */
+    private static boolean apart(TypedSpec a, TypedSpec b) {
+        List<TypedSpec> of = new ArrayList<>();
+        List<TypedSpec> and = new ArrayList<>();
+        conjuncts(a, of);
+        conjuncts(b, and);
+        for (TypedSpec x : of) {
+            for (TypedSpec y : and) {
+                if (x instanceof com.legend.compiler.spec.typed.TypedNativeCall p
+                        && y instanceof com.legend.compiler.spec.typed.TypedNativeCall q
+                        && (anotherLiteral(p, q) || p.args().equals(q.args())
+                                && (opposed(p.callee().id(), q.callee().id())
+                                        || opposed(q.callee().id(), p.callee().id())))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean anotherLiteral(com.legend.compiler.spec.typed.TypedNativeCall p,
+            com.legend.compiler.spec.typed.TypedNativeCall q) {
+        return com.legend.builtin.Comparisons.EQUAL.contains(p.callee().id())
+                && p.callee().id().equals(q.callee().id()) && p.args().size() == 2
+                && p.args().get(0).equals(q.args().get(0)) && literal(p.args().get(1))
+                && literal(q.args().get(1)) && !p.args().get(1).equals(q.args().get(1));
+    }
+
+    /** Whether {@code one} and {@code other}, asked of the same values, cannot both hold. */
+    private static boolean opposed(com.legend.model.FunctionId one, com.legend.model.FunctionId other) {
+        return com.legend.builtin.Comparisons.LESS_THAN.contains(one)
+                        && (com.legend.builtin.Comparisons.GREATER_THAN_EQUAL.contains(other)
+                                || com.legend.builtin.Comparisons.GREATER_THAN.contains(other)
+                                || com.legend.builtin.Comparisons.EQUAL.contains(other))
+                || com.legend.builtin.Comparisons.LESS_THAN_EQUAL.contains(one)
+                        && com.legend.builtin.Comparisons.GREATER_THAN.contains(other)
+                || com.legend.builtin.Comparisons.GREATER_THAN.contains(one)
+                        && com.legend.builtin.Comparisons.EQUAL.contains(other)
+                || com.legend.builtin.Pure.AT_COLLECTION_IS_EMPTY.contains(one)
+                        && com.legend.builtin.Pure.AT_COLLECTION_IS_NOT_EMPTY.contains(other);
+    }
+
+    private static boolean literal(TypedSpec n) {
+        return n instanceof com.legend.compiler.spec.typed.TypedCString
+                || n instanceof com.legend.compiler.spec.typed.TypedCInteger
+                || n instanceof com.legend.compiler.spec.typed.TypedCBoolean
+                || n instanceof com.legend.compiler.spec.typed.TypedEnumValue;
+    }
+
+    private static void conjuncts(TypedSpec n, List<TypedSpec> out) {
+        if (n instanceof com.legend.compiler.spec.typed.TypedNativeCall c
+                && com.legend.builtin.Pure.AT_BOOLEAN_AND.contains(c.callee().id())) {
+            c.args().forEach(x -> conjuncts(x, out));
+        } else {
+            out.add(n);
+        }
+    }
+
     /** ARM ORDER = the engine's cross-store BATCH order: the relational
      * store's members first (declaration order within), the in-memory
      * (Pure) members after — both XStoreUnion fixture declaration orders
@@ -843,23 +1172,6 @@ public final class ClassSources {
             case com.legend.compiler.spec.typed.TypedExtendAgg a -> a.withExtentBoundary();
             default -> rebuilt;
         };
-    }
-
-    /** The frame ordinal read off {@code row} through {@code var} — the
-     * whole-source child's key on both sides (parent and child are the
-     * same JSON frame's records). */
-    private static TypedSpec frameOrdinalRead(Type.RelationType row, String var) {
-        var one = com.legend.compiler.element.type.Multiplicity.Bounded.ONE;
-        for (Type.Column c : row.columns()) {
-            if (c.name().equals(JsonSourceFrame.FRAME_ORDINAL)) {
-                return new TypedPropertyAccess(new TypedVariable(var, new ExprType(row, one)),
-                        c.name(), new ExprType(c.type(), c.multiplicity()));
-            }
-        }
-        throw new NotImplementedException(CatalogFeature.M2M_NESTED_SET, "a whole-source child route needs the frame"
-                + " ordinal, which this row does not carry (columns "
-                + row.columns().stream().map(Type.Column::name).toList()
-                + ") — only JSON-frame-backed Pure members carry per-member children yet");
     }
 
     /**
@@ -921,37 +1233,340 @@ public final class ClassSources {
         }
     }
 
-    /** The sets composed over a value handed to them, by the value's source. */
-    private final java.util.IdentityHashMap<ClassSource, Map<Asked, ClassSource>> handedOn =
-            new java.util.IdentityHashMap<>();
-
-    /** The source an M2M line's value is read through: the set {@code cast} goes to, over the value's own source
-     *  ({@code raw}, or a cast's within it). The source the set itself maps from is not asked for: another set, another
-     *  class or the class's JSON connection may give it, whose rows are not the value. */
-    ClassSource handedOn(ClassSource parent, TypedNewInstanceCast cast, ClassSource raw) {
-        MappingDefinition mapping = ctx.findMapping(parent.mappingFqn()).orElseThrow();
-        MappingDefinition.ClassBinding set = findSet(mapping, cast.classFqn(), cast.targetSetId());
-        if (!mapsFromAClass(set)) {
-            return get(parent.mappingFqn(), cast.classFqn(), cast.targetSetId(), parent.context());
+    /** Whether the set {@code context} reads {@code classFqn} by leaves the stored {@code property} out. */
+    boolean leavesOut(String classFqn, String property, StoreResolver.Context context) {
+        if (ctx.findAssociationOf(classFqn, property).isPresent()
+                || !(ctx.findProperty(classFqn, property).orElse(null)
+                        instanceof com.legend.compiler.element.Property.Stored)) {
+            return false;
         }
-        // a cast within this one is written by the set the parent is composed over
-        ClassSource value = Pipelines.unwrapToOne(cast.source()) instanceof TypedNewInstanceCast within
-                ? handedOn(parent.over() == null ? parent : parent.over(), within, raw) : raw;
-        Map<Asked, ClassSource> over = handedOn.computeIfAbsent(value, v -> new LinkedHashMap<>());
-        Asked asked = new Asked(parent.mappingFqn(), cast.classFqn(), cast.targetSetId(), parent.context());
-        ClassSource known = over.get(asked);
-        if (known == null) {
-            known = inScope(mapping, cast.classFqn(), set, parent.context(), value);
-            over.put(asked, known);
+        if (jsonConnection(classFqn, context) != null) {
+            return false;   // a document's key that is not there is null
         }
-        return known;
+        List<String> mappings = new ArrayList<>(chainOf(context));
+        if (context.explicitMapping() != null) {
+            mappings.add(context.explicitMapping());
+        }
+        if (context.runtimeFqn() != null) {
+            ctx.findRuntime(context.runtimeFqn()).ifPresent(rt -> mappings.addAll(rt.mappings()));
+        }
+        if (mappings.stream().noneMatch(m -> binds(m, classFqn))) {
+            return false;   // a class with no set of its own (embedded in its owner's) has what its owner maps
+        }
+        String mapping = dispatch(context, classFqn);
+        if (ctx.findMapping(mapping).map(m -> findBinding(m, classFqn, new LinkedHashSet<>())).isEmpty()) {
+            return false;   // no one set is the class's: the line a value is read by names its set
+        }
+        PureSet set = pureSet(mapping, classFqn, null, context);
+        if (set != null) {
+            return !set.ctor().properties().containsKey(property);
+        }
+        return !get(mapping, classFqn, null, context).bindings().containsKey(property);
     }
 
-    /** Whether {@code setId} is the root of {@code classFqn} in {@code mappingFqn}, or no set there. */
-    private boolean isRootOrNone(String mappingFqn, String classFqn, String setId) {
-        MappingDefinition mapping = ctx.findMapping(mappingFqn).orElseThrow();
-        return Objects.equals(findSet(mapping, classFqn, setId),
-                findBinding(mapping, classFqn, new LinkedHashSet<>()));
+    /** Whether the one set {@code context} reads {@code classFqn} by reads {@code property}, a list of values,
+     *  through a join: a row for each value. */
+    boolean readThroughAJoin(String classFqn, String property, StoreResolver.Context context) {
+        if (!(ctx.findProperty(classFqn, property).orElse(null)
+                instanceof com.legend.compiler.element.Property.Stored p) || !p.multiplicity().isMany()
+                || Type.asClassType(p.type()) instanceof Type.ClassType || jsonConnection(classFqn, context) != null) {
+            return false;
+        }
+        String mapping = dispatch(context, classFqn);
+        if (ctx.findMapping(mapping).map(m -> findBinding(m, classFqn, new LinkedHashSet<>())).isEmpty()
+                || pureSet(mapping, classFqn, null, context) != null) {
+            return false;
+        }
+        ClassSource rows = get(mapping, classFqn, null, context);
+        return rows.bindings().containsKey(property) && !GraphEmission.heldByItsRow(rows, property);
+    }
+
+    /** Whether {@code transform} sums values of its source that may be none: Pure's sum of none is 0, the
+     *  database's is no value. */
+    boolean sumsWhatMayBeNone(PureSet set, TypedSpec transform, StoreResolver.Context context) {
+        if (!sums(transform)) {
+            return false;   // where the set's source is read is asked only of a line that sums
+        }
+        StoreResolver.Context in = contextOf(set, context);
+        return sums(transform, set.srcVar(), in == null ? context : in);
+    }
+
+    private static boolean sums(TypedSpec transform) {
+        return transform instanceof TypedNativeCall c && com.legend.builtin.Pure.AT_MATH_SUM.contains(c.callee().id())
+                || transform.children().stream().anyMatch(ClassSources::sums);
+    }
+
+    private boolean sums(TypedSpec transform, String srcVar, StoreResolver.Context in) {
+        return transform instanceof TypedNativeCall c && com.legend.builtin.Pure.AT_MATH_SUM.contains(c.callee().id())
+                && ofRowsThatMayBeNone(c, srcVar, in) || transform.children().stream().anyMatch(k -> sums(k, srcVar, in));
+    }
+
+    /** Whether {@code c} is asked of values of the object {@code srcVar} that may be none, each a row of its own. */
+    boolean ofRowsThatMayBeNone(TypedNativeCall c, String srcVar, StoreResolver.Context in) {
+        return !c.args().isEmpty() && c.args().get(0).info().multiplicity() instanceof Multiplicity.Bounded b
+                && b.lower() == 0 && readsVariable(c.args().get(0), srcVar)
+                && !(b.isMany() && ofADocument(c.args().get(0), in));
+    }
+
+    /** Whether what {@code read} reads of an object is in the JSON record that gives the object: its lists, those read
+     *  through objects too, are values in hand, where a table's have a row each. */
+    boolean ofADocument(TypedSpec read, StoreResolver.Context in) {
+        return switch (read) {
+            case TypedVariable v -> Type.asClassType(v.info().type()) instanceof Type.ClassType of && givenAsJson(of.fqn(), in);
+            case TypedPropertyAccess pa -> ofADocument(pa.source(), in)
+                    && !(Type.asClassType(pa.source().info().type()) instanceof Type.ClassType of
+                            && ctx.findAssociationOf(of.fqn(), pa.property()).isPresent());
+            case TypedSpec n -> !n.children().isEmpty() && ofADocument(n.children().get(0), in);
+        };
+    }
+
+    /** What {@code query} reads of the objects inside a JSON record that tables, with a row for each object, answer
+     *  otherwise than the record's values, a list in hand; null where it reads none so. */
+    @com.legend.base.Nullable String answeredOtherwise(TypedSpec query, StoreResolver.Context in) {
+        java.util.stream.Stream<String> here = switch (query) {
+            case com.legend.compiler.spec.typed.TypedProject p -> p.columns().stream().map(c -> inAColumn(valueOf(c.fn()),
+                    in, false));
+            case com.legend.compiler.spec.typed.TypedGroupBy g -> java.util.stream.Stream.concat(
+                    g.keys().stream().flatMap(k -> k.fn().stream()), g.aggs().stream().map(a -> a.map()))
+                    .map(f -> inAColumn(valueOf(f), in, true));
+            case TypedNativeCall c when com.legend.builtin.Comparisons.EQUAL.contains(c.callee().id())
+                    && c.args().stream().anyMatch(SourceQueries::toOne) -> c.args().stream().map(a -> inARecord(a, in))
+                    .map(r -> r == null || !r.ofAList() ? null : "'" + r.path() + "', values of the objects of a list"
+                            + " inside a JSON record, compared with one value");
+            default -> java.util.stream.Stream.empty();
+        };
+        return java.util.stream.Stream.concat(here, query.children().stream().map(k -> answeredOtherwise(k, in)))
+                .filter(Objects::nonNull).findFirst().orElse(null);
+    }
+
+    private static TypedSpec valueOf(TypedLambda f) {
+        return f.body().get(f.body().size() - 1);
+    }
+
+    private @com.legend.base.Nullable String inAColumn(TypedSpec value, StoreResolver.Context in, boolean grouped) {
+        if (SourceQueries.toOne(value) || value instanceof TypedLambda) {
+            return null;
+        }
+        if (!(value instanceof TypedPropertyAccess)) {
+            return value.children().stream().map(k -> inAColumn(k, in, grouped)).filter(Objects::nonNull).findFirst()
+                    .orElse(null);
+        }
+        InARecord r = inARecord(value, in);
+        return r == null ? null : grouped ? "a group or an aggregate of '" + r.path() + "', a list inside a JSON record"
+                : r.ofAList() && r.mayBeNone() ? "a column with a row for each object of a list inside a JSON record, where one"
+                        + " may have no '" + r.path() + "'," : null;
+    }
+
+    /** Values read through the objects inside a JSON record: whether a list of these gives them, and whether one of
+     *  the list may give none. */
+    private record InARecord(String path, boolean ofAList, boolean mayBeNone) {}
+
+    private @com.legend.base.Nullable InARecord inARecord(TypedSpec values, StoreResolver.Context in) {
+        java.util.ArrayDeque<TypedPropertyAccess> path = new java.util.ArrayDeque<>();
+        TypedSpec base = values;
+        while (base instanceof TypedPropertyAccess step) {
+            path.addFirst(step);
+            base = step.source();
+        }
+        if (path.size() < 2 || SourceQueries.toOne(values) || !(base instanceof TypedVariable) || !ofADocument(values, in)) {
+            return null;
+        }
+        boolean ofAList = false;
+        boolean mayBeNone = false;
+        for (TypedPropertyAccess step : path) {
+            Multiplicity.Bounded own = ownMultiplicity(step);
+            mayBeNone |= ofAList && own != null && !(own.isToOne() && own.lower() > 0);
+            ofAList |= step != values && own != null && own.isMany();
+        }
+        return new InARecord(path.stream().map(TypedPropertyAccess::property).collect(java.util.stream.Collectors.joining(
+                ".")), ofAList, mayBeNone);
+    }
+
+    private Multiplicity.@com.legend.base.Nullable Bounded ownMultiplicity(TypedPropertyAccess read) {
+        return Type.asClassType(read.source().info().type()) instanceof Type.ClassType of
+                && propertyOf(of.fqn(), read.property()).map(p -> p.multiplicity()).orElse(null)
+                        instanceof Multiplicity.Bounded own ? own : null;
+    }
+
+    /** {@code read}, a property in a chain from many objects, of the one {@code object}. */
+    TypedPropertyAccess ofOne(TypedSpec object, TypedPropertyAccess read) {
+        ExprType own = Type.asClassType(object.info().type()) instanceof Type.ClassType of
+                ? propertyOf(of.fqn(), read.property()).map(p -> new ExprType(read.info().type(), p.multiplicity()))
+                        .orElse(read.info()) : read.info();
+        return new TypedPropertyAccess(object, read.property(), SourceQueries.through(object, own));
+    }
+
+    /** Whether a JSON connection gives the objects of {@code classFqn}, or those its Pure set maps from. */
+    private boolean givenAsJson(String classFqn, StoreResolver.Context in) {
+        if (jsonConnection(classFqn, in) != null) {
+            return true;
+        }
+        PureSet set;
+        try {
+            set = pureSet(dispatch(in, classFqn), classFqn, null, in);
+        } catch (MappingResolutionException unmapped) {
+            return false;   // whatever reads the class says so
+        }
+        StoreResolver.Context from = set == null ? null : contextOf(set, in);
+        return set != null && (from == null || givenAsJson(set.from().fqn(), from));
+    }
+
+    private static boolean readsVariable(TypedSpec n, String name) {
+        return n instanceof TypedVariable v && v.name().equals(name)
+                || n.children().stream().anyMatch(k -> readsVariable(k, name));
+    }
+
+    /** The stored property of its source that {@code transform} reads though the source's own set leaves it out;
+     *  null where it reads none. */
+    @com.legend.base.Nullable String leftOut(PureSet set, TypedSpec transform, StoreResolver.Context context) {
+        if (transform instanceof TypedPropertyAccess pa && pa.source() instanceof TypedVariable v
+                && v.name().equals(set.srcVar()) && leavesOut(set.from().fqn(), pa.property(), context)) {
+            return pa.property();
+        }
+        for (TypedSpec k : transform.children()) {
+            String out = leftOut(set, k, context);
+            if (out != null) {
+                return out;
+            }
+        }
+        return null;
+    }
+
+    /** A set mapped in Pure, as the function that realizes it. */
+    record PureSet(String mappingFqn, String classFqn, @com.legend.base.Nullable String setId, TypedSpec extent,
+            String srcVar, TypedNewInstance ctor, Type.ClassType from, List<String> versions) {}
+
+    @com.legend.base.Nullable PureSet pureSet(String mappingFqn, String classFqn,
+            @com.legend.base.Nullable String setId, StoreResolver.Context context) {
+        MappingDefinition mapping = ctx.findMapping(mappingFqn).orElse(null);
+        if (mapping == null) {
+            return null;
+        }
+        MappingDefinition.ClassBinding set = findSet(mapping, classFqn, setId);
+        if (set == null || !mapsFromAClass(set)) {
+            return null;
+        }
+        composedClasses.add(classFqn);
+        CompiledFunction cf = broughtIn(realizing(set));
+        TypedMap map = (TypedMap) cf.body().get(cf.body().size() - 1);
+        TypedNewInstance ctor = (TypedNewInstance) map.mapper().body().get(map.mapper().body().size() - 1);
+        TypedSpec extent = map.source();
+        if (outside.transforms()) {
+            extent = outsideStore(extent);
+            ctor = (TypedNewInstance) outsideStore(ctor);
+        }
+        extent = callsInlined(extent);
+        Map<String, TypedSpec> transforms = new LinkedHashMap<>();
+        List<String> mappedAgain = set instanceof MappingDefinition.ClassBinding.Pure pure ? pure.mappedAgain()
+                : List.of();
+        ctor.properties().forEach((k, v) -> transforms.put(k, mappedAgain.contains(k)
+                ? new com.legend.compiler.spec.typed.TypedRefusal(k, classFqn, new NotImplementedException(
+                        com.legend.error.CatalogFeature.M2M_TRANSFORM,
+                        "its model-to-model set in '" + mappingFqn + "' maps it by more than one line, whose values"
+                                + " together are the property's"), v.info())
+                : callsInlined(v)));
+        ctor = new TypedNewInstance(ctor.classFqn(), transforms, ctor.info(), ctor.evaluation());
+        return new PureSet(mappingFqn, classFqn, setIdOf(set), extent, map.mapper().parameters().get(0), ctor,
+                (Type.ClassType) Objects.requireNonNull(Type.asClassType(map.source().info().type())),
+                set instanceof MappingDefinition.ClassBinding.Pure pure ? pure.versions() : List.of());
+    }
+
+    /** The source a JSON connection gives the class a set maps from. */
+    ClassSource jsonSource(PureSet set, StoreResolver.Context context) {
+        String from = set.from().fqn();
+        return JsonSourceFrame.frame(ctx, set.mappingFqn(), from, Objects.requireNonNull(jsonConnection(from, context)),
+                context);
+    }
+
+    /** A constraint's function over {@code $this}, its calls inlined. */
+    Derived constraintBody(String fqn) {
+        CompiledFunction cf = compileConstraintFn(fqn);
+        return new Derived(cf.signature().parameters().get(0).name(), List.of(),
+                callsInlined(cf.body().get(cf.body().size() - 1)));
+    }
+
+    /** A constraint's function and its message's, as compiled. */
+    List<CompiledFunction> constraintFunctions(com.legend.compiler.element.TypedConstraint constraint) {
+        List<CompiledFunction> out = new ArrayList<>();
+        out.add(compileConstraintFn(constraint.predicateFqn()));
+        constraint.messageFqn().ifPresent(m -> out.add(compileConstraintFn(m)));
+        return out;
+    }
+
+    /** A qualified property's body, its calls inlined. */
+    record Derived(String thisVar, List<String> params, TypedSpec body) {}
+
+    @com.legend.base.Nullable Derived derived(String classFqn, String property, int args) {
+        if (!(ctx.findProperty(classFqn, property).orElse(null)
+                instanceof com.legend.compiler.element.Property.Derived d) || d.parameters().size() != args) {
+            return null;
+        }
+        CompiledFunction cf = compileSynthFn(d.bodyFunctionFqn());
+        // each let's value stands where the statements after it read it
+        Map<String, TypedSpec> lets = new LinkedHashMap<>();
+        for (TypedSpec statement : cf.body().subList(0, cf.body().size() - 1)) {
+            if (!(statement instanceof com.legend.compiler.spec.typed.TypedLet let)) {
+                throw new NotImplementedException(CatalogFeature.M2M_TRANSFORM, "derived graph leaf '" + property
+                        + "' of '" + classFqn + "' has a statement before its last that is no let, which is not"
+                        + " supported yet");
+            }
+            lets.put(let.name(), com.legend.compiler.spec.typed.TypedSubst.apply(let.value(), lets));
+        }
+        TypedSpec last = cf.body().get(cf.body().size() - 1);
+        TypedSpec value = com.legend.compiler.spec.typed.TypedSubst.apply(
+                last instanceof com.legend.compiler.spec.typed.TypedLet let ? let.value() : last, lets);
+        var ps = cf.signature().parameters();
+        return new Derived(ps.get(0).name(), ps.subList(1, ps.size()).stream().map(q -> q.name()).toList(),
+                callsInlined(value));
+    }
+
+    /** The key a node is written under. */
+    String graphKey(String classFqn, com.legend.compiler.spec.typed.TypedGraphTree t) {
+        // a qualified property's value is written under its call; its objects under its name
+        boolean call = ctx.findProperty(classFqn, t.property()).orElse(null)
+                instanceof com.legend.compiler.element.Property.Derived d
+                && !(Type.asClassType(d.type()) instanceof Type.ClassType);
+        return call || !t.args().isEmpty() ? GraphEmission.callKey(t) : t.property();
+    }
+
+    /** The tree of a class-typed node written with none. */
+    List<com.legend.compiler.spec.typed.TypedGraphTree> scalarTree(PureSet set) {
+        List<com.legend.compiler.spec.typed.TypedGraphTree> out = new ArrayList<>();
+        set.ctor().properties().forEach((k, v) -> {
+            if (!(Type.asClassType(v.info().type()) instanceof Type.ClassType)
+                    && ctx.findProperty(set.classFqn(), k).isPresent()) {
+                out.add(new com.legend.compiler.spec.typed.TypedGraphTree(k, List.of()));
+            }
+        });
+        return out;
+    }
+
+    TypedSpec callsInlined(TypedSpec n) {
+        return n instanceof TypedUserCall uc && uc.callee().body().isPresent()
+                ? inlined(n) : n.mapChildren(this::callsInlined);
+    }
+
+    /** {@code n}, an association's condition between sets one of which is mapped in Pure, its calls inlined: the code
+     *  of a function it calls is placed as a qualified property's is ({@link #compileSynthFn}). */
+    TypedSpec conditionInlined(TypedSpec n) {
+        if (n instanceof TypedUserCall uc && uc.callee().body().isPresent()) {
+            return outside.transforms() && !composedClasses.isEmpty() ? outsideStore(n) : inlined(n);
+        }
+        return n.mapChildren(this::conditionInlined);
+    }
+
+    /** The context a set's source class is read in; null where a JSON connection gives it. */
+    StoreResolver.@com.legend.base.Nullable Context contextOf(PureSet set, StoreResolver.Context context) {
+        if (jsonConnection(set.from().fqn(), context) != null) {
+            return null;
+        }
+        boolean itself = set.from().fqn().equals(set.classFqn());
+        if (context.explicitMapping() == null && !itself && chainOf(context).isEmpty()) {
+            return context;   // the runtime's own dispatch finds each class's mapping
+        }
+        String in = sourceMapping(set.from().fqn(), set.mappingFqn(), itself, context);
+        return new StoreResolver.Context(in, context.runtimeFqn(), context.chainMappings(), context.jsonSources(),
+                context.constructedScope(), context.executedExtent(), context.extentFrame());
     }
 
     /** Whether {@code set} is a model-to-model one, which maps from a class. */
@@ -1089,24 +1704,11 @@ public final class ClassSources {
         TypedSpec pipeline = sealExtentWindows(map.source());
         Type.RelationType rowType = Type.relationSchema(pipeline.info().type());
         if (rowType == null) {
-            // A CLASS-typed pipeline is a MODEL-TO-MODEL mapping: the body is
-            // getAll(Upstream)->map(src|^Target(...)). Composition is pure
-            // β-transitivity (plan H5): resolve the UPSTREAM class through
-            // this same mapping (memo + cycle guard ride along), then
-            // substitute every $src.prop read with the upstream's binding —
-            // the composed table sits over the upstream's own pipeline.
-            if (Type.asClassType(pipeline.info().type()) instanceof Type.ClassType src) {
-                composedClasses.add(classFqn);
-                if (outside.transforms()) {
-                    // the stamp (the edition program's step 2): the transforms are the user's Pure -- the filters on
-                    // the source extent and each property's expression, with the code of the functions they call --
-                    // stamped here, where they are still the mapping's own code, before they are substituted into
-                    // the source's rows
-                    return composeModelToModel(mappingFqn, classFqn, binding, outsideStore(pipeline), mapper,
-                            (TypedNewInstance) outsideStore(ctor), src, context, value);
-                }
-                return composeModelToModel(mappingFqn, classFqn, binding,
-                        pipeline, mapper, ctor, src, context, value);
+            // a set mapped in Pure has no rows of its own: a query over its class is its source's query
+            if (Type.asClassType(pipeline.info().type()) instanceof Type.ClassType) {
+                throw new NotImplementedException(com.legend.error.CatalogFeature.M2M_TRANSFORM, "class '" + classFqn
+                        + "' is mapped in Pure in '" + mappingFqn + "', and is read here as rows of its own, which is"
+                        + " not supported yet");
             }
             throw new IllegalStateException("resolver bug: mapping pipeline for '"
                     + classFqn + "' in '" + mappingFqn + "' types as "
@@ -1272,415 +1874,6 @@ public final class ClassSources {
     }
 
     /**
-     * MODEL-TO-MODEL composition (plan H5, scalar slice): the target's
-     * binding table substitutes through the upstream class's — a binding
-     * {@code fullName: $src.firstName + ' ' + $src.lastName} composes to
-     * the upstream's own row expressions, so the result is an ordinary
-     * relation-backed {@link ClassSource} and NOTHING downstream knows M2M
-     * existed. Association navigation and whole-instance uses of the
-     * source are the class-typed slice (H5b) — loud.
-     */
-    private ClassSource composeModelToModel(String mappingFqn, String classFqn,
-            MappingDefinition.ClassBinding binding, TypedSpec pipeline,
-            TypedLambda mapper, TypedNewInstance ctor, Type.ClassType srcType,
-            StoreResolver.Context context, @com.legend.base.Nullable ClassSource value) {
-        // Ops between the extent and the constructor: instance-space
-        // FILTERS compose (their predicates substitute through the
-        // upstream bindings like everything else); other ops are loud.
-        List<TypedFilter> filters = new ArrayList<>();
-        TypedSpec cur = pipeline;
-        while (!(cur instanceof TypedGetAll)) {
-            if (cur instanceof TypedFilter f) {
-                filters.add(f);
-                cur = f.source();
-                continue;
-            }
-            throw new NotImplementedException(CatalogFeature.M2M_TRANSFORM, "model-to-model pipeline of '"
-                    + classFqn + "' in '" + mappingFqn + "' carries a "
-                    + cur.getClass().getSimpleName() + " between the source"
-                    + " extent and the constructor — not supported yet (H5c)");
-        }
-        // SELF-SOURCED M2M (Trade FROM Trade — the self-edge leaf idiom,
-        // walkM2MChain's rule): the source NEVER re-resolves in this
-        // mapping; the upstream layer is named EXCLUDING self.
-        boolean selfSourced = srcType.fqn().equals(classFqn)
-                || binding.classFqn().equals(srcType.fqn());
-        ClassSource inner;
-        String jsonUrl = jsonConnection(srcType.fqn(), context);
-        if (value != null) {
-            if (!ctx.isSubtype(value.classFqn(), srcType.fqn())) {
-                throw new NotImplementedException(CatalogFeature.M2M_COMPLEX_PROPERTY, "a value of '" + value.classFqn() + "' handed on to a set of '"
-                        + classFqn + "' that maps from '" + srcType.fqn() + "' in '" + mappingFqn
-                        + "' — cross-source children are not supported yet");
-            }
-            inner = value;
-        } else if (jsonUrl == null) {
-            inner = get(sourceMapping(srcType.fqn(), mappingFqn, selfSourced, context), srcType.fqn(), context);
-        } else {
-            // the source class's JsonModelConnection gives it (TradeLinkage
-            // cross-store golden), before any mapping's set of the class: the
-            // JSON frame IS the source layer
-            inner = JsonSourceFrame.frame(ctx, mappingFqn,
-                    srcType.fqn(), jsonUrl, context);
-        }
-        String srcVar = mapper.parameters().get(0);
-        TypedSpec composedPipeline = inner.pipeline();
-        for (int i = filters.size() - 1; i >= 0; i--) {
-            TypedLambda lam = filters.get(i).predicate();
-            String v = lam.parameters().get(0);
-            List<TypedSpec> body = lam.body().stream().map(b ->
-                    substituteSourceReads(b, v, inner, classFqn, mappingFqn, false)).toList();
-            var fnType = new Type.FunctionType(
-                    List.of(new Type.Param(inner.rowType(),
-                            Multiplicity.Bounded.ONE)),
-                    new Type.Param(Type.Primitive.BOOLEAN,
-                            Multiplicity.Bounded.ONE));
-            composedPipeline = new TypedFilter(
-                    composedPipeline,
-                    new TypedLambda(List.of(inner.rowVar()), body,
-                            new ExprType(fnType,
-                                    Multiplicity.Bounded.ONE)),
-                    composedPipeline.info(), TypedFilter.Stamp.NONE /* composed pipeline body */);
-        }
-        Map<String, TypedSpec> composed = new LinkedHashMap<>();
-        List<String> mappedAgain = binding instanceof MappingDefinition.ClassBinding.Pure set
-                ? set.mappedAgain() : List.of();
-        for (Map.Entry<String, TypedSpec> e : ctor.properties().entrySet()) {
-            if (mappedAgain.contains(e.getKey())) {
-                composed.put(e.getKey(), new TypedRefusal(e.getKey(), classFqn, new NotImplementedException(
-                        CatalogFeature.M2M_TRANSFORM,
-                        "its model-to-model set in '" + mappingFqn + "' maps it by more than one line, whose values"
-                                + " together are the property's"), e.getValue().info()));
-                continue;
-            }
-            if (readsUnmapped(e.getValue(), srcVar, inner)) {
-                continue;   // as unmapped as the property it passes on
-            }
-            // a key that is NOT a class property is a mapping-LOCAL (+prop)
-            // binding (the XStore assoc-key idiom): the normalizer emits it
-            // with the isLocal KeyExpression and NewChecker types it by its
-            // own value — unknown NON-local keys were already rejected at
-            // NORMALIZE (synthM2M's deep property check), so it composes
-            // as an extra binding column here.
-            try {
-                composed.put(e.getKey(), substituteSourceReads(e.getValue(),
-                        srcVar, inner, classFqn, mappingFqn));
-            } catch (NotImplementedException wall) {
-                // refused where a query reads the property: one no query
-                // reads must not sink the class's others
-                composed.put(e.getKey(), new TypedRefusal(e.getKey(), classFqn, wall, e.getValue().info()));
-            }
-        }
-        // a WHOLE-SOURCE child (`product[set]: $src` — the same frame row
-        // seen through the child's set) is a navigate STEP on the pipeline,
-        // routed to the child set's function and keyed on the frame ordinal:
-        // the same shape as a relational set's join step, so graph fetch,
-        // projection and a union above serve it by the one navigate path.
-        // The binding is the slot read. Only a JSON frame's rows have an
-        // ordinal: over any other the child stays a cast, read off the same
-        // row (CastNav.withWholeSourceCasts).
-        boolean hasOrdinal = inner.rowType().columns().stream()
-                .anyMatch(c -> c.name().equals(JsonSourceFrame.FRAME_ORDINAL));
-        for (var e : hasOrdinal ? new ArrayList<>(composed.entrySet()) : List.<Map.Entry<String, TypedSpec>>of()) {
-            TypedSpec v = Pipelines.unwrapToOne(e.getValue());
-            if (!(v instanceof TypedNewInstanceCast nic) || nic.targetSetId() == null
-                    || !(nic.source() instanceof TypedVariable sv)
-                    || !sv.name().equals(inner.rowVar())
-                    || com.legend.model.SetId.isDefault(nic.targetSetId(), nic.classFqn())
-                            && isRootOrNone(mappingFqn, nic.classFqn(), nic.targetSetId())) {
-                continue;
-            }
-            try {
-                ClassSource child = get(mappingFqn, nic.classFqn(), nic.targetSetId(), context);
-                composedPipeline = wholeSourceStep(mappingFqn, composedPipeline, e.getKey(),
-                        inner, child, nic);
-            } catch (NotImplementedException wall) {
-                composed.put(e.getKey(), new TypedRefusal(e.getKey(), classFqn, wall, nic.info()));
-                continue;
-            }
-            composed.put(e.getKey(), new TypedPropertyAccess(
-                    new TypedVariable(inner.rowVar(), ExprType.one(inner.rowType())),
-                    e.getKey(), nic.info()));
-        }
-        // audit 24 F4: the composition's FRAME IDENTITY — the deep source
-        // class (jsonSources key); two sets sharing it share the frame
-        return new ClassSource(mappingFqn, classFqn, setIdOf(binding),
-                composedPipeline, inner.rowVar(), composed, inner.rowType(),
-                inner, inner.merged(), context);
-    }
-
-    /** Whether {@code transform} passes on, as it is, a stored property of the source that the source's own mapping
-     *  leaves out. */
-    private boolean readsUnmapped(TypedSpec transform, String srcVar, ClassSource inner) {
-        return transform instanceof TypedPropertyAccess pa
-                && pa.source() instanceof TypedVariable v && v.name().equals(srcVar)
-                && !inner.bindings().containsKey(pa.property())
-                && ctx.findAssociationOf(inner.classFqn(), pa.property()).isEmpty()
-                && ctx.findProperty(inner.classFqn(), pa.property()).orElse(null)
-                        instanceof com.legend.compiler.element.Property.Stored;
-    }
-
-    /** The whole-source child as a routed navigate step: one route naming
-     * the child set's function, its rows the child's own frame, its
-     * condition the frame ordinal equality; the step's predicate reads the
-     * routed union's key (the checker's spelling of a route list). */
-    private TypedNavigate wholeSourceStep(String mappingFqn, TypedSpec pipeline, String prop,
-            ClassSource parent, ClassSource child, TypedNewInstanceCast cast) {
-        var one = com.legend.compiler.element.type.Multiplicity.Bounded.ONE;
-        var optional = com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE;
-        var many = com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_MANY;
-        ExprType bool = new ExprType(Type.Primitive.BOOLEAN, one);
-        TypedFunction eq = java.util.Objects.requireNonNull(new Callees(ctx).equal(),
-                "boolean::equal");
-        String p = "p_ws";
-        String c = "c_ws";
-        String key = "__route0_0";
-        TypedSpec pk = frameOrdinalRead(parent.rowType(), p);
-        TypedSpec ck = frameOrdinalRead(child.rowType(), c);
-        // the route's condition over (parent row, child row)
-        var routeFn = new Type.FunctionType(
-                List.of(new Type.Param(parent.rowType(), one), new Type.Param(child.rowType(), one)),
-                new Type.Param(Type.Primitive.BOOLEAN, one));
-        TypedLambda cond = new TypedLambda(List.of(p, c),
-                List.of(new TypedNativeCall(eq, List.of(pk, ck), bool)), new ExprType(routeFn, one));
-        // the step's predicate over (parent row, the routed union's key row)
-        Type.RelationType urow = new Type.RelationType(List.of(
-                new Type.Column(key, ck.info().type(), optional)));
-        var stepFn = new Type.FunctionType(
-                List.of(new Type.Param(parent.rowType(), one), new Type.Param(urow, one)),
-                new Type.Param(Type.Primitive.BOOLEAN, one));
-        TypedSpec uk = new TypedPropertyAccess(new TypedVariable("u_ws", ExprType.one(urow)), key,
-                new ExprType(ck.info().type(), optional));
-        TypedLambda predicate = new TypedLambda(List.of(p, "u_ws"),
-                List.of(new TypedNativeCall(eq, List.of(pk, uk), bool)), new ExprType(stepFn, one));
-        MappingDefinition mapping = ctx.findMapping(mappingFqn).orElseThrow();
-        MappingDefinition.ClassBinding cb = findBinding(mapping, cast.classFqn(),
-                cast.targetSetId(), new LinkedHashSet<>());
-        if (cb == null) {
-            throw new MappingResolutionException("whole-source child '" + prop + "' names set '"
-                    + cast.targetSetId() + "' of '" + cast.classFqn() + "', which mapping '"
-                    + mappingFqn + "' does not bind", cast.classFqn());
-        }
-        List<TypedFunction> fns = ctx.findFunction(cb.functionFqn());
-        if (fns.size() != 1) {
-            throw new IllegalStateException("resolver bug: set function '" + cb.functionFqn()
-                    + "' has " + fns.size() + " registrations");
-        }
-        TypedFunction fn = fns.get(0);
-        TypedSpec setCall = new TypedUserCall(fn, List.of(),
-                new ExprType(fn.returnType(), fn.returnMultiplicity()));
-        TypedGetAll extent = new TypedGetAll(cast.classFqn(), List.of(), false, false,
-                new ExprType(new Type.ClassType(cast.classFqn()), many), cast.targetSetId());
-        var route = new TypedNavigate.Route(setCall, child.pipeline(), cond,
-                List.of(JsonSourceFrame.FRAME_ORDINAL), List.of(key));
-        return new TypedNavigate(pipeline, java.util.Optional.of(prop), extent, predicate,
-                java.util.Optional.empty(), null, TypedNavigate.Form.PRE_MAP, pipeline.info(),
-                List.of(route));
-    }
-
-    /**
-     * β-substitute {@code $src.prop} reads with the upstream's bindings.
-     * Closed vocabulary with a LOUD default — a node this rewriter does not
-     * know is a normalizer contract change, never silent.
-     */
-    private TypedSpec substituteSourceReads(TypedSpec n, String srcVar,
-            ClassSource inner, String classFqn, String mappingFqn) {
-        return substituteSourceReads(n, srcVar, inner, classFqn, mappingFqn, true);
-    }
-
-    private TypedSpec substituteSourceReads(TypedSpec n, String srcVar,
-            ClassSource inner, String classFqn, String mappingFqn,
-            boolean bindingPosition) {
-        if (n instanceof TypedRefusal) {
-            // a refused property reads no source: it stays itself, refused where a query reads it
-            return n;
-        }
-        if (n instanceof TypedPropertyAccess pa
-                && pa.source() instanceof TypedVariable v
-                && v.name().equals(srcVar)) {
-            TypedSpec bound = inner.bindings().get(pa.property());
-            if (bound == null) {
-                // An ASSOCIATION property of the source class: in BINDING
-                // position the read becomes a SOURCE-NAV MARKER — the access
-                // re-pointed at the composed row var, source-class-typed —
-                // consumed only by the GRAPH-CHILD path (address:
-                // $src.rawAddresses fans out as a correlated child). A read
-                // THROUGH the association ($src.boss.age) stays loud: it
-                // would need a scalar join this composition cannot emit.
-                if (bindingPosition
-                        && ctx.findAssociationOf(inner.classFqn(), pa.property()).isPresent()) {
-                    return new TypedPropertyAccess(
-                            new TypedVariable(
-                                    inner.rowVar(),
-                                    ExprType.one(
-                                            new Type
-                                                    .ClassType(inner.classFqn()))),
-                            pa.property(), pa.info());
-                }
-                boolean association = ctx.findAssociationOf(inner.classFqn(), pa.property()).isPresent();
-                CatalogFeature feature = transformOver(pa);
-                throw new NotImplementedException(feature, "model-to-model binding of '"
-                        + classFqn + "' in '" + mappingFqn + "' navigates '$"
-                        + srcVar + "." + pa.property() + "' — "
-                        + (association ? "an association of source class '" + inner.classFqn()
-                                        + "' read inside an expression"
-                                : "a property of source class '" + inner.classFqn() + "' its own mapping leaves out")
-                        + " is not supported yet (H5b)");
-            }
-            return bound;
-        }
-        return switch (n) {
-            case TypedVariable v
-                    when v.name().equals(srcVar) -> {
-                // WHOLE-SOURCE instance in BINDING position
-                // (trader[trader_set]: $src): the SAME source row seen
-                // through another set — re-point at the composed row var,
-                // SOURCE-CLASS-typed (the assoc-marker discipline); sole
-                // consumer is the graph-child path (wholeSrcChild), every
-                // query-position read stays loud downstream.
-                if (bindingPosition) {
-                    yield new TypedVariable(inner.rowVar(),
-                            ExprType.one(new Type.ClassType(inner.classFqn())));
-                }
-                throw new NotImplementedException(CatalogFeature.M2M_TRANSFORM, "model-to-model binding of '"
-                        + classFqn + "' uses the whole source instance '$"
-                        + srcVar + "' — not supported yet (H5b)");
-            }
-            case TypedVariable v -> v;
-            // ^Target($src.prop): the M2M CAST — substitute within its
-            // source; the cast survives as a CLASS-TYPED binding (read
-            // sites give it graph-child / H4 stories, never silent SQL).
-            case TypedNewInstanceCast nic ->
-                    new TypedNewInstanceCast(
-                            nic.classFqn(),
-                            substituteSourceReads(nic.source(), srcVar, inner,
-                                    classFqn, mappingFqn, bindingPosition),
-                            nic.info(), nic.targetSetId());
-            // a LEAF read through the MILESTONED step keeps binding
-            // position (the marker chain: PropertyAccess over
-            // MilestonedAccess over the source marker — the graph
-            // child's primitive-array arm consumes it); ordinary
-            // chains still query-position their sources
-            case TypedPropertyAccess pa ->
-                    new TypedPropertyAccess(
-                            substituteSourceReads(pa.source(), srcVar, inner,
-                                    classFqn, mappingFqn,
-                                    bindingPosition && pa.source()
-                                            instanceof com.legend.compiler
-                                                    .spec.typed
-                                                    .TypedMilestonedAccess),
-                            pa.property(), pa.info());
-            // a MILESTONED property access ($src.product(%d)) is a
-            // property step with temporal arguments — source and dates
-            // substitute independently, the step survives verbatim
-            // BINDING position passes THROUGH the milestoned step: a
-            // top-level $src.<generatedNav>(…) binding composes as the
-            // source-class MARKER under the temporal step (the graph-
-            // child channel's shape); query-position chains still
-            // arrive with false from the enclosing access arm.
-            case com.legend.compiler.spec.typed.TypedMilestonedAccess ma ->
-                    new com.legend.compiler.spec.typed.TypedMilestonedAccess(
-                            substituteSourceReads(ma.source(), srcVar, inner,
-                                    classFqn, mappingFqn, bindingPosition),
-                            ma.property(),
-                            ma.dates().stream().map(d -> substituteSourceReads(
-                                    d, srcVar, inner, classFqn, mappingFqn,
-                                    false)).toList(),
-                            ma.sweep(), ma.info());
-            case TypedNativeCall c ->
-                    c.withChildren(c.args().stream().map(a -> DocumentInstance.usedIn(c, substituteSourceReads(a,
-                                    srcVar, inner, classFqn, mappingFqn, false))).toList());
-            case TypedCollection c -> c.withChildren(c.elements().stream().map(a -> DocumentInstance.usedIn(c,
-                                    substituteSourceReads(a, srcVar, inner, classFqn, mappingFqn, false))).toList());
-            case TypedIf i ->
-                    new TypedIf(
-                            substituteSourceReads(i.condition(), srcVar, inner,
-                                    classFqn, mappingFqn, false),
-                            DocumentInstance.usedIn(i, substituteSourceReads(i.thenBranch(), srcVar, inner,
-                                    classFqn, mappingFqn, false)),
-                            i.elseBranch().map(e2 -> DocumentInstance.usedIn(i, substituteSourceReads(e2,
-                                    srcVar, inner, classFqn, mappingFqn, false))),
-                            i.info());
-            case TypedUserCall call -> throw notComposed(
-                    com.legend.model.DerivedPropertyNames.split(call.callee().qualifiedName()) != null
-                            ? CatalogFeature.M2M_DERIVED_SOURCE_PROPERTY : CatalogFeature.M2M_TRANSFORM, n);
-            case TypedMap m -> {
-                overNoList(m, srcVar);
-                yield new TypedMap(
-                        substituteSourceReads(m.source(), srcVar, inner,
-                                classFqn, mappingFqn, false),
-                        (TypedLambda) substituteSourceReads(m.mapper(), srcVar, inner,
-                                classFqn, mappingFqn, false),
-                        m.info());
-            }
-            case TypedLambda l -> {
-                if (l.parameters().contains(srcVar)) {
-                    yield l;   // shadowing: substitution stops (capture rule)
-                }
-                // CAPTURE guard (audit F2): a lambda parameter named like
-                // the UPSTREAM row var would capture the substituted
-                // binding's row reads — loud, never silently mis-scoped.
-                if (l.parameters().contains(inner.rowVar())
-                        && readsVar(l, srcVar)) {
-                    throw new NotImplementedException(CatalogFeature.M2M_TRANSFORM, "model-to-model binding of '"
-                            + classFqn + "' in '" + mappingFqn + "' has a lambda"
-                            + " parameter named '" + inner.rowVar() + "' shadowing"
-                            + " the upstream mapping's row variable — rename the"
-                            + " parameter");
-                }
-                yield new TypedLambda(l.parameters(),
-                        l.body().stream().map(b -> DocumentInstance.usedIn(l, substituteSourceReads(b,
-                                srcVar, inner, classFqn, mappingFqn, false))).toList(),
-                        l.info());
-            }
-            case TypedCString ignored -> n;
-            case TypedCInteger ignored -> n;
-            case TypedCFloat ignored -> n;
-            case TypedCDecimal ignored -> n;
-            case TypedCBoolean ignored -> n;
-            case TypedCDate ignored -> n;
-            case com.legend.compiler.spec.typed.TypedCTime ignored -> n;
-            case TypedEnumValue ignored -> n;
-            case TypedNewInstance ignored -> throw notComposed(CatalogFeature.M2M_TARGET_INSTANTIATION, n);
-            default -> throw notComposed(CatalogFeature.M2M_TRANSFORM, n);
-        };
-    }
-
-    /** {@code map}, refused unless it makes one value of one value and reads no list of the source's: the join that
-     *  reads a list has multiplied the rows, so the map read in place would be worked out once for each value. */
-    private static void overNoList(TypedMap map, String srcVar) {
-        if (map.info().multiplicity().isMany() || map.source().info().multiplicity().isMany()
-                || map.anyNode(r -> r instanceof TypedPropertyAccess && r.info().multiplicity().isMany()
-                        && readsVar(r, srcVar))) {
-            throw notComposed(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, map);
-        }
-    }
-
-    /** The refusal of a model-to-model transform that holds {@code n}, a node lite does not compose one over yet. */
-    private static NotImplementedException notComposed(CatalogFeature feature, TypedSpec n) {
-        return new NotImplementedException(feature, "model-to-model binding node " + n.getClass().getSimpleName()
-                + " is not substitutable yet (H5 vocabulary)");
-    }
-
-    /** The feature a transform that reads {@code read} is of: legend-engine's catalog holds one over a to-many apart. */
-    private static CatalogFeature transformOver(TypedSpec read) {
-        return read.info().multiplicity().isMany()
-                ? CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY : CatalogFeature.M2M_TRANSFORM;
-    }
-
-    /** The feature a class-typed model-to-model property is of: the source's object passed on as it is, or mapped to
-     *  another class by that class's set. */
-    static CatalogFeature classProperty(@com.legend.base.Nullable TypedNewInstanceCast cast) {
-        return cast == null || cast.source().info().type().equals(cast.info().type())
-                ? CatalogFeature.M2M_COMPLEX_PROPERTY : CatalogFeature.M2M_NESTED_SET;
-    }
-
-    /** Whether any {@code $var} read occurs in {@code n}'s subtree. */
-    private static boolean readsVar(TypedSpec n, String var) {
-        return com.legend.compiler.spec.typed.VarUse.reads(n, var);
-    }
-
-    /**
      * Whether {@code mappingFqn} (or its includes) binds {@code classFqn} —
      * the runtime-dispatch probe: a multi-mapping runtime picks the ONE
      * candidate that binds the fetched class. Never throws (a multi-set-ID
@@ -1697,7 +1890,8 @@ public final class ClassSources {
         if (!visited.add(mapping.qualifiedName())) {
             return false;
         }
-        if (!mapping.bindings().ofClass(classFqn).isEmpty()) {
+        if (!mapping.bindings().ofClass(classFqn).isEmpty()
+                || ctx.mixedUnionMembers(mapping.qualifiedName(), classFqn) != null) {
             return true;
         }
         for (MappingInclude inc : mapping.includes()) {
@@ -1802,7 +1996,7 @@ public final class ClassSources {
                     + "' over a non-plain pipeline of " + cs.classFqn() + " in " + cs.mappingFqn());
         }
         return new ClassSource(cs.mappingFqn(), cs.classFqn(), cs.setId(), tr.withFrame(frame),
-                cs.rowVar(), cs.bindings(), cs.rowType(), cs.over(),
+                cs.rowVar(), cs.bindings(), cs.rowType(),
                 cs.composedPrefix(), cs.castGate(), cs.merged(), cs.context());
     }
 
@@ -1909,7 +2103,7 @@ public final class ClassSources {
     }
 
     /** {@code exclude} non-null names a mapping the dispatch must NOT
-     * pick — a SELF-SOURCED M2M's upstream layer (composeModelToModel). */
+     * pick — a SELF-SOURCED M2M's upstream layer. */
     private String dispatch(StoreResolver.Context context, String classFqn,
             @com.legend.base.Nullable String exclude) {
         String explicitMapping = context.explicitMapping();

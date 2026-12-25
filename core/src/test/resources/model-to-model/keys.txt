@@ -1,0 +1,340 @@
+# 68 queries. 44 answers are main's too (a56b6101); 2 are refused on both; 22 answer where main refuses: lite's own,
+# read against the rows here, not asked of legend-engine.
+@@seed XK
+S|1|a|10
+S|2|b|20
+S|3|c|30
+E|1|1|x|1
+E|2|1|y|2
+E|3|2|z|1
+G|1|a
+G|2|b
+@@model XK
+###Pure
+Class t::Src { k: Integer[1]; name: String[1]; amt: Integer[1]; es: t::SE[*]; }
+Class t::SE { id: Integer[1]; key: Integer[1]; txt: String[1]; g: t::SG[0..1]; }
+Class t::SG { label: String[1]; }
+Class t::T { k: Integer[1]; name: String[1]; own: t::Own[0..1]; parts: t::Part[*]; words: String[*];
+  up() { $this.name->toUpper() }: String[1]; extraTxt() { $this.one.txt }: String[0..1]; firstKeys() { $this.extras->map(e|$e.txt)->sort()->joinStrings(',') }: String[1];
+  long() { $this.extras->filter(e|$e.txt != 'x') }: t::Extra[*]; count() { $this.extras->size() }: Integer[1]; }
+Class t::Own { k: Integer[1]; loud: String[1]; deep: t::Own2[0..1]; }
+Class t::Own2 { k: Integer[1]; }
+Class t::Part { txt: String[1]; g: t::PG[0..1]; }
+Class t::PG { label: String[1]; }
+Class t::Extra { key: Integer[1]; txt: String[1]; glabel: String[0..1]; g: t::EG[0..1]; }
+Class t::EG { label: String[1]; }
+Class t::P2 { key: Integer[1]; txt: String[1]; inner: t::PG[0..1]; me: t::Part[0..1]; }
+Association t::A1 { ts: t::T[*]; extras: t::Extra[*]; }
+Association t::A2 { t1: t::T[*]; one: t::Extra[0..1]; }
+Association t::A3 { t3: t::T[*]; labelled: t::Extra[*]; }
+Association t::A4 { t4: t::T[*]; pures: t::P2[*]; }
+Association t::A5 { owner: t::Own[0..1]; ownExtras: t::Extra[*]; }
+Association t::A6 { t6: t::T[*]; viaDerived: t::Extra[*]; }
+Association t::A7 { t7: t::T[*]; twoConds: t::Extra[*]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, AMT INTEGER NOT NULL)
+  Table E (ID INTEGER PRIMARY KEY, KEY INTEGER NOT NULL, TXT VARCHAR(20) NOT NULL, GID INTEGER)
+  Table G (ID INTEGER PRIMARY KEY, LABEL VARCHAR(20) NOT NULL)
+  Join SE (S.K = E.KEY)
+  Join EG (E.GID = G.ID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::Src: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, amt: [t::DB]S.AMT, es: [t::DB]@SE }
+  *t::SE: Relational { ~mainTable [t::DB]E id: [t::DB]E.ID, key: [t::DB]E.KEY, txt: [t::DB]E.TXT, g: [t::DB]@EG }
+  *t::SG: Relational { ~mainTable [t::DB]G label: [t::DB]G.LABEL }
+  *t::T[t]: Pure { ~src t::Src k: $src.k, name: $src.name, own[own]: $src, parts[part]: $src.es, words: $src.es.txt }
+  *t::Own[own]: Pure { ~src t::Src k: $src.k, loud: $src.name->toUpper(), deep[own2]: $src }
+  *t::Own2[own2]: Pure { ~src t::Src k: $src.k + 100 }
+  *t::Part[part]: Pure { ~src t::SE txt: $src.txt, g[pg]: $src.g }
+  *t::PG[pg]: Pure { ~src t::SG label: $src.label }
+  *t::P2[p2]: Pure { ~src t::SE key: $src.key, txt: $src.txt, inner[pg]: $src.g, me[part]: $src }
+  *t::EG[eg]: Relational { ~mainTable [t::DB]G label: [t::DB]G.LABEL }
+  *t::Extra[extra]: Relational { ~mainTable [t::DB]E key: [t::DB]E.KEY, txt: [t::DB]E.TXT, glabel: [t::DB]@EG | G.LABEL, g[eg]: [t::DB]@EG }
+  t::A1: XStore { extras[t, extra]: $this.k == $that.key, ts[extra, t]: $this.key == $that.k }
+  t::A2: XStore { one[t, extra]: $this.k == $that.key && $that.txt != 'y' }
+  t::A3: XStore { labelled[t, extra]: $this.name == $that.glabel, t3[extra, t]: $this.glabel == $that.name }
+  t::A4: XStore { pures[t, p2]: $this.k == $that.key, t4[p2, t]: $this.key == $that.k }
+  t::A5: XStore { ownExtras[own, extra]: $this.k == $that.key, owner[extra, own]: $this.key == $that.k }
+  t::A6: XStore { viaDerived[t, extra]: $this.up() == $that.txt->toUpper() || $this.k == $that.key }
+  t::A7: XStore { twoConds[t, extra]: $this.k == $that.key && $this.name == $that.glabel }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q XK plain_assoc t::RT
+t::T.all()->graphFetch(#{t::T{k,extras{txt}}}#)->serialize(#{t::T{k,extras{txt}}}#)
+@@a
+[[{"k":1,"extras":[{"txt":"x"},{"txt":"y"}]}], [{"k":2,"extras":[{"txt":"z"}]}], [{"k":3,"extras":[]}]]
+@@q XK own_and_assoc t::RT
+t::T.all()->graphFetch(#{t::T{k,own{loud},extras{txt}}}#)->serialize(#{t::T{k,own{loud},extras{txt}}}#)
+@@a
+[[{"k":1,"own":{"loud":"A"},"extras":[{"txt":"x"},{"txt":"y"}]}], [{"k":2,"own":{"loud":"B"},"extras":[{"txt":"z"}]}], [{"k":3,"own":{"loud":"C"},"extras":[]}]]
+@@q XK parts_and_assoc t::RT
+t::T.all()->graphFetch(#{t::T{k,parts{txt},extras{txt}}}#)->serialize(#{t::T{k,parts{txt},extras{txt}}}#)
+@@a
+[[{"k":1,"parts":[{"txt":"x"},{"txt":"y"}],"extras":[{"txt":"x"},{"txt":"y"}]}], [{"k":2,"parts":[{"txt":"z"}],"extras":[{"txt":"z"}]}], [{"k":3,"parts":[],"extras":[]}]]
+@@q XK words_and_assoc t::RT
+t::T.all()->graphFetch(#{t::T{k,words,extras{txt}}}#)->serialize(#{t::T{k,words,extras{txt}}}#)
+@@a
+[[{"k":1,"words":["x","y"],"extras":[{"txt":"x"},{"txt":"y"}]}], [{"k":2,"words":["z"],"extras":[{"txt":"z"}]}], [{"k":3,"words":[],"extras":[]}]]
+@@q XK assoc_target_join_prop t::RT
+t::T.all()->graphFetch(#{t::T{k,labelled{txt}}}#)->serialize(#{t::T{k,labelled{txt}}}#)
+@@a
+[[{"k":1,"labelled":[{"txt":"x"},{"txt":"z"}]}], [{"k":2,"labelled":[{"txt":"y"}]}], [{"k":3,"labelled":[]}]]
+@@q XK assoc_target_join_prop_and_own t::RT
+t::T.all()->graphFetch(#{t::T{k,own{k},labelled{txt,glabel}}}#)->serialize(#{t::T{k,own{k},labelled{txt,glabel}}}#)
+@@a
+[[{"k":1,"own":{"k":1},"labelled":[{"txt":"x","glabel":"a"},{"txt":"z","glabel":"a"}]}], [{"k":2,"own":{"k":2},"labelled":[{"txt":"y","glabel":"b"}]}], [{"k":3,"own":{"k":3},"labelled":[]}]]
+@@q XK assoc_leaf_join_prop t::RT
+t::T.all()->graphFetch(#{t::T{k,extras{txt,glabel}}}#)->serialize(#{t::T{k,extras{txt,glabel}}}#)
+@@a
+[[{"k":1,"extras":[{"txt":"x","glabel":"a"},{"txt":"y","glabel":"b"}]}], [{"k":2,"extras":[{"txt":"z","glabel":"a"}]}], [{"k":3,"extras":[]}]]
+@@q XK assoc_grandchild t::RT
+t::T.all()->graphFetch(#{t::T{k,extras{txt,g{label}}}}#)->serialize(#{t::T{k,extras{txt,g{label}}}}#)
+@@a
+[[{"k":1,"extras":[{"txt":"x","g":{"label":"a"}},{"txt":"y","g":{"label":"b"}}]}], [{"k":2,"extras":[{"txt":"z","g":{"label":"a"}}]}], [{"k":3,"extras":[]}]]
+@@q XK assoc_grandchild_own t::RT
+t::T.all()->graphFetch(#{t::T{own{loud},extras{txt,g{label}}}}#)->serialize(#{t::T{own{loud},extras{txt,g{label}}}}#)
+@@a
+[[{"own":{"loud":"A"},"extras":[{"txt":"x","g":{"label":"a"}},{"txt":"y","g":{"label":"b"}}]}], [{"own":{"loud":"B"},"extras":[{"txt":"z","g":{"label":"a"}}]}], [{"own":{"loud":"C"},"extras":[]}]]
+@@q XK assoc_to_one t::RT
+t::T.all()->graphFetch(#{t::T{k,one{txt}}}#)->serialize(#{t::T{k,one{txt}}}#)
+@@a
+[[{"k":1,"one":{"txt":"x"}}], [{"k":2,"one":{"txt":"z"}}], [{"k":3,"one":null}]]
+@@q XK assoc_to_one_own t::RT
+t::T.all()->graphFetch(#{t::T{k,own{k},one{txt}}}#)->serialize(#{t::T{k,own{k},one{txt}}}#)
+@@a
+[[{"k":1,"own":{"k":1},"one":{"txt":"x"}}], [{"k":2,"own":{"k":2},"one":{"txt":"z"}}], [{"k":3,"own":{"k":3},"one":null}]]
+@@q XK pure_target_leaf t::RT
+t::T.all()->graphFetch(#{t::T{k,pures{txt}}}#)->serialize(#{t::T{k,pures{txt}}}#)
+@@a
+[[{"k":1,"pures":[{"txt":"x"},{"txt":"y"}]}], [{"k":2,"pures":[{"txt":"z"}]}], [{"k":3,"pures":[]}]]
+@@q XK pure_target_object t::RT
+t::T.all()->graphFetch(#{t::T{k,pures{txt,inner{label}}}}#)->serialize(#{t::T{k,pures{txt,inner{label}}}}#)
+@@a
+[[{"k":1,"pures":[{"txt":"x","inner":{"label":"a"}},{"txt":"y","inner":{"label":"b"}}]}], [{"k":2,"pures":[{"txt":"z","inner":{"label":"a"}}]}], [{"k":3,"pures":[]}]]
+@@q XK pure_target_self_object t::RT
+t::T.all()->graphFetch(#{t::T{k,pures{me{txt}}}}#)->serialize(#{t::T{k,pures{me{txt}}}}#)
+@@a
+[[{"k":1,"pures":[{"me":{"txt":"x"}},{"me":{"txt":"y"}}]}], [{"k":2,"pures":[{"me":{"txt":"z"}}]}], [{"k":3,"pures":[]}]]
+@@q XK pure_target_object_own t::RT
+t::T.all()->graphFetch(#{t::T{own{k},pures{txt,inner{label},me{txt,g{label}}}}}#)->serialize(#{t::T{own{k},pures{txt,inner{label},me{txt,g{label}}}}}#)
+@@a
+[[{"own":{"k":1},"pures":[{"txt":"x","inner":{"label":"a"},"me":{"txt":"x","g":{"label":"a"}}},{"txt":"y","inner":{"label":"b"},"me":{"txt":"y","g":{"label":"b"}}}]}], [{"own":{"k":2},"pures":[{"txt":"z","inner":{"label":"a"},"me":{"txt":"z","g":{"label":"a"}}}]}], [{"own":{"k":3},"pures":[]}]]
+@@q XK rel_to_pure_leaf t::RT
+t::Extra.all()->graphFetch(#{t::Extra{txt,ts{k}}}#)->serialize(#{t::Extra{txt,ts{k}}}#)
+@@a
+[[{"txt":"x","ts":[{"k":1}]}], [{"txt":"y","ts":[{"k":1}]}], [{"txt":"z","ts":[{"k":2}]}]]
+@@q XK rel_to_pure_object t::RT
+t::Extra.all()->graphFetch(#{t::Extra{txt,ts{k,own{loud}}}}#)->serialize(#{t::Extra{txt,ts{k,own{loud}}}}#)
+@@a
+[[{"txt":"x","ts":[{"k":1,"own":{"loud":"A"}}]}], [{"txt":"y","ts":[{"k":1,"own":{"loud":"A"}}]}], [{"txt":"z","ts":[{"k":2,"own":{"loud":"B"}}]}]]
+@@q XK rel_to_pure_list t::RT
+t::Extra.all()->graphFetch(#{t::Extra{txt,ts{k,parts{txt}}}}#)->serialize(#{t::Extra{txt,ts{k,parts{txt}}}}#)
+@@a
+[[{"txt":"x","ts":[{"k":1,"parts":[{"txt":"x"},{"txt":"y"}]}]}], [{"txt":"y","ts":[{"k":1,"parts":[{"txt":"x"},{"txt":"y"}]}]}], [{"txt":"z","ts":[{"k":2,"parts":[{"txt":"z"}]}]}]]
+@@q XK rel_to_pure_words t::RT
+t::Extra.all()->graphFetch(#{t::Extra{txt,ts{k,words}}}#)->serialize(#{t::Extra{txt,ts{k,words}}}#)
+@@a
+[[{"txt":"x","ts":[{"k":1,"words":["x","y"]}]}], [{"txt":"y","ts":[{"k":1,"words":["x","y"]}]}], [{"txt":"z","ts":[{"k":2,"words":["z"]}]}]]
+@@q XK there_and_back t::RT
+t::T.all()->graphFetch(#{t::T{k,extras{txt,ts{k}}}}#)->serialize(#{t::T{k,extras{txt,ts{k}}}}#)
+@@a
+[[{"k":1,"extras":[{"txt":"x","ts":[{"k":1}]},{"txt":"y","ts":[{"k":1}]}]}], [{"k":2,"extras":[{"txt":"z","ts":[{"k":2}]}]}], [{"k":3,"extras":[]}]]
+@@q XK there_and_back_own t::RT
+t::T.all()->graphFetch(#{t::T{k,extras{txt,ts{k,own{loud}}}}}#)->serialize(#{t::T{k,extras{txt,ts{k,own{loud}}}}}#)
+@@a
+[[{"k":1,"extras":[{"txt":"x","ts":[{"k":1,"own":{"loud":"A"}}]},{"txt":"y","ts":[{"k":1,"own":{"loud":"A"}}]}]}], [{"k":2,"extras":[{"txt":"z","ts":[{"k":2,"own":{"loud":"B"}}]}]}], [{"k":3,"extras":[]}]]
+@@q XK own_assoc_nested t::RT
+t::T.all()->graphFetch(#{t::T{k,own{k,ownExtras{txt}}}}#)->serialize(#{t::T{k,own{k,ownExtras{txt}}}}#)
+@@a
+[[{"k":1,"own":{"k":1,"ownExtras":[{"txt":"x"},{"txt":"y"}]}}], [{"k":2,"own":{"k":2,"ownExtras":[{"txt":"z"}]}}], [{"k":3,"own":{"k":3,"ownExtras":[]}}]]
+@@q XK derived_leaf_assoc t::RT
+t::T.all()->graphFetch(#{t::T{k,extraTxt()}}#)->serialize(#{t::T{k,extraTxt()}}#)
+@@a
+[[{"k":1,"extraTxt()":"x"}], [{"k":2,"extraTxt()":"z"}], [{"k":3,"extraTxt()":null}]]
+@@q XK derived_leaf_assoc_own t::RT
+t::T.all()->graphFetch(#{t::T{k,own{loud},extraTxt()}}#)->serialize(#{t::T{k,own{loud},extraTxt()}}#)
+@@a
+[[{"k":1,"extraTxt()":"x","own":{"loud":"A"}}], [{"k":2,"extraTxt()":"z","own":{"loud":"B"}}], [{"k":3,"extraTxt()":null,"own":{"loud":"C"}}]]
+@@q XK derived_leaf_agg t::RT
+t::T.all()->graphFetch(#{t::T{k,count()}}#)->serialize(#{t::T{k,count()}}#)
+@@a
+[[{"k":1,"count()":2}], [{"k":2,"count()":1}], [{"k":3,"count()":0}]]
+@@q XK derived_leaf_agg_own t::RT
+t::T.all()->graphFetch(#{t::T{own{k},count()}}#)->serialize(#{t::T{own{k},count()}}#)
+@@a
+[[{"count()":2,"own":{"k":1}}], [{"count()":1,"own":{"k":2}}], [{"count()":0,"own":{"k":3}}]]
+@@q XK derived_child_assoc t::RT
+t::T.all()->graphFetch(#{t::T{k,long(){txt}}}#)->serialize(#{t::T{k,long(){txt}}}#)
+@@a
+[[{"k":1,"long":[{"txt":"y"}]}], [{"k":2,"long":[{"txt":"z"}]}], [{"k":3,"long":[]}]]
+@@q XK derived_child_assoc_own t::RT
+t::T.all()->graphFetch(#{t::T{own{k},long(){txt}}}#)->serialize(#{t::T{own{k},long(){txt}}}#)
+@@a
+[[{"own":{"k":1},"long":[{"txt":"y"}]}], [{"own":{"k":2},"long":[{"txt":"z"}]}], [{"own":{"k":3},"long":[]}]]
+@@q XK via_derived_cond t::RT
+t::T.all()->graphFetch(#{t::T{k,viaDerived{txt}}}#)->serialize(#{t::T{k,viaDerived{txt}}}#)
+@@a
+[[{"k":1,"viaDerived":[{"txt":"x"},{"txt":"y"}]}], [{"k":2,"viaDerived":[{"txt":"z"}]}], [{"k":3,"viaDerived":[]}]]
+@@q XK via_derived_cond_own t::RT
+t::T.all()->graphFetch(#{t::T{own{k},viaDerived{txt}}}#)->serialize(#{t::T{own{k},viaDerived{txt}}}#)
+@@a
+[[{"own":{"k":1},"viaDerived":[{"txt":"x"},{"txt":"y"}]}], [{"own":{"k":2},"viaDerived":[{"txt":"z"}]}], [{"own":{"k":3},"viaDerived":[]}]]
+@@q XK two_conds t::RT
+t::T.all()->graphFetch(#{t::T{k,twoConds{txt}}}#)->serialize(#{t::T{k,twoConds{txt}}}#)
+@@a
+[[{"k":1,"twoConds":[{"txt":"x"}]}], [{"k":2,"twoConds":[]}], [{"k":3,"twoConds":[]}]]
+@@q XK two_conds_own t::RT
+t::T.all()->graphFetch(#{t::T{own{k},twoConds{txt}}}#)->serialize(#{t::T{own{k},twoConds{txt}}}#)
+@@a
+[[{"own":{"k":1},"twoConds":[{"txt":"x"}]}], [{"own":{"k":2},"twoConds":[]}], [{"own":{"k":3},"twoConds":[]}]]
+@@q XK filter_then_assoc t::RT
+t::T.all()->filter(t|$t.k > 1)->graphFetch(#{t::T{k,own{k},extras{txt}}}#)->serialize(#{t::T{k,own{k},extras{txt}}}#)
+@@a
+[[{"k":2,"own":{"k":2},"extras":[{"txt":"z"}]}], [{"k":3,"own":{"k":3},"extras":[]}]]
+@@q XK filter_by_assoc t::RT
+t::T.all()->filter(t|$t.extras->exists(e|$e.txt == 'z'))->graphFetch(#{t::T{k}}#)->serialize(#{t::T{k}}#)
+@@a
+[[{"k":2}]]
+@@q XK filter_by_assoc_own t::RT
+t::T.all()->filter(t|$t.extras->exists(e|$e.txt == 'z'))->graphFetch(#{t::T{k,own{loud}}}#)->serialize(#{t::T{k,own{loud}}}#)
+@@a
+[[{"k":2,"own":{"loud":"B"}}]]
+@@q XK sort_limit_assoc t::RT
+t::T.all()->sortBy(t|$t.name)->limit(2)->graphFetch(#{t::T{k,own{k},extras{txt}}}#)->serialize(#{t::T{k,own{k},extras{txt}}}#)
+@@a
+[[{"k":1,"own":{"k":1},"extras":[{"txt":"x"},{"txt":"y"}]}], [{"k":2,"own":{"k":2},"extras":[{"txt":"z"}]}]]
+@@q XK project_assoc t::RT
+t::T.all()->project(~[k: t|$t.k, x: t|$t.extras.txt])->sort([~k->ascending(), ~x->ascending()])
+@@a
+[[1, x], [1, y], [2, z], [3, null]]
+@@q XK project_assoc_to_one t::RT
+t::T.all()->project(~[k: t|$t.k, x: t|$t.one.txt])->sort(~k->ascending())
+@@a
+[[1, x], [2, z], [3, null]]
+@@q XK project_assoc_join_leaf t::RT
+t::T.all()->project(~[k: t|$t.k, x: t|$t.extras.glabel])->sort([~k->ascending(), ~x->ascending()])
+@@a
+[[1, a], [1, b], [2, a], [3, null]]
+@@q XK project_assoc_pure t::RT
+t::T.all()->project(~[k: t|$t.k, x: t|$t.pures.txt])->sort([~k->ascending(), ~x->ascending()])
+@@a
+[[1, x], [1, y], [2, z], [3, null]]
+@@q XK project_rel_to_pure t::RT
+t::Extra.all()->project(~[x: e|$e.txt, k: e|$e.ts.k])->sort([~x->ascending(), ~k->ascending()])
+@@a
+[[x, 1], [y, 1], [z, 2]]
+@@q XK project_assoc_and_own t::RT
+t::T.all()->project(~[k: t|$t.k, l: t|$t.own.loud, x: t|$t.extras.txt])->sort([~k->ascending(), ~x->ascending()])
+@@a
+[[1, A, x], [1, A, y], [2, B, z], [3, C, null]]
+@@q XK project_assoc_and_parts t::RT
+t::T.all()->project(~[k: t|$t.k, p: t|$t.parts.g.label, x: t|$t.one.txt])->sort([~k->ascending(), ~p->ascending()])
+@@a
+[[1, a, x], [1, b, x], [2, a, z], [3, null, null]]
+@@q XK project_count t::RT
+t::T.all()->project(~[k: t|$t.k, n: t|$t.extras->size()])->sort(~k->ascending())
+@@a
+[[1, 2], [2, 1], [3, 0]]
+@@q XK project_count_and_own t::RT
+t::T.all()->project(~[l: t|$t.own.loud, n: t|$t.extras->size()])->sort(~l->ascending())
+@@a
+[[A, 2], [B, 1], [C, 0]]
+@@q XK project_filter_exists t::RT
+t::T.all()->filter(t|$t.extras->exists(e|$e.txt == 'z'))->project(~[k: t|$t.k])
+@@a
+[[2]]
+@@q XK project_filter_exists_own t::RT
+t::T.all()->filter(t|$t.extras->exists(e|$e.txt == 'z'))->project(~[l: t|$t.own.loud])
+@@a
+[[B]]
+@@q XK groupby_assoc t::RT
+t::T.all()->groupBy([t|$t.k], [agg(t|$t.extras.txt, y|$y->count())], ['k','n'])->sort('k')
+@@a
+[[1, 2], [2, 1], [3, 0]]
+@@q XK nav_root t::RT
+t::T.all().extras->graphFetch(#{t::Extra{txt}}#)->serialize(#{t::Extra{txt}}#)
+@@a
+[[{"txt":"x"}], [{"txt":"y"}], [{"txt":"z"}]]
+@@q XK nav_root_project t::RT
+t::T.all().extras->project(~[x: e|$e.txt])->sort(~x->ascending())
+@@a
+[[x], [y], [z], [null]]
+@@q XK nav_root_own t::RT
+t::T.all().own->graphFetch(#{t::Own{loud,ownExtras{txt}}}#)->serialize(#{t::Own{loud,ownExtras{txt}}}#)
+@@a
+[[{"loud":"A","ownExtras":[{"txt":"x"},{"txt":"y"}]}], [{"loud":"B","ownExtras":[{"txt":"z"}]}], [{"loud":"C","ownExtras":[]}]]
+@@q XK nav_root_parts t::RT
+t::T.all().parts->graphFetch(#{t::Part{txt,g{label}}}#)->serialize(#{t::Part{txt,g{label}}}#)
+@@a
+!! NotImplementedException
+@@q XK bridge_unmapped t::RT
+t::Extra.all()->graphFetch(#{t::Extra{txt,ts{k,parts{txt},own{loud,deep{k}}}}}#)->serialize(#{t::Extra{txt,ts{k,parts{txt},own{loud,deep{k}}}}}#)
+@@a
+[[{"txt":"x","ts":[{"k":1,"parts":[{"txt":"x"},{"txt":"y"}],"own":{"loud":"A","deep":{"k":101}}}]}], [{"txt":"y","ts":[{"k":1,"parts":[{"txt":"x"},{"txt":"y"}],"own":{"loud":"A","deep":{"k":101}}}]}], [{"txt":"z","ts":[{"k":2,"parts":[{"txt":"z"}],"own":{"loud":"B","deep":{"k":102}}}]}]]
+@@q XK rel_project_own t::RT
+t::Extra.all()->project(~[x: e|$e.txt, l: e|$e.ts.own.loud])->sort([~x->ascending(), ~l->ascending()])
+@@a
+[[x, A], [y, A], [z, B]]
+@@q XK rel_filter_pure t::RT
+t::Extra.all()->filter(e|$e.ts->exists(t|$t.name == 'a'))->project(~[x: e|$e.txt])->sort(~x->ascending())
+@@a
+[[x], [y]]
+@@q XK rel_count_pure t::RT
+t::Extra.all()->project(~[x: e|$e.txt, n: e|$e.ts->size()])->sort(~x->ascending())
+@@a
+[[x, 1], [y, 1], [z, 1]]
+@@q XK project_assoc_exists t::RT
+t::T.all()->project(~[k: t|$t.k, b: t|$t.extras->exists(e|$e.txt == 'y')])->sort(~k->ascending())
+@@a
+[[1, true], [2, false], [3, false]]
+@@q XK project_assoc_join t::RT
+t::T.all()->project(~[k: t|$t.k, b: t|$t.extras.txt->joinStrings(',')])->sort(~k->ascending())
+@@a
+[[1, x,y], [2, z], [3, null]]
+@@q XK project_assoc_filter t::RT
+t::T.all()->project(~[k: t|$t.k, b: t|$t.extras->filter(e|$e.txt != 'x').txt])->sort([~k->ascending(), ~b->ascending()])
+@@a
+[[1, y], [2, z], [3, null]]
+@@q XK project_assoc_two_hops t::RT
+t::T.all()->project(~[k: t|$t.k, b: t|$t.extras.g.label])->sort([~k->ascending(), ~b->ascending()])
+@@a
+[[1, a], [1, b], [2, a], [3, null]]
+@@q XK project_assoc_back t::RT
+t::T.all()->project(~[k: t|$t.k, b: t|$t.extras.ts.name])->sort([~k->ascending(), ~b->ascending()])
+@@a
+[[1, a], [1, a], [2, b], [3, null]]
+@@q XK groupby_by_assoc t::RT
+t::T.all()->groupBy([t|$t.extras.txt], [agg(t|$t.k, y|$y->sum())], ['x','s'])->sort('x')
+@@a
+[[x, 1], [y, 1], [z, 2], [null, 3]]
+@@q XK derived_extra t::RT
+t::T.all()->project(~[k: t|$t.k, b: t|$t.extraTxt()])->sort(~k->ascending())
+@@a
+[[1, x], [2, z], [3, null]]
+@@q XK derived_count t::RT
+t::T.all()->project(~[k: t|$t.k, b: t|$t.count()])->sort(~k->ascending())
+@@a
+[[1, 2], [2, 1], [3, 0]]
+@@q XK derived_join t::RT
+t::T.all()->project(~[k: t|$t.k, b: t|$t.firstKeys()])->sort(~k->ascending())
+@@a
+!! NotImplementedException
+@@q XK sort_by_assoc t::RT
+t::T.all()->sortBy(t|$t.one.txt->toOne())->project(~[k: t|$t.k])
+@@a
+[[1], [2], [3]]
+@@q XK filter_assoc_leaf t::RT
+t::T.all()->filter(t|$t.one.txt == 'z')->project(~[k: t|$t.k, n: t|$t.name])
+@@a
+[[2, b]]
+@@q XK filter_assoc_empty t::RT
+t::T.all()->filter(t|$t.extras->isEmpty())->project(~[k: t|$t.k])
+@@a
+[[3]]

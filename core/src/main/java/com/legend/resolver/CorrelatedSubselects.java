@@ -541,8 +541,7 @@ private static @com.legend.base.Nullable List<String> parentEquiKeys(@com.legend
                 : Pipelines.materialize(cs.pipeline(), slotDemand, navDemand,
                         cs.classFqn(),
                         (al2, tc2) -> Pipelines.materialize(
-                                sources.navTarget(cs, tc2, ClassSources.stepOf(cs, al2),
-                                        InnerDemand.headOf(al2, navByHead)).pipeline(),
+                                sources.stepTarget(cs, tc2, ClassSources.stepOf(cs, al2)).pipeline(),
                                 java.util.Set.of(), tc2).pipeline());
         Map<String, Substitution.SubNav> subNavs = new LinkedHashMap<>();
         for (var e : navByHead.entrySet()) {
@@ -552,7 +551,7 @@ private static @com.legend.base.Nullable List<String> parentEquiKeys(@com.legend
             if (pfx == null || !(stepT instanceof TypedGetAll stg)) {
                 continue;
             }
-            ClassSource sub = sources.navTarget(cs, stg.classFqn(), stepN, e.getKey());
+            ClassSource sub = sources.stepTarget(cs, stg.classFqn(), stepN);
             subNavs.put(e.getKey(), new Substitution.SubNav(
                     pfx, sub.rowVar(), sub.bindings()));
         }
@@ -924,7 +923,7 @@ private static @com.legend.base.Nullable List<String> targetEquiKeysOrNull(Typed
         }
         Type.RelationType jRow = new Type.RelationType(jCols);
         TypedSpec joined = new TypedJoin(pMat.pipeline(), aj.targetPipeline(),
-                AssociationJoins.leftKind(), cond, Optional.of(corrTp), null,
+                AssociationJoins.innerKind(), cond, Optional.of(corrTp), null,
                 new ExprType(Type.relation(jRow),
                         com.legend.compiler.element.type.Multiplicity
                                 .Bounded.ONE),
@@ -1565,7 +1564,7 @@ private static boolean referencesVar(TypedSpec n, String var) {
         }
         var stepN = java.util.Objects.requireNonNull(navSteps.get(alias), "navSteps.get(alias)");
         return stepN.target() instanceof com.legend.compiler.spec.typed.TypedGetAll g
-                ? sources.navTarget(parent, g.classFqn(), stepN, seg) : null;
+                ? sources.stepTarget(parent, g.classFqn(), stepN) : null;
     }
 
 record CompositeChain(TypedSpec pipeline,
@@ -2268,7 +2267,7 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
         // TDSNull for the cars) — while a SUBTYPE-ONLY property lives under
         // the member-suffixed key (ClassMapping.subTypeColumn), as the
         // union keys its subtype-only scalars. Never a slot-table probe.
-        String read = sources.ctx().findProperty(navCt.fqn(), pa.property()).isPresent()
+        String read = sources.propertyOf(navCt.fqn(), pa.property()).isPresent()
                 ? pa.property() : stc;
         return new TypedPropertyAccess(
                 new TypedFilter(nav, witnessPred(navCt, wKey, isNotEmpty),
@@ -2615,6 +2614,7 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
             // registration for this class is the real fix (own slice).
             if (path != null && path.size() >= 2
                     && !toManyHead.test(cs, path.get(0))
+                    && Substitution.heldObject(cs.bindings().get(path.get(0))) == null
                     && isElidingReducer(nc)
                     && !(nc.args().get(0).info().multiplicity()
                             instanceof com.legend.compiler.element.type

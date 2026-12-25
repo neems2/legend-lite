@@ -36,6 +36,9 @@ final class UnionSerialOrder {
      * distinct/grouped pass-throughs — injection bails silently and the
      * array keeps scan order). */
     static @com.legend.base.Nullable SqlSelect inject(SqlSelect base) {
+        if (!base.projections().isEmpty()) {
+            return null;   // the ordinal would be under a select that does not pass it on
+        }
         SqlSource f2 = intoSource(base.from());
         return f2 == null ? null : base.withFrom(f2);
     }

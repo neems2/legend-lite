@@ -438,6 +438,11 @@ class CodeShapeGuardrailTest {
             // statement's database, set once by the planner that builds the resolver (BodyPlanner.resolver), as
             // graphKeyText was until C06
             "StoreResolver.settled",
+            // 2026-12-25 (model to model, the design's steps 1 and 2, docs/designs/2026-12-24-model-to-model-whole.md):
+            // one SourceQueries a query; the context the sources of its Pure sets are read in, null until the first
+            // set is met and the same for every later one (two are refused) -- the same per-resolution lifecycle as
+            // serializeTypeCfg
+            "SourceQueries.sourceContext",
             "SyntheticHeads.count", "Lowerer.tdsCounter", "Lowerer.aliasCounter",
             "UserCallInliner.fresh", "Bindings.contravariantDepth",
             // 2026-12-21 (wasm speed, PR #420): a unify's bindings, each map made when first written -- a unify that

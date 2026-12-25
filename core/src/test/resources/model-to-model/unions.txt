@@ -1,0 +1,205 @@
+# 34 queries. 11 answers are main's too (a56b6101); 9 are refused on both; 12 answer where main refuses: lite's own,
+# read against the rows here, not asked of legend-engine. Other than main's: mixed_own, mixed_parts.
+@@seed U
+S|1|a|10
+S|2|b|20
+S|3|c|30
+R|2|rb|21
+R|9|rz|5
+E|1|1|x
+E|2|2|y
+E|3|9|z
+@@model U
+###Pure
+Class t::S { k: Integer[1]; name: String[1]; amt: Integer[1]; es: t::SE[*]; }
+Class t::R { k: Integer[1]; name: String[1]; amt: Integer[1]; es: t::SE[*]; }
+Class t::SE { txt: String[1]; }
+Class t::T { k: Integer[1]; name: String[0..1]; only: String[0..1]; own: t::O[0..1]; parts: t::P[*]; twice() { $this.k * 2 }: Integer[1]; onlyUp() { $this.only->toOne()->toUpper() }: String[1]; }
+Class t::O { loud: String[1]; }
+Class t::P { txt: String[1]; }
+Class t::MT { k: Integer[1]; own: t::O[0..1]; parts: t::P[*]; }
+Class t::GT { k: Integer[1]; own: t::O[0..1]; name: String[0..1]; }
+Class t::CT [ big: $this.k > 1 ] { k: Integer[1]; own: t::O[0..1]; }
+Class t::Holder { k: Integer[1]; t: t::T[*]; m: t::MT[*]; }
+Class t::Sup { k: Integer[1]; own: t::O[0..1]; }
+Class t::SubA extends t::Sup { a: String[1]; }
+Class t::SubB extends t::Sup { b: String[1]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, AMT INTEGER NOT NULL)
+  Table R (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL, AMT INTEGER NOT NULL)
+  Table E (ID INTEGER PRIMARY KEY, KEY INTEGER NOT NULL, TXT VARCHAR(20) NOT NULL)
+  Join SE (S.K = E.KEY)
+  Join RE (R.K = E.KEY)
+  Join RO (R.K = {target}.K)
+)
+###Mapping
+Mapping t::M
+(
+  *t::S: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, amt: [t::DB]S.AMT, es: [t::DB]@SE }
+  *t::R: Relational { ~mainTable [t::DB]R k: [t::DB]R.K, name: [t::DB]R.NAME, amt: [t::DB]R.AMT, es: [t::DB]@RE }
+  *t::SE: Relational { ~mainTable [t::DB]E txt: [t::DB]E.TXT }
+  t::T[ta]: Pure { ~src t::S k: $src.k, name: $src.name, only: $src.name, own[oa]: $src, parts[pa]: $src.es }
+  t::T[tb]: Pure { ~src t::R k: $src.k, name: $src.name, own[ob]: $src, parts[pb]: $src.es }
+  *t::T: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(ta, tb) }
+  t::MT[ma]: Pure { ~src t::S k: $src.k, own[oa]: $src, parts[pa]: $src.es }
+  t::MT[mb]: Relational { ~mainTable [t::DB]R k: [t::DB]R.K, own[or]: [t::DB]@RO, parts[pr]: [t::DB]@RE }
+  *t::MT: Operation { meta::pure::router::operations::special_union_OperationSetImplementation_1__SetImplementation_MANY_(ma, mb) }
+  t::GT[ga]: Pure { ~src t::S k: $src.k, own[oa]: $src }
+  t::GT[gb]: Pure { ~src t::R k: $src.k, name: $src.name }
+  *t::GT: Operation { meta::pure::router::operations::merge_OperationSetImplementation_1__SetImplementation_MANY_([ga, gb], {ga: t::S[1], gb: t::R[1] | $ga.k == $gb.k}) }
+  t::CT[ca]: Pure { ~src t::S k: $src.k, own[oa]: $src }
+  t::CT[cb]: Pure { ~src t::R k: $src.k, own[ob]: $src }
+  *t::CT: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(ca, cb) }
+  *t::O[oa]: Pure { ~src t::S loud: $src.name->toUpper() }
+  t::O[ob]: Pure { ~src t::R loud: 'r' + $src.name }
+  t::O[or]: Relational { ~mainTable [t::DB]R loud: [t::DB]R.NAME }
+  *t::P[pa]: Pure { ~src t::SE txt: 'a' + $src.txt }
+  t::P[pb]: Pure { ~src t::SE txt: 'b' + $src.txt }
+  t::P[pr]: Relational { ~mainTable [t::DB]E txt: [t::DB]E.TXT }
+  *t::Holder: Pure { ~src t::S k: $src.k }
+  t::SubA[sa]: Pure { ~src t::S k: $src.k, own[oa]: $src, a: $src.name }
+  t::SubB[sb]: Pure { ~src t::R k: $src.k, own[ob]: $src, b: $src.name }
+  *t::Sup: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q U leaf t::RT
+t::T.all()->graphFetch(#{t::T{k,name}}#)->serialize(#{t::T{k,name}}#)
+@@a
+[[{"k":1,"name":"a"}], [{"k":2,"name":"b"}], [{"k":3,"name":"c"}], [{"k":2,"name":"rb"}], [{"k":9,"name":"rz"}]]
+@@q U leaf_only t::RT
+t::T.all()->graphFetch(#{t::T{k,only}}#)->serialize(#{t::T{k,only}}#)
+@@a
+[[{"k":1,"only":"a"}], [{"k":2,"only":"b"}], [{"k":3,"only":"c"}], [{"k":2,"only":null}], [{"k":9,"only":null}]]
+@@q U derived t::RT
+t::T.all()->graphFetch(#{t::T{k,twice()}}#)->serialize(#{t::T{k,twice()}}#)
+@@a
+[[{"k":1,"twice()":2}], [{"k":2,"twice()":4}], [{"k":3,"twice()":6}], [{"k":2,"twice()":4}], [{"k":9,"twice()":18}]]
+@@q U derived_left_out t::RT
+t::T.all()->graphFetch(#{t::T{k,onlyUp()}}#)->serialize(#{t::T{k,onlyUp()}}#)
+@@a
+!! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+@@q U own t::RT
+t::T.all()->graphFetch(#{t::T{k,own{loud}}}#)->serialize(#{t::T{k,own{loud}}}#)
+@@a
+[[{"k":1,"own":{"loud":"A"}}], [{"k":2,"own":{"loud":"B"}}], [{"k":3,"own":{"loud":"C"}}], [{"k":2,"own":{"loud":"rrb"}}], [{"k":9,"own":{"loud":"rrz"}}]]
+@@q U parts t::RT
+t::T.all()->graphFetch(#{t::T{k,parts{txt}}}#)->serialize(#{t::T{k,parts{txt}}}#)
+@@a
+[[{"k":1,"parts":[{"txt":"ax"}]}], [{"k":2,"parts":[{"txt":"ay"}]}], [{"k":3,"parts":[]}], [{"k":2,"parts":[{"txt":"by"}]}], [{"k":9,"parts":[{"txt":"bz"}]}]]
+@@q U own_filter t::RT
+t::T.all()->filter(t|$t.k == 2)->graphFetch(#{t::T{k,own{loud}}}#)->serialize(#{t::T{k,own{loud}}}#)
+@@a
+[[{"k":2,"own":{"loud":"B"}}], [{"k":2,"own":{"loud":"rrb"}}]]
+@@q U own_filter_only t::RT
+t::T.all()->filter(t|$t.only == 'a')->graphFetch(#{t::T{k,own{loud}}}#)->serialize(#{t::T{k,own{loud}}}#)
+@@a
+[[{"k":1,"own":{"loud":"A"}}]]
+@@q U leaf_filter_only t::RT
+t::T.all()->filter(t|$t.only == 'a')->graphFetch(#{t::T{k}}#)->serialize(#{t::T{k}}#)
+@@a
+[[{"k":1}]]
+@@q U leaf_filter_only_empty t::RT
+t::T.all()->filter(t|$t.only->isEmpty())->graphFetch(#{t::T{k}}#)->serialize(#{t::T{k}}#)
+@@a
+[[{"k":2}], [{"k":9}]]
+@@q U leaf_sort t::RT
+t::T.all()->sortBy(t|$t.name->toOne())->graphFetch(#{t::T{k,name}}#)->serialize(#{t::T{k,name}}#)
+@@a
+[[{"k":1,"name":"a"}], [{"k":2,"name":"b"}], [{"k":3,"name":"c"}], [{"k":2,"name":"rb"}], [{"k":9,"name":"rz"}]]
+@@q U own_sort t::RT
+t::T.all()->sortBy(t|$t.name->toOne())->graphFetch(#{t::T{k,own{loud}}}#)->serialize(#{t::T{k,own{loud}}}#)
+@@a
+[[{"k":1,"own":{"loud":"A"}}], [{"k":2,"own":{"loud":"B"}}], [{"k":3,"own":{"loud":"C"}}], [{"k":2,"own":{"loud":"rrb"}}], [{"k":9,"own":{"loud":"rrz"}}]]
+@@q U leaf_limit t::RT
+t::T.all()->sortBy(t|$t.name->toOne())->limit(2)->graphFetch(#{t::T{k,name}}#)->serialize(#{t::T{k,name}}#)
+@@a
+[[{"k":1,"name":"a"}], [{"k":2,"name":"b"}]]
+@@q U own_limit t::RT
+t::T.all()->sortBy(t|$t.name->toOne())->limit(2)->graphFetch(#{t::T{k,own{loud}}}#)->serialize(#{t::T{k,own{loud}}}#)
+@@a
+[[{"k":1,"own":{"loud":"A"}}], [{"k":2,"own":{"loud":"B"}}]]
+@@q U limit_filter t::RT
+t::T.all()->limit(4)->filter(t|$t.k == 2)->graphFetch(#{t::T{k,name}}#)->serialize(#{t::T{k,name}}#)
+@@a
+[[{"k":2,"name":"b"}], [{"k":2,"name":"rb"}]]
+@@q U checked t::RT
+t::CT.all()->graphFetchChecked(#{t::CT{k}}#)->serialize(#{t::CT{k}}#)
+@@a
+[[{"defects":[{"id":"big","externalId":null,"message":"Constraint :[big] violated in the Class CT","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::CT","path":[]}],"value":{"k":1}}], [{"defects":[],"value":{"k":2}}], [{"defects":[],"value":{"k":3}}], [{"defects":[],"value":{"k":2}}], [{"defects":[],"value":{"k":9}}]]
+@@q U checked_own t::RT
+t::CT.all()->graphFetchChecked(#{t::CT{k,own{loud}}}#)->serialize(#{t::CT{k,own{loud}}}#)
+@@a
+[[{"defects":[{"id":"big","externalId":null,"message":"Constraint :[big] violated in the Class CT","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::CT","path":[]}],"value":{"k":1,"own":{"loud":"A"}}}], [{"defects":[],"value":{"k":2,"own":{"loud":"B"}}}], [{"defects":[],"value":{"k":3,"own":{"loud":"C"}}}], [{"defects":[],"value":{"k":2,"own":{"loud":"rrb"}}}], [{"defects":[],"value":{"k":9,"own":{"loud":"rrz"}}}]]
+@@q U merge_leaf t::RT
+t::GT.all()->graphFetch(#{t::GT{k,name}}#)->serialize(#{t::GT{k,name}}#)
+@@a
+!! MappingResolutionException
+@@q U merge_own t::RT
+t::GT.all()->graphFetch(#{t::GT{k,own{loud}}}#)->serialize(#{t::GT{k,own{loud}}}#)
+@@a
+!! MappingResolutionException
+@@q U merge_project t::RT
+t::GT.all()->project(~[k: t|$t.k])->sort(~k->ascending())
+@@a
+!! MappingResolutionException
+@@q U mixed_leaf t::RT
+t::MT.all()->graphFetch(#{t::MT{k}}#)->serialize(#{t::MT{k}}#)
+@@a
+[[{"k":2}], [{"k":9}], [{"k":1}], [{"k":2}], [{"k":3}]]
+@@q U mixed_own t::RT
+t::MT.all()->graphFetch(#{t::MT{k,own{loud}}}#)->serialize(#{t::MT{k,own{loud}}}#)
+@@a
+[[{"k":2,"own":{"loud":"rb"}}], [{"k":9,"own":{"loud":"rz"}}], [{"k":1,"own":{"loud":"A"}}], [{"k":2,"own":{"loud":"B"}}], [{"k":3,"own":{"loud":"C"}}]]
+@@q U mixed_parts t::RT
+t::MT.all()->graphFetch(#{t::MT{k,parts{txt}}}#)->serialize(#{t::MT{k,parts{txt}}}#)
+@@a
+[[{"k":2,"parts":[{"txt":"y"}]}], [{"k":9,"parts":[{"txt":"z"}]}], [{"k":1,"parts":[{"txt":"ax"}]}], [{"k":2,"parts":[{"txt":"ay"}]}], [{"k":3,"parts":[]}]]
+@@q U inherit_leaf t::RT
+t::Sup.all()->graphFetch(#{t::Sup{k}}#)->serialize(#{t::Sup{k}}#)
+@@a
+[[{"k":1}], [{"k":2}], [{"k":3}], [{"k":2}], [{"k":9}]]
+@@q U inherit_own t::RT
+t::Sup.all()->graphFetch(#{t::Sup{k,own{loud}}}#)->serialize(#{t::Sup{k,own{loud}}}#)
+@@a
+[[{"k":1,"own":{"loud":"A"}}], [{"k":2,"own":{"loud":"B"}}], [{"k":3,"own":{"loud":"C"}}], [{"k":2,"own":{"loud":"rrb"}}], [{"k":9,"own":{"loud":"rrz"}}]]
+@@q U inherit_subtype t::RT
+t::Sup.all()->graphFetch(#{t::Sup{k,->subType(@t::SubA){a},->subType(@t::SubB){b}}}#)->serialize(#{t::Sup{k,->subType(@t::SubA){a},->subType(@t::SubB){b}}}#)
+@@a
+[[{"k":1,"a":"a"}], [{"k":2,"a":"b"}], [{"k":3,"a":"c"}], [{"k":2,"b":"rb"}], [{"k":9,"b":"rz"}]]
+@@q U inherit_project t::RT
+t::Sup.all()->project(~[k: t|$t.k])->sort(~k->ascending())
+@@a
+[[1], [2], [2], [3], [9]]
+@@q U project t::RT
+t::T.all()->project(~[k: t|$t.k, n: t|$t.name])->sort([~k->ascending(), ~n->ascending()])
+@@a
+[[1, a], [2, b], [2, rb], [3, c], [9, rz]]
+@@q U project_only t::RT
+t::T.all()->project(~[k: t|$t.k, n: t|$t.only])->sort([~k->ascending(), ~n->ascending()])
+@@a
+[[1, a], [2, b], [2, null], [3, c], [9, null]]
+@@q U project_own t::RT
+t::T.all()->project(~[k: t|$t.k, n: t|$t.own.loud])->sort([~k->ascending(), ~n->ascending()])
+@@a
+[[1, A], [2, B], [2, rrb], [3, C], [9, rrz]]
+@@q U project_parts t::RT
+t::T.all()->project(~[k: t|$t.k, n: t|$t.parts.txt])->sort([~k->ascending(), ~n->ascending()])
+@@a
+[[1, ax], [2, ay], [2, by], [3, null], [9, bz]]
+@@q U count t::RT
+t::T.all()->size()
+@@a
+[[5]]
+@@q U groupby t::RT
+t::T.all()->groupBy([t|$t.name], [agg(t|$t.k, y|$y->sum())], ['n', 's'])->sort('n')
+@@a
+[[a, 1], [b, 2], [c, 3], [rb, 2], [rz, 9]]
+@@q U first t::RT
+t::T.all()->sortBy(t|$t.name->toOne())->first()->graphFetch(#{t::T{k,name}}#)->serialize(#{t::T{k,name}}#)
+@@a
+[[{"k":1,"name":"a"}]]

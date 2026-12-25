@@ -1,0 +1,306 @@
+# 59 queries. 23 answers are main's too (a56b6101); 8 are refused on both; 25 answer where main refuses: lite's own,
+# read against the rows here, not asked of legend-engine. Other than main's: t_vs_dated_w_passed, dt_vs_passed, dv_w_passed.
+@@seed D
+S|1|a
+S|2|b
+V|1|1|old|2020-01-01|2021-01-01|7
+V|2|1|new|2021-01-01|9999-12-31|8
+V|3|2|two|2020-01-01|9999-12-31|7
+W|7|w-old|2020-01-01|2021-01-01
+W|7|w-new|2021-01-01|9999-12-31
+W|8|w8|2020-01-01|9999-12-31
+E|1|1|x
+E|2|2|y
+@@model D
+###Pure
+Class t::Src { k: Integer[1]; name: String[1]; vs: t::SV[*]; es: t::SE[*]; }
+Class <<temporal.businesstemporal>> t::SV { id: Integer[1]; txt: String[1]; w: t::SW[0..1]; }
+Class <<temporal.businesstemporal>> t::SW { lab: String[1]; }
+Class t::SE { txt: String[1]; }
+Class t::T { k: Integer[1]; vs: t::V[*]; es: t::E[*]; now: String[*]; ever: String[*]; nowW: String[*]; nowObj: t::V[*]; }
+Class <<temporal.businesstemporal>> t::V { id: Integer[1]; txt: String[1]; w: t::W[*]; }
+Class <<temporal.businesstemporal>> t::W { lab: String[1]; }
+Class t::E { txt: String[1]; }
+Class <<temporal.businesstemporal>> t::DT { k: Integer[1]; vs: t::V[*]; es: t::E[*]; }
+Class <<temporal.businesstemporal>> t::DV { id: Integer[1]; txt: String[1]; w: t::W[*]; self: t::DV2[*]; }
+Class <<temporal.businesstemporal>> t::DV2 { id: Integer[1]; w: t::W[*]; }
+Class t::UV { id: Integer[1]; txt: String[1]; }
+Class t::UW { id: Integer[1]; lab: String[*]; labAt: String[*]; ws: t::E2[*]; }
+Class t::E2 { lab: String[1]; }
+Class <<temporal.businesstemporal>> t::RV { txt: String[1]; }
+Association t::A1 { dts: t::DT[*]; rvs: t::RV[*]; }
+Association t::A2 { ts: t::T[*]; rvs2: t::RV[*]; }
+Association t::A3 { dvs: t::DV[*]; rvs3: t::RV[*]; }
+###Relational
+Database t::DB
+(
+  Table S (K INTEGER PRIMARY KEY, NAME VARCHAR(20) NOT NULL)
+  Table V ( milestoning( business(BUS_FROM = D_FROM, BUS_THRU = D_THRU) ) ID INTEGER PRIMARY KEY, SK INTEGER NOT NULL, TXT VARCHAR(20) NOT NULL, D_FROM DATE PRIMARY KEY, D_THRU DATE, WID INTEGER )
+  Table W ( milestoning( business(BUS_FROM = D_FROM, BUS_THRU = D_THRU) ) ID INTEGER PRIMARY KEY, LAB VARCHAR(20) NOT NULL, D_FROM DATE PRIMARY KEY, D_THRU DATE )
+  Table E (ID INTEGER PRIMARY KEY, KEY INTEGER NOT NULL, TXT VARCHAR(20) NOT NULL)
+  Join SV (S.K = V.SK)
+  Join VW (V.WID = W.ID)
+  Join SE (S.K = E.KEY)
+)
+###Mapping
+Mapping t::M
+(
+  *t::Src: Relational { ~mainTable [t::DB]S k: [t::DB]S.K, name: [t::DB]S.NAME, vs: [t::DB]@SV, es: [t::DB]@SE }
+  *t::SV: Relational { ~mainTable [t::DB]V id: [t::DB]V.ID, txt: [t::DB]V.TXT, w: [t::DB]@VW }
+  *t::SW: Relational { ~mainTable [t::DB]W lab: [t::DB]W.LAB }
+  *t::SE: Relational { ~mainTable [t::DB]E txt: [t::DB]E.TXT }
+  *t::T: Pure { ~src t::Src k: $src.k, vsAllVersions[v]: $src.vsAllVersions, es: $src.es, now: $src.vs(%2020-06-01).txt, ever: $src.vsAllVersions.txt, nowW: $src.vs(%2020-06-01).w(%2021-06-01).lab, nowObjAllVersions[v]: $src.vs(%2020-06-01) }
+  *t::V[v]: Pure { ~src t::SV id: $src.id, txt: $src.txt, wAllVersions[w]: $src.wAllVersions }
+  *t::W[w]: Pure { ~src t::SW lab: $src.lab }
+  *t::E: Pure { ~src t::SE txt: $src.txt }
+  *t::DT[dt]: Pure { ~src t::Src k: $src.k, vsAllVersions[v]: $src.vsAllVersions, es: $src.es }
+  *t::DV[dv]: Pure { ~src t::SV id: $src.id, txt: $src.txt, wAllVersions[w]: $src.wAllVersions, selfAllVersions[dv2]: $src }
+  *t::DV2[dv2]: Pure { ~src t::SV id: $src.id, wAllVersions[w]: $src.wAllVersions }
+  *t::UV: Pure { ~src t::SV id: $src.id, txt: $src.txt }
+  *t::UW: Pure { ~src t::SV id: $src.id, lab: $src.wAllVersions.lab, labAt: $src.w(%2021-06-01).lab, ws: $src.wAllVersions }
+  *t::E2: Pure { ~src t::SW lab: $src.lab }
+  *t::RV[rv]: Relational { ~mainTable [t::DB]V +sk: Integer[1]: [t::DB]V.SK, txt: [t::DB]V.TXT }
+  t::A1: XStore { rvs[dt, rv]: $this.k == $that.sk }
+  t::A2: XStore { rvs2[t_T, rv]: $this.k == $that.sk }
+  t::A3: XStore { rvs3[dv, rv]: $this.id == $that.sk }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q D src_graph_dated t::RT
+t::Src.all()->graphFetch(#{t::Src{k,vs(%2020-06-01){txt}}}#)->serialize(#{t::Src{k,vs(%2020-06-01){txt}}}#)
+@@a
+[[{"k":1,"vs(%2020-06-01)":[{"txt":"old"}]}], [{"k":2,"vs(%2020-06-01)":[{"txt":"two"}]}]]
+@@q D src_graph_dated_then t::RT
+t::Src.all()->graphFetch(#{t::Src{k,vs(%2020-06-01){txt,w(%2021-06-01){lab}}}}#)->serialize(#{t::Src{k,vs(%2020-06-01){txt,w(%2021-06-01){lab}}}}#)
+@@a
+[[{"k":1,"vs(%2020-06-01)":[{"txt":"old","w(%2021-06-01)":{"lab":"w-old"}}]}], [{"k":2,"vs(%2020-06-01)":[{"txt":"two","w(%2021-06-01)":{"lab":"w-old"}}]}]]
+@@q D src_graph_dated_pass t::RT
+t::Src.all()->graphFetch(#{t::Src{k,vs(%2020-06-01){txt,w{lab}}}}#)->serialize(#{t::Src{k,vs(%2020-06-01){txt,w{lab}}}}#)
+@@a
+[[{"k":1,"vs(%2020-06-01)":[{"txt":"old","w(%2020-06-01)":{"lab":"w-old"}}]}], [{"k":2,"vs(%2020-06-01)":[{"txt":"two","w(%2020-06-01)":{"lab":"w-old"}}]}]]
+@@q D t_vs_dated t::RT
+t::T.all()->graphFetch(#{t::T{k,vs(%2020-06-01){txt}}}#)->serialize(#{t::T{k,vs(%2020-06-01){txt}}}#)
+@@a
+[[{"k":1,"vs(%2020-06-01)":[{"txt":"old"}]}], [{"k":2,"vs(%2020-06-01)":[{"txt":"two"}]}]]
+@@q D t_vs_all t::RT
+t::T.all()->graphFetch(#{t::T{k,vsAllVersions{txt}}}#)->serialize(#{t::T{k,vsAllVersions{txt}}}#)
+@@a
+[[{"k":1,"vsAllVersions":[{"txt":"old"},{"txt":"new"}]}], [{"k":2,"vsAllVersions":[{"txt":"two"}]}]]
+@@q D t_vs_dated_w_dated t::RT
+t::T.all()->graphFetch(#{t::T{k,vs(%2020-06-01){txt,w(%2021-06-01){lab}}}}#)->serialize(#{t::T{k,vs(%2020-06-01){txt,w(%2021-06-01){lab}}}}#)
+@@a
+[[{"k":1,"vs(%2020-06-01)":[{"txt":"old","w(%2021-06-01)":[{"lab":"w-new"}]}]}], [{"k":2,"vs(%2020-06-01)":[{"txt":"two","w(%2021-06-01)":[{"lab":"w-new"}]}]}]]
+@@q D t_vs_dated_w_passed t::RT
+t::T.all()->graphFetch(#{t::T{k,vs(%2020-06-01){txt,w{lab}}}}#)->serialize(#{t::T{k,vs(%2020-06-01){txt,w{lab}}}}#)
+@@a
+[[{"k":1,"vs(%2020-06-01)":[{"txt":"old","w(%2020-06-01)":[{"lab":"w-old"}]}]}], [{"k":2,"vs(%2020-06-01)":[{"txt":"two","w(%2020-06-01)":[{"lab":"w-old"}]}]}]]
+@@q D t_vs_all_w_all t::RT
+t::T.all()->graphFetch(#{t::T{k,vsAllVersions{txt,wAllVersions{lab}}}}#)->serialize(#{t::T{k,vsAllVersions{txt,wAllVersions{lab}}}}#)
+@@a
+[[{"k":1,"vsAllVersions":[{"txt":"old","wAllVersions":[{"lab":"w-old"},{"lab":"w-new"}]},{"txt":"new","wAllVersions":[{"lab":"w8"}]}]}], [{"k":2,"vsAllVersions":[{"txt":"two","wAllVersions":[{"lab":"w-old"},{"lab":"w-new"}]}]}]]
+@@q D t_now t::RT
+t::T.all()->graphFetch(#{t::T{k,now}}#)->serialize(#{t::T{k,now}}#)
+@@a
+[[{"k":1,"now":["old"]}], [{"k":2,"now":["two"]}]]
+@@q D t_ever t::RT
+t::T.all()->graphFetch(#{t::T{k,ever}}#)->serialize(#{t::T{k,ever}}#)
+@@a
+[[{"k":1,"ever":["old","new"]}], [{"k":2,"ever":["two"]}]]
+@@q D t_nowW t::RT
+t::T.all()->graphFetch(#{t::T{k,nowW}}#)->serialize(#{t::T{k,nowW}}#)
+@@a
+[[{"k":1,"nowW":["w-new"]}], [{"k":2,"nowW":["w-new"]}]]
+@@q D t_nowObj_all t::RT
+t::T.all()->graphFetch(#{t::T{k,nowObjAllVersions{txt}}}#)->serialize(#{t::T{k,nowObjAllVersions{txt}}}#)
+@@a
+!! NotImplementedException
+@@q D t_nowObj_at t::RT
+t::T.all()->graphFetch(#{t::T{k,nowObj(%2021-06-01){txt}}}#)->serialize(#{t::T{k,nowObj(%2021-06-01){txt}}}#)
+@@a
+!! NotImplementedException
+@@q D dt_plain t::RT
+t::DT.all(%2020-06-01)->graphFetch(#{t::DT{k,es{txt}}}#)->serialize(#{t::DT{k,es{txt}}}#)
+@@a
+[[{"k":1,"es":[{"txt":"x"}]}], [{"k":2,"es":[{"txt":"y"}]}]]
+@@q D dt_vs_dated t::RT
+t::DT.all(%2020-06-01)->graphFetch(#{t::DT{k,vs(%2021-06-01){txt}}}#)->serialize(#{t::DT{k,vs(%2021-06-01){txt}}}#)
+@@a
+[[{"k":1,"vs(%2021-06-01)":[{"txt":"new"}]}], [{"k":2,"vs(%2021-06-01)":[{"txt":"two"}]}]]
+@@q D dt_vs_passed t::RT
+t::DT.all(%2020-06-01)->graphFetch(#{t::DT{k,vs{txt}}}#)->serialize(#{t::DT{k,vs{txt}}}#)
+@@a
+[[{"k":1,"vs(%2020-06-01)":[{"txt":"old"}]}], [{"k":2,"vs(%2020-06-01)":[{"txt":"two"}]}]]
+@@q D dt_vs_all t::RT
+t::DT.all(%2020-06-01)->graphFetch(#{t::DT{k,vsAllVersions{txt}}}#)->serialize(#{t::DT{k,vsAllVersions{txt}}}#)
+@@a
+[[{"k":1,"vsAllVersions":[{"txt":"old"},{"txt":"new"}]}], [{"k":2,"vsAllVersions":[{"txt":"two"}]}]]
+@@q D dt_assoc_passed t::RT
+t::DT.all(%2020-06-01)->graphFetch(#{t::DT{k,rvs{txt}}}#)->serialize(#{t::DT{k,rvs{txt}}}#)
+@@a
+[[{"k":1,"rvs(%2020-06-01)":[{"txt":"old"}]}], [{"k":2,"rvs(%2020-06-01)":[{"txt":"two"}]}]]
+@@q D dt_assoc_dated t::RT
+t::DT.all(%2020-06-01)->graphFetch(#{t::DT{k,rvs(%2021-06-01){txt}}}#)->serialize(#{t::DT{k,rvs(%2021-06-01){txt}}}#)
+@@a
+[[{"k":1,"rvs(%2021-06-01)":[{"txt":"new"}]}], [{"k":2,"rvs(%2021-06-01)":[{"txt":"two"}]}]]
+@@q D dt_assoc_all t::RT
+t::DT.all(%2020-06-01)->graphFetch(#{t::DT{k,rvsAllVersions{txt}}}#)->serialize(#{t::DT{k,rvsAllVersions{txt}}}#)
+@@a
+[[{"k":1,"rvsAllVersions":[{"txt":"old"},{"txt":"new"}]}], [{"k":2,"rvsAllVersions":[{"txt":"two"}]}]]
+@@q D t_assoc_dated t::RT
+t::T.all()->graphFetch(#{t::T{k,rvs2(%2021-06-01){txt}}}#)->serialize(#{t::T{k,rvs2(%2021-06-01){txt}}}#)
+@@a
+[[{"k":1,"rvs2(%2021-06-01)":[{"txt":"new"}]}], [{"k":2,"rvs2(%2021-06-01)":[{"txt":"two"}]}]]
+@@q D t_assoc_all t::RT
+t::T.all()->graphFetch(#{t::T{k,rvs2AllVersions{txt}}}#)->serialize(#{t::T{k,rvs2AllVersions{txt}}}#)
+@@a
+[[{"k":1,"rvs2AllVersions":[{"txt":"old"},{"txt":"new"}]}], [{"k":2,"rvs2AllVersions":[{"txt":"two"}]}]]
+@@q D dv_plain t::RT
+t::DV.all(%2020-06-01)->graphFetch(#{t::DV{id,txt}}#)->serialize(#{t::DV{id,txt}}#)
+@@a
+[[{"id":1,"txt":"old"}], [{"id":3,"txt":"two"}]]
+@@q D dv_w_passed t::RT
+t::DV.all(%2020-06-01)->graphFetch(#{t::DV{id,w{lab}}}#)->serialize(#{t::DV{id,w{lab}}}#)
+@@a
+[[{"id":1,"w(%2020-06-01)":[{"lab":"w-old"}]}], [{"id":3,"w(%2020-06-01)":[{"lab":"w-old"}]}]]
+@@q D dv_w_dated t::RT
+t::DV.all(%2020-06-01)->graphFetch(#{t::DV{id,w(%2021-06-01){lab}}}#)->serialize(#{t::DV{id,w(%2021-06-01){lab}}}#)
+@@a
+[[{"id":1,"w(%2021-06-01)":[{"lab":"w-new"}]}], [{"id":3,"w(%2021-06-01)":[{"lab":"w-new"}]}]]
+@@q D dv_w_all t::RT
+t::DV.all(%2020-06-01)->graphFetch(#{t::DV{id,wAllVersions{lab}}}#)->serialize(#{t::DV{id,wAllVersions{lab}}}#)
+@@a
+[[{"id":1,"wAllVersions":[{"lab":"w-old"},{"lab":"w-new"}]}], [{"id":3,"wAllVersions":[{"lab":"w-old"},{"lab":"w-new"}]}]]
+@@q D dv_self_w t::RT
+t::DV.all(%2020-06-01)->graphFetch(#{t::DV{id,selfAllVersions{id,wAllVersions{lab}}}}#)->serialize(#{t::DV{id,selfAllVersions{id,wAllVersions{lab}}}}#)
+@@a
+!! NotImplementedException
+@@q D dv_self_passed t::RT
+t::DV.all(%2020-06-01)->graphFetch(#{t::DV{id,self{id,w{lab}}}}#)->serialize(#{t::DV{id,self{id,w{lab}}}}#)
+@@a
+[[{"id":1,"self(%2020-06-01)":{"id":1,"w":[{"lab":"w-old"},{"lab":"w-new"}]}}], [{"id":3,"self(%2020-06-01)":{"id":3,"w":[{"lab":"w-old"},{"lab":"w-new"}]}}]]
+@@q D dv_versions t::RT
+t::DV.allVersions()->graphFetch(#{t::DV{id,txt}}#)->serialize(#{t::DV{id,txt}}#)
+@@a
+[[{"id":1,"txt":"old"}], [{"id":2,"txt":"new"}], [{"id":3,"txt":"two"}]]
+@@q D dv_range t::RT
+t::DV.allVersionsInRange(%2020-02-01, %2020-03-01)->graphFetch(#{t::DV{id,txt}}#)->serialize(#{t::DV{id,txt}}#)
+@@a
+!! ParseException
+@@q D dv_assoc_passed t::RT
+t::DV.all(%2020-06-01)->graphFetch(#{t::DV{id,rvs3{txt}}}#)->serialize(#{t::DV{id,rvs3{txt}}}#)
+@@a
+[[{"id":1,"rvs3(%2020-06-01)":[{"txt":"old"}]}], [{"id":3,"rvs3(%2020-06-01)":[]}]]
+@@q D dv_project t::RT
+t::DV.all(%2020-06-01)->project(~[i: x|$x.id, l: x|$x.w.lab])->sort(~i->ascending())
+@@a
+[[1, w-old], [3, w-old]]
+@@q D dv_project_dated t::RT
+t::DV.all(%2020-06-01)->project(~[i: x|$x.id, l: x|$x.w(%2021-06-01).lab])->sort(~i->ascending())
+@@a
+[[1, w-new], [3, w-new]]
+@@q D dv_project_all t::RT
+t::DV.all(%2020-06-01)->project(~[i: x|$x.id, l: x|$x.wAllVersions.lab])->sort([~i->ascending(), ~l->ascending()])
+@@a
+[[1, w-new], [1, w-old], [3, w-new], [3, w-old]]
+@@q D dv_business_date t::RT
+t::DV.all(%2020-06-01)->project(~[i: x|$x.id, d: x|$x.businessDate])->sort(~i->ascending())
+@@a
+[[1, 2020-06-01], [3, 2020-06-01]]
+@@q D dv_filter t::RT
+t::DV.all(%2020-06-01)->filter(x|$x.w.lab == 'w-old')->project(~[i: x|$x.id])->sort(~i->ascending())
+@@a
+[[1], [3]]
+@@q D dt_project t::RT
+t::DT.all(%2020-06-01)->project(~[k: x|$x.k, v: x|$x.vs.txt])->sort([~k->ascending(), ~v->ascending()])
+@@a
+[[1, old], [2, two]]
+@@q D dt_project_dated t::RT
+t::DT.all(%2020-06-01)->project(~[k: x|$x.k, v: x|$x.vs(%2021-06-01).txt])->sort([~k->ascending(), ~v->ascending()])
+@@a
+[[1, new], [2, two]]
+@@q D dt_project_es t::RT
+t::DT.all(%2020-06-01)->project(~[k: x|$x.k, v: x|$x.es.txt])->sort([~k->ascending(), ~v->ascending()])
+@@a
+[[1, x], [2, y]]
+@@q D dt_business_date t::RT
+t::DT.all(%2020-06-01)->project(~[k: x|$x.k, d: x|$x.businessDate])->sort(~k->ascending())
+@@a
+[[1, 2020-06-01], [2, 2020-06-01]]
+@@q D dt_assoc_project t::RT
+t::DT.all(%2020-06-01)->project(~[k: x|$x.k, v: x|$x.rvs.txt])->sort([~k->ascending(), ~v->ascending()])
+@@a
+[[1, old], [2, two]]
+@@q D dt_assoc_project_dated t::RT
+t::DT.all(%2020-06-01)->project(~[k: x|$x.k, v: x|$x.rvs(%2021-06-01).txt])->sort([~k->ascending(), ~v->ascending()])
+@@a
+[[1, new], [2, two]]
+@@q D t_project_dated t::RT
+t::T.all()->project(~[k: x|$x.k, v: x|$x.vs(%2020-06-01).txt])->sort([~k->ascending(), ~v->ascending()])
+@@a
+[[1, old], [2, two]]
+@@q D t_project_all t::RT
+t::T.all()->project(~[k: x|$x.k, v: x|$x.vsAllVersions.txt])->sort([~k->ascending(), ~v->ascending()])
+@@a
+[[1, new], [1, old], [2, two]]
+@@q D t_project_dated_hop t::RT
+t::T.all()->project(~[k: x|$x.k, v: x|$x.vs(%2020-06-01).w(%2021-06-01).lab])->sort([~k->ascending(), ~v->ascending()])
+@@a
+[[1, w-new], [2, w-new]]
+@@q D t_project_dated_passed t::RT
+t::T.all()->project(~[k: x|$x.k, v: x|$x.vs(%2020-06-01).w.lab])->sort([~k->ascending(), ~v->ascending()])
+@@a
+[[1, w-old], [2, w-old]]
+@@q D t_project_now t::RT
+t::T.all()->project(~[k: x|$x.k, v: x|$x.now])->sort([~k->ascending(), ~v->ascending()])
+@@a
+[[1, old], [2, two]]
+@@q D t_exists_dated t::RT
+t::T.all()->filter(x|$x.vs(%2020-06-01)->exists(v|$v.txt == 'old'))->project(~[k: x|$x.k])
+@@a
+[[1]]
+@@q D t_nav_dated t::RT
+t::T.all().vs(%2020-06-01)->graphFetch(#{t::V{txt,w(%2021-06-01){lab}}}#)->serialize(#{t::V{txt,w(%2021-06-01){lab}}}#)
+@@a
+!! NotImplementedException
+@@q D t_nav_dated_passed t::RT
+t::T.all().vs(%2020-06-01)->graphFetch(#{t::V{txt,w{lab}}}#)->serialize(#{t::V{txt,w{lab}}}#)
+@@a
+!! NotImplementedException
+@@q D src_nav_dated_passed t::RT
+t::Src.all().vs(%2020-06-01)->graphFetch(#{t::SV{txt,w{lab}}}#)->serialize(#{t::SV{txt,w{lab}}}#)
+@@a
+!! NotImplementedException
+@@q D src_nav2_dated t::RT
+t::Src.all().vs(%2020-06-01).w(%2021-06-01)->graphFetch(#{t::SW{lab}}#)->serialize(#{t::SW{lab}}#)
+@@a
+!! NotImplementedException
+@@q D uv_nodate t::RT
+t::UV.all()->graphFetch(#{t::UV{id,txt}}#)->serialize(#{t::UV{id,txt}}#)
+@@a
+[[{"id":1,"txt":"old"}], [{"id":2,"txt":"new"}], [{"id":3,"txt":"two"}]]
+@@q D uw_all t::RT
+t::UW.all()->graphFetch(#{t::UW{id,lab}}#)->serialize(#{t::UW{id,lab}}#)
+@@a
+[[{"id":1,"lab":["w-old","w-new"]}], [{"id":2,"lab":["w8"]}], [{"id":3,"lab":["w-old","w-new"]}]]
+@@q D uw_at t::RT
+t::UW.all()->graphFetch(#{t::UW{id,labAt}}#)->serialize(#{t::UW{id,labAt}}#)
+@@a
+[[{"id":1,"labAt":["w-new"]}], [{"id":2,"labAt":["w8"]}], [{"id":3,"labAt":["w-new"]}]]
+@@q D uw_ws t::RT
+t::UW.all()->graphFetch(#{t::UW{id,ws{lab}}}#)->serialize(#{t::UW{id,ws{lab}}}#)
+@@a
+[[{"id":1,"ws":[{"lab":"w-old"},{"lab":"w-new"}]}], [{"id":2,"ws":[{"lab":"w8"}]}], [{"id":3,"ws":[{"lab":"w-old"},{"lab":"w-new"}]}]]
+@@q D uw_project t::RT
+t::UW.all()->project(~[i: x|$x.id, l: x|$x.labAt])->sort([~i->ascending(), ~l->ascending()])
+@@a
+[[1, w-new], [2, w8], [3, w-new]]
+@@q D uv_project t::RT
+t::UV.all()->project(~[i: x|$x.id, l: x|$x.txt])->sort([~i->ascending(), ~l->ascending()])
+@@a
+[[1, old], [2, new], [3, two]]
+@@q D uv_filter t::RT
+t::UV.all()->filter(x|$x.txt == 'old')->graphFetch(#{t::UV{id}}#)->serialize(#{t::UV{id}}#)
+@@a
+[[{"id":1}]]

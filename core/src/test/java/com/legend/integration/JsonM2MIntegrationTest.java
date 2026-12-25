@@ -536,6 +536,7 @@ class JsonM2MIntegrationTest {
         assertProjected("if($src.key == 'a', |$src.tags, |$src.main.tags)", "", "a 2, a 1, a 3, b null, c null, d r");
         // and in the query
         assertProjected("$src.tags", "$x.p->map(t|$t + '!')", "", "a 2!, a 1!, a 3!, b 6!, b 7!, c null, d 8!, d 1!");
+        assertProjected("$src.firms.tags", "$x.p->map(t|$t + '!')", "", "a m!, a n!, a n!, b k!, c null, d null");
         assertProjected("$src.tags", "$x.p->sort()", "", "a 1, a 2, a 3, b 6, b 7, c null, d 1, d 8");
         assertProjected("$src.firms.tags", "$x.p->distinct()", "", "a m, a n, b k, c null, d null");
         // what a function gives nothing for is no element: it has no row, and is not read by what comes after

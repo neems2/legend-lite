@@ -996,7 +996,7 @@ final class TemporalFrame {
                         instanceof com.legend.compiler.spec.typed.TypedGetAll g)) {
             return null;
         }
-        TypedSpec lb = sources.navTarget(cs, g.classFqn(), navSteps.get(alias), nav.property())
+        TypedSpec lb = sources.stepTarget(cs, g.classFqn(), navSteps.get(alias))
                 .bindings().get(leaf.property());
         lb = lb == null ? null : unwrapToOne(lb);
         return lb instanceof TypedPropertyAccess pb
@@ -2662,6 +2662,21 @@ final class TemporalFrame {
             out.add(normalizeContextDate(d));
         }
         return out;
+    }
+
+    /** The dates objects of {@code target} are read at where a navigation from {@code parent} names none: this
+     *  context's in the target's own dimension. */
+    List<TypedSpec> passedOn(String parent, String target) {
+        MilestoningStrategy kept = temporalStrategy(target);
+        if (kept == null || temporalStrategy(parent) == null) {
+            return List.of();
+        }
+        if (kept == MilestoningStrategy.BITEMPORAL) {
+            return root.processing() != null && root.business() != null
+                    ? List.of(root.processing(), root.business()) : List.of();
+        }
+        TypedSpec date = root.dateFor(kept);
+        return date == null ? List.of() : List.of(date);
     }
 
     TypedSpec normalizeContextDate(TypedSpec d) {

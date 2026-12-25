@@ -5,6 +5,7 @@ package com.legend.lowering;
 
 import com.legend.builtin.Pure;
 import com.legend.compiler.element.type.Multiplicity;
+import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlFn;
@@ -23,6 +24,16 @@ import java.util.Map;
 final class Coercions {
 
     private Coercions() {
+    }
+
+    /** Pure's raise for {@code n}, a toOne() of a value that may be there and is written as none, typed as the value
+     *  it stands for: a database that reads a raise of no type as a NULL never runs the function around it, and
+     *  answers NULL. */
+    private static SqlExpr noValue(TypedNativeCall n) {
+        SqlExpr raise = SqlExpr.Call.of(SqlFn.ERROR, SqlExpr.RaiseText.placed(
+                com.legend.sql.RaiseKind.SIZE_NOT_MULTIPLICITY, "[1]"));
+        return n.info().type() instanceof Type.Primitive of
+                ? new SqlExpr.Cast(raise, PureSql.type(of), SqlExpr.Reason.DECLARED) : raise;
     }
 
     static void register(Map<com.legend.model.FunctionId, Scalars.Rule> rules) {
@@ -101,6 +112,9 @@ final class Coercions {
                         && CollectionLanes.valueLane(n.args().get(0))
                         && !CollectionLanes.scalarCarriedIf(
                                 n.args().get(0))) {
+                    if (args.get(0) instanceof SqlExpr.NullLit && Scalars.checked(n)) {
+                        return noValue(n);
+                    }
                     return Scalars.guarded(n,
                             new SqlExpr.Call(SqlFn.IS_NULL,
                                     List.of(args.get(0))),

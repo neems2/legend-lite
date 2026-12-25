@@ -312,15 +312,11 @@ final class InnerDemand {
         return demand;
     }
 
-    /** The nav-step ALIAS a binding reads (a class-typed slot read, toOne-wrapped or not, handed on to a
-     * model-to-model set or not), null otherwise. */
+    /** The nav-step ALIAS a binding reads (a class-typed slot read, toOne-wrapped or not), null otherwise. */
     static @com.legend.base.Nullable String navSlotAlias(
             @com.legend.base.Nullable TypedSpec binding, String rowVar,
                                        Set<String> navAliases) {
         TypedSpec inner = binding == null ? null : Pipelines.unwrapToOne(binding);
-        while (inner instanceof com.legend.compiler.spec.typed.TypedNewInstanceCast cast) {
-            inner = Pipelines.unwrapToOne(cast.source());
-        }
         if (inner instanceof TypedPropertyAccess pa
                 && pa.source() instanceof com.legend.compiler.spec.typed.TypedVariable v
                 && v.name().equals(rowVar)
@@ -836,7 +832,7 @@ final class InnerDemand {
                 TypedSpec coll = isContains ? mc.args().get(0) : mc.args().get(1);
                 TypedSpec other = isContains ? mc.args().get(1) : mc.args().get(0);
                 List<String> cp = coll
-                        instanceof TypedPropertyAccess
+                        instanceof TypedPropertyAccess && !SourceQueries.toOne(coll)
                         ? Substitution.pathOf(coll, userVar) : null;
                 if (cp != null && cp.size() == 2 && isToManyAssocHead.test(cs, cp.get(0))) {
                     out.add(List.of(cp.get(0)));

@@ -230,6 +230,12 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   - This is on main today; A3 found it.
   - Ruled by the user on 2026-11-19 (~23:20, "Yes to A"): recorded as a difference, not refused.
   - Register: S388 (provisional id).
+- **Another, over model-to-model mappings:** a projection that reads an object of a union of sets mapped in Pure
+  (`T.all()->project(~[id: x|$x.e.id])`, where each member of the union hands `e` to a set of its own).
+  - legend-engine answers the graph fetch of that object and refuses the projection ("Non TDS return type not
+    supported for Model Connections").
+  - lite answers the projection with the values the graph fetch gives, each member's from its own set.
+  - Register: `union-object-projected`.
 - **Register:** S385 (provisional).
 
 ### 11. The last digit of some maths on Windows and macOS
@@ -809,6 +815,20 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **To write a query both take,** give the mapping a set of the class with the class as its own `~src`.
 - **Measured:** legend-engine 4.145.0, 2026-12-24.
 
+### 64. An object its own mapping's filter leaves out leaves its owner in place (ruled by the user, 2026-12-25; register `object-left-out-by-its-own-filter`)
+- **You write** a model-to-model mapping in which one class hands an object to another class's mapping, `boss: $src.boss`,
+  and that mapping has a `~filter` which leaves Ann's boss out.
+- **legend-engine** drops Ann from a projection that reads the boss, and keeps Ann in a graph fetch, with no boss.
+- **Lite** keeps Ann in both, with no boss, in every edition.
+- **Measured:** legend-engine 4.145.0, 2026-12-25.
+
+### 65. A property of an object that a model-to-model line builds is read (the user's rule for legend-engine's bugs, 2026-12-24; register `built-object-read`)
+- **You write** a line that builds an object itself, `made: ^Part(name = $src.name)`, and a query that reads `made.name`.
+- **legend-engine** fails: the projection while it is planned ("Cannot cast a collection of size 0 to multiplicity [1]"),
+  a graph fetch while it runs (a cast error in its own code).
+- **Lite** answers the value the line gives, in every edition. A graph fetch of the built object is refused by name.
+- **Measured:** legend-engine 4.145.0, 2026-12-25.
+
 ### 66. `last()` of a group skips an empty value (ruled by the user, 2026-12-25; register S18)
 - **You write** a reduce that takes the last value, `y|$y->last()`, over the values 3, 1 and an empty one.
 - **legend-engine** answers nothing, because the last row holds nothing.
@@ -821,6 +841,13 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   rows, and the SQL of a `groupBy` fails in the database.
 - **Lite** answers the value of a group that has one, and raises Pure's size error for one that has more, or none, in
   every edition.
+- **Measured:** legend-engine 4.145.0, 2026-12-25.
+
+### 68. A value computed of an object that is not there is empty (the user's rule for legend-engine's bugs, 2026-12-24; register `value-of-an-absent-object`)
+- **You write** a model-to-model line that computes a value, `tag: $src.name + '!'`, and a query that reads it through a
+  property that may lead to nothing, `$x.boss.tag`.
+- **legend-engine** answers `!` where there is no boss: the text of a missing row.
+- **Lite** answers an empty value there, in every edition, as both do where the line only passes the name on.
 - **Measured:** legend-engine 4.145.0, 2026-12-25.
 
 ## Gaps lite has today (not differences by design)

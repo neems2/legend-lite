@@ -33,12 +33,37 @@ final class Callees {
         return fns.get(0);
     }
 
+    /** {@code concatenate(T[*], T[*]):T[*]}: the values of a union's members, put together. */
+    TypedFunction concatenate() {
+        return ctx.findFunction(com.legend.builtin.Pure.CONCATENATE__T_MANY__T_MANY.qualifiedName())
+                .stream().filter(f -> f.parameters().size() == 2)
+                .findFirst().orElseThrow(() -> new IllegalStateException(
+                        "resolver bug: no concatenate(T[*], T[*]) registration"));
+    }
+
+    /** {@code exists(T[*], Function):Boolean[1]}: whether any of the objects is one a condition holds of. */
+    TypedFunction exists() {
+        return ctx.findFunction(com.legend.builtin.Pure.EXISTS__T_MANY__FUNCTION_1.qualifiedName())
+                .stream().filter(f -> com.legend.builtin.Pure.AT_COLLECTION_EXISTS.contains(f.id()))
+                .findFirst().orElseThrow(() -> new IllegalStateException(
+                        "resolver bug: no exists(T[*], Function) registration"));
+    }
+
     /** The one-arg {@code string::toString} — the identity read's text (StoreResolver.elementIdRead). */
     TypedFunction toStringFn() {
         return ctx.findFunction(com.legend.builtin.Pure.TO_STRING__ANY_1.qualifiedName())
                 .stream().filter(f -> f.parameters().size() == 1)
                 .findFirst().orElseThrow(() -> new IllegalStateException(
                         "resolver bug: no toString(Any) registration"));
+    }
+
+    /** The comparison {@code named} of two integers. */
+    TypedFunction integers(String named) {
+        return ctx.findFunction("meta::pure::functions::boolean::" + named).stream()
+                .filter(f -> f.parameters().stream().allMatch(p -> p.type().equals(
+                        com.legend.compiler.element.type.Type.Primitive.NUMBER)
+                        && p.multiplicity().equals(com.legend.compiler.element.type.Multiplicity.Bounded.ONE)))
+                .findFirst().orElseThrow();
     }
 
     TypedFunction bool(String n2) {

@@ -627,8 +627,12 @@ final class UnionSynthesis {
         // the ordered member enumeration is SHARED with route
         // classification (inheritanceMembers): ordinal alignment by
         // construction.
-        List<ClassMapping.Relational> members =
-                inheritanceMembers(md, ih, model);
+        LinkedHashSet<ClassMapping> chosen = chosenMembers(md, ih, model);
+        if (chosen.stream().anyMatch(m -> m instanceof ClassMapping.Pure)) {
+            // a member mapped in Pure has no rows here: the resolver asks each member
+            ledger.mixedUnions.put(ih.className(), chosen.stream().map(ResolvedMapping::idOf).toList());
+        }
+        List<ClassMapping.Relational> members = inheritanceMembers(md, chosen);
         if (members.isEmpty()) {
             throw new NotImplementedException(
                     "inheritance Operation for '" + ih.className()
@@ -683,8 +687,19 @@ final class UnionSynthesis {
     static List<ClassMapping.Relational> inheritanceMembers(
             ResolvedMapping md, ClassMapping.Inheritance ih,
             ModelBuilder model) {
+        return inheritanceMembers(md, chosenMembers(md, ih, model));
+    }
+
+    /** The sets an inheritance operation's class is read from, in the order its subclasses are found. */
+    private static LinkedHashSet<ClassMapping> chosenMembers(ResolvedMapping md, ClassMapping.Inheritance ih,
+            ModelBuilder model) {
         LinkedHashSet<ClassMapping> chosen = new LinkedHashSet<>();
         collectInheritanceMembers(md, ih.className(), model, chosen);
+        return chosen;
+    }
+
+    private static List<ClassMapping.Relational> inheritanceMembers(ResolvedMapping md,
+            LinkedHashSet<ClassMapping> chosen) {
         List<ClassMapping.Relational> members = new ArrayList<>();
         for (ClassMapping cm : chosen) {
             switch (cm) {
