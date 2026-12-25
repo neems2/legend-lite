@@ -321,17 +321,18 @@ class HistoryPlannerTest {
             String parquet = ingest.replace("<CSV>", "<Parquet>");
             assertEquals(List.of(), problems(parquet, "t::File"));
             assertEquals(List.of(), problems(parquet, "t::Cloud"));
+            assertEquals(List.of(), problems(parquet, "t::Billed"));
             refused(parquet, "t::Server", "is delivered as Parquet files, which a Postgres database's own reader does not"
                     + " read");
-            refused(parquet, "t::Billed", "is delivered as Parquet files, which lite does not land on a BigQuery project yet");
         }
         for (String scanned : List.of("useVectorizedScanner=true", "useVectorizedScanner=false",
                 "replaceInvalidCharacters=false")) {
             String ingest = appended(TRADES).replace("<CSV>", "<Parquet(" + scanned + ")>");
             assertEquals(List.of(), problems(ingest, "t::File"), scanned);
             assertEquals(List.of(), problems(ingest, "t::Cloud"), scanned);
+            assertEquals(List.of(), problems(ingest, "t::Billed"), scanned);
         }
-        for (String on : List.of("t::File", "t::Cloud")) {
+        for (String on : List.of("t::File", "t::Cloud", "t::Billed")) {
             refused(appended(TRADES).replace("<CSV>", "<Parquet(replaceInvalidCharacters=true)>"), on,
                     "says replaceInvalidCharacters=true: a file with bytes that are no UTF-8 text is refused, and none of"
                             + " them is replaced");
@@ -538,6 +539,25 @@ class HistoryPlannerTest {
     }
 
     /** The one text that lands a batch where each statement is a trip. */
+    /** A Parquet file's columns are asked of the session's table it was loaded into before a row of it is read: their
+     *  names, then each one's type, in statements of their own, since BigQuery refuses in its own words a statement that
+     *  names a column a table has not, or reads one as another kind than it is. Each asks who its user is: BigQuery
+     *  answers a statement that reads no row from what the same words answered before, of another session's file. */
+    @Test
+    void aParquetFilesColumnsAreAskedOfItsTableBeforeARowIsRead() {
+        String text = text(HistoryPlanner.load(model(appended(TRADES).replace("<CSV>", "<Parquet>"), "t::Trades", "t::Billed"),
+                "t::D", "t::Trades", Map.of("TRADES", file("a.parquet", "a")), Set.of(), null));
+        String noRow = "FROM (SELECT SESSION_USER() AS __one) LEFT JOIN `__landed_1_read` AS __file ON FALSE";
+        int names = text.indexOf("WHEN 'ID' NOT IN UNNEST(__k1) THEN ");
+        int kinds = text.indexOf("SET __asked = (SELECT CASE WHEN TYPEOF(__file.`ID`) NOT IN ('STRING') THEN ");
+        int rows = text.indexOf("BEGIN CREATE OR REPLACE TEMP TABLE `__landed_1` ");
+        assertTrue(0 < names && names < kinds && kinds < rows, text);
+        assertTrue(text.contains("WHEN ARRAY_LENGTH(__k1) <> 2 THEN "), text);
+        assertTrue(text.contains("(SELECT JSON_KEYS(TO_JSON((SELECT AS STRUCT __file.*)), 1) " + noRow + ") AS __k1"), text);
+        assertTrue(text.contains("WHEN TYPEOF(__file.`QTY`) NOT IN ('INT64', 'NUMERIC', 'BIGNUMERIC') THEN "), text);
+        assertEquals(2, text.split(Pattern.quote(noRow), -1).length - 1, text);
+    }
+
     private static String text(ExecutionPlan plan) {
         return ((ExecutionPlan.TdsResult) ((ExecutionPlan.Sequence) plan.root()).steps().get(1)).sql().statement();
     }

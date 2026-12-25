@@ -27,10 +27,11 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
-/** BigQuery's {@link BatchLanding}: each file is loaded, by a job of the session's own, into a table there whose columns
- *  are texts, its header one of its rows, and a statement converts them. A text takes as long as its statements, each
- *  change of a table a second, so it has few; and it is billed for what its statements read, so each says of a table it
- *  keeps what it can leave alone. */
+/** BigQuery's {@link BatchLanding}: each file is loaded, by a job of the session's own, into a table there, and a
+ *  statement converts its rows. A CSV file's columns are texts there, its header one of its rows; a Parquet file's are
+ *  what its loader makes of the file's own, which the text asks for before it reads one. A text takes as long as its
+ *  statements, each change of a table a second, so it has few; and it is billed for what its statements read, so each
+ *  says of a table it keeps what it can leave alone. */
 final class BigQueryBatchLanding extends LandingInOneText {
 
     private static final String DIGITS = "`lite_digits`";
@@ -43,6 +44,7 @@ final class BigQueryBatchLanding extends LandingInOneText {
     private static final String ASKED = OWN + "asked";
     private static final String SAID = OWN + "said";
     private static final String AMONG = OWN + "among";
+    private static final String FILE = OWN + "file";
 
     /** The most values a list of them is worked out of, and the most bytes that all a text's lists hold together, each
      *  value counted as its text and what BigQuery keeps beside it: a variable of a text holds a megabyte, of which this
@@ -277,15 +279,7 @@ final class BigQueryBatchLanding extends LandingInOneText {
 
     @Override
     public @Nullable String noParquet() {
-        return "which lite does not land on a BigQuery project yet";
-    }
-
-    /** {@code file}, which is a CSV one: no other is planned to land here. */
-    private static Delivered.Csv csv(Delivered file) {
-        if (file instanceof Delivered.Csv csv) {
-            return csv;
-        }
-        throw new IllegalStateException("its landing reads no file but a CSV one: " + file);
+        return null;
     }
 
     /** {@inheritDoc} Any number: its loader is told how many. */
@@ -325,11 +319,50 @@ final class BigQueryBatchLanding extends LandingInOneText {
         return read(file).table();
     }
 
-    /** The table of the session's own that {@code sent}'s file is loaded into: its columns, each a text. */
+    /** The table of the session's own that {@code sent}'s file is loaded into: a CSV file's columns, each a text; of a
+     *  Parquet file one column that is none of its own, since the load puts the file's in its place. */
     private static SqlDdl.CreateTable read(Sent sent) {
-        return new SqlDdl.CreateTable(null, sent.as() + "_read", NameQuoting.BARE, sent.columns().stream().map(c ->
-                new SqlDdl.Column(c.name(), true, new SqlDdl.ColumnType.Plain(SqlDdl.ColumnType.Kind.VARCHAR), false, false))
-                .toList(), true);
+        SqlDdl.ColumnType text = new SqlDdl.ColumnType.Plain(SqlDdl.ColumnType.Kind.VARCHAR);
+        return new SqlDdl.CreateTable(null, sent.as() + "_read", NameQuoting.BARE, sent.file() instanceof Delivered.Parquet
+                ? List.of(new SqlDdl.Column(OWN + "none", true, text, false, false))
+                : sent.columns().stream().map(c -> new SqlDdl.Column(c.name(), true, text, false, false)).toList(), true);
+    }
+
+    /** One row of {@code sent}'s Parquet file as it was loaded, every value of it none: what the file's columns are is
+     *  asked of it, whatever rows the file has. It reads no row of the table, and BigQuery answers a statement that reads
+     *  none from what the same text answered before, of another session's file: so it asks who its user is, which is
+     *  answered anew each time. */
+    private String noRowOf(Sent sent) {
+        return "(SELECT SESSION_USER() AS " + OWN + "one) LEFT JOIN " + named(read(sent)) + " AS " + FILE + " ON FALSE";
+    }
+
+    /** The names of the columns {@code sent}'s Parquet file was loaded with. */
+    private String namesOf(Sent sent) {
+        return "(SELECT JSON_KEYS(TO_JSON((SELECT AS STRUCT " + FILE + ".*)), 1) FROM " + noRowOf(sent) + ")";
+    }
+
+    /** The types its loader makes of a Parquet file's column of this kind. A decimal's it makes with no word of the
+     *  digits past its point, so a whole number's column may be one, and each value is asked. A time kept in nanoseconds
+     *  it makes a whole number, and a text its file says is JSON it makes bytes: neither is told from what it is made. */
+    private static List<String> made(Held held) {
+        return switch (held) {
+            case WHOLE, DECIMAL -> List.of("INT64", "NUMERIC", "BIGNUMERIC");
+            case FLOATING -> List.of("FLOAT64");
+            case TRUTH -> List.of("BOOL");
+            case DAY -> List.of("DATE");
+            case TIME -> List.of("TIMESTAMP");
+            case TEXT -> List.of("STRING");
+        };
+    }
+
+    /** What a refusal says a column of this kind holds: a time as its loader reads one. */
+    private static String holding(Held held) {
+        return held == Held.TIME ? held.words + " kept in milliseconds or microseconds" : held.words;
+    }
+
+    /** The refusal of {@code sent}'s Parquet file for having no column that is {@code c}. */
+    private String notAsDeclared(Sent sent, SqlDdl.Column c) {
+        return raise(RaiseKind.FILE_NOT_AS_DECLARED, sent.file().name(), c.name(), holding(Held.of(c)));
     }
 
     /** {@inheritDoc} What it asks before its transaction is one question: a table is made only where the catalog has
@@ -358,6 +391,7 @@ final class BigQueryBatchLanding extends LandingInOneText {
      *  the tables that are missing; and each file's rows converted. */
     private String before(Batch batch) {
         List<String> refused = new ArrayList<>();
+        List<String> named = new ArrayList<>();
         List<String> missing = new ArrayList<>();
         StringBuilder made = new StringBuilder();
         StringBuilder declared = new StringBuilder();
@@ -366,6 +400,16 @@ final class BigQueryBatchLanding extends LandingInOneText {
             switch (act) {
                 case Act.Zones z -> z.zones().forEach(zone -> refused.add("WHEN SAFE.DATETIME(TIMESTAMP '2000-01-01"
                         + " 00:00:00+00', " + literal(zone) + ") IS NULL THEN " + raise(RaiseKind.TIME_ZONE_NOT_KNOWN, zone)));
+                case Act.Header h when h.sent().file() instanceof Delivered.Parquet -> {
+                    // by their names alone: a statement that names a column its file has not is refused in BigQuery's
+                    // words before it asks anything
+                    String names = OWN + "k" + (named.size() + 1);
+                    named.add(namesOf(h.sent()) + " AS " + names);
+                    h.sent().columns().forEach(c -> refused.add("WHEN " + literal(c.name()) + " NOT IN UNNEST(" + names
+                            + ") THEN " + notAsDeclared(h.sent(), c)));
+                    refused.add("WHEN ARRAY_LENGTH(" + names + ") <> " + h.sent().columns().size() + " THEN "
+                            + raise(RaiseKind.FILE_NOT_AS_DECLARED, h.sent().file().name()));
+                }
                 case Act.Header h -> refused.add("WHEN (SELECT COUNTIF(" + header(h.sent()) + ") FROM "
                         + named(read(h.sent())) + ") <> 1 THEN " + raise(RaiseKind.FILE_HEADER_DIFFERS, h.sent().file().name(),
                                 h.sent().columns().stream().map(SqlDdl.Column::name).collect(Collectors.joining(", "))));
@@ -392,7 +436,8 @@ final class BigQueryBatchLanding extends LandingInOneText {
         // every one is asked, whichever is missing: a list's members are all worked out
         return "SET " + MISSING + " = (SELECT CASE " + String.join(" ", refused) + (refused.isEmpty() ? "WHEN FALSE THEN NULL"
                 : "") + " ELSE (SELECT LOGICAL_OR(" + OWN + "m) FROM UNNEST([" + String.join(", ", missing) + "]) AS "
-                + OWN + "m) END); IF " + MISSING + " THEN " + made + declared + "END IF; " + acts(rest);
+                + OWN + "m) END" + (named.isEmpty() ? "" : " FROM (SELECT " + String.join(", ", named) + ")") + "); IF "
+                + MISSING + " THEN " + made + declared + "END IF; " + acts(rest);
     }
 
     /** Whether the catalog has no table named as {@code table} is. */
@@ -461,17 +506,27 @@ final class BigQueryBatchLanding extends LandingInOneText {
         List<SqlDdl.Column> columns = sent.columns();
         text.staged.put(sent.as(), columns);
         String digest = compared == null ? null : md5(compared.of());
-        Delivered.Csv file = csv(sent.file());
-        String values = columns.stream().map(c -> value(c, file) + " AS " + name(c)).collect(Collectors.joining(", "));
-        return (digest != null && digest.contains(DIGITS) ? "CREATE OR REPLACE TEMP FUNCTION " + DIGITS + "(X FLOAT64) RETURNS"
+        String values = columns.stream().map(c -> switch (sent.file()) {
+            case Delivered.Csv file -> value(c, file);
+            case Delivered.Parquet file -> held(c, file);
+        } + " AS " + name(c)).collect(Collectors.joining(", "));
+        // asked before the rows are read: a statement that reads a column as another kind than it is, is refused in
+        // BigQuery's words
+        String kinds = sent.file() instanceof Delivered.Parquet ? "SET " + ASKED + " = (SELECT CASE " + columns.stream()
+                .map(c -> "WHEN TYPEOF(" + FILE + "." + name(c) + ") NOT IN (" + made(Held.of(c)).stream().map(this::literal)
+                        .collect(Collectors.joining(", ")) + ") THEN " + notAsDeclared(sent, c))
+                .collect(Collectors.joining(" ")) + " ELSE 0 END FROM " + noRowOf(sent) + "); " : "";
+        return kinds + (digest != null && digest.contains(DIGITS) ? "CREATE OR REPLACE TEMP FUNCTION " + DIGITS
+                + "(X FLOAT64) RETURNS"
                 + " STRING LANGUAGE js AS " + literal("if (X === null) return null; " + DIGITS_IN_JAVASCRIPT) + "; " : "")
                 + "BEGIN CREATE OR REPLACE TEMP TABLE " + dialect.storedName(sent.as(), false) + " ("
                 + (compared == null ? columns.stream() : Stream.concat(columns.stream(), Stream.of(compared.column())))
                         .map(c -> name(c) + " " + dialect.ddlType(c.type()) + (c.primaryKey() || c.notNull() ? " NOT NULL"
                                 : "")).collect(Collectors.joining(", "))
                 + ") AS SELECT " + OWN + "v.*" + (digest == null ? "" : ", " + digest)
-                + " FROM (SELECT " + values + " FROM " + named(read(sent)) + (file.layout().named()
-                        ? " WHERE NOT COALESCE(" + header(sent) + ", FALSE)" : "") + ") AS " + OWN + "v; EXCEPTION WHEN ERROR THEN IF STRPOS(@@error.message, CHR(31)) > 0 THEN RAISE;"
+                + " FROM (SELECT " + values + " FROM " + named(read(sent)) + (sent.file() instanceof Delivered.Csv file
+                        && file.layout().named() ? " WHERE NOT COALESCE(" + header(sent) + ", FALSE)" : "") + ") AS " + OWN
+                + "v; EXCEPTION WHEN ERROR THEN IF STRPOS(@@error.message, CHR(31)) > 0 THEN RAISE;"
                 + " ELSE RAISE USING MESSAGE = CONCAT(" + literal("the file '" + sent.file().name() + "': ")
                 + ", @@error.message); END IF; END; ";
     }
@@ -501,6 +556,37 @@ final class BigQueryBatchLanding extends LandingInOneText {
         };
     }
 
+    /** {@code c}'s value from the column its loader made of a Parquet file's: a text no longer than its column, a whole
+     *  number with no fraction and within its column's size, a decimal rounded to its column's digits, a time as UTC's,
+     *  and a document from its text. Its loader refuses itself a date or a time past the years it keeps. */
+    private String held(SqlDdl.Column c, Delivered.Parquet file) {
+        String cell = name(c);
+        return switch (c.type()) {
+            case SqlDdl.ColumnType.Sized s -> either(cell + " IS NULL OR LENGTH(" + cell + ") <= " + s.size(), cell, c, file,
+                    RaiseKind.FILE_TEXT_TOO_LONG, String.valueOf(s.size()));
+            case SqlDdl.ColumnType.Scaled s -> text.converted(c, cell);
+            case SqlDdl.ColumnType.Plain p -> switch (p.kind()) {
+                case VARCHAR, FLOAT, DOUBLE, REAL, BIT, DATE -> cell;
+                case BIGINT -> within(c, cell, file, Long.MIN_VALUE, Long.MAX_VALUE);
+                case INTEGER -> within(c, cell, file, Integer.MIN_VALUE, Integer.MAX_VALUE);
+                case SMALLINT -> within(c, cell, file, Short.MIN_VALUE, Short.MAX_VALUE);
+                case TINYINT -> within(c, cell, file, Byte.MIN_VALUE, Byte.MAX_VALUE);
+                case JSON -> either(cell + " IS NULL OR SAFE.PARSE_JSON(" + cell + ", wide_number_mode => 'round') IS NOT NULL",
+                        document(c, cell, file), c, file, RaiseKind.FILE_DATE_WRITTEN_OTHERWISE, DOCUMENT);
+                case TIMESTAMP -> "DATETIME(" + cell + ", 'UTC')";
+                case TIME, TIMESTAMP_NS, TIMESTAMP_FINEST, OTHER, DISTINCT, ARRAY, OBJECT ->
+                        throw new IllegalStateException("no dataset has a column of the type " + p.kind());
+            };
+        };
+    }
+
+    /** A whole number its loader made a decimal of is one still, where it has no fraction. */
+    private String within(SqlDdl.Column c, String cell, Delivered file, long least, long most) {
+        String number = "CAST(" + cell + " AS BIGNUMERIC)";
+        return either(cell + " IS NULL OR " + number + " = TRUNC(" + number + ") AND " + number + " BETWEEN " + least
+                + " AND " + most, "CAST(" + cell + " AS INT64)", c, file, RaiseKind.FILE_NUMBER_NOT_WHOLE);
+    }
+
     /** Its conversion also takes a number written in hexadecimal, and every size of whole number is the same column. */
     private String whole(SqlDdl.Column c, String text, Delivered.Csv file, long least, long most) {
         return either(text + " IS NULL OR " + matches(text, "^ *[+-]?[0-9]+ *$") + " AND SAFE_CAST(" + text
@@ -510,7 +596,7 @@ final class BigQueryBatchLanding extends LandingInOneText {
 
     /** It keeps a document's number as a whole number or a double, and reads none it would have to round. What it does
      *  not read it refuses without saying which column it is in. */
-    private String document(SqlDdl.Column c, String text, Delivered.Csv file) {
+    private String document(SqlDdl.Column c, String text, Delivered file) {
         String read = "PARSE_JSON(" + text + ")";
         return either(text + " IS NULL OR SAFE." + read + " IS NOT NULL", read, c, file, RaiseKind.FILE_DOCUMENT_NOT_KEPT);
     }

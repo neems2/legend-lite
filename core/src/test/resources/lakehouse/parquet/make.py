@@ -78,7 +78,7 @@ for name, rows in [("delta-first", [(1, 10, None), (2, 10, None)]), ("delta-next
 last = datetime.datetime(9999, 12, 31, 23, 59, 59, 999999)
 first = datetime.datetime(1, 1, 1)
 nanos = [9223372036854775000, -9223372036854775000, None]
-write("times", {
+times = {
     "ID": pa.array([1, 2, 3], pa.int64()),
     "N": pa.array([decimal.Decimal("100000000000000000"), decimal.Decimal("-1"), None], pa.decimal128(18, 0)),
     "MS": pa.array([last.replace(microsecond=999000), first, None], pa.timestamp("ms")),
@@ -86,4 +86,7 @@ write("times", {
     "NS": pa.array(nanos, pa.timestamp("ns")),
     "USZ": pa.array([last.replace(tzinfo=utc), first.replace(tzinfo=utc), None], pa.timestamp("us", tz="UTC")),
     "NSZ": pa.array(nanos, pa.timestamp("ns", tz="UTC")),
-})
+}
+write("times", times)
+# the same without the two kept in nanoseconds, for a reader that reads no such time as one
+write("times-coarse", {name: column for name, column in times.items() if name not in ("NS", "NSZ")})

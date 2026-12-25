@@ -991,17 +991,32 @@ abstract class HistoryLoads {
 
     // ---- Parquet files
 
-    private static final String EVERY = "[ EVERY( ID: Varchar(20)[1], 'Free Text': String, N: BigInt, I: Int,"
+    static final String EVERY = "[ EVERY( ID: Varchar(20)[1], 'Free Text': String, N: BigInt, I: Int,"
             + " S: SmallInt, T: TinyInt, F: Float4, D: Double, P: Decimal(10,2), Q: Numeric(12,3), AT: Timestamp, SEEN: Timestamp,"
             + " DAY: StrictDate, OK: Boolean, DOC: Variant ) pk=[ ID ]; ]";
 
     /** A Parquet file of these cases' own, which {@code make.py} beside it writes. */
-    private static Path parquet(String name) {
+    static Path parquet(String name) {
         return Runfile.property("lite.parquet.cases").resolveSibling(name + ".parquet");
     }
 
     private boolean readsParquet() {
         return java.util.Objects.requireNonNull(Databases.dialect(type()).batchLanding()).noParquet() == null;
+    }
+
+    /** Whether the database's reader reads a Parquet file's text that the file says is JSON as a text. */
+    boolean readsATextItsFileCallsJson() {
+        return true;
+    }
+
+    /** Whether the database's reader reads a Parquet file's time kept in nanoseconds as a time. */
+    boolean readsATimeKeptInNanoseconds() {
+        return true;
+    }
+
+    /** Whether {@code said} refuses the Parquet file {@code file} in these {@code words}, which follow its name. */
+    boolean saysOfAParquetFile(String said, String file, String words) {
+        return said.contains("the file '" + file + ".parquet'" + words);
     }
 
     /** A Parquet file's columns are its dataset's by their names, in any order, and each value lands as its column's: a
@@ -1023,7 +1038,8 @@ abstract class HistoryLoads {
             String ingest = "t::Every" + i;
             Project p = new Project(database, ingest, formats[i], EVERY.replace("EVERY", "EVERY" + i));
             // the second says that its documents' text is JSON
-            for (String file : List.of("every", "json-typed")) {
+            List<String> files = readsATextItsFileCallsJson() ? List.of("every", "json-typed") : List.of("every");
+            for (String file : files) {
                 p.loadFile("EVERY" + i, parquet(file));
             }
             String rows = "|#I{" + ingest + ".EVERY" + i + "}#%s->extend(~px:x|$x.DOC->get('px')->to(@Float))->select(~[ID,"
@@ -1035,8 +1051,8 @@ abstract class HistoryLoads {
                     "b,é ünï,-9223372036854775808,0,0,0,-0.25,1000.0,-0.01,0.000,2026-12-22T14:00:00.000000000Z,,2026-02-28,"
                             + "false,",
                     "c,,,,,,,,,,,,,,"), read, formats[i]);
-            assertEquals(Stream.concat(read.stream().limit(1), read.stream().skip(1).flatMap(r -> Stream.of(r, r))).toList(),
-                    p.query(rows.formatted("")), formats[i] + ", both files");
+            assertEquals(Stream.concat(read.stream().limit(1), read.stream().skip(1).flatMap(r -> Collections.nCopies(
+                    files.size(), r).stream())).toList(), p.query(rows.formatted("")), formats[i] + ", every file");
         }
         Project p = new Project(database, "t::Every", "Parquet", EVERY);
         assertEquals(List.of("EVERY,1,false,3,3,0,0"), p.loadFile("EVERY", parquet("finer-decimal")));
@@ -1047,6 +1063,9 @@ abstract class HistoryLoads {
 
         // a time in each unit a file keeps one in, with its zone and without, at the ends of what the unit holds or of
         // the years a column keeps; and a whole number written as a decimal of no digits past the point
+        if (!readsATimeKeptInNanoseconds()) {
+            return;
+        }
         Project times = new Project(database, "t::Times", "Parquet", "[ TIMES( ID: BigInt[1], N: BigInt, MS: Timestamp,"
                 + " US: Timestamp, NS: Timestamp, USZ: Timestamp, NSZ: Timestamp ); ]");
         assertEquals(List.of("TIMES,1,false,3,3,0,0"), times.loadFile("TIMES", parquet("times")));
@@ -1092,9 +1111,8 @@ abstract class HistoryLoads {
             }
         }
         loads.forEach((file, load) -> {
-            String words = "the file '" + file + ".parquet'" + files.get(file);
             String said = String.valueOf(assertThrows(ExecutionException.class, load::get, file).getCause().getMessage());
-            assertTrue(said.contains(words), words + " in: " + said);
+            assertTrue(saysOfAParquetFile(said, file, files.get(file)), file + files.get(file) + " in: " + said);
         });
         assertEquals(List.of(), p.everything());
         if (digits() == 9) {

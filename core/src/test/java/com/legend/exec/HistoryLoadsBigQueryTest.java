@@ -235,6 +235,70 @@ class HistoryLoadsBigQueryTest extends HistoryLoads {
         return false;
     }
 
+    /** {@inheritDoc} No: its loader reads it as bytes, as it reads bytes the file says nothing of. */
+    @Override
+    boolean readsATextItsFileCallsJson() {
+        return false;
+    }
+
+    /** {@inheritDoc} No: its loader reads it as a whole number. */
+    @Override
+    boolean readsATimeKeptInNanoseconds() {
+        return false;
+    }
+
+    private static final String NO_TIME = " that holds a date and time kept in milliseconds or microseconds, which the model"
+            + " declares";
+
+    /** {@inheritDoc} Its loader refuses a date or a time past the years it keeps itself, by the column; and a time kept in
+     *  nanoseconds is no time to it. */
+    @Override
+    boolean saysOfAParquetFile(String said, String file, String words) {
+        return switch (file) {
+            case "year-10000" -> said.contains("the file 'year-10000.parquet': ") && said.contains("in column 'DAY'");
+            case "time-10000" -> said.contains("the file 'time-10000.parquet': ") && said.contains("in column 'SEEN'");
+            case "nanoseconds" -> super.saysOfAParquetFile(said, file, " has no column SEEN" + NO_TIME);
+            case "nanoseconds-utc" -> super.saysOfAParquetFile(said, file, " has no column AT" + NO_TIME);
+            default -> super.saysOfAParquetFile(said, file, words);
+        };
+    }
+
+    /** What its loader makes of a Parquet file's columns otherwise than another's. A text its file says is JSON, and a
+     *  time kept in nanoseconds, are refused by the file's name and the column's. A time in a coarser unit lands to the
+     *  ends of the years a column keeps. A decimal lands in a whole number's column where each value is whole, and is
+     *  refused by its value where one is not: its loader does not say how many digits past the point the file's has. */
+    @Test
+    void itsLoaderMakesAParquetFilesColumnsItsOwnWay() throws Exception {
+        Db database = database();
+        Project every = new Project(database, "t::Every", "Parquet", EVERY);
+        // after a file of the same ingest that lands: a batch asks of both in the same words, and BigQuery would answer
+        // the second from the first
+        assertEquals(List.of("EVERY,1,false,3,3,0,0"), every.loadFile("EVERY", parquet("every")));
+        String said = refused("a text its file says is JSON", () -> every.loadFile("EVERY", parquet("json-typed")));
+        assertTrue(said.contains("the file 'json-typed.parquet' has no column DOC that holds a text, which the model"
+                + " declares"), said);
+
+        String times = "[ %s( ID: BigInt[1], N: BigInt, MS: Timestamp, US: Timestamp, USZ: Timestamp%s ); ]";
+        Project fine = new Project(database, "t::Fine", "Parquet", times.formatted("FINE", ", NS: Timestamp, NSZ: Timestamp"));
+        said = refused("a time kept in nanoseconds", () -> fine.loadFile("FINE", parquet("times")));
+        assertTrue(said.contains("the file 'times.parquet' has no column NS" + NO_TIME), said);
+        Project coarse = new Project(database, "t::Coarse", "Parquet", times.formatted("COARSE", ""));
+        assertEquals(List.of("COARSE,1,false,3,3,0,0"), coarse.loadFile("COARSE", parquet("times-coarse")));
+        assertEquals(List.of("1,100000000000000000,9999-12-31 23:59:59.999,9999-12-31 23:59:59.999999,"
+                + "9999-12-31 23:59:59.999999", "2,-1,0001-01-01 00:00:00,0001-01-01 00:00:00.000001,0001-01-01 00:00:00"),
+                coarse.rows("SELECT id, n, CAST(ms AS VARCHAR), CAST(us AS VARCHAR), CAST(usz AS VARCHAR) FROM coarse WHERE"
+                        + " id < 3 ORDER BY id"));
+        assertEquals(List.of("3"), coarse.rows("SELECT id FROM coarse WHERE n IS NULL AND ms IS NULL AND us IS NULL AND usz"
+                + " IS NULL"));
+
+        // the file's column has two digits past the point, and values that use them
+        Project whole = new Project(database, "t::Whole", "Parquet", EVERY.replace("EVERY", "WHOLE").replace(
+                "P: Decimal(10,2)", "P: BigInt"));
+        said = refused("a decimal with a fraction", () -> whole.loadFile("WHOLE", parquet("every")));
+        assertTrue(said.contains("the file 'every.parquet': a value in its column P is not a whole number the column holds"),
+                said);
+    }
+
     /** Each file of the readers' own lands as it is written, or is refused by its name. */
     @Test
     void itsReaderLandsTheReadersOwnAsWrittenOrRefusesThem() throws Exception {
