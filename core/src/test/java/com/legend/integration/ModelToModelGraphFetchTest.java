@@ -198,6 +198,22 @@ class ModelToModelGraphFetchTest {
         assertEquals("[[{\"v\":\"k1\"}], [{\"v\":\"k3\"}], [{\"v\":null}]]", v("String[0..1]", "$src.parts->map(p|$p.name)->max()"));
     }
 
+    /** What a line computes of each of several objects is reduced as a value read of them is; read as it is, an owner of
+     *  none has none, whatever the line computes. */
+    @Test
+    void aValueComputedOfEachObjectIsReduced() {
+        for (var expected : Map.of("$x.v.loud->joinStrings(',')", "[[K1,A], [K3], [null]]", "$x.v.loud->max()", "[[K1], [K3], [null]]",
+                "$x.v.loud->count()", "[[2], [1], [0]]", "$x.v.loud->isDistinct()", "[[true], [true], [true]]",
+                "$x.v.none", "[[false], [false], [null], [true]]").entrySet()) {
+            String rows = asked("t::P[*]", "$src.parts", "t::V.all()->project(~[r: x|" + expected.getKey() + "])");
+            assertEquals(expected.getValue(), expected.getKey().equals("$x.v.none") ? sorted(rows) : rows, expected.getKey());
+        }
+    }
+
+    private static String sorted(String rows) {
+        return java.util.Arrays.stream(rows.substring(1, rows.length() - 1).split(", ")).sorted().toList().toString();
+    }
+
     private static final String PARTS = """
             ###Relational
             Database t::DB
@@ -212,12 +228,17 @@ class ModelToModelGraphFetchTest {
 
     /** The property {@code v}, of type {@code type}, of three objects mapped to {@code line}. */
     private static String v(String type, String line) {
+        String tree = "#{t::V{" + (type.startsWith("t::") ? "v{name}" : "v") + "}}#";
+        return asked(type, line, "t::V.all()->graphFetch(" + tree + ")->serialize(" + tree + ")");
+    }
+
+    private static String asked(String type, String line, String query) {
         String model = """
                 ###Pure
                 Class s::Src { id: Integer[1]; name: String[1]; parts: s::Part[*]; main: s::Part[0..1]; }
                 Class s::Part { name: String[1]; opt: String[0..1]; kin: s::Part[*]; }
                 Class t::V { v: String[*]; }
-                Class t::P { name: String[1]; }
+                Class t::P { name: String[1]; loud: String[1]; none: Boolean[1]; }
                 """.replace("v: String[*];", "v: " + type + ";") + PARTS + """
                 ###Mapping
                 Mapping s::Tables
@@ -225,21 +246,24 @@ class ModelToModelGraphFetchTest {
                   *s::Src: Relational { ~mainTable [t::DB] T id: [t::DB] T.ID, name: [t::DB] T.NAME, parts: [t::DB] @J, main: [t::DB] @K }
                   *s::Part: Relational { ~mainTable [t::DB] N name: [t::DB] N.NAME, opt: [t::DB] N.OPT, kin: [t::DB] @L }
                 )
-                Mapping t::Up ( *t::V: Pure { ~src s::Src v: $src.name } *t::P: Pure { ~src s::Part name: $src.name } )
+                Mapping t::Up
+                (
+                  *t::V: Pure { ~src s::Src v: $src.name }
+                  *t::P: Pure { ~src s::Part name: $src.name, loud: $src.name->toUpper(), none: $src.opt->isEmpty() }
+                )
                 ###Connection
                 ModelChainConnection s::Chain { mappings: [ s::Tables ]; }
                 RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
                 ###Runtime
                 Runtime t::R { mappings: [ t::Up ]; connections: [ ModelStore: [ m: s::Chain ], t::DB: [ c: t::C ] ]; }
                 """.replace("~src s::Src v: $src.name }", "~src s::Src v: " + line + " }");
-        String tree = "#{t::V{" + (type.startsWith("t::") ? "v{name}" : "v") + "}}#";
         try (Sessions.Session session = LaneFloor.backend().openSession()) {
             try (Fixture tables = Fixture.on(session)) {
                 tables.seed(Compiler.parseModel(PARTS).elements(), Map.of("T", List.of(Fixture.cells(1, "a", 11),
                         Fixture.cells(2, "b", 21), Fixture.cells(3, "c", null)), "N", List.of(Fixture.cells(11, 1, "k1", null),
                         Fixture.cells(12, 1, "a", "O"), Fixture.cells(21, 2, "k3", "P"))));
             }
-            return Lean.run(model, "t::V.all()->graphFetch(" + tree + ")->serialize(" + tree + ")", "t::R", session).rows().toString();
+            return Lean.run(model, query, "t::R", session).rows().toString();
         }
     }
 }
