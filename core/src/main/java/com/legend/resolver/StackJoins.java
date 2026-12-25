@@ -5,6 +5,7 @@ package com.legend.resolver;
 
 import com.legend.base.Nullable;
 import com.legend.builtin.Comparisons;
+import com.legend.builtin.Pure;
 import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.Multiplicity;
 import com.legend.compiler.element.type.Type;
@@ -26,6 +27,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * The joins on the way of a stack's navigations. An arm whose navigation goes through a chain of joins has the chain's
@@ -47,10 +49,6 @@ final class StackJoins {
      *  condition reads of an arm's row, in its order, as the stack's row has it. */
     private record Upper(String alias, TypedJoinSlot slot, Type.Column armColumn, List<String> reads, Object shape) {
     }
-
-    private static final Set<FunctionId> COMPARISONS = java.util.stream.Stream.of(Comparisons.EQUAL, Comparisons.LESS_THAN,
-            Comparisons.LESS_THAN_EQUAL, Comparisons.GREATER_THAN, Comparisons.GREATER_THAN_EQUAL)
-            .flatMap(List::stream).collect(Collectors.toCollection(LinkedHashSet::new));
 
     private final Callees callees;
     private final List<StackBuilder.Arm> arms;
@@ -191,12 +189,15 @@ final class StackJoins {
         if (!(condition instanceof TypedNativeCall c)) {
             return false;
         }
-        return switch (c.callee().qualifiedName()) {
-            case "meta::pure::functions::boolean::and" -> c.args().stream().anyMatch(a -> needs(a, row));
-            case "meta::pure::functions::boolean::or" -> c.args().stream().allMatch(a -> needs(a, row));
-            default -> COMPARISONS.contains(c.callee().id())
-                    && c.args().stream().anyMatch(a -> StackBuilder.readPath(a, row) != null);
-        };
+        FunctionId f = c.callee().id();
+        return Pure.AT_BOOLEAN_AND.contains(f) ? c.args().stream().anyMatch(a -> needs(a, row))
+                : Pure.AT_BOOLEAN_OR.contains(f) ? c.args().stream().allMatch(a -> needs(a, row))
+                : compares(f) && c.args().stream().anyMatch(a -> StackBuilder.readPath(a, row) != null);
+    }
+
+    private static boolean compares(FunctionId f) {
+        return Stream.of(Comparisons.EQUAL, Comparisons.LESS_THAN, Comparisons.LESS_THAN_EQUAL, Comparisons.GREATER_THAN,
+                Comparisons.GREATER_THAN_EQUAL).anyMatch(these -> these.contains(f));
     }
 
     private Set<Integer> everyArm() {
@@ -223,16 +224,17 @@ final class StackJoins {
         if (!(n instanceof TypedNativeCall c)) {
             return out;
         }
-        boolean either = c.callee().qualifiedName().equals("meta::pure::functions::boolean::or");
+        FunctionId f = c.callee().id();
+        boolean either = Pure.AT_BOOLEAN_OR.contains(f);
         if (either) {
             out.clear();
         }
         for (TypedSpec a : c.args()) {
             if (either) {
                 out.addAll(holdsFor(a, s, filledIn));
-            } else if (c.callee().qualifiedName().equals("meta::pure::functions::boolean::and")) {
+            } else if (Pure.AT_BOOLEAN_AND.contains(f)) {
                 out.retainAll(holdsFor(a, s, filledIn));
-            } else if (COMPARISONS.contains(c.callee().id())) {
+            } else if (compares(f)) {
                 String read = StackBuilder.readPath(a, s);
                 if (read != null) {
                     out.retainAll(filledIn.apply(read));

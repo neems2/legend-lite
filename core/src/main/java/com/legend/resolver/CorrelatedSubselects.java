@@ -52,6 +52,7 @@ import com.legend.compiler.spec.typed.TypedVariable;
 import com.legend.error.CatalogFeature;
 import com.legend.error.MappingResolutionException;
 import com.legend.error.NotImplementedException;
+import com.legend.model.FunctionId;
 import com.legend.model.RuntimeDefinition;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -1633,14 +1634,14 @@ record CompositeChain(TypedSpec pipeline,
         // contains both tables, correlated outward by hop-1's condition).
         List<TypedSpec> disjuncts = new ArrayList<>();
         TypedNativeCall[] orCallee = {null};
-        flattenInto(navCond.body().get(0), "meta::pure::functions::boolean::or", disjuncts, orCallee);
+        flattenInto(navCond.body().get(0), Pure.AT_BOOLEAN_OR, disjuncts, orCallee);
         List<TypedSpec> direct = new ArrayList<>();
         Map<SlotWay, List<TypedSpec>> bySlot = new LinkedHashMap<>();
         TypedNativeCall[] andCallee = {null};
         for (TypedSpec whole : disjuncts) {
             // what the way asks of the parent's row alone is asked where the slot's table meets that row
             List<TypedSpec> parts = new ArrayList<>();
-            flattenInto(whole, "meta::pure::functions::boolean::and", parts, andCallee);
+            flattenInto(whole, Pure.AT_BOOLEAN_AND, parts, andCallee);
             List<TypedSpec> asked = !Pipelines.referencesAliasOn(whole, sParam, parentSlots) ? List.of()
                     : parts.stream().filter(p -> referencesVar(p, sParam) && !referencesVar(p, tParam)
                             && !Pipelines.referencesAliasOn(p, sParam, parentSlots)).toList();
@@ -1863,7 +1864,7 @@ record CompositeChain(TypedSpec pipeline,
         Set<String> routes = new LinkedHashSet<>();
         for (TypedSpec term : terms) {
             List<TypedSpec> parts = new ArrayList<>();
-            flattenInto(term, "meta::pure::functions::boolean::and", parts, new TypedNativeCall[1]);
+            flattenInto(term, Pure.AT_BOOLEAN_AND, parts, new TypedNativeCall[1]);
             Map<String, String> compared = comparisons(parts, sParam, tParam);
             if (!compared.keySet().containsAll(key) || terms.size() > 1
                     && compared.values().stream().noneMatch(r -> r.startsWith("__route") && routes.add(r))) {
@@ -1882,7 +1883,7 @@ record CompositeChain(TypedSpec pipeline,
     /** A column of the way's table that {@code terms}, where it is one, compares with a target's; null where none. */
     private static @com.legend.base.Nullable String comparedColumn(List<TypedSpec> terms, String sParam, String tParam) {
         List<TypedSpec> parts = new ArrayList<>();
-        flattenInto(terms.get(0), "meta::pure::functions::boolean::and", parts, new TypedNativeCall[1]);
+        flattenInto(terms.get(0), Pure.AT_BOOLEAN_AND, parts, new TypedNativeCall[1]);
         return terms.size() > 1 ? null : comparisons(parts, sParam, tParam).keySet().stream().findFirst().orElse(null);
     }
 
@@ -1891,7 +1892,7 @@ record CompositeChain(TypedSpec pipeline,
         Map<String, String> out = new LinkedHashMap<>();
         for (TypedSpec part : parts) {
             if (part instanceof TypedNativeCall c && c.args().size() == 2
-                    && c.callee().qualifiedName().equals("meta::pure::functions::boolean::equal")) {
+                    && Comparisons.EQUAL.contains(c.callee().id())) {
                 for (int i = 0; i < 2; i++) {
                     String path = StackBuilder.readPath(c.args().get(i), sParam);
                     String of = StackBuilder.readPath(c.args().get(1 - i), tParam);
@@ -1909,9 +1910,9 @@ record CompositeChain(TypedSpec pipeline,
     }
 
     /** Flatten a tree of the boolean {@code function} into its terms, remembering
-     * one node to rebuild with (exact FQN — never a name suffix). */
-    private static void flattenInto(TypedSpec n, String function, List<TypedSpec> out, TypedNativeCall[] callee) {
-        if (n instanceof TypedNativeCall c && c.args().size() == 2 && function.equals(c.callee().qualifiedName())) {
+     * one node to rebuild with. */
+    private static void flattenInto(TypedSpec n, List<FunctionId> function, List<TypedSpec> out, TypedNativeCall[] callee) {
+        if (n instanceof TypedNativeCall c && c.args().size() == 2 && function.contains(c.callee().id())) {
             callee[0] = c;
             flattenInto(c.args().get(0), function, out, callee);
             flattenInto(c.args().get(1), function, out, callee);
