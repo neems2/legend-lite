@@ -2135,30 +2135,6 @@ public final class MappingNormalizer {
 
     }
 
-    /** The walk's terminal, from its pipeline: {@code map(row | ^Class(...))}, a field a line. */
-    static RelationalParts terminal(Pipeline p, ClassMapping.Relational rcm, SetNode.Row rowBind, String mainTable,
-            boolean grouped, ResolvedMapping md, ModelBuilder model) {
-        // Terminal: map(row | ^Class(...)).
-        Map<String, SetNode> tableScope = new LinkedHashMap<>();
-        tableScope.put(mainTable, rowBind);
-        seedAliasScope(tableScope, p, rowBind, mainTable);
-
-        Map<String, SetNode.Bound> fields = new LinkedHashMap<>();
-        Map<String, SetNode.Bound> again = Map.of();
-        for (PropertyMapping pm : rcm.propertyMappings()) {
-            if (p.droppedRoutedProps.contains(pm.propertyName())) {
-                continue;   // dropped route: no binding (loud at demand)
-            }
-            if (notReadThroughItsBinding(pm, rcm.className(), !rcm.groupBy().isEmpty(), model)) {
-                continue;   // left out of the instance, so a query that reads it is refused
-            }
-            CtorField cf = translatePmToField(pm, rowBind, tableScope, mainTable, p,
-                    rcm.className(), md, model, grouped);
-            again = putField(fields, again, rcm.propertyMappings(), pm, cf, rcm.className(), model);
-        }
-        return new RelationalParts(p.expr, rowBind, fields, again, p);
-    }
-
     /**
      * One line's field into a set's or an embedded mapping's constructor: a later line of a property replaces the
      * field, as before (a property routed to two sets, or embedded and joined, is one field).
@@ -2181,7 +2157,7 @@ public final class MappingNormalizer {
      * <p>{@code lines}: the constructor's lines, read again only where a field is named a second time. Returns
      * {@code again}, made on its first second binding: nearly every constructor has none.
      */
-    private static Map<String, SetNode.Bound> putField(Map<String, SetNode.Bound> fields,
+    static Map<String, SetNode.Bound> putField(Map<String, SetNode.Bound> fields,
             Map<String, SetNode.Bound> again, List<PropertyMapping> lines, PropertyMapping pm, CtorField cf,
             String ownerClassFqn, ModelBuilder model) {
         SetNode.Bound key = new SetNode.Bound(cf.name(), cf.value(), cf.isLocal());
@@ -2242,7 +2218,7 @@ public final class MappingNormalizer {
     }
 
     /** {@code pm}'s value: {@code computed}, or the column a distinct computed it into. */
-    private static SetNode storeValue(PropertyMapping pm, SetNode.Row rowBind, Pipeline pipeline,
+    static SetNode storeValue(PropertyMapping pm, SetNode.Row rowBind, Pipeline pipeline,
             java.util.function.Supplier<SetNode> computed) {
         String column = pipeline.distinctValues.get(pm);
         return column == null ? computed.get() : new SetNode.Read(rowBind, column);
@@ -2356,264 +2332,13 @@ public final class MappingNormalizer {
     // PropertyMapping → constructor field (terminal projection)
     // ====================================================================
 
-    private record CtorField(String name, SetNode value, boolean isLocal) {}
+    record CtorField(String name, SetNode value, boolean isLocal) {}
 
     /** Whether {@code pm} has a Binding lite does not read its property through ({@link BoundDocument}). */
-    private static boolean notReadThroughItsBinding(PropertyMapping pm, String owner, boolean grouped,
+    static boolean notReadThroughItsBinding(PropertyMapping pm, String owner, boolean grouped,
             ModelBuilder model) {
         return pm.binding() != null
                 && (grouped || BoundDocument.readClass(owner, pm.propertyName(), pm.binding(), model) == null);
-    }
-
-    private static CtorField translatePmToField(PropertyMapping pm, SetNode.Row rowBind,
-                                               Map<String, SetNode> tableScope,
-                                               String defaultTable, Pipeline pipeline,
-                                               String ownerClassFqn, ResolvedMapping md,
-                                               ModelBuilder model,
-                                               boolean underGroupBy) {
-        CtorField read = readField(pm, rowBind, tableScope, defaultTable, pipeline, ownerClassFqn, md, model,
-                underGroupBy);
-        String bound = BoundDocument.readClass(ownerClassFqn, pm.propertyName(), pm.binding(), model);
-        return bound == null ? read
-                : new CtorField(read.name(), BoundDocument.instance(bound, read.value(), model), read.isLocal());
-    }
-
-    private static CtorField readField(PropertyMapping pm, SetNode.Row rowBind,
-                                               Map<String, SetNode> tableScope,
-                                               String defaultTable, Pipeline pipeline,
-                                               String ownerClassFqn, ResolvedMapping md,
-                                               ModelBuilder model,
-                                               boolean underGroupBy) {
-        // Under ~groupBy, every PM (key-matching or aggregate) reads
-        // from the post-groupBy row by its grouped column (a navigation
-        // by its slot); an enumeration's holds its code, decoded here. A
-        // line that is neither a key nor an aggregate has no column: it
-        // reads one of its own name, which the typer refuses on it.
-        if (underGroupBy) {
-            SetNode read = new SetNode.Read(rowBind,
-                    pipeline.groupedColumns.getOrDefault(pm.propertyName(), pm.propertyName()));
-            return new CtorField(pm.propertyName(), switch (pm) {
-                case PropertyMapping.EnumeratedColumn ec -> translateEnumeratedSource(
-                        ec.propertyName(), ec.enumMappingId(), read, md, ownerClassFqn, model);
-                case PropertyMapping.EnumeratedExpression ee -> translateEnumeratedSource(
-                        ee.propertyName(), ee.enumMappingId(), read, md, ownerClassFqn, model);
-                case PropertyMapping.JoinTerminalColumn jtc when jtc.enumMapped() -> translateEnumeratedSource(
-                        jtc.propertyName(), jtc.enumMappingId(), read, md, ownerClassFqn, model);
-                default -> read;
-            }, false);
-        }
-        return switch (pm) {
-            case PropertyMapping.EnumeratedExpression ee -> new CtorField(ee.propertyName(),
-                    translateEnumeratedSource(ee.propertyName(), ee.enumMappingId(),
-                            storeValue(pm, rowBind, pipeline, () -> RelOpTranslator.value(ee.expression(),
-                                    tableScope, null, rowBind, pipeline.view())),
-                            md, ownerClassFqn, model),
-                    false);
-            case PropertyMapping.Column col -> new CtorField(col.propertyName(),
-                    DeclaredCoercions.coerceColumnToDeclared(
-                            RelOpTranslator.columnRead(col.table(), col.column(), tableScope, defaultTable, pipeline.view()),
-                            col, ownerClassFqn, model, pipeline.ledger()),
-                    false);
-            case PropertyMapping.EnumeratedColumn ec -> new CtorField(ec.propertyName(),
-                    translateEnumeratedColumn(ec, tableScope, defaultTable, md, pipeline,
-                            ownerClassFqn, model),
-                    false);
-            case PropertyMapping.Expression expr -> new CtorField(expr.propertyName(),
-                    DeclaredCoercions.coerceToDeclaredNumeric(
-                            storeValue(pm, rowBind, pipeline, () -> RelOpTranslator.value(expr.expression(),
-                                    tableScope, null, rowBind, pipeline.view())),
-                            expr.propertyName(), ownerClassFqn, model),
-                    false);
-            case PropertyMapping.Join j -> {
-                String targetIfMapped = JoinChainEmission.classTypedTarget(ownerClassFqn,
-                        j.propertyName(), model);
-                String slot = targetIfMapped != null
-                        ? JoinChainEmission.navSlotFor(pipeline, j.propertyName())
-                        : JoinChainEmission.slotFor(pipeline, j.joins());
-                yield new CtorField(j.propertyName(),
-                        new SetNode.Read(rowBind, slot), false);
-            }
-            case PropertyMapping.JoinTerminalColumn jtc -> {
-                String alias = JoinChainEmission.slotFor(pipeline, jtc.joins());
-                SetNode subRow = new SetNode.Read(rowBind, alias);
-                Map<String, SetNode> scope = new LinkedHashMap<>(tableScope);
-                String terminalTable = pipeline.aliasToTargetTable.get(alias);
-                if (terminalTable != null) scope.put(terminalTable, subRow);
-                SetNode read = RelOpTranslator.value(
-                        jtc.terminalColumn(), scope, null, rowBind, pipeline.view());
-                yield new CtorField(jtc.propertyName(),
-                        jtc.enumMapped()
-                                ? translateEnumeratedSource(jtc.propertyName(),
-                                        jtc.enumMappingId(), read, md,
-                                        ownerClassFqn, model)
-                                // engine parity: a binding read TYPES AS
-                                // the DECLARED property with NO SQL cast
-                                // (Integer property over a DOUBLE column —
-                                // the engine's rows are the raw doubles);
-                                // wrapped only on a genuine kind mismatch
-                                : DeclaredCoercions.declaredAssertion(read, jtc,
-                                        ownerClassFqn, model, pipeline.ledger()),
-                        false);
-            }
-            case PropertyMapping.LocalProperty lp -> {
-                CtorField inner = translatePmToField(lp.body(), rowBind, tableScope,
-                        defaultTable, pipeline, ownerClassFqn, md, model, false);
-                yield new CtorField(lp.propertyName(), inner.value(), true);
-            }
-            case PropertyMapping.Embedded emb -> new CtorField(emb.propertyName(),
-                    materializeEmbedded(emb.propertyName(), emb.propertyMappings(),
-                            rowBind, tableScope, defaultTable, pipeline,
-                            ownerClassFqn, md, model, null),
-                    false);
-            case PropertyMapping.InlineEmbedded ie -> new CtorField(ie.propertyName(),
-                    materializeInlineEmbedded(ie, rowBind, tableScope, defaultTable,
-                            pipeline, ownerClassFqn, md, model),
-                    false);
-            case PropertyMapping.OtherwiseEmbedded oe -> new CtorField(oe.propertyName(),
-                    materializeOtherwiseEmbedded(oe, rowBind, tableScope, defaultTable,
-                            pipeline, ownerClassFqn, md, model),
-                    false);
-        };
-    }
-
-    // ====================================================================
-    // Embedded materialization  —  doc §5.4.7
-    // ====================================================================
-
-    /** {@code innerOverride} non-null pins the inner class — an Inline
-     * splice materializes the REFERENCED set's class (a subclass of the
-     * declared prop type; its own props aren't on the declared class).
-     * An authored Embedded block cannot recurse (its text is finite); the
-     * only cycle is through Inline set references, guarded by set id in
-     * {@link #materializeInlineEmbedded} on the pipeline (the old
-     * class-keyed stack was handed a fresh set by every caller and could
-     * never fire — audit 2026-09-15 P0-3). */
-    private static SetNode materializeEmbedded(
-            String propName, List<PropertyMapping> subPms, SetNode.Row rowBind,
-            Map<String, SetNode> tableScope, String defaultTable,
-            Pipeline pipeline, String ownerClassFqn, ResolvedMapping md,
-            ModelBuilder model, @com.legend.base.Nullable String innerOverride) {
-        // the record refuses an unknown owner and a non-class property first (MappingReferences)
-        ClassDefinition owner = MissProbe.knownMiss(model.knowledge().hierarchyClass(ownerClassFqn));
-        if (owner == null) {
-            throw MappingReferences.missedByRecord(
-                    MappingReferences.embeddedUnknownOwner(propName, ownerClassFqn, md.qualifiedName()));
-        }
-        String innerFqn = innerOverride != null ? innerOverride
-                : model.knowledge().propertyType(owner, propName)
-                        instanceof TypeExpression.NameRef nr ? nr.name() : null;
-        if (innerFqn == null) {
-            throw MappingReferences.missedByRecord(
-                    MappingReferences.embeddedNonClass(propName, ownerClassFqn, md.qualifiedName()));
-        }
-        Map<String, SetNode.Bound> fields = new LinkedHashMap<>();
-        Map<String, SetNode.Bound> again = Map.of();
-        for (PropertyMapping sub : subPms) {
-            if (notReadThroughItsBinding(sub, innerFqn, false, model)) {
-                continue;
-            }
-            // Join sub-PMs read the slot Pass 1 hoisted into the TOP
-            // pipeline (the embedded instance shares the owner's row) —
-            // translatePmToField's Join arm resolves it via innerFqn.
-            // An UNMAPPED target class has no instance to bind: wall.
-            if (sub instanceof PropertyMapping.Join j
-                    && JoinChainEmission.classTypedTargetIfMapped(innerFqn, j.propertyName(),
-                            model, pipeline.ledger()) == null) {
-                throw new NotImplementedException(
-                        "Embedded sub-PM '" + j.propertyName() + "' on '"
-                      + propName + "' is a class-typed Join to an UNMAPPED"
-                      + " target class — no instance to bind. Mapping="
-                      + md.qualifiedName());
-            }
-            CtorField cf = translatePmToField(sub, rowBind, tableScope,
-                    defaultTable, pipeline, innerFqn, md, model, false);
-            again = putField(fields, again, subPms, sub, cf, innerFqn, model);
-        }
-        return buildNewInstanceToOne(innerFqn, fields, again, model);
-    }
-
-    // ====================================================================
-    // OtherwiseEmbedded materialization  —  doc §5.4.9
-    //
-    // The pipeline step (legacyNavigate binding the fallback slot) was
-    // emitted in Pass 1 via emitOtherwiseEmbeddedHop. Here we build the
-    // ctor field that composes ^Inner(<embedded subs>) with the slot.
-    // ====================================================================
-
-    private static SetNode materializeOtherwiseEmbedded(
-            PropertyMapping.OtherwiseEmbedded oe, SetNode.Row rowBind,
-            Map<String, SetNode> tableScope, String defaultTable,
-            Pipeline pipeline, String ownerClassFqn, ResolvedMapping md,
-            ModelBuilder model) {
-        SetNode partial = materializeEmbedded(oe.propertyName(),
-                oe.embedded(), rowBind, tableScope, defaultTable, pipeline,
-                ownerClassFqn, md, model, null);
-        SetNode fallback = new SetNode.Read(rowBind, oe.propertyName());
-        return SetNodes.exact(Pure.Lite.OTHERWISE, List.of(partial, fallback));
-    }
-
-    // InlineEmbedded (§5.4.8): splice the referenced set's PMs inline.
-
-    private static SetNode materializeInlineEmbedded(
-            PropertyMapping.InlineEmbedded ie, SetNode.Row rowBind,
-            Map<String, SetNode> tableScope, String defaultTable,
-            Pipeline pipeline, String ownerClassFqn, ResolvedMapping md,
-            ModelBuilder model) {
-        // the referenced set may live in an INCLUDED mapping (engine
-        // resolves Inline set ids across the include closure —
-        // testMappingEmbeddedTargetIdsWithIncludes). EXACTLY ONE match:
-        // the engine asserts it ("Found too many or not enough matches",
-        // mappingExtension.pure) — taking the first silently resolved two
-        // sets sharing an id across two included mappings by closure order
-        // (audit 2026-09-15 P3-2).
-        List<ClassMapping.Relational> matches = new ArrayList<>();
-        for (LegacyMappingDefinition m : md.closure()) {
-            for (ClassMapping cm : m.classMappings()) {
-                if (cm instanceof ClassMapping.Relational rcm
-                        && Objects.equals(ResolvedMapping.idOf(rcm), ie.setId())) {
-                    matches.add(rcm);
-                }
-            }
-        }
-        // the record refuses an unknown set, an ambiguous one, a foreign class and a cycle first (MappingReferences)
-        if (matches.isEmpty()) {
-            throw MappingReferences.missedByRecord(
-                    MappingReferences.inlineUnknownSet(ie.propertyName(), ie.setId(), md.qualifiedName()));
-        }
-        if (matches.size() > 1) {
-            throw MappingReferences.missedByRecord(MappingReferences.inlineAmbiguousSet(ie.propertyName(),
-                    ie.setId(), matches.size(), matches.stream().map(ClassMapping::className).distinct().toList(),
-                    md.qualifiedName()));
-        }
-        ClassMapping.Relational referenced = matches.get(0);
-        // the referenced set's class must BE the declared property type or a
-        // subtype of it (engine RelationalInstanceSetImplementationValidator:
-        // an Inline reference to an unrelated class is rejected there, and
-        // the splice would otherwise materialize a foreign class's PMs)
-        ClassDefinition inlineOwner = MissProbe.knownMiss(
-                model.knowledge().hierarchyClass(ownerClassFqn));
-        TypeExpression declared = inlineOwner == null ? null
-                : model.knowledge().propertyType(inlineOwner, ie.propertyName());
-        if (declared instanceof TypeExpression.NameRef dn
-                && !model.knowledge().isSubtype(referenced.className(), dn.name())) {
-            throw MappingReferences.missedByRecord(MappingReferences.inlineNotSubtype(ie.propertyName(),
-                    ie.setId(), referenced.className(), dn.name(), md.qualifiedName()));
-        }
-        // THE cycle guard: an Inline reference is the only way an embedded
-        // materialization can recurse (set a splices set b splices set a).
-        // Keyed by SET ID on the pipeline — the one object every level
-        // shares — so a legal re-use of one CLASS at two paths never trips.
-        if (!pipeline.inlineStack.add(ie.setId())) {
-            throw MappingReferences.missedByRecord(MappingReferences.inlineCycle(ie.setId(), ie.propertyName(),
-                    ownerClassFqn, pipeline.inlineStack, md.qualifiedName()));
-        }
-        try {
-            return materializeEmbedded(ie.propertyName(),
-                    referenced.propertyMappings(), rowBind, tableScope, defaultTable,
-                    pipeline, ownerClassFqn, md, model, referenced.className());
-        } finally {
-            pipeline.inlineStack.remove(ie.setId());
-        }
     }
 
     // ====================================================================
@@ -2754,18 +2479,6 @@ public final class MappingNormalizer {
     // EnumeratedColumn  —  doc §5.4.2
     // ====================================================================
 
-    private static SetNode translateEnumeratedColumn(
-            PropertyMapping.EnumeratedColumn ec,
-            Map<String, SetNode> tableScope,
-            String defaultTable, ResolvedMapping md, Pipeline p,
-            String ownerClassFqn, ModelBuilder model) {
-        SetNode colRead = RelOpTranslator.columnRead(ec.table(), ec.column(),
-                tableScope, defaultTable,
-                p == null ? RelOpTranslator.PipelineView.outside(true, md.names()) : p.view());
-        return translateEnumeratedSource(ec.propertyName(), ec.enumMappingId(),
-                colRead, md, ownerClassFqn, model);
-    }
-
     /** The enumeration mapping an enum-mapped read decodes through, or why there is none (or why it cannot
      *  decode): {@code refusal} non-null exactly when {@code mapping} is null. */
     record EnumDecode(@com.legend.base.Nullable EnumerationMapping mapping,
@@ -2870,6 +2583,12 @@ public final class MappingNormalizer {
             throw MappingReferences.missedByRecord(decode.refusal());
         }
         return java.util.Objects.requireNonNull(decode.mapping());
+    }
+
+    /** The value {@code em} gives {@code read}: each mapped value tests its source values in turn, and no match
+     *  is {@code []}. */
+    static SetNode decode(EnumerationMapping em, SetNode read) {
+        return decoded(em, read, List.of(new SetNode.Many(List.of()))).get(0);
     }
 
     /** The value {@code em} gives {@code read}, or what the statements {@code otherwise} give where it lists none. */
@@ -3203,7 +2922,7 @@ public final class MappingNormalizer {
     }
 
     /** {@code again}: the second bindings ({@link #putField}), written as they are: no query reads one. */
-    private static SetNode buildNewInstanceToOne(@com.legend.base.Nullable String classFqn,
+    static SetNode buildNewInstanceToOne(@com.legend.base.Nullable String classFqn,
                                                             Map<String, SetNode.Bound> fields,
                                                             Map<String, SetNode.Bound> again,
                                                             ModelBuilder model) {

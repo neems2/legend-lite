@@ -39,13 +39,6 @@ final class Pipeline {
     /** The values a {@code ~distinct} set's rows are distinct by: a line's computed value, by the line, in the column
      *  it is computed into beneath the distinct. */
     final Map<PropertyMapping, String> distinctValues = new java.util.IdentityHashMap<>();
-    /** The Inline embedded set ids being spliced right now, outermost first
-     * — the one cycle an embedded materialization can have (set a splices
-     * set b splices set a); a set already on the stack is loud
-     * (audit 2026-09-15 P0-3: the old class-keyed guard got a fresh set
-     * from every caller and recursed to a StackOverflowError). */
-    final Set<String> inlineStack = new java.util.LinkedHashSet<>();
-
     /** Nav-slot OWNER class (property name -> owning class FQN): the
      * collision guards fire only across DIFFERENT owners — same-owner
      * same-name routed siblings dedup into one routed navigate
