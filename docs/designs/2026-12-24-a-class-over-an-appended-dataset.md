@@ -1,9 +1,18 @@
 # A class over an append-only dataset: each arrival an object (2026-12-24, amended 2026-12-25)
 
-Not yet signed off: a draft for the user. Nothing is built until it is.
+**Signed off:** the user, 2026-12-25: "2 yes agreed on key and append". It answers the rule as it was put to them that
+day: "The rule: in an append-only dataset, each arrival of a row is its own object. Its identity is the dataset's key
+plus the batch it arrived in. Why it always holds: a delivery with the same key twice never lands (checked on DuckDB,
+Postgres and Snowflake). The one gap: a dataset with no declared key. There, the one kind of read that needs identity
+(a filter or total across a link back to the parent) is refused, with a message saying to declare a key. Today on main
+these reads answer, and that one kind can double count", and the question "... and approve ... the append key rule (key
+plus batch-in, refused where no key is declared)?". The first cut's three refusals by name ("What changes") were not
+put to them in those words: they are told to the user after, under their standing word "Yes keep the everyday shapes
+and refuse the rare ones".
 
-**Asked by the user.** 2026-12-24: "2 Class reads - why refuse?  The point of Legend is to read through models?  Teach
-me what is going on here". 2026-12-25: "5 if we make the primary key include batch IN are we always good?"
+**Asked by the user, before.** 2026-12-24: "2 Class reads - why refuse?  The point of Legend is to read through
+models?  Teach me what is going on here". 2026-12-25: "5 if we make the primary key include batch IN are we always
+good?"
 
 On `main` these reads are not refused: they answer, and one of them answers wrong ("The problem"). The refusal the
 first question was about was a draft (#574), closed unmerged.
@@ -66,11 +75,11 @@ No setting holds its deliveries: `TakeMaxVersionFieldRecord` is refused without 
 on the join's own columns, its rule for any table with no key, so the first read above answers 60 for 30 wherever a join
 column repeats: on a history target, wherever a row came again.
 
-**Recommended:** on a history target, that one read is refused by name over an append-only dataset with no key, saying
+**What is done:** on a history target, that one read is refused by name over an append-only dataset with no key, saying
 to declare it (`pk=[ ... ]`). Every other class read of such a dataset stays as it is. Downside: that one read stops
 answering there until the key is declared; today it answers, wrong.
 
-Not recommended. Asking nothing: the wrong answer stays, silently. Asking for a cleaning setting: none of them holds a
+Weighed and not chosen. Asking nothing: the wrong answer stays, silently. Asking for a cleaning setting: none of them holds a
 delivery to one row a key; the declared key does, with or without them. Refusing every class read of such a dataset:
 it refuses reads that are right.
 
