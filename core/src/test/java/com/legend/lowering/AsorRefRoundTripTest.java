@@ -122,6 +122,30 @@ class AsorRefRoundTripTest {
         assertEquals(pinned(), measured, "the round trip's outcome on each in-process database moved");
     }
 
+    /** A reference finds the one object it names by its whole key, each value by its place in it, on every in-process
+     *  database; one that holds a part of the key names none, and is refused by name. */
+    @Test
+    void aReferenceFindsTheObjectItsWholeKeyNames() {
+        String setId = com.legend.model.SetId.defaultFor("test::Item");
+        String found = "test::Item.all()->filter(i|$i->meta::pure::functions::collection::objectReferenceIn(['%s']))"
+                + "->project(~[code: i|$i.code])";
+        for (TestBackend backend : TestBackends.inProcess()) {
+            String model = MODEL.replace("CONNECTION", backend.connectionBody());
+            String named = AsorRef.ref("test::M", setId, setId, "store::Conn", KEYS.get(1));
+            assertEquals(List.of(List.of("bb")), Lean.service(model, found.replace("%s", named), "test::RT").rows(),
+                    backend.name());
+            // two keys that share a value: neither's object is the other's
+            String none = AsorRef.ref("test::M", setId, setId, "store::Conn", "{\"pk$_0\":22,\"pk$_1\":\"A\"}");
+            assertEquals(List.of(), Lean.service(model, found.replace("%s", none), "test::RT").rows(), backend.name());
+            String part = AsorRef.ref("test::M", setId, setId, "store::Conn", "{\"pk$_0\":22}");
+            String said = String.valueOf(org.junit.jupiter.api.Assertions.assertThrows(
+                    com.legend.error.MappingResolutionException.class, () -> Lean.service(model, found.replace("%s", part),
+                            "test::RT")).getMessage());
+            assertTrue(said.contains("a reference that holds 1 key value names no object of test::Item here, whose key is"
+                    + " [ID, CODE]"), said);
+        }
+    }
+
     /** The pinned outcome on each in-process database ({@code asor-round-trip/outcomes.tsv}): its name, built or
      *  refused. */
     private static java.util.Map<String, String> pinned() {
