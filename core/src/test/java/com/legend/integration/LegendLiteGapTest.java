@@ -1,6 +1,8 @@
 package com.legend.integration;
 
+import com.legend.testing.LaneFloor;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.util.*;
 
@@ -137,6 +139,37 @@ class LegendLiteGapTest {
     }
 
     @Test
+    @ExtendWith(LaneFloor.class)
+    @DisplayName("an M2M explosion (prop*:) compiles, and makes an object of each element")
+    void m2mExplosion() {
+        // as legend-engine 4.145.0's own tests have it (testExplosion.pure); ModelToModelExplosionTest has the rest
+        String src = """
+                ###Pure
+                Class demo::Src { k: String[1]; parts: String[*]; }
+                Class demo::Tgt { k: String[1]; part: String[0..1]; }
+                ###Mapping
+                Mapping demo::M ( demo::Tgt: Pure { ~src demo::Src k: $src.k, part*: $src.parts } )
+                ###Relational
+                Database demo::DB ( )
+                ###Connection
+                RelationalDatabaseConnection demo::C { store: demo::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+                ###Runtime
+                Runtime demo::R
+                {
+                  mappings: [demo::M];
+                  connections: [ demo::DB: [ c: demo::C ], ModelStore: [ j: #{ JsonModelConnection { class: demo::Src;
+                    url: 'data:application/json,[{"k":"a","parts":["x","y"]},{"k":"b","parts":[]}]'; } }# ] ];
+                }
+                """;
+        accepts("an M2M explosion", src);
+        try (com.legend.exec.Sessions.Session session = LaneFloor.backend().openSession()) {
+            assertEquals("[[{\"k\":\"a\",\"part\":\"x\"}], [{\"k\":\"a\",\"part\":\"y\"}]]", com.legend.testing.Lean.run(src,
+                    "demo::Tgt.all()->graphFetch(#{demo::Tgt{k, part}}#)->serialize(#{demo::Tgt{k, part}}#)",
+                    "demo::R", session).rows().toString());
+        }
+    }
+
+    @Test
     @DisplayName("an M2M local property colliding with a declared one compiles, and its class is refused when used")
     void m2mLocalPropertyCollision() {
         // legend-engine 4.145.0 compiles it, a local being distinct from the declared property (the record's probe
@@ -147,6 +180,40 @@ class LegendLiteGapTest {
                 ###Mapping
                 Mapping demo::M ( demo::Tgt: Pure { ~src demo::Src k: $src.k, +localTag: String[0..1]: 'from-m2m' } )
                 """, "demo::M", "demo::Tgt");
+    }
+
+    @Test
+    @ExtendWith(LaneFloor.class)
+    @DisplayName("an M2M complex property passthrough compiles, and a fetch gives the object it passes")
+    void m2mComplexPropertyPassthrough() {
+        // legend-engine 4.145.0 passes the source's object through; a value of another type than the property's class is
+        // refused as it refuses it (register m2m-passthrough-refused-at-build)
+        String src = """
+                ###Pure
+                Class demo::Firm { name: String[1]; }
+                Class demo::Src { k: String[1]; firm: demo::Firm[0..1]; }
+                Class demo::Tgt { k: String[1]; firm: demo::Firm[0..1]; }
+                ###Mapping
+                Mapping demo::M ( demo::Tgt: Pure { ~src demo::Src k: $src.k, firm: $src.firm } )
+                ###Relational
+                Database demo::DB ( )
+                ###Connection
+                RelationalDatabaseConnection demo::C { store: demo::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+                ###Runtime
+                Runtime demo::R
+                {
+                  mappings: [demo::M];
+                  connections: [ demo::DB: [ c: demo::C ], ModelStore: [ j: #{ JsonModelConnection { class: demo::Src;
+                    url: 'data:application/json,[{"k":"a","firm":{"name":"F"}}]'; } }# ] ];
+                }
+                """;
+        accepts("a complex property passthrough", src);
+        assertEquals(List.of(), com.legend.Compiler.compileErrors(src), "the passthrough's value is its property's type");
+        try (com.legend.exec.Sessions.Session session = LaneFloor.backend().openSession()) {
+            assertEquals("[[{\"k\":\"a\",\"firm\":{\"name\":\"F\"}}]]", com.legend.testing.Lean.run(src,
+                    "demo::Tgt.all()->graphFetch(#{demo::Tgt{k, firm{name}}}#)->serialize(#{demo::Tgt{k, firm{name}}}#)",
+                    "demo::R", session).rows().toString());
+        }
     }
 
     @Test

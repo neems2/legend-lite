@@ -20,9 +20,8 @@ stacked on steps 3 and 4.
 | Test | Before | Now | legend-engine |
 |---|---|---|---|
 | `M2MPropertyMappedTwiceTest.anObjectsPropertyIsRefusedWhereAQueryReadsIt`, now `anObjectsPropertyHoldsThoseOfTheRootsSet` | refused | the objects of the lines that go to the class's root set | the same |
-| `LegendLiteGapTest.m2mExplosion` | the class is refused | removed: `ModelToModelExplosionTest` has the answers | the same |
+| `LegendLiteGapTest.m2mExplosion`, its name kept | the class is refused | an object of each element | the same |
 | `MappingNormalizerTest.m2mExplosion_...` | the set is refused when the model is read | the set keeps which lines are exploded; one over a single value makes one object | the same |
-| `LegendLiteGapTest.m2mComplexPropertyPassthrough` (steps 3 and 4) | a fetch of an object passed on is refused | removed: `ModelToModelOverJsonTest.anObjectOfTheSourceIsPassedOn` has the answer | the same |
 | `JsonSourceFrameArrayTextTest.theFrameIsThePayloadsDataSource` (steps 3 and 4) | a frame's bindings are its class's properties, `a` and `b` | and, by names no property has, the record's place, number and text | not an answer: lite's own shape |
 
 `M2MPropertyMappedTwiceTest.soIsAMilestonedPropertysAllVersions` keeps its wording; an earlier commit had changed it.
