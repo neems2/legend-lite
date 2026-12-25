@@ -29,6 +29,7 @@ import com.legend.error.NotImplementedException;
 import com.legend.model.FunctionId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 
@@ -312,8 +313,13 @@ final class ValueLists {
 
     /** One row's value of the list {@code path} leads to inside an object, or null where it leads to none. */
     private static @com.legend.base.Nullable TypedSpec value(ModelContext ctx, ClassSource owner, List<String> path) {
-        String in = owner.classFqn();
-        TypedSpec binding = owner.bindings().get(SyntheticHeads.realHead(path.get(0)));
+        return value(ctx, owner, owner.classFqn(), owner.bindings(), path);
+    }
+
+    /** That of an object of class {@code in}, {@code owner}'s own or one inside it, with these {@code bindings}. */
+    static @com.legend.base.Nullable TypedSpec value(ModelContext ctx, ClassSource owner, String in,
+            Map<String, TypedSpec> bindings, List<String> path) {
+        TypedSpec binding = bindings.get(SyntheticHeads.realHead(path.get(0)));
         for (String step : path.subList(1, path.size())) {
             var part = Substitution.embeddedPartialOf(binding);
             if (part == null) {

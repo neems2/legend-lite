@@ -184,6 +184,17 @@ class UnionSetsApartTest {
                 lines(people, p -> p.contains("Bob") ? List.of("") : List.of()));
         out.put(all + "->filter(x|$x.people->size() > 1)->project(~[n: x|$x.name])",
                 lines(people, p -> p.size() > 1 ? List.of("") : List.of()));
+        out.put(all + "->project(~[n: x|$x.name, s: x|$x.names->size()])", lines(people, p -> List.of("" + p.size())));
+        out.put(all + "->project(~[n: x|$x.name, s: x|$x.names->filter(n|$n != 'Ann')->size()])",
+                lines(people, p -> List.of("" + p.stream().filter(n -> !n.equals("Ann")).count())));
+        out.put(all + "->filter(x|$x.names->contains('Bob'))->project(~[n: x|$x.name])",
+                lines(people, p -> p.contains("Bob") ? List.of("") : List.of()));
+        out.put(all + "->filter(x|$x.names->isEmpty() || ($x.people->size() > 1))->project(~[n: x|$x.name])",
+                lines(people, p -> p.size() != 1 ? List.of("") : List.of()));
+        String names = "(#{" + c.type() + "{name, names}}#)";
+        out.put(all + "->graphFetch" + names + "->serialize" + names, people.entrySet().stream().map(e -> "{\"name\":\"" + e.getKey()
+                + "\",\"names\":[" + String.join(",", e.getValue().stream().map(n -> "\"" + n + "\"").toList()) + "]}")
+                .toList().toString().replace("}, {", "},{"));
         String tree = "(#{" + c.type() + "{name, people{name}}}#)";
         out.put(all + "->graphFetch" + tree + "->serialize" + tree, people.entrySet().stream().map(e -> "{\"name\":\"" + e.getKey()
                 + "\",\"people\":[" + String.join(",", e.getValue().stream().map(n -> "{\"name\":\"" + n + "\"}").toList())
@@ -229,7 +240,7 @@ class UnionSetsApartTest {
         for (Case c : cases) {
             boolean plain = c.people() == People.PLAIN;
             classes.append("Class ").append(dated ? "<<temporal.businesstemporal>> " : "").append(c.type())
-                    .append(" { id: Integer[1]; name: String[1]; skip: String[1]; people: m::").append(plain ? "Staff" : "Person").append("[*]; }\n");
+                    .append(" { id: Integer[1]; name: String[1]; skip: String[1]; people: m::").append(plain ? "Staff" : "Person").append("[*]; names: String[*]; }\n");
             String id = c.type().substring(3);
             sets.append("*").append(c.type()).append(": Operation { meta::pure::router::operations::"
                     + "union_OperationSetImplementation_1__SetImplementation_MANY_(").append(id).append("o, ").append(id).append("s) }\n");
@@ -241,7 +252,7 @@ class UnionSetsApartTest {
                         .append("]: Relational { ~mainTable [m::DB] ").append(table).append(" id: [m::DB] ").append(table).append(".ID, name: [m::DB] ").append(table)
                         .append(".NAME, skip: [m::DB] ").append(table).append(".SKIP")
                         .append(arm.isEmpty() ? "" : ", people" + target + ": "
-                                + String.join(" > ", arm.stream().map(s -> "[m::DB] @" + s.name()).toList()))
+                                + way(arm) + ", names: " + way(arm) + " | " + arm.get(arm.size() - 1).far() + ".NAME")
                         .append(" }\n");
             }
         }
@@ -265,6 +276,10 @@ class UnionSetsApartTest {
                 ###Runtime
                 Runtime m::R { mappings: [ m::M ]; connections: [ m::DB: [ c: m::Connection ] ]; }
                 """;
+    }
+
+    private static String way(List<Step> steps) {
+        return String.join(" > ", steps.stream().map(s -> "[m::DB] @" + s.name()).toList());
     }
 
     /** A dated table's rows, and before 2020 others, whose keys lead elsewhere. */

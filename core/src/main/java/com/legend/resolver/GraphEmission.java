@@ -1996,7 +1996,7 @@ final class GraphEmission {
                 // DERIVED property of the EMBEDDED class: the lifted body
                 // inlines against the ctor's bindings — parent-row exprs,
                 // same machinery as top-level qualifier leaves (task #78)
-                TypedSpec dv = derivedLeaf(ctor.properties(), childClass, c);
+                TypedSpec dv = derivedLeaf(cs, ctor.properties(), childClass, c);
                 if (dv != null) {
                     var dFn2 = new Type.FunctionType(
                             List.of(new Type.Param(rowT,
@@ -2124,6 +2124,7 @@ final class GraphEmission {
                         node.args().get(i));
             }
             TypedSpec inlined = substVars(cf.body().get(0), binds);
+            refuseGathered(inlined, Map.of(thisVar, List.of()), cs, ownerClassFqn, read(cs, ownerClassFqn), prop);
             TypedSpec nav = navLeafSubquery(cs, ownerClassFqn, inlined, thisVar,
                     context, rowVar, rowType);
             if (nav != null) {
@@ -2148,7 +2149,7 @@ final class GraphEmission {
                 }
             }
         }
-        return derivedLeaf(read(cs, ownerClassFqn), cs.classFqn(), node,
+        return derivedLeaf(cs, read(cs, ownerClassFqn), cs.classFqn(), node,
                 frame(cs, ownerClassFqn, context, rowVar, rowType));
     }
 
@@ -2950,12 +2951,59 @@ final class GraphEmission {
                                 .Multiplicity.Bounded.ZERO_ONE));
     }
 
-    private @com.legend.base.Nullable TypedSpec derivedLeaf(Map<String, TypedSpec> bindings,
+    private @com.legend.base.Nullable TypedSpec derivedLeaf(ClassSource cs, Map<String, TypedSpec> bindings,
             String classFqn, TypedGraphTree node) {
-        return derivedLeaf(bindings, classFqn, node, null);
+        return derivedLeaf(cs, bindings, classFqn, node, null);
     }
 
-    private @com.legend.base.Nullable TypedSpec derivedLeaf(Map<String, TypedSpec> bindings,
+    /** A derived property's body reads no list that joins gather: a fetch has no rows of the list to read it over.
+     *  {@code from}: by variable, the path from the object to what it holds. */
+    private void refuseGathered(TypedSpec n, Map<String, List<String>> from, ClassSource cs, String classFqn,
+            Map<String, TypedSpec> bindings, String property) {
+        List<String> path = n instanceof TypedPropertyAccess ? pathFrom(n, from) : null;
+        TypedSpec list = path == null ? null : ValueLists.value(ctx, cs, classFqn, bindings, path);
+        ClassSource at = cs;
+        for (int i = 1; path != null && list == null && at != null && i < path.size(); i++) {
+            at = assocMaterial.targetOf(at, path.get(i - 1));
+            list = at == null ? null
+                    : ValueLists.value(ctx, at, at.classFqn(), at.bindings(), path.subList(i, path.size()));
+        }
+        if (list != null) {
+            throw new NotImplementedException(CatalogFeature.DERIVED_PROPERTY, "derived graph leaf '" + property
+                    + "' reads '" + String.join(".", java.util.Objects.requireNonNull(path)) + "', a list of values that"
+                    + " is gathered through joins: not supported in a graph fetch yet");
+        }
+        for (TypedSpec c : n.children()) {
+            List<String> each = c instanceof TypedLambda l && l.parameters().size() == 1
+                    ? pathFrom(n.children().get(0), from) : null;
+            Map<String, List<String>> inside = from;
+            if (each != null) {
+                inside = new java.util.HashMap<>(from);
+                inside.put(((TypedLambda) c).parameters().get(0), each);
+            }
+            refuseGathered(c, inside, cs, classFqn, bindings, property);
+        }
+    }
+
+    /** The properties {@code n} goes through from one of the variables, filtered or not; null where it is no such
+     *  path. */
+    private static @com.legend.base.Nullable List<String> pathFrom(TypedSpec n, Map<String, List<String>> from) {
+        List<String> path = new ArrayList<>();
+        while (n instanceof TypedPropertyAccess || n instanceof TypedFilter
+                || n instanceof TypedNativeCall c && c.args().size() == 1) {
+            if (n instanceof TypedPropertyAccess read) {
+                path.add(0, read.property());
+            }
+            n = n.children().get(0);
+        }
+        List<String> start = n instanceof TypedVariable v ? from.get(v.name()) : null;
+        if (start != null) {
+            path.addAll(0, start);
+        }
+        return start == null ? null : path;
+    }
+
+    private @com.legend.base.Nullable TypedSpec derivedLeaf(ClassSource cs, Map<String, TypedSpec> bindings,
             String classFqn, TypedGraphTree node, @com.legend.base.Nullable SubqueryEnv env) {
         String prop = node.property();
         var p = ctx.findProperty(classFqn, prop).orElse(null);
@@ -2976,6 +3024,7 @@ final class GraphEmission {
             binds.put(cf.signature().parameters().get(i + 1).name(),
                     node.args().get(i));
         }
+        refuseGathered(cf.body().get(0), Map.of(thisVar, List.of()), cs, classFqn, bindings, prop);
         return inlineThis(cf.body().get(0), thisVar, binds, bindings,
                 classFqn, prop, env);
     }
