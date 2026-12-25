@@ -110,6 +110,25 @@ words); `testGraphFetchWithPackageConflictingPropertyName`,
 `returnCheckResultWithoutDefectForConstraintViolationOnSourceWhenConstraintsSuppressed` and `…OnTarget…` (an
 option).
 
+**The two tests that expect a refusal.**
+
+- `LineSetRowsTest.aUnionsMembersRouteApart` (`t::T.all()->project(~[id: x|$x.e.id])` over a union of two Pure sets,
+  each sending `e` to a different set). Asked of legend-engine 4.145.0 by the nested-JSON lane, the relational sets
+  in a mapping of their own behind a model chain connection, since as the test has it legend-engine refuses for lack
+  of a model connection. Its graph fetch `#{t::T{e{id}}}#` answers `one:a, one:c, one:c, two:a, two:c, two:c`, the
+  values the spike gives. Its projection refuses: `project(~[…])` with "Non TDS return type not supported for Model
+  Connections", which it says of any such projection over a model connection; `project([x|$x.e.id], ['id'])` with a
+  cast error in its own code on the union, and an answer over either set alone. So the spike's answer is
+  legend-engine's graph fetch's, asked as a projection its planner cannot run.
+- `GraphFetchCheckedIntegrationTest.aConstraintOnAnUnmappedPropertyIsRefused` has three cases. `test::Table`, a
+  relational set that leaves the property out, is still refused. `test::Over`, a Pure set, answers: it is the case
+  the test stops at. `test::Both`, a union of two Pure sets, is not reached by the test as written.
+
+**For the build, from the coordinating session (2026-12-24), not yet on the page.** No stress row goes from refused
+to wrong in a step: of the 22 that do today, 16 wait for the fix of a list read through joins and the other 6 are
+fixed or refused by name with nested JSON. The two-step child whose line joins a list is fixed with the first step,
+with its test. For nested JSON's tests: `isEmpty()` of a nested object that is `null` is true; `main` says false.
+
 ## Before the spike (d1bf1eea)
 
 | | queries |
