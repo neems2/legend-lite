@@ -678,6 +678,15 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **What to do:** where a client of yours reads the number, declare the property as the column's type (`Integer`), or
   read the text it now holds.
 
+### 59. A StrictTime property mapped to a text column (the parity program, 2026-12-24; ruled by the user, register `strict-time-over-text`)
+- **You write** a class with a StrictTime property, and a mapping that gives it a text column.
+- **legend-engine** answers the text as written ('17:30', 'noon') and fails when it is compared with a time: it runs no
+  query that writes one (`%17:30:00`).
+- **Lite:** a legend-engine project keeps the text and can compare it with a time. A query that holds a time reads the
+  property as one throughout, so there '17:30' answers 17:30:00 and 'noon' is an error. In lite's own and Pure's code
+  every query does.
+- **Measured:** legend-engine 4.145.0, 2026-12-24.
+
 ### 46. `first`, `last`, `tail`, `init` and `reverse` over a class's objects do what they say (the parity program, 2026-12-24; ruled by the user, register `order-functions-over-stored-objects`)
 - **You write** one of the five on a class's objects in a query of a store:
   `Person.all()->sortBy(x|$x.id)->tail()->project(...)`.
@@ -792,13 +801,13 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **To write a service both take,** give `get` the service's parameter as its first key, or make the service a `Single`.
 - **Measured:** legend-engine 4.145.0, 2026-12-24.
 
-### 59. A StrictTime property mapped to a text column (the parity program, 2026-12-24; ruled by the user, register `strict-time-over-text`)
-- **You write** a class with a StrictTime property, and a mapping that gives it a text column.
-- **legend-engine** answers the text as written ('17:30', 'noon') and fails when it is compared with a time: it runs no
-  query that writes one (`%17:30:00`).
-- **Lite:** a legend-engine project keeps the text and can compare it with a time. A query that holds a time reads the
-  property as one throughout, so there '17:30' answers 17:30:00 and 'noon' is an error. In lite's own and Pure's code
-  every query does.
+### 58. A class no mapping maps is read from the runtime's JSON (ruled by the user, 2026-12-25; register `unmapped-class-from-runtime-json`)
+- **You write** a query of a class that no mapping of the runtime maps, and the runtime gives the class's objects in a
+  `JsonModelConnection`.
+- **legend-engine** compiles the model and refuses the query ("Error mapping not found for class ..."; a graph fetch,
+  "Only one return type should be selected during Serialization Class generation").
+- **Lite** answers from that JSON, in every edition. A runtime that gives the class no JSON is refused in lite too.
+- **To write a query both take,** give the mapping a set of the class with the class as its own `~src`.
 - **Measured:** legend-engine 4.145.0, 2026-12-24.
 
 ## Gaps lite has today (not differences by design)
@@ -1052,10 +1061,10 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   an M2M mapping's types among them), and 13 valid models lite turns away (the join chain above; a function, unit
   types and a Binding it
   lacks; a quoted table name with dots; a view's column mapped twice and a view's filter from another database
-  were two more, and compile since 2026-12-20, section 45). Probes written beside them found three more kinds of valid model lite turns away: an Operation
-  union that names another store's set, a set that has the id of the one lite adds for a class a runtime binds
-  through a JSON connection, and a line of a set naming a milestoned class's property by the name legend-pure
-  generates for all its versions (`deskAllVersions`). Both lists:
+  were two more, and compile since 2026-12-20, section 45). Probes written beside them found two more kinds of valid
+  model lite turns away: an Operation union that names another store's set, and a line of a set naming a milestoned
+  class's property by the name legend-pure generates for all its versions (`deskAllVersions`). (A third, a set that
+  has the default id of a class a runtime binds through a JSON connection, compiles since 2026-12-24.) Both lists:
   `docs/records/normalizer-on-demand-2026-12-16/probes/engine-compile-tests/RESULTS.md`. Since 2026-12-19 every
   model legend-engine's own compile tests compile (24 test classes, not the mapping ones alone) is asked of lite on
   each push beside legend-engine itself, and every model the two give another verdict is a row of
