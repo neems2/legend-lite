@@ -689,6 +689,19 @@ final class MappingReferences {
         return null;
     }
 
+    /** Every enumeration mapping a Pure set's bindings name by id is one of the mapping or its includes:
+     *  legend-engine's "Can't find enumeration mapping", by the mapping's id. */
+    static void enumerationMappingsFound(ClassMapping.Pure pcm, ResolvedMapping md) {
+        for (ClassMapping.Pure.PropertyBinding pb : pcm.propertyBindings()) {
+            String id = pb.enumMappingId();
+            if (id != null && md.enumerationMappingsWithIncludes().stream()
+                    .noneMatch(em -> id.equals(com.legend.model.SetId.of(em.mappingId(), em.enumName())))) {
+                throw new ModelException(LegendCompileException.Phase.MAPPING, CompileKind.MISSING,
+                        List.of("enumeration mapping", id), md.qualifiedName());
+            }
+        }
+    }
+
     /** An association line through joins: its property and its chain. */
     record AssociationLine(String property, List<JoinChainElement> joins) {
     }
