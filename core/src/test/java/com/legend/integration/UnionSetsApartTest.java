@@ -28,8 +28,8 @@ import org.junit.jupiter.params.provider.CsvSource;
  *  offices and the shops have the same ids. What each query must answer is worked out here from the rows, a set at a
  *  time. Two shapes are left out, for two sets of people alone (register union-navigation-by-set): offices, shops or
  *  people that map the id the join compares, and a last join with a part that reads neither side's key. A list of plain
- *  values that joins gather by the same ways, the people's names, is each set's own too; a dated object's in a union is
- *  refused. */
+ *  values that joins gather by the same ways, the people's names, is each set's own too; a dated object's is refused
+ *  where the sets gather it in ways of their own. */
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class UnionSetsApartTest {
 
@@ -38,6 +38,9 @@ class UnionSetsApartTest {
 
     /** How the first set's {@code at}-th join may hold besides by its key. */
     private enum Loose { NO, FAR_ROW, NO_NEAR_KEY, NEAR_ROW }
+
+    /** How a dated object's list is refused where its sets gather it in ways of their own. */
+    private static final String DATED_LIST = "a dated object";
 
     private record Row(int id, String name, Integer k1, Integer k2, int hq) {
 
@@ -120,7 +123,7 @@ class UnionSetsApartTest {
                 } catch (RuntimeException e) {
                     got = String.valueOf(e.getMessage()).lines().findFirst().orElse("");
                 }
-                if (!q.getValue().equals(got)) {
+                if (!q.getValue().equals(got) && !(dated && got.endsWith(DATED_LIST))) {
                     wrong.put(c.people() + " " + c.offices().stream().map(Step::name).toList() + " / "
                             + c.shops().stream().map(Step::name).toList() + " " + q.getKey(), q.getValue() + " but was " + got);
                 }
@@ -134,12 +137,12 @@ class UnionSetsApartTest {
     void aDatedObjectsListIsRefusedByName() {
         load(true);
         List<Case> cases = cases(1, true);
-        for (String read : List.of("->project(~[s: x|$x.names->size()])",
-                "->graphFetch(#{m::S0{name, names}}#)->serialize(#{m::S0{name, names}}#)")) {
+        String type = cases.stream().filter(c -> c.people() == People.OTHERS).findFirst().orElseThrow().type();
+        String tree = "(#{" + type + "{name, names}}#)";
+        for (String read : List.of("->project(~[s: x|$x.names->size()])", "->graphFetch" + tree + "->serialize" + tree)) {
             RuntimeException refused = assertThrows(RuntimeException.class,
-                    () -> Lean.run(model(cases, true), "m::S0.all(%2021-01-01)" + read, "m::R", session));
-            assertTrue(refused.getMessage().contains("not supported yet for") && refused.getMessage().contains("a dated object"),
-                    refused.getMessage());
+                    () -> Lean.run(model(cases, true), type + ".all(%2021-01-01)" + read, "m::R", session));
+            assertTrue(refused.getMessage().endsWith(DATED_LIST), refused.getMessage());
         }
     }
 
@@ -206,9 +209,6 @@ class UnionSetsApartTest {
         out.put(all + "->graphFetch" + tree + "->serialize" + tree, people.entrySet().stream().map(e -> "{\"name\":\"" + e.getKey()
                 + "\",\"people\":[" + String.join(",", e.getValue().stream().map(n -> "{\"name\":\"" + n + "\"}").toList())
                 + "]}").toList().toString().replace("}, {\"name\":\"o", "},{\"name\":\"o").replace("}, {\"name\":\"s", "},{\"name\":\"s"));
-        if (dated) {
-            return out;
-        }
         out.put(all + "->project(~[n: x|$x.name, s: x|$x.names->size()])", lines(people, p -> List.of("" + p.size())));
         out.put(all + "->project(~[n: x|$x.name, s: x|$x.names->filter(n|$n != 'Ann')->size()])",
                 lines(people, p -> List.of("" + p.stream().filter(n -> !n.equals("Ann")).count())));

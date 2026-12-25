@@ -335,6 +335,8 @@ own_corpus.matched:src/test/java/com/legend/integration/FoldCheckerTest.java	1
 
 own_corpus.matched:src/test/java/com/legend/integration/FunctionSuitesTest.java	31
 
+own_corpus.matched:src/test/java/com/legend/integration/GatheredListTest.java	11
+
 own_corpus.matched:src/test/java/com/legend/integration/GetCheckerTest.java	3
 
 own_corpus.matched:src/test/java/com/legend/integration/GraphFetchCheckedIntegrationTest.java	29

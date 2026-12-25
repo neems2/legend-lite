@@ -760,6 +760,13 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   legend-engine's does not.
 - **Measured:** legend-engine 4.145.0, 2026-12-24 and 2026-12-25 (F146, F147, F148).
 
+### 68. A graph fetch keeps the equal values of a list a join gathers (put to the user, 2026-12-25; register `equal-values-of-a-fetched-list`)
+- **You write** a list of plain values mapped through a join (`tags: @Person_Tag | TAG.NAME`), and a graph fetch of it.
+- **legend-engine** writes each value once: three tags `p`, `p` and `q` are `["p","q"]`, while `$p.tags->count()` in a
+  query is 3.
+- **Lite** writes `["p","p","q"]`, in every edition.
+- **Measured:** legend-engine 4.145.0, 2026-12-25 (F149).
+
 ### 51. A `~distinct` set is distinct by its embedded lines too (the parity program, 2026-12-24; ruled by the user for a line read through a join, register `distinct-embedded-line`)
 - **You write** a `~distinct` relational set with an embedded mapping, an `Otherwise` or an `Inline[...]`.
 - **legend-engine** leaves the lines inside those out of what the set is distinct by: two rows that differ only there

@@ -25,7 +25,7 @@ refused (register `relational-mapping-type-at-compile`).
 constants, enumerations, joined values, an embedded object, a union, a derived property, a checked and a filtered fetch),
 on `main`, on this change and on legend-engine 4.145.0. 22 fetches went from the bare value to legend-engine's list, 3
 more where legend-engine fails, 32 answer as they did (21 of them as legend-engine) and 3 are refused as they were. No
-answer `main` had right is lost. A list of values gathered through a join still writes `[null]` for a value that is not
-there, on `main` and here: that is the next change's.
+answer `main` had right is lost. A list of values gathered through a join still wrote `[null]` for a value that is not
+there: `gathered-lists.md`, beside this, is the change to that.
 
 **Tests.** `ListOfOneValueTest`, on DuckDB, H2 and SQLite.

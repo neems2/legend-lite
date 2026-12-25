@@ -2917,6 +2917,14 @@ twice for `a1`, and an empty row twice for each site with nobody. A condition th
 (`$p.id > $x.id`) gives each once. Found 2026-12-24 by `//tools/engine-runner:testable`. Lite gives each person once
 (register: union-navigation-by-set).
 
+## F149 — A graph fetch writes equal values of a gathered list once
+
+**A wrong answer, silently.** A person of three rows in a table of tags, `p`, `p` and `q`, each row with its own key, and
+`tags: @Person_Tag | TAG.NAME`, a `String[*]`. `graphFetch(#{Person{id, tags}}#)` writes `"tags":["p","q"]`;
+`$p.tags->joinStrings('+')` is `p+p+q` and `$p.tags->count()` is 3. Numbers, and a value a function computes
+(`toUpper(@Person_Tag | TAG.NAME)`), are dropped alike. Found 2026-12-25 by `//tools/engine-runner:testable`. Lite writes
+all three (register: equal-values-of-a-fetched-list).
+
 ## F160 — A nested Pure set's `~filter` is applied to its parent, or not at all
 
 **A wrong answer, silently, or an error.** Found 2026-12-24 by the model-to-model matrix (`scripts/corpus/m2m_cross.py`).
