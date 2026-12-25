@@ -783,7 +783,10 @@ final class MappingReferences {
     private static @com.legend.base.Nullable ResolvedSet relational(ClassMapping.Relational rcm, ResolvedMapping md,
             ModelBuilder model, Set<String> mapped, Set<AssociationLine> associationLines,
             @com.legend.base.Nullable ResolvedSet parent) {
-        ResolvedSet resolved = ResolvedSet.of(rcm, SetWalk.mainTableOf(rcm, model), md, model, parent);
+        // the table a set writes as the set it extends wrote it was found for that set
+        LegacyMappingDefinition.TableReference main = parent != null && rcm.mainTable() != null
+                && rcm.mainTable().equals(parent.set().mainTable()) ? rcm.mainTable() : SetWalk.mainTableOf(rcm, model);
+        ResolvedSet resolved = ResolvedSet.of(rcm, main, md, model, parent);
         if (parent != null && resolved.readsAs(parent)) {
             if (!java.util.Objects.equals(rcm.filter(), parent.set().filter())) {
                 new SetWalk(resolved, md, model, mapped, associationLines).decideFilter();
