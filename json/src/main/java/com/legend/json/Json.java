@@ -94,12 +94,27 @@ public final class Json {
      *
      * @param maxDepth Maximum nesting depth. Inputs exceeding this throw
      *                 {@link IllegalArgumentException}. Default: {@link #DEFAULT_MAX_DEPTH}.
+     * @param names    The most distinct short strings read as one {@code String} each (a repeated string past that
+     *                 many is a new {@code String} each time, equal to the others). Default: {@link #FEW_NAMES}.
      */
-    public record Config(int maxDepth) {
+    public record Config(int maxDepth, int names) {
         public static final Config DEFAULT = new Config(DEFAULT_MAX_DEPTH);
+
+        /** The distinct short strings a document's table keeps unless its reader says otherwise: enough for a
+         *  document's keys and kinds, and bounded for one whose strings are its data. */
+        public static final int FEW_NAMES = 4096;
+
+        /** Every distinct short string kept: for a document whose strings are names, each repeated many times, such
+         *  as a model's (its elements' paths, its properties, tables and columns), which its reader holds anyway. */
+        public static final int EVERY_NAME = Integer.MAX_VALUE;
 
         public Config {
             if (maxDepth < 1) throw new IllegalArgumentException("maxDepth must be >= 1");
+            if (names < 0) throw new IllegalArgumentException("names must be >= 0");
+        }
+
+        public Config(int maxDepth) {
+            this(maxDepth, FEW_NAMES);
         }
     }
 
@@ -1173,9 +1188,6 @@ public final class Json {
      * {@code docs/records/pmcd-json-speed-2026-12-15/}).
      */
     static final class Parser {
-        /** The most distinct strings a document's table holds; past it a string is read new (the table bounded for a
-         *  document whose strings are its data). */
-        private static final int MAX_STRINGS = 4096;
         /** The longest string the table holds: a repeated string is a name, a key or a kind. */
         private static final int SHORT = 64;
 
@@ -1375,7 +1387,7 @@ public final class Json {
                 i = (i + 1) & mask;
             }
             String string = src.substring(start, start + len);
-            if (stringCount < MAX_STRINGS) {
+            if (stringCount < config.names()) {
                 table[i] = string;
                 lastSlot = i;
                 if (++stringCount * 2 > table.length) {

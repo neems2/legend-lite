@@ -128,6 +128,49 @@ class JsonCursorTest {
         assertSame(first, c.nextKey());
     }
 
+    /** {@code count} distinct strings, then each of them again. */
+    private static String eachTwice(int count) {
+        StringBuilder text = new StringBuilder("[");
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = 0; i < count; i++) {
+                text.append(pass + i == 0 ? "" : ",").append("\"name").append(i).append('"');
+            }
+        }
+        return text.append(']').toString();
+    }
+
+    /** The strings of {@link #eachTwice}'s text, in order. */
+    private static List<String> strings(String text, Json.Config config) {
+        JsonCursor c = JsonCursor.of(text, config);
+        List<String> read = new ArrayList<>();
+        c.enterArray();
+        while (c.nextItem()) {
+            read.add(c.string());
+        }
+        c.end();
+        return read;
+    }
+
+    @Test
+    void aReaderOfNamesKeepsEveryOne() {
+        int count = Json.Config.FEW_NAMES * 3;
+        List<String> read = strings(eachTwice(count), new Json.Config(64, Json.Config.EVERY_NAME));
+        for (int i = 0; i < count; i++) {
+            assertEquals("name" + i, read.get(i));
+            assertSame(read.get(i), read.get(count + i));
+        }
+    }
+
+    @Test
+    void pastTheNamesAReaderKeepsAStringIsReadAnewAndEqual() {
+        int count = Json.Config.FEW_NAMES * 3;
+        List<String> read = strings(eachTwice(count), new Json.Config(64));
+        for (int i = 0; i < count; i++) {
+            assertEquals("name" + i, read.get(count + i));
+            assertEquals(i < Json.Config.FEW_NAMES, read.get(i) == read.get(count + i), "string " + i);
+        }
+    }
+
     @Test
     void comesBackToAValueItPassed() {
         JsonCursor c = JsonCursor.of("{\"a\":{\"x\":[1,2]},\"b\":\"B\"}", Json.Config.DEFAULT);
