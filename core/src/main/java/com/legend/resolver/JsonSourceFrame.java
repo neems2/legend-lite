@@ -395,29 +395,40 @@ final class JsonSourceFrame {
     }
 
     /** Whether an object of {@code classFqn} is one of each of its subclasses, which its {@code @type} says by path or
-     *  by simple name: a value where it is, none where it is not. */
+     *  by simple name: a value where it is, none where it is not. One that says neither the class nor a subclass of it
+     *  raises. */
     private static void subclasses(ModelContext ctx, String classFqn, TypedVariable row,
             Map<String, TypedSpec> bindings) {
-        ExprType text = ExprType.one(Type.Primitive.STRING);
         ExprType maybe = new ExprType(Type.Primitive.STRING, Multiplicity.Bounded.ZERO_ONE);
+        ExprType bool = ExprType.one(Type.Primitive.BOOLEAN);
         for (String sub : ctx.subtree(classFqn)) {
-            List<TypedSpec> names = new ArrayList<>();
-            List<String> its = new ArrayList<>(ctx.subtree(sub));
-            its.add(sub);
-            for (String is : its) {
-                names.add(new com.legend.compiler.spec.typed.TypedCString(is, text));
-                names.add(new com.legend.compiler.spec.typed.TypedCString(is.substring(is.lastIndexOf(':') + 1), text));
-            }
             TypedSpec said = new TypedCast(get(ctx, column(row, "data", new Type.ClassType(PlatformTypes.VARIANT)),
                     "@type"), Type.Primitive.STRING, maybe, TypedCast.PURE_CAST);
-            TypedSpec is = new TypedNativeCall(ctx.findFunction("meta::pure::functions::collection::in").stream()
-                    .filter(f -> f.parameters().size() == 2 && f.parameters().get(0).multiplicity()
-                            .equals(Multiplicity.Bounded.ZERO_ONE)).findFirst().orElseThrow(),
-                    List.of(said, new com.legend.compiler.spec.typed.TypedCollection(names,
-                            new ExprType(Type.Primitive.STRING, Multiplicity.Bounded.ZERO_MANY))),
-                    ExprType.one(Type.Primitive.BOOLEAN));
-            bindings.put(isA(sub), new com.legend.compiler.spec.typed.TypedIf(is, said, Optional.empty(), maybe));
+            TypedSpec stray = new TypedNativeCall(new Callees(ctx).and(), List.of(
+                    new TypedNativeCall(new Callees(ctx).isNotEmpty(), List.of(said), bool),
+                    new TypedNativeCall(ctx.findFunction("meta::pure::functions::boolean::not").get(0),
+                            List.of(names(ctx, said, classFqn)), bool)), bool);
+            bindings.put(isA(sub), new com.legend.compiler.spec.typed.TypedIf(names(ctx, said, sub), said,
+                    Optional.of(new com.legend.compiler.spec.typed.TypedIf(stray, ChainDispatch.typeRaise(
+                            com.legend.sql.RaiseKind.INSTANCE_NOT_OF, com.legend.error.ErrorKind.COMPUTED,
+                            ChainDispatch.nameOf(classFqn), maybe), Optional.empty(), maybe)), maybe));
         }
+    }
+
+    /** Whether {@code said} names {@code classFqn} or a subclass of it, by path or by simple name. */
+    private static TypedSpec names(ModelContext ctx, TypedSpec said, String classFqn) {
+        ExprType text = ExprType.one(Type.Primitive.STRING);
+        List<TypedSpec> names = new ArrayList<>();
+        java.util.stream.Stream.concat(java.util.stream.Stream.of(classFqn), ctx.subtree(classFqn).stream()).forEach(c -> {
+            names.add(new TypedCString(c, text));
+            names.add(new TypedCString(ChainDispatch.nameOf(c), text));
+        });
+        return new TypedNativeCall(ctx.findFunction("meta::pure::functions::collection::in").stream()
+                .filter(f -> f.parameters().size() == 2 && f.parameters().get(0).multiplicity()
+                        .equals(Multiplicity.Bounded.ZERO_ONE)).findFirst().orElseThrow(),
+                List.of(said, new com.legend.compiler.spec.typed.TypedCollection(names,
+                        new ExprType(Type.Primitive.STRING, Multiplicity.Bounded.ZERO_MANY))),
+                ExprType.one(Type.Primitive.BOOLEAN));
     }
 
     /** The property that says whether an object is of the class {@code sub}. */

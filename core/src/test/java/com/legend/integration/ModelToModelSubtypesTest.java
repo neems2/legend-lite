@@ -128,7 +128,7 @@ class ModelToModelSubtypesTest {
         for (String named : new String[] {"s::Nothing", "s::Other"}) {
             RuntimeException raised = assertThrows(RuntimeException.class,
                     () -> fetch("[{\"id\":7,\"@type\":\"" + named + "\"}]", "t::T", "", "isStreet"));
-            assertTrue(String.valueOf(raised.getMessage()).contains(named), raised.getMessage());
+            assertTrue(String.valueOf(raised.getMessage()).contains("cannot be cast to Loc"), raised.getMessage());
         }
     }
 }
