@@ -9,3 +9,8 @@ A copy for safety, held while the design is looked at again. `git am` in order o
 | 0004 | step 5 | its own tests pass on DuckDB but two, which need step 4; no generated file, floor or lane guard done |
 
 `../step-3/` is step 3 on #604's older head 5c8258cfeb, which passed its checks.
+
+Step 5 moves these held questions: 9 refusals become answers, 3 refusals of a merge name another reason, and **one answer
+changes** (`dated.txt`, `dv_self_passed`): an object under a property declared a list is written as a list of one, as
+legend-engine writes such a property over documents. Of 656 older probe queries, 52 more are answered and one that was answered
+is refused (`q5` `MF/name`): its model has a type error that legend-engine refuses with the same message.
