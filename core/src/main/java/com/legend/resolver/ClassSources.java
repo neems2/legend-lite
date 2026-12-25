@@ -1113,7 +1113,7 @@ public final class ClassSources {
                     + pipeline.info().type().typeName() + ", expected a relation row");
         }
 
-        pipeline = onSubstitutedStores(pipeline, mapping.resolvedStores());
+        pipeline = onSubstitutedStores(pipeline, mapping.resolvedStores(), mappingFqn);
 
         // Binding-table conformance: every ^Class key is a declared property.
         // (Full type/multiplicity conformance is G's guarantee — the body
@@ -1257,14 +1257,22 @@ public final class ClassSources {
 
     /** {@code n}, a set's own rows, each table read on the connection of the store the mapping substitutes for its
      *  own ({@code include m[A->B]}): the table is still the one the included mapping names. */
-    private static TypedSpec onSubstitutedStores(TypedSpec n, Map<String, String> substitutes) {
+    private TypedSpec onSubstitutedStores(TypedSpec n, Map<String, String> substitutes, String mappingFqn) {
         if (substitutes.isEmpty()) {
             return n;
         }
         if (n instanceof com.legend.compiler.spec.typed.TypedTableReference t) {
-            return t.onConnectionOf(substitutes.getOrDefault(t.store(), t.store()));
+            String other = substitutes.getOrDefault(t.store(), t.store());
+            // the table was typed as its own store's connection keeps it, and is read on the other's
+            if (ctx.arrivalOfAppended(other, t.table()).isPresent() != ctx.arrivalOfAppended(t.store(), t.table()).isPresent()) {
+                throw new com.legend.error.NotImplementedException(com.legend.error.LakehouseFeature.READS, "the mapping "
+                        + mappingFqn + " reads the table " + t.table() + " of " + t.store() + ", an append-only dataset's,"
+                        + " on the connection of " + other + ", which it substitutes for that store: where every arrival"
+                        + " of a row is kept, a class is not read through a substituted store yet");
+            }
+            return t.onConnectionOf(other);
         }
-        return n.mapChildren(c -> onSubstitutedStores(c, substitutes));
+        return n.mapChildren(c -> onSubstitutedStores(c, substitutes, mappingFqn));
     }
 
     private static boolean anchoredInFlow(TypedSpec n) {
