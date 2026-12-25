@@ -183,13 +183,30 @@ class ModelToModelGraphFetchTest {
                 v("Boolean[1]", "$src.parts->map(p|$p.opt->isNotEmpty())->or()"));
     }
 
+    /** legend-engine answers each of what it is asked together; the source's own query would ask it of each value. */
+    @Test
+    void whatIsAskedOfValuesTogetherIsNeverAskedOfEach() {
+        for (var asked : Map.of("$src.main.kin->map(p|$p.name)->joinStrings(',')", "String[1]",
+                "$src.main.kin->filter(p|$p.name != 'a').name->joinStrings(',')", "String[1]",
+                "$src.main.kin->map(p|$p.name)->max()", "String[0..1]",
+                "$src.parts->map(p|$p.name)->contains('a')", "Boolean[1]",
+                "$src.parts->filter(p|$p.name != 'a').name->first()", "String[0..1]").entrySet()) {
+            org.junit.jupiter.api.Assertions.assertThrows(com.legend.error.NotImplementedException.class,
+                    () -> v(asked.getValue(), asked.getKey()), asked.getKey());
+        }
+        assertEquals("[[{\"v\":2}], [{\"v\":1}], [{\"v\":0}]]", v("Integer[1]", "$src.main.kin->size()"));
+        assertEquals("[[{\"v\":\"k1\"}], [{\"v\":\"k3\"}], [{\"v\":null}]]", v("String[0..1]", "$src.parts->map(p|$p.name)->max()"));
+    }
+
     private static final String PARTS = """
             ###Relational
             Database t::DB
             (
-              Table T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20))
+              Table T (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), M INTEGER)
               Table N (ID INTEGER PRIMARY KEY, TID INTEGER, NAME VARCHAR(20), OPT VARCHAR(20))
               Join J(T.ID = N.TID)
+              Join K(T.M = N.ID)
+              Join L(N.TID = {target}.TID)
             )
             """;
 
@@ -197,16 +214,16 @@ class ModelToModelGraphFetchTest {
     private static String v(String type, String line) {
         String model = """
                 ###Pure
-                Class s::Src { id: Integer[1]; name: String[1]; parts: s::Part[*]; }
-                Class s::Part { name: String[1]; opt: String[0..1]; }
+                Class s::Src { id: Integer[1]; name: String[1]; parts: s::Part[*]; main: s::Part[0..1]; }
+                Class s::Part { name: String[1]; opt: String[0..1]; kin: s::Part[*]; }
                 Class t::V { v: %s; }
                 Class t::P { name: String[1]; }
                 """.formatted(type) + PARTS + """
                 ###Mapping
                 Mapping s::Tables
                 (
-                  *s::Src: Relational { ~mainTable [t::DB] T id: [t::DB] T.ID, name: [t::DB] T.NAME, parts: [t::DB] @J }
-                  *s::Part: Relational { ~mainTable [t::DB] N name: [t::DB] N.NAME, opt: [t::DB] N.OPT }
+                  *s::Src: Relational { ~mainTable [t::DB] T id: [t::DB] T.ID, name: [t::DB] T.NAME, parts: [t::DB] @J, main: [t::DB] @K }
+                  *s::Part: Relational { ~mainTable [t::DB] N name: [t::DB] N.NAME, opt: [t::DB] N.OPT, kin: [t::DB] @L }
                 )
                 Mapping t::Up ( *t::V: Pure { ~src s::Src v: %s } *t::P: Pure { ~src s::Part name: $src.name } )
                 ###Connection
@@ -218,8 +235,8 @@ class ModelToModelGraphFetchTest {
         String tree = "#{t::V{" + (type.startsWith("t::") ? "v{name}" : "v") + "}}#";
         try (Sessions.Session session = LaneFloor.backend().openSession()) {
             try (Fixture tables = Fixture.on(session)) {
-                tables.seed(Compiler.parseModel(PARTS).elements(), Map.of("T", List.of(Fixture.cells(1, "a"),
-                        Fixture.cells(2, "b"), Fixture.cells(3, "c")), "N", List.of(Fixture.cells(11, 1, "k1", null),
+                tables.seed(Compiler.parseModel(PARTS).elements(), Map.of("T", List.of(Fixture.cells(1, "a", 11),
+                        Fixture.cells(2, "b", 21), Fixture.cells(3, "c", null)), "N", List.of(Fixture.cells(11, 1, "k1", null),
                         Fixture.cells(12, 1, "a", "O"), Fixture.cells(21, 2, "k3", "P"))));
             }
             return Lean.run(model, "t::V.all()->graphFetch(" + tree + ")->serialize(" + tree + ")", "t::R", session).rows().toString();

@@ -1060,20 +1060,22 @@ final class SourceQueries {
         if (toOne(n)) {
             return null;
         }
-        if (n instanceof TypedPropertyAccess pa && !(Type.asClassType(pa.info().type()) instanceof Type.ClassType)) {
-            TypedSpec of = Pipelines.unwrapToOne(pa.source());
-            if (reduced && Type.asClassType(of.info().type()) instanceof Type.ClassType owner && sources
-                    .readThroughAJoin(owner.fqn(), pa.property(), java.util.Objects.requireNonNull(sourceContext))) {
-                return "the values of '" + pa.property() + "' together, a list that its class's mapping reads"
-                        + " through a join";
+        TypedSpec objects = n instanceof TypedPropertyAccess pa ? pa.source() : n instanceof TypedMap m ? m.source() : null;
+        if (objects != null && !(Type.asClassType(n.info().type()) instanceof Type.ClassType)) {
+            String values = "the values " + (n instanceof TypedPropertyAccess pa ? "of '" + pa.property() + "'" : "of a map")
+                    + " together, ";
+            TypedSpec of = Pipelines.unwrapToOne(objects);
+            if (reduced && n instanceof TypedPropertyAccess pa && Type.asClassType(of.info().type()) instanceof Type.ClassType
+                    owner && sources.readThroughAJoin(owner.fqn(), pa.property(),
+                            java.util.Objects.requireNonNull(sourceContext))) {
+                return values + "a list that its class's mapping reads through a join";
             }
             if (reduced && aManyBehindAOne(of)) {
-                return "the values of '" + pa.property() + "' together, read through a navigation to many behind"
-                        + " one to one";
+                return values + "read through a navigation to many behind one to one";
             }
-            if (!reduced && !toOne(of) && (of instanceof TypedPropertyAccess || of instanceof TypedMilestonedAccess)) {
-                return "the values of '" + pa.property() + "' together, read through a navigation, by a function"
-                        + " that does not reduce them to one";
+            TypedSpec from = someOf(of);
+            if (!reduced && !toOne(of) && (from instanceof TypedPropertyAccess || from instanceof TypedMilestonedAccess)) {
+                return values + "read through a navigation, by a function that does not reduce them to one";
             }
         }
         if (n instanceof TypedMap m && !reduced && !toOne(m.source()) && navigationOf(m.source()) != null) {
@@ -1089,19 +1091,34 @@ final class SourceQueries {
         return null;
     }
 
+    /** What {@code objects} are some of, or all in another order. */
+    private static TypedSpec someOf(TypedSpec objects) {
+        return switch (Pipelines.unwrapToOne(objects)) {
+            case TypedFilter f -> someOf(f.source());
+            case TypedSortBy s -> someOf(s.source());
+            case TypedLimit l -> someOf(l.source());
+            case TypedDrop d -> someOf(d.source());
+            case TypedSlice s -> someOf(s.source());
+            case TypedDistinct d -> someOf(d.source());
+            case TypedSpec s -> s;
+        };
+    }
+
     /** Whether {@code objects}, several, are read through a navigation whose first step is to one. */
     private static boolean aManyBehindAOne(TypedSpec objects) {
-        TypedSpec head = objects;
+        TypedSpec head = someOf(objects);
+        boolean behind = false;
         while (true) {
             TypedSpec from = head instanceof TypedPropertyAccess pa ? pa.source()
                     : head instanceof TypedMilestonedAccess ma ? ma.source() : null;
-            from = from == null ? null : Pipelines.unwrapToOne(from);
+            from = from == null ? null : someOf(from);
             if (!(from instanceof TypedPropertyAccess || from instanceof TypedMilestonedAccess)) {
                 break;
             }
             head = from;
+            behind = true;
         }
-        return head != objects && !toOne(objects) && toOne(head);
+        return behind && !toOne(objects) && toOne(head);
     }
 
     // ---- the mapping -----------------------------------------------------
