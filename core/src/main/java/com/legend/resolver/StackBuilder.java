@@ -18,7 +18,6 @@ import com.legend.compiler.spec.typed.TypedCInteger;
 import com.legend.compiler.spec.typed.TypedCString;
 import com.legend.compiler.spec.typed.TypedCast;
 import com.legend.compiler.spec.typed.TypedCollection;
-import com.legend.compiler.spec.typed.TypedCInteger;
 import com.legend.compiler.spec.typed.TypedConcatenate;
 import com.legend.compiler.spec.typed.TypedEnumValue;
 import com.legend.compiler.spec.typed.TypedFuncCol;
@@ -982,8 +981,6 @@ final class StackBuilder {
     // A11 — primary keys
     // ------------------------------------------------------------------
 
-    /** The key-thread fact of the operation: on this mapping, else on the
-     * include that defines the operation. */
     /** The columns an object of a stack is known by, one list for each set; empty where not every set has a key; null
      *  where {@code cs} is no stack. Sets over one table share its key, and the set's number tells their objects apart:
      *  two of them may each have the table's row. */
@@ -1023,6 +1020,8 @@ final class StackBuilder {
         return threads.stream().map(KeyThread::name).filter(filled::contains).toList();
     }
 
+    /** The key-thread fact of the operation: on this mapping, else on the
+     * include that defines the operation. */
     private List<KeyThread> keyThreads(String mappingFqn, String classFqn) {
         ArrayDeque<String> work = new ArrayDeque<>();
         Set<String> seen = new LinkedHashSet<>();
@@ -1068,7 +1067,7 @@ final class StackBuilder {
         MappingDefinition.ClassBinding cb = arm.setId() == null ? null
                 : sources.findBinding(mapping, arm.classFqn(), arm.setId(), new LinkedHashSet<>());
         if (cb instanceof MappingDefinition.ClassBinding.Relational rb
-                && rb.source() instanceof MappingDefinition.RelationalSource.Table st) {
+                && rb.source() instanceof MappingDefinition.RelationalSource st) {
             return st.database().equals(store)
                     && bareTable(st.table()).equalsIgnoreCase(bareTable(table));
         }
