@@ -1,32 +1,88 @@
-# A class over an append-only dataset: each arrival an instance (2026-12-24)
+# A class over an append-only dataset: each arrival an object (2026-12-24, amended 2026-12-25)
 
-Not yet signed off. A draft, written while the user chooses between this and the other meaning (a class's instance is
-its key's newest arrival). If they choose the other, this page is dropped.
+Not yet signed off: a draft for the user. Nothing is built until it is.
+
+**Asked by the user.** 2026-12-24: "2 Class reads - why refuse?  The point of Legend is to read through models?  Teach
+me what is going on here". 2026-12-25: "5 if we make the primary key include batch IN are we always good?"
+
+**The answer this page gives: yes, for every dataset that declares its key.** A dataset that declares none has no key to
+add the batch to; "A dataset with no key", below, says what is done there.
 
 ## The problem
 
 A history target keeps an append-only dataset's table with no key: a later batch may bring a key again. The model
-declares the dataset's key as the table's, and a class's rows are told apart by it. So with ID 1 landed by two batches
-and items of 10 and 20, `t::P.all()->project(~[id: x|$x.id, n: x|$x.items->filter(i|$i.qty > $x.id).qty->sum()])`
-answers 60 for each row of ID 1, where 30 is right. A count by that key was fixed where a query meets its target
-(#561); a class read is not, because the key is read earlier and in many places.
+declares the dataset's key as the table's, and a class read tells its rows apart by it. So with ID 1 landed by two
+batches and items of 10 and 20, the read
+`t::P.all()->project(~[id: x|$x.id, n: x|$x.items->filter(i|$i.qty > $x.id).qty->sum()])`
+answers 60 for each row of ID 1, where 30 is right (measured again on `main`, 2026-12-25, on DuckDB, Postgres, Snowflake
+and BigQuery). A count by that key was fixed where a query meets its target (#561); a class read is not, because the
+key is read earlier and in many places.
+
+## The rule
+
+On a history target, a class read over an append-only dataset has **one object for each arrival**. Its identity is the
+dataset's key and `LAKE_IN_ID`, the batch the row came in.
+
+## Why that key always holds
+
+Two rows of one key and one batch cannot be in the table, whatever the dataset's settings:
+
+- A batch's number is one ingest's, a table is one ingest's, and a load takes one file for each dataset and lands whole
+  or not at all.
+- A delivery that has a declared key twice does not land. Measured 2026-12-25 on an append-only dataset with
+  `pk=[ ID ]` and no cleaning setting: DuckDB and Postgres refuse it by the key of the table its rows wait in, Snowflake
+  and BigQuery by lite's own check ("the file 'T-1.csv': two of its rows have the same ID"). The same row twice is
+  refused too.
+- The cleaning settings (#607) change which deliveries land, never that. `FilterOutExactDuplicateRecords` makes rows
+  that are the same in every column one row; `TakeMaxVersionFieldRecord` takes a key's row of the highest version. The
+  check runs on what is left: a key with two different rows, or two of the same highest version, is still refused
+  (measured on DuckDB, Postgres and Snowflake; BigQuery cleans no delivery yet). Neither setting is needed for the
+  rule, and neither holds anything without a key.
+- A materialized view's rows are held as a file's are (`HistoryPlanner.twice`).
+
+Not held: rows put in the table by anything but lite's load or refresh. They are trusted, as any declared key is.
+
+## What a class read uses a key for
+
+Read in the code, and measured on a table that holds ID 1 twice in one batch (a dataset with no key, where that lands).
+A row's ids, its items, their count and sum, `exists`, a count of objects and a graph fetch each gave each row its own
+answer. The key decides:
+
+- **A navigation's filter or aggregate that reads its parent** (`$x.items->filter(i|$i.qty > $x.id)`): lite reads the
+  parent again and joins it back on the parent's key (`CorrelatedSubselects`, three places). Two rows of one key each
+  get the other's rows too: the 60 for 30, the only wrong answer measured.
+- **An object's reference** (a graph fetch's, `ObjectReferenceDecode`): the key's values, so two rows of one key have
+  one reference.
+- **Which row is first** where one of several decides a constraint (`GraphEmission.firstOf`), and a count the lowering
+  folds to 1 by a table's key (`KeyedCounts`, #561's case).
+
+## A dataset with no key
+
+No setting holds its deliveries: `TakeMaxVersionFieldRecord` is refused without a key, and
+`FilterOutExactDuplicateRecords` lands two different rows of one ID (measured). With no key, lite joins the parent back
+on the join's own columns, its rule for any table with no key, so the first read above answers 60 for 30 wherever a join
+column repeats: on a history target, wherever a row came again.
+
+**Recommended:** on a history target, that one read is refused by name over an append-only dataset with no key, saying
+to declare it (`pk=[ ... ]`). Every other class read of such a dataset stays as it is. Downside: that one read stops
+answering there until the key is declared; today it answers, wrong.
+
+Not recommended. Asking nothing: the wrong answer stays, silently. Asking for a cleaning setting: none of them holds a
+delivery to one row a key; the declared key does, with or without them. Refusing every class read of such a dataset:
+it refuses reads that are right.
 
 ## What changes
 
-On a history target, a class read over an append-only dataset has **one instance for each arrival**, its identity the
-dataset's key with `LAKE_IN_ID`. That key holds: a file that brings one key twice is refused (`HistoryPlanner.twice`).
-
 - **One change, at the model's table.** The key is read in about 14 places: `RelationalRootForm.primaryKeyColumns` and
-  its 8 callers (a class's identity, a correlated subselect's parent copy, a graph fetch, an object reference),
-  `PkInference`, `DriverPkAppend`, and four readers of a set's own `~primaryKey`. All read two facts: the mapping's
-  `~primaryKey`, or the store's table as the model declares it. So for a statement placed on a history target, the
-  resolver and the typing of its mapping functions see such a table as the target keeps it: its own columns, then
+  its 8 callers, `PkInference`, `DriverPkAppend`, and four readers of a set's own `~primaryKey`. All read two facts: the
+  mapping's `~primaryKey`, or the store's table as the model declares it. So for a statement placed on a history target,
+  the resolver and the typing of its mapping functions see such a table as the target keeps it: its own columns, then
   `LAKE_IN_ID` and `LAKE_OUT_ID`, its key the dataset's with `LAKE_IN_ID`. None of the 14 changes.
 - **Why typing too.** `LAKE_IN_ID` has to be a column of the class's rows, and a mapping's function is typed once per
   model, against the table without it. It is typed again for a history target, and kept for it.
-- **Two places fix a key before any target is known,** when a mapping is expanded: a union of sets (`UnionSynthesis`)
-  and a join chain (`JoinChainEmission`). A union or a join chain over such a table is refused by name on a history
-  target in the first cut.
+- **Refused by name on a history target in the first cut,** each over such a table: a union of sets and a join chain
+  (`UnionSynthesis`, `JoinChainEmission`: they fix a key when a mapping is expanded, before any target is known), and a
+  mapping's own `~primaryKey` (it would be read before the table's, without the batch).
 - **"A history target"** is #561's test: a deployment whose queries run on one, or a runtime on a connection to its
   database.
 
@@ -35,8 +91,8 @@ dataset's key with `LAKE_IN_ID`. That key holds: a file that brings one key twic
 - `t::P.all()` has two objects for ID 1, and each sees its items once: 30 and 30.
 - `equal()` is unchanged: it compares a class's `<<equality.Key>>` properties. Two arrivals of one key are two objects
   that are equal where the class's key is the dataset's.
-- An object reference and a graph fetch's identity carry the key's columns, so `ID` and `LAKE_IN_ID` there. A
-  reference written in a tab, which holds `ID` alone, does not name an object on a history target.
+- An object's reference carries `ID` and `LAKE_IN_ID` there. One written in a tab holds `ID` alone, and is no object's
+  reference on a history target.
 - `LAKE_IN_ID` is identity only, not a property: a mapping cannot map it, since a tab's table has no such column.
 - A tab is unchanged: its table is made with the key and refuses a second arrival.
 
@@ -44,10 +100,12 @@ dataset's key with `LAKE_IN_ID`. That key holds: a file that brings one key twic
 
 - A Deephaven server, whose table has no batch column: a class read there stays as it is on `main`.
 - A class read as of a batch (`forVectorJSON` over a class): refused today, and still.
-- Show only a key's newest arrival: that is the other meaning.
+- Show only a key's newest arrival: that is the other meaning, not chosen.
 
-## Cost
+## Tests and cost
 
-One to two days after sign-off (an estimate, from the size of #556), with the 60-for-30 case and its tests on DuckDB,
-Postgres and Snowflake. Downsides: a new seam, a mapping typed for where its statement runs; an object's identity
-differs between a tab and a history target; unions and join chains over such a table wait.
+On DuckDB, Postgres, Snowflake and BigQuery: the 60-for-30 case answers 30 and 30; an append-only delivery with a key
+twice is refused (no test pins that today where no cleaning setting is named); the read refused over a dataset with no
+key. One to two days after sign-off (an estimate, from the size of #556). Downsides: a new seam, a mapping typed for
+where its statement runs; an object's identity differs between a tab and a history target; unions, join chains and a
+mapping's own `~primaryKey` over such a table wait.
