@@ -107,8 +107,6 @@ final class SourceQueries {
     private final BiFunction<StoreResolver.Context, String, String> dispatch;
     private final StoreResolver.Context context;
     private StoreResolver.@com.legend.base.Nullable Context sourceContext;
-    /** How many filters' conditions are being read. */
-    private int filtering;
 
     SourceQueries(ClassSources sources, AssociationJoins joins, IntSupplier fresh,
             java.util.function.Function<ClassSource, String> held,
@@ -276,21 +274,16 @@ final class SourceQueries {
             }
             case TypedFilter f -> {
                 Val s = eval(f.source(), env);
-                filtering++;
-                try {
-                    if (s instanceof Mapped m && toOne(m.base())) {
-                        Map<String, Val> in = new HashMap<>(env);
-                        in.put(f.predicate().parameters().get(0), new Mapped(m.base(), m.set(), m.at()));
-                        yield new Mapped(m.base(), m.set(), and(m.when(), plain(f.predicate().body().get(0), in)),
-                                new TypedFilter(m.child(), bound(f.predicate(), m, m.child(), env), m.child().info(),
-                                        f.stamp()), m.at());
-                    }
-                    TypedLambda keep = s instanceof Mapped && env.isEmpty() ? sources.placed(f.predicate())
-                            : f.predicate();
-                    yield withBase(s, base -> filter(base, bound(keep, s, base, env), base.info(), f.stamp()));
-                } finally {
-                    filtering--;
+                if (s instanceof Mapped m && toOne(m.base())) {
+                    Map<String, Val> in = new HashMap<>(env);
+                    in.put(f.predicate().parameters().get(0), new Mapped(m.base(), m.set(), m.at()));
+                    in.put(A_FILTERS_CONDITION, MARK);
+                    yield new Mapped(m.base(), m.set(), and(m.when(), plain(f.predicate().body().get(0), in)),
+                            new TypedFilter(m.child(), condition(f.predicate(), m, m.child(), env), m.child().info(),
+                                    f.stamp()), m.at());
                 }
+                TypedLambda keep = s instanceof Mapped && env.isEmpty() ? sources.placed(f.predicate()) : f.predicate();
+                yield withBase(s, base -> filter(base, condition(keep, s, base, env), base.info(), f.stamp()));
             }
             case TypedSortBy sb -> {
                 Val s = eval(sb.source(), env);
@@ -433,19 +426,28 @@ final class SourceQueries {
 
     /** {@code l} over an element of {@code of}, whose values are now {@code base}'s. */
     private TypedLambda bound(TypedLambda l, Val of, TypedSpec base, Map<String, Val> env) {
-        return lambda(l, of, base, env, false);
+        return lambda(l, of, base, env, false, false);
     }
 
     private TypedLambda bareOrBound(TypedLambda l, Val of, TypedSpec base, Map<String, Val> env) {
-        return lambda(l, of, base, env, true);
+        return lambda(l, of, base, env, true, false);
     }
 
-    private TypedLambda lambda(TypedLambda l, Val of, TypedSpec base, Map<String, Val> env, boolean bare) {
+    /** {@code l}, a filter's condition, bound as {@link #bound}: what it asks is asked to keep an object. */
+    private TypedLambda condition(TypedLambda l, Val of, TypedSpec base, Map<String, Val> env) {
+        return lambda(l, of, base, env, false, true);
+    }
+
+    private TypedLambda lambda(TypedLambda l, Val of, TypedSpec base, Map<String, Val> env, boolean bare,
+            boolean condition) {
         String p = l.parameters().get(0);
         String name = env.isEmpty() ? p : "_s" + fresh.getAsInt();
         TypedVariable v = new TypedVariable(name, ExprType.one(base.info().type()));
         Map<String, Val> in = new HashMap<>(env);
         in.put(p, of instanceof Mapped m ? new Mapped(v, m.set(), m.at()) : new Plain(v));
+        if (condition) {
+            in.put(A_FILTERS_CONDITION, MARK);
+        }
         List<TypedSpec> body = new ArrayList<>();
         for (TypedSpec b : l.body()) {
             Val bv = eval(b, in);
@@ -883,7 +885,8 @@ final class SourceQueries {
                 boolean reduces = CorrelatedSubselects.isAggregate((TypedNativeCall) c.withChildren(args));
                 FunctionId called = c.callee().id();
                 // a filter keeps an object for any of its values, which is what such a function asks there
-                if (reduces || OVER_EACH.contains(called) || filtering == 0 && OF_THE_WHOLE.contains(called)) {
+                if (reduces || OVER_EACH.contains(called)
+                        || !env.containsKey(A_FILTERS_CONDITION) && OF_THE_WHOLE.contains(called)) {
                     for (TypedSpec a : args) {
                         String each = aRowForEachValue(a, reduces);
                         if (each != null) {
@@ -1000,6 +1003,9 @@ final class SourceQueries {
     /** In an environment where a set's own code is read: a lambda's parameter there is named afresh, so that none
      *  is read as a variable of the query around it. */
     private static final String A_SETS_CODE = "\u0000transform";
+    /** In an environment where a filter's condition is read. */
+    private static final String A_FILTERS_CONDITION = "\u0000filter";
+    private static final Val MARK = new Plain(new TypedVariable("", ExprType.one(Type.Primitive.BOOLEAN)));
 
     private Val extent(TypedGetAll g) {
         if (g.setId() != null && g.setId().startsWith("\u0000")) {
@@ -1514,7 +1520,7 @@ final class SourceQueries {
         Transforms(Map<String, Val> env) {
             this.set = null;
             this.env = new HashMap<>(env);
-            this.env.put(A_SETS_CODE, new Plain(new TypedVariable("", ExprType.one(Type.Primitive.BOOLEAN))));
+            this.env.put(A_SETS_CODE, MARK);
         }
 
         Val of(TypedSpec e) {
