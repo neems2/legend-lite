@@ -1371,6 +1371,12 @@ public final class Pipelines {
         if (overAList(n)) {
             return n.mapChildren(c -> prefixColumns(c, rowVar, colPrefix, varRewrite));
         }
+        String list = JsonSourceFrame.listRead(n);
+        if (list != null) {
+            // as a column it would be one cell of several values, and a count over several objects would count the cells
+            throw new NotImplementedException("the list '" + list + "' an object inside a JSON document holds is not"
+                    + " supported yet as a value of a query's row: a graph fetch reads it");
+        }
         return switch (n) {
             case TypedVariable v when v.name().equals(rowVar) ->
                     throw new IllegalStateException("resolver bug: bare target row var"

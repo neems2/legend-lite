@@ -152,6 +152,29 @@ class BindingMappingIntegrationTest {
     }
 
     @Test
+    @DisplayName("a document reached through a join is read as the row's own, a nested object's keys too")
+    void readsADocumentThroughAJoin() {
+        assertEquals("[[1, 2024-06-03], [1, null], [2, null], [3, null]]", answer("b::Book.all()->project([k|$k.id,"
+                + " k|$k.first.dates.trade], ['book', 'trade'])->sort([asc('book'), asc('trade')])"));
+    }
+
+    @Test
+    @DisplayName("a list of plain values is refused by its name wherever a query's row would hold it")
+    void refusesAListOfPlainValues() {
+        for (String read : List.of("$d.body.tags", "$d.body.tags->size()", "$d.body.tags->joinStrings('+')")) {
+            assertTrue(refusal(MODEL, "b::Deal.all()->project([d|" + read + "], ['v'])").contains("list 'tags'"), read);
+        }
+        assertTrue(refusal(MODEL, "b::Book.all()->project([k|$k.deals.body.tags->size()], ['v'])").contains("list 'tags'"));
+    }
+
+    @Test
+    @DisplayName("an object of a document is counted")
+    void countsAnObject() {
+        assertEquals("[[1, 1], [2, 1], [3, 0]]", answer("b::Deal.all()->project([d|$d.id, d|$d.body.dates->size()],"
+                + " ['id', 'n'])->sort(asc('id'))"));
+    }
+
+    @Test
     @DisplayName("a relation function's column is read as a table's is")
     void readsARelationFunctionsColumn() {
         String model = MODEL.replace("###Mapping\n", "###Pure\nfunction b::deals():"

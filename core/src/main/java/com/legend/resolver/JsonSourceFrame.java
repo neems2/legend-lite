@@ -510,6 +510,13 @@ final class JsonSourceFrame {
         return bindings;
     }
 
+    /** The key of the list of plain values {@code read} reads of a record, or null where it reads no such list. */
+    static @com.legend.base.Nullable String listRead(TypedSpec read) {
+        return read instanceof TypedNativeCall c && com.legend.builtin.Pure.AT_LEGEND_LITE_VALUES_IN.contains(c.callee().id())
+                && c.args().get(0) instanceof TypedNativeCall get && get.args().get(1) instanceof TypedCString key
+                ? key.value() : null;
+    }
+
     private static TypedSpec column(TypedVariable row, String name, Type type) {
         return new TypedPropertyAccess(row, name, ExprType.one(type));
     }

@@ -1696,6 +1696,10 @@ public final class ClassSources {
             if (key == null || document == null || com.legend.model.ClassMapping.isSubTypeColumn(b.getKey())) {
                 continue;
             }
+            if (Pipelines.referencesAliasOn(document, rowVar, Pipelines.slotAliases(rows))) {
+                // a column of a joined table is read in place: one key of the owner's may hold several of its documents
+                continue;
+            }
             Type.ClassType cls = new Type.ClassType(((TypedNewInstance) Pipelines.unwrapToOne(b.getValue())).classFqn());
             Type.Column by = key;
             String setId = "\u0000column " + classFqn + "." + b.getKey();
