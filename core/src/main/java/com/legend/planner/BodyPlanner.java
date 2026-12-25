@@ -68,7 +68,10 @@ public final class BodyPlanner {
      * door's edition passes {@code StampedCode.NONE}). */
     public static StoreResolver resolver(
             SpecCompiler specs, PlanEnv env, com.legend.resolver.StampedCode outside) {
-        return new StoreResolver(env.ctx(), specs, outside, env::served)
+        // a class's rows are read from its tables as the statement's target keeps them
+        java.util.Set<String> kept = CrossStoreGuard.onAHistoryTarget(env.ctx(), env.runtimeFqn());
+        com.legend.compiler.element.ModelContext model = kept.isEmpty() ? env.ctx() : env.ctx().withAppendedAsKept(kept);
+        return new StoreResolver(model, kept.isEmpty() ? specs : specs.over(model), outside, env::served)
                 // P2 (2026-12-02): which database, settled for the statement's (OfTheDatabase); and the flags its
                 // execution runs under, settled into the functions they make of its calls (L4, 2026-12-03: the flags
                 // written in the statements are the environment's by here, ProductStatements and EnginePlans)

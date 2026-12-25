@@ -119,6 +119,32 @@ public final class CrossStoreGuard {
                 : appendedWithoutKeys(body, ctx);
     }
 
+    /** The stores whose append-only datasets a statement placed on {@code runtimeFqn} reads from a history target, which
+     *  keeps every arrival of a row with the batch it came in: every store, on a deployment whose queries run on its
+     *  history target; on a runtime, each it binds to a connection to a history target's database. */
+    static java.util.Set<String> onAHistoryTarget(ModelContext ctx, @com.legend.base.Nullable String runtimeFqn) {
+        if (runtimeFqn == null) {
+            return java.util.Set.of();
+        }
+        var deployment = ctx.findDeployment(runtimeFqn).orElse(null);
+        if (deployment != null) {
+            var on = deployment.deployment();
+            return on.live() != null || on.history() == null ? java.util.Set.of() : ctx.databases().map(
+                    com.legend.model.DatabaseDefinition::qualifiedName).collect(java.util.stream.Collectors.toCollection(
+                            TreeSet::new));
+        }
+        var rt = ctx.findRuntime(runtimeFqn).orElse(null);
+        var kept = new TreeSet<String>();
+        if (rt != null) {
+            withIncludes(rt.connectionBindings(), ctx).forEach((store, bound) -> {
+                if (bound.size() == 1 && DeploymentPlanner.historyTarget(ctx, bound.get(0))) {
+                    kept.add(store);
+                }
+            });
+        }
+        return kept;
+    }
+
     /** {@code body} with each read of an appended dataset's table carrying no key: a batch may bring a key again, and
      *  the table is kept with none. A node two statements share stays one node. */
     private static List<TypedSpec> appendedWithoutKeys(List<TypedSpec> body, ModelContext ctx) {
@@ -138,7 +164,9 @@ public final class CrossStoreGuard {
         if (was != null) {
             return was;
         }
-        TypedSpec kept = n instanceof TypedTableReference t && !t.key().isEmpty() && appended(ctx, t) ? t.withoutKey()
+        // a key with the batch a row came in is the key a history target's table has
+        TypedSpec kept = n instanceof TypedTableReference t && !t.key().isEmpty()
+                && !t.key().contains(com.legend.protocol.IngestWords.LAKE_IN_ID) && appended(ctx, t) ? t.withoutKey()
                 : n.mapChildren(c -> withoutKeys(c, ctx, done));
         done.put(n, kept);
         return kept;

@@ -58,6 +58,8 @@ public final class SpecCompiler {
     private final java.util.Set<TypedFunction> raised =
             java.util.Collections.newSetFromMap(new IdentityHashMap<>());
     private final ModelContext ctx;
+    private final com.legend.compiler.spec.edition.Editions editions;
+    private final CrossTypeRule crossTypes;
 
     /** A compiler of lite's own edition. */
     public SpecCompiler(ModelContext ctx) {
@@ -83,8 +85,16 @@ public final class SpecCompiler {
                 crossTypes);
     }
 
+    /** A compiler of the same editions over {@code view}, a view of this one's model: what it types, it types against
+     *  the tables as the view reads them. */
+    public SpecCompiler over(ModelContext view) {
+        return new SpecCompiler(view, editions, crossTypes);
+    }
+
     private SpecCompiler(ModelContext ctx, com.legend.compiler.spec.edition.Editions editions, CrossTypeRule crossTypes) {
         this.ctx = ctx;
+        this.editions = editions;
+        this.crossTypes = crossTypes;
         // the edition's M2M rules, read where the compile check reads them, for the typer to check a handed-on value
         this.typer = new Typer(ctx, new InferenceKernel(ctx), editions, java.util.Objects.requireNonNull(crossTypes),
                 () -> mappingChecks().upstreamRules()

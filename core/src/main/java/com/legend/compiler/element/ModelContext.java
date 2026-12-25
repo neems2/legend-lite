@@ -282,6 +282,15 @@ public interface ModelContext extends StoreLookups {
      *  {@link #withConnectionData}'s. */
     ModelContext onHistoryOf(String deployment);
 
+    /** This context, each append-only dataset's table of {@code stores} read as a history target keeps it: its own
+     *  columns, then the two its batches add, its key the dataset's with the batch a row came in. A dataset with no
+     *  key has none there either. A view, as {@link #withConnectionData}'s. */
+    ModelContext withAppendedAsKept(java.util.Set<String> stores);
+
+    /** Whether this context reads {@code store}'s append-only datasets as a history target keeps them
+     *  ({@link #withAppendedAsKept}). */
+    boolean readsAppendedAsKept(String store);
+
     /** Whether {@code fqn} names a MODEL-store connection (Json/Xml/
      *  ModelChain) — defined, but carrying no database type, so dialect
      *  selection skips rather than refuses it. No default: a context that

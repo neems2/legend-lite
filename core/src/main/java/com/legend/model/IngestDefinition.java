@@ -295,6 +295,20 @@ public record IngestDefinition(String qualifiedName, Protocol.PIngest ingest) im
         return new DatabaseDefinition.TableDefinition(name, columns);
     }
 
+    /** {@code table}, an append-only dataset's, as a history target keeps it: its own columns, then the batch each row
+     *  came in and the one that closed it, neither null. Every arrival of a key is a row, so where the dataset has a key
+     *  the table's is that key with the batch a row came in; one with none has none. */
+    public static DatabaseDefinition.TableDefinition appendedAsKept(DatabaseDefinition.TableDefinition table) {
+        List<DatabaseDefinition.ColumnDefinition> columns = new ArrayList<>(table.columns());
+        boolean keyed = table.columns().stream().anyMatch(DatabaseDefinition.ColumnDefinition::primaryKey);
+        columns.add(new DatabaseDefinition.ColumnDefinition(com.legend.protocol.IngestWords.LAKE_IN_ID,
+                new RelationalDataType.BigInt(), keyed, true));
+        columns.add(new DatabaseDefinition.ColumnDefinition(com.legend.protocol.IngestWords.LAKE_OUT_ID,
+                new RelationalDataType.BigInt(), false, true));
+        return new DatabaseDefinition.TableDefinition(table.name(), columns, table.milestoning(), table.function(),
+                table.quoted(), table.schemaQuoted());
+    }
+
     private static boolean notNull(String where, TypeExpression.Column c) {
         if (!(c.multiplicity() instanceof com.legend.protocol.Multiplicity.Concrete m)
                 || m.upperBound() == null || m.upperBound() != 1 || m.lowerBound() > 1) {

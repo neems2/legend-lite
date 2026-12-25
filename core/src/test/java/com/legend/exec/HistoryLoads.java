@@ -526,6 +526,43 @@ abstract class HistoryLoads {
                 "and in a plain read: the dataset's key is no key of the table a history target keeps");
     }
 
+    /** A class over an append-only dataset has an object for each arrival of a row: on a history target a class's rows
+     *  are told apart by the dataset's key and the batch a row came in, so a row that came twice is two objects, and
+     *  each reads its own. */
+    @Test
+    void aClassOverAnAppendedDatasetHasAnObjectForEachArrival() throws Exception {
+        Db database = database();
+        Project p = new Project(database, "t::One", "Delta<" + HEADED + "> writeMode=AppendOnly", "[ T( ID: BigInt[1] ) pk=[ ID ];"
+                + " I( PID: BigInt[1], QTY: BigInt[1] ) pk=[ PID, QTY ]; ]", """
+
+                ###Pure
+                Class t::P { id: Integer[1]; items: t::Item[*]; }
+                Class t::Item { qty: Integer[1]; }
+
+                ###Relational
+                Database t::Store ( include Ingest t::One Join Items(TN.ID = IN.PID) )
+
+                ###Mapping
+                Mapping t::M
+                (
+                  t::P: Relational { ~mainTable [t::Store] TN id: TN.ID, items: [t::Store] @Items }
+                  t::Item: Relational { ~mainTable [t::Store] IN qty: IN.QTY }
+                )
+
+                ###Runtime
+                Runtime t::OnKept { mappings: [ t::M ]; connections: [ t::Store: [ kept: t::Kept ] ]; }
+                """.replace("TN", database.table("T")).replace("IN", database.table("I"))
+                + "\n###Connection\nRelationalDatabaseConnection t::Kept { store: t::Store; " + database.body() + " }\n");
+        p.load(null, "T", "ID\n1\n2\n", "I", "PID,QTY\n1,10\n1,20\n2,5\n");
+        p.loadMaybeEmpty(null, "T", "ID\n1\n", "I", "PID,QTY\n");
+        String totals = "|t::P.all()->project(~[id: x|$x.id, n: x|$x.items->filter(i|$i.qty > $x.id).qty->sum()])"
+                + "->sort(~id->ascending())";
+        // ID 1 came in two batches: each of its two objects sees the 30 of its items once
+        assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), p.query(totals + "->from(t::M, t::OnKept)"));
+        assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), p.query(totals, "t::OnKept"),
+                "on a runtime of another connection to the database the deployment keeps its history in");
+    }
+
     /** The call that reads a relation's datasets as they were at {@code batch} of the ingest a vector writes
      *  {@code ingest}. */
     static String at(String ingest, int batch) {

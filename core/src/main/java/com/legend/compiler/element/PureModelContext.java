@@ -73,6 +73,9 @@ public final class PureModelContext implements ModelContext {
     private final com.legend.model.@com.legend.base.Nullable ConnectionData connectionData;
     /** The deployment this view reads as keeping history alone ({@link #onHistoryOf}); null on any other context. */
     private final @com.legend.base.Nullable String onHistory;
+    /** The stores whose append-only datasets this view reads as a history target keeps them
+     *  ({@link #withAppendedAsKept}); none on any other context. */
+    private final java.util.Set<String> appendedAsKept;
 
     public PureModelContext(ModelBuilder model, com.legend.platform.Registrations registrations) {
         this(model, null, registrations);
@@ -107,6 +110,7 @@ public final class PureModelContext implements ModelContext {
         this.overlayConnection = null;
         this.connectionData = null;
         this.onHistory = null;
+        this.appendedAsKept = java.util.Set.of();
         // F.a + F.b: THE eager reference-safety pass — every reference every
         // element makes (types, realizers, mapping bindings, association ends)
         // is checked once, whole-model, before this context exists.
@@ -639,7 +643,30 @@ public final class PureModelContext implements ModelContext {
     @Override
     public PureModelContext onHistoryOf(String deployment) {
         return new PureModelContext(this, overlayRuntime, overlayConnection, connectionData,
-                Objects.requireNonNull(deployment, "deployment"));
+                Objects.requireNonNull(deployment, "deployment"), appendedAsKept);
+    }
+
+    @Override
+    public PureModelContext withAppendedAsKept(java.util.Set<String> stores) {
+        return new PureModelContext(this, overlayRuntime, overlayConnection, connectionData, onHistory,
+                java.util.Collections.unmodifiableSet(new java.util.TreeSet<>(stores)));
+    }
+
+    @Override
+    public boolean readsAppendedAsKept(String store) {
+        return appendedAsKept.contains(store);
+    }
+
+    /** {@code def}, the table {@code name} of {@code dbFqn}, as this context reads it: an append-only dataset's as a
+     *  history target keeps it, where this is a view of one ({@link #withAppendedAsKept}). */
+    private com.legend.model.DatabaseDefinition.TableDefinition asKept(String dbFqn, String name,
+            com.legend.model.DatabaseDefinition.TableDefinition def) {
+        if (!appendedAsKept.contains(dbFqn)) {
+            return def;
+        }
+        return findDatasetOwner(dbFqn, name).flatMap(this::findIngest).filter(ingest -> ingest.dataset(name)
+                .filter(dataset -> "append_only".equals(ingest.writeModeOf(dataset))).isPresent())
+                .map(ingest -> com.legend.model.IngestDefinition.appendedAsKept(def)).orElse(def);
     }
 
     @Override
@@ -670,15 +697,16 @@ public final class PureModelContext implements ModelContext {
             com.legend.model.@com.legend.base.Nullable RuntimeDefinition runtime,
             com.legend.model.@com.legend.base.Nullable ConnectionDefinition connection,
             com.legend.model.@com.legend.base.Nullable ConnectionData connectionData) {
-        this(base, runtime, connection, connectionData, base.onHistory);
+        this(base, runtime, connection, connectionData, base.onHistory, base.appendedAsKept);
     }
 
     private PureModelContext(PureModelContext base,
             com.legend.model.@com.legend.base.Nullable RuntimeDefinition runtime,
             com.legend.model.@com.legend.base.Nullable ConnectionDefinition connection,
             com.legend.model.@com.legend.base.Nullable ConnectionData connectionData,
-            @com.legend.base.Nullable String onHistory) {
+            @com.legend.base.Nullable String onHistory, java.util.Set<String> appendedAsKept) {
         this.onHistory = onHistory;
+        this.appendedAsKept = appendedAsKept;
         this.model = base.model;
         this.classifier = base.classifier;
         this.functions = base.functions;
@@ -941,7 +969,7 @@ public final class PureModelContext implements ModelContext {
     public Optional<TypedTable> findTable(String dbFqn, String name) {
         Objects.requireNonNull(dbFqn, "dbFqn");
         Objects.requireNonNull(name, "name");
-        return model.findTableDefinition(dbFqn, name).map(def -> {
+        return model.findTableDefinition(dbFqn, name).map(def -> asKept(dbFqn, name, def)).map(def -> {
             TypedTable typed = tableCache.get(def);
             if (typed == null) {
                 typed = StoreCompiler.table(def);
@@ -1083,7 +1111,7 @@ public final class PureModelContext implements ModelContext {
     @Override
     public Optional<com.legend.model.DatabaseDefinition.TableDefinition>
             findTableDefinition(String dbFqn, String name) {
-        return model.findTableDefinition(dbFqn, name);
+        return model.findTableDefinition(dbFqn, name).map(def -> asKept(dbFqn, name, def));
     }
 
 }
