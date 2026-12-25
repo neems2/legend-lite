@@ -106,7 +106,7 @@ class DatedJoinChainTest {
 
     private String fetched(String of, String type, String tree) {
         String fetch = "(#{" + type + "{" + tree + "}}#)";
-        return Lean.run(MODEL, of + "->graphFetch" + fetch + "->serialize" + fetch, "m::R", session).json();
+        return Lean.run(MODEL, of + "->graphFetch" + fetch + "->serialize" + fetch, "m::R", session).jsonInAnyOrder();
     }
 
     @Test

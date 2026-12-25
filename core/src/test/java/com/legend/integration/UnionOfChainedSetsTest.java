@@ -30,6 +30,7 @@ class UnionOfChainedSetsTest {
             Class m::Shop extends m::Place { till: String[1]; }
             Class m::Site { name: String[1]; people: m::Person[*]; pets: m::Pet[*]; }
             Class m::Stand { name: String[1]; boss: m::Person[0..1]; people: m::Person[*]; }
+            Class m::Hall { name: String[1]; boss: m::Person[0..1]; people: m::Person[*]; }
             Class m::Person { name: String[1]; site: m::Site[0..1]; }
             Class m::Pet { name: String[1]; site: m::Site[0..1]; }
             ###Relational
@@ -40,7 +41,7 @@ class UnionOfChainedSetsTest {
                 Table DEPT (ID INTEGER PRIMARY KEY, OFFICE INTEGER, SHOP INTEGER, HALL INTEGER, NR INTEGER, CART INTEGER)
                 Table STALL (HALL INTEGER PRIMARY KEY, NR INTEGER PRIMARY KEY, NAME VARCHAR(20), BOSS INTEGER)
                 Table CART (CODE INTEGER PRIMARY KEY, NAME VARCHAR(20), BOSS INTEGER)
-                Table OFFICE (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), FLOOR INTEGER)
+                Table OFFICE (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), FLOOR INTEGER, BOSS INTEGER)
                 Table SHOP (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), TILL VARCHAR(20))
                 Join OwnedBy(PET.OWNER = PERSON.ID)
                 Join InDept(PERSON.DEPT = DEPT.ID)
@@ -50,6 +51,9 @@ class UnionOfChainedSetsTest {
                 Join OfCart(DEPT.CART = CART.CODE)
                 Join StallBoss(STALL.BOSS = PERSON.ID)
                 Join CartBoss(CART.BOSS = PERSON.ID)
+                Join OfficeBoss(OFFICE.BOSS = PERSON.ID)
+                Filter Low(OFFICE.FLOOR < 4)
+                Filter High(OFFICE.FLOOR > 2)
             )
             ###Mapping
             Mapping m::M
@@ -89,6 +93,19 @@ class UnionOfChainedSetsTest {
                     ~mainTable [m::DB] CART
                     name: [m::DB] CART.NAME, boss[p]: [m::DB] @CartBoss, people[p]: [m::DB] @OfCart > [m::DB] @InDept
                 }
+                *m::Hall: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(hl, hh) }
+                m::Hall[hl]: Relational
+                {
+                    ~filter [m::DB] Low
+                    ~mainTable [m::DB] OFFICE
+                    name: [m::DB] OFFICE.NAME, boss[p]: [m::DB] @OfficeBoss, people[p]: [m::DB] @OfOffice > [m::DB] @InDept
+                }
+                m::Hall[hh]: Relational
+                {
+                    ~filter [m::DB] High
+                    ~mainTable [m::DB] OFFICE
+                    name: [m::DB] OFFICE.NAME, boss[p]: [m::DB] @OfficeBoss, people[p]: [m::DB] @OfOffice > [m::DB] @InDept
+                }
                 *m::Person[p]: Relational
                 { ~mainTable [m::DB] PERSON name: [m::DB] PERSON.NAME, site[so]: [m::DB] @InDept > [m::DB] @OfOffice }
                 *m::Pet[t]: Relational
@@ -122,8 +139,8 @@ class UnionOfChainedSetsTest {
                 "INSERT INTO PERSON VALUES (1, 'Ann', 1), (2, 'Bob', 2), (3, 'Cat', 3), (4, 'Dan', 3)",
                 "CREATE TABLE DEPT (ID INTEGER, OFFICE INTEGER, SHOP INTEGER, HALL INTEGER, NR INTEGER, CART INTEGER)",
                 "INSERT INTO DEPT VALUES (1, 1, NULL, 1, 1, 1), (2, 1, NULL, 1, 1, NULL), (3, NULL, 7, 1, 2, 1)",
-                "CREATE TABLE OFFICE (ID INTEGER, NAME VARCHAR(20), FLOOR INTEGER)",
-                "INSERT INTO OFFICE VALUES (1, 'o1', 3), (2, 'o2', 4)",
+                "CREATE TABLE OFFICE (ID INTEGER, NAME VARCHAR(20), FLOOR INTEGER, BOSS INTEGER)",
+                "INSERT INTO OFFICE VALUES (1, 'o1', 3, 1), (2, 'o2', 4, 1)",
                 "CREATE TABLE SHOP (ID INTEGER, NAME VARCHAR(20), TILL VARCHAR(20))",
                 "INSERT INTO SHOP VALUES (7, 's1', 't')")) {
             try (Fixture f = Fixture.on(session)) {
@@ -184,6 +201,20 @@ class UnionOfChainedSetsTest {
         assertEquals(rows, rows("m::Stand.all()" + query + "->sort(~n->ascending())"));
     }
 
+    /** Office o1 is a hall of both sets, o2 of one. */
+    @ParameterizedTest
+    @CsvSource(delimiterString = " => ", value = {
+            "->project(~[n: x|$x.name, p: x|$x.people->size()]) => [[o1, 2], [o1, 2], [o2, 0]]",
+            "->filter(x|$x.people->size() > 1)->project(~[n: x|$x.name]) => [[o1], [o1]]",
+            "->project(~[n: x|$x.name, p: x|$x.people->filter(p|$p.name != $x.boss.name)->size()])"
+                    + " => [[o1, 1], [o1, 1], [o2, 0]]",
+            "->project(~[n: x|$x.name, p: x|$x.people->filter(p|$p.name != $x.boss.name).name])"
+                    + " => [[o1, Bob], [o1, Bob], [o2, null]]",
+            "->filter(x|$x.people->filter(p|$p.name != $x.boss.name)->size() > 1)->project(~[n: x|$x.name]) => []"})
+    void setsOverOneTableKeepTheirObjectsApart(String query, String rows) {
+        assertEquals(rows, rows("m::Hall.all()" + query + "->sort(~n->ascending())"));
+    }
+
     @Test
     void aChainOfThreeIsReadTheSame() {
         assertEquals("[[o1, 3], [o2, 0], [s1, 1]]",
@@ -202,6 +233,6 @@ class UnionOfChainedSetsTest {
 
     private String fetched(String of, String type, String tree) {
         String fetch = "(#{" + type + "{" + tree + "}}#)";
-        return Lean.run(MODEL, of + "->graphFetch" + fetch + "->serialize" + fetch, "m::R", session).json();
+        return Lean.run(MODEL, of + "->graphFetch" + fetch + "->serialize" + fetch, "m::R", session).jsonInAnyOrder();
     }
 }

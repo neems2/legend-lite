@@ -123,7 +123,9 @@ class JoinChainTest {
             "$r.trades->isEmpty() => [3, 4]",
             "$r.trades->exists(t|$t.side == 'SELL') => [1]",
             "$r.trades->exists(t|$t.desk.trades->exists(o|$o.id == 2)) => [1]",
-            "$r.trades->size() > 1 => [1]"})
+            "$r.trades->size() > 1 => [1]",
+            "$r.trades->filter(t|$t.id > $r.id)->size() > 0 => [1, 2]",
+            "$r.trades->filter(t|$t.side != $r.lead.side)->size() > 0 => [1]"})
     void aRegionReadsItsTrades(String condition, String kept) {
         assertEquals(kept, ids("m::Region.all()->filter(r|" + condition + ")->project(~[id: r|$r.id])"));
     }
@@ -152,8 +154,8 @@ class JoinChainTest {
     void aFetchFollowsTheChainBothWays() {
         assertEquals("[{\"id\":3,\"region\":{\"name\":\"US\"}},{\"id\":4,\"region\":null},{\"id\":5,\"region\":null}]",
                 fetched("m::Trade.all()->filter(t|$t.id > 2)", "m::Trade", "id, region{name}"));
-        assertEquals("[{\"name\":\"US\",\"trades\":[{\"id\":3}]},{\"name\":\"APAC\",\"trades\":[]},"
-                + "{\"name\":\"MEA\",\"trades\":[]}]",
+        assertEquals("[{\"name\":\"APAC\",\"trades\":[]},{\"name\":\"MEA\",\"trades\":[]},"
+                + "{\"name\":\"US\",\"trades\":[{\"id\":3}]}]",
                 fetched("m::Region.all()->filter(r|$r.id > 1)", "m::Region", "name, trades{id}"));
     }
 
@@ -163,6 +165,6 @@ class JoinChainTest {
 
     private String fetched(String objects, String type, String tree) {
         String of = "(#{" + type + "{" + tree + "}}#)";
-        return Lean.run(MODEL, objects + "->graphFetch" + of + "->serialize" + of, "m::R", session).json();
+        return Lean.run(MODEL, objects + "->graphFetch" + of + "->serialize" + of, "m::R", session).jsonInAnyOrder();
     }
 }

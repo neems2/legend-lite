@@ -2351,8 +2351,7 @@ public final class StoreResolver {
             // PARENT extent (with the navs the pred demands), filters by
             // the pred over the joined row, groups by the PARENT-side
             // equi keys, and joins back on key equality.
-            TypedLambda corrAgg = filterPos ? null
-                    : synthetics.correlatedPred(head);
+            TypedLambda corrAgg = synthetics.correlatedPred(head);
             CorrelatedSubselects.CorrAggSub cas =
                     corrSubs.corrAggSubSource(temporal, cs, head, java.util.Objects.requireNonNull(aj), corrAgg,
                             filterPos);
