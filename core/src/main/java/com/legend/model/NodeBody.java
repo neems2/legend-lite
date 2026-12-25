@@ -37,6 +37,7 @@ public final class NodeBody extends AbstractList<ValueSpecification> implements 
 
     /** The body written as Pure, written once. */
     public Written written() {
+        FallbackProbe.written();
         Written w = written;
         if (w == null) {
             synchronized (this) {

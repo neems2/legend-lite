@@ -740,6 +740,7 @@ final class Typer {
                 return direct;
             }
             env.refusedBackTo(refused);
+            com.legend.model.FallbackProbe.hit("NODE " + com.legend.model.FallbackProbe.kind(origin), () -> String.valueOf(origin));
         }
         // a legacy TDS call's source, met by its form for the first time: typed once, kept for the call (typingOnce)
         LegacyTdsColumns.Sources source = unmet.isEmpty() ? null : unmet.remove(vs);

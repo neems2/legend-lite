@@ -82,6 +82,7 @@ public final class SetBody extends AbstractList<ValueSpecification> implements R
 
     /** The record written as Pure, written once. */
     public Written written() {
+        FallbackProbe.written();
         Written w = written;
         if (w == null) {
             synchronized (this) {

@@ -424,12 +424,18 @@ public final class SpecCompiler {
         if (fromRecord && body instanceof com.legend.model.SetBody set) {
             Env ofSet = scope.withSet(set);
             TypedSpec direct = SetTyper.direct(typer, set.rows(), ofSet);
+            if (direct == null) {
+                com.legend.model.FallbackProbe.hit("ROWS " + com.legend.model.FallbackProbe.kind(set.rows()), () -> String.valueOf(set.rows()));
+            }
             TypedSpec rows = direct != null ? direct : statement(typer.takenUp(set.written().rows()), ofSet);
             return new CompiledFunction(fn, List.of(returning(fn, SetChecker.check(typer, set, rows, ofSet))));
         }
         if (fromRecord && body instanceof com.legend.model.NodeBody nodes) {
             Env ofNodes = scope.withSet(nodes);
             TypedSpec direct = SetTyper.direct(typer, nodes.expression(), ofNodes);
+            if (direct == null) {
+                com.legend.model.FallbackProbe.hit("EXPRESSION " + com.legend.model.FallbackProbe.kind(nodes.expression()), () -> String.valueOf(nodes.expression()));
+            }
             return new CompiledFunction(fn, List.of(returning(fn, direct != null ? direct
                     : statement(typer.takenUp(nodes.written().expression()), ofNodes))));
         }
