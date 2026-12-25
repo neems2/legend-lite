@@ -55,10 +55,10 @@ last guard): each of those is one of the rows below, and "one walk at load" need
 | 1.9 | The resolved set, riding the mapping's record; join hops resolved at load | the build's lookup of each hop's join; a second lookup of a direct filter; a scan of the mapping's sets for each Inline line | done `55727785` |
 | 1.10 | **Stop or go:** both doors timed on the JVM. If legend-engine's door is slower beyond noise, stop and bring it to the user | | done: **go** (numbers below) |
 | 1.11 | A line's property resolved once a set; a set that extends another shares its parent's | the lookups of one property by the walk's passes, `declaredValues`, `coerceColumnToDeclared`, `declaredAlike` | done `d93723d7`, `b4c44535`, `b0bcbc04`, `6a9da4db` |
-| 1.12 | Filters, enumeration mappings, embedded blocks, Inline splices, the main table, routes, unread lines | the build's second run of each decision; the routes' lookup of each routed property's class (`collectRoutedJoins`, `classifyUnionRoutes`) | not started |
+| 1.12 | Filters, enumeration mappings, embedded blocks, Inline splices, the main table, routes, unread lines | the build's second run of each decision; the walk's collection of the routes at load and twice at build, `readLines`, the lookups in `classifyUnionRoutes`; the main table looked up again for a set that writes its parent's (`collectRoutedJoins` stays for the implied-inheritance step alone, item 1.15); 1 guard | done `a82a9070`, `165a2f66`, `33e61881` |
 | 1.13 | Columns: the load step's column check is part of the one pass, errors in today's order | `checkColumns` and its helpers, a third pass over every line | not started |
 | 1.14 | The load step's shape rules read the resolved properties | the lookups in `shapes`, `onceEach`, `structureOf` | not started |
-| 1.15 | Association mappings, unions, inheritance sets, Pure sets, Relation sets, cross-store lines | the check's `checkAssociation`, `predicate`, `firstLine`, `inheritance`; the last 10 guards | not started |
+| 1.15 | Association mappings, unions, inheritance sets, Pure sets, Relation sets, cross-store lines | the check's `checkAssociation`, `predicate`, `firstLine`, `inheritance`; the implied-inheritance step's own collection of routes (`collectRoutedJoins`, 1.9 to 2.4 ms of a compile at legend-engine's door); the nine places that work out another set's main table again (`inferMainTableQuiet`); the last 9 guards | not started |
 | 1.16 | A set over a view: its frame resolved at load | `ViewRelation.throughFrame` as a pass at build | not started |
 | 1.17 | The guard: the writing code calls no lookup of the model by name, zero; `missedByRecord` deleted | the guard function itself | not started |
 
@@ -108,7 +108,7 @@ Measured for 3.1 to 3.3 together, Chromium, lite's door, 21 pairs each order: th
 | 4.1 | The one-seam scoreboard: the count of calls into the edition rows 144 to 146, and one new chain end at the type-checker's table-reference method, for pull request 601 | **your word** (asked, not answered) |
 | 4.2 | Pull request 601: CI green, the independent review, a merge of `main`, landed | waits on 4.1 |
 | 4.3 | Pull request 628 (items 1.1 to 1.8, stacked on 601): CI, the review of its own commits, then after 601 lands a merge of `main` and a review of its whole diff | CI ran: red only on 4.1's guard; waits on 4.1 |
-| 4.4 | Items 1.9 to 1.17: one pull request, stacked on 628, its commits in the items' order | **in progress**: pull request 633, a draft, items 1.9 to 1.11 in it; its CI red only on 4.1's guard |
+| 4.4 | Items 1.9 to 1.17: one pull request, stacked on 628, its commits in the items' order | **in progress**: pull request 633, a draft, items 1.9 to 1.12 in it; its CI red only on 4.1's guard |
 | 4.5 | Part 2: one pull request a family of construct, as the design orders them, each deleting what it replaces | not started |
 | 4.6 | Close what this replaces: pull request 540 (a proposed design), the spikes 547 and 554 | at the end |
 
@@ -133,6 +133,7 @@ A model check, median. JVM: 160 runs, the later half, three pairs. Chromium: int
 | Items 1.4 to 1.8 (`333e7384`) against item 1.9, the same hour, pairs interleaved | 122 to 127 against 118 to 127 ms | 117 to 120 against 118 to 121 ms | 221 to 242 against 228 to 247 ms (item 1.9's first form) | 219 to 225 against 216 to 226 ms (the same) | not run | not run |
 | Item 1.9 against item 1.11's first three commits (`b0bcbc04`), pairs interleaved | 115 to 121 against 115 to 116 ms (means) | 119 to 128 against 118 to 124 ms (means) | 234 to 246 against 218 to 231 ms | 213 to 226 against 212 to 214 ms | not run | not run |
 | Item 1.11's first three commits against item 1.11 (`6a9da4db`), pairs interleaved | 116 to 120 against 114 to 117 ms (means) | 119 to 122 against 116 to 124 ms (means) | 209 to 220 against 210 to 228 ms | 204 to 210 against 200 to 203 ms | not run | not run |
+| Item 1.11 against item 1.12 (`33e61881`), pairs interleaved | 102 to 107 against 103 to 104 ms | 108 to 110 against 108 to 109 ms | 187 to 197 against 187 to 193 ms | 192 to 218 against 204 to 218 ms (the machine restarted before these three pairs; the fastest runs 177 to 192 against 179 to 191 ms) | not run | not run |
 
 Item 1.10's reading: the resolved sets cost a compile at legend-engine's door nothing that the pairs can tell
 (the fastest runs: 112 to 114 against 112 to 117 ms on the trading model, 112 to 115 against 113 to 115 ms on the
@@ -155,3 +156,17 @@ projects model's check is about 2% faster (the fastest runs 198 to 206 ms became
 model the pairs cannot tell (201 to 206 against 202 to 217 ms). After it the walk of a relational set and the chain
 walk hold no lookup of a property or of a class by name; the property lookups left in the normalizer are the
 routes' (item 1.12), the shape rules' (1.14), and the association, Pure and Relation sets' (1.15).
+
+Item 1.12 moves nothing the pairs can tell at either door, and takes work out of the build: the walk gathered a
+set's routes at load and twice more at build, ran the unread-lines rule a second time, and the routes' classifier
+looked each routed property's owner and type up by name; all of that now reads what the set's one resolving walk
+kept. By the load step's own clock (three pairs, legend-engine's door), the sets' phase: the trading model 4.8 to 5.0
+ms before the routes' step and 4.7 to 4.9 ms after; the projects model 3.8 to 3.9 ms and 4.2 to 4.7 ms (the class
+each routed property holds and the unread-lines rule are resolved at load now, where the old code did them at build
+alone; 536 of its 981 sets route). The main table: the trading model looked a written main table up 2,413 times a
+compile and looks it up 561 times; the projects model 904 and 812. Neither model has a set whose main table is
+inferred, an unread line, a property routed under two classes, or a splice that returns to itself: those paths are
+proven by the unit tests and by a probe that compared the new routes and read lines with the old rules on every set
+the integration, resolver, normalizer, compiler and model tests resolve (never committed). After item 1.12 the
+`missedByRecord` guards left are 9: five in the association mappings' code, two in the mapping's driver, two in the
+cross-store lines' (item 1.15).
