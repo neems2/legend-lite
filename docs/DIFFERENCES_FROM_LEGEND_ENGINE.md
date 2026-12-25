@@ -746,7 +746,7 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **Lite** reads the child's line alone there too, as Pure does, in every edition.
 - **Measured:** legend-engine 4.145.0, 2026-12-24 (F142 in `docs/UPSTREAM_FINDINGS.md`).
 
-### 63. An object of a union has its own set's people (put to the user, 2026-12-25; register `union-navigation-by-set`)
+### 63. An object of a union has its own set's people (ruled by the user, 2026-12-25; register `union-navigation-by-set`)
 - **You write** a class mapped by a union or an inheritance whose sets read different tables, and a query that navigates
   from it: `$x.people.name`, `$x.people->exists(...)`.
 - **legend-engine** can give an object the people of another set's object with the same id, when the sets map their `id`

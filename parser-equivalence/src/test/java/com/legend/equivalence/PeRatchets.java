@@ -282,7 +282,10 @@ public final class PeRatchets {
                     + " legend-pure declares its own functions with type parameters (first<T>, head<T>) and lite reads"
                     + " them; legend-engine's grammar reads none on a function, so the reference parser refuses the"
                     + " piece. A table's first() written in such a function is what the test asserts. The file's"
-                    + " other elements match");
+                    + " other elements match",
+            "own_corpus.rejected:src/test/java/com/legend/integration/UnionSetsApartTest.java 0 -> 3 (2026-12-25,"
+                    + " PR #603, a new test file): its model is joined from pieces around each case's classes, sets and"
+                    + " joins, so the reference parser reads three fragments, never the model, as NarrowedStarReadsTest's");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {
