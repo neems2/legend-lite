@@ -231,6 +231,28 @@ found since: a projection of two columns through the same mapped navigation, one
 (`t::B.all()->project(~[h: x|$x.hops.hop, a: x|$x.hops.n])`), ends in an `IsolationWall`, where `main` refuses the
 mapped form by name.
 
+**Third round (28dda838bf): what the other sessions measured, and what answers now.** The coordinating session and
+the corpus lane asked several hundred more questions with worked-out answers; each finding is a test in
+`model-to-model/` (`sets-linked.txt`, `computed.txt`, `unions-own.txt`) or in `ModelToModelGraphFetchTest`.
+
+| Finding | Before | Now |
+|---|---|---|
+| A fetched list of what its objects hold (`$src.parts.opt`), an object lacking the value | `[null,"O"]` | `["O"]`, as legend-engine |
+| A union's objects sorted by a plain property, then fetched | refused | answered (legend-engine's fetch passes over the sort: the registered difference) |
+| `joinStrings`, `and`, `or` of no values, fetched | null | `""`, true, false, as Pure and `main` |
+| `exists`/`forAll` of a lambda over the values of a navigation | DuckDB rejected the SQL; `main` answers the fetch | asked of the objects (`exists(o\|P($o.v))`, `!exists(o\|!P($o.v))`), projected and fetched |
+| A required property with no line | null in a projection | refused, as `main` and legend-engine |
+| A line that passes on a property its source leaves unmapped, in a projection | null | refused, as `main` |
+| An end of an association the mapping holds back (direction-specific conditions) | null, `[]` | refused with the recorded reason, as `main` |
+| A computed property of several statements, fetched | null, `[]` | fetched as it is projected: each let stands where it is read |
+| `T.owner` over a union whose association has a line for each member | refused | `main`'s answer |
+| A call over values a transform computes, through a navigation to many (`$o.ts.made->joinStrings(',')`) | a raw database error, or a row a value | answered where the call reduces them; else refused by name |
+
+Left as `main` has it: `Own.ts`, where the association has a line for each member of a union, reaches the first
+member's objects alone. Refused by name here and answered on `main`: the objects of a union read through a
+navigation to many where two members may keep the same object (`unions-many`, the coordinating session's 80
+questions); it comes as a patch of its own through the resolver's concatenated-navigation head.
+
 ## The whole on one branch (cb000af4)
 
 `claude/parity-corpus-growth` at 0fd6dc35 (merges, explosions, several lines, subtypes, JSON in a table's column:
