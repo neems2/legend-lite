@@ -30,6 +30,14 @@ answers 60 for each row of ID 1, where 30 is right (measured again on `main`, 20
 and BigQuery). A count by that key was fixed where a query meets its target (#561); a class read is not, because the
 key is read earlier and in many places.
 
+## The rulings it rests on
+
+- Lite follows Pure (the upstream-fidelity tenet): in Pure each object is itself, so each row of ID 1 sees its own
+  items once.
+- No fallbacks, and what is not built is refused by name at the first query that reaches it (invariant 4; check what is
+  asked).
+- An appended dataset's key is its table's only where the table is made with it (#561, the register's `history-target`).
+
 ## The rule
 
 On a history target, a class read over an append-only dataset has **one object for each arrival**. Its identity is the
@@ -79,9 +87,9 @@ column repeats: on a history target, wherever a row came again.
 to declare it (`pk=[ ... ]`). Every other class read of such a dataset stays as it is. Downside: that one read stops
 answering there until the key is declared; today it answers, wrong.
 
-Weighed and not chosen. Asking nothing: the wrong answer stays, silently. Asking for a cleaning setting: none of them holds a
-delivery to one row a key; the declared key does, with or without them. Refusing every class read of such a dataset:
-it refuses reads that are right.
+Weighed and not chosen. Asking nothing: the wrong answer stays, silently. Asking for a cleaning setting: none of them
+holds a delivery to one row a key; the declared key does, with or without them. Refusing every class read of such a
+dataset: it refuses reads that are right.
 
 ## What changes
 
@@ -122,7 +130,9 @@ refused (no test pins that today where no cleaning setting is named); the read r
 Nothing is run or tested on BigQuery (the user, 2026-12-25: "Stop doing anything on bigquery"): the rule knows no
 database, so a BigQuery history target reads the same way, unproven there, and the new cases are kept off it.
 
-One to two days after sign-off (an estimate, from the size of #556). Downsides: a mapping's function is typed once
+Tier 2 (`core/`). Two pull requests: this page, then the build, with `run-cloud` once on its final commit and the
+register's `history-target` row saying how a class reads such a table. One to two days (an estimate, from the size of
+#556). Downsides: a mapping's function is typed once
 more, for a history target; an object's identity differs between a tab and a history target; unions, join chains and a
 mapping's own `~primaryKey` over such a table wait.
 
