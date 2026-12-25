@@ -56,10 +56,10 @@ last guard): each of those is one of the rows below, and "one walk at load" need
 | 1.10 | **Stop or go:** both doors timed on the JVM. If legend-engine's door is slower beyond noise, stop and bring it to the user | | done: **go** (numbers below) |
 | 1.11 | A line's property resolved once a set; a set that extends another shares its parent's | the lookups of one property by the walk's passes, `declaredValues`, `coerceColumnToDeclared`, `declaredAlike` | done `d93723d7`, `b4c44535`, `b0bcbc04`, `6a9da4db` |
 | 1.12 | Filters, enumeration mappings, embedded blocks, Inline splices, the main table, routes, unread lines | the build's second run of each decision; the walk's collection of the routes at load and twice at build, `readLines`, the lookups in `classifyUnionRoutes`; the main table looked up again for a set that writes its parent's (`collectRoutedJoins` stays for the implied-inheritance step alone, item 1.15); 1 guard | done `a82a9070`, `165a2f66`, `33e61881` |
-| 1.13 | Columns: the load step's column check is part of the one pass, errors in today's order | `checkColumns` and its helpers, a third pass over every line | not started |
+| 1.13 | Columns: the load step's column check is part of the one pass, errors in today's order; the build reads the column each line's resolution found | `checkColumns` and its helpers, a third pass over every line; the build's two lookups of a column by name, for every column line and every join terminal (`coerceColumnToDeclared`, `declaredAssertion`) | done `63fc983f`, `950cc6bb` |
 | 1.14 | The load step's shape rules read the resolved properties | the lookups in `shapes`, `onceEach`, `structureOf` | not started |
 | 1.15 | Association mappings, unions, inheritance sets, Pure sets, Relation sets, cross-store lines | the check's `checkAssociation`, `predicate`, `firstLine`, `inheritance`; the implied-inheritance step's own collection of routes (`collectRoutedJoins`, 1.9 to 2.4 ms of a compile at legend-engine's door); the nine places that work out another set's main table again (`inferMainTableQuiet`); the last 9 guards | not started |
-| 1.16 | A set over a view: its frame resolved at load | `ViewRelation.throughFrame` as a pass at build | not started |
+| 1.16 | A set over a view: its frame resolved at load | `ViewRelation.throughFrame` as a pass at build; the kind of a column read in a view, still asked by name (`coerceColumnToDeclared`'s view case, left by item 1.13) | not started |
 | 1.17 | The guard: the writing code calls no lookup of the model by name, zero; `missedByRecord` deleted | the guard function itself | not started |
 
 ## Part 2. Typed nodes from the start (the signed design's step 2, and step 1's second half)
@@ -108,7 +108,7 @@ Measured for 3.1 to 3.3 together, Chromium, lite's door, 21 pairs each order: th
 | 4.1 | The one-seam scoreboard: the count of calls into the edition rows 144 to 146, and one new chain end at the type-checker's table-reference method, for pull request 601 | **your word** (asked, not answered) |
 | 4.2 | Pull request 601: CI green, the independent review, a merge of `main`, landed | waits on 4.1 |
 | 4.3 | Pull request 628 (items 1.1 to 1.8, stacked on 601): CI, the review of its own commits, then after 601 lands a merge of `main` and a review of its whole diff | CI ran: red only on 4.1's guard; waits on 4.1 |
-| 4.4 | Items 1.9 to 1.17: one pull request, stacked on 628, its commits in the items' order | **in progress**: pull request 633, a draft, items 1.9 to 1.12 in it; its CI red only on 4.1's guard |
+| 4.4 | Items 1.9 to 1.17: one pull request, stacked on 628, its commits in the items' order | **in progress**: pull request 633, a draft, items 1.9 to 1.13 in it; its CI red only on 4.1's guard |
 | 4.5 | Part 2: one pull request a family of construct, as the design orders them, each deleting what it replaces | not started |
 | 4.6 | Close what this replaces: pull request 540 (a proposed design), the spikes 547 and 554 | at the end |
 
@@ -133,6 +133,7 @@ A model check, median. JVM: 160 runs, the later half, three pairs. Chromium: int
 | Items 1.4 to 1.8 (`333e7384`) against item 1.9, the same hour, pairs interleaved | 122 to 127 against 118 to 127 ms | 117 to 120 against 118 to 121 ms | 221 to 242 against 228 to 247 ms (item 1.9's first form) | 219 to 225 against 216 to 226 ms (the same) | not run | not run |
 | Item 1.9 against item 1.11's first three commits (`b0bcbc04`), pairs interleaved | 115 to 121 against 115 to 116 ms (means) | 119 to 128 against 118 to 124 ms (means) | 234 to 246 against 218 to 231 ms | 213 to 226 against 212 to 214 ms | not run | not run |
 | Item 1.11's first three commits against item 1.11 (`6a9da4db`), pairs interleaved | 116 to 120 against 114 to 117 ms (means) | 119 to 122 against 116 to 124 ms (means) | 209 to 220 against 210 to 228 ms | 204 to 210 against 200 to 203 ms | not run | not run |
+| `main` at the merge base (`3327010c`) against item 1.13 (`950cc6bb`), pairs interleaved, on a machine about 15% slower and far noisier than the rows above (the fastest runs in brackets) | 116 to 161 against 123 to 140 ms (99 to 125 against 97 to 110) | 125 to 140 against 116 to 138 ms (102 to 107 against 102 to 107) | 247 to 276 against 206 to 239 ms (207 to 239 against 166 to 181) | 240 to 252 against 214 to 238 ms (192 to 205 against 180 to 192) | 836, 883 against 695, 697 ms | 719, 708 against 632, 679 ms |
 | Item 1.11 against item 1.12 (`33e61881`), pairs interleaved | 102 to 107 against 103 to 104 ms | 108 to 110 against 108 to 109 ms | 187 to 197 against 187 to 193 ms | 192 to 218 against 204 to 218 ms (the machine restarted before these three pairs; the fastest runs 177 to 192 against 179 to 191 ms) | not run | not run |
 
 Item 1.10's reading: the resolved sets cost a compile at legend-engine's door nothing that the pairs can tell
@@ -170,3 +171,30 @@ proven by the unit tests and by a probe that compared the new routes and read li
 the integration, resolver, normalizer, compiler and model tests resolve (never committed). After item 1.12 the
 `missedByRecord` guards left are 9: five in the association mappings' code, two in the mapping's driver, two in the
 cross-store lines' (item 1.15).
+
+Item 1.13 deletes the load step's third pass over every line. By the load step's own clock (the 10th percentile of
+100 compiles at legend-engine's door, three pairs, item 1.12 against `63fc983f`): the trading model's record 14.0 to
+14.7 ms became 11.9 to 12.6 ms; the projects model's 11.2 to 11.9 ms became 9.8 to 10.0 ms. The trading model looked
+a column up 28,078 times a compile and looks it up 9,281 times (a set that holds its parent's lines takes its
+parent's columns; a set's main table is found once for its lines); the projects model, where 899 of 981 sets resolve
+alone, 12,344 and 12,235, each now a scan of one table found once a set where it was a lookup of the database, the
+table and the column by name. The second commit (`950cc6bb`) is the build's half: the build's value pass looked each
+column line's column up again by name (5,879 times a check of the trading model at lite's door, 9,141 of the projects
+model, about 2 ms each by the walk's own clock) and each join terminal's (202 and 1,396); it reads the column the
+resolution kept. Whole-check pairs cannot tell either commit at either door on this machine (lite's door, item 1.12
+against item 1.13, the 10th percentile of 80 checks: the trading model 203 to 210 against 203 to 217 ms, the
+projects model 193 to 220 against 198 to 223 ms). Both were proven by a probe run beside the new code under the
+normalizer, compiler, model, resolver, integration, lowering, planner and root tests (never committed): the old
+column pass refused the same sets for the same columns in the same order, and the old lookup by name gave the same
+column at every column line and join terminal the build wrote.
+
+`main` against item 1.13, the whole stack (pull requests 601, 628 and 633), both doors. Lite's door, the model check:
+in Chromium the trading model is 17 to 21% faster (836 and 883 ms against 695 and 697) and the projects model 4 to
+12% faster (719 and 708 ms against 632 and 679); the head was the faster of the pair in 26 and 29 of 31 pairs on the
+trading model, in 27 and 22 of 31 on the projects model. Legend-engine's door, compilation/compile of the model's
+text: in Chromium the projects model reads the same (378 and 372 ms against 396 and 375, the head faster in 18 and 12
+of 31 pairs); on the JVM the pairs cannot tell either model apart. The trading model cannot be compiled at
+legend-engine's door in the browser at all: it holds a `###Lakehouse` section, which that door's parser refuses (a
+400 in about 55 ms on both builds); its JVM number comes from the compiler's own entry point. The check's answer for
+the trading model is the same five errors in the same order on both builds; two of them are shorter at the head, by
+pull request 601's recorded change (a refused binding no longer prints the generated code after its message).
