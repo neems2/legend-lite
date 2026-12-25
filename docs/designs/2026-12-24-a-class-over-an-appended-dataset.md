@@ -81,7 +81,8 @@ answer. The key decides:
 **The rule.** The first read above joins a parent back on a key, and is right only where that key tells the parent's
 rows apart. On a history target it is made only where lite knows that it does: the key has `LAKE_IN_ID` and the class's
 rows carry it, or the mapping itself makes its rows one for each value of the key's columns (a `~distinct`, a
-`~groupBy`). Anywhere else that one read is refused by name. Every other read of the class answers as on `main`.
+`~groupBy`). Anywhere else that one read is refused by name. Every other read of the class's rows and their properties
+answers as on `main`; what an object's identity says is its own question, below.
 
 Measured on DuckDB, 2026-12-25, on a history target, items of 10 and 20, so 30 is right for each object. "Before" is the
 same build with this change switched off.
@@ -91,7 +92,8 @@ same build with this change switched off.
 | plain | declared | 30 | 60 and 60 | 30 and 30 |
 | plain | none | 30 | 60 and 60 | refused |
 | its own `~primaryKey` | declared, or none | 30 | 60 and 60 | refused |
-| `~distinct` | declared, or none | 30 | 30, one object | the same |
+| `~distinct` over the key's columns alone | declared, or none | 30 | 30, one object | the same |
+| `~distinct` over more | declared, or none | 30 | 60 and 60, where the rest differs | refused |
 | `~groupBy` the key's column | none | 30 | 30, one object | the same |
 | `~groupBy` the key's column | declared | fails | fails | refused |
 | an `(INNER)` joined `~filter` | declared, or none | 60, two rows | 120, four rows | refused |
@@ -108,16 +110,17 @@ same build with this change switched off.
 twice, the one read is right in every refused row but the `(INNER)` filter's, which is wrong already, and the two that
 fail. It is refused there from the start, since the next batch may make it wrong and nothing would say so.
 
-- **A dataset with no key** is the user's, above. The refusal says to declare one (`pk=[ ... ]`). No setting holds its
-  deliveries: `TakeMaxVersionFieldRecord` is refused without a key, and `FilterOutExactDuplicateRecords` lands two
-  different rows of one ID (measured).
+- **A dataset with no key** is the user's, above. The refusal says to declare one (`pk=[ ... ]`), where that is enough
+  for the mapping. No setting holds its deliveries: `TakeMaxVersionFieldRecord` is refused without a key, and
+  `FilterOutExactDuplicateRecords` lands two different rows of one ID (measured).
 - **The others** (to be answered by the user) say that it is not built for such a mapping yet. A key of the mapping's
   own is read before the table's. A union's keys are fixed when the mapping is expanded, before any target is known
   (`UnionSynthesis`). An `(INNER)` joined `~filter` keeps the table's declared columns alone
-  (`JoinChainEmission.rowsKept`), and a `~groupBy` its own. A mapping of an unrelated store's table was written against
-  a table with no batch.
+  (`JoinChainEmission.rowsKept`), a `~groupBy` its own, and a `~distinct` over more than the key may have two rows of
+  one key. A mapping of an unrelated store's table was written against a table with no batch.
 
-In the refused rows an object's reference is still the key without the batch, as on `main`: two arrivals share it.
+In the refused rows an object's reference is the key without the batch, so two arrivals share it; where the rows show no
+key (no key declared, a union, a `~groupBy`) a graph fetch gives none, and says so (measured).
 
 Weighed and not chosen. Asking nothing: the wrong answer stays, silently. Asking for a cleaning setting: none of them
 holds a delivery to one row a key; the declared key does, with or without them. Refusing every read of such a class: it
@@ -144,10 +147,28 @@ refuses reads that are right.
 - `t::P.all()` has two objects for ID 1, and each sees its items once: 30 and 30.
 - `equal()` is unchanged: it compares a class's `<<equality.Key>>` properties. Two arrivals of one key are two objects
   that are equal where the class's key is the dataset's.
-- An object's reference carries `ID` and `LAKE_IN_ID` there. One written in a tab holds `ID` alone, and is no object's
-  reference on a history target.
 - `LAKE_IN_ID` is identity only, not a property: a mapping cannot map it, since a tab's table has no such column.
 - A tab is unchanged: its table is made with the key and refuses a second arrival.
+
+## What an object's identity says (to be answered by the user)
+
+Three things ask for an object's identity: `elementId`, the reference a graph fetch gives an object
+(`objectReferenceIn` finds objects by it), and a class write. Cypher compares nodes by `elementId` and writes it in each
+one as `"@id"`. Lite spells an identity of one column, `<class>:<key>` (the register's S76), and refuses one of two.
+Measured on DuckDB with the batch in the key and nothing more built: `MATCH (p:P) RETURN p`, `count(DISTINCT p)` and
+every pattern that follows a link are refused on a history target, and answer on `main`. So one of two is built:
+
+- **The key and the batch (recommended).** `elementId` is `t::P:1:2` for ID 1 of batch 2: a batch is a whole number, so
+  the last part is always it. Two arrivals are two nodes, a total for each node is right, and a reference finds its own
+  arrival. Downsides: S76 gains the second form; a reference saved with the key alone names no object there, and is
+  refused by name.
+- **The key alone, as on `main`.** Less code, and nothing in Cypher moves. Downside: two arrivals share one identity.
+  Measured on `main`: `count(DISTINCT p)` is 2 for three arrivals; a row sent again unchanged is one node, whose total
+  is 60; where the two arrivals differ they are two nodes of 30 each, with one `"@id"`.
+
+A class write needs a key of one column. With the first it is refused by name on a history target, where only a load
+writes; with the second it stays as on `main`, where a delete is planned against the history table itself (planned, not
+run).
 
 ## What it will not do
 
@@ -162,14 +183,15 @@ On DuckDB, Postgres and Snowflake: the 60-for-30 case answers 30 and 30, through
 delivery with a key twice is refused (no test pins that today where no cleaning setting is named); the one read is
 refused over a dataset with no key and over a mapping with a key of its own, and their other reads answer. On DuckDB:
 the table's other rows, and the relation function's `distinct()`. In the planner's tests: an unrelated store's
-substitute, an object's reference with the batch in it, and a database that is no history target, where nothing changes.
+substitute, and a database that is no history target, where nothing changes. An object's identity: with the user's
+answer.
 
 Nothing is run or tested on BigQuery (the user, 2026-12-25: "Stop doing anything on bigquery"): the rule knows no
 database, so a BigQuery history target reads the same way, unproven there, and the new cases are kept off it.
 
-Tier 2 (`core/`). Two pull requests: this page, then the build, with `run-cloud` once on its final commit and the
-register's `history-target` row saying how a class reads such a table. One to two days (an estimate, from the size of
-#556). Downsides: on a history target the resolver has a compiler of its own, over the view; an object's identity
+Tier 2 (`core/`). Two pull requests: this page, then the build, its cases run on Snowflake by hand on its final commit
+(the label `run-cloud` runs BigQuery's suites too), and the register's `history-target` row saying how a class reads
+such a table. Downsides: on a history target the resolver has a compiler of its own, over the view; an object's identity
 differs between a tab and a history target; the mappings of "Where the batch cannot be in the key" wait for their one
 read.
 
