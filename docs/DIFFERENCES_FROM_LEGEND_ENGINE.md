@@ -753,14 +753,12 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   or join one table by one column; an `exists` over such a navigation can keep no object at all, and a
   condition on the people that reads another navigation of the object can give each of them once per set. None is an
   error.
-- **Lite** gives each object its own set's people through a chain of joins, and by a join that may hold without its key,
-  in every edition, as legend-engine's graph fetch does.
-- **Not yet,** and to be closed: three shapes are still mixed in a query, as in legend-engine's column. (1) Two sets
-  that both map `id`, where one of them or both reach their people by one direct join that compares it. (2) Two sets
-  that lead to two sets of people, which both map the id the join compares. (3) Two sets that lead to two sets of
-  people by a last join with a part that reads neither side's key (`PERSON.OFFICE = OFFICE.ID or OFFICE.HQ = 1`).
-  Lite's graph fetch mixes them too in (3), and in (1) where both sets lead to one set of people; legend-engine's does
-  not.
+- **Lite** gives each object its own set's people, by one join or a chain of them, in every edition, as legend-engine's
+  graph fetch does.
+- **Not yet,** and to be closed: two sets that lead to two sets of people of their own are still mixed in a query, as in
+  legend-engine's column, (1) where a join compares an id that the two sets, or the two sets of people, both map; and
+  (2) where the last join has a part that reads neither side's key (`PERSON.OFFICE = OFFICE.ID or OFFICE.HQ = 1`). In (2)
+  lite's graph fetch mixes them too; legend-engine's does not.
 - **Measured:** legend-engine 4.145.0, 2026-12-24 and 2026-12-25 (F146, F147, F148).
 
 ### 51. A `~distinct` set is distinct by its embedded lines too (the parity program, 2026-12-24; ruled by the user for a line read through a join, register `distinct-embedded-line`)
