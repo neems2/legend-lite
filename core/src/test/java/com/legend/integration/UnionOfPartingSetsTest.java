@@ -26,6 +26,13 @@ class UnionOfPartingSetsTest {
             Class m::Site { name: String[1]; people: m::Person[*]; }
             Class m::Loose { name: String[1]; people: m::Person[*]; }
             Class m::Person { name: String[1]; }
+            Class m::Place { }
+            Class m::Seat extends m::Place { label: String[1]; staff: m::Staff[*]; }
+            Class m::Yard extends m::Place { label: String[1]; }
+            Class m::Spot { staff: m::Staff[*]; }
+            Class m::Desk extends m::Spot { label: String[1]; }
+            Class m::Hall extends m::Spot { label: String[1]; }
+            Class m::Staff { name: String[1]; }
             ###Relational
             Database m::DB
             (
@@ -40,6 +47,8 @@ class UnionOfPartingSetsTest {
                 Join LooseOffice(DEPT.UNIT = OFFICE.ID or DEPT.HQ = 1)
                 Join StaffIn(STAFF.DEPT = DEPT.ID)
                 Join TempIn(TEMP.DEPT = DEPT.ID)
+                Join LooseStaff(STAFF.ID = OFFICE.ID or STAFF.DEPT = 11)
+                Join NoStaff(STAFF.DEPT = OFFICE.ID)
             )
             ###Mapping
             Mapping m::M
@@ -57,6 +66,13 @@ class UnionOfPartingSetsTest {
                 *m::Person: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(pa, pb) }
                 m::Person[pa]: Relational { ~mainTable [m::DB] STAFF name: [m::DB] STAFF.NAME }
                 m::Person[pb]: Relational { ~mainTable [m::DB] TEMP name: [m::DB] TEMP.NAME }
+                *m::Place: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+                m::Seat: Relational { ~mainTable [m::DB] OFFICE label: [m::DB] OFFICE.NAME, staff: [m::DB] @LooseStaff }
+                m::Yard: Relational { ~mainTable [m::DB] OFFICE label: [m::DB] OFFICE.NAME }
+                *m::Spot: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+                m::Desk: Relational { ~mainTable [m::DB] OFFICE label: [m::DB] OFFICE.NAME, staff: [m::DB] @LooseStaff }
+                m::Hall: Relational { ~mainTable [m::DB] OFFICE label: [m::DB] OFFICE.NAME, staff: [m::DB] @NoStaff }
+                *m::Staff: Relational { ~mainTable [m::DB] STAFF name: [m::DB] STAFF.NAME }
             )
             ###Connection
             RelationalDatabaseConnection m::Connection
@@ -124,6 +140,22 @@ class UnionOfPartingSetsTest {
         assertEquals("[{\"name\":\"o1\",\"people\":[{\"name\":\"Ann\"},{\"name\":\"Hal\"}]},"
                 + "{\"name\":\"o2\",\"people\":[{\"name\":\"Hal\"}]},{\"name\":\"s1\",\"people\":[{\"name\":\"Ann\"}]}]",
                 fetched("m::Loose"));
+    }
+
+    /** The sets of an inheritance read one table, so a row is every set's and no condition asks for one. */
+    @ParameterizedTest
+    @CsvSource(delimiterString = " => ", value = {
+            "m::Place.all()->project(~[n: x|$x->subType(@m::Seat).label, p: x|$x->subType(@m::Seat).staff.name])"
+                    + " => [[o1, Ann], [o1, Hal], [o2, Hal]]",
+            "m::Place.all()->filter(x|$x->subType(@m::Seat).staff->exists(y|$y.name == 'Hal'))"
+                    + "->project(~[n: x|$x->subType(@m::Seat).label]) => [[o1], [o2]]",
+            "m::Spot.all()->project(~[n: x|$x->subType(@m::Desk).label, p: x|$x.staff.name])"
+                    + " => [[o1, Ann], [o1, Hal], [o2, Hal]]",
+            "m::Spot.all()->filter(x|$x.staff->exists(y|$y.name == 'Ann'))->project(~[n: x|$x->subType(@m::Hall).label])"
+                    + " => [[o1]]"})
+    void aRowOfOneTablesInheritanceIsEverySets(String query, String rows) {
+        assertEquals(rows, Lean.run(MODEL, query, "m::R", session).rows().stream().map(Object::toString).sorted()
+                .toList().toString());
     }
 
     private String rows(String type, String query) {

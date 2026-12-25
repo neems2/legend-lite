@@ -24,8 +24,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 /** Each object of a union keeps its own set's people, however the two sets reach them: by one join, two or three; through
  *  one table by the same column, by another, or through tables of their own, links among them; to one set of people, to
- *  two, or with no people for the second; by equalities, or with one join that holds without its key; dated or not. The
- *  offices and the shops have the same ids. What each query must answer is worked out here from the rows, a set at a
+ *  two, or with no people for the second; by equalities, or with one join that holds without its key; dated or not. Each
+ *  has others too, whom it reaches by the other set's way. The offices and the shops have the same ids. What each query must answer is worked out here from the rows, a set at a
  *  time. Two shapes are left out, for two sets of people alone (register union-navigation-by-set): offices, shops or
  *  people that map the id the join compares, and a last join with a part that reads neither side's key. A list of plain
  *  values that joins gather by the same ways, the people's names, is each set's own too; a dated object's is refused
@@ -73,6 +73,14 @@ class UnionSetsApartTest {
     }
 
     private record Case(String type, People people, List<Step> offices, List<Step> shops) {
+
+        /** The way of a set's own people, or of its others: the ones the other set's way leads to from here. */
+        List<Step> way(boolean office, boolean others) {
+            List<Step> way = office == others ? shops : offices;
+            Step first = way.isEmpty() ? null : way.get(0);
+            return !others || first == null ? way : java.util.stream.Stream.concat(java.util.stream.Stream.of(new Step(first.far(),
+                    first.farKey(), office ? "OFFICE" : "SHOP", first.nearKey(), first.loose())), way.stream().skip(1)).toList();
+        }
     }
 
     private static final Map<String, List<Row>> ROWS = new LinkedHashMap<>();
@@ -86,7 +94,8 @@ class UnionSetsApartTest {
         ROWS.put("LA", List.of(new Row(1, "", 1, null, 0), new Row(2, "", 2, null, 0), new Row(3, "", 3, null, 0),
                 new Row(4, "", 4, null, 0), new Row(5, "", 5, null, 0), new Row(6, "", 9, null, 1)));
         ROWS.put("LB", List.of(new Row(1, "", 1, null, 0), new Row(2, "", 2, null, 0)));
-        ROWS.put("OP", List.of(new Row(1, "", 1, 1, 0), new Row(2, "", 2, 1, 0), new Row(3, "", 1, 2, 1)));
+        // (the third shop has a row on the way to its others, which reaches nobody by the key)
+        ROWS.put("OP", List.of(new Row(1, "", 1, 1, 0), new Row(2, "", 2, 1, 0), new Row(3, "", 1, 2, 1), new Row(4, "", 3, 9, 0)));
         ROWS.put("SP", List.of(new Row(1, "", 1, 1, 0), new Row(2, "", 3, 1, 0), new Row(3, "", 1, 3, 0)));
         ROWS.put("STAFF", List.of(new Row(1, "Ann", 1, 1, 0), new Row(2, "Bob", 2, 3, 0), new Row(3, "Cat", 3, 1, 0),
                 new Row(4, "Dee", 5, null, 0), new Row(5, "Hal", null, null, 1)));
@@ -190,11 +199,15 @@ class UnionSetsApartTest {
     /** By query, its answer: the rows as text, in order, or a fetch's objects. */
     private static Map<String, String> queries(Case c, boolean dated) {
         Map<String, List<String>> people = new TreeMap<>();
-        ROWS.get("OFFICE").forEach(o -> people.put(o.name(), reached(o, c.offices())));
-        ROWS.get("SHOP").forEach(o -> people.put(o.name(), reached(o, c.shops())));
+        Map<String, List<String>> others = new TreeMap<>();
+        ROWS.get("OFFICE").forEach(o -> people.put(o.name(), reached(o, c.way(true, false))));
+        ROWS.get("SHOP").forEach(o -> people.put(o.name(), reached(o, c.way(false, false))));
+        ROWS.get("OFFICE").forEach(o -> others.put(o.name(), reached(o, c.way(true, true))));
+        ROWS.get("SHOP").forEach(o -> others.put(o.name(), reached(o, c.way(false, true))));
         String all = c.type() + ".all(" + (dated ? "%2021-01-01" : "") + ")";
         Map<String, String> out = new LinkedHashMap<>();
         out.put(all + "->project(~[n: x|$x.name, p: x|$x.people.name])", lines(people, p -> p.isEmpty() ? List.of("null") : p));
+        out.put(all + "->project(~[n: x|$x.name, o: x|$x.others.name])", lines(others, p -> p.isEmpty() ? List.of("null") : p));
         out.put(all + "->project(~[n: x|$x.name, s: x|$x.people->size()])", lines(people, p -> List.of("" + p.size())));
         out.put(all + "->project(~[n: x|$x.name, s: x|$x.people->filter(p|$p.name != $x.skip)->size()])",
                 lines(people, p -> List.of("" + p.stream().filter(n -> !n.equals("Ann")).count())));
@@ -205,6 +218,8 @@ class UnionSetsApartTest {
                 lines(people, p -> p.contains("Bob") ? List.of("") : List.of()));
         out.put(all + "->filter(x|$x.people->size() > 1)->project(~[n: x|$x.name])",
                 lines(people, p -> p.size() > 1 ? List.of("") : List.of()));
+        out.put(all + "->filter(x|$x.people->size() > $x.others->size())->project(~[n: x|$x.name])", people.entrySet().stream()
+                .filter(e -> e.getValue().size() > others.get(e.getKey()).size()).map(e -> e.getKey() + " ").toList().toString());
         String tree = "(#{" + c.type() + "{name, people{name}}}#)";
         out.put(all + "->graphFetch" + tree + "->serialize" + tree, people.entrySet().stream().map(e -> "{\"name\":\"" + e.getKey()
                 + "\",\"people\":[" + String.join(",", e.getValue().stream().map(n -> "{\"name\":\"" + n + "\"}").toList())
@@ -265,17 +280,20 @@ class UnionSetsApartTest {
             boolean id = c.people() != People.OTHERS;
             classes.append(element("Class", (dated ? "<<temporal.businesstemporal>> " : "") + c.type() + " { "
                     + (id ? "id: Integer[1]; " : "") + "name: String[1]; skip: String[1]; people: m::"
-                    + (plain ? "Staff" : "Person") + "[*]; names: String[*]; }"));
+                    + (plain ? "Staff" : "Person") + "[*]; others: m::" + (plain ? "Staff" : "Person") + "[*]; names: String[*]; }"));
             String set = c.type().substring(3);
             sets.append("*").append(c.type()).append(": ").append(union(set + "o", set + "s"));
-            for (var arm : List.of(c.offices(), c.shops())) {
-                String table = arm == c.offices() ? "OFFICE" : "SHOP";
-                arm.forEach(s -> joins.put(s.name(), s.join()));
-                String target = plain || arm.isEmpty() ? "" : arm.get(arm.size() - 1).far().equals("TEMP") ? "[pb]" : "[pa]";
-                sets.append(c.type()).append("[").append(set).append(table.equals("OFFICE") ? "o" : "s").append("]: ")
-                        .append(set(table, (id ? "id: [m::DB] " + table + ".ID, " : "") + "skip: [m::DB] " + table + ".SKIP"
-                                + (arm.isEmpty() ? "" : ", people" + target + ": " + way(arm) + ", names: " + way(arm)
-                                        + " | " + arm.get(arm.size() - 1).far() + ".NAME")));
+            for (boolean office : List.of(true, false)) {
+                String table = office ? "OFFICE" : "SHOP";
+                StringBuilder lines = new StringBuilder((id ? "id: [m::DB] " + table + ".ID, " : "") + "skip: [m::DB] " + table + ".SKIP");
+                for (boolean others : List.of(false, true)) {
+                    List<Step> way = c.way(office, others);
+                    way.forEach(s -> joins.put(s.name(), s.join()));
+                    String target = plain || way.isEmpty() ? "" : way.get(way.size() - 1).far().equals("TEMP") ? "[pb]" : "[pa]";
+                    lines.append(way.isEmpty() ? "" : (others ? ", others" : ", people") + target + ": " + way(way)
+                            + (others ? "" : ", names: " + way(way) + " | " + way.get(way.size() - 1).far() + ".NAME"));
+                }
+                sets.append(c.type()).append("[").append(set).append(office ? "o" : "s").append("]: ").append(set(table, lines.toString()));
             }
         }
         StringBuilder tables = new StringBuilder();
