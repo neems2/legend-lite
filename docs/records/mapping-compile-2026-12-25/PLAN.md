@@ -52,7 +52,7 @@ last guard): each of those is one of the rows below, and "one walk at load" need
 
 | # | Item | Old mechanism that goes | Status |
 |---|---|---|---|
-| 1.9 | The resolved set, riding the mapping's record; join hops resolved at load | the build's lookup of each hop's join; a second lookup of a direct filter; a scan of the mapping's sets for each Inline line | done `HASH19` |
+| 1.9 | The resolved set, riding the mapping's record; join hops resolved at load | the build's lookup of each hop's join; a second lookup of a direct filter; a scan of the mapping's sets for each Inline line | done `55727785` |
 | 1.10 | **Stop or go:** both doors timed on the JVM. If legend-engine's door is slower beyond noise, stop and bring it to the user | | done: **go** (numbers below) |
 | 1.11 | A line's property resolved once a set; a set that extends another shares its parent's | the lookups of one property by the walk's passes, `declaredValues`, `coerceColumnToDeclared`, `declaredAlike` | not started |
 | 1.12 | Filters, enumeration mappings, embedded blocks, Inline splices, the main table, routes, unread lines | the build's second run of each decision | not started |
