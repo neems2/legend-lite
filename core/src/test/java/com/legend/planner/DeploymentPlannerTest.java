@@ -864,10 +864,11 @@ class DeploymentPlannerTest {
     @Test
     void aClassOverAnAppendedDatasetIsReadAsItsDatabaseKeepsIt() {
         String traded = """
-                Mapping %s
+                ###Mapping
+                Mapping t::Traded
                 (
-                  t::Trade: Relational { ~mainTable [%s] TRADES id: TRADES.ID, news: [%2$s] @Told }
-                  t::Story: Relational { ~mainTable [%2$s] NEWS story: NEWS.STORY }
+                  t::Trade: Relational { ~mainTable [t::Joined] TRADES id: TRADES.ID, news: [t::Joined] @Told }
+                  t::Story: Relational { ~mainTable [t::Joined] NEWS story: NEWS.STORY }
                 )
                 """;
         com.legend.compiler.element.ModelContext ctx = Compiler.compileModel(STORES + DEPLOYMENT + QUERIED + """
@@ -892,10 +893,8 @@ class DeploymentPlannerTest {
                 ###Runtime
                 Runtime t::OnKept { mappings: [ ]; connections: [ t::Joined: [ a: t::Kept ] ]; }
                 Runtime t::OnPlain { mappings: [ ]; connections: [ t::Joined: [ a: t::Plain ] ]; }
-
-                ###Mapping
-                """ + traded.formatted("t::Traded", "t::Joined") + traded.formatted("t::OverOwnTrades", "t::Own")
-                + "Mapping t::Substituted ( include t::OverOwnTrades[t::Own->t::Joined] )\n");
+                """ + traded + traded.replace("t::Traded", "t::OverOwnTrades").replace("t::Joined", "t::Own")
+                + "###Mapping\nMapping t::Substituted ( include t::OverOwnTrades[t::Own->t::Joined] )\n");
         String told = "|t::Trade.all()->project(~[id: x|$x.id, n: x|$x.news->filter(s|$s.story > $x.id)->count()])"
                 + "->from(t::%s, t::%s)";
         assertTrue(planOn(ctx, told.formatted("Traded", "OnKept"), "t::OnKept").contains("LAKE_IN_ID"));

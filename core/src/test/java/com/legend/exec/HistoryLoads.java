@@ -599,36 +599,39 @@ abstract class HistoryLoads {
      *  items of 10 and 20 by the first. */
     Project itemsOf(String key, String store, String mapped) throws Exception {
         Db database = database();
-        Project p = new Project(database, "t::One", "Delta<" + HEADED + "> writeMode=AppendOnly", "[ T( ID: BigInt[1] )" + key
-                + "; I( PID: BigInt[1], QTY: BigInt[1] ) pk=[ PID, QTY ]; ]", ("""
-
+        String model = """
                 ###Pure
                 Class t::P { id: Integer[1]; items: t::Item[*]; }
                 Class t::Item { qty: Integer[1]; }
                 function t::distinctRows(): meta::pure::metamodel::relation::Relation<Any>[1] { #>{t::Store.TN}#->distinct() }
 
                 ###Relational
-                Database t::Store ( include Ingest t::One Join Items(TN.ID = IX.PID) %s )
+                Database t::Store ( include Ingest t::One Join Items(TN.ID = IX.PID) )
+                Database t::Other ( include t::Store )
 
                 ###Mapping
                 Mapping t::M
                 (
-                  %s
+                  t::P: Relational { ~mainTable [t::Store] TN id: TN.ID, items: [t::Store] @Items }
                   t::Item: Relational { ~mainTable [t::Store] IX qty: IX.QTY }
                 )
-
-                ###Relational
-                Database t::Other ( include t::Store )
-
-                ###Mapping
                 Mapping t::Sub ( include t::M[t::Store -> t::Other] )
+
+                ###Connection
+                RelationalDatabaseConnection t::Kept
+                { store: t::Store; type: DuckDB; specification: DuckDB { path: 'kept'; }; auth: Test; }
+                RelationalDatabaseConnection t::KeptOther
+                { store: t::Other; type: DuckDB; specification: DuckDB { path: 'kept'; }; auth: Test; }
 
                 ###Runtime
                 Runtime t::OnKept { mappings: [ t::M ]; connections: [ t::Store: [ kept: t::Kept ] ]; }
                 Runtime t::OnOther { mappings: [ t::Sub ]; connections: [ t::Other: [ kept: t::KeptOther ] ]; }
-                """.formatted(store, mapped)).replace("TN", database.table("T")).replace("IX", database.table("I"))
-                + "\n###Connection\nRelationalDatabaseConnection t::Kept { store: t::Store; " + database.body() + " }\n"
-                + "RelationalDatabaseConnection t::KeptOther { store: t::Other; " + database.body() + " }\n");
+                """;
+        Project p = new Project(database, "t::One", "Delta<" + HEADED + "> writeMode=AppendOnly", "[ T( ID: BigInt[1] )" + key
+                + "; I( PID: BigInt[1], QTY: BigInt[1] ) pk=[ PID, QTY ]; ]", "\n" + model.replace(PLAIN, mapped)
+                        .replace("IX.PID) )", "IX.PID) " + store + " )").replace("TN", database.table("T")).replace("IX",
+                                database.table("I")).replace("type: DuckDB; specification: DuckDB { path: 'kept'; }; auth:"
+                                        + " Test;", database.body()));
         p.load(null, "T", "ID\n1\n2\n", "I", "PID,QTY\n1,10\n1,20\n2,5\n");
         p.loadMaybeEmpty(null, "T", "ID\n1\n", "I", "PID,QTY\n");
         return p;

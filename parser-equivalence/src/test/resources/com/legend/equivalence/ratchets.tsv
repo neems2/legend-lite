@@ -246,6 +246,8 @@ own_corpus.matched:src/test/java/com/legend/exec/ExecuteInDbDuckDbTest.java	6
 
 own_corpus.matched:src/test/java/com/legend/exec/ExecutorTest.java	3
 
+own_corpus.matched:src/test/java/com/legend/exec/HistoryLoads.java	11
+
 own_corpus.matched:src/test/java/com/legend/exec/InterimEdgeSitesTest.java	3
 
 own_corpus.matched:src/test/java/com/legend/exec/KeptDatabaseIdleCloseTest.java	11
@@ -598,7 +600,7 @@ own_corpus.matched:src/test/java/com/legend/planner/DataSourcesDeliveryTest.java
 
 own_corpus.matched:src/test/java/com/legend/planner/DateTimeFractionTest.java	4
 
-own_corpus.matched:src/test/java/com/legend/planner/DeploymentPlannerTest.java	12
+own_corpus.matched:src/test/java/com/legend/planner/DeploymentPlannerTest.java	22
 
 own_corpus.matched:src/test/java/com/legend/planner/DuckDbHostFileLoadTest.java	1
 

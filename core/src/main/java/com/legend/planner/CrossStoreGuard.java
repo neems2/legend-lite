@@ -130,20 +130,12 @@ public final class CrossStoreGuard {
         if (deployment != null) {
             var on = deployment.deployment();
             return on.live() != null || on.history() == null ? java.util.Set.of() : ctx.databases().map(
-                    com.legend.model.DatabaseDefinition::qualifiedName).collect(java.util.stream.Collectors.toCollection(
-                            TreeSet::new));
+                    com.legend.model.DatabaseDefinition::qualifiedName).collect(java.util.stream.Collectors.toSet());
         }
-        var rt = ctx.findRuntime(runtimeFqn).orElse(null);
-        var kept = new TreeSet<String>();
-        if (rt != null) {
-            // a store the runtime binds by name is read from its own binding, whatever store includes it
-            withIncludes(rt.connectionBindings(), ctx).forEach((store, bound) -> {
-                if (bound.size() == 1 && DeploymentPlanner.historyTarget(ctx, bound.get(0))) {
-                    kept.add(store);
-                }
-            });
-        }
-        return kept;
+        // a store the runtime binds by name is read from its own binding, whatever store includes it
+        return ctx.findRuntime(runtimeFqn).map(rt -> withIncludes(rt.connectionBindings(), ctx).entrySet().stream()
+                .filter(e -> e.getValue().size() == 1 && DeploymentPlanner.historyTarget(ctx, e.getValue().get(0)))
+                .map(java.util.Map.Entry::getKey).collect(java.util.stream.Collectors.toSet())).orElse(java.util.Set.of());
     }
 
     /** The resolver of a statement of {@code env}: it reads the model as the statement's target keeps its tables, so a
