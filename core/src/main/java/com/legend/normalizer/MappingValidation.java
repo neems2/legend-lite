@@ -47,7 +47,7 @@ final class MappingValidation {
     record Findings(Map<String, ModelException> sets, Map<Integer, ModelException> associations,
             @com.legend.base.Nullable ModelException first,
             com.legend.model.@com.legend.base.Nullable LegacyMappingDefinition expansionMapping,
-            Map<String, ResolvedSet> resolved, Map<String, Declared> declared) {
+            Map<ClassMapping, ResolvedSet> resolved, Map<ClassMapping, Declared> declared) {
     }
 
     /** The invalid sets of {@code md} BY SET ID, in declaration order, with
@@ -130,16 +130,16 @@ final class MappingValidation {
         }
         Map<String, ModelException> invalid = new LinkedHashMap<>();
         List<ModelException> inOrder = new ArrayList<>();
-        // what each relational set's class declares of its lines, by set id: the first of an id
-        Map<String, Declared> declared = new HashMap<>();
+        // what each relational set's class declares of its lines, by the set itself
+        Map<ClassMapping, Declared> declared = new java.util.IdentityHashMap<>();
         for (ClassMapping cm : md.classMappings()) {
             try {
                 switch (cm) {
                     case ClassMapping.Relational rcm -> {
                         Declared lines = validatePmNames(rcm, model, md,
-                                rcm.extendsSetId() == null ? null : declared.get(rcm.extendsSetId()));
+                                rcm.extendsSetId() == null ? null : declared.get(r.set(rcm.extendsSetId())));
                         if (lines != null) {
-                            declared.putIfAbsent(ResolvedMapping.idOf(rcm), lines);
+                            declared.put(rcm, lines);
                         }
                     }
                     case ClassMapping.Pure pcm -> validateM2mRoutes(pcm, model, r);
@@ -175,16 +175,16 @@ final class MappingValidation {
         // the closure's association lines, which the view injects into their source sets: read once, for every set
         Set<MappingReferences.AssociationLine> associationLines = MappingReferences.associationLines(view);
         // the relational sets as they were resolved, by set id: the first of an id, as the record's sets are
-        Map<String, ResolvedSet> resolved = new HashMap<>();
+        Map<ClassMapping, ResolvedSet> resolved = new java.util.IdentityHashMap<>();
         for (ClassMapping cm : view.classMappings()) {
-            if (invalid.containsKey(ResolvedMapping.idOf(cm))) {
+            if (!invalid.isEmpty() && invalid.containsKey(ResolvedMapping.idOf(cm))) {
                 continue;
             }
             try {
                 ResolvedSet set = MappingReferences.checkSet(cm, view, model, mapped,
                         aggregateViews(cm, setsPerClass), associationLines, resolved, validated.declared());
                 if (set != null) {
-                    resolved.putIfAbsent(ResolvedMapping.idOf(cm), set);
+                    resolved.put(cm, set);
                 }
             } catch (ModelException e) {
                 keepFirst(invalid, ResolvedMapping.idOf(cm), e, inOrder);
@@ -203,7 +203,7 @@ final class MappingValidation {
         }
         // the columns the property mappings read, last: an error the expansion raised before stays first
         for (ClassMapping cm : view.classMappings()) {
-            if (invalid.containsKey(ResolvedMapping.idOf(cm))) {
+            if (!invalid.isEmpty() && invalid.containsKey(ResolvedMapping.idOf(cm))) {
                 continue;
             }
             try {

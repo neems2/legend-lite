@@ -654,17 +654,17 @@ final class MappingReferences {
      * the mapping's closure maps (the ledger's fact, {@link MappingLedger#mappedInClosure}); {@code aggregateViews}:
      * whether the expansion synthesizes the set's AggregationAware views after it (a root or sole set's). A
      * relational set as it was resolved, null for a set of another kind. {@code resolved}: the mapping's relational
-     * sets resolved so far, by set id. {@code declared}: what each relational set's class declares of its lines,
-     * by set id, as the validation found it.
+     * sets resolved so far, each by the set. {@code declared}: what each relational set's class declares of its
+     * lines, as the validation found it.
      */
     static @com.legend.base.Nullable ResolvedSet checkSet(ClassMapping cm, ResolvedMapping md, ModelBuilder model,
             Set<String> mapped, boolean aggregateViews, Set<AssociationLine> associationLines,
-            Map<String, ResolvedSet> resolvedSets, Map<String, Declared> declared) {
+            Map<ClassMapping, ResolvedSet> resolvedSets, Map<ClassMapping, Declared> declared) {
         switch (cm) {
             case ClassMapping.Relational rcm -> {
                 ResolvedSet resolved = relational(rcm, md, model, mapped, associationLines,
-                        rcm.extendsSetId() == null ? null : resolvedSets.get(rcm.extendsSetId()),
-                        declared.get(ResolvedMapping.idOf(rcm)));
+                        rcm.extendsSetId() == null ? null : resolvedSets.get(md.set(rcm.extendsSetId())),
+                        declared.get(rcm));
                 if (aggregateViews && rcm.aggregation() != null) {
                     // AggregateViewLift: each view's set synthesizes after the main set's
                     for (ClassMapping.AggregateView view : rcm.aggregation().views()) {
