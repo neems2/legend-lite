@@ -74,8 +74,11 @@ final class Pivots {
             // the using carries its LOWERING-typed result slot — the
             // typed fact pivot-generated columns inherit (E1)
             Type aggT = a.reduce().functionType().result().type();
-            usings.add(new SqlSource.Pivot.Using(lw.aggExpr(forAgg, a),
-                    a.name(), PureSql.type(aggT)));
+            com.legend.sql.SqlAgg.Reducer agg = lw.aggExpr(forAgg, a);
+            // a time held in text (legend-engine's code) stays the text its values are
+            boolean inText = aggT == Type.Primitive.STRICT_TIME && agg.type() instanceof com.legend.sql.TypeFact.Typed t
+                    && t.type() == SqlType.Scalar.VARCHAR;
+            usings.add(new SqlSource.Pivot.Using(agg, a.name(), inText ? SqlType.Scalar.VARCHAR : PureSql.type(aggT)));
         }
         // Static pivot values pin the output columns via PIVOT ... IN (v…).
         List<SqlExpr> in = pv.values().stream()

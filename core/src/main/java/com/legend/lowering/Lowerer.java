@@ -1036,6 +1036,13 @@ public final class Lowerer {
         if (t.call()) {
             unswapped(t, "the tabular function " + t.table());
         }
+        for (Type.Column c : Type.schemaView(t.info().type()) instanceof Type.RelationType row ? row.columns()
+                : List.<Type.Column>of()) {
+            if (c.type() == Type.Primitive.BYTE) {
+                throw new NotImplementedException("the column '" + c.name() + "' of the table '" + t.table()
+                        + "' holds bytes (BINARY): lite does not read such a column yet");
+            }
+        }
         // its declared key noted under its alias (keyed: KeyedCounts, PR #81's final review, 2026-11-09)
         SqlSource.Table table = keyed(t, new SqlSource.Table(t.table(), nextAlias(),
                 OutputCol.declaredQuoted(outputsOf(t.info(), OutputCol.Origin.PHYSICAL), t.quotedColumns()), t.call(),

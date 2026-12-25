@@ -5862,10 +5862,10 @@ stress::TL_Amount_Lt_Hop / TL_Amount_Lt_Hop_suite / expected_rows	same	same		b6-
 stress::TL_Amount_Lt_Root / TL_Amount_Lt_Root_suite / expected_rows	same	same		b6-primarykey q-projection q-query-filter q1-decimal-literal
 stress::TL_Amount_Ne_Hop / TL_Amount_Ne_Hop_suite / expected_rows	same	same		b6-primarykey q-projection q-query-filter q1-decimal-literal
 stress::TL_Amount_Ne_Root / TL_Amount_Ne_Root_suite / expected_rows	same	same		b6-primarykey q-projection q-query-filter q1-decimal-literal
-stress::TL_Cutoff_Eq_Hop / TL_Cutoff_Eq_Hop_suite / expected_rows	F63	refused	a StrictTime property over a column lite reads as text	b6-primarykey q-projection q-query-filter
-stress::TL_Cutoff_Eq_Root / TL_Cutoff_Eq_Root_suite / expected_rows	F63	refused	a StrictTime property over a column lite reads as text	b6-primarykey q-projection q-query-filter
-stress::TL_Cutoff_Ne_Hop / TL_Cutoff_Ne_Hop_suite / expected_rows	F63	refused	a StrictTime property over a column lite reads as text	b6-primarykey q-projection q-query-filter
-stress::TL_Cutoff_Ne_Root / TL_Cutoff_Ne_Root_suite / expected_rows	F63	refused	a StrictTime property over a column lite reads as text	b6-primarykey q-projection q-query-filter
+stress::TL_Cutoff_Eq_Hop / TL_Cutoff_Eq_Hop_suite / expected_rows	F63	same		b6-primarykey q-projection q-query-filter
+stress::TL_Cutoff_Eq_Root / TL_Cutoff_Eq_Root_suite / expected_rows	F63	same		b6-primarykey q-projection q-query-filter
+stress::TL_Cutoff_Ne_Hop / TL_Cutoff_Ne_Hop_suite / expected_rows	F63	same		b6-primarykey q-projection q-query-filter
+stress::TL_Cutoff_Ne_Root / TL_Cutoff_Ne_Root_suite / expected_rows	F63	same		b6-primarykey q-projection q-query-filter
 stress::TL_Grade_Eq_Hop / TL_Grade_Eq_Hop_suite / expected_rows	same	same		a5-enum-transformer b6-primarykey q-projection q-query-filter q1-enumeration-literal
 stress::TL_Grade_Eq_Root / TL_Grade_Eq_Root_suite / expected_rows	same	same		a5-enum-transformer b6-primarykey q-projection q-query-filter q1-enumeration-literal
 stress::TL_Grade_In_Hop / TL_Grade_In_Hop_suite / expected_rows	same	same		a5-enum-transformer b6-primarykey q-projection q-query-filter q1-enumeration-literal q1-filter-in
@@ -6023,10 +6023,10 @@ stress::TP_Amount_Lt_Hop / TP_Amount_Lt_Hop_suite / expected_rows	same	same		b6-
 stress::TP_Amount_Lt_Root / TP_Amount_Lt_Root_suite / expected_rows	same	same		b6-primarykey q-projection q-query-filter q1-parameter-1
 stress::TP_Amount_Ne_Hop / TP_Amount_Ne_Hop_suite / expected_rows	same	same		b6-primarykey q-projection q-query-filter q1-parameter-1
 stress::TP_Amount_Ne_Root / TP_Amount_Ne_Root_suite / expected_rows	same	same		b6-primarykey q-projection q-query-filter q1-parameter-1
-stress::TP_Cutoff_Eq_Hop / TP_Cutoff_Eq_Hop_suite / expected_rows	F63	refused	a StrictTime property over a column lite reads as text	b6-primarykey q-projection q-query-filter q1-parameter-1
-stress::TP_Cutoff_Eq_Root / TP_Cutoff_Eq_Root_suite / expected_rows	F63	refused	a StrictTime property over a column lite reads as text	b6-primarykey q-projection q-query-filter q1-parameter-1
-stress::TP_Cutoff_Ne_Hop / TP_Cutoff_Ne_Hop_suite / expected_rows	F63	refused	a StrictTime property over a column lite reads as text	b6-primarykey q-projection q-query-filter q1-parameter-1
-stress::TP_Cutoff_Ne_Root / TP_Cutoff_Ne_Root_suite / expected_rows	F63	refused	a StrictTime property over a column lite reads as text	b6-primarykey q-projection q-query-filter q1-parameter-1
+stress::TP_Cutoff_Eq_Hop / TP_Cutoff_Eq_Hop_suite / expected_rows	F63	same		b6-primarykey q-projection q-query-filter q1-parameter-1
+stress::TP_Cutoff_Eq_Root / TP_Cutoff_Eq_Root_suite / expected_rows	F63	same		b6-primarykey q-projection q-query-filter q1-parameter-1
+stress::TP_Cutoff_Ne_Hop / TP_Cutoff_Ne_Hop_suite / expected_rows	F63	same		b6-primarykey q-projection q-query-filter q1-parameter-1
+stress::TP_Cutoff_Ne_Root / TP_Cutoff_Ne_Root_suite / expected_rows	F63	same		b6-primarykey q-projection q-query-filter q1-parameter-1
 stress::TP_Grade_Eq_Hop / TP_Grade_Eq_Hop_suite / expected_rows	same	same		a5-enum-transformer b6-primarykey q-projection q-query-filter q1-parameter-1
 stress::TP_Grade_Eq_Root / TP_Grade_Eq_Root_suite / expected_rows	same	same		a5-enum-transformer b6-primarykey q-projection q-query-filter q1-parameter-1
 stress::TP_Grade_In_Hop / TP_Grade_In_Hop_suite / expected_rows	same	same		a5-enum-transformer b6-primarykey q-projection q-query-filter q1-filter-in q1-parameter
@@ -6176,8 +6176,8 @@ stress::TRFX_VenueField / TRFX_VenueField_suite / expected_rows	same	same		b2-fi
 stress::TRFX_WaiverIndicator / TRFX_WaiverIndicator_suite / expected_rows	same	same		b2-filter b9-extends-id d6-filter q-derived-property q-projection q-qualified-property
 stress::TV_Hop_All / TV_Hop_All_suite / expected_rows	same	same		a5-enum-transformer b6-primarykey q-projection
 stress::TV_Root_All / TV_Root_All_suite / expected_rows	same	same		a5-enum-transformer b6-primarykey q-projection
-stress::TV_TimeAndOctet_Hop / TV_TimeAndOctet_Hop_suite / expected_rows	same	refused	a StrictTime property over a column lite reads as text	b6-primarykey q-projection
-stress::TV_TimeAndOctet_Root / TV_TimeAndOctet_Root_suite / expected_rows	same	refused	a StrictTime property over a column lite reads as text	b6-primarykey q-projection
+stress::TV_TimeAndOctet_Hop / TV_TimeAndOctet_Hop_suite / expected_rows	same	same		b6-primarykey q-projection
+stress::TV_TimeAndOctet_Root / TV_TimeAndOctet_Root_suite / expected_rows	same	same		b6-primarykey q-projection
 stress::TXB_All / TXB_All_suite / expected_rows	same	same		a10-src-tgt-ids b6-primarykey q-projection t8-equalto-assertion t8-several-assertions-in-a-test t8-several-tests-in-a-suite
 stress::TXB_All / TXB_All_suite / in_order	same	same		a10-src-tgt-ids b6-primarykey q-projection t8-equalto-assertion t8-several-assertions-in-a-test t8-several-tests-in-a-suite
 stress::TXB_CollateralBreak / TXB_CollateralBreak_suite / expected_rows	same	same		a10-src-tgt-ids b2-filter b6-primarykey b9-extends-id d6-filter q-projection

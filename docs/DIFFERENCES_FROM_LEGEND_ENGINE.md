@@ -678,6 +678,15 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **What to do:** where a client of yours reads the number, declare the property as the column's type (`Integer`), or
   read the text it now holds.
 
+### 59. A StrictTime property mapped to a text column (the parity program, 2026-12-24; ruled by the user, register `strict-time-over-text`)
+- **You write** a class with a StrictTime property, and a mapping that gives it a text column.
+- **legend-engine** answers the text as written ('17:30', 'noon') and fails when it is compared with a time: it runs no
+  query that writes one (`%17:30:00`).
+- **Lite:** a legend-engine project keeps the text and can compare it with a time. A query that holds a time reads the
+  property as one throughout, so there '17:30' answers 17:30:00 and 'noon' is an error. In lite's own and Pure's code
+  every query does.
+- **Measured:** legend-engine 4.145.0, 2026-12-24.
+
 ### 46. `first`, `last`, `tail`, `init` and `reverse` over a class's objects do what they say (the parity program, 2026-12-24; ruled by the user, register `order-functions-over-stored-objects`)
 - **You write** one of the five on a class's objects in a query of a store:
   `Person.all()->sortBy(x|$x.id)->tail()->project(...)`.

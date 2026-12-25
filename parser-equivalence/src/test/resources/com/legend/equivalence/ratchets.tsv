@@ -225,6 +225,8 @@ own_corpus.matched:src/test/java/com/legend/edge/PureMeaningPostgresTest.java	3
 
 own_corpus.matched:src/test/java/com/legend/edge/PureOnlyTextsEditionTest.java	9
 
+own_corpus.matched:src/test/java/com/legend/edge/StrictTimeTextEditionsTest.java	6
+
 own_corpus.matched:src/test/java/com/legend/equalitymeasure/EqualityMeasure.java	2
 
 own_corpus.matched:src/test/java/com/legend/error/RefusalFeatureTest.java	16
@@ -438,6 +440,8 @@ own_corpus.matched:src/test/java/com/legend/integration/StoreNullArmIntegrationT
 own_corpus.matched:src/test/java/com/legend/integration/StoreSubstitutionIntegrationTest.java	12
 
 own_corpus.matched:src/test/java/com/legend/integration/StreamingIntegrationTest.java	5
+
+own_corpus.matched:src/test/java/com/legend/integration/StrictTimeMappingIntegrationTest.java	8
 
 own_corpus.matched:src/test/java/com/legend/integration/SubclassSetLineIntegrationTest.java	13
 
