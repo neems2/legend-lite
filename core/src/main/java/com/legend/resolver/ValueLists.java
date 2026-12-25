@@ -130,7 +130,7 @@ final class ValueLists {
         Values list = member || asks || aggregates || empty || Pure.AT_COLLECTION_IS_NOT_EMPTY.contains(f)
                 ? values(c.args().get(Comparisons.IN.contains(f) ? 1 : 0), object, cs) : null;
         // over objects the query names itself, the other reads have their own forms: a join, a grouped subselect
-        if (list != null && list.ofObjects() && !(asks || aggregates && list.computed() || member && list.further())) {
+        if (list != null && list.ofObjects() && !(asks || (aggregates ? list.computed() : list.further()))) {
             return null;
         }
         if (list == null) {
