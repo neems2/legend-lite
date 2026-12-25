@@ -2882,6 +2882,28 @@ The rows look keyed by the wrong column of the chain: Cat's department is 2, and
 guess; the answers are measured, 2026-12-24, by `//tools/engine-runner:testable`.) Lite answers the last line for both
 (register: inner-join-chain-navigated-on).
 
+## F146 — A union gives a set the objects another set's equal key reaches
+
+**A wrong answer, silently.** A union of two sets over two tables, each with its people through a chain of joins
+(`people: @DA > @PD` over SA, `people: @DB > @PD` over SB) and its `id` from its table's key. SA has 1 `a1` and 2 `a2`, SB
+has 1 `b1` and 3 `b3`; Ann is in `a1`, Cat in `a2`, Bob in `b1` and Dan in `b3`.
+
+| legend-engine 4.145.0, `$x.people.name` | a1 | a2 | b1 | b3 |
+|---|---|---|---|---|
+| the sets map `id: SA.ID`, `id: SB.ID` | Ann, **Bob** | Cat | **Ann**, Bob | Dan |
+| the same sets without the `id` line | Ann | Cat | Bob | Dan |
+
+A graph fetch of the same people is right in both. An inheritance answers as the union does. Found 2026-12-24 by
+`//tools/engine-runner:testable`. Lite answers the second line for both (register: union-navigation-by-set).
+
+## F147 — `exists` over a union's navigation finds nobody
+
+**A wrong answer, silently.** On F146's sets, and on the same with one direct join in place of each chain,
+`Site.all()->filter(x|$x.people->exists(p|$p.name == 'Bob'))` answers no row, whichever name is asked, `!= 'Dan'` too.
+`isNotEmpty()` keeps all four and `$x.people.name` gives each its person. On two sets that read one column of the table on
+the way (`DEPT.UNIT = UNIT.ID` and `DEPT.UNIT = UNITB.ID`) the `exists` is right. Found 2026-12-24 by
+`//tools/engine-runner:testable`. Lite keeps the object that has such a person (register: union-navigation-by-set).
+
 ## F160 — A nested Pure set's `~filter` is applied to its parent, or not at all
 
 **A wrong answer, silently, or an error.** Found 2026-12-24 by the model-to-model matrix (`scripts/corpus/m2m_cross.py`).

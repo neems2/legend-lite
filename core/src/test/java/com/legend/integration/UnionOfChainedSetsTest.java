@@ -17,8 +17,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /** A class mapped by several sets has each set's objects once, also where a set reaches its people through a table with
- *  several rows for one object: asked for or not, that table's rows are no objects. The answers are legend-engine's;
- *  where it fails (a size over a union, F6's zero) they are Pure's. */
+ *  several rows for one object: asked for or not, that table's rows are no objects. An object is known by its own set's
+ *  key. The answers are legend-engine's; where it fails (a size over a union) or finds nobody (an exists over one, F147)
+ *  they are Pure's. */
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class UnionOfChainedSetsTest {
 

@@ -18,6 +18,7 @@ import com.legend.compiler.spec.typed.TypedCInteger;
 import com.legend.compiler.spec.typed.TypedCString;
 import com.legend.compiler.spec.typed.TypedCast;
 import com.legend.compiler.spec.typed.TypedCollection;
+import com.legend.compiler.spec.typed.TypedCInteger;
 import com.legend.compiler.spec.typed.TypedConcatenate;
 import com.legend.compiler.spec.typed.TypedEnumValue;
 import com.legend.compiler.spec.typed.TypedFuncCol;
@@ -224,6 +225,9 @@ final class StackBuilder {
     // the row
     // ------------------------------------------------------------------
 
+    /** The column with the number of the set a row is of. */
+    private static final String SET_NUMBER = "__set";
+
     /** One column of the stack row: its name and type, and per arm the
      * value the arm projects (absent = a typed NULL). */
     private record Col(String name, Type type, Multiplicity mult, Map<Integer, TypedSpec> perArm) {
@@ -332,6 +336,16 @@ final class StackBuilder {
                 }
             }
         }
+        // the number of the set, where sets share a table's key
+        boolean oneScan = collapsedTable(mapping, classFqn, arms) != null;
+        if (!oneScan && keyThreads(mappingFqn, classFqn).stream().anyMatch(KeyThread::shared)) {
+            Col number = new Col(SET_NUMBER, Type.Primitive.INTEGER, optional);
+            for (int i = 0; i < arms.size(); i++) {
+                number.perArm().put(i, new TypedCInteger((long) i, ExprType.one(Type.Primitive.INTEGER)));
+            }
+            byName.put(SET_NUMBER, number);
+            cols.add(number);
+        }
         // THE ROUTE KEYS of a routed navigate's union: each route's target
         // reads, projected under the route's key names by every arm that
         // came from it and carries the column (a typed NULL elsewhere: the
@@ -410,7 +424,7 @@ final class StackBuilder {
         // a SINGLE-TABLE hierarchy scans its table once: every arm's reads
         // re-root onto the first arm's row (collapseOntoOneScan)
         int emitted = arms.size();
-        if (collapsedTable(mapping, classFqn, arms) != null) {
+        if (oneScan) {
             collapseOntoOneScan(srcs, armRows, cols, byName, classFqn, emb);
             emitted = 1;
         }
@@ -971,32 +985,42 @@ final class StackBuilder {
     /** The key-thread fact of the operation: on this mapping, else on the
      * include that defines the operation. */
     /** The columns an object of a stack is known by, one list for each set; empty where not every set has a key; null
-     *  where {@code cs} is no stack. */
+     *  where {@code cs} is no stack. Sets over one table share its key, and the set's number tells their objects apart:
+     *  two of them may each have the table's row. */
     @com.legend.base.Nullable List<List<String>> keysBySet(ClassSource cs) {
         List<KeyThread> threads = keyThreads(cs.mappingFqn(), cs.classFqn());
         Type.RelationType row = Type.requireRelationSchema(cs.pipeline().info().type());
         if (threads.isEmpty() || threads.stream().anyMatch(t -> columnOf(row, t.name()) == null)) {
             return null;
         }
-        Map<Integer, List<String>> own = new java.util.TreeMap<>();
-        for (KeyThread t : threads) {
-            own.computeIfAbsent(t.ordinal(), o -> new ArrayList<>()).add(t.name());
-        }
         TypedSpec at = cs.pipeline();
-        while (!(at instanceof TypedConcatenate) && !at.children().isEmpty()) {
+        while (!(at instanceof TypedConcatenate) && !(at instanceof TypedProject)) {
             at = at.children().get(0);
         }
-        int sets = 1;
-        while (at instanceof TypedConcatenate both) {
-            sets++;
-            at = both.left();
+        List<TypedSpec> arms = new ArrayList<>();
+        flattenConcatenate(at, arms);
+        List<List<String>> bySet = arms.stream().map(arm -> keysOf(arm, threads)).toList();
+        if (bySet.stream().anyMatch(List::isEmpty)) {
+            return List.of();
         }
-        if (sets > 1 && threads.stream().anyMatch(KeyThread::shared)) {
-            // the sets may each give one row of the table, and its key does not tell the two apart
-            throw new NotImplementedException("a count or an inner condition over a navigation of class '" + cs.classFqn()
-                    + "', a union of several sets over one table, is not supported yet");
+        return bySet.stream().map(keys -> java.util.Collections.frequency(bySet, keys) == 1 ? keys
+                : java.util.stream.Stream.concat(keys.stream(), java.util.stream.Stream.of(SET_NUMBER)).toList())
+                .distinct().toList();
+    }
+
+    /** The key columns {@code arm} fills: the other sets' are null in it. */
+    private static List<String> keysOf(TypedSpec arm, List<KeyThread> threads) {
+        TypedSpec at = arm;
+        while (!(at instanceof TypedProject)) {
+            at = at.children().get(0);
         }
-        return sets == 1 || own.size() == sets ? List.copyOf(own.values()) : List.of();
+        Set<String> filled = new LinkedHashSet<>();
+        for (TypedFuncCol c : ((TypedProject) at).columns()) {
+            if (!(c.fn().body().get(0) instanceof TypedCollection none && none.children().isEmpty())) {
+                filled.add(c.name());
+            }
+        }
+        return threads.stream().map(KeyThread::name).filter(filled::contains).toList();
     }
 
     private List<KeyThread> keyThreads(String mappingFqn, String classFqn) {

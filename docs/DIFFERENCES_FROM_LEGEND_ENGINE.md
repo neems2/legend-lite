@@ -811,6 +811,15 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **Lite** answers the object's own, the same as without `(INNER)`, in every edition.
 - **Measured:** legend-engine 4.145.0, 2026-12-24 (F145).
 
+### 60. An object of a union has its own set's people (the parity program, 2026-12-24; for the user's ruling, register `union-navigation-by-set`)
+- **You write** a class mapped by a union or an inheritance whose sets read different tables, and a query that navigates
+  from it: `$x.people.name`, `$x.people->exists(...)`.
+- **legend-engine** can give an object the people of another set's object with the same id, when the sets map their `id`
+  and reach the people through several joins; and an `exists` over such a navigation can keep no object at all. Neither
+  is an error.
+- **Lite** gives each object its own set's people, in every edition, as legend-engine's graph fetch does.
+- **Measured:** legend-engine 4.145.0, 2026-12-24 (F146, F147).
+
 ## Gaps lite has today (not differences by design)
 
 - **H2 functions lite does not write yet** are refused by name, never answered wrongly: `greatest`, `least`, `mode`,
