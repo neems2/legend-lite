@@ -121,6 +121,9 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
         for (String key : List.of(" pk=[ ID ]", "")) {
             Project distinct = itemsOf(key, "", PLAIN.replace("~mainTable", "~distinct ~mainTable"));
             assertEquals(List.of("id,n", "1,30", "2,5"), distinct.query(ordered, "t::OnKept"), "a distinct" + key);
+            Project own = itemsOf(key, "", PLAIN.replace("~mainTable", "~primaryKey ([t::Store] TN.ID) ~mainTable"));
+            assertTrue(refused("a key of the mapping's own" + key, () -> own.query(TOTALS, "t::OnKept")).contains(
+                    "tells its rows apart, by the dataset's key and the batch a row came in"));
             Project inner = itemsOf(key, "Filter Some(IX.QTY > 0)", PLAIN.replace("~mainTable",
                     "~filter [t::Store] (INNER) @Items | [t::Store] Some ~mainTable"));
             assertTrue(refused("an inner join's filter" + key, () -> inner.query(TOTALS, "t::OnKept")).contains(
@@ -142,9 +145,36 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
                 .contains("not built for such a mapping yet"));
         assertEquals(List.of("id,n", "1,30", "1,30", "2,5"), itemsOf(" pk=[ ID ]", "", PLAIN).query(ordered, "t::OnOther"),
                 "through a store substituted for one it includes");
+        Project keyless = itemsOf("", "", PLAIN);
+        assertTrue(refused("the same, with no key", () -> keyless.query(TOTALS, "t::OnOther")).contains("The dataset"
+                + " declares no key: declare it (pk=[ ... ])"));
         // what a person writes of the dataset shows no batch, in a mapping's function as in a query
         assertEquals(List.of("id", "1", "2"), itemsOf(" pk=[ ID ]", "", "t::P: Relation { ~func"
                 + " t::distinctRows__Relation_1_ id: ID }").query("|t::P.all()->project(~[id: x|$x.id])->sort(~id->ascending())",
                         "t::OnKept"));
+    }
+
+    /** Its reader of Parquet files takes two columns whose names differ only in their case for one name, and gives the
+     *  second another: a file whose column of the dataset's name comes second has not that column, to it. */
+    @Test
+    void aParquetColumnNamedInAnotherCaseBeforeItsDatasetsHidesIt() throws Exception {
+        String said = refused("a name in another case, first", this::aColumnsNameInAnotherCaseBeforeIt);
+        assertTrue(said.contains("the file 'other-case-before.parquet' has no column ID that holds a text, which the model"
+                + " declares"), said);
+    }
+
+    /** Its reader of Parquet files gives the second of two columns of one name another name. So a file with a column of
+     *  its dataset's name twice is asked of its own names, and refused by its name and the column's; and a dataset's
+     *  column that is in the file only as the reader's name for another is one the file has not. */
+    @Test
+    void aParquetColumnsNameTwiceIsRefused() throws Exception {
+        String said = refused("a name twice", () -> aColumnsNameTwice(database(), 0, "Parquet", "twice"));
+        assertTrue(said.contains("the file 'twice.parquet' has two columns named N"), said);
+        // the second of the two a structure's
+        said = refused("a name twice", () -> aColumnsNameTwice(database(), 1, "Parquet", "twice-nested"));
+        assertTrue(said.contains("the file 'twice-nested.parquet' has two columns named N"), said);
+        said = refused("a name its reader gives", this::aColumnNamedAsAReaderNamesAnother);
+        assertTrue(said.contains("the file 'renamed.parquet' has no column n_1 that holds a whole number, which the model"
+                + " declares"), said);
     }
 }
