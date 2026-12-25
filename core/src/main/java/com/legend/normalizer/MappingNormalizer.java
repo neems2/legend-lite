@@ -330,7 +330,8 @@ public final class MappingNormalizer {
 
         @Override
         public Checked check() {
-            MappingLedger ledger = new MappingLedger(MappingLedger.mappedInClosure(pp, resolved));
+            MappingLedger ledger = new MappingLedger(MappingLedger.mappedInClosure(pp, resolved),
+                    MappingReferences.associationLines(pp.expansionView()));
             List<FunctionDefinition> functions;
             try {
                 functions = withElement(pp.qualifiedName(), () -> checkedFunctions(pp, model, ledger));
@@ -345,7 +346,8 @@ public final class MappingNormalizer {
         }
 
         Written write() {
-            MappingLedger ledger = new MappingLedger(MappingLedger.mappedInClosure(pp, resolved));
+            MappingLedger ledger = new MappingLedger(MappingLedger.mappedInClosure(pp, resolved),
+                    MappingReferences.associationLines(pp.expansionView()));
             List<FunctionDefinition> lifted = new ArrayList<>();
             MappingDefinition m = normalizeMapping(pp, model, lifted, stores, ledger);
             // THE DRIVER'S policy (B4): a STRICT build rejects
