@@ -96,7 +96,7 @@ final class MappingPrePass {
                             associationReasons.put(i, String.valueOf(e.getMessage())));
                     return r.withInvalid(reasons, associationReasons,
                             java.util.Objects.requireNonNull(found.expansionMapping()), found.resolved(),
-                            found.resolvedAssociations());
+                            found.resolvedAssociations(), found.members());
                 }));
             } catch (ModelException e) {
                 wall(name, e, wallSink);

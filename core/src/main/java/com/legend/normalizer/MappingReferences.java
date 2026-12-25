@@ -645,10 +645,12 @@ final class MappingReferences {
      * relational set as it was resolved, null for a set of another kind. {@code resolved}: the mapping's relational
      * sets resolved so far, each by the set. {@code columns}: where the set's first column its store lacks is kept,
      * by the set's id (its own, else the first of its views'): the record raises it after every set's other rules.
+     * {@code members}: where an operation set's members are kept, by the set.
      */
     static @com.legend.base.Nullable ResolvedSet checkSet(ClassMapping cm, ResolvedMapping md, ModelBuilder model,
             Set<String> mapped, boolean aggregateViews, Set<AssociationLine> associationLines,
-            Map<ClassMapping, ResolvedSet> resolvedSets, Map<String, ModelException> columns) {
+            Map<ClassMapping, ResolvedSet> resolvedSets, Map<String, ModelException> columns,
+            Map<ClassMapping, UnionSynthesis.Members> members) {
         switch (cm) {
             case ClassMapping.Relational rcm -> {
                 String id = ResolvedMapping.idOf(cm);
@@ -674,8 +676,16 @@ final class MappingReferences {
                     MappingNormalizer.m2mBindings(view.set(), md, model, null);
                 }
             }
-            case ClassMapping.Union u -> UnionSynthesis.unionMembers(md, u, model, null);
-            case ClassMapping.Inheritance ih -> inheritance(ih, md, model, mapped, associationLines);
+            case ClassMapping.Union u -> members.put(u, UnionSynthesis.membersOf(md, u, model));
+            case ClassMapping.Inheritance ih -> {
+                // UnionSynthesis.synthInheritance: a sole member's own synthesis is the operation's function
+                UnionSynthesis.Members found = UnionSynthesis.membersOf(md, ih, model);
+                members.put(ih, found);
+                if (found.sets().size() == 1) {
+                    relational((ClassMapping.Relational) found.sets().get(0), md, model, mapped, associationLines,
+                            null, null, null);
+                }
+            }
             case ClassMapping.RelationFunction rf ->
                     MappingNormalizer.relationCols(null, rf.columns(), null, rf.className(), md, model,
                             new HashSet<>());
@@ -811,20 +821,6 @@ final class MappingReferences {
         if (model.knowledge().table(main.database(), table).isEmpty()
                 && model.findView(main.database(), table).isEmpty()) {
             throw unknown("table", main.table());
-        }
-    }
-
-    /** UnionSynthesis.synthInheritance: a sole member's own synthesis is the operation's function. */
-    private static void inheritance(ClassMapping.Inheritance ih, ResolvedMapping md, ModelBuilder model,
-            Set<String> mapped, Set<AssociationLine> associationLines) {
-        List<ClassMapping.Relational> members;
-        try {
-            members = UnionSynthesis.inheritanceMembers(md, ih, model);
-        } catch (NotImplementedException gap) {
-            return;     // a member shape lite cannot expand yet: the expansion stops there
-        }
-        if (members.size() == 1) {
-            relational(members.get(0), md, model, mapped, associationLines, null, null, null);
         }
     }
 

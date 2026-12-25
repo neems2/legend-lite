@@ -333,8 +333,7 @@ final class UnionSynthesis {
                 ClassMapping.Inheritance tih =
                         md.inheritanceOf(targetClass);
                 if (tih != null) {
-                    memberIds = inheritanceMembers(md, tih, model).stream()
-                            .map(ResolvedMapping::idOf).toList();
+                    memberIds = md.members(tih).stackedIds();
                 }
             }
             List<PropertyMapping.Join> lines = new ArrayList<>(e.getValue());
@@ -445,11 +444,9 @@ final class UnionSynthesis {
      * The member sets of {@code u}, resolved by set id across includes: each maps the operation's class or a
      * subclass (a stray id landing on an unrelated class with coincidental property names would union unrelated
      * rows), which is refused. A member the expansion cannot stack yet (a Pure set's mixed-kind union, a missing
-     * set) is a gap of lite's with {@code ledger}; without one, where nothing is built, it ends the members
-     * decided: null.
+     * set) is a gap of lite's, and ends the members found.
      */
-    static @com.legend.base.Nullable List<ClassMapping> unionMembers(ResolvedMapping md, ClassMapping.Union u,
-            ModelBuilder model, @com.legend.base.Nullable MappingLedger ledger) {
+    static Members membersOf(ResolvedMapping md, ClassMapping.Union u, ModelBuilder model) {
         Map<String, ClassMapping> bySetId = new LinkedHashMap<>(md.includedSets());
         for (ClassMapping cm : md.classMappings()) {
             bySetId.put(ResolvedMapping.idOf(cm), cm);
@@ -458,24 +455,18 @@ final class UnionSynthesis {
         for (String setId : u.memberSetIds()) {
             ClassMapping member = bySetId.get(setId);
             if (!(member instanceof ClassMapping.Relational) && !(member instanceof ClassMapping.RelationFunction)) {
-                if (ledger == null) {
-                    return null;
-                }
                 if (member instanceof ClassMapping.Pure) {
                     // a Pure member's relation exists only at resolve time: the member list is kept for the
                     // resolver's arms, and the class's function withheld (docs/XSTORE_LEG.md, route b)
-                    ledger.mixedUnions.put(u.className(), List.copyOf(u.memberSetIds()));
-                    throw new NotImplementedException(
-                            "Operation union member set '" + setId + "' of class '"
+                    return Members.gap("Operation union member set '" + setId + "' of class '"
                           + u.className() + "' is a Pure (M2M) set \u2014 the mixed-kind"
                           + " union extent synthesizes at the resolver; mapping="
-                          + md.qualifiedName());
+                          + md.qualifiedName(), true);
                 }
-                throw new NotImplementedException(
-                        "Operation union member set '" + setId + "' of class '"
+                return Members.gap("Operation union member set '" + setId + "' of class '"
                       + u.className() + "' is " + (member == null ? "missing"
                               : "not a Relational or Relation(~func) set")
-                      + "; mapping=" + md.qualifiedName());
+                      + "; mapping=" + md.qualifiedName(), false);
             }
             if (!model.knowledge().isSubtype(member.className(), u.className())) {
                 throw MappingReferences.refused(MappingReferences.unionMemberUnrelated(setId,
@@ -483,7 +474,41 @@ final class UnionSynthesis {
             }
             memberSets.add(member);
         }
-        return memberSets;
+        return Members.of(memberSets);
+    }
+
+    /**
+     * The member sets of an operation set as its mapping sees them, found where the mapping's record is written
+     * and read where its function and the routes to it are. {@code gap}: why lite cannot stack them yet, the
+     * members as far as they were found; {@code mixed}: the member it stops at is a Pure set.
+     */
+    record Members(List<ClassMapping> sets, List<String> ids, @com.legend.base.Nullable String gap, boolean mixed) {
+
+        static Members of(List<? extends ClassMapping> sets) {
+            List<String> ids = new ArrayList<>(sets.size());
+            for (ClassMapping set : sets) {
+                ids.add(ResolvedMapping.idOf(set));
+            }
+            return new Members(List.copyOf(sets), ids, null, false);
+        }
+
+        static Members gap(String gap, boolean mixed) {
+            return new Members(List.of(), List.of(), gap, mixed);
+        }
+
+        /** The members, each of which can be stacked; lite's gap where one cannot. */
+        List<ClassMapping> stacked() {
+            if (gap != null) {
+                throw new NotImplementedException(gap);
+            }
+            return sets;
+        }
+
+        /** {@link #stacked}'s ids, in their order. */
+        List<String> stackedIds() {
+            stacked();
+            return ids;
+        }
     }
 
     /**
@@ -503,8 +528,11 @@ final class UnionSynthesis {
                     "Operation union with no member sets; class="
                   + u.className() + ", mapping=" + md.qualifiedName());
         }
-        List<ClassMapping> memberSets = java.util.Objects.requireNonNull(unionMembers(md, u, model, ledger),
-                "a union the expansion builds stacks every member");
+        Members found = md.members(u);
+        if (found.mixed()) {
+            ledger.mixedUnions.put(u.className(), List.copyOf(u.memberSetIds()));
+        }
+        List<ClassMapping> memberSets = new ArrayList<>(found.stacked());
         // per-pair AssociationMapping entries ([sourceSet, targetSet]) land
         // on their owning MEMBER set as routed class-typed Join PMs — the
         // engine dispatches union navigation per member pair
@@ -568,8 +596,10 @@ final class UnionSynthesis {
         // the ordered member enumeration is SHARED with route
         // classification (inheritanceMembers): ordinal alignment by
         // construction.
-        List<ClassMapping.Relational> members =
-                inheritanceMembers(md, ih, model);
+        List<ClassMapping.Relational> members = new ArrayList<>();
+        for (ClassMapping member : md.members(ih).stacked()) {
+            members.add((ClassMapping.Relational) member);
+        }
         if (members.isEmpty()) {
             throw new NotImplementedException(
                     "inheritance Operation for '" + ih.className()
@@ -615,13 +645,22 @@ final class UnionSynthesis {
         recordKeyThreads(md, className, ms, ownSharedKeys(ms, model), model, ledger);
     }
 
+    /** The member sets of the inheritance operation {@code ih} as {@code md} sees them, or lite's gap. */
+    static Members membersOf(ResolvedMapping md, ClassMapping.Inheritance ih, ModelBuilder model) {
+        try {
+            return Members.of(inheritanceMembers(md, ih, model));
+        } catch (NotImplementedException gap) {
+            return Members.gap(String.valueOf(gap.getMessage()), false);
+        }
+    }
+
     /**
      * The ORDERED member Relational sets of an inheritance op — ONE
      * enumeration shared by {@link #synthInheritance} (concatenate thread
      * order) and route classification (ordinal computation), so the
      * ordinals align BY CONSTRUCTION (misalignment = silently wrong rows).
      */
-    static List<ClassMapping.Relational> inheritanceMembers(
+    private static List<ClassMapping.Relational> inheritanceMembers(
             ResolvedMapping md, ClassMapping.Inheritance ih,
             ModelBuilder model) {
         LinkedHashSet<ClassMapping> chosen = new LinkedHashSet<>();

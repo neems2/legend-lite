@@ -49,6 +49,9 @@ final class ResolvedMapping {
     /** What the record resolved of each of {@link #associationMappings()}, by position; null for one it refused
      *  and for a model join, of which it resolves nothing. Empty until the record is written. */
     private final com.legend.normalizer.@com.legend.base.Nullable ResolvedAssociation[] resolvedAssociations;
+    /** The member sets of each operation set the mapping builds or routes to, as the record found them, by the
+     *  operation set itself. Empty until the record is written. */
+    private final Map<ClassMapping, UnionSynthesis.Members> members;
     /** The mapping the expansion synthesizes, as the record checked it (the normalizer on demand): the multi-hop and
      *  routed association ends injected as class-typed join property mappings, included sets hoisted with them
      *  ({@link MappingReferences#expansionView}). Null until the record is written. */
@@ -78,8 +81,8 @@ final class ResolvedMapping {
             Map<String, String> invalid, MappingClosures.Closure closure, LiftedViews views,
             SynthesizedNames.Section names,
             com.legend.model.@com.legend.base.Nullable AssociationDefinition[] associations) {
-        this(md, surface, declaredKeys, invalid, Map.of(), associations, new ResolvedAssociation[0], null, Map.of(),
-                Map.of(), closure, views, names, writtenIds(md, closure));
+        this(md, surface, declaredKeys, invalid, Map.of(), associations, new ResolvedAssociation[0], Map.of(), null,
+                Map.of(), Map.of(), closure, views, names, writtenIds(md, closure));
     }
 
     private ResolvedMapping(LegacyMappingDefinition md, LegacyMappingDefinition surface,
@@ -87,6 +90,7 @@ final class ResolvedMapping {
             Map<String, String> invalid, Map<Integer, String> invalidAssociations,
             com.legend.model.@com.legend.base.Nullable AssociationDefinition[] associations,
             com.legend.normalizer.@com.legend.base.Nullable ResolvedAssociation[] resolvedAssociations,
+            Map<ClassMapping, UnionSynthesis.Members> members,
             @com.legend.base.Nullable LegacyMappingDefinition expansionMapping,
             Map<ClassMapping, ResolvedSet> resolvedSets, Map<ClassMapping, Declared> declaredSets,
             MappingClosures.Closure closure, LiftedViews views, SynthesizedNames.Section names,
@@ -94,6 +98,7 @@ final class ResolvedMapping {
         this.md = md;
         this.associations = associations;
         this.resolvedAssociations = resolvedAssociations;
+        this.members = members;
         this.names = names;
         this.writtenIds = writtenIds;
         this.closure = closure;
@@ -122,11 +127,13 @@ final class ResolvedMapping {
     private ResolvedMapping(ResolvedMapping of, Map<String, String> invalid,
             Map<Integer, String> invalidAssociations,
             com.legend.normalizer.@com.legend.base.Nullable ResolvedAssociation[] resolvedAssociations,
+            Map<ClassMapping, UnionSynthesis.Members> members,
             @com.legend.base.Nullable LegacyMappingDefinition expansionMapping,
             Map<ClassMapping, ResolvedSet> resolvedSets, Map<ClassMapping, Declared> declaredSets) {
         this.md = of.md;
         this.associations = of.associations;
         this.resolvedAssociations = resolvedAssociations;
+        this.members = members;
         this.names = of.names;
         this.writtenIds = of.writtenIds;
         this.closure = of.closure;
@@ -168,25 +175,26 @@ final class ResolvedMapping {
             return this;
         }
         return new ResolvedMapping(rewritten, surface, declaredKeys, invalid, invalidAssociations, associations,
-                resolvedAssociations, expansionMapping, resolvedSets, declaredSets, closure, views, names,
+                resolvedAssociations, members, expansionMapping, resolvedSets, declaredSets, closure, views, names,
                 writtenIds);
     }
 
     /** The same record with the sets the validation walled (by set id), the
      * association mappings the record refused (by position), the mapping
-     * the expansion synthesizes, as the record checked it, and its relational sets and its association mappings as
-     * the record resolved them. */
+     * the expansion synthesizes, as the record checked it, and its relational sets, its association mappings and
+     * its operation sets' members as the record resolved them. */
     ResolvedMapping withInvalid(Map<String, String> walled, Map<Integer, String> walledAssociations,
             LegacyMappingDefinition expansionMapping, Map<ClassMapping, ResolvedSet> resolvedSets,
-            com.legend.normalizer.@com.legend.base.Nullable ResolvedAssociation[] resolvedAssociations) {
-        return new ResolvedMapping(this, walled, walledAssociations, resolvedAssociations, expansionMapping,
-                resolvedSets, declaredSets);
+            com.legend.normalizer.@com.legend.base.Nullable ResolvedAssociation[] resolvedAssociations,
+            Map<ClassMapping, UnionSynthesis.Members> members) {
+        return new ResolvedMapping(this, walled, walledAssociations, resolvedAssociations, members,
+                expansionMapping, resolvedSets, declaredSets);
     }
 
     /** This record with what each of its relational sets' classes declares of its lines. */
     ResolvedMapping withDeclared(Map<ClassMapping, Declared> declared) {
-        return new ResolvedMapping(this, invalid, invalidAssociations, resolvedAssociations, expansionMapping,
-                resolvedSets, declared);
+        return new ResolvedMapping(this, invalid, invalidAssociations, resolvedAssociations, members,
+                expansionMapping, resolvedSets, declared);
     }
 
     /** What {@code set}'s class declares of its lines: as the validation found it where it read these lines of
@@ -223,6 +231,13 @@ final class ResolvedMapping {
      *  where this record was made; null where the model has none, which the record refuses the mapping for. */
     @com.legend.base.Nullable AssociationDefinition association(int position) {
         return associations[position];
+    }
+
+    /** The member sets of {@code operation}, a union or an inheritance set the mapping builds or routes to, as the
+     *  record found them. */
+    UnionSynthesis.Members members(ClassMapping operation) {
+        return java.util.Objects.requireNonNull(members.get(operation),
+                "the members of an operation set the mapping sees");
     }
 
     /** What the record resolved of the association mapping at {@code position}; null for one it refused, and
