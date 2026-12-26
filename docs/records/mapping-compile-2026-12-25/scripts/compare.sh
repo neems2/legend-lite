@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Holds the working tree's compiler to a commit's (docs/records/mapping-compile-2026-12-25/HANDOVER.md).
+#
+#   compare.sh [<commit>]          the commit defaults to HEAD: what is not committed yet against what is
+#   compare.sh --time [<commit>]   times a model check of both instead, alternating (about 15 minutes, nothing else
+#                                  running: `bazel shutdown` first)
+#
+# On the two large models (every project's text; the trading model), every generated function must type to the same
+# result and every failure at every edition must read the same; on three probes of good and refused sets, every answer
+# must be the same. One line a comparison, IDENTICAL or DIFFERS with the first difference; exit 1 where one differs.
+# Core's main sources alone are compiled, by javac: Bazel's own build and tests are run beside this, never instead.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+here="$PWD/docs/records/mapping-compile-2026-12-25/scripts"
+work="${COMPARE_DIR:-${TMPDIR:-/tmp}/legend-lite-compare}"
+timing=no
+if [ "${1:-}" = "--time" ]; then timing=yes; shift; fi
+base="$(git rev-parse --short=12 "${1:-HEAD}")"
+mkdir -p "$work"
+
+echo "building the libraries and the two models"
+bazel build //core:product_sql_measure //scripts/corpus:trading_model > "$work/bazel.log" 2>&1 \
+  || { tail -20 "$work/bazel.log"; exit 1; }
+runfiles="$PWD/bazel-bin/core/product_sql_measure.runfiles"
+java="$(ls -d "$runfiles"/*remotejdk*/bin | head -1)"
+jars="$(find -L "$runfiles" -name '*.jar' ! -path '*remotejdk*' | sort | tr '\n' ':')"
+bash docs/records/pmcd-json-speed-2026-12-15/scripts/make-model.sh "$work/projects.pure"
+cp -f bazel-bin/scripts/corpus/trading-model.pure "$work/trading.pure"
+unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS
+
+# compiled <name> <root>: core's main sources under <root>, and this folder's programs against them, into $work/<name>
+compiled() {
+  local out="$work/$1"
+  rm -rf "$out/classes" "$out/programs"
+  mkdir -p "$out/classes" "$out/programs"
+  find "$2/core/src/main/java" -name '*.java' > "$out/sources"
+  "$java/javac" -nowarn -proc:none -J-Xmx2g -cp "$jars" -d "$out/classes" @"$out/sources" > "$out/javac.log" 2>&1 \
+    && "$java/javac" -nowarn -proc:none -cp "$out/classes:$jars" -d "$out/programs" "$here"/*.java >> "$out/javac.log" 2>&1 \
+    || { echo "$1 does not compile:"; grep -v '^Note:' "$out/javac.log" | head -30; return 1; }
+}
+# run <name> <root> <heap> <program> <argument...>
+run() {
+  local out="$work/$1" root="$2" heap="$3"
+  shift 3
+  "$java/java" -Xss256m "-Xmx$heap" -Duser.timezone=GMT \
+    -cp "$out/classes:$root/core/src/main/resources:$root/core/src/main/edge:$jars:$out/programs" "$@"
+}
+answered() {
+  mkdir -p "$work/$1/answers"
+  run "$1" "$2" 5g com.legend.compiler.spec.Fingerprint "$work/$1/answers" "$work/projects.pure" "$work/trading.pure" \
+    > "$work/$1/run.log" 2>&1 || { echo "$1 failed:"; tail -20 "$work/$1/run.log"; return 1; }
+}
+
+# the commit's answers are kept for the next run, by the commit and by what was asked of it
+asked="$(cat "$work/projects.pure" "$work/trading.pure" "$here"/*.java | sha1sum | cut -c1-12)"
+of="$base-$asked"
+if [ ! -d "$work/$of/src" ]; then
+  mkdir -p "$work/$of/src"
+  git archive "$base" core/src/main | tar -x -C "$work/$of/src"
+fi
+
+# both sides at once: two compiles, then two runs
+wait_both() { local failed=0; wait "$1" || failed=1; wait "$2" || failed=1; [ $failed -eq 0 ] || exit 1; }
+echo "compiling $base and the working tree"
+if [ -f "$work/$of/compiled" ]; then true; else compiled "$of" "$work/$of/src" && touch "$work/$of/compiled"; fi & a=$!
+compiled tree "$PWD" & b=$!
+wait_both $a $b
+
+if [ $timing = yes ]; then
+  for door in engine lite; do for model in trading projects; do for round in 1 2 3; do
+    echo "$door door, $model, $base: $(run "$of" "$work/$of/src" 6g com.legend.compiler.spec.Timed "$work/$model.pure" $door 160)"
+    echo "$door door, $model, tree: $(run tree "$PWD" 6g com.legend.compiler.spec.Timed "$work/$model.pure" $door 160)"
+  done; done; done
+  exit 0
+fi
+
+echo "asking both"
+if [ -f "$work/$of/answered" ]; then true; else answered "$of" "$work/$of/src" && touch "$work/$of/answered"; fi & a=$!
+answered tree "$PWD" & b=$!
+wait_both $a $b
+differ=0
+for f in "$work/$of/answers"/*.txt; do
+  name="$(basename "$f" .txt)"
+  if cmp -s "$f" "$work/tree/answers/$name.txt"; then
+    echo "IDENTICAL  $name ($(wc -l < "$f") lines)"
+  else
+    differ=1
+    echo "DIFFERS    $name ($(diff "$f" "$work/tree/answers/$name.txt" | grep -c '^[<>]') lines), the first:"
+    diff "$f" "$work/tree/answers/$name.txt" | grep '^[<>]' | head -2 | cut -c1-300 || true
+  fi
+done
+exit $differ

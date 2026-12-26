@@ -584,6 +584,8 @@ own_corpus.matched:src/test/java/com/legend/normalizer/ModelNormalizerTest.java	
 
 own_corpus.matched:src/test/java/com/legend/normalizer/RefusalInvariantTest.java	11
 
+own_corpus.matched:src/test/java/com/legend/normalizer/ResolvedRelationTest.java	7
+
 own_corpus.matched:src/test/java/com/legend/normalizer/Step2FidelityTest.java	4
 
 own_corpus.matched:src/test/java/com/legend/normalizer/ValidationLineTest.java	7

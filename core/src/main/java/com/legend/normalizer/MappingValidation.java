@@ -48,7 +48,8 @@ final class MappingValidation {
             @com.legend.base.Nullable ModelException first,
             com.legend.model.@com.legend.base.Nullable LegacyMappingDefinition expansionMapping,
             Map<ClassMapping, Resolved> resolved, Map<ClassMapping, Declared> declared,
-            com.legend.normalizer.@com.legend.base.Nullable ResolvedAssociation[] resolvedAssociations) {
+            com.legend.normalizer.@com.legend.base.Nullable ResolvedAssociation[] resolvedAssociations,
+            Map<ClassMapping, SetFrame> frames) {
     }
 
     /** The invalid sets of {@code md} BY SET ID, in declaration order, with
@@ -152,7 +153,7 @@ final class MappingValidation {
             }
         }
         return new Findings(invalid, Map.of(), inOrder.isEmpty() ? null : inOrder.get(0), null, Map.of(), declared,
-                new ResolvedAssociation[0]);
+                new ResolvedAssociation[0], Map.of());
     }
 
     /**
@@ -168,7 +169,36 @@ final class MappingValidation {
             Findings validated) {
         Map<String, ModelException> invalid = new LinkedHashMap<>(validated.sets());
         List<ModelException> inOrder = new ArrayList<>();
-        ResolvedMapping view = MappingReferences.expansionView(r, model);
+        // each relational set's frame, by the set: of a set already invalid too, which the structure rules read
+        List<ClassMapping> held = r.classMappings();
+        Map<ClassMapping, SetFrame> frames = new java.util.IdentityHashMap<>();
+        for (ClassMapping cm : held) {
+            if (cm instanceof ClassMapping.Relational rcm) {
+                frames.put(rcm, SetFrame.of(rcm, r, model));
+            }
+        }
+        // each set as it was resolved, by the set
+        Map<ClassMapping, Resolved> resolved = new java.util.IdentityHashMap<>();
+        ResolvedMapping view = MappingReferences.expansionView(r.writing(frames, resolved), model);
+        // the view holds each of the mapping's sets at its place, an association's lines added to some: joins, which
+        // name no main table, so a set so rebuilt has the frame it had. A set of an included mapping it holds a copy
+        // of has one of its own
+        List<ClassMapping> viewed = view.classMappings();
+        for (int at = 0; at < viewed.size(); at++) {
+            if (!(viewed.get(at) instanceof ClassMapping.Relational rcm) || frames.containsKey(rcm)) {
+                continue;
+            }
+            if (at >= held.size()) {
+                frames.put(rcm, SetFrame.of(rcm, view, model));
+                continue;
+            }
+            if (!ResolvedMapping.idOf(held.get(at)).equals(ResolvedMapping.idOf(rcm))) {
+                throw new IllegalStateException("the expansion's view moved the set "
+                        + ResolvedMapping.idOf(held.get(at)) + " of " + r.qualifiedName());
+            }
+            frames.put(rcm, java.util.Objects.requireNonNull(frames.get(held.get(at)),
+                    "the frame of a relational set of the mapping"));
+        }
         Set<String> mapped = MappingLedger.mappedInClosure(r, prePassed);
         Map<String, Integer> setsPerClass = new HashMap<>();
         for (ClassMapping cm : view.classMappings()) {
@@ -176,8 +206,16 @@ final class MappingValidation {
         }
         // the closure's association lines, which the view injects into their source sets: read once, for every set
         Set<MappingReferences.AssociationLine> associationLines = MappingReferences.associationLines(view);
-        // each set as it was resolved, by the set
-        Map<ClassMapping, Resolved> resolved = new java.util.IdentityHashMap<>();
+        // a route to a class goes to the members of its inheritance set, as this mapping sees them, so they are found
+        // before the sets that route: a set the record refuses too, and an included mapping's
+        for (ClassMapping cm : view.classMappings()) {
+            if (cm instanceof ClassMapping.Inheritance own) {
+                resolved.put(own, UnionSynthesis.membersOf(view, own, model));
+            }
+        }
+        for (ClassMapping.Inheritance included : view.closure.inheritances()) {
+            resolved.put(included, UnionSynthesis.membersOf(view, included, model));
+        }
         // the first column each set reads that its store lacks, found as the set was resolved, in the sets' order
         Map<String, ModelException> columns = new LinkedHashMap<>();
         for (ClassMapping cm : view.classMappings()) {
@@ -185,25 +223,10 @@ final class MappingValidation {
                 continue;
             }
             try {
-                Resolved set = MappingReferences.checkSet(cm, view, model, mapped,
-                        aggregateViews(cm, setsPerClass), associationLines, resolved, columns);
-                if (set != null) {
-                    resolved.put(cm, set);
-                }
+                resolved.put(cm, MappingReferences.checkSet(cm, view, model, mapped,
+                        aggregateViews(cm, setsPerClass), associationLines, resolved, columns));
             } catch (ModelException e) {
                 keepFirst(invalid, ResolvedMapping.idOf(cm), e, inOrder);
-            }
-        }
-        // a route to a class goes to the members of its inheritance set, as this mapping sees them: of a set the
-        // record refused too, and of an included mapping's
-        for (ClassMapping cm : view.classMappings()) {
-            if (cm instanceof ClassMapping.Inheritance own && !resolved.containsKey(own)) {
-                resolved.put(own, UnionSynthesis.membersOf(view, own, model));
-            }
-        }
-        for (ClassMapping.Inheritance included : view.closure.inheritances()) {
-            if (!resolved.containsKey(included)) {
-                resolved.put(included, UnionSynthesis.membersOf(view, included, model));
             }
         }
         // the association mappings, by position (MappingNormalizer.normalizeMapping's association loop)
@@ -225,7 +248,7 @@ final class MappingValidation {
         // the view these checks read is the one the expansion synthesizes: it rides the record (one view, computed
         // once)
         return new Findings(invalid, invalidAssociations, inOrder.isEmpty() ? null : inOrder.get(0), view.raw(),
-                resolved, validated.declared(), resolvedAssociations);
+                resolved, validated.declared(), resolvedAssociations, frames);
     }
 
     /** A set's first reason, kept; the order a strict build rejects in. */

@@ -58,6 +58,9 @@ final class ResolvedMapping {
     private final Map<ClassMapping, Resolved> resolved;
     /** What each relational set's class declares of its lines, as the validation found it. */
     private final Map<ClassMapping, Declared> declaredSets;
+    /** The frame of each relational set of the mapping, by the set as the mapping holds it and as
+     *  {@link #expansionMapping} does. Empty until the record is written. */
+    private final Map<ClassMapping, SetFrame> frames;
     /** The lifted view bodies (E.5, LiftedViews) every view-expansion site of
      * this mapping reads — an input of the phase, never recomputed here. */
     private final LiftedViews views;
@@ -80,7 +83,7 @@ final class ResolvedMapping {
             SynthesizedNames.Section names,
             com.legend.model.@com.legend.base.Nullable AssociationDefinition[] associations) {
         this(md, surface, declaredKeys, invalid, Map.of(), associations, new ResolvedAssociation[0], null,
-                Map.of(), Map.of(), closure, views, names, writtenIds(md, closure));
+                Map.of(), Map.of(), Map.of(), closure, views, names, writtenIds(md, closure));
     }
 
     private ResolvedMapping(LegacyMappingDefinition md, LegacyMappingDefinition surface,
@@ -90,8 +93,10 @@ final class ResolvedMapping {
             com.legend.normalizer.@com.legend.base.Nullable ResolvedAssociation[] resolvedAssociations,
             @com.legend.base.Nullable LegacyMappingDefinition expansionMapping,
             Map<ClassMapping, Resolved> resolved, Map<ClassMapping, Declared> declaredSets,
+            Map<ClassMapping, SetFrame> frames,
             MappingClosures.Closure closure, LiftedViews views, SynthesizedNames.Section names,
             Set<String> writtenIds) {
+        this.frames = frames;
         this.md = md;
         this.associations = associations;
         this.resolvedAssociations = resolvedAssociations;
@@ -124,7 +129,9 @@ final class ResolvedMapping {
             Map<Integer, String> invalidAssociations,
             com.legend.normalizer.@com.legend.base.Nullable ResolvedAssociation[] resolvedAssociations,
             @com.legend.base.Nullable LegacyMappingDefinition expansionMapping,
-            Map<ClassMapping, Resolved> resolved, Map<ClassMapping, Declared> declaredSets) {
+            Map<ClassMapping, Resolved> resolved, Map<ClassMapping, Declared> declaredSets,
+            Map<ClassMapping, SetFrame> frames) {
+        this.frames = frames;
         this.md = of.md;
         this.associations = of.associations;
         this.resolvedAssociations = resolvedAssociations;
@@ -169,24 +176,64 @@ final class ResolvedMapping {
             return this;
         }
         return new ResolvedMapping(rewritten, surface, declaredKeys, invalid, invalidAssociations, associations,
-                resolvedAssociations, expansionMapping, resolved, declaredSets, closure, views, names, writtenIds);
+                resolvedAssociations, expansionMapping, resolved, declaredSets, frames, closure, views, names,
+                writtenIds);
     }
 
     /** The same record with the sets the validation walled (by set id), the
      * association mappings the record refused (by position), the mapping
-     * the expansion synthesizes, as the record checked it, and its sets and its association mappings as the
-     * record resolved them. */
+     * the expansion synthesizes, as the record checked it, its sets and its association mappings as the
+     * record resolved them, and its relational sets' frames. */
     ResolvedMapping withInvalid(Map<String, String> walled, Map<Integer, String> walledAssociations,
             LegacyMappingDefinition expansionMapping, Map<ClassMapping, Resolved> resolved,
-            com.legend.normalizer.@com.legend.base.Nullable ResolvedAssociation[] resolvedAssociations) {
+            com.legend.normalizer.@com.legend.base.Nullable ResolvedAssociation[] resolvedAssociations,
+            Map<ClassMapping, SetFrame> frames) {
         return new ResolvedMapping(this, walled, walledAssociations, resolvedAssociations, expansionMapping,
-                resolved, declaredSets);
+                resolved, declaredSets, frames);
     }
 
     /** This record with what each of its relational sets' classes declares of its lines. */
     ResolvedMapping withDeclared(Map<ClassMapping, Declared> declared) {
         return new ResolvedMapping(this, invalid, invalidAssociations, resolvedAssociations, expansionMapping,
-                resolved, declared);
+                resolved, declared, frames);
+    }
+
+    /** This record while it is written: what is found so far of its relational sets' frames, and of its sets, is
+     *  read from {@code frames} and {@code resolved}, which the writer adds to. */
+    ResolvedMapping writing(Map<ClassMapping, SetFrame> frames, Map<ClassMapping, Resolved> resolved) {
+        return new ResolvedMapping(this, invalid, invalidAssociations, resolvedAssociations, expansionMapping,
+                resolved, declaredSets, frames);
+    }
+
+    /** The frame of {@code set}, a relational set of this mapping; null for a set of a mapping it includes, which
+     *  the record frames nowhere. */
+    @com.legend.base.Nullable SetFrame frame(ClassMapping.Relational set) {
+        return frames.get(set);
+    }
+
+    /** The table the rows of {@code set}, a relational set this mapping sees, are read from; null where it has
+     *  none. */
+    LegacyMappingDefinition.@com.legend.base.Nullable TableReference mainOf(ClassMapping.Relational set) {
+        SetFrame frame = frames.get(set);
+        return frame != null ? frame.main() : SetFrame.tableOf(set);
+    }
+
+    /** The table {@code classFqn} is read from as this mapping sees it: its root set's, which {@code .all()} and
+     *  every association's predicate read, else its first set's that has one; null where no relational set of the
+     *  class has one. */
+    LegacyMappingDefinition.@com.legend.base.Nullable TableReference mainOf(
+            @com.legend.base.Nullable String classFqn) {
+        LegacyMappingDefinition.TableReference first = null;
+        for (ClassMapping.Relational set : relationalSets(classFqn)) {
+            LegacyMappingDefinition.TableReference main = mainOf(set);
+            if (main != null && set.root()) {
+                return main;
+            }
+            if (first == null) {
+                first = main;
+            }
+        }
+        return first;
     }
 
     /** What {@code set}'s class declares of its lines: as the validation found it where it read these lines of
@@ -200,8 +247,8 @@ final class ResolvedMapping {
         return Declared.ofSet(set, declaredSets.isEmpty() ? null : declaredSets.get(set), model);
     }
 
-    /** {@code set} as the record resolved it; null for a set the record did not resolve (a view's frame, an
-     *  aggregate view's set). */
+    /** {@code set} as the record resolved it; null for a set the record did not resolve (one it refused, one
+     *  rewritten over a view's frame). */
     @com.legend.base.Nullable ResolvedSet resolved(ClassMapping.Relational set) {
         return resolved.isEmpty() ? null : (ResolvedSet) resolved.get(set);
     }
@@ -210,6 +257,12 @@ final class ResolvedMapping {
     ResolvedPure resolved(ClassMapping.Pure set) {
         return (ResolvedPure) java.util.Objects.requireNonNull(resolved.get(set),
                 "a Pure set the record resolved");
+    }
+
+    /** The Relation set {@code set} as the record resolved it. */
+    ResolvedRelation resolved(ClassMapping.RelationFunction set) {
+        return (ResolvedRelation) java.util.Objects.requireNonNull(resolved.get(set),
+                "a Relation set the record resolved");
     }
 
     /** The record the expansion reads: the mapping the record checked, its association ends injected and included
@@ -278,6 +331,13 @@ final class ResolvedMapping {
         }
         ClassMapping own = ownById.get(setId);
         return own != null ? own : closure.sets().get(setId);
+    }
+
+    /** The mapping that defines {@code set}, a set this mapping sees: this one, else one it includes. */
+    LegacyMappingDefinition defining(ClassMapping set) {
+        String id = idOf(set);
+        ClassMapping own = ownById.get(id);
+        return own != null && own.className().equals(set.className()) ? md : closure.defining(id);
     }
 
     /** Whether this mapping or one it includes writes a class mapping of the id {@code setId}: as written, so a set
@@ -373,16 +433,6 @@ final class ResolvedMapping {
     List<EnumerationMapping> enumerationMappingsWithIncludes() {
         List<EnumerationMapping> out = new ArrayList<>(md.enumerationMappings());
         out.addAll(closure.enumerationMappings());
-        return out;
-    }
-
-    /** Per-pair association entries for {@code classFqn}: own first, then
-     * each include's, depth-first. */
-    Map<String, List<PropertyMapping.Join>> pairEntries(String classFqn) {
-        Map<String, List<PropertyMapping.Join>> out = new LinkedHashMap<>();
-        closure.ownPairs(md, classFqn, out);
-        closure.pairEntries(classFqn).forEach((setId, joins) ->
-                out.computeIfAbsent(setId, k -> new ArrayList<>()).addAll(joins));
         return out;
     }
 

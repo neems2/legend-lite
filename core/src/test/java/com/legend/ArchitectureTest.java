@@ -1759,7 +1759,10 @@ final class ArchitectureTest {
                     "inlineRootSource", "refBody", "liftAssocInline",
                     // shared with the record, which calls it first on the same set; the expansion's caller raises an
                     // IllegalStateException
-                    "inferMainTable")),
+                    // (2026-12-26, the mapping compile's plan, item 1.15's steps 5 and 6: inferMainTable's refusals are
+                    // made by mainTableByColumns, which answers them beside the table so that a set's frame keeps
+                    // them, SetFrame; inferMainTable raises what it answers and constructs none itself)
+                    "mainTableByColumns")),
                     // (2026-12-17, the second audit of PR #323, M1: determineTargetTable and mainTableDefOf left this
                     // list. A landing with no table but the source is a gap of lite's view resolution in a mapping
                     // (RelOpTranslator.gap), the declared join's shape refused in phase F; a set with no main table

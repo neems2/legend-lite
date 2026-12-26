@@ -54,15 +54,7 @@ final class ImplicitInheritance {
                 rewritten.add(cm);
                 continue;
             }
-            LegacyMappingDefinition.TableReference childMain =
-                    child.mainTable() != null ? child.mainTable()
-                            : MappingNormalizer.inferMainTableQuiet(child);
-            if (childMain == null) {
-                rewritten.add(cm);
-                continue;
-            }
-            ClassMapping.Relational ancestor = nearestMappedAncestor(
-                    childMain, child.className(), model, byClass);
+            ClassMapping.Relational ancestor = nearestMappedAncestor(child, model, byClass);
             if (ancestor == null) {
                 rewritten.add(cm);
                 continue;
@@ -202,27 +194,32 @@ final class ImplicitInheritance {
     /** The NEAREST class-hierarchy ancestor with exactly ONE Relational
      * mapping in scope over the child's main table; null otherwise. */
     private static ClassMapping.@com.legend.base.Nullable Relational nearestMappedAncestor(
-            LegacyMappingDefinition.TableReference childMain,
-            String childClass, ModelBuilder model,
+            ClassMapping.Relational child, ModelBuilder model,
             Map<String, List<ClassMapping.Relational>> byClass) {
+        LegacyMappingDefinition.TableReference main = null;
         // ancestors nearest-first (the kernel's breadth-first order)
-        for (String cls : model.knowledge().ancestorsAndSelf(childClass)) {
-            if (cls.equals(childClass)) {
+        for (String cls : model.knowledge().ancestorsAndSelf(child.className())) {
+            List<ClassMapping.Relational> sets = byClass.get(cls);
+            if (sets == null || cls.equals(child.className())) {
                 continue;
             }
-            List<ClassMapping.Relational> cands = byClass
-                    .getOrDefault(cls, List.of()).stream()
-                    .filter(a -> {
-                        var am = a.mainTable() != null ? a.mainTable()
-                                : MappingNormalizer.inferMainTableQuiet(a);
-                        return am != null && am.equals(childMain);
-                    })
-                    .toList();
-            if (cands.size() == 1) {
-                return cands.get(0);
+            if (main == null) {
+                main = SetFrame.tableOf(child);
+                if (main == null) {
+                    return null;
+                }
             }
-            if (!cands.isEmpty()) {
-                return null;   // ambiguous — stay loud downstream
+            ClassMapping.Relational over = null;
+            for (ClassMapping.Relational set : sets) {
+                if (main.equals(SetFrame.tableOf(set))) {
+                    if (over != null) {
+                        return null;    // ambiguous: stays loud downstream
+                    }
+                    over = set;
+                }
+            }
+            if (over != null) {
+                return over;
             }
         }
         return null;

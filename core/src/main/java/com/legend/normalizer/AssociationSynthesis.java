@@ -788,13 +788,11 @@ final class AssociationSynthesis {
     static LegacyMappingDefinition.@com.legend.base.Nullable TableReference
             anchorTableOf(ResolvedMapping md, String classFqn,
             ModelBuilder model) {
-        LegacyMappingDefinition.TableReference own = MappingNormalizer.mainTableOrNull(md, classFqn);
+        LegacyMappingDefinition.TableReference own = md.mainOf(classFqn);
         if (own != null) {
             return own;
         }
-        List<LegacyMappingDefinition> closure = new ArrayList<>();
-        closure.addAll(md.closure());
-        for (LegacyMappingDefinition m : closure) {
+        for (LegacyMappingDefinition m : md.closure()) {
             for (ClassMapping cm : m.classMappings()) {
                 if (!(cm instanceof ClassMapping.Relational rcm)) {
                     continue;
@@ -811,10 +809,7 @@ final class AssociationSynthesis {
                             : model.knowledge().propertyType(owner, pm.propertyName());
                     if (pt instanceof TypeExpression.NameRef nr
                             && nr.name().equals(classFqn)) {
-                        LegacyMappingDefinition.TableReference mt =
-                                rcm.mainTable() != null ? rcm.mainTable()
-                                        : MappingNormalizer
-                                                .inferMainTableQuiet(rcm);
+                        LegacyMappingDefinition.TableReference mt = md.mainOf(rcm);
                         if (mt != null) {
                             return mt;
                         }
@@ -848,7 +843,7 @@ final class AssociationSynthesis {
     private static LegacyMappingDefinition.@com.legend.base.Nullable TableReference anchorOfSet(
             ResolvedMapping md, String setId) {
         if (md.set(setId) instanceof ClassMapping.Relational rcm) {
-            return mainTableOfSet(rcm);
+            return md.mainOf(rcm);
         }
         for (int cut = setId.lastIndexOf('_'); cut > 0; cut = setId.lastIndexOf('_', cut - 1)) {
             String prop = setId.substring(cut + 1);
@@ -857,15 +852,9 @@ final class AssociationSynthesis {
                             (pm instanceof PropertyMapping.Embedded
                                     || pm instanceof PropertyMapping.OtherwiseEmbedded)
                                     && pm.propertyName().equals(prop))) {
-                return mainTableOfSet(owner);
+                return md.mainOf(owner);
             }
         }
         return null;
-    }
-
-    private static LegacyMappingDefinition.@com.legend.base.Nullable TableReference mainTableOfSet(
-            ClassMapping.Relational rcm) {
-        return rcm.mainTable() != null ? rcm.mainTable()
-                : MappingNormalizer.inferMainTableQuiet(rcm);
     }
 }
