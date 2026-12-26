@@ -44,15 +44,16 @@ What it is worth so far, `main` against 633's head at item 1.13, Chromium, lite'
 ms, the projects model 719 to 632 ms. At legend-engine's door: no difference, on either host.
 
 **What blocks landing is one decision, the user's.** On all four, CI fails one target,
-`//compatibility/test-runner:guardrails`, and in it only `OneSeamScoreboardTest`'s two tests: calls into the edition
-rows 144 to 146, and one new chain end, `Typer#tableReference`. Pull request 601's description says which calls and
-why. A pin of that test rises only on the user's own word: do not raise it, do not add the chain end, and do not
-reshape the code so that the count misses it. Asked several times, not answered yet. CI names the target and not the
-test, so run the target whole before saying what it is red on: a second guard hid behind this one for a day.
+`//compatibility/test-runner:guardrails`, and in it only `OneSeamScoreboardTest`'s count of calls into the edition
+rows, 144 to 145: `SetTyper#direct` hands an expression a person wrote in a mapping to `Typer.typeBody`. (It was 146
+and one new chain end until `f4b893ab`: the set typer also asked for the type-checker's general table read, for a case
+no mapping has.) A pin of that test rises only on the user's own word: do not raise it, and do not reshape the code so
+that the count misses the call. Asked, not answered yet. CI names the target and not the test, so run the target whole
+before saying what it is red on: a second guard hid behind this one for a day.
 
 **Once the user allows it:**
 
-1. On 601: the two pins, with a dated note quoting the user's words. Merge `main` (the four merged clean with
+1. On 601: the pin (`EditionRows`, 144 to 145), with a dated note quoting the user's words. Merge `main` (the four merged clean with
    `62e0e707` on 2026-12-26). Where `native-claims.tsv` conflicts, regenerate it: `bazel run //core:update_generated`.
 2. Merge 601 into 628, 628 into 633, 633 into 662. Push each when its CI is idle.
 3. CI green, then one review a pull request from `tools/ci/AUDIT_BRIEF.md`, its report posted on the pull request.
