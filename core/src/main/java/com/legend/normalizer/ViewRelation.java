@@ -125,8 +125,7 @@ final class ViewRelation {
             JoinChainEmission.collectJoinNavigations(vc0.expression(), navs0);
             for (JoinChainEmission.JoinNavSpec nav : navs0) {
                 JoinChainEmission.emitJoinChain(vp, nav.chain(), nav.chainDb(),
-                        vc0.name(), db, phys, r, model, md,
-                        /*classTypedTerminus*/ false);
+                        vc0.name(), db, phys, model, md);
             }
         }
         // The ~filter condition and ~groupBy key ops can navigate joins
@@ -144,8 +143,7 @@ final class ViewRelation {
             JoinChainEmission.collectJoinNavigations(viewFilter, navs);
             for (JoinChainEmission.JoinNavSpec nav : navs) {
                 JoinChainEmission.emitJoinChain(vp, nav.chain(), nav.chainDb(),
-                        viewName + "_filter", db, phys, r, model, md,
-                        /*classTypedTerminus*/ false);
+                        viewName + "_filter", db, phys, model, md);
             }
         }
         for (RelationalOperation keyOp : view.groupByColumns()) {
@@ -153,8 +151,7 @@ final class ViewRelation {
             JoinChainEmission.collectJoinNavigations(keyOp, navs);
             for (JoinChainEmission.JoinNavSpec nav : navs) {
                 JoinChainEmission.emitJoinChain(vp, nav.chain(), nav.chainDb(),
-                        viewName + "_groupBy", db, phys, r, model, md,
-                        /*classTypedTerminus*/ false);
+                        viewName + "_groupBy", db, phys, model, md);
             }
         }
         Map<String, SetNode> scope = new LinkedHashMap<>();
@@ -169,7 +166,7 @@ final class ViewRelation {
         } else if (through != null && throughCondition != null && !through.inner()) {
             // after the columns' scope: a table only the filter joins is none of theirs
             JoinChainEmission.emitJoinChain(vp, through.joins(), through.sourceDb(), viewName + "_filter", db,
-                    phys, r, model, md, /*classTypedTerminus*/ false);
+                    phys, model, md);
             kept = JoinChainEmission.filterThroughJoins(vp, through, throughCondition, r, db, phys, model, md);
         }
         SetNode src = vp.expr;

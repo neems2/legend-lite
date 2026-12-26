@@ -198,8 +198,9 @@ final class ResolvedMapping {
                 resolved, declared, frames);
     }
 
-    /** This record with the frames of its relational sets. */
-    ResolvedMapping withFrames(Map<ClassMapping, SetFrame> frames) {
+    /** This record while it is written: what is found so far of its relational sets' frames, and of its sets, is
+     *  read from {@code frames} and {@code resolved}, which the writer adds to. */
+    ResolvedMapping writing(Map<ClassMapping, SetFrame> frames, Map<ClassMapping, Resolved> resolved) {
         return new ResolvedMapping(this, invalid, invalidAssociations, resolvedAssociations, expansionMapping,
                 resolved, declaredSets, frames);
     }
@@ -332,6 +333,13 @@ final class ResolvedMapping {
         return own != null ? own : closure.sets().get(setId);
     }
 
+    /** The mapping that defines {@code set}, a set this mapping sees: this one, else one it includes. */
+    LegacyMappingDefinition defining(ClassMapping set) {
+        String id = idOf(set);
+        ClassMapping own = ownById.get(id);
+        return own != null && own.className().equals(set.className()) ? md : closure.defining(id);
+    }
+
     /** Whether this mapping or one it includes writes a class mapping of the id {@code setId}: as written, so a set
      * the model does not keep (a ServiceStore's, a merge Operation) is one, and a set lite adds is none. */
     boolean writes(String setId) {
@@ -425,16 +433,6 @@ final class ResolvedMapping {
     List<EnumerationMapping> enumerationMappingsWithIncludes() {
         List<EnumerationMapping> out = new ArrayList<>(md.enumerationMappings());
         out.addAll(closure.enumerationMappings());
-        return out;
-    }
-
-    /** Per-pair association entries for {@code classFqn}: own first, then
-     * each include's, depth-first. */
-    Map<String, List<PropertyMapping.Join>> pairEntries(String classFqn) {
-        Map<String, List<PropertyMapping.Join>> out = new LinkedHashMap<>();
-        closure.ownPairs(md, classFqn, out);
-        closure.pairEntries(classFqn).forEach((setId, joins) ->
-                out.computeIfAbsent(setId, k -> new ArrayList<>()).addAll(joins));
         return out;
     }
 

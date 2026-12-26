@@ -20,11 +20,13 @@ final class RouteProbe {
             Class r::Employee extends r::Person { level: Integer[0..1]; }
             Class r::Manager extends r::Employee { team: Integer[0..1]; }
             Class r::Addr { id: Integer[1]; city: String[0..1]; }
-            Class r::Site { name: String[0..1]; home: r::Addr[0..1]; away: r::Block[0..1]; }
-            Class r::Block { name: String[0..1]; home: r::Addr[0..1]; }
+            Class r::Site { name: String[0..1]; home: r::Addr[0..1]; away: r::Block[0..1]; owner: r::Person[0..1]; }
+            Class r::Block { name: String[0..1]; home: r::Addr[0..1]; owner: r::Person[0..1]; }
+            Class r::Node { id: Integer[1]; next: r::Node[0..1]; firm: r::Firm[0..1]; }
             Association r::FirmPeople { firm: r::Firm[0..1]; people: r::Person[*]; }
             Association r::PersonAddr { person: r::Person[*]; addr: r::Addr[0..1]; }
             Association r::Managed { managed: r::Person[*]; boss: r::Person[0..1]; }
+            function r::people(): meta::pure::metamodel::relation::Relation<Any>[1] { #>{r::DB.PERSON2}# }
 
             ###Relational
             Database r::DB
@@ -166,6 +168,60 @@ final class RouteProbe {
                 {"inline-unknown", mapping("r::M", addr(w), set("*r::Site[site]", "FIRM", "name: [r::DB] FIRM.NAME, away () Inline [nope]", w))},
                 {"grouped-route", mapping("r::M", addr(w), set("*r::Site[site]", "FIRM", "name: [r::DB] FIRM.NAME, home[addr]: [r::DB]@Firm_Addr", w)
                         .replace("Relational { ", "Relational { ~groupBy ( [r::DB] FIRM.NAME ) "))},
+                {"embedded-pin-subclass", mapping("r::M", emp, set("*r::Site[site]", "FIRM",
+                        "name: [r::DB] FIRM.NAME, away ( name: [r::DB] FIRM.NAME, owner[emp]: [r::DB]@Firm_Person2 )", w))},
+                {"embedded-pin-and-line", mapping("r::M", emp, root, set("*r::Site[site]", "FIRM",
+                        "name: [r::DB] FIRM.NAME, away ( name: [r::DB] FIRM.NAME, owner[emp]: [r::DB]@Firm_Person2 ), owner: [r::DB]@Firm_Person", w))},
+                {"embedded-routes-extended", mapping("r::M", addr(w), set("r::Addr[addr2]", "ADDR", "id: [r::DB] ADDR.ID", w), set("*r::Site[site]", "FIRM",
+                        "name: [r::DB] FIRM.NAME, home[addr2]: [r::DB]@Firm_Addr, away ( name: [r::DB] FIRM.NAME, home[addr]: [r::DB]@Firm_Addr )", w),
+                        "r::Site[more] extends [site]: Relational { }", "r::Site[most] extends [site]: Relational { name: [r::DB] FIRM.NAME }")},
+                {"otherwise-pin-subclass", mapping("r::M", emp, "*r::Person: " + INHERIT, set("*r::Site[site]", "FIRM",
+                        "name: [r::DB] FIRM.NAME, owner ( name: [r::DB] FIRM.NAME ) Otherwise ( [emp]: [r::DB]@Firm_Person2 )", w))},
+                {"otherwise-beside-line", mapping("r::M", emp, root, p2, set("*r::Site[site]", "FIRM",
+                        "name: [r::DB] FIRM.NAME, owner ( name: [r::DB] FIRM.NAME ) Otherwise ( [p2]: [r::DB]@Firm_Person2 ), owner[person]: [r::DB]@Firm_Person", w))},
+                {"inline-cycle", mapping("r::M", firm(w, ""), set("*r::Node[node]", "FIRM", "id: [r::DB] FIRM.ID, next () Inline [node]", w))},
+                {"inline-cycle-route", mapping("r::M", firm(w, ""), set("*r::Node[node]", "PERSON",
+                        "id: [r::DB] PERSON.ID, firm[firm]: [r::DB]@Firm_Person, next () Inline [node]", w))},
+                {"inline-cycle-two", mapping("r::M", firm(w, ""), set("*r::Node[node]", "PERSON", "id: [r::DB] PERSON.ID, next () Inline [node2]", w),
+                        set("r::Node[node2]", "PERSON", "id: [r::DB] PERSON.ID, firm[firm]: [r::DB]@Firm_Person, next () Inline [node]", w))},
+                {"inline-route-subclass-beside-root", mapping("r::M", root, emp, set("*r::Site[site]", "FIRM", "name: [r::DB] FIRM.NAME, away () Inline [block]", w),
+                        set("*r::Block[block]", "FIRM", "name: [r::DB] FIRM.NAME, owner[person]: [r::DB]@Firm_Person, owner[emp]: [r::DB]@Firm_Person2", w))},
+                {"inline-route-subclass-beside-unnamed", mapping("r::M", root, emp, set("*r::Site[site]", "FIRM", "name: [r::DB] FIRM.NAME, away () Inline [block]", w),
+                        set("*r::Block[block]", "FIRM", "name: [r::DB] FIRM.NAME, owner[emp]: [r::DB]@Firm_Person2, owner: [r::DB]@Firm_Person", w))},
+                {"subclass-beside-root", mapping("r::M", root, emp, firm(w, ", people[emp]: [r::DB]@Firm_Person2, people[person]: [r::DB]@Firm_Person"))},
+                {"root-beside-subclass", mapping("r::M", root, emp, firm(w, ", people[person]: [r::DB]@Firm_Person, people[emp]: [r::DB]@Firm_Person2"))},
+                {"subclass-beside-unnamed", mapping("r::M", root, emp, firm(w, ", people[emp]: [r::DB]@Firm_Person2, people: [r::DB]@Firm_Person"))},
+                {"unnamed-beside-subclass", mapping("r::M", root, emp, firm(w, ", people: [r::DB]@Firm_Person, people[emp]: [r::DB]@Firm_Person2"))},
+                {"unnamed-beside-subclass-no-root", mapping("r::M", emp, firm(w, ", people: [r::DB]@Firm_Person, people[emp]: [r::DB]@Firm_Person2"))},
+                {"subclass-beside-unnamed-no-root", mapping("r::M", emp, firm(w, ", people[emp]: [r::DB]@Firm_Person2, people: [r::DB]@Firm_Person"))},
+                {"unnamed-beside-subclass-no-root-chain", mapping("r::M", emp, firm(w, ", people: [r::DB]@Firm_Link > @Link_Person, people[emp]: [r::DB]@Firm_Link > @Link_Person2"))},
+                {"unnamed-beside-default", mapping("r::M", person("*r::Person", "PERSON", w, ""), p2, firm(w, ", people: [r::DB]@Firm_Person, people[p2]: [r::DB]@Firm_Person2"))},
+                {"unnamed-beside-other", mapping("r::M", root, p2, firm(w, ", people: [r::DB]@Firm_Person, people[p2]: [r::DB]@Firm_Person2"))},
+                {"dead-beside-member", mapping("r::M", p1, p2, p3, union, firm(w, ", people[p3]: [r::DB]@Firm_Person3, people[p1]: [r::DB]@Firm_Person"))},
+                {"member-beside-dead", mapping("r::M", p1, p2, p3, union, firm(w, ", people[p1]: [r::DB]@Firm_Person, people[p3]: [r::DB]@Firm_Person3"))},
+                {"all-dead", mapping("r::M", p1, p2, p3, "*r::Person: " + UNION + "p2) }", firm(w, ", people[p1]: [r::DB]@Firm_Person, people[p3]: [r::DB]@Firm_Person3"))},
+                {"dead-subclass-beside-member", mapping("r::M", emp, person("r::Employee[emp2]", "PERSON", w, ""),
+                        "*r::Person: " + UNION + "emp) }", firm(w, ", people[emp2]: [r::DB]@Firm_Person, people[emp]: [r::DB]@Firm_Person2"))},
+                {"member-beside-dead-subclass", mapping("r::M", emp, person("r::Employee[emp2]", "PERSON", w, ""),
+                        "*r::Person: " + UNION + "emp) }", firm(w, ", people[emp]: [r::DB]@Firm_Person2, people[emp2]: [r::DB]@Firm_Person"))},
+                {"dead-subclass-chain-beside-member", mapping("r::M", emp, person("r::Employee[emp2]", "PERSON", w, ""),
+                        "*r::Person: " + UNION + "emp) }", firm(w, ", people[emp2]: [r::DB]@Firm_Link > @Link_Person, people[emp]: [r::DB]@Firm_Person2"))},
+                {"pinned-union", mapping("r::M", p1, p2, "*r::Person[all]: " + UNION + "p1, p2) }", firm(w, ", people[all]: [r::DB]@Firm_Person"))},
+                {"grouped-routes", mapping("r::M", p1, p2, union, set("*r::Firm[firm]", "FIRM", "id: [r::DB] FIRM.ID" + routes, w)
+                        .replace("Relational { ", "Relational { ~groupBy ( [r::DB] FIRM.ID ) "))},
+                {"union-func-member", mapping("r::M", p1, people(), "*r::Person: " + UNION + "p1, pf) }",
+                        firm(w, ", people[p1]: [r::DB]@Firm_Person, people[pf]: [r::DB]@Firm_Person2"))},
+                {"union-func-member-chain", mapping("r::M", p1, people(), "*r::Person: " + UNION + "p1, pf) }",
+                        firm(w, ", people[p1]: [r::DB]@Firm_Person, people[pf]: [r::DB]@Firm_Link > @Link_Person2"))},
+                {"pin-func", mapping("r::M", root, people(), firm(w, ", people[pf]: [r::DB]@Firm_Person2"))},
+                {"pin-included-deep", mapping("r::Base", root, p2) + mapping("r::Other", "include r::Base")
+                        + mapping("r::M", "include r::Other", firm(w, ", people[p2]: [r::DB]@Firm_Person2"))},
+                {"pin-included-twice", mapping("r::Base", root, p2) + mapping("r::Other", "include r::Base")
+                        + mapping("r::M", "include r::Base", "include r::Other", firm(w, ", people[p2]: [r::DB]@Firm_Person2"))},
+                {"union-included-stack", mapping("r::Base", p1, p2) + mapping("r::Other", "include r::Base", p3)
+                        + mapping("r::M", "include r::Other", union3, firm(w, routes))},
+                {"inheritance-included-stack", mapping("r::Base", emp, person("*r::Manager[man]", "PERSON", w, ", team: [r::DB] PERSON.LEVEL"))
+                        + mapping("r::M", "include r::Base", "*r::Person: " + INHERIT, firm(w, ", people[emp]: [r::DB]@Firm_Person2, people[man]: [r::DB]@Firm_Person"))},
                 {"association-other-sets", mapping("r::M", firm(w, ""), root, p2,
                         assoc("r::FirmPeople", "people[firm, p2]: [r::DB]@Firm_Person2, firm[p2, firm]: [r::DB]@Firm_Person2"))},
                 {"association-no-end", mapping("r::M", firm(w, ""),
@@ -244,6 +300,10 @@ final class RouteProbe {
                 Fingerprint.functions(HEAD + c[1], "r::", java.util.List.of("r::Another", "r::Base", "r::M", "r::Other"), to);
             }
         }
+    }
+
+    static String people() {
+        return "r::Person[pf]: Relation { ~func r::people():Relation<Any>[1] id: ID, name: NAME }";
     }
 
     static String aggregate(boolean w, String view) {

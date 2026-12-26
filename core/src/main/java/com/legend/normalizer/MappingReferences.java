@@ -642,8 +642,8 @@ final class MappingReferences {
      * The first refusal of {@code cm} as the expansion over {@code md} would meet it. {@code mapped}: the classes
      * the mapping's closure maps (the ledger's fact, {@link MappingLedger#mappedInClosure}); {@code aggregateViews}:
      * whether the expansion synthesizes the set's AggregationAware views after it (a root or sole set's). The
-     * set as it was resolved. {@code resolvedSets}: the sets resolved so far, each by the set, where the sets
-     * {@code cm}'s function is written of beside its own are kept too: its views', and the sole member of an
+     * set as it was resolved. {@code resolvedSets}: what {@code md} holds of the sets resolved so far, where the
+     * sets {@code cm}'s function is written of beside its own are kept too: its views', and the sole member of an
      * inheritance. {@code columns}: where the set's first column its store lacks is kept,
      * by the set's id (its own, else the first of its views'): the record raises it after every set's other rules.
      */
@@ -683,10 +683,10 @@ final class MappingReferences {
             }
             case ClassMapping.Inheritance ih -> {
                 // UnionSynthesis.synthInheritance: a sole member's own synthesis is the operation's function
-                UnionSynthesis.Members found = UnionSynthesis.membersOf(md, ih, model);
+                UnionSynthesis.Members found = md.members(ih);
                 if (found.sets().size() == 1) {
                     // the member is held here as its own set is; an included mapping's is resolved for this one
-                    ClassMapping.Relational member = (ClassMapping.Relational) found.sets().get(0);
+                    ClassMapping.Relational member = (ClassMapping.Relational) found.sets().get(0).set();
                     if (!resolvedSets.containsKey(member)) {
                         SetFrame own = md.frame(member);
                         resolvedSets.put(member, relational(member, own != null ? own

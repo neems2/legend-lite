@@ -177,7 +177,9 @@ final class MappingValidation {
                 frames.put(rcm, SetFrame.of(rcm, r, model));
             }
         }
-        ResolvedMapping view = MappingReferences.expansionView(r.withFrames(frames), model);
+        // each set as it was resolved, by the set
+        Map<ClassMapping, Resolved> resolved = new java.util.IdentityHashMap<>();
+        ResolvedMapping view = MappingReferences.expansionView(r.writing(frames, resolved), model);
         // the view holds each of the mapping's sets at its place, an association's lines added to some: joins, which
         // name no main table, so a set so rebuilt has the frame it had. A set of an included mapping it holds a copy
         // of has one of its own
@@ -204,8 +206,16 @@ final class MappingValidation {
         }
         // the closure's association lines, which the view injects into their source sets: read once, for every set
         Set<MappingReferences.AssociationLine> associationLines = MappingReferences.associationLines(view);
-        // each set as it was resolved, by the set
-        Map<ClassMapping, Resolved> resolved = new java.util.IdentityHashMap<>();
+        // a route to a class goes to the members of its inheritance set, as this mapping sees them, so they are found
+        // before the sets that route: a set the record refuses too, and an included mapping's
+        for (ClassMapping cm : view.classMappings()) {
+            if (cm instanceof ClassMapping.Inheritance own) {
+                resolved.put(own, UnionSynthesis.membersOf(view, own, model));
+            }
+        }
+        for (ClassMapping.Inheritance included : view.closure.inheritances()) {
+            resolved.put(included, UnionSynthesis.membersOf(view, included, model));
+        }
         // the first column each set reads that its store lacks, found as the set was resolved, in the sets' order
         Map<String, ModelException> columns = new LinkedHashMap<>();
         for (ClassMapping cm : view.classMappings()) {
@@ -217,18 +227,6 @@ final class MappingValidation {
                         aggregateViews(cm, setsPerClass), associationLines, resolved, columns));
             } catch (ModelException e) {
                 keepFirst(invalid, ResolvedMapping.idOf(cm), e, inOrder);
-            }
-        }
-        // a route to a class goes to the members of its inheritance set, as this mapping sees them: of a set the
-        // record refused too, and of an included mapping's
-        for (ClassMapping cm : view.classMappings()) {
-            if (cm instanceof ClassMapping.Inheritance own && !resolved.containsKey(own)) {
-                resolved.put(own, UnionSynthesis.membersOf(view, own, model));
-            }
-        }
-        for (ClassMapping.Inheritance included : view.closure.inheritances()) {
-            if (!resolved.containsKey(included)) {
-                resolved.put(included, UnionSynthesis.membersOf(view, included, model));
             }
         }
         // the association mappings, by position (MappingNormalizer.normalizeMapping's association loop)
