@@ -252,7 +252,7 @@ own_corpus.matched:src/test/java/com/legend/exec/ExecuteInDbDuckDbTest.java	6
 
 own_corpus.matched:src/test/java/com/legend/exec/ExecutorTest.java	3
 
-own_corpus.matched:src/test/java/com/legend/exec/HistoryLoads.java	2
+own_corpus.matched:src/test/java/com/legend/exec/HistoryLoads.java	3
 
 own_corpus.matched:src/test/java/com/legend/exec/HistoryViews.java	3
 
@@ -574,6 +574,8 @@ own_corpus.matched:src/test/java/com/legend/normalizer/MappingCheckedByEditionTe
 
 own_corpus.matched:src/test/java/com/legend/normalizer/MappingClosuresTest.java	11
 
+own_corpus.matched:src/test/java/com/legend/normalizer/MappingLineCallsTest.java	3
+
 own_corpus.matched:src/test/java/com/legend/normalizer/MappingNormalizerTest.java	389
 
 own_corpus.matched:src/test/java/com/legend/normalizer/MappingRecordTest.java	19
@@ -595,6 +597,8 @@ own_corpus.matched:src/test/java/com/legend/parser/CleanSheetProtocolShapeTest.j
 own_corpus.matched:src/test/java/com/legend/parser/DocumentationTest.java	16
 
 own_corpus.matched:src/test/java/com/legend/parser/ElementParserTest.java	149
+
+own_corpus.matched:src/test/java/com/legend/parser/LakehouseIngestTest.java	1
 
 own_corpus.matched:src/test/java/com/legend/parser/MaterializedViewTest.java	14
 
@@ -750,7 +754,7 @@ own_corpus.matched:src/test/java/com/legend/server/LegendHttpServerIntegrationTe
 
 own_corpus.matched:src/test/java/com/legend/server/LiteV1PlanningTest.java	13
 
-own_corpus.matched:src/test/java/com/legend/server/LoadCommandTest.java	1
+own_corpus.matched:src/test/java/com/legend/server/LoadCommandTest.java	2
 
 own_corpus.matched:src/test/java/com/legend/server/ModelChangesRequestsAreClosedTest.java	3
 
@@ -1082,11 +1086,15 @@ own_corpus.rejected:src/test/java/com/legend/model/RelationFunctionDescriptorTes
 
 own_corpus.rejected:src/test/java/com/legend/model/SignatureMangleTest.java	1
 
+own_corpus.rejected:src/test/java/com/legend/normalizer/AssociationConditionTest.java	1
+
 own_corpus.rejected:src/test/java/com/legend/normalizer/ConstraintMessageByEditionTest.java	1
 
 own_corpus.rejected:src/test/java/com/legend/normalizer/IncludeRulesTest.java	1
 
 own_corpus.rejected:src/test/java/com/legend/normalizer/LegacyCleanSheetConvergenceTest.java	4
+
+own_corpus.rejected:src/test/java/com/legend/normalizer/MappingLineCallsTest.java	2
 
 own_corpus.rejected:src/test/java/com/legend/normalizer/MappingNormalizerTest.java	5
 
