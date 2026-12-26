@@ -90,9 +90,9 @@ code, and gets carol's rows. dave gets dave's. Someone who was given nothing is 
 4. **Each statement of a reader is checked before it runs:** one SELECT, and every table, view and function in it was
    given to them. This is the warehouse's check. It moves into a library both programs use, never a copy. Behind it
    DuckDB itself is closed off: it opens no file, address or database but the folder a load is read from and the lakes.
-5. **A deployed function is given values, never a column.** DuckDB writes what a function is given into the function's
-   own text, so a column named there is read from the function's own tables, its hidden rows too. The check refuses it.
-   The compiler refuses it as well, for owners too: a `#P{ }` whose value comes from each row
+5. **A deployed function is given values, never a column or a query.** DuckDB writes what a function is given into the
+   function's own text, so a column named there is read from the function's own tables, its hidden rows too. The check
+   refuses it. The compiler refuses it as well, for owners too: a `#P{ }` whose value comes from each row
    (`#P{trades::Desk.since($p.QTY)}#`) would get a wrong answer from this database, so it is refused by name here.
 6. **Owners say who may read,** in Postgres's manner: `CREATE ROLE`, `GRANT desk_readers TO carol`,
    `GRANT SELECT ON ...`, `REVOKE`, `SHOW GRANTS`. The warehouse has them already. New is one call that takes such a
@@ -192,7 +192,7 @@ Tier 2, three pull requests, each useful alone; none needs `run-cloud`.
 2. Loads and refreshes by owners.
 3. Lakes.
 
-One new row in the register (`#P{ }` answers what was deployed, on this database), and two amended:
-`access-points-as-views` and `deployment-element`. One test's answer moves, by point 1: a server with a Kerberos key
-answers a request on a DuckDB in memory today, with a ticket or without (`BusyTest`), and will refuse it. Any other that
-moves goes to the user first.
+One new row in the register (on this database `#P{ }` answers what was deployed, and takes values alone), and two
+amended: `access-points-as-views` and `deployment-element`. One test's answer moves, by point 1: a server with a
+Kerberos key answers a request on a DuckDB in memory today, with a ticket or without (`BusyTest`), and will refuse it.
+Any other that moves goes to the user first.
