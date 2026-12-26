@@ -244,7 +244,8 @@ Small pull requests, tier 2, each useful alone. The average on Snowflake is one 
    first. So does how the server sends its SQL: Snowflake's Java driver refused the one token it was given as its OAuth
    one (`docs/designs/2026-12-24-server-auth-delegation.md`), and the HTTPS API took it from a page.
 7. A load, a refresh and a deploy on a DuckDB file through lite's server. Such a file has no users of its own, so who
-   may is put to the user first.
+   may is put to the user first. (2026-12-26: `2026-12-26-one-duckdb-many-people.md` is that page, and takes this step's
+   place.)
 
 The sign-in facts are from Snowflake's documents, read 2026-12-26: programmatic access tokens, Snowflake OAuth for
 custom clients, External OAuth, the SQL API's responses and its several statements in a request, and what a warehouse

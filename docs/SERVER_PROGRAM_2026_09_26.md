@@ -14,7 +14,9 @@ files, UI, docs or commits (standing rule).
 
 1. **Entitlements live in the warehouse.** Not in legend-lite, not in
    DataCube. Every mode inherits them because every mode's SQL ends in the
-   warehouse.
+   warehouse. (Amended 2026-12-26: for the DuckDB inside lite's own server they
+   live there, because it is the database:
+   `docs/designs/2026-12-26-one-duckdb-many-people.md`.)
 2. **Always the user's own identity.** Every query runs as the person
    viewing it: the token travels from the browser, through legend-lite when
    it is in the path, to the warehouse. **No service accounts**, not even

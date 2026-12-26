@@ -28,7 +28,8 @@ SELECT * FROM TABLE(trades__desk.trades_at('XLON'));   -- parameters: a function
 
 A view or a function answers what lite answers for `#P{trades::Desk.positions}#` on that deployment, because its SQL is
 the SQL lite writes for that read. Lite's own reads do not use it, as the signed page recommends: what lite answers
-never depends on what is deployed.
+never depends on what is deployed. (Amended 2026-12-26: they do on the DuckDB inside lite's server, where what was deployed
+is what protects each person's rows: `2026-12-26-one-duckdb-many-people.md`.)
 
 ## How it works
 
