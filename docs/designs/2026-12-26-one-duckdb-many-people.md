@@ -72,33 +72,44 @@ code, and gets carol's rows. dave gets dave's. Someone who was given nothing is 
 
 ## The approach
 
-1. **One DuckDB, named as the server starts, and no other database inside the server.** A model that names another
-   DuckDB file, one in memory, H2 or SQLite is refused by name. So is one that opens the server's own with another
-   `auth`. The same holds without `--duckdb` as soon as the server is shared: it has a Kerberos key, or listens to more
-   than its own computer. A page has its own DuckDB for what those were for.
+1. **One DuckDB, named as the server starts, and no other database inside the server for a model to name.** Another
+   DuckDB file, one in memory, H2 or SQLite is refused by name, and so is the server's own with another `auth`. The rule
+   stands where the server opens a database, so it holds whatever way a request came in. It holds without `--duckdb` too
+   as soon as the server is shared: it has a Kerberos key, or listens to more than its own computer. A page has its own
+   DuckDB for what those were for.
 2. **Everybody is themselves.** Each request has a connection of its own (under 1 ms to open), and on it `current_user`
-   is the name in the caller's Kerberos ticket, without its realm where that is the server's own. No ticket, no answer.
-   Another way to sign in plugs in at that one place. The name is fixed for the connection's life. That is new: the
-   warehouse's is asked again for each row, so DuckDB cannot use it to skip other people's data. It is the difference
-   between 1.7 s and 20 ms below.
+   is the name in the caller's Kerberos ticket, without its realm where that is the server's own. Names are exact, as
+   they are in a ticket: `carol` and `Carol` are two people, for the filter and for what was granted alike. No ticket,
+   no answer. Another way to sign in plugs in at that one place. The name is fixed for the connection's life. That is
+   new: the warehouse's is asked again for each row, so DuckDB cannot use it to skip other people's data. It is the
+   difference between 1.7 s and 20 ms below.
 3. **What was deployed answers, never what a request says.** The model travels with each request, so anyone can send any
    model. On this database `#P{ }` therefore reads the deployed view or function, for owners too. One that is not
-   deployed is refused by name, never worked out from the request instead.
+   deployed is refused by name, never worked out from the request instead. The connection in the model tells the
+   compiler so (a DuckDB with `auth: DelegatedKerberos`), and no setting of the server's reaches it.
 4. **Each statement of a reader is checked before it runs:** one SELECT, and every table, view and function in it was
    given to them. This is the warehouse's check. It moves into a library both programs use, never a copy. Behind it
    DuckDB itself is closed off: it opens no file, address or database but the folder a load is read from and the lakes.
-5. **Owners say who may read,** in the words Postgres and Snowflake have: `CREATE ROLE`, `GRANT desk_readers TO carol`,
+5. **A deployed function is given values, never a column.** DuckDB writes what a function is given into the function's
+   own text, so a column named there is read from the function's own tables, its hidden rows too. The check refuses it.
+   The compiler refuses it as well, for owners too: a `#P{ }` whose value comes from each row
+   (`#P{trades::Desk.since($p.QTY)}#`) would get a wrong answer from this database, so it is refused by name here.
+6. **Owners say who may read,** in Postgres's manner: `CREATE ROLE`, `GRANT desk_readers TO carol`,
    `GRANT SELECT ON ...`, `REVOKE`, `SHOW GRANTS`. The warehouse has them already. New is one call that takes such a
-   statement from an owner, with a command and a Python function for it. A tag in the model was not chosen, as people
-   change more often than models. Nor was "everybody who signs in", which would open a product with no filter to all.
-6. **Owners load, refresh and deploy** by the calls they have on Postgres. Everyone else only reads. The tables
+   statement from an owner, with a command and a Python function for it. As in Postgres, a name written without quotes
+   is in small letters, so Carol is granted as `"Carol"`. A name that is no role's is a person's, and never both: a
+   ticket with a role's name is refused, and no role takes a name that holds a grant. The grants stand in a small DuckDB
+   file of their own beside the server's, which no model, load or deploy can name. A tag in the model was not chosen, as
+   people change more often than models. Nor was "everybody who signs in", which would open a product with no filter to
+   all.
+7. **Owners load, refresh and deploy** by the calls they have on Postgres. Everyone else only reads. The tables
    themselves (`#I{ }`, a class mapped straight onto a table) are the owners'; a class is a reader's where it is mapped
    over a data product.
-7. **An Iceberg table is read by its catalog.** The server signs in to the catalog with a key from its environment,
+8. **An Iceberg table is read by its catalog.** The server signs in to the catalog with a key from its environment,
    never from a model or the command line. The catalog tells DuckDB which version is the newest and hands it a
    short-lived key to that table's files. Reading by the files' own path is not offered: it is twenty times slower, and
    DuckDB has to guess the newest version.
-8. **"My desk's rows"** needs a table of who is on which desk. It is a dataset like any other, which owners load, and
+9. **"My desk's rows"** needs a table of who is on which desk. It is a dataset like any other, which owners load, and
    the filter asks it with `exists`.
 
 ## Tried, 2026-12-26
@@ -115,7 +126,8 @@ first query of a new server took 0.9 to 2.3 s; these are the ones after it.
 | Eight people at once, one same statement, 60 times each | nobody got another's row; the middle one 51 ms, the slowest 91 ms |
 | The check of a reader's statement | 1.5 ms |
 | A local file, another folder of the bucket, another address, another database | DuckDB refuses each itself. The catalog's own address only the check refuses |
-| A reader's own condition that fails on a hidden row: 285 calls, 66 functions | none ran on one, so no error tells a hidden value |
+| Over a view, a reader's own condition that fails on a hidden row: 285 calls, 66 functions | none ran on one, so no error tells a hidden value |
+| To a function, a value that names a column of its table | a whole hidden row came back in an error, until the check of point 5 refused it |
 | A new version of the table | seen at once by a connection already open |
 
 The catalog was a stand-in on the same machine. A real one was not tried.
@@ -138,6 +150,8 @@ The catalog was a stand-in on the same machine. A real one was not tried.
   wait.
 - **A reader gets what was last deployed,** not what the model in front of them says. A deploy after a change is a step
   to remember.
+- **A grant on a whole product covers what is added to it later,** an access point with no filter too. A grant on one
+  view or function does not.
 - **The table of who is on which desk has to be kept right,** by whoever loads it.
 - **While the server runs, no other program opens the file.** Every load goes through the server.
 - **A lake is up to a minute old,** as the catalog is asked once a minute, not twice for every query.
@@ -160,8 +174,10 @@ The catalog was a stand-in on the same machine. A real one was not tried.
   ticket too.
 - A model that lies: another file, H2, another `auth`, the same product with its filter taken out. Refused, or the
   deployed rows and no more.
-- Each row of the table above that ends in a refusal, as a test. The check itself is tried with every function DuckDB
-  has (#685 found two that told of hidden rows, and refuses them).
+- Each row of the table above that ends in a refusal, as a test. A function whose parameter sits inside an `exists` is
+  given a column in every way a reader could write one, and by a `#P{ }` in a filter. The check itself is tried with
+  every function DuckDB has. (#685, which lands first, closes the three holes these trials found in today's warehouse.)
+- Two people whose names differ by a capital; a ticket with a role's name.
 - One statement prepared on two people's connections, and many people at once.
 - A load, a refresh and a deploy by an owner on this DuckDB, by the cases every other way of running them passes.
 - A small lake with a catalog of the test's own on every pull request, and a real catalog once by hand, if the user
@@ -177,5 +193,6 @@ Tier 2, three pull requests, each useful alone; none needs `run-cloud`.
 3. Lakes.
 
 One new row in the register (`#P{ }` answers what was deployed, on this database), and two amended:
-`access-points-as-views` and `deployment-element`. No test's answer is expected to move; one that does goes to the user
-first.
+`access-points-as-views` and `deployment-element`. One test's answer moves, by point 1: a server with a Kerberos key
+answers a request on a DuckDB in memory today, with a ticket or without (`BusyTest`), and will refuse it. Any other that
+moves goes to the user first.
