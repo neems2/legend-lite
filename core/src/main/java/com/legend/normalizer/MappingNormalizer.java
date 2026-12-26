@@ -1084,7 +1084,6 @@ public final class MappingNormalizer {
                 }
                 continue;
             }
-            String bound = null;
             if (c.binding() != null) {
                 // a line read through a Binding: legend-engine's rule, as a relational line's; its column is the
                 // binding's input, never typed against the property. An unknown owner or property is refused
@@ -1093,14 +1092,6 @@ public final class MappingNormalizer {
                 if (oc != null
                         && model.knowledge().propertyType(oc, c.property()) instanceof TypeExpression.NameRef nr) {
                     MappingReferences.binding(c.property(), c.binding(), nr, md.qualifiedName(), model);
-                }
-                if (fields == null) {
-                    continue;
-                }
-                bound = BoundDocument.readClass(ownerClassFqn, c.property(), c.binding(), model);
-                if (bound == null) {
-                    // not read yet: left out of the instance, so a query that reads it is refused
-                    continue;
                 }
             }
             EnumerationMapping em = null;
@@ -1113,6 +1104,14 @@ public final class MappingNormalizer {
             }
             if (fields == null) {
                 continue;
+            }
+            String bound = null;
+            if (c.binding() != null) {
+                bound = BoundDocument.readClass(ownerClassFqn, c.property(), c.binding(), model);
+                if (bound == null) {
+                    // not read yet: left out of the instance, so a query that reads it is refused
+                    continue;
+                }
             }
             // a line's expression reads this row as $src, the row's name
             SetNode read = c.expr() != null

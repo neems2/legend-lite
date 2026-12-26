@@ -99,10 +99,10 @@ Measured for 3.1 to 3.3 together, Chromium, lite's door, 21 pairs each order: th
 
 | # | Item | Status |
 |---|---|---|
-| 4.1 | The one-seam scoreboard: the count of calls into the edition rows 144 to 146, and one new chain end at the type-checker's table-reference method, for pull request 601 | **your word** (asked, not answered) |
-| 4.2 | Pull request 601: CI green, the independent review, a merge of `main`, landed | waits on 4.1 |
-| 4.3 | Pull request 628 (items 1.1 to 1.6, stacked on 601): CI, the review of its own commits, then after 601 lands a merge of `main` and a review of its whole diff | CI running |
-| 4.4 | Items 1.7 to 1.14: one pull request, stacked the same way | not started |
+| 4.1 | The one-seam scoreboard: the count of calls into the edition rows 144 to 146, and one new chain end at the type-checker's table-reference method, for pull request 601 | **done** `3100dacf`, on the user's word (2026-12-26: "Yes on scoreboard count"); 144 to 145 since `f4b893ab`, with no new chain end |
+| 4.2 | Pull request 601: CI green, the independent review, a merge of `main`, landed | in progress: its review's findings are fixed at `5237bea4`, `main` merged at `f0423b35` |
+| 4.3 | Pull request 628 (items 1.1 to 1.7, stacked on 601): CI, the review of its own commits, then after 601 lands a merge of `main` and a review of its whole diff | in progress: the review of its own commits found one fault and two smaller points, fixed |
+| 4.4 | Items 1.8 to 1.14: pull request 633, stacked the same way, renumbers them | in progress |
 | 4.5 | Part 2: one pull request a family of construct, as the design orders them, each deleting what it replaces | not started |
 | 4.6 | Close what this replaces: pull request 540 (a proposed design), the spikes 547 and 554 | at the end |
 
