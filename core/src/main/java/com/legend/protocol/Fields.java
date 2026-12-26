@@ -260,14 +260,17 @@ final class Fields {
     /** An array of strings. */
     List<String> strings() {
         enterArray();
+        if (!c.nextItem()) {
+            return List.of();
+        }
         List<String> out = new ArrayList<>(4);
-        while (c.nextItem()) {
+        do {
             if (c.kind() != JsonCursor.STRING) {
                 int at = c.offset();
                 throw refuseAt(where() + "." + key + "[] is not a string: " + abbreviate(c), c, at);
             }
             out.add(c.string());
-        }
+        } while (c.nextItem());
         return out;
     }
 
@@ -275,7 +278,7 @@ final class Fields {
     <T> List<T> list(Function<JsonCursor, ? extends T> item) {
         enterArray();
         if (!c.nextItem()) {
-            return new ArrayList<>(0);
+            return List.of();
         }
         List<T> out = new ArrayList<>(4);
         do {
@@ -288,7 +291,7 @@ final class Fields {
     <T> List<T> objects(String where, Function<Fields, ? extends T> rule) {
         enterArray();
         if (!c.nextItem()) {
-            return new ArrayList<>(0);
+            return List.of();
         }
         List<T> out = new ArrayList<>(4);
         do {

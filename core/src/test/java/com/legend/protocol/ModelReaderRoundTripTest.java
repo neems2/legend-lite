@@ -140,6 +140,19 @@ class ModelReaderRoundTripTest {
      * refused -- never dropped.
      */
     @Test
+    void anEmptyElementsListBesideADomainIsRead() {
+        String cls = "{\"_type\":\"class\",\"constraints\":[],\"name\":\"C\",\"originalMilestonedProperties\":[],"
+                + "\"package\":\"p\",\"properties\":[],\"qualifiedProperties\":[],\"stereotypes\":[],"
+                + "\"superTypes\":[],\"taggedValues\":[]}";
+        // the domain's lists join the elements, which an empty array gives none of
+        Protocol.PureModelContextData read = ModelReader.read(
+                "{\"_type\":\"data\",\"elements\":[],\"domain\":{\"classes\":[" + cls + "]}}");
+        assertEquals(1, read.elements().size());
+        assertEquals(cls, ProtocolEmitter.emitElement(read.elements().get(0)));
+        assertEquals(0, ModelReader.read("{\"_type\":\"data\",\"elements\":[]}").elements().size());
+    }
+
+    @Test
     void refusesAPathSegmentSpanUnderALiteralWithoutOne() {
         String json = SourceInformation.stripAll(PmcdParser.parseDocument("""
                 Class my::P
