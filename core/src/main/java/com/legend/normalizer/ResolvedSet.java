@@ -28,7 +28,7 @@ import java.util.Set;
  * set's lines. The set's rules are held against it and the set's function is written from it. A name the model
  * lacks is kept as its refusal, raised where the walk of the set reaches it.
  */
-final class ResolvedSet {
+final class ResolvedSet implements Resolved {
 
     /** One hop of a join chain: the join it names and the database the join is in. */
     record Hop(JoinChainElement written, String db, DatabaseDefinition.JoinDefinition join) {

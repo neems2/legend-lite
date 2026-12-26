@@ -482,7 +482,8 @@ final class UnionSynthesis {
      * and read where its function and the routes to it are. {@code gap}: why lite cannot stack them yet, the
      * members as far as they were found; {@code mixed}: the member it stops at is a Pure set.
      */
-    record Members(List<ClassMapping> sets, List<String> ids, @com.legend.base.Nullable String gap, boolean mixed) {
+    record Members(List<ClassMapping> sets, List<String> ids, @com.legend.base.Nullable String gap, boolean mixed)
+            implements Resolved {
 
         static Members of(List<? extends ClassMapping> sets) {
             List<String> ids = new ArrayList<>(sets.size());

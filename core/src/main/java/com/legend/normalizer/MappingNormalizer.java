@@ -1356,74 +1356,29 @@ public final class MappingNormalizer {
         // Terminal: map(src | ^Class(...)).
         SetNode.Row srcBind = new SetNode.Row("src");
         Map<String, SetNode.Bound> fields = new LinkedHashMap<>();
-        m2mBindings(pcm, md, model, fields);
+        ResolvedPure resolved = md.resolved(pcm);
+        for (ResolvedPure.Line line : resolved.lines()) {
+            ClassMapping.Pure.PropertyBinding pb = line.written();
+            switch (line) {
+                case ResolvedPure.Local local -> fields.put(pb.propertyName(),
+                        M2mRouteGuards.localField(pb, resolved.target(), md, local.collides()));
+                case ResolvedPure.Explosion explosion -> throw new NotImplementedException(
+                        CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "M2M explosion '" + pb.propertyName() + "*' is a"
+                      + " roadmap feature (index-aligned zip fan-out \u2014 one"
+                      + " target instance per source element); mapping="
+                      + md.qualifiedName());
+                case ResolvedPure.Value value -> fields.put(value.key(), new SetNode.Bound(value.key(),
+                        value.decode() == null ? m2mPropertyValue(pb, value.valueClass(), md)
+                                : m2mEnumeration(pb, pcm.className(), value.decode()), false));
+            }
+        }
         return SetNodes.platform("map", List.of(source,
                 new SetNode.Lambda(List.of(srcBind),
                                    List.of(buildNewInstance(pcm.className(), fields)))));
     }
 
-    /**
-     * A Pure set's bindings: each decided (its enumeration mapping is one the mapping or its includes hold, its
-     * class declares the property) and, with {@code fields}, written. A binding lite cannot expand yet (a local
-     * colliding with a declared property, an explosion) is a gap with {@code fields}; without, where nothing is
-     * built, it ends the bindings decided. No {@code ~src} expands nothing.
-     */
-    static void m2mBindings(ClassMapping.Pure pcm, ResolvedMapping md, ModelBuilder model,
-            @com.legend.base.Nullable Map<String, SetNode.Bound> fields) {
-        MappingReferences.enumerationMappingsFound(pcm, md);
-        if (pcm.sourceClass() == null) {
-            return;
-        }
-        ClassDefinition tgt = MissProbe.knownMiss(model.knowledge().hierarchyClass(pcm.className()));
-        for (ClassMapping.Pure.PropertyBinding pb : pcm.propertyBindings()) {
-            // a local is checked first, so a name it shares with a declared, inherited or association property
-            // never retargets it (legend-engine keeps a mapping's local properties distinct)
-            if (pb.local()) {
-                boolean collides = model.knowledge().propertyType(tgt, pb.propertyName()) != null;
-                if (fields != null) {
-                    fields.put(pb.propertyName(), M2mRouteGuards.localField(pb, tgt, md, model, collides));
-                } else if (collides) {
-                    return;
-                }
-                continue;
-            }
-            if (pb.explode()) {
-                if (fields == null) {
-                    return;
-                }
-                throw new NotImplementedException(
-                        CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "M2M explosion '" + pb.propertyName() + "*' is a"
-                      + " roadmap feature (index-aligned zip fan-out \u2014 one"
-                      + " target instance per source element); mapping="
-                      + md.qualifiedName());
-            }
-            EnumerationMapping em = null;
-            if (pb.enumMappingId() != null) {
-                EnumDecode decode = enumDecode(pb.propertyName(), pb.enumMappingId(), md, pcm.className(), model);
-                if (decode.refusal() != null) {
-                    throw MappingReferences.refused(decode.refusal());
-                }
-                em = java.util.Objects.requireNonNull(decode.mapping());
-            }
-            java.util.function.Predicate<String> declared = b -> model.knowledge().propertyType(tgt, b) != null;
-            String keyName = M2mRouteGuards.declaredKey(pb, tgt, declared);
-            if (keyName == null) {
-                throw MappingReferences.refused(java.util.Objects.requireNonNull(
-                        M2mRouteGuards.undeclaredBinding(pb, tgt, md, declared)));
-            }
-            // a class-typed property whose class no set maps is no name to decide: the value passes through as
-            // written, and the typer checks its type against the property's where the set's function is typed
-            // (register m2m-passthrough-refused-at-build)
-            if (fields != null) {
-                fields.put(keyName, new SetNode.Bound(keyName, em == null ? m2mPropertyValue(pb, tgt, md, model)
-                        : m2mEnumeration(pb, pcm.className(), em), false));
-            }
-        }
-    }
-
     /** The class an M2M binding's value constructs: the property's declared class (the base property's for the
-     *  synthetic milestoned {@code <p>AllVersions} sweep), null when the property is not class-typed — ONE answer,
-     *  read by the record (MappingReferences: such a class must be mapped) and by the binding's emission below. */
+     *  synthetic milestoned {@code <p>AllVersions} sweep), null when the property is not class-typed. */
     static @com.legend.base.Nullable String m2mTargetClass(ClassMapping.Pure.PropertyBinding pb,
             @com.legend.base.Nullable ClassDefinition tgt, ModelBuilder model) {
         if (tgt == null) return null;
@@ -1453,10 +1408,9 @@ public final class MappingNormalizer {
                 new SetNode.Lambda(List.of(given), decoded(em, given, unmapped))));
     }
 
-    private static SetNode m2mPropertyValue(
-            ClassMapping.Pure.PropertyBinding pb, @com.legend.base.Nullable ClassDefinition tgt,
-            ResolvedMapping md, ModelBuilder model) {
-        String innerFqn = m2mTargetClass(pb, tgt, model);
+    /** The value of {@code pb}, a line of a property whose class is {@code innerFqn} where its value is an object. */
+    private static SetNode m2mPropertyValue(ClassMapping.Pure.PropertyBinding pb,
+            @com.legend.base.Nullable String innerFqn, ResolvedMapping md) {
         // a primitive value, or an object no set takes: the value as written, passed through (the typer checks its
         // type against the property's: register m2m-passthrough-refused-at-build)
         if (innerFqn == null) return new SetNode.Pure(pb.expression());

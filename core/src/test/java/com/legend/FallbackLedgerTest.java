@@ -69,6 +69,7 @@ class FallbackLedgerTest {
             // column read in a view: the table's column of that name beside the view, which there is almost never
             // (ResolvedSet.java, 0 -> 1). The package's total stays 30
             Map.entry("ResolvedSet.java", 1),
+            Map.entry("ResolvedPure.java", 1),
             Map.entry("ImplicitInheritance.java", 1),
             // 2026-12-24, a filter through joins reads the table its joins end at: a view's filter refused by the
             // table its joins end at takes no empty answer now (4 -> 3)
@@ -86,7 +87,12 @@ class FallbackLedgerTest {
             // 2026-12-25, the single walk of a relational set (PR #628): the build's embedded and inline
             // materializers are the walk's line step (SetWalk.embedded, inline), which refuses a class the model
             // lacks where they took the miss behind a guard (9 -> 7)
-            Map.entry("MappingNormalizer.java", 7),
+            // 2026-12-26, the same design, item 1.15: a Pure set's lines are resolved once, where the mapping's
+            // record is written (ResolvedPure.of), and the set's function is written from them. The set's class,
+            // which the model may lack (refused by its name elsewhere, so no line beneath it is a property's),
+            // is met there and no longer in the build's walk: the site moved (7 -> 6 here, ResolvedPure.java
+            // 0 -> 1). The package's total stays 29
+            Map.entry("MappingNormalizer.java", 6),
             // 2026-12-16, PR #323, the normalizer on demand: the mapping's record walks the sets as the expansion does
             // (MappingReferences), and where the expansion's walk takes a miss as its answer -- a class the target or
             // owner is not, so nothing to walk beneath it; a direct ~filter the database lacks, refused by name just

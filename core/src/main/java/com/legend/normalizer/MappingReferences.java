@@ -641,22 +641,20 @@ final class MappingReferences {
     /**
      * The first refusal of {@code cm} as the expansion over {@code md} would meet it. {@code mapped}: the classes
      * the mapping's closure maps (the ledger's fact, {@link MappingLedger#mappedInClosure}); {@code aggregateViews}:
-     * whether the expansion synthesizes the set's AggregationAware views after it (a root or sole set's). A
-     * relational set as it was resolved, null for a set of another kind. {@code resolved}: the mapping's relational
-     * sets resolved so far, each by the set. {@code columns}: where the set's first column its store lacks is kept,
+     * whether the expansion synthesizes the set's AggregationAware views after it (a root or sole set's). The
+     * set as it was resolved; null for a Relation set. {@code resolved}: the mapping's sets resolved so far, each
+     * by the set. {@code columns}: where the set's first column its store lacks is kept,
      * by the set's id (its own, else the first of its views'): the record raises it after every set's other rules.
-     * {@code members}: where an operation set's members are kept, by the set.
      */
-    static @com.legend.base.Nullable ResolvedSet checkSet(ClassMapping cm, ResolvedMapping md, ModelBuilder model,
+    static @com.legend.base.Nullable Resolved checkSet(ClassMapping cm, ResolvedMapping md, ModelBuilder model,
             Set<String> mapped, boolean aggregateViews, Set<AssociationLine> associationLines,
-            Map<ClassMapping, ResolvedSet> resolvedSets, Map<String, ModelException> columns,
-            Map<ClassMapping, UnionSynthesis.Members> members) {
+            Map<ClassMapping, Resolved> resolvedSets, Map<String, ModelException> columns) {
         switch (cm) {
             case ClassMapping.Relational rcm -> {
                 String id = ResolvedMapping.idOf(cm);
                 ResolvedSet resolved = relational(rcm, md, model, mapped, associationLines,
-                        rcm.extendsSetId() == null ? null : resolvedSets.get(md.set(rcm.extendsSetId())), id,
-                        columns);
+                        rcm.extendsSetId() != null && resolvedSets.get(md.set(rcm.extendsSetId()))
+                                instanceof ResolvedSet parent ? parent : null, id, columns);
                 if (aggregateViews && rcm.aggregation() != null) {
                     // AggregateViewLift: each view's set synthesizes after the main set's
                     for (ClassMapping.AggregateView view : rcm.aggregation().views()) {
@@ -670,21 +668,24 @@ final class MappingReferences {
                 return resolved;
             }
             case ClassMapping.Pure pcm -> {
-                MappingNormalizer.m2mBindings(pcm, md, model, null);
+                ResolvedPure resolved = ResolvedPure.of(pcm, md, model);
                 // an AggregationAware set's views, its main mapping Pure: each view's set is a Pure set of the class
                 for (ClassMapping.Pure.PureAggregateView view : pcm.aggregateViews()) {
-                    MappingNormalizer.m2mBindings(view.set(), md, model, null);
+                    ResolvedPure.of(view.set(), md, model);
                 }
+                return resolved;
             }
-            case ClassMapping.Union u -> members.put(u, UnionSynthesis.membersOf(md, u, model));
+            case ClassMapping.Union u -> {
+                return UnionSynthesis.membersOf(md, u, model);
+            }
             case ClassMapping.Inheritance ih -> {
                 // UnionSynthesis.synthInheritance: a sole member's own synthesis is the operation's function
                 UnionSynthesis.Members found = UnionSynthesis.membersOf(md, ih, model);
-                members.put(ih, found);
                 if (found.sets().size() == 1) {
                     relational((ClassMapping.Relational) found.sets().get(0), md, model, mapped, associationLines,
                             null, null, null);
                 }
+                return found;
             }
             case ClassMapping.RelationFunction rf ->
                     MappingNormalizer.relationCols(null, rf.columns(), null, rf.className(), md, model,

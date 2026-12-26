@@ -47,9 +47,8 @@ final class MappingValidation {
     record Findings(Map<String, ModelException> sets, Map<Integer, ModelException> associations,
             @com.legend.base.Nullable ModelException first,
             com.legend.model.@com.legend.base.Nullable LegacyMappingDefinition expansionMapping,
-            Map<ClassMapping, ResolvedSet> resolved, Map<ClassMapping, Declared> declared,
-            com.legend.normalizer.@com.legend.base.Nullable ResolvedAssociation[] resolvedAssociations,
-            Map<ClassMapping, UnionSynthesis.Members> members) {
+            Map<ClassMapping, Resolved> resolved, Map<ClassMapping, Declared> declared,
+            com.legend.normalizer.@com.legend.base.Nullable ResolvedAssociation[] resolvedAssociations) {
     }
 
     /** The invalid sets of {@code md} BY SET ID, in declaration order, with
@@ -153,7 +152,7 @@ final class MappingValidation {
             }
         }
         return new Findings(invalid, Map.of(), inOrder.isEmpty() ? null : inOrder.get(0), null, Map.of(), declared,
-                new ResolvedAssociation[0], Map.of());
+                new ResolvedAssociation[0]);
     }
 
     /**
@@ -177,19 +176,17 @@ final class MappingValidation {
         }
         // the closure's association lines, which the view injects into their source sets: read once, for every set
         Set<MappingReferences.AssociationLine> associationLines = MappingReferences.associationLines(view);
-        // the relational sets as they were resolved, by set id: the first of an id, as the record's sets are
-        Map<ClassMapping, ResolvedSet> resolved = new java.util.IdentityHashMap<>();
+        // each set as it was resolved, by the set
+        Map<ClassMapping, Resolved> resolved = new java.util.IdentityHashMap<>();
         // the first column each set reads that its store lacks, found as the set was resolved, in the sets' order
         Map<String, ModelException> columns = new LinkedHashMap<>();
-        // each operation set's members, by the set
-        Map<ClassMapping, UnionSynthesis.Members> members = new java.util.IdentityHashMap<>();
         for (ClassMapping cm : view.classMappings()) {
             if (!invalid.isEmpty() && invalid.containsKey(ResolvedMapping.idOf(cm))) {
                 continue;
             }
             try {
-                ResolvedSet set = MappingReferences.checkSet(cm, view, model, mapped,
-                        aggregateViews(cm, setsPerClass), associationLines, resolved, columns, members);
+                Resolved set = MappingReferences.checkSet(cm, view, model, mapped,
+                        aggregateViews(cm, setsPerClass), associationLines, resolved, columns);
                 if (set != null) {
                     resolved.put(cm, set);
                 }
@@ -200,13 +197,13 @@ final class MappingValidation {
         // a route to a class goes to the members of its inheritance set, as this mapping sees them: of a set the
         // record refused too, and of an included mapping's
         for (ClassMapping cm : view.classMappings()) {
-            if (cm instanceof ClassMapping.Inheritance own && !members.containsKey(own)) {
-                members.put(own, UnionSynthesis.membersOf(view, own, model));
+            if (cm instanceof ClassMapping.Inheritance own && !resolved.containsKey(own)) {
+                resolved.put(own, UnionSynthesis.membersOf(view, own, model));
             }
         }
         for (ClassMapping.Inheritance included : view.closure.inheritances()) {
-            if (!members.containsKey(included)) {
-                members.put(included, UnionSynthesis.membersOf(view, included, model));
+            if (!resolved.containsKey(included)) {
+                resolved.put(included, UnionSynthesis.membersOf(view, included, model));
             }
         }
         // the association mappings, by position (MappingNormalizer.normalizeMapping's association loop)
@@ -228,7 +225,7 @@ final class MappingValidation {
         // the view these checks read is the one the expansion synthesizes: it rides the record (one view, computed
         // once)
         return new Findings(invalid, invalidAssociations, inOrder.isEmpty() ? null : inOrder.get(0), view.raw(),
-                resolved, validated.declared(), resolvedAssociations, members);
+                resolved, validated.declared(), resolvedAssociations);
     }
 
     /** A set's first reason, kept; the order a strict build rejects in. */
