@@ -69,21 +69,27 @@ last guard): each of those is one of the rows below, and "one walk at load" need
 | 1 | An association mapping's association is found once, where the mapping's record is made (it was looked up by name in nine places: the implied-inheritance step, the check, the structure rules, the build six times) | done `8c246ab6` |
 | 2 | What the check finds of an association mapping is kept on the record and read where its function is written: the line its predicate is made of, the two ends' tables, the join; for a cross-store one, which end each line maps. The build's last 9 guards and `missedByRecord` are deleted | done `bfcf0008` |
 | 3 | A union's and an inheritance set's member sets, found at load and read by the build and by the routes' classifier (which found an inheritance set's members again for every routed property that goes to its class). Measured: 1.7 to 2.5 ms of a check of the trading model at lite's door went to finding members, 77 times; none on the projects model | done `0e867861` |
-| 4 | A Pure set's and a Relation set's lines: what their class declares of each is found at load (the check runs the build's own walk in a deciding mode today, and the build runs it again) | not started |
+| 4 | A Pure set's and a Relation set's lines: what their class declares of each is found at load (the check runs the build's own walk in a deciding mode today, and the build runs it again) | Pure sets done `ed4da934` (the two-mode walk `m2mBindings` deleted); Relation sets and bound documents not started |
 | 5 | The structure rules read a filter's chain and an association line's from the resolved set (`filterJoinFromItsTable`, `associationChainsFromTheirTables`) | not started |
 | 6 | A set's main table is found once (`inferMainTableQuiet`, eight call sites) | not started; see the finding below |
 | 7 | The implied-inheritance step reads the routes the set's resolution gathered (`collectRoutedJoins`) | not started; see the finding below |
 
-**A finding for steps 6 and 7 (2026-12-25).** Both are asked before a set is resolved: the pre-pass gives a set
-its ancestor's lines by its main table, and adds the implied inheritance sets from the routes, and only then does
-the record resolve the sets (over the expansion's view, which is made from the implied sets). And a set of an
-included mapping reaches the mapping that includes it as written, not as its own mapping's record resolved it, so
-its main table is inferred again from its written lines. So these two steps need the pre-pass's rewrites (a
-parent's lines, an ancestor's lines, the implied sets) to be the first part of the one pass over a set, and an
-included set to be read from its own mapping's record. That is the design's "one pass over each set", and it is
-the largest piece of item 1.15. A probe of the main table's eight call sites (never committed): no set of either
-large model reaches one without a written main table; in the unit tests three of them do, and one is asked of a
-set the record did not resolve.
+**A finding for steps 6 and 7 (2026-12-25, corrected 2026-12-26).** Both are asked before a set is resolved: the
+pre-pass gives a set its ancestor's lines by its main table, and adds the implied inheritance sets from the routes,
+and only then does the record resolve the sets (over the expansion's view, which is made from the implied sets). So
+these two steps need the pre-pass's rewrites (a parent's lines, an ancestor's lines, the implied sets) to be the
+first part of the one pass over a set. That is the design's "one pass over each set", and it is the largest piece
+of item 1.15. A probe of the main table's eight call sites (never committed): no set of either large model reaches
+one without a written main table; in the unit tests three of them do, and one is asked of a set the record did not
+resolve.
+
+**A set of an included mapping is bound where the line that references it is resolved, in the referencing
+mapping's record** (the correction). The first writing of this finding said an included set should be read from
+its own mapping's record. It cannot be: an include's store substitutions change the set as the including mapping
+sees it (`MappingClosures.walkSets`), and a tolerant build walls a failing included mapping without walling the
+mapping that includes it. What a line of mapping M references of another set (a route's target and its main
+table, a union's members, a cross-store association's ends) is resolved in M's own record, at that line. Step 3
+already does it this way for an included inheritance set's members.
 
 By a count of the source (2026-12-25, after step 2): the classes that write a mapping's functions hold 104
 lookups of the model by name (`MappingNormalizer` 24, `JoinChainEmission` 24, `UnionSynthesis` 13, `M2mTypings`
@@ -137,7 +143,7 @@ Measured for 3.1 to 3.3 together, Chromium, lite's door, 21 pairs each order: th
 | 4.1 | The one-seam scoreboard: the count of calls into the edition rows 144 to 146, and one new chain end at the type-checker's table-reference method, for pull request 601 | **your word** (asked, not answered) |
 | 4.2 | Pull request 601: CI green, the independent review, a merge of `main`, landed | waits on 4.1 |
 | 4.3 | Pull request 628 (items 1.1 to 1.8, stacked on 601): CI, the review of its own commits, then after 601 lands a merge of `main` and a review of its whole diff | CI ran: red only on 4.1's guard; waits on 4.1 |
-| 4.4 | Items 1.9 to 1.17: one pull request, stacked on 628, its commits in the items' order | **in progress**: pull request 633, a draft, items 1.9 to 1.14 and the first steps of 1.15 in it; its CI red only on 4.1's guard |
+| 4.4 | Items 1.9 to 1.17: one pull request, stacked on 628, its commits in the items' order | **in progress**: pull request 633, a draft, items 1.9 to 1.14 and item 1.15's steps 1 to 3 and the Pure half of step 4 in it; its CI red only on 4.1's guard. `main` merged into 601, 628 and 633 on 2026-12-26 (clean, the focused tests green). The rest of 1.15, then 1.16 and 1.17, are written on a branch on top of it, so that what is done can land without waiting for them (the user, 2026-12-26: "Let's try to wrap up phase one and get it to main") |
 | 4.5 | Part 2: one pull request a family of construct, as the design orders them, each deleting what it replaces | not started |
 | 4.6 | Close what this replaces: pull request 540 (a proposed design), the spikes 547 and 554 | at the end |
 
@@ -266,6 +272,37 @@ association mappings' ends 0.6 to 0.7 ms; collecting each set's routes 0.3 to 0.
 is asking each routed property's class by name (1,431 and 1,591 routed properties), which the set's resolution asks
 again. Reading it from the resolved set needs the sets resolved before the implied sets are added, and the
 expansion's view, which is made between the two, reads the implied sets: item 1.15 has to settle that order.
+
+### The mapping load step by a sampling profile (2026-12-26, the JVM, the projects model, legend-engine's door)
+
+400 compiles under the JVM's sampling profiler at `ed4da934`; shares of the load step's own samples (the step is
+20.5% of the compile). It says where the walks still repeat, which is what steps 5 to 7 of item 1.15 remove.
+
+| Its part | Share of the load step |
+|---|---|
+| The record (`MappingValidation.record`) | 48.7% |
+| of it, each set resolved (`ResolvedSet.of`: the lines, the columns, the joins) | 19.8% |
+| of it, the expansion's view (the association lines given to their source sets) | 12.2% |
+| The pre-pass of each mapping (`MappingPrePass.prePass`) | 35.3% |
+| of it, each line's property found on its class, once (`lineNames`) | 12.7% |
+| of it, the implied inheritance sets (the routes collected a second time) | 11.4% |
+| of it, a set given its parent's lines (`resolveExtends`) | 8.1% |
+| of it, a set given its mapped ancestor's lines (`ImplicitInheritance.apply`) | 5.6% |
+| of it, the mapping's record made again after each rewrite (`ResolvedMapping.<init>`) | 5.0% |
+
+Two scans it shows that are not walks: a column is found in its table by a scan of the table's columns
+(`ResolvedSet.Relation.column`, 4.7% of the step), and a property in its class through a locked index made at
+the first lookup (`KnowledgeLayer.ownProperty`, 7.4%). Neither is changed yet.
+
+### The parse phase (2026-12-26): one fix landed, pull request 656
+
+The same profile showed the parser copying each aggregation-aware lambda into a string padded with a newline for
+every line above it and lexing it again, and the model's door scanning the text for its lines a second time. Both
+are gone (`main` at `51f613bda6`): the parse phase 35.8 to 30.6 ms on the projects model and 31.0 to 29.0 ms on
+the trading model (the JVM, 10th percentile); an engine-door compile of the projects model in Chromium 2.5% to
+3.3% faster (31 interleaved pairs, both orders), same answers. A second suspect, the keyword table as plain
+arrays, measured no gain and was dropped. What is left of the parse is structure: the text is parsed into records
+and every record is walked again into the model's elements (8% of a compile at that door).
 
 What it says: at legend-engine's door the mapping load step, the only part of that door this plan changes, is a
 fifth to a quarter of a compile; parsing is over a third on the JVM and the largest phase in Chromium, and the
