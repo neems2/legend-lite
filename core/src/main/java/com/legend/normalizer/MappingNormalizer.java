@@ -24,7 +24,6 @@ import com.legend.model.EnumDefinition;
 import com.legend.model.EnumerationMapping;
 import com.legend.model.FilterMapping;
 import com.legend.model.FilterPointer;
-import com.legend.model.Function;
 import com.legend.model.FunctionDefinition;
 import com.legend.model.LegacyMappingDefinition;
 import com.legend.model.MappingDefinition;
@@ -972,7 +971,7 @@ public final class MappingNormalizer {
             case ClassMapping.Relational rcm -> synthRelational(md, rcm, model, ledger);
             case ClassMapping.Union u        -> new com.legend.model.NodeBody(UnionSynthesis.synthUnion(md, u, model, ledger));
             case ClassMapping.Inheritance ih -> UnionSynthesis.synthInheritance(md, ih, model, ledger);
-            case ClassMapping.RelationFunction rf -> new com.legend.model.NodeBody(synthRelationFunction(md, rf, model));
+            case ClassMapping.RelationFunction rf -> new com.legend.model.NodeBody(synthRelationFunction(md, rf));
         };
         return new FunctionDefinition(
                 classFunctionFqn(md.qualifiedName(), cm, setDiscriminated),
@@ -996,15 +995,69 @@ public final class MappingNormalizer {
      * class properties; they are omitted from the constructor and consumed
      * by XStore association support when it lands.
      */
-    private static SetNode synthRelationFunction(
-            ResolvedMapping md,
-            ClassMapping.RelationFunction rf, ModelBuilder model) {
-        SetNode pipeline = relationFunctionPipeline(rf, model);
+    private static SetNode synthRelationFunction(ResolvedMapping md, ClassMapping.RelationFunction rf) {
+        ResolvedRelation resolved = md.resolved(rf);
+        SetNode pipeline = java.util.Objects.requireNonNull(resolved.rows().get()).read();
         SetNode.Row row = relationRow();
-        Map<String, SetNode.Bound> fields = new LinkedHashMap<>();
-        relationCols(fields, rf.columns(), row, rf.className(), md, model, new java.util.HashSet<>());
         return mapOver(pipeline, new SetNode.Lambda(List.of(row),
-                List.of(buildNewInstanceToOne(rf.className(), fields, model))));
+                List.of(relationInstance(resolved.block(), row, md))));
+    }
+
+    /** The instance the lines of {@code block} make over {@code row}: an embedded block is an inner instance over
+     *  the same row, an Inline line the sibling set's in its place. */
+    private static SetNode relationInstance(ResolvedRelation.Block block, SetNode.Row row, ResolvedMapping md) {
+        Map<String, DeclaredField> fields = new LinkedHashMap<>();
+        for (ResolvedRelation.Line line : block.lines()) {
+            ClassMapping.RelationFunction.Col c = line.written();
+            switch (line) {
+                case ResolvedRelation.Local local -> {
+                }
+                case ResolvedRelation.Returning returning -> throw new NotImplementedException(
+                        "Relation set's Inline '" + c.property() + "' returns to set '" + c.inlineSetId()
+                        + "', which is being spliced; mapping=" + md.qualifiedName());
+                case ResolvedRelation.Spliced spliced -> fields.put(c.property(),
+                        new DeclaredField(relationInstance(spliced.block(), row, md), spliced.stored()));
+                case ResolvedRelation.Embedded embedded -> fields.put(c.property(),
+                        new DeclaredField(relationInstance(embedded.block(), row, md), embedded.stored()));
+                case ResolvedRelation.Value value -> {
+                    SetNode read = relationValue(value, row);
+                    if (read != null) {
+                        fields.put(c.property(), new DeclaredField(read, value.stored()));
+                    }
+                }
+            }
+        }
+        return instanceOf(block.className(), fields);
+    }
+
+    /** What a column or an expression line of a Relation set reads of {@code row}; null for a line whose Binding
+     *  is not read yet: it is left out of the instance, so a query that reads it is refused. */
+    private static @com.legend.base.Nullable SetNode relationValue(ResolvedRelation.Value value, SetNode.Row row) {
+        ClassMapping.RelationFunction.Col c = value.written();
+        BoundDocument.Shape document = null;
+        if (value.document() != null) {
+            document = value.document().get();
+            if (document == null) {
+                return null;
+            }
+        }
+        EnumerationMapping em = null;
+        if (value.decode() != null) {
+            EnumDecode decode = java.util.Objects.requireNonNull(value.decode().get());
+            if (decode.refusal() != null) {
+                throw MappingReferences.refused(decode.refusal());
+            }
+            em = decode.mapping();
+        }
+        // a line's expression reads this row as $src, the row's name
+        SetNode read = c.expr() != null
+                ? new SetNode.Pure(c.expr())
+                : new SetNode.Read(row, java.util.Objects.requireNonNull(
+                        c.column(), "column read on an embedded ~func col"));
+        if (em != null) {
+            read = decode(em, read);
+        }
+        return document == null ? read : BoundDocument.instance(document, read);
     }
 
     /** The row a relation-function set's lines read: {@code src}, the name a line's expression reads it by. */
@@ -1018,136 +1071,10 @@ public final class MappingNormalizer {
         return SetNodes.platform("map", List.of(source, f));
     }
 
-    /**
-     * A Relation set's columns, its inline and embedded blocks: each decided (a spliced set is a Relation set of
-     * the mapping, an embedded block's property a class's, an enumeration's mapping found) and, with
-     * {@code fields}, bound over {@code row}: an embedded block is an inner instance over the same row, an inline
-     * one the sibling set's shape in its place.
-     */
-    static void relationCols(@com.legend.base.Nullable Map<String, SetNode.Bound> fields,
-            List<ClassMapping.RelationFunction.Col> cols, SetNode.@com.legend.base.Nullable Row row,
-            String ownerClassFqn, ResolvedMapping md, ModelBuilder model, java.util.Set<String> splicing) {
-        for (ClassMapping.RelationFunction.Col c : cols) {
-            if (c.local()) {
-                continue;
-            }
-            if (c.inlineSetId() != null) {
-                ClassMapping.RelationFunction sibling = null;
-                for (ClassMapping cm : md.classMappings()) {
-                    if (cm instanceof ClassMapping.RelationFunction rf2
-                            && c.inlineSetId().equals(ResolvedMapping.idOf(rf2))) {
-                        sibling = rf2;
-                        break;
-                    }
-                }
-                if (sibling == null) {
-                    throw MappingReferences.refused(MappingReferences.relationInlineNotARelationSet(
-                            c.property(), c.inlineSetId(), md.qualifiedName()));
-                }
-                if (!splicing.add(c.inlineSetId())) {
-                    // a splice that returns to itself has no instance to end at
-                    if (fields != null) {
-                        throw new NotImplementedException("Relation set's Inline '" + c.property() + "' returns to"
-                                + " set '" + c.inlineSetId() + "', which is being spliced; mapping="
-                                + md.qualifiedName());
-                    }
-                    continue;
-                }
-                Map<String, SetNode.Bound> inner = fields == null ? null : new LinkedHashMap<>();
-                relationCols(inner, sibling.columns(), row, sibling.className(), md, model, splicing);
-                splicing.remove(c.inlineSetId());
-                if (fields != null) {
-                    fields.put(c.property(), new SetNode.Bound(c.property(), buildNewInstanceToOne(
-                            sibling.className(), java.util.Objects.requireNonNull(inner), model), false));
-                }
-                continue;
-            }
-            if (c.isEmbedded()) {
-                ClassDefinition owner = model.knowledge().hierarchyClass(ownerClassFqn)
-                        .orElseThrow(() -> MappingReferences.refused(
-                                MappingReferences.relationEmbeddedUnknownOwner(c.property(), ownerClassFqn)));
-                if (!(model.knowledge().propertyType(owner, c.property()) instanceof TypeExpression.NameRef nr)) {
-                    throw MappingReferences.refused(
-                            MappingReferences.relationEmbeddedNonClass(c.property(), ownerClassFqn));
-                }
-                Map<String, SetNode.Bound> inner = fields == null ? null : new LinkedHashMap<>();
-                relationCols(inner, c.embedded(), row, nr.name(), md, model, splicing);
-                if (fields != null) {
-                    fields.put(c.property(), new SetNode.Bound(c.property(), buildNewInstanceToOne(nr.name(),
-                            java.util.Objects.requireNonNull(inner), model), false));
-                }
-                continue;
-            }
-            String bound = null;
-            if (c.binding() != null) {
-                // a line read through a Binding: legend-engine's rule, as a relational line's; its column is the
-                // binding's input, never typed against the property. An unknown owner or property is refused
-                // elsewhere
-                ClassDefinition oc = MappingReferences.linesClass(ownerClassFqn, model);
-                if (oc != null
-                        && model.knowledge().propertyType(oc, c.property()) instanceof TypeExpression.NameRef nr) {
-                    MappingReferences.binding(c.property(), c.binding(), nr, md.qualifiedName(), model);
-                }
-                if (fields == null) {
-                    continue;
-                }
-                bound = BoundDocument.readClass(ownerClassFqn, c.property(), c.binding(), model);
-                if (bound == null) {
-                    // not read yet: left out of the instance, so a query that reads it is refused
-                    continue;
-                }
-            }
-            EnumerationMapping em = null;
-            if (c.enumMappingId() != null) {
-                EnumDecode decode = enumDecode(c.property(), c.enumMappingId(), md, ownerClassFqn, model);
-                if (decode.refusal() != null) {
-                    throw MappingReferences.refused(decode.refusal());
-                }
-                em = decode.mapping();
-            }
-            if (fields == null) {
-                continue;
-            }
-            // a line's expression reads this row as $src, the row's name
-            SetNode read = c.expr() != null
-                    ? new SetNode.Pure(c.expr())
-                    : new SetNode.Read(java.util.Objects.requireNonNull(row), java.util.Objects.requireNonNull(
-                            c.column(), "column read on an embedded ~func col"));
-            if (em != null) {
-                read = decode(em, read);
-            }
-            fields.put(c.property(), new SetNode.Bound(c.property(),
-                    bound == null ? read : BoundDocument.instance(bound, read, model), false));
-        }
-    }
-
-    /** Resolve a Relation mapping's {@code ~func} ref and inline its body. */
+    /** The relation a Relation set reads, found where it is asked: of a set another set's line references. */
     static SetNode relationFunctionPipeline(
             ClassMapping.RelationFunction rf, ModelBuilder model) {
-        if (rf.funcRef() == null) {
-            // ~src inline expression IS the pipeline — no resolution step
-            // (engine #4941: _relationFunction holds the lambda itself)
-            return new SetNode.Pure(java.util.Objects.requireNonNull(rf.inlineSource()));
-        }
-        String ref = rf.funcRef();
-        List<Function> fns = model.findFunction(ref);
-        if (fns.isEmpty()) {
-            // the signature-id spelling f__Relation_1_ names one overload,
-            // registered under that exact id
-            fns = model.findFunctionById(ref);
-        }
-        if (fns.size() != 1
-                || !(fns.get(0) instanceof FunctionDefinition fn)) {
-            throw new NotImplementedException(
-                    "Relation mapping for '" + rf.className() + "': ~func '"
-                    + ref + "' resolves to " + fns.size() + " function(s)");
-        }
-        if (!fn.parameters().isEmpty() || fn.statements().size() != 1) {
-            throw new NotImplementedException(
-                    "Relation mapping ~func '" + fn.qualifiedName()
-                    + "' must be a zero-arg single-expression function");
-        }
-        return new SetNode.Pure(fn.statements().get(0));
+        return ResolvedRelation.rows(rf, model).read();
     }
 
     /**
@@ -2309,12 +2236,25 @@ public final class MappingNormalizer {
 
     record CtorField(String name, SetNode value, boolean isLocal) {}
 
-    /** Whether {@code pm}, line {@code at} of a run of lines of {@code owner}, has a Binding lite does not read
-     *  its property through ({@link BoundDocument}); {@code declared}: what {@code owner} declares of the lines. */
-    static boolean notReadThroughItsBinding(PropertyMapping pm, String owner,
-            @com.legend.base.Nullable Declared declared, int at, boolean grouped, ModelBuilder model) {
-        return pm.binding() != null
-                && (grouped || BoundDocument.readClass(owner, declared, at, pm.binding(), model) == null);
+    /** Whether {@code pm}, a line of {@code owner} resolved as {@code line}, has a Binding lite does not read its
+     *  property through ({@link BoundDocument}); {@code declared}: what {@code owner} declares of the lines. */
+    static boolean notReadThroughItsBinding(PropertyMapping pm, ResolvedSet.Line line, String owner,
+            @com.legend.base.Nullable Declared declared, boolean grouped) {
+        return pm.binding() != null && (grouped || document(line, owner, declared) == null);
+    }
+
+    /** What is read of a line through its Binding, as {@code line} resolved it: null where none is, a line of no
+     *  JSON Binding among them. {@code declared}: what the line's class {@code owner} declares of its lines. */
+    static BoundDocument.@com.legend.base.Nullable Shape document(ResolvedSet.Line line, String owner,
+            @com.legend.base.Nullable Declared declared) {
+        Found<BoundDocument.Shape> found = line.document();
+        if (found == null) {
+            return null;
+        }
+        if (declared == null) {
+            throw new IllegalStateException("class unresolved on a hierarchy walk (a real model gap): " + owner);
+        }
+        return found.get();
     }
 
     // ====================================================================
@@ -2838,15 +2778,6 @@ public final class MappingNormalizer {
             "Integer", "String", "Float", "Boolean", "Decimal", "Number",
             "StrictDate", "DateTime", "Date");
 
-    static SetNode buildNewInstanceToOne(@com.legend.base.Nullable String classFqn,
-                                                            Map<String, SetNode.Bound> fields,
-                                                            ModelBuilder model) {
-        ClassDefinition cd = MissProbe.knownMiss(model.knowledge().hierarchyClass(classFqn));
-        return buildNewInstance(classFqn, declaredValues(fields,
-                name -> cd == null ? null : model.knowledge().propertyDef(cd, name), new java.util.HashSet<>()),
-                Map.of());
-    }
-
     /** The instance a run of mapping lines makes: {@code fields}, each line's value by its property;
      *  {@code again}: the second bindings ({@link #putField}), written as they are: no query reads one;
      *  {@code declared}: what the instance's class declares of the lines. */
@@ -2875,50 +2806,67 @@ public final class MappingNormalizer {
     private static Map<String, SetNode.Bound> declaredValues(Map<String, SetNode.Bound> fields, StoredOf stored,
                                                              java.util.Set<String> trusted) {
         Map<String, SetNode.Bound> wrapped = new LinkedHashMap<>();
-        fields.forEach((name, key) -> {
-            ClassDefinition.PropertyDefinition prop = stored.named(name);
-            boolean toOneDeclared = prop != null
-                    && prop.multiplicity() instanceof Multiplicity.Concrete c
-                    && c.lowerBound() == 1 && Integer.valueOf(1).equals(c.upperBound());
-            SetNode v = key.value();
-            // An UNTYPED variant read (PAYLOAD->get('price')) bound to a
-            // PRIMITIVE-declared property coerces by EMISSION — the same
-            // to(get, @Type) the typed-get spelling and the JSON-source
-            // synthesizer produce; the declared property type IS the type.
-            // EXACT primitive identification: the bare spelling or the
-            // platform FQN — a user class named model::Integer must not be
-            // coerced (audit; the exact-FQN rule).
-            String ptName = prop != null
-                    && prop.type() instanceof TypeExpression.NameRef ptn
-                    ? ptn.name() : null;
-            String primitiveName = ptName == null ? null
-                    : PRIMITIVE_TYPE_NAMES.contains(ptName) ? ptName
-                    : ptName.startsWith("meta::pure::metamodel::type::")
-                            && PRIMITIVE_TYPE_NAMES.contains(simpleTypeName(ptName))
-                            ? simpleTypeName(ptName) : null;
-            boolean exempt;
-            // a value a person wrote takes the same wraps, around it as it was written
-            ValueSpecification written = v instanceof SetNode.Pure user ? user.written() : null;
-            if (primitiveName != null && (v instanceof SetNode.Call gf && untypedGet(gf.function())
-                    || written instanceof AppliedFunction wf && untypedGet(wf.function()))) {
-                v = SetNodes.platform("to", List.of(v, SetNodes.type(primitiveName)));
-            } else if ("Boolean".equals(primitiveName)) {
-                SetNode truths = written == null ? booleanizeCaseLiterals(v) : truths(written);
-                v = truths == null ? v : truths;
-            }
-            exempt = v instanceof SetNode.Call af && takenAsItIs(af.function(), af.referents())
-                    || v instanceof SetNode.Pure kept && kept.written() instanceof AppliedFunction wf
-                            && takenAsItIs(wf.function(), wf.referents());
-            if (toOneDeclared && !exempt) {
-                trusted.add(name);
-            }
-            SetNode value = v;
-            wrapped.put(name, toOneDeclared && !exempt
-                    ? new SetNode.Bound(name, new SetNode.Trusted(value),
-                            key.isLocal())
-                    : new SetNode.Bound(name, value, key.isLocal()));
-        });
+        fields.forEach((name, key) -> wrapped.put(name, declaredValue(name, key, stored.named(name), trusted)));
         return wrapped;
+    }
+
+    /** {@code key}, the field {@code name}, as a store-backed construction binds it: {@code prop}: the stored
+     *  property its class declares of it, null where it declares none. */
+    private static SetNode.Bound declaredValue(String name, SetNode.Bound key,
+            ClassDefinition.@com.legend.base.Nullable PropertyDefinition prop, java.util.Set<String> trusted) {
+        boolean toOneDeclared = prop != null
+                && prop.multiplicity() instanceof Multiplicity.Concrete c
+                && c.lowerBound() == 1 && Integer.valueOf(1).equals(c.upperBound());
+        SetNode v = key.value();
+        // An UNTYPED variant read (PAYLOAD->get('price')) bound to a
+        // PRIMITIVE-declared property coerces by EMISSION — the same
+        // to(get, @Type) the typed-get spelling and the JSON-source
+        // synthesizer produce; the declared property type IS the type.
+        // EXACT primitive identification: the bare spelling or the
+        // platform FQN — a user class named model::Integer must not be
+        // coerced (audit; the exact-FQN rule).
+        String ptName = prop != null
+                && prop.type() instanceof TypeExpression.NameRef ptn
+                ? ptn.name() : null;
+        String primitiveName = ptName == null ? null
+                : PRIMITIVE_TYPE_NAMES.contains(ptName) ? ptName
+                : ptName.startsWith("meta::pure::metamodel::type::")
+                        && PRIMITIVE_TYPE_NAMES.contains(simpleTypeName(ptName))
+                        ? simpleTypeName(ptName) : null;
+        boolean exempt;
+        // a value a person wrote takes the same wraps, around it as it was written
+        ValueSpecification written = v instanceof SetNode.Pure user ? user.written() : null;
+        if (primitiveName != null && (v instanceof SetNode.Call gf && untypedGet(gf.function())
+                || written instanceof AppliedFunction wf && untypedGet(wf.function()))) {
+            v = SetNodes.platform("to", List.of(v, SetNodes.type(primitiveName)));
+        } else if ("Boolean".equals(primitiveName)) {
+            SetNode truths = written == null ? booleanizeCaseLiterals(v) : truths(written);
+            v = truths == null ? v : truths;
+        }
+        exempt = v instanceof SetNode.Call af && takenAsItIs(af.function(), af.referents())
+                || v instanceof SetNode.Pure kept && kept.written() instanceof AppliedFunction wf
+                        && takenAsItIs(wf.function(), wf.referents());
+        if (toOneDeclared && !exempt) {
+            trusted.add(name);
+        }
+        return toOneDeclared && !exempt
+                ? new SetNode.Bound(name, new SetNode.Trusted(v), key.isLocal())
+                : new SetNode.Bound(name, v, key.isLocal());
+    }
+
+    /** A field of a store-backed instance: its value, and the stored property its class declares of it as the
+     *  load step found it. */
+    record DeclaredField(SetNode value, Found<ClassDefinition.PropertyDefinition> stored) {
+    }
+
+    /** The instance of {@code classFqn} that {@code fields} make, each by its property's name and bound as its
+     *  stored property asks. */
+    static SetNode instanceOf(String classFqn, Map<String, DeclaredField> fields) {
+        Map<String, SetNode.Bound> wrapped = new LinkedHashMap<>();
+        java.util.Set<String> trusted = new java.util.HashSet<>();
+        fields.forEach((name, field) -> wrapped.put(name, declaredValue(name,
+                new SetNode.Bound(name, field.value(), false), field.stored().get(), trusted)));
+        return buildNewInstance(classFqn, wrapped, Map.of());
     }
 
     /** Whether {@code function} is the read of a variant's field with no type stated. */

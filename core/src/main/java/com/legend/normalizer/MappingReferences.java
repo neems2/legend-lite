@@ -642,7 +642,8 @@ final class MappingReferences {
      * The first refusal of {@code cm} as the expansion over {@code md} would meet it. {@code mapped}: the classes
      * the mapping's closure maps (the ledger's fact, {@link MappingLedger#mappedInClosure}); {@code aggregateViews}:
      * whether the expansion synthesizes the set's AggregationAware views after it (a root or sole set's). The
-     * set as it was resolved; null for a Relation set. {@code resolved}: the mapping's sets resolved so far, each
+     * set as it was resolved; null for a relational set whose routes are a gap of lite's. {@code resolved}: the
+     * mapping's sets resolved so far, each
      * by the set. {@code columns}: where the set's first column its store lacks is kept,
      * by the set's id (its own, else the first of its views'): the record raises it after every set's other rules.
      */
@@ -687,11 +688,10 @@ final class MappingReferences {
                 }
                 return found;
             }
-            case ClassMapping.RelationFunction rf ->
-                    MappingNormalizer.relationCols(null, rf.columns(), null, rf.className(), md, model,
-                            new HashSet<>());
+            case ClassMapping.RelationFunction rf -> {
+                return ResolvedRelation.of(rf, md, model);
+            }
         }
-        return null;
     }
 
     /** Every enumeration mapping a Pure set's bindings name by id is one of the mapping or its includes:

@@ -212,6 +212,12 @@ final class ResolvedMapping {
                 "a Pure set the record resolved");
     }
 
+    /** The Relation set {@code set} as the record resolved it. */
+    ResolvedRelation resolved(ClassMapping.RelationFunction set) {
+        return (ResolvedRelation) java.util.Objects.requireNonNull(resolved.get(set),
+                "a Relation set the record resolved");
+    }
+
     /** The record the expansion reads: the mapping the record checked, its association ends injected and included
      *  sets hoisted with them -- one view, computed once, by the record ({@link MappingReferences#expansionView}). */
     ResolvedMapping expansionView() {

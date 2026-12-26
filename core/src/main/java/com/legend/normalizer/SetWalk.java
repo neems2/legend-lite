@@ -311,7 +311,8 @@ final class SetWalk {
         for (int i = 0; i < pms.size(); i++) {
             PropertyMapping pm = pms.get(i);
             Writing into = w != null && !w.pipeline().droppedRoutedProps.contains(pm.propertyName())
-                    && !MappingNormalizer.notReadThroughItsBinding(pm, rcm.className(), declared, i, grouped, model)
+                    && !MappingNormalizer.notReadThroughItsBinding(pm, tree.lines().get(i), rcm.className(),
+                            declared, grouped)
                     ? w : null;
             MappingNormalizer.CtorField cf = !grouped
                     ? field(pm, tree.lines().get(i), tree.stored(i), rcm.className(), declared, i,
@@ -532,14 +533,14 @@ final class SetWalk {
             @com.legend.base.Nullable Declared declared, int at, Set<String> inlineStack,
             @com.legend.base.Nullable Writing w) {
         MappingNormalizer.CtorField read = read(pm, line, stored, owner, declared, at, inlineStack, w);
-        return read == null ? null : throughBinding(read, pm, owner, declared, at);
+        return read == null ? null : throughBinding(read, line, owner, declared);
     }
 
-    private MappingNormalizer.CtorField throughBinding(MappingNormalizer.CtorField read, PropertyMapping pm,
-            String owner, @com.legend.base.Nullable Declared declared, int at) {
-        String bound = BoundDocument.readClass(owner, declared, at, pm.binding(), model);
-        return bound == null ? read : new MappingNormalizer.CtorField(read.name(),
-                BoundDocument.instance(bound, read.value(), model), read.isLocal());
+    private static MappingNormalizer.CtorField throughBinding(MappingNormalizer.CtorField read,
+            ResolvedSet.Line line, String owner, @com.legend.base.Nullable Declared declared) {
+        BoundDocument.Shape document = MappingNormalizer.document(line, owner, declared);
+        return document == null ? read : new MappingNormalizer.CtorField(read.name(),
+                BoundDocument.instance(document, read.value()), read.isLocal());
     }
 
     /** A line of a {@code ~groupBy} set: the grouped row's column of its name (a navigation's slot), which holds
@@ -551,7 +552,7 @@ final class SetWalk {
                 w.pipeline().groupedColumns.getOrDefault(pm.propertyName(), pm.propertyName()));
         return throughBinding(new MappingNormalizer.CtorField(pm.propertyName(), !enumerated(pm) ? read
                 : MappingNormalizer.decode(found(enumeration(line), pm.propertyName(), owner), read), false),
-                pm, owner, declared, at);
+                line, owner, declared);
     }
 
     /** The enumeration mapping an enumerated line is read through, as the set's resolution found it: the one of
@@ -697,8 +698,8 @@ final class SetWalk {
         Map<String, SetNode.Bound> again = Map.of();
         for (int i = 0; i < subs.size(); i++) {
             PropertyMapping sub = subs.get(i);
-            Writing into = w != null && !MappingNormalizer.notReadThroughItsBinding(sub, inner, block, i, false, model)
-                    ? w : null;
+            Writing into = w != null && !MappingNormalizer.notReadThroughItsBinding(sub, holder.subs().get(i),
+                    inner, block, false) ? w : null;
             // a navigation reads the slot pass 1 wrote; to a class no set maps there is no instance to read
             if (into != null && sub instanceof PropertyMapping.Join j && JoinChainEmission.classTypedTargetIfMapped(
                     type(block, i), model, into.pipeline().ledger()) == null) {

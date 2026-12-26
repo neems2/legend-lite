@@ -50,21 +50,28 @@ final class ResolvedSet implements Resolved {
      * property's type under a class the model lacks. {@code splice}: the set an Inline line splices.
      * {@code unread}: a join to a subclass's set, beside a line of its property that goes to the root set of the
      * property's class: no query reads it (R-target, docs/LEG2_STACK_AUDIT_2026_09_14.md). {@code stored}: the
-     * column each line it holds reads ({@link ResolvedSet#stored}), null where it holds none.
+     * column each line it holds reads ({@link ResolvedSet#stored}), null where it holds none. {@code document}:
+     * what is read of the line through its JSON Binding, null for a line of none.
      */
     record Line(@Nullable Chain chain, List<Line> subs, MappingNormalizer.@Nullable EnumDecode decode,
-            @Nullable Splice splice, boolean unread, DatabaseDefinition.@Nullable RelationColumn @Nullable [] stored) {
+            @Nullable Splice splice, boolean unread, DatabaseDefinition.@Nullable RelationColumn @Nullable [] stored,
+            @Nullable Found<BoundDocument.Shape> document) {
         /** A line that carries no chain and holds no line: a column's, an expression's. */
-        static final Line PLAIN = new Line(null, List.of(), null, null, false, null);
+        static final Line PLAIN = new Line(null, List.of(), null, null, false, null, null);
 
         Line(@Nullable Chain chain, List<Line> subs, MappingNormalizer.@Nullable EnumDecode decode,
                 @Nullable Splice splice) {
-            this(chain, subs, decode, splice, false, null);
+            this(chain, subs, decode, splice, false, null, null);
         }
 
         /** This line holding {@code read} of the lines it holds, each reading its column of {@code stored}. */
         Line reading(List<Line> read, DatabaseDefinition.@Nullable RelationColumn @Nullable [] stored) {
-            return new Line(chain, read, decode, splice, unread, stored);
+            return new Line(chain, read, decode, splice, unread, stored, document);
+        }
+
+        /** This line read through its JSON Binding as {@code document}. */
+        Line readThrough(Found<BoundDocument.Shape> document) {
+            return new Line(chain, subs, decode, splice, unread, stored, document);
         }
 
         /** The column line {@code at} of the lines this one holds reads ({@link ResolvedSet#stored}). */
@@ -772,6 +779,18 @@ final class ResolvedSet implements Resolved {
 
         /** {@code among}: the lines of the block {@code pm} is line {@code at} of. */
         private Line line(PropertyMapping pm, List<PropertyMapping> among, int at, Gathered routes, In in) {
+            Line line = written(pm, among, at, routes, in);
+            String binding = pm.binding();
+            if (binding == null || !model.isJsonBinding(binding)) {
+                return line;
+            }
+            Declared declared = in.declared();
+            return line.readThrough(Found.of(
+                    () -> declared == null ? null : BoundDocument.shape(declared.stored(at), model)));
+        }
+
+        /** {@link #line} but for the line's Binding. */
+        private Line written(PropertyMapping pm, List<PropertyMapping> among, int at, Gathered routes, In in) {
             Declared declared = in.declared();
             return switch (pm) {
                 case PropertyMapping.Column c -> {
@@ -810,7 +829,7 @@ final class ResolvedSet implements Resolved {
                     DatabaseDefinition.@Nullable RelationColumn[] stored = new DatabaseDefinition.RelationColumn[1];
                     yield new Line(null, List.of(line(lp.body(), List.of(), 0, routes,
                             in.holding(declared == null ? null : declared.block(at), in.owner(), stored))), null,
-                            null, false, stored);
+                            null, false, stored, null);
                 }
                 case PropertyMapping.Embedded emb -> block(null, emb.propertyMappings(), at, routes, in);
                 case PropertyMapping.OtherwiseEmbedded oe -> {
@@ -847,7 +866,7 @@ final class ResolvedSet implements Resolved {
             if (in.owner() != null) {
                 routes.routed(j, in.owner(), target, !unread);
             }
-            return new Line(chain, List.of(), null, null, unread, null);
+            return new Line(chain, List.of(), null, null, unread, null, null);
         }
 
         /** Whether {@code j}, a line of a property of the class {@code target}, goes to a subclass's set beside a
@@ -875,7 +894,7 @@ final class ResolvedSet implements Resolved {
                     && declared.type(at) instanceof TypeExpression.NameRef held ? routes.under(held.name()) : null;
             DatabaseDefinition.@Nullable RelationColumn[] stored = new DatabaseDefinition.RelationColumn[inside.size()];
             return new Line(chain, lines(inside, routes, in.holding(block, owner, stored)), null, null, false,
-                    stored);
+                    stored, null);
         }
 
         /** The enumeration mapping an enumerated line of {@code property} is read through: the one of the id, or
@@ -935,7 +954,7 @@ final class ResolvedSet implements Resolved {
                 routes.refuse(MappingReferences.inlineCycle(ie.setId(), ie.propertyName(), in.owner(),
                         in.splicing(), md.qualifiedName()));
             }
-            return new Line(null, subs, null, new Splice(own, read, splice, refusal), false, stored);
+            return new Line(null, subs, null, new Splice(own, read, splice, refusal), false, stored, null);
         }
 
         /** The first of this mapping's own Relational sets with id {@code setId}. */

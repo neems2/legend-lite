@@ -92,7 +92,12 @@ class FallbackLedgerTest {
             // which the model may lack (refused by its name elsewhere, so no line beneath it is a property's),
             // is met there and no longer in the build's walk: the site moved (7 -> 6 here, ResolvedPure.java
             // 0 -> 1). The package's total stays 29
-            Map.entry("MappingNormalizer.java", 6),
+            // 2026-12-26, the same design, item 1.15: a Relation set's lines are resolved once, where the mapping's
+            // record is written (ResolvedRelation.of), and the set's function is written from them. The class of
+            // a run of its lines, which the model may lack, is met there by the record's own site
+            // (MappingReferences.linesClass) and no longer where an instance of it is written: that site went with
+            // the instance builder that read the model (6 -> 5). The package's total goes from 29 to 28
+            Map.entry("MappingNormalizer.java", 5),
             // 2026-12-16, PR #323, the normalizer on demand: the mapping's record walks the sets as the expansion does
             // (MappingReferences), and where the expansion's walk takes a miss as its answer -- a class the target or
             // owner is not, so nothing to walk beneath it; a direct ~filter the database lacks, refused by name just
