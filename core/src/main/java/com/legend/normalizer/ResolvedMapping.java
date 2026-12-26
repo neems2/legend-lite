@@ -198,10 +198,41 @@ final class ResolvedMapping {
                 resolved, declared, frames);
     }
 
+    /** This record with the frames of its relational sets. */
+    ResolvedMapping withFrames(Map<ClassMapping, SetFrame> frames) {
+        return new ResolvedMapping(this, invalid, invalidAssociations, resolvedAssociations, expansionMapping,
+                resolved, declaredSets, frames);
+    }
+
     /** The frame of {@code set}, a relational set of this mapping; null for a set of a mapping it includes, which
      *  the record frames nowhere. */
     @com.legend.base.Nullable SetFrame frame(ClassMapping.Relational set) {
         return frames.get(set);
+    }
+
+    /** The table the rows of {@code set}, a relational set this mapping sees, are read from; null where it has
+     *  none. */
+    LegacyMappingDefinition.@com.legend.base.Nullable TableReference mainOf(ClassMapping.Relational set) {
+        SetFrame frame = frames.get(set);
+        return frame != null ? frame.main() : SetFrame.tableOf(set);
+    }
+
+    /** The table {@code classFqn} is read from as this mapping sees it: its root set's, which {@code .all()} and
+     *  every association's predicate read, else its first set's that has one; null where no relational set of the
+     *  class has one. */
+    LegacyMappingDefinition.@com.legend.base.Nullable TableReference mainOf(
+            @com.legend.base.Nullable String classFqn) {
+        LegacyMappingDefinition.TableReference first = null;
+        for (ClassMapping.Relational set : relationalSets(classFqn)) {
+            LegacyMappingDefinition.TableReference main = mainOf(set);
+            if (main != null && set.root()) {
+                return main;
+            }
+            if (first == null) {
+                first = main;
+            }
+        }
+        return first;
     }
 
     /** What {@code set}'s class declares of its lines: as the validation found it where it read these lines of
@@ -215,8 +246,8 @@ final class ResolvedMapping {
         return Declared.ofSet(set, declaredSets.isEmpty() ? null : declaredSets.get(set), model);
     }
 
-    /** {@code set} as the record resolved it; null for a set the record did not resolve (a view's frame, an
-     *  aggregate view's set). */
+    /** {@code set} as the record resolved it; null for a set the record did not resolve (one it refused, one
+     *  rewritten over a view's frame). */
     @com.legend.base.Nullable ResolvedSet resolved(ClassMapping.Relational set) {
         return resolved.isEmpty() ? null : (ResolvedSet) resolved.get(set);
     }

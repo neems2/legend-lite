@@ -22,7 +22,7 @@ import java.util.Optional;
  * RECORD (docs/records/mapping-compile-2026-12-25): what one build of the compiler answers, as files another build's
  * are compared with ({@code compare.sh}). {@code Fingerprint <out folder> <model>...}: for each model
  * {@code typed-<model>.txt}, a digest of each generated function's typed body, and {@code failures-<model>.txt},
- * every failure at every edition; then the two probes' answers. Built by {@code compare.sh} alone, never by the
+ * every failure at every edition; then the probes' answers. Built by {@code compare.sh} alone, never by the
  * repository's build.
  */
 public final class Fingerprint {
@@ -40,6 +40,7 @@ public final class Fingerprint {
         }
         printed(out.resolve("probe-relational-sets.txt"), RelationalSetProbe::answers);
         printed(out.resolve("probe-relation-sets.txt"), RelationSetProbe::answers);
+        printed(out.resolve("probe-routes.txt"), RouteProbe::answers);
     }
 
     private static void printed(Path file, java.util.function.Consumer<PrintStream> answers) throws Exception {
@@ -50,8 +51,12 @@ public final class Fingerprint {
 
     /** Every generated function of {@code text}, typed: its name and a digest of its typed body, one a line. */
     private static void typed(String text, Path file) throws Exception {
-        var model = com.legend.Compiler.compileModel(text);
+        Files.writeString(file, typed(com.legend.Compiler.compileModel(text), ""));
+    }
+
+    private static StringBuilder typed(com.legend.compiler.element.ModelContext model, String of) throws Exception {
         List<String> names = new ArrayList<>(model.functionFqns());
+        names.removeIf(name -> !name.startsWith(of));
         Collections.sort(names);
         StringBuilder all = new StringBuilder();
         for (String name : names) {
@@ -64,7 +69,29 @@ public final class Fingerprint {
                 }
             }
         }
-        Files.writeString(file, all);
+        return all;
+    }
+
+    /** What a build that keeps going past an element's failure writes of {@code text}: each element it walls, what
+     *  each of {@code mappings} says of itself (its bindings and its facts, what it withholds and why among them),
+     *  and each generated function's typed body, of the elements whose names start with {@code of}. */
+    static void functions(String text, String of, List<String> mappings, PrintStream to) {
+        try {
+            com.legend.Compiler.BuiltModule built =
+                    com.legend.Compiler.buildModule(com.legend.Compiler.parseModel(text));
+            built.walls().forEach((element, why) -> to.println("  walled " + element + ": " + why));
+            for (String mapping : mappings) {
+                var written = built.context().findMapping(mapping);
+                if (written.isPresent()) {
+                    Shown shown = new Shown();
+                    shown.show(written.get());
+                    to.println("  " + mapping + " " + shown.text.toString().replace('\n', ' '));
+                }
+            }
+            typed(built.context(), of).toString().lines().forEach(line -> to.println("  " + line));
+        } catch (Exception | StackOverflowError e) {
+            to.println("  tolerant: " + said(e));
+        }
     }
 
     private static String body(SpecCompiler compiler, TypedFunction fn) {
@@ -77,7 +104,11 @@ public final class Fingerprint {
         }
     }
 
+    /** A typed body's length and digest; one that raised as it reads. */
     private static String digest(String text) throws Exception {
+        if (text.startsWith("RAISED ")) {
+            return text;
+        }
         byte[] d = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
         return text.length() + ":" + HexFormat.of().formatHex(d, 0, 8);
     }

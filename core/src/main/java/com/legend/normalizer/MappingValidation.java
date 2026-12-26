@@ -169,7 +169,34 @@ final class MappingValidation {
             Findings validated) {
         Map<String, ModelException> invalid = new LinkedHashMap<>(validated.sets());
         List<ModelException> inOrder = new ArrayList<>();
-        ResolvedMapping view = MappingReferences.expansionView(r, model);
+        // each relational set's frame, by the set: of a set already invalid too, which the structure rules read
+        List<ClassMapping> held = r.classMappings();
+        Map<ClassMapping, SetFrame> frames = new java.util.IdentityHashMap<>();
+        for (ClassMapping cm : held) {
+            if (cm instanceof ClassMapping.Relational rcm) {
+                frames.put(rcm, SetFrame.of(rcm, r, model));
+            }
+        }
+        ResolvedMapping view = MappingReferences.expansionView(r.withFrames(frames), model);
+        // the view holds each of the mapping's sets at its place, an association's lines added to some: joins, which
+        // name no main table, so a set so rebuilt has the frame it had. A set of an included mapping it holds a copy
+        // of has one of its own
+        List<ClassMapping> viewed = view.classMappings();
+        for (int at = 0; at < viewed.size(); at++) {
+            if (!(viewed.get(at) instanceof ClassMapping.Relational rcm) || frames.containsKey(rcm)) {
+                continue;
+            }
+            if (at >= held.size()) {
+                frames.put(rcm, SetFrame.of(rcm, view, model));
+                continue;
+            }
+            if (!ResolvedMapping.idOf(held.get(at)).equals(ResolvedMapping.idOf(rcm))) {
+                throw new IllegalStateException("the expansion's view moved the set "
+                        + ResolvedMapping.idOf(held.get(at)) + " of " + r.qualifiedName());
+            }
+            frames.put(rcm, java.util.Objects.requireNonNull(frames.get(held.get(at)),
+                    "the frame of a relational set of the mapping"));
+        }
         Set<String> mapped = MappingLedger.mappedInClosure(r, prePassed);
         Map<String, Integer> setsPerClass = new HashMap<>();
         for (ClassMapping cm : view.classMappings()) {
@@ -177,26 +204,6 @@ final class MappingValidation {
         }
         // the closure's association lines, which the view injects into their source sets: read once, for every set
         Set<MappingReferences.AssociationLine> associationLines = MappingReferences.associationLines(view);
-        // each relational set's frame, by the set: of a set already invalid too, which the structure rules read.
-        // The view holds each of the mapping's sets at its place, a line of an association's added to some: the
-        // frame of a set so rebuilt is its frame as the mapping holds it, which the structure rules ask by
-        List<ClassMapping> held = r.classMappings();
-        List<ClassMapping> viewed = view.classMappings();
-        Map<ClassMapping, SetFrame> frames = new java.util.IdentityHashMap<>();
-        for (int at = 0; at < viewed.size(); at++) {
-            if (!(viewed.get(at) instanceof ClassMapping.Relational rcm)) {
-                continue;
-            }
-            SetFrame frame = SetFrame.of(rcm, view, model);
-            frames.put(rcm, frame);
-            if (at < held.size() && held.get(at) != rcm) {
-                if (!ResolvedMapping.idOf(held.get(at)).equals(ResolvedMapping.idOf(rcm))) {
-                    throw new IllegalStateException("the expansion's view moved the set "
-                            + ResolvedMapping.idOf(held.get(at)) + " of " + r.qualifiedName());
-                }
-                frames.put(held.get(at), frame);
-            }
-        }
         // each set as it was resolved, by the set
         Map<ClassMapping, Resolved> resolved = new java.util.IdentityHashMap<>();
         // the first column each set reads that its store lacks, found as the set was resolved, in the sets' order
@@ -206,11 +213,8 @@ final class MappingValidation {
                 continue;
             }
             try {
-                Resolved set = MappingReferences.checkSet(cm, view, model, mapped,
-                        aggregateViews(cm, setsPerClass), associationLines, resolved, columns, frames);
-                if (set != null) {
-                    resolved.put(cm, set);
-                }
+                resolved.put(cm, MappingReferences.checkSet(cm, view, model, mapped,
+                        aggregateViews(cm, setsPerClass), associationLines, resolved, columns));
             } catch (ModelException e) {
                 keepFirst(invalid, ResolvedMapping.idOf(cm), e, inOrder);
             }

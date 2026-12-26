@@ -12,9 +12,8 @@ import com.legend.model.LegacyMappingDefinition;
 /**
  * What the load step finds of a relational set before it resolves its lines: the table its rows are read from, the
  * one it writes or the one its lines' columns name, and the chain of a filter it reads through joins. Found once
- * for each relational set of the mapping's view and kept whether or not the set's rules hold: the set's check, its
- * resolution and legend-pure's structure rules all read it. {@code refusal}: why the columns of a set that writes
- * no main table name none.
+ * for each relational set of the mapping, before anything asks which table a set reads, and kept whether or not the
+ * set's rules hold. {@code refusal}: why the columns of a set that writes no main table name none.
  */
 record SetFrame(LegacyMappingDefinition.@Nullable TableReference main, @Nullable ModelException refusal,
         ResolvedSet.@Nullable Chain throughFilter) {
@@ -28,6 +27,12 @@ record SetFrame(LegacyMappingDefinition.@Nullable TableReference main, @Nullable
             refusal = columns.refusal();
         }
         return new SetFrame(main, refusal, through(set, main == null ? null : main.database(), md, model));
+    }
+
+    /** The table the rows of {@code set}, a set with no frame, are read from: the one it writes, else the one its
+     *  lines' columns name; null where they name none, or several. */
+    static LegacyMappingDefinition.@Nullable TableReference tableOf(ClassMapping.Relational set) {
+        return set.mainTable() != null ? set.mainTable() : MappingNormalizer.mainTableByColumns(set, null).table();
     }
 
     /** The chain of the filter {@code set} reads through joins, a hop that names no database read in the filter's,

@@ -160,16 +160,13 @@ final class SetWalk {
         return java.util.Objects.requireNonNull(passes(java.util.Objects.requireNonNull(routes())));
     }
 
-    /** The walk where it only decides: whether the set was held to every rule. Not where its routes are a gap of
-     *  lite's: nothing past them is decided. */
-    boolean decide() {
+    /** The walk where it only decides. Nothing is decided past routes that are a gap of lite's. */
+    void decide() {
         innerSource();
         Routes routes = routes();
-        if (routes == null) {
-            return false;
+        if (routes != null) {
+            passes(routes);
         }
-        passes(routes);
-        return true;
     }
 
     /** The filter's steps alone, deciding: of a set that reads, but for its filter, as a set held to every rule. */

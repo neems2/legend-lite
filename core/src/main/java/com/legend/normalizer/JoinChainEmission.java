@@ -126,7 +126,7 @@ final class JoinChainEmission {
                     ? null : p.unionRoutes.get(propName);
             if (targetClassFqn != null && routedSetId != null
                     && (routeEntries == null || routeEntries.size() == 1)
-                    && !MappingNormalizer.hasMainTable(Objects.requireNonNull(owner), targetClassFqn, model)
+                    && Objects.requireNonNull(owner).mainOf(targetClassFqn) == null
                     && owner.set(routedSetId)
                             instanceof ClassMapping routed
                     && !routed.className().equals(targetClassFqn)
@@ -914,7 +914,7 @@ final class JoinChainEmission {
         String vPhys = model.viewMainTable(hopDb, vd);
         // an unmapped target (no main table to name) ends the view's route: asked, not caught (the second audit of
         // PR #323, 2026-12-17: until then a model error caught as control flow)
-        LegacyMappingDefinition.TableReference tgtRef = MappingNormalizer.mainTableOrNull(md, targetClassFqn);
+        LegacyMappingDefinition.TableReference tgtRef = md.mainOf(targetClassFqn);
         if (tgtRef == null) {
             return null;
         }

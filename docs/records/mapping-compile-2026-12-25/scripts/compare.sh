@@ -6,7 +6,7 @@
 #                                  running: `bazel shutdown` first)
 #
 # On the two large models (every project's text; the trading model), every generated function must type to the same
-# result and every failure at every edition must read the same; on two probes of good and refused sets, every answer
+# result and every failure at every edition must read the same; on three probes of good and refused sets, every answer
 # must be the same. One line a comparison, IDENTICAL or DIFFERS with the first difference; exit 1 where one differs.
 # Core's main sources alone are compiled, by javac: Bazel's own build and tests are run beside this, never instead.
 set -euo pipefail

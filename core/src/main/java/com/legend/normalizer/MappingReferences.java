@@ -642,20 +642,18 @@ final class MappingReferences {
      * The first refusal of {@code cm} as the expansion over {@code md} would meet it. {@code mapped}: the classes
      * the mapping's closure maps (the ledger's fact, {@link MappingLedger#mappedInClosure}); {@code aggregateViews}:
      * whether the expansion synthesizes the set's AggregationAware views after it (a root or sole set's). The
-     * set as it was resolved; null for a relational set whose routes are a gap of lite's. {@code resolved}: the
-     * mapping's sets resolved so far, each
-     * by the set. {@code columns}: where the set's first column its store lacks is kept,
+     * set as it was resolved. {@code resolvedSets}: the sets resolved so far, each by the set, where the sets
+     * {@code cm}'s function is written of beside its own are kept too: its views', and the sole member of an
+     * inheritance. {@code columns}: where the set's first column its store lacks is kept,
      * by the set's id (its own, else the first of its views'): the record raises it after every set's other rules.
-     * {@code frames}: the frame of each relational set of the view, by the set.
      */
-    static @com.legend.base.Nullable Resolved checkSet(ClassMapping cm, ResolvedMapping md, ModelBuilder model,
+    static Resolved checkSet(ClassMapping cm, ResolvedMapping md, ModelBuilder model,
             Set<String> mapped, boolean aggregateViews, Set<AssociationLine> associationLines,
-            Map<ClassMapping, Resolved> resolvedSets, Map<String, ModelException> columns,
-            Map<ClassMapping, SetFrame> frames) {
+            Map<ClassMapping, Resolved> resolvedSets, Map<String, ModelException> columns) {
         switch (cm) {
             case ClassMapping.Relational rcm -> {
                 String id = ResolvedMapping.idOf(cm);
-                ResolvedSet resolved = relational(rcm, java.util.Objects.requireNonNull(frames.get(rcm),
+                ResolvedSet resolved = relational(rcm, java.util.Objects.requireNonNull(md.frame(rcm),
                         "the frame of a relational set of the view"), md, model, mapped, associationLines,
                         rcm.extendsSetId() != null && resolvedSets.get(md.set(rcm.extendsSetId()))
                                 instanceof ResolvedSet parent ? parent : null, id, columns);
@@ -666,8 +664,8 @@ final class MappingReferences {
                         if (lines != null) {
                             embeddedEach(lines, md.qualifiedName(), model);
                         }
-                        relational(view.set(), SetFrame.of(view.set(), md, model), md, model, mapped,
-                                associationLines, null, id, columns);
+                        resolvedSets.put(view.set(), relational(view.set(), SetFrame.of(view.set(), md, model), md,
+                                model, mapped, associationLines, null, id, columns));
                     }
                 }
                 return resolved;
@@ -687,11 +685,14 @@ final class MappingReferences {
                 // UnionSynthesis.synthInheritance: a sole member's own synthesis is the operation's function
                 UnionSynthesis.Members found = UnionSynthesis.membersOf(md, ih, model);
                 if (found.sets().size() == 1) {
-                    // the member is held here as its own set is; an included mapping's is framed for this check
+                    // the member is held here as its own set is; an included mapping's is resolved for this one
                     ClassMapping.Relational member = (ClassMapping.Relational) found.sets().get(0);
-                    SetFrame own = frames.get(member);
-                    relational(member, own != null ? own : SetFrame.of(member, md, model), md, model, mapped,
-                            associationLines, null, null, null);
+                    if (!resolvedSets.containsKey(member)) {
+                        SetFrame own = md.frame(member);
+                        resolvedSets.put(member, relational(member, own != null ? own
+                                : SetFrame.of(member, md, model), md, model, mapped, associationLines, null, null,
+                                null));
+                    }
                 }
                 return found;
             }
@@ -763,8 +764,8 @@ final class MappingReferences {
                 }
                 // a set of an included mapping is no set of this record's: its table is found for this line
                 SetFrame own = md.frame(rcm);
-                LegacyMappingDefinition.TableReference main = own != null ? own.named()
-                        : rcm.mainTable() != null ? rcm.mainTable() : MappingNormalizer.inferMainTable(rcm, model);
+                LegacyMappingDefinition.TableReference main = (own != null ? own : SetFrame.of(rcm, md, model))
+                        .named();
                 try {
                     SetWalk.fromItsTable(join.joins(), join.database(), join.propertyName(), main, md, model);
                 } catch (ModelException e) {
@@ -787,12 +788,13 @@ final class MappingReferences {
         SetWalk.fromItsTable(java.util.Objects.requireNonNull(frame.throughFilter()), null, frame.named(), md, model);
     }
 
-    /** MappingNormalizer.synthRelational: the set resolved, each of its rules held; null where its routes are a
-     *  gap of lite's, and nothing is built of it. {@code parent}: the set it extends, resolved and held to each
+    /** MappingNormalizer.synthRelational: the set resolved, each of its rules held as far as its routes let the
+     *  walk go (past a gap of lite's in them nothing is decided, and nothing is built). {@code parent}: the set it
+     *  extends, resolved and held to each
      *  rule, where that is known: a set that reads as its parent does is held as its parent was, its own filter
      *  apart. {@code columns}: where the first column the set reads that its store lacks is kept under {@code id}
      *  once the set's rules hold, a gap of lite's among them; null where the set is checked for another's sake. */
-    private static @com.legend.base.Nullable ResolvedSet relational(ClassMapping.Relational rcm, SetFrame frame,
+    private static ResolvedSet relational(ClassMapping.Relational rcm, SetFrame frame,
             ResolvedMapping md, ModelBuilder model, Set<String> mapped, Set<AssociationLine> associationLines,
             @com.legend.base.Nullable ResolvedSet parent, @com.legend.base.Nullable String id,
             @com.legend.base.Nullable Map<String, ModelException> columns) {
@@ -801,19 +803,18 @@ final class MappingReferences {
                 && rcm.mainTable().equals(parent.set().mainTable()) ? rcm.mainTable()
                 : SetWalk.mainTableOf(rcm, frame, model);
         ResolvedSet resolved = ResolvedSet.of(rcm, main, frame.throughFilter(), md, model, parent);
-        boolean held = true;
         if (parent != null && resolved.readsAs(parent)) {
             if (!java.util.Objects.equals(rcm.filter(), parent.set().filter())) {
                 new SetWalk(resolved, md, model, mapped, associationLines).decideFilter();
             }
         } else {
-            held = new SetWalk(resolved, md, model, mapped, associationLines).decide();
+            new SetWalk(resolved, md, model, mapped, associationLines).decide();
         }
         ModelException lacks = resolved.lacks();
         if (columns != null && id != null && lacks != null) {
             columns.putIfAbsent(id, lacks);
         }
-        return held ? resolved : null;
+        return resolved;
     }
 
     /** A written {@code ~mainTable}: its database, then the relation it names, as the expansion's accessor

@@ -2326,36 +2326,6 @@ public final class MappingNormalizer {
     // AssociationMapping → predicate function  —  doc §5.6.1
     // ====================================================================
 
-    static boolean hasMainTable(ResolvedMapping md, String classFqn,
-            ModelBuilder model) {
-        return mainTableOrNull(md, classFqn) != null;
-    }
-
-    /** {@code classFqn}'s ~mainTable in {@code md}'s closure, null when no
-     * Relational set of the class has one. The ROOT set's table — with
-     * multiple set IDs, .all() and every synthesized association predicate
-     * anchor on the root; taking the FIRST declared set bound predicates to
-     * the wrong table whenever a non-root set was declared first (audit) —
-     * else the first set's that has one. */
-    static LegacyMappingDefinition.@com.legend.base.Nullable TableReference mainTableOrNull(
-            ResolvedMapping md, @com.legend.base.Nullable String classFqn) {
-        LegacyMappingDefinition.TableReference first = null;
-        for (ClassMapping.Relational rcm : md.relationalSets(classFqn)) {
-            LegacyMappingDefinition.TableReference mt = rcm.mainTable() != null
-                    ? rcm.mainTable() : inferMainTableQuiet(rcm);
-            if (mt == null) {
-                continue;
-            }
-            if (rcm.root()) {
-                return mt;
-            }
-            if (first == null) {
-                first = mt;
-            }
-        }
-        return first;
-    }
-
     /** {@code classFqn}'s ~mainTable declaration in {@code md} (loud if absent). A gap of lite's where there is none
      *  (the second audit of PR #323, M1(b), 2026-12-17: until then a model error, met at plan time): the record refuses
      *  a relational set where both upstreams surely find no main table ({@link #upstreamsFindNoTable}), so one met here
@@ -2364,7 +2334,7 @@ public final class MappingNormalizer {
      *  a class with no relational set of lite's own to name. */
     static LegacyMappingDefinition.TableReference mainTableDefOf(
             ResolvedMapping md, @com.legend.base.Nullable String classFqn, ModelBuilder model) {
-        LegacyMappingDefinition.TableReference mt = mainTableOrNull(md, classFqn);
+        LegacyMappingDefinition.TableReference mt = md.mainOf(classFqn);
         if (mt != null) {
             return mt;
         }

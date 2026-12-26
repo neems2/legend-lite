@@ -115,7 +115,7 @@ at legend-engine's door, which writes no mapping's functions.
 ## How a change is checked
 
 `scripts/compare.sh [<commit>]` holds the working tree to a commit (`HEAD` unless one is given): both large models'
-generated functions typed, every failure at every edition, and two probes of good and refused sets, one line each,
+generated functions typed, every failure at every edition, and three probes of good and refused sets, one line each,
 IDENTICAL or DIFFERS. It builds what it needs from the repository, the two models too: the projects' text
 (`docs/records/pmcd-json-speed-2026-12-15/scripts/make-model.sh`) and `//scripts/corpus:trading_model`. About 100
 seconds on four cores once Bazel has built the libraries. `compare.sh --time [<commit>]` times both, on the JVM. Any
