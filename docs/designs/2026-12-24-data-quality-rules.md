@@ -2,7 +2,7 @@
 
 **Signed off:** Not yet signed off.
 
-Step 7 of phase 6 (`docs/designs/2026-12-22-lakehouse-end-to-end.md`). Its two choices for the user are at the end.
+Step 7 of phase 6 (`docs/designs/2026-12-22-lakehouse-end-to-end.md`). Its three choices for the user are at the end.
 
 ## The problem
 
@@ -33,7 +33,8 @@ The 6 that differ:
 - **The count of all breaks beside the first rows** (1). legend-engine has both, and its SQL generator refuses them
   together. Lite answers both in one query, for several rules at once.
 - **A required value that is missing, where a constraint asks for it,** `$this.qty->isNotEmpty()` (1). legend-engine's
-  run breaks off ("Property of multiplicity [1] can not be null"). Lite answers trade 6, with its defects.
+  run starts its answer and breaks off ("Property of multiplicity [1] can not be null"). Lite answers trade 6, with its
+  defects (choice 3).
 - **Two Floats a rounding error apart,** 0.30000000000000004 and 0.3 (1). A break in legend-engine and none in lite,
   whose `round` sends an exact half to the even neighbour, as Pure's does (register row S422).
 
@@ -155,8 +156,8 @@ first. `trades::OnPostgres` is the deployment of the signed page's example.
   fails no compile in any edition: it is refused by name when the rule is run.
 - **Where it runs.** A rule on a class runs where it says: its data space's execution context, or its mapping and
   runtime. A relation rule or a comparison whose query ends in `->from(…)` runs there. One that reads datasets or
-  access points (`#I{…}#`, `#P{…}#`) names no place, and runs on the deployment its caller names, as a table opens
-  on one. Two places, or none, is refused by name; so is a comparison whose two sides are in two databases.
+  access points (`#I{…}#`, `#P{…}#`) names no place, and runs on the deployment its caller names, as any query over a
+  table of the Lakehouse does (register row `deployment-element`). Two places, or none, is refused by name.
 - **Who asks.** One operation of the compiler, on every host as `query/plan` is, takes a rule's name, the deployment
   where one is needed and how many rows to show, and gives the rule's query. Whoever asked plans and runs it as any
   query, as themselves: no second runner. `check` is that call by name: a word of the server's program beside `load`,
@@ -196,9 +197,11 @@ first. `trades::OnPostgres` is the deployment of the signed page's example.
 - **`DQ_DEFECT_ID`**, a random id for each row of each run (choice 1).
 - **Count a rule on a class that names no constraint** (choice 2): `check` refuses it by name, and its query is
   still given to whoever asks for it.
-- **In a comparison:** two sides in two databases; a Binary column; and `aggregatedHash: true`, one digest for a whole
-  group of rows, whose order upstream's own note says its SQL does not keep. Each is refused by name when the
-  comparison is run. `expectedMatch` is kept and changes nothing, as upstream.
+- **In a comparison:** two sides in two databases, as lite refuses any query across two (register row S12);
+  legend-engine runs one, by carrying the first side's digests to the second side's database (tried on two DuckDB
+  files). A Binary column. And `aggregatedHash: true`, one digest for a whole group of rows, whose order upstream's own
+  note says its SQL does not keep. Each is refused by name when the comparison is run. `expectedMatch` is kept and
+  changes nothing, as upstream.
 - **A rule whose query takes parameters,** and so a rule on a class with business or processing dates: refused by
   name. **A rule's test suites** stay read and are not run.
 - **Upstream's other requests:** profiling a relation, suggesting rules, sample values, a query's row count.
@@ -250,6 +253,11 @@ back from a bad batch is a watermark, which a rule with a break holds (step 6, t
    the objects that come back with a defect: that serves a rule with no constraint, by a second query and a meaning of
    lite's own, in which a constraint the rule did not name counts too (a checked fetch lists those as well, there and
    here).
+3. **A required value that is missing,** where a constraint of the rule asks for it: trade 6 above, which has no
+   quantity. legend-engine reports success (HTTP 200), starts its answer and breaks off in the middle, so one such row
+   loses the answer for every other. *Recommended:* lite answers the trade with its defects, as its checked fetch does
+   today (put as a bug of legend-engine's, under the same rule). Downsides: a register row; a rule that fails there
+   answers here. *Or* lite stops with an error too: a check then says nothing of a table with one such row.
 
 ## Tier and landing
 
@@ -257,7 +265,6 @@ This page lands on the user's word. Its pull requests are tier 2, each with `Des
 Postgres, in order: (a) rules checked at compile, and the helpers; (b) the relation rule's query, the entry point and
 `check`; (c) rules on classes, with what a checked fetch lacks today: all of it on Postgres, and on Snowflake the
 defects of an object below; (d) comparisons. `run-cloud` on (b) to (d), since MD5, a full join and a checked fetch are
-each database's own. New register rows, each ruled by the user before its pull request lands: what a run gives, its
-logical id among it (choice 1); a constraint a class does not have, and a rule on a class that names none (choice 2); a
-required value that is missing, which a rule on a class can report here; a comparison across two databases, refused; a
-rule's place named by its caller.
+each database's own. New register rows, ruled by the user's answers above: what a run gives, its logical id among it
+(1); a constraint a class does not have, and a rule on a class that names none (2); a required value that is missing
+(3).
