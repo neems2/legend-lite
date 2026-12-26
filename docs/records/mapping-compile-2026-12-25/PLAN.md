@@ -8,16 +8,42 @@ This page is that plan. The design it executes is `docs/designs/2026-12-23-mappi
 and 2), and for part 1's end state `docs/designs/2026-12-25-a-mapping-is-resolved-once-at-load.md` (signed off).
 The places that need the user's word are marked **your word**.
 
+## Where we are (2026-12-26)
+
+**Counts: 15 done, 2 in progress, 9 not started, 2 waiting on the user, 6 parked.** Nothing of it is on `main` yet:
+it is four draft pull requests, each on top of the one before (601, 628, 633, 662), all held by one question to the
+user (item 4.1).
+
+**Part 1: 14 of its 17 items are done.** What is left of it, in order:
+
+1. Item 1.15, in progress. Where a line of a mapping points at another set, that set and its table are found once,
+   when the model is loaded, and kept with the line (step 6: the first half is `69af868b`, the second is being
+   written). Then the same for an association mapping's lines (step 5), and the step that adds implied sets stops
+   collecting every set's routes a second time (step 7).
+2. Item 1.16: a set over a view gets the same treatment.
+3. Item 1.17: a test that fails if the code that writes a mapping's functions looks anything up by name again.
+4. The timing: `main` against the end of part 1, on the JVM and in Chromium (rule 4).
+5. Landing the four pull requests, in order, each reviewed (part 4).
+
+**Timing owed:** everything since item 1.13 (item 1.14, and item 1.15's steps so far) has been checked for the same
+answers and has not been timed.
+
 ## How this plan is kept
 
 1. Items are done top to bottom within a part. An item is skipped or moved only on the user's word, written into its
    row.
-2. An item is **done** when all four hold: its old mechanism is deleted (named in the row); every generated function
-   of the two large models types to the same result as before; the unit tests pass; it is a pushed commit whose hash
-   is in the row. It is **landed** when its pull request is merged.
+2. An item is **done** when all five hold: its old mechanism is deleted (named in the row); every generated function
+   of the two large models types to the same result as before; the unit tests pass; its timing is in the numbers table
+   and is no slower (rule 4); it is a pushed commit whose hash is in the row. It is **landed** when its pull request
+   is merged.
 3. No cache, memo or lookup table stands in for an item. No second type-checker.
-4. After each item the numbers table at the bottom gets its row. JVM, both doors, both models, every item; one
-   Chromium run at the end of each part.
+4. **No item makes a compile slower** (the user, 2026-12-26: "we need to check timing performance to ensure lite
+   getting better or at least not worse across jvm and wasm"). After each item, the check of both large models is
+   timed against the commit before it, at lite's door and at legend-engine's door, on the JVM. At the end of each
+   part, before it lands, the same is timed against `main` on the JVM and in Chromium, where the compiler runs as
+   WebAssembly. Runs are paired and in both orders. A result slower than what it is paired with in both orders stops
+   the work and goes to the user. Each timing is a row of the numbers table at the bottom. One cell stays empty:
+   legend-engine's door in the browser refuses the trading model's text, on `main` too.
 5. Every report to the user leads with this page's counts: done, in progress, not started, waiting on the user.
 
 Status words: **done** (hash), **in progress**, **not started**, **your word** (cannot start without it).
@@ -28,8 +54,9 @@ Why, for architecture: the check at load was a hand-kept copy of the build that 
 copy's lookups behind 33 "the check ran first" guards. Two pieces of code had to agree on every rule. After this part
 there is one piece of code a kind of set: it always decides, and builds where it is given something to build into.
 
-Finish test for the part: `MappingReferences.missedByRecord` has no caller and is deleted, and the code that writes a
-mapping's functions calls no lookup of the model by name (a guard, at zero).
+Finish test for the part: `MappingReferences.missedByRecord` has no caller and is deleted; the code that writes a
+mapping's functions calls no lookup of the model by name (a guard, at zero); and the check of a model is no slower
+than `main`'s at either door, on the JVM and in Chromium.
 
 | # | Item | Old mechanism that goes | Status |
 |---|---|---|---|
@@ -71,7 +98,7 @@ last guard): each of those is one of the rows below, and "one walk at load" need
 | 3 | A union's and an inheritance set's member sets, found at load and read by the build and by the routes' classifier (which found an inheritance set's members again for every routed property that goes to its class). Measured: 1.7 to 2.5 ms of a check of the trading model at lite's door went to finding members, 77 times; none on the projects model | done `0e867861` |
 | 4 | A Pure set's and a Relation set's lines: what their class declares of each is found at load (the check runs the build's own walk in a deciding mode today, and the build runs it again) | done: Pure sets `ed4da934` (the two-mode walk `m2mBindings` deleted); Relation sets and bound documents `04f336e7` (the two-mode walk `relationCols` and the instance builder that read the model deleted; what a line reads through its JSON Binding is a shape found once, for a relational set's line too). Left for item 1.17's count: a Relation set another set's line references still finds that set's function where it is asked (`ResolvedRelation.rows`, two callers), and the record's typing programs look their lines up themselves (`M2mTypings`) |
 | 5 | The structure rules read a filter's chain and an association line's from the resolved set (`filterJoinFromItsTable`, `associationChainsFromTheirTables`) | **in progress**: the filter's chain is found once, in the set's frame, and its rule reads it there (`db102d1c`). Left: an association line's chain is still resolved by its rule |
-| 6 | A set's main table is found once (`inferMainTableQuiet`, eight call sites) | **in progress**, with step 5: the check, the set's resolution and both structure rules read it from the set's frame (`db102d1c`). Left: the eight call sites; see the finding below |
+| 6 | A set's main table is found once (`inferMainTableQuiet`, eight call sites), and so is the set a line names | **in progress**, with step 5: the check, the set's resolution and both structure rules read the table from the set's frame (`db102d1c`); every set's frame is made before anything asks for a table, and six of the eight call sites read it (`69af868b`). Left: the set each routed line goes to, found once at load with its table, which takes the last two; then the places that still work a table out from a set's columns |
 | 7 | The implied-inheritance step reads the routes the set's resolution gathered (`collectRoutedJoins`) | not started; see the findings below |
 
 **Why steps 5 and 6 are one piece of work (2026-12-26).** The structure rules are asked of a set the record refused
