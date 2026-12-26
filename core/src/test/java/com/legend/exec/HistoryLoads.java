@@ -261,9 +261,20 @@ abstract class HistoryLoads {
 
         List<String> saying(String ingest, @com.legend.base.Nullable String attributes, String request, String rows)
                 throws IOException {
-            Path file = Files.writeString(dir.resolve("T-" + ++files + ".csv"), rows, encoding);
+            return sayingOf(ingest, "T", attributes, request, rows);
+        }
+
+        /** {@link #saying}, of {@code rows} for {@code dataset} of the project's first ingest. */
+        List<String> sayingOf(String dataset, @com.legend.base.Nullable String attributes,
+                @com.legend.base.Nullable String request, String rows) throws IOException {
+            return sayingOf(ingest, dataset, attributes, request, rows);
+        }
+
+        private List<String> sayingOf(String ingest, String dataset, @com.legend.base.Nullable String attributes,
+                @com.legend.base.Nullable String request, String rows) throws IOException {
+            Path file = Files.writeString(dir.resolve(dataset + "-" + ++files + ".csv"), rows, encoding);
             DataRef ref = DataStores.reference(file, DataRef.Csv.DEFAULT);
-            return new Planned(DeploymentCommand.plan(ctx, "t::Deployed", new DeploymentCommand.Load(ingest, Map.of("T", new DatasetFile.Handed(ref)),
+            return new Planned(DeploymentCommand.plan(ctx, "t::Deployed", new DeploymentCommand.Load(ingest, Map.of(dataset, new DatasetFile.Handed(ref)),
                     Set.of(), request, attributes == null ? null : com.legend.json.Json.parseObject(attributes))), Map.of(
                             ref.digest(), file), environment()).run(new RunControl());
         }
@@ -518,8 +529,21 @@ abstract class HistoryLoads {
         }
     }
 
+    @Nested
+    @Tag("milestoned")
+    class Dates extends HistoryDates {
+        Dates() {
+            super(HistoryLoads.this);
+        }
+    }
+
     /** Whether a refresh lands views on this database yet. */
     boolean landsViews() {
+        return true;
+    }
+
+    /** Whether a class over what is landed here is asked as known on a date. */
+    boolean datesAClass() {
         return true;
     }
 
@@ -1934,6 +1958,9 @@ abstract class HistoryLoads {
                 + " BY lake_in_id HAVING count(DISTINCT loaded) = 1 AND min(loaded) = count(*) ORDER BY 1"));
         assertEquals(List.of(landed.size() + "," + landed.size()), p.rows("SELECT max(table_batch_id), count(*) FROM"
                 + " batch_metadata"));
+        // and each was recorded after the one before it, however long it had waited
+        assertEquals(List.of("0"), p.rows("SELECT count(*) FROM batch_metadata a JOIN batch_metadata b ON a.table_batch_id <"
+                + " b.table_batch_id WHERE a.batch_end_ts_utc > b.batch_end_ts_utc"));
     }
 
     /** The same delivery sent several times at once lands once, and each sending that is not refused is answered with
