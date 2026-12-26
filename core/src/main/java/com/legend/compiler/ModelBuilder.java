@@ -174,6 +174,8 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     /** A mapping whose expansion failed: the failure, raised again at every use (a gap of lite's, refused when a
      *  query needs the mapping; or, from a strict build's ledger, the model's error). */
     private final Map<String, RuntimeException> failedExpansions = new HashMap<>();
+    /** The record of each mapping whose expansion failed: what it says of the mapping holds, expanded or not. */
+    private final Map<String, com.legend.model.MappingExpansion> failedRecords = new HashMap<>();
     /** Every legacy mapping's expansion, run or waiting, in element order: what the compile route reads the
      *  functions it types from ({@code MappingExpansion#check}). */
     private final java.util.LinkedHashMap<String, com.legend.model.MappingExpansion> records =
@@ -1246,6 +1248,13 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
                 || idGet(mappings, symbols.resolveId(fqn)) != null;
     }
 
+    /** The record of the mapping {@code fqn} where it is not expanded (it waits, or its expansion failed), or null:
+     *  its includes and what it maps, read without expanding it. */
+    public com.legend.model.@com.legend.base.Nullable MappingExpansion unexpandedRecord(String fqn) {
+        com.legend.model.MappingExpansion x = waiting.get(fqn);
+        return x != null ? x : failedRecords.get(fqn);
+    }
+
     /** The mappings expanded in this index so far, in the order they were. */
     public Set<String> expandedMappings() {
         return Collections.unmodifiableSet(expandedMappings);
@@ -1279,11 +1288,13 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
         boolean written = false;
         try {
             e = x.expand();
+            requireRecorded(x, e.mapping());
             written = true;
             expandedMappings.add(mappingFqn);
         } catch (com.legend.error.NotImplementedException | com.legend.error.LegendCompileException failure) {
             // a gap of lite's, or a residue's model error: recorded, raised again at every use of the mapping
             failedExpansions.put(mappingFqn, failure);
+            failedRecords.put(mappingFqn, x);
             expandedMappings.add(mappingFqn);
             throw failure;
         } finally {
@@ -1299,6 +1310,29 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
         for (FunctionDefinition fn : e.functions()) {
             elementOrder.add(intern(fn.qualifiedName()));
             appendFunction(fn);
+        }
+    }
+
+    /** The record named everything its expansion binds: a lookup by class or by association reads the record to
+     *  choose the mappings it expands, so a binding the record does not name would never be found. */
+    private static void requireRecorded(com.legend.model.MappingExpansion record, MappingDefinition expanded) {
+        Set<String> classes = record.boundClasses();
+        for (MappingDefinition.ClassBinding cb : expanded.classBindings()) {
+            if (!classes.contains(cb.classFqn())) {
+                throw new IllegalStateException("normalizer bug: the record of mapping '" + expanded.qualifiedName()
+                        + "' does not name class '" + cb.classFqn() + "', which its expansion binds");
+            }
+        }
+        List<String> associations = record.mappedAssociations();
+        for (MappingDefinition.AssociationBinding ab : expanded.associationBindings()) {
+            if (!associations.contains(ab.associationFqn())) {
+                throw new IllegalStateException("normalizer bug: the record of mapping '" + expanded.qualifiedName()
+                        + "' does not name association '" + ab.associationFqn() + "', which its expansion binds");
+            }
+        }
+        if (!record.includes().equals(expanded.includes())) {
+            throw new IllegalStateException("normalizer bug: the record of mapping '" + expanded.qualifiedName()
+                    + "' and its expansion include different mappings");
         }
     }
 

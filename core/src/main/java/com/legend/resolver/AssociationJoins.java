@@ -657,6 +657,16 @@ final class AssociationJoins {
      * declaration order — the class-binding resolution's exact rule). */
     private java.util.Optional<com.legend.model.MappingDefinition.AssociationBinding>
             associationBindingInClosure(String mappingFqn, String assocFqn) {
+        var root = ctx.findMapping(mappingFqn).orElse(null);
+        if (root == null) {
+            return java.util.Optional.empty();
+        }
+        // the closure's index names the mappings that map the association: only they are expanded and asked
+        Set<String> mapsIt = new java.util.HashSet<>(
+                com.legend.compiler.element.MappingIncludes.mappingsOfAssociation(ctx, root, assocFqn));
+        if (mapsIt.isEmpty()) {
+            return java.util.Optional.empty();
+        }
         java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>();
         Set<String> seen = new LinkedHashSet<>();
         queue.add(mappingFqn);
@@ -665,17 +675,13 @@ final class AssociationJoins {
             if (!seen.add(fqn)) {
                 continue;
             }
-            var m = ctx.findMapping(fqn);
-            if (m.isEmpty()) {
-                continue;
+            if (mapsIt.contains(fqn)) {
+                var hit = ctx.findMapping(fqn).orElseThrow().associationBinding(assocFqn);
+                if (hit != null) {
+                    return java.util.Optional.of(hit);
+                }
             }
-            var hit = m.get().associationBinding(assocFqn);
-            if (hit != null) {
-                return java.util.Optional.of(hit);
-            }
-            for (var inc : m.get().includes()) {
-                queue.add(inc.mappingPath());
-            }
+            queue.addAll(com.legend.compiler.element.MappingIncludes.includesOf(ctx, root, fqn));
         }
         return java.util.Optional.empty();
     }

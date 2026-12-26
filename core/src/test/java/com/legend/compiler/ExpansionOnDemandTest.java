@@ -53,6 +53,143 @@ class ExpansionOnDemandTest {
             Runtime w::FirmRT { mappings: [w::FirmMapping]; connections: [ w::DB: [ c1: w::Conn ] ]; }
             """.formatted(Databases.PLATFORM.name());
 
+    /** {@link #MODEL}'s mappings included by a third, and a runtime of it (the swaps' texts start no element, so
+     *  the reference parser reads the model above and nothing else). */
+    private static final String INCLUDING = MODEL
+            .replace("legalName: FIRM.LEGAL_NAME } )",
+                    "legalName: FIRM.LEGAL_NAME } ) Mapping w::Both ( include w::PersonMapping include w::FirmMapping )")
+            .replace("mappings: [w::FirmMapping]; connections: [ w::DB: [ c1: w::Conn ] ]; }",
+                    "mappings: [w::FirmMapping]; connections: [ w::DB: [ c1: w::Conn ] ]; } Runtime w::BothRT"
+                            + " { mappings: [w::Both]; connections: [ w::DB: [ c1: w::Conn ] ]; }");
+
+    /** A closure that holds a mapping lite cannot expand: {@code g::Gap}'s aggregate view is distinct over no
+     *  column of its table, which fails the whole mapping. {@code g::Both} includes it beside a mapping of Person;
+     *  {@code g::Two} includes two mappings of Person and it. */
+    private static final String WITH_A_GAP = """
+            ###Pure
+            Class g::Person { name: String[1]; }
+            Class g::Trade { bookId: Integer[1]; notional: Float[1]; }
+            ###Relational
+            Database g::DB
+            (
+              Table PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(100))
+              Table TRADE (TRADE_ID INTEGER PRIMARY KEY, BOOK_ID INTEGER, NOTIONAL FLOAT)
+              Table TRADE_BY_BOOK (BOOK_ID INTEGER PRIMARY KEY, TOTAL_NOTIONAL FLOAT)
+            )
+            ###Mapping
+            Mapping g::People ( g::Person: Relational { ~mainTable [g::DB] PERSON name: PERSON.NAME } )
+            Mapping g::People2 ( g::Person[p2]: Relational { ~mainTable [g::DB] PERSON name: PERSON.NAME } )
+            Mapping g::Gap
+            (
+                *g::Trade: AggregationAware
+                {
+                    Views:
+                    [
+                        (
+                            ~modelOperation:
+                            {
+                                ~canAggregate false,
+                                ~groupByFunctions
+                                (
+                                    $this.bookId
+                                ),
+                                ~aggregateValues
+                                (
+                                    ( ~mapFn: $this.notional, ~aggregateFn: $mapped->sum() )
+                                )
+                            },
+                            ~aggregateMapping: Relational
+                            {
+                                ~distinct
+                                ~mainTable [g::DB] TRADE_BY_BOOK
+                                bookId: plus(1, 1)
+                            }
+                        )
+                    ],
+                    ~mainMapping: Relational
+                    {
+                        ~mainTable [g::DB] TRADE
+                        bookId: [g::DB] TRADE.BOOK_ID,
+                        notional: [g::DB] TRADE.NOTIONAL
+                    }
+                }
+            )
+            Mapping g::Both ( include g::People include g::Gap )
+            Mapping g::Two ( include g::People include g::People2 include g::Gap )
+            Mapping g::GapFirst ( include g::Gap include g::People )
+            Mapping g::OldTrades
+            (
+                g::Trade[old]: Relational { ~mainTable [g::DB] TRADE_BY_BOOK bookId: TRADE_BY_BOOK.BOOK_ID }
+            )
+            Mapping g::Late ( include g::OldTrades include g::Gap )
+            ###Connection
+            RelationalDatabaseConnection g::Conn
+            {
+                store: g::DB;
+                type: H2;
+                specification: LocalH2 { };
+                auth: DefaultH2;
+            }
+            ###Runtime
+            Runtime g::GapRT { mappings: [g::Gap]; connections: [ g::DB: [ c1: g::Conn ] ]; }
+            Runtime g::BothRT { mappings: [g::Both]; connections: [ g::DB: [ c1: g::Conn ] ]; }
+            Runtime g::TwoRT { mappings: [g::Two]; connections: [ g::DB: [ c1: g::Conn ] ]; }
+            Runtime g::GapFirstRT { mappings: [g::GapFirst]; connections: [ g::DB: [ c1: g::Conn ] ]; }
+            Runtime g::LateRT { mappings: [g::Late]; connections: [ g::DB: [ c1: g::Conn ] ]; }
+            """;
+
+    private static final String PEOPLE = "|g::Person.all()->project(~[name: p|$p.name])";
+    private static final String TRADES = "|g::Trade.all()->project(~[bookId: t|$t.bookId])";
+
+    private static String refusal(PureModelContext ctx, String query, String runtime) {
+        return org.junit.jupiter.api.Assertions.assertThrows(com.legend.error.NotImplementedException.class,
+                () -> Compiler.query(ctx, query).plan(runtime)).getMessage();
+    }
+
+    @Test
+    @DisplayName("a mapping of the closure that cannot expand refuses the queries that read what it maps, in any order")
+    void aMappingThatCannotExpandRefusesOnlyWhatReadsIt() {
+        PureModelContext fresh = (PureModelContext) Compiler.compileModel(WITH_A_GAP);
+        String people = Compiler.query(fresh, PEOPLE).plan("g::BothRT").sql();
+        assertEquals(List.of("g::Both", "g::People"), List.copyOf(fresh.expandedMappings()));
+        assertTrue(refusal(fresh, TRADES, "g::BothRT").contains("~distinct"));
+        assertEquals(people, Compiler.query(fresh, PEOPLE).plan("g::BothRT").sql());
+
+        // the mapping's expansion failed before the closure was first read: the same answers
+        PureModelContext failedFirst = (PureModelContext) Compiler.compileModel(WITH_A_GAP);
+        assertTrue(refusal(failedFirst, TRADES, "g::GapRT").contains("~distinct"));
+        assertEquals(people, Compiler.query(failedFirst, PEOPLE).plan("g::BothRT").sql());
+        assertTrue(refusal(failedFirst, TRADES, "g::BothRT").contains("~distinct"));
+    }
+
+    @Test
+    @DisplayName("the order of the includes does not decide what is refused")
+    void theIncludesOrderDoesNotDecideWhatIsRefused() {
+        PureModelContext ctx = (PureModelContext) Compiler.compileModel(WITH_A_GAP);
+        assertEquals(Compiler.query(ctx, PEOPLE).plan("g::BothRT").sql(),
+                Compiler.query(ctx, PEOPLE).plan("g::GapFirstRT").sql());
+        assertEquals(Set.of("g::Both", "g::GapFirst", "g::People"), ctx.expandedMappings());
+    }
+
+    @Test
+    @DisplayName("an include the model does not hold refuses a class's lookup: nothing says what it maps")
+    void anIncludeTheModelDoesNotHoldRefusesTheLookup() {
+        // a tolerant build drops the mapping it cannot expand; the later include would have won the class
+        PureModelContext ctx = (PureModelContext) Compiler.buildModule(Compiler.parseModel(WITH_A_GAP)).context();
+        com.legend.error.MappingResolutionException refused = org.junit.jupiter.api.Assertions.assertThrows(
+                com.legend.error.MappingResolutionException.class,
+                () -> Compiler.query(ctx, TRADES).plan("g::LateRT"));
+        assertTrue(refused.getMessage().contains("includes unknown mapping 'g::Gap'"), refused.getMessage());
+    }
+
+    @Test
+    @DisplayName("a class two mappings of the closure map is read from them alone")
+    void aClassTwoMappingsMapExpandsThemAlone() {
+        PureModelContext ctx = (PureModelContext) Compiler.compileModel(WITH_A_GAP);
+        Compiler.query(ctx, PEOPLE).plan("g::TwoRT");
+        assertEquals(Set.of("g::Two", "g::People", "g::People2"), ctx.expandedMappings());
+    }
+
     private static PureModelContext compiled() {
         return (PureModelContext) Compiler.compileModel(MODEL);
     }
@@ -83,6 +220,20 @@ class ExpansionOnDemandTest {
         Compiler.query(ctx, "|w::Person.all()->project(~[name: p|$p.name])").plan("w::PersonRT");
         assertSame(first, ctx.findMapping("w::PersonMapping").orElseThrow(), "the expansion ran again");
         assertEquals(List.of("w::PersonMapping"), List.copyOf(ctx.expandedMappings()));
+    }
+
+    @Test
+    @DisplayName("a query through a mapping that includes others expands the mappings that map what it reads")
+    void aQueryThroughIncludesExpandsOnlyTheMappingsThatMapWhatItReads() {
+        PureModelContext ctx = (PureModelContext) Compiler.compileModel(INCLUDING);
+        String viaIncludes = Compiler.query(ctx, "|w::Person.all()->project(~[name: p|$p.name])").plan("w::BothRT")
+                .sql();
+        assertEquals(List.of("w::Both", "w::PersonMapping"), List.copyOf(ctx.expandedMappings()),
+                "a class's lookup expanded a mapping of the closure that does not map it");
+        assertEquals(Compiler.query(compiled(), "|w::Person.all()->project(~[name: p|$p.name])").plan("w::PersonRT")
+                .sql(), viaIncludes);
+        Compiler.query(ctx, "|w::Firm.all()->project(~[legalName: f|$f.legalName])").plan("w::BothRT");
+        assertEquals(List.of("w::Both", "w::PersonMapping", "w::FirmMapping"), List.copyOf(ctx.expandedMappings()));
     }
 
     @Test

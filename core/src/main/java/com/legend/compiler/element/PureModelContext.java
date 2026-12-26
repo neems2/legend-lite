@@ -529,6 +529,11 @@ public final class PureModelContext implements ModelContext {
     }
 
     @Override
+    public com.legend.model.@com.legend.base.Nullable MappingExpansion unexpandedMapping(String fqn) {
+        return model.unexpandedRecord(fqn);
+    }
+
+    @Override
     public boolean hasMapping(String fqn) {
         Objects.requireNonNull(fqn, "fqn");
         return model.hasMapping(fqn);

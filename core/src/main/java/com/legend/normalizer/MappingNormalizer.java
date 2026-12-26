@@ -297,6 +297,31 @@ public final class MappingNormalizer {
         }
 
         @Override
+        public java.util.Set<String> boundClasses() {
+            java.util.Set<String> out = new java.util.LinkedHashSet<>();
+            for (ClassMapping cm : pp.expansionView().classMappings()) {
+                out.add(cm.className());
+            }
+            return out;
+        }
+
+        @Override
+        public List<com.legend.model.MappingInclude> includes() {
+            return pp.expansionView().includes();
+        }
+
+        @Override
+        public List<String> mappedAssociations() {
+            ResolvedMapping view = pp.expansionView();
+            List<String> out = new ArrayList<>();
+            for (com.legend.model.AssociationMapping am : view.associationMappings()) {
+                out.add(AssociationSynthesis.resolveAssociation(model, view, am)
+                        .map(a -> a.qualifiedName()).orElse(am.associationName()));
+            }
+            return out;
+        }
+
+        @Override
         public Expanded expand() {
             // a model error a strict build records is the model's error, placed at the mapping; a gap of lite's that
             // keeps the whole mapping from expanding passes as it is: the index refuses the mapping when it is used

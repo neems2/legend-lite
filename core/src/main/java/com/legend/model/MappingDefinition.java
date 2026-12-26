@@ -414,19 +414,26 @@ public record MappingDefinition(
         return out;
     }
 
+    /** The path of the mapping {@code inc} names where {@code mapping} includes it: as written, or in the including
+     *  mapping's package where it is written bare and a mapping is there. */
+    public static String includedPath(String mapping, MappingInclude inc,
+            java.util.function.Predicate<String> isMapping) {
+        String path = inc.mappingPath();
+        if (!path.contains("::") && mapping.contains("::")) {
+            String inPkg = mapping.substring(0, mapping.lastIndexOf("::")) + "::" + path;
+            if (isMapping.test(inPkg)) {
+                return inPkg;
+            }
+        }
+        return path;
+    }
+
     private static void collectIncludes(MappingDefinition md,
             java.util.function.Function<String,
                     java.util.Optional<MappingDefinition>> find,
             List<MappingDefinition> out, java.util.Set<String> seen) {
         for (MappingInclude inc : md.includes()) {
-            String path = inc.mappingPath();
-            if (!path.contains("::") && md.qualifiedName().contains("::")) {
-                String inPkg = md.qualifiedName().substring(0,
-                        md.qualifiedName().lastIndexOf("::")) + "::" + path;
-                if (find.apply(inPkg).isPresent()) {
-                    path = inPkg;
-                }
-            }
+            String path = includedPath(md.qualifiedName(), inc, p -> find.apply(p).isPresent());
             if (!seen.add(path)) {
                 continue;
             }
