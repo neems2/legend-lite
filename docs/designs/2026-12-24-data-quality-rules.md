@@ -20,7 +20,7 @@ with none, 3 with no desk) and a copy of them (2 changed, 4 and 6 gone, 5 added)
 |---|---|---|
 | on a class, `$this.qty > 0` | trades 2 and 4, as JSON, each with its defects | the same; **refused on Postgres** |
 | on rows, `row\|$row.QTY > 0` | rows 2, 4 and 6 | the same |
-| on the whole table, `rowsWithEmptyColumn(~DESK)` | row 3 | the same, the helper written out |
+| on the whole table, `rowsWithEmptyColumn(~DESK)` | row 3, and not 4, whose desk is an empty text | the same, the helper written out |
 | those two at once | 2, 4 and 6 for one, 3 for the other, each row with its rule's name | the same |
 | a comparison with the copy, by key | 2 changed, 4 and 6 only in the source, 5 only in the target | the same |
 | comparisons with no keys, with a key that is missing, by a digest column of the rule's own, and of dates, date-times, Booleans, decimals and Floats | their breaks | the same |
@@ -131,25 +131,28 @@ everyTradeHasADesk,1
 
 DESK,DQ_LOGICAL_DEFECT_ID,DQ_RULE_NAME,ID,QTY
 FX,e270e849ca087db431d6f5ebf5405984,quantityIsPositive,2,-5
-,4d5d959b188a4032f0b427cb437a1fb6,quantityIsPositive,4,0
-FX,05b9281dbf16070f9d7168a47d0fe0ae,quantityIsPositive,6,
+RATES,46344acbbbf73ff4987f1f3280fd63c3,quantityIsPositive,4,0
+FX,b9c0942a87dd8cd1951eb58224b329de,quantityIsPositive,6,
 ,8edcfb7f751973fa139ef56f312fc263,everyTradeHasADesk,3,
 ```
 
-(`trades::OnPostgres` is the deployment of the signed page's example. The command is not built: this is what it would
-print. A logical id is the MD5 of the row's values and its rule's name as one text, `2-5FXquantityIsPositive` for the
-first.)
+The command is not built: this is what it would print over five trades, 1 (10, RATES), 2 (-5, FX), 3 (7, no desk), 4 (0,
+RATES) and 6 (no quantity, FX). The rows and their ids are from one run each of legend-engine, on DuckDB, and of lite's
+query by hand, on DuckDB and Postgres: all three gave these. The second rule shows the ID alone, so its row has no
+quantity. A logical id is the MD5 of what the rule shows and its name as one text, `2-5FXquantityIsPositive` for the
+first. `trades::OnPostgres` is the deployment of the signed page's example.
 
 - **A rule is checked** by edition, as every element is (`docs/decisions/check-what-is-asked.md`). Legend-engine's
-  edition checks at compile what its compiler checks (`DataQualityCompilerExtension`, `DataQualityValidationUtils`):
-  the class and the tree's properties are there; a rule's query gives a relation; a row rule's assertion takes a row
-  and gives a Boolean; any other ends in one of the two `assert…` functions; a rule's names are not repeated; a
-  comparison's keys and columns are on both sides. It does not check a tree's constraints: its compiler drops a name
-  the class does not have (`resolveNodeConstraints`), and the rule runs without it (choice 2). Lite's edition checks
-  all of those and, at compile too, that each constraint a tree names is the class's, and what upstream refuses only
-  when it writes the query, a constraint on a nested property for one; legend-engine's edition refuses both when the
-  rule is first run. What lite has not built ("What it will not do") fails no compile in any edition: it is refused
-  by name when the rule is run.
+  edition checks at compile all that its compiler checks (`DataQualityCompilerExtension`, `DataQualityValidationUtils`):
+  the class and the tree's properties are there; a query and an assertion are one statement each, and the query gives a
+  relation; a row rule's assertion takes one parameter, the row, and gives a Boolean; any other takes the relation, as
+  `rel`, and ends in one of the two `assert…` functions; a rule's names are not repeated; a comparison's keys and
+  columns are on both sides and named once, and a digest column of its own is on its side. It does not check a tree's
+  constraints: its compiler drops a name the class does not have (`resolveNodeConstraints`), and the rule runs without
+  it (choice 2). Lite's edition checks all of those and, at compile too, that each constraint a tree names is the
+  class's, and what upstream refuses only when it writes the query, a constraint on a nested property for one;
+  legend-engine's edition refuses both when the rule is first run. What lite has not built ("What it will not do")
+  fails no compile in any edition: it is refused by name when the rule is run.
 - **Where it runs.** A rule on a class runs where it says: its data space's execution context, or its mapping and
   runtime. A relation rule or a comparison whose query ends in `->from(…)` runs there. One that reads datasets or
   access points (`#I{…}#`, `#P{…}#`) names no place, and runs on the deployment its caller names, as a table opens
@@ -228,10 +231,10 @@ back from a bad batch is a watermark, which a rule with a break holds (step 6, t
 ## For the user to choose
 
 1. **What a run gives.** *Recommended:* for each rule the count of all its breaks and, when asked for, up to that many
-   of the rows, as upstream shapes them but without `DQ_DEFECT_ID`. That id is random, so two runs of one plan would
-   never answer the same (G10); upstream's own second shape leaves it out too. Downsides: a tool that reads
-   `DQ_DEFECT_ID` finds none; and where a row holds a date-time, a document or a very large or small Float, its
-   `DQ_LOGICAL_DEFECT_ID` is not the one legend-engine gives, so breaks kept from there do not match by it
+   of the rows, as upstream shapes them but without `DQ_DEFECT_ID`. That id is random: the same break has another on
+   every run, so nothing can be looked up by it (and G10); upstream's own second shape leaves it out too. Downsides: a
+   tool that reads `DQ_DEFECT_ID` finds none; and where a row holds a date-time, a document or a very large or small
+   Float, its `DQ_LOGICAL_DEFECT_ID` is not the one legend-engine gives, so breaks kept from there do not match by it
    (legend-engine's own differs between its DuckDB and its H2 for one row of six types that was tried). *Or* the rows
    alone, as upstream: a rule with a million breaks sends a million rows, or with a limit nobody learns how many there
    are. *Or* the count alone: it does not say which rows.
