@@ -68,15 +68,16 @@ final class SetWalk {
      * its lines' columns name (the inference's own refusals: none named by one table's columns, two databases).
      * None to name or infer and no set to extend, where neither upstream finds a table, is legend-pure's and
      * legend-engine's refusal at compile, in legend-pure's words; otherwise null is a gap of lite's inference:
-     * nothing is built of the set, and its names are checked still.
+     * nothing is built of the set, and its names are checked still. {@code frame}: the set's, which found what
+     * its columns name.
      */
     static LegacyMappingDefinition.@com.legend.base.Nullable TableReference mainTableOf(ClassMapping.Relational rcm,
-            ModelBuilder model) {
+            SetFrame frame, ModelBuilder model) {
         if (rcm.mainTable() != null) {
             MappingReferences.mainTable(rcm.mainTable(), model);
             return rcm.mainTable();
         }
-        LegacyMappingDefinition.TableReference main = MappingNormalizer.inferMainTable(rcm, model);
+        LegacyMappingDefinition.TableReference main = frame.named();
         if (main == null && rcm.extendsSetId() == null && MappingNormalizer.upstreamsFindNoTable(rcm)) {
             throw new ModelException(LegendCompileException.Phase.NORMALIZE, CompileKind.MAIN_TABLE_UNNAMED,
                     List.of(com.legend.protocol.Protocol.splitFqn(rcm.className())[1], "[]"));
@@ -106,8 +107,8 @@ final class SetWalk {
     SetWalk(ClassMapping.Relational written, @com.legend.base.Nullable ResolvedSet resolved, ResolvedMapping md,
             ModelBuilder model, MappingLedger ledger, com.legend.model.@com.legend.base.Nullable SetNode sourceOverride) {
         this.main = java.util.Objects.requireNonNull(written.mainTable(), "relational set without ~mainTable");
-        this.tree = (resolved != null ? resolved.over(written) : ResolvedSet.of(written, main, md, model, null))
-                .read();
+        this.tree = (resolved != null ? resolved.over(written) : ResolvedSet.of(written, main,
+                SetFrame.through(written, main.database(), md, model), md, model, null)).read();
         this.rcm = tree.set();
         this.md = md;
         this.model = model;
@@ -129,10 +130,17 @@ final class SetWalk {
             @com.legend.base.Nullable String property,
             LegacyMappingDefinition.@com.legend.base.Nullable TableReference main, ResolvedMapping md,
             ModelBuilder model) {
-        String mainDb = main == null ? null : main.database();
-        JoinChainEmission.walkChain(null, ResolvedSet.chain(hops, chainDb, property, mainDb, model, md), property,
-                null, mainDb, main == null ? null : MappingNormalizer.canonicalTable(main.table()), model, md, false,
-                null, true);
+        fromItsTable(ResolvedSet.chain(hops, chainDb, property, main == null ? null : main.database(), model, md),
+                property, main, md, model);
+    }
+
+    /** {@link #fromItsTable(List, String, String, LegacyMappingDefinition.TableReference, ResolvedMapping,
+     *  ModelBuilder)} of a chain already resolved. */
+    static void fromItsTable(ResolvedSet.Chain chain, @com.legend.base.Nullable String property,
+            LegacyMappingDefinition.@com.legend.base.Nullable TableReference main, ResolvedMapping md,
+            ModelBuilder model) {
+        JoinChainEmission.walkChain(null, chain, property, null, main == null ? null : main.database(),
+                main == null ? null : MappingNormalizer.canonicalTable(main.table()), model, md, false, null, true);
     }
 
     /** Whether {@code j} is a line of an association mapping of the closure, which the expansion's view injects

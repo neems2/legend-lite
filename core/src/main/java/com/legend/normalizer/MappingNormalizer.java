@@ -1429,7 +1429,7 @@ public final class MappingNormalizer {
                                                     MappingLedger ledger) {
         ResolvedSet resolved = md.resolved(rcm);
         LegacyMappingDefinition.TableReference main = resolved != null ? resolved.main()
-                : SetWalk.mainTableOf(rcm, model);
+                : SetWalk.mainTableOf(rcm, SetFrame.of(rcm, md, model), model);
         if (main == null) {
             throw new NotImplementedException(
                     "Relational mapping without ~mainTable or an"
@@ -1513,6 +1513,21 @@ public final class MappingNormalizer {
      *  2026-11-21: lite, comparing names alone, called both inconsistent databases). */
     static LegacyMappingDefinition.@com.legend.base.Nullable TableReference inferMainTable(
             ClassMapping.Relational rcm, @com.legend.base.Nullable ModelBuilder model) {
+        Inferred found = mainTableByColumns(rcm, model);
+        if (found.refusal() != null) {
+            throw found.refusal();
+        }
+        return found.table();
+    }
+
+    /** The table a set's columns name as its main table, or why they name none; both null where no line reads a
+     *  column directly. */
+    record Inferred(LegacyMappingDefinition.@com.legend.base.Nullable TableReference table,
+            @com.legend.base.Nullable ModelException refusal) {
+    }
+
+    /** {@link #inferMainTable(ClassMapping.Relational, ModelBuilder)}'s answer, its refusal beside it. */
+    static Inferred mainTableByColumns(ClassMapping.Relational rcm, @com.legend.base.Nullable ModelBuilder model) {
         List<LegacyMappingDefinition.TableReference> refs = new ArrayList<>();
         for (PropertyMapping pm : rcm.propertyMappings()) {
             collectMainTables(pm, refs);
@@ -1529,9 +1544,9 @@ public final class MappingNormalizer {
         Set<String> names = new LinkedHashSet<>();
         refs.forEach(r -> names.add(canonicalTable(r.table())));
         if (names.size() > 1) {
-            throw new ModelException(LegendCompileException.Phase.NORMALIZE,
+            return new Inferred(null, new ModelException(LegendCompileException.Phase.NORMALIZE,
                     com.legend.error.CompileKind.MAIN_TABLE_UNNAMED,
-                    java.util.List.of(com.legend.protocol.Protocol.splitFqn(rcm.className())[1], names.toString()));
+                    java.util.List.of(com.legend.protocol.Protocol.splitFqn(rcm.className())[1], names.toString())));
         }
         Set<String> dbs = new LinkedHashSet<>();
         refs.forEach(r -> {
@@ -1553,26 +1568,27 @@ public final class MappingNormalizer {
                 // name alone, "[T]", said one table for two)
                 Set<String> found = new LinkedHashSet<>();
                 refs.forEach(r -> found.add("[" + r.database() + "]" + canonicalTable(r.table())));
-                throw new ModelException(LegendCompileException.Phase.NORMALIZE,
+                return new Inferred(null, new ModelException(LegendCompileException.Phase.NORMALIZE,
                         com.legend.error.CompileKind.MAIN_TABLE_UNNAMED,
-                        java.util.List.of(com.legend.protocol.Protocol.splitFqn(rcm.className())[1], found.toString()));
+                        java.util.List.of(com.legend.protocol.Protocol.splitFqn(rcm.className())[1],
+                                found.toString())));
             }
         }
         if (dbs.size() > 1) {
-            throw new ModelException(LegendCompileException.Phase.NORMALIZE,
+            return new Inferred(null, new ModelException(LegendCompileException.Phase.NORMALIZE,
                     com.legend.error.CompileKind.MAIN_TABLE_DATABASES_INCONSISTENT,
-                    java.util.List.of(com.legend.protocol.Protocol.splitFqn(rcm.className())[1], dbs.toString()));
+                    java.util.List.of(com.legend.protocol.Protocol.splitFqn(rcm.className())[1], dbs.toString())));
         }
         if (refs.isEmpty()) {
-            return null;
+            return new Inferred(null, null);
         }
         // return the CANONICAL name: scope([db]default.personTable) columns
         // record 'default.personTable' while join conditions and the store
         // lookup say 'personTable' — the default-schema prefix is spelling,
         // not identity
         LegacyMappingDefinition.TableReference first = refs.get(0);
-        return new LegacyMappingDefinition.TableReference(first.database(),
-                canonicalTable(first.table()));
+        return new Inferred(new LegacyMappingDefinition.TableReference(first.database(),
+                canonicalTable(first.table())), null);
     }
 
     /** 'default.T' and 'T' are the same table — the default-schema prefix
@@ -1901,7 +1917,8 @@ public final class MappingNormalizer {
             case FilterPointer.Local l -> mainDb;
         };
         // the set's resolution found the filter; a set whose database lacks it is refused and never built
-        ResolvedSet.Direct found = (resolved != null ? resolved : ResolvedSet.of(rcm, main, md, model, null)).direct();
+        ResolvedSet.Direct found = (resolved != null ? resolved
+                : ResolvedSet.of(rcm, main, null, md, model, null)).direct();
         DatabaseDefinition.FilterDefinition filter = java.util.Objects.requireNonNull(
                 java.util.Objects.requireNonNull(found, "a direct filter resolved in no database").filter(),
                 "a set built with a filter its database lacks");

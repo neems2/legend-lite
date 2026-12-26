@@ -345,9 +345,10 @@ final class ResolvedSet implements Resolved {
     /** {@code set} of {@code md} resolved, its main table {@code main}. {@code parent}: the set it extends, as it
      *  was resolved, where that is known: a set that writes no line of its own holds its parent's lines, and where
      *  it looks in its parent's database and its class declares their properties as its parent's does, they
-     *  resolve as its parent's did, their columns found as its parent's were. */
+     *  resolve as its parent's did, their columns found as its parent's were. {@code through}: the chain of the
+     *  filter it reads through joins, as its frame found it ({@link SetFrame#through}). */
     static ResolvedSet of(ClassMapping.Relational set, LegacyMappingDefinition.@Nullable TableReference main,
-            ResolvedMapping md, ModelBuilder model, @Nullable ResolvedSet parent) {
+            @Nullable Chain through, ResolvedMapping md, ModelBuilder model, @Nullable ResolvedSet parent) {
         String mainDb = main == null ? null : main.database();
         Resolver resolver = new Resolver(mainDb, md, model);
         Declared own = md.declared(set, model);
@@ -357,7 +358,7 @@ final class ResolvedSet implements Resolved {
                 && parent.routed.of(set.className()) && parent.routedRead.of(set.className())
                 && parent.lacks == null) {
             return resolver.resolve(set, main, parent.lines, own, parent.inLines, parent.routed, parent.routedRead,
-                    parent.anyUnread, null, null, parent.stored);
+                    parent.anyUnread, null, null, parent.stored, through);
         }
         List<Chain> inLines = new ArrayList<>(0);
         Gathered routes = new Gathered(md.qualifiedName());
@@ -371,7 +372,7 @@ final class ResolvedSet implements Resolved {
         Gathered written = routes.apart;
         return resolver.resolve(set, main, lines, own, inLines,
                 written == null ? read : written.routed(set.className()), read, written != null, relation,
-                routes.missing, stored);
+                routes.missing, stored, through);
     }
 
     /** Whether {@code lines} are {@code others}, line for line the same objects. */
@@ -590,7 +591,7 @@ final class ResolvedSet implements Resolved {
         ResolvedSet resolve(ClassMapping.Relational set, LegacyMappingDefinition.@Nullable TableReference main,
                 List<Line> lines, @Nullable Declared declared, List<Chain> inLines, Routed routed, Routed routedRead,
                 boolean anyUnread, @Nullable Relation relation, @Nullable ModelException missing,
-                DatabaseDefinition.@Nullable RelationColumn[] stored) {
+                DatabaseDefinition.@Nullable RelationColumn[] stored, @Nullable Chain through) {
             List<Chain> inKeys = set.groupBy().isEmpty() ? List.of() : new ArrayList<>();
             for (RelationalOperation key : set.groupBy()) {
                 navigations(key, inKeys);
@@ -625,7 +626,7 @@ final class ResolvedSet implements Resolved {
                     }
                 }
             } else if (set.filter() instanceof FilterMapping.JoinMediated jm) {
-                throughFilter = chain(jm.joins(), jm.sourceDb(), null);
+                throughFilter = through;
                 String db = switch (jm.filter()) {
                     case FilterPointer.Cross c -> c.db();
                     case FilterPointer.Local l -> jm.sourceDb();

@@ -48,7 +48,8 @@ final class MappingValidation {
             @com.legend.base.Nullable ModelException first,
             com.legend.model.@com.legend.base.Nullable LegacyMappingDefinition expansionMapping,
             Map<ClassMapping, Resolved> resolved, Map<ClassMapping, Declared> declared,
-            com.legend.normalizer.@com.legend.base.Nullable ResolvedAssociation[] resolvedAssociations) {
+            com.legend.normalizer.@com.legend.base.Nullable ResolvedAssociation[] resolvedAssociations,
+            Map<ClassMapping, SetFrame> frames) {
     }
 
     /** The invalid sets of {@code md} BY SET ID, in declaration order, with
@@ -152,7 +153,7 @@ final class MappingValidation {
             }
         }
         return new Findings(invalid, Map.of(), inOrder.isEmpty() ? null : inOrder.get(0), null, Map.of(), declared,
-                new ResolvedAssociation[0]);
+                new ResolvedAssociation[0], Map.of());
     }
 
     /**
@@ -176,6 +177,26 @@ final class MappingValidation {
         }
         // the closure's association lines, which the view injects into their source sets: read once, for every set
         Set<MappingReferences.AssociationLine> associationLines = MappingReferences.associationLines(view);
+        // each relational set's frame, by the set: of a set already invalid too, which the structure rules read.
+        // The view holds each of the mapping's sets at its place, a line of an association's added to some: the
+        // frame of a set so rebuilt is its frame as the mapping holds it, which the structure rules ask by
+        List<ClassMapping> held = r.classMappings();
+        List<ClassMapping> viewed = view.classMappings();
+        Map<ClassMapping, SetFrame> frames = new java.util.IdentityHashMap<>();
+        for (int at = 0; at < viewed.size(); at++) {
+            if (!(viewed.get(at) instanceof ClassMapping.Relational rcm)) {
+                continue;
+            }
+            SetFrame frame = SetFrame.of(rcm, view, model);
+            frames.put(rcm, frame);
+            if (at < held.size() && held.get(at) != rcm) {
+                if (!ResolvedMapping.idOf(held.get(at)).equals(ResolvedMapping.idOf(rcm))) {
+                    throw new IllegalStateException("the expansion's view moved the set "
+                            + ResolvedMapping.idOf(held.get(at)) + " of " + r.qualifiedName());
+                }
+                frames.put(held.get(at), frame);
+            }
+        }
         // each set as it was resolved, by the set
         Map<ClassMapping, Resolved> resolved = new java.util.IdentityHashMap<>();
         // the first column each set reads that its store lacks, found as the set was resolved, in the sets' order
@@ -186,7 +207,7 @@ final class MappingValidation {
             }
             try {
                 Resolved set = MappingReferences.checkSet(cm, view, model, mapped,
-                        aggregateViews(cm, setsPerClass), associationLines, resolved, columns);
+                        aggregateViews(cm, setsPerClass), associationLines, resolved, columns, frames);
                 if (set != null) {
                     resolved.put(cm, set);
                 }
@@ -225,7 +246,7 @@ final class MappingValidation {
         // the view these checks read is the one the expansion synthesizes: it rides the record (one view, computed
         // once)
         return new Findings(invalid, invalidAssociations, inOrder.isEmpty() ? null : inOrder.get(0), view.raw(),
-                resolved, validated.declared(), resolvedAssociations);
+                resolved, validated.declared(), resolvedAssociations, frames);
     }
 
     /** A set's first reason, kept; the order a strict build rejects in. */

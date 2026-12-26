@@ -646,14 +646,17 @@ final class MappingReferences {
      * mapping's sets resolved so far, each
      * by the set. {@code columns}: where the set's first column its store lacks is kept,
      * by the set's id (its own, else the first of its views'): the record raises it after every set's other rules.
+     * {@code frames}: the frame of each relational set of the view, by the set.
      */
     static @com.legend.base.Nullable Resolved checkSet(ClassMapping cm, ResolvedMapping md, ModelBuilder model,
             Set<String> mapped, boolean aggregateViews, Set<AssociationLine> associationLines,
-            Map<ClassMapping, Resolved> resolvedSets, Map<String, ModelException> columns) {
+            Map<ClassMapping, Resolved> resolvedSets, Map<String, ModelException> columns,
+            Map<ClassMapping, SetFrame> frames) {
         switch (cm) {
             case ClassMapping.Relational rcm -> {
                 String id = ResolvedMapping.idOf(cm);
-                ResolvedSet resolved = relational(rcm, md, model, mapped, associationLines,
+                ResolvedSet resolved = relational(rcm, java.util.Objects.requireNonNull(frames.get(rcm),
+                        "the frame of a relational set of the view"), md, model, mapped, associationLines,
                         rcm.extendsSetId() != null && resolvedSets.get(md.set(rcm.extendsSetId()))
                                 instanceof ResolvedSet parent ? parent : null, id, columns);
                 if (aggregateViews && rcm.aggregation() != null) {
@@ -663,7 +666,8 @@ final class MappingReferences {
                         if (lines != null) {
                             embeddedEach(lines, md.qualifiedName(), model);
                         }
-                        relational(view.set(), md, model, mapped, associationLines, null, id, columns);
+                        relational(view.set(), SetFrame.of(view.set(), md, model), md, model, mapped,
+                                associationLines, null, id, columns);
                     }
                 }
                 return resolved;
@@ -683,8 +687,11 @@ final class MappingReferences {
                 // UnionSynthesis.synthInheritance: a sole member's own synthesis is the operation's function
                 UnionSynthesis.Members found = UnionSynthesis.membersOf(md, ih, model);
                 if (found.sets().size() == 1) {
-                    relational((ClassMapping.Relational) found.sets().get(0), md, model, mapped, associationLines,
-                            null, null, null);
+                    // the member is held here as its own set is; an included mapping's is framed for this check
+                    ClassMapping.Relational member = (ClassMapping.Relational) found.sets().get(0);
+                    SetFrame own = frames.get(member);
+                    relational(member, own != null ? own : SetFrame.of(member, md, model), md, model, mapped,
+                            associationLines, null, null, null);
                 }
                 return found;
             }
@@ -754,8 +761,10 @@ final class MappingReferences {
                         || !(source instanceof ClassMapping.Relational rcm)) {
                     continue;
                 }
-                LegacyMappingDefinition.TableReference main = rcm.mainTable() != null ? rcm.mainTable()
-                        : MappingNormalizer.inferMainTable(rcm, model);
+                // a set of an included mapping is no set of this record's: its table is found for this line
+                SetFrame own = md.frame(rcm);
+                LegacyMappingDefinition.TableReference main = own != null ? own.named()
+                        : rcm.mainTable() != null ? rcm.mainTable() : MappingNormalizer.inferMainTable(rcm, model);
                 try {
                     SetWalk.fromItsTable(join.joins(), join.database(), join.propertyName(), main, md, model);
                 } catch (ModelException e) {
@@ -774,9 +783,8 @@ final class MappingReferences {
         if (!(rcm.filter() instanceof FilterMapping.JoinMediated jm) || jm.inner()) {
             return;
         }
-        LegacyMappingDefinition.TableReference main = rcm.mainTable() != null ? rcm.mainTable()
-                : MappingNormalizer.inferMainTable(rcm, model);
-        SetWalk.fromItsTable(jm.joins(), jm.sourceDb(), null, main, md, model);
+        SetFrame frame = java.util.Objects.requireNonNull(md.frame(rcm), "the frame of a relational set of the mapping");
+        SetWalk.fromItsTable(java.util.Objects.requireNonNull(frame.throughFilter()), null, frame.named(), md, model);
     }
 
     /** MappingNormalizer.synthRelational: the set resolved, each of its rules held; null where its routes are a
@@ -784,14 +792,15 @@ final class MappingReferences {
      *  rule, where that is known: a set that reads as its parent does is held as its parent was, its own filter
      *  apart. {@code columns}: where the first column the set reads that its store lacks is kept under {@code id}
      *  once the set's rules hold, a gap of lite's among them; null where the set is checked for another's sake. */
-    private static @com.legend.base.Nullable ResolvedSet relational(ClassMapping.Relational rcm, ResolvedMapping md,
-            ModelBuilder model, Set<String> mapped, Set<AssociationLine> associationLines,
+    private static @com.legend.base.Nullable ResolvedSet relational(ClassMapping.Relational rcm, SetFrame frame,
+            ResolvedMapping md, ModelBuilder model, Set<String> mapped, Set<AssociationLine> associationLines,
             @com.legend.base.Nullable ResolvedSet parent, @com.legend.base.Nullable String id,
             @com.legend.base.Nullable Map<String, ModelException> columns) {
         // the table a set writes as the set it extends wrote it was found for that set
         LegacyMappingDefinition.TableReference main = parent != null && rcm.mainTable() != null
-                && rcm.mainTable().equals(parent.set().mainTable()) ? rcm.mainTable() : SetWalk.mainTableOf(rcm, model);
-        ResolvedSet resolved = ResolvedSet.of(rcm, main, md, model, parent);
+                && rcm.mainTable().equals(parent.set().mainTable()) ? rcm.mainTable()
+                : SetWalk.mainTableOf(rcm, frame, model);
+        ResolvedSet resolved = ResolvedSet.of(rcm, main, frame.throughFilter(), md, model, parent);
         boolean held = true;
         if (parent != null && resolved.readsAs(parent)) {
             if (!java.util.Objects.equals(rcm.filter(), parent.set().filter())) {
