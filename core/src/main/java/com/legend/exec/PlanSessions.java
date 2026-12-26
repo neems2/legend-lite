@@ -23,7 +23,7 @@ public final class PlanSessions {
      *  a write runs on a database of its own, a database the user names or a URL reaches keeps it). A closed set of
      *  exec's own (2026-11-09, the user's question "why do we have any callbacks?"): a caller names one, exec decides by
      *  its rule; until then a caller's function decided, inside the run, which session a statement went to. */
-    public sealed interface Source permits Marked, Admitting, Shared, SignedIn, Given, Acquired, Refusing, Lane,
+    public sealed interface Source permits Marked, Admitting, Shared, SignedIn, Asking, Given, Acquired, Refusing, Lane,
             OnCatalog {
         Sessions.Session open(ExecutionPlan.Target target);
 
@@ -110,28 +110,78 @@ public final class PlanSessions {
 
     /** The sessions a target opens for itself and keeps: the plan path's own (the server's, the readers'). */
     public static Source shared() {
-        return new Shared();
+        return shared(null);
     }
 
-    private record Shared() implements Source {
+    /** {@link #shared()} of a run for {@code caller}, null where nobody signed in. */
+    static Source shared(com.legend.caller.@com.legend.base.Nullable Caller caller) {
+        return new Shared(caller);
+    }
+
+    private record Shared(com.legend.caller.@com.legend.base.Nullable Caller caller) implements Source {
         @Override
         public Sessions.Session open(ExecutionPlan.Target target) {
-            return openShared(target);
+            Sessions.Session theirs = asCaller(target, caller);
+            return theirs != null ? theirs : openShared(target);
         }
 
         @Override
         public Sessions.Session openToChange(ExecutionPlan.Target target) {
-            return openOwn(target);
+            Sessions.Session theirs = asCaller(target, caller);
+            return theirs != null ? theirs : openOwn(target);
         }
     }
 
-    /** A session of the plan's own for each target, never shared: where a connection's model names its secrets by
-     *  reference and its database is signed in to so ({@link DatabaseConnector#signsIn}), signed in with the values
-     *  {@code environment} holds under those names, as legend-engine's environment vault reads them. */
-    public static Source signedIn(java.util.Map<String, String> environment) {
-        return new SignedIn(environment);
+    /** The session of a connection that signs in as the person asking ({@code auth: DelegatedKerberos}), opened as
+     *  {@code caller} with their ticket, for this use alone: never pooled, so nothing signed in outlives
+     *  it. Null for any other connection, and on a database lite does not open so; refused where nobody signed in or
+     *  there is no ticket for it, before anything is opened. */
+    private static Sessions.@com.legend.base.Nullable Session asCaller(ExecutionPlan.Target target,
+            com.legend.caller.@com.legend.base.Nullable Caller caller) {
+        if (!(target.database() instanceof ExecutionPlan.Database.Declared d) || !(d.connection().authentication()
+                instanceof com.legend.executionplan.AuthenticationSpec.DelegatedKerberos)) {
+            return null;
+        }
+        DatabaseConnector connector = Connectors.of(d.connection().databaseType());
+        java.util.Properties access = connector.callerAccess();
+        if (access == null || !(connector.opening(d.connection()) instanceof Sessions.Opening.Url server)) {
+            return null;
+        }
+        String opens = "connection '" + d.connection().qualifiedName() + "' opens as the person asking (auth:"
+                + " DelegatedKerberos), and ";
+        if (caller == null) {
+            throw new com.legend.error.NotSignedIn(opens + "this request carried no Kerberos ticket that was read: send"
+                    + " one (Authorization: Negotiate) to lite's own API, on a server started with --kerberos-keytab", false);
+        }
+        String unproven = caller.unproven();
+        if (unproven != null) {
+            throw new com.legend.error.NotSignedIn(opens + unproven, caller.known());
+        }
+        refuseFill(target, d, "a database reached by a URL");
+        String refused;
+        try {
+            refused = caller.refusedAt(connector.callerService(d.connection()));
+        } catch (java.io.IOException e) {
+            String said = opens + e.getMessage();
+            throw com.legend.error.DataError.database(com.legend.error.ErrorKind.CONNECTION_ERROR, null, said, said, e);
+        }
+        if (refused != null) {
+            throw new com.legend.error.NotSignedIn(opens + refused, true);
+        }
+        return Sessions.asCaller(server, connector, access, caller, target.settings());
     }
 
+    /** A session of the plan's own for each target, never shared, opened as {@code signIn} says. */
+    static Source signedIn(com.legend.caller.SignIn signIn) {
+        return switch (signIn) {
+            case com.legend.caller.SignIn.Environment e -> new SignedIn(e.values());
+            case com.legend.caller.SignIn.Asking a -> new Asking(a.who());
+        };
+    }
+
+    /** Where a connection's model names its secrets by reference and its database is signed in to so
+     *  ({@link DatabaseConnector#signsIn}), signed in with the values {@code environment} holds under those names, as
+     *  legend-engine's environment vault reads them. */
     private record SignedIn(java.util.Map<String, String> environment) implements Source {
         @Override
         public Sessions.Session open(ExecutionPlan.Target target) {
@@ -165,6 +215,29 @@ public final class PlanSessions {
         @Override
         public String toString() {
             return "SignedIn";
+        }
+    }
+
+    /** Opened as {@code caller}, for this run alone: a connection that opens as anybody else is refused by name. */
+    private record Asking(com.legend.caller.Caller caller) implements Source {
+        /** {@inheritDoc} None: a database that is opened as a person is a server's, which reads no file here. */
+        @Override
+        public SourceAdmission admitted() {
+            return new SourceAdmission(java.util.List.of(), " (a command run as the person asking reads no file of the"
+                    + " server's machine)");
+        }
+
+        @Override
+        public Sessions.Session open(ExecutionPlan.Target target) {
+            Sessions.Session theirs = asCaller(target, caller);
+            if (theirs == null) {
+                throw new IllegalArgumentException("the server runs a command as the person asking, and "
+                        + (target.database() instanceof ExecutionPlan.Database.Declared d ? "connection '"
+                                + d.connection().qualifiedName() + "'" : "this database") + " does not open as them: that"
+                        + " is a Postgres connection with auth: DelegatedKerberos. On any other, run the command as"
+                        + " yourself: the server program's load, refresh and deploy, Python or a page");
+            }
+            return theirs;
         }
     }
 
@@ -447,7 +520,7 @@ public final class PlanSessions {
      *  -- a declared connection by {@code Sessions}' opening, the platform's engine for a runtime binding only model
      *  data. {@code ConnectionResolver.SOURCE} until slice 5 (2026-11-09): the source is the runtime's, named here, so
      *  the server names no runtime class. */
-    public static final SessionSource PROJECT_DATABASES = new SessionSource.ProjectDatabases();
+    public static final SessionSource PROJECT_DATABASES = new SessionSource.ProjectDatabases(null);
 
     /**
      * A PROJECT'S OWN DATABASE for {@code target} (docs/ONE_PLATFORM_PROGRAM_2026_10_12.md C5; the plan-as-data design's
@@ -461,6 +534,12 @@ public final class PlanSessions {
      * establishes a connection on every acquisition.
      */
     public static Sessions.Session projectDatabase(ExecutionPlan.Target target) {
+        return projectDatabase(target, null);
+    }
+
+    /** {@link #projectDatabase(ExecutionPlan.Target)} of a run for {@code caller}, null where nobody signed in. */
+    static Sessions.Session projectDatabase(ExecutionPlan.Target target,
+            com.legend.caller.@com.legend.base.Nullable Caller caller) {
         // a plan the server did not plan names no project: refused by name, never an empty database shared by every
         // model (the follow-up audit, 2026-11-09: since the project is the server's road's alone, TypedQuery.projectPlan)
         ExecutionPlan.Project project = switch (target.database()) {
@@ -471,6 +550,10 @@ public final class PlanSessions {
         if (project == null && !(target.database() instanceof ExecutionPlan.Database.System)) {
             throw new IllegalArgumentException("the server's project databases run a plan the server planned "
                     + "(TypedQuery.projectPlan); this plan's target names no project: " + target.database());
+        }
+        Sessions.Session theirs = asCaller(target, caller);
+        if (theirs != null) {
+            return theirs;
         }
         Hash key = projectKey(target);
         return switch (target.database()) {

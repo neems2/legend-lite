@@ -150,11 +150,19 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
     { arity: 2, emptySlot: -1, template: 'the file \'%1$s\': its header is not the columns the model declares, in order: %2$s', slots: [], shape: 'TEMPLATE' },
   ],
   FILE_NOT_AS_DECLARED: [
-    { arity: 1, emptySlot: -1, template: 'the file \'%1$s\' has a column the model does not declare', slots: [], shape: 'TEMPLATE' },
     { arity: 3, emptySlot: -1, template: 'the file \'%1$s\' has no column %2$s that holds %3$s, which the model declares', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_COLUMN_TWICE: [
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\' has two columns named %2$s', slots: [], shape: 'TEMPLATE' },
   ],
   FILE_ROW_WIDTH_DIFFERS: [
     { arity: 1, emptySlot: -1, template: 'the file \'%1$s\': one of its rows has more values than its header, or fewer', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_LINE_NOT_AN_OBJECT: [
+    { arity: 1, emptySlot: -1, template: 'the file \'%1$s\': one of its lines is not one JSON object, or has a name twice', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_VALUE_MISSING: [
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\': one of its lines has no value in its column %2$s, which must have one', slots: [], shape: 'TEMPLATE' },
   ],
   FILE_NUMBER_NOT_WHOLE: [
     { arity: 2, emptySlot: -1, template: 'the file \'%1$s\': a value in its column %2$s is not a whole number the column holds', slots: [], shape: 'TEMPLATE' },
@@ -171,6 +179,12 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
   FILE_KEY_TWICE: [
     { arity: 2, emptySlot: -1, template: 'the file \'%1$s\': two of its rows have the same %2$s', slots: [], shape: 'TEMPLATE' },
   ],
+  FILE_NOT_THERE: [
+    { arity: 1, emptySlot: -1, template: 'there is no file at \'%1$s\'', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_REPLACED: [
+    { arity: 1, emptySlot: -1, template: 'the file \'%1$s\' was replaced while it was read: load it again', slots: [], shape: 'TEMPLATE' },
+  ],
   TIME_ZONE_NOT_KNOWN: [
     { arity: 1, emptySlot: -1, template: 'the database has no time zone named %1$s', slots: [], shape: 'TEMPLATE' },
   ],
@@ -180,6 +194,9 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
   ],
   REQUEST_LANDED_OTHERWISE: [
     { arity: 1, emptySlot: -1, template: 'the request %1$s has landed with other files: another delivery needs an id of its own', slots: [], shape: 'TEMPLATE' },
+  ],
+  REQUEST_LANDED_WITH_OTHER_ATTRIBUTES: [
+    { arity: 1, emptySlot: -1, template: 'the request %1$s has landed with other batch attributes, and a batch\'s record is never changed: a delivery that is new needs an id of its own (--request)', slots: [], shape: 'TEMPLATE' },
   ],
   SNAPSHOT_EMPTY: [
     { arity: 1, emptySlot: -1, template: 'the snapshot of %1$s is empty: say that it may be (--may-be-empty %1$s)', slots: [], shape: 'TEMPLATE' },

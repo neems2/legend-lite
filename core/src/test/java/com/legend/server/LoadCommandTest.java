@@ -125,6 +125,33 @@ class LoadCommandTest {
                 "ID,QTY\nc,3\n", "ID\n", "--request", "eod"));
     }
 
+    /** What a batch says of itself is the command's {@code --attributes}: the same again has landed, another is refused. */
+    @Test
+    void aDeliverySaysWhatItIs() throws Exception {
+        file("model/info.pure", "Class desk::Info { day: StrictDate[1]; }");
+        file("model/noted.pure", """
+                ###Lakehouse
+                Ingest desk::Noted Delta<CSV(parseHeader=true, quoteCharacter='"')> writeMode=AppendOnly
+                    batchAttributesType=desk::Info
+                [ NOTED( ID: Varchar(20)[1] ) pk=[ ID ]; ]
+                Deployment desk::NotedOnFile { deploys: [ desk::Noted ]; history: desk::File; }
+                """);
+        List<String> noted = List.of("--model", model.toString(), "--deployment", "desk::NotedOnFile", "--ingest",
+                "desk::Noted", "--file", "NOTED=" + file("noted.csv", "ID\na\n"));
+        String said = "dataset,batch,already_landed,incoming,inserted,updated,terminated\r\nNOTED,1,%s,1,1,0,0\r\n";
+        for (String landed : List.of("false", "true")) {
+            assertEquals(new Answer(LoadCommand.LANDED, said.formatted(landed), ""), load(Map.of(), and(noted,
+                    "--attributes", "{\"day\": \"2026-12-24\"}")));
+        }
+        refused(LoadCommand.REFUSED, "has landed with other batch attributes", Map.of(), and(noted, "--attributes",
+                "{\"day\": \"2026-12-25\"}"));
+        refused(LoadCommand.REFUSED, "has landed with other batch attributes", Map.of(), noted);
+        refused(LoadCommand.NOT_UNDERSTOOD, "--attributes 2026-12-24 is no JSON", Map.of(), and(noted, "--attributes",
+                "2026-12-24"));
+        refused(LoadCommand.NOT_UNDERSTOOD, "--attributes [1] is no JSON object", Map.of(), and(noted, "--attributes",
+                "[1]"));
+    }
+
     /** A snapshot without a row lands where the command says that its dataset may have none, each by its name. */
     @Test
     void anEmptySnapshotLandsWhereItMay() throws Exception {
@@ -173,6 +200,21 @@ class LoadCommandTest {
         }
     }
 
+    /** A file named by its address is nobody's here to read: the load is planned without it, and refused where it is not one
+     *  its database reads by itself, or where the load has no id of its own. */
+    @Test
+    void aFileIsNamedByItsAddress() {
+        List<String> args = List.of("--model", model.toString(), "--deployment", "desk::OnAccount", "--ingest", "desk::Trades",
+                "--address", "TRADES=@LANDING/2026-12-22/trades.csv", "--address", "Late notes=s3://bucket/late notes.csv");
+        refused(LoadCommand.REFUSED, "the file of TRADES is at @LANDING/2026-12-22/trades.csv, which legend-lite does not read"
+                + " itself: the load needs an id of its own (--request)", Map.of(), args);
+        refused(LoadCommand.REFUSED, "signs in with the environment variable LAKE_KEY, which is not set", Map.of(), and(args,
+                "--request", "eod-2026-12-22"));
+        List<String> onFile = and(args, "--request", "eod-2026-12-22");
+        onFile.set(3, "desk::OnFile");
+        refused(LoadCommand.REFUSED, "on a DuckDB database a load reads no file by its address yet", Map.of(), onFile);
+    }
+
     /** The user and the password are the values of the variables the model names; none is set, or one is and no server
      *  answers. */
     @Test
@@ -209,6 +251,9 @@ class LoadCommandTest {
         }
         for (String[] wrong : new String[][] {{"--file", "TRADES", "--file TRADES is no DATASET=PATH"},
                 {"--file", "TRADES=again.csv", "--file names two files for TRADES"},
+                {"--address", "@LANDING/more.csv", "--address @LANDING/more.csv is no DATASET=ADDRESS"},
+                {"--address", "TRADES=@LANDING/again.csv", "--address names two files for TRADES"},
+                {"--address", "MORE=s3://bucket/more.csv?X-Amz-Signature=x", "a URL with a query string carries its token"},
                 {"--deployment", "desk::OnServer", "load takes one --deployment"},
                 {"--duckdb-library", "nowhere.so", "--duckdb-library nowhere.so: no such file"}}) {
             List<String> args = new ArrayList<>(good);

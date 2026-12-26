@@ -21,9 +21,12 @@ from __future__ import annotations
 
 import json
 import re
+import tempfile
 import warnings
+import zlib
 from collections import OrderedDict
-from collections.abc import Container, Iterable, Sequence
+from collections.abc import Callable, Container, Iterable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, ClassVar
 
 from ._raised import declare_sites, worded
@@ -349,13 +352,14 @@ class Result:
     connection while an answer is unfinished, and refuses other work on it (a ``register`` among them) until a fetch
     returns no rows, so the host reads each answer whole (``fetchall``, ``to_arrow_table``, ``df``)."""
 
-    __slots__ = ("_answer", "_statement")
+    __slots__ = ("_answer", "_sites", "_statement")
 
-    def __init__(self, answer: Any, statement: str) -> None:
+    def __init__(self, answer: Any, statement: str, sites: list[dict[str, Any]] | None = None) -> None:
         self._answer = answer
         # the text sent: a token its raise fires is read through the sites declared for it (_raised.py; phase D's
-        # Phase 2, 2026-11-16)
+        # Phase 2, 2026-11-16), or those its plan was sent with
         self._statement = statement
+        self._sites = sites
 
     @property
     def description(self) -> Any:
@@ -369,7 +373,7 @@ class Result:
         try:
             return read(*args)
         except Exception as e:
-            failure = worded(e, self._statement)
+            failure = worded(e, self._statement, self._sites)
             if failure is None:
                 raise
         raise failure
@@ -397,13 +401,18 @@ class Database:
     and the few acts that are no statement: a session of its own (``cursor``), a transaction's bounds, a value attached
     by name (``register``, ``unregister``), a planned stream step's own Arrow import (``import_stream``), ``close``.
     Nothing else of DuckDB's is reachable through it, so a module holds no way to send what no plan carries. Made by
-    :func:`connect`, or over a connection a person handed the host (Frames(connection=...): theirs to keep)."""
+    :func:`connect`, or over a connection a person handed the host (Frames(connection=...): theirs to keep). A session on a
+    Postgres server is :class:`Postgres`."""
 
     __slots__ = ("_began", "_con")
 
+    # how a load's file reaches this database (PlanJson's deliveries): it reads the file by its path, or is sent its bytes,
+    # or reads it where it is
+    deliveries: ClassVar[tuple[str, ...]] = ("reads",)
+
     def __init__(self, connection: Any) -> None:
         if isinstance(connection, (Database, Result)):
-            raise TypeError("a Database holds a duckdb-python connection, not another wrapper")
+            raise TypeError("a Database holds a driver's connection, not another wrapper")
         self._con = connection
         # whether a transaction this Database began is still open (its own begin, not yet committed or rolled back):
         # what a read's end rolls back, and nothing else (the C5 follow-up, 2026-11-15)
@@ -459,19 +468,164 @@ class Database:
         _framed("a stream landed")
         self._con.from_arrow(reader).create(table if schema is None else f"{schema}.{table}")
 
-    def _send_planned(self, sql: PlannedSql, params: Sequence[Any] | None) -> Result:
+    def copy_in(self, statement: Any, ref: Mapping[str, Any], path: str) -> None:
+        """The file ``ref``, held at ``path``, sent as ``statement`` says, a plan's own: a database's on another machine."""
+        raise NotPlanned(f"this database reads the file '{ref['name']}' by its path: none of its bytes are sent")
+
+    def _send_planned(
+        self, sql: PlannedSql, params: Sequence[Any] | None, sites: list[dict[str, Any]] | None = None
+    ) -> Result:
         # the one send's own check, here too (the re-audit's M2, 2026-11-12: this, `_run` until then, sent whatever it
         # was handed, and the guard refused no call of it -- it refuses any reference to it outside this module now)
         sql = require(sql, "the database")
         failure: BaseException | None = None
         try:
-            return Result(self._con.execute(sql, list(params)) if params else self._con.execute(sql), sql)
+            return Result(self._run_planned(sql, params), sql, sites)
         except Exception as e:
             # a product raise in the database's words, worded as Java's runner words it (_raised.py; #104's M2(b))
-            failure = worded(e, sql)
+            failure = worded(e, sql, sites)
             if failure is None:
                 raise
         raise failure
+
+    def _run_planned(self, sql: PlannedSql, params: Sequence[Any] | None) -> Any:
+        return self._con.execute(sql, list(params)) if params else self._con.execute(sql)
+
+
+class _NoRows:
+    """What a statement that answers no rows is read as."""
+
+    description = None
+
+    @staticmethod
+    def fetchall() -> list[tuple[Any, ...]]:
+        return []
+
+
+class Postgres(Database):
+    """A session of a deployment's command on a Postgres server: a psycopg connection its caller opened, as whoever runs
+    the command. Its transaction is the driver's own, begun with the first statement, and a file's bytes follow the
+    statement that takes them."""
+
+    __slots__ = ()
+
+    deliveries: ClassVar[tuple[str, ...]] = ("copies",)
+
+    def __init__(self, connection: Any) -> None:
+        from psycopg import IsolationLevel
+
+        super().__init__(connection)
+        connection.autocommit = False
+        # a load that waited for another reads what that one left, which a stricter level's one snapshot hides
+        connection.isolation_level = IsolationLevel.READ_COMMITTED
+
+    def begin(self) -> None:
+        # the driver begins one with the next statement
+        _framed("a transaction begun")
+        self._began = True
+
+    def _run_planned(self, sql: PlannedSql, params: Sequence[Any] | None) -> Any:
+        from psycopg.rows import tuple_row
+
+        if params:
+            raise NotPlanned("a command's statement on Postgres takes no value: its plan writes each")
+        cursor = self._con.cursor(row_factory=tuple_row)
+        cursor.execute(sql)
+        return cursor if cursor.description is not None else _NoRows()
+
+    def copy_in(self, statement: Any, ref: Mapping[str, Any], path: str) -> None:
+        """The file sent as it is after ``statement``, a plan's ``COPY ... FROM STDIN``."""
+        sql = require(statement, "the database")
+        _framed("a file sent")
+        with open(path, "rb") as file, self._con.cursor() as cursor, cursor.copy(sql) as copy:
+            while part := file.read(1 << 16):
+                copy.write(part)
+
+
+class SnowflakeRefused(RuntimeError):
+    """What Snowflake refuses a statement with, in its own words; the connector's error is its cause."""
+
+
+class Snowflake(Database):
+    """A session of a deployment's command on a Snowflake account: a connection of Snowflake's own connector, which its caller
+    opened, as whoever runs the command. The transaction is the plan's own, inside its text, and a file's bytes go to the
+    stage its plan names, a large CSV file in parts, several at a time: a warehouse reads as many files at once as it has
+    processors. ``cut``: where a file is cut, given its format and its path (``compiler.file_parts``)."""
+
+    __slots__ = ("_cut",)
+
+    deliveries: ClassVar[tuple[str, ...]] = ("copies", "located")
+    _AT_ONCE = 8
+
+    def __init__(
+        self, connection: Any, cut: Callable[[Mapping[str, Any], str], tuple[int, list[tuple[int, int, int]]]]
+    ) -> None:
+        super().__init__(connection)
+        self._cut = cut
+
+    def begin(self) -> None:
+        _framed("a transaction begun")
+
+    def commit(self) -> None:
+        _framed("a transaction committed")
+
+    def rollback(self) -> None:
+        _framed("a transaction rolled back")
+
+    def _run_planned(self, sql: PlannedSql, params: Sequence[Any] | None) -> Any:
+        from snowflake.connector import Error
+        from snowflake.connector.cursor import SnowflakeCursor  # where every version of it has the name
+
+        if params:
+            raise NotPlanned("a command's statement on Snowflake takes no value: its plan writes each")
+        cursor = self._con.cursor(SnowflakeCursor)
+        try:
+            cursor.execute(sql)
+        except Error as refused:
+            raise SnowflakeRefused(refused.raw_msg) from refused
+        return cursor
+
+    def copy_in(self, statement: Any, ref: Mapping[str, Any], path: str) -> None:
+        """The file sent to the stage that ``statement`` is, a CSV file compressed as the plan says the stage holds one, any
+        other as it is. Each part is named by the file and by the line it comes after, which Snowflake says of a refused
+        line."""
+        stage = require(statement, "the database")
+        _framed("a file sent")
+        if not hasattr(self._con.cursor(), "upload_stream"):
+            raise ImportError(
+                "a file is sent to Snowflake by its connector's version 5.3 or later:"
+                " pip install 'snowflake-connector-python>=5.3'"
+            )
+        name = re.sub(r"[^A-Za-z0-9._-]", "_", ref["name"])
+        if ref["format"]["_type"] != "csv":
+            with open(path, "rb") as whole:
+                self._con.cursor().upload_stream(whole, f"{stage}/{name}")
+            return
+        top, parts = self._cut(ref["format"], path)
+        with ThreadPoolExecutor(self._AT_ONCE) as threads:
+            sent = []
+            for start, stop, after in parts:
+                to = f"{stage}/{name}-after-line-{after}" if after else f"{stage}/{name}"
+                sent.append(threads.submit(self._send_part, to, path, top if start else 0, start, stop))
+            try:
+                for part in sent:
+                    part.result()
+            except BaseException:
+                threads.shutdown(wait=False, cancel_futures=True)
+                raise
+
+    def _send_part(self, to: str, path: str, top: int, start: int, stop: int) -> None:
+        """The file's first ``top`` bytes and those from ``start`` to ``stop``, compressed, as the stage's file ``to``."""
+        deflate = zlib.compressobj(1)
+        with open(path, "rb") as file, tempfile.SpooledTemporaryFile(1 << 26) as sent:
+            sent.write(deflate.compress(file.read(top)))
+            file.seek(start)
+            while start < stop:
+                read = file.read(min(1 << 20, stop - start))
+                sent.write(deflate.compress(read))
+                start += len(read)
+            sent.write(deflate.flush())
+            self._con.cursor().upload_stream(sent, to)
 
 
 def connect(path: str | None = None) -> Database:
@@ -504,12 +658,18 @@ def _framed(act: str) -> None:
         )
 
 
-def send(target: Database, statement: Any, params: Sequence[Any] | None = None) -> Result:
+def send(
+    target: Database,
+    statement: Any,
+    params: Sequence[Any] | None = None,
+    sites: list[dict[str, Any]] | None = None,
+) -> Result:
     """THE ONE SEND: ``statement`` run on ``target`` (the host's :class:`Database`, or a cursor of it), its ``?``s bound
     to ``params`` in order when there are any -- only if it is a plan's (:func:`require`), and only INSIDE A RUN (C5-P,
     2026-11-15: a frame wraps every send -- ``_runframe.runs``/``in_run``, set by the run side's own functions, _runs.py
     and _reads.py -- so a flow that sends is one the planner refuses, and one that plans sends nothing; until then a run
-    frame wrapped some sends, and 12 senders, named in the run wall, sent outside one)."""
+    frame wrapped some sends, and 12 senders, named in the run wall, sent outside one). ``sites``: what its raises mean
+    in its own plan, for a text another plan means otherwise (two loads' check, each of its own dataset)."""
     if not isinstance(target, Database):
         raise NotPlanned(f"the one send runs on the host's Database, not on a {type(target).__name__}")
     sql = require(statement, "the database")
@@ -518,4 +678,4 @@ def send(target: Database, statement: Any, params: Sequence[Any] | None = None) 
             "a plan's statement is sent only inside a run (_runframe.runs, in_run): the run side sends it,"
             " handed what the planner answered (G4)"
         )
-    return target._send_planned(sql, params)
+    return target._send_planned(sql, params, sites)

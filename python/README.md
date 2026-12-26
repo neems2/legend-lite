@@ -26,6 +26,43 @@ One isolate per process. Each thread attaches itself on first use and stays atta
 kilobytes once it has exited), so call from a thread pool rather than a thread per request. Not
 across `os.fork`: start child processes with multiprocessing's `spawn` method.
 
+## Loading a deployment
+
+```python
+ll.load(model_text, "trades::OnDuckDb", "trades::Trades", {"TRADES": "trades.csv"}, request="eod-2026-12-22",
+        attributes={"businessDate": "2026-12-22"})  # of the class its ingest names (batchAttributesType), or none
+ll.refresh(model_text, "trades::OnDuckDb", "trades::Views")  # its materialized views, from what has landed
+ll.deploy(model_text, "trades::OnDuckDb")  # its access points, as views any tool that speaks SQL reads
+```
+
+Each runs the plan that the server's `load`, `refresh` and `deploy` commands run, all of it or nothing, and answers a
+row for each dataset, view or access point. A load or a refresh then refreshes the ingests marked `autoTrigger=true`
+whose views read what it landed, each a refresh of its own, and their rows follow. Where one of them fails, what has
+landed stays: `ll.NotRefreshed` is raised once the rest has run, with the rows that landed (`rows`) and why each of the
+others is not refreshed (`failed`).
+
+On DuckDB (`pip install 'legend-lite[datacube]'` brings it) the file the model names is opened for each of them and
+closed after; hand `opens=` a function that opens a DuckDB connection of its own each time to use another.
+
+On Postgres, `opens=` opens the connection, as whoever runs the command: Postgres's own grants say what they may do, and
+lite holds no password. It takes [psycopg](https://www.psycopg.org) 3 connections (`pip install 'psycopg[binary]'`), a
+new one for the command and for each refresh that follows it, each closed after:
+
+```python
+ll.refresh(model_text, "trades::OnPostgres", "trades::Views", opens=lambda: psycopg.connect("host=lake.example dbname=lake"))
+```
+
+On Snowflake, `opens=` opens a connection of [Snowflake's own connector](https://pypi.org/project/snowflake-connector-python/)
+in the same way; sending it a file needs the connector's version 5.3 or later. A file that Snowflake can read where it is, on a
+stage for one, is named by its address in place of a path, and its load by an id of yours:
+
+```python
+ll.load(model_text, "trades::OnSnowflake", "trades::Trades", addresses={"TRADES": "@LANDING/2026-12-22/trades.csv"},
+        request="eod-2026-12-22", opens=lambda: snowflake.connector.connect(connection_name="lake"))
+```
+
+Any other database is refused by name: the server's commands run those.
+
 ## Dataframes as Legend tables
 
 ```python

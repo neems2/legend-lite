@@ -73,7 +73,9 @@ export type HostOperation =
   | { readonly op: 'extensionRepository'; readonly url: string }
   /** What a database the host makes runs once, as it is made: the settings DuckDB holds for the whole database. */
   | { readonly op: 'databaseSetup' }
-  | { readonly op: 'transaction'; readonly step: 'begin' | 'commit' | 'rollback' };
+  | { readonly op: 'transaction'; readonly step: 'begin' | 'commit' | 'rollback' }
+  /** A database of its own inside the host's: made empty, a connection pointed at it, or dropped with all it holds. */
+  | { readonly op: 'ownDatabase'; readonly step: 'open' | 'use' | 'close'; readonly name: string };
 
 /** An S3 secret's fields, as DuckDB's CREATE SECRET names them (the platform's DuckDbHostOperations.CREDENTIALS), and
  *  URL, a bearer URL's (a presigned link, its query string its token: B3's Q3). */
@@ -163,6 +165,47 @@ export interface FileLoadRequest {
   readonly into: { readonly table: string } | { readonly model: string; readonly database: string; readonly schema: string; readonly table: string };
 }
 
+/** What a batch says of itself, its business date say: a document of the class its ingest names (`batchAttributesType`),
+ *  kept in the batch's record. */
+export type BatchAttributes = Readonly<Record<string, unknown>>;
+
+/**
+ * A COMMAND ON A DEPLOYMENT, as the planner is asked for its plan (lite's API's deployment/plan): a load of an ingest's
+ * files, a refresh of its views, or a deploy of the access points. A file is said by its name, its size and its SHA-256:
+ * the planner reads none. Or by its address, where the deployment's database reads it by itself (a Snowflake one, from a
+ * path on a stage or a public s3:// address), with its SHA-256 where the caller has read it; and `sent` where the caller
+ * put it there for this load alone, its lines checked: the load takes it away as it ends.
+ */
+export type DeploymentCommand =
+  | {
+    readonly load: {
+      readonly ingest: string;
+      readonly files: readonly (
+        | { readonly dataset: string; readonly name: string; readonly size: number; readonly digest: string }
+        | { readonly dataset: string; readonly address: string; readonly digest?: string }
+        | { readonly dataset: string; readonly address: string; readonly digest: string; readonly sent: true }
+      )[];
+      /** The datasets whose snapshot may be empty. */
+      readonly mayBeEmpty?: readonly string[];
+      /** The delivery's id: made of its files' digests where none is said, and needed where one has none. */
+      readonly request?: string;
+      readonly attributes?: BatchAttributes;
+    };
+  }
+  | { readonly refresh: { readonly ingest: string; readonly mayBeEmpty?: readonly string[]; readonly attributes?: BatchAttributes } }
+  | { readonly deploy: Readonly<Record<string, never>> };
+
+/** The planner's answer for a command: its plan, and what its run goes on to once that has landed. */
+export interface PlannedCommand {
+  /** PlanJson's text: its steps in one transaction, which the hosts' runner runs (runPlanRows). */
+  readonly plan: PlanText;
+  /** The commands that follow, in their turn, each asked for again as it stands: one whose `after` names a command that
+   *  failed or was passed by is passed by. Or `refused`, why the run goes on to none and ends as failed. */
+  readonly next:
+    | { readonly commands: readonly { readonly name: string; readonly command: DeploymentCommand; readonly after: readonly string[] }[] }
+    | { readonly refused: string };
+}
+
 /** The planner's answer for one project's database: its name, and the statements of each step, in order. */
 export interface ProjectDataStatements {
   /** Its name, from what it holds: the model's Databases and Data rows. */
@@ -208,4 +251,7 @@ export interface IngestPlans {
   readonly make: PlanText;
   readonly land: PlanText;
   readonly keep: { readonly plan: PlanText; readonly every: number } | null;
+  /** For a materialized view alone: the tables its function reads. Its `land` is a plan of writes (runPlan) that
+   *  attaches no batch and puts in its function's rows, the whole set, run after each change to one of them. */
+  readonly reads?: readonly string[];
 }

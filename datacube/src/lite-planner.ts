@@ -693,7 +693,12 @@ export class LitePlanner implements Planner, TableModels, ModelWriter {
 
   /** A model's tables -- its ingests' datasets, its data products' access points -- each with the deployments that load it. */
   async tables(model: string): Promise<readonly ProjectTable[]> {
-    return (JSON.parse(decode(await this.deephaven('tables', { model }), model)) as { tables: ProjectTable[] }).tables;
+    return (await this.landed(model)).tables;
+  }
+
+  /** Those tables, and the deployments among theirs a page reads from a history, each with the database it is in. */
+  async landed(model: string): Promise<{ readonly tables: readonly ProjectTable[]; readonly histories: Readonly<Record<string, string>> }> {
+    return JSON.parse(decode(await this.deephaven('tables', { model }), model)) as Awaited<ReturnType<LitePlanner['landed']>>;
   }
 
   /** The properties of the class `objects` reads (`t::Order.all()`) that `mapping` maps, its queries run on `runtime`. */
@@ -822,11 +827,13 @@ export class LitePlanner implements Planner, TableModels, ModelWriter {
   async ingestPlans(request: IngestPlansRequest): Promise<IngestPlans[]> {
     const answer = JSON.parse(decode(await this.#call({ kind: 'ingestPlans', request: JSON.stringify(request) }),
       `the landing of ${request.tables.map((t) => t.table).join(', ')}`)) as
-      { readonly make: string; readonly land: string; readonly keep: string | null; readonly keepEvery: number | null }[];
+      { readonly make: string; readonly land: string; readonly keep: string | null; readonly keepEvery: number | null;
+        readonly reads: readonly string[] | null }[];
     return answer.map((a) => ({
       make: planFromAnswer(a.make),
       land: planFromAnswer(a.land),
       keep: a.keep === null || a.keepEvery === null ? null : { plan: planFromAnswer(a.keep), every: a.keepEvery },
+      ...(a.reads === null || a.reads === undefined ? {} : { reads: a.reads }),
     }));
   }
 

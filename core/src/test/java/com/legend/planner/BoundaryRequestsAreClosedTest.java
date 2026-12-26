@@ -6,12 +6,16 @@ package com.legend.planner;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * EVERY REQUEST DOOR CLOSES EVERY OBJECT IT READS (the next PR's item 1, "separation made foolproof", the orchestrator's
@@ -92,7 +96,11 @@ class BoundaryRequestsAreClosedTest {
     private record Case(String name, Function<String, String> door, Object request) {
     }
 
-    private static List<Case> cases() {
+    @TempDir
+    private Path folder;
+
+    private List<Case> cases() throws IOException {
+        Path empty = Files.createFile(folder.resolve("people.csv"));
         String digest = "ab".repeat(32);
         String lambda = com.legend.parser.SpecParser.lambdaJson("|#>{x::DB.people}#->select(~[name])", false);
         String rows = com.legend.parser.SpecParser.lambdaJson("|#>{local::DB.people}#->filter(r|$r.n > 1)", false);
@@ -125,10 +133,16 @@ class BoundaryRequestsAreClosedTest {
                         obj("op", "schema", "name", "s"),
                         obj("op", "count", "from", obj("relation", obj("name", "t"))),
                         obj("op", "transaction", "step", "begin"),
+                        obj("op", "ownDatabase", "step", "open", "name", "h"),
                         obj("op", "tablesIn", "schema", "main"))),
                 new Case("remoteMount", planner.Boundary::remoteMount, obj("databaseType", "DuckDB",
                         "location", obj("url", "https://example.com/a.parquet"), "format", "parquet",
                         "credentials", obj("name", "s3", "fields", List.of("KEY_ID", "SECRET")))),
+                new Case("fileLines", r -> planner.Boundary.fileLines(r, java.io.InputStream.nullInputStream()), obj(
+                        "databaseType", "DuckDB", "name", "people.csv", "format", obj("_type", "csv", "delimiter", ",",
+                                "quote", "\"", "escape", "\\", "header", true))),
+                new Case("fileParts", r -> planner.Boundary.fileParts(r, empty), obj("format", obj("_type", "csv",
+                        "delimiter", ",", "header", true))),
                 new Case("remoteMount, a bearer URL", planner.Boundary::remoteMount, obj("databaseType", "DuckDB",
                         "location", obj("bearer", "signed", "shown", "https://example.com/a.parquet"),
                         "format", "parquet")),
@@ -187,7 +201,7 @@ class BoundaryRequestsAreClosedTest {
     }
 
     @Test
-    void everyRequestDoorPlansItsRequestAndRefusesAnUnknownKeyInEachOfItsObjectsByName() {
+    void everyRequestDoorPlansItsRequestAndRefusesAnUnknownKeyInEachOfItsObjectsByName() throws IOException {
         List<String> wrong = new ArrayList<>();
         int refused = 0;
         for (Case c : cases()) {
@@ -221,7 +235,11 @@ class BoundaryRequestsAreClosedTest {
         // the count pins the walk itself: an object dropped from a case would shrink it. 52 -> 56 (2026-12-18, phase 4
         // of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md): the `deephaven` door's four operations, an object each. 56 -> 57
         // (2026-12-22, step 1 of docs/designs/2026-12-22-lakehouse-end-to-end.md): its fifth, a model's tables. 57 -> 58
-        // (2026-12-22, PR #430's review: DataCube opened no class its mapping maps in part): a class's mapped properties
-        assertEquals(58, refused, "the objects walked");
+        // (2026-12-22, PR #430's review: DataCube opened no class its mapping maps in part): a class's mapped properties.
+        // 58 -> 60 (2026-12-25, step 7 of docs/designs/2026-12-25-load-and-refresh-from-anywhere.md): a file's lines, and
+        // the format they are in. 60 -> 62 (the same day, its step 9): a file's parts, and its format.
+        // 62 -> 63 (2026-12-26, a history in a page's own DuckDB): the host operation that makes, uses or drops a database
+        // of its own
+        assertEquals(63, refused, "the objects walked");
     }
 }

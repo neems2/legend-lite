@@ -4,19 +4,16 @@
 package com.legend.server;
 
 import com.legend.Compiler;
-import com.legend.Execution;
 import com.legend.base.Nullable;
-import com.legend.base.RunControl;
 import com.legend.error.DataError;
 import com.legend.error.LegendCompileException;
 import com.legend.error.NotImplementedException;
 import com.legend.executionplan.DataStores;
+import com.legend.json.Json;
 import com.legend.planner.DeploymentCommand;
-import com.legend.result.Output;
 
 import java.io.IOException;
 import java.io.PrintStream;
-import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -27,9 +24,9 @@ import java.util.Set;
 
 /**
  * The server program's {@code refresh}: an ingest's materialized views, landed as its next batch on a deployment's
- * history target ({@link Execution#command}). A view is a dataset whose rows the database computes from datasets it
- * holds, so nothing is read here but the command line, and no row leaves the database. A command and no route of the
- * server's, as {@link LoadCommand} is: whoever runs it is the caller.
+ * history target, and what follows it ({@link CommandRun}). A view is a dataset whose rows the database computes from
+ * datasets it holds, so nothing is read here but the command line, and no row leaves the database. A command and no route
+ * of the server's, as {@link LoadCommand} is: whoever runs it is the caller.
  */
 final class RefreshCommand {
 
@@ -39,12 +36,15 @@ final class RefreshCommand {
 
     static final String USAGE = """
             legend-lite refresh --model PATH... --deployment NAME --ingest NAME
-                                [--may-be-empty VIEW]... [--duckdb-library FILE] [--help]
+                                [--may-be-empty VIEW]... [--attributes JSON] [--duckdb-library FILE] [--help]
               --model PATH         the model: a .pure file, or a folder with every .pure file under it; repeatable
-              --deployment NAME    the deployment whose history target the views are kept on: DuckDB or Postgres
+              --deployment NAME    the deployment whose history target the views are kept on: DuckDB, Postgres or
+                                   Snowflake
               --ingest NAME        the ingest whose materialized views are landed, one the deployment deploys
               --may-be-empty VIEW  a view whose function may give no rows: it ends every row kept, or, of a
                                    partitioned view, none. Any other view that gives no rows is refused; repeatable
+              --attributes JSON    what the batch says of itself, as legend-lite load takes it. A refresh that lands nothing
+                                   keeps none
               --duckdb-library FILE  as the server's
             A materialized view is a dataset of an ingest made by a function of other datasets. A refresh computes each
             view of the ingest in the database and lands them all as the ingest's next batch, whole or not at all, as a
@@ -58,8 +58,10 @@ final class RefreshCommand {
             answered with the batch each view was left at: run it as often as you like.
             Prints, as CSV, a line for each view: its batch's number, whether it had landed already, the rows its
             function gave, the rows it added, changed and ended, and the batch read of each ingest.
-            Exits with 0 where the views are current, 1 where the refresh is refused or fails, 2 where this command line
-            is wrong.
+            Then goes on, as legend-lite load does, to the ingests marked autoTrigger=true whose views read these
+            (legend-lite load --help).
+            Exits with 0 where these views and those of every ingest it goes on to are current, 1 where any refresh is
+            refused or fails, 2 where this command line is wrong.
             It signs in as legend-lite load does (legend-lite load --help), and what it reads must have been loaded by
             the same deployment. A DuckDB file is one program's at a time, as it is for a load.""";
 
@@ -83,13 +85,9 @@ final class RefreshCommand {
                 return LANDED;
             }
             code = REFUSED;
-            StringWriter answer = new StringWriter();
-            Execution.command(Compiler.compileModel(LoadCommand.sources(asked.models())), asked.deployment(),
-                    new DeploymentCommand.Refresh(asked.ingest(), asked.mayBeEmpty()), DataStores.none(), environment,
-                    new Output.Csv(answer), new RunControl());
-            out.print(answer);
-            out.flush();
-            return LANDED;
+            return CommandRun.run(Compiler.compileModel(LoadCommand.sources(asked.models())), asked.deployment(),
+                    new DeploymentCommand.Refresh(asked.ingest(), asked.mayBeEmpty(), asked.attributes()),
+                    DataStores.none(), environment, out, err) ? LANDED : REFUSED;
         } catch (IOException | UncheckedIOException e) {
             why = e.toString();
         } catch (LegendCompileException | DataError | NotImplementedException | IllegalArgumentException e) {
@@ -113,7 +111,8 @@ final class RefreshCommand {
             if (option.equals("--help") || option.equals("-h")) {
                 return null;
             }
-            if (!List.of("--model", "--deployment", "--ingest", "--may-be-empty", "--duckdb-library").contains(option)) {
+            if (!List.of("--model", "--deployment", "--ingest", "--may-be-empty", "--attributes",
+                    "--duckdb-library").contains(option)) {
                 throw new IllegalArgumentException("refresh takes no " + option);
             }
             if (++i == args.length) {
@@ -134,7 +133,8 @@ final class RefreshCommand {
         if (models.isEmpty()) {
             throw new IllegalArgumentException("refresh needs a --model");
         }
-        return new Asked(models, needed(once, "--deployment"), needed(once, "--ingest"), mayBeEmpty);
+        return new Asked(models, needed(once, "--deployment"), needed(once, "--ingest"), mayBeEmpty,
+                LoadCommand.attributes(once.get("--attributes")));
     }
 
     private static String needed(Map<String, String> given, String option) {
@@ -146,6 +146,7 @@ final class RefreshCommand {
     }
 
     /** A command line, read. */
-    private record Asked(List<String> models, String deployment, String ingest, Set<String> mayBeEmpty) {
+    private record Asked(List<String> models, String deployment, String ingest, Set<String> mayBeEmpty,
+            Json.@Nullable Obj attributes) {
     }
 }

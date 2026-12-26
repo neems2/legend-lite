@@ -216,6 +216,7 @@ EDGE_TEST_SRCS = [
     # legend-engine's door waits its turn for a kept database, never answered busy (the serving path's D13, the
     # user's ruling of 2026-12-15)
     "src/test/java/com/legend/server/EdgeBusyTest.java",
+    "src/test/java/com/legend/server/EdgeKerberosPostgresTest.java",
     "src/test/java/com/legend/server/ServerBootTest.java",
     "src/test/java/com/legend/server/EngineAnswerRefusedBeforeTheRunTest.java",
     "src/test/java/com/legend/server/LegendHttpServerIntegrationTest.java",
@@ -227,6 +228,11 @@ EDGE_TEST_SRCS = [
     "src/test/java/com/legend/server/PureV1SqlTextTest.java",
     "src/test/java/com/legend/server/PureV1HttpTest.java",
     "src/test/java/com/legend/server/SavedQueriesTest.java",
+    # both doors' JSON answers streamed over HTTP (the serving path's step 5): legend-engine's execute is the edge's
+    "src/test/java/com/legend/server/StreamedJsonTest.java",
+    # the serving path's step 5 (2026-12-14): legend-engine's JSON answer in the capped heap, the edge's module mounted;
+    # it runs in //core:arrow_scorecard_heap_test beside lite's (its JUnit tag is perf, so it is in no package's suite)
+    "src/test/java/com/legend/server/EngineJsonHeapTest.java",
     "src/test/java/com/legend/server/TestDataRoutesTest.java",
     "src/test/java/com/legend/sql/dialect/BinaryCollateTest.java",
     "src/test/java/com/legend/sql/dialect/BoundaryRequestFieldsFuzzTest.java",

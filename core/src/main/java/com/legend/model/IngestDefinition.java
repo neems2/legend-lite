@@ -62,6 +62,10 @@ public record IngestDefinition(String qualifiedName, Protocol.PIngest ingest) im
     public static final String RECORDED_INGEST = "ingest";
     public static final String RECORDED_DATASET = "dataset";
 
+    /** The member of a batch record's {@code additional_metadata} that holds what the batch says of itself: a document of
+     *  the class its ingest names ({@code batchAttributesType}). */
+    public static final String RECORDED_ATTRIBUTES = "batch_attributes";
+
     /** Where a dataset made by a read of another table finds that table: the store's tables through its includes. */
     @FunctionalInterface
     public interface TableLookup {
@@ -73,6 +77,11 @@ public record IngestDefinition(String qualifiedName, Protocol.PIngest ingest) im
     /** The write mode a dataset lands by, on the wire: its own, else the ingest's; null when neither says. */
     public @com.legend.base.Nullable String writeModeOf(Protocol.PIngestDataset d) {
         return d.writeMode() != null ? d.writeMode() : ingest.writeMode();
+    }
+
+    /** Whether a load or a refresh of what this ingest's views read goes on to refresh them. */
+    public boolean autoTriggers() {
+        return Boolean.TRUE.equals(ingest.autoTrigger());
     }
 
     /** Whether {@code d} is a materialized view: made by a function other than a plain read of a table no ingest makes.

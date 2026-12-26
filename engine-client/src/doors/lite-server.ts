@@ -12,8 +12,10 @@ import { liteError, LiteRefusal, type LiteError } from '../lite-error.ts';
 import type { QueryColumn } from '../relation-type.ts';
 import type { ParameterValue } from '../requests.ts';
 import { parseExact } from '../values.ts';
+import { jsonFailedEnd } from '../answer-end.ts';
 import { arrowIpcEnd, arrowIpcTyped } from '../arrow-ipc.ts';
 import { toRawTable } from '../duckdb.ts';
+import type { FileLink } from './snowflake.ts';
 
 /** How `query/run` answers: Arrow IPC (the apps' ask) or JSON rows. */
 export type RunFormat = 'arrow' | 'json';
@@ -84,20 +86,29 @@ export class LiteServer implements LiteEngine {
     return toJson((fromJson(await this.#text('query/plan', { model, query, runtime })) as { readonly plan: unknown }).plan);
   }
 
+  /** What sends `file`, one a person chose, to where Snowflake reads it (`PageSnowflake.link`), on a server started with
+   *  `--uploads`. It is given to a person the server knows, whose browser says who they are to the page's own address alone. */
+  async deploymentLink(file: { readonly name: string; readonly size: number; readonly digest: string }): Promise<FileLink> {
+    return JSON.parse(await this.#text('deployment/link', file)) as FileLink;
+  }
+
   async queryRun(model: string, query: Lambda, runtime: string, params: Readonly<Record<string, ParameterValue>> = {},
     signal?: AbortSignal): Promise<LiteAnswer> {
     const res = await this.#ask('query/run', { model, query, runtime, params, format: this.#format }, signal);
-    if (this.#format === 'json') {
-      // its cells exact: an Integer past 2^53 a bigint, a Decimal its text
-      return parseExact(await res.text()) as LiteAnswer;
-    }
-    // Arrow: read to its end, or as far as it came (a failed answer is cut short once its status is written)
+    // read to its end, or as far as it came (a failed answer is cut short once its status is written)
     const { bytes, broken } = await bodyRead(res);
-    // the status it ends with (the serving path's step 7): a failed run's error is its refusal; an answer with no
-    // status was cut short, never taken for whole
-    const ending = arrowIpcEnd(bytes);
+    const json = this.#format === 'json' ? new TextDecoder().decode(bytes) : undefined;
+    // the status it ends with (the serving path's step 7): a failed run's error is its refusal
+    const ending = json === undefined ? arrowIpcEnd(bytes) : jsonFailedEnd(json);
     if (ending?.end === 'failed') throw new LiteRefusal(liteError(ending.error));
-    if (broken !== undefined) throw broken;
+    if (broken !== undefined) {
+      if (signal?.aborted) throw broken;
+      throw new Error(`the server's query/run answer was cut short after ${bytes.length} bytes, with no reason given: `
+        + 'the connection was lost, or the server ended the run (its deadline, or the server stopping)', { cause: broken });
+    }
+    // JSON: its cells exact, an Integer past 2^53 a bigint, a Decimal its text
+    if (json !== undefined) return parseExact(json) as LiteAnswer;
+    // Arrow: an answer with no status was cut short, never taken for whole
     if (ending === undefined) {
       throw new Error(`the server's query/run answer ended with no status after its stream (${bytes.length} bytes): cut short, not whole`);
     }

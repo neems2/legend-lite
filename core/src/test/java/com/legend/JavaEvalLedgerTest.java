@@ -570,17 +570,12 @@ class JavaEvalLedgerTest {
                     // final audit: until A3 the bytes were split into text cells here and streamed; since then nothing
                     // here reads a cell); no value is computed or compared, and no session is touched (PlanRunner sends)
                     "DataLoads.java",
-                    // 2026-12-23, history loads on Snowflake (docs/designs/2026-12-22-lakehouse-end-to-end.md, step 2): where
-                    // a file's bytes are cut between two rows, for a database that reads many files at once -- line ends
-                    // counted outside quotes; no value is read
-                    "CsvParts.java",
-                    // 2026-12-24, the same page's step 2(f) (a file read as its ingest's format says): a CSV file's bytes
-                    // as they pass, unchanged, refused where one database's reader would take them for other rows than
-                    // another's -- a line left out at the top that does not end where every reader ends it, an
-                    // escape character before any character but the quote or itself, a quote written twice beside one,
-                    // and what Postgres alone drops, which its driver's class checked until now; no value is read,
-                    // converted or compared
-                    "CsvAsWritten.java",
+                    // (CsvAsWritten.java, a CSV file's bytes as they pass, unchanged, refused where one database's reader
+                    // would take them for other rows than another's: moved 2026-12-25 to executionplan, unchanged but for
+                    // its one way in, so that a page's and Python's runner make the same check -- step 7 of
+                    // docs/designs/2026-12-25-load-and-refresh-from-anywhere.md; no value is read, converted or compared.
+                    // CsvParts.java, where a file's bytes are cut between two rows for a database that reads many files at
+                    // once: moved there the same day, its step 9, so that Python's runner cuts one as Java's does)
                     // a live source's admission (L6a, 2026-11-10, the user's ruling: a file: source is a pointer):
                     // the run's configured directories, a location's real path compared with them and its path
                     // handed to the binding, or the source refused by name; no value is computed and no session
@@ -887,6 +882,15 @@ class JavaEvalLedgerTest {
                     // command on a deployment, a load or a deploy, as data, and the one switch that hands each to its
                     // planner -- names and file digests in, no row and no value
                     "DeploymentCommand.java",
+                    // 2026-12-25 (docs/designs/2026-12-24-materialized-views-and-availability.md, step 3, the trigger): what
+                    // a load or a refresh goes on to, the marked ingests in the order of what their views read -- model
+                    // text in, names out, no row and no value: whether one is behind is its own refresh's to find
+                    "AutoTrigger.java",
+                    // 2026-12-25 (the same design's step 4): what a batch says of itself, a document given with the command
+                    // that lands it, held to the class its ingest names before anything is planned -- a command's own words
+                    // in, refused or written out as one text for the statement that records the batch; no row, and nothing
+                    // computed from it: the database reads it
+                    "BatchDocument.java",
                     // 2026-12-22 (the same design, its dates and times added that day; the user: "Why not do it properly
                     // right now"): how an ingest's files write their dates and times, read from its format's own settings
                     // into the fields a dialect writes; model text alone, no row and no value: the database reads every one
@@ -1064,6 +1068,12 @@ class JavaEvalLedgerTest {
                     // each a ResultSink spelling cells through CellText in its consumer's layout; nothing else
                     // (PureV1Writer.java left for com.legend.edge 2026-11-16, W8 of docs/records/d-plan-2026-11-16.md)
                     "JsonRowsWriter.java", "CsvWriter.java",
+                    // + 2026-12-14 (the serving path's step 5, the owner's ruling of 2026-12-09 on #165, one streaming
+                    // mode for every answer): lite's typed rows, query/run's JSON answer, streamed -- a ResultSink
+                    // spelling cells through CellText in the spec's layout, a Decimal its plain digits as the route
+                    // spelled it until then (LiteV1Planning.Answered, gone); nothing else (PROPOSED, awaiting the
+                    // owner's word)
+                    "TypedRowsWriter.java",
                     // the Arrow writer (track A, 2026-10-29, docs/RESULT_BOUNDARY_START_HERE.md): a ResultSink that
                     // lays each batch's typed cells into Arrow IPC buffers (the framer //arrow_ipc, a FlatBuffers
                     // builder over base alone) -- one encoder per column kind, each a carriage of the carrier's own
@@ -1496,11 +1506,34 @@ class JavaEvalLedgerTest {
                             // read and handed to Execution.command, and the answer printed -- no session, no JDBC, no
                             // value computed
                             "RefreshCommand.java",
+                            // 2026-12-25, step 3 of the same page, the trigger: a load or a refresh run to its end, the
+                            // commands that follow it handed to Execution.command one after another, and which failed
+                            // kept by name -- no session, no JDBC, no value computed
+                            "CommandRun.java",
+                            // 2026-12-25, lite's API's deployment/plan
+                            // (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, its first step): the command
+                            // of its request read, each file by the name, size and digest its caller says -- no file
+                            // opened, no session, no JDBC, no value computed
+                            "CommandRequest.java",
                             // 2026-12-24, the server program's `generate-java` (the Java class generator, PR #482,
                             // docs/designs/2026-12-24-java-classes-from-a-model.md): its command line read, the model
                             // compiled, and the generator's source written under a folder -- it reads the model's
                             // types and names; no session, no JDBC, no value computed
                             "GenerateJavaCommand.java",
+                            // 2026-12-25, the server's own Kerberos key (docs/designs/2026-12-24-server-auth-delegation.md,
+                            // the user: "For Postgres let's try the kerberos stuff"): a request's ticket checked by the
+                            // JDK, and who sent it handed to the run as a value -- no session, no JDBC, no value computed
+                            "KerberosKey.java",
+                            // 2026-12-26, the files people send for a load the server runs as them
+                            // (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, step 10): each a temporary file
+                            // until the run that names it ends, handed to it by its SHA-256 -- no session, no JDBC, no
+                            // value computed
+                            "SentFiles.java",
+                            // 2026-12-26, step 10 of the same page, its second half: the links by which a page sends a
+                            // load's file to S3, signed with a key of the server's settings and each its caller's folder's
+                            // -- a text made, nothing sent; no session, no JDBC, no value computed
+                            "S3Folder.java",
+                            "UploadLinks.java",
                             "PureLspServer.java",
                             // 2026-10-10/11, DataCube's Create a Class…, an Association…, a Data Space…
                             // (docs/DATACUBE_MODEL_DESIGN_2026_10_10.md §15.6a): the model's writer and its three

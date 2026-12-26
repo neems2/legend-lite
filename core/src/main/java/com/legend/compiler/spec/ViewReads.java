@@ -62,7 +62,20 @@ public final class ViewReads {
         }
         return new TypedTableReference(store, view.table(), new ExprType(new Type.GenericType(
                 PlatformTypes.RELATION_STORE_ACCESSOR, List.of(new Type.RelationType(rows, List.of()))), one), accessor,
-                null, Set.of(), false, stored, false, false, key, store);
+                null, Set.of(), false, stored, false, false, tableKey(view), store);
+    }
+
+    /** The columns no two rows of {@code view}'s table share, as a dataset's table has them ({@link
+     *  IngestDefinition#table}): its key, and where its batches are milestoned the batch a version came in, since a
+     *  key has a row for each of its versions. */
+    private static List<String> tableKey(IngestDefinition.View view) {
+        List<String> key = view.dataset().primaryKey();
+        if (key.isEmpty() || !milestoned(view)) {
+            return key;
+        }
+        List<String> versions = new ArrayList<>(key);
+        versions.add(IngestWords.LAKE_IN_ID);
+        return versions;
     }
 
     /**
@@ -87,6 +100,12 @@ public final class ViewReads {
         ExprType integer = ExprType.one(Type.Primitive.INTEGER);
         return IngestReads.asOf(model, function, of -> new TypedPlannedValue(batch.apply(of), integer),
                 of -> new TypedPlannedValue(after.apply(of), integer));
+    }
+
+    /** {@code function}, {@code view}'s as typed with every call in it inlined, held to what {@link #read} holds a
+     *  view to, where a target that keeps no batches lands it: what the functions it calls read is seen here. */
+    public static void held(ModelContext model, IngestDefinition.View view, TypedSpec function) {
+        given(model, view, function);
     }
 
     /** Whether {@code function}, a view's as typed, reads the batches of a dataset that the view has not read yet

@@ -14,7 +14,7 @@ support". What `main` does today (read at `f1aae6aab1`; the partition row was al
 | Construct | Today |
 |---|---|
 | Reading `#I{ingest.dataset}#` and `#P{product.accessPoint}#` | not read; `#P{}` is a parked draft (#397) |
-| Append only | lands in the browser tab and on Deephaven |
+| Append only | lands in live tables, a browser's and Deephaven's |
 | Snapshot | the new rows replace the old ones, and no history is kept |
 | Incremental by key | the new row replaces the old one, and no history is kept |
 | Partitions (`ingestPartitionColumns`) | accepted, then ignored: a snapshot holding only Tuesday removed Monday's rows |
@@ -36,8 +36,8 @@ support". What `main` does today (read at `f1aae6aab1`; the partition row was al
 - **Signing lite's server in to a database** is a design of its own, "next" (the user, 2026-12-15): it cannot be parted
   from who is calling the server.
 - **Materialized views:** the user's answers of 2026-12-20, which stand for step 4: the author picks a view or an access
-  point; Deephaven's loader makes each view at every start; the tab recomputes a view after each batch that changes
-  what it reads.
+  point; Deephaven's loader makes each view at every start; a browser's live tables recompute a view after each
+  batch that changes what it reads.
 - **The reference is legend-engine's open-source loader,** its persistence component (Apache-2.0, read at the pin). The
   Lakehouse is closed, but its batch record, as legend-studio reads it (`#I{…|metadata}#`), has exactly the nine
   columns of this loader's, so the Lakehouse very likely runs it.
@@ -55,8 +55,11 @@ support". What `main` does today (read at `f1aae6aab1`; the partition row was al
    others. The user: "We need to also run these on the cloud databases", "Append and snapshot too, everything we built
    needs to run on those".)
    (Amended 2026-12-25: nothing more is built for BigQuery; its loads, which had landed, stay as they are. The user:
-   "Stop doing anything on bigquery, who asked you to even do that?  Waste of time and energy and focus". Databricks
-   is not started.)
+   "Stop doing anything on bigquery, who asked you to even do that?  Waste of time and energy and focus".)
+   (Amended 2026-12-25: `load` on Databricks is built, for lite's own tests only: "On Databricks", in step 2. Whoever
+   asks for one is refused until a Unity Catalog table has shown that a broken load leaves nothing behind. The user:
+   "Databricks are you sure we don't have UC access?  If not can we build the unsafe version then wrap in UC transaction
+   later?  Or bad idea", and to the answer that it be built in the tests alone, "Yes Databricks test only".)
 6. **Barriers, availability and schedules.**
 7. **Data quality rules,** run as ordinary queries.
 
@@ -71,7 +74,13 @@ part in steps 1, 3 and 4; it keeps current rows only, as ruled in November.
   each parameter with a value"; how it spells a value is not shown, so lite takes Pure's own spelling.
 - **`#I{ingest.dataset}#`** gives every version the database keeps, with the milestoning columns, as upstream's does:
   legend-studio's own checklist for a real Lakehouse adds a filter for the current rows
-  (`docs/wip/legend-cube/PLAN.md` §11.2 at `d0dd7ee`). In the tab and on Deephaven, that is the current rows.
+  (`docs/wip/legend-cube/PLAN.md` §11.2 at `d0dd7ee`). In live tables, a
+  browser's and Deephaven's, that is the current rows.
+  (Corrected 2026-12-26: this page called a browser's live tables "the tab". The browser's own DuckDB is another
+  thing: a deployment's `history:` target, it keeps every version as a server's DuckDB does, until the tab is closed.
+  The user: "I think we keep mixing up the browser with DeepHaven and the fake DeepHaven we built in duckdb, but the
+  browser should be identical to the server with regular duckdb wasm, everything server does should be able to be done
+  in browser duckdb - like hold history and milestone and incremental matview etc - we already discussed this".)
 - **`->latest()`** keeps the current rows (`LAKE_OUT_ID = 999999999`). It is upstream's function, called by its name;
   its declaration is not public, so lite writes its own. A relation without that column is refused by name.
 - **The qualifiers** are read and written back. `|metadata` reads the record of the dataset's batches, on a history
@@ -141,7 +150,7 @@ Batch 2 is a corrected Tuesday, in a snapshot partitioned by day:
 | Tuesday | A | 3 | 1 | 1 | closed by batch 2 |
 | Tuesday | A | 30 | 2 | 999999999 | added by batch 2 |
 
-The browser tab's live target gets partitions too, keeping only the current rows.
+A browser's live tables get partitions too, keeping only the current rows.
 
 **A batch lands whole or not at all.** In one transaction it loads the files into temporary tables, each value
 converted to its column's type; checks that every key is there once; makes the tables that are missing; takes the
@@ -192,6 +201,9 @@ returns was open then, so its `LAKE_OUT_ID` reads 999999999 whatever batch has c
 read keeps every row, and the read gives the same rows before and after a later load. (Added 2026-12-24. The user:
 "5 okay", asked "Reading the past: `|milestoned` becomes another name for the plain read, and one sentence is added to
 your signed page (a read as of a batch shows each row as it stood then).")
+A class mapped over an append-only dataset needs nothing of lite's own: with a right key it already answers right, and
+nothing is built for a wrong one. (Added 2026-12-25. The user: "If the key is defined wrong there should be no
+expectation that lite works correctly".)
 
 **The load command** is `load`, in the server's own program. It takes the model, the deployment, the ingest, a file for
 each dataset and an optional request id, and prints the batch's number and its counts. The planner writes the plan, SQL
@@ -216,9 +228,20 @@ and data only; exec opens the session and runs it.
   2(f). The user, asked whether a format that says nothing keeps lite's header and double quote or follows Legend
   everywhere: "CSV option B unless it's expensive", B being Legend everywhere.)
 - *A Parquet file* is read by DuckDB's and Snowflake's own readers where the ingest's format says so
-  (`Delta<Parquet>`): its columns are the dataset's by their names, in any order, each of its column's kind, and a
-  file that is otherwise, or holds a value its column does not, is refused by the file's name and the column's (the
-  register's `ingest-parquet-files`). (Added 2026-12-24, with step 2(f).)
+  (`Delta<Parquet>`): it has the dataset's columns by their names, in any order, each of its column's kind. A column
+  the dataset has not is not read; a file that has not one of the dataset's, or holds a value its column does not, is
+  refused by the file's name and the column's (the register's `ingest-parquet-files`). (Added 2026-12-24, with step
+  2(f). A column more is not read since 2026-12-25: the user, asked whether a Parquet file follows a JSON one,
+  "should we drop extra columns but refuse missing?  Or is that too confusing"; and, asked to confirm that rule,
+  "Accept parquet".)
+- *A JSON file* is one object a line where the ingest's format says so (`Delta<JSON>`, `Snapshot<JSON>`), on DuckDB,
+  Postgres and Snowflake: a member of a column's name is that column's value, in any order, and a member of any other
+  name is not read, as in legend-engine's open loader. Each value is of its column's kind, a date and a time a text
+  as ISO 8601 writes one; a number in quotes is that number, and `"true"` and `"false"` a boolean's. A line that is
+  no object or has a name twice, a column that must have a value and has none, and a value of another kind are
+  refused by the file's name (the register's `ingest-json-files`). A file handed to `load` is a file whatever its
+  format: where rows come from is the source's to say. (Added 2026-12-25, with step 2(f). The user, asked whether a `Delta<JSON>` is a file or a topic: "why would
+  file type dictate anything about topic or file?  That should be the source no?")
 - *A document in a file* is JSON, in a column the model types `Variant`: a `VARIANT` on Snowflake, a `jsonb` on
   Postgres, a `JSON` on DuckDB and on BigQuery. One that is not JSON is refused, but for what a database's own reader
   takes (a comma after a list's last element, `NaN` and `Infinity`, on DuckDB and Snowflake). Where rows are compared a
@@ -383,6 +406,33 @@ the program as shipped.)
   decimal, which gave the same digits wherever the two were compared (100,000 values one by one, and the digests of
   980,000 rows), and is not built.
 
+**On Databricks** the same deliveries leave the same rows, counts and records, in lite's own tests alone. (Added
+2026-12-25, tried by hand on the test account first. The account can make no Unity Catalog table, so its loads run on
+ordinary tables, `hive_metastore`'s, which can join no transaction. The user: "Yes Databricks test only".)
+- *Whoever asks for a load is refused,* by the command and by `deployment/plan`, by name: "a load there cannot yet be
+  undone when it breaks halfway". So are a refresh, a deploy and a query on such a deployment, which does not validate.
+- *The statements* are one text, in the order a transaction would hold them. First, outside it: each file is found, its
+  header read and its rows converted into a table of the session's own, and the tables that are missing are made. Then:
+  the batch's number is worked out and all that may refuse the batch is asked; each table is changed by one `MERGE`
+  (which closes and adds; an appended table by one `INSERT`); one `INSERT` records every dataset; the number is taken
+  last. So a batch that is refused leaves no row, though nothing undoes it, but in one case: an incremental's row that
+  brings its key alone and is not marked deleted is refused by its own table's `MERGE`, when the tables of the datasets
+  before it have landed. So has whatever the database itself breaks off between two statements.
+- *The file* is read where it is, by `read_files`, at the address the load is given (`dbfs:/...`). Lite sends it none:
+  the tests put theirs there. It is told from another by the SHA-256 of its bytes, which the database works out by
+  reading it whole, so a file above 2 GB is not read.
+- *Read there:* CSV files, append only, snapshots compared or overwritten, incrementals, and partitions. A format that
+  names an escape character or leaves out lines is refused, as everywhere a file is read where it is. Parquet and JSON
+  files, upstream's cleaning settings and materialized views are refused by name. A key is not kept with the table (only
+  Unity Catalog's tables say one), a changed size of a text is not noticed, and a table is not kept sorted by
+  `storageLayoutClusterColumns`.
+- *Not built, since the transaction will do both:* finding a batch that landed and was not recorded, where the load broke
+  between two of its statements; and a lock against two loads of an ingest at once.
+- *What is left:* the tables made as Unity Catalog's managed ones with `delta.feature.catalogManaged`, the text from the
+  batch's number on put between `BEGIN ATOMIC` and `END`, and the proof, on such a table, that a load broken halfway
+  leaves nothing behind and that two at once follow one another. Whether that transaction reads a session's own tables is
+  not tried. Then the refusal goes.
+
 **Upstream's cleaning settings** (`preprocessors`: drop exact duplicates, the highest version wins, trim spaces, keep
 the times beside the batch numbers) come last in the step. (Built 2026-12-25, on DuckDB, Postgres and Snowflake, but the
 last: a delivery's rows that are the same in every column are one; of a key's rows the one of the highest version is
@@ -402,7 +452,8 @@ and where lite goes beyond legend-engine's open loader, is the register's `inges
   (`docs/records/lakehouse-cloud-trial-2026-12-22.md`). Snowflake and BigQuery do it in one transaction. Databricks'
   ordinary tables cannot join one, so there a batch is one `MERGE` a table, and its record is a second statement: a
   re-run must notice a batch that landed unrecorded. (BigQuery's loads are built, 2026-12-24: "On BigQuery", in step 2.
-  It needs a lock for each ingest too, since it refuses at once the second of two transactions that change one table.)
+  It needs a lock for each ingest too, since it refuses at once the second of two transactions that change one table.
+  Databricks' are built in lite's tests alone, 2026-12-25: "On Databricks", in step 2, which says what is left.)
 - **Step 6:** only the shape of a barrier and of an availability is public, not how they run. Watermarks, which
   `asReproducible` and `forWatermarkId` name, belong here.
 - **Step 7:** upstream has three kinds of rule: on classes, on relations, and a comparison of two relations.
@@ -411,6 +462,8 @@ and where lite goes beyond legend-engine's open loader, is the register's `inges
 
 - **History on Deephaven,** topics landing into history, partitions on Deephaven, or Deephaven reading history.
 - **Lite's server signing in to a database:** until its own design, it goes on refusing a connection with a password.
+  (Amended 2026-12-25: a Postgres connection that says `auth: DelegatedKerberos` runs as the person who sent the query,
+  `2026-12-24-server-auth-delegation.md`. One with a password is still refused.)
 - **Business time:** `batch_milestoned_business_temporal`, `asOf` and time-based retention stay refused by name.
 - **Changing a table once it is made:** a table whose columns differ from the model's is refused by name.
 - **Avro files,** and Parquet files on Postgres, which cannot read them.
@@ -420,14 +473,14 @@ and where lite goes beyond legend-engine's open loader, is the register's `inges
 
 - **Step 1:** an access point's rows are its function's; `#I{}` answers what `#>{ingest.DATASET}#` answers; `latest()`
   over a table holding closed rows; each refusal by name; one dataset and one access point opened as a grid and as a
-  saved query, in the tab and on a real Deephaven server.
+  saved query, in a browser's live tables and on a real Deephaven server.
 - **Step 2, on DuckDB and Postgres with every pull request, and on each cloud database, once its loads are there, every
   night:**
   - legend-engine's own cases, its input files landed by lite and compared with its expected rows (every column but the
     digest, which its files name): append only, snapshots with and without partitions, incremental with and without
     deletes;
-  - the two snapshot options give the same current rows, their digests aside, and so do a history target and the tab's
-    live target given the same deliveries;
+  - the two snapshot options give the same current rows, their digests aside, and so do a history target and a
+    browser's live tables given the same deliveries;
   - after every batch the current rows are saved, and at the end a read at each batch gives them back;
   - a class read over every version, with a total over its children, gives each version its own total;
   - a batch that breaks at each stage leaves nothing; the same load twice lands once; two loads at once never mix;
@@ -456,6 +509,11 @@ Five questions, put on 2026-12-22 and answered "Yes" the same day, each as recom
 4. **Loading is a command, not a web address.** Lite's server does not know who is calling, so anyone who could reach it
    could write to the database. Downsides: whoever runs the command needs the model and the database's password on that
    machine, and a DuckDB file must not be open in a running lite server.
+   (Amended 2026-12-26: it is a call too, and the command stays. The user, 2026-12-25: "But aren't load and refresh API
+   calls that should be able to be run from anywhere?", and of the database's own grants deciding who may load through the
+   server, the same day: "3- agreed". A server that knows who is calling, by their Kerberos ticket, runs it in Postgres as
+   them, so whoever may not write there by hand may not through it: `deployment/run`,
+   `docs/designs/2026-12-25-load-and-refresh-from-anywhere.md`.)
 5. **A snapshot keeps history only in a dataset declared `BatchMilestoned`.** The user's words of 2026-12-18 gave an
    append-only one the same. Its rows are never closed, and a plain read of it would show every snapshot's rows with
    nothing to tell the current ones by, so a history target refuses the pair by name and says which word to write.

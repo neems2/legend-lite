@@ -5,6 +5,7 @@ package com.legend.exec;
 
 import com.legend.Compiler;
 import com.legend.Execution;
+import com.legend.caller.SignIn;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.result.Output;
 import com.legend.testbackend.Fixture;
@@ -136,10 +137,10 @@ class DeployedAccessPointsSnowflakeTest extends DeployedAccessPoints {
         return java.util.Objects.requireNonNull(com.legend.database.Databases.dialect(DatabaseType.Snowflake)).sessionSetup();
     }
 
-    /** A session that had other formats for a date and a time of day before lite set it up, as an account, a user or a
-     *  role can give one, answers lite's own queries as a default session does: lite's setup names the formats its
-     *  statements are written for. The second set reads a written date as another date and says nothing, where the first
-     *  refuses it. */
+    /** A session that had other formats for a date, a time of day and a date-time before lite set it up, as an account,
+     *  a user or a role can give one, answers lite's own queries as a default session does: lite's setup names the
+     *  formats its statements are written for. The second set reads a written date as another date and says nothing,
+     *  where the first refuses it. */
     @org.junit.jupiter.api.Test
     void litesOwnQueriesAnswerTheSameWhateverFormatsTheirSessionHad() throws Exception {
         Project p = new Project(database(), FIRST);
@@ -155,6 +156,8 @@ class DeployedAccessPointsSnowflakeTest extends DeployedAccessPoints {
         queries.put("a date's and a time of day's text", rows + "->extend(~[D: t|$t.DAY->toOne()->toString(),"
                 + " T: t|$t.SEEN->toOne()->cast(@StrictTime)->toString()])->select(~[ID, D, T])");
         queries.put("a text read as a date", rows + "->extend(~[P: t|'2026-12-10'->parseDate()->toString()])->select(~[ID, P])");
+        queries.put("a date-time made into a document", rows + "->extend(~[V: t|$t.SEEN->toOne()->toVariant(),"
+                + " S: t|$t.SEEN->toOne()->toVariant()->to(@String)])->select(~[ID, V, S])");
         // each in the order of its trades
         queries.replaceAll((name, query) -> query + "->sort(ascending(~ID))");
         Map<String, List<String>> plain = new java.util.LinkedHashMap<>();
@@ -165,12 +168,16 @@ class DeployedAccessPointsSnowflakeTest extends DeployedAccessPoints {
         assertEquals(List.of("1,11:00:00", "2,10:30:00", "3,10:30:00"), plain.get("a written time of day"));
         assertEquals(List.of("1,2026-12-24,10:00:00", "2,2026-12-23,11:30:00", "3,2026-12-20,09:00:00"),
                 plain.get("a date's and a time of day's text"));
+        assertEquals(List.of("1,\"\"\"2026-12-24 10:00:00.000\"\"\",2026-12-24 10:00:00.000",
+                "2,\"\"\"2026-12-23 11:30:00.000\"\"\",2026-12-23 11:30:00.000",
+                "3,\"\"\"2026-12-20 09:00:00.000\"\"\",2026-12-20 09:00:00.000"), plain.get("a date-time made into a document"));
         Map<String, String> refusing = new java.util.LinkedHashMap<>();
         refusing.put("DATE_INPUT_FORMAT", "'DD/MM/YYYY'");
         refusing.put("TIME_INPUT_FORMAT", "'HH12:MI:SS AM'");
         refusing.put("TIMESTAMP_INPUT_FORMAT", "'DD/MM/YYYY HH24:MI:SS'");
         refusing.put("DATE_OUTPUT_FORMAT", "'DD/MM/YYYY'");
         refusing.put("TIME_OUTPUT_FORMAT", "'HH12:MI AM'");
+        refusing.put("TIMESTAMP_NTZ_OUTPUT_FORMAT", "'DD/MM/YYYY HH24:MI'");
         Map<String, String> misreading = new java.util.LinkedHashMap<>();
         misreading.put("DATE_INPUT_FORMAT", "'YYYY-DD-MM'");
         misreading.put("TIMESTAMP_INPUT_FORMAT", "'YYYY-DD-MM\"T\"HH24:MI:SS'");
@@ -217,8 +224,9 @@ class DeployedAccessPointsSnowflakeTest extends DeployedAccessPoints {
         com.legend.executionplan.ExecutionPlan untold = com.legend.executionplan.PlanJson.read(plan.substring(0, question)
                 + "CAST(NULL AS VARCHAR)" + plan.substring(question + asked.length()));
         String said = String.valueOf(org.junit.jupiter.api.Assertions.assertThrows(com.legend.error.DataError.class, () ->
-                ProductRun.run(untold, com.legend.executionplan.DataStores.none(), environment(), new Output.Csv(
-                        new java.io.StringWriter()), UUID.randomUUID(), new com.legend.base.RunControl())).getMessage());
+                ProductRun.run(untold, com.legend.executionplan.DataStores.none(), new SignIn.Environment(environment()),
+                        new Output.Csv(new java.io.StringWriter()), UUID.randomUUID(), new com.legend.base.RunControl()))
+                .getMessage());
         assertEquals("the database tells a view no user here, so an access point that asks who reads it would answer"
                 + " nobody's rows (" + p.point("who") + ", " + p.point("who_up_to") + ", " + p.point("mine") + ", "
                 + p.point("mine_up_to") + "): none is deployed", said);

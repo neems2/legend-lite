@@ -626,8 +626,16 @@ function startup(bundle = join(DEMO, 'bundle.js'), outputs: ReadonlyMap<string, 
  *  for `currentUserId()`: the raise table this page carries says why a deploy stops where its database tells a view no
  *  user, one kind more, beside the one main gained the same day for a date in a JSON source; the same word of the
  *  user's). Measured 453,901 on Linux x86-64, 453,839 on main before it; the rest is room for Linux arm64's 13 more
- *  and for the kinds the phase's other steps add. */
-const BUDGET = 454_100;
+ *  and for the kinds the phase's other steps add.
+ *  454,100 -> 454,400 (2026-12-26, a deployment's history read on the browser's own DuckDB: where a grid's rows run now
+ *  names it, its own code fetched when one is first read; the same word of the user's). Measured 454,334 on Linux
+ *  x86-64, 453,981 before it; the rest is room for Linux arm64's 13 more.
+ *  454,400 -> 454,600 (2026-12-26, docs/designs/2026-12-24-materialized-views-and-availability.md, step 4: the raise
+ *  table this page carries says why a delivery sent again with another document is refused and, with the step's second
+ *  half, why the views of an ingest whose barrier does not hold are: two kinds more, and nothing else of the page's).
+ *  Measured on Linux x86-64: 454,413 with the first and 454,496 with both; the rest is room for Linux arm64's 13 more
+ *  and for the kinds the program's other steps add. */
+const BUDGET = 454_600;
 
 /** THE TRADING DESK's offer (demo/market-sim/local-host.ts, with deephaven/market/desk.ts and model.ts), a chunk of its
  *  own that the grid page fetches beside DuckDB's start (demo/boot.ts), outside BUDGET, which walks the page's static

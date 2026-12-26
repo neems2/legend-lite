@@ -11,6 +11,7 @@ import type { ProjectTable, TsItemAnswer } from '../lite-planner.ts';
 import type { HeldConnection } from '../../../engine-client/src/query-engine.ts';
 import type { ModelHome } from '../../../depot-client/src/model-home.ts';
 import type { QueryEngine } from '../../../engine-client/src/query-engine.ts';
+import type { HistoryDoor } from '../../../engine-client/src/doors/history.ts';
 import type { ProjectDoor } from '../../../engine-client/src/doors/project-data.ts';
 import type { CatalogObject, LiveWarehouse, WarehouseSession } from '../../../engine-client/src/warehouse-session.ts';
 import type { Lambda, ValueSpecification } from '../../../pure-protocol/src/index.ts';
@@ -123,7 +124,8 @@ export interface LiveRows {
   /** The grid's view landed, its snapshot at `epoch`: what it read is followed from now. */
   viewed(epoch: number): void;
   /** Where the grid is told: a tick when its rows changed -- its run, landed, or nothing while no sheet shown shows the
-   *  grid (it runs once one does) -- and a refresh once the host's connection is back. */
+   *  grid (it runs once one does) -- and a refresh once the host's connection is back, or it holds a table a query of
+   *  the grid's was refused for. */
   onChange(grid: { tick(): Promise<unknown> | undefined; refresh(): void }): void;
   /** The grid let go: what follows its rows goes with it. */
   close(): void;
@@ -200,6 +202,8 @@ export interface LocalEngine {
   readonly tables: TableModels;
   /** A project's own databases in the host's (C5, engine-client's project-data.ts): a saved query's rows by name. */
   projects(): Promise<ProjectDoor>;
+  /** The histories the host's database keeps, one a deployment (engine-client's doors/history.ts). */
+  histories(): Promise<HistoryDoor>;
   /** Where a grid over one of the database's tables runs, its database type the model's connection names. */
   readonly engine: QueryEngine & { readonly databaseType: string; run(sql: PlannedSql, epoch: number): Promise<unknown>;
     /** The database held for a write alone, one transaction (engine-client duckdb.ts exclusive: a table Output's). */

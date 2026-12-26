@@ -7,7 +7,8 @@
 
 import type { PlannedSql, PlanText } from './planned-sql.ts';
 import type {
-  FileLoadRequest, HostOperation, IngestPlans, IngestPlansRequest, ProjectDataStatements, RemoteMountRequest,
+  DeploymentCommand, FileLoadRequest, HostOperation, IngestPlans, IngestPlansRequest, PlannedCommand, ProjectDataStatements,
+  RemoteMountRequest,
   SnapCopyRequest, SnapStreamRequest, SynthesizeRequest,
 } from './requests.ts';
 
@@ -32,6 +33,16 @@ export interface SynthesizeSource {
   synthesize(request: SynthesizeRequest): Promise<PlanText>;
 }
 
+/** What says where a model's tables are read: DataCube's LitePlanner. */
+export interface TablesSource {
+  /** Each dataset and access point with the deployments a page reads it on (`on`); and each of those it reads from a
+   *  history, with the database that history is in. */
+  landed(model: string): Promise<{
+    readonly tables: readonly { readonly of: string; readonly name: string; readonly accessPoint: boolean; readonly on: readonly string[] }[];
+    readonly histories: Readonly<Record<string, string>>;
+  }>;
+}
+
 /** What answers a host's operations: legend-lite's planner (WasmGrammar, DataCube's LitePlanner). */
 export interface HostOperationsSource {
   /** Each operation's statements, in order, for a database of `databaseType`. */
@@ -42,6 +53,18 @@ export interface HostOperationsSource {
 export interface FileLoadSource {
   /** The plan, PlanJson's text: one HOST_SESSION load the hosts' runner runs (runLoad). */
   fileLoad(request: FileLoadRequest): Promise<PlanText>;
+}
+
+/** Where the plan of a command on a deployment comes from, and what follows it: legend-lite's planner (WasmGrammar). */
+export interface DeploymentSource {
+  deploymentPlan(model: string, deployment: string, command: DeploymentCommand): Promise<PlannedCommand>;
+}
+
+/** What checks the lines of a file a runner is about to send: Java's own routine, in the module (WasmGrammar). */
+export interface FileLinesCheck {
+  /** `file`, its name and its format as a plan says them, refused where a `databaseType` would take a line of its `bytes`,
+   *  without an error, for another than it is. */
+  fileLines(databaseType: string, file: { readonly name: string; readonly format: object }, bytes: Uint8Array): Promise<void>;
 }
 
 /** Where a project's own database's statements come from: legend-lite's planner (WasmGrammar, DataCube's LitePlanner). */

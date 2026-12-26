@@ -1572,9 +1572,10 @@ record CompositeChain(TypedSpec pipeline,
             TypedLambda orientedCond) {}
 
 
-@com.legend.base.Nullable CompositeChain compositeChainTarget(ClassSource cs,
-        TypedLambda navCond, TypedSpec targetPipe) {
-        return compositeChainTarget(cs, navCond, targetPipe, false);
+    /** {@code dated} dates each table it takes into the target ({@link JoinDates#between}). */
+    @com.legend.base.Nullable CompositeChain compositeChainTarget(ClassSource cs,
+        TypedLambda navCond, TypedSpec targetPipe, java.util.function.UnaryOperator<TypedSpec> dated) {
+        return compositeChainTarget(cs, navCond, targetPipe, dated, false);
     }
 
     /** {@code allowUpstreamSlotReads} (batch 5, deep chains): hop-1's
@@ -1586,7 +1587,7 @@ record CompositeChain(TypedSpec pipeline,
      * keeping those upstream slots demanded. Existing (sub-level)
      * callers keep the loud guard. */
 @com.legend.base.Nullable CompositeChain compositeChainTarget(ClassSource cs,
-        TypedLambda navCond, TypedSpec targetPipe,
+        TypedLambda navCond, TypedSpec targetPipe, java.util.function.UnaryOperator<TypedSpec> dated,
         boolean allowUpstreamSlotReads) {
         Set<String> parentSlots = Pipelines.slotAliases(cs.pipeline());
         if (parentSlots.isEmpty()) {
@@ -1688,6 +1689,7 @@ record CompositeChain(TypedSpec pipeline,
                 slotTarget = Pipelines.materialize(slotTarget,
                         Set.of(), cs.classFqn()).pipeline();
             }
+            slotTarget = dated.apply(slotTarget);
             Type.RelationType optRow =
                     Type.requireRelationSchema(slotTarget.info().type());
             TypedLambda c1 = js.condition();
@@ -2147,9 +2149,14 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
      * isNotEmpty, leaf = stc column) so the park machinery mints a
      * per-cast join identity. Total-membership casts return {@code n}
      * unchanged (row-neutral — the plain stc-leaf path serves them).
-     * Node-local: runs as the liftFilteredHeads canonicalizer hook.
      */
-    TypedSpec subTypeNavCastCanon(TypedSpec n, StoreResolver.Context context,
+    TypedSpec castsAsFilters(TypedSpec n, StoreResolver.Context context,
+            Function<String, String> mappingOf, TypedFunction isNotEmpty) {
+        return subTypeNavCastCanon(n, context, mappingOf, isNotEmpty)
+                .mapChildren(c -> castsAsFilters(c, context, mappingOf, isNotEmpty));
+    }
+
+    private TypedSpec subTypeNavCastCanon(TypedSpec n, StoreResolver.Context context,
             Function<String, String> mappingOf, TypedFunction isNotEmpty) {
         // FLATTENED-EMBEDDED leaf (ledger cluster 45): union synthesis
         // publishes an embedded subtype property ONLY as flat per-leaf

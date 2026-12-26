@@ -167,6 +167,44 @@ class LakehouseIngestTest {
         assertEquals(null, views.schedule());
     }
 
+    private static final String TRIGGERED = """
+            ###Lakehouse
+            Ingest v::Views autoTrigger=true
+            [
+              V( |#>{v::DB.T}#->filter(r|$r.X > 0) );
+            ]
+            Ingest v::Fed Delta<CSV> writeMode=AppendOnly autoTrigger=false batchAttributesType=v::BatchInfo
+            [
+              D( X: Int );
+            ]
+            """;
+
+    /** Whether an ingest's views follow a load is upstream's field, said either way or not at all. */
+    @Test
+    void anIngestSaysWhetherItsViewsFollowALoad() {
+        assertEquals(true, ingest(TRIGGERED, "v::Views").autoTrigger());
+        assertEquals(false, ingest(TRIGGERED, "v::Fed").autoTrigger());
+        assertEquals(null, ingest(DESK, "desk::Feed").autoTrigger());
+        String json = ProtocolEmitter.emitElement(ingest(TRIGGERED, "v::Views"));
+        assertTrue(json.startsWith("{\"_type\":\"ingestDefinition\",\"autoTrigger\":true,"), json);
+    }
+
+    /** The class of what a batch says of itself is upstream's field, a class's path, resolved as any name is. */
+    @Test
+    void anIngestNamesTheClassOfItsBatchAttributes() {
+        assertEquals("v::BatchInfo", ingest(TRIGGERED, "v::Fed").batchAttributesType());
+        assertEquals(null, ingest(TRIGGERED, "v::Views").batchAttributesType());
+        String json = ProtocolEmitter.emitElement(ingest(TRIGGERED, "v::Fed"));
+        assertTrue(json.startsWith("{\"_type\":\"ingestDefinition\",\"autoTrigger\":false,\"batchAttributesType\":"
+                + "\"v::BatchInfo\","), json);
+        String model = "###Pure\nClass a::Info { day: StrictDate[1]; }\n###Lakehouse\nimport a::*;\nIngest a::I Delta<CSV>"
+                + " writeMode=AppendOnly batchAttributesType=%s [ T( c: Int ); ]\n";
+        assertEquals("a::Info", com.legend.Compiler.compileModel(model.formatted("Info")).findIngest("a::I").orElseThrow()
+                .ingest().batchAttributesType());
+        assertTrue(String.valueOf(assertThrows(RuntimeException.class, () -> com.legend.Compiler.compileModel(
+                model.formatted("a::Nowhere"))).getMessage()).contains("a::Nowhere"));
+    }
+
     @Test
     void theEnginesDialectRefusesTheSectionInItsOwnWords() {
         ParseException e = assertThrows(ParseException.class,
@@ -179,7 +217,7 @@ class LakehouseIngestTest {
      *  records: the same records, spans aside (compared as their JSON without spans, which the emitter writes whole). */
     @Test
     void theRecordsGoToJsonAndTextAndBack() {
-        for (String text : List.of(LEGENDS, DESK, WRITTEN, LAID_OUT, SCANNED, OVERWRITTEN, CLEANED)) {
+        for (String text : List.of(LEGENDS, DESK, TRIGGERED, WRITTEN, LAID_OUT, SCANNED, OVERWRITTEN, CLEANED)) {
             for (Protocol.Element e : parse(text)) {
                 String json = ProtocolEmitter.emitElement(e);
                 Protocol.Element read = ModelReader.readElement(json);
@@ -500,7 +538,8 @@ class LakehouseIngestTest {
         assertTrue(twice.getMessage().contains("dataset '" + first + "' declared twice"), twice.getMessage());
         String empty = SourceInformation.stripAll(ProtocolEmitter.emitElement(new Protocol.PIngest(feed.pkg(),
                 feed.name(), feed.stereotypes(), feed.taggedValues(), feed.readMode(), feed.schedule(), feed.owner(),
-                feed.datasetGroup(), feed.writeMode(), List.of(), null)));
+                feed.datasetGroup(), feed.writeMode(), feed.autoTrigger(), feed.batchAttributesType(),
+                List.of(), null)));
         assertTrue(empty.contains("\"datasets\":[]"), empty);
         IllegalArgumentException none = assertThrows(IllegalArgumentException.class,
                 () -> ModelReader.readElement(empty));
@@ -512,6 +551,7 @@ class LakehouseIngestTest {
         refused("Ingest a::I Weekly<CSV> [ T( c: Int ); ]", "unknown read mode 'Weekly'");
         refused("Ingest a::I Snapshot<Xml> [ T( c: Int ); ]", "unknown format 'Xml'");
         refused("Ingest a::I Snapshot schedule=Every('15 minutes') [ T( c: Int ); ]", "an ISO 8601 duration");
+        refused("Ingest a::I autoTrigger=yes [ T( c: Int ); ]", "expected true or false, got yes");
         refused("Ingest a::I Snapshot schedule=Daily('6am', 'America/New_York') [ T( c: Int ); ]", "HH:MM");
         refused("Ingest a::I Snapshot schedule=Daily('06:00', 'Eastern') [ T( c: Int ); ]", "a named zone");
         refused("Ingest a::I Delta<JSON> schedule=Every('PT15M') [ T( c: Int ); ]", "not Snapshot");

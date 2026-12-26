@@ -6,13 +6,18 @@ package com.legend.exec;
 import com.legend.Compiler;
 import com.legend.Execution;
 import com.legend.base.RunControl;
+import com.legend.caller.SignIn;
 import com.legend.compiler.element.ModelContext;
 import com.legend.database.Databases;
+import com.legend.error.DataError;
 import com.legend.executionplan.DataRef;
 import com.legend.executionplan.DataStores;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.model.ConnectionDefinition.DatabaseType;
+import com.legend.planner.DeploymentCommand;
+import com.legend.planner.DeploymentCommand.DatasetFile;
 import com.legend.planner.HistoryPlanner;
+import com.legend.result.Batcher;
 import com.legend.result.Output;
 import com.legend.testbackend.Fixture;
 import com.legend.testing.Runfile;
@@ -29,6 +34,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -42,6 +48,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -103,7 +111,7 @@ abstract class HistoryLoads {
 
     /** {@code said} of a table in a schema of a test's own as it is said of one in a database of its own. */
     static String said(String said) {
-        return said.replaceAll("(?i)" + OWN + "[0-9a-f]+[._]", "");
+        return said.replaceAll("dbfs:/FileStore/" + OWN + "\\w+/", "").replaceAll("(?i)" + OWN + "[0-9a-f]+[._]", "");
     }
 
     @AfterEach
@@ -178,23 +186,35 @@ abstract class HistoryLoads {
 
         private Planned allowing(String ingest, Set<String> mayBeEmpty, @com.legend.base.Nullable String request,
                 String... delivery) throws IOException {
-            Map<String, DataRef> named = new HashMap<>();
+            Map<String, DatasetFile> named = new HashMap<>();
             Map<String, Path> delivered = new HashMap<>();
             for (int i = 0; i < delivery.length; i += 2) {
                 Path file = Files.writeString(dir.resolve(delivery[i] + "-" + ++files + ".csv"), delivery[i + 1], encoding);
                 DataRef ref = DataStores.reference(file, DataRef.Csv.DEFAULT);
-                named.put(delivery[i], ref);
+                named.put(delivery[i], given(this, file, ref));
                 delivered.put(ref.digest(), file);
             }
             return new Planned(HistoryPlanner.load(ctx, "t::Deployed", ingest, named, mayBeEmpty, request), delivered,
-                    environment());
+                    environment(), signedIn());
         }
 
         /** The plan of {@code file}, delivered as it is for {@code dataset}. */
         Planned plannedFile(String dataset, Path file) throws IOException {
             DataRef ref = DataStores.reference(file, DataRef.Csv.DEFAULT);
-            return new Planned(HistoryPlanner.load(ctx, "t::Deployed", ingest, Map.of(dataset, ref), Set.of(), null),
-                    Map.of(ref.digest(), file), environment());
+            return new Planned(HistoryPlanner.load(ctx, "t::Deployed", ingest, Map.of(dataset, given(this, file, ref)),
+                    Set.of(), null), Map.of(ref.digest(), file), environment(), signedIn());
+        }
+
+        /** What the load {@code request} of the file at {@code address} for {@code dataset}, which its database reads by
+         *  itself, says it did. */
+        List<String> loadAt(String request, String dataset, String address) throws IOException {
+            return plannedAt(request, dataset, address).run(new RunControl());
+        }
+
+        /** The plan of {@link #loadAt}. */
+        Planned plannedAt(String request, String dataset, String address) throws IOException {
+            return new Planned(HistoryPlanner.load(ctx, "t::Deployed", ingest, Map.of(dataset, DatasetFile.Located.of(address,
+                    null, false)), Set.of(), request), Map.of(), environment(), signedIn());
         }
 
         /** What the load of {@code file}, delivered as it is for {@code dataset}, says it did. */
@@ -219,7 +239,22 @@ abstract class HistoryLoads {
         /** The plan that lands {@code ingest}'s views; {@code mayBeEmpty}: those that may have no rows. */
         Planned refreshing(String ingest, String... mayBeEmpty) throws IOException {
             return new Planned(HistoryPlanner.refresh(ctx, "t::Deployed", ingest, Set.of(mayBeEmpty)), Map.of(),
-                    environment());
+                    environment(), signedIn());
+        }
+
+        /** What {@code command}, one that lands no file, says it did. */
+        List<String> run(DeploymentCommand command) throws IOException {
+            return new Planned(DeploymentCommand.plan(ctx, "t::Deployed", command), Map.of(), environment()).run(
+                    new RunControl());
+        }
+
+        /** {@link #load}, of {@code rows} for the dataset T, its batch saying {@code attributes} of itself, or nothing. */
+        List<String> saying(@com.legend.base.Nullable String attributes, String request, String rows) throws IOException {
+            Path file = Files.writeString(dir.resolve("T-" + ++files + ".csv"), rows, encoding);
+            DataRef ref = DataStores.reference(file, DataRef.Csv.DEFAULT);
+            return new Planned(DeploymentCommand.plan(ctx, "t::Deployed", new DeploymentCommand.Load(ingest, Map.of("T", new DatasetFile.Handed(ref)),
+                    Set.of(), request, attributes == null ? null : com.legend.json.Json.parseObject(attributes))), Map.of(
+                            ref.digest(), file), environment()).run(new RunControl());
         }
 
         /** What a refresh of {@code ingest}'s views says it did, a line for each view. */
@@ -304,9 +339,56 @@ abstract class HistoryLoads {
         return false;
     }
 
+    /** {@code file}, one {@code p} is delivered, as its load is given it. */
+    DatasetFile given(Project p, Path file, DataRef ref) throws IOException {
+        return new DatasetFile.Handed(ref);
+    }
+
+    /** What opens a load a session of its own where no program of lite's signs in to the database; else null. */
+    @com.legend.base.Nullable Supplier<Sessions.Session> signedIn() {
+        return null;
+    }
+
     /** What a load's environment holds. */
     Map<String, String> environment() throws IOException {
         return Map.of();
+    }
+
+    /** What a person who loads and refreshes is granted on every table of a schema, by the schema, the default one's name empty:
+     *  what a page of ours says they need (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, "What a person is
+     *  granted"). */
+    static final Map<String, String> MAY = Map.of("", "SELECT", "adds", "SELECT, INSERT, UPDATE", "views",
+            "SELECT, INSERT, UPDATE");
+
+    /** The ordinary case, for a database whose tests have a person who may make no table: whoever runs the lakehouse has made
+     *  each, and that person may write to those they load and read those a view reads. Their loads land, and their refresh; an
+     *  ingest whose table nobody has made yet is refused in the database's own words, and leaves nothing. {@code toThem}: a
+     *  project's database as they sign in to it, who from then on may do in each schema of it what {@link #MAY} says and may make
+     *  nothing; {@code refused}: what it says of a table of {@code adds} that they would have to make. */
+    void aWriterLandsInTheTablesThatStand(Function<Project, Db> toThem, String refused) throws Exception {
+        String delta = "Delta<" + HEADED + "> writeMode=";
+        String keyed = "( ID: Varchar(4)[1], N: BigInt ) pk=[ ID ]; ]";
+        List<Declared> ingests = List.of(new Declared("t::Feed", delta + "BatchMilestoned", "[ T" + keyed),
+                new Declared("t::Adds", delta + "AppendOnly", "datasetGroup=adds [ A" + keyed),
+                new Declared("t::Keeps", delta + "BatchMilestoned", "datasetGroup=adds [ K" + keyed),
+                new Declared("t::Views", "", "datasetGroup=views [ V( |#I{t::Feed.T}#->latest()->select(~[ID, N]) ) pk=[ ID ]"
+                        + " writeMode=BatchMilestoned; ]"),
+                new Declared("t::New", delta + "AppendOnly", "datasetGroup=adds [ W" + keyed));
+        Project p = new Project(database(), ingests, "");
+        p.load(null, "T", "ID,N\na,1\n");
+        p.refresh("t::Views");
+        p.load(null, "T", "ID,N\na,2\nb,3\n");
+        p.loadOf("t::Adds", "A", "ID,N\na,1\n");
+        p.loadOf("t::Keeps", "K", "ID,N\na,1\n");
+        Project theirs = new Project(toThem.apply(p), ingests, "");
+        assertEquals(List.of("V,2,false,2,1,1,0,t::Feed 2"), theirs.refresh("t::Views"));
+        assertEquals(List.of("A,2,false,1,1,0,0"), theirs.loadOf("t::Adds", "A", "ID,N\nb,1\n"));
+        assertEquals(List.of("K,2,false,2,1,1,0"), theirs.loadOf("t::Keeps", "K", "ID,N\na,2\nb,3\n"));
+        List<String> before = p.everything();
+        String said = String.valueOf(assertThrows(DataError.class, () -> theirs.loadOf("t::New", "W", "ID,N\nx,1\n"))
+                .getMessage());
+        assertTrue(said.contains(refused), said);
+        assertEquals(before, p.everything());
     }
 
     /** {@code query} answered in {@code runtime}, as a server answers it. */
@@ -369,14 +451,32 @@ abstract class HistoryLoads {
         return random;
     }
 
-    record Planned(ExecutionPlan plan, Map<String, Path> files, Map<String, String> environment) {
+    /** A load's plan, and what it runs with. {@code own}: what opens it a session of its own, where no program of lite's
+     *  signs in to the database; else null. */
+    record Planned(ExecutionPlan plan, Map<String, Path> files, Map<String, String> environment,
+            @com.legend.base.Nullable Supplier<Sessions.Session> own) {
+
+        Planned(ExecutionPlan plan, Map<String, Path> files, Map<String, String> environment) {
+            this(plan, files, environment, null);
+        }
+
         List<String> run(RunControl control) throws IOException {
             return run(control, environment);
         }
 
         List<String> run(RunControl control, Map<String, String> environment) throws IOException {
             StringWriter out = new StringWriter();
-            ProductRun.run(plan, DataStores.files(files), environment, new Output.Csv(out), UUID.randomUUID(), control);
+            if (own == null) {
+                ProductRun.run(plan, DataStores.files(files), new SignIn.Environment(environment), new Output.Csv(out),
+                        UUID.randomUUID(), control);
+            } else {
+                Output written = new Output.Csv(out);
+                UUID run = UUID.randomUUID();
+                try (Sessions.Session session = own.get()) {
+                    PlanRunner.stream(plan, Map.of(), PlanSessions.of(session), DataStores.files(files), written.writerFor(plan,
+                            run), Batcher.DEFAULT_CAPACITY, run, control);
+                }
+            }
             return out.toString().lines().skip(1).toList();
         }
     }
@@ -409,6 +509,28 @@ abstract class HistoryLoads {
 
     /** Whether a refresh lands views on this database yet. */
     boolean landsViews() {
+        return true;
+    }
+
+    /** Whether a query runs on a deployment that keeps its history on this database: not where lite keeps none for
+     *  whoever asks. */
+    boolean answersQueries() {
+        return true;
+    }
+
+    /** Whether a file may have lines at its top that are left out: not where the database reads it by itself, since lite
+     *  then checks none of them. */
+    boolean leavesOutLines() {
+        return true;
+    }
+
+    /** Whether a batch that breaks once it has changed a table is undone. */
+    boolean undoesABatch() {
+        return true;
+    }
+
+    /** Whether loads of one ingest may be sent at once: each waits for another's turn, or is refused. */
+    boolean landsAtOnce() {
         return true;
     }
 
@@ -457,6 +579,9 @@ abstract class HistoryLoads {
                 + "2026-12-22 09:00:00.123456,2026-12-22,true\n"
                 + "b,é ünï,-9223372036854775808, 0 ,0,0,-0.25,1e3,-0.01, 0,2026-12-22T09:00:00-05:00,2026-02-28,false\n"
                 + "c,,,,,,,,,,,,\n"));
+        if (!answersQueries()) {
+            return;
+        }
         assertEquals(List.of(header,
                 "a,\"says \"\"hi\"\", twice\",9223372036854775807,-2147483648,32767,1,1.5,0.1,12.30,1.125,"
                         + "2026-12-22T09:00:00.123456000Z,2026-12-22,true",
@@ -511,6 +636,9 @@ abstract class HistoryLoads {
             assertEquals(asOf.get(batch - 1), p.rows("SELECT id FROM t WHERE lake_in_id <= " + batch + " AND lake_out_id >= "
                     + batch + " ORDER BY 1"));
         }
+        if (!answersQueries()) {
+            return;
+        }
         assertEquals(List.of("ID", "1", "1", "2", "3"), p.query("|#I{t::One.T}#->sort(~ID->ascending())"));
         for (int batch = 1; batch <= asOf.size(); batch++) {
             assertEquals(Stream.concat(Stream.of("ID"), asOf.get(batch - 1).stream()).toList(),
@@ -536,6 +664,9 @@ abstract class HistoryLoads {
      *  another dataset's or another ingest's, whose members are read as any document's are. */
     @Test
     void aDatasetsBatchesAreReadAsARelation() throws Exception {
+        if (!answersQueries()) {
+            return;
+        }
         Db database = database();
         Project p = new Project(database, "t::Two", "datasetGroup=desk [ A( ID: BigInt ); B( ID: BigInt ); ]");
         Project other = new Project(database, "t::Other", "datasetGroup=desk [ C( ID: BigInt ); ]");
@@ -558,6 +689,61 @@ abstract class HistoryLoads {
         assertEquals(List.of("n", "2"), p.query("|#I{t::Two.A}#" + at("t__Two", 1)
                 + "->join(#I{t::Two.A|metadata}#, JoinKind.INNER, {a, b|$a.ID == $b.table_batch_id})"
                 + "->groupBy(~[], ~n: r|$r.ID: y|$y->count())"), "beside the dataset's rows");
+    }
+
+    /** What a batch says of itself is kept in its record as it was given, and read there as its class. The same delivery
+     *  again must say the same, in whatever order; and a batch may say nothing. */
+    @Test
+    void aBatchKeepsWhatItSaysOfItself() throws Exception {
+        if (!answersQueries()) {
+            return;
+        }
+        Db database = database();
+        String lands = "Delta<" + HEADED + "> writeMode=AppendOnly batchAttributesType=t::Info";
+        String classes = """
+                ###Pure
+                Class t::Source { system: String[1]; }
+                Class t::Info
+                { day: StrictDate[1]; at: DateTime[0..1]; rows: Integer[0..1]; fee: Decimal[0..1]; note: String[0..1];
+                  source: t::Source[0..1]; }
+                """;
+        Project p = new Project(database, "t::One", lands, "[ T( ID: BigInt ); ]", classes);
+        String full = "{\"day\": \"2026-12-24\", \"at\": \"2026-12-24T17:30:00Z\", \"rows\": 9007199254740993, \"fee\": 0.10,"
+                + " \"note\": \"it's $$ \\\\ \\\"é\\\"\", \"source\": {\"system\": \"eod\"}}";
+        assertEquals(List.of("T,1,false,1,1,0,0"), p.saying(full, "one", "ID\n1\n"));
+        assertEquals(List.of("T,2,false,1,1,0,0"), p.saying("{\"note\": null, \"day\": \"2026-12-25\"}", "two", "ID\n2\n"));
+        assertEquals(List.of("T,3,false,1,1,0,0"), p.saying(null, "three", "ID\n3\n"));
+        String read = "|#I{t::One.T|metadata}#->extend(~[day: r|$r.additional_metadata->get('batch_attributes')->to(@t::Info)"
+                + ".day, rows: r|$r.additional_metadata->get('batch_attributes')->to(@t::Info).rows, note: r|$r"
+                + ".additional_metadata->get('batch_attributes')->to(@t::Info).note, system: r|$r.additional_metadata"
+                + "->get('batch_attributes')->get('source')->get('system')->to(@String)])"
+                + "->select(~[table_batch_id, day, rows, note, system])->sort(~table_batch_id->ascending())";
+        List<String> kept = p.query(read);
+        assertEquals(List.of("table_batch_id,day,rows,note,system", "1,2026-12-24,9007199254740993,\"it's $$ \\ \"\"é\"\"\",eod",
+                "2,2026-12-25,,,", "3,,,,"), kept);
+        // each number as it was given, a decimal of as many digits as a document's keeps and one that ends in zeros
+        Project fees = new Project(database(), "t::One", lands, "[ T( ID: BigInt ); ]", classes);
+        for (String fee : List.of("12345678901234.56", "100", "900719925474099000", "-0.000125")) {
+            fees.saying("{\"day\": \"2026-12-24\", \"fee\": " + fee + "}", fee, "ID\n1\n");
+        }
+        assertEquals(List.of("table_batch_id,same", "1,true", "2,true", "3,true", "4,true"), fees.query("|#I{t::One.T|metadata}#"
+                + "->extend(~same: r|$r.additional_metadata->get('batch_attributes')->to(@t::Info).fee =="
+                + " $r.ingest_request_id->toOne()->parseDecimal())->select(~[table_batch_id, same])"
+                + "->sort(~table_batch_id->ascending())"));
+        List<String> landed = p.everything();
+        assertEquals(List.of("T,1,true,1,1,0,0"), p.saying(full, "one", "ID\n1\n"));
+        assertEquals(List.of("T,2,true,1,1,0,0"), p.saying("{\"day\": \"2026-12-25\"}", "two", "ID\n2\n"));
+        assertEquals(List.of("T,1,true,1,1,0,0"), new Project(database, "t::One", lands, "[ T( ID: BigInt ); ]",
+                classes.replace("day: StrictDate[1]; at: DateTime[0..1];", "at: DateTime[0..1]; day: StrictDate[1];"))
+                .saying(full, "one", "ID\n1\n"), "its class's properties in another order");
+        String words = "has landed with other batch attributes";
+        for (String other : Arrays.asList(full.replace("0.10", "0.11"), null)) {
+            assertTrue(refused("another document", () -> p.saying(other, "one", "ID\n1\n")).contains("the request one "
+                    + words));
+        }
+        assertTrue(refused("one where it said none", () -> p.saying(full, "three", "ID\n3\n")).contains(words));
+        assertEquals(landed, p.everything());
+        assertEquals(List.of("T,4,false,1,1,0,0"), p.saying(full, "one, corrected", "ID\n1\n"));
     }
 
     /** A table of ticks only grows: a correction is another row, of a later update. Its data product shows each tick as it
@@ -593,6 +779,9 @@ abstract class HistoryLoads {
         // a correction, a late tick of a day that had landed, and a version older than one that has
         assertEquals(List.of("TICKS,2,false,3,3,0,0"), p.load(null, "TICKS", header + row.formatted(at, "AB", 1, "11:00", 2.5)
                 + row.formatted("2026-12-21", "AB", 0, "11:00", 5) + row.formatted("2026-12-21", "CD", 0, "09:00", 6)));
+        if (!answersQueries()) {
+            return;
+        }
         assertEquals(List.of("TS,SYMBOL,SEQ,px", at + "0".repeat(9 - digits()) + "Z,AB,0,1.0", at + "0".repeat(9 - digits())
                 + "Z,AB,1,2.5"), p.query("|#P{t::Market.last}#->filter(t|$t.SYMBOL == 'AB')->extend(~px:t|$t.DATA->get('px')"
                         + "->to(@Float))->select(~[TS, SYMBOL, SEQ, px])->sort([~TS->ascending(), ~SEQ->ascending()])->slice(1, 3)"));
@@ -868,6 +1057,13 @@ abstract class HistoryLoads {
         commas.load(null, "COMMAS", "1,\"a\"\n");
         assertEquals(List.of("1,\"a\""), commas.rows("SELECT id, name FROM commas"));
 
+        // a character no text holds parts the values, as another loader's files have it
+        Project marks = new Project(database, "t::Marks", "CSV(fieldDelimiter='\u0001')", "[ MARKS( ID: BigInt, NAME: String ); ]");
+        marks.load(null, "MARKS", "1\u0001a,b\n2\u0001\"c\"\n");
+        assertEquals(List.of("1,a,b", "2,\"c\""), marks.rows("SELECT id, name FROM marks ORDER BY id"));
+        if (!leavesOutLines()) {
+            return;
+        }
         int skipped = Math.min(2, mostHeaderLines());
         Project tabs = new Project(database, "t::Tabs", "CSV(fieldDelimiter='\\t', quoteCharacter='\\'', headerRowsToSkipCount="
                 + skipped + ")", "[ TABS( ID: BigInt, NAME: String ); ]");
@@ -875,10 +1071,6 @@ abstract class HistoryLoads {
                 + "1\t'it''s'\n2\t'a\tb'\n3\t\"c\"\n"));
         assertEquals(List.of("1,it's", "2,a\tb", "3,\"c\""), tabs.rows("SELECT id, name FROM tabs ORDER BY id"));
 
-        // a character no text holds parts the values, as another loader's files have it
-        Project marks = new Project(database, "t::Marks", "CSV(fieldDelimiter='\u0001')", "[ MARKS( ID: BigInt, NAME: String ); ]");
-        marks.load(null, "MARKS", "1\u0001a,b\n2\u0001\"c\"\n");
-        assertEquals(List.of("1,a,b", "2,\"c\""), marks.rows("SELECT id, name FROM marks ORDER BY id"));
     }
 
     /** The most lines at a file's top that this database's own reader leaves out. */
@@ -902,6 +1094,9 @@ abstract class HistoryLoads {
             assertTrue(names(refused(header, () -> read.load(null, "SEEN", "NAME;ID\n1;a\n")), "SEEN"), header);
             assertTrue(names(refused(header, () -> read.load(null, "SEEN", "1;a\n")), "SEEN"), header);
             read.load(header, "SEEN", "ID;NAME\n1;a\n");
+        }
+        if (!leavesOutLines()) {
+            return;
         }
         Project left = new Project(database, "t::Left", "CSV(headerRowsToSkipCount=1)", "[ LEFT_OUT( ID: BigInt, NAME: String ); ]");
         left.load(null, "LEFT_OUT", "NAME,ID,and whatever else\n2,b\n");
@@ -1081,7 +1276,7 @@ abstract class HistoryLoads {
             + " DAY: StrictDate, OK: Boolean, DOC: Variant ) pk=[ ID ]; ]";
 
     /** A Parquet file of these cases' own, which {@code make.py} beside it writes. */
-    private static Path parquet(String name) {
+    static Path parquet(String name) {
         return Runfile.property("lite.parquet.cases").resolveSibling(name + ".parquet");
     }
 
@@ -1089,10 +1284,10 @@ abstract class HistoryLoads {
         return java.util.Objects.requireNonNull(Databases.dialect(type()).batchLanding()).noParquet() == null;
     }
 
-    /** A Parquet file's columns are its dataset's by their names, in any order, and each value lands as its column's: a
+    /** A Parquet file has its dataset's columns by their names, in any order, and each value lands as its column's: a
      *  time that says its zone in UTC, one that says none as UTC's, a whole number in a decimal's column, a text in a
-     *  document's. A decimal's digits past its column's are rounded, as a CSV file's are. A database whose own reader reads
-     *  no such file refuses the ingest by name. */
+     *  document's. A decimal's digits past its column's are rounded, as a CSV file's are. A column the dataset has not is
+     *  not read. A database whose own reader reads no such file refuses the ingest by name. */
     @Test
     void aParquetFileLandsByItsColumnsNames() throws Exception {
         if (!readsParquet()) {
@@ -1129,6 +1324,20 @@ abstract class HistoryLoads {
         // a column of no values that its file gives no type, where the dataset has a decimal
         assertEquals(List.of("EVERY,2,false,3,3,0,0"), p.loadFile("EVERY", parquet("no-type")));
         assertEquals(List.of("3,0"), p.rows("SELECT count(*), count(q) FROM every WHERE lake_in_id = 2"));
+        // columns the dataset has not, of a whole number and of a structure, and one named as a column of its is in
+        // another case, after that column: none is read
+        String landed = "SELECT count(*), count(n), min(id), max(id), max(i) FROM every WHERE lake_in_id = %d";
+        assertEquals(List.of("EVERY,3,false,3,3,0,0"), p.loadFile("EVERY", parquet("more")));
+        assertEquals(List.of("3,2,a,c,0"), p.rows(landed.formatted(3)));
+        assertEquals(List.of("EVERY,4,false,3,3,0,0"), p.loadFile("EVERY", parquet("more-nested")));
+        assertEquals(List.of("3,2,a,c,0"), p.rows(landed.formatted(4)));
+        assertEquals(List.of("EVERY,5,false,3,3,0,0"), p.loadFile("EVERY", parquet("other-case-after")));
+        assertEquals(List.of("3,2,a,c,0"), p.rows(landed.formatted(5)));
+        // a column's name with a comma and a space in it, beside a column more whose name begins as another's does
+        Project named = new Project(database, "t::Named", "Parquet", "[ NAMED( ID: BigInt[1], 'Last, First': BigInt ); ]");
+        assertEquals(List.of("NAMED,1,false,2,2,0,0"), named.loadFile("NAMED", parquet("comma")));
+        assertEquals(List.of("1,10", "2,20"), named.query("|#I{t::Named.NAMED}#->select(~[ID, 'Last, First'])"
+                + "->sort(~ID->ascending())").stream().skip(1).toList());
 
         // a time in each unit a file keeps one in, with its zone and without, at the ends of what the unit holds or of
         // the years a column keeps; and a whole number written as a decimal of no digits past the point
@@ -1145,9 +1354,9 @@ abstract class HistoryLoads {
                 + " AND usz IS NULL AND nsz IS NULL"));
     }
 
-    /** A Parquet file whose columns are not its dataset's by their names and kinds, or that holds a value its column does
-     *  not, is refused by its name and the column's, and leaves nothing. A time finer than the database keeps is refused,
-     *  never cut. */
+    /** A Parquet file that has not each of its dataset's columns by its name and kind, or that holds a value its column
+     *  does not, is refused by its name and the column's, and leaves nothing: a column under a misspelt name is one the
+     *  file has not. A time finer than the database keeps is refused, never cut. */
     @Test
     void aParquetFileThatIsNotAsItsDatasetIsRefused() throws Exception {
         if (!readsParquet()) {
@@ -1156,7 +1365,7 @@ abstract class HistoryLoads {
         Project p = new Project(database(), "t::Every", "Parquet", EVERY);
         Map<String, String> files = new LinkedHashMap<>();
         files.put("missing", " has no column DAY that holds a date, which the model declares");
-        files.put("more", " has a column the model does not declare");
+        files.put("misspelt", " has no column DAY that holds a date, which the model declares");
         files.put("another-kind", " has no column N that holds a whole number, which the model declares");
         files.put("raw-bytes", " has no column ID that holds a text, which the model declares");
         files.put("no-type-text", " has no column DOC that holds a text, which the model declares");
@@ -1213,8 +1422,259 @@ abstract class HistoryLoads {
                 + " deleteValues=['Y']) writeMode=BatchMilestoned", "[ CHANGED( ID: BigInt[1], N: BigInt ) pk=[ ID ]; ]", "");
         assertEquals(List.of("CHANGED,1,false,2,2,0,0"), deltas.loadFile("CHANGED", parquet("delta-first")));
         assertEquals(List.of("CHANGED,2,false,3,1,1,1"), deltas.loadFile("CHANGED", parquet("delta-next")));
-        assertEquals(List.of("1,10,1,1", "2,10,1,1", "2,20,2,999999999", "3,30,2,999999999"),
-                deltas.rows(kept.formatted("changed")));
+        List<String> ended = List.of("1,10,1,1", "2,10,1,1", "2,20,2,999999999", "3,30,2,999999999");
+        assertEquals(ended, deltas.rows(kept.formatted("changed")));
+        // the field that marks a row deleted under another name is a column the file has not
+        String said = refused("a mark under another name", () -> deltas.loadFile("CHANGED", parquet("delta-misspelt")));
+        assertTrue(said.contains("the file 'delta-misspelt.parquet' has no column GONE that holds a text, which the model"
+                + " declares"), said);
+        assertEquals(ended, deltas.rows(kept.formatted("changed")));
+    }
+
+    /** A Parquet {@code file} with a column of its dataset's name twice, read into the {@code i}th dataset by the reader
+     *  {@code format} names: what landed, which each test class asserts of its own database. */
+    final List<String> aColumnsNameTwice(Db database, int i, String format, String file) throws Exception {
+        Project p = new Project(database, "t::Every" + i, format, EVERY.replace("EVERY", "EVERY" + i));
+        p.loadFile("EVERY" + i, parquet(file));
+        return p.rows("SELECT count(*), count(n), max(n) FROM every" + i);
+    }
+
+    /** A Parquet file with the columns ID, N and n, read into a dataset of the columns ID, N and n_1: what landed. */
+    final List<String> aColumnNamedAsAReaderNamesAnother() throws Exception {
+        Project p = new Project(database(), "t::Renamed", "Parquet", "[ T( ID: BigInt[1], N: BigInt, n_1: BigInt ); ]");
+        p.loadFile("T", parquet("renamed"));
+        return p.rows("SELECT id, n, n_1 FROM t ORDER BY id");
+    }
+
+    /** A Parquet file with a column more, named as a column of its dataset is in another case and before it: the row
+     *  each test class asserts of its own database, whose reader takes columns' names its own way. */
+    final List<String> aColumnsNameInAnotherCaseBeforeIt() throws Exception {
+        Project p = new Project(database(), "t::Every", "Parquet", EVERY);
+        p.loadFile("EVERY", parquet("other-case-before"));
+        return p.rows("SELECT count(*), count(n), min(id), max(id) FROM every");
+    }
+
+    // ---- JSON files
+
+    private boolean readsJson() {
+        return java.util.Objects.requireNonNull(Databases.dialect(type()).batchLanding()).readsJson();
+    }
+
+    /** A JSON file is one object a line, whose members are its dataset's columns by their names, in any order: a member
+     *  it has not, or has as null, is no value, and one of no column's name is not read; a number is its value however it
+     *  is written, in quotes too; a date and a time are texts as ISO 8601 has them, a time that says no offset UTC's; a
+     *  document is a value of any kind. A line of nothing is no row. A database where lite lands no JSON file yet refuses
+     *  the ingest by name. */
+    @Test
+    void aJsonFileLandsByItsMembersNames() throws Exception {
+        String a = "{\"ID\":\"a\",\"Free Text\":\"says \\\"hi\\\", twice\",\"N\":9223372036854775807,\"I\":-2147483648,"
+                + "\"S\":32767,\"T\":1,\"F\":1.5,\"D\":0.1,\"P\":12.3,\"Q\":1125,\"AT\":\"2026-12-22T09:00:00.123456Z\","
+                + "\"SEEN\":\"2026-12-22 09:00:00.12\",\"DAY\":\"2026-12-22\",\"OK\":true,\"DOC\":{\"px\":1.5}}";
+        // its members the other way round, numbers written with a point and with an exponent, and a time with an offset
+        String b = "{\"DOC\":[1,\"x\"],\"OK\":false,\"DAY\":\"2026-02-28\",\"SEEN\":null,\"AT\":\"2026-12-22T15:00:00+01:00\","
+                + "\"Q\":0,\"P\":-0.014,\"D\":1e3,\"F\":-0.25,\"T\":0.0,\"S\":0e0,\"I\":0,\"N\":-9223372036854775808,"
+                + "\"Free Text\":\"\\u00e9 \\u00fcn\\u00ef\",\"ID\":\"b\"}";
+        // numbers and a boolean in quotes, and members of no column's name: one differs from a column's only in its case
+        String q = "{\"MORE\":{\"deep\":[1,2]},\"ID\":\"q\",\"id\":\"other\",\"N\":\"-9223372036854775808\","
+                + "\"I\":\"2147483647\",\"S\":\"1e3\",\"T\":\"1.0\",\"F\":\"0.5\",\"D\":\"1e3\",\"P\":\"12.345\","
+                + "\"Q\":\"-0.0005\",\"day\":\"2026-01-01\",\"OK\":\"false\",\"more\":null}";
+        String file = a + "\n\n" + b + "\n   \n{\"ID\":\"c\"}\n" + q + "\n";
+        if (!readsJson()) {
+            String said = refused("a JSON file", () -> new Project(database(), "t::Every", "JSON", EVERY).load(null, "EVERY",
+                    file));
+            assertTrue(said.contains("is delivered as JSON files, which lite does not land on a "), said);
+            return;
+        }
+        Project p = new Project(database(), "t::Every", "JSON", EVERY);
+        assertEquals(List.of("EVERY,1,false,4,4,0,0"), p.load(null, "EVERY", file));
+        assertEquals(List.of("ID,Free Text,N,I,S,T,F,D,P,Q,AT,SEEN,DAY,OK,px",
+                "a,\"says \"\"hi\"\", twice\",9223372036854775807,-2147483648,32767,1,1.5,0.1,12.30,1125.000,"
+                        + "2026-12-22T09:00:00.123456000Z,2026-12-22T09:00:00.120000000Z,2026-12-22,true,1.5",
+                "b,é ünï,-9223372036854775808,0,0,0,-0.25,1000.0,-0.01,0.000,2026-12-22T14:00:00.000000000Z,,2026-02-28,"
+                        + "false,",
+                "c,,,,,,,,,,,,,,", "q,,-9223372036854775808,2147483647,1000,1,0.5,1000.0,12.35,-0.001,,,,false,"), p.query("|#I{t::Every.EVERY}#->extend(~px:x|$x.DOC->get('px')->to(@Float))->select(~[ID,"
+                        + " 'Free Text', N, I, S, T, F, D, P, Q, AT, SEEN, DAY, OK, px])->sort(~ID->ascending())"));
+        // lines that end as Windows ends them
+        assertEquals(List.of("EVERY,2,false,2,2,0,0"), p.load(null, "EVERY", "{\"ID\":\"d\"}\r\n{\"ID\":\"e\"}\r\n"));
+        // a document of each kind; one written as null is none
+        Project documents = new Project(database(), "t::Documents", "JSON", "[ DOCUMENTS( ID: BigInt[1], DOC: Variant ); ]");
+        assertEquals(List.of("DOCUMENTS,1,false,6,6,0,0"), documents.load(null, "DOCUMENTS", "{\"ID\":1,\"DOC\":7}\n"
+                + "{\"ID\":2,\"DOC\":\"t\"}\n{\"ID\":3,\"DOC\":true}\n{\"ID\":4,\"DOC\":null}\n{\"ID\":5,\"DOC\":{\"a\":null}}\n"
+                + "{\"ID\":6,\"DOC\":{\"y\":12345678901234567.89,\"t\":\"a 1.50 \\\"b\\\"\",\"l\":[1,2.5]}}\n"));
+        assertEquals(List.of("4"), documents.rows("SELECT id FROM documents WHERE doc IS NULL"));
+        // a document's number keeps the digits its file writes, past those a double holds
+        String kept = String.join("", documents.rows("SELECT CAST(doc AS VARCHAR) FROM documents WHERE id = 6")).replace(" ", "");
+        assertTrue(kept.contains("\"y\":12345678901234567.89") && kept.contains("2.5") && kept.contains("a1.50"), kept);
+        // a decimal keeps the digits its file writes, more of them than a double holds: in quotes however it is
+        // written, an exponent too, and out of them as every reader keeps one
+        Project decimals = new Project(database(), "t::Decimals", "JSON", DECIMALS);
+        assertEquals(List.of("DECIMALS,1,false,5,5,0,0"), decimals.load(null, "DECIMALS", "{\"ID\":\"a\",\"P\":\"1.005e0\","
+                + "\"M\":\"1.1e0\"}\n{\"ID\":\"b\",\"P\":\"1234567890123456789e-2\",\"M\":\"1e-20\"}\n"
+                + "{\"ID\":\"c\",\"P\":\"123456789012345678901.1234567890123456789\",\"M\":\"-2.5E-19\"}\n"
+                + "{\"ID\":\"d\",\"P\":123456789012345678901.125,\"M\":0.00000000000000000001}\n"
+                + "{\"ID\":\"e\",\"P\":\"2.675E0\",\"M\":-2.675}\n"));
+        assertEquals(List.of("a,1.01,1.10000000000000000000", "b,12345678901234567.89,0.00000000000000000001",
+                "c,123456789012345678901.12,-0.00000000000000000025", "d,123456789012345678901.13,0.00000000000000000001",
+                "e,2.68,-2.67500000000000000000"), decimals(decimals));
+    }
+
+    private static final String DECIMALS = "[ DECIMALS( ID: Varchar(3)[1], P: Decimal(38,2), M: Decimal(38,20) ); ]";
+
+    private static List<String> decimals(Project p) throws Exception {
+        return p.rows("SELECT id, CAST(p AS VARCHAR), CAST(m AS VARCHAR) FROM decimals ORDER BY id");
+    }
+
+    /** A JSON file with a line that is no object, or a value that is not of its column's kind or that its column does
+     *  not hold, is refused by its name, and leaves nothing: a text is a number only where it is exactly one as JSON
+     *  writes it, and a boolean only as {@code true} or {@code false}; a number is no text. A member whose name is not
+     *  its column's is not read, so a column that must have a value is refused for having none, by its name. */
+    @Test
+    void aJsonFileThatIsNotAsItsDatasetIsRefused() throws Exception {
+        if (!readsJson()) {
+            return;
+        }
+        Project p = new Project(database(), "t::Every", "JSON", EVERY);
+        Map<String, String> files = new LinkedHashMap<>();
+        files.put("{\"id\":\"a\"}", ": one of its lines has no value in its column ID, which must have one");
+        files.put("{\"ID\":null,\"N\":1}", ": one of its lines has no value in its column ID, which must have one");
+        files.put("[1, 2]", ": one of its lines is not one JSON object");
+        files.put("\"a\"", ": one of its lines is not one JSON object");
+        for (String text : List.of("1.5", " 1", "1 ", "", "+1", "01", "1_000", "0x1F", "1e-20", "9223372036854775808", "one")) {
+            files.put("{\"ID\":\"a\",\"N\":\"" + text + "\"}", ": a value in its column N is not a whole number the column holds");
+        }
+        files.put("{\"ID\":\"a\",\"I\":\"2147483648\"}", ": a value in its column I is not a whole number the column holds");
+        files.put("{\"ID\":\"a\",\"N\":1.5}", ": a value in its column N is not a whole number the column holds");
+        files.put("{\"ID\":\"a\",\"N\":9223372036854775808}", ": a value in its column N is not a whole number the column holds");
+        files.put("{\"ID\":\"a\",\"I\":2147483648}", ": a value in its column I is not a whole number the column holds");
+        files.put("{\"ID\":\"a\",\"N\":1e-20}", ": a value in its column N is not a whole number the column holds");
+        for (String text : List.of("NaN", "inf", "-Infinity", ".5", "1.", "1e", "0,1", "")) {
+            files.put("{\"ID\":\"a\",\"D\":\"" + text + "\"}", ": a value in its column D is not written as a number the column"
+                    + " holds");
+            files.put("{\"ID\":\"a\",\"P\":\"" + text + "\"}", ": a value in its column P is not written as a number the column"
+                    + " holds");
+        }
+        files.put("{\"ID\":\"a\",\"P\":true}", ": a value in its column P is not written as a number the column holds");
+        for (String value : List.of("1", "\"1\"", "\"yes\"", "\"TRUE\"", "\"t\"", "\"\"")) {
+            files.put("{\"ID\":\"a\",\"OK\":" + value + "}", ": a value in its column OK is not written as true or false");
+        }
+        files.put("{\"ID\":\"a\",\"Free Text\":5}", ": a value in its column Free Text is not written as a text in quotes");
+        files.put("{\"ID\":\"a\",\"Free Text\":true}", ": a value in its column Free Text is not written as a text in quotes");
+        files.put("{\"ID\":5}", ": a value in its column ID is not written as a text in quotes");
+        files.put("{\"ID\":\"" + "a".repeat(21) + "\"}", ": a text in its column ID has more than 20 characters");
+        files.put("{\"ID\":\"a\",\"DAY\":\"22/12/2026\"}", ": a value in its column DAY is not written as yyyy-MM-dd");
+        files.put("{\"ID\":\"a\",\"DAY\":20261222}", ": a value in its column DAY is not written as yyyy-MM-dd");
+        files.put("{\"ID\":\"a\",\"AT\":1798000000}", ": a value in its column AT is not written as yyyy-MM-dd HH:mm:ss, with");
+        Map<String, Future<List<String>>> loads = new LinkedHashMap<>();
+        try (ExecutorService several = Executors.newFixedThreadPool(8)) {
+            for (String file : files.keySet()) {
+                // after a line that is as its dataset is
+                Planned load = p.planned(null, "EVERY", "{\"ID\":\"z\"}\n" + file + "\n");
+                loads.put(file, several.submit(() -> load.run(new RunControl())));
+            }
+        }
+        loads.forEach((file, load) -> {
+            String said = String.valueOf(assertThrows(ExecutionException.class, load::get, file).getCause().getMessage());
+            assertTrue(said.startsWith("the file 'EVERY-") && said.contains(files.get(file)), files.get(file) + " in: " + said);
+        });
+        assertEquals(List.of(), p.everything());
+    }
+
+    /** A snapshot of JSON files closes what it no longer holds as it was; a delta of them ends the rows it marks deleted,
+     *  by a member its objects have beside the dataset's columns, and cleans a delivery as its dataset says. A mark
+     *  under another name is not read, as any member of no column's name: its row is no delete, and lands as a change
+     *  that empties what it leaves out, or is refused by its table where that must have a value. */
+    @Test
+    void jsonFilesAreMilestonedAsAnyOther() throws Exception {
+        if (!readsJson()) {
+            return;
+        }
+        Db database = database();
+        Project snapshots = new Project(database, "t::Whole", "Snapshot<JSON> writeMode=BatchMilestoned",
+                "[ WHOLE( ID: BigInt[1], NAME: String ) pk=[ ID ]; ]", "");
+        assertEquals(List.of("WHOLE,1,false,2,2,0,0"), snapshots.load(null, "WHOLE", "{\"ID\":1,\"NAME\":\"a\"}\n"
+                + "{\"ID\":2,\"NAME\":\"b\"}\n"));
+        assertEquals(List.of("WHOLE,2,false,2,1,1,1"), snapshots.load(null, "WHOLE", "{\"ID\":1,\"NAME\":\"A\"}\n"
+                + "{\"NAME\":\"c\",\"ID\":3}\n"));
+        assertEquals(List.of("1,A", "3,c"), snapshots.rows("SELECT id, name FROM whole WHERE lake_out_id = 999999999 ORDER BY id"));
+        Project deltas = new Project(database, "t::Delta", "Delta<JSON> deleteIndicator=DeleteIndicator(deleteField='GONE',"
+                + " deleteValues=['Y']) writeMode=BatchMilestoned", "[ DELTA( ID: BigInt[1], NAME: String, V: BigInt[1] )"
+                        + " pk=[ ID ]" + (cleans() ? " preprocessors=[ TakeMaxVersionFieldRecord(versionField='V'),"
+                                + " TrimTrailingWhitespace ]" : "") + "; ]", "");
+        assertEquals(List.of("DELTA,1,false,2,2,0,0"), deltas.load(null, "DELTA", "{\"ID\":1,\"NAME\":\"a \",\"V\":1}\n"
+                + "{\"ID\":2,\"NAME\":\"b\",\"V\":1,\"GONE\":null}\n"));
+        assertEquals(List.of("DELTA,2,false,2,0,1,1"), deltas.load(null, "DELTA", "{\"ID\":1,\"V\":2,\"GONE\":\"Y\"}\n"
+                + "{\"ID\":2,\"NAME\":\"B\",\"V\":2,\"GONE\":\"N\"}\n"));
+        assertEquals(List.of("2,[B]"), deltas.rows("SELECT id, '[' || name || ']' FROM delta WHERE lake_out_id = 999999999"));
+        assertEquals(List.of("1,[a],1,1", "2,[B],2,999999999", "2,[b],1,1"), deltas.rows("SELECT id, '[' || name || ']',"
+                + " lake_in_id, lake_out_id FROM delta ORDER BY id, name"));
+        assertEquals(List.of("DELTA,3,false,1,0,1,0"), deltas.load(null, "DELTA", "{\"ID\":2,\"V\":3,\"gone\":\"Y\"}\n"));
+        assertEquals(List.of("2,none,3"), deltas.rows("SELECT id, COALESCE(name, 'none'), v FROM delta WHERE lake_out_id ="
+                + " 999999999"));
+        Project required = new Project(database, "t::Marked", "Delta<JSON> deleteIndicator=DeleteIndicator(deleteField='GONE',"
+                + " deleteValues=['Y']) writeMode=BatchMilestoned", "[ MARKED( ID: BigInt[1], NAME: String[1] ) pk=[ ID ]; ]", "");
+        assertEquals(List.of("MARKED,1,false,2,2,0,0"), required.load(null, "MARKED", "{\"ID\":1,\"NAME\":\"a\"}\n"
+                + "{\"ID\":2,\"NAME\":\"b\"}\n"));
+        // a row marked deleted alone may leave out a column that must have a value: its table refuses any other
+        refused("a mark under another name", () -> required.load(null, "MARKED", "{\"ID\":1,\"gone\":\"Y\"}\n"));
+        refused("a row with no mark and no name", () -> required.load(null, "MARKED", "{\"ID\":3}\n"));
+        assertEquals(List.of("1,a", "2,b"), required.rows("SELECT id, name FROM marked WHERE lake_out_id = 999999999 ORDER BY id"));
+        assertEquals(List.of("MARKED,2,false,1,0,0,1"), required.load(null, "MARKED", "{\"ID\":1,\"GONE\":\"Y\"}\n"));
+        assertEquals(List.of("2,b"), required.rows("SELECT id, name FROM marked WHERE lake_out_id = 999999999"));
+    }
+
+    /** What a database's own reader of JSON takes that is no line of one object as the standard writes one, each with what
+     *  it lands as where it lands: a comma after an object's last member, names and texts in single quotes, two objects
+     *  on a line, an object over two lines, and a byte-order mark. A model cannot turn any off (the register's
+     *  ingest-json-files). */
+    static final Map<String, List<String>> JSON_READERS_OWN = Map.of("{\"ID\":\"a\",\"N\":1,}\n", List.of("a,1"),
+            "{'ID':'a','N':1}\n", List.of("a,1"), "{\"ID\":\"a\",\"N\":1} {\"ID\":\"b\",\"N\":2}\n", List.of("a,1", "b,2"),
+            "{\"ID\":\"a\",\n \"N\":1}\n", List.of("a,1"), "\uFEFF{\"ID\":\"a\",\"N\":1}\n", List.of("a,1"));
+
+    /** Lines with two members of one name, a column's and no column's: a reader that would take one of the two is not
+     *  asked, and one that refuses such a line says so in its own words. */
+    static final List<String> JSON_NAMES_TWICE = List.of("{\"ID\":\"a\",\"N\":1,\"N\":2}\n",
+            "{\"ID\":\"a\",\"MORE\":1,\"MORE\":1}\n");
+
+    /** A line whose own names are each once, with a name twice inside a member that is not read: a reader of the whole
+     *  line refuses it, and one that is asked the line's own names lands it. */
+    static final String JSON_NAME_TWICE_WITHIN = "{\"ID\":\"a\",\"N\":1,\"MORE\":{\"x\":1,\"x\":2}}\n";
+
+    /** A whole number written with an exponent, above what a double holds exactly: a reader that keeps such a number as a
+     *  double cannot tell it from its neighbours, and refuses it. */
+    static final String JSON_EXPONENT = "{\"ID\":\"a\",\"N\":1e16}\n";
+
+    /** A number with a fraction past its nineteenth digit, which a double does not keep either. */
+    static final String JSON_FRACTION = "{\"ID\":\"a\",\"N\":1.00000000000000000001}\n";
+
+    /** That number written with an exponent: a reader that keeps a number written so as a double reads it as one too. */
+    static final String JSON_FRACTION_WITH_EXPONENT = "{\"ID\":\"a\",\"N\":1.00000000000000000001e0}\n";
+
+    /** A number nearer nothing than any a double holds, out of quotes and in them. */
+    static final List<String> JSON_TINY = List.of("{\"ID\":\"a\",\"N\":1e-400}\n", "{\"ID\":\"a\",\"N\":\"1e-400\"}\n");
+
+    /** Decimals out of quotes that a double does not keep, each with the row it is by its digits: written with an
+     *  exponent, or with more digits than thirty-eight. A reader that keeps such a number as a double has not its
+     *  digits, and refuses it. */
+    static final Map<String, String> JSON_DECIMALS_NO_DOUBLE_KEEPS = Map.of(
+            "{\"ID\":\"a\",\"P\":1.005e0,\"M\":1.1e0}\n", "a,1.01,1.10000000000000000000",
+            "{\"ID\":\"a\",\"P\":1234567890123456789e-2,\"M\":2.5e-19}\n", "a,12345678901234567.89,0.00000000000000000025",
+            "{\"ID\":\"a\",\"P\":123456789012345678901.1234567890123456789,\"M\":1.00000000000000000001e0}\n",
+            "a,123456789012345678901.12,1.00000000000000000001", "{\"ID\":\"a\",\"P\":1e3,\"M\":-25E-1}\n",
+            "a,1000.00,-2.50000000000000000000");
+
+    final List<String> jsonDecimals(String file) throws Exception {
+        Project p = new Project(database(), "t::Decimals", "JSON", DECIMALS);
+        p.load(null, "DECIMALS", file);
+        return decimals(p);
+    }
+
+    /** A text that holds the character of code nothing, which one database keeps in no text. */
+    static final String JSON_NOTHING_IN_A_TEXT = "{\"ID\":\"a\\u0000b\",\"N\":1}\n";
+
+    final List<String> jsonReadersOwn(String file) throws Exception {
+        Project p = new Project(database(), "t::One", "JSON", "[ T( ID: Varchar(3), N: BigInt ); ]");
+        p.load(null, "T", file);
+        return p.rows("SELECT id, n FROM t").stream().sorted().toList();
     }
 
     // ---- a delivery cleaned as it lands
@@ -1448,6 +1908,9 @@ abstract class HistoryLoads {
      *  leaves nothing. */
     @Test
     void loadsAtOnceNeverMix() throws Exception {
+        if (!landsAtOnce()) {
+            return;
+        }
         Project p = new Project(database(), "t::One", "[ T( LOADED: BigInt ); ]");
         List<Planned> loads = new ArrayList<>();
         for (int i = 1; i <= 6; i++) {
@@ -1466,6 +1929,9 @@ abstract class HistoryLoads {
      *  its one batch. */
     @Test
     void theSameDeliveryAtOnceLandsOnce() throws Exception {
+        if (!landsAtOnce()) {
+            return;
+        }
         Project p = new Project(database(), "t::One", "[ T( ID: BigInt ); ]");
         List<String> answers = together(Collections.nCopies(6, p.planned("eod", "T", "ID\n1\n")));
         landed(answers.size());

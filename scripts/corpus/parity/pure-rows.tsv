@@ -371,7 +371,7 @@ mapping-feature	meta::relational::tests::mft::mapping::distinct::testDistinctUni
 mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::distinctTDS	same	same	
 mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::dropGraphFetch	same	same	
 mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::dropTDS	same	same	
-mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::existsRecursiveTDS	same	refused	an exists back to the class itself, over an embedded mapping
+mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::existsRecursiveTDS	same	same	
 mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::existsTDS	left out	answers	out of the program's scope: no answer of legend-engine's
 mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::filterAssociationGraphFetch	same	same	
 mapping-feature	meta::relational::tests::mft::mapping::embedded::testembeddedMapping::filterAssociationIsEmptyGraphFetch	same	same	
@@ -672,8 +672,8 @@ model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::simple::si
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::simple::testJsonModelConnectionPriorityOverModelChainConnection	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnOptionalFieldCanFail	same	refused	a graph fetch leaf that is a derived property over more than its own columns
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnOptionalFieldCanSucceed	same	refused	a graph fetch leaf that is a derived property over more than its own columns
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredComplexTypeFieldCanFail	same	refused	unnamed: NotImplementedException: isDistinct by a tree of N leaves — N to N supported (one leaf: isDistinct o
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredComplexTypeFieldCanSucceed	same	refused	unnamed: NotImplementedException: isDistinct by a tree of N leaves — N to N supported (one leaf: isDistinct o
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredComplexTypeFieldCanFail	same	refused	unnamed: MappingResolutionException: property 'c' of class 'meta::pure::mapping::modelToModel::test::alloy::c
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredComplexTypeFieldCanSucceed	same	refused	unnamed: MappingResolutionException: property 'c' of class 'meta::pure::mapping::modelToModel::test::alloy::c
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredComplexTypeViaQualifiedPropertyCanCompile	same	refused	a graph fetch leaf that is a derived property over more than its own columns
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredFieldCanFail	same	refused	a graph fetch leaf that is a derived property over more than its own columns
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredFieldCanSucceed	same	refused	a graph fetch leaf that is a derived property over more than its own columns

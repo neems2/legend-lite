@@ -7,8 +7,11 @@ import com.legend.base.Nullable;
 import com.legend.compiler.element.ModelContext;
 import com.legend.executionplan.DataRef;
 import com.legend.executionplan.ExecutionPlan;
+import com.legend.json.Json;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -18,25 +21,84 @@ import java.util.Set;
  */
 public sealed interface DeploymentCommand {
 
-    /** A delivery's {@code files} landed as {@code ingest}'s next batch, as {@link HistoryPlanner#load} reads them. */
-    record Load(String ingest, Map<String, DataRef> files, Set<String> mayBeEmpty, @Nullable String request)
-            implements DeploymentCommand {
+    /** A dataset's file of a delivery. */
+    sealed interface DatasetFile {
+
+        /** One the run is handed, named by the SHA-256 of its bytes. */
+        record Handed(DataRef ref) implements DatasetFile {
+        }
+
+        /** One the deployment's database reads by itself, where it is. {@code digest}: the SHA-256 its caller says it has,
+         *  or null where its caller has not read it. {@code sent}: whether its caller sent it there for this load alone,
+         *  having checked its lines as a runner that sends one does: the load takes it away as it ends. */
+        record Located(LoadPlanner.PlainLocation at, @Nullable String digest, boolean sent) implements DatasetFile {
+            public Located {
+                Objects.requireNonNull(at, "at");
+                if (digest != null) {
+                    DataRef.requireDigest(digest);
+                } else if (sent) {
+                    throw new IllegalArgumentException("a file sent for one load names its digest: " + at.url());
+                }
+            }
+
+            /** The file at {@code address}, refused where the address carries a token. */
+            public static Located of(String address, @Nullable String digest, boolean sent) {
+                return new Located(new LoadPlanner.PlainLocation(address), digest, sent);
+            }
+        }
+    }
+
+    /** A delivery's {@code files} landed as {@code ingest}'s next batch, as {@link HistoryPlanner#load} reads them; {@code
+     *  attributes}: what the batch says of itself ({@link BatchDocument}), or null. */
+    record Load(String ingest, Map<String, DatasetFile> files, Set<String> mayBeEmpty, @Nullable String request,
+            Json.@Nullable Obj attributes) implements DeploymentCommand {
     }
 
     /** The deployment's access points deployed as views and functions ({@link AccessPointPlanner#deploy}). */
     record Deploy() implements DeploymentCommand {
     }
 
-    /** {@code ingest}'s materialized views landed as its next batch, as {@link HistoryPlanner#refresh} computes them. */
-    record Refresh(String ingest, Set<String> mayBeEmpty) implements DeploymentCommand {
+    /** {@code ingest}'s materialized views landed as its next batch, as {@link HistoryPlanner#refresh} computes them;
+     *  {@code attributes} as a load's. */
+    record Refresh(String ingest, Set<String> mayBeEmpty, Json.@Nullable Obj attributes) implements DeploymentCommand {
     }
 
-    /** The plan that does {@code command} on {@code deployment}. */
+    /** The plan that does {@code command} on {@code deployment}, refused with every reason it cannot be landed. */
     static ExecutionPlan plan(ModelContext ctx, String deployment, DeploymentCommand command) {
+        DeploymentPlanner.landable(ctx, deployment);
         return switch (command) {
-            case Load l -> HistoryPlanner.load(ctx, deployment, l.ingest(), l.files(), l.mayBeEmpty(), l.request());
+            case Load l -> HistoryPlanner.load(ctx, deployment, l.ingest(), l.files(), l.mayBeEmpty(), l.request(),
+                    l.attributes());
             case Deploy d -> AccessPointPlanner.deploy(ctx, deployment);
-            case Refresh r -> HistoryPlanner.refresh(ctx, deployment, r.ingest(), r.mayBeEmpty());
+            case Refresh r -> HistoryPlanner.refresh(ctx, deployment, r.ingest(), r.mayBeEmpty(), r.attributes());
         };
+    }
+
+    /** What a run goes on to once {@code command} has landed on {@code deployment}: the refreshes of the ingests marked
+     *  {@code autoTrigger=true} whose views read what it lands ({@link AutoTrigger}). */
+    static Next next(ModelContext ctx, String deployment, DeploymentCommand command) {
+        return switch (command) {
+            case Load l -> AutoTrigger.next(ctx, deployment, l.ingest(), false, l.attributes());
+            case Deploy d -> Next.NOTHING;
+            case Refresh r -> AutoTrigger.next(ctx, deployment, r.ingest(), true, r.attributes());
+        };
+    }
+
+    /** What a run goes on to: {@code commands}, each in its turn; or, where they have no order, {@code refused}, why it
+     *  goes on to none and ends as failed, what it landed staying landed. */
+    record Next(List<Follower> commands, @Nullable String refused) {
+        static final Next NOTHING = new Next(List.of(), null);
+
+        public Next {
+            commands = List.copyOf(commands);
+        }
+    }
+
+    /** A command a run goes on to: {@code name} is what its failure is said of, and {@code after} names those before it
+     *  whose views it reads, so that it is passed by where one of them failed or was passed by itself. */
+    record Follower(String name, Refresh command, List<String> after) {
+        public Follower {
+            after = List.copyOf(after);
+        }
     }
 }

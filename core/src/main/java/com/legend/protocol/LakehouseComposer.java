@@ -105,6 +105,12 @@ final class LakehouseComposer {
                 case Protocol.PIngestEvery e -> "Every(" + quoted(e.period()) + ")";
             });
         }
+        if (g.autoTrigger() != null) {
+            b.append(" autoTrigger=").append(g.autoTrigger());
+        }
+        if (g.batchAttributesType() != null) {
+            b.append(" batchAttributesType=").append(g.batchAttributesType());
+        }
         b.append("\n[\n");
         for (Protocol.PIngestDataset d : g.datasets()) {
             b.append(TAB).append(dataset(d, style)).append('\n');

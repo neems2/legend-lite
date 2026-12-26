@@ -237,6 +237,18 @@ public interface DatabaseConnector {
         return null;
     }
 
+    /** The driver's properties a session is opened with as the person asking, by the Kerberos ticket on the opening
+     *  thread, but for their name; in place of {@link #serverAccess}'s. Null, by default: none opens so. */
+    default java.util.@com.legend.base.Nullable Properties callerAccess() {
+        return null;
+    }
+
+    /** The name the server database {@code def} declares has at a company's login server ({@code postgres/its-host}),
+     *  where a session is opened with {@link #callerAccess}. */
+    default String callerService(com.legend.executionplan.Connection def) {
+        throw new IllegalStateException(type() + " opens no session as the person asking");
+    }
+
     /** Whether a connection to a SERVER database this connector opens by URL is kept in a pool between requests
      *  ({@link ConnectionPool#borrow}, as {@link Sessions#SERVER_CONNECTIONS}; the serving path's step 6, pooling):
      *  where a request leaves nothing on its connection but what its transaction held, and its target's session
