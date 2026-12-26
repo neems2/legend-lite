@@ -2,7 +2,7 @@
 
 **Signed off:** Not yet signed off.
 
-Step 7 of phase 6 (`docs/designs/2026-12-22-lakehouse-end-to-end.md`). Its choices for the user are at the end.
+Step 7 of phase 6 (`docs/designs/2026-12-22-lakehouse-end-to-end.md`). Its four choices for the user are at the end.
 
 ## The problem
 
@@ -38,7 +38,7 @@ legend-engine 4.145.0, the pin: `legend-engine-xts-dataquality`. legend-studio a
   objects, filtered, then only those that break one of the constraints it names, fetched checked. A run answers JSON:
   each such object with its defects. A rule may name no constraint, and the generator then writes no such step
   (`generateConstraintsNegatedORQuery`): a run answers every object the filter keeps, clean ones among them
-  (choice 5).
+  (choice 4).
 - **`DataQualityRelationValidation`, on a relation.** It declares a query, and rules: a name, a description, an
   assertion and a type. A row rule (`ROW_LEVEL`) is the query's rows where the assertion is false. A rule on the whole
   relation, the default, has an assertion that must end in `assertRelationEmpty(~[columns])`, whose rows are the
@@ -52,7 +52,7 @@ legend-engine 4.145.0, the pin: `legend-engine-xts-dataquality`. legend-studio a
   `DIGEST_SOURCE` and `DIGEST_TARGET`. Each side may name a runtime of its own. With no columns named, every column
   is compared; with no keys, the join is on the digest itself.
 - **A rule fails only in that its run has rows,** and a rule on a class that names no constraint always has them
-  (choice 5). Upstream runs one from an HTTP request (`pure/v1/dataquality/execute` and `…/reconciliation`), and
+  (choice 4). Upstream runs one from an HTTP request (`pure/v1/dataquality/execute` and `…/reconciliation`), and
   legend-studio shows the rows in a grid, with a limit on how many. A caller can pick rules by name, ask for the
   count of all breaks (`DEFECT_COUNT`), and run the rule's query alone.
 - **Not public:** what a failing rule does to a load or a view; where breaks are kept (`persistenceStrategy` is in
@@ -71,8 +71,11 @@ legend-engine 4.145.0, the pin: `legend-engine-xts-dataquality`. legend-studio a
 - **Upstream fidelity:** what a rule means is what upstream's generator makes of it (`dataquality.pure`,
   `datarecon.pure`, read at the pin). That generator is Pure; by the world-map tenet lite's is Java designed from it,
   which arranges shapes and computes no value.
-- **Where things run:** a model through a data space, a table on a deployment (the user, 2026-12-22). Loading is a
-  command, since lite's server does not know who is calling (answer 4 of the signed page).
+- **Where things run:** a model through a data space, a table on a deployment (the user, 2026-12-22).
+- **From anywhere, as the person asking:** a load is a word of the server's program and a call, of the program, Python,
+  a page or lite's server (`docs/designs/2026-12-25-load-and-refresh-from-anywhere.md`). And what a server does on
+  DuckDB the browser's own DuckDB does too (the user, 2026-12-26: "everything server does should be able to be done in
+  browser duckdb").
 - **No fallbacks:** what is not built is refused by name.
 
 ## The approach
@@ -117,7 +120,7 @@ print.)
   the class and the tree's properties are there; a rule's query gives a relation; a row rule's assertion takes a row
   and gives a Boolean; any other ends in one of the two `assert…` functions; a rule's names are not repeated; a
   comparison's keys and columns are on both sides. It does not check a tree's constraints: its compiler drops a name
-  the class does not have (`resolveNodeConstraints`), and the rule runs without it (choice 5). Lite's edition checks
+  the class does not have (`resolveNodeConstraints`), and the rule runs without it (choice 4). Lite's edition checks
   all of those and, at compile too, that each constraint a tree names is the class's, and what upstream refuses only
   when it writes the query, a constraint on a nested property for one; legend-engine's edition refuses both when the
   rule is first run. What lite has not built ("What it will not do") fails no compile in any edition: it is refused
@@ -126,11 +129,14 @@ print.)
   runtime. A relation rule or a comparison whose query ends in `->from(…)` runs there. One that reads datasets or
   access points (`#I{…}#`, `#P{…}#`) names no place, and runs on the deployment its caller names, as a table opens
   on one. Two places, or none, is refused by name; so is a comparison whose two sides are in two databases.
-- **Who asks.** A planner entry point takes a rule's name and gives its typed query, which the server and the apps
-  then plan and run as they do any query. And the server's program gains `check`, beside `load` and through the same
-  door for commands on a deployment (step 3's): it takes the model, the rules, the deployment where one is needed and
-  how many rows to show; it prints each rule's count of breaks and those rows as CSV; it ends with 0 when no rule has
-  a break, 1 when one has or the run fails, 2 when its command line is wrong. It signs in as `load` does.
+- **Who asks.** One operation of the compiler, on every host as `query/plan` is, takes a rule's name, the deployment
+  where one is needed and how many rows to show, and gives the rule's query. Whoever asked plans and runs it as any
+  query, as themselves: no second runner. `check` is that call by name: a word of the server's program beside `load`,
+  and a function of Python's and of a page's code. The word prints each rule's count of breaks and those rows as CSV;
+  it ends with 0 when no rule has a break, 1 when one has or the run fails, 2 when its command line is wrong; it signs
+  in as `load` does. A page and Python can check wherever they can run a query: the browser's own DuckDB and Python's
+  now, Postgres and Snowflake with the page that lets a query run there as the person asking (the user, 2026-12-26:
+  "we want to close the gaps you found too please").
 - **The 15 helpers** (`rowsWithEmptyColumn`, `rowsWithValueOutsideRange`, `rowCountGreaterThan`, `relationEmpty`,
   the two `assert…` and the rest) become platform functions with upstream's signatures, verified against the pin.
 - **Where rules meet the Lakehouse.** After a load: a rule over `#I{…}#->latest()` judges the current rows, and with
@@ -143,15 +149,15 @@ print.)
 
 ## What it will not do
 
-- **Stop a load or a view** (choice 2), or run by itself: what calls `check`, and when, is the page on views and
+- **Stop a load or a view** (agreed, below), or run by itself: what calls `check`, and when, is the page on views and
   availability's (`docs/designs/2026-12-24-materialized-views-and-availability.md`).
 - **Keep breaks anywhere:** `persistenceStrategy` stays refused, as it is today and as the open-source engine refuses
   it, having no kind of it. A caller keeps the rows it is given.
 - **`DQ_DEFECT_ID`**, a random id for each row of each run (choice 1).
-- **Count a rule on a class that names no constraint** (choice 5): `check` refuses it by name, and its query is
+- **Count a rule on a class that names no constraint** (choice 4): `check` refuses it by name, and its query is
   still given to whoever asks for it.
 - **In a comparison:** no keys; Float and Binary columns among those compared; `aggregatedHash: true`; and a digest
-  column named by the rule: each refused by name when the comparison is run (choice 4). With no columns named, every
+  column named by the rule: each refused by name when the comparison is run (choice 3). With no columns named, every
   column is compared, as upstream. `expectedMatch` is kept and changes nothing, as upstream.
 - **A rule whose query takes parameters,** and so a rule on a class with business or processing dates: refused by
   name. **A rule's test suites** stay read and are not run.
@@ -163,15 +169,23 @@ print.)
   (`TestDataQualityCompilationFromGrammar`), accepted and refused the same by a compile in legend-engine's edition; a
   broken rule fails a compile and no query that does not reach it; a constraint the class does not have, and one on
   a nested property, each fail a compile in lite's edition, and in legend-engine's the first run of the rule.
-- **Run, on DuckDB and Postgres with every pull request:** for each kind, a table with known breaks; the rule's rows
-  are the rows of the query written by hand (the table at the top), and none when the data is clean. Several rules in
-  one run. A comparison finds a changed row, one only in the source and one only in the target. A rule on a class
+- **Run, on DuckDB (a server's, Python's and the browser's own, by one shared case) and Postgres with every pull
+  request, and on Snowflake with its label:** for each kind, a table with known breaks; the rule's rows are the rows of
+  the query written by hand (the table at the top), and none when the data is clean. Several rules in one run. A
+  comparison finds a changed row, one only in the source and one only in the target. A rule on a class
   that names no constraint is refused by `check` by name, and its query answers every object.
 - **On a history target:** after a load a rule over `latest()` sees a bad row; after the corrected batch it does not.
 - **The command:** its three exit codes, its counts, its rows, and each refusal by name.
 - **Speed:** a row rule over 1,000,000 rows, its time in the pull request beside the hand-written query's.
 - **Tests whose answer could move:** none found. No model in the repository's projects holds a rule; the parser's
   fixtures do, and are only parsed. Any that a compile newly refuses goes to the user with its pull request.
+
+## Agreed already
+
+**A failing rule stops no load and no view.** Put to the user on 2026-12-24 as "What a failing rule does: it holds the
+watermark, never the load. Bad rows are in the table until a corrected batch arrives", and agreed ("Agree on everything
+for matview/barrier except (3) … (5) …", two other points). A load lands, `check` runs after it, and what holds readers
+back from a bad batch is a watermark, which a rule with a break holds (step 6, the views page's "Agreed" list).
 
 ## For the user to choose
 
@@ -183,21 +197,14 @@ print.)
    not promised to be legend-engine's, or another database's, wherever two of them write a value differently. A
    Float is one such; no other type was tried. *Or* the rows alone, as upstream: a rule with a million breaks then
    sends a million rows. *Or* the count alone: it does not say which rows.
-2. **Whether a failing rule may stop a load or a view from landing.** *Recommended:* no. A load lands, `check` runs
-   after it, and what holds readers back from a bad batch is a watermark, which a rule with a break holds (step 6).
-   Downside: the bad rows are in the table, and stay in its history, until a corrected batch closes them. *Or* yes, a
-   load runs its dataset's rules before it commits and lands nothing when one breaks. Downsides: one bad row holds up
-   the whole delivery and every one after it; it is a second way to run a rule, inside the loader; Databricks cannot
-   do it, since a batch there is not one transaction; and upstream publishes no such thing, so every part of it would
-   be lite's own.
-3. **A value that is missing.** Measured above: the rule on rows counts trade 6, which has no quantity, as breaking
+2. **A value that is missing.** Measured above: the rule on rows counts trade 6, which has no quantity, as breaking
    `QTY > 0` (Pure's answer, register row S40). The rule on a class does not return it, though a checked fetch of that
    trade says its constraint cannot be evaluated: upstream's filter comes first, and DuckDB keeps no row for
    `NOT (NULL > 0)`. *Recommended:* keep upstream's query as it is written, and read legend-engine's own answers for
    both on its runner when this is built; a difference found then goes to the user before it lands. Downside: a rule on
    a class says nothing of an object whose required value is missing; its author adds a rule for that. *Or* lite also
    returns objects whose constraint cannot be evaluated: more useful, and a difference from upstream by design.
-4. **What a comparison compares.** *Recommended:* upstream's query as it is written, both sides in one database: the
+3. **What a comparison compares.** *Recommended:* upstream's query as it is written, both sides in one database: the
    MD5 digest of each side's compared values as text, joined on the keys. Refused by name when run: no keys, and
    Float and Binary columns, which upstream writes as text first, a Float with an expression of 2,817 characters and
    19 `toString` calls for each value, while still warning that two databases can differ. Downsides: amounts kept as
@@ -207,7 +214,7 @@ print.)
    says, since it takes a Decimal's text as it is; a rule's author brings the two sides to one scale in its two
    queries. *Or* lite compares the values themselves, with no digest: right for both cases above, since both sides
    are in one database, but neither upstream's columns nor, for such values, its verdict: a difference by design.
-5. **A rule on a class whose tree names no constraint, or one the class does not have.** Upstream accepts both: its
+4. **A rule on a class whose tree names no constraint, or one the class does not have.** Upstream accepts both: its
    compiler drops a name it does not find, and with no constraint left its generator leaves out the step that keeps
    only the objects that break one. A run then answers every object the filter keeps: over five valid trades, a
    `check` that counted its rows would say 5 breaks, on every run. *Recommended:* a rule never checks less than it
@@ -228,4 +235,4 @@ Postgres, in order: (a) rules checked at compile, and the helpers; (b) the relat
 `check`; (c) rules on classes; (d) comparisons. `run-cloud` on (b) to (d), since MD5 and a full join are each
 database's own. New register rows, each ruled by the user before its pull request lands: what a run gives, its
 logical id among it (choice 1); a comparison in one database, with keys and no Float or Binary; a rule's place
-named by its caller; a constraint a class does not have, and a rule on a class that names none (choice 5).
+named by its caller; a constraint a class does not have, and a rule on a class that names none (choice 4).
