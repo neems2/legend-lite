@@ -180,7 +180,7 @@ function tabEngines(o: BrowserServicesOptions, histories: () => Promise<HistoryD
     const [elements, at] = await Promise.all([o.planner.models.elements(model, kinds),
       engines ??= lazily(() => import('../runtime-engines.ts')).then((m) =>
         new m.RuntimeEngines({
-          module: o.planner.module, vault: o.config.vault, served, histories,
+          module: o.planner.module, vault: o.config.vault, served, histories, lite: `${(o.config as unknown as { legendLite?: string }).legendLite || location.origin}/api`,
           deephaven: () => lazily(() => import('../deephaven-grids.ts')),
         }))]);
     known.set(model, await at.read(elements));
@@ -202,7 +202,7 @@ function tabEngines(o: BrowserServicesOptions, histories: () => Promise<HistoryD
     // its runtimes run on is the model's, the library adding none
     rows: (model, runtime, how) => {
       const of = how?.overLibrary?.model ?? model;
-      const on = known.get(of)?.(of, runtime);
+      const on = known.get(of)?.(of, runtime, { model, how });
       return on?.runner ? on : { planner: o.planner.models.another(model, runtime, how), engine: on?.engine ?? o.duckdb.engine };
     },
     live: {

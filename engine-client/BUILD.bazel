@@ -127,6 +127,7 @@ _RUN = [
     "src/project-data.ts",
     # a send's failure worded (#104's M2(b)): the run side's
     "src/raised.ts",
+    "src/snowflake-engine.ts",
     "src/warehouse.ts",
 ]
 

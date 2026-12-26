@@ -92,6 +92,19 @@ export class LiteServer implements LiteEngine {
     return JSON.parse(await this.#text('deployment/link', file)) as FileLink;
   }
 
+  /** PROTOTYPE: the rows of a grid's query, columnar, as the tab's DuckDB answers them. */
+  async queryTable(model: string, query: string, runtime: string, epoch: number, signal?: AbortSignal): Promise<{ readonly raw: import('../query-engine.ts').RawTable; readonly bytes: number }> {
+    const started = performance.now();
+    const res = await this.#fetch(`${this.#base}/lite/v1/query/run`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: `{"model":${JSON.stringify(model)},"query":${query},"runtime":${JSON.stringify(runtime)},"params":{},"format":"arrow"}`, ...(signal ? { signal } : {}) });
+    if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+    const { bytes, broken } = await bodyRead(res);
+    const ending = arrowIpcEnd(bytes);
+    if (ending?.end === 'failed') throw new LiteRefusal(liteError(ending.error));
+    if (broken !== undefined || ending === undefined) throw new Error('cut short');
+    return { raw: toRawTable(arrowIpcTyped(bytes).table, epoch, performance.now() - started), bytes: bytes.length };
+  }
+
   async queryRun(model: string, query: Lambda, runtime: string, params: Readonly<Record<string, ParameterValue>> = {},
     signal?: AbortSignal): Promise<LiteAnswer> {
     const res = await this.#ask('query/run', { model, query, runtime, params, format: this.#format }, signal);

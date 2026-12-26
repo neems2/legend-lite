@@ -103,12 +103,14 @@ function connectionOf(elements: readonly unknown[], binds: string, store: string
 
 /** Where a runtime's grids run: a Deephaven server -- every connection of it the same server's -- or the tab. A runtime
  *  binding a Deephaven server beside another database, or two servers, is refused: no query is run across two. */
-export type EngineOf = { readonly kind: 'deephaven'; readonly server: DeephavenServerOf } | { readonly kind: 'tab' };
+export type EngineOf = { readonly kind: 'deephaven'; readonly server: DeephavenServerOf } | { readonly kind: 'tab' } | { readonly kind: 'snowflake' } | { readonly kind: 'lite' };
 
 export function engineOf(runtime: string, all: readonly StoreConnection[]): EngineOf {
   // a topic store's brokers (Kafka) are where a stream's rows come from, never where a grid runs (the desk roadmap's B2)
   const connections = all.filter((c) => c.databaseType !== 'Kafka');
   const servers = connections.filter((c) => c.deephaven !== undefined);
+  if (connections.some((c) => c.databaseType === 'Snowflake')) return { kind: 'snowflake' };
+  if (connections.some((c) => c.databaseType === 'Postgres')) return { kind: 'lite' };
   if (servers.length === 0) return { kind: 'tab' };
   if (servers.length < connections.length) {
     throw new Error(`the runtime ${runtime} binds a Deephaven server beside another database: `
@@ -162,7 +164,7 @@ function liveConnection(elements: readonly unknown[], deployment: string, live: 
 function historyConnection(elements: readonly unknown[], deployment: string, history: unknown): StoreConnection {
   const on = connectionOf(elements, `the deployment ${deployment} keeps its history on`, deployment,
     { _type: 'connectionPointer', connection: (history as Json)['connection'] });
-  if (on.databaseType !== 'DuckDB') {
+  if (!['DuckDB', 'Snowflake', 'Postgres'].includes(on.databaseType)) {
     throw new Error(`the deployment ${deployment} has no live tables to read, and its history is on ${on.databaseType}: a page reads one on DuckDB`);
   }
   return on;

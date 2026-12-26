@@ -9,11 +9,39 @@
 import type { GridRows } from './app/services.ts';
 import type { DeephavenGrids, DeephavenGridsOptions } from './deephaven-grids.ts';
 import type { HistoryDoor } from '../../engine-client/src/doors/history.ts';
-import type { QueryEngine } from '../../engine-client/src/query-engine.ts';
+import { typedByPlan, type QueryEngine } from '../../engine-client/src/query-engine.ts';
+import { LiteServer } from '../../engine-client/src/doors/lite-server.ts';
+import { PlanAndRun } from './runner.ts';
+import type { LitePlanner } from './lite-planner.ts';
+import type { ModelOptions } from './planner.ts';
+import type { Lambda } from '../../pure-protocol/src/index.ts';
+import type { Plan } from '../../engine-client/src/relation-type.ts';
+import type { ResultTable } from '../../engine-client/src/result.ts';
 import { LaterEngine, liveRows, type LiveSource } from './live-in-tab.ts';
+import { SnowflakeEngine } from '../../engine-client/src/snowflake-engine.ts';
+
+const trial = (): SnowflakeEngine => ((globalThis as unknown as { __snowflakeEngine?: SnowflakeEngine }).__snowflakeEngine ??= new SnowflakeEngine((globalThis as unknown as { __snowflake: ConstructorParameters<typeof SnowflakeEngine>[0] }).__snowflake));
 import { runtimesOf } from './runtime-connections.ts';
 
+/** PROTOTYPE: a grid's rows by lite's server, as the person whose ticket the browser sends. */
+export interface LiteSent { readonly ms: number; readonly rows: number; readonly bytes: number; readonly sql: string; readonly sent: number }
+function liteRows(at: string, planner: LitePlanner): GridRows {
+  const server = new LiteServer(at);
+  const sent = ((globalThis as unknown as { __liteSent?: LiteSent[] }).__liteSent ??= []);
+  const planAndRun = async (query: Lambda, epoch: number, signal?: AbortSignal): Promise<{ plan: Plan; rows: ResultTable }> => {
+    const started = performance.now();
+    const asked = await planner.planRequest(query);
+    const model = asked.library === undefined ? asked.model : `${asked.model}\n${asked.library}`;
+    // the statement shown is the page's own plan of the query, which the server's is too
+    const [plan, { raw, bytes }] = await Promise.all([planner.plan(query, signal), server.queryTable(model, asked.lambda, asked.runtime, epoch, signal)]);
+    sent.push({ ms: Math.round(performance.now() - started), rows: raw.rowCount, bytes, sql: plan.sql, sent: model.length });
+    return { plan, rows: typedByPlan(raw, plan) };
+  };
+  return { runner: new PlanAndRun({ name: 'lite', planner, planAndRun, stream: async (q, e, on, s) => { on((await planAndRun(q, e, s)).rows); } }) };
+}
+
 export interface RuntimeEnginesOptions extends DeephavenGridsOptions {
+  readonly lite: string;
   /** The runtimes and deployments sources have made live in this tab (services/browser.ts `live.serve`), by their
    *  path. */
   readonly served: ReadonlyMap<string, LiveSource>;
@@ -27,7 +55,7 @@ export interface RuntimeEnginesOptions extends DeephavenGridsOptions {
  *  engine alone where the page plans them and a database of their own in that DuckDB runs them (a history); undefined
  *  where the tab's own connection does. A runtime the model does not declare, or cannot run (runtime-connections.ts), is
  *  refused by name, and so is a deployment of this tab's that nothing here loads. */
-export type ModelEngines = (model: string, runtime: string) =>
+export type ModelEngines = (model: string, runtime: string, asked?: { readonly model: string; readonly how?: ModelOptions | undefined }) =>
   Extract<GridRows, { readonly runner: object }> | { readonly engine: QueryEngine; readonly runner?: undefined; readonly live?: undefined } | undefined;
 
 export class RuntimeEngines {
@@ -55,10 +83,12 @@ export class RuntimeEngines {
         unfetched = new Error(`the Deephaven grids' code was not fetched: ${e instanceof Error ? e.message : String(e)}`);
       });
     }
-    return (model, runtime) => {
+    return (model, runtime, asked) => {
       const on = runtimes.get(runtime);
       if (on === undefined) throw new Error(`the model declares no runtime or deployment ${runtime}`);
       if (on instanceof Error) throw on;
+      if (on.engine.kind === 'snowflake') return { engine: trial() };
+      if (on.engine.kind === 'lite') return liteRows(this.#o.lite, this.#o.module.withModel(asked?.model ?? model, runtime, asked?.how)) as never;
       if (on.engine.kind === 'deephaven') {
         if (this.#grids === undefined) {
           throw unfetched ?? new Error('unreachable: a model naming a Deephaven server fetches its grids\' code as it is read');

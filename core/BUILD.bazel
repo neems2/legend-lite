@@ -5058,3 +5058,37 @@ legend_java_binary(
     ],
 )
 
+
+# TRIAL, never committed
+junit_test(
+    name = "trial_grid_company",
+    memory_mb = 1536,
+    size = "enormous",
+    srcs = [
+        "src/test/java/com/legend/server/Served.java",
+        "src/test/java/com/legend/server/TrialGridCompanyTest.java",
+    ],
+    data = [
+        "@firefox_linux64//:firefox",
+        "@firefox_linux64//:firefox/firefox",
+        "@firefox_linux64//:geckodriver/bin/geckodriver",
+        "@kerberos_postgres//:pg/PG_ROOT",
+        "@kerberos_postgres//:postgres",
+    ],
+    jvm_flags = [
+        "-Dkerberos.postgres.root=$(rlocationpath @kerberos_postgres//:pg/PG_ROOT)",
+        "-Dtrial.model=/tmp/lite-trial/pg.pure",
+    ],
+    select = ["--select-class=com.legend.server.TrialGridCompanyTest"],
+    runtime_deps = [":drivers"],
+    tags = ["manual"],
+    deps = [
+        ":core",
+        ":jetty_transport",
+        "//json",
+        "//testing",
+        "//testing:kerberos",
+        "//testing:kerberos_postgres",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+)

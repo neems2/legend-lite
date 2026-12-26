@@ -163,7 +163,7 @@ interface GridPlanNode {
   readonly _type?: string;
   readonly columns?: readonly { readonly name: string; readonly type: string }[];
   readonly sql?: { readonly statement: string; readonly request?: unknown;
-    readonly target?: { readonly database?: { readonly _type?: string } };
+    readonly target?: { readonly database?: { readonly _type?: string; readonly connection?: unknown }; readonly session?: readonly string[] };
     readonly slots?: readonly { readonly parameter: string; readonly binding: { readonly _type: string; readonly digest?: string } }[];
     readonly content?: Readonly<Record<string, string>> };
   readonly steps?: readonly GridPlanNode[];
@@ -213,6 +213,7 @@ export function gridPlan(answer: string, subject: Lambda | string): Plan {
   // form
   return { sql: fromPlan(sql.statement), columns: root.columns!.map((c) => ({ name: c.name, type: pureType(c.type) })),
     ...(params.length > 0 ? { params } : {}), ...(sql.request != null ? { request: sql.request } : {}),
+    ...({ on: { connection: sql.target?.database?.connection, session: sql.target?.session } }),
     ...(steps ? { steps: steps.slice(0, -1).map((s) => s.sql!.request) } : {}) };
 }
 

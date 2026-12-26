@@ -29,7 +29,7 @@ public final class Databases {
 
     /** The databases a browser's page has one of its own of, which keeps what a server's does: the platform's own
      *  in-process engine, which runs in a page too. */
-    public static final java.util.Set<DatabaseType> IN_A_PAGE = java.util.Set.of(PLATFORM);
+    public static final java.util.Set<DatabaseType> IN_A_PAGE = java.util.Set.of(PLATFORM, DatabaseType.Snowflake, DatabaseType.Postgres);
 
     // (REPLAY_REFEREE, the database the SQL-text replay runs on: the test runner's since step 9's S7, 2026-11-30 --
     // testplan.RefereeCopy.DATABASE)

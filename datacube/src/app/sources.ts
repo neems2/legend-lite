@@ -1275,7 +1275,7 @@ export function pageSources(d: SourcesOf): PageSources {
 
   /** A saved query for a grid: its own planner over its project's model, its version's rows; the query written down. */
   function openedSavedQuery(o: OpenedQuery, saved?: CubeDocument, capped = false): Opened {
-    const r = rebuilt(saved, o.source, o.columns, o.label, capped);
+    const r = rebuilt(saved, o.source, o.columns, o.label, capped || o.rows.engine?.name === 'snowflake' || o.rows.runner !== undefined);
     return {
       label: o.label,
       notes: r.notes,
