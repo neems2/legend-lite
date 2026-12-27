@@ -22,3 +22,10 @@ not here: each is made again by its script. The random models' seeds: 501 (plain
 - CPU samples: `$S/cpu/cpu.sh <build> <projects|trading> <json|lite> <warm> <compiles> <out.jfr>`; readers `$B/jdk/bin/java -Xmx1500m -cp $S/cpu/t2 <Where|Under|Total> …`.
 - legend-engine's own answers: `$B/ep` (`$B/jdk/bin/java -Xmx3g @$B/ep/cp.args EnginePlan <shapes file>`; examples in `$S/m1/all.txt`). legend-engine's sources: `bazel-legend-lite/external/+http_archive+legend_engine_src` (grouped test: `…/core_relational/relational/tests/mft/groupBy/testGroupByMapping.pure`; explosion: `/core/store/m2m/tests/mft/rowExposion.pure`; queries: `/core/pure/test/mft/collectionTests.pure`). Models: projects `$S0/big/model.pure` (text), `$B/projects.json`; trading `$B/trading.pure`, `$B/trading.json`; the comparison's copies `$S0/hand/work/{projects,trading}.pure`.
 - **Deleted in this context to free disk (all my own old scratch):** `$S/time/{p662,p633*,p601,main2,main2c,main3,main3c,main4}`, `$S/np`, `$S/al/*.jfr`, `$S/al/src`, `$S/px662`, two folders of `$S/cmp`, `$S/cg-main2`, `$S/cagg-main2`, and old answers in `$S/fuzz` (`g2`, `b-*`, `c-*`, `e-*`, `b.txt`, `c.txt`, `m31.txt`).
+
+**Added later the same day** (pull requests 736, 612, 614, 615 and 739)
+- `cc.sh` and `bench/jvmbuild.sh` compile `json/src/main/java` too: with a prebuilt JSON jar a build is silently short of classes. A whole build has about 4,200 classes; never trust one with far fewer.
+- `python3 $S/s2/tot.py <a> <b>`, after `$S/plancount/cells.sh <builds>`: calls and bytes of one compile, two builds side by side, in the four cases (both models, both doors).
+- `LANE=-Dlegend.test.lane=<h2|sqlite> $S/worked/lane.sh <classes> <root> <worked file>`: the worked answers of one file on H2 or SQLite; without `LANE`, on DuckDB.
+- A new worked question goes at the end of the last file of `WorkedAnswersTest`, or in a new file after it: the lanes' lists of known gaps go by a question's number.
+- Compiled classes then: `$S/cg-main/classes` is `main` at `45424d54`, `$S/cg-2b/classes` is step 2 (pull request 739) with that `main` merged in; browser and JVM builds of the same two: `m739`, `s739`.
