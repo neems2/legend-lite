@@ -143,7 +143,7 @@ comparison guard are deleted; the layer table's ModelNormalizer row says "typed 
 | 2.1 | Set nodes in place of written Pure | the Pure the normalizer wrote, its name resolution, its overload search | (in pull request 601's numbers) | **done** `76640d2e`, pull request 601 |
 | 2.1a | A line lite does not support refuses its own property, not its class (the design's amendment of 2026-12-27: the one answer that changes) | a set left unbound for one of its lines; a property routed under two classes refusing the model | none | **done** `6eeac914`, pull request 729 |
 | 2.1c | A row's columns say, when they are made, whether any of their types names a variable, and `resolve` hands back a row that names none. Found 2026-12-27 in a profile, in no plan before; the user: "Let's try to do it next" | the visit of every column at each call over the row | 1.0% / 3.4% | **done** `cd99da79`, pull request 736: timed level in all eight cases (2026-12-27; the clock shows nothing of the share sampled) |
-| 2.1b | What writes a mapping goes through one set of building operations and looks inside nothing it built; every generated function stays the same | nodes made in place, in 16 files; the eight places that look inside one | none | **in progress** |
+| 2.1b | What writes a mapping goes through one set of building operations and looks inside nothing it built; every generated function stays the same | nodes made in place, in 16 files; the eight places that look inside one | none | **in progress**, pull request 739: CI green, reviewed, timed level in all eight cases; it waits for the user's word |
 | 2.2 | A set's rows built typed: table reference, join hop, filter | those cases of `SetTyper.direct` | 9.5% / 11.6% for all of `SetTyper.direct` on class sets | not started |
 | 2.3 | The construction and plain columns built typed; a field checked against its property where it is bound | `NewChecker.ofSet` as a separate pass | 5.9% / 4.8% | not started |
 | 2.4 | A line's expression built typed | the expression cases of `SetTyper` | within 2.2's share | not started |
@@ -351,6 +351,15 @@ as text projects 249 to 245 (-1.5%, 12) and trading 293 to 279 (-3.5%, 12), stan
 two builds in turn in one tab: projects as JSON 283 to 283 (0.0% (1.8)), trading 353 to 354 (+0.4% (0.6)), as text
 projects 549 to 529 (-3.6% (3.3)) and trading 522 to 517 (-1.0% (1.9)). Counted, one compile allocates 0.0% to 0.1% more
 bytes in 0.2% to 0.3% more calls.
+
+Item 2.1b (pull request 739, `cb34e5f3`, 2026-12-27) against the `main` merged into it (`45424d54`): level in all eight
+cases, as it changes nothing a mapping's functions are. On the JVM, both builds at the same moment, mean of the rounds'
+own changes with its standard error: projects as text 187 ms to 174 (-3.2% (2.2), 16 rounds), trading 200 to 208 (+0.9%
+(2.4), 16), projects as JSON 107 to 108 (+1.9% (2.4), 24 rounds; a first run of 12 was too uneven to read), trading 132
+to 119 (-5.2% (3.4), 12). In Chromium, the two builds in turn in one tab, 192 compiles of each: projects as text 419 to
+418 (-0.4% (0.5)), trading 472 to 463 (-1.9% (1.0)), projects as JSON 241 to 240 (-0.2% (0.7)), trading 216 to 217
+(+0.2% (0.4)). Counted, one compile makes 0.4% fewer calls and allocates 0.5% fewer bytes at lite's door, 0.1% to 0.2%
+fewer calls and 0.0% to 0.1% more bytes at legend-engine's.
 
 A made-up model, a hundred mappings that each include one of a hundred inheritance sets, on the JVM at legend-engine's
 door: 628 level, 633 32 ms to 24.

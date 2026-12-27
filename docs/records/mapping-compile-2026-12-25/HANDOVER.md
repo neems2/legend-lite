@@ -37,36 +37,24 @@ Counts: `PLAN.md`, its first section.
 Part 1 is closed: pull requests 601 (`76640d2e`), 628 (`adbb5548`), 633 (`66ab6904`), 662 (`1dc56fe6`), 707 (`40efbc6d`)
 and 710 (`aa582f1c`) are on `main`. What each is worth: `PLAN.md`, "The numbers".
 
-**Where it stands, 2026-12-27, 22:12 UTC.** Part 2 is three steps, in this order:
+**Where it stands, 2026-12-27, 22:50 UTC.** Part 2 is three steps, in this order:
 
 1. **Item 2.1a, pull request 729:** a line lite does not support refuses its own property, not its class. **On `main`**
    (`6eeac914`, 2026-12-27, on the user's word: "Okay let's merge"). Beside it, **item 2.1c, pull request 736** (branch
    `claude/closed-rows-1798400826`): a table's row is not looked through again at every call over it. Built, everything
    both large models produce identical, 5.0% and 2.9% fewer calls in a check at lite's door, and level on the
    clock in all eight cases. **On `main`** (`cd99da79`).
-2. **Item 2.1b, branch `claude/building-operations-1798386729`** (this page's), cut from 729's, 729's fix merged in: every
-   generated function written through `BodyBuilder`, output identical. Written whole; not yet proven whole. No pull
-   request yet.
+2. **Item 2.1b, pull request 739** (branch `claude/building-operations-1798386729`, this page's): every generated function
+   written through `BodyBuilder`, output identical. CI green, reviewed (its one open finding, a missing test, answered),
+   level on the clock (`PLAN.md`, "The numbers"). It waits for the user's word to merge.
 3. **The switch**, items 2.2 to 2.7 in one pull request. Not started. The speed is expected here and nowhere before, and
    is not measured: say what it gives, or that it gives nothing, before anything merges.
 
-**What item 2.1b still needs,** in order:
-
-- *`main` merged in,* 729 and all: it merges without a conflict. What is said of this branch below is of before that.
-- *The tests, whole, on its last commit.* `//core:{core_tests_normalizer,core_tests_resolver,core_tests_compiler,`
-  `core_tests_root,core_tests_integration,core_tests_integration_h2,core_tests_integration_sqlite,guardrails,`
-  `guardrails_edge,core_edge_tests,update_generated_4_test}`, `//parser-equivalence:update_ratchets_test`,
-  `//compatibility/test-runner:guardrails`, `//spec:update_reference_lane_test`,
-  `//scripts/corpus:{update_parity_tests,update_pure_tests_tests,refusals_test}`. An earlier run stopped at two guards, both
-  answered since: `FallbackLedgerTest`'s row (4 to 3) and `Pipeline.groupKeys`, final now. No scoreboard should move.
-- *Its timing* against `main`, on the JVM and in Chromium: level is what is expected.
-- *A draft pull request,* its review, and the user's word to merge it.
-
-What is known of it: held to 729's head by `compare.sh`'s programs, both large models are identical, all 12,663 lines, but for
-one claim made once instead of twice (`trustOne(trustOne(x))`, 24 functions of the trading model, no plan different). Of
-2,714 random models 12 differ, and only in which of two true reasons is named: a link of a `~groupBy` set to a set that does
-not exist (a mistake the compile reports either way), and a line with two gaps at once (the view it lands on, and `chr` in
-its join). Say both in its description.
+What is known of item 2.1b: held to 729's head by `compare.sh`'s programs, both large models are identical, all 12,663
+lines, but for one claim made once instead of twice (`trustOne(trustOne(x))`, 24 functions of the trading model, no plan
+different). Of 2,714 random models 12 differ, and only in which of two true reasons is named: a link of a `~groupBy` set
+to a set that does not exist (a mistake the compile reports either way), and a line with two gaps at once (the view it
+lands on, and `chr` in its join). Its description says all three.
 
 **The programs of the session that wrote this** (paired random models, whole typed trees side by side, timings in random
 order) are saved as they stood on branch `claude/compile-bench-kit-179807194316838`, folder `scratch-kit-2026-12-27`, with a
