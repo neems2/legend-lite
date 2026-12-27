@@ -737,7 +737,27 @@ final class Overloads {
 
     /** The generic check of a call a set's node makes of {@code function}, over arguments typed already. */
     Application checkGenericTyped(String function, List<String> referents, List<TypedSpec> args) {
-        return checkGenericTyped(function, false, candidatesOf(function, referents), args, null);
+        List<TypedFunction> candidates = candidatesOf(function, referents);
+        return candidates.size() == 1 && takesAnything(candidates.get(0), args.size())
+                ? application(new InferenceKernel.Resolution(candidates.get(0),
+                        new ExprType(candidates.get(0).returnType(), candidates.get(0).returnMultiplicity())), args)
+                : checkGenericTyped(function, false, candidates, args, null);
+    }
+
+    /** Whether {@code function} takes any {@code arity} arguments and answers one type whatever they are: a comparison,
+     *  a count. No argument chooses it or solves anything of it. */
+    private static boolean takesAnything(TypedFunction function, int arity) {
+        if (function.parameters().size() != arity || !(function.returnType() instanceof Type.Primitive)
+                || !(function.returnMultiplicity() instanceof Multiplicity.Bounded)) {
+            return false;
+        }
+        for (var parameter : function.parameters()) {
+            if (!Multiplicity.Bounded.ZERO_MANY.equals(parameter.multiplicity())
+                    || !com.legend.compiler.element.type.PlatformTypes.isAny(parameter.type())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The generic check of a call of {@code function}, one of {@code candidates}, over arguments typed already:
@@ -795,12 +815,19 @@ final class Overloads {
     /** {@link #checkWithDeferred} of a call of {@code function} over a set's nodes ({@code raw}). */
     Application checkDeferredNodes(String function, List<String> referents, List<com.legend.model.SetNode> raw,
             Env env) {
+        return checkDeferredNodes(function, referents, raw, null, env);
+    }
+
+    /** The same, the first argument typed already where {@code first} is given. */
+    Application checkDeferredNodes(String function, List<String> referents, List<com.legend.model.SetNode> raw,
+            @com.legend.base.Nullable TypedSpec first, Env env) {
         List<Part.@com.legend.base.Nullable Slot> slots = new ArrayList<>(raw.size());
         for (com.legend.model.SetNode node : raw) {
             slots.add(slotOf(node, env));
         }
         return checkSlots(function, false, candidatesOf(function, referents), slots,
-                i -> SetTyper.direct(t, raw.get(i), env), (chosen, typed, out) -> out);
+                i -> i == 0 && first != null ? first : SetTyper.direct(t, raw.get(i), env),
+                (chosen, typed, out) -> out);
     }
 
     /** Whether {@code node}, an argument of a call, is typed after the call's overload is chosen
@@ -846,7 +873,7 @@ final class Overloads {
 
     /** {@link #typeLambda} of a set's function, whose parameters state no type and whose body is one expression:
      *  typed against the function type its parameter declares. */
-    TypedSpec typeLambdaNode(com.legend.model.SetNode.Lambda lam, Type functionParamType, Bindings b, Env env) {
+    private TypedSpec typeLambdaNode(com.legend.model.SetNode.Lambda lam, Type functionParamType, Bindings b, Env env) {
         Type.FunctionType ftype = extractFunctionType(functionParamType);
         if (ftype.params().size() != lam.parameters().size()) {
             throw new TypeInferenceException("lambda has " + lam.parameters().size()
@@ -867,6 +894,30 @@ final class Overloads {
         }
         return closeLambda(ftype, names, scopeParams, new ArrayList<>(),
                 SetTyper.direct(t, lam.body().get(0), lambdaScope), b);
+    }
+
+    /** What a condition answers. */
+    private static final Type.FunctionType CONDITION = new Type.FunctionType(List.of(),
+            new Type.Param(Type.Primitive.BOOLEAN, Multiplicity.Bounded.ONE));
+
+    /** {@code lam}, a condition over one row of each of {@code rows}, in their order: its parameters' types are the
+     *  rows', so there is nothing to solve. */
+    TypedLambda conditionNode(com.legend.model.SetNode.Lambda lam, Env env, Type.RelationType... rows) {
+        if (lam.parameters().size() != rows.length || lam.body().size() != 1) {
+            throw new IllegalStateException("a condition of a set over " + rows.length + " row(s) states "
+                    + lam.parameters().size() + " parameter(s) and " + lam.body().size() + " expression(s)");
+        }
+        Env scope = env;
+        List<String> names = new ArrayList<>(rows.length);
+        List<Type.Param> parameters = new ArrayList<>(rows.length);
+        for (int i = 0; i < rows.length; i++) {
+            String name = lam.parameters().get(i).name();
+            names.add(name);
+            parameters.add(new Type.Param(rows[i], Multiplicity.Bounded.ONE));
+            scope = scope.with(name, new ExprType(rows[i], Multiplicity.Bounded.ONE));
+        }
+        return closeLambda(CONDITION, names, parameters, new ArrayList<>(1),
+                SetTyper.direct(t, lam.body().get(0), scope), new Bindings());
     }
 
     /** Parameter {@code i} of a function typed against {@code ftype}, as {@code b} has solved it. */

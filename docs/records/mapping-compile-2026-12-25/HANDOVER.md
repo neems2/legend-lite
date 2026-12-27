@@ -37,18 +37,18 @@ Counts: `PLAN.md`, its first section.
 Part 1 is closed: pull requests 601 (`76640d2e`), 628 (`adbb5548`), 633 (`66ab6904`), 662 (`1dc56fe6`), 707 (`40efbc6d`)
 and 710 (`aa582f1c`) are on `main`. What each is worth: `PLAN.md`, "The numbers".
 
-**Where it stands, 2026-12-27, 22:50 UTC.** Part 2 is three steps, in this order:
+**Where it stands, 2026-12-27, 23:45 UTC.** Part 2 is three steps, in this order:
 
 1. **Item 2.1a, pull request 729:** a line lite does not support refuses its own property, not its class. **On `main`**
    (`6eeac914`, 2026-12-27, on the user's word: "Okay let's merge"). Beside it, **item 2.1c, pull request 736** (branch
    `claude/closed-rows-1798400826`): a table's row is not looked through again at every call over it. Built, everything
    both large models produce identical, 5.0% and 2.9% fewer calls in a check at lite's door, and level on the
    clock in all eight cases. **On `main`** (`cd99da79`).
-2. **Item 2.1b, pull request 739** (branch `claude/building-operations-1798386729`, this page's): every generated function
-   written through `BodyBuilder`, output identical. CI green, reviewed (its one open finding, a missing test, answered),
-   level on the clock (`PLAN.md`, "The numbers"). It waits for the user's word to merge.
-3. **The switch**, items 2.2 to 2.7 in one pull request. Not started. The speed is expected here and nowhere before, and
-   is not measured: say what it gives, or that it gives nothing, before anything merges.
+2. **Item 2.1b, pull request 739:** every generated function written through `BodyBuilder`, output identical, level on the
+   clock. **On `main`** (`1ccdba83`, on the user's word: "Okay merge and close").
+3. **The switch**, items 2.2 to 2.7. Begun with item 2.2a, branch `claude/typed-as-written-1798414087`: the forms lite writes
+   itself typed by rules of their own ("The switch, a piece at a time", below). The speed is expected here and nowhere
+   before: each piece is timed, and says what it gives or that it gives nothing, before the next is built.
 
 What is known of item 2.1b: held to 729's head by `compare.sh`'s programs, both large models are identical, all 12,663
 lines, but for one claim made once instead of twice (`trustOne(trustOne(x))`, 24 functions of the trading model, no plan
@@ -176,6 +176,27 @@ property (`asDeclared`), a plain column (`columnOf`), a value taken as it is. `A
 That settled the order things are written in (the rows before the variable that is one of them, a pipeline complete before
 a line reads it) while every generated function could still be compared as it is. The switch then changes what the operations
 answer and when a function is written, and little of the code that calls them.
+
+**The switch, a piece at a time.** A form lite writes itself has a type its parts make known: a filter's is its rows', a
+link's is its rows with one column beside them. Before item 2.2a each went through the machinery a person's own call needs
+(candidates by name, the arguments' shapes, a ranking, bindings, unification, a function type closed). Such a rule, as
+`NavigateChecker.linked` or `JoinChecker.beside`, is what an operation of `BodyBuilder` does once it answers typed nodes; until
+then `SetTyper` calls it, so it is compared, timed and landed by itself. A person's own call still goes the general way:
+this is no second type-checker. Then a variant of `SetNode` that holds a typed node lets one operation at a time answer
+typed, under one condition: a function is written when it is compiled, by the type-checker that types it. What the writing
+records today must come from the load by then: the ledger's dropped lines (`SetWalk`), a union's members and keys
+(`UnionSynthesis`), the sets that extend another (`ledger.built`), and the gaps (`ledger.withhold`).
+
+**Where typing them goes** (one lite check of the projects and of the trading model, own time of each form, milliseconds on a
+loaded machine, so read the shares): all 98 and 109. Projects: a link to another class 17.7 (13.7 microseconds each), a
+grouping by computed keys 12.3, a table reference 12.0 (the first at each table makes the table's type), a column's read 8.2, an association's condition 7.6, an extent 6.8, a comparison 6.4, a filter 4.1. Trading: a filter 27.0
+(14 microseconds each), a table reference 8.6, a column's read 8.6, a person's own code 7.4, a link by its routes 6.8, a
+comparison 6.7. How many: 18,695 and 12,570 column reads, 4,460 and 2,746 comparisons, 3,206 and 1,485 table references,
+1,252 and 140 links, 108 and 1,911 filters.
+
+**Memory.** Of what a lite check keeps alive the nodes `SetTyper` reads are 4.9% (projects) and 2.3% (trading), the typed tree 3.9%
+and 3.0%: the switch gains by doing less, not by less garbage. The largest part was strings, three quarters of them copies
+(`PLAN.md`, item 3.2). In Chromium the collector of young objects takes about a quarter of an edit.
 
 **To watch.** Fresh names are numbered in the order things are typed. A construction and a call of a function of the model
 have an identity of their own (`Evaluation`, `TypedUserCall.origin`), a set's own even where its parent's typed part is
@@ -340,8 +361,8 @@ The first four give wrong rows; the others refuse what could be answered, or ref
 
 ## Not this work's
 
-Of the front half's pull requests (another session's), 614 and 612 are on `main` (`PLAN.md`, "The numbers"); 615 is timed
-level and waits for the user's word. 497 is held: the user declined to sign it. 540, 547 and 554 are closed at the end (item 4.6).
+Of the front half's pull requests (another session's), 614 and 612 are on `main` (`PLAN.md`, "The numbers"); 615, timed
+level, is closed on the user's word. 497 is held: the user declined to sign it. 540, 547 and 554 are closed at the end (item 4.6).
 
 `main` can go red for a reason of nobody's change: `//datacube:deephaven_test` holds gestures of a grid to 150 and 250 ms of a
 shared runner's clock, and fails there now and then (on three merges in a row on 2026-12-27, twice saved by its one retry).

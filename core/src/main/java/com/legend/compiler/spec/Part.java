@@ -16,6 +16,11 @@ final class Part {
     private Part() {
     }
 
+    /** A condition over a row of each of two tables, typed once both rows' types are known. */
+    interface On {
+        com.legend.compiler.spec.typed.TypedLambda over(Type.RelationType left, Type.RelationType right);
+    }
+
     /** A part that is a value, typed. */
     interface Value {
         TypedSpec typed();

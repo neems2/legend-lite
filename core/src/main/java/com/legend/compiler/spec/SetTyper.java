@@ -7,6 +7,7 @@ import com.legend.builtin.NativeFn;
 import com.legend.builtin.Pure;
 import com.legend.compiler.element.TypedFunction;
 import com.legend.compiler.element.type.ExprType;
+import com.legend.compiler.element.type.Multiplicity;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.ResolvedNames;
 import com.legend.compiler.spec.typed.TypedCBoolean;
@@ -128,12 +129,23 @@ final class SetTyper {
                     : generic(t, call, env);
             case NEW -> n == 2 && parameters.get(1) instanceof SetNode.Made made ? NewChecker.ofMade(t, made, env)
                     : generic(t, call, env);
-            case GET_ALL -> GetAllChecker.of(application(t, call, parameters, env));
+            case GET_ALL -> {
+                TypedSpec extent = n == 1 && parameters.get(0) instanceof SetNode.Element of
+                        ? GetAllChecker.extent(t, of.fullPath()) : null;
+                yield extent != null ? extent : GetAllChecker.of(application(t, call, parameters, env));
+            }
             case FILTER -> {
-                if (n != 2 || !(parameters.get(1) instanceof SetNode.Lambda)) {
+                if (n != 2 || !(parameters.get(1) instanceof SetNode.Lambda condition)) {
                     yield generic(t, call, env);
                 }
-                Application applied = application(t, call, parameters, env);
+                TypedSpec rows = direct(t, parameters.get(0), env);
+                Type.RelationType row = Type.isLegacyTds(rows.info().type()) ? null
+                        : Type.relationSchema(rows.info().type());
+                if (row != null) {
+                    yield new TypedFilter(rows, t.conditionNode(condition, env, row),
+                            new ExprType(Type.relation(row), Multiplicity.Bounded.ONE), TypedFilter.Stamp.NONE);
+                }
+                Application applied = t.checkDeferredNodes(call.function(), call.referents(), parameters, rows, env);
                 yield new TypedFilter(applied.args().get(0), Args.lambda(applied, 1), applied.out(),
                         TypedFilter.Stamp.NONE);
             }
@@ -209,6 +221,10 @@ final class SetTyper {
 
     /** A call of a function: its overload chosen from its arguments, and applied to them. */
     private static TypedSpec generic(Typer t, SetNode.Call call, Env env) {
+        if (call.function().equals(Pure.Lite.LEGACY_ASSOC_PREDICATE)
+                && !(call.parameters().get(2) instanceof SetNode.Text)) {
+            return associated(t, call, env);
+        }
         Application a = application(t, call, call.parameters(), env);
         TypedFunction chosen = a.chosen();
         return NativeFn.TyperForm.of(chosen.id()).orElse(null) == NativeFn.TyperForm.UNION ? union(t, a)
@@ -230,6 +246,25 @@ final class SetTyper {
         return t.checkGenericTyped(call.function(), call.referents(), args);
     }
 
+    /** {@code legacyAssocPredicate(a, b, <first rows>, <second rows>, {s,t|cond})}: which rows of the two go together,
+     *  their types known from the rows. */
+    private static TypedSpec associated(Typer t, SetNode.Call call, Env env) {
+        List<TypedSpec> args = new ArrayList<>(5);
+        for (int i = 0; i < 4; i++) {
+            args.add(direct(t, call.parameters().get(i), env));
+        }
+        args.add(t.conditionNode(part(call, 4, SetNode.Lambda.class), env,
+                Type.requireRelationSchema(args.get(2).info().type()),
+                Type.requireRelationSchema(args.get(3).info().type())));
+        for (TypedFunction overload : t.functionCandidates(call.function(), call.referents())) {
+            if (overload.parameters().get(2).type() != Type.Primitive.STRING) {
+                return t.applied(new Application(overload, args,
+                        new ExprType(Type.Primitive.BOOLEAN, Multiplicity.Bounded.ONE)), env);
+            }
+        }
+        throw shape(call);
+    }
+
     /** {@code union(first, others)}, applied as {@code a}: the distinct values of all, {@code others} one of them or
      *  a list of them. */
     private static TypedSpec union(Typer t, Application a) {
@@ -248,38 +283,47 @@ final class SetTyper {
         List<SetNode> parameters = call.parameters();
         int n = parameters.size();
         SetNode.Col slot = slot(call);
-        return NavigateChecker.legacyOf(t,
-                NavigateChecker.legacySignature(t.functionCandidates(call.function(), call.referents()), n),
-                slot.name(), slot.alias(), n == 5 ? part(call, 4, SetNode.Text.class).value() : null,
-                () -> direct(t, parameters.get(0), env), lambda(t, stated(call, slot), env),
-                () -> direct(t, parameters.get(2), env), lambda(t, part(call, 3, SetNode.Lambda.class), env));
+        SetNode.Lambda condition = part(call, 3, SetNode.Lambda.class);
+        TypedSpec rows = direct(t, parameters.get(0), env);
+        TypedSpec extent = direct(t, only(call, stated(call, slot)), env);
+        return NavigateChecker.linked(rows, slot.name(), slot.alias(),
+                n == 5 ? part(call, 4, SetNode.Text.class).value() : null, extent, direct(t, parameters.get(2), env),
+                (left, right) -> t.conditionNode(condition, env, left, right));
     }
 
     /** {@code legacyNavigate(rows, ~slot: |Target.all(), [route(target, rows, {s,t|cond}), ...])}. */
     private static TypedSpec routes(Typer t, SetNode.Call call, Env env) {
         SetNode.Col slot = slot(call);
         List<SetNode> routes = part(call, 2, SetNode.Many.class).values();
-        return NavigateChecker.legacyRoutesOf(t,
-                NavigateChecker.legacySignature(t.functionCandidates(call.function(), call.referents()), 3),
-                NavigateChecker.routeSignature(t), slot.name(), slot.alias(),
-                () -> direct(t, call.parameters().get(0), env), lambda(t, stated(call, slot), env),
-                routes.size(), at -> {
-                    SetNode.Call route = (SetNode.Call) routes.get(at);
-                    return new Part.Route(() -> direct(t, route.parameters().get(0), env),
-                            () -> direct(t, route.parameters().get(1), env),
-                            lambda(t, part(route, 2, SetNode.Lambda.class), env));
-                });
+        TypedSpec rows = direct(t, call.parameters().get(0), env);
+        TypedSpec extent = direct(t, only(call, stated(call, slot)), env);
+        Type.RelationType row = Type.requireRelationSchema(rows.info().type());
+        List<NavigateChecker.Way> ways = new ArrayList<>(routes.size());
+        for (SetNode each : routes) {
+            SetNode.Call route = (SetNode.Call) each;
+            TypedSpec target = direct(t, route.parameters().get(0), env);
+            TypedSpec through = direct(t, route.parameters().get(1), env);
+            ways.add(new NavigateChecker.Way(target, through, t.conditionNode(part(route, 2, SetNode.Lambda.class),
+                    env, row, Type.requireRelationSchema(through.info().type()))));
+        }
+        return NavigateChecker.linkedBy(t, rows, slot.name(), slot.alias(), extent, ways);
     }
 
     /** {@code join(rows, ~slot: |<target rows>, {s,t|cond})}, the slot's own. */
     private static TypedSpec joinSlot(Typer t, SetNode.Call call, Env env) {
         SetNode.Col slot = slot(call);
-        return JoinChecker.slotOf(t, slot.name(), slot.alias(), () -> direct(t, call.parameters().get(0), env),
-                lambda(t, stated(call, slot), env), lambda(t, part(call, 2, SetNode.Lambda.class), env));
+        SetNode.Lambda condition = part(call, 2, SetNode.Lambda.class);
+        TypedSpec rows = direct(t, call.parameters().get(0), env);
+        return JoinChecker.beside(rows, slot.name(), slot.alias(), direct(t, only(call, stated(call, slot)), env),
+                (left, right) -> t.conditionNode(condition, env, left, right));
     }
 
-    private static Part.Function lambda(Typer t, SetNode.Lambda lambda, Env env) {
-        return (against, b) -> t.typeLambdaNode(lambda, against, b, env);
+    /** The one expression {@code thunk}, a function of nothing in {@code call}, states. */
+    private static SetNode only(SetNode.Call call, SetNode.Lambda thunk) {
+        if (!thunk.parameters().isEmpty() || thunk.body().size() != 1) {
+            throw shape(call);
+        }
+        return thunk.body().get(0);
     }
 
     private static SetNode.Col slot(SetNode.Call call) {

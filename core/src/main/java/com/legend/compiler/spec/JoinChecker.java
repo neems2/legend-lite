@@ -425,6 +425,25 @@ final class JoinChecker {
     }
 
     /**
+     * {@code rows} with the row of {@code joined} each meets beside them, under the name {@code slot}: both rows' types
+     * are known, so the condition's and the answer's are. {@code frame}: the name of the derived table a view-backed
+     * step reads.
+     */
+    static TypedSpec beside(TypedSpec rows, String slot, @com.legend.base.Nullable String frame, TypedSpec joined,
+            Part.On on) {
+        Type.RelationType row = Type.requireRelationSchema(rows.info().type());
+        Type.RelationType other = Type.requireRelationSchema(joined.info().type());
+        TypedLambda condition = on.over(row, other);
+        return new TypedJoinSlot(rows, slot, joined, condition, frame, slotted(row, slot, other));
+    }
+
+    /** The rows of {@code row} with the slot {@code slot}, which holds one {@code held}. */
+    static ExprType slotted(Type.RelationType row, String slot, Type held) {
+        return new ExprType(Type.relation(InferenceKernel.beside(row,
+                new Type.Column(slot, held, Multiplicity.Bounded.ONE))), Multiplicity.Bounded.ONE);
+    }
+
+    /**
      * The slot join over its parts: the rows joined from, the slot {@code slot} that holds one row of
      * {@code targetOf}, and the condition over a row of each. {@code frame}: the name of the derived table a
      * view-backed step reads.

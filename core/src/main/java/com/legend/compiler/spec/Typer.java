@@ -2345,14 +2345,18 @@ final class Typer {
 
     /** {@code value} trusted to hold exactly one value: the call of {@code trustOne} over it. */
     TypedSpec trusted(TypedSpec value) {
-        for (com.legend.compiler.element.TypedFunction trust : ctx.findFunction(com.legend.builtin.Pure.Lite.TRUST_ONE)) {
-            if (trust.isNative()) {
-                return CallNodes.mint(ctx.implementations(), trust, List.of(value),
-                        new ExprType(value.info().type(), com.legend.compiler.element.type.Multiplicity.Bounded.ONE));
-            }
+        if (trust == null) {
+            trust = ctx.findFunction(com.legend.builtin.Pure.Lite.TRUST_ONE).stream()
+                    .filter(com.legend.compiler.element.TypedFunction::isNative).findFirst()
+                    .orElseThrow(() -> new IllegalStateException(
+                            "the platform declares no '" + com.legend.builtin.Pure.Lite.TRUST_ONE + "'"));
         }
-        throw new IllegalStateException("the platform declares no '" + com.legend.builtin.Pure.Lite.TRUST_ONE + "'");
+        return CallNodes.mint(ctx.implementations(), trust, List.of(value),
+                new ExprType(value.info().type(), com.legend.compiler.element.type.Multiplicity.Bounded.ONE));
     }
+
+    /** {@code trustOne}, found once a type-checker. */
+    private com.legend.compiler.element.@com.legend.base.Nullable TypedFunction trust;
 
     /** A value as its property declares it, {@code typeAsDeclared} or {@code castAsDeclared} ({@code function})
      *  applied as {@code ta}: the value with the declared type, by a cast where the function is the cast. */
@@ -2381,15 +2385,20 @@ final class Typer {
                 List.of(ta.args().get(0)), out);
     }
 
-    /** {@link Overloads#typeLambdaNode}. */
-    TypedSpec typeLambdaNode(com.legend.model.SetNode.Lambda lambda, Type functionParamType, Bindings b, Env env) {
-        return overloads.typeLambdaNode(lambda, functionParamType, b, env);
+    /** {@link Overloads#conditionNode}. */
+    TypedLambda conditionNode(com.legend.model.SetNode.Lambda lambda, Env env, Type.RelationType... rows) {
+        return overloads.conditionNode(lambda, env, rows);
     }
 
     /** {@link Overloads#checkDeferredNodes}. */
     Application checkDeferredNodes(String function, List<String> referents,
             List<com.legend.model.SetNode> parameters, Env env) {
         return overloads.checkDeferredNodes(function, referents, parameters, env);
+    }
+
+    Application checkDeferredNodes(String function, List<String> referents,
+            List<com.legend.model.SetNode> parameters, TypedSpec first, Env env) {
+        return overloads.checkDeferredNodes(function, referents, parameters, first, env);
     }
 
     /** {@link Overloads#applied(Application, Env)}. */

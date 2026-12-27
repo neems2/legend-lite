@@ -1022,6 +1022,23 @@ public final class InferenceKernel {
         return type == p.type() && mult == p.multiplicity() ? p : new Type.Param(type, mult);
     }
 
+    /** {@code row} with {@code column} beside its own, none of which may be {@linkplain #sameColumn the same}. */
+    static Type.RelationType beside(Type.RelationType row, Type.Column column) {
+        requireNew(row, column);
+        return row.with(column);
+    }
+
+    private static void requireNew(Type.RelationType row, Type.Column column) {
+        String name = stripColQ(column.name());
+        List<Type.Column> held = row.columns();
+        for (int i = 0; i < held.size(); i++) {
+            if (stripColQ(held.get(i).name()).equals(name)) {
+                throw new SchemaInvariantException("the column '" + column.name()
+                        + "' already exists in the relation " + row.typeName());
+            }
+        }
+    }
+
     /** {@code T+V} (union of schemas) and {@code T-Z} (drop named columns). */
     private Type resolveSchemaAlgebra(Type.SchemaAlgebra sa, Bindings b) {
         Type left = resolve(sa.left(), b);
@@ -1032,15 +1049,15 @@ public final class InferenceKernel {
         Type right = resolve(sa.right(), b);
         switch (sa.op()) {
             case UNION -> {
+                // Real legend-pure errors on a name collision (extend/rename/join/
+                // groupBy adding a column that already exists) — never silent.
+                if (right instanceof Type.RelationType one && one.columns().size() == 1) {
+                    return beside(lr, one.columns().get(0));
+                }
                 List<Type.Column> cols = new ArrayList<>(lr.columns());
                 if (right instanceof Type.RelationType rr) {
                     for (Type.Column c : rr.columns()) {
-                        // Real legend-pure errors on a name collision (extend/rename/join/
-                        // groupBy adding a column that already exists) — never silent.
-                        if (lr.columns().stream().anyMatch(e -> sameColumn(e.name(), c.name()))) {
-                            throw new SchemaInvariantException("the column '" + c.name()
-                                    + "' already exists in the relation " + lr.typeName());
-                        }
+                        requireNew(lr, c);
                         cols.add(c);
                     }
                 }
