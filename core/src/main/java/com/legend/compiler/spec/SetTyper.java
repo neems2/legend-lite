@@ -320,34 +320,25 @@ final class SetTyper {
     private static TypedSpec grouped(Typer t, SetNode.Call call, List<SetNode.Col> keys,
             List<SetNode.Col> aggregates, Env env) {
         TypedSpec rows = direct(t, call.parameters().get(0), env);
-        Type.Param row = one(Type.requireRelationSchema(rows.info().type()));
+        Type.Param row = Overloads.one(Type.requireRelationSchema(rows.info().type()));
         List<Type.Column> columns = new ArrayList<>(keys.size() + aggregates.size());
         List<TypedGroupBy.GroupKey> by = new ArrayList<>(keys.size());
         for (SetNode.Col key : keys) {
-            TypedLambda of = t.functionNode(stated(call, key), env, VALUES, row);
+            TypedLambda of = t.functionNode(stated(call, key), env, Overloads.VALUES, row);
             by.add(new TypedGroupBy.GroupKey(key.name(), Optional.of(of)));
             columns.add(answeredBy(of, key.name()));
         }
         List<TypedAggCol> reduced = new ArrayList<>(aggregates.size());
         for (SetNode.Col aggregate : aggregates) {
-            TypedLambda each = t.functionNode(stated(call, aggregate), env, VALUES, row);
-            TypedLambda all = t.functionNode(java.util.Objects.requireNonNull(aggregate.function2()), env, AT_MOST_ONE,
+            TypedLambda each = t.functionNode(stated(call, aggregate), env, Overloads.VALUES, row);
+            TypedLambda all = t.functionNode(java.util.Objects.requireNonNull(aggregate.function2()), env,
+                    Overloads.AT_MOST_ONE,
                     new Type.Param(each.functionType().result().type(), Multiplicity.Bounded.ZERO_MANY));
             reduced.add(new TypedAggCol(aggregate.name(), each, all, List.of()));
             columns.add(answeredBy(all, aggregate.name()));
         }
         return new TypedGroupBy(rows, by, reduced,
                 new ExprType(Type.relation(new Type.RelationType(columns)), Multiplicity.Bounded.ONE));
-    }
-
-    /** What a function may answer: anything, at most one of anything, and whether something holds. */
-    private static final Type.Param VALUES = new Type.Param(new Type.TypeVar("V"), Multiplicity.Bounded.ZERO_MANY);
-    private static final Type.Param AT_MOST_ONE = new Type.Param(new Type.TypeVar("V"),
-            Multiplicity.Bounded.ZERO_ONE);
-    private static final Type.Param HOLDS = one(Type.Primitive.BOOLEAN);
-
-    private static Type.Param one(Type type) {
-        return new Type.Param(type, Multiplicity.Bounded.ONE);
     }
 
     /** The column {@code name} that holds what {@code function} answers. */
@@ -360,9 +351,9 @@ final class SetTyper {
     private static TypedLambda condition(Typer t, SetNode.Lambda condition, Env env, Type.RelationType... rows) {
         Type.Param[] parameters = new Type.Param[rows.length];
         for (int i = 0; i < rows.length; i++) {
-            parameters[i] = one(rows[i]);
+            parameters[i] = Overloads.one(rows[i]);
         }
-        return t.functionNode(condition, env, HOLDS, parameters);
+        return t.functionNode(condition, env, Overloads.HOLDS, parameters);
     }
 
     /** {@code join(rows, ~slot: |<target rows>, {s,t|cond})}, the slot's own. */

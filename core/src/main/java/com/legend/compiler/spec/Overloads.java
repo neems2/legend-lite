@@ -896,6 +896,33 @@ final class Overloads {
                 SetTyper.direct(t, lam.body().get(0), lambdaScope), b);
     }
 
+    /** What a function may answer: anything, at most one of anything, and whether something holds. */
+    static final Type.Param VALUES = new Type.Param(new Type.TypeVar("V"), Multiplicity.Bounded.ZERO_MANY);
+    static final Type.Param AT_MOST_ONE = new Type.Param(new Type.TypeVar("V"), Multiplicity.Bounded.ZERO_ONE);
+    static final Type.Param HOLDS = one(Type.Primitive.BOOLEAN);
+
+    static Type.Param one(Type type) {
+        return new Type.Param(type, Multiplicity.Bounded.ONE);
+    }
+
+    /** A condition over a row of each of two tables, typed once both rows' types are known. */
+    interface On {
+        TypedLambda over(Type.RelationType left, Type.RelationType right);
+    }
+
+    /** {@code lam}, a condition over a row of each of {@code rows}, in their order. */
+    TypedLambda condition(LambdaFunction lam, Env env, Type.RelationType... rows) {
+        return (TypedLambda) typeLambda(lam, new Type.FunctionType(
+                java.util.Arrays.stream(rows).map(Overloads::one).toList(), HOLDS), new Bindings(), env);
+    }
+
+    /** What {@code thunk}, a function of nothing, answers. */
+    TypedSpec answerOf(LambdaFunction thunk, Env env) {
+        TypedLambda typed = (TypedLambda) typeLambda(thunk, new Type.FunctionType(List.of(), VALUES), new Bindings(),
+                env);
+        return typed.body().get(typed.body().size() - 1);
+    }
+
     /** {@code lam}, a set's function whose {@code parameters}' types are known, so that there is nothing to solve: its
      *  value is held to {@code answer}. */
     TypedLambda functionNode(com.legend.model.SetNode.Lambda lam, Env env, Type.Param answer,

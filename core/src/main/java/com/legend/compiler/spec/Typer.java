@@ -2385,6 +2385,16 @@ final class Typer {
                 List.of(ta.args().get(0)), out);
     }
 
+    /** {@link Overloads#condition}. */
+    TypedLambda condition(LambdaFunction lambda, Env env, Type.RelationType... rows) {
+        return overloads.condition(lambda, env, rows);
+    }
+
+    /** {@link Overloads#answerOf}. */
+    TypedSpec answerOf(LambdaFunction thunk, Env env) {
+        return overloads.answerOf(thunk, env);
+    }
+
     /** {@link Overloads#functionNode}. */
     TypedLambda functionNode(com.legend.model.SetNode.Lambda lambda, Env env, Type.Param answer,
             Type.Param... parameters) {

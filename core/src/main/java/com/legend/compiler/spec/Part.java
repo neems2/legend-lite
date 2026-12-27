@@ -16,16 +16,6 @@ final class Part {
     private Part() {
     }
 
-    /** A condition over a row of each of two tables, typed once both rows' types are known. */
-    interface On {
-        com.legend.compiler.spec.typed.TypedLambda over(Type.RelationType left, Type.RelationType right);
-    }
-
-    /** A part that is a value, typed. */
-    interface Value {
-        TypedSpec typed();
-    }
-
     /** A part that is a function written in place, typed against the function type {@code against} with what
      *  {@code b} has solved. */
     interface Function {
@@ -69,10 +59,5 @@ final class Part {
             }
             return false;
         }
-    }
-
-    /** One route of a routed navigate: its target, its rows and its condition over a source row and a row of its
-     *  own. */
-    record Route(Value target, Value rows, Function condition) {
     }
 }
