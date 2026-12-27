@@ -152,6 +152,12 @@ is compared with its parent, node by node, to find what the two share.
 5. *A set that extends another* takes its parent's typed parts where its walk makes the same step: its hops while they are
    its parent's in the same order, by the join each takes; a line whose resolution is its parent's own, where their rows are
    of one type. Nothing is compared as written.
+6. *A row's type is handed on as it is.* Sampled on 729's head (`d98bbd81`, lite's door, the JVM), a quarter of the typing of
+   what mappings are written as goes there on the projects model (8.1 of 33.7 ms, a check being 241 on that machine), 2.5 of
+   31.5 ms on trading: each step of a set closes a call over its row's type, and `InferenceKernel.resolve` then visits every
+   column of the row again (298,000 visits a check of projects) to find that it names no type variable. The operations must
+   not do it again through `Overloads.closeLambda`. Smaller, and of use to every caller: a row's columns say, from when they
+   are made, whether any of their types names a variable, and `resolve` hands such a row back at once.
 
 **What item 2.1b built** (`compiler/spec/BodyBuilder.java`). One operation for each thing a function's body holds: rows (a
 table, an extent, a filter, a join's slot, a class's slot by one join or by routes, a grouping, a projection, `distinct`,
