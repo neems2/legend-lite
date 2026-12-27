@@ -112,8 +112,10 @@ code, and gets carol's rows. dave gets dave's. Someone who was given nothing is 
    whatever variables a model names for one. A model that names another catalog is refused by name, so the key never
    goes to an address that a model says. The catalog tells DuckDB which version is the newest and hands it a short-lived
    key to that table's files. Reading by the files' own path is not offered: it is twenty times slower, and DuckDB has
-   to guess the newest version. Where a deployed view reads several such tables, the server tells it the last batch
-   first, as the page on them says.
+   to guess the newest version. A deployed view over several such tables could show one a batch behind the other while a
+   load lands. Here the server asks for the last batches first, as lite does for its own questions, and leaves them on
+   the request's connection, where the view finds them. That connection lives for one request, so what the view finds
+   there is never old.
 9. **"My desk's rows"** needs a table of who is on which desk. It is a dataset like any other, which owners load, and
    the filter asks it with `exists`.
 
@@ -134,9 +136,10 @@ first query of a new server took 0.9 to 2.3 s; these are the ones after it.
 | Over a view, a reader's own condition that fails on a hidden row: 285 calls, 66 functions | none ran on one, so no error tells a hidden value |
 | To a function, a value that names a column of its table | a whole hidden row came back in an error, until the check of point 5 refused it |
 | A new version of the table | seen at once by a connection already open |
+| A deployed view over two Iceberg tables that finds the last batch on its connection (2026-12-27) | right for each batch it was told; 33 ms, and 38 ms where it was told none and looked for itself |
 | Loads into Iceberg tables from a DuckDB closed off as in point 4, on disk and on S3 (2026-12-27) | they land; another catalog's address, another folder of the bucket and a local file are refused by DuckDB itself |
 
-The catalog was a stand-in on the same machine; for the last row it was a real one, Apache Polaris, there too.
+The catalog was a stand-in on the same machine; for the last two rows it was a real one, Apache Polaris, there too.
 
 ## On each road
 
@@ -202,6 +205,7 @@ Tier 2, three pull requests, each useful alone; none needs `run-cloud`.
 3. Iceberg tables, once DuckDB writes them (step 2 of their page).
 
 One new row in the register (on this database `#P{ }` answers what was deployed, and takes values alone), and two
-amended: `access-points-as-views` and `deployment-element`. One test's answer moves, by point 1: a server with a
-Kerberos key answers a request on a DuckDB in memory today, with a ticket or without (`BusyTest`), and will refuse it.
-Any other that moves goes to the user first.
+amended: `deployment-element`, and `access-points-as-views`, since a view deployed here leans on two things that the
+server says on each request's connection: who is asking, and the last batches. One test's answer moves, by point 1: a
+server with a Kerberos key answers a request on a DuckDB in memory today, with a ticket or without (`BusyTest`), and
+will refuse it. Any other that moves goes to the user first.
