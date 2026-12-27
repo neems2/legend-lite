@@ -76,39 +76,43 @@ are called as today.
    faster with it. A load changes all its tables in one commit, so the catalog must take several tables at once. Apache
    Polaris does; no other was tried. Snowflake's does not for a program from outside, so a load by DuckDB into it is
    refused by name: DuckDB reads there, and deploys data products over what it reads.
-4. **Two loads at once, with DuckDB.** Nobody waits. The later commit is refused whole and lite runs that load again, as
-   it does for a clashed write today (`docs/TENET_CHARTER.md` A3 (d), which gains Iceberg's words for the refusal). For
-   that each ingest has a lock and a record of its own beside its tables. With one record for all, two different ingests
-   refused each other.
-5. **A question over several tables of one ingest asks for the last batch first, with DuckDB.** DuckDB looks each
-   Iceberg table up as it comes to it, so a load that lands meanwhile can show one table before it and the next one
-   after. Naming the batch inside the same statement made that rarer, not impossible. So a statement of its own asks for
-   the last batch, and the question reads every table as of it, as a view reads its tables today. The plan's format
-   gains a statement that goes before the query's own. Its answer stays in the database, as a variable of the
-   connection, and a runner sends it and reads nothing. One table is always whole, however often a question reads it.
-   Snowflake needs none of this.
+4. **Two loads at once, with DuckDB.** Nobody waits. The later commit is refused whole and lite runs that load again,
+   six times at most, as it does for a clashed write today (`docs/TENET_CHARTER.md` A3 (d), which gains Iceberg's words
+   for the refusal). For that each ingest has a lock and a record of its own beside its tables. With one record for all,
+   two different ingests refused each other. Where two first loads make the same table at once, the later one goes on
+   with the table that is there.
+5. **A question over several tables asks for the last batches first, with DuckDB.** DuckDB looks each Iceberg table up
+   as it comes to it, so a load that lands meanwhile can show one table before it and the next one after. Naming the
+   batch inside the same statement made that rarer, not impossible. So each ingest that a question reads is asked for
+   its last batch in a statement of its own, a view's ingest before those the view is worked out from, and the question
+   reads every table as of those batches, as a view reads its tables today. The plan's format gains statements that go
+   before the query's own. Their answers stay in the database, as variables of the connection, and a runner sends them
+   and reads nothing. One table is always whole, however often a question reads it. Snowflake needs none of this.
 6. **What a column holds.** A value that does not fit refuses the file, as today, and is never cut.
    - A text on Snowflake has no length, and lite checks none, in any way of loading. A data quality rule can
      (`rowsWithColumnLongerThan`). It says so after the rows have landed, where an ordinary Snowflake table refuses the
      file. With DuckDB lite checks the length itself, as in its own file today.
    - A `Timestamp` on Snowflake keeps nanoseconds, from 1677 to April 2262, which is all that Iceberg's nanoseconds
      reach.
-   - A `DateTime` on Snowflake keeps microseconds and any year, so 9999-12-31 can still mean "no end", in lite's own
-     columns too. With DuckDB both keep microseconds, as in its own file today.
+   - A `DateTime` on Snowflake keeps microseconds and any year, so 9999-12-31 can still mean "no end". Lite's own start
+     and end dates are kept so, and a business date with more than six digits is refused by name. With DuckDB both kinds
+     keep microseconds, as in its own file today.
    - A `Variant` is a document on Snowflake, and JSON text with DuckDB, as in its own file. A `SmallInt` or a `TinyInt`
      is stored as a whole number of 32 bits, the smallest there is.
 7. **Small files, with DuckDB.** Every load adds a few. After a load, lite has DuckDB join a table's small files once
-   twenty have gathered. The plan's format gains these too: statements after a load that may fail without failing it.
-   Asking where there is nothing to join took 8 to 28 ms. Where a load and a joining meet, the later one is refused
-   (tried both ways): the load is run again, the joining left for the next time.
+   twenty have gathered. The plan's format gains these too: statements after a load, which has landed whatever becomes
+   of them. Asking where there is nothing to join took 8 to 28 ms. Where a load and a joining meet, the later one is
+   refused (tried both ways): the load is run again, the joining left for the next time. If the joining fails for any
+   other reason, the load's answer says so.
 8. **Signing in.** The model names the environment variables that hold the id and the secret, as for Postgres and
    Snowflake. Whoever opens the connection hands them to DuckDB. A page is handed a token instead, as for Snowflake. The
    plan holds the catalog's address and the variables' names. Snowflake's catalog takes no key like ours, so lite asks
    Snowflake for a token first, good for an hour, with one more call. The catalog hands DuckDB a short-lived key to the
    files.
 9. **Data products** on Snowflake are the views and functions they are today. With DuckDB they stand in DuckDB's own
-   file and read the Iceberg tables. One that reads several tables of an ingest takes the batch from the same variable,
-   so through lite it is whole too. Told nothing, it looks the last batch up itself.
+   file and read the Iceberg tables. One that reads several tables looks the last batches up itself, in the same
+   statement, since nothing in its text may lean on what a session has set. So plain SQL on it can still catch the
+   moment of a load.
 10. **An Iceberg table keeps no key,** so lite keeps it in its record and refuses a changed one from there.
 
 ## Tried, 2026-12-26 and 27
@@ -131,8 +135,8 @@ out keys needs a role in AWS that we may not make. Handed-out keys were tried wi
 | The same with DuckDB and Polaris, then still in format version 3 | 133 of 143 pass on the local disk and 86 of 90 on S3, and no answer was wrong. The others: a refused first load leaves its empty tables, a changed key goes unseen (point 10), a test's own order, the trial's own set-up |
 | Two tables changed by one load and asked for together meanwhile, with DuckDB | one a batch behind the other in 16 of 4,608 questions; in 8 of 5,162 with the batch named in the same statement; in 0 of 5,440 with it asked first, which took 10 to 12 ms with the files on S3. One table asked for two or three times in a question: 0 of 1,484 |
 | The same on Snowflake; and on its tables by DuckDB | 0 of 2,020; and 1 of 238, with the batch asked first 0 of 238 |
-| A deployed view over two Iceberg tables that takes the batch from a variable | right for each batch it was told, and with none told; 33 ms and 38 ms |
-| Two loads of one ingest at once, with DuckDB | the second refused whole. With no lock, two that only add rows both landed, as the same batch |
+| A view and what it is worked out from, in one question while both keep landing, the catalog 30 and 60 ms away | the view ahead of its source in 16 of 558 questions with the source's batch asked first, in 0 of 557 with the view's |
+| Two loads of one ingest at once, with DuckDB | the second refused whole. With no lock, two that only add rows both landed, as the same batch. Two that make the same table at once: one makes it, both land rows in it (25 of 25) |
 | 600 small loads into one table, with DuckDB | 133 ms a load at first, 431 ms at the end. With the small files joined every twenty loads, 162 and 235 ms, and 32 to 41 ms a load for the joining |
 | The browser's own DuckDB, in a real page, on S3 | loads land whole, the second of two at once is refused, answers are right. A small load took 1.7 s to commit |
 | DuckDB on Snowflake's tables, signed in with our usual key | right, nanoseconds and documents too; 1.7 to 4.4 s a question after the first, through this machine's proxy |
@@ -152,12 +156,14 @@ out keys needs a role in AWS that we may not make. Handed-out keys were tried wi
 - **With DuckDB nothing removes old files.** Storage grows, and loads slow down a little, until another program that
   writes Iceberg clears them.
 - **Whoever may read the files reads every row.** Rights by row need Snowflake, or lite's server in between.
-- **On Snowflake a text's length is no longer checked, and nanoseconds end in 2262** (point 6). A `DateTime` with more
-  than six digits is refused there, though Snowflake's ordinary tables take nine.
+- **On Snowflake a text's length is no longer checked, and nanoseconds end in 2262** (point 6). A `DateTime` or a
+  business date with more than six digits is refused there, though Snowflake's ordinary tables take nine.
 - **Format version 3, which Snowflake writes, is newer:** a program that knows only version 2 cannot read those tables.
-- **Another program that opens the DuckDB file** has to attach the catalog under the same name before a deployed view
-  works. Where a view reads several tables, that program can still see them a batch apart at the moment a load lands,
-  unless it sets the variable as lite does.
+- **Two ingests that land one right after the other** can be seen by a question that starts at that moment, with DuckDB,
+  with the second's rows and not the first's. In its own file that cannot be. A view is never seen ahead of its source.
+- **A deployed view over several tables, read with plain SQL on DuckDB,** can show one table a batch behind the other at
+  the moment a load lands. Lite's own questions cannot. And another program that opens the DuckDB file has to attach the
+  catalog under the same name before such a view works.
 - **A load that is refused on its first day leaves its empty tables behind,** as on Snowflake today.
 - **On Snowflake** whoever makes the tables needs the right to make Iceberg tables in the schema. Writing the record as
   one costs about 0.3 s a load. By its pages Snowflake bills other programs' calls to its catalog.
@@ -178,9 +184,11 @@ out keys needs a role in AWS that we may not make. Handed-out keys were tried wi
   views, barriers and the desk of five tables. On Snowflake in a cloud job; with DuckDB on every pull request, against
   Apache Polaris (Apache-2.0, fetched for the tests alone, nothing of it shipped): about 11 minutes of test time here,
   split over the jobs there are.
-- Readers beside loads, two loads at once, and a hundred loads in a row that leave each table with few files.
-- Every type both ways: a nanosecond time, 9999-12-31, a text of any length, a document, a decimal of 38 digits; and a
-  nanosecond time read by DuckDB, whose own functions round 23:59:59.999999999 up to the next day.
+- Readers beside loads, over one ingest and over a view and its source; two loads at once, the first ones too; a hundred
+  loads in a row that leave each table with few files; and a joining that may not run, told in the load's answer.
+- Every type both ways: a nanosecond time, one as a business date (refused), 9999-12-31, a text of any length, a
+  document, a decimal of 38 digits; and a nanosecond time read by DuckDB, whose own functions round 23:59:59.999999999
+  up to the next day.
 - A real page on a catalog that lets it in; DuckDB on the real Snowflake's tables.
 - A plan with a secret in it fails a test.
 
@@ -194,9 +202,9 @@ Tier 2, three steps, each useful alone and with `run-cloud` where it touches Sno
 
 New, each where nothing there can do it: the words `as Iceberg` on a deployment; the connection type `Iceberg`, since no
 other says a catalog's address (lite's own, as `Kafka` and `Files` are); and in the plan's format, whose version goes
-up, the statement before a query, since a session's statements run only once as it opens, and the statements after a
-load, since a load's own steps fail it. The register gets one row for the connection type, and `history-target`,
-`deployment-element` and `ingest-column-types` are amended. No answer of a test on main moves.
+up, the statements before a query, since a session's own run only once as it opens, and those after a load, since a
+load's own steps fail it. The register gets one row for the connection type, and `history-target`, `deployment-element`
+and `ingest-column-types` are amended. No answer of a test on main moves.
 
 Read: Snowflake on [its own storage](https://docs.snowflake.com/en/user-guide/tables-iceberg-internal-storage), [format
 version 3](https://docs.snowflake.com/en/user-guide/tables-iceberg-v3-specification-support) and [programs from
