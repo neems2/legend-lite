@@ -79,8 +79,8 @@ are called as today.
 4. **Two loads at once, with DuckDB.** Nobody waits. The later commit is refused whole and lite runs that load again,
    six times at most, as it does for a clashed write today (`docs/TENET_CHARTER.md` A3 (d), which gains Iceberg's words
    for the refusal). For that each ingest has a lock and a record of its own beside its tables. With one record for all,
-   two different ingests refused each other. Where two first loads make the same table at once, the later one goes on
-   with the table that is there.
+   two different ingests refused each other. Two first loads at once work too: the later one goes on with the tables
+   that are there, and its batch is the second.
 5. **A question over several tables asks for the last batches first, with DuckDB.** DuckDB looks each Iceberg table up
    as it comes to it, so a load that lands meanwhile can show one table before it and the next one after. Naming the
    batch inside the same statement made that rarer, not impossible. So each ingest that a question reads is asked for
@@ -108,11 +108,13 @@ are called as today.
    Snowflake. Whoever opens the connection hands them to DuckDB. A page is handed a token instead, as for Snowflake. The
    plan holds the catalog's address and the variables' names. Snowflake's catalog takes no key like ours, so lite asks
    Snowflake for a token first, good for an hour, with one more call. The catalog hands DuckDB a short-lived key to the
-   files.
+   files. In DuckDB the catalog is called by its warehouse and its address, `desk at catalog.example.com`, whatever a
+   model calls its connection.
 9. **Data products** on Snowflake are the views and functions they are today. With DuckDB they stand in DuckDB's own
    file and read the Iceberg tables. One that reads several tables looks the last batches up itself, in the same
    statement, since nothing in its text may lean on what a session has set. So plain SQL on it can still catch the
-   moment of a load.
+   moment of a load. (A server whose one DuckDB many people share asks for the batches first, for every reader:
+   `2026-12-26-one-duckdb-many-people.md`.)
 10. **An Iceberg table keeps no key,** so lite keeps it in its record and refuses a changed one from there.
 
 ## Tried, 2026-12-26 and 27
@@ -136,7 +138,7 @@ out keys needs a role in AWS that we may not make. Handed-out keys were tried wi
 | Two tables changed by one load and asked for together meanwhile, with DuckDB | one a batch behind the other in 16 of 4,608 questions; in 8 of 5,162 with the batch named in the same statement; in 0 of 5,440 with it asked first, which took 10 to 12 ms with the files on S3. One table asked for two or three times in a question: 0 of 1,484 |
 | The same on Snowflake; and on its tables by DuckDB | 0 of 2,020; and 1 of 238, with the batch asked first 0 of 238 |
 | A view and what it is worked out from, in one question while both keep landing, the catalog 30 and 60 ms away | the view ahead of its source in 16 of 558 questions with the source's batch asked first, in 0 of 557 with the view's |
-| Two loads of one ingest at once, with DuckDB | the second refused whole. With no lock, two that only add rows both landed, as the same batch. Two that make the same table at once: one makes it, both land rows in it (25 of 25) |
+| Two loads of one ingest at once, with DuckDB | the second refused whole. With no lock, two that only add rows both landed, as the same batch. Two first loads at once, which make the lock and the record too: batches 1 and 2, and one row in the lock, 20 times of 20 |
 | 600 small loads into one table, with DuckDB | 133 ms a load at first, 431 ms at the end. With the small files joined every twenty loads, 162 and 235 ms, and 32 to 41 ms a load for the joining |
 | The browser's own DuckDB, in a real page, on S3 | loads land whole, the second of two at once is refused, answers are right. A small load took 1.7 s to commit |
 | DuckDB on Snowflake's tables, signed in with our usual key | right, nanoseconds and documents too; 1.7 to 4.4 s a question after the first, through this machine's proxy |
@@ -160,10 +162,11 @@ out keys needs a role in AWS that we may not make. Handed-out keys were tried wi
   business date with more than six digits is refused there, though Snowflake's ordinary tables take nine.
 - **Format version 3, which Snowflake writes, is newer:** a program that knows only version 2 cannot read those tables.
 - **Two ingests that land one right after the other** can be seen by a question that starts at that moment, with DuckDB,
-  with the second's rows and not the first's. In its own file that cannot be. A view is never seen ahead of its source.
+  with the second's rows and not the first's. In its own file that cannot be. A view is not seen ahead of its source,
+  unless two ingests' views read each other.
 - **A deployed view over several tables, read with plain SQL on DuckDB,** can show one table a batch behind the other at
   the moment a load lands. Lite's own questions cannot. And another program that opens the DuckDB file has to attach the
-  catalog under the same name before such a view works.
+  catalog, by the name of point 8, before such a view works.
 - **A load that is refused on its first day leaves its empty tables behind,** as on Snowflake today.
 - **On Snowflake** whoever makes the tables needs the right to make Iceberg tables in the schema. Writing the record as
   one costs about 0.3 s a load. By its pages Snowflake bills other programs' calls to its catalog.
@@ -184,8 +187,9 @@ out keys needs a role in AWS that we may not make. Handed-out keys were tried wi
   views, barriers and the desk of five tables. On Snowflake in a cloud job; with DuckDB on every pull request, against
   Apache Polaris (Apache-2.0, fetched for the tests alone, nothing of it shipped): about 11 minutes of test time here,
   split over the jobs there are.
-- Readers beside loads, over one ingest and over a view and its source; two loads at once, the first ones too; a hundred
-  loads in a row that leave each table with few files; and a joining that may not run, told in the load's answer.
+- Readers beside loads, over one ingest and over a view and its source; two loads at once, the first ones too, each with
+  a batch of its own; a hundred loads in a row that leave each table with few files; and a joining that may not run,
+  told in the load's answer.
 - Every type both ways: a nanosecond time, one as a business date (refused), 9999-12-31, a text of any length, a
   document, a decimal of 38 digits; and a nanosecond time read by DuckDB, whose own functions round 23:59:59.999999999
   up to the next day.
