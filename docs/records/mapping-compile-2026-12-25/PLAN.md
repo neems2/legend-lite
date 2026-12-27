@@ -326,6 +326,14 @@ text projects 150 to 149 (-0.2%) and trading 161 to 159 (-0.8%); in Chromium, th
 (0.0% (1.1)), trading 217 to 216 (-0.4% (1.9)), as text projects 420 to 419 (-0.4% (1.2),
 six launches) and trading 425 to 425 (-0.2% (1.1)). Counted, one compile allocates 0.0% to 0.1% more bytes in 0.2% to 0.3% more calls.
 
+The same item at its head (`d98bbd81`, 2026-12-27), against the `main` merged into it (`ad488012`): level in all eight
+cases. The machine was slower and less even that day, so on the JVM both builds ran at the same moment, two cores each,
+the cores swapped every round: projects as JSON 174 ms to 177 (+0.9% by round, 36 rounds), trading 166 to 165 (-2.0%, 24),
+as text projects 249 to 245 (-1.5%, 12) and trading 293 to 279 (-3.5%, 12), standard errors 1.3 to 2.2. In Chromium, the
+two builds in turn in one tab: projects as JSON 283 to 283 (0.0% (1.8)), trading 353 to 354 (+0.4% (0.6)), as text
+projects 549 to 529 (-3.6% (3.3)) and trading 522 to 517 (-1.0% (1.9)). Counted, one compile allocates 0.0% to 0.1% more
+bytes in 0.2% to 0.3% more calls.
+
 A made-up model, a hundred mappings that each include one of a hundred inheritance sets, on the JVM at legend-engine's
 door: 628 level, 633 32 ms to 24.
 
