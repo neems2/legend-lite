@@ -19,9 +19,6 @@ export interface TypedCase {
   readonly shape: LiteAnswer['shape'];
   readonly columns: readonly (readonly [name: string, type: string])[];
   readonly rows: readonly (readonly (string | null)[])[];
-  /** Those that lite's server answers instead, and in Arrow alone, as a page asks it. */
-  readonly server?: TypedCase['rows'];
-  readonly arrow?: TypedCase['rows'];
   /** Those that are answered instead where Snowflake's own driver hands the values over, or in what words it is refused. */
   readonly driver?: TypedCase['rows'] | string;
   /** What each request is answered; none where the plan holds the answer itself, and no database is asked; or in what words a
@@ -46,8 +43,11 @@ export function holds(its: TypedCase, answer: LiteAnswer, rows = its.rows): void
   assert.deepEqual(answer.columns.map((c) => [c.name, c.type]), its.columns);
   const types = its.columns.map(([, type]) => type);
   assert.deepEqual(answer.rows.map((row) => row.map((v, i) => (isVariant(types[i]) ? parseExact(v as string) : v))),
-    rows.map((row) => row.map((text, i) => (text === null ? null : value(types[i]!, text)))));
+    rows.map((row) => row.map((text, i) => (text === null ? null : answered(types[i]!, text)))));
 }
+
+/** A cell that says `text`. What is worked out from a Number and is no whole number is an exact decimal, so its text. */
+const answered = (type: string, text: string): unknown => (type === 'Number' && text.includes('.') ? text : value(type, text));
 
 function value(type: string, text: string): unknown {
   if (isVariant(type)) return parseExact(text);

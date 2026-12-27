@@ -11,7 +11,7 @@ import java.util.List;
 
 /** THE WIRE TABLE: JDBC's type codes and a database's SQL type names to the SQL vocabulary and the Pure kind a
  * column delivers ({@link #sqlTypeOf}, {@link #pureTypeNameOf}), and a column as a result REPORTS it ({@link #column}):
- * a raw grid's columns, and a raw grid's column read by name ({@link #decodedAs}), are read as the database reports
+ * a raw grid's columns, and a column whose database type the plan does not say ({@link #read}), are read as the database reports
  * them when the plan runs (the planner-driver seam program's S3c, 2026-10-30; until then the root's {@code WireProbe}
  * prepared statements at planning to reconcile them). This class decides nothing. */
 public final class WireTypes {
@@ -114,15 +114,55 @@ public final class WireTypes {
         return t.startsWith("TIMESTAMP") && (t.contains("WITH TIME ZONE") || t.endsWith("TZ") && !t.endsWith("NTZ"));
     }
 
-    /** {@code declared} as the cells are read: a column whose kind is the wire's (no slot, Any: a raw grid's column
-     *  read by name, {@code ColumnFacts.rawGridCell}) takes the type its result reports, {@link #column}; every other
-     *  as declared. Its name and multiplicity stay the plan's. */
-    static ExecutionPlan.Column decodedAs(ExecutionPlan.Column declared, Statements.Reported reported) {
-        if (declared.slot() != null || !com.legend.result.RowDecode.ANY.equals(declared.type())) {
-            return declared;
+    /** A typed read's columns: those its batches hold, and those each cell is decoded by. */
+    record Read(List<ExecutionPlan.Column> held, List<ExecutionPlan.Column> decodedBy) { }
+
+    /** Whether the plan does not say the database's type of {@code c} ({@code ColumnFacts.unsaid}): a raw grid's column read
+     *  by name, which is Any, or a Number or a Decimal that is worked out from a handed one. */
+    static boolean unsaid(ExecutionPlan.Column c) {
+        return c.slot() == null && (com.legend.result.RowDecode.ANY.equals(c.type()) || c.type().equals("Number")
+                || c.type().equals("Decimal"));
+    }
+
+    /** The columns that the plan {@code declared}, as they are read: an {@link #unsaid} one as {@code reported}, the
+     *  statement's own columns, say of it; every other as declared. {@code eachCell} says that the database types each cell,
+     *  and no column. */
+    static Read read(List<ExecutionPlan.Column> declared, java.util.function.IntFunction<Statements.Reported> reported,
+            boolean eachCell) {
+        List<ExecutionPlan.Column> held = new java.util.ArrayList<>(declared.size());
+        List<ExecutionPlan.Column> decodedBy = new java.util.ArrayList<>(declared.size());
+        int at = 0;   // the physical column (a tagged column answers its slots beside it)
+        for (ExecutionPlan.Column c : declared) {
+            boolean any = com.legend.result.RowDecode.ANY.equals(c.type());
+            ExecutionPlan.Column read = !unsaid(c) ? c : any ? as(c, column(reported.apply(at)))
+                    : ofANumber(c, reported.apply(at), eachCell);
+            held.add(any ? c : read);
+            decodedBy.add(read);
+            at += com.legend.result.RowDecode.physicalColumns(List.of(c));
         }
-        ExecutionPlan.Column wire = column(reported);
+        return new Read(held, decodedBy);
+    }
+
+    /** {@code declared} with the type that {@code wire} has; its name and multiplicity stay the plan's. */
+    private static ExecutionPlan.Column as(ExecutionPlan.Column declared, ExecutionPlan.Column wire) {
         return new ExecutionPlan.Column(declared.name(), wire.type(), declared.multiplicity(), wire.slot(),
                 declared.store(), declared.precision());
+    }
+
+    /** {@code declared}, a Number or a Decimal, in the type that its database reports: of a decimal, its places. Where that
+     *  is no answer (Postgres says no places of a {@code numeric} that it computes, MongoDB nothing at all, and ClickHouse
+     *  makes a double of a Decimal) the column has no type, and each cell is what the driver gives. Two databases say what
+     *  is not so: one that types {@code eachCell} reports its first row, and H2 works in {@code DECFLOAT} whatever it is
+     *  handed. A Number is a double there. */
+    private static ExecutionPlan.Column ofANumber(ExecutionPlan.Column declared, Statements.Reported reported,
+            boolean eachCell) {
+        boolean number = declared.type().equals("Number");
+        SqlType type = switch (eachCell ? "DECFLOAT" : String.valueOf(reported.driverType())) {
+            case "DECFLOAT" -> number ? SqlType.Scalar.DOUBLE : null;
+            case "HUGEINT" -> number ? SqlType.Scalar.HUGEINT : null;
+            default -> reported.type() instanceof SqlType.Decimal(int digits, int places)
+                    ? digits > 38 ? null : new SqlType.Decimal(38, places) : number ? reported.type() : null;
+        };
+        return declared.readAs(type == null ? null : com.legend.executionplan.ColumnFacts.slot(type));
     }
 }

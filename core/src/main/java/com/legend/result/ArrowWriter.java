@@ -154,7 +154,7 @@ public final class ArrowWriter implements ResultSink {
         FLOAT64,
         /** decimal128(p, s) at the slot's declared scale. */
         DECIMAL128,
-        /** utf8: a decimal's plain digits. */
+        /** utf8: a number's plain digits. */
         DIGITS,
         /** bool. */
         BOOLS,
@@ -222,7 +222,7 @@ public final class ArrowWriter implements ResultSink {
         if (type.equals("Float")) {
             return Kind.FLOAT64;
         }
-        if (type.equals("Decimal") || type.startsWith("Decimal(")) {
+        if (type.equals("Decimal") || type.startsWith("Decimal(") || type.equals("Number")) {
             return Kind.DIGITS;
         }
         if (type.equals("Boolean")) {
@@ -599,7 +599,8 @@ public final class ArrowWriter implements ResultSink {
                         case BigDecimal d -> d.toPlainString();
                         case BigInteger b -> b.toString();
                         case Long l -> Long.toString(l);
-                        default -> refusedText(cell, "a decimal's digits");
+                        case Double d -> CellText.carriedFloat(d);
+                        default -> refusedText(cell, "a number's digits");
                     };
                     case PURE -> CellText.pure(cell, column);
                     case JSON -> Json.toCompact(CellText.pureJson(cell, column));

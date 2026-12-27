@@ -84,7 +84,7 @@ final class JdbcDecode {
         /** The batch's columns: the plan's. */
         private final List<ExecutionPlan.Column> held;
         /** The columns each cell is decoded by: the plan's, but a column whose kind is the wire's as its result
-         *  reports it ({@code WireTypes.decodedAs}). */
+         *  reports it ({@code WireTypes.read}). */
         private final List<ExecutionPlan.Column> columns;
         private final DatabaseConnector.Decoding driver;
         private final @com.legend.base.Nullable DatabaseConnector connector;

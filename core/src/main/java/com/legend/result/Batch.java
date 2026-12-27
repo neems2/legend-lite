@@ -62,17 +62,23 @@ public final class Batch {
 
     /** These rows as a batch of {@code placed}: this batch's i-th column held at {@code place[i]}, its buffer the
      *  same one (no cell copied). For a reader whose statement answers its columns in another order, or under other
-     *  names, than its answer's (a keyed plan's body). */
+     *  names, than its answer's (a keyed plan's body). One whose database type the plan does not say has the type that it
+     *  was read as. */
     public Batch placed(List<ExecutionPlan.Column> placed, int[] place) {
         if (placed.size() != vectors.length || place.length != vectors.length) {
             throw new IllegalArgumentException("a batch of " + vectors.length + " columns placed as " + placed.size()
                     + " by " + place.length + " places");
         }
         Vector[] moved = new Vector[vectors.length];
+        List<ExecutionPlan.Column> held = new ArrayList<>(placed);
         for (int i = 0; i < vectors.length; i++) {
             moved[place[i]] = vectors[i];
+            ExecutionPlan.Column its = placed.get(place[i]);
+            if (its.slot() == null) {
+                held.set(place[i], its.readAs(columns.get(i).slot()));
+            }
         }
-        return new Batch(List.copyOf(placed), moved, size);
+        return new Batch(List.copyOf(held), moved, size);
     }
 
     /** How many rows. */

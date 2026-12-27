@@ -56,8 +56,8 @@ it('a page asks and commands Snowflake through the server, by a token of its own
     for (const its of cases) {
       await t.test(`a query answers ${its.name}`, async () => {
         const answer = runs.queryRun(typed, await planner.queryParse(its.query), runtime, given(its));
-        // it is lite's server, asked in Arrow, and Snowflake's own driver hands the values over
-        const rows = its.arrow ?? its.server ?? its.driver ?? its.rows;
+        // Snowflake's own driver hands the values over
+        const rows = its.driver ?? its.rows;
         if (typeof rows === 'string') await assert.rejects(answer, { message: rows });
         else holds(its, await answer, rows);
       });

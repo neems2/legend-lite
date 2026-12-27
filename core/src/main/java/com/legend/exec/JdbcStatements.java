@@ -526,19 +526,9 @@ final class JdbcStatements implements Statements {
                         .toList() + ": a typed-rows statement answers the plan's columns in their order"
                         + (declared == columns.size() ? "" : " (a tagged column's slots beside it)"));
             }
-            // a column whose kind is the wire's (a raw grid's, read by name) is read as its result reports it
-            List<ExecutionPlan.Column> read = columns;
-            if (columns.stream().anyMatch(c -> c.slot() == null
-                    && com.legend.result.RowDecode.ANY.equals(c.type()))) {
-                List<Reported> reported = reported(md);
-                read = new java.util.ArrayList<>(columns.size());
-                int at = 0;   // the physical column (a tagged column answers its slots beside it)
-                for (ExecutionPlan.Column c : columns) {
-                    read.add(WireTypes.decodedAs(c, reported.get(at)));
-                    at += com.legend.result.RowDecode.physicalColumns(List.of(c));
-                }
-            }
-            return new Read(columns, read);
+            // the driver is asked only where a column needs it
+            List<Reported> reported = columns.stream().anyMatch(WireTypes::unsaid) ? reported(md) : List.of();
+            return WireTypes.read(columns, reported::get, driver.typesEachCell());
         });
     }
 
@@ -553,17 +543,14 @@ final class JdbcStatements implements Statements {
                 reported.add(WireTypes.column(r));
             }
             columns.columns(reported);
-            return new Read(reported, reported);
+            return new WireTypes.Read(reported, reported);
         });
     }
-
-    /** The columns a typed read's batches hold, and the columns each cell is decoded by. */
-    private record Read(List<ExecutionPlan.Column> held, List<ExecutionPlan.Column> decodedBy) { }
 
     /** A typed read's columns, decided from the result's metadata once the statement has answered. */
     @FunctionalInterface
     private interface Columns {
-        Read of(java.sql.ResultSetMetaData md, DatabaseConnector.Decoding driver) throws SQLException, IOException;
+        WireTypes.Read of(java.sql.ResultSetMetaData md, DatabaseConnector.Decoding driver) throws SQLException, IOException;
     }
 
     /** The one typed read (the serving path's phase 5, 2026-12-15): the statement sent, its columns decided by
@@ -589,7 +576,7 @@ final class JdbcStatements implements Statements {
                         // database's message, never the column count's; 2026-10-27, measured on the Trino lane)
                         rs.next();
                     }
-                    Read read = columns.of(md, driver);
+                    WireTypes.Read read = columns.of(md, driver);
                     // what each column's cells need, decided once (main's product-path tier 1), over the columns as read
                     JdbcDecode.Reader reader = new JdbcDecode.Reader(read.held(), read.decodedBy(), driver, md, connector);
                     com.legend.base.RunControl control = com.legend.base.RunScope.control();

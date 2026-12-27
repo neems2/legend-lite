@@ -312,6 +312,13 @@ class ArrowWriterTest {
     }
 
     @Test
+    void aNumberOfNoDatabaseTypeIsItsDigits() throws Exception {
+        List<ExecutionPlan.Column> columns = List.of(col("n", "Number", null, null));
+        matches(columns, List.of(batch(columns, List.of(row(new BigDecimal("12.50")), row((Object) null), row(2.5), row(
+                new BigDecimal("0.12345678901234567890123456789012345678901"))))));
+    }
+
+    @Test
     void aTenthSubsecondDigitIsRefusedNeverTruncated() {
         List<ExecutionPlan.Column> instant = List.of(col("at", "DateTime", "TIMESTAMP", ExecutionPlan.Precision.INSTANT));
         ArrowWriter w = new ArrowWriter(new ByteArrayOutputStream(), Map.of());

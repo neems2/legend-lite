@@ -1337,7 +1337,8 @@ public final class PlanMaker {
                         // the plain type path (PlanColumns.of's rule, 2026-11-17)
                         new ExecutionPlan.Column(k.template().name(), PureSpelling.typePath(k.template().type()),
                                 PlanColumns.multiplicity(k.template().multiplicity()),
-                                ColumnFacts.slot(k.slot()), null,
+                                com.legend.executionplan.HandedNumbers.in(pivot, pivot.usings().get(k.nameCell() - 1),
+                                        PureSpelling.typePath(k.template().type())) ? null : ColumnFacts.slot(k.slot()), null,
                                 ColumnFacts.precision(PureSpelling.typePath(k.template().type()),
                                         k.slot(), ExecutionPlan.TdsResult.Shape.RELATION),
                                 PlanColumns.decimal(k.template().type())),

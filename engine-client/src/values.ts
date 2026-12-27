@@ -106,6 +106,13 @@ export function decimalsAsText(columns: readonly { readonly type: string }[], ro
   return decimal.includes(true) ? rows.map((row) => row.map((v, i) => (decimal[i] && v !== null ? String(v) : v))) : rows;
 }
 
+/** `rows` of `columns` with each whole Number a whole number: one whose database says no digits of it comes as text. */
+export function wholeNumbers(columns: readonly { readonly type: string }[], rows: readonly (readonly unknown[])[]): readonly (readonly unknown[])[] {
+  const number = columns.map((c) => c.type === 'Number');
+  return number.includes(true) ? rows.map((row) => row.map((v, i) => (number[i] && typeof v === 'string' && /^-?\d+$/.test(v)
+    ? exactInteger(BigInt(v)) : v))) : rows;
+}
+
 /** The exact sum of numeric cells, as decimal text at the widest scale among them. */
 export function exactSum(values: readonly unknown[]): string {
   let scale = 0;

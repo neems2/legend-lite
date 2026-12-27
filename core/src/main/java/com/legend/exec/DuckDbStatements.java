@@ -307,18 +307,7 @@ final class DuckDbStatements implements Statements {
                         + ": a typed-rows statement answers the plan's columns in their order"
                         + (declaredColumns == columns.size() ? "" : " (a tagged column's slots beside it)"));
             }
-            // a column whose kind is the wire's (a raw grid's, read by name) is read as its result reports it
-            List<ExecutionPlan.Column> read = columns;
-            if (columns.stream().anyMatch(col -> col.slot() == null
-                    && com.legend.result.RowDecode.ANY.equals(col.type()))) {
-                read = new ArrayList<>(columns.size());
-                int at = 0;   // the physical column (a tagged column answers its slots beside it)
-                for (ExecutionPlan.Column col : columns) {
-                    read.add(WireTypes.decodedAs(col, DuckDbDecode.reported(answered.get(at))));
-                    at += com.legend.result.RowDecode.physicalColumns(List.of(col));
-                }
-            }
-            return new Read(columns, read);
+            return WireTypes.read(columns, at -> DuckDbDecode.reported(answered.get(at)), false);
         });
     }
 
@@ -333,17 +322,14 @@ final class DuckDbStatements implements Statements {
                 reported.add(WireTypes.column(DuckDbDecode.reported(column)));
             }
             columns.columns(reported);
-            return new Read(reported, reported);
+            return new WireTypes.Read(reported, reported);
         });
     }
-
-    /** The columns a typed read's batches hold, and the columns each cell is decoded by. */
-    private record Read(List<ExecutionPlan.Column> held, List<ExecutionPlan.Column> decodedBy) { }
 
     /** A typed read's columns, decided from the columns the statement answers, once it has. */
     @FunctionalInterface
     private interface Columns {
-        Read of(List<DuckResult.Column> answered) throws IOException;
+        WireTypes.Read of(List<DuckResult.Column> answered) throws IOException;
     }
 
     /** The one typed read ({@code JdbcStatements.typed}'s rule): the statement sent, its columns decided by
@@ -361,7 +347,7 @@ final class DuckDbStatements implements Statements {
             send(statement, st -> bindAll(st, slots, values), Send.STREAM, r -> {
                 DuckResult answer = rowsOf(r);
                 List<DuckResult.Column> answered = answer.columns();
-                Read read = columns.of(answered);
+                WireTypes.Read read = columns.of(answered);
                 DuckDbDecode.Reader reader = new DuckDbDecode.Reader(read.held(), read.decodedBy(), answered, driver);
                 com.legend.base.RunControl control = com.legend.base.RunScope.control();
                 long handed = 0;

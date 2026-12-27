@@ -92,6 +92,32 @@ class DataSourceServersTest {
         }
     }
 
+    /** What a query computes with a Number or a Decimal that it is handed keeps every digit where its server computes it
+     *  so, in an Arrow answer too, which says each column's type before its first row. */
+    @Test
+    void aHandedNumberKeepsEveryDigitOnEachServerThatComputesItSo() throws Exception {
+        String squared = "[1]|#TDS{v\n1}#->extend(~k: r|$x * $x)->select(~k)}";
+        for (DatabaseType type : List.of(DatabaseType.Trino, DatabaseType.ClickHouse, DatabaseType.Postgres,
+                DatabaseType.MongoDB)) {
+            Map<String, ?> whole = Map.of("x", 94906267L);
+            assertEquals("[{\"k\":9007199515875289}]", rows(type, "{x: Number" + squared, whole), type.name());
+            arrow(type, "{x: Number" + squared, whole);
+            arrow(type, "{x: Number" + squared, Map.of("x", 1.5));
+            arrow(type, "{x: Decimal" + squared, Map.of("x", new java.math.BigDecimal("12.50")));
+        }
+        for (DatabaseType type : List.of(DatabaseType.Postgres, DatabaseType.MongoDB)) {
+            String small = arrow(type, "{x: Decimal" + squared, Map.of("x", new java.math.BigDecimal("0.000000000012")));
+            assertTrue(small.contains("0.000000000000000000000144"), type.name());
+        }
+    }
+
+    /** The bytes of {@code type}'s answer to {@code query} in Arrow. */
+    private static String arrow(DatabaseType type, String query, Map<String, ?> values) throws Exception {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        stream(type, query, values, shape -> new com.legend.result.ArrowWriter(out, Map.of()));
+        return out.toString(java.nio.charset.StandardCharsets.ISO_8859_1);
+    }
+
     /** The payload's elements read back exactly on each SQL server: a quote, a backslash, a line break, nested and
      *  typed values, a string and a null element; a frame's records with their places; an empty array no row. */
     @Test
@@ -405,20 +431,24 @@ class DataSourceServersTest {
     }
 
     private static String rows(DatabaseType type, String query, Map<String, ?> values) throws Exception {
+        StringWriter out = new StringWriter();
+        stream(type, query, values, shape -> PlanCases.Written.JSON.writer(out, shape));
+        return out.toString();
+    }
+
+    private static void stream(DatabaseType type, String query, Map<String, ?> values,
+            java.util.function.Function<ExecutionPlan.TdsResult.Shape, com.legend.result.ResultSink> writer) throws Exception {
         var backend = TestBackends.of(type);
         ExecutionPlan plan = Compiler.query(Compiler.compileModel(backend.withStorelessRuntime("")), query)
                 .executionPlan(StorelessRuntime.RUNTIME);
-        StringWriter out = new StringWriter();
+        com.legend.result.ResultSink to = writer.apply(plan.answerShape());
         if (type == DatabaseType.MongoDB) {
-            PlanRunner.stream(plan, values, PlanSessions.shared(), PlanCases.Written.JSON.writer(out,
-                    plan.answerShape()), java.util.UUID.randomUUID());
+            PlanRunner.stream(plan, values, PlanSessions.shared(), to, java.util.UUID.randomUUID());
         } else {
             try (Sessions.Session c = backend.openSession()) {
-                PlanRunner.stream(plan, values, PlanSessions.of(c),
-                        PlanCases.Written.JSON.writer(out, plan.answerShape()), java.util.UUID.randomUUID());
+                PlanRunner.stream(plan, values, PlanSessions.of(c), to, java.util.UUID.randomUUID());
             }
         }
-        return out.toString();
     }
 
     /** {@code type}'s plan of the query: no load and no session table, the payload its statement's own -- one bound

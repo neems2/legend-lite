@@ -76,7 +76,9 @@ class TheValues(unittest.TestCase):
                         if column_type == VARIANT:
                             self.assertEqual(json.loads(answered), json.loads(text))
                         else:
-                            self.assertEqual(repr(answered), repr(value(column_type, text)))
+                            # what is worked out from a Number and is no whole number is an exact decimal
+                            exact = _types.is_number(column_type) and text is not None and "." in text
+                            self.assertEqual(repr(answered), repr(Decimal(text) if exact else value(column_type, text)))
 
     def compared(self, connection, makes, opens=None):
         """What a query is handed, beside a table that ``makes`` makes: a decimal by all its digits, where a text would be

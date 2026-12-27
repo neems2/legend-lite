@@ -52,6 +52,7 @@ public final class ColumnFacts {
             ExecutionPlan.TdsResult.Shape shape) {
         List<OutputCol> outs = lowered.outputs();
         List<SqlSource.Pivot.Using> templates = pivotTemplates(lowered);
+        HandedNumbers handed = new HandedNumbers();
         List<ExecutionPlan.Column> cols = new ArrayList<>(pure.size());
         for (int i = 0; i < pure.size(); i++) {
             Pure p = pure.get(i);
@@ -66,8 +67,9 @@ public final class ColumnFacts {
                 SqlDdl.ColumnType stored = stored(lowered, out.name(), Map.of());
                 // a raw grid's column read by the name the program wrote (the seam program's S3c, 2026-10-30): its
                 // kind is the wire's, so it carries no slot and the runner decodes the driver's own kind -- the
-                // engine reads a raw result set's cell by the type the database reports
-                boolean wire = rawGridCell(lowered, out.name(), Map.of());
+                // engine reads a raw result set's cell by the type the database reports; so does what is worked out from
+                // a number that the run hands over
+                boolean wire = rawGridCell(lowered, out.name(), Map.of()) || handed.in(lowered, out.name(), p.type());
                 cols.add(new ExecutionPlan.Column(p.name(), p.type(), p.multiplicity(), wire ? null : slot(out.type()),
                         stored, wire ? null : precision(p.type(), out.type(), shape), p.decimal()));
                 continue;
@@ -77,8 +79,9 @@ public final class ColumnFacts {
             List<SqlSource.Pivot.Using> hits = templates.stream().filter(t -> bare.endsWith(t.alias())).toList();
             if (hits.size() == 1) {
                 SqlType t = hits.get(0).type();
-                cols.add(new ExecutionPlan.Column(p.name(), p.type(), p.multiplicity(), t == null ? null : slot(t),
-                        null, precision(p.type(), t, shape), p.decimal()));
+                cols.add(new ExecutionPlan.Column(p.name(), p.type(), p.multiplicity(),
+                        t == null || handed.in(lowered, bare, p.type()) ? null : slot(t), null,
+                        precision(p.type(), t, shape), p.decimal()));
             } else {
                 // (until 2026-10-29 a column whose name prefixed some outputs -- an unflattened row-struct column --
                 // passed here with no slot, and the plan declared one column where the statement answered its parts;

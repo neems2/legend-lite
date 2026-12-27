@@ -36,26 +36,26 @@ public final class Batcher {
     /** The columns, to the sink, now: before the result's reader has answered a row, so before any batch says how
      *  its columns are held -- as carriers, a nanosecond each ({@link Batch#carried}). */
     public void start() throws IOException {
-        start(Batch.carried(columns.size()));
+        start(columns, Batch.carried(columns.size()));
     }
 
-    private void start(List<Batch.Unit> units) throws IOException {
+    private void start(List<ExecutionPlan.Column> held, List<Batch.Unit> units) throws IOException {
         if (started) {
             throw new IllegalStateException("a result is started once");
         }
         started = true;
-        sink.columns(columns, units);
+        sink.columns(held, units);
     }
 
     /** The result's next rows, as their reader filled them, after the columns. The first batch says how the columns
-     *  are held ({@link Batch#units}), which goes to the sink with the columns; a batch of no row is handed to nobody
+     *  are held ({@link Batch#columns}, {@link Batch#units}), which goes to the sink; a batch of no row is handed to nobody
      *  (a reader whose statement answers no row hands one, to say that). */
     public void batch(Batch batch) throws IOException {
         if (ended) {
             throw new IllegalStateException("a batch after the result's end");
         }
         if (!started) {
-            start(batch.units());
+            start(batch.columns(), batch.units());
         }
         if (batch.size() > 0) {
             sink.batch(batch);

@@ -261,8 +261,19 @@
    "rows": [
     ["1", "900000000", "9007199515875289"]
    ],
-   "snowflake": "Snowflake takes no Number from a page, whose own type it cannot tell: declare it an Integer, a Decimal or a Float",
-   "server": [["1", "900000000.0", "9007199515875288.0"]]
+   "snowflake": "Snowflake takes no Number from a page, whose own type it cannot tell: declare it an Integer, a Decimal or a Float"
+  },
+  {
+   "name": "what it computes with a Number that it is handed and a price, which is an exact decimal",
+   "query": "{x: Number[1]|#TDS\n  id:Integer, p:Decimal\n  1, 1.25\n  2, 90071992547409.93\n#->extend(~[times: r|$x * $r.p->toOne()])->select(~[id, times])->sort(~id->ascending())}",
+   "params": {"x": ["Number", "30000"]},
+   "shape": "RELATION",
+   "columns": [["id", "Integer"], ["times", "Number"]],
+   "rows": [
+    ["1", "37500.00"],
+    ["2", "2702159776422297900.00"]
+   ],
+   "snowflake": "Snowflake takes no Number from a page, whose own type it cannot tell: declare it an Integer, a Decimal or a Float"
   },
   {
    "name": "a pivot whose columns only the data names, by days and with values",
@@ -452,7 +463,6 @@
    "rows": [
     ["1", "12.50", "13.625"]
    ],
-   "arrow": [["1", "12.500000000000000000", "13.625000000000000000"]],
    "snowflake": [{
     "rowType": [{"name": "id", "type": "fixed", "scale": 0}, {"name": "d", "type": "fixed", "scale": 2}, {"name": "more", "type": "fixed", "scale": 3}],
     "data": [
@@ -460,6 +470,22 @@
     ]
    }],
    "driver": [["1", "12.5", "13.625"]]
+  },
+  {
+   "name": "a Decimal that it is handed, of twenty digits after its point",
+   "query": "{d: Decimal[1]|#TDS\n  id:Integer\n  1\n#->extend(~[d: r|$d, thrice: r|$d * 3D])}",
+   "params": {"d": ["Decimal", "0.12345678901234567891"]},
+   "shape": "RELATION",
+   "columns": [["id", "Integer"], ["d", "Decimal"], ["thrice", "Decimal"]],
+   "rows": [
+    ["1", "0.12345678901234567891", "0.37037036703703703673"]
+   ],
+   "snowflake": [{
+    "rowType": [{"name": "id", "type": "fixed", "scale": 0}, {"name": "d", "type": "fixed", "scale": 20}, {"name": "thrice", "type": "fixed", "scale": 20}],
+    "data": [
+     ["1", "0.12345678901234567891", "0.37037036703703703673"]
+    ]
+   }]
   },
   {
    "name": "a Decimal with no digits after its point, beside a whole number",
@@ -470,7 +496,6 @@
    "rows": [
     ["100", "7", "9007199254740993"]
    ],
-   "arrow": [["100.000000000000000000", "7", "9007199254740993"]],
    "snowflake": [{
     "rowType": [{"name": "d", "type": "fixed", "scale": 0}, {"name": "seven", "type": "fixed", "scale": 0}, {"name": "total", "type": "fixed", "scale": 0}],
     "data": [

@@ -214,10 +214,12 @@ Runtime late::RT { mappings: []; connections: [ late::DB: [ db: late::Conn ] ]; 
 `;
 
 describe('query/run through the TS client, on the values that every runner answers alike', () => {
-  for (const its of cases) {
-    it(`answers ${its.name}`, async () => {
-      const lite = new LiteServer(server.api());
-      holds(its, await lite.queryRun(modelOn('type: DuckDB; specification: DuckDB { }; auth: Test;'), await lite.queryParse(its.query), runtime, given(its)), its.arrow ?? its.server);
+  // JSON says a date-time in a way of its own, with a Z
+  const inJson = cases.filter((its) => !its.columns.some(([, type]) => type === 'DateTime'));
+  for (const format of ['arrow', 'json'] as const) for (const its of format === 'json' ? inJson : cases) {
+    it(`answers ${its.name}, in ${format}`, async () => {
+      const lite = new LiteServer(server.api(), undefined, format);
+      holds(its, await lite.queryRun(modelOn('type: DuckDB; specification: DuckDB { }; auth: Test;'), await lite.queryParse(its.query), runtime, given(its)));
     });
   }
 });
