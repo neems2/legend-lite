@@ -626,8 +626,34 @@ function startup(bundle = join(DEMO, 'bundle.js'), outputs: ReadonlyMap<string, 
  *  for `currentUserId()`: the raise table this page carries says why a deploy stops where its database tells a view no
  *  user, one kind more, beside the one main gained the same day for a date in a JSON source; the same word of the
  *  user's). Measured 453,901 on Linux x86-64, 453,839 on main before it; the rest is room for Linux arm64's 13 more
- *  and for the kinds the phase's other steps add. */
-const BUDGET = 454_100;
+ *  and for the kinds the phase's other steps add.
+ *  454,100 -> 454,400 (2026-12-26, a deployment's history read on the browser's own DuckDB: where a grid's rows run now
+ *  names it, its own code fetched when one is first read; the same word of the user's). Measured 454,334 on Linux
+ *  x86-64, 453,981 before it; the rest is room for Linux arm64's 13 more.
+ *  454,400 -> 454,600 (2026-12-26, docs/designs/2026-12-24-materialized-views-and-availability.md, step 4: the raise
+ *  table this page carries says why a delivery sent again with another document is refused and, with the step's second
+ *  half, why the views of an ingest whose barrier does not hold are: two kinds more, and nothing else of the page's).
+ *  Measured on Linux x86-64: 454,413 with the first and 454,496 with both; the rest is room for Linux arm64's 13 more
+ *  and for the kinds the program's other steps add.
+ *  Unmoved by a deployment's commands in the source picker (2026-12-26: the grids on a deployment read again once one
+ *  lands; all else of them is fetched when first used): measured 454,508 on Linux x86-64 with the two together.
+ *  454,600 -> 455,000 (2026-12-26, the register's ingest-keep-at-least: the raise table says why a full load that would
+ *  leave too few of a table's rows is refused, one kind more, and the page reads the two counts that raise alone sends,
+ *  register S389; the user's word of 2026-12-19, above). Measured on Linux x86-64: 454,693 alone, 454,787 with a
+ *  deployment's commands in the source picker; the rest is room for Linux arm64's 13 more and for the kinds the program's
+ *  other steps add.
+ *  455,000 -> 455,300 (2026-12-26, docs/designs/2026-12-26-query-from-anywhere.md, step 2, on the user's standing word,
+ *  "Bump the download limits if needed"): where nobody is signed in to a grid's database, its notice offers to sign in and
+ *  runs what failed again. What asks for a token is fetched when a model on Snowflake is first read. Measured 455,112 on
+ *  Linux x86-64.
+ *  455,300 -> 455,500 (2026-12-26, docs/designs/2026-12-26-bitemporal-milestoning.md, step 2: the raise table says why a file
+ *  whose dates end before they start, or overlap for one key, is refused, and one for a table landed another way: three
+ *  kinds more, and nothing else of the page's). Measured 455,338 on Linux x86-64; the rest is room for Linux arm64's 13 more
+ *  and for the kinds the design's other steps add.
+ *  455,500 -> 455,800 (2026-12-27, on the user's standing word, "Bump the download limits if needed"): a grid shows what a
+ *  column of any type holds, a text without its quotes, where it showed each cell's JSON. Measured 455,753 on Linux x86-64,
+ *  main aedbfdc33d 455,493. */
+const BUDGET = 455_800;
 
 /** THE TRADING DESK's offer (demo/market-sim/local-host.ts, with deephaven/market/desk.ts and model.ts), a chunk of its
  *  own that the grid page fetches beside DuckDB's start (demo/boot.ts), outside BUDGET, which walks the page's static
@@ -900,8 +926,12 @@ const DESK_OFFER_BUDGET = 3_000;
  *  435,450 -> 436,100 (2026-12-22, phase 6's step 1(d), the source picker's Models and Tables -- the grid-only page's
  *  note of the same date). Measured 435,988 on Linux x86-64.
  *  436,100 -> 436,200 (2026-12-22, room for Linux arm64, as the grid-only page's note of phase 6's step 2). Measured
- *  436,067 on Linux x86-64, 436,065 on main f8a8d01bb6. */
-const ENGINE_BUDGET = 436_200;
+ *  436,067 on Linux x86-64, 436,065 on main f8a8d01bb6.
+ *  436,200 -> 436,500 (2026-12-26, a sign-in offered where nobody is signed in: the grid-only page's note of the same
+ *  date). Measured 436,322 on Linux x86-64.
+ *  436,500 -> 436,600 (2026-12-27, what a column of any type holds: the grid-only page's note of the same date). Measured
+ *  436,547 on Linux x86-64, main aedbfdc33d 436,372. */
+const ENGINE_BUDGET = 436_600;
 
 /** What a page's first chart fetches beyond its startup, gzipped: ECharts (its chunk) and the drawing (chart-option.ts).
  *  Set 2026-10-14 at its first measure (DataCube charts batch 2, docs/DATACUBE_CHARTS_DESIGN_2026_10_09.md §5: "the
@@ -1457,9 +1487,22 @@ const EXAMPLE_BUDGET = 4_000;
  *  464,500 -> 465,100 (2026-12-22, phase 6's step 1(d), the source picker's Models and Tables -- the grid-only page's
  *  note of the same date). Measured 465,009 on Linux x86-64.
  *  465,100 -> 465,200 (2026-12-22, room for Linux arm64, as the grid-only page's note of phase 6's step 2). Measured
- *  465,099 on Linux x86-64, 465,095 on main f8a8d01bb6. */
-const WIDGET_BUDGET = 465_200;
+ *  465,099 on Linux x86-64, 465,095 on main f8a8d01bb6.
+ *  465,200 -> 465,500 (2026-12-26, a sign-in offered where nobody is signed in: the grid-only page's note of the same
+ *  date). Measured 465,353 on Linux x86-64.
+ *  465,500 -> 465,700 (2026-12-27, what a column of any type holds: the grid-only page's note of the same date). Measured
+ *  465,616 on Linux x86-64, main aedbfdc33d 465,500, its whole budget. */
+const WIDGET_BUDGET = 465_700;
 const LOADER_BUDGET = 10_000;
+
+/** What a size may be over its budget where it is not measured on Linux x86-64, as every pull request's is: the same files
+ *  gzip to a few bytes more with another platform's zlib.
+ *  2026-12-26, the night's run 51949494111 on main 17851ab6e8: the notebook cube's module is 465,200 on Linux x86-64, its
+ *  whole budget, and 465,206 on Windows, 465,211 on Linux arm64 and 465,217 on macOS. */
+const ELSEWHERE = process.platform === 'linux' && process.arch === 'x64' ? 0 : 50;
+
+/** Whether a gzipped `size` keeps to `budget`. */
+const within = (size: number, budget: number): boolean => size <= budget + ELSEWHERE;
 
 describe('the page loads ECharts only when a chart draws', () => {
   it('esbuild\'s record names every file the bundle wrote, the chunks beside it and no other', () => {
@@ -1506,7 +1549,7 @@ describe('the page loads ECharts only when a chart draws', () => {
       && fetched.has(f));
     assert.ok(chart.length >= 1, 'the chart\'s chunks are found');
     const size = chart.reduce((sum, f) => sum + gzipSync(readFileSync(f)).length, 0);
-    assert.ok(size <= CHART_BUDGET, `a first chart fetches ${size.toLocaleString()} bytes gzipped, over its budget of ${CHART_BUDGET.toLocaleString()}`);
+    assert.ok(within(size, CHART_BUDGET), `a first chart fetches ${size.toLocaleString()} bytes gzipped, over its budget of ${CHART_BUDGET.toLocaleString()}`);
   });
 
   it(`a first timeseries tile fetches at most ${TIMESERIES_BUDGET.toLocaleString()} bytes more than the startup and a first chart, gzipped`, () => {
@@ -1532,7 +1575,7 @@ describe('the page loads ECharts only when a chart draws', () => {
     const own = [...fetched].filter((f) => !at.has(f) && !chart.has(f));
     assert.ok(own.length >= 2, 'the timeseries chunks are found');
     const size = own.reduce((sum, f) => sum + gzipSync(readFileSync(f)).length, 0);
-    assert.ok(size <= TIMESERIES_BUDGET, `a first timeseries fetches ${size.toLocaleString()} bytes gzipped, over its budget of ${TIMESERIES_BUDGET.toLocaleString()}`);
+    assert.ok(within(size, TIMESERIES_BUDGET), `a first timeseries fetches ${size.toLocaleString()} bytes gzipped, over its budget of ${TIMESERIES_BUDGET.toLocaleString()}`);
   });
 
   it(`batch 3's kinds are chunks of their own, fetched with the first of them: at most ${KINDS_BUDGET.toLocaleString()} bytes more`, () => {
@@ -1547,7 +1590,7 @@ describe('the page loads ECharts only when a chart draws', () => {
         `${f} holds ECharts code a first chart does not fetch, and is fetched by something other than the kinds or the maps`);
     }
     const size = [...kinds, ...shared].reduce((sum, f) => sum + gzipSync(readFileSync(f)).length, 0);
-    assert.ok(size <= KINDS_BUDGET, `batch 3's kinds fetch ${size.toLocaleString()} bytes gzipped, over their budget of ${KINDS_BUDGET.toLocaleString()}`);
+    assert.ok(within(size, KINDS_BUDGET), `batch 3's kinds fetch ${size.toLocaleString()} bytes gzipped, over their budget of ${KINDS_BUDGET.toLocaleString()}`);
   });
 
   it(`ECharts' SVG painter is chunks of its own, fetched with a picture as SVG alone: at most ${SVG_BUDGET.toLocaleString()} bytes`, () => {
@@ -1558,7 +1601,7 @@ describe('the page loads ECharts only when a chart draws', () => {
       for (const f of out.statics) assert.ok(!isSvgPainter(f) || isSvgPainter(importer), `${importer} fetches ${f}, the SVG painter, with itself`);
     }
     const size = painter.reduce((sum, f) => sum + gzipSync(readFileSync(f)).length, 0);
-    assert.ok(size <= SVG_BUDGET, `the SVG painter fetches ${size.toLocaleString()} bytes gzipped, over its budget of ${SVG_BUDGET.toLocaleString()}`);
+    assert.ok(within(size, SVG_BUDGET), `the SVG painter fetches ${size.toLocaleString()} bytes gzipped, over its budget of ${SVG_BUDGET.toLocaleString()}`);
   });
 
   it(`batch 5's maps are chunks of their own, fetched with the first of them: at most ${MAPS_BUDGET.toLocaleString()} bytes more`, () => {
@@ -1568,7 +1611,7 @@ describe('the page loads ECharts only when a chart draws', () => {
     // the shapes come with the drawing alone: in no chunk a first chart or batch 3's kinds fetch
     assert.deepEqual(chunksOf().filter((f) => holds(f, 'src/maps/world-110m.ts')).map((f) => isMaps(f)), [true]);
     const size = maps.reduce((sum, f) => sum + gzipSync(readFileSync(f)).length, 0);
-    assert.ok(size <= MAPS_BUDGET, `batch 5's maps fetch ${size.toLocaleString()} bytes gzipped, over their budget of ${MAPS_BUDGET.toLocaleString()}`);
+    assert.ok(within(size, MAPS_BUDGET), `batch 5's maps fetch ${size.toLocaleString()} bytes gzipped, over their budget of ${MAPS_BUDGET.toLocaleString()}`);
   });
 
   it(`the options form, a feed's cards and an example page are chunks of their own, each within its budget`, () => {
@@ -1582,8 +1625,8 @@ describe('the page loads ECharts only when a chart draws', () => {
     assert.ok(sized('src/ui/chart-feed.ts') > 0, 'a feed\'s cards are a chunk of the bundle');
     const form = sized('src/ui/chart-form.ts');
     const example = sized('src/examples/charts-dashboard.ts');
-    assert.ok(form > 0 && form <= FORM_BUDGET, `the options form is ${form.toLocaleString()} bytes gzipped (budget ${FORM_BUDGET.toLocaleString()})`);
-    assert.ok(example > 0 && example <= EXAMPLE_BUDGET, `the example page is ${example.toLocaleString()} bytes gzipped (budget ${EXAMPLE_BUDGET.toLocaleString()})`);
+    assert.ok(form > 0 && within(form, FORM_BUDGET), `the options form is ${form.toLocaleString()} bytes gzipped (budget ${FORM_BUDGET.toLocaleString()})`);
+    assert.ok(example > 0 && within(example, EXAMPLE_BUDGET), `the example page is ${example.toLocaleString()} bytes gzipped (budget ${EXAMPLE_BUDGET.toLocaleString()})`);
   });
 
   it(`the desks' offer fetches at most ${DESK_OFFER_BUDGET.toLocaleString()} bytes, gzipped, no desk's world with it`, () => {
@@ -1599,12 +1642,12 @@ describe('the page loads ECharts only when a chart draws', () => {
       assert.ok(chunksOf().some((f) => holds(f, module)), `${module} is in a chunk of the bundle`);
     }
     const size = fetched.reduce((sum, f) => sum + gzipSync(readFileSync(f)).length, 0);
-    assert.ok(size > 0 && size <= DESK_OFFER_BUDGET, `the desks' offer fetches ${size.toLocaleString()} bytes gzipped, over its budget of ${DESK_OFFER_BUDGET.toLocaleString()}`);
+    assert.ok(size > 0 && within(size, DESK_OFFER_BUDGET), `the desks' offer fetches ${size.toLocaleString()} bytes gzipped, over its budget of ${DESK_OFFER_BUDGET.toLocaleString()}`);
   });
 
   it(`a grid-only page downloads at most ${BUDGET.toLocaleString()} bytes of script, gzipped`, () => {
     const size = startup().reduce((sum, f) => sum + gzipSync(readFileSync(f)).length, 0);
-    assert.ok(size <= BUDGET, `the grid's script is ${size.toLocaleString()} bytes gzipped, over its budget of ${BUDGET.toLocaleString()}`);
+    assert.ok(within(size, BUDGET), `the grid's script is ${size.toLocaleString()} bytes gzipped, over its budget of ${BUDGET.toLocaleString()}`);
   });
 
   it(`the engine page downloads at most ${ENGINE_BUDGET.toLocaleString()} bytes of script, gzipped, and no ECharts`, () => {
@@ -1615,7 +1658,7 @@ describe('the page loads ECharts only when a chart draws', () => {
     // the Pure library's text a chunk of its own, fetched with the first query that calls it (2026-10-27)
     for (const f of files) assert.ok(!holds(f, 'src/pure-library-text.ts', outputs), `${f} carries the Pure library's text`);
     const size = files.reduce((sum, f) => sum + gzipSync(readFileSync(f)).length, 0);
-    assert.ok(size <= ENGINE_BUDGET,
+    assert.ok(within(size, ENGINE_BUDGET),
       `the engine page's script is ${size.toLocaleString()} bytes gzipped, over its budget of ${ENGINE_BUDGET.toLocaleString()}`);
   });
 });
@@ -1681,7 +1724,7 @@ describe('a notebook\'s cube is one module and its lazy chunks, fetched over the
     // 2a) the module is the app, whose examples and Remote section say in words what DuckDB does with a file
     assert.ok(!/duckdb-wasm|duckdb-(?:browser|base|threads|eh|mvp|coi)\b|AsyncDuckDB/i.test(text), 'the notebook cube runs nothing in the page: no DuckDB-WASM');
     const size = atStart().reduce((sum, f) => sum + gzipSync(readFileSync(f)).length, 0) + gzipSync(readFileSync(styles)).length;
-    assert.ok(size <= WIDGET_BUDGET,
+    assert.ok(within(size, WIDGET_BUDGET),
       `a notebook cube's module is ${size.toLocaleString()} bytes gzipped, over its budget of ${WIDGET_BUDGET.toLocaleString()}`);
   });
 

@@ -31,6 +31,12 @@ import java.util.Set;
  */
 public class H2 extends AnsiSqlRenderer {
 
+    /** {@inheritDoc} A comparison is read first here. */
+    @Override
+    protected int ofIs() {
+        return 4;
+    }
+
     @Override
     protected String product() {
         return "H2";
@@ -177,6 +183,7 @@ public class H2 extends AnsiSqlRenderer {
         // (GridReportCtesInline went 2026-11-05: H2 2.5.252 keeps a bound parameter inside a common table expression
         // another one reads, which 2.1.214 and 2.2.224 lost -- H2LostCteParameterTest, which pinned the defect, failed
         // on the new H2 as it was written to, and went with the pass)
+        ps.add(new KeysWrittenOnce());
         // LAST: every source the passes above introduced is in scope when
         // references take their source's spelling (Phase 1, batch 135)
         ps.add(new SourceSpelling());
@@ -395,6 +402,18 @@ public class H2 extends AnsiSqlRenderer {
         m.put("BINARY VARYING", InformationSchemaCatalog.TypeCode.VARBINARY);
         m.put("BINARY", InformationSchemaCatalog.TypeCode.BINARY);
         return m;
+    }
+
+    /** A table inside a query reads its own rows alone in H2, never the row around that query. */
+    @Override
+    protected SqlWriter subselectSource(SqlWriter writer, com.legend.sql.SqlSource.Subselect sub, int depth) {
+        // what else H2 has no form of is the reason first
+        SqlWriter written = super.subselectSource(writer, sub, depth);
+        if (com.legend.sql.OuterReads.in(sub.inner())) {
+            throw new DialectCapability("rows of each row's own, sorted, cut or told apart, reached H2, where a table inside"
+                    + " a query does not read the row around it");
+        }
+        return written;
     }
 
     /** A list's elements with their places ({@link com.legend.sql.SqlSource.ListElements}): a list literal as a UNION
@@ -723,7 +742,7 @@ public class H2 extends AnsiSqlRenderer {
             case GUID -> writer.append("CAST(uuid() AS VARCHAR)");
             case RANDOM -> writer.append("RAND()");
             case TODAY -> writer.append("current_date");
-            case NOW -> writer.append("now()");
+            case NOW, CLOCK -> writer.append("now()");
             case DATE_TRUNC_DAY -> castAs(writer, c.args().get(0), "DATE");
             // a week starts on Monday, Pure's (firstDayOfWeek is mostRecentDayOfWeek(Monday), legend-engine's
             // dateExtension.pure): H2's 'week' starts on the session locale's first day, Sunday under en_US (measured,
@@ -751,6 +770,7 @@ public class H2 extends AnsiSqlRenderer {
                  LIST_BOOL_AND, LIST_BOOL_OR, LIST_REVERSE, TYPEOF -> listCall(writer, c.fn(), c.args());
             case LIST_EXISTS -> listExists(writer, c.args());
             case LIST_FOR_ALL -> listForAll(writer, c.args());
+            case LIST_HOLDS_OTHER -> throw ofAGivenList();
             case STRUCT_INSERT -> structInsert(writer, c.args());
             case UNNEST -> unnestProjection(writer, c.args());
             case ROUND -> roundHalfEven(writer, c.args());
@@ -775,7 +795,8 @@ public class H2 extends AnsiSqlRenderer {
             case EXP -> writer.function("exp", c.args());
             case LN -> writer.function("ln", c.args());
             case LOG10 -> writer.function("log10", c.args());
-            case POW -> writer.function("power", c.args());
+            case POW -> powerOfTen(a) ? writer.append("CAST('1e' || ").expr(a.get(1), 7).append(" AS DOUBLE PRECISION)")
+                    : writer.function("power", a);
             case SIN -> writer.function("sin", c.args());
             case COS -> writer.function("cos", c.args());
             case TAN -> writer.function("tan", c.args());
@@ -1435,8 +1456,7 @@ public class H2 extends AnsiSqlRenderer {
     protected SqlWriter jsonArrayAgg(SqlWriter writer, SqlExpr.JsonArrayAgg j) {
         writer.append("COALESCE(JSON_ARRAYAGG(").expr(j.value(), 0);
         if (!j.orderKeys().isEmpty()) {
-            writer.append(" ORDER BY ").join(j.orderKeys(), ", ", (w, k) -> w.expr(k.expr(), 0)
-                    .append(k.desc() ? " DESC" : " ASC").append(" NULLS LAST"));
+            writer.append(" ORDER BY ").join(j.orderKeys(), ", ", this::aggregateOrderKey);
         }
         return writer.append("), JSON '[]')");
     }

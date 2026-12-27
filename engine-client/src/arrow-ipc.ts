@@ -11,6 +11,7 @@ import {
   Bool, DateDay, Float64, Int64, makeData, makeVector, Table, tableFromIPC, tableToIPC, TimestampMillisecond, Utf8, type Vector,
 } from 'apache-arrow';
 
+import { answerEnd, type AnswerEnd } from './answer-end.ts';
 import type { ArrowishTable } from './duckdb.ts';
 import type { MadeColumn } from './made-columns.ts';
 
@@ -33,58 +34,53 @@ export function arrowIpcAnswer(stream: Uint8Array): {
 }
 
 /** Lite's `query/run` answer as Arrow IPC (lite's API v1 spec §4): the answer's shape (the stream's `legend.shape`), each
- *  column's name and Pure type (the plan's facts its field carries, `legend.type`), and its table. A stream without them
- *  is not lite's typed answer, refused by name. */
-export function arrowIpcTyped(stream: Uint8Array): {
-  readonly shape: string; readonly columns: readonly { readonly name: string; readonly type: string }[];
+ *  column's name, Pure type and slot (the plan's facts its field carries, `legend.type` and `legend.slot`), and its table. A
+ *  stream without a shape and types is not lite's typed answer, refused by name. */
+export function arrowIpcTyped(body: Uint8Array): {
+  readonly shape: string; readonly columns: readonly { readonly name: string; readonly type: string; readonly slot?: string | null }[];
   readonly table: ArrowishTable;
 } {
-  const { table, metadata, fields } = arrowIpcAnswer(stream);
+  // without the status after it, which the reader of a stream with no rows would take for a part of the stream
+  const { table, metadata, fields } = arrowIpcAnswer(body.subarray(0, statusAt(body)));
   const shape = metadata.get('legend.shape');
   if (shape === undefined) throw new Error("an Arrow answer with no legend.shape: not lite's query/run answer");
   const columns = fields.map((f) => {
     const type = f.metadata.get('legend.type');
     if (type === undefined) throw new Error(`the Arrow answer's column ${f.name} carries no legend.type: not lite's typed column`);
-    return { name: f.name, type };
+    return { name: f.name, type, slot: f.metadata.get('legend.slot') ?? null };
   });
   return { shape, columns, table };
-}
-
-/** How lite's `query/run` answer in Arrow ends (lite's API v1 spec §4; the serving path's step 7): `whole` and its row
- *  count, or `failed`, the rows written before the failure and its error (lite's refusal, `{kind, message, where?,
- *  raise?}`, read by its reader). */
-export interface ArrowAnswerEnd {
-  readonly end: 'whole' | 'failed';
-  readonly rows: number;
-  readonly error?: unknown;
 }
 
 /** Arrow's end-of-stream marker: the continuation marker and a length of 0. */
 const END_MARKER = [0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0] as const;
 
-/** The status `body` ends with after its last Arrow end marker -- one JSON object in UTF-8, which holds no ff byte, so
- *  the last marker is the stream's own where a status follows it -- or undefined where none does (an answer cut short,
- *  whose last bytes are its rows'). A status in another shape is refused by name. */
-export function arrowIpcEnd(body: Uint8Array): ArrowAnswerEnd | undefined {
+/** Where the status begins that `body` ends with after its last Arrow end marker -- one JSON object in UTF-8, which holds no
+ *  ff byte, so the last marker is the stream's own where a status follows it -- or undefined where none does (an answer cut
+ *  short, whose last bytes are its rows'). */
+function statusAt(body: Uint8Array): number | undefined {
   let at = body.length - END_MARKER.length;
   while (at >= 0 && !END_MARKER.every((b, i) => body[at + i] === b)) at--;
-  const after = at < 0 ? undefined : body.subarray(at + END_MARKER.length);
   // a status is an object; any other bytes after the last marker are a stream's, cut short
-  if (after === undefined || after[0] !== 0x7b) return undefined;
+  return at >= 0 && body[at + END_MARKER.length] === 0x7b ? at + END_MARKER.length : undefined;
+}
+
+/** The status `body` ends with (statusAt); undefined where it ends with none. One in another shape is refused by name. */
+export function arrowIpcEnd(body: Uint8Array): AnswerEnd | undefined {
+  const at = statusAt(body);
+  if (at === undefined) return undefined;
+  const after = body.subarray(at);
   let json: unknown;
   try {
     json = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(after));
   } catch {
     return undefined;
   }
-  const o = json as Record<string, unknown>;
-  const keys = typeof json === 'object' && json !== null && !Array.isArray(json) ? Object.keys(o) : undefined;
-  const failed = o?.['end'] === 'failed';
-  if (keys === undefined || !(o['end'] === 'whole' || failed) || !Number.isSafeInteger(o['rows']) || (o['rows'] as number) < 0
-    || keys.some((k) => k !== 'end' && k !== 'rows' && k !== 'error') || ('error' in o) !== failed) {
+  const end = answerEnd(json);
+  if (end === undefined) {
     throw new Error(`not the status lite's Arrow answer ends with ({end: whole, rows} or {end: failed, rows, error}): ${new TextDecoder().decode(after).slice(0, 300)}`);
   }
-  return failed ? { end: 'failed', rows: o['rows'] as number, error: o['error'] } : { end: 'whole', rows: o['rows'] as number };
+  return end;
 }
 
 /** `rows` rows of columns a page made (made-columns.ts MadeColumn each), in order, as one Arrow IPC stream (the stream format). */

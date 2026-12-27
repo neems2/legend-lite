@@ -54,26 +54,57 @@ never depends on what is deployed.
    Monday). Lite's own queries set that for their session; a view's reader has not, so its text says it itself. Lite's
    own queries stay as they are. *Amended 2026-12-24:* `currentUserId()` alone is its reader's (the last section).
 
-   **Amended 2026-12-25, as built.** A view's text holds only the forms that a session with every setting turned
-   another way was shown to read as lite does, and any other is refused by name at `deploy`; the settings are each
-   database's own list of them, on Snowflake the ones it documents. On Postgres and on Snowflake a view follows none
-   of them. On DuckDB a view answers as its reader's own queries do under the settings the reader's own session
-   changed in how DuckDB reads or evaluates SQL: thirteen that DuckDB lists (among them how texts compare, how rows
-   and nulls sort and how whole numbers divide; with `ieee_floating_point_ops` off, `log10` of zero raises where lite
-   answers `-Infinity`) and those it takes without listing (`error_on_division_by_zero`, with which `mod` by zero is
-   no value where lite raises). The user, 2026-12-25: "1 duckdb accept but when do we not control the duckdb in
-   lite?" Wherever a query goes through lite the DuckDB session is lite's own, on DuckDB's defaults; the limit is for
-   one who opens the database file with a DuckDB of their own and has changed a setting. The register's row
-   `access-points-as-views` holds the measurements, and its test the thirteen by name.
+   **Amended 2026-12-27: a view holds whatever lite runs.** From 2026-12-25 a view's text held only the forms of SQL
+   that a session with every setting turned another way had been shown to read as lite does, and `deploy` refused any
+   other by name. That list is deleted. The user, 2026-12-27: "I think we should assume that users are reading and
+   writing through platform", and of the list: "Yes delete, keep deploy / We still want deploy - notebooks and dashboards
+   etc will still get sql from platform even if they run themselves".
+   - `deploy` refuses only what the database itself takes in no view or function, and what this page says is not built.
+   - What a text already says for itself it goes on saying: the clock, the first day of a week, a date's text, a sort's
+     direction.
+   - **Settings.** Lite's own sessions, its Python library's on a person's own DuckDB connection among them, are set as
+     its SQL expects before a query runs, and a plan carries the statements that do it. One who copies a query's SQL, or
+     reads a deployed view, on a session of their own sets it the same: the time zone UTC, and on Snowflake the week
+     (`WEEK_START = 1`, `WEEK_OF_YEAR_POLICY = 1`) and `TIMESTAMP_TYPE_MAPPING = 'TIMESTAMP_NTZ'`. Downside: on a session
+     set another way a few answers can differ, and nothing says so: a text read as a date, a time bucket of weeks on
+     Snowflake, a Float's digits on Postgres.
+   - On DuckDB a view answers as its reader's own queries do under the settings the reader's own session changed. The
+     user, 2026-12-25: "1 duckdb accept but when do we not control the duckdb in lite?" The register's row
+     `access-points-as-views` holds the measurements.
+
+## On Deephaven
+
+*Added 2026-12-25, as built; this page had said that they "come with step 4, whose loader makes them".* There is no
+`deploy` there: the deployment's plan lists the access points after its materialized views, and lite's loader makes each
+as it makes a view, at every start, and the server keeps it current.
+
+- **Its name** is `trades__Desk__positions` for `trades::Desk.positions`, written as the model writes it: a server has one
+  namespace of tables, and no schemas. Any client of the server opens it by that name; lite's own reads never use it.
+- **One that takes parameters is not made,** since a table there takes none, nor one that names another target, nor one
+  the server's own refusals leave out (a function lite does not write there, `currentUserId()` among them: whoever signs
+  in to such a server reads all of it). The server's log names each at every start, and why.
+- **One that fails as it is made,** or that reads a materialized view that did, is named in the log and passed by, as a
+  view is.
+- **Downside:** each is kept current all the time, whether or not anybody has it open. An access point given another
+  target (`LH(DuckDB, |...)`) is left out.
 
 ## What it will not do
 
 - **An access point over classes** is refused by name, as lite's own `#P{}` read of one is.
+  *Amended 2026-12-27:* one is taken, deployed as any other, and the deployment loads the tables that stand behind its
+  classes; one that gives a tree or whole objects is still refused
+  (`2026-12-26-any-query-as-a-view-or-a-product.md`).
 - **Parameters** that are lists, enumerations, `Decimal`, `Number` or `Date` are refused by name. `String`, `Integer`,
   `Float`, `Boolean`, `StrictDate` and `DateTime` are taken, optional or not.
+  *Amended 2026-12-26:* a `Decimal`, and a list of `String`, `Integer` or `StrictDate`, are taken too (the section
+  "Lists and decimals"), and a `Number` as a `Decimal` is and a `Date` as a `DateTime` is, a day being its first moment.
+  *Amended 2026-12-27:* a value of an enumeration is taken too, by its name; a text that is none of its names, or none at
+  all, is refused where the function reads it, never matched to nothing; and so is a list of fewer values than the
+  parameter takes (`String[1..*]`), and no value (`NULL`) for a parameter that takes one, of any type; an optional one is
+  given none as before. A list of an enumeration's values is taken the same way, and refused whole where one of them is no
+  name of it. A list of anything else is still refused.
 - **BigQuery and Databricks** get their loads, views and matviews together, after step 4. (Amended 2026-12-25:
   nothing more is built for BigQuery, and Databricks is not started. The user: "Stop doing anything on bigquery".)
-  **Deephaven's** views come with step 4, whose loader makes them.
 - **Making the tables before the first load, dropping what a deployment made, secure views, and giving rights.**
   *Amended 2026-12-24:* a view or a function that asks who reads it is made as the protected kind (the last section).
 
@@ -107,6 +138,30 @@ On DuckDB and Postgres with every pull request, on Snowflake every night and bef
 
 Tier 2. One pull request, with `run-cloud` for Snowflake, carrying this page. It lands on the user's word. New register
 row: the `deploy` command, which is lite's own (upstream's deploy of a data product is not public).
+
+## Lists and decimals
+
+*Added 2026-12-26, on the user's ruling of that day on what a data product deploys: "For everything else it should just work
+exactly like any query lite can run".* For `by_desks: LH({desks: String[*]|...->filter(t|$t.DESK->in($desks))})` and
+`over: LH({least: Decimal[1]|...->filter(t|$t.PX > $least)})`, what a person writes:
+
+| | a list | a Decimal |
+|---|---|---|
+| DuckDB | `FROM trades__desk.by_desks(['FX', 'RATES'])` | `FROM trades__desk.over(1.005)` |
+| Postgres | `FROM trades__desk.by_desks(ARRAY['FX', 'RATES'])` | `FROM trades__desk.over(1.005)` |
+| Snowflake | `FROM TABLE(trades__desk.by_desks(['FX', 'RATES']))` | `FROM TABLE(trades__desk.over(1.005::NUMBER(38,18)))` |
+
+- **A list with nothing in it** (`[]`, on Postgres `'{}'`), and one that is not there (`NULL`, on Snowflake `NULL::ARRAY`),
+  matches no row; a missing value in a list matches none either, not even a row that has no value there. That is what
+  lite answers.
+- **A Decimal keeps the digits it is given.** Postgres holds any number of them. DuckDB keeps up to 37, and
+  itself reads a longer number, and one in quotes, as a floating-point one. Snowflake's `NUMBER` with no digits said is
+  a whole number, so the parameter says its own: 20 before the point and 18 after. It takes no number of another kind, `1.005` alone included, so none is
+  rounded without a word; the reader's own `::NUMBER(38,18)` refuses more than 20 before the point, and rounds past 18.
+- **What a function does not do with them yet,** refused by name at `deploy`: a list read by anything but `in`, `contains`,
+  `isEmpty`, `isNotEmpty` and `size` (so "none means all", `$desks->isEmpty() || $x.DESK->in($desks)`, is taken; no list
+  at all is an empty one, and `size` counts every value given, a missing one too), and the text of a `Date` parameter, or on Postgres of a
+  `Decimal` one.
 
 ## Amended 2026-12-24: `currentUserId()` answers the user who is querying
 
@@ -157,4 +212,5 @@ python build in on client side / Server needs to do auth delegation as the origi
    as the text then asks.
 8. **Not yet.** Through lite's own server every caller is still lite's database user, until the server signs in as its
    caller, which is a design of its own. Until then each reader's own rows are for readers of the deployed views and
-   functions.
+   functions. (Amended 2026-12-25: on Postgres it now does, for a connection that says `auth: DelegatedKerberos`:
+   `2026-12-24-server-auth-delegation.md`.)

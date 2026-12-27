@@ -45,6 +45,11 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
         return new Db(body, "t", null);
     }
 
+    @Override
+    boolean keepsPairsOfTwoKindsOfNumber() {
+        return false;
+    }
+
     private Fixture server() {
         return Fixture.on(databases.getLast());
     }
@@ -115,49 +120,18 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
     }
 
     @Override
-    Map<String, String> settings(Project p) {
-        Map<String, String> all = new java.util.LinkedHashMap<>();
-        server().texts("SELECT name, category FROM pg_settings WHERE context IN ('user', 'superuser')").forEach(r ->
-                all.put(r.get(0), r.get(1)));
-        return all;
-    }
-
-    @Override
-    Map<String, List<String>> changeNoAnswer() {
-        return Map.of(
-                "a part of a number's or a date's text that a locale writes: the patterns lite writes hold none", List.of(
-                        "lc_numeric", "lc_time", "lc_monetary"),
-                "a text lite writes searches no text, holds no XML and reads no index of its own making", List.of(
-                        "default_text_search_config", "xmlbinary", "xmloption", "gin_fuzzy_search_limit"),
-                "how the server talks to its client, the characters and the words of a message: no answer", List.of(
-                        "client_encoding", "client_min_messages", "icu_validation_level", "lc_messages"),
-                "what a statement that makes or maintains something is given: a read makes nothing", List.of(
-                        "check_function_bodies", "createrole_self_grant", "default_table_access_method", "default_tablespace",
-                        "default_toast_compression", "temp_tablespaces", "gin_pending_list_limit", "vacuum_failsafe_age",
-                        "vacuum_freeze_min_age", "vacuum_freeze_table_age", "vacuum_multixact_failsafe_age",
-                        "vacuum_multixact_freeze_min_age", "vacuum_multixact_freeze_table_age", "lo_compat_privileges",
-                        "local_preload_libraries", "session_preload_libraries", "dynamic_library_path"),
-                "a transaction's kind, and whether or how long a statement may run: a read answers the same or fails", List.of(
-                        "default_transaction_deferrable", "default_transaction_isolation", "default_transaction_read_only",
-                        "transaction_deferrable", "transaction_isolation", "transaction_read_only", "session_replication_role",
-                        "statement_timeout", "lock_timeout", "idle_in_transaction_session_timeout", "idle_session_timeout",
-                        "restrict_nonsystem_relation_kind", "row_security"),
-                "the order of rows that no sort puts in one, which is no answer", List.of("synchronize_seqscans"),
-                "how the server connects, plans, uses memory and disk, logs, counts and debugs its own work", List.of(
-                        "Connections and Authentication / Authentication", "Connections and Authentication / TCP Settings",
-                        "Developer Options", "Error Handling", "Lock Management", "Query Tuning / Genetic Query Optimizer",
-                        "Query Tuning / Other Planner Options", "Query Tuning / Planner Cost Constants",
-                        "Query Tuning / Planner Method Configuration", "Replication / Sending Servers",
-                        "Reporting and Logging / Process Title", "Reporting and Logging / What to Log",
-                        "Reporting and Logging / When to Log", "Resource Usage / Asynchronous Behavior",
-                        "Resource Usage / Cost-Based Vacuum Delay", "Resource Usage / Disk", "Resource Usage / Memory",
-                        "Statistics / Cumulative Query and Index Statistics", "Statistics / Monitoring",
-                        "Write-Ahead Log / Settings"));
-    }
-
-    @Override
     String named(String name, String value) {
         return name + " => " + value;
+    }
+
+    @Override
+    String list(String... values) {
+        return "ARRAY[" + String.join(", ", values) + "]";
+    }
+
+    @Override
+    String emptyList() {
+        return "'{}'";
     }
 
     @Override
@@ -245,6 +219,41 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
         // the view lets no reader's own function see the rows it hides
         assertEquals(List.of("{security_barrier=true}"), read(p, UTC, "SELECT CAST(c.reloptions AS VARCHAR) FROM pg_class c"
                 + " JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 't__desk' AND c.relname = 'mine'"));
+    }
+
+    /** A desk's rows for those a table says are on it: the text asks who reads it in a query inside another, and the view
+     *  and the function are each reader's own there too, the view as the kind that hides what it leaves out. */
+    @Test
+    void eachReaderReadsTheRowsOfTheirDesks() throws Exception {
+        String a = "a" + java.util.UUID.randomUUID().toString().substring(0, 7);
+        String b = "b" + java.util.UUID.randomUUID().toString().substring(0, 7);
+        roles.addAll(List.of(a, b));
+        String mine = MARK + "->filter(m|($m.KEY == currentUserId()) && ($m.SECTOR == $f.DESK))";
+        Map<String, String> filters = Map.of("counted", mine + "->size() > 0", "some", mine + "->isNotEmpty()", "within",
+                "$f.DESK->in(" + MARK + "->filter(m|$m.KEY == currentUserId())->select(~[SECTOR]))");
+        List<String> points = new ArrayList<>();
+        filters.forEach((name, filter) -> {
+            points.add(name + ": LH(|" + FILL + "->filter(f|" + filter + ")->select(~[ID]))");
+            points.add(name + "_up_to: LH(n: Integer[1]|" + FILL + "->filter(f|(" + filter + ") && ($f.ID <= $n))->select(~[ID]))");
+        });
+        Project p = new Project(database(), String.join(", ", points));
+        p.load("Fills", "FILL", FILLS);
+        p.load("Marks", "MARK", "NO,KEY,MARKED,PRICE,SECTOR\n1," + a + ",,,A\n2," + b + ",,,B\n3," + b + ",,,C\n4,,,,A\n");
+        p.deploy();
+        p.change("CREATE ROLE " + a + " LOGIN", "CREATE ROLE " + b + " LOGIN", "GRANT USAGE ON SCHEMA t__desk TO " + a + ", " + b,
+                "GRANT SELECT ON ALL TABLES IN SCHEMA t__desk TO " + a + ", " + b, "GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA t__desk TO "
+                        + a + ", " + b);
+        for (String name : filters.keySet()) {
+            String view = "SELECT CAST(id AS VARCHAR) FROM " + p.deployed(name) + " ORDER BY 1";
+            String function = "SELECT CAST(id AS VARCHAR) FROM " + called(p.deployed(name + "_up_to"), "5") + " ORDER BY 1";
+            assertEquals(List.of("1", "2", "3", "4"), read(p, a, UTC, view), name);
+            assertEquals(List.of("1", "2", "3", "4"), read(p, a, UTC, function), name);
+            assertEquals(List.of("5", "6", "7", "8", "9"), read(p, b, UTC, view), name);
+            assertEquals(List.of("5"), read(p, b, UTC, function), name);
+            assertEquals(List.of(), read(p, "postgres", UTC, view), name);
+            assertEquals(List.of("{security_barrier=true}"), read(p, UTC, "SELECT CAST(c.reloptions AS VARCHAR) FROM pg_class c"
+                    + " JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 't__desk' AND c.relname = '" + name + "'"));
+        }
     }
 
     private static void refused(String words, org.junit.jupiter.api.function.Executable read) {

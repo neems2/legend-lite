@@ -56,13 +56,18 @@ final class MappingPrePass {
                 pre.put(md.qualifiedName(), MappingNormalizer.withElement(
                         md.qualifiedName(), () -> {
                             ResolvedMapping r = prePass(md, model, views, names);
+                            // what each set's class declares of its lines, which the inheritance sets that lines
+                            // to a subclass's set imply are read off
+                            MappingValidation.Names lines = MappingValidation.names(r, model);
+                            r = r.withDeclared(lines.declared());
+                            r = r.withMapping(ImplicitInheritance.implicitOpsForRoutedTargets(r, model));
                             // VALIDATION before synthesis (step 5): the
                             // translator records every invalid set; THE
                             // DRIVER'S policy (B4) — a strict build rejects
                             // the first, a module build poisons them (by set
                             // id: the record survives the construction steps
                             // that rebuild the sets)
-                            MappingValidation.Findings found = MappingValidation.run(r, model);
+                            MappingValidation.Findings found = MappingValidation.run(r, lines.refused(), model);
                             if (wallSink == null && found.first() != null) {
                                 throw found.first();
                             }
@@ -95,7 +100,9 @@ final class MappingPrePass {
                     found.associations().forEach((i, e) ->
                             associationReasons.put(i, String.valueOf(e.getMessage())));
                     return r.withInvalid(reasons, associationReasons,
-                            java.util.Objects.requireNonNull(found.expansionMapping()));
+                            java.util.Objects.requireNonNull(found.expansionMapping()), found.resolved(),
+                            found.resolvedAssociations(), found.frames(),
+                            java.util.Objects.requireNonNull(found.associationLines()));
                 }));
             } catch (ModelException e) {
                 wall(name, e, wallSink);
@@ -135,16 +142,13 @@ final class MappingPrePass {
         // construction and asks its closure questions of that record
         ResolvedMapping r = new ResolvedMapping(surface, surface, declaredKeys, Map.of(),
                 MappingClosures.of(model).closure(surface.qualifiedName()), views,
-                names.of(surface.qualifiedName()));
+                names.of(surface.qualifiedName()), AssociationSynthesis.associations(surface, model));
+        r.includedSets();       // an include of no mapping is refused here, before any rule of a set
         r = r.withMapping(resolveExtends(r, model));
         r = r.withMapping(ImplicitInheritance.apply(r, model));
         // Pre-pass: IMPORT-SCOPE store-ref qualification (see
         // StoreSubstitutionRewrite.qualifyStoreRefs).
-        r = r.withMapping(StoreSubstitutionRewrite.qualifyStoreRefs(r.raw(), model));
-        // Pre-pass: implicit inheritance OPS for unmapped routed targets
-        // (association ends, routed class-typed properties) — must precede
-        // the multi-hop injection (op visibility).
-        return r.withMapping(ImplicitInheritance.implicitOpsForRoutedTargets(r, model));
+        return r.withMapping(StoreSubstitutionRewrite.qualifyStoreRefs(r.raw(), model));
     }
 
 
@@ -166,13 +170,12 @@ final class MappingPrePass {
         // set-ids resolve within this mapping AND its includes (transitive,
         // own definitions win) — extends [set] across an include is the
         // union::extend corpus family's normal shape
-        Map<String, ClassMapping> bySetId = new HashMap<>(r.visibleSets());
         List<ClassMapping> rewritten = new ArrayList<>(md.classMappings().size());
         for (ClassMapping cm : md.classMappings()) {
             if (cm.extendsSetId() == null) {
                 rewritten.add(cm);
             } else if (cm instanceof ClassMapping.Relational rcm) {
-                rewritten.add(flattenExtends(rcm, bySetId, new LinkedHashSet<>(), md, model));
+                rewritten.add(flattenExtends(rcm, r, new LinkedHashSet<>(), model));
             } else {
                 // Pure (M2M) extends is not covered by §5.2.3; reject loudly
                 // rather than silently ignore the inheritance (AGENTS.md: no
@@ -191,7 +194,7 @@ final class MappingPrePass {
      *  that copies it up reads nowhere else. */
     static ClassMapping withInherited(ClassMapping set, ResolvedMapping view, ModelBuilder model) {
         return set instanceof ClassMapping.Relational relational && relational.extendsSetId() != null
-                ? flattenExtends(relational, view.visibleSets(), new LinkedHashSet<>(), view.raw(), model) : set;
+                ? flattenExtends(relational, view, new LinkedHashSet<>(), model) : set;
     }
 
     /**
@@ -200,9 +203,8 @@ final class MappingPrePass {
      * parent on property-name conflict).
      */
     private static ClassMapping.Relational flattenExtends(ClassMapping.Relational child,
-                                                         Map<String, ClassMapping> bySetId,
+                                                         ResolvedMapping md,
                                                          Set<String> chain,
-                                                         LegacyMappingDefinition md,
                                                          ModelBuilder model) {
         String parentSetId = child.extendsSetId();
         if (!chain.add(parentSetId)) {
@@ -210,7 +212,7 @@ final class MappingPrePass {
                     "Circular 'extends' chain in mapping '" + md.qualifiedName()
                   + "': " + String.join(" -> ", chain) + " -> " + parentSetId);
         }
-        ClassMapping parent = bySetId.get(parentSetId);
+        ClassMapping parent = md.set(parentSetId);
         if (parent == null) {
             throw new ModelException(LegendCompileException.Phase.NORMALIZE,
                     "Class mapping for '" + child.className() + "' extends ["
@@ -224,33 +226,8 @@ final class MappingPrePass {
                   + "Relational extends is supported. Mapping=" + md.qualifiedName());
         }
         ClassMapping.Relational flatParent = parentRcm.extendsSetId() != null
-                ? flattenExtends(parentRcm, bySetId, chain, md, model)
+                ? flattenExtends(parentRcm, md, chain, model)
                 : parentRcm;
-        // The parent's lines first, in their order, each route of a property its own line (employees[set1],
-        // employees[set2]); the child's lines of a property then stand for it alone, whatever set the parent's went
-        // to: legend-pure inherits only the lines of a property the child has none of (allPropertyMappings).
-        // A SECOND LINE OF A DATA TYPE'S PROPERTY replaces nothing, the parent's own or the child's own: both lines
-        // reach the set's function, as the two lines of a set that extends none do, and the property is bound
-        // twice there (MappingNormalizer.putField: refused where a query reads it). Until 2026-12-18 the last
-        // line stood alone. The child's first line of a property still replaces every line the parent has for it,
-        // and a class's property keeps the last line of an identity, as before.
-        LinkedHashMap<String, List<PropertyMapping>> merged = new LinkedHashMap<>();
-        for (PropertyMapping pm : flatParent.propertyMappings()) {
-            mergeLine(merged.computeIfAbsent(UnionSynthesis.pmIdentity(pm), k -> new ArrayList<>()), pm,
-                    child.className(), model);
-        }
-        Set<String> own = new HashSet<>();
-        for (PropertyMapping pm : child.propertyMappings()) {
-            if (own.add(pm.propertyName())) {
-                for (List<PropertyMapping> inherited : merged.values()) {
-                    if (!inherited.isEmpty() && inherited.get(0).propertyName().equals(pm.propertyName())) {
-                        inherited.clear();
-                    }
-                }
-            }
-            mergeLine(merged.computeIfAbsent(UnionSynthesis.pmIdentity(pm), k -> new ArrayList<>()), pm,
-                    child.className(), model);
-        }
         // prop[setId] routes do NOT inherit: the parent's set ids name the
         // PARENT mapping's sets — a child that re-unions its own members
         // (Person[mySet1] extends [set1]) can't resolve them, and the
@@ -273,20 +250,73 @@ final class MappingPrePass {
                         : flatParent.groupBy(),
                 !child.primaryKey().isEmpty()
                         ? child.primaryKey() : flatParent.primaryKey(),
-                merged.values().stream().flatMap(List::stream).toList(),
+                withOwn(flatParent.propertyMappings(), child.propertyMappings(), child.className(), model),
                 child.propertyTargetSets(), child.aggregation());
     }
 
-    /** {@code pm} among the lines of its identity: beside the line before it where its property is a data type's
-     *  ({@link MappingReferences#dataTypeProperty}); else in that line's place. */
-    private static void mergeLine(List<PropertyMapping> lines, PropertyMapping pm, String owner,
-            ModelBuilder model) {
-        if (lines.isEmpty() || !(pm instanceof PropertyMapping.LocalProperty)
-                && MappingReferences.dataTypeProperty(owner, pm.propertyName(), model)) {
-            lines.add(pm);
-        } else {
-            lines.set(lines.size() - 1, pm);
+    /**
+     * The lines of a set that extends another: those it inherits, in their order, then its own. A route, which is a
+     * property and the set its line names (employees[set1], employees[set2]), has one place, its first line's. The
+     * set's own lines of a property stand for every line inherited for it, whatever set those go to: legend-pure
+     * inherits only the lines of a property the set has none of (allPropertyMappings). The last line of a route
+     * stands, but of a data type's property each: they reach the set's function as the two lines of a set that
+     * extends none do, and a query that reads the property is refused.
+     */
+    private static List<PropertyMapping> withOwn(List<PropertyMapping> inherited, List<PropertyMapping> own,
+            String owner, ModelBuilder model) {
+        Set<String> itsOwn = new HashSet<>(own.size() * 2);
+        for (PropertyMapping line : own) {
+            itsOwn.add(line.propertyName());
         }
+        int all = inherited.size() + own.size();
+        PropertyMapping[] first = new PropertyMapping[all];     // by its place, a route's first line
+        PropertyMapping[] standing = new PropertyMapping[all];  // by its place, the line that stands for a route
+        int[] next = new int[all];                              // the place of the property's next route, 0 for none
+        Map<String, Integer> places = new HashMap<>(all * 2);   // the place of a property's first route
+        Map<Integer, List<PropertyMapping>> beside = new HashMap<>();   // by its place, a data type's further lines
+        for (int i = 0; i < all; i++) {
+            boolean isInherited = i < inherited.size();
+            PropertyMapping line = isInherited ? inherited.get(i) : own.get(i - inherited.size());
+            Integer known = places.putIfAbsent(line.propertyName(), i);
+            int place = known == null ? i : known;
+            while (first[place] != null && !java.util.Objects.equals(targetOf(first[place]), targetOf(line))) {
+                if (next[place] == 0) {
+                    next[place] = i;
+                }
+                place = next[place];
+            }
+            if (first[place] == null) {
+                first[place] = line;
+            }
+            if (isInherited && itsOwn.contains(line.propertyName())) {
+                continue;
+            }
+            List<PropertyMapping> further = beside.isEmpty() ? null : beside.get(place);
+            if (standing[place] != null && !(line instanceof PropertyMapping.LocalProperty)
+                    && MappingReferences.dataTypeProperty(owner, line.propertyName(), model)) {
+                beside.computeIfAbsent(place, k -> new ArrayList<>()).add(line);
+            } else if (further != null) {
+                further.set(further.size() - 1, line);
+            } else {
+                standing[place] = line;
+            }
+        }
+        List<PropertyMapping> lines = new ArrayList<>(all);
+        for (int place = 0; place < all; place++) {
+            if (standing[place] != null) {
+                lines.add(standing[place]);
+                List<PropertyMapping> further = beside.isEmpty() ? null : beside.get(place);
+                if (further != null) {
+                    lines.addAll(further);
+                }
+            }
+        }
+        return lines;
+    }
+
+    /** The set a line names, null where it names none. */
+    private static @com.legend.base.Nullable String targetOf(PropertyMapping line) {
+        return line instanceof PropertyMapping.Join join ? join.targetSetId() : null;
     }
 
     // ====================================================================

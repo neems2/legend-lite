@@ -326,10 +326,30 @@ java -jar server_deploy.jar load --model my-model --deployment trades::OnPostgre
 A file is laid out as the ingest's format says, and what that leaves out is Legend's default: a comma between values,
 no header and no quote. A file with a first line of its columns' names and values in double quotes is
 `Delta<CSV(parseHeader=true, quoteCharacter='"')>`. On DuckDB and Snowflake a file may be a Parquet one
-(`Delta<Parquet>`): its columns are the dataset's by their names.
+(`Delta<Parquet>`): the dataset's columns are read by their names, any other column of the file is not read, and a
+file that has not one of them is refused. On DuckDB, Postgres and Snowflake it may be a JSON
+one (`Delta<JSON>`): one object a line, a member of a column's name that column's value; a member of any other name
+is not read.
 `java -jar server_deploy.jar load --help` says the rest: a delivery's id, a snapshot that may have no rows, how a load
 signs in, what it answers. Snowflake's JDBC driver and BigQuery's are not in the jar: with one, a load is
 `java -cp server_deploy.jar:snowflake-jdbc.jar com.legend.server.jetty.Main load ...`.
+
+On Snowflake a file that is in S3 already need not come down to be sent up again: `--address` says where it is, and
+Snowflake reads it there.
+
+```bash
+java -cp server_deploy.jar:snowflake-jdbc.jar com.legend.server.jetty.Main load --model my-model \
+  --deployment trades::OnSnowflake --ingest trades::Trades --request eod-2026-12-22 \
+  --address TRADES=@LANDING/2026-12-22/trades.csv
+```
+
+`LANDING` is a stage over the bucket, which somebody with the rights makes once and grants to whoever loads: no key to the
+bucket is in the model, the plan or legend-lite. It is looked for in the schema the ingest's tables are in, unless its name
+says another (`@OPS.LANDING/...`). A file in a public bucket is named by its own address (`s3://bucket/trades.csv`). Such a
+load needs a `--request`.
+
+Whoever runs the lakehouse makes the tables, by the first load of each ingest. The people who load after that need no right to
+make anything: `docs/designs/2026-12-25-load-and-refresh-from-anywhere.md` says what to grant them.
 
 **Deploy a data product's access points** in that database, so that any tool that speaks SQL reads them: each becomes
 a view, or a function where it takes parameters, in a schema named for its product.
@@ -347,6 +367,155 @@ A view answers what legend-lite answers for `#P{trades::Desk.positions}#` on tha
 reads do not use it. `currentUserId()` alone is its reader's, the database user who is querying, so a filter on it gives
 each reader their own rows. `java -jar server_deploy.jar deploy --help` says the rest: what deploying again does, what is
 refused, and who may read.
+
+**Check a data quality rule** over what has landed, or over any table the rule's query reads:
+
+```bash
+java -jar server_deploy.jar check --model my-model --deployment trades::OnPostgres --rule trades::TradeRules --rows 10
+```
+
+It prints how many rows break each of the rule's validations, then up to that many of the rows, each with an id that is
+the same whenever it is asked for. Of a rule on a class, which says itself where it runs, it prints how many objects
+break each constraint the rule names, then those objects, one a line as JSON, each with every constraint it breaks. Of a
+comparison of two relations, as a dataset and the table it is loaded from, it prints how many rows differ, then what
+either side holds of each: a row that changed, one that only one side has, and one that a side has twice. It exits with 1
+where anything breaks the rule, so whatever runs it after a load can hold back who reads. A rule is a query as any other,
+and changes nothing. `java -jar server_deploy.jar check --help` says the rest.
+
+**From anywhere else:** the compiler answers the plan of the same load, refresh or deploy (`POST
+/api/lite/v1/deployment/plan`, on every build of it), and a runner beside your code runs it. A page runs one on its own
+DuckDB, from the files a person chose in it (`engine-client/src/doors/deployment.ts`), and the history it keeps there is
+gone when the tab is closed or reloaded:
+
+```ts
+const file = input.files[0];
+await runsInTab(tab, tab.engine, planner).deploymentRun(model, 'trades::OnDuckDb', {
+  load: { ingest: 'trades::Trades', files: [{ dataset: 'TRADES', name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }] },
+});
+```
+
+On Snowflake a page needs no server either: it sends the plan to Snowflake itself, as the person signed in there
+(`engine-client/src/doors/snowflake.ts`), whose own rights decide what they may do. A load names a file that Snowflake can
+already read:
+
+```ts
+const snowflake = runsOnSnowflake({ signIn: async () => ({ token, kind: 'OAUTH' }) }, planner);
+await snowflake.deploymentRun(model, 'trades::OnSnowflake', {
+  load: { ingest: 'trades::Trades', request: 'eod-2026-12-22', files: [{ dataset: 'TRADES', address: '@LANDING/2026-12-22/trades.csv' }] },
+});
+```
+
+One that a person chose on their computer is given by its bytes. The page sends it as text, and Snowflake writes it into the
+person's own storage there (`@~`), which nobody else can read. The load reads it there and takes it away as it ends:
+
+```ts
+await snowflake.deploymentRun(model, 'trades::OnSnowflake', {
+  load: { ingest: 'trades::Trades', files: [{ dataset: 'TRADES', name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }] },
+});
+```
+
+That is for a CSV or a JSON file in UTF-8, of 128 MB at most, on an account that lets its people write to their own storage:
+where an administrator has set `PREVENT_UNLOAD_TO_INTERNAL_STAGES`, Snowflake refuses it, in its own words. For those
+accounts, for larger files and for Parquet, give the page a `link`: a service of yours that answers where to send a file, on
+S3. A page that has one sends every file by it, whatever its kind; one that has none sends text, and refuses the others by
+name. Lite never tries the other way.
+
+```ts
+// {name, size, digest} -> {link, headers, address}: S3's signed PUT, the headers it was signed with, where Snowflake reads it:
+// a new address each time, since a load takes away the file at its own
+const link = async (file) => (await fetch('/upload-link', { method: 'POST', body: JSON.stringify(file) })).json();
+const snowflake = runsOnSnowflake({ signIn, link }, planner);
+```
+
+The headers hold the file's SHA-256 (`x-amz-checksum-sha256`), so that S3 takes that file alone. Somebody sets the bucket up
+once: it takes files with such headers from your page's address, and lets the page read that one of the answer; Snowflake may
+read the folder and delete in it, since a load takes its file away as it ends; and what is left there is deleted after a day.
+
+Lite's server gives such links too, to a person it knows by their Kerberos ticket, so to a page on the server's own address. It is
+started with `--kerberos-keytab` and with `--uploads FILE`, which says where the files go and with which key:
+
+```
+bucket = acme-uploads
+region = us-east-2
+folder = lite
+address = @LAKE.LANDING.UPLOADS
+keyId = ...
+secretKey = ...
+```
+
+`address` is the stage that reads that folder. The key needs one right, `s3:PutObject` on `arn:aws:s3:::acme-uploads/lite/*`. FILE is
+a secret, so let the server's own user alone read it; another key put in it signs the next link.
+
+```ts
+const lite = new LiteServer('/api');
+const snowflake = runsOnSnowflake({ signIn, link: (file) => lite.deploymentLink(file) }, planner);
+```
+
+Each of these loads then refreshes the ingests marked `autoTrigger=true` whose materialized views read what it landed, as the
+server's command does, and answers in `next` what each of them did or why it failed.
+
+Python runs one on a DuckDB file, on Postgres or on Snowflake ([`python/README.md`](python/README.md)).
+
+Lite's server runs one too, in Postgres as the person who asks, so Postgres's own grants say what they may do. It knows them
+by the Kerberos ticket their request hands on, so the server is started with a key (`--kerberos-keytab`) and the model's
+connection says `auth: DelegatedKerberos;`. A load's file goes first, by its SHA-256:
+
+```bash
+curl --negotiate -u : --delegation always -T trades.csv \
+  http://lite.example.com:8080/api/lite/v1/deployment/files/$(sha256sum trades.csv | cut -d' ' -f1)
+curl --negotiate -u : --delegation always -d @load.json http://lite.example.com:8080/api/lite/v1/deployment/run
+```
+
+`load.json` is what `deployment/plan` takes: the model's text, the deployment and the command.
+
+On Snowflake it knows them by a token of their own, in place of the ticket, and needs no key: each request carries it in
+`X-Snowflake-Token`, and its kind, `OAUTH` or `PROGRAMMATIC_ACCESS_TOKEN`, in `X-Snowflake-Token-Type`. The server opens
+Snowflake with it for that request alone, keeps and logs it nowhere, and never uses the key that the model's connection
+names. Put https in front of a server that other machines reach. Snowflake's JDBC driver is not in the jar, and reads its
+answers only in a Java that is started so:
+
+```bash
+java --add-opens=java.base/java.nio=ALL-UNNAMED -cp server_deploy.jar:snowflake-jdbc.jar com.legend.server.jetty.Main 8080
+```
+
+**Ask it a query** from a page's own code, or from Python, as whoever is signed in to that database, so that its own grants
+and row policies say what they see. A page asks Snowflake itself:
+
+```ts
+const query = await planner.queryParse('{desk: String[1]|#I{trades::Trades.TRADES}#->latest()->filter(t|$t.DESK == $desk)}');
+const { columns, rows } = await snowflake.queryRun(model, query, 'trades::OnSnowflake', { desk: 'FX' });
+```
+
+A value that a query takes goes to the database beside it, and is never written into it. A pivot may leave its columns to the
+data: it is two queries then. From a page, Snowflake takes no value declared a `Number`, since only the value itself says
+which kind it is: declare it an `Integer`, a `Decimal` or a `Float`.
+
+Each value comes back exact, as a page's own DuckDB and lite's server (`LiteServer.queryRun`, which a page asks for Postgres)
+give one: a whole number past 2^53 with every digit, a decimal's digits as they are, a day, a time and a date-time as their
+text. Python's `ll.run_query` asks DuckDB, Postgres and Snowflake.
+
+**Check a data quality rule** wherever a query runs, from a page (`engine-client/src/doors/rule-check.ts`) or from
+Python (`ll.check_rule`): each validation, how many rows break it, and those asked for; of a rule on a class, each
+constraint it names, how many objects break it, and those; of a comparison, the rows that its two sides do not hold alike.
+
+```ts
+const asked = { rule: 'trades::TradeRules', deployment: 'trades::OnSnowflake', rows: 10 };
+const { columns, rules } = await checkRule(snowflake, planner, model, asked);
+```
+
+**DataCube opens a deployment or a data space on Snowflake** with no server of lite's: its queries, Load a file (a CSV or a
+JSON one), Refresh and Deploy go from the page to Snowflake as the person signed in there. They paste a token of their own, which stays in the tab, or a
+service of your company's gives the page one, which `config.json` names beside the page:
+
+```json
+{ "signIn": { "Snowflake": "https://auth.example.com/snowflake" } }
+```
+
+The page asks that address with the person's cookies and `?account=<the account's address>`, and again when Snowflake no
+longer takes the token. It answers as OAuth does: `{"access_token": "..."}`.
+
+With `"roads": { "Snowflake": "server" }` beside `legendLite`, the same goes through lite's server, to which the page sends the
+person's token. The address of that server is then the one `config.json` names, and never one that a link to the page does.
 
 **Your own Deephaven server** (queries run on it, and a deployment's data loaded into it): read
 [`docs/USING_DEEPHAVEN.md`](docs/USING_DEEPHAVEN.md) first. Deephaven is not under Apache 2.0, and its licence limits who

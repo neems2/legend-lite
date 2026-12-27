@@ -9,7 +9,6 @@ import com.legend.error.LegendCompileException;
 import com.legend.error.ModelException;
 import com.legend.model.ClassDefinition;
 import com.legend.model.ClassMapping;
-import com.legend.protocol.TypeExpression;
 import java.util.List;
 
 /**
@@ -18,28 +17,10 @@ import java.util.List;
  */
 final class M2mRouteGuards {
 
-    /** The M2M binding's STORAGE key: the declared property name, or —
-     * for the SYNTHETIC milestoned sweep spelling ({@code
-     * <base>AllVersions} on a temporal-class end, which real pure
-     * GENERATES) — the BASE property (queries and fetch trees address
-     * the declared name; the VALUE keeps its all-versions read). An
-     * undeclared key throws (normalize-phase contract).  */
-    static String m2mBindingKey(ClassMapping.Pure.PropertyBinding pb,
-            @com.legend.base.Nullable ClassDefinition tgt,
-            ResolvedMapping md,
-            java.util.function.Predicate<String> declared) {
-        String key = declaredKey(pb, tgt, declared);
-        if (key == null) {
-            // the record refuses it first (MappingReferences)
-            throw MappingReferences.missedByRecord(java.util.Objects.requireNonNull(
-                    undeclaredBinding(pb, tgt, md, declared)));
-        }
-        return key;
-    }
-
-    /** The binding's storage key ({@link #m2mBindingKey}), null when the class declares neither the property nor
-     *  its milestoned base. */
-    private static @com.legend.base.Nullable String declaredKey(ClassMapping.Pure.PropertyBinding pb,
+    /** The binding's storage key: the declared property's name, or for the synthetic milestoned sweep spelling
+     *  ({@code <base>AllVersions} on a temporal class's end, which Pure generates) the base property's, which
+     *  queries and fetch trees address. Null when the class declares neither. */
+    static @com.legend.base.Nullable String declaredKey(ClassMapping.Pure.PropertyBinding pb,
             @com.legend.base.Nullable ClassDefinition tgt, java.util.function.Predicate<String> declared) {
         if (tgt == null || declared.test(pb.propertyName())) {
             return pb.propertyName();
@@ -54,8 +35,7 @@ final class M2mRouteGuards {
         return null;
     }
 
-    /** Why an M2M binding names no property of its class, null when it names one: ONE answer, read by the record
-     *  (MappingReferences refuses the model with it) and by {@link #m2mBindingKey}. */
+    /** Why an M2M binding names no property of its class, null when it names one. */
     static @com.legend.base.Nullable String undeclaredBinding(ClassMapping.Pure.PropertyBinding pb,
             @com.legend.base.Nullable ClassDefinition tgt, ResolvedMapping md,
             java.util.function.Predicate<String> declared) {
@@ -67,26 +47,6 @@ final class M2mRouteGuards {
      *  the class's root's or its first set's. Where the mapping writes no set of that id, the value passes as written. */
     static String handedTo(ClassMapping.Pure.PropertyBinding pb, String classFqn) {
         return pb.targetSetId() != null ? pb.targetSetId() : com.legend.model.SetId.defaultFor(classFqn);
-    }
-
-    /** The properties a Pure set maps by more than one line, by their storage keys ({@link #declaredKey}: a milestoned
-     *  property and its all-versions sweep are one): a union of the lines' values, which the constructor of its
-     *  function has one place for, so a query that reads one is refused ({@code resolver.ClassSources}). */
-    static java.util.List<String> mappedAgain(ClassMapping cm, ModelBuilder model) {
-        java.util.List<String> again = new java.util.ArrayList<>();
-        if (cm instanceof ClassMapping.Pure pcm) {
-            ClassDefinition tgt = MappingReferences.linesClass(pcm.className(), model);
-            java.util.Set<String> seen = new java.util.HashSet<>();
-            for (ClassMapping.Pure.PropertyBinding pb : pcm.propertyBindings()) {
-                String key = pb.local() ? pb.propertyName()
-                        : declaredKey(pb, tgt, name -> model.knowledge().propertyType(tgt, name) != null);
-                // a line of no property of the class is refused by the record
-                if (key != null && !seen.add(key)) {
-                    again.add(key);
-                }
-            }
-        }
-        return again;
     }
 
     private M2mRouteGuards() {
@@ -132,26 +92,23 @@ final class M2mRouteGuards {
 
     /** Mapping-LOCAL property field (+prodId: String[1]: expr — engine
      * local-property semantics; the XStore assoc-key idiom): typed by its
-     * own value via the isLocal KeyExpression, composed as an extra
-     * binding column. A local COLLIDING with a declared property stays
-     * the designed poison (audit 21a: the name-keyed binding table
-     * cannot hold both, and silent retargeting was the original bug). */
-    static com.legend.protocol.spec.KeyExpression localField(
+     * own value as a local binding, composed as an extra
+     * binding column. One of a declared property's name is a gap of lite's: the binding table is keyed by name and
+     * cannot hold both, so the name is refused, whichever of the two is read. */
+    static com.legend.model.SetNode.Bound localField(
             com.legend.model.ClassMapping.Pure.PropertyBinding pb,
             com.legend.model.@com.legend.base.Nullable ClassDefinition tgt,
-            ResolvedMapping md,
-            com.legend.compiler.ModelBuilder model, boolean collides) {
+            ResolvedMapping md, boolean collides) {
         if (tgt != null && collides) {
-            // a gap of lite's, refused when a query needs the class (legend-engine 4.145.0 compiles such a model:
-            // the normalizer on demand, 2026-12-16)
-            throw new com.legend.error.NotImplementedException(
+            return new com.legend.model.SetNode.Bound(pb.propertyName(), new com.legend.model.SetNode.Unsupported(
+                    new com.legend.error.NotImplementedException(
                     "M2M local mapping property '+" + pb.propertyName()
                   + "' collides with a declared property of '"
                   + tgt.qualifiedName() + "' — locals are distinct (engine)"
                   + " and the shared binding table cannot hold both;"
-                  + " mapping=" + md.qualifiedName());
+                  + " mapping=" + md.qualifiedName())), false);
         }
-        return new com.legend.protocol.spec.KeyExpression(
-                pb.expression(), false, true);
+        return new com.legend.model.SetNode.Bound(pb.propertyName(),
+                new com.legend.model.SetNode.Pure(pb.expression()), true);
     }
 }

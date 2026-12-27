@@ -210,6 +210,8 @@ export interface SourcesOf {
   readonly taken: readonly string[];
   /** Ask the person in the saved pages' window (a file to choose, a click to allow); undefined: nothing to ask now. */
   readonly ask: (content: readonly (string | HTMLElement)[] | undefined) => void;
+  /** Told when a deployment's command landed: a load, a refresh or a deploy. */
+  readonly landed?: () => void;
   /** Told when a saved query is read through a data space (`dataSpaces`). */
   readonly readDataSpace?: () => void;
   /** The context this tab runs a data space's saved queries on, where the page was opened with one (Open With ▸: the
@@ -285,6 +287,8 @@ export interface PageSources {
   /** The frames a grid reads, by its id -- its leaves' (cube-document.ts leavesOf): what following the host's frames
    *  refreshes. */
   framesOf(id: string): string[];
+  /** Whether a grid reads a deployment's tables, itself or through another grid's rows. */
+  readsDeployment(id: string): boolean;
   /** A frame's version as the page last read it; undefined when no grid has read it. */
   frameVersion(name: string): number | undefined;
   /** A frame read again, its host having moved it: whether its model is the one its grids read (its new version noted,
@@ -1192,8 +1196,8 @@ export function pageSources(d: SourcesOf): PageSources {
   /** The deployment a query over a table runs on: the one its cube keeps, else the one that loads the table, chosen by
    *  the person where several do. Undefined on a host that reads none, which refuses such a query. */
   function deploymentOf(q: SavedQueryRecord, model: string, kept: string | undefined): DeploymentOf | undefined {
-    const { project } = services.engine.reading;
-    return project && (async (table) => kept ?? (await projectPicks()).deploymentPick(pickSource, q.name, table, await project.tables(model)));
+    const { reading } = services.engine;
+    return reading.project && (async (table) => kept ?? (await projectPicks()).deploymentPick(pickSource, q.name, table, reading, model));
   }
 
   /** A saved query's record -- from a store, or as a share link carries it -- as a cube's source. */
@@ -1222,8 +1226,9 @@ export function pageSources(d: SourcesOf): PageSources {
     // the tab's DuckDB (C5, engine-client's project-data.ts) -- another version may be on the page beside it, in its
     // own. On Python, Python runs a project's model in its own (the host's runner); so does a host whose runner reads a
     // server's rows: the tab loads no copy of them it would never read. Asked once the query is
-    // typed: its model held then, the planner reads it as held (Boundary.projectData), compiled no more.
-    const versioned: QueryEngine | undefined = local && rows.runner === undefined
+    // typed: its model held then, the planner reads it as held (Boundary.projectData), compiled no more. A deployment's
+    // history is a database of its own already.
+    const versioned: QueryEngine | undefined = local && rows.engine === local.engine
       ? (await (await local.projects()).engineFor(planned, local.engine)).engine : undefined;
     const { sharedPart } = await queryStores();
     const cubeSource: QuerySource = {
@@ -1274,7 +1279,7 @@ export function pageSources(d: SourcesOf): PageSources {
 
   /** A saved query for a grid: its own planner over its project's model, its version's rows; the query written down. */
   function openedSavedQuery(o: OpenedQuery, saved?: CubeDocument, capped = false): Opened {
-    const r = rebuilt(saved, o.source, o.columns, o.label, capped);
+    const r = rebuilt(saved, o.source, o.columns, o.label, capped || o.rows.capped);
     return {
       label: o.label,
       notes: r.notes,
@@ -1326,7 +1331,7 @@ export function pageSources(d: SourcesOf): PageSources {
         _type: 'class', name, class: at.class, project: at.project, workspace: at.workspace, revision: at.revision,
         mapping: at.mapping, runtime: at.runtime, columns: columns.map((c) => ({ name: c.name, type: c.type })),
       };
-      const r = rebuilt(saved, source, columns, name, capped);
+      const r = rebuilt(saved, source, columns, name, capped || rows.capped);
       return {
         label: name,
         // what it leaves out, said when it is first opened: a saved grid's reopening is no change of it
@@ -1494,7 +1499,7 @@ export function pageSources(d: SourcesOf): PageSources {
     async () => (await projectPicks()).projectPick(kind, services, async (at) => {
       const text = await modelOf({ ...at, name: at.artifactId });
       return { text, elements: await elementsOf(at, text) };
-    }, async (record, on) => act({ kind: 'saved', query: await openedRecord(record, on) }));
+    }, async (record, on) => act({ kind: 'saved', query: await openedRecord(record, on) }), () => d.landed?.());
 
   /** The Saved queries section: the store's queries, searched; one opened as a grid's source, or its link copied. */
   function savedSection<T>(queries: QueryService, address: (() => string) | undefined,
@@ -1561,6 +1566,11 @@ export function pageSources(d: SourcesOf): PageSources {
       const place = gridPlaces.get(id);
       const src = place ? readsOf(place) : undefined;
       return src ? leavesOf(src).flatMap((l) => (l._type === 'frame' ? [l.name] : [])) : [];
+    },
+    readsDeployment: (id) => {
+      const place = gridPlaces.get(id);
+      const src = place ? readsOf(place) : undefined;
+      return src !== undefined && leavesOf(src).some((l) => l._type === 'savedQuery' && l.deployment !== undefined);
     },
     frameVersion: (name) => framesRead.get(name)?.version,
     frameAgain: async (name) => {

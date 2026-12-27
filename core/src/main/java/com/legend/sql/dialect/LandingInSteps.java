@@ -36,7 +36,19 @@ public abstract non-sealed class LandingInSteps extends BatchLanding {
      *  with its columns, for {@link #asDeclared}: the database then compares two tables of its own, and no type's spelling is
      *  read back. {@code open}: how a table that keeps a key's every version tells the current ones, or null. */
     public List<String> making(SqlDdl.CreateTable table, SqlDdl.CreateTable made, @Nullable OpenRows open) {
-        return List.of(dialect.render(table), dialect.render(made));
+        return List.of(whereMissing(table), dialect.render(made));
+    }
+
+    /** Whether a table made with a key keeps an index of it, by which the database itself refuses one key twice; else a
+     *  batch asks its rows for one, and what a table keeps relies on that. */
+    public boolean indexesAKey() {
+        return true;
+    }
+
+    /** What is sent once {@code temporary}, a table of the session's own, is filled, before a batch reads it beside the
+     *  rows a table keeps. None where the database knows how many rows it has. */
+    public List<String> counted(SqlDdl.CreateTable temporary) {
+        return List.of();
     }
 
     /** How {@code staged}, a table of the session's own, is made and filled from {@code file}: a header of its columns'
@@ -44,6 +56,25 @@ public abstract non-sealed class LandingInSteps extends BatchLanding {
      *  otherwise than the file says is refused, and so is a text longer than its column. {@code digest}: one more column,
      *  after the file's, or null. */
     public abstract Staging staging(SqlDdl.CreateTable staged, @Nullable Digest digest, Delivered file);
+
+    /** The statements that make {@code staged}, a table of the session's own, and fill it from {@code rows}, another of
+     *  them that holds {@code view}'s columns by their names ({@link #typed}): made as {@link #staging} makes a file's, so
+     *  one key in two of its rows is refused. {@code digest}: one more column, after them, or null. A view's rows are
+     *  staged so, as a file's are read. */
+    public abstract List<RenderedStatement> staged(SqlDdl.CreateTable staged, @Nullable Digest digest,
+            SqlDdl.CreateTable rows, String view);
+
+    /** {@code text}, a statement that raises nothing. */
+    static RenderedStatement plain(String text) {
+        return new RenderedStatement(text, List.of());
+    }
+
+    /** {@code rows}' rows, each value as its column of {@code staged} keeps it ({@link #keptAs}): what is compared is
+     *  then what the table holds. */
+    final String typed(SqlDdl.CreateTable staged, SqlDdl.CreateTable rows, String view) {
+        return "SELECT " + staged.columns().stream().map(c -> keptAs(c, view) + " AS " + name(c)).collect(
+                Collectors.joining(", ")) + " FROM " + named(rows);
+    }
 
     /** A staged table's making and its filling. */
     public record Staging(List<String> make, Reading reading) {

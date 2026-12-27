@@ -126,20 +126,15 @@ final class JsonSourceFrame {
                 com.legend.builtin.Pure.Lite.TRUST_ONE, 1);
         Map<String, TypedSpec> bindings = new LinkedHashMap<>();
         for (Property.Stored p : ctx.storedProperties(classFqn)) {
-            // a list of objects has no reader yet: with no binding, a read through it is refused by name
-            if (p.multiplicity().isMany() && Type.asClassType(p.type()) instanceof Type.ClassType ct
-                    && !PlatformTypes.isVariant(ct)) {
-                continue;
-            }
             TypedSpec v = new TypedNativeCall(getFn, List.of(data,
                     new TypedCString(p.name(),
                             new ExprType(Type.Primitive.STRING, one))),
                     new ExprType(variant, zeroOne));
-            if (p.multiplicity().isMany()) {
+            boolean object = Type.asClassType(p.type()) instanceof Type.ClassType ct && !PlatformTypes.isVariant(ct);
+            if (p.multiplicity().isMany() && !object) {
                 bindings.put(p.name(), valuesIn(ctx, v, p.type(), p.multiplicity()));
                 continue;
             }
-            boolean object = Type.asClassType(p.type()) instanceof Type.ClassType ct && !PlatformTypes.isVariant(ct);
             if (p.type() == Type.Primitive.DATE || p.type() == Type.Primitive.DATE_TIME) {
                 v = valuesIn(ctx, v, p.type(), zeroOne);
             } else if (!PlatformTypes.isVariant(p.type())) {
@@ -211,6 +206,7 @@ final class JsonSourceFrame {
                         : fr.runtime().isPresent() ? null : outer.explicitMapping(),
                 fr.runtime().isPresent() ? fr.runtime().get().fullPath() : outer.runtimeFqn(),
                 ownRuntime || fr.chainMappings() != null ? fr.chainMappings() : outer.chainMappings(),
-                json != null ? substituteUrlParams(json, letBindings) : ownRuntime ? null : outer.jsonSources(), null);
+                json != null ? substituteUrlParams(json, letBindings) : ownRuntime ? null : outer.jsonSources(), null)
+                .withAlone(outer.alone());
     }
 }

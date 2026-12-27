@@ -886,7 +886,7 @@ public final class Deephaven extends AnsiSqlRenderer {
             case POW -> function(writer, "pow", a);
             case FLOOR -> whole(writer, c, "floor");
             case CEILING -> whole(writer, c, "ceil");
-            case SIGN -> num(a.get(0)) == Num.DOUBLE ? floatSign(writer, c) : whole(writer, c, "signum");
+            case SIGN -> num(a.get(0)) == Num.DECIMAL ? whole(writer, c, "signum") : sign(writer, c);
             case SIN -> function(writer, "sin", a);
             case COS -> function(writer, "cos", a);
             case TAN -> function(writer, "tan", a);
@@ -920,7 +920,7 @@ public final class Deephaven extends AnsiSqlRenderer {
             case STRPOS -> strpos(writer, c);
             case UPPER -> stringMethod(writer, c, "toUpperCase");
             case LOWER -> stringMethod(writer, c, "toLowerCase");
-            case LENGTH -> stringMethod(writer, c, "length");
+            case LENGTH -> length(writer, c);
             // main's one numeric rule (census J20; main's merge, 2026-12-10): the string's full match of
             // SqlFn.NUMERIC_TEXT, by String's own matches (DH33); until the merge, legend-engine's loose lower = upper
             case IS_NUMERIC -> isNumeric(writer, c);
@@ -934,12 +934,12 @@ public final class Deephaven extends AnsiSqlRenderer {
             // hours, minutes and seconds the epoch milliseconds' whole-number quotient
             case DATE_DIFF -> dateDiff(writer, c);
             case EPOCH_MS -> epochMillis(writer, a.get(0));
-            case NOW, TODAY -> throw new DialectCapability("the time now (" + c.fn() + ") reached Deephaven: a live"
+            case NOW, CLOCK, TODAY -> throw new DialectCapability("the time now (" + c.fn() + ") reached Deephaven: a live"
                     + " view's rows are filtered when they change, not again as time passes, so a filter on the time"
                     + " now would keep a row it has aged out; not shaped until a live window is designed"
                     + " (docs/DEEPHAVEN_TRADER_DEMOS_2026_10_24.md DH30)");
             case PARSE_INT, GREATEST, LEAST, CONCAT_JOIN, LIST_FILTER, LIST_TRANSFORM, LIST_CONCAT,
-                 LIST_GET, LIST_POSITION, LIST_EXISTS, LIST_FOR_ALL, STRUCT_INSERT, UNNEST, LIST_FLATTEN,
+                 LIST_GET, LIST_POSITION, LIST_EXISTS, LIST_FOR_ALL, LIST_HOLDS_OTHER, STRUCT_INSERT, UNNEST, LIST_FLATTEN,
                  JSON_MERGE_PATCH, CBRT, PI, ATAN2, SINH, COSH, TANH, XOR, BIT_AND, BIT_OR, BIT_XOR,
                  BIT_SHIFT_LEFT, BIT_SHIFT_RIGHT, BIT_NOT, REGEXP_EXTRACT, REGEXP_EXTRACT_ALL, REGEXP_REPLACE,
                  REGEXP_FULL_MATCH, MAP_FROM_LISTS, MAP_FROM_ENTRIES, MAP_EMPTY, MAP_EXTRACT, MAP_KEYS, MAP_VALUES,
@@ -1094,7 +1094,8 @@ public final class Deephaven extends AnsiSqlRenderer {
     private SqlWriter round(SqlWriter writer, SqlExpr.Call c) {
         List<SqlExpr> a = c.args();
         if (a.size() == 1) {
-            return writer.append("rint(").expr(a.get(0), 0).append(")");
+            // a whole number is its own rounding: rint of one is a double, which holds no more than 53 bits of it
+            return writer.append(num(a.get(0)) == Num.WHOLE ? "(" : "rint(").expr(a.get(0), 0).append(")");
         }
         if (!(a.get(1) instanceof SqlExpr.IntLit scale) || scale.value() < 0 || scale.value() > 15) {
             throw new DialectCapability("a round to a computed or negative scale reached Deephaven: no shape yet");
@@ -1142,6 +1143,13 @@ public final class Deephaven extends AnsiSqlRenderer {
         }
         writer.append("(").expr(s, 0).append(".indexOf(").expr(sub, 0).append(") + 1)");
         return guard ? writer.append(")") : writer;
+    }
+
+    /** A string's length, a whole number, which a formula holds as a long: String's own is an int, and a column made of
+     *  it would be one. Beside its null a long already. */
+    private SqlWriter length(SqlWriter writer, SqlExpr.Call c) {
+        return nullable(c.args().get(0)) ? stringMethod(writer, c, "length")
+                : stringMethod(writer.append("((long) "), c, "length").append(")");
     }
 
     private SqlWriter stringMethod(SqlWriter writer, SqlExpr.Call c, String method) {
@@ -1580,10 +1588,11 @@ public final class Deephaven extends AnsiSqlRenderer {
         return function(writer, fn, c.args()).append(")");
     }
 
-    /** SIGN of a double as its comparisons with zero: the library's signum of a double answered 0 for 0.5 on 42.7 (the
-     *  stress corpus, 2026-12-11: VP_SignFloat, VN_SignFloat, VF_SignFloat), where Pure's sign is 1. A long when the
-     *  call is a whole number, as Pure's sign answers an Integer; a null staying a null. */
-    private SqlWriter floatSign(SqlWriter writer, SqlExpr.Call c) {
+    /** SIGN of a double or a whole number as its comparisons with zero: the library's signum of a double answered 0 for
+     *  0.5 on 42.7 (the stress corpus, 2026-12-11: VP_SignFloat, VN_SignFloat, VF_SignFloat), where Pure's sign is 1,
+     *  and its signum of a long is an int. A long when the call is a whole number, as Pure's sign answers an Integer; a
+     *  null staying a null. */
+    private SqlWriter sign(SqlWriter writer, SqlExpr.Call c) {
         SqlExpr x = c.args().get(0);
         boolean whole = num(c.type()) == Num.WHOLE;
         String one = whole ? "1L" : "1.0";

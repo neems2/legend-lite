@@ -161,8 +161,25 @@ class FixtureWriteCensusTest {
      *  (DeployedAccessPointsSnowflakeTest, 4). 987 -> 990 (2026-12-24, the same step, the rule its review asked for, that
      *  a view's text leans on nothing a session of lite's sets): the stranger who reads every function such a text may
      *  hold has every setting another way than lite's, which on Snowflake is the suite's one session set so, lite's own
-     *  put back and its date forms taken off again (DeployedAccessPointsSnowflakeTest, 7). */
-    private static final int CEILING = 990;
+     *  put back and its date forms taken off again (DeployedAccessPointsSnowflakeTest, 7). 990 -> 989 (2026-12-25, a
+     *  Snowflake session of lite's names its date and time formats): the suite's session is given other settings and put
+     *  back in one place, which sends lite's own setup as the dialect gives it and no copy of it
+     *  (DeployedAccessPointsSnowflakeTest, 6). 989 -> 990 (2026-12-25, materialized views on Snowflake, step 4 (d) of
+     *  docs/designs/2026-12-24-materialized-views-and-availability.md): the test that a load landed in the middle of a
+     *  refresh is in the next one holds the refresh where it changes its first view's rows, in a session of its own, by
+     *  an UPDATE that changes nothing and is rolled back (HistoryLoadsSnowflakeTest, 4 -> 5). 990 -> 992 (2026-12-25,
+     *  history loads on Databricks, in lite's tests alone): each test's own schema on the account, made and dropped,
+     *  none of them a row (HistoryLoadsDatabricksTest, 2). 992 -> 996 (2026-12-26, a page signed in to Snowflake by its
+     *  person's Kerberos ticket, docs/designs/2026-12-24-server-auth-delegation.md, "Snowflake"): the test's own schema
+     *  on the account, made and dropped, and in it the stage and the file the page's own load reads, which only that
+     *  account can hold (SnowflakeExchangeLiveTest, 4). 996 -> 1008 (2026-12-26, whoever may write and make no table
+     *  loads and refreshes, docs/designs/2026-12-25-load-and-refresh-from-anywhere.md): who that is and what they are
+     *  granted, none of it a row and none of it a model's to say: on Postgres a role and its grants
+     *  (HistoryLoadsPostgresTest, 3), on Snowflake what is made, a stage too, handed to a role of the database's own, which
+     *  is dropped after (HistoryLoadsSnowflakeTest, 5 -> 14). 1008 -> 1009 (2026-12-27, a deployed view of a class as it was
+     *  known on a day): when each batch ended is moved to a day the test names, which a load takes from the clock and no
+     *  model's data says (DeployedAccessPoints, 1). */
+    private static final int CEILING = 1009;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
     private static final Map<String, Integer> PINNED = Map.ofEntries(
@@ -193,17 +210,26 @@ class FixtureWriteCensusTest {
             // memory shown spilling to its folder needs some 400 MB generated in the engine itself (one CREATE ... AS
             // SELECT from range), which no model's data says
             // 2026-12-24, access points deployed as views: a reader's own schema, roles and session (the ceiling's note)
+            // 2026-12-27: when each batch of a load ended (the ceiling's note)
+            Map.entry("core/src/test/java/com/legend/exec/DeployedAccessPoints.java", 1),
             Map.entry("core/src/test/java/com/legend/exec/DeployedAccessPointsDuckDbTest.java", 2),
             Map.entry("core/src/test/java/com/legend/exec/DeployedAccessPointsPostgresTest.java", 1),
             // 2026-12-24, the same step: 7 with the stranger's session, which sets what a session of lite's sets another
             // way, puts lite's own back and takes its date forms off again (the ceiling's note)
-            Map.entry("core/src/test/java/com/legend/exec/DeployedAccessPointsSnowflakeTest.java", 7),
+            // 7 -> 6 (2026-12-25, a Snowflake session of lite's names its date and time formats): other settings are
+            // given and taken off in one place, and lite's own setup is the dialect's, sent and not copied
+            Map.entry("core/src/test/java/com/legend/exec/DeployedAccessPointsSnowflakeTest.java", 6),
             Map.entry("core/src/test/java/com/legend/exec/DuckDbEngineBudgetTest.java", 1),
             // 2026-12-23, history loads on Snowflake: each test's own schema there, made and dropped, and its session's
             // formats (the ceiling's note)
             // 3 -> 4 (2026-12-23): an ingest's lock held by another session (the ceiling's note)
             Map.entry("core/src/test/java/com/legend/exec/HistoryLoadsBigQueryTest.java", 5),
-            Map.entry("core/src/test/java/com/legend/exec/HistoryLoadsSnowflakeTest.java", 4),
+            Map.entry("core/src/test/java/com/legend/exec/HistoryLoadsDatabricksTest.java", 2),
+            // 2026-12-26, whoever may write and make no table: the CEILING's note
+            Map.entry("core/src/test/java/com/legend/exec/HistoryLoadsPostgresTest.java", 3),
+            // 4 -> 5 (2026-12-25, a refresh held in its middle: the CEILING's note)
+            // 5 -> 14 (2026-12-26, whoever may write and make no table: the CEILING's note)
+            Map.entry("core/src/test/java/com/legend/exec/HistoryLoadsSnowflakeTest.java", 14),
             // 2026-11-12, the C checkpoint's MUST-FIX 1: the savepoint's three stand-in texts, typed by Unplanned.sql
             Map.entry("core/src/test/java/com/legend/exec/ProgramRunnerTest.java", 3),
             Map.entry("core/src/test/java/com/legend/exec/ExecutorTest.java", 4),
@@ -314,6 +340,9 @@ class FixtureWriteCensusTest {
             // 2026-12-13, the serving path's D29: legend-engine's door stopped at its deadline needs a query that runs
             // for hours, 1,000,000 rows from DuckDB's range(), which no model's data can say (one CREATE)
             Map.entry("core/src/test/java/com/legend/server/EdgeRunStopTest.java", 1),
+            // 2026-12-26, a page signed in to Snowflake by a Kerberos ticket: its schema there, and the file its load reads
+            // (the CEILING's note)
+            Map.entry("core/src/test/java/com/legend/server/SnowflakeExchangeLiveTest.java", 4),
             Map.entry("core/src/test/java/com/legend/server/SqlIslandPostgresTest.java", 4),
             Map.entry("core/src/test/java/com/legend/server/SqlParityPostgresTest.java", 2),
             Map.entry("core/src/test/java/com/legend/setup/RowLoadCellsTest.java", 2),

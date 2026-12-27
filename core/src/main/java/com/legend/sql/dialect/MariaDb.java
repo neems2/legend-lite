@@ -336,6 +336,11 @@ public class MariaDb extends AnsiSqlRenderer {
         return true;
     }
 
+    @Override
+    protected boolean takesNamesInAnyCase() {
+        return true;
+    }
+
     /** The portable carrier strategies, star exclusions spelled out, the substring start clamp, explosions placed as
      *  markers in FROM (a JSON_TABLE), QUALIFY as a wrapping subselect, and a constant GROUP BY or ORDER BY key as an
      *  expression (an integer one is a position). A repeated subexpression is NOT bound once here (CommonSubexpressions,
@@ -347,7 +352,7 @@ public class MariaDb extends AnsiSqlRenderer {
                 new SubstringClamp(), new ExplosionMarkers.LateralUnnestAsMarker(),
                 new ExplosionMarkers.SelectListUnnestAsLateral(), new ExplosionMarkers.StarOverExplosionUnwrapped(),
                 new QualifyToSubselect(true), new WindowAggregatesAsCorrelated(Set.of(SqlAgg.Fn.STRING_AGG)),
-                new ConstantKeysAsExpressions());
+                new ConstantKeysAsExpressions(), new KeysWrittenOnce());
     }
 
     @Override
@@ -1953,6 +1958,7 @@ public class MariaDb extends AnsiSqlRenderer {
             case PURE_SPLIT_PART -> splitPartCall(writer, c.args());
             case LIST_EXISTS -> listExists(writer, c.args());
             case LIST_FOR_ALL -> listForAll(writer, c.args());
+            case LIST_HOLDS_OTHER -> throw ofAGivenList();
             case ALL_DISTINCT -> allDistinct(writer, c.args());
             case TO_VARIANT -> variantConstruct(writer, c.args());
             case VARIANT_GET -> variantGet(writer, c.args());
@@ -2101,7 +2107,7 @@ public class MariaDb extends AnsiSqlRenderer {
 
             // ---- temporal
             case TODAY -> writer.append("UTC_DATE()");
-            case NOW -> writer.append("UTC_TIMESTAMP(6)");
+            case NOW, CLOCK -> writer.append("UTC_TIMESTAMP(6)");
             case DATE_TRUNC_DAY -> writer.append("DATE(").expr(a.get(0), 0).append(")");
             case PARSE_DATE -> writer.piece(parsedDate(a.get(0)));
             case EXTRACT -> writer.piece(extract(a));
@@ -3579,8 +3585,7 @@ public class MariaDb extends AnsiSqlRenderer {
      *  NULL, measured). */
     @Override
     protected SqlWriter jsonArrayAgg(SqlWriter writer, SqlExpr.JsonArrayAgg j) {
-        SqlWriter.Piece order = j.orderKeys().isEmpty() ? null : v -> v.join(j.orderKeys(), ", ",
-                (w, k) -> w.piece(elementSortOf(x -> x.expr(k.expr(), 0), !k.desc())));
+        SqlWriter.Piece order = j.orderKeys().isEmpty() ? null : v -> v.join(j.orderKeys(), ", ", this::orderKey);
         return writer.append("coalesce(").piece(arrayAgg(false, json(j.value()), order, false))
                 .append(", JSON_ARRAY())");
     }

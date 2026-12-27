@@ -549,6 +549,71 @@ final class ArchitectureTest {
     // and its bite: the test runner's own rules, whose subject is the test runner alone -- in test-runner's
     // TestRunnerArchitectureTest since step 9's S6, 2026-11-30, run by //test-runner:guardrails over the test runner's jars)
 
+    /** Java's own Kerberos, its sign-in and Apache Kerby (the tests' login server, no jar of the product's). */
+    private static final String[] KERBEROS = {"org.ietf.jgss..", "javax.security.auth..", "com.sun.security.."};
+
+    /** The classes that name Java's Kerberos: who a run is for, and the server's key that reads them. */
+    private static final java.util.Set<String> KERBEROS_CLASSES = java.util.Set.of("com.legend.caller.Caller",
+            "com.legend.server.KerberosKey");
+
+    /** The classes beside exec's that name who a run is for: the door that hands it on, and the server's three that make
+     *  it. {@code com.legend.server} holds the browser's own API too (//core:lite_v1), so each is named. */
+    private static final java.util.Set<String> CALLER_CLASSES = java.util.Set.of("com.legend.caller.Caller",
+            "com.legend.Execution", "com.legend.server.KerberosKey", "com.legend.server.ConnectionResolver",
+            "com.legend.server.LegendHttpServer",
+            // 2026-12-26 (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, step 10): who a command's database is
+            // opened as, the two that run a command, and the files a person sent for one
+            "com.legend.caller.SignIn", "com.legend.server.CommandRun", "com.legend.server.DeployCommand",
+            "com.legend.server.SentFiles",
+            // 2026-12-26, the same step: the folder each person's files go to, decided from who they are
+            "com.legend.server.UploadLinks",
+            // 2026-12-27 (docs/designs/2026-12-24-data-quality-rules.md, step b): the command that checks a data quality rule,
+            // its database opened with the environment's values as a command's is
+            "com.legend.server.CheckCommand");
+
+    private static com.tngtech.archunit.base.DescribedPredicate<com.tngtech.archunit.core.domain.JavaClass> beside(
+            java.util.Set<String> named) {
+        return com.tngtech.archunit.base.DescribedPredicate.describe("is none of " + new java.util.TreeSet<>(named),
+                c -> !named.contains(c.getName().replaceFirst("\\$.*", "")));
+    }
+
+    /** KERBEROS IN TWO CLASSES (docs/designs/2026-12-24-server-auth-delegation.md; the user, 2026-12-25: "Need to make
+     *  sure can't leak into compiler in any way"). */
+    static final com.tngtech.archunit.lang.ArchRule KERBEROS_IN_TWO_CLASSES = noClasses().that(beside(KERBEROS_CLASSES))
+            .should().dependOnClassesThat().resideInAnyPackage(KERBEROS)
+            .as("only Caller and the server's KerberosKey name Java's Kerberos");
+
+    /** WHO A RUN IS FOR reaches exec, {@code Execution} and the server, and nothing that plans. */
+    static final com.tngtech.archunit.lang.ArchRule CALLER_AT_THE_RUN = noClasses().that(beside(CALLER_CLASSES))
+            .and().resideOutsideOfPackage("com.legend.exec..")
+            .should().dependOnClassesThat().resideInAPackage("com.legend.caller..")
+            .as("only exec, Execution and the server's door name who a run is for: nothing that plans does");
+
+    /** APACHE KERBY IS THE TESTS' ALONE: the build gives it to {@code //testing} and no other (tools/deps/jars_table.bzl). */
+    static final com.tngtech.archunit.lang.ArchRule NO_KERBY = noClasses()
+            .should().dependOnClassesThat().resideInAPackage("org.apache.kerby..")
+            .as("no class of the product names Apache Kerby");
+
+    @Test
+    void kerberosStaysAtTheRun() {
+        KERBEROS_IN_TWO_CLASSES.check(CORE_PROD_CLASSES);
+        CALLER_AT_THE_RUN.check(CORE_PROD_CLASSES);
+        NO_KERBY.check(CORE_PROD_CLASSES);
+    }
+
+    /** Each clause bites a class planted for it alone: in the compiler, in the planner, and in the server's part that the
+     *  browser carries. */
+    @Test
+    void theKerberosRulesBiteAPlantedReach() {
+        for (Class<?> planted : com.legend.compiler.PlantedKerberos.EACH) {
+            bites(KERBEROS_IN_TWO_CLASSES, planted);
+        }
+        org.junit.jupiter.api.Assertions.assertEquals(KERBEROS.length, com.legend.compiler.PlantedKerberos.EACH.size());
+        bites(CALLER_AT_THE_RUN, com.legend.planner.PlantedCaller.class);
+        bites(CALLER_AT_THE_RUN, com.legend.server.PlantedCallerInTheApi.class);
+        bites(NO_KERBY, com.legend.compiler.PlantedKerberos.NamesKerby.class);
+    }
+
     /**
      * <strong>The planner is execution-free at the class level (step C, D73, 2026-10-30).</strong> The build says it
      * ({@code //core:planner} depends on neither {@code :driver} nor {@code :exec}); this rule says it where a reach by
@@ -780,10 +845,11 @@ final class ArchitectureTest {
     /** The token stream's readers (C5-J audit's SHOULD 2, 2026-11-15), by name, default-deny: each reads the tokens a
      *  lex made -- a count, a token's type, text, offsets or position, a slice of them, the source, the sections --
      *  and lexes nothing. {@code lexRange} lexes again, so it is a parse entry; a new method is one until it is named
-     *  here. */
+     *  here. {@code lineStart} joined them (2026-12-26, the parse phase's profile): the offset a line starts at, read
+     *  from the line index the lex made, where the model's door had scanned the whole text for its lines again. */
     static final java.util.Set<String> TOKEN_STREAM_READERS = java.util.Set.of("count", "source", "type", "start", "end",
-            "text", "lineOf", "columnOf", "startLine", "startColumn", "endLine", "endColumn", "at", "asList", "slice",
-            "sectionHeaders", "skippedSections", "sectionContentLine");
+            "text", "lineOf", "lineStart", "columnOf", "startLine", "startColumn", "endLine", "endColumn", "at", "asList",
+            "slice", "sectionHeaders", "skippedSections", "sectionContentLine");
 
     /** The parser's token helpers the IDE's indexer ({@code ide.ModelIndexer}) reads a lexed document with, by owner and
      *  name (C5-J item 1, 2026-11-15): a lookahead and an error at a token, over tokens the door lexed (its caller,
@@ -1140,13 +1206,83 @@ final class ArchitectureTest {
             // 2026-12-24, step 3 of the same page, docs/designs/2026-12-23-access-points-as-views.md -- the `deploy`
             // command is the second command on a deployment, so the door plans a command by one entry, which hands a
             // load to HistoryPlanner and a deploy to AccessPointPlanner inside the planner)
+            // 2026-12-25 (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, its first step): and by lite's API's
+            // deployment/plan, which plans a command and runs none; its reader makes each command, as the command line's
             "planner.DeploymentCommand#plan(com.legend.compiler.element.ModelContext, java.lang.String, "
-                    + "com.legend.planner.DeploymentCommand)", "com.legend.Execution",
+                    + "com.legend.planner.DeploymentCommand)", "com.legend.Execution com.legend.server.LiteV1Planning",
+            // 2026-12-26 (docs/designs/2026-12-26-query-from-anywhere.md, a query's values): query/plan answers a plan as a
+            // host with no driver of Java's takes it, each value named once; no plan that Java runs has that
+            // 2026-12-26 (the same page, a write's values on the page's own DuckDB): given the query and its runtime too, since a
+            // plan keeps no tree of a write
+            "planner.HostPlans#of(com.legend.executionplan.ExecutionPlan, com.legend.TypedQuery, java.lang.String)", "com.legend.server.LiteV1Planning",
             // 2026-12-24, the same step: a load as data, made by the server program's reader of its command line
-            "planner.DeploymentCommand$Load#<init>(java.lang.String, java.util.Map, java.util.Set, java.lang.String)",
-            "com.legend.server.LoadCommand",
+            // 2026-12-25: and by the reader of deployment/plan's request, for a caller that runs the plan itself
+            // 2026-12-25 (docs/designs/2026-12-24-materialized-views-and-availability.md, step 4): and what its batch says of
+            // itself, which a refresh takes too, and which the answer's refreshes carry
+            "planner.DeploymentCommand$Load#<init>(java.lang.String, java.util.Map, java.util.Set, java.lang.String, "
+                    + "com.legend.json.Json$Obj)",
+            "com.legend.server.CommandRequest com.legend.server.LoadCommand",
+            // 2026-12-25, step 5 of the same page: a load's file as data, one the run is handed, by the same two readers
+            "planner.DeploymentCommand$DatasetFile$Handed#<init>(com.legend.executionplan.DataRef)",
+            "com.legend.server.CommandRequest com.legend.server.LoadCommand",
+            // 2026-12-25, the same step: or one its database reads where it is, by its address, by the same two readers
+            // 2026-12-26, step 8 of the same page: and whether its caller sent it there for this load alone
+            "planner.DeploymentCommand$DatasetFile$Located#of(java.lang.String, java.lang.String, boolean)",
+            "com.legend.server.CommandRequest com.legend.server.LoadCommand",
+            // 2026-12-26 (docs/designs/2026-12-26-query-from-anywhere.md, step 2): or one that a page sends as a statement's
+            // text, by the reader of deployment/plan's request alone
+            "planner.DeploymentCommand$DatasetFile$AsText#<init>(com.legend.executionplan.DataRef, java.lang.String)",
+            "com.legend.server.CommandRequest",
             // 2026-12-24, the same step: a deploy as data, made by the server program's reader of its command line
-            "planner.DeploymentCommand$Deploy#<init>()", "com.legend.server.DeployCommand",
+            // 2026-12-25: and by the reader of deployment/plan's request, as a load
+            "planner.DeploymentCommand$Deploy#<init>()",
+            "com.legend.server.CommandRequest com.legend.server.DeployCommand",
+            // 2026-12-24, step 4 of the same page (docs/designs/2026-12-24-materialized-views-and-availability.md,
+            // step 2): a refresh as data, made by the server program's reader of its command line
+            // 2026-12-25: and by the reader of deployment/plan's request, as a load
+            // 2026-12-25 (the same page's step 4): with what its batch says of itself, as a load, and what it does at a
+            // barrier that does not hold
+            "planner.DeploymentCommand$Refresh#<init>(java.lang.String, java.util.Set, com.legend.json.Json$Obj, "
+                    + "com.legend.planner.DeploymentCommand$AtItsBarrier)",
+            "com.legend.server.CommandRequest com.legend.server.RefreshCommand",
+            // 2026-12-25 (docs/designs/2026-12-24-materialized-views-and-availability.md, step 3, the trigger): what follows
+            // a command, read from the model beside its plan, asked by the server program's runner of one and by
+            // deployment/plan; and that answer's data, read by the two
+            "planner.DeploymentCommand#next(com.legend.compiler.element.ModelContext, java.lang.String, "
+                    + "com.legend.planner.DeploymentCommand)",
+            "com.legend.server.CommandRun com.legend.server.LiteV1Planning",
+            "planner.DeploymentCommand$Next#refused()", "com.legend.server.CommandRequest com.legend.server.CommandRun",
+            "planner.DeploymentCommand$Next#commands()", "com.legend.server.CommandRequest com.legend.server.CommandRun",
+            "planner.DeploymentCommand$Follower#name()", "com.legend.server.CommandRequest com.legend.server.CommandRun",
+            "planner.DeploymentCommand$Follower#command()",
+            "com.legend.server.CommandRequest com.legend.server.CommandRun",
+            "planner.DeploymentCommand$Follower#after()", "com.legend.server.CommandRequest com.legend.server.CommandRun",
+            "planner.DeploymentCommand$Refresh#ingest()", "com.legend.server.CommandRequest",
+            // 2026-12-25 (the same page's step 4): what a refresh that follows says of its batch, written with it
+            "planner.DeploymentCommand$Refresh#attributes()", "com.legend.server.CommandRequest",
+            // 2026-12-25, the same step's barrier: whether a refresh is refused at one, waits or ignores it
+            "planner.DeploymentCommand$Refresh#barrier()", "com.legend.server.CommandRequest",
+            "planner.DeploymentCommand$AtItsBarrier#REFUSED",
+            "com.legend.server.CommandRequest com.legend.server.RefreshCommand",
+            "planner.DeploymentCommand$AtItsBarrier#WAITS", "com.legend.server.CommandRequest",
+            "planner.DeploymentCommand$AtItsBarrier#IGNORES",
+            "com.legend.server.CommandRequest com.legend.server.RefreshCommand",
+            // 2026-12-26 (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, step 10): the files a load is handed, read
+            // by what keeps those people sent to the server, so that a load is run with its caller's own
+            "planner.DeploymentCommand$Load#files()", "com.legend.server.SentFiles",
+            "planner.DeploymentCommand$DatasetFile$Handed#ref()", "com.legend.server.SentFiles",
+            // 2026-12-26 (docs/designs/2026-12-26-query-from-anywhere.md, step 2): one sent as a text is refused there by name
+            "planner.DeploymentCommand$DatasetFile$AsText#ref()", "com.legend.server.SentFiles",
+            // 2026-12-27 (docs/designs/2026-12-24-data-quality-rules.md, step b): a data quality rule as the query that answers
+            // it and where that runs, asked by the server program's `check` and by the API's rule/query; whoever asked plans
+            // and runs it as any query
+            "planner.RuleCheck#of(com.legend.compiler.element.ModelContext, java.lang.String, long, java.lang.String)",
+            "com.legend.server.CheckCommand com.legend.server.LiteV1Planning",
+            "planner.RuleCheck#query()", "com.legend.server.CheckCommand com.legend.server.LiteV1Planning",
+            // (2026-12-27, the same page's step (c): a rule on a class is two queries, its objects and its counts)
+            "planner.RuleCheck#counts()", "com.legend.server.CheckCommand com.legend.server.LiteV1Planning",
+            "planner.RuleCheck#rules()", "com.legend.server.CheckCommand com.legend.server.LiteV1Planning",
+            "planner.RuleCheck#runtime()", "com.legend.server.CheckCommand com.legend.server.LiteV1Planning",
             // (planner.ProgramFacts#of and #effects(), from com.legend.Compiler: gone 2026-11-30, step 9's S9 -- the record
             // is the test planner's, and Compiler.hasStatementEffects asks the compiler's effect scan itself)
             "planner.QueryDoor#refuseRawSql(java.util.List, com.legend.compiler.spec.SpecCompiler)",
@@ -1219,6 +1355,10 @@ final class ArchitectureTest {
             "planner.IngestPlanner$Plans#keepEvery()", "planner.Boundary",
             "planner.IngestPlanner$Plans#land()", "planner.Boundary",
             "planner.IngestPlanner$Plans#make()", "planner.Boundary",
+            // 2026-12-25 (step 4 (e) of docs/designs/2026-12-24-materialized-views-and-availability.md, views on a
+            // live target): what a view's function reads, which `ingestPlans` answers beside its plans, so that a host
+            // lands the view after each change to one of those tables
+            "planner.IngestPlanner$Plans#reads()", "planner.Boundary",
             // the deployment program's `deephaven` door on the boundary (claude/deephaven-3-browser, registered there
             // 2026-11-15, docs/DEPLOYMENT_DESIGN_2026_11_14.md; on main from phase 4 of
             // docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, docs/designs/2026-12-18-deephaven-landing-phase-4.md unit 1):
@@ -1236,13 +1376,23 @@ final class ArchitectureTest {
             // its tables (2026-12-22, step 1 of docs/designs/2026-12-22-lakehouse-end-to-end.md): the datasets and access
             // points DataCube lists, each with the deployments that serve it, or why there is none
             "planner.DeploymentPlanner#tables(com.legend.compiler.element.ModelContext)", "planner.Boundary",
+            // 2026-12-26: beside them, the deployments a page reads from a history in its own DuckDB, and which database
+            "planner.DeploymentPlanner#histories(com.legend.compiler.element.ModelContext)", "planner.Boundary",
             "planner.DeploymentPlanner$Table#accessPoint()", "planner.Boundary",
             "planner.DeploymentPlanner$Table#name()", "planner.Boundary",
             "planner.DeploymentPlanner$Table#of()", "planner.Boundary",
             "planner.DeploymentPlanner$Table#on()", "planner.Boundary",
+            // 2026-12-26: which of them are materialized views, which DataCube offers a refresh and no file
+            "planner.DeploymentPlanner$Table#view()", "planner.Boundary",
+            // 2026-12-26 (step 6 of docs/designs/2026-12-26-bitemporal-milestoning.md): which of them keep business dates,
+            // which DataCube asks for a day before it opens them
+            "planner.DeploymentPlanner$Table#businessDates()", "planner.Boundary",
             "planner.DeploymentPlanner$Table#why()", "planner.Boundary",
             // a class's properties its mapping maps (2026-12-22, PR #430's review): the columns DataCube offers of it
             "planner.MappedProperties#of(com.legend.TypedQuery, java.lang.String, java.lang.String)", "planner.Boundary",
+            // whether a query asks who is querying (2026-12-26, docs/designs/2026-12-26-query-from-anywhere.md, step 5):
+            // DataCube refuses such a one on lite's warehouse
+            "planner.AsksWho#of(com.legend.TypedQuery, java.lang.String)", "planner.Boundary",
             "planner.IngestTopics#of(com.legend.compiler.element.ModelContext, java.lang.String)", "planner.Boundary",
             "planner.IngestTopics$Column#name()", "planner.Boundary",
             "planner.IngestTopics$Column#type()", "planner.Boundary",
@@ -1639,7 +1789,10 @@ final class ArchitectureTest {
                     "inlineRootSource", "refBody", "liftAssocInline",
                     // shared with the record, which calls it first on the same set; the expansion's caller raises an
                     // IllegalStateException
-                    "inferMainTable")),
+                    // (2026-12-26, the mapping compile's plan, item 1.15's steps 5 and 6: inferMainTable's refusals are
+                    // made by mainTableByColumns, which answers them beside the table so that a set's frame keeps
+                    // them, SetFrame; inferMainTable, which raised what it answers, is deleted with that item's part C)
+                    "mainTableByColumns")),
                     // (2026-12-17, the second audit of PR #323, M1: determineTargetTable and mainTableDefOf left this
                     // list. A landing with no table but the source is a gap of lite's view resolution in a mapping
                     // (RelOpTranslator.gap), the declared join's shape refused in phase F; a set with no main table
@@ -1652,9 +1805,8 @@ final class ArchitectureTest {
                     // design's amendment of that day): the compile route's twin of expand, for the functions written
                     // in the user's Pure alone; it places the same residue's error at its mapping, as expand does
                     "check")),
-            java.util.Map.entry("com.legend.normalizer.JoinChainEmission", java.util.Set.of(
-                    // the view lift's (E.5) hop, with no mapping; a mapping's raises an IllegalStateException
-                    "emitJoinChain")),
+                    // (2026-12-27, the mapping compile's plan, item 1.17: JoinChainEmission's emitJoinChain, the view
+                    // lift's hop with no mapping, left this list with the method: a chain's joins are found at load)
                     // (2026-12-21, the third audit of PR #386, S2: RelOpTranslator's columnRead, translate and gap
                     // left this list. Since views follow the edition (2026-12-19) a shape the translator cannot write
                     // is a gap of lite's in a view's lift as in a mapping's expansion (RelOpTranslator.gap), and the
@@ -1665,11 +1817,7 @@ final class ArchitectureTest {
             java.util.Map.entry("com.legend.normalizer.M2mRouteGuards", java.util.Set.of(
                     // the record's (MappingValidation); renamed 2026-12-22 from requireBenignRoute, a line's set followed
                     // by the query whichever it is, so what is left to refuse is a set the mapping does not write
-                    "requireRoute")),
-            java.util.Map.entry("com.legend.normalizer.UnionSynthesis", java.util.Set.of(
-                    // shared with the record (MappingReferences), which calls it first; the expansion's caller
-                    // raises an IllegalStateException
-                    "collectRoutedJoins")));
+                    "requireRoute")));
 
     /**
      * <strong>The expansion raises no model error</strong> (2026-12-16, the normalizer on demand, step 1:
@@ -1720,6 +1868,96 @@ final class ArchitectureTest {
                 }
             })
             .check(CORE_PROD_CLASSES);
+    }
+
+    /** The model's index: what finds an element, a table, a join, a property or a set by its name. */
+    private static final java.util.Set<String> MODEL_INDEX = java.util.Set.of("com.legend.compiler.ModelBuilder",
+            "com.legend.compiler.KnowledgeLayer", "com.legend.compiler.SymbolTable");
+
+    /**
+     * <strong>The writing of a mapping's functions looks nothing up by name</strong> (2026-12-27, the mapping
+     * compile's plan, item 1.17: docs/designs/2026-12-25-a-mapping-is-resolved-once-at-load.md, its guard). Loading a
+     * mapping finds every name it writes, once, and keeps what it found ({@code ResolvedSet} and its siblings); its
+     * functions are written on demand from that. So no code that writing one reaches, from the two entries that
+     * write ({@code LegacyExpansion.expand} and {@code check}) through every call and method reference of lite's own,
+     * asks {@link #MODEL_INDEX} for anything. A method of the index that is static holds no model: it is a rule about
+     * a name's spelling, and is no lookup. What the type-checker asks of a mapping (its property typings and their
+     * siblings) writes no function, and is not held here. The number is zero and stays zero: a name the writing needs
+     * is found at load, never looked up again.
+     */
+    @Test
+    void theWritingOfAMappingLooksNothingUpByName() {
+        MODEL_INDEX.forEach(k -> org.junit.jupiter.api.Assertions.assertTrue(CORE_PROD_CLASSES.contain(k),
+                k + " is not a product class"));
+        java.util.Map<com.tngtech.archunit.core.domain.JavaCodeUnit, com.tngtech.archunit.core.domain.JavaCodeUnit>
+                reachedFrom = new java.util.LinkedHashMap<>();
+        java.util.Deque<com.tngtech.archunit.core.domain.JavaCodeUnit> next = new java.util.ArrayDeque<>();
+        for (String entry : java.util.List.of("expand", "check")) {
+            java.util.List<com.tngtech.archunit.core.domain.JavaMethod> entries = CORE_PROD_CLASSES
+                    .get("com.legend.normalizer.MappingNormalizer$LegacyExpansion").getMethods().stream()
+                    .filter(m -> m.getName().equals(entry)).toList();
+            org.junit.jupiter.api.Assertions.assertFalse(entries.isEmpty(), "no writing entry " + entry);
+            entries.forEach(m -> {
+                reachedFrom.put(m, null);
+                next.add(m);
+            });
+        }
+        java.util.List<String> lookups = new java.util.ArrayList<>();
+        while (!next.isEmpty()) {
+            com.tngtech.archunit.core.domain.JavaCodeUnit unit = next.remove();
+            java.util.List<com.tngtech.archunit.core.domain.JavaCodeUnitAccess<?>> uses = new java.util.ArrayList<>();
+            uses.addAll(unit.getMethodCallsFromSelf());
+            uses.addAll(unit.getConstructorCallsFromSelf());
+            uses.addAll(unit.getMethodReferencesFromSelf());
+            uses.addAll(unit.getConstructorReferencesFromSelf());
+            for (com.tngtech.archunit.core.domain.JavaCodeUnitAccess<?> use : uses) {
+                com.tngtech.archunit.core.domain.JavaClass owner = use.getTargetOwner();
+                com.tngtech.archunit.core.domain.JavaCodeUnit target = use.getTarget().resolveMember().orElse(null);
+                if (target == null || !target.getOwner().getName().startsWith("com.legend.")) {
+                    continue;
+                }
+                if (MODEL_INDEX.contains(target.getOwner().getName())) {
+                    if (!target.getModifiers().contains(com.tngtech.archunit.core.domain.JavaModifier.STATIC)) {
+                        lookups.add(use.getDescription() + pathOf(unit, reachedFrom));
+                    }
+                    continue;
+                }
+                java.util.List<com.tngtech.archunit.core.domain.JavaCodeUnit> run = new java.util.ArrayList<>();
+                run.add(target);
+                // a method a subclass overrides, or an interface's: whichever of them runs
+                for (com.tngtech.archunit.core.domain.JavaClass sub : owner.getAllSubclasses()) {
+                    sub.getMethods().stream()
+                            .filter(m -> m.getName().equals(target.getName())
+                                    && m.getRawParameterTypes().equals(target.getRawParameterTypes()))
+                            .forEach(run::add);
+                }
+                for (com.tngtech.archunit.core.domain.JavaCodeUnit r : run) {
+                    if (!reachedFrom.containsKey(r)) {
+                        reachedFrom.put(r, unit);
+                        next.add(r);
+                    }
+                }
+            }
+        }
+        org.junit.jupiter.api.Assertions.assertTrue(reachedFrom.keySet().stream()
+                .anyMatch(u -> u.getOwner().getName().equals("com.legend.normalizer.JoinChainEmission")),
+                "the walk no longer reaches the code that writes a join: this guard measures nothing");
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(), lookups,
+                "the writing of a mapping's functions looks a name up. Find it where the mapping is loaded and"
+                + " keep what was found in the mapping's record (docs/designs/"
+                + "2026-12-25-a-mapping-is-resolved-once-at-load.md)");
+    }
+
+    /** How a walk over calls came to {@code unit}, innermost first. */
+    private static String pathOf(com.tngtech.archunit.core.domain.JavaCodeUnit unit,
+            java.util.Map<com.tngtech.archunit.core.domain.JavaCodeUnit,
+                    com.tngtech.archunit.core.domain.JavaCodeUnit> reachedFrom) {
+        StringBuilder path = new StringBuilder();
+        for (com.tngtech.archunit.core.domain.JavaCodeUnit u = reachedFrom.get(unit); u != null;
+                u = reachedFrom.get(u)) {
+            path.append(" <- ").append(u.getOwner().getSimpleName()).append('.').append(u.getName());
+        }
+        return path.toString();
     }
 
     /** The method a code unit is written in: a lambda's body ({@code lambda$name$n}) is its enclosing method's. */
@@ -1957,7 +2195,12 @@ final class ArchitectureTest {
     static final java.util.Set<String> EXEC_MAY_REACH = java.util.Set.of("com.legend.exec", "com.legend.base",
             "com.legend.json", "com.legend.cache", "com.legend.diagnostics", "com.legend.error",
             "com.legend.executionplan", "com.legend.result", "com.legend.sql", "com.legend.values",
-            "com.legend.duckdb");
+            "com.legend.duckdb",
+            // 2026-12-25 (docs/designs/2026-12-24-server-auth-delegation.md; the user: "Need to make sure can't leak into
+            // compiler in any way"): who a run is for, a person's Kerberos ticket, whose sessions exec opens -- a library
+            // on base alone, taken out of base because the plan side sees base; it plans nothing, and nothing that plans
+            // may name it (CALLER_AT_THE_RUN)
+            "com.legend.caller");
 
     /* EXEC_PLANNING_REFERENCES, the ratchet of exec's reaches into planning (2026-10-09 to 2026-10-30): sixteen rows at
      * its widest, five after D71 (the judges and the probes out), none after D72 (the seam-and-wall program's B2: the
@@ -3426,6 +3669,10 @@ final class ArchitectureTest {
             "com.legend.testdatagen.TestDataPlanner",
             // a plan's own literal, read back from the plan's JSON
             "com.legend.executionplan.MirJson",
+            // 2026-12-26 (docs/designs/2026-12-26-bitemporal-milestoning.md, step 2): the midnight a day begins at, the day
+            // a StrictDate the batch's attributes were checked for or one java.time.LocalDate wrote, and lite's own constant
+            // for no end
+            "com.legend.planner.Timeline",
             // a literal's own text, re-spelled to the millisecond
             "com.legend.sql.dialect.MongoDb");
 

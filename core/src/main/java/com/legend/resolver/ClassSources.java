@@ -43,6 +43,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.UnaryOperator;
 /**
  * Loads and memoizes {@link ClassSource}s: (mapping, class) &rarr; compiled
@@ -56,28 +57,37 @@ import java.util.function.UnaryOperator;
  * {@code ^Class(...)} lambda is a resolver-vs-normalizer CONTRACT violation
  * ({@code IllegalStateException}), not a user error.
  *
- * <p>Cycle policy (H3, per the plan): an association target already on the
- * {@code resolving} stack gets a SHALLOW instantiation; any other re-entry
- * throws with the cycle path printed. Never null-and-skip &mdash; V1's
- * silent-leak family. (In H2 loading never recurses; the guard is
- * structural insurance.)
+ * <p>A source is built of no other, but for a set whose rows are a query of
+ * classes ({@code ~func}): one that comes round to a source being built is
+ * refused by the way round.
  */
 public final class ClassSources {
 
+    private final SourceLinks links;
+    /** The model, and the {@link #links} beside its own associations. */
     private final ModelContext ctx;
     private final SpecCompiler specs;
     private final Map<Asked, ClassSource> memo = new LinkedHashMap<>();
-    private final LinkedHashSet<Asked> resolving = new LinkedHashSet<>();
+    /** What is being built, in order, the resolutions this one is nested in among it. */
+    private final LinkedHashSet<Asked> resolving;
 
     /** What a source is asked for by. The context is part of it: a model-to-model set, a JSON connection and a
      *  constructed tree give the same class of the same mapping other rows in another context. */
-    private record Asked(String mappingFqn, String classFqn, @com.legend.base.Nullable String setId,
+    record Asked(String mappingFqn, String classFqn, @com.legend.base.Nullable String setId,
             StoreResolver.Context context) {
     }
 
     /** The model context (H5 set-ID hint lookups ride it). */
     ModelContext ctx() {
         return ctx;
+    }
+
+    SourceLinks links() {
+        return links;
+    }
+
+    LinkedHashSet<Asked> resolving() {
+        return resolving;
     }
 
     /** tree id -> (store table -> rows): the resolver's constructed
@@ -184,7 +194,15 @@ public final class ClassSources {
      *  resolver's, too. */
     public ClassSources(ModelContext ctx, SpecCompiler specs, StampedCode outside,
             java.util.function.@com.legend.base.Nullable Consumer<TypedAccessPointRead> served) {
-        this.ctx = Objects.requireNonNull(ctx, "ctx");
+        this(new SourceLinks(Objects.requireNonNull(ctx, "ctx")), new LinkedHashSet<>(), specs, outside, served);
+    }
+
+    /** The sources of a resolution that shares {@code links} with the one it is nested in. */
+    ClassSources(SourceLinks links, LinkedHashSet<Asked> resolving, SpecCompiler specs, StampedCode outside,
+            java.util.function.@com.legend.base.Nullable Consumer<TypedAccessPointRead> served) {
+        this.links = links;
+        this.resolving = resolving;
+        this.ctx = links.model();
         this.specs = Objects.requireNonNull(specs, "specs");
         this.outside = Objects.requireNonNull(outside, "outside");
         this.served = served;
@@ -194,6 +212,11 @@ public final class ClassSources {
     /** The leaf arms of a stack source (null for a non-stack source). */
     @com.legend.base.Nullable List<ClassSource> stackLeaves(ClassSource cs) {
         return stacks.leavesOf(cs);
+    }
+
+    /** A query's own filter on a class a model-to-model mapping makes, placed where the statement runs it. */
+    TypedLambda placed(TypedLambda predicate) {
+        return outside.filters() ? (TypedLambda) outsideStore(predicate) : predicate;
     }
 
     /** Whether this resolution made {@code classFqn} through a model-to-model mapping. */
@@ -345,9 +368,12 @@ public final class ClassSources {
     private ClassSource built(Asked key, MappingDefinition mapping,
             MappingDefinition.@com.legend.base.Nullable ClassBinding set) {
         if (!resolving.add(key)) {
-            throw new IllegalStateException("resolver bug: class-source cycle "
-                    + resolving + " -> " + key
-                    + " (association targets mid-cycle must take the SHALLOW path)");
+            List<String> round = new java.util.ArrayList<>(resolving.stream().dropWhile(r -> !r.equals(key))
+                    .map(Asked::classFqn).toList());
+            round.add(key.classFqn());
+            throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MAPPING, "the class "
+                    + key.classFqn() + " reads itself in the mapping " + key.mappingFqn() + " (" + String.join(" -> ", round)
+                    + "): a class's rows cannot be computed from its own", key.mappingFqn());
         }
         try {
             ClassSource built = inScope(mapping, key.classFqn(), set, key.context(), null);
@@ -377,11 +403,10 @@ public final class ClassSources {
             return set;
         }
         MappingDefinition.ClassBinding root = findBinding(mapping, classFqn, new LinkedHashSet<>());
-        // a union of mixed kinds has no binding: its class finds it, whatever its id; its members have theirs
+        // a root that is a union of mixed kinds has no binding: its class finds it; its members have theirs
         String mappingFqn = mapping.qualifiedName();
         List<String> mixed = root == null ? ctx.mixedUnionMembers(mappingFqn, classFqn) : null;
-        java.util.Optional<Withheld> reason = mixed != null && !mixed.contains(setId) ? java.util.Optional.empty()
-                : withheld(mapping, classFqn, setId, new LinkedHashSet<>());
+        java.util.Optional<Withheld> reason = withheld(mapping, classFqn, setId, new LinkedHashSet<>());
         if (reason.isPresent() || mixed != null && mixed.contains(setId)) {
             throw Withheld.refusing(new MappingResolutionException("class '" + classFqn + "' set '" + setId
                     + "' is not mapped in mapping '" + mappingFqn + "'"
@@ -390,34 +415,30 @@ public final class ClassSources {
         return root;
     }
 
-    /** Refuses the property {@code property} of an association whose line goes from the set {@code setId}, read off
-     *  another set of its class: the line is not that set's, and both upstreams find no mapping of the property
-     *  there. */
-    void requireLinesOf(ClassSource source, String setId, String property) {
-        MappingDefinition mapping = ctx.findMapping(source.mappingFqn()).orElse(null);
-        if (mapping != null && !hasLinesOf(source, setId, mapping)) {
-            throw new MappingResolutionException("property '" + property + "' of class '" + source.classFqn()
-                    + "' is not mapped in set '" + source.setId() + "' of mapping '" + source.mappingFqn()
-                    + "': its association maps it for set '" + setId + "'", source.classFqn());
-        }
+    /** Whether {@code source} has the lines of the set {@code setId}: that set, one that extends it, or a union one of
+     *  whose arms does. */
+    boolean hasLinesOf(ClassSource source, String setId) {
+        List<ClassSource> arms = stacks.leavesOf(source);
+        return arms != null ? arms.stream().anyMatch(arm -> hasLinesOf(arm, setId))
+                : source.setId() == null || hasLinesOf(source.mappingFqn(), source.classFqn(), source.setId(), setId);
     }
 
-    /** Whether {@code source} has the lines of the set {@code setId}: that set, one that extends it, or a union one of
-     *  whose arms does. A source no set of the mapping gives, or a line's set it has not, is not judged. */
-    private boolean hasLinesOf(ClassSource source, String setId, MappingDefinition mapping) {
+    /** Whether every set {@code source} is rows of has the lines of one of {@code sets}. */
+    boolean eachHasLinesOf(ClassSource source, List<String> sets) {
         List<ClassSource> arms = stacks.leavesOf(source);
-        if (arms != null) {
-            return arms.stream().anyMatch(arm -> hasLinesOf(arm, setId, mapping));
-        }
-        if (setId.equals(source.setId())) {
+        return arms != null ? arms.stream().allMatch(arm -> eachHasLinesOf(arm, sets))
+                : sets.isEmpty() || sets.stream().anyMatch(set -> hasLinesOf(source, set));
+    }
+
+    /** Whether the set {@code id} of {@code classFqn} has the lines of the set {@code setId}: that set, or one that
+     *  extends it. One no set of the mapping is, or a line's set it has not, is not judged. */
+    boolean hasLinesOf(String mappingFqn, String classFqn, String id, String setId) {
+        MappingDefinition mapping = ctx.findMapping(mappingFqn).orElse(null);
+        if (mapping == null || setId.equals(id)
+                || findBinding(mapping, classFqn, setId, new LinkedHashSet<>()) == null) {
             return true;
         }
-        if (source.setId() == null
-                || findBinding(mapping, source.classFqn(), setId, new LinkedHashSet<>()) == null) {
-            return true;
-        }
-        MappingDefinition.ClassBinding set = findBinding(mapping, source.classFqn(), source.setId(),
-                new LinkedHashSet<>());
+        MappingDefinition.ClassBinding set = findBinding(mapping, classFqn, id, new LinkedHashSet<>());
         if (set == null) {
             return true;
         }
@@ -426,10 +447,29 @@ public final class ClassSources {
             if (at.equals(setId)) {
                 return true;
             }
-            MappingDefinition.ClassBinding b = findBinding(mapping, source.classFqn(), at, new LinkedHashSet<>());
+            MappingDefinition.ClassBinding b = findBinding(mapping, classFqn, at, new LinkedHashSet<>());
             at = b == null ? null : b.extendsSetId();
         }
         return false;
+    }
+
+    /** The sets whose lines the set {@code setId} of {@code classFqn} has, its root where null. */
+    java.util.function.Predicate<String> setsOf(String mappingFqn, String classFqn,
+            @com.legend.base.Nullable String setId) {
+        MappingDefinition.ClassBinding root = setId != null ? null : findBinding(ctx.findMapping(mappingFqn)
+                .orElseThrow(), classFqn, new LinkedHashSet<>());
+        String id = root == null ? setId : com.legend.model.SetId.of(root);
+        return id == null ? of -> isRootOrNone(mappingFqn, classFqn, of) : of -> hasLinesOf(mappingFqn, classFqn, id, of);
+    }
+
+    /** Whether the set {@code setId} of {@code classFqn}, its root where null, read in {@code context}, has a line for
+     *  {@code property}, or takes it of its source. */
+    boolean hasLine(String mappingFqn, String classFqn, @com.legend.base.Nullable String setId, String property,
+            StoreResolver.Context context) {
+        PureSet set = pureSet(mappingFqn, classFqn, setId);
+        return set == null ? get(mappingFqn, classFqn, setId, context).bindings().containsKey(property)
+                : set.ctor().properties().containsKey(property) && (!set.taken().contains(property)
+                        || given(set, null, property, context).orElse(false));
     }
 
     /** Why {@code mapping}, or one it includes, writes the set of {@code setId} and does not realize it. */
@@ -506,6 +546,12 @@ public final class ClassSources {
 
     private final java.util.IdentityHashMap<List<com.legend.compiler.spec.typed.TypedNavigate.Route>,
             Map<Asked, ClassSource>> routedSources = new java.util.IdentityHashMap<>();
+
+    /** {@code rows}' class as its own mapping has it, not as another class's row carries it. */
+    ClassSource asMapped(ClassSource rows) {
+        return rows.composedPrefix().isEmpty() ? rows
+                : get(rows.mappingFqn(), rows.classFqn(), rows.setId(), rows.context());
+    }
 
     /**
      * THE TARGET OF A NAVIGATION — the one lookup: what {@code property} of {@code source}, whose binding reads
@@ -690,9 +736,19 @@ public final class ClassSources {
         if (!(target instanceof com.legend.compiler.spec.typed.TypedUserCall uc)) {
             return null;
         }
-        MappingDefinition.ClassBinding cb = findBindingByFunction(mapping,
-                uc.callee().qualifiedName(), new LinkedHashSet<>());
+        MappingDefinition.ClassBinding cb = routed(mapping, uc);
         return cb == null ? null : setIdOf(cb);
+    }
+
+    /** The binding of the set whose function {@code call}, a route's target, calls: null where {@code mapping} and
+     *  its includes have none, and lite's gap where it could not write the set. */
+    private MappingDefinition.@com.legend.base.Nullable ClassBinding routed(MappingDefinition mapping,
+            com.legend.compiler.spec.typed.TypedUserCall call) {
+        RuntimeException wall = com.legend.compiler.spec.typed.TypedViewRelation.wallOf(call.callee());
+        if (wall != null) {
+            throw wall;
+        }
+        return findBindingByFunction(mapping, call.callee().qualifiedName(), new LinkedHashSet<>());
     }
 
     /** The route's rows re-rooted: its base table reference (the set's main
@@ -726,8 +782,7 @@ public final class ClassSources {
             MappingDefinition mapping = ctx.findMapping(mappingFqn).orElseThrow(() ->
                     new MappingResolutionException("unknown mapping '" + mappingFqn + "'",
                             mappingFqn));
-            MappingDefinition.ClassBinding cb = findBindingByFunction(mapping,
-                    uc.callee().qualifiedName(), new LinkedHashSet<>());
+            MappingDefinition.ClassBinding cb = routed(mapping, uc);
             if (cb == null) {
                 throw new MappingResolutionException("route target '"
                         + uc.callee().qualifiedName() + "' is not a set's function in"
@@ -769,6 +824,32 @@ public final class ClassSources {
             }
         }
         return null;
+    }
+
+    /** The binding of the set {@code setId}, a member of an operation of {@code classFqn}. */
+    MappingDefinition.ClassBinding memberOf(MappingDefinition mapping, String classFqn, String setId) {
+        MappingDefinition.ClassBinding member = findBindingBySetId(mapping, setId, new LinkedHashSet<>());
+        if (member != null) {
+            return member;
+        }
+        Withheld why = withheldSet(mapping, setId, new LinkedHashSet<>());
+        throw Withheld.refusing(new MappingResolutionException("operation '" + classFqn + "' names member set '"
+                + setId + "', which mapping '" + mapping.qualifiedName() + "' and its includes do not bind"
+                + (why == null ? "" : " (" + why.reason() + ")"), classFqn), why);
+    }
+
+    /** Why the set {@code setId}, of any class, has no binding in {@code mapping}'s closure, where one writes it. */
+    private @com.legend.base.Nullable Withheld withheldSet(MappingDefinition mapping, String setId,
+            java.util.Set<String> seen) {
+        if (!seen.add(mapping.qualifiedName())) {
+            return null;
+        }
+        Withheld why = mapping.facts().withheldSet(setId);
+        for (MappingInclude inc : mapping.includes()) {
+            MappingDefinition included = why != null ? null : ctx.findMapping(inc.mappingPath()).orElse(null);
+            why = included == null ? why : withheldSet(included, setId, seen);
+        }
+        return why;
     }
 
     /** A binding's set id — {@link com.legend.model.SetId}, the one rule. */
@@ -948,10 +1029,310 @@ public final class ClassSources {
     }
 
     /** Whether {@code setId} is the root of {@code classFqn} in {@code mappingFqn}, or no set there. */
-    private boolean isRootOrNone(String mappingFqn, String classFqn, String setId) {
+    boolean isRootOrNone(String mappingFqn, String classFqn, String setId) {
         MappingDefinition mapping = ctx.findMapping(mappingFqn).orElseThrow();
         return Objects.equals(findSet(mapping, classFqn, setId),
                 findBinding(mapping, classFqn, new LinkedHashSet<>()));
+    }
+
+    /** {@code sets} of {@code classFqn} but those of a union that is one of them. */
+    List<String> withoutThoseOfUnions(String mappingFqn, String classFqn, List<String> sets) {
+        MappingDefinition mapping = ctx.findMapping(mappingFqn).orElseThrow();
+        java.util.Set<String> put = new java.util.HashSet<>();
+        for (String id : sets) {
+            MappingDefinition.ClassBinding set = findSet(mapping, classFqn, id);
+            put.addAll(set instanceof MappingDefinition.ClassBinding.Operation union ? union.memberSetIds() : set != null
+                    ? List.of() : Objects.requireNonNullElse(setsOfUnionWithPure(mappingFqn, classFqn), List.of()));
+        }
+        return sets.stream().filter(id -> !put.contains(id)).toList();
+    }
+
+    /** A set mapped in Pure, as the function that realizes it: the objects of {@code from} it reads, and what each
+     *  property is of the one {@code srcVar} names. {@code severally}: the properties the sets it is one of
+     *  ({@link SetsApart}) give objects or lists by lines of their own, which no one line is. {@code taken}: the
+     *  properties no line gives, which are the source's ({@link #taking}). {@code among}: the sets of the union it is
+     *  read as one of. */
+    record PureSet(String mappingFqn, String classFqn, @com.legend.base.Nullable String setId, TypedSpec extent,
+            String srcVar, TypedNewInstance ctor, Type.ClassType from, java.util.Set<String> severally,
+            List<String> taken, List<String> among) {
+
+        PureSet among(List<String> sets) {
+            return new PureSet(mappingFqn, classFqn, setId, extent, srcVar, ctor, from, severally, taken, sets);
+        }
+
+        /** Whether this and {@code other} are one set, whatever objects each is given ({@link #taking}). */
+        boolean isSameAs(PureSet other) {
+            return mappingFqn.equals(other.mappingFqn) && classFqn.equals(other.classFqn)
+                    && Objects.equals(setId, other.setId) && among.equals(other.among);
+        }
+
+        private PureSet without(List<String> properties) {
+            Map<String, TypedSpec> lines = new LinkedHashMap<>(ctor.properties());
+            lines.keySet().removeAll(properties);
+            return new PureSet(mappingFqn, classFqn, setId, extent, srcVar, new TypedNewInstance(ctor.classFqn(), lines,
+                    ctor.info(), ctor.evaluation()), from, severally, taken, among);
+        }
+    }
+
+    /** {@code set}, read in {@code context} and given the objects that {@code rows} hold, its extent's where null: a
+     *  property it would take of its source is none where that does not have it. */
+    PureSet taking(PureSet set, @com.legend.base.Nullable SourceRows rows, StoreResolver.Context context) {
+        List<String> none = set.taken().stream().filter(p -> !given(set, rows, p, context).orElse(false)).toList();
+        return none.isEmpty() ? set : set.without(none);
+    }
+
+    /** {@code set}, a set or a union's as one, given the objects that {@code rows} hold in place of those it was. */
+    PureSet regiven(PureSet set, @com.legend.base.Nullable SourceRows rows, StoreResolver.Context context) {
+        PureSet whole = pureSet(set.mappingFqn(), set.classFqn(), set.setId());
+        PureSet now = whole != null ? taking(whole, rows, context)
+                : unionAsOne(set.mappingFqn(), set.classFqn(), set.from(), rows, context);
+        return Objects.requireNonNull(now, "resolver bug: a set given objects is none").among(set.among());
+    }
+
+    /** The set {@code classFqn} is mapped by in {@code mappingFqn}, or the one {@code setId} names, where it is mapped
+     *  in Pure; null where it is not. */
+    @com.legend.base.Nullable PureSet pureSet(String mappingFqn, String classFqn,
+            @com.legend.base.Nullable String setId) {
+        MappingDefinition mapping = ctx.findMapping(mappingFqn).orElse(null);
+        MappingDefinition.ClassBinding set = mapping == null ? null : findSet(mapping, classFqn, setId);
+        if (!(set instanceof MappingDefinition.ClassBinding.Pure pure) || !mapsFromAClass(set)) {
+            return null;
+        }
+        composedClasses.add(classFqn);
+        CompiledFunction cf = broughtIn(realizing(set));
+        TypedMap map = (TypedMap) cf.body().get(cf.body().size() - 1);
+        TypedNewInstance ctor = (TypedNewInstance) map.mapper().body().get(map.mapper().body().size() - 1);
+        TypedSpec extent = map.source();
+        if (outside.transforms()) {
+            extent = outsideStore(extent);
+            ctor = (TypedNewInstance) outsideStore(ctor);
+        }
+        Map<String, TypedSpec> lines = new LinkedHashMap<>();
+        ctor.properties().forEach((k, v) -> lines.put(k, pure.mappedAgain().contains(k)
+                ? new com.legend.compiler.spec.typed.TypedRefusal(k, classFqn, new NotImplementedException(
+                        CatalogFeature.M2M_TRANSFORM, "its model-to-model set in '" + mappingFqn
+                                + "' maps it by more than one line, whose values together are the property's"), v.info())
+                : callsInlined(v)));
+        return new PureSet(mappingFqn, classFqn, setIdOf(set), ofItsSet(callsInlined(extent)),
+                map.mapper().parameters().get(0),
+                new TypedNewInstance(ctor.classFqn(), lines, ctor.info(), ctor.evaluation()),
+                (Type.ClassType) Objects.requireNonNull(Type.asClassType(map.source().info().type())),
+                java.util.Set.of(), pure.taken(), List.of());
+    }
+
+    /** {@code extent}, its filters a set's own. */
+    private static TypedSpec ofItsSet(TypedSpec extent) {
+        return extent instanceof TypedFilter f ? new TypedFilter(ofItsSet(f.source()), f.predicate(), f.info(),
+                TypedFilter.Stamp.OF_A_SET) : extent;
+    }
+
+    /** A constraint's function over {@code $this}, its calls inlined. */
+    Derived constraintBody(String fqn) {
+        CompiledFunction cf = compileConstraintFn(fqn);
+        return new Derived(cf.signature().parameters().get(0).name(), List.of(),
+                callsInlined(cf.body().get(cf.body().size() - 1)));
+    }
+
+    /** A constraint's function and its message's, as compiled. */
+    List<CompiledFunction> constraintBodies(com.legend.compiler.element.TypedConstraint constraint) {
+        List<CompiledFunction> out = new ArrayList<>();
+        out.add(compileConstraintFn(constraint.predicateFqn()));
+        constraint.messageFqn().ifPresent(m -> out.add(compileConstraintFn(m)));
+        return out;
+    }
+
+    /** A qualified property's body, its calls inlined. */
+    record Derived(String thisVar, List<String> params, TypedSpec body) {}
+
+    @com.legend.base.Nullable Derived derived(String classFqn, String property, int args) {
+        if (!(ctx.findProperty(classFqn, property).orElse(null)
+                instanceof com.legend.compiler.element.Property.Derived d) || d.parameters().size() != args) {
+            return null;
+        }
+        CompiledFunction cf = compileSynthFn(d.bodyFunctionFqn());
+        // each let's value stands where the statements after it read it
+        Map<String, TypedSpec> lets = new LinkedHashMap<>();
+        for (TypedSpec statement : cf.body().subList(0, cf.body().size() - 1)) {
+            if (!(statement instanceof com.legend.compiler.spec.typed.TypedLet let)) {
+                throw new NotImplementedException(CatalogFeature.M2M_TRANSFORM, "derived graph leaf '" + property
+                        + "' of '" + classFqn + "' has a statement before its last that is no let, which is not"
+                        + " supported yet");
+            }
+            lets.put(let.name(), com.legend.compiler.spec.typed.TypedSubst.apply(let.value(), lets));
+        }
+        TypedSpec last = cf.body().get(cf.body().size() - 1);
+        TypedSpec value = com.legend.compiler.spec.typed.TypedSubst.apply(
+                last instanceof com.legend.compiler.spec.typed.TypedLet let ? let.value() : last, lets);
+        var ps = cf.signature().parameters();
+        return new Derived(ps.get(0).name(), ps.subList(1, ps.size()).stream().map(q -> q.name()).toList(),
+                callsInlined(value));
+    }
+
+    private TypedSpec callsInlined(TypedSpec n) {
+        return n instanceof TypedUserCall uc && uc.callee().body().isPresent() ? inlined(n)
+                : n.mapChildren(this::callsInlined);
+    }
+
+    /** {@code n}, an association's condition between sets one of which is mapped in Pure, its calls inlined: the code
+     *  of a function it calls is placed as a qualified property's is ({@link #compileSynthFn}). */
+    TypedSpec conditionInlined(TypedSpec n) {
+        if (n instanceof TypedUserCall uc && uc.callee().body().isPresent()) {
+            return outside.transforms() ? outsideStore(n) : inlined(n);
+        }
+        return n.mapChildren(this::conditionInlined);
+    }
+
+    /** The sets of the union {@code classFqn} is mapped by in {@code mappingFqn}, in the order they answer, where one of
+     *  them is mapped in Pure; null where it is mapped otherwise. */
+    @com.legend.base.Nullable List<String> setsOfUnionWithPure(String mappingFqn, String classFqn) {
+        MappingDefinition mapping = ctx.findMapping(mappingFqn).orElse(null);
+        if (mapping == null || findBinding(mapping, classFqn, new LinkedHashSet<>()) != null) {
+            return null;
+        }
+        for (MappingDefinition m : mapping.withIncludes(ctx::findMapping)) {
+            List<String> sets = ctx.mixedUnionMembers(m.qualifiedName(), classFqn);
+            if (sets != null) {
+                return mixedArmOrder(m.qualifiedName(), classFqn, sets);
+            }
+        }
+        return null;
+    }
+
+    /** The union {@code classFqn} is mapped by in {@code mappingFqn} as the one set an object of {@code of}, or of the
+     *  one class they all map from where it is null, is read through, each of them {@link #taking} what it does; null
+     *  where one object may be of two of its sets, or one of them maps from another class. */
+    @com.legend.base.Nullable PureSet unionAsOne(String mappingFqn, String classFqn,
+            Type.@com.legend.base.Nullable ClassType of, @com.legend.base.Nullable SourceRows rows,
+            StoreResolver.Context context) {
+        List<PureSet> sets = new ArrayList<>();
+        for (String id : Objects.requireNonNullElse(setsOfUnionWithPure(mappingFqn, classFqn), List.<String>of())) {
+            PureSet set = pureSet(mappingFqn, classFqn, id);
+            if (set == null || (of != null ? !ctx.isSubtype(of.fqn(), set.from().fqn())
+                    : !sets.isEmpty() && !set.from().equals(sets.get(0).from()))) {
+                return null;
+            }
+            sets.add(taking(set, rows, context));
+        }
+        return sets.isEmpty() ? null : SetsApart.asOne(ctx, sets);
+    }
+
+    /** Whether what {@code mappingFqn} maps may lead to objects of a set mapped in Pure: it has such a set, and an
+     *  association. No set's code is compiled to tell. */
+    boolean mayLeadToPure(String mappingFqn) {
+        List<MappingDefinition> all = ctx.findMapping(mappingFqn).map(m -> m.withIncludes(ctx::findMapping))
+                .orElse(List.of());
+        return all.stream().anyMatch(m -> !m.associationBindings().isEmpty())
+                && all.stream().flatMap(m -> m.classBindings().stream())
+                        .anyMatch(MappingDefinition.ClassBinding.Pure.class::isInstance);
+    }
+
+    /** Whether one of the sets {@code mappingFqn} maps {@code classFqn} by is mapped in Pure. */
+    boolean hasPureSet(String mappingFqn, String classFqn) {
+        return ctx.findMapping(mappingFqn).stream().flatMap(m -> m.withIncludes(ctx::findMapping).stream())
+                .flatMap(m -> m.bindings().ofClass(classFqn).stream())
+                .anyMatch(MappingDefinition.ClassBinding.Pure.class::isInstance);
+    }
+
+    /** Whether {@code classFqn} is mapped in {@code mappingFqn} by a union one of whose sets is mapped in Pure. */
+    boolean unionWithPure(String mappingFqn, String classFqn) {
+        return ctx.findMapping(mappingFqn).stream().flatMap(m -> m.withIncludes(ctx::findMapping).stream())
+                .anyMatch(m -> ctx.mixedUnionMembers(m.qualifiedName(), classFqn) != null);
+    }
+
+    /** The context the class {@code set} maps from is read in; null where a JSON connection gives it. */
+    StoreResolver.@com.legend.base.Nullable Context contextOf(PureSet set, StoreResolver.Context context) {
+        if (jsonConnection(set.from().fqn(), context) != null) {
+            return null;
+        }
+        boolean itself = set.from().equals(set.ctor().info().type());
+        if (context.explicitMapping() == null && !itself && chainOf(context).isEmpty()) {
+            return context;   // the runtime's own dispatch finds each class's mapping
+        }
+        return new StoreResolver.Context(sourceMapping(set.from().fqn(), set.mappingFqn(), itself, context),
+                context.runtimeFqn(), context.chainMappings(), context.jsonSources(), context.constructedScope(),
+                context.executedExtent(), context.extentFrame(), context.alone());
+    }
+
+    /** The stored property of its source that {@code line}, of a set read in {@code context}, reads though the source's
+     *  objects, those that {@code rows} hold or its extent's where null, do not have it; null where it reads none. */
+    @com.legend.base.Nullable String leftOut(PureSet set, @com.legend.base.Nullable SourceRows rows, TypedSpec line,
+            StoreResolver.Context context) {
+        if (line instanceof TypedPropertyAccess pa && pa.source() instanceof TypedVariable v
+                && v.name().equals(set.srcVar()) && !given(set, rows, pa.property(), context).orElse(true)) {
+            return pa.property();
+        }
+        return line.children().stream().map(k -> leftOut(set, rows, k, context)).filter(Objects::nonNull).findFirst()
+                .orElse(null);
+    }
+
+    /** Whether the source that {@code set}, read in {@code context}, maps from has the stored {@code property} of its
+     *  objects: of those that {@code rows} hold, else of its extent's; empty where its mapping does not say. */
+    private Optional<Boolean> given(PureSet set, @com.legend.base.Nullable SourceRows rows, String property,
+            StoreResolver.Context context) {
+        String classFqn = set.from().fqn();
+        if (ctx.findAssociationOf(classFqn, property).isPresent()
+                || !(ctx.findProperty(classFqn, property).orElse(null)
+                        instanceof com.legend.compiler.element.Property.Stored)) {
+            return Optional.empty();
+        }
+        if (rows != null) {
+            return Optional.of(rows.give(property));
+        }
+        StoreResolver.Context in = contextOf(set, context);
+        if (in == null) {
+            return Optional.of(true);   // a JSON connection gives the class
+        }
+        String mapping = mappingOfSource(set, context, in);
+        if (mapping == null) {
+            return Optional.empty();
+        }
+        if (hasRoot(mapping, classFqn)) {
+            return Optional.of(hasLine(mapping, classFqn, null, property, in));
+        }
+        List<String> union = Objects.requireNonNullElse(setsOfUnionWithPure(mapping, classFqn), List.of());
+        return union.stream().anyMatch(id -> hasLine(mapping, classFqn, id, property, in)) ? Optional.of(true)
+                : Optional.empty();
+    }
+
+    private boolean hasRoot(String mappingFqn, String classFqn) {
+        return ctx.findMapping(mappingFqn).map(m -> findBinding(m, classFqn, new LinkedHashSet<>())).isPresent();
+    }
+
+    /** What holds the objects of the set in tables that {@code set}, read in {@code context}, maps from; null where it
+     *  maps from no such set. */
+    @com.legend.base.Nullable SourceRows rowsOf(PureSet set, StoreResolver.Context context) {
+        String classFqn = set.from().fqn();
+        StoreResolver.Context in = contextOf(set, context);
+        String mapping = in == null ? null : mappingOfSource(set, context, in);
+        return in == null || mapping == null || !hasRoot(mapping, classFqn) || hasPureSet(mapping, classFqn) ? null
+                : new SourceRows.One(get(mapping, classFqn, in));
+    }
+
+    /** The mapping that has the source of {@code set}, which is read in {@code context} and it {@code in}; null where
+     *  none maps its class, whose objects their owners' rows hold. */
+    private @com.legend.base.Nullable String mappingOfSource(PureSet set, StoreResolver.Context context,
+            StoreResolver.Context in) {
+        String classFqn = set.from().fqn();
+        List<String> mappings = new ArrayList<>(chainOf(context));
+        mappings.add(set.mappingFqn());
+        if (context.explicitMapping() != null) {
+            mappings.add(context.explicitMapping());
+        }
+        if (context.runtimeFqn() != null) {
+            ctx.findRuntime(context.runtimeFqn()).ifPresent(rt -> mappings.addAll(rt.mappings()));
+        }
+        return mappings.stream().noneMatch(m -> binds(m, classFqn)) ? null : dispatch(in, classFqn);
+    }
+
+    /** Whether the object {@code property} of {@code classFqn} leads to is held in its owner's row; so is any of an
+     *  owner that has no set of its own. Not of a class mapped in Pure, whose source tells. */
+    boolean embeds(String mappingFqn, String classFqn, String property, StoreResolver.Context context) {
+        if (unionWithPure(mappingFqn, classFqn)) {
+            return false;
+        }
+        MappingDefinition.ClassBinding set = findSet(ctx.findMapping(mappingFqn).orElseThrow(), classFqn, null);
+        return set == null || !mapsFromAClass(set) && Substitution.embeddedPartialOf(
+                get(mappingFqn, classFqn, context).bindings().get(property)) != null;
     }
 
     /** Whether {@code set} is a model-to-model one, which maps from a class. */
@@ -1047,7 +1428,8 @@ public final class ClassSources {
                 return JsonSourceFrame.frame(ctx, mappingFqn, classFqn,
                         jsonUrl, context);
             }
-            @com.legend.base.Nullable Withheld withheld = ctx.mappingPoison(mappingFqn, classFqn).orElse(null);
+            @com.legend.base.Nullable Withheld withheld = withheld(List.of(mappingFqn), classFqn).values().stream()
+                    .findFirst().orElse(null);
             throw Withheld.refusing(new MappingResolutionException("class '" + classFqn
                     + "' is not mapped in mapping '" + mappingFqn + "'"
                     + (withheld == null ? "" : " (" + withheld.reason() + ")"), classFqn), withheld);
@@ -1113,7 +1495,7 @@ public final class ClassSources {
                     + pipeline.info().type().typeName() + ", expected a relation row");
         }
 
-        pipeline = onSubstitutedStores(pipeline, mapping.resolvedStores());
+        pipeline = onSubstitutedStores(toNamedSets(pipeline, mapping), mapping.resolvedStores());
 
         // Binding-table conformance: every ^Class key is a declared property.
         // (Full type/multiplicity conformance is G's guarantee — the body
@@ -1242,17 +1624,38 @@ public final class ClassSources {
         // (PersonWithFirmId.all()->filter->project — the relation-family
         // MixedMapping): resolve it recursively with a FRESH resolver
         // instance (own per-resolution state — never the caller's frame)
-        // against this same mapping. Self-referential ~funcs would recurse
-        // across instances — no corpus shape does; a cycle dies by stack,
-        // loudly, not silently.
+        // against this same mapping.
         if (anchoredInFlow(pipeline)) {
-            var nested = new StoreResolver(ctx, specs, outside, served)
+            var nested = new StoreResolver(links, resolving, specs, outside, served)
                     .resolve(java.util.List.of(pipeline), null, mappingFqn);
             pipeline = nested.get(0);
         }
 
         return new ClassSource(mappingFqn, classFqn, setIdOf(binding),
                 pipeline, mapper.parameters().get(0), bindings, rowType, false, context);
+    }
+
+    /** {@code n}, a set's own rows, each step whose line names one set, of a mapping its own does not include, as the
+     *  step to that set: it reads the set's rows, a union of one set only the properties of its class. */
+    private TypedSpec toNamedSets(TypedSpec n, MappingDefinition mapping) {
+        if (n.children().isEmpty() || Type.relationSchema(n.info().type()) == null) {
+            return n;
+        }
+        TypedSpec in = toNamedSets(n.children().get(0), mapping);
+        TypedSpec out = in == n.children().get(0) ? n : StackBuilder.rechild0(n, in);
+        if (!(out instanceof TypedNavigate step) || step.routes().size() != 1
+                || !(step.target() instanceof TypedGetAll all)
+                || !(step.routes().get(0).target() instanceof TypedUserCall named)) {
+            return out;
+        }
+        TypedNavigate.Route route = step.routes().get(0);
+        MappingDefinition.ClassBinding set = findBindingByFunction(mapping, named.callee().qualifiedName(),
+                new LinkedHashSet<>());
+        return set == null || set instanceof MappingDefinition.ClassBinding.Operation
+                || !set.classFqn().equals(all.classFqn())
+                || !(route.rows().children().isEmpty() || viewProjection(route.rows())) ? step
+                : new TypedNavigate(step.source(), step.alias(), all.ofSet(setIdOf(set)), route.cond(),
+                        step.pairedPredicate(), step.frameName(), step.form(), step.info());
     }
 
     /** {@code n}, a set's own rows, each table read on the connection of the store the mapping substitutes for its
@@ -1684,7 +2087,8 @@ public final class ClassSources {
      * Whether {@code mappingFqn} (or its includes) binds {@code classFqn} —
      * the runtime-dispatch probe: a multi-mapping runtime picks the ONE
      * candidate that binds the fetched class. Never throws (a multi-set-ID
-     * binding still counts as "binds"; the loud path is {@link #get}).
+     * binding still counts as "binds", and so does a set lite cannot write;
+     * the loud path is {@link #get}).
      */
     public boolean binds(String mappingFqn, String classFqn) {
         return ctx.findMapping(mappingFqn)
@@ -1697,7 +2101,7 @@ public final class ClassSources {
         if (!visited.add(mapping.qualifiedName())) {
             return false;
         }
-        if (!mapping.bindings().ofClass(classFqn).isEmpty()) {
+        if (!mapping.bindings().ofClass(classFqn).isEmpty() || mapping.facts().withheld().contains(classFqn)) {
             return true;
         }
         for (MappingInclude inc : mapping.includes()) {
@@ -1836,6 +2240,20 @@ public final class ClassSources {
                                                        String classFqn,
                                                        @com.legend.base.Nullable String setId,
                                                        LinkedHashSet<String> visited) {
+        Answer found = answer(mapping, classFqn, setId, visited);
+        return found == null ? null : found.binding();
+    }
+
+    /** What {@link #findBinding} finds: the binding of the set it looks for, null where that set is withheld, so that
+     *  no other is taken for it. */
+    private record Answer(MappingDefinition.@com.legend.base.Nullable ClassBinding binding) {
+    }
+
+    private @com.legend.base.Nullable Answer answer(MappingDefinition mapping, String classFqn,
+            @com.legend.base.Nullable String setId, LinkedHashSet<String> visited) {
+        if (setId == null && mapping.facts().withheld().contains(classFqn)) {
+            return new Answer(null);
+        }
         List<MappingDefinition.ClassBinding> local = new ArrayList<>();
         for (MappingDefinition.ClassBinding cb : mapping.bindings().ofClass(classFqn)) {
             if (setId == null || setId.equals(com.legend.model.SetId.of(cb))) {
@@ -1880,14 +2298,14 @@ public final class ClassSources {
             // the LAST root wins — clean-sheet homework R1); duplicate set
             // ids across a closure are rejected at Phase E (R5), as the
             // engine's compiler rejects them
-            return local.get(0);
+            return new Answer(local.get(0));
         }
         visited.add(mapping.qualifiedName());
         // R1 among the includes: each include answers with its own rule
         // (own beats its includes'); the LATER include beats the earlier.
         // A class mapped in two included mappings is legal in the engine;
         // the old "ambiguously mapped" wall here was ours alone.
-        MappingDefinition.ClassBinding last = null;
+        Answer last = null;
         for (MappingInclude inc : mapping.includes()) {
             if (visited.contains(inc.mappingPath())) {
                 continue;
@@ -1895,7 +2313,7 @@ public final class ClassSources {
             MappingDefinition inner = ctx.findMapping(inc.mappingPath()).orElseThrow(() ->
                     new MappingResolutionException("mapping '" + mapping.qualifiedName()
                             + "' includes unknown mapping '" + inc.mappingPath() + "'"));
-            MappingDefinition.ClassBinding found = findBinding(inner, classFqn, setId, visited);
+            Answer found = answer(inner, classFqn, setId, visited);
             if (found != null) {
                 last = found;
             }

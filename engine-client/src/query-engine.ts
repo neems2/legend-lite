@@ -4,10 +4,14 @@
 // planned query's rows typed by its plan (typedByPlan). No send, no plan (//engine-client:records); engine.ts and
 // duckdb.ts re-export them for their importers.
 
+import type { Site } from './declared-raises.ts';
 import type { Plan } from './relation-type.ts';
 import type { Receipt } from './receipt.ts';
 import type { ResultTable, Scalar } from './result.ts';
 import type { PlannedSql } from './planned-sql.ts';
+import type { PlanValue } from './requests.ts';
+import { saidInJson } from './types.ts';
+import { heldIn } from './values.ts';
 
 /** A raw read's column: its name and values, and NO Pure type -- no compiler typed it. */
 export interface RawColumn {
@@ -77,9 +81,12 @@ export interface QueryEngine {
    * values, no types. Same `signal` rules. `params`: the values its `?`s bind, in order (a plan's data: payloads,
    * plan-params.ts, the tenets audit's M3; a run's parameters, typed by their declarations, plan-runner.ts
    * checkParameters: 2026-11-17, the edge program's HOST stream); an engine that binds none refuses them by name, never
-   * runs the text alone.
+   * runs the text alone. `sites`: what its raises mean, where its plan gives them.
    */
-  run(sql: PlannedSql, epoch: number, signal?: AbortSignal, params?: readonly (string | number | bigint | boolean | null)[]): Promise<RawTable>;
+  run(sql: PlannedSql, epoch: number, signal?: AbortSignal, params?: readonly PlanValue[],
+    sites?: readonly Site[]): Promise<RawTable>;
+  /** Each statement that `run` sends goes by itself, to a session that its server has set up (`PlanSession.alone`). */
+  readonly alone?: boolean;
   close(): Promise<void>;
 }
 
@@ -93,10 +100,10 @@ export interface PointedEngine extends QueryEngine {
 /** The connection as a plan holds it (DuckDbEngine.exclusive): no other query between its statements. */
 export interface HeldConnection {
   /** A statement's rows, each its values by column; one with values to bind, prepared and run with them (refused by
-   *  name where the connection prepares none). */
-  rows(sql: PlannedSql, params: readonly (string | number | bigint | boolean | null)[]): Promise<unknown[][]>;
+   *  name where the connection prepares none). `sites`: what its raises mean, where its plan gives them. */
+  rows(sql: PlannedSql, params: readonly PlanValue[], sites?: readonly Site[]): Promise<unknown[][]>;
   /** A statement's answer decoded as the engine's queries are (a catalog read inside the hold). */
-  table(sql: PlannedSql): Promise<RawTable>;
+  table(sql: PlannedSql, sites?: readonly Site[]): Promise<RawTable>;
   /**
    * One Arrow IPC stream's rows into `target` by the connection's own Arrow import, no statement spelled: `create` makes
    * the table, else the rows are appended -- a planned stream step's chunks (plan-runner.ts runLoad: a snapshot from a
@@ -110,18 +117,19 @@ export interface HeldConnection {
 /**
  * A planned query's rows, typed by its plan. The engine decoded the values; the
  * compiler says what they are. A result column the plan does not type is REFUSED: the
- * two disagree about the query's shape, a bug to surface, never a gap to fill.
+ * two disagree about the query's shape, a bug to surface, never a gap to fill. A cell that is said by its JSON is what that
+ * holds.
  */
 export function typedByPlan(raw: RawTable, plan: Plan): ResultTable {
-  const types = new Map(plan.columns.map((c) => [c.name, c.type]));
+  const typed = new Map(plan.columns.map((c) => [c.name, c]));
   return {
     ...raw,
-    columns: raw.columns.map((c) => {
-      const type = types.get(c.name);
-      if (type === undefined) {
-        throw new QueryError(`the plan does not type the result column '${c.name}'`, plan.sql);
+    columns: raw.columns.map(({ name, values }) => {
+      const its = typed.get(name);
+      if (its === undefined) {
+        throw new QueryError(`the plan does not type the result column '${name}'`, plan.sql);
       }
-      return { name: c.name, type, values: c.values };
+      return { name, type: its.type, values: saidInJson(its) ? values.map((v) => (v === null ? v : heldIn(v as string))) : values };
     }),
   };
 }

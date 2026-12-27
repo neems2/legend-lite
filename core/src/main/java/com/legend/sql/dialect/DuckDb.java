@@ -63,6 +63,12 @@ public class DuckDb extends AnsiSqlRenderer {
         return out;
     }
 
+    /** {@inheritDoc} A comparison is read first here. */
+    @Override
+    protected int ofIs() {
+        return 4;
+    }
+
     /** The comparisons that are never TRUE for a NULL operand. */
     private static final Set<SqlFn> COMPARISONS = Set.of(SqlFn.EQUAL, SqlFn.NOT_EQUAL, SqlFn.LESS, SqlFn.LESS_EQUAL,
             SqlFn.GREATER, SqlFn.GREATER_EQUAL);
@@ -179,20 +185,6 @@ public class DuckDb extends AnsiSqlRenderer {
     }
 
     @Override
-    protected KeptForms keptForms() {
-        return READ_BY_A_STRANGER;
-    }
-
-
-    /** {@inheritDoc} No setting of a session's says how a date or a time is written here, or read. */
-    @Override
-    protected SqlWriter keptTextCast(SqlWriter writer, SqlExpr.Cast c,
-            @com.legend.base.Nullable com.legend.sql.SqlType from) {
-        return c.target() == com.legend.sql.SqlType.Scalar.TIMESTAMPTZ ? super.keptTextCast(writer, c, from)
-                : runCast(writer, c);
-    }
-
-    @Override
     protected String createView(com.legend.sql.SqlDdl.CreateView v) {
         return "CREATE OR REPLACE VIEW " + keptName(v.schema(), v.name()) + " " + keptNames(v.columns()) + " AS "
                 + keptText(v.body(), java.util.List.of(), v.raises()).sql();
@@ -209,8 +201,40 @@ public class DuckDb extends AnsiSqlRenderer {
     }
 
     @Override
+    protected com.legend.sql.SqlQuery withArguments(com.legend.sql.SqlQuery body) {
+        return new ArgumentsBesideGroups().rewrite(body);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public SqlDialect ofAFunction() {
+        return new DuckDb(true);
+    }
+
+    @Override
+    protected SqlWriter counted(SqlWriter writer, SqlWriter.Piece list) {
+        return writer.append("len((SELECT ").piece(list).append("))");
+    }
+
+    @Override
+    protected SqlWriter holdsOther(SqlWriter writer, SqlWriter.Piece list, List<SqlExpr> texts) {
+        return writer.append("len(list_filter((SELECT ").piece(list).append("), lambda v: v IS NULL OR v NOT IN (")
+                .list(texts).append("))) > 0");
+    }
+
+    @Override
     protected String argument(int position, com.legend.sql.SqlDdl.Parameter parameter) {
-        return "CAST(" + storedName(parameter.name(), false) + " AS " + castTypeName(parameter.type()) + ")";
+        String name = storedName(parameter.name(), false);
+        // no one DECIMAL holds every number a reader may write, and one written without a point is an INTEGER, whose
+        // arithmetic overflows: with a decimal zero it is a DECIMAL of its own digits
+        return parameter.type() instanceof com.legend.sql.SqlType.Decimal ? "(" + name + " + CAST(0 AS DECIMAL(1, 0)))" : "CAST(" + name + " AS "
+                + castTypeName(parameter.type()) + ")";
+    }
+
+    /** {@inheritDoc} The list as a query of its own, which stands beside a group too ({@link ArgumentsBesideGroups}). */
+    @Override
+    protected SqlWriter inGiven(SqlWriter writer, SqlExpr needle, String list) {
+        return writer.append("list_contains((SELECT " + list + "), ").expr(needle, 0).append(")");
     }
 
     /** {@inheritDoc} A view's text is read in its reader's schema. */
@@ -248,7 +272,7 @@ public class DuckDb extends AnsiSqlRenderer {
             case VAR_POP -> aggregate(writer, "VAR_POP", r);
             case MEDIAN -> aggregate(writer, "MEDIAN", r);
             case MODE -> aggregate(writer, "MODE", r);
-            case STRING_AGG -> aggregate(writer, "STRING_AGG", r);
+            case STRING_AGG -> joined(writer, r, true, (w, its) -> aggregate(w, "STRING_AGG", its));
             case LIST -> aggregate(writer, "LIST", r);
             case QUANTILE_CONT -> aggregate(writer, "QUANTILE_CONT", r);
             case QUANTILE_DISC -> aggregate(writer, "QUANTILE_DISC", r);
@@ -533,6 +557,24 @@ public class DuckDb extends AnsiSqlRenderer {
         super(LEXICON);
     }
 
+    private DuckDb(boolean ofAFunction) {
+        super(LEXICON, ofAFunction);
+    }
+
+    private DuckDb(NamedValues names) {
+        super(LEXICON, names);
+    }
+
+    @Override
+    public RenderedStatement renderNamed(com.legend.sql.SqlQuery query) {
+        return named(query, new DuckDbValues());
+    }
+
+    @Override
+    public RenderedStatement renderNamed(com.legend.sql.SqlDml dml) {
+        return named(dml, new DuckDbValues(), DuckDb::new);
+    }
+
     /** DuckDB DDL: a store FLOAT is DOUBLE (H2's FLOAT is double
      *  precision; DuckDB's is single), a BIT column is BOOLEAN.
      *  Identifiers follow the ONE DuckDB rule ({@code ident}: the DuckDB
@@ -607,7 +649,7 @@ public class DuckDb extends AnsiSqlRenderer {
             // plain (session-local naive) TIMESTAMP, and DuckDB 1.5 refuses
             // implicit TIMESTAMP_NS<->TZ comparison — cast to the engine's
             // type (session TZ is pinned UTC).
-            case NOW -> writer.append(keptText() ? "make_timestamp(epoch_us(now()))" : "CAST(now() AS TIMESTAMP)");
+            case NOW, CLOCK -> writer.append(keptText() ? "make_timestamp(epoch_us(now()))" : "CAST(now() AS TIMESTAMP)");
             // the functions only DuckDB runs (DuckDbSpellings: the engine-H2 text names them too)
             case BIT_NOT -> DuckDbSpellings.bitNot(writer, a);
             case MAP_EMPTY -> DuckDbSpellings.mapEmpty(writer);
@@ -695,6 +737,7 @@ public class DuckDb extends AnsiSqlRenderer {
                  LIST_BOOL_AND, LIST_BOOL_OR, LIST_REVERSE, TYPEOF -> listCall(writer, c.fn(), c.args());
             case LIST_EXISTS -> listExists(writer, c.args());
             case LIST_FOR_ALL -> listForAll(writer, c.args());
+            case LIST_HOLDS_OTHER -> throw ofAGivenList();
             case STRUCT_INSERT -> structInsert(writer, c.args());
             case UNNEST -> unnestProjection(writer, c.args());
             case ROUND -> roundHalfEven(writer, c.args());
@@ -719,7 +762,8 @@ public class DuckDb extends AnsiSqlRenderer {
             case EXP -> writer.function("exp", c.args());
             case LN -> writer.function("ln", c.args());
             case LOG10 -> writer.function("log10", c.args());
-            case POW -> writer.function("power", c.args());
+            case POW -> powerOfTen(a) ? writer.append("CAST('1e' || ").expr(a.get(1), 7).append(" AS DOUBLE)")
+                    : writer.function("power", a);
             case SIN -> writer.function("sin", c.args());
             case COS -> writer.function("cos", c.args());
             case TAN -> writer.function("tan", c.args());
@@ -765,8 +809,11 @@ public class DuckDb extends AnsiSqlRenderer {
             case MD5 -> writer.function("md5", c.args());
             case SHA1 -> writer.function("sha1", c.args());
             case SHA256 -> writer.function("sha256", c.args());
-            case EXTRACT -> writer.append("date_part(").append(stringLit(DuckDbSpellings.datePart(part(a.get(0)))))
-                    .append(", ").list(a.subList(1, a.size())).append(")");
+            // DuckDB types the part of a NULL it is given as such DOUBLE, and of any other date BIGINT
+            case EXTRACT -> a.get(1) instanceof SqlExpr.Cast date && date.value() instanceof SqlExpr.NullLit
+                    ? writer.append("CAST(NULL AS BIGINT)")
+                    : writer.append("date_part(").append(stringLit(DuckDbSpellings.datePart(part(a.get(0)))))
+                            .append(", ").list(a.subList(1, a.size())).append(")");
             case MAKE_DATE -> writer.function("make_date", c.args());
             case DATE_DIFF -> writer.append("date_diff(").append(stringLit(DuckDbSpellings.datePart(part(a.get(0)))))
                     .append(", ").list(a.subList(1, a.size())).append(")");
@@ -824,6 +871,11 @@ public class DuckDb extends AnsiSqlRenderer {
     }
 
     @Override
+    protected boolean takesNamesInAnyCase() {
+        return true;
+    }
+
+    @Override
     protected java.util.List<com.legend.sql.SqlRewriter> passes() {
         // carrier strategies FIRST (base contract), then this dialect's
         // structural rewrites
@@ -846,6 +898,8 @@ public class DuckDb extends AnsiSqlRenderer {
         // a chain of levels laid out again, each value once at its lowest level: two words' identical windows one
         // (SelectLayers, 2026-11-04, #169)
         ps.add(new SelectLayers(java.util.function.UnaryOperator.identity()));
+        ps.add(new DecimalPlacesKept());
+        ps.add(new KeysWrittenOnce());
         // last of this dialect's passes (StoredReads follows), on the statement root only: a stored Variant
         // column leaving through a star is read as JSON (docs/VARIANT_STORAGE_CENSUS_2026_09_27.md, the 2026-10-12
         // addendum)
@@ -871,11 +925,20 @@ public class DuckDb extends AnsiSqlRenderer {
      * 'name', extras...)} — byte-identical to the pre-R1 emission. */
     @Override
     protected SqlWriter reduceCollection(SqlWriter writer, SqlExpr.ReduceCollection rc) {
-        writer.append("list_aggregate(").expr(rc.collection(), 0).append(", '")
-                .append(rc.reducer().name().toLowerCase(java.util.Locale.ROOT)).append("'");
-        for (SqlExpr x : rc.extras()) {
-            writer.append(", ").expr(x, 0);
+        if (keptText() && rc.extras().stream().anyMatch(SqlExpr.ScalarSubquery.class::isInstance)) {
+            throw new DialectCapability("the texts of a list joined by a function's argument beside a group's key reached DuckDB,"
+                    + " which takes a constant between them, and an argument beside a group as a query alone");
         }
+        // what goes between joined texts is a constant alone here, as in the aggregate
+        return rc.reducer() != com.legend.sql.SqlAgg.Fn.STRING_AGG ? listAggregate(writer, rc.reducer(), rc.collection(), rc.extras())
+                : joined(writer, new com.legend.sql.SqlAgg.Reducer(rc.reducer(), java.util.stream.Stream.concat(java.util.stream.Stream.of(
+                        rc.collection()), rc.extras().stream()).toList(), false, List.of()), false, (w, its) -> listAggregate(w, its.fn(),
+                                its.args().get(0), its.args().subList(1, its.args().size())));
+    }
+
+    private static SqlWriter listAggregate(SqlWriter writer, com.legend.sql.SqlAgg.Fn fn, SqlExpr list, List<SqlExpr> extras) {
+        writer.append("list_aggregate(").expr(list, 0).append(", '").append(fn.name().toLowerCase(java.util.Locale.ROOT)).append("'");
+        extras.forEach(x -> writer.append(", ").expr(x, 0));
         return writer.append(")");
     }
 
@@ -936,8 +999,8 @@ public class DuckDb extends AnsiSqlRenderer {
             } else if (p.expr() instanceof SqlExpr.Star || p.expr() instanceof SqlExpr.StarExcept) {
                 List<SqlSelect.Projection> spelled = new java.util.ArrayList<>();
                 boolean known = p.expr() instanceof SqlExpr.Star st
-                        ? starred(s.from(), st.table(), List.of(), false, spelled)
-                        : starred(s.from(), ((SqlExpr.StarExcept) p.expr()).table(),
+                        ? SqlSelect.starred(s.from(), st.table(), List.of(), false, spelled)
+                        : SqlSelect.starred(s.from(), ((SqlExpr.StarExcept) p.expr()).table(),
                                 ((SqlExpr.StarExcept) p.expr()).except(), false, spelled);
                 if (!known) {
                     return null;
@@ -1043,6 +1106,10 @@ public class DuckDb extends AnsiSqlRenderer {
      *  means what it says (register: ema-moving-average). */
     @Override
     protected SqlWriter windowCall(SqlWriter writer, SqlExpr.WindowCall w) {
+        if (w.fn() instanceof com.legend.sql.SqlAgg.Reducer r && r.fn() == com.legend.sql.SqlAgg.Fn.STRING_AGG) {
+            // what checks a function's argument stands around the window, never between the aggregate and its OVER
+            return joined(writer, r, false, (v, its) -> over(aggregate(v, "STRING_AGG", its), w));
+        }
         if (!(w.fn() instanceof com.legend.sql.SqlAgg.Reducer r) || r.fn() != com.legend.sql.SqlAgg.Fn.EMA) {
             return super.windowCall(writer, w);
         }
@@ -1285,7 +1352,9 @@ public class DuckDb extends AnsiSqlRenderer {
             case LIST_BOOL_OR -> writer.append("list_aggregate(").expr(args.get(0), 0).append(", 'bool_or')");
             case LIST_REVERSE -> writer.function("list_reverse", args);
             case TYPEOF -> writer.function("typeof", args);
-            case LIST_SORT -> writer.function("list_sort", args);
+            // a text the database keeps says the order that a reader's session may otherwise choose
+            case LIST_SORT -> keptText() ? writer.append("list_sort(").list(args).append(", 'ASC', 'NULLS LAST')")
+                    : writer.function("list_sort", args);
             case LIST_SORT_DESC -> writer.function("list_reverse_sort", args);
             case LIST_TAIL -> writer.expr(args.get(0), 8).append("[2:]");
             case LIST_INIT -> writer.expr(args.get(0), 8).append("[:-2]");
@@ -1330,7 +1399,11 @@ public class DuckDb extends AnsiSqlRenderer {
         // own answer, register duckdb-2-round-of-a-double
         return a.size() == 1
                 ? writer.append("ROUND_EVEN(").expr(a.get(0), 0).append(", 0)")
-                : writer.function("ROUND_EVEN", a);
+                // its places are an INTEGER, which a parameter's BIGINT is not taken for; a decimal's are a constant, and the
+                // database refuses none in its own words
+                : a.get(1) instanceof SqlExpr.PlanParam n ? writer.append("ROUND_EVEN(").expr(a.get(0), 0).append(", CAST(")
+                        .expr(a.get(0).type() instanceof com.legend.sql.TypeFact.Typed x && x.type() instanceof com.legend.sql.SqlType.Decimal
+                                ? bare(n) : n, 0).append(" AS INTEGER))") : writer.function("ROUND_EVEN", a);
     }
 
     @Override

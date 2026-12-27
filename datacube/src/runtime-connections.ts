@@ -3,7 +3,9 @@
 // its own. A runtime binds each store to a connection, by name (or written in place); a connection says its database
 // type, its datasource and its sign-in, lite's own words among them as lite's own JSON (D1: a Deephaven server's host,
 // port and TLS, its key by vault reference). What a grid's rows run on is decided from this alone (`engineOf`). A
-// lakehouse deployment is a place to run too: on its live connection, over the tables it loads.
+// lakehouse deployment is a place to run too: on its live connection, over the tables it loads, or, where it has none, on
+// the tab's DuckDB, which keeps its history as a server's would. What is on a database outside the page (`REACHED`) runs in
+// it, by the road the page has to it (runtime-engines.ts).
 
 /** One store a runtime binds, and the connection it binds it to. */
 export interface StoreConnection {
@@ -13,6 +15,8 @@ export interface StoreConnection {
   /** Its database type (a relational connection's), or the connection's own kind (a model's JSON connection: its
    *  `_type`). */
   readonly databaseType: string;
+  /** The database its server is asked for by name (a `Static` connection's). */
+  readonly database?: string;
   /** A Deephaven server's: where it is, and its key's vault reference -- never the key. */
   readonly deephaven?: DeephavenServerOf;
 }
@@ -79,7 +83,8 @@ function connectionOf(elements: readonly unknown[], binds: string, store: string
   const spec = connection['datasourceSpecification'];
   if (!isObject(spec) || spec['_type'] !== 'deephaven') {
     if (databaseType === 'Deephaven') throw new Error(`${path || store}: a Deephaven connection names no Deephaven server`);
-    return { store, connection: path, databaseType };
+    const database = isObject(spec) && spec['_type'] === 'static' ? spec['databaseName'] : undefined;
+    return { store, connection: path, databaseType, ...(typeof database === 'string' ? { database } : {}) };
   }
   const auth = connection['authenticationStrategy'];
   if (!isObject(auth) || auth['_type'] !== 'preSharedKey') {
@@ -100,15 +105,29 @@ function connectionOf(elements: readonly unknown[], binds: string, store: string
   return { store, connection: path, databaseType, deephaven: { host, port, useTls, keyVaultReference } };
 }
 
-/** Where a runtime's grids run: a Deephaven server -- every connection of it the same server's -- or the tab. A runtime
- *  binding a Deephaven server beside another database, or two servers, is refused: no query is run across two. */
-export type EngineOf = { readonly kind: 'deephaven'; readonly server: DeephavenServerOf } | { readonly kind: 'tab' };
+/** The databases outside the page that its grids read a runtime's or a deployment's tables in. */
+const REACHED: readonly string[] = ['Postgres', 'Snowflake'];
+
+/** Where a runtime's grids run: a Deephaven server -- every connection of it the same server's -- a database outside the
+ *  page (`REACHED`), or the tab. A runtime binding one of the first two beside another database, or two Deephaven servers,
+ *  is refused: no query is run across two. */
+export type EngineOf = { readonly kind: 'deephaven'; readonly server: DeephavenServerOf } | { readonly kind: 'reached'; readonly database: string; /** Its connections' one name for it. */ readonly name?: string }
+  | { readonly kind: 'tab' };
 
 export function engineOf(runtime: string, all: readonly StoreConnection[]): EngineOf {
   // a topic store's brokers (Kafka) are where a stream's rows come from, never where a grid runs (the desk roadmap's B2)
   const connections = all.filter((c) => c.databaseType !== 'Kafka');
   const servers = connections.filter((c) => c.deephaven !== undefined);
-  if (servers.length === 0) return { kind: 'tab' };
+  if (servers.length === 0) {
+    const database = connections.find((c) => REACHED.includes(c.databaseType))?.databaseType;
+    if (database === undefined) return { kind: 'tab' };
+    if (connections.every((c) => c.databaseType === database)) {
+      const [name, ...others] = new Set(connections.map((c) => c.database));
+      return { kind: 'reached', database, ...(name !== undefined && others.length === 0 ? { name } : {}) };
+    }
+    throw new Error(`the runtime ${runtime} binds a ${database} database beside another: `
+      + connections.map((c) => `${c.store} on ${c.databaseType}`).join(', '));
+  }
   if (servers.length < connections.length) {
     throw new Error(`the runtime ${runtime} binds a Deephaven server beside another database: `
       + connections.map((c) => `${c.store} on ${c.databaseType}`).join(', '));
@@ -121,12 +140,13 @@ export function engineOf(runtime: string, all: readonly StoreConnection[]): Engi
   return { kind: 'deephaven', server: first!.deephaven! };
 }
 
-/** What a runtime or a deployment runs on: where its grids run, and each store's connection (a deployment's live one).
- *  `loads`: a deployment, whose tables hold what it loads and nothing else. */
+/** What a runtime or a deployment runs on: where its grids run, and each store's connection (a deployment's live one, or
+ *  the one its history is on). `loads`: a deployment, whose tables hold what it loads and nothing else: its live tables,
+ *  or its history. */
 export interface RuntimeOn {
   readonly engine: EngineOf;
   readonly connections: readonly StoreConnection[];
-  readonly loads?: true;
+  readonly loads?: 'live' | 'history';
 }
 
 /** What every runtime and deployment the elements declare runs on, by its path -- or why it cannot run, said when its
@@ -137,9 +157,10 @@ export function runtimesOf(elements: readonly unknown[]): ReadonlyMap<string, Ru
     if (!isObject(e) || (e['_type'] !== 'runtime' && e['_type'] !== 'lakehouseDeployment')) continue;
     const path = pathOf(e);
     try {
-      const loads = e['_type'] === 'lakehouseDeployment';
-      const connections = loads ? [liveConnection(elements, path, e['live'])] : runtimeConnections(elements, path);
-      out.set(path, { engine: engineOf(path, connections), connections, ...(loads ? { loads } : {}) });
+      const loads = e['_type'] !== 'lakehouseDeployment' ? undefined : isObject(e['live']) || !isObject(e['history']) ? 'live' : 'history';
+      const connections = loads === undefined ? runtimeConnections(elements, path)
+        : [loads === 'live' ? liveConnection(elements, path, e['live']) : historyConnection(elements, path, e['history'])];
+      out.set(path, { engine: engineOf(path, connections), connections, ...(loads === undefined ? {} : { loads }) });
     } catch (error) {
       out.set(path, error instanceof Error ? error : new Error(String(error)));
     }
@@ -152,4 +173,15 @@ function liveConnection(elements: readonly unknown[], deployment: string, live: 
   if (!isObject(live)) throw new Error(`the deployment ${deployment} has no live tables to read`);
   return connectionOf(elements, `the deployment ${deployment} runs live on`, deployment,
     { _type: 'connectionPointer', connection: live['connection'] });
+}
+
+/** The connection a deployment with no live tables keeps its history on: DuckDB's, which the tab has one of its own of,
+ *  or a database's outside the page (`REACHED`); any other is refused by name. */
+function historyConnection(elements: readonly unknown[], deployment: string, history: unknown): StoreConnection {
+  const on = connectionOf(elements, `the deployment ${deployment} keeps its history on`, deployment,
+    { _type: 'connectionPointer', connection: (history as Json)['connection'] });
+  if (on.databaseType !== 'DuckDB' && !REACHED.includes(on.databaseType)) {
+    throw new Error(`the deployment ${deployment} has no live tables to read, and its history is on ${on.databaseType}: a page reads one on DuckDB or ${REACHED.join(' or ')}`);
+  }
+  return on;
 }

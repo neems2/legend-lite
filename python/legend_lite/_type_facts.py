@@ -160,6 +160,13 @@ RAISE_FORMS: dict[str, list[dict[str, object]]] = {
     'PARAMETER_FRACTION_NOT_KEPT': [
         {'arity': 4, 'emptySlot': -1, 'template': 'the %1$s parameter \'%2$s\' has more fraction digits than %3$s keeps (%4$s): refused, never cut (S181)', 'slots': [], 'shape': 'TEMPLATE'},
     ],
+    'PARAMETER_NOT_OF_ENUMERATION': [
+        {'arity': 3, 'emptySlot': -1, 'template': 'what is given for %1$s is not a value of %2$s [%3$s]', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
+    'PARAMETER_OF_TOO_FEW': [
+        {'arity': 1, 'emptySlot': -1, 'template': 'no value is given for %1$s, which takes one', 'slots': [], 'shape': 'TEMPLATE'},
+        {'arity': 2, 'emptySlot': -1, 'template': 'too few values are given for %1$s, which takes at least %2$s', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
     'SECOND_FRACTION_NOT_KEPT': [
         {'arity': 2, 'emptySlot': -1, 'template': 'the second %1$s has more than %2$s fraction digits, which a date()\'s fractional second keeps: refused, never cut (S181)', 'slots': [], 'shape': 'TEMPLATE'},
     ],
@@ -184,11 +191,19 @@ RAISE_FORMS: dict[str, list[dict[str, object]]] = {
         {'arity': 2, 'emptySlot': -1, 'template': 'the file \'%1$s\': its header is not the columns the model declares, in order: %2$s', 'slots': [], 'shape': 'TEMPLATE'},
     ],
     'FILE_NOT_AS_DECLARED': [
-        {'arity': 1, 'emptySlot': -1, 'template': 'the file \'%1$s\' has a column the model does not declare', 'slots': [], 'shape': 'TEMPLATE'},
         {'arity': 3, 'emptySlot': -1, 'template': 'the file \'%1$s\' has no column %2$s that holds %3$s, which the model declares', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
+    'FILE_COLUMN_TWICE': [
+        {'arity': 2, 'emptySlot': -1, 'template': 'the file \'%1$s\' has two columns named %2$s', 'slots': [], 'shape': 'TEMPLATE'},
     ],
     'FILE_ROW_WIDTH_DIFFERS': [
         {'arity': 1, 'emptySlot': -1, 'template': 'the file \'%1$s\': one of its rows has more values than its header, or fewer', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
+    'FILE_LINE_NOT_AN_OBJECT': [
+        {'arity': 1, 'emptySlot': -1, 'template': 'the file \'%1$s\': one of its lines is not one JSON object, or has a name twice', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
+    'FILE_VALUE_MISSING': [
+        {'arity': 2, 'emptySlot': -1, 'template': 'the file \'%1$s\': one of its lines has no value in its column %2$s, which must have one', 'slots': [], 'shape': 'TEMPLATE'},
     ],
     'FILE_NUMBER_NOT_WHOLE': [
         {'arity': 2, 'emptySlot': -1, 'template': 'the file \'%1$s\': a value in its column %2$s is not a whole number the column holds', 'slots': [], 'shape': 'TEMPLATE'},
@@ -205,6 +220,18 @@ RAISE_FORMS: dict[str, list[dict[str, object]]] = {
     'FILE_KEY_TWICE': [
         {'arity': 2, 'emptySlot': -1, 'template': 'the file \'%1$s\': two of its rows have the same %2$s', 'slots': [], 'shape': 'TEMPLATE'},
     ],
+    'FILE_PERIOD_BACKWARDS': [
+        {'arity': 2, 'emptySlot': -1, 'template': '%1$s: a row of some %2$s ends on the day it starts or before it', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
+    'FILE_PERIODS_OVERLAP': [
+        {'arity': 2, 'emptySlot': -1, 'template': '%1$s: two rows of one %2$s would hold on the same day, among its own or beside those kept: send the one that ends sooner with its new end', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
+    'FILE_NOT_THERE': [
+        {'arity': 1, 'emptySlot': -1, 'template': 'there is no file at \'%1$s\'', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
+    'FILE_REPLACED': [
+        {'arity': 1, 'emptySlot': -1, 'template': 'the file \'%1$s\' was replaced while it was read: load it again', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
     'TIME_ZONE_NOT_KNOWN': [
         {'arity': 1, 'emptySlot': -1, 'template': 'the database has no time zone named %1$s', 'slots': [], 'shape': 'TEMPLATE'},
     ],
@@ -212,11 +239,25 @@ RAISE_FORMS: dict[str, list[dict[str, object]]] = {
         {'arity': 1, 'emptySlot': -1, 'template': 'the table %1$s holds another ingest\'s rows: give this one a dataset group of its own (datasetGroup=...)', 'slots': [], 'shape': 'TEMPLATE'},
         {'arity': 2, 'emptySlot': -1, 'template': 'the table %1$s holds rows that no batch in %2$s brought', 'slots': [], 'shape': 'TEMPLATE'},
     ],
+    'PERIODS_LANDED_OTHERWISE': [
+        {'arity': 1, 'emptySlot': -1, 'template': 'the periods %1$s keeps were landed while its model said their dates another way (its read mode, partitions, coalesceTimelineMode, or one date or both), and do not say enough for this one: land it as a dataset of another name', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
     'REQUEST_LANDED_OTHERWISE': [
         {'arity': 1, 'emptySlot': -1, 'template': 'the request %1$s has landed with other files: another delivery needs an id of its own', 'slots': [], 'shape': 'TEMPLATE'},
     ],
+    'REQUEST_LANDED_WITH_OTHER_ATTRIBUTES': [
+        {'arity': 1, 'emptySlot': -1, 'template': 'the request %1$s has landed with other batch attributes, and a batch\'s record is never changed: a delivery that is new needs an id of its own (--request)', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
+    'BARRIER_DOES_NOT_HOLD': [
+        {'arity': 2, 'emptySlot': -1, 'template': 'the views of %1$s wait, and none is refreshed: their barrier does not hold over the last batches of %2$s (--ignore-barrier refreshes them all the same)', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
     'SNAPSHOT_EMPTY': [
         {'arity': 1, 'emptySlot': -1, 'template': 'the snapshot of %1$s is empty: say that it may be (--may-be-empty %1$s)', 'slots': [], 'shape': 'TEMPLATE'},
+        {'arity': 2, 'emptySlot': -1, 'template': 'the snapshot of %1$s is empty, and only its rows say its day (%2$s): a day with nothing in it lands where the delivery says the day (batchAttributesType)', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
+    'SNAPSHOT_TOO_SMALL': [
+        {'arity': 4, 'emptySlot': -1, 'template': 'the snapshot of %1$s would leave %3$s of the %4$s rows it has now, and its ingest keeps at least %2$s: say that it may (--may-be-empty %1$s)', 'slots': [], 'shape': 'TEMPLATE'},
+        {'arity': 5, 'emptySlot': -1, 'template': 'the snapshot of %1$s would leave %4$s of the %5$s rows that the partitions it replaces (by %3$s) have now, and its ingest keeps at least %2$s: say that it may (--may-be-empty %1$s)', 'slots': [], 'shape': 'TEMPLATE'},
     ],
     'FILE_LANDED_BEFORE': [
         {'arity': 1, 'emptySlot': -1, 'template': 'the file for %1$s landed before, and its rows or how it is read have changed since: to land it again, give it an id of its own (--request)', 'slots': [], 'shape': 'TEMPLATE'},
@@ -226,6 +267,12 @@ RAISE_FORMS: dict[str, list[dict[str, object]]] = {
     ],
     'READER_UNKNOWN': [
         {'arity': 1, 'emptySlot': -1, 'template': 'the database tells a view no user here, so an access point that asks who reads it would answer nobody\'s rows (%1$s): none is deployed', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
+    'VIEW_KEY_TWICE': [
+        {'arity': 2, 'emptySlot': -1, 'template': 'the view %1$s: two of its function\'s rows have the same %2$s', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
+    'VIEW_VALUE_CHANGED': [
+        {'arity': 3, 'emptySlot': -1, 'template': 'the view %1$s: its function gives a value in the column %2$s that its table, which keeps the column as %3$s, would change', 'slots': [], 'shape': 'TEMPLATE'},
     ],
     'WINDOW_FRAME_INVERTED': [
         {'arity': -1, 'emptySlot': -1, 'template': 'Invalid window frame boundary - lower bound of window frame cannot be greater than the upper bound!', 'slots': [], 'shape': 'TEMPLATE'},
@@ -246,3 +293,7 @@ RAISE_FORMS: dict[str, list[dict[str, object]]] = {
         {'arity': 0, 'emptySlot': -1, 'template': 'Expected non-empty collection', 'slots': [], 'shape': 'TEMPLATE'},
     ],
 }
+
+# How many whole numbers a raise of a kind sends behind its site's token, after a comma each: its site's last
+# operands (sql.RaiseKind.counts). A kind that is not here sends none.
+RAISE_COUNTS: dict[str, int] = {'SNAPSHOT_TOO_SMALL': 2}

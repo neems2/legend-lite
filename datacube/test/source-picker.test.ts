@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import { JSDOM } from 'jsdom';
 
+import { documentOf } from '../src/app/batch-document.ts';
+import { commandSaid } from '../src/app/deployment-asks.ts';
 import type { Offer, Shelf } from '../src/project-sources.ts';
 import { classSection, deploymentSection, projectSection } from '../src/ui/project-sections.ts';
 import { pickSource, type PickerSections } from '../src/ui/source-picker.ts';
@@ -329,6 +331,16 @@ describe('the picker\'s sections over a project', () => {
     assert.equal(await made, 'g:b:1 p::Tab byDesk Rates');
   });
 
+  it('where no place opens, each says why in the list, beside what no place loads', async () => {
+    const made = chosen(async () => ({ ...shelf, places: [{ id: 'p::Tab', title: 'p::Tab', why: 'Postgres is not reached from this page' }] }));
+    await settle();
+    await select(0, 'g:a:1');
+    assert.equal($('.dc-picker-list .dc-picker-note').textContent, 'p::Tab: Postgres is not reached from this page');
+    assert.deepEqual(offered(), ['-p::Feed::NEWS']);
+    $<HTMLButtonElement>('.dc-picker-close').click();
+    assert.equal(await made, undefined);
+  });
+
   it('a project that cannot be read says so, and another can be chosen', async () => {
     const made = chosen(async (project) => { if (project === 'g:a:1') throw new Error('it does not compile'); return shelf; });
     await settle();
@@ -352,13 +364,15 @@ describe('the picker\'s sections over a project', () => {
 
   it('a query\'s deployment, of those that load its table; a section left before its code came paints nothing', async () => {
     const made = pickSource<string>(doc, {
-      purpose: 'open', sections: { tables: async () => (p) => deploymentSection(p, 'the dataset TRADES of p::Feed', ['p::Tab', 'p::Server']) },
+      purpose: 'open', sections: { tables: async () => (p) => deploymentSection(p, 'the dataset TRADES of p::Feed', [{ id: 'p::Tab', on: 'DuckDB' }, { id: 'p::Server', on: "Postgres, through lite's server" }, { id: 'p::Far', why: 'no road' }]) },
     });
     await settle();
+    assert.deepEqual([...doc.querySelectorAll<HTMLButtonElement>('[data-deployment]')].map((b) => [b.textContent, b.disabled]),
+      [['p::Tab (DuckDB)', false], ["p::Server (Postgres, through lite's server)", false], ['p::Far (no road)', true]]);
     $<HTMLButtonElement>('[data-deployment="p::Server"]').click();
     assert.equal(await made, 'p::Server');
     const left = pickSource<string>(doc, {
-      purpose: 'open', sections: { files: files(async () => 'f'), tables: async () => (p) => deploymentSection(p, 'x', ['p::Tab']) },
+      purpose: 'open', sections: { files: files(async () => 'f'), tables: async () => (p) => deploymentSection(p, 'x', [{ id: 'p::Tab' }]) },
     });
     $<HTMLButtonElement>('[data-section="tables"]').click();
     $<HTMLButtonElement>('[data-section="files"]').click();
@@ -366,5 +380,42 @@ describe('the picker\'s sections over a project', () => {
     assert.equal(doc.querySelector('[data-deployment]'), null);
     $<HTMLButtonElement>('.dc-picker-close').click();
     await left;
+  });
+});
+
+describe("what a deployment's command did, in the window's words", () => {
+  const columns = ['dataset', 'batch', 'already_landed', 'incoming', 'inserted', 'updated', 'terminated'].map((name) => ({ name }));
+
+  it('each table, each view that followed, each that did not and why, and how long it is kept', () => {
+    const answer = {
+      columns, rows: [['MOVE', 3, false, 2, 1, 1, 0]], kept: 'Gone with the tab.',
+      next: [{ name: 'f::Stock', command: { refresh: { ingest: 'f::Stock' } }, answer: { columns: [...columns, { name: 'read' }], rows: [['STOCK', 4, true, 2, 0, 0, 0, 'f::Moves 3']] } },
+        { name: 'f::Low', command: { refresh: { ingest: 'f::Low' } }, failed: 'the key is there twice', cause: new Error('the key is there twice') }, { failed: 'f::Left and f::Right read each other' }],
+    } as unknown as Parameters<typeof commandSaid>[0];
+    assert.deepEqual(commandSaid(answer), [
+      { text: 'MOVE: batch 3 landed. Rows: 2 read, 1 added, 1 changed, 0 ended.' },
+      { text: 'STOCK was up to date, as batch 4: nothing changed.' },
+      { text: 'The views of f::Low were not refreshed: the key is there twice', bad: true },
+      { text: 'No views were refreshed after it: f::Left and f::Right read each other', bad: true },
+      { text: 'Gone with the tab.' },
+    ]);
+  });
+
+  it('a view refused after a load is refreshed anyway as asked for by hand: it does not wait', () => {
+    const cause = Object.assign(new Error('the snapshot of LOW would leave it empty: say that it may be (--may-be-empty LOW)'), { kind: 'SNAPSHOT_EMPTY', operands: [{ string: 'LOW' }] });
+    const answer = { columns: [], rows: [], next: [{ name: 'f::Low', command: { refresh: { ingest: 'f::Low', barrier: 'wait' } }, failed: cause.message, cause }] } as unknown as Parameters<typeof commandSaid>[0];
+    assert.deepEqual(commandSaid(answer)[0]!.anyway, { label: 'Refresh it anyway', command: { refresh: { ingest: 'f::Low', mayBeEmpty: ['LOW'] } } });
+  });
+
+  it('an empty file whose rows alone would say its day is offered no way on: loaded so, it is refused again', () => {
+    const cause = Object.assign(new Error('the snapshot of LOW is empty, and only its rows say its day (AS_OF)'), { kind: 'SNAPSHOT_EMPTY', operands: [{ string: 'LOW' }, { string: 'AS_OF' }] });
+    const answer = { columns: [], rows: [], next: [{ name: 'f::Low', command: { load: { ingest: 'f::Low', files: [] } }, failed: cause.message, cause }] } as unknown as Parameters<typeof commandSaid>[0];
+    assert.equal(commandSaid(answer)[0]!.anyway, undefined);
+  });
+
+  it('a number of a batch is refused by its digits, not its size', () => {
+    const fields = [{ name: 'n', type: 'Float', as: 'number', required: true }] as const;
+    assert.deepEqual(documentOf(fields, new Map([['n', '100000000000000000']])), { n: 1e17 });
+    assert.throws(() => documentOf(fields, new Map([['n', '1234567890.1234567']])), /more digits/);
   });
 });

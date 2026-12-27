@@ -116,7 +116,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     /** Element ids in REGISTRATION order across every {@link #add} batch
      * &mdash; the iteration order the accessors publish ("ingest order"),
      * independent of when a name was first interned as a reference. */
-    private final java.util.LinkedHashSet<Integer> elementOrder = new java.util.LinkedHashSet<>();
+    private final ElementOrder elementOrder = new ElementOrder();
     /** Ids taken in the shared packageable-element namespace across batches
      * &mdash; a second registration is a duplicate (D6b). */
     private final java.util.Set<Integer> registeredElements = new java.util.HashSet<>();
@@ -191,6 +191,8 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     private final ArrayList<com.legend.model.DeploymentDefinition> deployments = new ArrayList<>();
     /** {@code ###DataProduct} data products (docs/DEPLOYMENT_DESIGN_2026_11_14.md §7). */
     private final ArrayList<com.legend.model.DataProductDefinition> dataProducts = new ArrayList<>();
+    /** {@code ###DataQualityValidation} rules (docs/designs/2026-12-24-data-quality-rules.md). */
+    private final ArrayList<com.legend.model.DataQualityDefinition> dataQualityRules = new ArrayList<>();
     /** An ingest whose database could not be made, and why: thrown by the integrity pass (poison-not-drop). */
     private final java.util.LinkedHashMap<String, String> ingestErrors = new java.util.LinkedHashMap<>();
     private final ArrayList<RuntimeDefinition>     runtimes      = new ArrayList<>();
@@ -250,7 +252,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      * {@code joinName} &rarr; {@link JoinDefinition}. Precomputed during
      * ingest to keep {@code @JoinName} resolution O(1).
      */
-    private final Map<Integer, Map<String, JoinDefinition>> joinsByDb = new HashMap<>();
+    private final Map<Integer, Map<String, IndexedJoin>> joinsByDb = new HashMap<>();
 
     /**
      * Per-database secondary lookup: {@code dbFqn} (interned id) &rarr;
@@ -339,7 +341,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
 
     /** Every element's path, in registration order, the boot layer's among them where it joined this index. */
     public Stream<String> elementPaths() {
-        return elementOrder.stream().map(symbols::nameOf);
+        return elementOrder.ids().mapToObj(symbols::nameOf);
     }
 
     /**
@@ -452,6 +454,8 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
                         putAtId(deployments, intern(dp.qualifiedName()), dp);
                 case com.legend.model.DataProductDefinition dp ->
                         putAtId(dataProducts, intern(dp.qualifiedName()), dp);
+                case com.legend.model.DataQualityDefinition dq ->
+                        putAtId(dataQualityRules, intern(dq.qualifiedName()), dq);
                 case ConnectionDefinition cd -> putAtId(connections, intern(cd.qualifiedName()), cd);
                 case com.legend.model.ModelConnectionDefinition mc ->
                         modelConnections.put(mc.qualifiedName(), mc);
@@ -525,6 +529,7 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
             case com.legend.model.IngestDefinition ing -> idGet(ingests, id) == ing;
             case com.legend.model.DeploymentDefinition dp -> idGet(deployments, id) == dp;
             case com.legend.model.DataProductDefinition dp -> idGet(dataProducts, id) == dp;
+            case com.legend.model.DataQualityDefinition dq -> idGet(dataQualityRules, id) == dq;
             case ConnectionDefinition cd -> idGet(connections, id) == cd;
             case RuntimeDefinition rd -> idGet(runtimes, id) == rd;
             case Function fn -> {
@@ -589,9 +594,9 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
             filtersByDb.put(id, byName);
         }
         if (!db.joins().isEmpty()) {
-            Map<String, JoinDefinition> byName = new HashMap<>();
+            Map<String, IndexedJoin> byName = new HashMap<>();
             for (JoinDefinition j : db.joins()) {
-                byName.put(j.name(), j);
+                byName.put(j.name(), IndexedJoin.of(j));
             }
             joinsByDb.put(id, byName);
         }
@@ -678,6 +683,13 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
             cur = base;
         }
         return java.util.Optional.empty();
+    }
+
+    /** What the primitive {@code name}, the platform's or a declared one, is declared to extend; null for one that
+     *  extends no other primitive, and for any other type. */
+    @com.legend.base.Nullable String primitiveAbove(String name) {
+        String declared = primitiveExtensions.get(name);
+        return declared != null ? declared : com.legend.compiler.element.type.Type.Primitive.above(name);
     }
 
     /** An include of a data space never reaches the index: {@code DataSpaceIncludes} reads it as the mapping it names
@@ -1353,6 +1365,11 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
         return Optional.ofNullable(idGet(dataSpaces, symbols.resolveId(fqn)));
     }
 
+    /** O(1). Returns the {@code ###DataQualityValidation} rule for {@code fqn}, if any. */
+    public Optional<com.legend.model.DataQualityDefinition> findDataQualityRule(String fqn) {
+        return Optional.ofNullable(idGet(dataQualityRules, symbols.resolveId(fqn)));
+    }
+
     /** O(1). Returns {@link RuntimeDefinition} for {@code fqn}, if any. */
     public Optional<RuntimeDefinition> findRuntime(@com.legend.base.Nullable String fqn) {
         if (fqn == null) {
@@ -1556,42 +1573,98 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
      */
     public Optional<JoinDefinition> findJoin(@com.legend.base.Nullable String dbFqn,
             String joinName) {
-        return findJoin(dbFqn, joinName, null);
+        IndexedJoin join = dbFqn == null ? null : indexedJoin(dbFqn, joinName, null);
+        return join == null ? Optional.empty() : Optional.of(join.definition());
+    }
+
+    /** {@link #findJoin}, with what the join's condition reads; null where there is none. */
+    public @com.legend.base.Nullable IndexedJoin indexedJoin(String dbFqn, String joinName) {
+        return indexedJoin(dbFqn, joinName, null);
+    }
+
+    /**
+     * A join, and what its condition reads, found once, where its database declares it. {@code tables}: each table a
+     * column of it names, as spelled, once, in reading order. {@code target}: whether it has a {@code {target}}.
+     * {@code navigates}: whether it navigates another join.
+     */
+    public record IndexedJoin(JoinDefinition definition, List<String> tables, boolean target, boolean navigates) {
+        public static IndexedJoin of(JoinDefinition join) {
+            List<String> tables = new ArrayList<>(2);
+            boolean target = false;
+            boolean navigates = false;
+            for (com.legend.model.RelationalOperation op : join.operation().descendants()) {
+                if (op instanceof com.legend.model.RelationalOperation.ColumnRef cr) {
+                    if (!tables.contains(cr.table())) {
+                        tables.add(cr.table());
+                    }
+                } else {
+                    target |= op instanceof com.legend.model.RelationalOperation.TargetColumnRef;
+                    navigates |= op instanceof com.legend.model.RelationalOperation.JoinNavigation;
+                }
+            }
+            return new IndexedJoin(join, tables, target, navigates);
+        }
+
+        /** The join's condition as its database writes it. */
+        public com.legend.model.RelationalOperation on() {
+            return definition.operation();
+        }
+
+        /** The one table it reads beside {@code table}; null where it reads no other, or several. */
+        public @com.legend.base.Nullable String beside(@com.legend.base.Nullable String table) {
+            String only = null;
+            for (String read : tables) {
+                if (!read.equals(table)) {
+                    if (only != null) {
+                        return null;
+                    }
+                    only = read;
+                }
+            }
+            return only;
+        }
+
+        /** The table it leads to from {@code table}: {@code table} again for a {@code {target}}, else the one other
+         *  it reads. Null where it reads no other, or several, and where it navigates another join. */
+        public @com.legend.base.Nullable String landsOn(@com.legend.base.Nullable String table) {
+            return navigates ? null : target ? table : beside(table);
+        }
     }
 
     /** Include-closure aware (real Legend: Database MyDb ( include db )
      * resolves db's joins — the store-substitution corpus family,
      * testSubtypeMapping.pure:170-172). Own definitions win. */
-    private Optional<JoinDefinition> findJoin(@com.legend.base.Nullable String dbFqn,
-            String joinName,
+    private @com.legend.base.Nullable IndexedJoin indexedJoin(String dbFqn, String joinName,
             java.util.@com.legend.base.Nullable Set<String> seen) {
-        if (dbFqn == null) {
-            return Optional.empty();
-        }
         if (seen != null && !seen.add(dbFqn)) {
-            return Optional.empty();
+            return null;
         }
         int id = symbols.resolveId(dbFqn);
-        if (id != SymbolTable.UNRESOLVED) {
-            Map<String, JoinDefinition> byName = joinsByDb.get(id);
-            JoinDefinition own = byName == null ? null : byName.get(joinName);
-            if (own != null) {
-                return Optional.of(own);
-            }
-            DatabaseDefinition db = findDatabase(dbFqn).orElse(null);
-            if (db != null && !db.includes().isEmpty()) {
-                java.util.Set<String> walked = walking(dbFqn, seen);
-                for (String inc : db.includes()) {
-                    Optional<JoinDefinition> hit =
-                            findJoin(inc, joinName, walked);
-                    if (hit.isPresent()) {
-                        return hit;
-                    }
+        if (id == SymbolTable.UNRESOLVED) {
+            // EXACT-FQN ONLY (NAME_RESOLUTION_BUG.md) — see findDatabase.
+            return null;
+        }
+        Map<String, IndexedJoin> byName = joinsByDb.get(id);
+        IndexedJoin own = byName == null ? null : byName.get(joinName);
+        if (own != null) {
+            return own;
+        }
+        DatabaseDefinition db = findDatabase(dbFqn).orElse(null);
+        if (db != null && !db.includes().isEmpty()) {
+            java.util.Set<String> walked = walking(dbFqn, seen);
+            for (String inc : db.includes()) {
+                IndexedJoin hit = indexedJoin(inc, joinName, walked);
+                if (hit != null) {
+                    return hit;
                 }
             }
         }
-        // EXACT-FQN ONLY (NAME_RESOLUTION_BUG.md) — see findDatabase.
-        return Optional.empty();
+        return null;
+    }
+
+    /** Whether some database declares a view {@code name} may name ({@link #findView}): most names are tables'. */
+    public boolean mayNameAView(String name) {
+        return viewSpellings.contains(name);
     }
 
     /**
@@ -1754,20 +1827,25 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     // ====================================================================
 
     private <T> Stream<T> inOrder(ArrayList<T> slots) {
-        return elementOrder.stream().map(id -> idGet(slots, id)).filter(Objects::nonNull);
+        return elementOrder.ids().mapToObj(id -> idGet(slots, id)).filter(Objects::nonNull);
     }
 
     /** Whether {@code fqn} names a REGISTERED element of this model — the
      * symbol table's id and the registration order, no scan (the name
      * resolver's existence question, asked per candidate name). */
     public boolean hasElement(String fqn) {
-        int id = symbols.resolveId(fqn);
-        return id >= 0 && elementOrder.contains(id);
+        return elementOrder.contains(symbols.resolveId(fqn));
     }
 
     /** All {@link ClassDefinition}s in ingest order. Sparse slots filtered out. */
     public Stream<ClassDefinition> classes() {
         return inOrder(classes);
+    }
+
+    /** Those of {@code names} that are classes of this model, in the order {@link #classes()} gives them. */
+    public Stream<String> classesInOrder(java.util.Collection<String> names) {
+        return elementOrder.inOrder(names.stream().mapToInt(symbols::resolveId)
+                .filter(id -> idGet(classes, id) != null)).mapToObj(symbols::nameOf);
     }
 
     /** All {@link AssociationDefinition}s in ingest order. */
@@ -1796,6 +1874,11 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
     /** All {@code ###DataProduct} data products in ingest order. */
     public Stream<com.legend.model.DataProductDefinition> dataProducts() {
         return inOrder(dataProducts);
+    }
+
+    /** All {@code ###DataQualityValidation} rules in ingest order. */
+    public Stream<com.legend.model.DataQualityDefinition> dataQualityRules() {
+        return inOrder(dataQualityRules);
     }
 
     /** All {@code ###Data} elements in ingest order. */

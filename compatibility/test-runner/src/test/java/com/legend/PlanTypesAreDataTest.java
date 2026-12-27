@@ -219,6 +219,13 @@ class PlanTypesAreDataTest {
                     // -- new components, step 2 of docs/designs/2026-12-22-lakehouse-end-to-end.md signed by the user that
                     // day)
                     "ExecutionPlan$LoadStep$Delivery$Copies.statement", "ExecutionPlan$LoadStep$Delivery$Copies.then",
+                    // the statement whose one value is a file's text, and the one that takes away what it writes (2026-12-26,
+                    // plan JSON v71 -- new components, docs/designs/2026-12-26-query-from-anywhere.md signed by the user that
+                    // day, step 2's chosen file)
+                    "ExecutionPlan$LoadStep$Delivery$AsText.statement", "ExecutionPlan$LoadStep$Delivery$AsText.away",
+                    // a statement with each value it takes named once, for a host that hands them over so (2026-12-26, plan
+                    // JSON v72 -- new components, the same page, its last piece: a query's values)
+                    "ExecutionPlan$Named.statement",
                     "ExecutionPlan$LoadStep$Bound.sql", "ExecutionPlan$LoadStep$Delivery$Reads.after",
                     "ExecutionPlan$LoadStep$Delivery$Reads.statements", "ExecutionPlan$LoadStep$Statement.sql",
                     "ExecutionPlan$LoadStep$Stream.count", "ExecutionPlan$LoadStep$Stream.prepare",
@@ -300,6 +307,10 @@ class PlanTypesAreDataTest {
                     "ConnectionSpecification$Trino.schema", "DataRef.digest", "DataRef.name",
                     "ExecutionPlan$Binding$Payload.digest", "ExecutionPlan$Binding$Source.location",
                     "ExecutionPlan$Database$System.graphKey", "ExecutionPlan$Load.identity",
+                    // a file its database reads where it is (2026-12-25, v68, step 5 of
+                    // docs/designs/2026-12-25-load-and-refresh-from-anywhere.md): its address, one with no token, and
+                    // its digest where the caller gave one, as a file handed over has a name and a digest
+                    "ExecutionPlan$LoadStep$Located.address", "ExecutionPlan$LoadStep$Located.digest",
                     // a request's identity, SHA-256 of its bytes with their places zeroed: the name a session holds
                     // the made table by, a digest as a load's identity is (2026-12-18, v63, the same design)
                     "ExecutionPlan$Request.identity",
@@ -308,7 +319,10 @@ class PlanTypesAreDataTest {
                     // for reads") a held table's identity, the identity of the statement that made it, read by a
                     // request's place and by the typed tree's held source: a digest as a request's identity is
                     "ExecutionPlan$Request$Read.identity", "SqlSource$Held.identity",
-                    "ExecutionPlan$Setting.name", "ExecutionPlan$Setting.value", "ExecutionPlan$Target.session")),
+                    "ExecutionPlan$Setting.name", "ExecutionPlan$Setting.value", "ExecutionPlan$Target.session",
+                    // the settings a request gives beside a statement that goes alone, by name (2026-12-26, v70, step 1 of
+                    // docs/designs/2026-12-26-query-from-anywhere.md): a session's settings, as the target's are
+                    "ExecutionPlan$Sql.alone")),
             Map.entry("a code: a kind, a form, a type's spelling, a slot, a style's name", Set.of(
                     // (Appeal$Rows.planBindings and .sortKeys: the door's record's since 2026-12-04, build 1, a move;
                     // its contract the dialect a reference cannot replay, by name -- a new row as a code, RULED by the user
@@ -367,6 +381,10 @@ class PlanTypesAreDataTest {
                     "ExecutionPlan$LoadStep$Bind$Held.name", "ExecutionPlan$LoadStep$Stream.schema",
                     "ExecutionPlan$LoadStep$Stream.table", "ExecutionPlan$LoadStep$Statements.table",
                     "ExecutionPlan$Parameter.name",
+                    // (2026-12-26, plan JSON v72) the parameter that a named value is of
+                    "ExecutionPlan$Named$Value$Parameter.name",
+                    // (2026-12-26, plan JSON v73) the query's own rows that a named value is, by their digest
+                    "ExecutionPlan$Named$Value$Payload.digest",
                     // a store's table a request's operation reads, as its store declares it -- its name on the server,
                     // each column's name there and in the made table (2026-12-18, v63, the statement-request design)
                     "ExecutionPlan$Request$Declared.table", "ExecutionPlan$Request$DeclaredColumn.column",
@@ -378,7 +396,10 @@ class PlanTypesAreDataTest {
                     "HostJudgment$Keys.byClass",
                     "HostJudgment$RowArg$Field.name", "HostJudgment$Rows.actualClass",
                     "HostJudgment$Rows.expectedClass", "HostJudgment$Rows.name", "HostJudgment$SideFacts.classFqn",
-                    "HostJudgment$SideFacts.typeName", "HostJudgment$Subset.name", "KeyTree$Key.declaredClass",
+                    "HostJudgment$SideFacts.typeName", "HostJudgment$Subset.name",
+                    // the arrays of a document that have no order of their own, each by the properties that lead to it
+                    // (2026-12-24, test plan JSON v44 -- a new component, docs/designs/2026-12-24-graph-fetch-order.md)
+                    "JsonOrder.arrays", "KeyTree$Key.declaredClass",
                     "KeyTree$Key.name", "KeyTree.classFqn", "KindClass$Element.fqn", "KindClass$Enum.fqn",
                     "KindClass$Instance.fqn", "OutputCol.name", "RootLoop$Root.listenerName", "RootLoop$Row.name",
                     "SideShape$Column.name", "SqlExpr$CheckedDefects$Hoist.path", "SqlExpr$Column.name",
