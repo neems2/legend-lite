@@ -15,7 +15,7 @@
 //
 // What a value MEANS is its column's compiler type; this module only keeps it exact.
 
-import { isNumeric, ofDecimals } from './types.ts';
+import { isNumeric, ofDecimals, ofNumbers } from './types.ts';
 
 const MS_PER_DAY = 86_400_000;
 const pad = (n: number | bigint, w = 2): string => String(n).padStart(w, '0');
@@ -108,7 +108,7 @@ export function decimalsAsText(columns: readonly { readonly type: string }[], ro
 
 /** `rows` of `columns` with each whole Number a whole number: one whose database says no digits of it comes as text. */
 export function wholeNumbers(columns: readonly { readonly type: string }[], rows: readonly (readonly unknown[])[]): readonly (readonly unknown[])[] {
-  const number = columns.map((c) => c.type === 'Number');
+  const number = columns.map((c) => ofNumbers(c.type));
   return number.includes(true) ? rows.map((row) => row.map((v, i) => (number[i] && typeof v === 'string' && /^-?\d+$/.test(v)
     ? exactInteger(BigInt(v)) : v))) : rows;
 }
