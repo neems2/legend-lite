@@ -113,9 +113,11 @@ code, and gets carol's rows. dave gets dave's. Someone who was given nothing is 
    goes to an address that a model says. The catalog tells DuckDB which version is the newest and hands it a short-lived
    key to that table's files. Reading by the files' own path is not offered: it is twenty times slower, and DuckDB has
    to guess the newest version. A deployed view over several such tables could show one a batch behind the other while a
-   load lands. Here the server asks for the last batches first, as lite does for its own questions, and leaves them on
-   the request's connection, where the view finds them. That connection lives for one request, so what the view finds
-   there is never old.
+   load lands. Here the server asks for the last batches first and leaves them on the request's connection, where the
+   view finds them. Which ingests it asks, in which order and where their records stand, is kept beside the view when an
+   owner deploys it, written by the deploy's plan. A request's model has no say in it, and like the name of who is
+   asking these statements are the server's own, so the check of point 4 is about the reader's statement alone. The
+   connection lives for one request, so what the view finds there is never old.
 9. **"My desk's rows"** needs a table of who is on which desk. It is a dataset like any other, which owners load, and
    the filter asks it with `exists`.
 
@@ -192,8 +194,9 @@ The catalog was a stand-in on the same machine; for the last two rows it was a r
 - Two people whose names differ by a capital; a ticket with a role's name.
 - One statement prepared on two people's connections, and many people at once.
 - A load, a refresh and a deploy by an owner on this DuckDB, by the cases every other way of running them passes.
-- The same two people over Iceberg tables with Apache Polaris, on every pull request; and a model that names a catalog
-  of its own is refused, and no key goes there.
+- The same two people over Iceberg tables with Apache Polaris, on every pull request. A deployed view over several of
+  them is asked while loads land, and never shows two batches at once, nor an older one because a reader's model names
+  other ingests or another namespace. A model that names a catalog of its own is refused, and no key goes there.
 
 ## Tier and landing
 
