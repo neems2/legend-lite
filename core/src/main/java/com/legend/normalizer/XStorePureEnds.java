@@ -251,12 +251,13 @@ final class XStorePureEnds {
     private static boolean sameCondition(ValueSpecification a, Map<String, Side> ofA,
             ValueSpecification b, Map<String, Side> ofB) {
         if (a instanceof Variable va && b instanceof Variable vb) {
-            // (a variable that is not its row whole is itself alone)
             Side rowA = side(va, ofA);
             Side rowB = side(vb, ofB);
-            boolean wholeA = rowA != null && rowA.whole();
-            boolean wholeB = rowB != null && rowB.whole();
-            return wholeA && wholeB ? rowA.first() == rowB.first() : wholeA == wholeB && va.name().equals(vb.name());
+            if (rowA != null && rowB != null && rowA.whole() && rowB.whole()) {
+                return rowA.first() == rowB.first();
+            }
+            // a variable that is not its row whole is itself alone
+            return (rowA != null && rowA.whole()) == (rowB != null && rowB.whole()) && va.name().equals(vb.name());
         }
         if (a instanceof AppliedProperty pa && b instanceof AppliedProperty pb) {
             Side rowA = side(pa.receiver(), ofA);

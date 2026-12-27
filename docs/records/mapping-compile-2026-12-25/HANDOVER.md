@@ -106,25 +106,35 @@ is compared with its parent, node by node, to find what the two share.
    its parent's in the same order, by the join each takes; a line whose resolution is its parent's own, where their rows are
    of one type. Nothing is compared as written.
 
-**What item 2.1b has to cover** (counted 2026-12-27): 330 places in 16 files of `normalizer` build a node, 45 of them a
-function of a row, over 37 rows each made in one place under a name of its own. They come to these operations:
+**What item 2.1b built** (`compiler/spec/BodyBuilder.java`). One operation for each thing a function's body holds: rows (a
+table, an extent, a filter, a join's slot, a class's slot by one join or by routes, a grouping, a projection, `distinct`,
+`concatenate`, a map), values (a read, a literal, a call, a choice, a conversion, a line a person wrote with the rows its
+names stand for), instances and a set's body. The operations hold the nodes; the writing hands on what they answer.
 
-- *Of rows:* a table, a filter, a join's slot (its name, its rows, a view's frame, what they agree on), a class's slot (its
-  set, or its routes to the members of a union), a grouping (keys; aggregates, each what it takes and what it makes of
-  that), a projection, `distinct`, `concatenate`, a call of another set's or view's function, a map over the rows.
-- *Of values:* a row, a read of one, a column read as its declaration says, a literal, an enumeration's value, a call by
-  the exact name of its function, a call one name of which its operands choose, a run of an infix operator, a choice (its
-  condition, its two values), a line a person wrote and the rows its names stand for, a construction, lite's gap.
+- *Rows first.* A function of a row is given as one (`row -> ...`) and asked once, over the rows as they are then. So a
+  joined table's rows are written before the join's condition; where one line has two things lite lacks, the other may be
+  the one named.
+- *A row's readers.* `Pipeline.over(row)` is the reader of an expression over the pipeline's rows as they are at that
+  moment (which table each slot reads, which tables are ambiguous); `RelOpTranslator` is that reader, with
+  `with(table, from)` for a join's terminal.
+- *What was looked at is said before.* A grouped set's link: its condition over the keys' names (`GroupBySynthesis.overKeys`),
+  then checked (`requireKeys`). A column a set's body reads plainly: `BodyBuilder.set` tells it, from the value it holds.
+  A Boolean's `'true'` and `'false'`: the relational operation's (`RelOpTranslator.truths`), needed only for a join's
+  terminal that is no column, as any other goes through a declared cast. A cross-store association's lines: compared as
+  what each variable is and what its properties are read as (`XStorePureEnds.Stated`, `Side`). A property one of whose
+  lines lite cannot write: `Field.refused()`.
+- *One claim, once.* An operand taken as one value was claimed so twice (`trustOne(trustOne(x))`); it is once.
 
-A row is made by an operation that is given the rows it is one of, once they are complete: the walk already makes a set's
-row after its last join. The three that look inside today turn on what was written, not on what was built: a grouped row's
-navigation can be written over the group's columns at once; a line that is one plain column is known by the line; a Boolean
-property's `'true'` and `'false'`, an untyped read of a document's field and a value taken as it is are known by the
-relational operation.
+**What the switch finds there.** Nine places write a function's body, each with a builder made for it: `MappingNormalizer`'s
+`synthesizeClassMapping` (five kinds of set), its cross-store association and its model join, `XStorePureEnds`,
+`AssociationSynthesis` (a table-backed one), `LiftedViews` (a view); two more write what the type-checker is given of a
+property (`M2mTypings`). The builder's operations that look at a node's kind are private to it: a field held to its
+property (`asDeclared`), a plain column (`columnOf`), a value taken as it is. `ArchitectureTest
+.theWritingOfAMappingNeverLooksInsideWhatItWrote` holds the rest.
 
-**The order that keeps each step provable.** Item 2.1b puts the operations in with the nodes of today as what they answer.
-That settles the order things are written in (the rows before the variable that is one of them, a pipeline complete before
-a line reads it) while every generated function can still be compared as it is. The switch then changes what the operations
+**The order that keeps each step provable.** Item 2.1b put the operations in with the nodes of today as what they answer.
+That settled the order things are written in (the rows before the variable that is one of them, a pipeline complete before
+a line reads it) while every generated function could still be compared as it is. The switch then changes what the operations
 answer and when a function is written, and little of the code that calls them.
 
 **To watch.** Fresh names are numbered in the order things are typed. A construction and a call of a function of the model

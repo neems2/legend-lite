@@ -10,7 +10,7 @@ The places that need the user's word are marked **your word**.
 
 ## Where we are (2026-12-27)
 
-**Counts: 22 done, 1 in progress, 8 not started, 1 waiting on the user, 6 parked** (and 4.6, which comes at the end).
+**Counts: 22 done, 2 in progress, 7 not started, 1 waiting on the user, 6 parked** (and 4.6, which comes at the end).
 
 **Part 1 is closed.** Its 17 items are done and on `main`: pull requests 601 (`76640d2e`), 628 (`adbb5548`), 633
 (`66ab6904`), 662 (`1dc56fe6`), 707 (`40efbc6d`) and 710 (`aa582f1c`), each timed by itself: level or faster in every case
@@ -142,7 +142,7 @@ comparison guard are deleted; the layer table's ModelNormalizer row says "typed 
 |---|---|---|---|---|
 | 2.1 | Set nodes in place of written Pure | the Pure the normalizer wrote, its name resolution, its overload search | (in pull request 601's numbers) | **done** `76640d2e`, pull request 601 |
 | 2.1a | A line lite does not support refuses its own property, not its class (the design's amendment of 2026-12-27: the one answer that changes) | a set left unbound for one of its lines; a property routed under two classes refusing the model | none | **in progress**, pull request 729 |
-| 2.1b | What writes a mapping goes through one set of building operations and looks inside nothing it built; every generated function stays the same | nodes made in place, in 15 files; the eight places that look inside one | none | not started |
+| 2.1b | What writes a mapping goes through one set of building operations and looks inside nothing it built; every generated function stays the same | nodes made in place, in 16 files; the eight places that look inside one | none | **in progress** |
 | 2.2 | A set's rows built typed: table reference, join hop, filter | those cases of `SetTyper.direct` | 9.5% / 11.6% for all of `SetTyper.direct` on class sets | not started |
 | 2.3 | The construction and plain columns built typed; a field checked against its property where it is bound | `NewChecker.ofSet` as a separate pass | 5.9% / 4.8% | not started |
 | 2.4 | A line's expression built typed | the expression cases of `SetTyper` | within 2.2's share | not started |

@@ -288,12 +288,14 @@ final class GroupBySynthesis {
                 }
             }
             for (int i = 0; i < workedOut.length; i++) {
-                workedOut[i] = workedOut[i] == null ? null
-                        : overGroup(workedOut[i], columns.get(i).name(), viewName, keys, keyNames, call -> {
-                            String own = fresh("a" + aggregates.size(), names);
-                            aggregates.add(aggregate(b, own, call, over, false));
-                            return own;
-                        });
+                RelationalOperation op = workedOut[i];
+                if (op != null) {
+                    workedOut[i] = overGroup(op, columns.get(i).name(), viewName, keys, keyNames, call -> {
+                        String own = fresh("a" + aggregates.size(), names);
+                        aggregates.add(aggregate(b, own, call, over, false));
+                        return own;
+                    });
+                }
             }
             return new BodyBuilder.Grouping(keyCols, aggregates);
         };
