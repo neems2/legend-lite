@@ -95,21 +95,36 @@ final class GroupBySynthesis {
         return out;
     }
 
-    /** The condition {@code on} of a link of a grouped set, over the grouped rows: what it reads of the set's
-     *  {@code table} it reads by the name the key has in them. A column that is no key is a gap. */
-    static RelationalOperation overKeys(RelationalOperation on, String table, Map<String, String> keys,
-            @com.legend.base.Nullable String property, String mapping) {
-        if (on instanceof RelationalOperation.ColumnRef c
-                && MappingNormalizer.canonicalTable(c.table()).equals(table)) {
-            String key = keys.get(c.column());
-            if (key == null) {
-                throw new NotImplementedException("~groupBy Join PM '" + property + "' joins on column '" + c.column()
-                        + "', which is not a ~groupBy key — a grouped set cannot be navigated on a non-key; mapping="
-                        + mapping);
-            }
-            return new RelationalOperation.ColumnRef(c.databaseName(), c.table(), key);
+    /** The condition {@code on} of a link of a grouped set, over the grouped rows: a column of the set's {@code table}
+     *  is read by the name its key has in them. One that is no key keeps its own: {@link #requireKeys} refuses it. */
+    static RelationalOperation overKeys(RelationalOperation on, String table, Map<String, String> keys) {
+        return on instanceof RelationalOperation.ColumnRef c && isOf(c, table)
+                ? new RelationalOperation.ColumnRef(c.databaseName(), c.table(),
+                        keys.getOrDefault(c.column(), c.column()))
+                : on.mapChildren(o -> overKeys(o, table, keys));
+    }
+
+    /** Refuses the link {@code property} of a grouped set unless one join wrote it, on the condition {@code on}, and
+     *  every column that one reads of the set's {@code table} is a key. */
+    static void requireKeys(@com.legend.base.Nullable RelationalOperation on, String table, Map<String, String> keys,
+            @com.legend.base.Nullable String property, ResolvedMapping md) {
+        if (on == null) {
+            throw new NotImplementedException("~groupBy Join PM '" + property
+                    + "' did not emit a single navigate step; mapping=" + md.qualifiedName());
         }
-        return on.mapChildren(o -> overKeys(o, table, keys, property, mapping));
+        if (on instanceof RelationalOperation.ColumnRef c && isOf(c, table) && !keys.containsKey(c.column())) {
+            throw new NotImplementedException("~groupBy Join PM '" + property + "' joins on column '" + c.column()
+                    + "', which is not a ~groupBy key — a grouped set cannot be navigated on a non-key; mapping="
+                    + md.qualifiedName());
+        }
+        on.mapChildren(o -> {
+            requireKeys(o, table, keys, property, md);
+            return o;
+        });
+    }
+
+    private static boolean isOf(RelationalOperation.ColumnRef column, String table) {
+        return MappingNormalizer.canonicalTable(column.table()).equals(table);
     }
 
     /** {@code source} grouped by the set's keys, with a column for each aggregate. {@code unwritten} is told of a line

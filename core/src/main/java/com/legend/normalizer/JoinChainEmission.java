@@ -83,6 +83,7 @@ final class JoinChainEmission {
         String prevAlias = null;
         String prevTable = mainTable;
         boolean held = fromTable != FromTable.NO && mainTable != null;
+        RelationalOperation link = null;
         for (int i = 0; i < hops.size(); i++) {
             if (i == chain.joins().size()) {
                 if (chain.refusal() != null) {
@@ -166,13 +167,9 @@ final class JoinChainEmission {
             if (prevAlias == null) {
                 collectColumnsOf(p.main.table(), joinCond, p.joinKeys);
             }
-            if (p.groupKeys != null) {
-                String of = Objects.requireNonNull(md, "a grouped set is a mapping's").qualifiedName();
-                if (!emitNavigate || several != null) {
-                    throw new NotImplementedException("~groupBy Join PM '" + propName
-                            + "' did not emit a single navigate step; mapping=" + of);
-                }
-                joinCond = GroupBySynthesis.overKeys(joinCond, p.main.table(), p.groupKeys, propName, of);
+            if (p.groupKeys != null && emitNavigate && several == null) {
+                link = joinCond;
+                joinCond = GroupBySynthesis.overKeys(joinCond, p.main.table(), p.groupKeys);
             }
             String targetTable = place.table();
 
@@ -197,6 +194,10 @@ final class JoinChainEmission {
             p.aliasToTargetTable.put(slot, targetTable);
             prevTable = targetTable;
             prevAlias = slot;
+        }
+        if (pipeline != null && pipeline.groupKeys != null) {
+            GroupBySynthesis.requireKeys(link, pipeline.main.table(), pipeline.groupKeys, propName,
+                    Objects.requireNonNull(md));
         }
     }
 
