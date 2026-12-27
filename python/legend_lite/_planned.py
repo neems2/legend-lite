@@ -27,6 +27,7 @@ import zlib
 from collections import OrderedDict
 from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
 from typing import Any, ClassVar
 
 from ._raised import declare_sites, worded
@@ -282,21 +283,29 @@ def _written_for_keys(body: str, regions: tuple[dict, ...], text: str) -> bool:
     values, never written: the text depends on how many keys there are alone."""
     n = 0
     while True:
-        written = _keyed_text(body, regions, n)
+        written = keyed_text(body, regions, n)
         if written is not None and written == text:
             return True
-        if n > 0 and (written is None or len(written) > len(text) or written == _keyed_text(body, regions, n - 1)):
+        if n > 0 and (written is None or len(written) > len(text) or written == keyed_text(body, regions, n - 1)):
             return False
         if n > len(text):
             return False
         n += 1
 
 
-def _keyed_text(body: str, regions: tuple[dict, ...], n: int) -> str | None:
+def keyed_text(body: str, regions: Sequence[dict], n: int) -> str | None:
+    """``body`` written for ``n`` keys, as the plan's one allowed edit at run has it (the charter's A3(a)): the text outside
+    its ``regions`` as it is, each region once a key; None where it has no form without a key and there is none."""
+    # a plan counts a text's places as Java has them, two for a character that Python has as one
+    raw = None if body.isascii() else body.encode("utf-16-le")
+
+    def cut(start: int, end: int) -> str:
+        return body[start:end] if raw is None else raw[2 * start : 2 * end].decode("utf-16-le")
+
     out = []
     at = 0
     for r in regions:
-        out.append(body[at : r["start"]])
+        out.append(cut(at, r["start"]))
         if n == 0:
             if r.get("empty") is None:
                 return None
@@ -308,11 +317,11 @@ def _keyed_text(body: str, regions: tuple[dict, ...], n: int) -> str | None:
                     out.append(r["separator"])
                 cursor = r["start"]
                 for counter in r["counters"]:
-                    out.append(body[cursor:counter] + str(k))
+                    out.append(cut(cursor, counter) + str(k))
                     cursor = counter
-                out.append(body[cursor : r["end"]])
+                out.append(cut(cursor, r["end"]))
         at = r["end"]
-    out.append(body[at:])
+    out.append(cut(at, len(body) if raw is None else len(raw) // 2))
     return "".join(out)
 
 
@@ -410,6 +419,9 @@ class Database:
     # or reads it where it is
     deliveries: ClassVar[tuple[str, ...]] = ("reads",)
 
+    # whether its driver is handed each value of a statement once, by its number, and not one for every ``?``
+    numbered: ClassVar[bool] = False
+
     def __init__(self, connection: Any) -> None:
         if isinstance(connection, (Database, Result)):
             raise TypeError("a Database holds a driver's connection, not another wrapper")
@@ -447,6 +459,13 @@ class Database:
             self._con.rollback()
         finally:
             self._began = False
+
+    def snapshot(self, asked: str) -> None:
+        """What this session reads from here on, read as of one moment, where a plan has ``asked`` for that and as it says; to
+        its end, which gives it up."""
+        if asked != "TRANSACTION":
+            raise NotPlanned(f"a DuckDB session reads as of one moment in a transaction, and the plan asks for {asked}")
+        self.begin()
 
     def close(self) -> None:
         self._con.close()
@@ -489,7 +508,26 @@ class Database:
         raise failure
 
     def _run_planned(self, sql: PlannedSql, params: Sequence[Any] | None) -> Any:
-        return self._con.execute(sql, list(params)) if params else self._con.execute(sql)
+        return self._con.execute(sql, [_of_its_type(v) for v in params]) if params else self._con.execute(sql)
+
+
+def _of_its_type(value: Any) -> Any:
+    """``value`` as DuckDB's driver is handed it, a number with the type that Java's runner gives it. A small whole one has 64
+    bits: the driver makes it one of 32, and what a query computes with it may not fit in those. A decimal has a digit before
+    its point, where there is room for one: DuckDB writes 0.10 of a type that has none as .10. One of more digits than DuckDB
+    holds is refused, where the driver makes it a float."""
+    import duckdb
+
+    if type(value) is int:
+        return duckdb.LongValue(value)
+    if not isinstance(value, Decimal):
+        return value
+    text = f"{value:f}"
+    scale = len(text.partition(".")[2])
+    digits = max(len(text.lstrip("-").replace(".", "").lstrip("0")), scale)
+    if digits > 38:
+        raise ValueError(f"the decimal {text} has {digits} digits; DuckDB's DECIMAL holds 38")
+    return duckdb.Value(text, duckdb.decimal_type(min(max(digits, scale + 1), 38), scale))
 
 
 class _NoRows:
@@ -502,6 +540,10 @@ class _NoRows:
         return []
 
 
+class NoNumber:
+    """What is handed over for a Number that is not there, where its driver says each one's type."""
+
+
 class Postgres(Database):
     """A session of a deployment's command, or of a query, on a Postgres server: a psycopg connection its caller opened, as
     whoever runs it. Its transaction is the driver's own, begun with the first statement, and a file's bytes follow the
@@ -510,6 +552,7 @@ class Postgres(Database):
     __slots__ = ()
 
     deliveries: ClassVar[tuple[str, ...]] = ("copies",)
+    numbered: ClassVar[bool] = True
 
     def __init__(self, connection: Any) -> None:
         from psycopg import IsolationLevel
@@ -524,17 +567,46 @@ class Postgres(Database):
         _framed("a transaction begun")
         self._began = True
 
+    def snapshot(self, asked: str) -> None:
+        from psycopg import IsolationLevel
+
+        if asked != "REPEATABLE_READ":
+            raise NotPlanned(
+                f"a Postgres session reads as of one moment at REPEATABLE READ, and the plan asks for {asked}"
+            )
+        self._con.isolation_level = IsolationLevel.REPEATABLE_READ
+
     def _run_planned(self, sql: PlannedSql, params: Sequence[Any] | None) -> Any:
+        from psycopg.adapt import Dumper
         from psycopg.rows import tuple_row
+        from psycopg.types.numeric import Int8
         from psycopg.types.string import TextLoader
 
+        class OfNoNumber(Dumper):
+            """A null that says it is a number's: Postgres does not take one of no type everywhere."""
+
+            oid = self._con.adapters.types["numeric"].oid
+
+            def dump(self, _: NoNumber) -> None:
+                return None
+
         if params:
-            raise NotPlanned("a statement on Postgres takes no value from Python: its plan writes each")
-        cursor = self._con.cursor(row_factory=tuple_row)
+            # a small whole number as one of 64 bits, as DuckDB's
+            params = [Int8(v) if type(v) is int else v for v in params]
+            try:
+                from psycopg import RawCursor
+            except ImportError as e:
+                raise ImportError(
+                    "a value is handed to Postgres by psycopg's version 3.2 or later: pip install 'psycopg>=3.2'"
+                ) from e
+            cursor = RawCursor(self._con, row_factory=tuple_row)
+            cursor.adapters.register_dumper(NoNumber, OfNoNumber)
+        else:
+            cursor = self._con.cursor(row_factory=tuple_row)
         # a document is its text, as on every other database, whatever the connection makes of one
         for document in ("json", "jsonb"):
             cursor.adapters.register_loader(document, TextLoader)
-        cursor.execute(sql)
+        cursor.execute(sql, params or None)
         return cursor if cursor.description is not None else _NoRows()
 
     def copy_in(self, statement: Any, ref: Mapping[str, Any], path: str) -> None:
@@ -576,15 +648,25 @@ class Snowflake(Database):
     def rollback(self) -> None:
         _framed("a transaction rolled back")
 
+    def snapshot(self, asked: str) -> None:
+        if asked != "NONE":
+            raise NotPlanned(f"two queries on Snowflake read as of no one moment, and the plan asks for {asked}")
+
     def _run_planned(self, sql: PlannedSql, params: Sequence[Any] | None) -> Any:
         from snowflake.connector import Error
         from snowflake.connector.cursor import SnowflakeCursor  # where every version of it has the name
 
         if params:
-            raise NotPlanned("a statement on Snowflake takes no value from Python: its plan writes each")
+            if not hasattr(type(self._con), "paramstyle"):
+                raise ImportError(
+                    "a value is handed to Snowflake by its connector's version 5 or later:"
+                    " pip install 'snowflake-connector-python>=5'"
+                )
+            # each handed over beside the statement, and not written into it
+            self._con.paramstyle = "qmark"
         cursor = self._con.cursor(SnowflakeCursor)
         try:
-            cursor.execute(sql)
+            cursor.execute(sql, *([params] if params else []))
         except Error as refused:
             raise SnowflakeRefused(refused.raw_msg) from refused
         return cursor

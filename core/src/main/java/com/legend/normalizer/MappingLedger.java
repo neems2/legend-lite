@@ -97,6 +97,11 @@ final class MappingLedger {
         return mappedInClosure.contains(classFqn);
     }
 
+    /** The classes with a set in this mapping's closure. */
+    Set<String> mapped() {
+        return mappedInClosure;
+    }
+
     /** The mapped classes of {@code md}'s pre-passed closure. */
     static Set<String> mappedInClosure(ResolvedMapping md, Map<String, ResolvedMapping> resolved) {
         Set<String> out = new java.util.HashSet<>();
@@ -105,7 +110,7 @@ final class MappingLedger {
                 out.add(cm.className());
             }
         }
-        return java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(out));
+        return java.util.Collections.unmodifiableSet(out);
     }
 
     /** The compiled mapping's facts: what this synthesis recorded, plus

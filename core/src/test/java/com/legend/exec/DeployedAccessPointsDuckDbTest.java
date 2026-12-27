@@ -54,6 +54,16 @@ class DeployedAccessPointsDuckDbTest extends DeployedAccessPoints {
     }
 
     @Override
+    String list(String... values) {
+        return "[" + String.join(", ", values) + "]";
+    }
+
+    @Override
+    String emptyList() {
+        return "[]";
+    }
+
+    @Override
     String unmarked(String name) {
         return "COMMENT ON MACRO TABLE " + name + " IS NULL";
     }
@@ -75,6 +85,20 @@ class DeployedAccessPointsDuckDbTest extends DeployedAccessPoints {
         set.put("schema", "'elsewhere'");
         set.put("search_path", "'elsewhere'");
         return set;
+    }
+
+    /** A sort inside a view's text, a window's, an as-of join's, a percentile's or a page's, is lite's for a reader whose
+     *  session sorts the other way and puts no value first. */
+    @org.junit.jupiter.api.Test
+    void theSortsInsideATextAreLitesWhateverOrderItsReaderHas() throws Exception {
+        Project p = new Project(database(), points());
+        loadPoints(p, "TS,SYMBOL,DATA\n2026-12-22 09:30:00,AB,\n");
+        p.deploy();
+        for (String point : shapes().keySet()) {
+            org.junit.jupiter.api.Assertions.assertEquals(inOrder(p.query("|#P{" + p.point(point) + "}#")), inOrder(read(p,
+                    java.util.Map.of("default_order", "'DESC'", "default_null_order", "'NULLS_FIRST_ON_ASC_LAST_ON_DESC'"),
+                    "SELECT ROW_TEXT FROM " + p.deployed(point))), point);
+        }
     }
 
     @Override

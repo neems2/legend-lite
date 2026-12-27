@@ -31,6 +31,12 @@ import java.util.Set;
  */
 public class H2 extends AnsiSqlRenderer {
 
+    /** {@inheritDoc} A comparison is read first here. */
+    @Override
+    protected int ofIs() {
+        return 4;
+    }
+
     @Override
     protected String product() {
         return "H2";
@@ -177,6 +183,7 @@ public class H2 extends AnsiSqlRenderer {
         // (GridReportCtesInline went 2026-11-05: H2 2.5.252 keeps a bound parameter inside a common table expression
         // another one reads, which 2.1.214 and 2.2.224 lost -- H2LostCteParameterTest, which pinned the defect, failed
         // on the new H2 as it was written to, and went with the pass)
+        ps.add(new KeysWrittenOnce());
         // LAST: every source the passes above introduced is in scope when
         // references take their source's spelling (Phase 1, batch 135)
         ps.add(new SourceSpelling());

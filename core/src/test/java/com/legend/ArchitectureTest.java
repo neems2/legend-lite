@@ -1207,6 +1207,11 @@ final class ArchitectureTest {
             // deployment/plan, which plans a command and runs none; its reader makes each command, as the command line's
             "planner.DeploymentCommand#plan(com.legend.compiler.element.ModelContext, java.lang.String, "
                     + "com.legend.planner.DeploymentCommand)", "com.legend.Execution com.legend.server.LiteV1Planning",
+            // 2026-12-26 (docs/designs/2026-12-26-query-from-anywhere.md, a query's values): query/plan answers a plan as a
+            // host with no driver of Java's takes it, each value named once; no plan that Java runs has that
+            // 2026-12-26 (the same page, a write's values on the page's own DuckDB): given the query and its runtime too, since a
+            // plan keeps no tree of a write
+            "planner.HostPlans#of(com.legend.executionplan.ExecutionPlan, com.legend.TypedQuery, java.lang.String)", "com.legend.server.LiteV1Planning",
             // 2026-12-24, the same step: a load as data, made by the server program's reader of its command line
             // 2026-12-25: and by the reader of deployment/plan's request, for a caller that runs the plan itself
             // 2026-12-25 (docs/designs/2026-12-24-materialized-views-and-availability.md, step 4): and what its batch says of
@@ -1221,6 +1226,10 @@ final class ArchitectureTest {
             // 2026-12-26, step 8 of the same page: and whether its caller sent it there for this load alone
             "planner.DeploymentCommand$DatasetFile$Located#of(java.lang.String, java.lang.String, boolean)",
             "com.legend.server.CommandRequest com.legend.server.LoadCommand",
+            // 2026-12-26 (docs/designs/2026-12-26-query-from-anywhere.md, step 2): or one that a page sends as a statement's
+            // text, by the reader of deployment/plan's request alone
+            "planner.DeploymentCommand$DatasetFile$AsText#<init>(com.legend.executionplan.DataRef, java.lang.String)",
+            "com.legend.server.CommandRequest",
             // 2026-12-24, the same step: a deploy as data, made by the server program's reader of its command line
             // 2026-12-25: and by the reader of deployment/plan's request, as a load
             "planner.DeploymentCommand$Deploy#<init>()",
@@ -1259,6 +1268,8 @@ final class ArchitectureTest {
             // by what keeps those people sent to the server, so that a load is run with its caller's own
             "planner.DeploymentCommand$Load#files()", "com.legend.server.SentFiles",
             "planner.DeploymentCommand$DatasetFile$Handed#ref()", "com.legend.server.SentFiles",
+            // 2026-12-26 (docs/designs/2026-12-26-query-from-anywhere.md, step 2): one sent as a text is refused there by name
+            "planner.DeploymentCommand$DatasetFile$AsText#ref()", "com.legend.server.SentFiles",
             // (planner.ProgramFacts#of and #effects(), from com.legend.Compiler: gone 2026-11-30, step 9's S9 -- the record
             // is the test planner's, and Compiler.hasStatementEffects asks the compiler's effect scan itself)
             "planner.QueryDoor#refuseRawSql(java.util.List, com.legend.compiler.spec.SpecCompiler)",
@@ -1360,6 +1371,9 @@ final class ArchitectureTest {
             "planner.DeploymentPlanner$Table#on()", "planner.Boundary",
             // 2026-12-26: which of them are materialized views, which DataCube offers a refresh and no file
             "planner.DeploymentPlanner$Table#view()", "planner.Boundary",
+            // 2026-12-26 (step 6 of docs/designs/2026-12-26-bitemporal-milestoning.md): which of them keep business dates,
+            // which DataCube asks for a day before it opens them
+            "planner.DeploymentPlanner$Table#businessDates()", "planner.Boundary",
             "planner.DeploymentPlanner$Table#why()", "planner.Boundary",
             // a class's properties its mapping maps (2026-12-22, PR #430's review): the columns DataCube offers of it
             "planner.MappedProperties#of(com.legend.TypedQuery, java.lang.String, java.lang.String)", "planner.Boundary",
@@ -1762,7 +1776,10 @@ final class ArchitectureTest {
                     "inlineRootSource", "refBody", "liftAssocInline",
                     // shared with the record, which calls it first on the same set; the expansion's caller raises an
                     // IllegalStateException
-                    "inferMainTable")),
+                    // (2026-12-26, the mapping compile's plan, item 1.15's steps 5 and 6: inferMainTable's refusals are
+                    // made by mainTableByColumns, which answers them beside the table so that a set's frame keeps
+                    // them, SetFrame; inferMainTable, which raised what it answers, is deleted with that item's part C)
+                    "mainTableByColumns")),
                     // (2026-12-17, the second audit of PR #323, M1: determineTargetTable and mainTableDefOf left this
                     // list. A landing with no table but the source is a gap of lite's view resolution in a mapping
                     // (RelOpTranslator.gap), the declared join's shape refused in phase F; a set with no main table
@@ -1788,11 +1805,7 @@ final class ArchitectureTest {
             java.util.Map.entry("com.legend.normalizer.M2mRouteGuards", java.util.Set.of(
                     // the record's (MappingValidation); renamed 2026-12-22 from requireBenignRoute, a line's set followed
                     // by the query whichever it is, so what is left to refuse is a set the mapping does not write
-                    "requireRoute")),
-            java.util.Map.entry("com.legend.normalizer.UnionSynthesis", java.util.Set.of(
-                    // shared with the record (MappingReferences), which calls it first; the expansion's caller
-                    // raises an IllegalStateException
-                    "collectRoutedJoins")));
+                    "requireRoute")));
 
     /**
      * <strong>The expansion raises no model error</strong> (2026-12-16, the normalizer on demand, step 1:
@@ -3554,6 +3567,10 @@ final class ArchitectureTest {
             "com.legend.testdatagen.TestDataPlanner",
             // a plan's own literal, read back from the plan's JSON
             "com.legend.executionplan.MirJson",
+            // 2026-12-26 (docs/designs/2026-12-26-bitemporal-milestoning.md, step 2): the midnight a day begins at, the day
+            // a StrictDate the batch's attributes were checked for or one java.time.LocalDate wrote, and lite's own constant
+            // for no end
+            "com.legend.planner.Timeline",
             // a literal's own text, re-spelled to the millisecond
             "com.legend.sql.dialect.MongoDb");
 

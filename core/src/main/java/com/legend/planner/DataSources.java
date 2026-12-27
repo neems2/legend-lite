@@ -387,6 +387,35 @@ public final class DataSources {
         }.rewrite(tree);
     }
 
+    /** {@code tree}, as a plan carries it, with each payload that its statement's {@code content} holds in its place again. */
+    static SqlQuery withPayloads(SqlQuery tree, java.util.Map<String, String> content) {
+        return content.isEmpty() ? tree : new SqlRewriter() {
+            @Override
+            protected SqlSource source(SqlSource s) {
+                return s instanceof SqlSource.SourceUrl u && SqlSource.SourceUrl.namesByDigest(u.url())
+                        ? content.entrySet().stream().filter(e -> SqlSource.SourceUrl.byDigest(e.getKey()).equals(u.url())).findFirst()
+                                .<SqlSource>map(e -> new SqlSource.SourceUrl("data:," + e.getValue(), u.alias(), u.outputs(), u.form())).orElse(s)
+                        : s;
+            }
+        }.rewrite(tree);
+    }
+
+    /** Whether {@code tree}, as a plan carries it, names a payload by its digest ({@link #byDigest}): no render of it has the
+     *  payload's rows. */
+    static boolean namesPayloads(SqlQuery tree) {
+        List<SqlSource> found = new ArrayList<>();
+        new SqlRewriter() {
+            @Override
+            protected SqlSource source(SqlSource s) {
+                if (s instanceof SqlSource.SourceUrl u && SqlSource.SourceUrl.namesByDigest(u.url())) {
+                    found.add(s);
+                }
+                return s;
+            }
+        }.rewrite(tree);
+        return !found.isEmpty();
+    }
+
     /** The rewriter: a {@code data:} source becomes the source its dialect delivers it as -- told what its statement
      *  binds besides (the payloads delivered bound before it, each slot counted; whether a value only the run knows is
      *  bound: the B checkpoint's correctness audit, C3, 2026-11-11), so a dialect whose driver bounds a statement's

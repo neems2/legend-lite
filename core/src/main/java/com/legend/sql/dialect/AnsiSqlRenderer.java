@@ -57,9 +57,19 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
 
     private final Lexicon lexicon;
 
+    /** The names of a write's values, where this is its dialect with them ({@link #named(com.legend.sql.SqlDml,
+     *  NamedValues.Naming, java.util.function.Function)}); else null. */
+    private final @com.legend.base.Nullable NamedValues names;
+
     /** A dialect over its own lexicon ({@code LEXICON}, a constant of its class: the dialect program's Phase 1a). */
     protected AnsiSqlRenderer(Lexicon lexicon) {
+        this(lexicon, null);
+    }
+
+    /** {@link #AnsiSqlRenderer(Lexicon)}, each value of what it renders written as {@code names} says. */
+    AnsiSqlRenderer(Lexicon lexicon, @com.legend.base.Nullable NamedValues names) {
         this.lexicon = java.util.Objects.requireNonNull(lexicon, "lexicon");
+        this.names = names;
     }
 
     private static final Pattern PLAIN = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
@@ -91,6 +101,25 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
     @Override
     public RenderedStatement renderStatement(SqlQuery query) {
         return collectingRaises(() -> query(newWriter(), written(query), 0).statement());
+    }
+
+    /** {@code query}'s statement, and rendered once more with each of its values as {@code naming} names it; without that
+     *  where it takes none, or one that {@code naming} cannot name. */
+    protected final RenderedStatement named(SqlQuery query, NamedValues.Naming naming) {
+        RenderedStatement statement = renderStatement(query);
+        NamedValues names = NamedValues.of(statement, naming);
+        return names == null ? statement : statement.named(collectingSites(
+                () -> names.statement(newWriter(names), w -> query(w, written(query), 0)), (named, sites) -> named));
+    }
+
+    /** {@code dml}'s statement, and rendered once more by {@code again}, this dialect with the names that {@code naming} has for
+     *  its values: a write is whole in its own writer, and has no per-key region. */
+    protected final RenderedStatement named(com.legend.sql.SqlDml dml, NamedValues.Naming naming,
+            java.util.function.Function<NamedValues, SqlDialect> again) {
+        RenderedStatement statement = renderStatement(dml);
+        NamedValues names = NamedValues.of(statement, naming);
+        return names == null ? statement
+                : statement.named(names.statement(newWriter(names), w -> w.append(again.apply(names).renderStatement(dml).sql())));
     }
 
     /** {@code query}'s statement; where it {@code goes} alone, as this dialect's passes leave it, written for a stranger's
@@ -173,8 +202,9 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
     }
 
     /** The forms the stranger reads on each database lite deploys views on: comparisons, arithmetic, texts, the clock, a
-     *  date's parts, its arithmetic and its text, a member of a document, a count, a sum, an average, the least and the
-     *  most. And the one that answers each reader with their own name: the user who is querying. */
+     *  date's parts, its arithmetic and its text, a member of a document, a text read as a number, a group's aggregates,
+     *  functions over a window, joins, unions, a pivot whose values are written. And the one that answers each reader with
+     *  their own name: the user who is querying. */
     protected static final KeptForms READ_BY_A_STRANGER = new KeptForms(
             java.util.Collections.unmodifiableSet(java.util.EnumSet.of(SqlFn.AND, SqlFn.OR, SqlFn.NOT, SqlFn.EQUAL, SqlFn.NULL_SAFE_EQUAL, SqlFn.NULL_SAFE_NOT_EQUAL,
                     SqlFn.LESS, SqlFn.LESS_EQUAL, SqlFn.GREATER, SqlFn.GREATER_EQUAL, SqlFn.IN, SqlFn.IS_NULL,
@@ -185,15 +215,21 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
                     SqlFn.STRPOS, SqlFn.REVERSE_STRING, SqlFn.LPAD, SqlFn.RPAD, SqlFn.BOOL_TO_TEXT, SqlFn.DECIMAL_TO_TEXT,
                     SqlFn.FLOAT_TO_TEXT, SqlFn.DATETIME_TO_TEXT, SqlFn.STRFTIME, SqlFn.TODAY, SqlFn.NOW, SqlFn.EXTRACT,
                     SqlFn.DATE_TRUNC, SqlFn.DATE_TRUNC_DAY, SqlFn.ADD_INTERVAL, SqlFn.DATE_DIFF, SqlFn.TIME_BUCKET,
-                    SqlFn.EPOCH_MS, SqlFn.MAKE_DATE, SqlFn.MAKE_TIMESTAMP, SqlFn.VARIANT_GET)),
+                    SqlFn.EPOCH_MS, SqlFn.MAKE_DATE, SqlFn.MAKE_TIMESTAMP, SqlFn.VARIANT_GET, SqlFn.PARSE_INT, SqlFn.RTRIM)),
             java.util.Collections.unmodifiableSet(java.util.EnumSet.of(SqlAgg.Fn.COUNT, SqlAgg.Fn.SUM, SqlAgg.Fn.AVG, SqlAgg.Fn.MIN,
-                    SqlAgg.Fn.MAX)),
+                    SqlAgg.Fn.MAX, SqlAgg.Fn.MEDIAN, SqlAgg.Fn.QUANTILE_CONT, SqlAgg.Fn.QUANTILE_DISC, SqlAgg.Fn.STDDEV_SAMP,
+                    SqlAgg.Fn.STDDEV_POP, SqlAgg.Fn.VAR_SAMP, SqlAgg.Fn.VAR_POP, SqlAgg.Fn.CORR, SqlAgg.Fn.COVAR_SAMP,
+                    SqlAgg.Fn.COVAR_POP, SqlAgg.Fn.ARG_MAX, SqlAgg.Fn.ARG_MIN, SqlAgg.Fn.STRING_AGG)),
             java.util.Set.of(SqlExpr.Column.class, SqlExpr.Star.class, SqlExpr.Call.class, SqlExpr.Case.class, SqlExpr.Cast.class, SqlExpr.PlanParam.class,
                     SqlAgg.Reducer.class, SqlExpr.RaiseText.class, SqlExpr.IntLit.class, SqlExpr.FloatLit.class,
                     SqlExpr.DecimalLit.class, SqlExpr.StringLit.class, SqlExpr.BoolLit.class, SqlExpr.DateLit.class,
-                    SqlExpr.TimestampLit.class, SqlExpr.DatePartLit.class, SqlExpr.FormatLit.class),
+                    SqlExpr.TimestampLit.class, SqlExpr.DatePartLit.class, SqlExpr.FormatLit.class, SqlExpr.NullLit.class,
+                    SqlExpr.WindowCall.class, SqlExpr.Exists.class, SqlExpr.InSubquery.class, SqlExpr.ScalarSubquery.class,
+                    SqlExpr.Membership.class, SqlExpr.ArrayLit.class, SqlExpr.Group.class),
             java.util.Set.of("BIGINT to DOUBLE", "BIGINT to VARCHAR", "DOUBLE to BIGINT", "DOUBLE to DOUBLE", "Decimal to VARCHAR",
-                    "VARCHAR to VARCHAR", "DATE to VARCHAR", "TIMESTAMP to VARCHAR", "TIMESTAMP to DATE", "JSON to DOUBLE"),
+                    "VARCHAR to VARCHAR", "DATE to VARCHAR", "TIMESTAMP to VARCHAR", "TIMESTAMP to DATE", "JSON to DOUBLE",
+                    "HUGEINT to VARCHAR", "BIGINT to Decimal", "DOUBLE to Decimal", "Decimal to DOUBLE", "VARCHAR to DOUBLE",
+                    "VARCHAR to Decimal", "a ROUND to Decimal", "a ROUND to BIGINT"),
             java.util.Set.of("EXTRACT by YEAR", "EXTRACT by QUARTER", "EXTRACT by MONTH", "EXTRACT by WEEK", "EXTRACT by DAY",
                     "EXTRACT by DAY_OF_YEAR", "EXTRACT by ISO_DAY_OF_WEEK", "EXTRACT by HOUR", "EXTRACT by MINUTE",
                     "EXTRACT by SECOND", "DATE_TRUNC by YEAR", "DATE_TRUNC by QUARTER", "DATE_TRUNC by MONTH",
@@ -201,7 +237,15 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
                     "ADD_INTERVAL by WEEK", "ADD_INTERVAL by DAY", "ADD_INTERVAL by HOUR", "ADD_INTERVAL by MINUTE",
                     "ADD_INTERVAL by SECOND", "DATE_DIFF by YEAR", "DATE_DIFF by MONTH", "DATE_DIFF by DAY",
                     "TIME_BUCKET by DAY", "TIME_BUCKET by HOUR", "TIME_BUCKET by MINUTE"),
-            java.util.Set.of("a Table", "a Subselect", "a Join INNER", "distinct rows", "a group", "a sort", "a limit"),
+            java.util.Set.of("a Table", "a Subselect", "a Join INNER", "a Join LEFT", "a Join RIGHT", "a Join FULL",
+                    "a Join ASOF_LEFT", "a Pivot", "a union of all rows", "distinct rows", "a group", "a filter of groups",
+                    "a filter of a window", "a sort", "a limit", "an offset", "an ordered QUANTILE_CONT",
+                    "COUNT over a window", "SUM over a window", "AVG over a window", "MIN over a window", "MAX over a window",
+                    "ROW_NUMBER over a window", "RANK over a window", "DENSE_RANK over a window",
+                    "PERCENT_RANK over a window", "CUME_DIST over a window", "NTILE over a window", "LAG over a window",
+                    "LEAD over a window", "FIRST_VALUE over a window", "LAST_VALUE over a window", "NTH_VALUE over a window",
+                    "a window framed by ROWS of a number", "a window framed by ROWS", "a window framed by RANGE of a number",
+                    "a window framed by RANGE of DAYS"),
             java.util.Collections.unmodifiableSet(java.util.EnumSet.of(SqlFn.CURRENT_USER_FN)));
 
     /** A text the database keeps, and whether it asks who is reading it: one that does shows each reader other rows, so
@@ -283,7 +327,8 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
                     + " answer the same for a reader of other settings on " + product() + "; a query through lite still"
                     + " runs " + (beyond.size() == 1 ? "it" : "them"));
         }
-        RenderedStatement written = forAStranger(new Kept(parameters, raises), () -> renderStatement(body));
+        RenderedStatement written = forAStranger(new Kept(parameters, raises), () -> renderStatement(
+                parameters.isEmpty() ? body : withArguments(body)));
         if (!written.binds().isEmpty() || !written.regions().isEmpty()) {
             throw new DialectCapability("a view's or a function's text holds every value it reads, and this one would"
                     + " be handed " + written.binds().stream().map(RenderedStatement.Bind::parameter).distinct().toList()
@@ -292,9 +337,36 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
         return new KeptText(written.sql(), forms.asksItsReader(keptForms()));
     }
 
+    /** A function's body as this database takes one that reads its arguments: as it is. */
+    protected SqlQuery withArguments(SqlQuery body) {
+        return body;
+    }
+
     /** A function's argument where its body reads it: the {@code position}th, from 1. */
     protected String argument(int position, com.legend.sql.SqlDdl.Parameter parameter) {
         throw new DialectCapability("a function's argument (" + parameter.name() + "): " + product() + " writes none");
+    }
+
+    /** The argument of {@code p}'s name, where a kept text reads it. */
+    private String given(SqlExpr.PlanParam p) {
+        List<com.legend.sql.SqlDdl.Parameter> parameters = java.util.Objects.requireNonNull(kept(), "no text is kept").parameters();
+        for (int i = 0; i < parameters.size(); i++) {
+            if (parameters.get(i).name().equals(p.name())) {
+                return argument(i + 1, parameters.get(i));
+            }
+        }
+        throw new IllegalStateException("the parameter " + p.name() + " in a kept text, and no argument of that name");
+    }
+
+    /** Whether {@code needle} is one of {@code list}, a function's argument: no value where the needle is none or the list
+     *  is, and a value the list has none of matches nothing. */
+    protected SqlWriter inGiven(SqlWriter writer, SqlExpr needle, String list) {
+        return writer.append("(").expr(needle, 5).append(" = ANY(" + list + "))");
+    }
+
+    /** A function's parameter's type as its declaration and its signature write it. */
+    protected String argumentType(com.legend.sql.SqlType type) {
+        return castTypeName(type);
     }
 
     /** The schema a kept text names a table in that a statement names in none; null where the database finds a
@@ -666,7 +738,7 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
         }
         if (SqlSource.SourceUrl.namesByDigest(u.url())) {
             throw new IllegalStateException("a payload named by its digest reached a render (" + u.url() + "): a"
-                    + " plan's typed tree is carried, never rendered again; its statement was written at planning");
+                    + " plan's typed tree that names one is carried, never rendered again; its statement was written at planning");
         }
         return writer.bind(new RenderedStatement.Bind("", new RenderedStatement.Binding.Payload(
                 u.url().substring(comma + 1))));
@@ -1633,14 +1705,21 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
         };
     }
 
+    /** The precedence of an operand of {@code IS}: a comparison there is in parentheses, as {@link #inList}'s, since a database
+     *  may read {@code 3 > 2 IS NULL} as {@code 3 > (2 IS NULL)} (Snowflake), or refuse it. One that reads a comparison
+     *  first writes none. */
+    protected int ofIs() {
+        return 5;
+    }
+
     /** {@code x IS NULL}. */
     protected final SqlWriter isNullTest(SqlWriter writer, List<SqlExpr> a) {
-        return writer.expr(a.get(0), 4).append(" IS NULL");
+        return writer.expr(a.get(0), ofIs()).append(" IS NULL");
     }
 
     /** {@code x IS NOT NULL}. */
     protected final SqlWriter isNotNullTest(SqlWriter writer, List<SqlExpr> a) {
-        return writer.expr(a.get(0), 4).append(" IS NOT NULL");
+        return writer.expr(a.get(0), ofIs()).append(" IS NOT NULL");
     }
 
     /** {@code x IN (a, b, ...)}; a plan parameter as the WHOLE list is one array, bound once ({@link #anyOf}). */
@@ -1655,7 +1734,7 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
 
     /** {@code (x IS DISTINCT FROM y)}: the null-safe inequality (the engine's nullSafeNotEqual DynaFunction). */
     protected final SqlWriter distinctFrom(SqlWriter writer, List<SqlExpr> a) {
-        return writer.append("(").expr(a.get(0), 4).append(" IS DISTINCT FROM ").expr(a.get(1), 4).append(")");
+        return writer.append("(").expr(a.get(0), ofIs()).append(" IS DISTINCT FROM ").expr(a.get(1), ofIs()).append(")");
     }
 
     /** The null-safe comparisons as ANSI spells them, one arm for the dialects that do (item 3's S4, 2026-11-22):
@@ -1720,7 +1799,7 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
 
     /** {@code (x IS NOT DISTINCT FROM y)}: the null-safe equality (the engine's nullSafeEqual DynaFunction). */
     protected final SqlWriter notDistinctFrom(SqlWriter writer, List<SqlExpr> a) {
-        return writer.append("(").expr(a.get(0), 4).append(" IS NOT DISTINCT FROM ").expr(a.get(1), 4).append(")");
+        return writer.append("(").expr(a.get(0), ofIs()).append(" IS NOT DISTINCT FROM ").expr(a.get(1), ofIs()).append(")");
     }
 
     /**
@@ -2556,14 +2635,8 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
      * answering as its literal does: docs/execution-plan-boundary-2026-10-05/probes/literal-results.txt).
      */
     protected SqlWriter placeholder(SqlWriter writer, SqlExpr.PlanParam p) {
-        Kept body = kept();
-        if (body != null) {
-            for (int i = 0; i < body.parameters().size(); i++) {
-                if (body.parameters().get(i).name().equals(p.name())) {
-                    return writer.append(argument(i + 1, body.parameters().get(i)));
-                }
-            }
-            throw new IllegalStateException("the parameter " + p.name() + " in a kept text, and no argument of that name");
+        if (keptText()) {
+            return writer.append(given(p));
         }
         com.legend.sql.DeclaredKind declared = p.declared();
         ParameterType type = declared == null ? null : parameterType(declared);
@@ -2675,14 +2748,14 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
      * (docs/EXECUTION_PLAN_BOUNDARY_2026_10_05.md §9, step 2's landing 2).
      */
     protected static RenderedStatement.Bind scalarBind(SqlExpr.PlanParam p) {
-        return new RenderedStatement.Bind(p.name(), new RenderedStatement.Binding.One(nullType(p), null));
+        return new RenderedStatement.Bind(p.name(), new RenderedStatement.Binding.One(nullType(p), null, p.declared()));
     }
 
     /** {@link #scalarBind} of a date or date-time bound as its text ({@code asText}). */
     protected static RenderedStatement.Bind textBind(SqlExpr.PlanParam p, RenderedStatement.AsText asText) {
         RenderedStatement.Bind one = scalarBind(p);
         return new RenderedStatement.Bind(one.parameter(), new RenderedStatement.Binding.One(
-                ((RenderedStatement.Binding.One) one.binding()).nullType(), asText));
+                ((RenderedStatement.Binding.One) one.binding()).nullType(), asText, p.declared()));
     }
 
     /** The JDBC type an absent value of {@code p} is bound as: its type's; for a parameter of a declared kind, that
@@ -2738,6 +2811,9 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
      * a named element type (a scalar's, a plan template's) is refused by name.
      */
     private SqlWriter anyOf(SqlWriter writer, SqlExpr needle, SqlExpr.PlanParam list, int parentPrec) {
+        if (keptText()) {
+            return inGiven(writer, needle, given(list));
+        }
         if (!(list.type() instanceof com.legend.sql.TypeFact.Typed t
                 && t.type() instanceof com.legend.sql.SqlType.Array array
                 && array.element() instanceof com.legend.sql.SqlType.Scalar element)) {
@@ -2775,8 +2851,12 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
 
     /** A writer for this dialect: its {@link SqlWriter#expr} writes a sub-expression in this dialect's spelling. */
     protected final SqlWriter newWriter() {
+        return newWriter(names);
+    }
+
+    private SqlWriter newWriter(@com.legend.base.Nullable NamedValues names) {
         com.legend.base.RunScope.planning("render a statement");
-        return new SqlWriter(this::expr);
+        return new SqlWriter(this::expr, names);
     }
 
     /**

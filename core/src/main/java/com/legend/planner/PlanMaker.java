@@ -97,8 +97,12 @@ public final class PlanMaker {
 
     /** A query's plan and, where the plan is one statement that answers a relation's rows or a value, that
      *  statement's tree as its dialect was handed it: what the planner writes a text from that is no run's statement (a
-     *  view's, {@link AccessPointPlanner}; a barrier's, {@link IngestBarrier}); null for any other plan. */
-    record Read(ExecutionPlan plan, @Nullable SqlQuery statement) {
+     *  view's, {@link AccessPointPlanner}; a barrier's, {@link IngestBarrier}); null for any other plan. {@code steps}: a
+     *  program's that writes, as planned; none for any other. */
+    record Read(ExecutionPlan plan, @Nullable SqlQuery statement, List<PlannedStep> steps) {
+        Read(ExecutionPlan plan, @Nullable SqlQuery statement) {
+            this(plan, statement, List.of());
+        }
     }
 
     /** {@link #plan}, with its answering statement's tree beside it. */
@@ -106,10 +110,22 @@ public final class PlanMaker {
         return read(query, given, features, projectDatabase, java.util.function.UnaryOperator.identity());
     }
 
+    /** {@link #read(TypedQuery, String, Set, boolean)} of a function's body, whose parameters are the function's: its
+     *  statement is no run's, and is written by its dialect's {@link SqlDialect#ofAFunction}. */
+    static Read readOfAFunction(TypedQuery query, String given) {
+        return read(query, given, Set.of(), false, java.util.function.UnaryOperator.identity(), SqlDialect::ofAFunction);
+    }
+
     /** {@link #read(TypedQuery, String, Set, boolean)} of a query whose body, once every call in it is inlined, is
      *  {@code afterInlining}'s reading of it ({@link ProductStatements#prepare}). */
     static Read read(TypedQuery query, @Nullable String given, Set<Feature> features, boolean projectDatabase,
             java.util.function.UnaryOperator<List<TypedSpec>> afterInlining) {
+        return read(query, given, features, projectDatabase, afterInlining, java.util.function.UnaryOperator.identity());
+    }
+
+    private static Read read(TypedQuery query, @Nullable String given, Set<Feature> features, boolean projectDatabase,
+            java.util.function.UnaryOperator<List<TypedSpec>> afterInlining,
+            java.util.function.UnaryOperator<SqlDialect> as) {
         // a comparison across types in the query (B3 step 5, the one equality): a compile error, refused by name before
         // anything else is read -- a compatibility door rewrote upstream's before this (edge.EngineComparisons,
         // edge.PureComparisons)
@@ -137,7 +153,7 @@ public final class PlanMaker {
             Programmed p = programmed(query, runtime, slots, features, NO_TEST_KINDS,
                     probe.readsSystem(), projectDatabase, false);
             return new Read(ExecutionPlan.writing(declarations(declared, query.context()),
-                    new ExecutionPlan.Sequence(products(p.steps()))), null);
+                    new ExecutionPlan.Sequence(products(p.steps()))), null, p.steps());
         }
         // the product's statement road (M2, B11); a value the program wrote is answered as a constant, nothing sent
         // a query's inline execute(...) reads are frames too (D15, M3f): their activities' stamps the statement's own
@@ -170,7 +186,7 @@ public final class PlanMaker {
                 withStamps(slots, frames), new ObjectSites()),
                 planned.body().get(planned.body().size() - 1), query.context());
         Decided decided = decide(l.ctx(), runtime);
-        SqlDialect dialect = decided.dialect();
+        SqlDialect dialect = as.apply(decided.dialect());
         if (st.stores().contains(SystemMetamodel.STORE_FQN)) {
             // a query that reads the metamodel: on the process's CATALOG, the model's rows registered in the run's turn
             // and rolled back with it (L4's product half, 2026-11-10, docs/SYSTEM_CATALOG_DESIGN_2026_11_08.md 4.4: the
@@ -726,9 +742,8 @@ public final class PlanMaker {
         Lowerer lowerer = ProductStatements.lowerer(query, sp, false,
                 withStamps(state.slots(), state.frames()), state.sites());
         SqlQuery grid = lowerer.lower(ProductStatements.seeded(sp.body(), sp.env(), query.context()));
-        ExecutionPlan.Sql stagedSql = sql(new SqlDml.CreateTempTableAs(table, grid, List.of(), true), state.dialect(),
-                state.target());
-        state.add(new ExecutionPlan.Update(stagedSql, null));
+        SqlDml staged = new SqlDml.CreateTempTableAs(table, grid, List.of(), true);
+        state.add(new ExecutionPlan.Update(sql(staged, state.dialect(), state.target()), null), staged);
         state.stage(table);
         state.let(StagedRows.gridBoundTo(let.name(), gridRead(table, state.dialect()), raw, let.info()));
     }
@@ -766,15 +781,15 @@ public final class PlanMaker {
                 ProductStatements.postProcessed(lowerer.lower(ProductStatements.seeded(sp.body(), sp.env(), ctx)),
                         sp.env()))), st.reads().definitions()));
         TypedSpec rowsRoot = sp.body().get(sp.body().size() - 1);
-        ExecutionPlan.Sql stagedSql = sql(SqlDml.CreateTempTableAs.staged(table, q,
-                StagedRows.columns(rowsRoot.info())), state.dialect(), state.target());
+        SqlDml staged = SqlDml.CreateTempTableAs.staged(table, q, StagedRows.columns(rowsRoot.info()));
+        ExecutionPlan.Sql stagedSql = sql(staged, state.dialect(), state.target());
         String own = st.reads().ownStamp();
         if (own != null && reads(stagedSql, own)) {
             // a write is sent with no trace comment (the M3 audit's B7c)
             throw new NotImplementedException("a staged let's rows read an inline"
                     + " execute(...)'s activity comment: a write is sent with no trace comment to record");
         }
-        state.add(new ExecutionPlan.Update(stagedSql, null));
+        state.add(new ExecutionPlan.Update(stagedSql, null), staged);
         state.stage(table);
         state.let(StagedRows.boundTo(let.name(), table, rows.info(),
                 StagedRows.storeOf(sp.body(), ctx, state.runtime()), let.info()));
@@ -816,7 +831,7 @@ public final class PlanMaker {
         if (st.prepared() instanceof Prepared.StoreWrite w) {
             SqlDml dml = state.read(ProductStatements.storeWrite(query, w, state.slots(),
                     state.sites()));
-            state.add(new ExecutionPlan.Update(sql(dml, dialect, target), last ? ExecutionPlan.COUNT : null));
+            state.add(new ExecutionPlan.Update(sql(dml, dialect, target), last ? ExecutionPlan.COUNT : null), dml);
             if (last) {
                 state.add(count(query, w.write(), dialect, target, state.sites()));
             }
@@ -1264,16 +1279,20 @@ public final class PlanMaker {
                 slots.add(new ExecutionPlan.Slot(b.parameter(), binding(b.binding())));
             }
         }
-        List<ExecutionPlan.Region> regions = rendered.regions().stream()
-                .map(r -> new ExecutionPlan.Region(r.start(), r.end(), r.lead(), r.separator(), r.empty(),
-                        r.firstBind(), r.bindCount(), r.counters())).toList();
+        List<ExecutionPlan.Region> regions = regions(rendered.regions());
         // the typed tree carried beside the statement names each payload by its digest, never its text or rows (the
         // JSON pass: the bytes once in the plan -- a bound payload's the statement's content, an inline one's its text)
         SqlQuery carried = tree == null ? null : DataSources.byDigest(tree, content.keySet());
         // the raise sites its render wrote, planned: each token's kind, where and operands, no words (phase D's Phase 2,
         // 2026-11-16; stage B's B1, 2026-11-20)
         return new ExecutionPlan.Sql(rendered.sql(), slots, target, carried, regions, null, content,
-                sites(rendered.sites()), request, rendered.alone());
+                sites(rendered.sites()), request, rendered.alone(), null);
+    }
+
+    /** The per-key regions a dialect's render wrote, as the plan's. */
+    static List<ExecutionPlan.Region> regions(List<RenderedStatement.Region> written) {
+        return written.stream().map(r -> new ExecutionPlan.Region(r.start(), r.end(), r.lead(), r.separator(), r.empty(),
+                r.firstBind(), r.bindCount(), r.counters())).toList();
     }
 
     /** The raise sites a dialect's render wrote into a statement ({@code sql.dialect.RaiseSite}), PLANNED (phase D's

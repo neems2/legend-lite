@@ -4126,8 +4126,8 @@ class MappingNormalizerTest {
                         + "\n###Mapping\nMapping s::M ( m::P : Relational { a: [s::DB1]T1.A, b: [s::DB2]T2.B } )");
         // the main table is inferred where a query reads the class (lazy work): asked here directly
         var rcm = (com.legend.model.ClassMapping.Relational) firstMapping(parsed).classMappings().get(0);
-        com.legend.error.ModelException ex = org.junit.jupiter.api.Assertions.assertThrows(
-                com.legend.error.ModelException.class, () -> MappingNormalizer.inferMainTable(rcm));
+        com.legend.error.ModelException ex = java.util.Objects.requireNonNull(
+                MappingNormalizer.mainTableByColumns(rcm, null).refusal());
         assertTrue(ex.getMessage().contains("Can't find the main table for class 'P'. Please specify a main table"
                 + " using the ~mainTable directive."), ex.getMessage());
     }
@@ -4148,8 +4148,8 @@ class MappingNormalizerTest {
             var rcm = (com.legend.model.ClassMapping.Relational) firstMapping(c.getKey()).classMappings().get(0);
             ModelBuilder model = ModelBuilder.from(new com.legend.model.ParsedModel(c.getKey().elements(),
                     c.getKey().imports()));
-            com.legend.error.ModelException ex = org.junit.jupiter.api.Assertions.assertThrows(
-                    com.legend.error.ModelException.class, () -> MappingNormalizer.inferMainTable(rcm, model));
+            com.legend.error.ModelException ex = java.util.Objects.requireNonNull(
+                    MappingNormalizer.mainTableByColumns(rcm, model).refusal());
             assertTrue(ex.getMessage().contains("Can't find the main table for class 'P'. " + c.getValue()),
                     ex.getMessage());
         }
@@ -5006,17 +5006,6 @@ class MappingNormalizerTest {
     @Test
     @DisplayName("chainAliasCollision_singleJoinNamedLikeChainPrefix")
     void chainAliasCollision_singleJoinNamedLikeChainPrefix() {
-        // #2 chain-alias ambiguity — now FIXED. The hop dedup key is the
-        // STRUCTURED join path (ordered join names), not the lossy '__'-joined
-        // string. A two-hop chain [A, B] and a single join literally NAMED
-        // "A__B" therefore stay distinct sub-rows, so both T_END (chain
-        // terminal) and T_OTHER (single-join target) are reachable. Slot
-        // names stay human-readable ("A__B") and are disambiguated only on a
-        // genuine collision; readers recover the slot via the structured
-        // registry (Pipeline.pathToSlot), never by re-flattening.
-        //
-        // Before the fix this threw "ColumnRef references table 'T_OTHER'
-        // not in scope" because the single join was deduped away.
         ParsedModel parsed = com.legend.testing.Own.model(
                 "Class model::Person { endName: String[1]; otherName: String[1]; } "
                         + "\n###Relational\nDatabase db::DB ( "
