@@ -42,8 +42,8 @@ and 710 (`aa582f1c`) are on `main`. What each is worth: `PLAN.md`, "The numbers"
 1. **Item 2.1a, pull request 729:** a line lite does not support refuses its own property, not its class. **On `main`**
    (`6eeac914`, 2026-12-27, on the user's word: "Okay let's merge"). Beside it, **item 2.1c, pull request 736** (branch
    `claude/closed-rows-1798400826`): a table's row is not looked through again at every call over it. Built, everything
-   both large models produce identical, 5.0% and 2.9% fewer calls in a check at lite's door. Its timing is shown to the
-   user before it merges.
+   both large models produce identical, 5.0% and 2.9% fewer calls in a check at lite's door, CI green, reviewed. **Timed
+   level in all eight cases:** no speedup. It waits for the user's word.
 2. **Item 2.1b, branch `claude/building-operations-1798386729`** (this page's), cut from 729's, 729's fix merged in: every
    generated function written through `BodyBuilder`, output identical. Written whole; not yet proven whole. No pull
    request yet.
@@ -153,7 +153,8 @@ is compared with its parent, node by node, to find what the two share.
    (pull request 736) ends it for every caller: a row's columns say, from when they are made, whether any of their types
    names a variable, and `resolve` hands back a row that names none. What is left of its kind: each join a set takes makes
    the row's type anew, every column copied and its names indexed (`resolveSchemaAlgebra`); rows given all their joins at
-   once would make it once.
+   once would make it once. *On the clock 2.1c gave nothing that could be measured,* where the profile had put 3% there: a
+   share a profile samples is no gain, so time the switch's first piece before the rest is built.
 
 **What item 2.1b built** (`compiler/spec/BodyBuilder.java`). One operation for each thing a function's body holds: rows (a
 table, an extent, a filter, a join's slot, a class's slot by one join or by routes, a grouping, a projection, `distinct`,
