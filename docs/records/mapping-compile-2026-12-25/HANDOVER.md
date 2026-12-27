@@ -37,14 +37,13 @@ Counts: `PLAN.md`, its first section.
 Part 1 is closed: pull requests 601 (`76640d2e`), 628 (`adbb5548`), 633 (`66ab6904`), 662 (`1dc56fe6`), 707 (`40efbc6d`)
 and 710 (`aa582f1c`) are on `main`. What each is worth: `PLAN.md`, "The numbers".
 
-**Paused on 2026-12-27; this page was last brought up to date at about 19:10 UTC.** Part 2 is three steps, in this order:
+**Where it stands, 2026-12-27, 19:51 UTC.** Part 2 is three steps, in this order:
 
-1. **Item 2.1a, pull request 729** (branch `claude/part-one-closed-1798375995`): a line lite does not support refuses its
-   own property, not its class. **Ready; it waits on the user's word alone,** as tests' answers move. Head `d98bbd81`,
-   with the `main` of that day (`ad488012`) merged in: CI green, review passed (its one finding, M1, fixed before), and
-   timed level at that head (`PLAN.md`, "The numbers"). The moved answers and the timing were put to them. On their word:
-   merge `main` in if it has moved (a clean merge needs no new review), mark it ready, merge, watch `main`; then PLAN.md's
-   row 2.1a takes the hash and "done", and the counts move.
+1. **Item 2.1a, pull request 729:** a line lite does not support refuses its own property, not its class. **On `main`**
+   (`6eeac914`, 2026-12-27, on the user's word: "Okay let's merge"). Beside it, **item 2.1c, pull request 736** (branch
+   `claude/closed-rows-1798400826`): a table's row is not looked through again at every call over it. Built, everything
+   both large models produce identical, 5.0% and 2.9% fewer calls in a check at lite's door. Its timing is shown to the
+   user before it merges.
 2. **Item 2.1b, branch `claude/building-operations-1798386729`** (this page's), cut from 729's, 729's fix merged in: every
    generated function written through `BodyBuilder`, output identical. Written whole; not yet proven whole. No pull
    request yet.
@@ -53,16 +52,15 @@ and 710 (`aa582f1c`) are on `main`. What each is worth: `PLAN.md`, "The numbers"
 
 **What item 2.1b still needs,** in order:
 
-- *729's head merged in:* it brings `main` along, and a register row, and merges without a conflict. What is said of this branch
-  below is of before that.
+- *`main` merged in,* 729 and all: it merges without a conflict. What is said of this branch below is of before that.
 - *The tests, whole, on its last commit.* `//core:{core_tests_normalizer,core_tests_resolver,core_tests_compiler,`
   `core_tests_root,core_tests_integration,core_tests_integration_h2,core_tests_integration_sqlite,guardrails,`
   `guardrails_edge,core_edge_tests,update_generated_4_test}`, `//parser-equivalence:update_ratchets_test`,
   `//compatibility/test-runner:guardrails`, `//spec:update_reference_lane_test`,
   `//scripts/corpus:{update_parity_tests,update_pure_tests_tests,refusals_test}`. An earlier run stopped at two guards, both
   answered since: `FallbackLedgerTest`'s row (4 to 3) and `Pipeline.groupKeys`, final now. No scoreboard should move.
-- *Its timing* against 729's head, on the JVM and in Chromium: level is what is expected.
-- *A draft pull request* on top of 729's, its review, and the user's word to merge it.
+- *Its timing* against `main`, on the JVM and in Chromium: level is what is expected.
+- *A draft pull request,* its review, and the user's word to merge it.
 
 What is known of it: held to 729's head by `compare.sh`'s programs, both large models are identical, all 12,663 lines, but for
 one claim made once instead of twice (`trustOne(trustOne(x))`, 24 functions of the trading model, no plan different). Of
@@ -74,14 +72,10 @@ its join). Say both in its description.
 order) are saved as they stood on branch `claude/compile-bench-kit-179807194316838`, folder `scratch-kit-2026-12-27`, with a
 README; both large models are there too (`scratch/compile-bench-kit/models`). Never for merging.
 
-**To put to the user with 729**, beside the moved answers:
-
-- *Answered, 2026-12-27:* a graph fetch over a `~groupBy` set, which legend-engine refuses and lite answers, on `main` too,
-  follows the rule for `~distinct`: lite's own code keeps answering, code of legend-engine's edition is refused in plain
-  words. The row is in 729 (`docs/register/grouped-set-graph-fetch.md`); the refusal is built for neither yet.
-- `main`'s own faults, listed below under "Faults of `main`'s": three look like one-line fixes. They are offered, not made.
-- `main` answers from another set's rows, or another mapping's, where the class's own set cannot be written. 729 refuses
-  with the reason instead, or answers from the right set.
+**Still to be offered to the user:** `main`'s own faults, listed below under "Faults of `main`'s". Three look like
+one-line fixes. They were told that a few return wrong rows, and that a pull request of their own is recommended; nothing
+is made. Ruled with 729: a graph fetch over a `~groupBy` set follows the rule for `~distinct`
+(`docs/register/grouped-set-graph-fetch.md`); the refusal for code of legend-engine's edition is built for neither yet.
 
 **How each lands:** merge `main`, time it by itself (rule 4 of the plan), have its whole diff reviewed
 (`tools/ci/AUDIT_BRIEF.md`, the report posted on the pull request), land it on a green CI. Push only when its CI is
@@ -155,9 +149,11 @@ is compared with its parent, node by node, to find what the two share.
 6. *A row's type is handed on as it is.* Sampled on 729's head (`d98bbd81`, lite's door, the JVM), a quarter of the typing of
    what mappings are written as goes there on the projects model (8.1 of 33.7 ms, a check being 241 on that machine), 2.5 of
    31.5 ms on trading: each step of a set closes a call over its row's type, and `InferenceKernel.resolve` then visits every
-   column of the row again (298,000 visits a check of projects) to find that it names no type variable. The operations must
-   not do it again through `Overloads.closeLambda`. Smaller, and of use to every caller: a row's columns say, from when they
-   are made, whether any of their types names a variable, and `resolve` hands such a row back at once.
+   column of the row again (298,000 visits a check of projects) to find that it names no type variable. Item 2.1c
+   (pull request 736) ends it for every caller: a row's columns say, from when they are made, whether any of their types
+   names a variable, and `resolve` hands back a row that names none. What is left of its kind: each join a set takes makes
+   the row's type anew, every column copied and its names indexed (`resolveSchemaAlgebra`); rows given all their joins at
+   once would make it once.
 
 **What item 2.1b built** (`compiler/spec/BodyBuilder.java`). One operation for each thing a function's body holds: rows (a
 table, an extent, a filter, a join's slot, a class's slot by one join or by routes, a grouping, a projection, `distinct`,

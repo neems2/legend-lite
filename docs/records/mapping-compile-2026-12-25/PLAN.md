@@ -10,15 +10,15 @@ The places that need the user's word are marked **your word**.
 
 ## Where we are (2026-12-27)
 
-**Counts: 22 done, 2 in progress, 7 not started, 1 waiting on the user, 6 parked** (and 4.6, which comes at the end).
+**Counts: 23 done, 2 in progress, 7 not started, 1 waiting on the user, 6 parked** (and 4.6, which comes at the end).
 
 **Part 1 is closed.** Its 17 items are done and on `main`: pull requests 601 (`76640d2e`), 628 (`adbb5548`), 633
 (`66ab6904`), 662 (`1dc56fe6`), 707 (`40efbc6d`) and 710 (`aa582f1c`), each timed by itself: level or faster in every case
 (below). Against the build before this work, legend-engine's door is 7 to 18% faster and lite's 40 to 58%: the first
 table under "The numbers".
 
-**Now: part 2,** as the design's amendment of 2026-12-27 orders it: item 2.1a first, then 2.1b, then the switch (2.2 to 2.7
-together).
+**Now: part 2,** as the design's amendment of 2026-12-27 orders it: item 2.1a first (done), then 2.1b, then the switch (2.2 to
+2.7 together). Item 2.1c, a small one found on the way, lands before 2.1b.
 
 ## How this plan is kept
 
@@ -141,7 +141,8 @@ comparison guard are deleted; the layer table's ModelNormalizer row says "typed 
 | # | Item | Old mechanism that goes | Share of a lite-door check today (JVM profile, trading / projects) | Status |
 |---|---|---|---|---|
 | 2.1 | Set nodes in place of written Pure | the Pure the normalizer wrote, its name resolution, its overload search | (in pull request 601's numbers) | **done** `76640d2e`, pull request 601 |
-| 2.1a | A line lite does not support refuses its own property, not its class (the design's amendment of 2026-12-27: the one answer that changes) | a set left unbound for one of its lines; a property routed under two classes refusing the model | none | **in progress**, pull request 729 |
+| 2.1a | A line lite does not support refuses its own property, not its class (the design's amendment of 2026-12-27: the one answer that changes) | a set left unbound for one of its lines; a property routed under two classes refusing the model | none | **done** `6eeac914`, pull request 729 |
+| 2.1c | A row's columns say, when they are made, whether any of their types names a variable, and `resolve` hands back a row that names none. Found 2026-12-27 in a profile, in no plan before; the user: "Let's try to do it next" | the visit of every column at each call over the row | 1.0% / 3.4% | **in progress**, pull request 736 |
 | 2.1b | What writes a mapping goes through one set of building operations and looks inside nothing it built; every generated function stays the same | nodes made in place, in 16 files; the eight places that look inside one | none | **in progress** |
 | 2.2 | A set's rows built typed: table reference, join hop, filter | those cases of `SetTyper.direct` | 9.5% / 11.6% for all of `SetTyper.direct` on class sets | not started |
 | 2.3 | The construction and plain columns built typed; a field checked against its property where it is bound | `NewChecker.ofSet` as a separate pass | 5.9% / 4.8% | not started |
