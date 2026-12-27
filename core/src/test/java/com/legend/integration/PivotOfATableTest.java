@@ -68,9 +68,10 @@ class PivotOfATableTest {
             // a pivot over it groups by what it made, too
             "|#>{store::DB.WIDE}#" + WRITTEN + "->pivot(~N, [1, 2], ~t: r|$r.'x__|__s' : v|$v->sum())" + BY_M, TWICE,
             "|#>{store::DB.WIDE}#" + WRITTEN + "->pivot(~N, ~t: r|$r.'x__|__s' : v|$v->sum())" + BY_M, TWICE,
-            // of what is computed with a value that is handed over
-            "{x: Integer[1]|#>{store::DB.WIDE}#->extend(~W: r|$r.V->toOne() * $x)->select(~[N, M, K, W])->rename(~W, ~V)" + NAMED
-                    + BY_N + "}", "[{N:1,M:100,x__|__s:20,y__|__s:40},{N:2,M:200,x__|__s:60,y__|__s:null}]");
+            // of what is computed with a value that is handed over; no row has the key zz
+            "{x: Integer[1]|#>{store::DB.WIDE}#->extend(~W: r|$r.V->toOne() * $x)->select(~[N, M, K, W])->rename(~W, ~V)"
+                    + NAMED.replace("'y__|__s':", "'y__|__s':Integer, 'zz__|__s':") + BY_N + "}",
+            "[{N:1,M:100,x__|__s:20,y__|__s:40,zz__|__s:null},{N:2,M:200,x__|__s:60,y__|__s:null,zz__|__s:null}]");
 
     @Test
     void itGroupsByWhatTheModelSays() throws Exception {
