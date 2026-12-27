@@ -891,7 +891,7 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **Lite** answers the projection with the value the line gives, in every edition. The graph fetch is refused by name.
 - **Measured:** legend-engine 4.145.0, 2026-12-25.
 
-### 76. A data quality rule checks what it says it checks (the user's answer to the data quality page, 2026-12-26; registers `data-quality-answer`, `data-quality-constraint-names`, `data-quality-missing-value`, `data-quality-comparison-equality`, `data-quality-rows-counted`, `rows-with-negative-value`)
+### 76. A data quality rule checks what it says it checks (the user's answer to the data quality page, 2026-12-26; registers `data-quality-answer`, `data-quality-constraint-names`, `data-quality-missing-value`, `checked-derived-property`, `checked-constraint-name-twice`, `data-quality-comparison-equality`, `data-quality-rows-counted`, `rows-with-negative-value`)
 - **You write** a rule on a class with a constraint's name misspelt, `$[ my::Trade<positivQty>{ id } ]$`; a comparison
   of two tables that keep one column as a Float here and as a whole number there; a rule on rows with
   `rowsWithNegativeValue(~QTY)`.
@@ -912,6 +912,9 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   legend-engine leaves out; and an object that lacks a value its class requires is answered with its defects, where
   legend-engine's answer breaks off in the middle. An object that a constraint asks for and reads nothing of
   (`$this.desk->isNotEmpty()`) is shown by the simple values its class declares, there by `{}`.
+- **A checked fetch, and so a rule on a class, works out every constraint.** Of one on a derived property legend-engine says
+  that it cannot be evaluated, for every object, where the query does not ask for that property too. And where a class and
+  one above it each have a constraint of one name, it plans no checked fetch of the class; lite holds an object to both.
 - **What a run answers** is each validation's count of all that breaks it and, when asked for, the first rows, where
   legend-engine answers rows alone, or a count but not both. A row's `DQ_LOGICAL_DEFECT_ID` is another than
   legend-engine's: there two different rows may have one (row 1 of a quantity of 0 and row 10 of none, both of the desk

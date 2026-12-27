@@ -2958,3 +2958,41 @@ Run on 2026-12-24 by `//tools/engine-runner:testable` at the pin, on `FilterThro
 its own column under a self join, and a view grouped under a join to another table, `(OUTER)` and untyped, all four
 refused by the database, and both answered under an `(INNER)` join. Lite groups the rows the filter keeps by the main
 table's column under all three, the `(INNER)` answer's meaning.
+
+## F181 — A checked graph fetch cannot tell a constraint on a derived property the query does not ask for
+
+**Every object reported with a defect it may not have.** Found 2026-12-27. Of a class over a table with `bigEnough:
+$this.doubled > 0` and `doubled() {$this.qty * 2}: Integer[1]`, `Trade.all()->graphFetchChecked(#{Trade{id}}#)` answers
+every object with "Unable to evaluate constraint [bigEnough]: data not available - check your mappings", those of a good
+quantity too. With the property in the tree, `#{Trade{id, doubled}}#`, the constraint is evaluated. A data quality rule
+on the class (`dataquality.pure`, `ensureFunctionRequirementsForDataQuality`) puts `qty` in the tree and not `doubled`,
+so its answer says the same of every object, and a rule that names `bigEnough` finds the objects that break it and says
+that it could not be evaluated for them.
+
+Run on 2026-12-27 on legend-engine 4.145.0's own plan generator and Java, over DuckDB, on
+`DataQualityClassRuleRunTest`'s model. Lite evaluates the constraint (register: checked-derived-property).
+
+## F182 — No checked graph fetch of a class that shares a constraint's name with one above it
+
+**A class that compiles and cannot be fetched checked.** Found 2026-12-27. With `Priced [ fair: $this.qty > 0 ]` and
+`Capped extends Priced [ fair: $this.qty < 100 ]`, over a table, the model compiles, and
+`Capped.all()->graphFetchChecked(#{Capped{id}}#)` fails as its plan's Java is generated: "Cannot merge implementations
+of constraint_fair() in _pure.plan.root.n1.localGraph.GraphFetch_Node0_Capped_Impl" (`metamodel_factories.pure:3567`).
+The generated class has one method for each constraint, named by the constraint alone, so two of one name are two bodies
+of one method. A data quality rule on Capped, or on a class below it, fails alike.
+
+Run on 2026-12-27 on legend-engine 4.145.0's own plan generator, over DuckDB. legend-pure holds an object to both, and
+so does lite (register: checked-constraint-name-twice).
+
+## F183 — A comparison of two relations finds nothing in a table that was loaded twice
+
+**A check that passes where the two sides differ.** Found 2026-12-26. A `DataQualityRelationComparison` joins its two
+relations by the rule's keys, or by the digest where it has none, and answers the pairs whose digests differ
+(`core_dataquality/generation/datarecon.pure`, `getDataReconLambda`), so each row meets every row of its key. A table
+against the same table loaded twice has no break, by a key or with none. A table with two different rows under one key,
+against itself, has two breaks, and `{A, B, C}` against `{B, C}` under one key has four. Its full join is by `is not
+distinct from`, which Postgres refuses: "FULL JOIN is only supported with merge-joinable or hash-joinable join
+conditions".
+
+Run on 2026-12-26 on legend-engine 4.145.0's own plan generator, over DuckDB, on `DataQualityComparisonRunTest`'s rows;
+the join was asked of Postgres by itself. Lite counts the rows of both sides (register: data-quality-rows-counted).

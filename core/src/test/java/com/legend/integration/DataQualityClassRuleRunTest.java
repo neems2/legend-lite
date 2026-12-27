@@ -167,13 +167,14 @@ class DataQualityClassRuleRunTest {
         });
     }
 
-    /** A constraint on a derived property is counted, and its objects are shown, by what the property reads. */
+    /** A constraint on a derived property is worked out, counted, and its objects are shown, by what the property reads.
+     *  legend-engine finds the same two, and says of each that the constraint cannot be evaluated (register:
+     *  checked-derived-property). */
     @Test
     void aConstraintMayBeOnADerivedProperty() {
         over(LaneFloor.backend(), ROWS, rules -> {
             assertEquals("[[bigEnough, 2]]", rules.counted("Doubled", 0));
-            assertEquals(List.of("{\"id\":2,\"qty\":-5}", "{\"id\":4,\"qty\":0}"), rules.asked("Doubled", 10).stream().map(o ->
-                    o.substring(0, o.indexOf(' '))).toList());
+            assertEquals(List.of("{\"id\":2,\"qty\":-5} bigEnough", "{\"id\":4,\"qty\":0} bigEnough"), rules.asked("Doubled", 10));
         });
     }
 
@@ -227,7 +228,7 @@ class DataQualityClassRuleRunTest {
     }
 
     /** Two classes above may each have a constraint of one name, and an object holds both: 2 and 4 break the one, 5 the
-     *  other. legend-engine plans no checked fetch of such a class ("Cannot merge implementations"). */
+     *  other. legend-engine plans no checked fetch of such a class (register: checked-constraint-name-twice). */
     @Test
     void everyConstraintOfTheNameIsHeld() {
         assertOneName(LaneFloor.backend());
