@@ -195,7 +195,7 @@ final class JoinChainEmission {
             prevTable = targetTable;
             prevAlias = slot;
         }
-        if (pipeline != null && pipeline.groupKeys != null) {
+        if (pipeline != null && pipeline.groupKeys != null && propName != null) {
             GroupBySynthesis.requireKeys(link, pipeline.main.table(), pipeline.groupKeys, propName,
                     Objects.requireNonNull(md));
         }

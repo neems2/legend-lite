@@ -519,7 +519,7 @@ public final class BodyBuilder {
     }
 
     private static boolean takenAsItIs(String function, List<String> referents) {
-        return ResolvedNames.form(function, referents).orElse(null) == CoreFn.NAVIGATE
+        return ResolvedNames.form(function, referents).filter(form -> form == CoreFn.NAVIGATE).isPresent()
                 || function.equals(Pure.Lite.LEGACY_NAVIGATE)
                 || function.equals(Pure.Lite.OTHERWISE)
                 || function.equals(AppliedFunction.NEW);

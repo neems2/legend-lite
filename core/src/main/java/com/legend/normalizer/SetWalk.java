@@ -105,7 +105,8 @@ final class SetWalk {
         this.ledger = ledger;
         // the database is an element and the table a string, the shapes #>{db.TABLE}# produces
         this.p = new Pipeline(b, sourceOverride != null ? sourceOverride : b.table(mainDb, mainTable), ledger,
-                md.views(), md.names(), main);
+                md.views(), md.names(), main,
+                rcm.groupBy().isEmpty() ? null : GroupBySynthesis.groupedKeyColumnNames(rcm, mainTable));
     }
 
     /** {@code chain}, of a set whose main table is {@code main}, each hop held to read the table the chain has reached,
@@ -161,7 +162,7 @@ final class SetWalk {
                 // the main relation: a table, or a VIEW's frame (the engine's
                 // ViewSelectSQLQuery — the filter chain departs from the view's row)
                 p.expr = JoinChainEmission.rowsKept(new Pipeline(p.b, p.main.rows(p.b, p.views), p.ledger(), p.views,
-                        p.names, p.main), inner, through, tree.kept(), md);
+                        p.names, p.main, null), inner, through, tree.kept(), md);
             }
         }
     }
@@ -269,7 +270,6 @@ final class SetWalk {
                 // the class's lines that waited navigate the grouped relation: a join's condition reads the set's
                 // columns by the names they have there (one that is no group's key is a gap: a grouped set cannot be
                 // navigated on what is not a key)
-                p.groupKeys = GroupBySynthesis.groupedKeyColumnNames(rcm, java.util.Objects.requireNonNull(mainTable));
                 for (int i = 0; i < pms.size(); i++) {
                     if (!(pms.get(i) instanceof PropertyMapping.Join j)) {
                         continue;

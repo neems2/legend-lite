@@ -55,9 +55,9 @@ final class Pipeline {
     // instead of silently resolving to an arbitrary sub-row. Pin the
     // intended sub-row with a join-terminal column (| T.COL) instead.
     final Set<String> ambiguousTables = new HashSet<>();
-    /** Of a {@code ~groupBy} set whose rows are grouped, the name each column of the main table that is a key has in
-     *  them; null of any other rows. */
-    @com.legend.base.Nullable Map<String, String> groupKeys;
+    /** Of a {@code ~groupBy} set, the name each column of the main table that is a key has in the grouped rows, which its
+     *  links navigate; null of any other set. */
+    final @com.legend.base.Nullable Map<String, String> groupKeys;
     /** Of a {@code ~groupBy} set, the grouped row's column each property reads
      * ({@link GroupBySynthesis#columnsOf}). */
     final Map<String, String> groupedColumns = new LinkedHashMap<>();
@@ -97,13 +97,15 @@ final class Pipeline {
     final BodyBuilder b;
 
     Pipeline(BodyBuilder b, SetNode expr, MappingLedger ledger, LiftedViews views, SynthesizedNames.Section names,
-            StoreRelation main) {
-        this(b, expr, ledger, false, views, names, main);
+            StoreRelation main, @com.legend.base.Nullable Map<String, String> groupKeys) {
+        this(b, expr, ledger, false, views, names, main, groupKeys);
     }
 
     private Pipeline(BodyBuilder b, SetNode expr, @com.legend.base.Nullable MappingLedger ledger,
-            boolean view, LiftedViews views, SynthesizedNames.Section names, StoreRelation main) {
+            boolean view, LiftedViews views, SynthesizedNames.Section names, StoreRelation main,
+            @com.legend.base.Nullable Map<String, String> groupKeys) {
         this.b = b;
+        this.groupKeys = groupKeys;
         this.expr = expr;
         this.main = main;
         this.ledgerOrNull = view ? null : java.util.Objects.requireNonNull(ledger, "ledger");
@@ -113,7 +115,7 @@ final class Pipeline {
 
     /** A VIEW's relation pipeline: physical hops only, no ledger. */
     static Pipeline forView(BodyBuilder b, SetNode expr, LiftedViews views, StoreRelation root) {
-        return new Pipeline(b, expr, null, true, views, views.names(root.db()), root);
+        return new Pipeline(b, expr, null, true, views, views.names(root.db()), root, null);
     }
 
     /** An expression over the rows takes {@code chain}, and is translated after this. The chain is not carried for it:
