@@ -313,9 +313,9 @@ final class SetWalk {
         Declared declared = tree.declared();
         for (int i = 0; i < pms.size(); i++) {
             PropertyMapping pm = pms.get(i);
-            boolean leftOut = tree.routes().dropped().containsKey(pm.propertyName())
+            boolean leftOut = w != null && (tree.routes().dropped().containsKey(pm.propertyName())
                     || MappingNormalizer.notReadThroughItsBinding(pm, tree.lines().get(i), rcm.className(),
-                            declared, grouped);
+                            declared, grouped));
             Writing into = w != null && (!leftOut || w.pipeline().gapOf(pm) != null) ? w : null;
             BodyBuilder.Field field = grouped && into == null ? null
                     : bound(pm, tree.lines().get(i), tree.stored(i), rcm.className(), declared, i, into, grouped);

@@ -177,6 +177,8 @@ names stand for), instances and a set's body. The operations hold the nodes; the
   what each variable is and what its properties are read as (`XStorePureEnds.Stated`, `Side`). A property one of whose
   lines lite cannot write: `Field.refused()`.
 - *One claim, once.* An operand taken as one value was claimed so twice (`trustOne(trustOne(x))`); it is once.
+- *A check of 729's that ran for nothing.* `SetWalk` asked of every line at load whether the writing leaves it out (`leftOut`),
+  which only the writing reads. Asked there alone, 729's 0.15 to 0.30% more calls than `main` are 0.03 to 0.13%, by count.
 
 **What the switch finds there.** Nine places write a function's body, each with a builder made for it: `MappingNormalizer`'s
 `synthesizeClassMapping` (five kinds of set), its cross-store association and its model join, `XStorePureEnds`,
