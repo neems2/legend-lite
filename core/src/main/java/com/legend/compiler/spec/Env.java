@@ -24,13 +24,13 @@ public final class Env {
      *  any other body. */
     private final java.util.@com.legend.base.Nullable List<com.legend.compiler.spec.typed.TypedRefusal> setFunction;
     /** The variables that stand for a set's row ({@link #withView}), by name. */
-    private final Map<String, com.legend.model.SetNode.View> views;
+    private final Map<String, Operations.Standing> views;
 
     private Env(Map<String, ExprType> vars,
             Map<String, com.legend.protocol.spec.ValueSpecification> exprAliases,
             boolean lenientNew,
             java.util.@com.legend.base.Nullable List<com.legend.compiler.spec.typed.TypedRefusal> setFunction,
-            Map<String, com.legend.model.SetNode.View> views) {
+            Map<String, Operations.Standing> views) {
         this.vars = vars;
         this.exprAliases = exprAliases;
         this.lenientNew = lenientNew;
@@ -60,7 +60,7 @@ public final class Env {
     public Env with(String name, ExprType type) {
         Map<String, ExprType> next = new LinkedHashMap<>(vars);
         next.put(name, type);
-        Map<String, com.legend.model.SetNode.View> nextViews = viewsUnder(name);
+        Map<String, Operations.Standing> nextViews = viewsUnder(name);
         if (exprAliases.containsKey(name)) {
             Map<String, com.legend.protocol.spec.ValueSpecification> nextAliases =
                     new LinkedHashMap<>(exprAliases);
@@ -72,7 +72,7 @@ public final class Env {
 
     /** The views left where {@code name} is bound anew: the binding is no view. A set's row keeps the name it has
      *  for itself ({@link com.legend.model.SetNode.Row#own}). */
-    private Map<String, com.legend.model.SetNode.View> viewsUnder(String name) {
+    private Map<String, Operations.Standing> viewsUnder(String name) {
         if (com.legend.model.SetNode.Row.isOwn(name) && vars.containsKey(name)) {
             throw new com.legend.error.NotImplementedException("a variable named \"" + name
                     + "\" is not supported yet where a set's row has that name");
@@ -80,7 +80,7 @@ public final class Env {
         if (!views.containsKey(name)) {
             return views;
         }
-        Map<String, com.legend.model.SetNode.View> next = new LinkedHashMap<>(views);
+        Map<String, Operations.Standing> next = new LinkedHashMap<>(views);
         next.remove(name);
         return next;
     }
@@ -96,7 +96,7 @@ public final class Env {
             held = new LinkedHashMap<>(held);
             held.remove(name);
         }
-        Map<String, com.legend.model.SetNode.View> next = new LinkedHashMap<>(bound.views);
+        Map<String, Operations.Standing> next = new LinkedHashMap<>(bound.views);
         next.put(name, view);
         return new Env(held, bound.exprAliases, lenientNew, setFunction, next);
     }

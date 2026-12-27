@@ -822,8 +822,7 @@ final class Typer {
                     ExprType.one(Type.Primitive.STRICT_TIME));
             case CLatestDate ignored -> new TypedCLatestDate(ExprType.one(Type.Primitive.LATEST_DATE));
             case TypeAnnotation ta -> typeRef(ta);
-            case Variable v when env.view(v.name()) instanceof com.legend.model.SetNode.View view && view.whole() ->
-                    SetTyper.direct(this, view.row(), env);
+            case Variable v when env.standing(v.name()) instanceof Operations.Standing row && row.whole() -> row.row();
             case Variable v -> new TypedVariable(v.name(), env.lookup(v.name()).orElseThrow(
                     () -> new TypeInferenceException(env.exprAlias(v.name()).isPresent()
                             // a PARKED deferred binding (bind-once): usable
@@ -945,7 +944,7 @@ final class Typer {
      *  model-to-model line hands it to one ({@code handoff}: the line's facts, the value checked by them here, where
      *  it is typed: the one pass). */
     TypedSpec cast(String fqn, TypedSpec src, @com.legend.base.Nullable String setId,
-            com.legend.model.SetNode.@com.legend.base.Nullable Handoff handoff) {
+            Operations.@com.legend.base.Nullable Handoff handoff) {
         if (ctx.findClass(fqn).isEmpty()) {
             throw new TypeInferenceException("Unknown type: '" + fqn
                     + "' is not a known class (in ^" + fqn + "(...) cast)");
@@ -1967,10 +1966,10 @@ final class Typer {
 
     private TypedSpec accessProperty(AppliedProperty ap, Env env) {
         // a property of a variable that stands for a set's row is what the set reads for it
-        com.legend.model.SetNode.View view = com.legend.model.SetNode.View.of(ap.receiver(), env::view);
-        com.legend.model.SetNode setRead = view == null ? null : view.reads().get(ap.property());
+        Operations.Standing standing = env.standing(ap.receiver());
+        TypedSpec setRead = standing == null ? null : standing.read(ap.property());
         if (setRead != null) {
-            return SetTyper.direct(this, setRead, env);
+            return setRead;
         }
         TypedSpec colsMeta = ColumnsMetaFold.read(this, ap, env);
         if (colsMeta != null) {
@@ -2383,15 +2382,16 @@ final class Typer {
                 List.of(ta.args().get(0)), out);
     }
 
-    /** {@link Overloads#typeLambdaNode}. */
-    TypedSpec typeLambdaNode(com.legend.model.SetNode.Lambda lambda, Type functionParamType, Bindings b, Env env) {
-        return overloads.typeLambdaNode(lambda, functionParamType, b, env);
+    /** {@link Overloads#closed}. */
+    com.legend.compiler.spec.typed.TypedLambda closed(List<TypedSpec> variables, TypedSpec value,
+            Type functionParamType, Bindings b) {
+        return overloads.closed(variables, value, functionParamType, b);
     }
 
-    /** {@link Overloads#checkDeferredNodes}. */
-    Application checkDeferredNodes(String function, List<String> referents,
-            List<com.legend.model.SetNode> parameters, Env env) {
-        return overloads.checkDeferredNodes(function, referents, parameters, env);
+    /** {@link Overloads#checkWritten}. */
+    Application checkWritten(String function, List<String> referents,
+            List<@com.legend.base.Nullable TypedSpec> values, List<Part.@com.legend.base.Nullable Slot> slots) {
+        return overloads.checkWritten(function, referents, values, slots);
     }
 
     /** {@link Overloads#applied(Application, Env)}. */

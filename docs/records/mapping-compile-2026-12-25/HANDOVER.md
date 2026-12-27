@@ -86,6 +86,48 @@ writes no function. It is read at legend-engine's door alone, once a mapping, an
 is not known until item 2.2 is measured. Part 2 does nothing at legend-engine's door, which writes no mapping's
 functions.
 
+## Part 2, as designed
+
+Step 2 of the signed design (`docs/designs/2026-12-23-mapping-compile.md`): the normalizer builds typed nodes. How, worked
+out on part 1's code (2026-12-27):
+
+**A function is written when it is compiled, in one walk, and typed as it is written.** Today a mapping's functions are all
+written, as set nodes, when the first of them is needed; each is typed later from its nodes; and a set that extends another
+is compared with its parent, node by node, to find what the two share. Of a check at lite's door of 168 ms (projects) and
+165 ms (trading) that is 12 and 13 ms of writing, 37 and 33 ms of typing, 5 and 7 ms of comparing (samples of 60 checks each,
+JVM, part 1's code).
+
+1. *The operations.* One interface, `compiler.spec`: the type-checker's rules on operands typed already, what `SetTyper`'s
+   cases call now (`Part`). A function written in place is its parameters' names and what it answers for them, so its body
+   is written once its rows' type is known. Two implementations: one types; one only decides (below).
+2. *A generated function's body is what writes it*, given the operations; the type-checker runs it where it compiles the
+   function. It holds what the load found and nothing else.
+3. *The writing never looks inside a node it was given back*: what it must know of a table, a column or a property is the
+   load's. A guard holds it. The places that look inside today: `GroupBySynthesis` (its grouped columns, a grouped row's
+   navigation renamed), `MappingNormalizer`'s `line` and its `decode`, `RelOpTranslator.toOneAll`,
+   `JoinChainEmission.filterThroughJoins`.
+4. *What lite cannot write.* A set with such a line is withheld: not bound, which decides what a query answers. It is
+   found by the same walk run on operations that type nothing and answer one placeholder. That run is made where a query
+   reads a mapping's table, and where the type-checker refused something in a function (a gap met later in it still
+   withholds the set, as now). A check of a whole model reads no mapping's table: it walks each function once.
+5. *A set that extends another* takes its parent's typed parts where its walk makes the same step: its hops while they are
+   its parent's in the same order, by the join each takes; a line whose resolution is its parent's own, where their rows are
+   of one type. Nothing is compared as written.
+
+**Items 2.2, 2.3, 2.4 and 2.6 come together.** The relational translator serves lines, filters, views and association
+predicates alike, so its values change type everywhere at once; and the sharing between a set and its parent compares the
+record they delete.
+
+**Not chosen.** *The writing generic in what it builds, nodes or types*: two ways to build, one of them only to be deleted.
+*The deciding walk before every compile*: a second walk of each set, which a check of a whole model does not need. *Typing
+where the mapping is expanded*: a query would type every set of a mapping it reads one of.
+
+**To watch.** The pipeline is complete before a line's value is written (`SetWalk.passes`), so a row's type is final there. A
+refusal in a line stays on its property (`NewChecker.bind`), a gap does not. Fresh names are numbered in the order things
+are typed. A construction and a call of a function of the model have an identity of their own (`Evaluation`,
+`TypedUserCall.origin`), a set's own even where its parent's typed part is taken. A property two lines write keeps the
+last, and a data type's is refused (`MappingNormalizer.putField`).
+
 ## How a change is checked
 
 `scripts/compare.sh [<commit>]` holds the working tree to a commit (`HEAD` unless one is given): both large models'
