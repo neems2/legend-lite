@@ -53,10 +53,8 @@ final class ClassRuleQuery {
 
     private Asked asked(long rows) {
         String subject = rule.fetched().className();
-        if (Temporal.strategyOf(specs.ctx(), subject) != null) {
-            throw new NotImplementedException(LakehouseFeature.DATA_QUALITY, "the data quality rule '" + rule.qualifiedName()
-                    + "' is on '" + subject + "', whose objects are asked for at a date, and lite runs none of those yet");
-        }
+        var dated = Temporal.strategyOf(specs.ctx(), subject);
+        String dates = dated == null ? "" : dated.name().contains("BI") ? "%latest, %latest" : "%latest";
         List<HeldConstraint> held = HeldConstraint.of(subject, specs.ctx());
         List<Named> named = rule.validationTree().constraints().stream().map(n -> new Named(n, held.stream().filter(c -> c
                 .constraint().name().equals(n)).toList())).toList();
@@ -64,7 +62,7 @@ final class ClassRuleQuery {
         // a query names no deployment: it is run on one, and names its mapping
         String from = specs.ctx().findDeployment(at.runtime).isPresent() ? "->withMapping(" + at.mapping + ")"
                 : "->from(" + at.mapping + ", " + at.runtime + ")";
-        String all = subject + ".all()" + (rule.filter() == null ? "" : "->filter(" + only(rule.filter(), subject) + ")");
+        String all = subject + ".all(" + dates + ")" + (rule.filter() == null ? "" : "->filter(" + only(rule.filter(), subject) + ")");
         String counts = named.stream().map(n -> DataQualityQuery.counted(n.name(), all + "->filter(this|" + broken(n)
                 + ")->project(~[BROKEN: this|1])")).reduce(DataQualityQuery::then).map(q -> "{|" + q + from + "}").orElse(null);
         List<String> names = named.stream().map(Named::name).toList();

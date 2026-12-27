@@ -46,6 +46,11 @@ class DataQualityComparisonRunPostgresTest {
         DataQualityComparisonRunTest.assertOneDigest(postgres());
     }
 
+    @Test
+    void zzDated() {
+        ZzDatedRuleTest.run(postgres());
+    }
+
     private static TestBackend postgres() {
         return TestBackends.of(DatabaseType.Postgres);
     }

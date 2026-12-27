@@ -103,7 +103,12 @@ class CheckCommandTest {
                 Class desk::Trade [ quantityIsPositive: $this.qty > 0, hasADesk: $this.desk->isNotEmpty() ]
                 { id: Integer[1]; qty: Integer[1]; desk: String[0..1]; }
 
+                Class <<temporal.processingtemporal>> desk::Kept [ quantityIsPositive: $this.qty > 0 ] { id: Integer[1]; qty: Integer[1]; }
+
                 ###Mapping
+                Mapping desk::OfKept
+                ( *desk::Kept: Relation { ~func desk::trades():Relation<Any>[1] id: ID, qty: QTY } )
+
                 Mapping desk::OfTrades
                 ( *desk::Trade: Relation { ~func desk::trades():Relation<Any>[1] id: ID, qty: QTY, desk: DESK } )
 
@@ -112,6 +117,11 @@ class CheckCommandTest {
                 {
                   context: fromMappingAndRuntime(desk::OfTrades, desk::OnFile);
                   validationTree: $[ desk::Trade<quantityIsPositive, hasADesk>{ id } ]$;
+                }
+                DataQualityValidation desk::KeptTrades
+                {
+                  context: fromMappingAndRuntime(desk::OfKept, desk::OnFile);
+                  validationTree: $[ desk::Kept<quantityIsPositive>{ id } ]$;
                 }
                 DataQualityValidation desk::AnyTrade
                 {
@@ -198,6 +208,14 @@ class CheckCommandTest {
         assertEquals(new Answer(CheckCommand.CLEAN, CLEAN, ""), check(rule));
         assertEquals(new Answer(CheckCommand.CLEAN, CLEAN + "\r\nDESK,DQ_LOGICAL_DEFECT_ID,DQ_RULE_NAME,ID,QTY\r\n", ""),
                 check(rows));
+    }
+
+    @Test
+    void zzKept() throws Exception {
+        load("1,10,RATES\n2,-5,FX\n3,7,\n");
+        System.out.println("PROBE first batch: " + check(args("--rule", "desk::KeptTrades", "--rows", "10")));
+        load("1,10,RATES\n2,5,FX\n4,0,FX\n");
+        System.out.println("PROBE second batch: " + check(args("--rule", "desk::KeptTrades", "--rows", "10")));
     }
 
     /** A comparison counts by its own name, and prints what it holds of each side: what a batch changed of the first, here of
