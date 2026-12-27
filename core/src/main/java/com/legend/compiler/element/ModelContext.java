@@ -140,6 +140,11 @@ public interface ModelContext extends StoreLookups {
     Optional<com.legend.model.AssociationDefinition.AssociationEndDefinition>
             findAssociationEnd(String ownerClassFqn, String propName);
 
+    /** A view of this model that has, beside its own, the association {@code more} gives of a class and a property of
+     *  it: those a plan makes for itself between the classes it reads. */
+    ModelContext withAssociations(java.util.function.BiFunction<String, String,
+            Optional<com.legend.model.AssociationDefinition>> more);
+
     /** The association at {@code fqn}, if any (its ends in declaration order: the Cypher seam reads the first as
      *  the relationship's forward direction, docs/CYPHER_STUDY_2026_10_15.md §12.17). */
     Optional<com.legend.model.AssociationDefinition> findAssociation(String fqn);
@@ -204,6 +209,11 @@ public interface ModelContext extends StoreLookups {
     /** The {@code ###DataSpace} element for {@code fqn}, if present &mdash; the graph a Cypher island's
      *  {@code USE} names (docs/CYPHER_STUDY_2026_10_15.md §12.45). */
     default Optional<com.legend.model.DataSpaceDefinition> findDataSpace(String fqn) {
+        return Optional.empty();
+    }
+
+    /** The {@code ###DataQualityValidation} rule for {@code fqn}, if present: what {@code check} asks for by name. */
+    default Optional<com.legend.model.DataQualityDefinition> findDataQualityRule(String fqn) {
         return Optional.empty();
     }
 
@@ -276,6 +286,11 @@ public interface ModelContext extends StoreLookups {
     /** This context, every connection it resolves carrying a door's {@code data} (2026-12-06: a door's connection data
      *  enters with its connections, made where the door makes its model -- never a planner's parameter). */
     ModelContext withConnectionData(com.legend.model.ConnectionData data);
+
+    /** This context, its deployment {@code deployment} read as keeping history alone: a query on it then runs on its
+     *  history target, whatever live one it has ({@code Compiler.executesOn}). A view, as
+     *  {@link #withConnectionData}'s. */
+    ModelContext onHistoryOf(String deployment);
 
     /** Whether {@code fqn} names a MODEL-store connection (Json/Xml/
      *  ModelChain) — defined, but carrying no database type, so dialect

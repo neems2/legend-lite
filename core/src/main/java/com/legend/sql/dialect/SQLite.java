@@ -265,10 +265,15 @@ public class SQLite extends AnsiSqlRenderer {
             SqlFn.LIST_MIN, SqlFn.LIST_MAX, SqlFn.LIST_AVG, SqlFn.LIST_MEDIAN, SqlFn.LIST_MODE, SqlFn.LIST_SORT,
             SqlFn.LIST_SORT_DESC, SqlFn.LIST_TAIL, SqlFn.LIST_INIT, SqlFn.RANGE_FN, SqlFn.LIST_PRODUCT,
             SqlFn.LIST_SLICE, SqlFn.REPEAT_VALUE, SqlFn.LIST_BOOL_AND, SqlFn.LIST_BOOL_OR, SqlFn.ALL_DISTINCT,
-            SqlFn.PARSE_DATE, SqlFn.LIST_REVERSE, SqlFn.DECIMAL_TO_TEXT,
+            SqlFn.PARSE_DATE, SqlFn.JSON_DATE_TIME, SqlFn.LIST_REVERSE, SqlFn.DECIMAL_TO_TEXT,
             // a lambda's operations and a map of entries, over json_each (the census builds no lambda, no entry list)
             SqlFn.LIST_FILTER, SqlFn.LIST_TRANSFORM, SqlFn.LIST_EXISTS, SqlFn.LIST_FOR_ALL, SqlFn.LIST_REDUCE,
             SqlFn.MAP_FROM_ENTRIES));
+
+    @Override
+    protected boolean takesNamesInAnyCase() {
+        return true;
+    }
 
     @Override
     protected List<com.legend.sql.SqlRewriter> passes() {
@@ -1793,7 +1798,7 @@ public class SQLite extends AnsiSqlRenderer {
             // a Float's full-precision text: SQLite's own printf at seventeen significant digits (its cast writes
             // fifteen), the NULL kept
             case FLOAT_FULL_TEXT -> writer.piece(exactText(w -> w.expr(c.args().get(0), 0)));
-            case DATETIME_TO_TEXT, DATETIME_CANON_TEXT, CELL_TEXT, ERF ->
+            case DATETIME_TO_TEXT, DATETIME_CANON_TEXT, JSON_DATE_TIME, CELL_TEXT, ERF ->
                     throw expandedFirst(c);
             // the hooks: this dialect's own (or the base's refusal)
             case HASH -> hashSigned(writer, c.args());
@@ -1804,6 +1809,7 @@ public class SQLite extends AnsiSqlRenderer {
             case PURE_SPLIT_PART -> splitPartCall(writer, c.args());
             case LIST_EXISTS -> listExists(writer, c.args());
             case LIST_FOR_ALL -> listForAll(writer, c.args());
+            case LIST_HOLDS_OTHER -> throw ofAGivenList();
             case ALL_DISTINCT -> allDistinct(writer, c.args());
             case TO_VARIANT -> variantConstruct(writer, c.args());
             case VARIANT_GET -> variantGet(writer, c.args());
@@ -1825,7 +1831,8 @@ public class SQLite extends AnsiSqlRenderer {
             case LN -> writer.function("ln", c.args());
             case LOG10 -> writer.function("log10", c.args());
             case SQRT -> writer.function("sqrt", c.args());
-            case POW -> writer.function("pow", c.args());
+            case POW -> powerOfTen(a) ? writer.append("CAST('1e' || ").expr(a.get(1), 7).append(" AS REAL)")
+                    : writer.function("pow", a);
             case LOWER -> writer.function("lower", c.args());
             case UPPER -> writer.function("upper", c.args());
             case LTRIM -> writer.function("ltrim", c.args());
@@ -1925,7 +1932,7 @@ public class SQLite extends AnsiSqlRenderer {
 
             // ---- temporal
             case TODAY -> writer.append("date('now')");
-            case NOW -> writer.append("strftime('%Y-%m-%d %H:%M:%f', 'now')");
+            case NOW, CLOCK -> writer.append("strftime('%Y-%m-%d %H:%M:%f', 'now')");
             case DATE_TRUNC_DAY -> writer.append("date(").expr(a.get(0), 0).append(")");
             case PARSE_DATE -> writer.piece(parsedDate(a.get(0)));
             case EXTRACT -> writer.piece(extract(a));
@@ -3409,8 +3416,7 @@ public class SQLite extends AnsiSqlRenderer {
     protected SqlWriter jsonArrayAgg(SqlWriter writer, SqlExpr.JsonArrayAgg j) {
         writer.append("json_group_array(").piece(json(j.value()));
         if (!j.orderKeys().isEmpty()) {
-            writer.append(" ORDER BY ").join(j.orderKeys(), ", ",
-                    (w, k) -> w.expr(k.expr(), 0).append(k.desc() ? " DESC" : " ASC").append(" NULLS LAST"));
+            writer.append(" ORDER BY ").join(j.orderKeys(), ", ", this::aggregateOrderKey);
         }
         return writer.append(")");
     }
@@ -3483,6 +3489,8 @@ public class SQLite extends AnsiSqlRenderer {
             }
             case com.legend.sql.SqlDdl.DropTable dt ->
                     "Drop table if exists " + qualified(dt.schema(), dt.table(), dt.quoting()) + ";";
+            case com.legend.sql.SqlDdl.CreateView v -> createView(v);
+            case com.legend.sql.SqlDdl.CreateFunction f -> createFunction(f);
         };
     }
 

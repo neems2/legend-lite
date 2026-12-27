@@ -4,6 +4,7 @@
 // is the host's.
 
 import type { Offer, Shelf } from '../project-sources.ts';
+import { commandButtons, type DeploymentAsks } from './deployment-commands.ts';
 import type { PickerParts } from './source-picker.ts';
 
 function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, cls: string, parent: Element, text?: string): HTMLElementTagNameMap[K] {
@@ -27,6 +28,8 @@ export interface ProjectSection<T> {
   /** What a project offers, read once it is chosen. */
   shelf(project: string): Promise<Shelf>;
   open(project: string, place: string, offer: Offer, values: readonly string[]): Promise<T>;
+  /** What a person may ask of a place beside opening what it offers, where anything. */
+  asks?(project: string, place: string): Promise<DeploymentAsks | undefined>;
 }
 
 /** Choose a project, then a place, then what opens there; what asks for values asks before it opens. */
@@ -51,6 +54,7 @@ export function projectSection<T>(p: PickerParts<T>, o: ProjectSection<T>): void
   search.type = 'search';
   search.placeholder = 'Search';
   search.setAttribute('aria-label', `Search ${o.heading.toLowerCase()}`);
+  const commands = el(doc, 'div', 'dc-picker-actions', host);
   const list = el(doc, 'div', 'dc-picker-list', host);
   list.setAttribute('role', 'list');
   let shelf: Shelf | undefined;
@@ -65,7 +69,7 @@ export function projectSection<T>(p: PickerParts<T>, o: ProjectSection<T>): void
     list.replaceChildren();
     const form = el(doc, 'form', 'dc-picker-form', list);
     el(doc, 'span', 'dc-picker-row-name', form, offer.name);
-    const inputs = offer.asks.map((a) => p.field(form, `${a.name} (${a.type})`, 'text', a.value));
+    const inputs = offer.asks.map((a) => p.field(form, `${a.name} (${a.type}${a.means === undefined ? '' : `; ${a.means}`})`, 'text', a.value));
     const actions = el(doc, 'div', 'dc-picker-actions', form);
     p.button(actions, 'Open', 'dc-primary').type = 'submit';
     p.button(actions, 'Back', 'dc-quiet').addEventListener('click', show);
@@ -77,6 +81,8 @@ export function projectSection<T>(p: PickerParts<T>, o: ProjectSection<T>): void
   };
 
   const show = (): void => {
+    // a command's form or its answer was in the list, which a search would have painted over
+    search.disabled = false;
     if (shelf === undefined) return;
     const wanted = search.value.trim().toLowerCase();
     let offers: readonly Offer[];
@@ -87,11 +93,14 @@ export function projectSection<T>(p: PickerParts<T>, o: ProjectSection<T>): void
       return;
     }
     const shown = offers.filter((f) => `${f.of}::${f.name}`.toLowerCase().includes(wanted));
-    if (shown.length === 0) {
+    // no place opens, so none can be chosen: each says why, where its tables would be
+    const off = place.disabled ? shelf.places : [];
+    if (shown.length === 0 && off.length === 0) {
       say(offers.length > 0 ? 'Nothing matches.' : place.value === '' && !place.disabled ? `Choose a ${o.place.toLowerCase()}.` : 'Nothing to open here.');
       return;
     }
     list.replaceChildren();
+    for (const at of off) el(doc, 'p', 'dc-picker-note', list, `${at.title}: ${at.why}`);
     for (const offer of shown) {
       const row = el(doc, 'button', 'dc-picker-row', list);
       row.type = 'button';
@@ -110,9 +119,20 @@ export function projectSection<T>(p: PickerParts<T>, o: ProjectSection<T>): void
     }
   };
 
+  /** The commands of the place chosen now, beside what it offers. */
+  const offerCommands = (): void => {
+    const of = [project.value, place.value] as const;
+    commands.replaceChildren();
+    if (of[1] === '') return;
+    o.asks?.(...of).then((asks) => {
+      if (asks !== undefined && project.value === of[0] && place.value === of[1]) commandButtons(p, commands, list, asks, () => { search.disabled = true; }, show);
+    }, refuse);
+  };
+
   project.addEventListener('change', () => {
     const chosen = project.value;
     shelf = undefined;
+    commands.replaceChildren();
     place.replaceChildren();
     place.disabled = true;
     say('Reading the project…');
@@ -125,9 +145,10 @@ export function projectSection<T>(p: PickerParts<T>, o: ProjectSection<T>): void
       if (usable.length === 1) place.value = usable[0]!.id;
       place.disabled = usable.length === 0;
       show();
+      offerCommands();
     }, (e: unknown) => { if (project.value === chosen) refuse(e); });
   });
-  place.addEventListener('change', show);
+  place.addEventListener('change', () => { show(); offerCommands(); });
   search.addEventListener('input', show);
   say('Choose a project.');
   o.projects().then((projects) => {
@@ -165,13 +186,16 @@ export function classSection<T>(p: PickerParts<T>,
   cls.focus();
 }
 
-/** The deployment a query's table is read on, of those that load it. */
-export function deploymentSection(p: PickerParts<string>, table: string, on: readonly string[]): void {
+/** The deployment a query's table is read on, of those that load it, each with where it runs or why nothing opens there. */
+export function deploymentSection(p: PickerParts<string>, table: string,
+  on: readonly { readonly id: string; readonly on?: string; readonly why?: string }[]): void {
   p.heading(p.host, 'Choose a deployment', `Each loads ${table}: its rows are read there.`);
   const list = el(p.doc, 'div', 'dc-picker-list', p.host);
-  for (const path of on) {
-    const row = el(p.doc, 'button', 'dc-picker-row', list, path);
+  for (const { id: path, on: where, why } of on) {
+    const said = where ?? why;
+    const row = el(p.doc, 'button', 'dc-picker-row', list, said === undefined ? path : `${path} (${said})`);
     row.type = 'button';
+    row.disabled = why !== undefined;
     row.dataset['deployment'] = path;
     row.addEventListener('click', () => void p.attempt(`Reading ${path}…`, () => Promise.resolve(path)));
   }

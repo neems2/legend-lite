@@ -18,6 +18,7 @@
 # make things better we should just do them"): 12 lines went -- H2's maxBy and minBy (an array's first place, ordered)
 # and its time buckets (floored from the epoch) pass them; the windowed maxBy and minBy too, their window written on the
 # array's aggregate (H2.windowCall)
+ColumnsByPlaceTest#rowsAreFoundFromTheOnesBeforeThem	measured 2026-12-27 (a new test; H2 takes a WITH RECURSIVE only with its columns listed after its name): Syntax error in SQL statement "SELECT SUM(""t4"".""X"") AS "
 InheritanceSetsExpressionTest#theClassesOwnConstraintOverWhatEverySetMaps	measured 2026-12-24: LIST_FILTER reached a dialect without a list encoding
 JsonMappingIntegrationTest$ArrayTests#aNullAmongDocuments	measured 2026-12-24 (a document's own elements are read with no list filter): variant navigation reached a dialect without JSON support
 JsonMappingIntegrationTest$ArrayTests#aNullAmongElements	measured 2026-12-24 (lite's H2 dialect writes no tail of a list yet): LIST_TAIL reached a dialect without a list encoding
@@ -32,6 +33,7 @@ AggregateUnderAScalarIntegrationTest#aParameterAsAnArgument	measured 2026-12-24:
 AbsentArgumentIntegrationTest#decodeBase64	measured 2026-12-24: decodeBase64 reached H2, which has no from_base64()
 AbsentArgumentIntegrationTest#shift	measured 2026-12-24: BIT_SHIFT_LEFT reached a dialect without bit-op support
 ConvertTimeZoneIntegrationTest#anAbsentTimeOrZone	measured 2026-12-24 (lite's H2 dialect writes no zone shift of a mapped column that may be absent; the query's form answers): Cannot parse "TIMESTAMP WITH TIME ZONE" constant "UTC" [22007-252]
+ListOfOneValueTest#withoutEmptySetsAnEmptyListIsLeftOut	measured 2026-12-25 (no option that leaves a property out runs on H2): a JSON merge reached H2, which has no json_merge_patch()
 ListWithoutEmptyIntegrationTest#emptiness	measured 2026-12-24: LIST_FILTER reached a dialect without a list encoding
 ListWithoutEmptyIntegrationTest#ends	measured 2026-12-24: LIST_GET reached a dialect without a list encoding
 ListWithoutEmptyIntegrationTest#flattened	measured 2026-12-24: LIST_GET reached a dialect without a list encoding
@@ -102,7 +104,18 @@ GetCheckerTest$TypedExtraction#testStringExtraction	measured 2026-11-05 (H2 2.5.
 GetCheckerTest$UntypedFieldAccess#testChainedFieldAccess	measured 2026-11-05 (H2 2.5.252): expected: <Alice> but was: <null>
 GetCheckerTest$UntypedFieldAccess#testDeeplyNested	measured 2026-11-05 (H2 2.5.252): Cannot invoke "java.lang.Number.intValue()" because the return value of "java.util.List.get(int)" is null
 GetCheckerTest$UntypedFieldAccess#testTopLevelField	measured 2026-11-05 (H2 2.5.252): expected: not <null>
+DataQualityClassRuleRunTest#aConstraintMayBeOnADerivedProperty	measured 2026-12-27: LIST_FILTER reached a dialect without a list encoding
+DataQualityClassRuleRunTest#aConstraintOfAClassAboveIsNamedToo	measured 2026-12-27: LIST_FILTER reached a dialect without a list encoding
+DataQualityClassRuleRunTest#aConstraintOnAListIsNamedToo	measured 2026-12-27: nested checked defects reached a dialect without list lambdas
+DataQualityClassRuleRunTest#aMissingValueBreaksAConstraintAndStopsNoRun	measured 2026-12-27: nested checked defects reached a dialect without list lambdas
+DataQualityClassRuleRunTest#aRuleThatNamesNoConstraintGivesItsObjects	measured 2026-12-27: nested checked defects reached a dialect without list lambdas
+DataQualityClassRuleRunTest#anObjectReadWholeIsShownByItsOwnValues	measured 2026-12-27: nested checked defects reached a dialect without list lambdas
+DataQualityClassRuleRunTest#anObjectShowsWhatItsConstraintsReadAndEveryDefect	measured 2026-12-27: nested checked defects reached a dialect without list lambdas
+DataQualityClassRuleRunTest#anObjectsDefectsAreThoseOfWhatItHoldsToo	measured 2026-12-27: nested checked defects reached a dialect without list lambdas
+DataQualityClassRuleRunTest#everyConstraintOfTheNameIsHeld	measured 2026-12-27: LIST_FILTER reached a dialect without a list encoding
+DataQualityClassRuleRunTest#twoObjectsWhereOneMayBeAreAnError	measured 2026-12-27: Unexpected exception type thrown, expected: <com.legend.error.DataError> but was: <com.legend.sql.DialectCapability>
 GraphFetchCheckedIntegrationTest#aClassMetAgainIsCheckedByWhatWasReadOfIt	measured 2026-12-24: nested checked defects reached a dialect without list lambdas
+GraphFetchCheckedIntegrationTest#aConstraintOnAnUnmappedPropertyIsCheckedOverAModel	measured 2026-12-26 (a new test): LIST_FILTER reached a dialect without a list encoding
 GraphFetchCheckedIntegrationTest#aConstraintsNavigationsAreEvaluatedAndCheckedInTheirTurn	measured 2026-12-24: nested checked defects reached a dialect without list lambdas
 GraphFetchCheckedIntegrationTest#aDefectHasWhatItsConstraintSays	measured 2026-12-23: LIST_FILTER reached a dialect without a list encoding
 GraphFetchCheckedIntegrationTest#aFromBeforeTheSerializeOfACheckedFetchIsTheQuerysOwn	measured 2026-12-24: nested checked defects reached a dialect without list lambdas
@@ -113,6 +126,11 @@ GraphFetchCheckedIntegrationTest#nestedObjectConstraintsHoistWithPath	measured 2
 GraphFetchCheckedIntegrationTest#nullPredicateReportsUnableToEvaluateDefects	measured 2026-10-29: LIST_FILTER reached a dialect without a list encoding
 GraphFetchCheckedIntegrationTest#reducersOverNavigationsInConstraints	measured 2026-10-29: LIST_FILTER reached a dialect without a list encoding
 GraphFetchCheckedIntegrationTest#theFirstElementThatDecidesDoes	measured 2026-12-24: nested checked defects reached a dialect without list lambdas
+GroupAsAListTest#aReduceReadsItsGroupAsAList	measured 2026-12-24: LIST_GET reached a dialect without a list encoding
+GroupAsAListTest#aWindowIsReadAsAList	measured 2026-12-24: LIST_FILTER reached a dialect without a list encoding
+GroupAsAListTest#atLeastOneValueOfAGroup	measured 2026-12-25: LIST_FILTER reached a dialect without a list encoding
+GroupAsAListTest#besideTheDatabasesOwnAggregates	measured 2026-12-24: LIST_GET reached a dialect without a list encoding
+GroupAsAListTest#theOneValueOfAGroup	measured 2026-12-25: LIST_FILTER reached a dialect without a list encoding
 JsonM2MChainIntegrationTest$FileSource#testArrayFilter	measured 2026-11-05 (H2 2.5.252): sourceUrl reached a dialect without an external-source encoding:
 JsonM2MChainIntegrationTest$FileSource#testArrayGraphFetch	measured 2026-11-05 (H2 2.5.252): sourceUrl reached a dialect without an external-source encoding:
 JsonM2MChainIntegrationTest$FileSource#testArrayProject	measured 2026-11-05 (H2 2.5.252): sourceUrl reached a dialect without an external-source encoding:
@@ -129,12 +147,27 @@ JsonM2MChainIntegrationTest$FileSource#testUnstructuredGraphFetch	measured 2026-
 JsonM2MChainIntegrationTest$FileSource#testUnstructuredProject	measured 2026-11-05 (H2 2.5.252): sourceUrl reached a dialect without an external-source encoding:
 JsonM2MChainIntegrationTest$FileSource#testUnstructuredTwoHop	measured 2026-11-05 (H2 2.5.252): sourceUrl reached a dialect without an external-source encoding:
 JsonM2MChainIntegrationTest$FileSource#testUnstructuredTwoHopFilter	measured 2026-11-05 (H2 2.5.252): sourceUrl reached a dialect without an external-source encoding:
+JsonM2MIntegrationTest#aDateOfAnObjectOfAListIsReadWithItsOffset	measured 2026-12-25: LIST_TRANSFORM reached a dialect without a list encoding
+JsonM2MIntegrationTest#aListIsAskedLikeAnyOther	measured 2026-12-25: LIST_FILTER reached a dialect without a list encoding
+JsonM2MIntegrationTest#aListOfValuesIsAList	measured 2026-12-25: LIST_FILTER reached a dialect without a list encoding
+JsonM2MIntegrationTest#aProjectedListHasARowForEachValue	measured 2026-12-25: UNNEST reached a dialect without an unnest placement
+JsonM2MIntegrationTest#aProjectedListUnderASort	measured 2026-12-25: UNNEST reached a dialect without an unnest placement
+JsonM2MIntegrationTest#aPropertyIsReadThroughAListOfObjects	measured 2026-12-25: LIST_TRANSFORM reached a dialect without a list encoding
+JsonM2MIntegrationTest#aQueryFiltersOnAList	measured 2026-12-25: LIST_FILTER reached a dialect without a list encoding
+JsonM2MIntegrationTest#aReadThroughAListOfObjectsIsComputedOver	measured 2026-12-25: LIST_SUM reached a dialect without a list encoding
+JsonM2MIntegrationTest#anObjectOfAListIsWhatItsClassSays	measured 2026-12-25: LIST_TRANSFORM reached a dialect without a list encoding
+JsonM2MIntegrationTest#oneValueOfAListIsAListOfOne	measured 2026-12-25: LIST_FILTER reached a dialect without a list encoding
+JsonM2MIntegrationTest#whatIsRequiredIsRequiredOfTheObjectAbove	measured 2026-12-25: LIST_FILTER reached a dialect without a list encoding
+JsonM2MIntegrationTest#whetherThereAreObjects	measured 2026-12-25: variant navigation reached a dialect without JSON support
 JsonM2MIntegrationTest#testFilterOverTheElementsOfAList	measured 2026-12-24: collection membership reached a dialect without a list encoding [collection: Case]
 JsonM2MIntegrationTest#testFilterOverTheSizeOfAList	measured 2026-12-24: LIST_FILTER reached a dialect without a list encoding
 JsonM2MIntegrationTest#testListOfBooleans	measured 2026-12-24: LIST_FILTER reached a dialect without a list encoding
 JsonM2MIntegrationTest#testListOfPlainValues	measured 2026-12-24: LIST_FILTER reached a dialect without a list encoding
 JsonM2MIntegrationTest#testListOfPlainValuesInItsBounds	measured 2026-12-24: LIST_FILTER reached a dialect without a list encoding
 JsonM2MIntegrationTest#testListsConcatenated	measured 2026-12-24: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+JsonM2MIntegrationTest#testDatesOfAListInsideAnObjectOfTheDocument	measured 2026-12-25: LIST_TRANSFORM reached a dialect without a list encoding
+JsonM2MIntegrationTest#testOffsetsOfTheDatesOfAList	measured 2026-12-24: LIST_MAX reached a dialect without a list encoding
+JsonM2MIntegrationTest#theFirstRowsOfAProjectedList	measured 2026-12-25: UNNEST reached a dialect without an unnest placement
 JsonMappingIntegrationTest$AssociationWithJsonTests#testFilterOnAssociationScalarProjectJson	measured 2026-11-05 (H2 2.5.252): All should be Alice ==> expected: <true> but was: <false>
 JsonMappingIntegrationTest$AssociationWithJsonTests#testMixedScalarFilterAssociationJsonProjection	measured 2026-11-05 (H2 2.5.252): All results should be Alice ==> expected: <true> but was: <false>
 JsonMappingIntegrationTest$AssociationWithJsonTests#testProjectThroughAssociation	measured 2026-11-05 (H2 2.5.252): Alice should appear twice (has 2 items) ==> expected: <2> but was: <0>
@@ -145,7 +178,6 @@ JsonMappingIntegrationTest$OrderScalarItemsJsonTests#testOrderItemJsonProperties
 LetSharingTest#aLateralOverALet	measured 2026-12-23: Function "LATERAL" not found; SQL statement: WITH __let0 AS (SELECT "t0".ID AS "ID"
 MergeOperationIntegrationTest#aConstraintOverItsRows	measured 2026-12-24: LIST_FILTER reached a dialect without a list encoding
 MergeOperationIntegrationTest#aConstraintOverWhatEverySetMaps	measured 2026-12-24: LIST_FILTER reached a dialect without a list encoding
-ModelToModelEnumerationTest#aComputedValueIsReadLikeAColumns	measured 2026-12-23: LIST_GET reached a dialect without a list encoding
 PivotCheckerTest$MultiColumnPivot#testTwoColumnPivot	measured 2026-11-11 (B3, the text plan is the keyed plan the lane runs; H2 has no EXCLUDE): Should use EXCLUDE to remove pivot columns ==> expected: <true> but was: <false>
 PivotCheckerTest$SqlGeneration#testMultiColumnPivotSql	measured 2026-11-11 (B3, the text plan is the keyed plan the lane runs; H2 has no EXCLUDE): Should use EXCLUDE clause ==> expected: <true> but was: <false>
 PricingValuesTest#aBookUnderAScenarioIsWorthWhatItsTradesAreOnTheCurvesItMoves	measured 2026-12-23: UNNEST reached a dialect without an unnest placement
@@ -161,6 +193,8 @@ PricingValuesTest#theBookGainsWhatQuantLibSaysForABasisPointOnEachPoint	measured
 PricingValuesTest#theBookIsWorthWhatQuantLibSays	measured 2026-12-22: UNNEST reached a dialect without an unnest placement
 RelationApiIntegrationTest$SelectProjectTests#testProjectStructArrayCrossProduct	measured 2026-10-29: Should use UNNEST for array access ==> expected: <true> but was: <false>
 RelationApiIntegrationTest$SelectProjectTests#testProjectStructArrayWithEmptyArray	measured 2026-10-29: Should use LEFT JOIN LATERAL for empty array support ==> expected: <true> but was: <false>
+ScalarFunctionIntegrationTest#anEnumerationValuesNameInsideALambda	measured 2026-12-24: UNNEST reached a dialect without an unnest placement
+ScalarFunctionIntegrationTest#anIfWithAListOnOneSideIsAList	measured 2026-12-24: UNNEST reached a dialect without an unnest placement
 ScalarFunctionIntegrationTest#testBitAnd	measured 2026-10-29: BIT_AND reached a dialect without bit-op support
 ScalarFunctionIntegrationTest#testBitOr	measured 2026-10-29: BIT_OR reached a dialect without bit-op support
 ScalarFunctionIntegrationTest#testBitShiftLeft	measured 2026-10-29: BIT_SHIFT_LEFT reached a dialect without bit-op support
@@ -268,4 +302,122 @@ VariantIntegrationTest#testMapAndFoldCombined	measured 2026-10-29: fold reached 
 VariantIntegrationTest#testMapOnJsonArray	measured 2026-10-29: LIST_TRANSFORM reached a dialect without a list encoding
 VariantIntegrationTest#testPivotOnJsonArrayValues	measured 2026-11-05 (H2 2.5.252): UNNEST reached a dialect without an unnest placement
 VariantIntegrationTest#testToStringOnArrayElements	measured 2026-10-29: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+WorkedAnswersTest#answers[#260]	measured 2026-12-25 (a new test): list-functions: N/fp.numbers.2 answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n::Fi
+WorkedAnswersTest#answers[#266]	measured 2026-12-25 (a new test): list-functions: N/fp.n.sfirst.not answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n:
+WorkedAnswersTest#answers[#270]	measured 2026-12-25 (a new test): list-functions: N/fp.texts.1 answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n::Firm
+WorkedAnswersTest#answers[#274]	measured 2026-12-25 (a new test): list-functions: N/fp.t.sfirst.not answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n:
+WorkedAnswersTest#answers[#276]	measured 2026-12-25 (a new test): list-functions: N/fp.objects.1 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
+WorkedAnswersTest#answers[#277]	measured 2026-12-25 (a new test): list-functions: N/fp.objects.2 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
+WorkedAnswersTest#answers[#281]	measured 2026-12-25 (a new test): list-functions: N/pl.numbers.2 answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n::Pe
+WorkedAnswersTest#answers[#287]	measured 2026-12-25 (a new test): list-functions: N/pl.n.sfirst.not answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n:
+WorkedAnswersTest#answers[#291]	measured 2026-12-25 (a new test): list-functions: N/pl.texts.1 answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n::Pers
+WorkedAnswersTest#answers[#295]	measured 2026-12-25 (a new test): list-functions: N/pl.t.sfirst.not answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n:
+WorkedAnswersTest#answers[#297]	measured 2026-12-25 (a new test): list-functions: N/pl.objects.1 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
+WorkedAnswersTest#answers[#298]	measured 2026-12-25 (a new test): list-functions: N/pl.objects.2 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
+WorkedAnswersTest#answers[#302]	measured 2026-12-25 (a new test): list-functions: N/pbl.numbers.2 answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n::P
+WorkedAnswersTest#answers[#308]	measured 2026-12-25 (a new test): list-functions: N/pbl.n.sfirst.not answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n
+WorkedAnswersTest#answers[#312]	measured 2026-12-25 (a new test): list-functions: N/pbl.texts.1 answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n::Per
+WorkedAnswersTest#answers[#316]	measured 2026-12-25 (a new test): list-functions: N/pbl.t.sfirst.not answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n
+WorkedAnswersTest#answers[#318]	measured 2026-12-25 (a new test): list-functions: N/pbl.objects.1 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
+WorkedAnswersTest#answers[#319]	measured 2026-12-25 (a new test): list-functions: N/pbl.objects.2 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
+WorkedAnswersTest#answers[#323]	measured 2026-12-25 (a new test): list-functions: N/pfp.numbers.2 answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n::P
+WorkedAnswersTest#answers[#329]	measured 2026-12-25 (a new test): list-functions: N/pfp.n.sfirst.not answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n
+WorkedAnswersTest#answers[#333]	measured 2026-12-25 (a new test): list-functions: N/pfp.texts.1 answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n::Per
+WorkedAnswersTest#answers[#337]	measured 2026-12-25 (a new test): list-functions: N/pfp.t.sfirst.not answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n
+WorkedAnswersTest#answers[#339]	measured 2026-12-25 (a new test): list-functions: N/pfp.objects.1 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
+WorkedAnswersTest#answers[#340]	measured 2026-12-25 (a new test): list-functions: N/pfp.objects.2 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
+WorkedAnswersTest#answers[#344]	measured 2026-12-25 (a new test): list-functions: N/fpl.numbers.2 answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n::F
+WorkedAnswersTest#answers[#350]	measured 2026-12-25 (a new test): list-functions: N/fpl.n.sfirst.not answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n
+WorkedAnswersTest#answers[#354]	measured 2026-12-25 (a new test): list-functions: N/fpl.texts.1 answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n::Fir
+WorkedAnswersTest#answers[#358]	measured 2026-12-25 (a new test): list-functions: N/fpl.t.sfirst.not answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n
+WorkedAnswersTest#answers[#360]	measured 2026-12-25 (a new test): list-functions: N/fpl.objects.1 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
+WorkedAnswersTest#answers[#361]	measured 2026-12-25 (a new test): list-functions: N/fpl.objects.2 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
+WorkedAnswersTest#answers[#365]	measured 2026-12-25 (a new test): list-functions: N/fil.numbers.2 answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n::F
+WorkedAnswersTest#answers[#371]	measured 2026-12-25 (a new test): list-functions: N/fil.n.sfirst.not answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n
+WorkedAnswersTest#answers[#375]	measured 2026-12-25 (a new test): list-functions: N/fil.texts.1 answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n::Fir
+WorkedAnswersTest#answers[#379]	measured 2026-12-25 (a new test): list-functions: N/fil.t.sfirst.not answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n
+WorkedAnswersTest#answers[#381]	measured 2026-12-25 (a new test): list-functions: N/fil.objects.1 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
+WorkedAnswersTest#answers[#382]	measured 2026-12-25 (a new test): list-functions: N/fil.objects.2 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
+WorkedAnswersTest#answers[#386]	measured 2026-12-25 (a new test): list-functions: N/fml.numbers.2 answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n::F
+WorkedAnswersTest#answers[#392]	measured 2026-12-25 (a new test): list-functions: N/fml.n.sfirst.not answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n
+WorkedAnswersTest#answers[#396]	measured 2026-12-25 (a new test): list-functions: N/fml.texts.1 answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n::Fir
+WorkedAnswersTest#answers[#400]	measured 2026-12-25 (a new test): list-functions: N/fml.t.sfirst.not answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to n
+WorkedAnswersTest#answers[#402]	measured 2026-12-25 (a new test): list-functions: N/fml.objects.1 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
+WorkedAnswersTest#answers[#403]	measured 2026-12-25 (a new test): list-functions: N/fml.objects.2 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
+WorkedAnswersTest#answers[#436]	measured 2026-12-25 (a new test): through-tables: A/joined.colleagues answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, rea
+WorkedAnswersTest#answers[#439]	measured 2026-12-25 (a new test): through-tables: A/joined.values answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
+WorkedAnswersTest#answers[#445]	measured 2026-12-25 (a new test): through-tables: B/ages answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to a::Firm.all()
+WorkedAnswersTest#answers[#459]	measured 2026-12-25 (a new test): groups-and-quoted-names: G/empty answers !! DataError: Column "t0.KY" must be in the GROUP BY list; SQL statement: SELEC
+WorkedAnswersTest#answers[#466]	measured 2026-12-25 (a new test): groups-and-quoted-names: Q/joined.ages answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, 
+WorkedAnswersTest#answers[#869]	measured 2026-12-25 (a new test): one-at-most: V/n.tl answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
+WorkedAnswersTest#answers[#870]	measured 2026-12-25 (a new test): one-at-most: V/n.in answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
+WorkedAnswersTest#answers[#874]	measured 2026-12-25 (a new test): one-at-most: V/n.co answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
+WorkedAnswersTest#answers[#886]	measured 2026-12-25 (a new test): one-at-most: V/j.tl answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
+WorkedAnswersTest#answers[#887]	measured 2026-12-25 (a new test): one-at-most: V/j.in answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
+WorkedAnswersTest#answers[#891]	measured 2026-12-25 (a new test): one-at-most: V/j.co answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
+WorkedAnswersTest#answers[#903]	measured 2026-12-25 (a new test): one-at-most: V/m.tl answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
+WorkedAnswersTest#answers[#904]	measured 2026-12-25 (a new test): one-at-most: V/m.in answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
+WorkedAnswersTest#answers[#908]	measured 2026-12-25 (a new test): one-at-most: V/m.co answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
+WorkedAnswersTest#answers[#920]	measured 2026-12-25 (a new test): one-at-most: V/q.tl answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
+WorkedAnswersTest#answers[#921]	measured 2026-12-25 (a new test): one-at-most: V/q.in answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
+WorkedAnswersTest#answers[#925]	measured 2026-12-25 (a new test): one-at-most: V/q.co answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
+WorkedAnswersTest#answers[#931]	measured 2026-12-25 (a new test): one-at-most: V/q.somp answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e
+WorkedAnswersTest#answers[#936]	measured 2026-12-25 (a new test): one-at-most: O/o.di answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where t
+WorkedAnswersTest#answers[#937]	measured 2026-12-25 (a new test): one-at-most: O/o.sbf answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where 
+WorkedAnswersTest#answers[#938]	measured 2026-12-25 (a new test): one-at-most: O/o.sbt answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where 
+WorkedAnswersTest#answers[#939]	measured 2026-12-25 (a new test): one-at-most: O/o.sbd answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where 
+WorkedAnswersTest#answers[#940]	measured 2026-12-25 (a new test): one-at-most: O/o.sbl answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where 
+WorkedAnswersTest#answers[#944]	measured 2026-12-25 (a new test): one-at-most: O/o.fidi answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where
+WorkedAnswersTest#answers[#945]	measured 2026-12-25 (a new test): one-at-most: O/o.first answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, wher
+WorkedAnswersTest#answers[#946]	measured 2026-12-25 (a new test): one-at-most: O/o.take answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where
+WorkedAnswersTest#answers[#947]	measured 2026-12-25 (a new test): one-at-most: O/o.lim answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where 
+WorkedAnswersTest#answers[#952]	measured 2026-12-25 (a new test): one-at-most: O/s.di answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where t
+WorkedAnswersTest#answers[#953]	measured 2026-12-25 (a new test): one-at-most: O/s.sbf answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where 
+WorkedAnswersTest#answers[#954]	measured 2026-12-25 (a new test): one-at-most: O/s.sbt answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where 
+WorkedAnswersTest#answers[#955]	measured 2026-12-25 (a new test): one-at-most: O/s.sbd answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where 
+WorkedAnswersTest#answers[#956]	measured 2026-12-25 (a new test): one-at-most: O/s.sbl answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where 
+WorkedAnswersTest#answers[#960]	measured 2026-12-25 (a new test): one-at-most: O/s.fidi answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where
+WorkedAnswersTest#answers[#1007]	measured 2026-12-25 (a new test): cuts: Z/cut.fq01457 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where t
+WorkedAnswersTest#answers[#1008]	measured 2026-12-25 (a new test): cuts: Z/cut.fq01435 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where t
+WorkedAnswersTest#answers[#1010]	measured 2026-12-25 (a new test): cuts: Z/cut.fq01319 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where t
+WorkedAnswersTest#answers[#1012]	measured 2026-12-25 (a new test): cuts: Z/cut.fq01305 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where t
+WorkedAnswersTest#answers[#1013]	measured 2026-12-25 (a new test): cuts: Z/cut.fq00053 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where t
+WorkedAnswersTest#answers[#1014]	measured 2026-12-25 (a new test): cuts: Z/cut.fq00865 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where t
+WorkedAnswersTest#answers[#1063]	measured 2026-12-26 (a new test): cuts: Z/order.text-of-a-count answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H
+WorkedAnswersTest#answers[#1064]	measured 2026-12-26 (a new test): cuts: Z/order.text-of-the-filtered answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reac
+WorkedAnswersTest#answers[#1065]	measured 2026-12-26 (a new test): cuts: Z/order.text-of-the-kept answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached 
+WorkedAnswersTest#answers[#1066]	measured 2026-12-26 (a new test): cuts: Z/order.text-after-a-step answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
+WorkedAnswersTest#answers[#1067]	measured 2026-12-26 (a new test): cuts: Z/order.text-after-a-list answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
+WorkedAnswersTest#answers[#1068]	measured 2026-12-26 (a new test): cuts: Z/order.cut-twice answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, whe
+WorkedAnswersTest#answers[#1070]	measured 2026-12-26 (a new test): cuts: Z/order.not-asked answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, whe
+WorkedAnswersTest#answers[#1177]	measured 2026-12-26 (a new test): mapped-more: V/distinct_vals answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to t::T.
+WorkedAnswersTest#answers[#1239]	measured 2026-12-26 (a new test): mapped-computed: A/ts_each answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a l
+WorkedAnswersTest#answers[#1338]	measured 2026-12-26 (a new test): mapped-computed-lists: T/p_c7 answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without 
+WorkedAnswersTest#answers[#1344]	measured 2026-12-26 (a new test): mapped-computed-lists: T/p_d8 answers [1, r~] [1, r~] [1, z] [1, z] [2, z] [2, z] [2, z] [3, r~] [3, r~] [3, z] [3, z] [
+WorkedAnswersTest#answers[#1529]	measured 2026-12-26 (a new test): mapped-fetched: H/g_nav1 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where to t::T.all()->graphFetch(
+WorkedAnswersTest#answers[#1549]	measured 2026-12-26 (a new test): mapped-fetched: V/firstp answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where to t::T.all()->graphFetch(
+WorkedAnswersTest#answers[#1551]	measured 2026-12-26 (a new test): mapped-fetched: V/filt1 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where to t::T.all()->graphFetch(#
+WorkedAnswersTest#answers[#1578]	measured 2026-12-26 (a new test): mapped-fetched: K/l1 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::L1.all()->graphFetchChecked(#{t::L1{id}
+WorkedAnswersTest#answers[#1579]	measured 2026-12-26 (a new test): mapped-fetched: K/l2 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::L2.all()->graphFetchChecked(#{t::L2{id}
+WorkedAnswersTest#answers[#1580]	measured 2026-12-26 (a new test): mapped-fetched: K/l3 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::L3.all()->graphFetchChecked(#{t::L3{id}
+WorkedAnswersTest#answers[#1581]	measured 2026-12-26 (a new test): mapped-fetched: K/l4 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::L4.all()->graphFetchChecked(#{t::L4{id}
+WorkedAnswersTest#answers[#1582]	measured 2026-12-26 (a new test): mapped-fetched: K/l5 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::L5.all()->graphFetchChecked(#{t::L5{id}
+WorkedAnswersTest#answers[#1623]	measured 2026-12-26 (a new test): mapped-fetched: O/a_rule_below_an_object_of_the_row answers !! DialectCapability: nested checked defects reached a diale
+WorkedAnswersTest#answers[#1624]	measured 2026-12-26 (a new test): mapped-fetched: O/a_rule_below_what_only_a_rule_reads answers !! DialectCapability: nested checked defects reached a dia
+WorkedAnswersTest#answers[#1632]	measured 2026-12-26 (a new test): mapped-fetched: P/a_rule_at_its_object_s_date answers !! DialectCapability: LIST_FILTER reached a dialect without a list
+WorkedAnswersTest#answers[#1650]	measured 2026-12-26 (a new test): mapped-unions: U/checked answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::CT.al
+WorkedAnswersTest#answers[#1651]	measured 2026-12-26 (a new test): mapped-unions: U/checked_own answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::C
+WorkedAnswersTest#answers[#1800]	measured 2026-12-26 (a new test): mapped-unions: TWO/whole_objects answers [{"n":1,"label":"x","key":5,"f":1.5,"opt":"ox","req":"x","amt":1.50,"day":"2024
+WorkedAnswersTest#answers[#1847]	measured 2026-12-26 (a new test): mapped-unions: MIX/whole_objects answers [{"n":1,"label":"x","key":5,"f":1.5,"opt":"ox","req":"x","amt":1.50,"day":"2024
+WorkedAnswersTest#answers[#1977]	measured 2026-12-26 (a new test): mapped-links: EV/checked_at_a_date answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding t
+WorkedAnswersTest#answers[#2242]	measured 2026-12-27 (a new test): mapped-features: T/first_fetch answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
+WorkedAnswersTest#answers[#2275]	measured 2026-12-27 (a new test): mapped-features: T/checked_fetch answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to
+WorkedAnswersTest#answers[#2276]	measured 2026-12-27 (a new test): mapped-features: T/checkedchild_fetch answers !! DialectCapability: nested checked defects reached a dialect without lis
+WorkedAnswersTest#answers[#2307]	measured 2026-12-27 (a new test): mapped-features: J/enum_columns answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to enum
+WorkedAnswersTest#answers[#2308]	measured 2026-12-27 (a new test): mapped-features: J/enum_fetch answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to enum::
+WorkedAnswersTest#answers[#2323]	measured 2026-12-27 (a new test): mapped-features: J/values_columns answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to
+WorkedAnswersTest#answers[#2324]	measured 2026-12-27 (a new test): mapped-features: J/values_fetch answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding t
+WorkedAnswersTest#answers[#2327]	measured 2026-12-27 (a new test): mapped-features: J/sum_columns answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to sum::
+WorkedAnswersTest#answers[#2328]	measured 2026-12-27 (a new test): mapped-features: J/sum_fetch answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to sum::P.
+WorkedAnswersTest#answers[#2369]	measured 2026-12-27 (a new test): mapped-features: J/checked_fetch answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to
 WritePlansTest#aProgramThatWritesIsPlannedAsItsSteps	measured 2026-10-29: [Update[sql=Sql[statement=CREATE LOCAL TEMPORARY TABLE legend_stage_s ON COMMIT DROP TRANSACTIONAL AS SELECT "t0".ID AS 

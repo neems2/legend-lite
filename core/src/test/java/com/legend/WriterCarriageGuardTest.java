@@ -221,10 +221,8 @@ class WriterCarriageGuardTest {
                     // DateTime with its precision, a class's path) and a decimal's own digits' sign
                     Map.entry("startsWith(\"\")", 3),
                     Map.entry("contains(\"\")", 1))),
-            // 2026-12-23 (docs/designs/2026-12-22-lakehouse-end-to-end.md, "On Snowflake"): a delivered file cut between its
-            // rows -- the header's length as the size of a read (Math.toIntExact, an overflow refused) and how many of a
-            // part's bytes are left (min, max): places in the file, never a value in it
-            Map.entry("CsvParts.java", Map.of("Math.", 3)),
+            // (CsvParts.java, a delivered file cut between its rows: moved 2026-12-25 to executionplan, which this scan does
+            // not read, step 9 of docs/designs/2026-12-25-load-and-refresh-from-anywhere.md)
             // 2026-12-23 (docs/designs/2026-12-20-commons-pool.md, departure (m)): the milliseconds a connection's read may
             // wait, as the int JDBC takes (Math.toIntExact, an overflow refused): a time, never a value
             Map.entry("Sessions.java", Map.of("Math.", 1)),
@@ -303,7 +301,10 @@ class WriterCarriageGuardTest {
                     // site 4 (a BC year's era repair, P3-R4): after D1
                     Map.entry("getYear", 2),
                     Map.entry("withYear", 2),
-                    Map.entry("Calendar.", 1),
+                    // 1 -> 8 (2026-12-26, Snowflake through lite's server): what a Timestamp shows on a clock at UTC,
+                    // its seven fields read off the calendar its driver made it by (atUtc), where this process's own
+                    // clock would skip an hour a year
+                    Map.entry("Calendar.", 8),
                     // text tests of the plan's slot and Pure type names (DECIMAL(p,s), Decimal(p,s)), never a cell
                     Map.entry("startsWith(\"\")", 2),
                     Map.entry("endsWith(\"\")", 1))),

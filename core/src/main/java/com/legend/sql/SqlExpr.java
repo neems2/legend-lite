@@ -265,7 +265,7 @@ public sealed interface SqlExpr
             case JsonArrayAgg j -> {
                 java.util.List<SqlExpr> out = new java.util.ArrayList<>();
                 out.add(j.value());
-                for (JsonArrayAgg.Key k : j.orderKeys()) {
+                for (SqlSelect.SortKey k : j.orderKeys()) {
                     out.add(k.expr());
                 }
                 yield out;
@@ -390,10 +390,11 @@ public sealed interface SqlExpr
             case JsonObject ignored -> new JsonObject(cs);
             case JsonArray ignored -> new JsonArray(cs);
             case JsonArrayAgg j -> {
-                java.util.List<JsonArrayAgg.Key> ks = new java.util.ArrayList<>();
+                java.util.List<SqlSelect.SortKey> ks = new java.util.ArrayList<>();
                 for (int i = 0; i < j.orderKeys().size(); i++) {
-                    ks.add(new JsonArrayAgg.Key(cs.get(1 + i),
-                            j.orderKeys().get(i).desc()));
+                    SqlSelect.SortKey k = j.orderKeys().get(i);
+                    ks.add(new SqlSelect.SortKey(cs.get(1 + i), k.ascending(),
+                            k.nullOrder(), k.outputName()));
                 }
                 yield new JsonArrayAgg(cs.get(0), ks);
             }
@@ -593,6 +594,11 @@ public sealed interface SqlExpr
                 OutputCol.Origin origin) {
             return new Column(table, name,
                     new TypeFact.Typed(t, nullable), origin);
+        }
+
+        /** This column under the type {@code read}, as rows that hold it read it: a join may leave it without a value. */
+        public Column readAs(TypeFact read) {
+            return new Column(table, name, read, origin);
         }
 
         /** Stamped when {@code outs} claims the name, plain (UNKNOWN)
@@ -1298,8 +1304,8 @@ public sealed interface SqlExpr
 
     /**
      * A RAISE'S MESSAGE (phase D's D1.1, 2026-11-12): the kind of what a guard refuses ({@link RaiseKind}) and its
-     * operands -- the values the refusal is about, typed SQL. The product's dialects write the kind's name alone, never
-     * an operand (a product error is its kind and where, never the value: no text built in SQL); every door words a raise
+     * operands -- the values the refusal is about, typed SQL. The product's dialects write no
+     * operand but the counts a kind sends ({@link RaiseKind#counts}); every door words a raise
      * after the run from its site's record (stage B's B1, 2026-11-20). Only {@link RaiseKind#USER_FAIL}'s one
      * operand, the user's own message, is the product's to write. The message argument of {@code Call(ERROR, ...)}.
      * (Its {@code asData}, a checked graph's defect text carried beside an unread kind and operands: gone 2026-11-25,
@@ -1576,27 +1582,23 @@ public sealed interface SqlExpr
     /**
      * {@code coalesce(json_group_array(x), '[]')} &mdash; the SNAPSHOT
      * aggregation of an envelope: all rows into one JSON-array value; an
-     * empty rowset is the EMPTY ARRAY, never SQL NULL.
+     * empty rowset is the EMPTY ARRAY, never SQL NULL. {@code orderKeys} is
+     * the order the elements were asked for in, empty where none was.
      */
-    record JsonArrayAgg(SqlExpr value, List<Key> orderKeys,
+    record JsonArrayAgg(SqlExpr value, List<SqlSelect.SortKey> orderKeys,
             TypeFact type) implements SqlExpr {
         public JsonArrayAgg {
             orderKeys = orderKeys == null ? List.of() : List.copyOf(orderKeys);
             type = SqlTyping.T_JSON;
         }
 
-        public JsonArrayAgg(SqlExpr value, List<Key> orderKeys) {
+        public JsonArrayAgg(SqlExpr value, List<SqlSelect.SortKey> orderKeys) {
             this(value, orderKeys, SqlTyping.UNKNOWN);
         }
 
-        /** Unordered aggregation (scan order — the pre-determinism shape). */
+        /** The elements in no order of their own: whatever order the rows arrive in. */
         public JsonArrayAgg(SqlExpr value) {
             this(value, List.of());
-        }
-
-        /** One ordered-agg key: union WITNESS keys render DESC (the
-         * TRUE-first contract), pk determinism keys ASC. */
-        public record Key(SqlExpr expr, boolean desc) {
         }
     }
 

@@ -394,7 +394,10 @@ final class TailReader {
         String group = null;
         Protocol.PIngestReadMode readMode = null;
         Protocol.PIngestSchedule schedule = null;
-        String writeMode = null;
+        WriteMode writeMode = WriteMode.UNSAID;
+        Boolean autoTrigger = null;
+        com.legend.protocol.spec.LambdaFunction barrier = null;
+        String batchAttributesType = null;
         String pkg = null;
         String name = null;
         List<Protocol.PStereotype> stereotypes = null;
@@ -411,6 +414,9 @@ final class TailReader {
                 case "readMode" -> readMode = w.obj(TailReader::ingestReadMode);
                 case "schedule" -> schedule = w.obj(TailReader::ingestSchedule);
                 case "writeMode" -> writeMode = w.obj(TailReader::ingestWriteMode);
+                case "autoTrigger" -> autoTrigger = w.bool();
+                case "barrier" -> barrier = ProtocolReader.lambda(w.value());
+                case "batchAttributesType" -> batchAttributesType = w.str();
                 case "package" -> pkg = w.str();
                 case "name" -> name = w.str();
                 case "stereotypes" -> stereotypes = DomainReader.stereotypes(w);
@@ -437,7 +443,9 @@ final class TailReader {
             }
         }
         return new Protocol.PIngest(w.need(pkg, "package"), w.need(name, "name"), DomainReader.orEmpty(stereotypes),
-                DomainReader.orEmpty(taggedValues), readMode, schedule, owner, group, writeMode, all, pos);
+                DomainReader.orEmpty(taggedValues), readMode, schedule, owner, group, writeMode.word(),
+                writeMode.time(), autoTrigger,
+                barrier, batchAttributesType, all, pos);
     }
 
     private static Protocol.PIngestOwner ingestOwner(Fields o) {
@@ -876,8 +884,25 @@ final class TailReader {
         };
     }
 
-    /** A write mode, {@code {_type}}: its word. */
-    private static String ingestWriteMode(Fields m) {
+    /** A write mode: its word, and what it says of the dates a row holds for. */
+    private record WriteMode(@com.legend.base.Nullable String word,
+            Protocol.@com.legend.base.Nullable PIngestBusinessTime time) {
+        private static final WriteMode UNSAID = new WriteMode(null, null);
+
+        /** What a dataset says of those dates that names {@code field} beside this write mode. */
+        Protocol.@com.legend.base.Nullable PIngestBusinessTime with(@com.legend.base.Nullable String field) {
+            if (field == null || time == null) {
+                return field == null ? time : new Protocol.PIngestBusinessTime(field, null, null);
+            }
+            if (time.field() != null && !time.field().equals(field)) {
+                throw Fields.refuse("a dataset with two business temporal fields, '" + field + "' and its write mode's '"
+                        + time.field() + "'");
+            }
+            return new Protocol.PIngestBusinessTime(field, time.passThrough(), time.coalesceTimelineMode());
+        }
+    }
+
+    private static WriteMode ingestWriteMode(Fields m) {
         String type = m.type();
         if ("latest_by_key".equals(type)) {
             throw Fields.refuse(IngestWords.RETIRED_LATEST_BY_KEY);
@@ -886,10 +911,48 @@ final class TailReader {
             throw Fields.refuse("an ingest's write mode '" + type
                     + "' (append_only, batch_milestoned, batch_milestoned_business_temporal)");
         }
-        if (m.next() != null) {
-            throw m.unknown();
+        String field = null;
+        Protocol.PIngestPassThrough passThrough = null;
+        String coalesce = null;
+        for (String k; (k = m.next()) != null; ) {
+            if (!type.equals(IngestWords.BUSINESS_TEMPORAL)) {
+                throw m.unknown();
+            }
+            switch (k) {
+                case "businessTemporalField" -> field = m.str();
+                case "temporalPassThrough" -> passThrough = m.obj(TailReader::passThrough);
+                case "coalesceTimelineMode" -> {
+                    coalesce = m.str();
+                    if (!IngestWords.COALESCE_MODES.contains(coalesce)) {
+                        throw Fields.refuse("an ingest's coalesceTimelineMode '" + coalesce + "' ("
+                                + String.join(", ", IngestWords.COALESCE_MODES) + ")");
+                    }
+                }
+                default -> throw m.unknown();
+            }
         }
-        return type;
+        return new WriteMode(type, field == null && passThrough == null && coalesce == null ? null
+                : new Protocol.PIngestBusinessTime(field, passThrough, coalesce));
+    }
+
+    private static Protocol.PIngestPassThrough passThrough(Fields p) {
+        String from = null;
+        String thru = null;
+        boolean unchecked = false;
+        com.legend.protocol.spec.ValueSpecification infinity = null;
+        String cutoff = null;
+        for (String k; (k = p.next()) != null; ) {
+            switch (k) {
+                case "lakeFrom" -> from = p.str();
+                case "lakeThru" -> thru = p.str();
+                case "disableBusinessTimelineValidation" -> unchecked = p.bool();
+                case "infinityDate" -> infinity = ProtocolReader.valueSpec(p.value());
+                case "lakeThruInfinityCutoff" -> cutoff = p.str();
+                default -> throw p.unknown();
+            }
+        }
+        return new Protocol.PIngestPassThrough(p.need(from, "lakeFrom"), p.need(thru, "lakeThru"), unchecked, infinity,
+                cutoff);
     }
 
     private static Protocol.PIngestDataset ingestDataset(Fields d) {
@@ -898,7 +961,8 @@ final class TailReader {
         Protocol.PIngestSource source = null;
         String name = null;
         List<String> primaryKey = null;
-        String writeMode = null;
+        WriteMode writeMode = WriteMode.UNSAID;
+        String businessTemporalField = null;
         List<String> ingestPartition = null;
         List<String> layoutPartition = null;
         List<String> layoutCluster = null;
@@ -912,6 +976,7 @@ final class TailReader {
                 case "name" -> name = d.str();
                 case "primaryKey" -> primaryKey = d.strings();
                 case "writeMode" -> writeMode = d.obj(TailReader::ingestWriteMode);
+                case "businessTemporalField" -> businessTemporalField = d.str();
                 case "ingestPartitionColumns" -> ingestPartition = columns(d);
                 case "storageLayoutPartitionColumns" -> layoutPartition = columns(d);
                 case "storageLayoutClusterColumns" -> layoutCluster = columns(d);
@@ -919,7 +984,7 @@ final class TailReader {
             }
         }
         return new Protocol.PIngestDataset(d.need(name, "name"), d.need(primaryKey, "primaryKey"),
-                d.need(source, "source"), writeMode, retention, privacy, DomainReader.orEmpty(ingestPartition),
+                d.need(source, "source"), writeMode.word(), writeMode.with(businessTemporalField), retention, privacy, DomainReader.orEmpty(ingestPartition),
                 DomainReader.orEmpty(layoutPartition), DomainReader.orEmpty(layoutCluster),
                 DomainReader.orEmpty(preprocessors), null);
     }
@@ -939,16 +1004,33 @@ final class TailReader {
                 + " not read it yet");
     }
 
-    /** What is done to a delivery as it lands, {@code {_type}}. */
+    /** What is done to a delivery as it lands, {@code {_type}}; of the one that takes the highest version,
+     *  {@code {versionField, requireIncreasingVersion}}, each of which may be left out or null. */
     private static Protocol.PIngestPreprocessor ingestPreprocessor(Fields p) {
         String type = p.type();
-        if (!IngestWords.OVERWRITE_ON_SNAPSHOT.equals(type)) {
+        if (type == null || !IngestWords.PREPROCESSORS.contains(type)) {
             throw Fields.refuse("the ingest preprocessor " + type + ": lite does not read it yet");
         }
-        if (p.next() != null) {
-            throw p.unknown();
+        String field = null;
+        boolean increasing = false;
+        for (String k; (k = p.next()) != null; ) {
+            if (!type.equals(IngestWords.TAKE_MAX_VERSION_FIELD_RECORD)) {
+                throw p.unknown();
+            }
+            switch (k) {
+                case "versionField" -> field = p.strOrNull();
+                case "requireIncreasingVersion" -> increasing = said(p) && p.bool();
+                default -> throw p.unknown();
+            }
         }
-        return new Protocol.PIngestOverwriteOnSnapshot();
+        return switch (type) {
+            case IngestWords.OVERWRITE_ON_SNAPSHOT -> new Protocol.PIngestOverwriteOnSnapshot();
+            case IngestWords.FILTER_OUT_EXACT_DUPLICATE_RECORDS -> new Protocol.PIngestFilterOutExactDuplicateRecords();
+            case IngestWords.TAKE_MAX_VERSION_FIELD_RECORD -> new Protocol.PIngestTakeMaxVersionFieldRecord(field, increasing);
+            case IngestWords.TRIM_LEADING_WHITESPACE -> new Protocol.PIngestTrimLeadingWhitespace();
+            case IngestWords.TRIM_TRAILING_WHITESPACE -> new Protocol.PIngestTrimTrailingWhitespace();
+            default -> throw new IllegalStateException("a preprocessor lite reads has no record: " + type);
+        };
     }
 
     /** A dataset's privacy classification, {@code {sensitivity}}: its word. */

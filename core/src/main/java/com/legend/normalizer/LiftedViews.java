@@ -4,6 +4,7 @@
 package com.legend.normalizer;
 
 import com.legend.compiler.ModelBuilder;
+import com.legend.compiler.element.ViewRecord;
 import com.legend.error.CompileKind;
 import com.legend.error.LegendCompileException;
 import com.legend.error.ModelException;
@@ -15,7 +16,7 @@ import com.legend.model.ParsedModel;
 import com.legend.model.SynthHat;
 import com.legend.protocol.Multiplicity;
 import com.legend.protocol.TypeExpression;
-import com.legend.protocol.spec.ValueSpecification;
+import com.legend.model.SetNode;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -37,9 +38,9 @@ import java.util.Set;
  *
  * <p>Built BEFORE the mapping normalizer runs and handed to it as an input
  * of the same phase (T4.1 invariant 5: the normalizer never writes into the
- * model index). Bodies are memoized on demand with an identity cycle guard
- * (a view expanding through itself is loud); {@link #liftAll} makes the
- * lift eager, like E.2–E.4.
+ * model index). {@link #liftAll} lifts every view, those a view reads before
+ * it, with an identity cycle guard (a view expanding through itself is
+ * loud); a mapping reads what was lifted.
  *
  * <p>A VIEW THAT CANNOT BE LIFTED KEEPS ITS WALL, one of two kinds. THE VIEW'S OWN ERROR is the model's: recorded
  * under a wall sink, and under the strict entry it fails the build. The view's record finds it
@@ -48,8 +49,7 @@ import java.util.Set;
  * write hides it; a view that expands through itself is found by its signature. The record finds the one error of a
  * view that legend-engine raises only when a query runs too (its filter reads a table the view does not join), which
  * is kept as a gap is and fails no build (check what is asked, 2026-12-20). A SHAPE LITE CANNOT WRITE YET (a
- * function with no lowering, a lambda over an array, a filter reached through joins, a column reading a table no
- * join of the view reaches) is a gap of lite's, and fails no build: both upstream compilers compile such a view,
+ * function with no lowering, a lambda over an array, a column reading a table no join of the view reaches) is a gap of lite's, and fails no build: both upstream compilers compile such a view,
  * neither looking inside a column's expression, so the gap is met where a mapping or a query reads the view, as a
  * mapping's gap is (views follow the edition, the user, 2026-12-19; until then the ruling of 2026-09-22 made every
  * wall of a view fail the build). Such a view keeps its lifted function, as its declared signature and the gap
@@ -63,7 +63,13 @@ final class LiftedViews {
     private final Map<DatabaseDefinition.ViewDefinition, ModelBuilder.ViewLift> owners =
             new IdentityHashMap<>();
     private final List<DatabaseDefinition.ViewDefinition> order = new ArrayList<>();
+    private final Map<DatabaseDefinition.ViewDefinition, Found<ViewRecord.Checked>> records = new IdentityHashMap<>();
     private final Map<DatabaseDefinition.ViewDefinition, FunctionDefinition> functions =
+            new IdentityHashMap<>();
+    private final Map<DatabaseDefinition.ViewDefinition, SetNode> bodies =
+            new IdentityHashMap<>();
+    /** The platform kind each view's column holds ({@link #kind}). */
+    private final Map<DatabaseDefinition.ViewDefinition.ViewColumnMapping, String> kinds =
             new IdentityHashMap<>();
     private final Map<DatabaseDefinition.ViewDefinition, RuntimeException> walls =
             new IdentityHashMap<>();
@@ -81,6 +87,7 @@ final class LiftedViews {
             for (ModelBuilder.IndexedView iv : model.viewsOf(db.qualifiedName())) {
                 owners.put(iv.definition(), iv.lift());
                 order.add(iv.definition());
+                records.put(iv.definition(), Found.of(() -> ViewRecord.check(model, iv.lift(), iv.definition())));
             }
         }
     }
@@ -90,36 +97,63 @@ final class LiftedViews {
         return names.of(db);
     }
 
-    /** The view's relation body — the lifted function's one body expression,
-     *  computed once. Throws the view's own wall when it cannot be expanded
-     *  (the same exception at every site, the lift's or a mapping's). */
-    ValueSpecification body(DatabaseDefinition.ViewDefinition view) {
+    /** The table the rows of {@code view} are read from, as its reference spells it: its record's. One with an error
+     *  of its own has a main table all the same, where its columns agree on one; its error, raised, where they do
+     *  not. */
+    String mainTable(DatabaseDefinition.ViewDefinition view) {
+        Found<ViewRecord.Checked> record = records.get(view);
+        if (record == null) {
+            throw undeclared(view);
+        }
+        ViewRecord.Checked checked = record.value();
+        return checked != null ? checked.mainTable() : ViewRecord.mainTable(model,
+                java.util.Objects.requireNonNull(owners.get(view), "registered view").ownerDb(), view);
+    }
+
+    private static ModelException undeclared(DatabaseDefinition.ViewDefinition view) {
+        return new ModelException(LegendCompileException.Phase.NORMALIZE,
+                "view '" + view.name() + "' is not declared by any database of this model");
+    }
+
+    /** The view's relation body — the lifted function's one body expression. Throws the view's own wall where it
+     *  could not be lifted (the same exception at every site, another view's or a mapping's). */
+    SetNode body(DatabaseDefinition.ViewDefinition view) {
         RuntimeException wall = walls.get(view);
         if (wall != null) {
             throw wall;
         }
-        FunctionDefinition fn = functions.get(view);
-        if (fn != null) {
-            return fn.body().get(0);
+        SetNode made = bodies.get(view);
+        if (made != null) {
+            return made;
         }
         ModelBuilder.ViewLift owner = owners.get(view);
         if (owner == null) {
-            throw new ModelException(LegendCompileException.Phase.NORMALIZE,
-                    "view '" + view.name() + "' is not declared by any database of this model");
+            throw undeclared(view);
         }
-        if (!expanding.add(view)) {
-            throw new ModelException(LegendCompileException.Phase.NORMALIZE,
-                    "view '" + owner.spelling() + "' expands through itself (cyclic"
-                    + " view-on-view chain); store=" + owner.ownerDb());
+        throw new ModelException(LegendCompileException.Phase.NORMALIZE, "view '" + owner.spelling()
+                + "' expands through itself (cyclic view-on-view chain); store=" + owner.ownerDb());
+    }
+
+    /** Lifts {@code view}, once: it has a body from here on, or its wall. One that is being lifted has neither yet. */
+    void lift(DatabaseDefinition.ViewDefinition view) {
+        ModelBuilder.ViewLift owner = owners.get(view);
+        if (owner == null || bodies.containsKey(view) || walls.containsKey(view) || !expanding.add(view)) {
+            return;
         }
         try {
             // THE RECORD FIRST: the view's own errors, found on the view as written, before anything is translated
-            com.legend.compiler.element.ViewRecord.Checked record =
-                    com.legend.compiler.element.ViewRecord.check(model, owner, view);
+            ViewRecord.Checked record = java.util.Objects.requireNonNull(records.get(view), "registered view").found();
             // THE signature, from store facts (ViewSignatures): the body is emitted to conform to it, and the
             // compiler checks that it does
-            com.legend.compiler.element.type.Type.RelationType signature =
+            com.legend.compiler.element.ViewSignatures.Signature signed =
                     com.legend.compiler.element.ViewSignatures.of(model, owner.ownerDb(), view);
+            com.legend.compiler.element.type.Type.RelationType signature = signed.type();
+            for (int i = 0; i < signed.stored().size(); i++) {
+                com.legend.model.RelationalDataType stored = signed.stored().get(i);
+                if (stored != null) {
+                    kinds.put(view.columnMappings().get(i), DeclaredCoercions.kind(stored));
+                }
+            }
             ModelException atRun = record.raisedAtRun();
             if (atRun != null) {
                 // the model's error that legend-engine raises only when a query runs (the view's filter reads a table
@@ -128,22 +162,21 @@ final class LiftedViews {
                 // build; lite's edition refuses it at compile (SpecCompiler.checkEveryBody), and every edition at the
                 // first query that needs the view's rows
                 walls.put(view, atRun);
-                functions.put(view, function(owner, view, signature, List.of(), atRun));
-                throw atRun;
+                functions.put(view, function(owner, view, signature, com.legend.model.FunctionBody.of(List.of()), atRun));
+                return;
             }
             try {
-                ValueSpecification body = ViewRelation.viewRelationExpr(
-                        view, owner.spelling(), owner.ownerDb(), model, null, this, signature, record);
-                functions.put(view, function(owner, view, signature, List.of(body), null));
-                return body;
+                SetNode body = ViewRelation.viewRelationExpr(
+                        view, owner.spelling(), owner.ownerDb(), model, this, signature, record);
+                bodies.put(view, body);
+                functions.put(view, function(owner, view, signature, new com.legend.model.NodeBody(body), null));
             } catch (NotImplementedException gap) {
                 // a shape lite cannot write yet: the view keeps its function, its signature alone, which carries the
                 // gap to whatever needs the view's rows
                 walls.put(view, gap);
-                functions.put(view, function(owner, view, signature, List.of(),
+                functions.put(view, function(owner, view, signature, com.legend.model.FunctionBody.of(List.of()),
                         new NotImplementedException("the view '" + view.name() + "' of " + owner.ownerDb()
                                 + " is not supported: " + gap.getMessage(), gap)));
-                throw gap;
             } catch (ModelException e) {
                 if (!CompileKind.raisedAtRun(e)) {
                     throw e;
@@ -154,25 +187,27 @@ final class LiftedViews {
                 // and every edition at the first query that needs the view's rows
                 ModelException own = e.element() != null ? e : ModelException.attributed(e, owner.ownerDb());
                 walls.put(view, own);
-                functions.put(view, function(owner, view, signature, List.of(), own));
-                throw own;
+                functions.put(view, function(owner, view, signature, com.legend.model.FunctionBody.of(List.of()), own));
             }
         } catch (NotImplementedException gap) {
-            // the wall, for a gap met before the view had a signature too (then no function carries it)
-            walls.putIfAbsent(view, gap);
-            throw gap;
+            // met before the view had a signature: no function carries it
+            walls.put(view, gap);
         } catch (ModelException e) {
             // attributed to the view's database, as a database's other errors are (ModelIntegrity)
-            ModelException own = e.element() != null ? e : ModelException.attributed(e, owner.ownerDb());
-            walls.putIfAbsent(view, own);
-            throw own;
+            walls.put(view, e.element() != null ? e : ModelException.attributed(e, owner.ownerDb()));
         } finally {
             expanding.remove(view);
         }
     }
 
+    /** The platform kind the column holds, as its view was lifted: a table's column's, through views of views, else
+     *  its expression's by the engine's inferred relational type; null where that has none. */
+    @com.legend.base.Nullable String kind(DatabaseDefinition.ViewDefinition.ViewColumnMapping column) {
+        return kinds.get(column);
+    }
+
     private static FunctionDefinition function(ModelBuilder.ViewLift owner, DatabaseDefinition.ViewDefinition view,
-            com.legend.compiler.element.type.Type.RelationType signature, List<ValueSpecification> body,
+            com.legend.compiler.element.type.Type.RelationType signature, com.legend.model.FunctionBody body,
             @com.legend.base.Nullable RuntimeException wall) {
         FunctionDefinition.Synthesized from =
                 new FunctionDefinition.Synthesized(SynthHat.VIEW, owner.ownerDb(), view.name()).ofRelationalLanguage();
@@ -212,16 +247,10 @@ final class LiftedViews {
      *  stays the view's wall and is neither ({@link #body} throws it again where the view is read). */
     void liftAll(java.util.@com.legend.base.Nullable Map<String, String> wallSink) {
         for (DatabaseDefinition.ViewDefinition v : order) {
-            try {
-                body(v);
-            } catch (NotImplementedException gap) {
-                // kept by body(): the view's wall, which a mapping that reads the view meets in its expansion, and
-                // its function's gap, which a query that names the view meets
-            } catch (ModelException e) {
-                if (CompileKind.raisedAtRun(e)) {
-                    // kept by body() as a gap is: the model's error raised at run fails no build
-                    continue;
-                }
+            lift(v);
+            // a gap is the view's wall, which a mapping that reads the view meets in its expansion, and its
+            // function's, which a query that names the view meets; so is the model's error raised at run
+            if (walls.get(v) instanceof ModelException e && !CompileKind.raisedAtRun(e)) {
                 if (wallSink == null) {
                     throw e;
                 }

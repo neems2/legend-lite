@@ -99,6 +99,8 @@ class HostOperationsTest {
                     }
                     case com.legend.executionplan.ExecutionPlan.LoadStep.File file ->
                             throw new AssertionError("a project's Data is statements: " + file);
+                    case com.legend.executionplan.ExecutionPlan.LoadStep.Located located ->
+                            throw new AssertionError("a project's Data is statements: " + located);
                     case com.legend.executionplan.ExecutionPlan.LoadStep.Bound bound ->
                             throw new AssertionError("a project's Data binds nothing from a host: " + bound);
                     case com.legend.executionplan.ExecutionPlan.LoadStep.Stream stream ->
@@ -228,6 +230,9 @@ class HostOperationsTest {
         assertEquals(List.of("SET custom_extension_repository = 'https://site/vendor/duckdb-extensions'",
                 "SET autoinstall_extension_repository = 'https://site/vendor/duckdb-extensions'"),
                 DUCK.statements(new HostOperation.ExtensionRepository("https://site/vendor/duckdb-extensions")));
+        assertEquals(List.of("ATTACH ':memory:' AS \"h\"", "USE \"h\"", "DETACH DATABASE IF EXISTS \"h\""),
+                java.util.Arrays.stream(HostOperation.OwnDatabase.Step.values())
+                        .map(step -> one(new HostOperation.OwnDatabase(step, "h"))).toList());
         // the database's own settings, run once as a host makes it (the tab's): DuckDB 2.0.1's projection_pullup off
         assertEquals(List.of("SET disabled_optimizers = 'projection_pullup'"),
                 DUCK.statements(new HostOperation.DatabaseSetup()));

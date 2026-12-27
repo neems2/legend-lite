@@ -4,6 +4,9 @@
 package com.legend.normalizer;
 
 import com.legend.Compiler;
+import com.legend.compiler.element.ModelContext;
+import com.legend.compiler.spec.SpecCompiler;
+import com.legend.compiler.spec.typed.TypedRefusal;
 import com.legend.error.LegendCompileException;
 import com.legend.error.ModelException;
 import org.junit.jupiter.api.DisplayName;
@@ -41,8 +44,31 @@ class MappingRecordTest {
             )
             """;
 
+    private static final String NO_ASSOCIATION = """
+            Class w::C { x: Integer[1]; }
+            Class w::D { y: Integer[1]; }
+            ###Relational
+            Database w::DB ( Table T (X INTEGER) Table U (Y INTEGER) Join J (T.X = U.Y) )
+            ###Mapping
+            Mapping w::M ( include w::I  w::C : Relational { ~mainTable [w::DB] T x: [w::DB] T.X } )
+            Mapping w::I (
+              w::D : Relational { ~mainTable [w::DB] U y: [w::DB] U.Y }
+              w::NoAssoc : Relational { AssociationMapping ( c: [w::DB]@J, d: [w::DB]@J ) }
+            )
+            """;
+
     private static String model(String name, String join) {
         return MODEL.formatted(name, join);
+    }
+
+    /** The one refusal in the function of {@code w::Person}'s set, as a query that reads its {@code property} has it. */
+    private static String refused(String text, String property) {
+        ModelContext ctx = Compiler.compileModel(text);
+        SpecCompiler compiler = new SpecCompiler(ctx);
+        List<TypedRefusal> refusals = compiler.refusals(compiler.compile(
+                ctx.findFunction("w::M$class$w::Person").iterator().next()));
+        assertEquals(List.of(property), refusals.stream().map(TypedRefusal::property).toList());
+        return refusals.get(0).atUse().getMessage();
     }
 
     private static Compiler.BuiltModule module(String text) {
@@ -93,22 +119,18 @@ class MappingRecordTest {
     void includedMappingsOwnErrorFirst() {
         // the including mapping first: its record reads the include closure, whose association mapping names an
         // association the model lacks; the include's pre-pass refuses that, before any mapping's record
-        String text = """
-                Class w::C { x: Integer[1]; }
-                Class w::D { y: Integer[1]; }
-                ###Relational
-                Database w::DB ( Table T (X INTEGER) Table U (Y INTEGER) Join J (T.X = U.Y) )
-                ###Mapping
-                Mapping w::M ( include w::I  w::C : Relational { ~mainTable [w::DB] T x: [w::DB] T.X } )
-                Mapping w::I (
-                  w::D : Relational { ~mainTable [w::DB] U y: [w::DB] U.Y }
-                  w::NoAssoc : Relational { AssociationMapping ( c: [w::DB]@J, d: [w::DB]@J ) }
-                )
-                """;
-        ModelException strict = assertThrows(ModelException.class, () -> Compiler.compileModel(text));
+        ModelException strict = assertThrows(ModelException.class, () -> Compiler.compileModel(NO_ASSOCIATION));
         assertEquals(LegendCompileException.Phase.MAPPING, strict.phase());
         assertEquals("w::I", strict.element());
         assertTrue(strict.getMessage().contains("Can't find association 'w::NoAssoc'"), strict.getMessage());
+    }
+
+    @Test
+    @DisplayName("an included association mapping of an undeclared association fails its own mapping alone")
+    void includedUndeclaredAssociation() {
+        Compiler.BuiltModule module = module(NO_ASSOCIATION);
+        assertEquals(java.util.Map.of("w::I", "Can't find association 'w::NoAssoc'"), module.walls());
+        assertTrue(module.context().mappingPoison("w::M", "w::C").isEmpty());
     }
 
     @Test
@@ -305,7 +327,7 @@ class MappingRecordTest {
     }
 
     @Test
-    @DisplayName("a join between a view and the table it reads is a gap of lite's: the model compiles, the set is refused")
+    @DisplayName("a join between a view and the table it reads is a gap of lite's: the model compiles, the property is refused")
     void aJoinToAViewOfItsOwnTable() {
         // the second audit of PR #323, M1(a): legend-engine compiles the model; lite's view resolution leaves the
         // join's condition reading PERSON alone, which main refused at compile as the model's error
@@ -324,17 +346,17 @@ class MappingRecordTest {
                 )
                 """;
         Compiler.compileModel(text);
-        String poison = module(text).context().mappingPoison("w::M", "w::Person").orElseThrow().reason();
-        assertTrue(poison.contains("Join 'PersonToView' reads no table other than its source 'PERSON'"), poison);
+        String refused = refused(text, "manager");
+        assertTrue(refused.contains("Join 'PersonToView' reads no table other than its source 'PERSON'"), refused);
     }
 
     @Test
-    @DisplayName("an expression reading a table it never joins is a gap of lite's: the model compiles, the set is refused")
+    @DisplayName("an expression reading a table it never joins is a gap of lite's: the model compiles, the property is refused")
     void expressionReadingAnUnjoinedTable() {
         // legend-engine 4.145.0 compiles such a model (the record's probe expression-unjoined-table.pure)
         String text = model("concat([w::DB] PERSON.NAME, [w::DB] FIRM.LEGAL)", "PersonFirm");
         Compiler.compileModel(text);
-        String poison = module(text).context().mappingPoison("w::M", "w::Person").orElseThrow().reason();
-        assertTrue(poison.contains("ColumnRef references table 'FIRM' not in scope"), poison);
+        String refused = refused(text, "name");
+        assertTrue(refused.contains("ColumnRef references table 'FIRM' not in scope"), refused);
     }
 }

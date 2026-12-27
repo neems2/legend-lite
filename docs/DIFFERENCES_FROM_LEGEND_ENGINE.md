@@ -240,6 +240,8 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   - **macOS:** `acos`, `asin` and `cot` (DuckDB and SQLite), `cbrt` (DuckDB), `sinh` and `cosh` (DuckDB and SQLite),
     and in the relational corpus `atan2` and `tan` (DuckDB), each exactly one unit in the last place.
 - **H2** matched on both: it computes in Java.
+- **Not ten to a whole number:** `10->pow(n)` is exact on DuckDB, SQLite, H2, Postgres, Trino and Snowflake, on any
+  machine.
 - **Why:** this is the database's own platform, not lite's choice. Lite does not recompute the database's answer.
 - **To avoid it:** compare such results with a tolerance.
 - **When:** today.
@@ -707,8 +709,8 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **legend-engine** applies the function to SQL's NULL. For a person with no tasks that is `a  z`; `map(n|7)` answers
   7, and an `if` answers its else.
 - **Lite** answers nothing there, as Pure does, in every edition.
-- **The same in both:** a `map` over the objects themselves (`$x.tasks->map(t|1)`), or over `distinct()` of a
-  navigation, still answers a value for a person with no tasks.
+- **A `map` over the objects themselves** (`$x.tasks->map(t|1)`) answers nothing there either: section 71.
+- **The same in both:** a `map` over `distinct()` of a navigation still answers a value for a person with no tasks.
 - **Measured:** the three expressions on legend-engine 4.145.0, 2026-12-24.
 
 ### 49. `bitShiftLeft` of a negative number answers on DuckDB (the parity program, 2026-12-24; ruled by the user, register `shift-left-of-a-negative`)
@@ -743,9 +745,19 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **You write** a graph fetch whose tree reads a `~distinct` relational set, at its root or below it.
 - **legend-engine** refuses it: "Store distinct not allowed in graph fetch flow".
 - **Lite** answers an object for each of the set's distinct rows.
+- **The same of a `~groupBy` set** (ruled by the user, 2026-12-27; register `grouped-set-graph-fetch`): legend-engine
+  refuses it, "Store group by not allowed in graph fetch flow"; lite answers an object for each group.
 - **To come:** for code of legend-engine's edition a refusal is ruled and not built yet, so do not rely on the answer
   there.
 - **Measured:** legend-engine 4.145.0, 2026-12-24.
+
+### 69. A union sorted or cut before a graph fetch is sorted and cut as one (ruled by the user, 2026-12-25; register `union-cut-before-a-graph-fetch`)
+- **You write** a sort or a cut of a class mapped by a union, then a graph fetch:
+  `Person.all()->sortBy(x|$x.id->toOne())->limit(2)->graphFetch(...)`.
+- **legend-engine** sorts and cuts each set of the union apart: over two sets, `limit(2)` answers four objects, two of
+  each. Before a projection it makes the same cut once.
+- **Lite** sorts and cuts the union's objects together, as Pure does, in every edition: two objects.
+- **Measured:** legend-engine 4.145.0 (F103 in `docs/UPSTREAM_FINDINGS.md`).
 
 ### 53. A `~groupBy` by a column reached through a join answers (the parity program, 2026-12-24; ruled by the user, register `group-by-joined-column`)
 - **You write** a relational set grouped by a joined column: `~groupBy([DB]@TP | [DB]P.K)`.
@@ -753,6 +765,14 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   RelationalOperationElementWithJoin cannot be cast to TableAliasColumn").
 - **Lite** answers a group for each value of the joined column.
 - **Measured:** legend-engine 4.145.0, 2026-12-24.
+
+### 60. A grouped class or view whose filter goes through an outer join answers (ruled by the user, 2026-12-25; register `grouped-filter-through-an-outer-join`)
+- **You write** a relational class mapping with `~groupBy`, or a view with one, whose `~filter` goes through an
+  `(OUTER)` join, or one of no written type.
+- **legend-engine** fails every query on it: the database refuses its SQL ("must be in the GROUP BY list"). Under an
+  `(INNER)` join the same mapping answers.
+- **Lite** groups the rows the filter keeps by the main table's column under all three, in every edition.
+- **Measured:** legend-engine 4.145.0, 2026-12-24 (F180 in `docs/UPSTREAM_FINDINGS.md`).
 
 ### 54. A checked graph fetch checks the objects an inherited property reaches (the parity program, 2026-12-24; ruled by the user, register `checked-below-inherited-property`)
 - **You write** a checked graph fetch of a class that inherits the property leading to another object: `Clerk extends
@@ -800,6 +820,118 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **Lite** answers from that JSON, in every edition. A runtime that gives the class no JSON is refused in lite too.
 - **To write a query both take,** give the mapping a set of the class with the class as its own `~src`.
 - **Measured:** legend-engine 4.145.0, 2026-12-24.
+
+### 66. `last()` of a group skips an empty value (ruled by the user, 2026-12-25; register S18)
+- **You write** a reduce that takes the last value, `y|$y->last()`, over the values 3, 1 and an empty one.
+- **legend-engine** answers nothing, because the last row holds nothing.
+- **Lite** answers 1, in every edition, as `first()` already skips an empty value: a Pure collection holds none.
+- **Measured:** legend-engine 4.145.0, 2026-12-25.
+
+### 67. `toOne()` over a group with several values raises (the user's rule for legend-engine's bugs, 2026-12-24; register `to-one-over-a-group`)
+- **You write** `y|$y->toOne()` in a `groupBy`, a window or an `aggregate`.
+- **legend-engine** checks nothing: in a window each row gets its own value, an `aggregate` of seven rows answers seven
+  rows, and the SQL of a `groupBy` fails in the database.
+- **Lite** answers the value of a group that has one, and raises Pure's size error for one that has more, or none, in
+  every edition.
+- **Measured:** legend-engine 4.145.0, 2026-12-25.
+
+### 70. A question about a list is asked of the whole list (ruled by the user, 2026-12-25; register `question-of-a-list`)
+- **You write** a function that takes a list and gives one value, of a list a row leads to:
+  `Firm.all()->filter(f|$f.people.address.name->isEmpty())`, `$f.people.name->contains('ann')`,
+  `$f.people.age->sort()->first()`.
+- **legend-engine** joins each firm to its people and, where its SQL has no form for the function, asks it of each joined
+  row: a firm is listed once for each person with no address, though others have one, and `first()` gives every value.
+  `exists` and `isNotEmpty()` through two lists give a firm once for each person on the way. Some functions fail (`at`,
+  `last`, `contains` in a column).
+- **Lite** asks the list as a whole, as Pure does, in every edition: one answer for each firm.
+- **The same in both:** `$f.people.name == 'ann'` is asked value by value, and a list asked for as it is
+  (`$f.people.name` in a column) gives a row a value.
+- **What to do:** to keep the firms with some person who has no address, say so:
+  `->filter(f|$f.people->exists(p|$p.address.name->isEmpty()))`.
+- **Measured:** legend-engine 4.145.0, 2026-12-24, and six of its own tests, listed in the row.
+
+### 71. A function of an object that is not there answers nothing (ruled by the user, 2026-12-25; register `function-of-a-missing-object`)
+- **You write** a function of an object some rows do not have: `$p.boss->map(b|$b.first + ' ' + $b.last)`.
+- **legend-engine** works it out on empty columns. For a person with no boss that is a single space; a constant answers
+  itself, an `if` its else, a comparison `false`.
+- **Lite** answers nothing there, as Pure does, in every edition; a list of such values
+  (`Person.all().boss->map(b|$b.name + '!')`) has none for that person.
+- **The same in both:** a query whose rows end at such objects (`Person.all().boss->project(...)`) has a row for a person
+  with none, its columns empty.
+- **Still the same in both, until it has a design of its own:** a derived property read with a dot, `$p.boss.fullName`, is
+  a single space. For nothing there, write the function over the object: `$p.boss->map(b|$b.fullName)`.
+- **Measured:** legend-engine 4.145.0, 2026-12-25, and two of its own tests, listed in the row.
+
+### 72. A question about two lists of objects joined together (ruled by the user, 2026-12-25; register `lists-joined-together`)
+- **You write** a question about two lists of one class put together:
+  `Person.all()->filter(p|$p.address->concatenate($p.firm.address)->exists(a|$a.name == 'Hoboken'))`.
+- **legend-engine** makes one table of the two lists, with one column for what finds a row, and compares that column
+  with both keys: a person whose firm's number happens to equal another person's address number "has" that address.
+- **Lite** finds each list's rows by its own key, as Pure does, in every edition.
+- **The same in both:** the two lists asked for as they are (`...->concatenate(...).name` in a column).
+- **Measured:** one of legend-engine's own tests, `testSimpleExists`, listed in the row.
+
+### 73. An object that its own mapping's filter leaves out is not there, and its owner stays (ruled by the user, 2026-12-25; register `object-left-out-by-its-own-filter`)
+- **You write** a class mapped in Pure that hands an object to a set with a `~filter` of its own, and read it in a query:
+  `Person.all()->project([p|$p.name, p|$p.boss.name], ['name', 'boss'])`, where the set of `boss` keeps only some people.
+- **legend-engine** leaves out of a projection the people whose boss the filter leaves out. In a graph fetch it keeps
+  them, with no boss.
+- **Lite** keeps them in both, with no boss, in every edition.
+- **What to do:** to leave those people out, ask for it: `->filter(p|$p.boss->isNotEmpty())`.
+- **Measured:** legend-engine 4.145.0, 2026-12-25.
+
+### 74. A computed line of a Pure mapping, of an object that is not there, is nothing (the user's rule for legend-engine's bugs, 2026-12-24; register `value-of-an-absent-object`)
+- **You write** a class mapped in Pure with a line that computes, `tag: $src.name + '!'`, and read it through a property
+  that some objects do not have: `$t.own.tag`.
+- **legend-engine** works the line out on empty columns: `!` for an object with no `own`, and a group named `!` in a
+  `groupBy`. A line that only passes a value on (`tag: $src.name`) it answers empty.
+- **Lite** answers nothing for both, as Pure does, in every edition.
+- **Measured:** legend-engine 4.145.0, 2026-12-25.
+
+### 75. A property of an object that a Pure mapping's line builds answers (the user's rule for legend-engine's bugs, 2026-12-24; register `built-object-read`)
+- **You write** a line that builds an object, `made: ^Part(name = $src.id->toString())`, and project a property of it:
+  `Call.all()->project([c|$c.made.name], ['made'])`.
+- **legend-engine** fails while it plans the query, and a graph fetch of `made` fails while it runs.
+- **Lite** answers the projection with the value the line gives, in every edition. The graph fetch is refused by name.
+- **Measured:** legend-engine 4.145.0, 2026-12-25.
+
+### 76. A data quality rule checks what it says it checks (the user's answer to the data quality page, 2026-12-26; registers `data-quality-answer`, `data-quality-constraint-names`, `data-quality-missing-value`, `data-quality-comparison-equality`, `data-quality-rows-counted`, `rows-with-negative-value`)
+- **You write** a rule on a class with a constraint's name misspelt, `$[ my::Trade<positivQty>{ id } ]$`; a comparison
+  of two tables that keep one column as a Float here and as a whole number there; a rule on rows with
+  `rowsWithNegativeValue(~QTY)`.
+- **legend-engine** drops the misspelt name without a word and checks nothing; it compares the texts of the two
+  columns, so every row with a value differs, and a text `'1'` is the same as a number `1`; and it gives the rows at
+  zero among the negative ones.
+- **Lite** refuses the first two by name: when the model is compiled in lite's own edition, and when the rule is first
+  run in legend-engine's. Zero is not negative, in any edition.
+- **A comparison of two relations counts every row of both.** legend-engine joins them by their keys, so a table held
+  against one that was loaded twice shows no break, and two rows under one key held against themselves show two. In lite
+  a row that one side holds more often than the other is a break, which says how often each does, and a table is always
+  itself. Equal amounts are equal however many places their columns have (`1.00` and `1.0000`), which are two texts there.
+  Each break shows both sides' compared values. Where each key is on one row, the breaks are the same in both.
+- **A rule on rows is broken by a row it has no answer for.** Of `row|$row.QTY > 0` that is a row with no quantity, in
+  both; of an assertion that is a Boolean of the row's own, `row|$row.OPEN`, it is a row with none, which legend-engine
+  leaves out.
+- **A rule on a class finds more objects here.** `$this.qty > 0` is broken by a trade with no quantity too, which
+  legend-engine leaves out; and an object that lacks a value its class requires is answered with its defects, where
+  legend-engine's answer breaks off in the middle. An object that a constraint asks for and reads nothing of
+  (`$this.desk->isNotEmpty()`) is shown by the simple values its class declares, there by `{}`.
+- **What a run answers** is each validation's count of all that breaks it and, when asked for, the first rows, where
+  legend-engine answers rows alone, or a count but not both. A row's `DQ_LOGICAL_DEFECT_ID` is another than
+  legend-engine's: there two different rows may have one (row 1 of a quantity of 0 and row 10 of none, both of the desk
+  FX, are both digested as `10FX`). There is no `DQ_DEFECT_ID`, which is random there. So breaks kept from
+  legend-engine do not match lite's by id.
+- **Measured:** legend-engine 4.145.0, 2026-12-26.
+
+### 77. A table query over a union of Pure sets answers (signed by the user, 2026-12-25, with the model-to-model design; register `union-object-projected`)
+- **You write** a class mapped by a union of sets mapped in Pure, over the tables of another mapping, and a query of it
+  that gives a table: `Party.all()->project([p|$p.id], ['id'])`.
+- **legend-engine** answers a graph fetch of the class, and fails the projection with an internal error ("Cast exception:
+  OperationSetImplementation cannot be cast to PureInstanceSetImplementation").
+- **Lite** answers both, in every edition: each set's rows put together, with the values the graph fetch gives. A property
+  that an object's own set has no line for, though another set of the union has, is its source's own of the same name,
+  else empty.
+- **Measured:** legend-engine 4.145.0, 2026-12-26 (F99 in `docs/UPSTREAM_FINDINGS.md`).
 
 ## Gaps lite has today (not differences by design)
 
@@ -1077,6 +1209,11 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   union's class; an association mapping's mistake refuses both its directions; a set a property is routed to is
   read whole, so a mistake in any of its lines refuses every query through the property; and a `~distinct` set
   refuses a column of another table for every query on it.
+- **A line lite does not support yet** (a function legend-engine's mappings have and lite does not, `chr` for one, in
+  the line or in the condition of a join it takes) is no mistake: no compile fails on it, and a query is refused, with
+  the reason, only where it reads the line's property, in a union too (ruled 2026-12-27, register `S1`). In what makes
+  a class mapping's rows (its filter, its grouping, a join a line takes under that grouping, its main table, what
+  `~distinct` tells them apart by, a model-to-model explosion) it refuses every query on the class.
 - **A primitive or enumeration property with two lines is refused where a query reads it** (ruled
   2026-12-19). legend-engine refuses such a query ("Found 2 property mappings"), and so does lite, naming the
   property: "property 'legal' of 'w::Firm' has two mappings, and a property takes one". Any other query answers.
@@ -1127,8 +1264,8 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 
 - **What you see:** a database whose view has a column lite cannot read compiles, as it does in legend-engine: a
   column calling a function nothing declares, one whose arguments are of the wrong type, or one lite has no SQL for
-  yet (`array_first`, an `array_reduce`, a join's `{target}`, a join navigation that reads no column at its end (`x: @J`), a column reading a table the view never joins, a
-  filter reached through joins). A function that names the view compiles too. The first query that
+  yet (`array_first`, an `array_reduce`, a join's `{target}`, a join navigation that reads no column at its end (`x: @J`), a column reading a table the view never joins).
+  A function that names the view compiles too. The first query that
   needs the view's rows is refused, and the refusal says why. A query that names the view says which view, where
   the reason is a shape lite cannot write ("the view 'V' of model::DB is not supported: ..."); a query through a
   mapping on the view names the class and the mapping ("class 'model::A' is not mapped in mapping 'model::M'
@@ -1139,7 +1276,9 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   words ("The view V reads the table 'T2' in its filter, which it does not join: its root table is 'T'"); lite's own
   compile check (`model/check`) refuses the model when it is compiled.
   A filter's tables are named as legend-engine names them, by their plain name: a filter on `S.T`, or on
-  another database's `T`, over a view on `T` reads the view's root.
+  another database's `T`, over a view on `T` reads the view's root. A filter reached through joins reads the table
+  they end at and no other, the view's root among them: legend-engine fails there too, and lite's words are "The view
+  V reads the table 'T' in its filter, whose joins end at the table 'T2'".
 - **What is the same:** a view naming a table, a column, a join or a filter no database declares, or whose columns
   name no root table or more than one, is refused when the model compiles, as legend-engine refuses it, and by
   legend-engine's rule of a view's root table (two columns that each read another table are refused; one column

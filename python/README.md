@@ -26,6 +26,103 @@ One isolate per process. Each thread attaches itself on first use and stays atta
 kilobytes once it has exited), so call from a thread pool rather than a thread per request. Not
 across `os.fork`: start child processes with multiprocessing's `spawn` method.
 
+## Loading a deployment
+
+```python
+ll.load(model_text, "trades::OnDuckDb", "trades::Trades", {"TRADES": "trades.csv"}, request="eod-2026-12-22",
+        attributes={"businessDate": "2026-12-22"})  # of the class its ingest names (batchAttributesType), or none
+ll.refresh(model_text, "trades::OnDuckDb", "trades::Views")  # its materialized views, from what has landed
+ll.deploy(model_text, "trades::OnDuckDb")  # its access points, as views any tool that speaks SQL reads
+```
+
+Each runs the plan that the server's `load`, `refresh` and `deploy` commands run, all of it or nothing, and answers a
+row for each dataset, view or access point. A load or a refresh then refreshes the ingests marked `autoTrigger=true`
+whose views read what it landed, each a refresh of its own, and their rows follow. Where one of them fails, what has
+landed stays: `ll.NotRefreshed` is raised once the rest has run, with the rows that landed (`rows`) and why each of the
+others is not refreshed (`failed`). One whose ingest's barrier does not hold waits, which is no failure: its rows say in
+`waits_for` which batches it was given; `ll.refresh(..., ignore_barrier=True)` lands it all the same.
+
+On DuckDB (`pip install 'legend-lite[datacube]'` brings it) the file the model names is opened for each of them and
+closed after; hand `opens=` a function that opens a DuckDB connection of its own each time to use another.
+
+On Postgres, `opens=` opens the connection, as whoever runs the command: Postgres's own grants say what they may do, and
+lite holds no password. It takes [psycopg](https://www.psycopg.org) 3 connections (`pip install 'psycopg[binary]'`), a
+new one for the command and for each refresh that follows it, each closed after:
+
+```python
+ll.refresh(model_text, "trades::OnPostgres", "trades::Views", opens=lambda: psycopg.connect("host=lake.example dbname=lake"))
+```
+
+On Snowflake, `opens=` opens a connection of [Snowflake's own connector](https://pypi.org/project/snowflake-connector-python/)
+in the same way; sending it a file needs the connector's version 5.3 or later. A file that Snowflake can read where it is, on a
+stage for one, is named by its address in place of a path, and its load by an id of yours:
+
+```python
+ll.load(model_text, "trades::OnSnowflake", "trades::Trades", addresses={"TRADES": "@LANDING/2026-12-22/trades.csv"},
+        request="eod-2026-12-22", opens=lambda: snowflake.connector.connect(connection_name="lake"))
+```
+
+Any other database is refused by name: the server's commands run those.
+
+## Asking a database a query
+
+```python
+rows = ll.run_query(model_text, "|#I{trades::Trades.TRADES}#->latest()->filter(t|$t.DESK == 'FX')", "trades::OnPostgres",
+                    opens=lambda: psycopg.connect("host=lake.example dbname=lake"))
+rows[0]["QTY"]  # an int of any size, a Decimal with its digits, a date, a datetime in UTC, a document as its JSON
+
+ll.run_query(model_text, "{desk: String[1], day: StrictDate[1]|#I{trades::Trades.TRADES}#->latest()->filter(t|($t.DESK == $desk) && ($t.DAY == $day))}",
+             "trades::OnPostgres", {"desk": "FX", "day": date(2026, 12, 26)}, opens=...)
+```
+
+Give lite's server in place of a connection, and it plans and runs each of these itself, in any database it reaches, as
+whoever asks. This package then needs no database driver:
+
+```python
+lite = ll.LiteServer("https://lite.example.com", signs_in=ticket)
+ll.run_query(model_text, "|#I{trades::Trades.TRADE}#->latest()", "trades::OnPostgres", server=lite)
+ll.load(model_text, "trades::OnPostgres", "trades::Trades", {"TRADE": "trades.csv"}, server=lite)
+
+# on Snowflake, as whoever their own token says they are
+lite = ll.LiteServer("https://lite.example.com", snowflake=lambda: ("PROGRAMMATIC_ACCESS_TOKEN", token))
+ll.run_query(model_text, query, "trades::OnSnowflake", server=lite)
+```
+
+`ticket` is a function of yours that answers the `Authorization` header of one request, which says who you are.
+`help(legend_lite.server)` has one for Kerberos.
+
+It runs on the database that the deployment or the runtime names, by a connection opened as for a load: DuckDB's file, which
+is opened to be read alone, and Postgres or Snowflake as whoever asks, so their own grants and row policies say what comes
+back. The query is Pure text or a protocol tree.
+
+What a query takes is given by name after the runtime, each value as an answer has one of its type, or as its text. It goes to
+the database beside the query and is never written into it: to Postgres by psycopg 3.2 or later, to Snowflake by its connector's
+version 5 or later. A pivot may leave its columns to the data: it is two queries then, which on DuckDB and Postgres read as of
+one moment, and on Snowflake one after the other.
+
+## Checking a data quality rule
+
+```python
+for each in ll.check_rule(model_text, "trades::TradeRules", "trades::OnPostgres", rows=10,
+                          opens=lambda: psycopg.connect("host=lake.example dbname=lake")):
+    each["rule"], each["breaks"], each["rows"]  # a validation, how many rows break it, and up to 10 of them
+```
+
+A rule is a query as any other, so it runs wherever `ll.run_query` does: on the file the model names, by `opens=`, or on
+lite's server (`server=lite`). A row's `DQ_LOGICAL_DEFECT_ID` is the same whenever the rule is checked. The deployment is
+the one that holds what the rule's query reads; a rule whose query says where it runs (`->from(...)`) is given none.
+
+A comparison of two relations is checked by its own name. A row is what either side holds of it: the keys and the compared
+columns (`QTY_SOURCE`, `QTY_TARGET`), the digest of each, and how many rows each side has (`ROWS_SOURCE`, `ROWS_TARGET`).
+
+A rule on a class says where it runs itself. It is checked by each constraint it names, and `rows` are objects: each its
+`value`, and its `defects`, every constraint that it or an object it holds breaks:
+
+```python
+for each in ll.check_rule(model_text, "trades::TradeObjects", rows=10):
+    [(broken["value"]["id"], [defect["id"] for defect in broken["defects"]]) for broken in each["rows"]]
+```
+
 ## Dataframes as Legend tables
 
 ```python

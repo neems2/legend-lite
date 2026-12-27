@@ -19,7 +19,8 @@ import java.util.List;
  * model's type onto it; the SQL layer never sees the store model.
  */
 public sealed interface SqlDdl
-        permits SqlDdl.CreateTable, SqlDdl.DropTable, SqlDdl.CreateSchema, SqlDdl.DropSchema {
+        permits SqlDdl.CreateTable, SqlDdl.DropTable, SqlDdl.CreateSchema, SqlDdl.DropSchema, SqlDdl.CreateView,
+        SqlDdl.CreateFunction {
 
     /** A declared column type, as the relational grammar spells it. */
     sealed interface ColumnType permits ColumnType.Plain, ColumnType.Sized, ColumnType.Scaled {
@@ -100,5 +101,56 @@ public sealed interface SqlDdl
 
     /** {@code DROP SCHEMA IF EXISTS schema CASCADE}; {@code quoted} as {@link CreateSchema}'s. */
     record DropSchema(String schema, boolean quoted) implements SqlDdl {
+    }
+
+    /** A raise a kept text may write, and the words it raises with: a reader of a view has no plan to read a site's
+     *  number in, so the text says them itself. */
+    record Worded(RaiseKind kind, List<SqlExpr> operands, String words) {
+        public Worded {
+            operands = List.copyOf(operands);
+        }
+    }
+
+    /** A function's parameter: the name its body's {@link SqlExpr.PlanParam} has, the type its argument is of, and whether
+     *  no value given for it is refused where it is read, by {@link #refusal}. */
+    record Parameter(String name, SqlType type, boolean refusesNone) {
+        /** The raise of no value given for it. */
+        public SqlExpr.Call refusal() {
+            return SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.PARAMETER_OF_TOO_FEW, List.of(
+                    new SqlExpr.StringLit(name))));
+        }
+
+        /** That raise in {@code words}, for a text whose reader has no plan. */
+        public Worded refusedIn(String words) {
+            SqlExpr.RaiseText its = (SqlExpr.RaiseText) refusal().args().get(0);
+            return new Worded(its.kind(), its.operands(), words);
+        }
+    }
+
+    /** A column a function returns. */
+    record Returned(String name, SqlType type) {
+    }
+
+    /** A view the database keeps, made or put in place of the one of its name: {@code body}'s rows under
+     *  {@code columns}. Its names are bare, each written as the database writes a store's bare name. Any session reads
+     *  it, so its text follows no session's settings; {@code raises} words each raise {@code body} writes. */
+    record CreateView(String schema, String name, List<String> columns, String comment, SqlQuery body,
+            List<Worded> raises) implements SqlDdl {
+        public CreateView {
+            columns = List.copyOf(columns);
+            raises = List.copyOf(raises);
+        }
+    }
+
+    /** A function the database keeps that answers a table, made or put in place of the one of its name and parameter
+     *  types: {@code body}'s rows, each {@link SqlExpr.PlanParam} of it the argument of that name. Names, the text and
+     *  {@code raises} as {@link CreateView}'s. */
+    record CreateFunction(String schema, String name, List<Parameter> parameters, List<Returned> returns, String comment,
+            SqlQuery body, List<Worded> raises) implements SqlDdl {
+        public CreateFunction {
+            parameters = List.copyOf(parameters);
+            returns = List.copyOf(returns);
+            raises = List.copyOf(raises);
+        }
     }
 }

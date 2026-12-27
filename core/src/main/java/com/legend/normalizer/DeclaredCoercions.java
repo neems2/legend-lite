@@ -3,18 +3,12 @@
 
 package com.legend.normalizer;
 
-import com.legend.compiler.spec.Calls;
+import com.legend.compiler.spec.SetNodes;
 import com.legend.compiler.RelationalKinds;
 
 import com.legend.builtin.Pure;
-import com.legend.compiler.ModelBuilder;
-import com.legend.model.ClassDefinition;
 import com.legend.model.DatabaseDefinition;
-import com.legend.model.PropertyMapping;
-import com.legend.model.RelationalOperation;
-import com.legend.protocol.TypeExpression;
-import com.legend.protocol.spec.AppliedFunction;
-import com.legend.protocol.spec.ValueSpecification;
+import com.legend.model.SetNode;
 
 import java.util.List;
 import java.util.Set;
@@ -49,9 +43,8 @@ final class DeclaredCoercions {
      * loud beats silently-different, and the corpus only ever feeds
      * 'true'/'false' (where the two agree).
      */
-    static ValueSpecification coerceToDeclaredNumeric(ValueSpecification value,
-            String propName, @com.legend.base.Nullable String ownerClassFqn, ModelBuilder model) {
-        String simple = declaredPlatformKind(propName, ownerClassFqn, model);
+    static SetNode coerceToDeclaredNumeric(SetNode value, @com.legend.base.Nullable Held held) {
+        String simple = held == null ? null : held.kind();
         if (simple == null || !Set.of("Float", "Integer", "Decimal",
                 "Number", "DateTime", "StrictDate", "Date", "Boolean")
                         .contains(simple)) {
@@ -60,50 +53,8 @@ final class DeclaredCoercions {
         // a WIRE coercion (the engine runtime converts on the wire and
         // its SQL/plan text never spells it) — castAsDeclared casts at
         // execution, reads bare in the engine-text funnel
-        return Calls.exact(Pure.Lite.CAST_AS_DECLARED, List.of(value,
-                Calls.type(simple)));
-    }
-
-    /**
-     * The declared property type's PLATFORM primitive simple name, or null
-     * for class/enum-typed and shadowed names. Identified exactly: the bare
-     * spelling (not shadowed by a user class — {@code m::Number} must never
-     * coerce), the full platform FQN, or a user-declared primitive's base
-     * ({@code Primitive w::ExtInt extends Integer} reads as {@code Integer},
-     * an extension of an extension chased): a declared primitive's property
-     * converts exactly as its base's does, whatever the base (a String's
-     * text cast, an Integer's or a Float's numeric handling, a DateTime over
-     * a DATE cast, an expression's castAsDeclared to the base). Suffix-matching
-     * is the banned idiom.
-     */
-    private static @com.legend.base.Nullable String declaredPlatformKind(String propName,
-            @com.legend.base.Nullable String ownerClassFqn, ModelBuilder model) {
-        if (ownerClassFqn == null) {
-            return null;
-        }
-        ClassDefinition owner = MissProbe.knownMiss(model.knowledge().hierarchyClass(ownerClassFqn));
-        TypeExpression t = owner == null ? null
-                : model.knowledge().propertyType(owner, propName);
-        String name = t instanceof TypeExpression.NameRef nr ? nr.name() : null;
-        if (name == null) {
-            return null;
-        }
-        // a user-declared primitive (Primitive w::ExtendedString extends String) converts as the platform primitive
-        // it is based on, the type-checker's reading of it (ModelBuilder.findPrimitiveExtension, which chases an
-        // extension of an extension): legend-engine's core_relational Pure, which legend-pure compiles, maps an INT
-        // column to one (Interaction_ExtendedPrimitives.id), and until 2026-12-17 lite refused it, the column
-        // uncast (PR #332's second audit, S1)
-        java.util.Optional<com.legend.compiler.element.type.Type.Primitive> base = model.findPrimitiveExtension(name);
-        if (base.isPresent()) {
-            return base.get().typeName();
-        }
-        if (!name.contains("::") && model.knowledge().hierarchyClass(name).isEmpty()) {
-            return name;
-        }
-        if (name.startsWith("meta::pure::metamodel::type::")) {
-            return name.substring("meta::pure::metamodel::type::".length());
-        }
-        return null;
+        return SetNodes.exact(Pure.Lite.CAST_AS_DECLARED, List.of(value,
+                SetNodes.type(simple)));
     }
 
     /** A join's terminal column read as its declared property: when the
@@ -117,33 +68,28 @@ final class DeclaredCoercions {
      * whose own SQL reads the column bare there (testUnionForSQLQueryMerging's
      * golden; the confirming audit's S4, RULINGS item 17). The normalizer
      * reads no edition. */
-    static ValueSpecification declaredAssertion(ValueSpecification read,
-            PropertyMapping.JoinTerminalColumn jtc, String ownerClassFqn,
-            ModelBuilder model, MappingLedger ledger) {
-        String declared = declaredPlatformKind(jtc.propertyName(),
-                ownerClassFqn, model);
-        if (declared == null
-                || !(jtc.terminalColumn()
-                        instanceof RelationalOperation.ColumnRef cr)) {
+    static SetNode declaredAssertion(SetNode read, @com.legend.base.Nullable Held held,
+            DatabaseDefinition.@com.legend.base.Nullable RelationColumn terminal) {
+        String declared = held == null ? null : held.kind();
+        if (declared == null) {
             return read;
         }
-        String db = cr.databaseName() != null ? cr.databaseName()
-                : jtc.database();
-        if (db == null) {
-            return read;
-        }
-        DatabaseDefinition.ColumnDefinition cd = model.knowledge().column(db, cr.table(), cr.column()).orElseGet(MissProbe::miss);
-        String colKind = cd == null ? null : RelationalKinds.pureKindOf(cd.dataType());
+        String colKind = terminal instanceof DatabaseDefinition.ColumnDefinition cd ? kind(cd.dataType()) : null;
         if (colKind == null || colKind.equals(declared)) {
             return read;
         }
         if ("String".equals(declared)) {
             // a String property over a join's column of another kind: typeAsDeclared(read), its String target, which
             // the code's edition gives its function (the confirming audit's S4; RULINGS item 17)
-            return Calls.exact(Pure.Lite.TYPE_AS_DECLARED, List.of(read));
+            return SetNodes.exact(Pure.Lite.TYPE_AS_DECLARED, List.of(read));
         }
-        return Calls.exact(Pure.Lite.TYPE_AS_DECLARED, List.of(read,
-                Calls.type(declared)));
+        return SetNodes.exact(Pure.Lite.TYPE_AS_DECLARED, List.of(read,
+                SetNodes.type(declared)));
+    }
+
+    /** The platform kind a column of the {@code stored} type holds. */
+    static String kind(com.legend.model.RelationalDataType stored) {
+        return RelationalKinds.pureKindOf(stored);
     }
 
     /**
@@ -154,8 +100,8 @@ final class DeclaredCoercions {
      * value as the database delivers it in legend-engine's (its TDS column is the declared String, its cell whatever
      * the database holds).
      */
-    private static ValueSpecification asDeclaredText(ValueSpecification read) {
-        return Calls.exact(Pure.Lite.CAST_AS_DECLARED, List.of(read));
+    private static SetNode asDeclaredText(SetNode read) {
+        return SetNodes.exact(Pure.Lite.CAST_AS_DECLARED, List.of(read));
     }
 
     /**
@@ -167,10 +113,9 @@ final class DeclaredCoercions {
      * emit NO cast; unknown columns and non-primitive declarations pass
      * through (the type checker stays the loud arbiter).
      */
-    static ValueSpecification coerceColumnToDeclared(ValueSpecification read,
-            PropertyMapping.Column col,
-            String ownerClassFqn, ModelBuilder model, MappingLedger ledger) {
-        String declared = declaredPlatformKind(col.propertyName(), ownerClassFqn, model);
+    static SetNode coerceColumnToDeclared(SetNode read, @com.legend.base.Nullable Held held,
+            DatabaseDefinition.@com.legend.base.Nullable RelationColumn stored, LiftedViews views) {
+        String declared = held == null ? null : held.kind();
         if (declared == null) {
             return read;
         }
@@ -179,9 +124,11 @@ final class DeclaredCoercions {
         // inferred SQL type — the engine's inferRelationalType), so a
         // Float property over `HIGHEST_RATE: max(DECIMAL col)` meets the
         // same Decimal → Float coercion a table column does (ledger F-AB).
-        String db = col.database();
-        String colKind = db == null ? null
-                : model.knowledge().columnKind(db, col.table(), col.column());
+        String colKind = switch (stored) {
+            case null -> null;
+            case DatabaseDefinition.ColumnDefinition cd -> kind(cd.dataType());
+            case DatabaseDefinition.ViewDefinition.ViewColumnMapping view -> views.kind(view);
+        };
         if (colKind == null || colKind.equals(declared)) {
             return read;
         }
@@ -204,16 +151,16 @@ final class DeclaredCoercions {
             return asDeclaredText(read);
         }
         if ("Boolean".equals(declared)) {
-            return Calls.exact(Pure.Lite.CAST_AS_DECLARED, List.of(read,
-                    Calls.type(declared)));
+            return SetNodes.exact(Pure.Lite.CAST_AS_DECLARED, List.of(read,
+                    SetNodes.type(declared)));
         }
         boolean cast = switch (declared) {
             case "DateTime" -> "StrictDate".equals(colKind);
             default -> false;
         };
         if (cast) {
-            return Calls.platform("cast", List.of(read,
-                    Calls.type(declared)));
+            return SetNodes.platform("cast", List.of(read,
+                    SetNodes.type(declared)));
         }
         Set<String> numeric = Set.of("Float", "Decimal", "Integer", "Number");
         if (numeric.contains(declared) && numeric.contains(colKind)) {
@@ -243,8 +190,8 @@ final class DeclaredCoercions {
             // select (Rule 2). (Retired: castAsDeclared → DOUBLE at the read,
             // fc2fe6bd3 — double arithmetic over the column:
             // 0.8499999999999943 for 0.85.)
-            return Calls.exact(Pure.Lite.TYPE_AS_DECLARED, List.of(read,
-                    Calls.type(declared)));
+            return SetNodes.exact(Pure.Lite.TYPE_AS_DECLARED, List.of(read,
+                    SetNodes.type(declared)));
         }
         // a NUMERIC property over a VARCHAR column parses by EMISSION —
         // the engine's H2 reader converts numeric strings at read
@@ -259,8 +206,8 @@ final class DeclaredCoercions {
             if (parseFn != null) {
                 // parse natives are strict String[1]; the column read is
                 // SQL-lane [0..1] — the toOne trust wrap (audit slice 2)
-                return Calls.platform(parseFn, List.of(
-                        Calls.exact(com.legend.builtin.Pure.Lite.TRUST_ONE, List.of(read))));
+                return SetNodes.platform(parseFn, List.of(
+                        new SetNode.Trusted(read)));
             }
         }
         return read;

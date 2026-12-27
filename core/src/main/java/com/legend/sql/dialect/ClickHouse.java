@@ -150,6 +150,12 @@ public class ClickHouse extends AnsiSqlRenderer {
     // Session and structure
     // ==================================================================
 
+    /** {@inheritDoc} Its cast to a plain one reads a text that ends in {@code Z} as NULL. */
+    @Override
+    protected boolean readsZonedText() {
+        return true;
+    }
+
     /** {@inheritDoc} 9: a literal of a digit past the microsecond is a {@code DateTime64(9)} ({@link #timestampLit}),
      *  which keeps all nine (round 34, 2026-11-11, the user's rule "refuse if the db cannot handle": ClickHouse can;
      *  measured on 25.8: arithmetic, a time zone, a comparison and a mixed if keep nine; until then 6, and nine PCT tests
@@ -1979,7 +1985,7 @@ public class ClickHouse extends AnsiSqlRenderer {
             // CAST to a non-Nullable String refuses one), never re-spelled
             case FLOAT_FULL_TEXT -> writer.append("toString(").expr(c.args().get(0), 0).append(")");
             case ERF -> writer.append("erf(toFloat64(").expr(a.get(0), 0).append("))");
-            case DATETIME_TO_TEXT, DATETIME_CANON_TEXT, CELL_TEXT ->
+            case DATETIME_TO_TEXT, DATETIME_CANON_TEXT, JSON_DATE_TIME, CELL_TEXT ->
                     throw expandedFirst(c);
             // the hooks: this dialect's own (or the base's refusal)
             case ROUND -> roundHalfEven(writer, c.args());
@@ -1995,6 +2001,7 @@ public class ClickHouse extends AnsiSqlRenderer {
             case LIST_EXISTS -> listExists(writer, c.args());
             case ALL_DISTINCT -> allDistinct(writer, c.args());
             case LIST_FOR_ALL -> listForAll(writer, c.args());
+            case LIST_HOLDS_OTHER -> throw ofAGivenList();
             case TO_VARIANT -> variantConstruct(writer, c.args());
             case VARIANT_ELEMENTS -> variantElements(writer, c.args());
             case VARIANT_GET -> variantGet(writer, c.args());
@@ -2135,7 +2142,7 @@ public class ClickHouse extends AnsiSqlRenderer {
             case CURRENT_USER_FN -> writer.append("currentUser()");
 
             // ---- temporal (temporal(): call is held to 250 lines)
-            case NOW, DATE_TRUNC_DAY, DATE_TRUNC, PARSE_DATE, EXTRACT, MAKE_DATE, MAKE_TIMESTAMP, ADD_INTERVAL,
+            case NOW, CLOCK, DATE_TRUNC_DAY, DATE_TRUNC, PARSE_DATE, EXTRACT, MAKE_DATE, MAKE_TIMESTAMP, ADD_INTERVAL,
                  ADD_INTERVAL_TEMPORAL, DATE_DIFF, TIME_BUCKET, TIMEZONE, DATE_AT_TIME, EPOCH_SECONDS, EPOCH_MS, EPOCH_NS, FROM_EPOCH_NS,
                  FROM_EPOCH_SECONDS, FROM_EPOCH_MS, DAYNAME, MONTHNAME, STRFTIME, STRPTIME -> temporal(writer, c, a);
             // ---- lists whose first argument is no list
@@ -2489,7 +2496,7 @@ public class ClickHouse extends AnsiSqlRenderer {
     /** The temporal arms of {@link #call} (held to its 250 lines). */
     private SqlWriter temporal(SqlWriter writer, SqlExpr.Call c, List<SqlExpr> a) {
         return switch (c.fn()) {
-            case NOW -> writer.append("now64(6, 'UTC')");
+            case NOW, CLOCK -> writer.append("now64(6, 'UTC')");
             case DATE_TRUNC_DAY -> writer.append("toDate32(").expr(a.get(0), 0).append(")");
             case DATE_TRUNC -> {
                 com.legend.sql.DatePart part = part(a.get(0));
@@ -3269,8 +3276,7 @@ public class ClickHouse extends AnsiSqlRenderer {
     protected SqlWriter jsonArrayAgg(SqlWriter writer, SqlExpr.JsonArrayAgg j) {
         SqlWriter.Piece values = j.orderKeys().isEmpty()
                 ? w -> w.append("groupArray(").piece(json(j.value())).append(")")
-                : collected(json(j.value()), j.orderKeys().stream().map(k -> new SortKey(w -> w.expr(k.expr(), 0),
-                        !k.desc(), false, typeOf(k.expr()))).toList());
+                : collected(json(j.value()), j.orderKeys().stream().map(this::sortKeyOf).toList());
         return writer.append("concat('[', arrayStringConcat(").piece(values).append(", ','), ']')");
     }
 

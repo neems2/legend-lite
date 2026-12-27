@@ -17,8 +17,7 @@
 
 import { UI_LOCALE } from '../../engine-client/src/locale.ts';
 import { hostOf, receiptLabel, receiptLines } from '../../engine-client/src/receipt.ts';
-import type { LiveWarehouse } from '../../engine-client/src/warehouse-session.ts';
-import { sessionExpired } from '../../engine-client/src/warehouse-session.ts';
+import { causedBy, NotSignedIn, sessionExpired } from '../../engine-client/src/warehouse-session.ts';
 import { measured } from '../../engine-client/src/timeline.ts';
 import { focusedElement } from './focus.ts';
 import type { PrintStyle } from './planner-types.ts';
@@ -1022,8 +1021,18 @@ export class CubeApp {
 
   /** The cube run again as it is (its rows read again: a frame served anew), no change and no step. */
   async refresh(): Promise<void> {
-    await this.#owner.refresh();
+    this.#known = this.#alerted;
+    try {
+      await this.#owner.refresh();
+    } finally {
+      this.#known = undefined;
+    }
   }
+
+  /** The failure last shown in a window, until a view lands; and, while the cube runs again as it is, that one: it is said in the status line
+   *  alone if it comes again. */
+  #alerted: string | undefined;
+  #known: string | undefined;
 
   /**
    * THE ROWS BEHIND THE VIEW CHANGED (a live source ticked): the cube run again as it is -- no change, no step, nothing
@@ -1464,6 +1473,7 @@ export class CubeApp {
       case 'pending':
         return;
       case 'committed':
+        this.#alerted = undefined;
         this.#onView(event.view);
         this.#emit('change');
         return;
@@ -5123,7 +5133,8 @@ export class CubeApp {
     const message = error instanceof Error ? error.message : String(error);
     this.#status(message, 'error');
     this.#debug('failure', error);
-    if (!isQueryFailure(error)) return;
+    if (!isQueryFailure(error) || message === this.#known) return;
+    this.#alerted = message;
     const download = this.#options.download;
     const signIn = this.#signInOffer(error);
     void this.#queryText(error.query).then((pure) => this.#showOverlay('Error', (host, close) => buildExecutionErrorAlert(host, {
@@ -5141,27 +5152,27 @@ export class CubeApp {
   }
 
   /**
-   * An expired warehouse sign-in, answered where it is reported: sign in again as the same
-   * user at the same warehouse, then do again what failed. Snapped, only going live can have
+   * A sign-in that has ended, answered where it is reported: sign in again -- as the same
+   * user at the same warehouse, or where nobody was signed in, by its own window -- then do
+   * again what failed. Snapped, only going live can have
    * reached the warehouse, so that is retried; live, the refused change is applied again (a
    * sort that failed is sorted, not dropped). Null for any other
    * failure, or a cube whose live plane cannot sign in again.
    */
-  #signInOffer(error: unknown): { who: string; where: string; submit: (password: string) => Promise<void> } | null {
+  #signInOffer(error: unknown): { who?: string; where: string; submit: (password: string) => Promise<void> } | null {
     const expired = sessionExpired(error);
-    const live = this.#options.runner === undefined ? this.#options.live : undefined;
-    // a live plane that signs in again (the warehouse's engine), asked by what it does: the driver is loaded only once
-    // a page signs in to a warehouse (services/browser.ts); else the host's own sign-in (a table it reads)
-    const again = live && 'signInAgain' in live ? (password: string) => (live as LiveWarehouse).signInAgain(password)
-      : this.#options.signInAgain;
-    if (!expired || !again) return null;
+    const nobody = causedBy(error, NotSignedIn);
+    // the way that the engine which was refused gives; else the host's own sign-in (a table it reads)
+    const again = nobody?.signIn ?? expired?.signInAgain ?? (expired && this.#options.signInAgain);
+    if (!again) return null;
+    const where = nobody?.where ?? `the warehouse at ${hostOf(expired!.baseUrl)}`;
     return {
-      who: expired.principal,
-      where: `the warehouse at ${hostOf(expired.baseUrl)}`,
+      ...(expired && { who: expired.principal }),
+      where,
       submit: async (password) => {
         await again(password);
         this.#closeWindow('Sign in');
-        this.#status(`signed in again as ${expired.principal}`, 'ok');
+        this.#status(expired ? `signed in again as ${expired.principal}` : `signed in to ${where}`, 'ok');
         // what failed runs again: the view (going live, or the refused change) and every chart
         if (this.#controller.snaps.isSnapped && this.#plane().toggles) void this.#movePlane('live');
         else {
@@ -5189,7 +5200,7 @@ export class CubeApp {
     this.#showOverlay('Sign in', (host, close) => {
       buildAlert(host, {
         type: 'warning',
-        message: `The sign-in to ${signIn.where} has expired.`,
+        message: signIn.who === undefined ? `You are not signed in to ${signIn.where}.` : `The sign-in to ${signIn.where} has expired.`,
         text: 'Sign in again and what failed runs again.',
       }, close);
       host.append(signInAgain(this.#doc, signIn, close));

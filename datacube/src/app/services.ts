@@ -11,6 +11,7 @@ import type { ProjectTable, TsItemAnswer } from '../lite-planner.ts';
 import type { HeldConnection } from '../../../engine-client/src/query-engine.ts';
 import type { ModelHome } from '../../../depot-client/src/model-home.ts';
 import type { QueryEngine } from '../../../engine-client/src/query-engine.ts';
+import type { LiteRuns } from '../../../engine-client/src/doors/runs.ts';
 import type { ProjectDoor } from '../../../engine-client/src/doors/project-data.ts';
 import type { CatalogObject, LiveWarehouse, WarehouseSession } from '../../../engine-client/src/warehouse-session.ts';
 import type { Lambda, ValueSpecification } from '../../../pure-protocol/src/index.ts';
@@ -87,9 +88,11 @@ export interface PlaneService {
  * never SQL (a Python host: R4).
  */
 export type GridRows =
-  | { readonly planner: Planner; readonly engine: QueryEngine; readonly runner?: undefined; readonly live?: undefined }
+  | { readonly planner: Planner; readonly engine: QueryEngine; readonly runner?: undefined; readonly live?: undefined; readonly capped?: undefined }
   | {
     readonly runner: PlanAndRun;
+    /** Its rows come from a database outside the page: a new grid opens on the first of them, up to the row limit. */
+    readonly capped?: true;
     /** Rows that change under the grid: each grid made over them (a copy too) takes its own (`LiveGrid`). */
     readonly live?: () => LiveGrid;
     readonly planner?: undefined;
@@ -123,7 +126,8 @@ export interface LiveRows {
   /** The grid's view landed, its snapshot at `epoch`: what it read is followed from now. */
   viewed(epoch: number): void;
   /** Where the grid is told: a tick when its rows changed -- its run, landed, or nothing while no sheet shown shows the
-   *  grid (it runs once one does) -- and a refresh once the host's connection is back. */
+   *  grid (it runs once one does) -- and a refresh once the host's connection is back, or it holds a table a query of
+   *  the grid's was refused for. */
   onChange(grid: { tick(): Promise<unknown> | undefined; refresh(): void }): void;
   /** The grid let go: what follows its rows goes with it. */
   close(): void;
@@ -154,6 +158,8 @@ export interface QueryReading {
   elements(text: string, kinds?: readonly string[]): Promise<unknown[]>;
   /** What a project's model offers a grid; absent on a host that reads no deployment. */
   readonly project?: ProjectReading;
+  /** The page's ways to a database outside it; absent on a host that runs its grids itself. */
+  readonly roads?: Roads;
   /** A timeseries series' #TS text, read by core (A3 step 3: the one reader): its canonical text and tree, or why not. */
   tsItem(text: string): Promise<TsItemAnswer>;
 }
@@ -187,6 +193,18 @@ export interface EngineService {
   readonly local?: LocalEngine;
 }
 
+/** The ways a page has to a database outside it, as its settings say (config.json): where lite's server and lite's
+ *  warehouse are, each empty where it names none; `by`, the one each database goes by, where it says; and what gives the
+ *  page a token of the person's for a database it reaches by itself, where it says. */
+export interface Roads {
+  readonly legendLite: string;
+  /** Whether a link to the page named it (page-config.ts `linked`). */
+  readonly linked?: boolean | undefined;
+  readonly warehouse: string;
+  readonly by: Readonly<Record<string, string>>;
+  readonly signIn: Readonly<Record<string, string>>;
+}
+
 /** The page's own planner and database (the tab's: its module or a server, and DuckDB-WASM). */
 export interface LocalEngine {
   /** The page's planner: the sample's, and the one a saved query's text is read by. */
@@ -200,6 +218,9 @@ export interface LocalEngine {
   readonly tables: TableModels;
   /** A project's own databases in the host's (C5, engine-client's project-data.ts): a saved query's rows by name. */
   projects(): Promise<ProjectDoor>;
+  /** What runs on `deployment` of `model`, where this page runs what a person asks of one beside its queries: a load, a
+   *  refresh, a deploy. Undefined where it does not. */
+  runs(model: string, deployment: string): Promise<LiteRuns | undefined>;
   /** Where a grid over one of the database's tables runs, its database type the model's connection names. */
   readonly engine: QueryEngine & { readonly databaseType: string; run(sql: PlannedSql, epoch: number): Promise<unknown>;
     /** The database held for a write alone, one transaction (engine-client duckdb.ts exclusive: a table Output's). */

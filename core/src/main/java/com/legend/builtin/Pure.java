@@ -435,7 +435,8 @@ public final class Pure {
         public static final String IS_KIND = PKG + "isKind";
         /** The values a JSON document gives a list property, {@code valuesIn(json, @T, @[m])}: an array's elements, or
          *  the one value written without its array; none where it is absent. A null among them, or a number of them
-         *  the property's multiplicity refuses, raises. */
+         *  the property's multiplicity refuses, raises. A date is read as Pure reads its text, in UTC; one property's
+         *  date is {@code @[0..1]}, the value or none. */
         public static final String VALUES_IN = PKG + "valuesIn";
         /** The value at the smallest or the largest of text keys ({@code minBy}, {@code maxBy} over
          *  {@code rowMapper(value, key)} rows, the lowering's ARG_MIN and ARG_MAX): what Cypher's {@code min} and
@@ -2589,6 +2590,25 @@ public final class Pure {
     // legend-studio calls it on a lakehouse's datasets by this name (CubeRelationFunction, d0dd7ee); its declaration is
     // not public, so the signature is lite's (register: lakehouse-latest)
     public static final NativeFunctionDefinition LATEST__RELATION_1 = signature("native function meta::external::catalog::dataProduct::transformation::latest<T>(rel:meta::pure::metamodel::relation::Relation<T>[1]):meta::pure::metamodel::relation::Relation<T>[1];");
+    // legend-studio calls it on a lakehouse's datasets by this name (CubeRelationFunction); its declaration is not
+    // public, so the signature is lite's (register: lakehouse-as-of)
+    public static final NativeFunctionDefinition AS_OF__RELATION_1__DATE_1 = signature("native function meta::external::catalog::dataProduct::transformation::asOf<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], businessDate:meta::pure::metamodel::type::Date[1]):meta::pure::metamodel::relation::Relation<T>[1];");
+    // what a data quality rule is written with, each a form of its own (DataQualityFunctions)
+    public static final NativeFunctionDefinition ASSERT_RELATION_EMPTY__RELATION_1__COL_SPEC_ARRAY_1 = signature("native function meta::external::dataquality::assertRelationEmpty<T,Z>(rel:meta::pure::metamodel::relation::Relation<T>[1], cols:meta::pure::metamodel::relation::ColSpecArray<Z⊆T>[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ASSERT_RELATION_NOT_EMPTY__RELATION_1 = signature("native function meta::external::dataquality::assertRelationNotEmpty<T>(rel:meta::pure::metamodel::relation::Relation<T>[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition RELATION_EMPTY__RELATION_1 = signature("native function meta::external::dataquality::relationEmpty<T>(rel:meta::pure::metamodel::relation::Relation<T>[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition RELATION_NOT_EMPTY__RELATION_1 = signature("native function meta::external::dataquality::relationNotEmpty<T>(rel:meta::pure::metamodel::relation::Relation<T>[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ROW_COUNT_EQUAL__RELATION_1__NUMBER_1 = signature("native function meta::external::dataquality::rowCountEqual<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], equalTo:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ROW_COUNT_GREATER_THAN__RELATION_1__NUMBER_1 = signature("native function meta::external::dataquality::rowCountGreaterThan<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], lowerLimit:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ROW_COUNT_GREATER_THAN_EQUAL__RELATION_1__NUMBER_1 = signature("native function meta::external::dataquality::rowCountGreaterThanEqual<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], lowerLimit:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ROW_COUNT_LOWER_THAN__RELATION_1__NUMBER_1 = signature("native function meta::external::dataquality::rowCountLowerThan<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], upperLimit:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ROW_COUNT_LOWER_THAN_EQUAL__RELATION_1__NUMBER_1 = signature("native function meta::external::dataquality::rowCountLowerThanEqual<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], upperLimit:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Boolean[1];");
+    public static final NativeFunctionDefinition ROWS_WITH_COLUMN_DIFFERS_FROM_PATTERN__RELATION_1__COL_SPEC_1__STRING_1 = signature("native function meta::external::dataquality::rowsWithColumnDiffersFromPattern<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], col:meta::pure::metamodel::relation::ColSpec<(?:meta::pure::metamodel::type::String)⊆T>[1], pattern:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::relation::Relation<T>[1];");
+    public static final NativeFunctionDefinition ROWS_WITH_COLUMN_LONGER_THAN__RELATION_1__COL_SPEC_1__INTEGER_1 = signature("native function meta::external::dataquality::rowsWithColumnLongerThan<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], col:meta::pure::metamodel::relation::ColSpec<(?:meta::pure::metamodel::type::String)⊆T>[1], length:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::relation::Relation<T>[1];");
+    public static final NativeFunctionDefinition ROWS_WITH_EMPTY_COLUMN__RELATION_1__COL_SPEC_1 = signature("native function meta::external::dataquality::rowsWithEmptyColumn<T,Z>(rel:meta::pure::metamodel::relation::Relation<T>[1], col:meta::pure::metamodel::relation::ColSpec<(?:Z)⊆T>[1]):meta::pure::metamodel::relation::Relation<T>[1];");
+    public static final NativeFunctionDefinition ROWS_WITH_NEGATIVE_VALUE__RELATION_1__COL_SPEC_1 = signature("native function meta::external::dataquality::rowsWithNegativeValue<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], col:meta::pure::metamodel::relation::ColSpec<(?:meta::pure::metamodel::type::Number)⊆T>[1]):meta::pure::metamodel::relation::Relation<T>[1];");
+    public static final NativeFunctionDefinition ROWS_WITH_NON_EMPTY_COLUMN__RELATION_1__COL_SPEC_1 = signature("native function meta::external::dataquality::rowsWithNonEmptyColumn<T,Z>(rel:meta::pure::metamodel::relation::Relation<T>[1], col:meta::pure::metamodel::relation::ColSpec<(?:Z)⊆T>[1]):meta::pure::metamodel::relation::Relation<T>[1];");
+    public static final NativeFunctionDefinition ROWS_WITH_VALUE_OUTSIDE_RANGE__RELATION_1__COL_SPEC_1__NUMBER_1__NUMBER_1 = signature("native function meta::external::dataquality::rowsWithValueOutsideRange<T>(rel:meta::pure::metamodel::relation::Relation<T>[1], col:meta::pure::metamodel::relation::ColSpec<(?:meta::pure::metamodel::type::Number)⊆T>[1], min:meta::pure::metamodel::type::Number[1], max:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::relation::Relation<T>[1];");
     // Real legend-pure: letFunction(String[1], T[m]):T[m] (mangled letFunction_String_1__T_m__T_m_) —
     // the multiplicity VARIABLE m is what makes a binding preserve its value's multiplicity through the
     // standard resolve→unify→resolveOutput pipeline (multi-valued let, `let xs = [1,2,3]`). engine-lite
@@ -3226,7 +3246,23 @@ public final class Pure {
     public static final List<com.legend.model.FunctionId> AT_ALLOY_TEST_MAY_EXECUTE_ALLOY_TEST = com.legend.model.FunctionId.ofAll(MAY_EXECUTE_ALLOY_TEST);
     public static final List<com.legend.model.FunctionId> AT_CORE_RUNTIME_CONNECTION_BY_ELEMENT = com.legend.model.FunctionId.ofAll(CONNECTION_BY_ELEMENT__RUNTIME_1__STORE_1);
     public static final List<com.legend.model.FunctionId> AT_CORE_RUNTIME_CURRENT_USER_ID = com.legend.model.FunctionId.ofAll(CORE_CURRENT_USER_ID__STRING_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_CATALOG_DATA_PRODUCT_TRANSFORMATION_AS_OF = com.legend.model.FunctionId.ofAll(AS_OF__RELATION_1__DATE_1);
     public static final List<com.legend.model.FunctionId> AT_EXTERNAL_CATALOG_DATA_PRODUCT_TRANSFORMATION_LATEST = com.legend.model.FunctionId.ofAll(LATEST__RELATION_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ASSERT_RELATION_EMPTY = com.legend.model.FunctionId.ofAll(ASSERT_RELATION_EMPTY__RELATION_1__COL_SPEC_ARRAY_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ASSERT_RELATION_NOT_EMPTY = com.legend.model.FunctionId.ofAll(ASSERT_RELATION_NOT_EMPTY__RELATION_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_RELATION_EMPTY = com.legend.model.FunctionId.ofAll(RELATION_EMPTY__RELATION_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_RELATION_NOT_EMPTY = com.legend.model.FunctionId.ofAll(RELATION_NOT_EMPTY__RELATION_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ROW_COUNT_EQUAL = com.legend.model.FunctionId.ofAll(ROW_COUNT_EQUAL__RELATION_1__NUMBER_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ROW_COUNT_GREATER_THAN = com.legend.model.FunctionId.ofAll(ROW_COUNT_GREATER_THAN__RELATION_1__NUMBER_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ROW_COUNT_GREATER_THAN_EQUAL = com.legend.model.FunctionId.ofAll(ROW_COUNT_GREATER_THAN_EQUAL__RELATION_1__NUMBER_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ROW_COUNT_LOWER_THAN = com.legend.model.FunctionId.ofAll(ROW_COUNT_LOWER_THAN__RELATION_1__NUMBER_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ROW_COUNT_LOWER_THAN_EQUAL = com.legend.model.FunctionId.ofAll(ROW_COUNT_LOWER_THAN_EQUAL__RELATION_1__NUMBER_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ROWS_WITH_COLUMN_DIFFERS_FROM_PATTERN = com.legend.model.FunctionId.ofAll(ROWS_WITH_COLUMN_DIFFERS_FROM_PATTERN__RELATION_1__COL_SPEC_1__STRING_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ROWS_WITH_COLUMN_LONGER_THAN = com.legend.model.FunctionId.ofAll(ROWS_WITH_COLUMN_LONGER_THAN__RELATION_1__COL_SPEC_1__INTEGER_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ROWS_WITH_EMPTY_COLUMN = com.legend.model.FunctionId.ofAll(ROWS_WITH_EMPTY_COLUMN__RELATION_1__COL_SPEC_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ROWS_WITH_NEGATIVE_VALUE = com.legend.model.FunctionId.ofAll(ROWS_WITH_NEGATIVE_VALUE__RELATION_1__COL_SPEC_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ROWS_WITH_NON_EMPTY_COLUMN = com.legend.model.FunctionId.ofAll(ROWS_WITH_NON_EMPTY_COLUMN__RELATION_1__COL_SPEC_1);
+    public static final List<com.legend.model.FunctionId> AT_EXTERNAL_DATAQUALITY_ROWS_WITH_VALUE_OUTSIDE_RANGE = com.legend.model.FunctionId.ofAll(ROWS_WITH_VALUE_OUTSIDE_RANGE__RELATION_1__COL_SPEC_1__NUMBER_1__NUMBER_1);
     public static final List<com.legend.model.FunctionId> AT_JSON_GET_VALUE = com.legend.model.FunctionId.ofAll(GET_VALUE__JSON_OBJECT_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_JSON_PARSE_JSON = com.legend.model.FunctionId.ofAll(PARSE_JSON__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_JSON_TDS_TO_JSONKEY_VALUE_OBJECT_STRING = com.legend.model.FunctionId.ofAll(TDS_TO_JSON_KEY_VALUE_OBJECT_STRING__TDS_1);

@@ -31,6 +31,12 @@ import java.util.Set;
  */
 public class H2 extends AnsiSqlRenderer {
 
+    /** {@inheritDoc} A comparison is read first here. */
+    @Override
+    protected int ofIs() {
+        return 4;
+    }
+
     @Override
     protected String product() {
         return "H2";
@@ -177,6 +183,7 @@ public class H2 extends AnsiSqlRenderer {
         // (GridReportCtesInline went 2026-11-05: H2 2.5.252 keeps a bound parameter inside a common table expression
         // another one reads, which 2.1.214 and 2.2.224 lost -- H2LostCteParameterTest, which pinned the defect, failed
         // on the new H2 as it was written to, and went with the pass)
+        ps.add(new KeysWrittenOnce());
         // LAST: every source the passes above introduced is in scope when
         // references take their source's spelling (Phase 1, batch 135)
         ps.add(new SourceSpelling());
@@ -397,6 +404,18 @@ public class H2 extends AnsiSqlRenderer {
         return m;
     }
 
+    /** A table inside a query reads its own rows alone in H2, never the row around that query. */
+    @Override
+    protected SqlWriter subselectSource(SqlWriter writer, com.legend.sql.SqlSource.Subselect sub, int depth) {
+        // what else H2 has no form of is the reason first
+        SqlWriter written = super.subselectSource(writer, sub, depth);
+        if (com.legend.sql.OuterReads.in(sub.inner())) {
+            throw new DialectCapability("rows of each row's own, sorted, cut or told apart, reached H2, where a table inside"
+                    + " a query does not read the row around it");
+        }
+        return written;
+    }
+
     /** A list's elements with their places ({@link com.legend.sql.SqlSource.ListElements}): a list literal as a UNION
      *  ALL of one-row selects, each the element under the element's column and its place -- the explosion it replaces,
      *  with the place (H2 holds a list as JSON, whose UNNEST answers JSON values, and an array would keep each
@@ -551,6 +570,16 @@ public class H2 extends AnsiSqlRenderer {
     /** A parameter's cast type: its type's, a date-time's to the nanosecond. */
     private String parameterTypeName(com.legend.sql.SqlType t) {
         return t == com.legend.sql.SqlType.Scalar.TIMESTAMP ? "TIMESTAMP(9)" : castTypeName(t);
+    }
+
+    /** {@inheritDoc} The JSON text without its quotes: a date's has no escape for the cast to decode. A JSON null's is the
+     *  word, a string's in quotes, blanks until the null is taken out. */
+    @Override
+    protected SqlExpr dateText(SqlExpr text) {
+        return text instanceof SqlExpr.Cast c && navigation(c.value())
+                ? SqlExpr.Call.of(SqlFn.TRIM, SqlExpr.Call.of(SqlFn.NULLIF, SqlExpr.Call.of(SqlFn.REPLACE, c.value(),
+                        new SqlExpr.StringLit("\""), new SqlExpr.StringLit(" ")), new SqlExpr.StringLit("null")))
+                : text;
     }
 
     /** H2 types a placeholder when it prepares it, so each declared kind is cast to the closest fixed type (D1, ruled
@@ -713,7 +742,7 @@ public class H2 extends AnsiSqlRenderer {
             case GUID -> writer.append("CAST(uuid() AS VARCHAR)");
             case RANDOM -> writer.append("RAND()");
             case TODAY -> writer.append("current_date");
-            case NOW -> writer.append("now()");
+            case NOW, CLOCK -> writer.append("now()");
             case DATE_TRUNC_DAY -> castAs(writer, c.args().get(0), "DATE");
             // a week starts on Monday, Pure's (firstDayOfWeek is mostRecentDayOfWeek(Monday), legend-engine's
             // dateExtension.pure): H2's 'week' starts on the session locale's first day, Sunday under en_US (measured,
@@ -732,7 +761,7 @@ public class H2 extends AnsiSqlRenderer {
             case FLOAT_TO_TEXT -> floatToText(writer, c.args().get(0));
             // a Float's full-precision text: H2's own cast (Java's shortest digits, which read back)
             case FLOAT_FULL_TEXT -> castAs(writer, c.args().get(0), "VARCHAR");
-            case DATETIME_TO_TEXT, DATETIME_CANON_TEXT, CELL_TEXT, ERF ->
+            case DATETIME_TO_TEXT, DATETIME_CANON_TEXT, JSON_DATE_TIME, CELL_TEXT, ERF ->
                     throw expandedFirst(c);
             // the hooks: this dialect's own (or the base's refusal)
             case LIST_FILTER, LIST_TRANSFORM, LIST_CONCAT, LIST_GET, LIST_AT, LIST_POSITION, LIST_ZIP, LIST_DISTINCT,
@@ -741,6 +770,7 @@ public class H2 extends AnsiSqlRenderer {
                  LIST_BOOL_AND, LIST_BOOL_OR, LIST_REVERSE, TYPEOF -> listCall(writer, c.fn(), c.args());
             case LIST_EXISTS -> listExists(writer, c.args());
             case LIST_FOR_ALL -> listForAll(writer, c.args());
+            case LIST_HOLDS_OTHER -> throw ofAGivenList();
             case STRUCT_INSERT -> structInsert(writer, c.args());
             case UNNEST -> unnestProjection(writer, c.args());
             case ROUND -> roundHalfEven(writer, c.args());
@@ -765,7 +795,8 @@ public class H2 extends AnsiSqlRenderer {
             case EXP -> writer.function("exp", c.args());
             case LN -> writer.function("ln", c.args());
             case LOG10 -> writer.function("log10", c.args());
-            case POW -> writer.function("power", c.args());
+            case POW -> powerOfTen(a) ? writer.append("CAST('1e' || ").expr(a.get(1), 7).append(" AS DOUBLE PRECISION)")
+                    : writer.function("power", a);
             case SIN -> writer.function("sin", c.args());
             case COS -> writer.function("cos", c.args());
             case TAN -> writer.function("tan", c.args());
@@ -1425,8 +1456,7 @@ public class H2 extends AnsiSqlRenderer {
     protected SqlWriter jsonArrayAgg(SqlWriter writer, SqlExpr.JsonArrayAgg j) {
         writer.append("COALESCE(JSON_ARRAYAGG(").expr(j.value(), 0);
         if (!j.orderKeys().isEmpty()) {
-            writer.append(" ORDER BY ").join(j.orderKeys(), ", ", (w, k) -> w.expr(k.expr(), 0)
-                    .append(k.desc() ? " DESC" : " ASC").append(" NULLS LAST"));
+            writer.append(" ORDER BY ").join(j.orderKeys(), ", ", this::aggregateOrderKey);
         }
         return writer.append("), JSON '[]')");
     }

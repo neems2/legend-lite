@@ -225,10 +225,34 @@ public final class PeRatchets {
                     + " text of a second connection to that database, a piece of a string the test ends with each"
                     + " case's own settings, which no parser reads alone; the runtime the test reads by is counted with"
                     + " the matched",
+            "own_corpus.rejected:src/test/java/com/legend/planner/AutoTriggerTest.java 0 -> 1, a new test file (2026-12-25,"
+                    + " the trigger, step 3 of docs/designs/2026-12-24-materialized-views-and-availability.md, signed by"
+                    + " the user 2026-12-24): its one model, a template whose ingests of views and whose deployment's list"
+                    + " are each a %s a test fills; lite's own declared grammar (docs/OWN_CORPUS_DECISIONS.md §16"
+                    + " LITE-DESIGN-lakehouse)",
+            "own_corpus.rejected:src/test/java/com/legend/server/CommandRunTest.java 0 -> 1, a new test file (2026-12-25,"
+                    + " the same step): its one model, a template whose view's function, further ingests and database file"
+                    + " are each a %s the test fills; the same declared grammar",
+            "own_corpus.rejected:src/test/java/com/legend/planner/AutoTriggerTest.java 1 -> 2 (2026-12-25, a"
+                    + " batch's document, step 4 of docs/designs/2026-12-24-materialized-views-and-availability.md, signed"
+                    + " by the user 2026-12-25): a second model, a template as the first, whose ingests name the class of"
+                    + " what a batch says of itself; lite's own declared grammar (docs/OWN_CORPUS_DECISIONS.md §16"
+                    + " LITE-DESIGN-lakehouse)",
+            "own_corpus.rejected:src/test/java/com/legend/parser/LakehouseIngestTest.java 2 -> 3 (2026-12-25,"
+                    + " the same step): a model whose ingest names that class by its bare name, the name a %s the test"
+                    + " fills; the same declared grammar",
             "own_corpus.rejected:src/test/java/com/legend/server/LoadCommandTest.java 0 -> 2, a new test file (2026-12-22,"
                     + " the load command, step 2 of docs/designs/2026-12-22-lakehouse-end-to-end.md, signed by the user"
                     + " that day): its model's two files, a ###Lakehouse ingest and the Deployments that land it, lite's"
                     + " own declared grammar (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)",
+            "own_corpus.rejected:src/test/java/com/legend/server/SnowflakeTokenTest.java 0 -> 1, a new test file (2026-12-26,"
+                    + " step 6 of docs/designs/2026-12-26-query-from-anywhere.md, signed by the user that day): its one model"
+                    + " holds ###Lakehouse ingests and the Deployment that lands them, lite's own declared grammar, which"
+                    + " legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)",
+            "own_corpus.rejected:src/test/java/com/legend/server/KerberosDataCubePostgresTest.java 0 -> 1, a new test file"
+                    + " (2026-12-26, step 3 of docs/designs/2026-12-26-query-from-anywhere.md, signed by the user that"
+                    + " day): its model, a ###Lakehouse ingest and the Deployment that lands it on Postgres, lite's own"
+                    + " declared grammar (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)",
             "own_corpus.rejected:src/test/java/com/legend/CompilerModuleTest.java 0 -> 1 (2026-12-22, the load command,"
                     + " whose model is several files): a class no parser reads, for the test that its refusal names the"
                     + " file it is in",
@@ -243,6 +267,15 @@ public final class PeRatchets {
                     + " parity program's climb): the test of one gap is deleted with the gap, a model-to-model"
                     + " property through an enumeration mapping (its one enumeration, two classes and mapping);"
                     + " ModelToModelEnumerationTest, a new file, holds its answers",
+            "own_corpus.rejected:src/test/java/com/legend/exec/DeployedAccessPoints.java 0 -> 1, a new test file (2026-12-24,"
+                    + " step 3 of docs/designs/2026-12-22-lakehouse-end-to-end.md, access points deployed as views:"
+                    + " docs/designs/2026-12-23-access-points-as-views.md, signed by the user that day): its one model"
+                    + " template, whose package, access points and database are each a %s a test fills, which the"
+                    + " reference parser cannot read; a ###Lakehouse ingest, a Deployment and a ###DataProduct, lite's own"
+                    + " declared grammar (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)",
+            "own_corpus.rejected:src/test/java/com/legend/planner/AccessPointPlannerTest.java 0 -> 1, a new test file"
+                    + " (2026-12-24, the same step and design): its one model template, whose deployment, access points and"
+                    + " history connection are each a %s a test fills; the same grammar of lite's own",
             "own_corpus.rejected:src/test/java/com/legend/javaclasses/GeneratedClassesRunTest.java 0 -> 1 (2026-12-24,"
                     + " PR #482, the Java class generator): its model of what the generator refuses holds a class with a"
                     + " property typed Relation<(x:Integer)>, which the reference parser refuses and lite reads; the"
@@ -262,6 +295,17 @@ public final class PeRatchets {
                     + " (2026-12-24, step 5 of docs/designs/2026-12-23-parity-program.md, signed by the user 2026-12-23): it"
                     + " writes legend-engine's mapping feature tests as SemiStructuredTests writes the others; one piece is"
                     + " in both files, and the sweep counts it in the first",
+            "own_corpus.rejected:src/test/java/com/legend/planner/DeploymentPlannerTest.java 6 -> 9 (2026-12-25, step 4"
+                    + " (f) of docs/designs/2026-12-24-materialized-views-and-availability.md, signed by the user"
+                    + " 2026-12-24): its model of the materialized views a Deephaven server's plan makes, its three"
+                    + " sections each lite's own declared grammar (###Lakehouse ingests and a Deployment, a database"
+                    + " that includes them, a runtime over it), which legend-engine refuses"
+                    + " (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)",
+            "own_corpus.rejected:src/test/java/com/legend/planner/DuckDbIngestPlansTest.java 2 -> 3 (2026-12-25, step 4"
+                    + " (e) of docs/designs/2026-12-24-materialized-views-and-availability.md, signed by the user"
+                    + " 2026-12-24): its model of materialized views deployed on a live target, ###Lakehouse ingests"
+                    + " and a Deployment, lite's own declared grammar, which legend-engine refuses"
+                    + " (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)",
             "own_corpus.rejected:src/test/java/com/legend/parser/MaterializedViewTest.java 0 -> 1, a new test file"
                     + " (2026-12-24, the first pull request of step 2 of"
                     + " docs/designs/2026-12-24-materialized-views-and-availability.md, signed by the user that day): its"
@@ -273,7 +317,53 @@ public final class PeRatchets {
                     + " legend-pure declares its own functions with type parameters (first<T>, head<T>) and lite reads"
                     + " them; legend-engine's grammar reads none on a function, so the reference parser refuses the"
                     + " piece. A table's first() written in such a function is what the test asserts. The file's"
-                    + " other elements match");
+                    + " other elements match",
+            "own_corpus.rejected:src/test/java/com/legend/exec/HistoryBusinessDates.java 5 -> 7 (2026-12-26, step 5 of"
+                    + " docs/designs/2026-12-26-bitemporal-milestoning.md, signed by the user that day): the classes asked over"
+                    + " a materialized view and over what it reads, a mapping written once for the two with its name left open,"
+                    + " and a store that includes ###Lakehouse ingests, lite's own declared grammar, which the reference parser"
+                    + " refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)",
+            "own_corpus.rejected:src/test/java/com/legend/exec/HistoryBusinessDates.java 0 -> 5, a new test file (2026-12-26,"
+                    + " step 2 of docs/designs/2026-12-26-bitemporal-milestoning.md, signed by the user that day): its models of"
+                    + " an ingest that keeps business dates and of classes over it are put together from pieces, each a part"
+                    + " of an element or lite's own declared ###Lakehouse grammar, so none is a program the reference parser"
+                    + " reads alone (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)",
+            "own_corpus.rejected:src/test/java/com/legend/exec/HistoryBusinessDates.java 7 -> 8 (2026-12-26, asOf(%latest) in"
+                    + " docs/designs/2026-12-26-bitemporal-milestoning.md, amended that day): a dataset's read at a day it is"
+                    + " given, the piece a function and an access point of the test are put together from, which reads an"
+                    + " ingest's dataset (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)",
+            "own_corpus.rejected:src/test/java/com/legend/exec/HistoryDesk.java 0 -> 1, a new test file (2026-12-26, the harder"
+                    + " trials of docs/designs/2026-12-22-lakehouse-end-to-end.md kept as tests): its model of a desk's classes,"
+                    + " whose store includes ###Lakehouse ingests, lite's own declared grammar, each table's schema a mark the"
+                    + " test fills (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse); its other element, a class,"
+                    + " matches",
+            "own_corpus.rejected:src/test/java/com/legend/exec/HistoryDates.java 0 -> 10, a new test file (2026-12-26, step 1"
+                    + " of docs/designs/2026-12-26-bitemporal-milestoning.md, signed by the user that day): its model of"
+                    + " classes over what an ingest landed is put together from pieces, each a part of an element or lite's"
+                    + " own declared ###Lakehouse grammar (#I{...}#, include Ingest), so none is a program the reference"
+                    + " parser reads alone (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)",
+            "own_corpus.rejected:src/test/java/com/legend/planner/DatedClassTest.java 0 -> 1, a new test file (2026-12-26,"
+                    + " the same step): its one model holds ###Lakehouse ingests and Deployments, lite's own declared"
+                    + " grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)",
+            "own_corpus.rejected:src/test/java/com/legend/exec/DeploymentCasesDuckDbTest.java 0 -> 1 (2026-12-26, step 10"
+                    + " of docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, signed by the user 2026-12-25): its"
+                    + " model of a materialized view that reads a file, a ###Lakehouse ingest and a Deployment, lite's own"
+                    + " declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16"
+                    + " LITE-DESIGN-lakehouse)",
+            "own_corpus.rejected:src/test/java/com/legend/exec/DeployedAccessPointsSnowflakeTest.java 0 -> 1 (2026-12-26,"
+                    + " step 1 of docs/designs/2026-12-26-query-from-anywhere.md, signed by the user that day): its model of"
+                    + " classes over the tables a test loads on the account, plain Legend, whose package, schema and"
+                    + " connection are each a %s the test fills, which the reference parser cannot read",
+            "own_corpus.rejected:src/test/java/com/legend/server/CheckCommandTest.java 0 -> 1 (2026-12-27, step (c) of"
+                    + " docs/designs/2026-12-24-data-quality-rules.md, a rule on a class): the function its class is"
+                    + " mapped over, which reads an ingest's dataset (#I{...}#), lite's own declared grammar, which"
+                    + " legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse); its class, mapping"
+                    + " and rules match (own_corpus.matched 6 -> 10)",
+            "own_corpus.rejected:src/test/java/com/legend/planner/OnlyLoadedTablesTest.java 0 -> 1, a new test file"
+                    + " (2026-12-27, step 1 of docs/designs/2026-12-26-any-query-as-a-view-or-a-product.md, signed by the user"
+                    + " 2026-12-26): its one model holds ###Lakehouse ingests, a view, data products over their tables and"
+                    + " Deployments, lite's own declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16"
+                    + " LITE-DESIGN-lakehouse)");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {

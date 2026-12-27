@@ -60,10 +60,10 @@ class CodeShapeGuardrailTest {
             // And the model index's record of the functions it meets after a table first asks it for a moment, null
             // until then (one instance a model): so a request whose tables nobody asks records nothing
             "DeclarationTable.whole", "ImplementationTable.whole", "ModelBuilder.metLate",
-            // 2026-12-16 (PR #323, the normalizer on demand): the mapping record's walk of one set (MappingReferences'
-            // RelationalWalk, one instance a set) keeps the properties a routed join reaches, set once by its run()
-            // where it collects the routed joins (a gap of lite's there ends the walk) and read by its later passes
-            "MappingReferences.routedProps",
+            // 2026-12-25 (the single walk of a relational set, PR #628): "MappingReferences.routedProps" is off this
+            // list. It was on it from 2026-12-16 (PR #323, the normalizer on demand: the mapping record's walk of one
+            // set kept the properties a routed join reaches, set once by its run()). The walk is SetWalk now, every
+            // field of it final: its routes are a value its run() makes and hands to its steps
             // 2026-12-16 (PR #323, the normalizer on demand): E.6's name universe, built at the first synthesized body
             // it resolves (a view's, or a mapping's when the mapping expands), so a route that resolves none -- a
             // type route over a model with no view -- never builds it; one instance a normalization
@@ -199,10 +199,10 @@ class CodeShapeGuardrailTest {
             // carry a second render of its chain, computed on the first
             // read and kept — set once, never reassigned after
             "LazyRows.computed",
-            // a LAZY value (2026-12-24, the mapping compile's step 2, docs/designs/2026-12-23-mapping-compile.md): a
-            // set's record read as its function's body written as Pure writes that Pure on the first read and keeps
-            // it -- set once, under the record's own lock, never reassigned after; LazyRows.computed's shape
-            "SetBody.written",
+            // 2026-12-25 (the mapping compile's step 2, PR #601): how many times an expansion wrote to its ledger,
+            // one ledger an expansion. Read before and after one set is expanded: a set whose expansion wrote
+            // nothing is kept for the sets that extend it, which are built from it and so write nothing either
+            "MappingLedger.written",
             // a session's write mark (2026-10-29, the result boundary program's track B, B1b): set when a writing
             // statement is about to run on the session, cleared when its seeds are re-established; the same
             // lifecycle as the session's connection (SessionState lives in a weak map keyed by it). The body
@@ -238,6 +238,14 @@ class CodeShapeGuardrailTest {
             // stream announced them, and the cursor of what it has written (the first row's comma, the row count, a
             // graph fetch's first object) -- scoped to one result's stream, as the batcher's
             "CsvWriter.columns", "JsonRowsWriter.columns", "JsonRowsWriter.first", "PureV1Writer.columns",
+            // + 2026-12-14 (the serving path's step 5, the owner's ruling of 2026-12-09 on #165, one streaming mode for
+            // every answer): lite's typed rows streamed, query/run's JSON answer -- its columns as the run announced
+            // them, scoped to one answer's stream as the other writers' columns are (PROPOSED, awaiting the owner's
+            // word)
+            "TypedRowsWriter.columns",
+            // + 2026-12-25 (the serving path's step 7, D15, its JSON half): whether the run has told the rows' end, so a
+            // run that fails closes them only where they are open -- scoped to one answer's stream, as its columns are
+            "TypedRowsWriter.ended",
             // the Arrow writer's encoders, one per column, made when the columns are announced and read per batch
             // (track A, 2026-10-29): the sink protocol's state, as the other writers' columns are
             "ArrowWriter.encoders",
@@ -480,6 +488,12 @@ class CodeShapeGuardrailTest {
             // 2026-11-16 (phase D's Phase 2, raises as SITES: the same field, now the statement's numbered raise
             // sites rather than its kinds; no new entry)
             "AnsiSqlRenderer.raiseSites",
+            // 2026-12-24 (docs/designs/2026-12-23-access-points-as-views.md): what a view's or a function's text is
+            // written with -- its arguments and its raises' words -- set by keptText and cleared when it returns,
+            // raiseSites' lifecycle: one render at a time per dialect; renamed 2026-12-26
+            // (docs/designs/2026-12-26-query-from-anywhere.md: the same field, now set too, and holding none of these,
+            // while a statement that goes to Snowflake alone is written, by renderAlone; no new entry)
+            "AnsiSqlRenderer.stranger",
             // 2026-11-16 (W8 of docs/records/d-plan-2026-11-16.md): the edge's engine receiver's writer, made when it is
             // told the answer before any column (ResultSink.answers) and read after; one answer each
             // (EngineAnswers.execution: gone 2026-12-03, census C35 -- the execution is the answer's, result.Answer)
@@ -497,11 +511,27 @@ class CodeShapeGuardrailTest {
             // 2026-12-13 (the serving path's step 7, D15): LiteV1Planning.writer became LiteV1Planning.opened, the
             // body and its writer together, which the answer's status is written onto after the stream
             "LiteV1Planning.opened", "LegendHttpServer.body", "LegendHttpServer.count", "LegendHttpServer.raw",
-            "LiteV1Api.contentType", "LiteV1Api.headers",
+            // 2026-12-14 (the serving path's step 5): a held whole answer's media type, headers and whether its body is
+            // text, once opened, one record (LiteV1Api.Buffered.Opened) -- "LiteV1Api.contentType" and
+            // "LiteV1Api.headers", P0's two entries for the same state, gone with it (two entries out, one in;
+            // PROPOSED, awaiting the owner's word)
+            "LiteV1Api.opened",
             // 2026-12-13 (the serving path's step 7, D15: every answer ends by saying whether it is whole): query/run's
             // Arrow receiver's rows written and how far its stream went, the status written after the stream from
             // them once the run ends or fails; one answer each, as the writer is
             "LiteV1Planning.rows", "LiteV1Planning.stage",
+            // + 2026-12-14 (the serving path's step 5, docs/designs/2026-12-11-serving-path.md, kept by the design of
+            // record since 2026-12-15, docs/designs/2026-12-14-serving-path-end-to-end.md; the owner's-eye review
+            // of #259, 2026-12-12): query/run's JSON receiver's writer, made when the run tells the answer and the
+            // response is opened (LiteV1Planning.TypedRows; until step 7 renamed P0's entry to LiteV1Planning.opened,
+            // 2026-12-13, it rode that entry, which keyed ShapedArrow's writer); its record that the run told its
+            // answer's end, so a run that returns without it is refused as the answer built whole refused it; the
+            // text writer the server's response handed out, flushed before the body ends (LegendHttpServer.Streamed).
+            // One answer each, as the entries above. PROPOSED, awaiting the owner's word
+            "LiteV1Planning.writer", "LiteV1Planning.ended", "LegendHttpServer.text",
+            // + 2026-12-25 (the serving path's step 7, D15, its JSON half): whether query/run's JSON receiver wrote the
+            // answer's last brace, after which a failure writes nothing; one answer each, as ShapedArrow's stage is
+            "LiteV1Planning.said",
             // 2026-10-17 (docs/MONGODB_PLAN_2026_10_16.md §5.1): the MongoDb pipeline writer's stage counter -- Stages
             // IS the frame object, one per pipeline level, scoped to one render() as the renderer's cursor is: it
             // puts the comma before every stage but the first
@@ -519,6 +549,22 @@ class CodeShapeGuardrailTest {
             // normalizer emission frame: Pipeline IS the frame object; expr
             // is the accumulating pipeline AST
             "Pipeline.expr",
+            // 2026-12-25, a mapping's names resolved once at load (docs/designs/
+            // 2026-12-25-a-mapping-is-resolved-once-at-load.md, item 1.12 of the mapping compile's plan): the routes
+            // of one relational set as its lines are resolved. ResolvedSet.Gathered IS the frame object, one for a
+            // set's resolution and gone when the set is resolved (the resolved set holds what was gathered, in
+            // final fields). gap and refusal: how the gathering ended, a property routed under two classes or a
+            // splice that returns to itself, after which nothing more is gathered; apart: the routes of the set as
+            // written, gathered apart from those of the lines it reads from the first line no query reads
+            "ResolvedSet.gap", "ResolvedSet.refusal", "ResolvedSet.apart",
+            // 2026-12-25, the same design, item 1.13 (the column check is part of the set's one resolving walk): the
+            // same frame object's fourth field, the first column a line of the set reads that its store lacks,
+            // after which no column is looked up; the resolved set holds it in a final field
+            "ResolvedSet.missing",
+            // 2026-12-26, the same plan, each pull request timed by itself: the order a model's elements are
+            // registered in, two arrays of ints in place of a linked set of boxed ids. ElementOrder is a growing
+            // list: its arrays are replaced as it grows, its size counts what they hold, and nothing else is in it
+            "ElementOrder.ids", "ElementOrder.places", "ElementOrder.size",
             // regex artifact, NOT mutable: implicitly public-static-final
             // interface constant (interfaces cannot spell 'final' on fields)
             "TokenStreamCursor.IDENTIFIER_TOKENS",

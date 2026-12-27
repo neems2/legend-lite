@@ -144,6 +144,12 @@ Java SQL lowering rule each), platform semantics (Java designed from the engine'
 the compiler, never ported to Java). The unroll never computes a value. The platform ships declarations and views over
 its own system tables, no other Pure bodies; residue is named, never ported.
 
+**The roads rule** `[CONVENTION]` ([ruling](docs/decisions/roads-rule.md)). Every data source and every feature works
+through lite's server. A browser also goes straight to a database that can be reached so, with every feature a way can be
+found for, uploads too; one without a way is off there and says why, and nothing in a page assumes a server. Python does
+both in full: through the server, and by itself with the compiler inside it. *Test:* which roads have this feature, and
+what does a person see on the others?
+
 **The comment rule** `[CONVENTION]` ([ruling](docs/decisions/comment-rule.md)). A comment in new code is a short why,
 never history (no dates, PR numbers or "the user said"); a comment the code makes stale is deleted, never reworded;
 reviews ignore comments; old comments are not swept. A guard's dated notes are records, not comments, and stay.
@@ -250,6 +256,10 @@ the end. `[ENFORCED]` means a test fails if you break it; `[CONVENTION]` means n
   not survive phase H (`StoreResolver.assertNoStoreOnlyEscapees`).
 - **8. The wall** `[ENFORCED — ArchitectureTest, rule "THE WALL"]`. No `com.legend..` → `com.gs.legend..` dependency,
   ever; no `util/` package anywhere.
+- **9. A view and a data product read only what lite loads** `[ENFORCED — OnlyLoadedTablesTest]`. A materialized view's
+  function and an access point's read only tables that an ingest of the model makes, however they come to one: written,
+  in SQL, through a store's view, a function, another access point, a class, a link. Any other is refused by name ("the
+  table BOOK of desk::Store, which no ingest makes"). A query reads any table lite can reach.
 
 ## Where things are written down
 

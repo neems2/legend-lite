@@ -80,9 +80,16 @@ class TypedSpecChildrenTest {
      * for them alone, and they are not its children -- the orchestrator's amendment 2 to build 1 ("a generic node,
      * carried sides not walked"), measured by spike E's stage 3c: walked, a query the assert's rows read read as the
      * statement's own and 21 bodies' class changed. Its compared sides are its children and are checked here.
+     *
+     * <p>2026-12-25 (model to model, step 1: a question is a query of its own): a question ({@code TypedSubQuery})
+     * holds a whole query over other objects, whose variables are its own. The query around it computes what the
+     * question reads of its row, which are its children, and nothing else of it: walked, the question's paths would be
+     * read as the row's and joined into it. The resolver alone holds one, and puts it in its place before lowering
+     * ({@code StoreEscapees} refuses one left over).
      */
     static final java.util.Map<String, java.util.Set<String>> NOT_WALKED = java.util.Map.of(
-            "TypedJudgedAtEdge", java.util.Set.of("carried", "carriedLets"));
+            "TypedJudgedAtEdge", java.util.Set.of("carried", "carriedLets"),
+            "TypedSubQuery", java.util.Set.of("query"));
 
     @Test
     void everyNodesChildrenCoverItsTypedSpecComponents() throws Exception {
@@ -133,13 +140,13 @@ class TypedSpecChildrenTest {
         java.util.function.Function<String, TypedFuncCol> col =
                 v -> new TypedFuncCol(v, new TypedLambda(List.of(v), List.of(leaf()), one()));
         var graph = new com.legend.compiler.spec.typed.TypedSerializeGraph(leaf(), "r", List.of(), List.of(), false,
-                false, null, one(), false, List.of(), List.of(), null, false, List.of(
+                false, null, one(), false, List.of(), null, false, List.of(
                         new com.legend.compiler.spec.typed.TypedSerializeGraph.CheckedConstraint("c1", null, col.apply("p1"),
                                 col.apply("m1"), "Error", "t::C"),
                         new com.legend.compiler.spec.typed.TypedSerializeGraph.CheckedConstraint("c2", null, col.apply("p2"),
                                 null, "Error", "t::C"),
                         new com.legend.compiler.spec.typed.TypedSerializeGraph.CheckedConstraint("c3", null, col.apply("p3"),
-                                col.apply("m3"), "Warn", "t::C")));
+                                col.apply("m3"), "Warn", "t::C")), false, false, null, false);
         List<TypedSpec> kids = graph.children();
         // the source, then c1's predicate and message, c2's predicate, c3's predicate and message
         org.junit.jupiter.api.Assertions.assertEquals(6, kids.size());
@@ -288,6 +295,11 @@ class TypedSpecChildrenTest {
                                     com.legend.compiler.spec.typed.TypedSpec.class, null),
                             "r", java.util.List.of(), java.util.List.of(), false, one()));
         }
+        if (type == com.legend.compiler.spec.typed.TypedSerializeGraph.ObjectReference.class) {
+            // the primary key's reads surface through children()
+            return new com.legend.compiler.spec.typed.TypedSerializeGraph.ObjectReference("prefix",
+                    List.of((TypedFuncCol) dummy(TypedFuncCol.class, null)));
+        }
         if (type == com.legend.compiler.spec.typed
                 .TypedSerializeGraph.CheckedConstraint.class) {
             // predicate + message lambdas surface through children()
@@ -316,6 +328,10 @@ class TypedSpecChildrenTest {
         }
         if (type == FoldStrategy.class) {
             return new FoldStrategy.MapReduce(dummyLambda(), dummyLambda());
+        }
+        if (type == TypedGraphTree.Rule.class) {
+            // a tree's own, as its arguments are: the resolver writes and reads it, and no walk reaches it
+            return new TypedGraphTree.Rule("c", null, "Error", "t::C", dummyLambda(), null);
         }
         if (type == PureDateLiteral.class) {
             return new PureDateLiteral.StrictDate(2020, 1, 1);

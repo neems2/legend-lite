@@ -12,7 +12,8 @@ import { liteError, LiteRefusal, type LiteError } from '../lite-error.ts';
 import type { QueryColumn } from '../relation-type.ts';
 import type { PureModelContext } from './wire.ts';
 import type {
-  FileLoadRequest, HostOperation, IngestPlans, IngestPlansRequest, ProjectDataStatements, RemoteMountRequest,
+  DeploymentCommand, FileLoadRequest, HostOperation, IngestPlans, IngestPlansRequest, PlannedCommand, ProjectDataStatements,
+  RemoteMountRequest, RuleAsked, RuleQuery,
   SnapCopyRequest, SnapStreamRequest, SynthesizeRequest,
 } from '../requests.ts';
 import { allFromPlan, fromPlan, planFromAnswer, plannedProjectData, type PlannedSql, type PlanText } from '../planned-sql.ts';
@@ -74,6 +75,11 @@ export function unfold(answer: string): string {
   throw new LiteRefusal({ kind: 'internal', message: `the planner answered in no form it has: ${JSON.stringify(answer.slice(0, 120))}` });
 }
 
+/** The plan an operation answers (`{plan}`), its JSON text. */
+function planOf(answer: string): PlanText {
+  return planFromAnswer(JSON.stringify((JSON.parse(answer) as { readonly plan: unknown }).plan));
+}
+
 /**
  * LITE'S PLANNER IN THE TAB: lite's API v1 operations (spec §2), the plans the hosts' runner runs, and the models it
  * holds -- the product's. legend-engine's shapes over the same planner (its Grammar, pure/v1's compile, return type,
@@ -132,10 +138,28 @@ export class WasmGrammar {
    *  of it is asked (#held). */
   async queryPlan(model: string, query: Lambda, runtime: string): Promise<PlanText> {
     return this.#withHeld(model, async (handle) => {
-      const answer = unfold(await this.#port.ask({ kind: 'queryPlanHeld', handle, request: toJson({ query, runtime }) }));
-      const { plan } = JSON.parse(answer) as { readonly plan: unknown };
-      return planFromAnswer(JSON.stringify(plan));
+      return planOf(unfold(await this.#port.ask({ kind: 'queryPlanHeld', handle, request: toJson({ query, runtime }) })));
     });
+  }
+
+  /** `deployment/plan`: the plan of a load, a refresh or a deploy on `deployment`, its JSON text, and what follows it. */
+  async deploymentPlan(model: string, deployment: string, command: DeploymentCommand): Promise<PlannedCommand> {
+    const answer = await this.operate('deploymentPlan', { model, deployment, command });
+    return { plan: planOf(answer), next: (fromJson(answer) as Pick<PlannedCommand, 'next'>).next };
+  }
+
+  /** `rule/query`: a data quality rule as the query that answers it. Asked while this planner holds the model, as
+   *  `projectData` is, since the query is planned on it next. */
+  async ruleQuery(model: string, asked: RuleAsked): Promise<RuleQuery> {
+    return this.#withHeld(model, async () => {
+      const { counts, ...answer } = fromJson(await this.operate('ruleQuery', { model, ...asked })) as RuleQuery;
+      return { ...answer, query: readLambda(answer.query), ...(counts && { counts: readLambda(counts) }) };
+    });
+  }
+
+  /** The lines of a file that a runner is about to send, checked (planner-sources.ts FileLinesCheck). */
+  async fileLines(databaseType: string, { name, format }: { readonly name: string; readonly format: object }, bytes: Uint8Array): Promise<void> {
+    unfold(await this.#port.ask({ kind: 'fileLines', request: JSON.stringify({ databaseType, name, format }), bytes }));
   }
 
   // ---- the names lite's own callers read a model and a query by (Studio's sessions, DataCube's Planner.parse, the tests):
@@ -297,11 +321,13 @@ export class WasmGrammar {
    */
   async ingestPlans(request: IngestPlansRequest): Promise<IngestPlans[]> {
     const answer = JSON.parse(unfold(await this.#port.ask({ kind: 'ingestPlans', request: JSON.stringify(request) }))) as
-      { readonly make: string; readonly land: string; readonly keep: string | null; readonly keepEvery: number | null }[];
+      { readonly make: string; readonly land: string; readonly keep: string | null; readonly keepEvery: number | null;
+        readonly reads: readonly string[] | null }[];
     return answer.map((a) => ({
       make: planFromAnswer(a.make),
       land: planFromAnswer(a.land),
       keep: a.keep === null || a.keepEvery === null ? null : { plan: planFromAnswer(a.keep), every: a.keepEvery },
+      ...(a.reads === null || a.reads === undefined ? {} : { reads: a.reads }),
     }));
   }
 

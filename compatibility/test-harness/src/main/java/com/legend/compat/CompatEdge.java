@@ -80,8 +80,13 @@ public final class CompatEdge implements Edge {
                         case ExecutionPlan.LoadStep.Delivery.Copies c -> throw new IllegalStateException("the referee's"
                                 + " copy sends the bytes of '" + f.ref().name() + "' to its database, which no seed"
                                 + " does");
+                        case ExecutionPlan.LoadStep.Delivery.AsText t -> throw new IllegalStateException("the referee's"
+                                + " copy sends the text of '" + f.ref().name() + "', which no seed does");
                     }
                 }
+                // a file its database reads where it is: a history target's load, never a seed's
+                case ExecutionPlan.LoadStep.Located l -> throw new IllegalStateException("the referee's copy names a"
+                        + " file by its address, which no seed does");
                 // a host's statement, bound from its own store (B3's Q3): a HOST_SESSION load's alone, never a seed's
                 case ExecutionPlan.LoadStep.Bound b -> throw new IllegalStateException("the referee's copy binds a"
                         + " statement from a host's store, which no seed holds: " + b.sql());

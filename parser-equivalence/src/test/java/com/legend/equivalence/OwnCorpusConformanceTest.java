@@ -381,7 +381,36 @@ class OwnCorpusConformanceTest {
                 // signed by the user that day): MaterializedViewTest's stores, a
                 // database that includes the ingests its views are in and
                 // read (OWN_CORPUS_DECISIONS §16)
-                Map.entry("LITE-DESIGN-lakehouse", 16),
+                // 16 -> 17 (2026-12-25, step 4 (e) of the same page, views
+                // on a live target): DuckDbIngestPlansTest's model of views
+                // deployed on a live target (OWN_CORPUS_DECISIONS §16)
+                // 17 -> 18 (2026-12-25, step 4 (f) of the same page, views
+                // on a Deephaven server): DeploymentPlannerTest's model of
+                // views a server's plan makes (OWN_CORPUS_DECISIONS §16)
+                // 18 -> 19 (2026-12-26, step 3 of
+                // docs/designs/2026-12-26-query-from-anywhere.md, DataCube on
+                // Postgres through lite's server): the model of
+                // KerberosDataCubePostgresTest, an ingest kept on Postgres and
+                // a data product over it (OWN_CORPUS_DECISIONS §16)
+                // 19 -> 20 (2026-12-26, step 1 of
+                // docs/designs/2026-12-26-bitemporal-milestoning.md, signed by
+                // the user that day): DatedClassTest's model, classes over
+                // the datasets of two ingests (OWN_CORPUS_DECISIONS §16)
+                // 20 -> 21 (2026-12-26, step 6 of
+                // docs/designs/2026-12-26-query-from-anywhere.md, Snowflake
+                // through lite's server): SnowflakeTokenTest's model, two
+                // ingests kept there (OWN_CORPUS_DECISIONS §16)
+                // 21 -> 22 (2026-12-27, pull request (c) of
+                // docs/designs/2026-12-24-data-quality-rules.md, signed by the
+                // user on 2026-12-26): CheckCommandTest's model, a function
+                // over an ingest's dataset, which a class is mapped to
+                // (OWN_CORPUS_DECISIONS §16)
+                // 22 -> 23 (2026-12-27, step 1 of
+                // docs/designs/2026-12-26-any-query-as-a-view-or-a-product.md,
+                // signed by the user on 2026-12-26): OnlyLoadedTablesTest's
+                // model, a view and a data product that come to a table in
+                // every way there is (OWN_CORPUS_DECISIONS §16)
+                Map.entry("LITE-DESIGN-lakehouse", 23),
                 // 0 -> 1 (2026-12-18, phase 2 of
                 // docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its first unit;
                 // REVIEWED on claude/deephaven-3-browser 2026-10-29):

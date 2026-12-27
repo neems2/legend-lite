@@ -80,7 +80,11 @@ class SqlFnSortedTest {
             // by the lowering's named rules for the plain parses (NamedRules, which a door's table names) -- product
             // code alone writes them: PRODUCT, by the user's standing rule of 2026-11-23 (dated here and reported)
             "CAST_FLOAT", "CAST_INT",
-            "CBRT", "CEILING", "CELL_TEXT", "CHR", "COALESCE", "CONCAT", "CONCAT_JOIN",
+            "CBRT", "CEILING", "CELL_TEXT", "CHR",
+            // CLOCK (2026-12-26, bitemporal milestoning's step 1, docs/designs/2026-12-26-bitemporal-milestoning.md): when a
+            // batch is recorded, written by planner.HistoryPlanner -- product code alone writes it: PRODUCT, by the
+            // user's standing rule of 2026-11-23 (dated here and reported)
+            "CLOCK", "COALESCE", "CONCAT", "CONCAT_JOIN",
             "CONCAT_WS", "COS", "COSH", "COT", "CURRENT_USER_FN", "DATETIME_CANON_TEXT", "DATETIME_TO_TEXT",
             "DATE_AT_TIME", "DATE_DIFF", "DATE_TRUNC", "DATE_TRUNC_DAY", "DAYNAME", "DECIMAL_TO_TEXT",
             "DECODE_BASE64", "DEGREES", "DIVIDE", "ENCODE_BASE64", "ENDS_WITH", "EPOCH_MS", "EPOCH_NS",
@@ -97,10 +101,15 @@ class SqlFnSortedTest {
             // product's real numeric check, written by ProductLoweringForms (measured); legend-engine's H2 lower = upper
             // the edge's forms', which write no function of their own
             "IS_NUMERIC",
-            "JARO_WINKLER", "JSON_ARRAY_LENGTH", "JSON_MERGE_PATCH", "JSON_PRETTY", "JSON_TYPE", "LC_FIRST", "LEAST",
+            "JARO_WINKLER", "JSON_ARRAY_LENGTH", "JSON_DATE_TIME", "JSON_MERGE_PATCH", "JSON_PRETTY", "JSON_TYPE", "LC_FIRST", "LEAST",
             "LEFT", "LENGTH", "LESS", "LESS_EQUAL", "LEVENSHTEIN", "LIST_APPEND", "LIST_AT", "LIST_AVG",
             "LIST_BOOL_AND", "LIST_BOOL_OR", "LIST_CONCAT", "LIST_DISTINCT", "LIST_EXISTS", "LIST_FILTER",
-            "LIST_FLATTEN", "LIST_FOR_ALL", "LIST_GET", "LIST_INIT", "LIST_LENGTH", "LIST_MAX", "LIST_MEDIAN",
+            "LIST_FLATTEN", "LIST_FOR_ALL", "LIST_GET",
+            // LIST_HOLDS_OTHER (2026-12-27, a deployed function's list of an enumeration's values,
+            // docs/designs/2026-12-23-access-points-as-views.md): written by planner.AccessPointPlanner -- product code
+            // alone writes it: PRODUCT, by the user's standing rule of 2026-11-23 (dated here and reported)
+            "LIST_HOLDS_OTHER",
+            "LIST_INIT", "LIST_LENGTH", "LIST_MAX", "LIST_MEDIAN",
             "LIST_MIN", "LIST_MODE", "LIST_POSITION", "LIST_PRODUCT", "LIST_REDUCE", "LIST_REVERSE", "LIST_SLICE",
             "LIST_SORT", "LIST_SORT_DESC", "LIST_SUM", "LIST_TAIL", "LIST_TRANSFORM", "LIST_ZIP", "LN", "LOG10",
             "LOWER", "LPAD", "LTRIM", "MAKE_DATE", "MAKE_TIMESTAMP", "MAP_CONCAT", "MAP_EMPTY", "MAP_EXTRACT",
@@ -239,9 +248,22 @@ class SqlFnSortedTest {
             // deleted; a list prints Pure's [a, b] in every edition, written by the core's TaggedLists.print and
             // Scalars.bracketed, and the product's writers keep theirs)
             Map.entry("CONCAT", Set.of(
+                    // 2026-12-27 (docs/designs/2026-12-23-access-points-as-views.md, amended that day): it names the functions a
+                    // Snowflake statement may hold and go without its session's settings (a reader, never a writer of one); the list
+                    // stood in AnsiSqlRenderer, a renderer, which this does not read
+                    "com.legend.sql.dialect.SnowflakeLoneStatements",
+                    // 2026-12-25, the same page's step 4: an ingest's barrier -- what a refresh waits for, one text a batch, joined by the database
+                    "com.legend.planner.IngestBarrier",
                     "com.legend.lowering.PureTexts",   // 2026-12-03, L4 (census C08): legend-pure's texts as the core's functions, moved from the edge's EdgePureOnlyTexts as they stood
                     "com.legend.testplan.CanonWrapSql",   // 2026-11-30, step 9's S10: the canon wrap (wrapWithCanon and its kin) moved from lowering.CanonicalRenderSql to the test planner, a path move
                     "com.legend.lowering.Equalities",   // 2026-11-27, step 6: see COALESCE above
+                    // 2026-12-26 (docs/designs/2026-12-26-bitemporal-milestoning.md, step 2): a key's columns as the one
+                    // text whose digest batch_dates keeps, compared with itself alone
+                    "com.legend.planner.Timeline",
+                    // 2026-12-24, phase 6's step 4 (docs/designs/2026-12-24-materialized-views-and-availability.md, step
+                    // 2): a refresh's answer says the batch each view read of each ingest as one text, "md::Ticks 3",
+                    // the names lite's own and each batch a number its record holds, joined by the database
+                    "com.legend.planner.HistoryPlanner",
                     "com.legend.lowering.SideEqualities",   // 2026-11-27, the edition program's step 6: the judge's comparison of two sides is the product's equality, moved from VerdictSql as it stood
                     "com.legend.lowering.AsorReaders", "com.legend.lowering.CanonicalRenderSql",
                     "com.legend.lowering.DateCtorRule", "com.legend.lowering.DateShifts", "com.legend.lowering.LiteralSpelling",
@@ -282,6 +304,13 @@ class SqlFnSortedTest {
             // IS_NULL: + lowering.AsWritten (2026-11-28, step 6B's slice 7, as EQUAL above): a door's equality against
             // the written [] is the other side's absence, a line that stood in the shared equality rule
             Map.entry("IS_NULL", Set.of(
+                    // 2026-12-27, as CONCAT above: a reader, never a writer of one
+                    "com.legend.sql.dialect.SnowflakeLoneStatements",
+                    // 2026-12-26 (docs/designs/2026-12-26-bitemporal-milestoning.md, step 2): a day of a file that no kept
+                    // period holds, a join's missing side
+                    "com.legend.planner.Timeline",
+                    // 2026-12-25, the same page's step 4: an ingest's barrier -- a feed that has landed no batch, or that no refresh has read
+                    "com.legend.planner.IngestBarrier",
                     "com.legend.testplan.CanonWrapSql",   // 2026-11-30, step 9's S10: the canon wrap (wrapWithCanon and its kin) moved from lowering.CanonicalRenderSql to the test planner, a path move
                     "com.legend.lowering.EqNot",   // 2026-11-29, phase 3: != and not(==) moved whole from NullSemantics to the equality classes
                     "com.legend.lowering.EqOverRows",   // 2026-11-29: one value against a list of Decimals bound from rows (oneBesideAList)
@@ -337,6 +366,8 @@ class SqlFnSortedTest {
             // okay": the test-data generator's timestamp to the second, written by legend-engine's and legend-pure's
             // code, a fact of its edition -- the edge's EnginePlans wrote it until then)
             Map.entry("STRFTIME", Set.of(
+                    // 2026-12-27, as CONCAT above: a reader, never a writer of one
+                    "com.legend.sql.dialect.SnowflakeLoneStatements",
                     "com.legend.lowering.DateCtorRule", "com.legend.lowering.DateShifts", "com.legend.lowering.Fold",
                     "com.legend.lowering.LiteralSpelling", "com.legend.lowering.Scalars",
                     "com.legend.sql.dialect.DateTimeCanonText", "com.legend.sql.dialect.DateTimeText",

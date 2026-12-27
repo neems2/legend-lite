@@ -5,6 +5,7 @@
 # parallel on its own, and `bazel test //datacube:<name>_test` runs one.
 load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_library", "js_run_binary")
 load("//tools/js:defs.bzl", "node_test")
+load("//tools/junit:defs.bzl", "junit_test")
 load("//tools/java:defs.bzl", "legend_java_binary", "legend_java_library")
 load("@bazel_lib//lib:copy_file.bzl", "copy_file")
 load("@pypi//:requirements.bzl", "all_whl_requirements")
@@ -745,6 +746,8 @@ _WASM_TESTS = [
     "saved-queries",
     # what a project offers a grid: a data space's classes and a deployment's tables, each planned where it runs
     "project-sources",
+    # a grid's rows straight from Snowflake: its queries planned for the account the model names
+    "snowflake-grids",
     # the value list's question and a date range's ends, as the compiler prints them (docs/DATACUBE_BI_EXCEL_PARITY_2026_10_24.md P2)
     "value-filter",
     # a page's model: classes over relation functions, related by a ModelJoin (docs/DATACUBE_MODEL_DESIGN_2026_10_10.md §11)
@@ -833,6 +836,20 @@ _LARGE_TESTS = [
     "timeseries-queries",
 ]
 
+# The tests that run alone (Bazel's "exclusive") for the memory they take: 4.4 to 6.1 GB each at its peak. A 16 GB
+# runner that runs three of them at once is shut down, with every test on it.
+_MEMORY_TESTS = [
+    "chart-queries",
+    "class-source",
+    "join-open",
+    "project-sources",
+    "saved-queries",
+    "stress-markets",
+    "timeseries-queries",
+    "timeseries-ts-parity",
+    "upload",
+]
+
 # node:test files, each its own node_test (tools/js/defs.bzl: types stripped, the spec and strict reporters, a
 # pinned locale and clock). Each finds its inputs through //tools/js:runfiles.
 [node_test(
@@ -870,6 +887,7 @@ _LARGE_TESTS = [
         "SOURCES": " ".join(["$(rlocationpaths %s)" % f for f in _SCANNED[t[len("test/"):-len(".test.ts")]]]),
     } if t[len("test/"):-len(".test.ts")] in _SCANNED else {}),
     node_options = ["--experimental-wasm-exnref"] if t[len("test/"):-len(".test.ts")] in _BINDING_TESTS else [],
+    tags = ["exclusive"] if t[len("test/"):-len(".test.ts")] in _MEMORY_TESTS else [],
     wasm = t[len("test/"):-len(".test.ts")] in _WASM_TESTS,
 ) for t in _TESTS]
 
@@ -1064,6 +1082,7 @@ _HEADLESS_LEFT_OUT = {
     "engine-remote-http": "the engine executor's HTTP",
     "planner-http": "the remote planner's HTTP",
     "lite-server": "legend-lite's server's worker, over HTTP",
+    "snowflake-grids": "Snowflake's API and a company's sign-in service, over HTTP",
     "warehouse-session-http": "the warehouse sign-in's HTTP",
     # the source picker's Models and Tables, the tab's: a project's tables are listed by the tab's compiler module, and
     # the headless host shows no picker (2026-12-22, step 1 of docs/designs/2026-12-22-lakehouse-end-to-end.md)
@@ -2989,6 +3008,127 @@ browser_test(
     wasm = True,
 )
 
+# A DEPLOYMENT'S HISTORY IN THE BROWSER'S OWN DUCKDB, loaded, refreshed and opened in DataCube as a person does it
+# (test/history/history.mjs), on the site DataCube is served from
+browser_test(
+    name = "browser_history_test",
+    size = "large",
+    data = _HARNESS_HELPERS + [
+        "demo/index.html",
+        "test/page-driver.mjs",
+        ":node_modules/playwright",
+        ":site",
+        ":src",
+    ],
+    entry_point = "test/history/history.mjs",
+    env = _SITE_ENV,
+)
+
+# DATACUBE ON SNOWFLAKE WITH NO SERVER OF LITE'S (test/snowflake/snowflake.mjs), over a stand-in for its HTTPS API
+browser_test(
+    name = "browser_snowflake_test",
+    size = "large",
+    data = _HARNESS_HELPERS + [
+        "demo/index.html",
+        "test/host/node.ts",
+        "test/page-driver.mjs",
+        "test/snowflake/stand-in.mjs",
+        ":node_modules/playwright",
+        ":site",
+        ":src",
+        "//engine-client:duckdb_extensions",
+        "//engine-client:node_database",
+    ],
+    entry_point = "test/snowflake/snowflake.mjs",
+    env = _SITE_ENV | {"DUCKDB_EXTENSIONS": "$(rlocationpaths //engine-client:duckdb_extensions)"},
+    # what sets up the stand-in's database, as every test's is
+    wasm = True,
+)
+
+# the same on a Snowflake account, in a schema of the test's own, dropped after it. Manual, in //gates:heavy: a run needs the
+# account and costs money
+browser_test(
+    name = "snowflake_live_test",
+    size = "large",
+    data = _HARNESS_HELPERS + [
+        "demo/index.html",
+        "test/catalog-builder.ts",
+        "test/host/node.ts",
+        "test/page-driver.mjs",
+        ":node_modules/playwright",
+        ":site",
+        ":src",
+        "//engine-client:node_database",
+        "//engine-client:snowflake_account",
+    ],
+    entry_point = "test/snowflake/snowflake.mjs",
+    env = _SITE_ENV | {"ON": "account"},
+    env_inherit = ["LEGENDLITE_PCT_CLOUD_PROPERTIES"],
+    tags = ["manual"],
+    visibility = ["//gates:__pkg__"],
+    # what plans the load that lands the trades
+    wasm = True,
+)
+
+# the same through lite's server, by a pasted token that is made for the run and taken away by it. Manual, in //gates:heavy, as
+# the one above
+browser_test(
+    name = "snowflake_server_live_test",
+    size = "large",
+    data = _HARNESS_HELPERS + [
+        "demo/index.html",
+        "test/catalog-builder.ts",
+        "test/host/node.ts",
+        "test/page-driver.mjs",
+        ":node_modules/playwright",
+        ":site",
+        ":src",
+        "//core:server_with_snowflake",
+        "//duckdb:library",
+        "//engine-client:node_database",
+        "//engine-client:snowflake_account",
+        "//engine-client:snowflake_server",
+        "//query-store:lite_server",
+    ],
+    entry_point = "test/snowflake/snowflake.mjs",
+    env = _SITE_ENV | {
+        "LEGEND_DUCKDB_LIBRARY": "$(rlocationpath //duckdb:library)",
+        "LEGEND_SERVER": "$(rlocationpath //engine-client:snowflake_server)",
+        "ON": "account",
+        "ROAD": "server",
+    },
+    env_inherit = ["LEGENDLITE_PCT_CLOUD_PROPERTIES"],
+    tags = ["manual"],
+    visibility = ["//gates:__pkg__"],
+    wasm = True,
+)
+
+# DATACUBE ON POSTGRES THROUGH LITE'S SERVER, as alice and as bob, in Firefox (//core:kerberos_datacube says how)
+junit_test(
+    name = "kerberos_datacube_test",
+    memory_mb = 2048,
+    size = "large",
+    data = [
+        "demo/index.html",
+        ":site",
+        "@firefox_linux64//:firefox",
+        "@firefox_linux64//:firefox/firefox",
+        "@firefox_linux64//:geckodriver/bin/geckodriver",
+        "@kerberos_postgres//:pg/PG_ROOT",
+        "@kerberos_postgres//:postgres",
+    ],
+    jvm_flags = [
+        "-Ddatacube.page=$(rlocationpath demo/index.html)",
+        "-Dfirefox=$(rlocationpath @firefox_linux64//:firefox/firefox)",
+        "-Dgeckodriver=$(rlocationpath @firefox_linux64//:geckodriver/bin/geckodriver)",
+        "-Dkerberos.postgres.root=$(rlocationpath @kerberos_postgres//:pg/PG_ROOT)",
+    ],
+    select = ["--select-class=com.legend.server.KerberosDataCubePostgresTest"],
+    runtime_deps = ["//core:kerberos_datacube"],
+    target_compatible_with = compatible_with(["linux_x86_64"]),
+    visibility = ["//gates:__pkg__"],
+)
+
 # the browser tests' guard bites (tools/browser/pinned-chromium.mjs): a page cannot reach extensions.duckdb.org, under
 # each of Playwright's launches; on every platform, a few seconds
 browser_test(
@@ -3002,6 +3142,8 @@ test_suite(
     name = "browser",
     tests = [
         ":browser_guard_test",
+        ":browser_history_test",
+        ":browser_snowflake_test",
         ":verify_features_test",
         ":verify_remote_test",
         ":verify_smoke_test",
@@ -3023,6 +3165,72 @@ js_binary(
     entry_point = "demo/verify-app.mjs",
     # the app's executable by runfiles path; the folder around it is the app
     env = {"APP": "$(rlocationpath :app_executable)"},
+    tags = ["manual"],
+)
+
+# `bazel run //datacube:file_chosen_on_s3 -- <bucket> <region>` (manual; test/file-chosen/on-s3.mjs says what it needs): a
+# file chosen on the computer, sent by a page to a private S3 bucket and loaded from there by a Snowflake account. By hand
+# alone: it needs a key of the bucket's account
+esbuild_bundle(
+    name = "file_chosen_page",
+    testonly = True,
+    srcs = [
+        "test/file-chosen/page.ts",
+        "//engine-client:engine_client",
+    ],
+    outs = ["test/file-chosen/page.js"],
+    args = [
+        "test/file-chosen/page.ts",
+        "--bundle",
+        "--format=esm",
+        "--target=es2022",
+        "--log-level=warning",
+        "--external:./wasm-gc-module-runtime.js",
+        "--outfile=test/file-chosen/page.js",
+    ],
+)
+
+executable_of(
+    name = "upload_links_executable",
+    testonly = True,
+    binary = "//core:upload_links_by_hand",
+)
+
+js_binary(
+    name = "file_chosen_on_s3",
+    testonly = True,
+    data = [
+        "demo/harness.mjs",
+        "demo/static-files.ts",
+        ":file_chosen_page",
+        ":node_modules/playwright",
+        ":upload_links_executable",
+        "//core:upload_links_by_hand",
+        "//engine-client:snowflake_account",
+        "//tools/browser:chromium_headless_shell",
+        "//tools/browser:chromium_headless_shell_executable",
+        "//tools/browser:pinned_chromium",
+        "//tools/js:runfiles",
+        "//wasm:planner",
+    ],
+    entry_point = "test/file-chosen/on-s3.mjs",
+    env = {
+        "LINKS": "$(rlocationpath :upload_links_executable)",
+        "PAGE": "$(rlocationpath :file_chosen_page)",
+        "PINNED_CHROMIUM": "$(rlocationpath //tools/browser:chromium_headless_shell_executable)",
+        "PLANNER": "$(rlocationpaths //wasm:planner)",
+    },
+    no_copy_to_bin = [
+        ":upload_links_executable",
+        "//core:upload_links_by_hand",
+        "//tools/browser:chromium_headless_shell",
+        "//tools/browser:chromium_headless_shell_executable",
+        "//wasm:planner",
+    ],
+    node_options = [
+        "--experimental-strip-types",
+        "--disable-warning=ExperimentalWarning",
+    ],
     tags = ["manual"],
 )
 
@@ -3424,6 +3632,66 @@ browser_test(
         "MARKET_PURE": "$(rlocationpath demo/deephaven/market/market.pure)",
         "TRADING_MODEL": "$(rlocationpath //scripts/corpus:trading_model)",
         "PLANNER": "$(rlocationpaths //wasm:planner)",
+    },
+)
+
+# A SERVER'S MATERIALIZED VIEWS (docs/designs/2026-12-24-materialized-views-and-availability.md, "The tab and
+# Deephaven"): one topic behind lite's Kafka door, a deployment of a dataset and the views over it installed beside
+# lite's loader, the pinned Deephaven started on it; the page reads each view by a session of its own
+# (test/deephaven/views-page.ts), and the driver writes the topic, spoils one view's entry and restarts the server
+# (test/deephaven/views.mjs).
+esbuild_bundle(
+    name = "deephaven_views_page",
+    testonly = True,
+    srcs = [
+        "test/deephaven/held-plan.ts",
+        "test/deephaven/views-page.ts",
+        # the app's grids on the server, left open over its restart (src/deephaven-grids.ts)
+        ":src",
+        "//engine-client:engine_client",
+        "//engine-client:unplanned",
+    ],
+    outs = ["test/deephaven/views.js"],
+    args = [
+        "test/deephaven/views-page.ts",
+        "--bundle",
+        "--format=esm",
+        "--target=es2022",
+        "--log-level=warning",
+        # the planner's runtime, served beside the page
+        "--external:./wasm-gc-module-runtime.js",
+        "--outfile=test/deephaven/views.js",
+    ],
+)
+
+browser_test(
+    name = "deephaven_views_test",
+    size = "medium",
+    # manual, so a desk's `bazel test //...` starts no server: every pull request runs it in its lane's own job
+    # (//gates:deephaven)
+    tags = ["manual"],
+    data = [
+        "demo/deephaven/install.ts",
+        "demo/deephaven/site.mjs",
+        "demo/market-sim/door/kafka-door.ts",
+        "test/deephaven/views.mjs",
+        ":deephaven_fixture",
+        ":deephaven_fixture_executable",
+        ":deephaven_views_page",
+        ":node_modules/playwright",
+        ":src",
+        "//core:deephaven_loader",
+        "//engine-client:engine_client",
+        "//pure-protocol:typescript_sources",
+        "//wasm:planner",
+    ],
+    entry_point = "test/deephaven/views.mjs",
+    wasm = True,
+    env = {
+        "DEEPHAVEN_FIXTURE": "$(rlocationpath :deephaven_fixture_executable)",
+        "LOADER": "$(rlocationpath //core:deephaven_loader)",
+        "PLANNER": "$(rlocationpaths //wasm:planner)",
+        "VIEWS_PAGE": "$(rlocationpath :deephaven_views_page)",
     },
 )
 
@@ -3843,6 +4111,7 @@ build_test(
         ":make_link_dictionary",
         ":serve",
         ":verify_app",
+        ":file_chosen_on_s3",
         # the trading desk in DataCube's own page on a Deephaven server, by hand (bazel run //datacube:deephaven_desk,
         # 2026-10-25): the one Deephaven demo since 2026-10-26 (the user: "why we need 3 different demos instead of
         # single one in real datacube"); on main from phase 4's fourth unit

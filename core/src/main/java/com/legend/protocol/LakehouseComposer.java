@@ -90,6 +90,7 @@ final class LakehouseComposer {
         if (g.writeMode() != null) {
             b.append(" writeMode=").append(writeMode(g.writeMode()));
         }
+        b.append(businessTime(g.businessTime(), style));
         if (g.readMode() != null && g.readMode().deleteIndicator() != null) {
             Protocol.PIngestDeleteIndicator d = g.readMode().deleteIndicator();
             List<String> values = new ArrayList<>();
@@ -104,6 +105,16 @@ final class LakehouseComposer {
                 case Protocol.PIngestDaily d -> "Daily(" + quoted(d.time()) + ", " + quoted(d.zone()) + ")";
                 case Protocol.PIngestEvery e -> "Every(" + quoted(e.period()) + ")";
             });
+        }
+        if (g.autoTrigger() != null) {
+            b.append(" autoTrigger=").append(g.autoTrigger());
+        }
+        if (g.barrier() != null) {
+            String barrier = PureComposer.lambda(g.barrier(), style);
+            b.append(" barrier=").append(barrier.startsWith("{") ? barrier : "{" + barrier + "}");
+        }
+        if (g.batchAttributesType() != null) {
+            b.append(" batchAttributesType=").append(g.batchAttributesType());
         }
         b.append("\n[\n");
         for (Protocol.PIngestDataset d : g.datasets()) {
@@ -174,13 +185,13 @@ final class LakehouseComposer {
     }
 
     private static String dataset(Protocol.PIngestDataset d, PureComposer.Style style) {
-        StringBuilder b = new StringBuilder(d.name()).append("( ");
+        StringBuilder b = new StringBuilder(Composing.convertIdentifier(d.name())).append("( ");
         switch (d.source()) {
             case Protocol.PIngestColumns cols -> {
                 List<String> cs = new ArrayList<>();
                 for (TypeExpression.Column c : cols.columns()) {
                     boolean optional = c.multiplicity().equals(Multiplicity.range(0, 1));
-                    cs.add(c.name() + ": " + Composing.genericType(c.type())
+                    cs.add(Composing.convertIdentifier(c.name()) + ": " + Composing.genericType(c.type())
                             + (optional ? "" : "[" + Composing.multiplicity(c.multiplicity()) + "]"));
                 }
                 b.append(String.join(", ", cs));
@@ -189,11 +200,12 @@ final class LakehouseComposer {
         }
         b.append(" )");
         if (!d.primaryKey().isEmpty()) {
-            b.append(" pk=").append(columns(d.primaryKey()));
+            b.append(" pk=").append(names(d.primaryKey()));
         }
         if (d.writeMode() != null) {
             b.append(" writeMode=").append(writeMode(d.writeMode()));
         }
+        b.append(businessTime(d.businessTime(), style));
         if (d.retention() != null) {
             b.append(" retention=").append(switch (d.retention()) {
                 case Protocol.PIngestLast l -> "Last(" + quoted(l.duration()) + ")";
@@ -204,18 +216,34 @@ final class LakehouseComposer {
             b.append(" privacyClassification=").append(d.privacyClassification());
         }
         if (!d.ingestPartitionColumns().isEmpty()) {
-            b.append(" ingestPartitionColumns=").append(columns(d.ingestPartitionColumns()));
+            b.append(" ingestPartitionColumns=").append(names(d.ingestPartitionColumns()));
         }
         if (!d.storageLayoutPartitionColumns().isEmpty()) {
-            b.append(" storageLayoutPartitionColumns=").append(columns(d.storageLayoutPartitionColumns()));
+            b.append(" storageLayoutPartitionColumns=").append(names(d.storageLayoutPartitionColumns()));
         }
         if (!d.storageLayoutClusterColumns().isEmpty()) {
-            b.append(" storageLayoutClusterColumns=").append(columns(d.storageLayoutClusterColumns()));
+            b.append(" storageLayoutClusterColumns=").append(names(d.storageLayoutClusterColumns()));
         }
         if (!d.preprocessors().isEmpty()) {
-            b.append(" preprocessors=").append(columns(d.preprocessors().stream().map(IngestWords::wordOf).toList()));
+            b.append(" preprocessors=").append(columns(d.preprocessors().stream().map(LakehouseComposer::preprocessor)
+                    .toList()));
         }
         return b.append(';').toString();
+    }
+
+    /** A preprocessor as it is written: its word, and what the one that takes the highest version says of it. */
+    private static String preprocessor(Protocol.PIngestPreprocessor p) {
+        if (!(p instanceof Protocol.PIngestTakeMaxVersionFieldRecord highest)) {
+            return IngestWords.wordOf(p);
+        }
+        List<String> said = new ArrayList<>();
+        if (highest.versionField() != null) {
+            said.add("versionField=" + quoted(highest.versionField()));
+        }
+        if (highest.requireIncreasingVersion()) {
+            said.add("requireIncreasingVersion=true");
+        }
+        return IngestWords.wordOf(p) + (said.isEmpty() ? "" : "(" + String.join(", ", said) + ")");
     }
 
     private static String writeMode(String wire) {
@@ -224,6 +252,39 @@ final class LakehouseComposer {
             throw Composing.refused("an ingest's write mode '" + wire + "'");
         }
         return word;
+    }
+
+    private static String businessTime(Protocol.@com.legend.base.Nullable PIngestBusinessTime t, PureComposer.Style style) {
+        if (t == null) {
+            return "";
+        }
+        StringBuilder b = new StringBuilder();
+        if (t.field() != null) {
+            b.append(" businessTemporalField=").append(Composing.convertIdentifier(t.field()));
+        }
+        Protocol.PIngestPassThrough both = t.passThrough();
+        if (both != null) {
+            b.append(" temporalPassThrough=TemporalPassThrough(lakeFrom=").append(quoted(both.lakeFrom()))
+                    .append(", lakeThru=").append(quoted(both.lakeThru()));
+            if (both.disableBusinessTimelineValidation()) {
+                b.append(", disableBusinessTimelineValidation=true");
+            }
+            if (both.infinityDate() != null) {
+                b.append(", infinityDate=").append(PureComposer.valueSpecification(both.infinityDate(), style));
+            }
+            if (both.lakeThruInfinityCutoff() != null) {
+                b.append(", lakeThruInfinityCutoff=").append(quoted(both.lakeThruInfinityCutoff()));
+            }
+            b.append(')');
+        }
+        if (t.coalesceTimelineMode() != null) {
+            b.append(" coalesceTimelineMode=").append(t.coalesceTimelineMode());
+        }
+        return b.toString();
+    }
+
+    private static String names(List<String> columns) {
+        return columns(columns.stream().map(Composing::convertIdentifier).toList());
     }
 
     private static String columns(List<String> names) {

@@ -5,7 +5,7 @@
 // ui/project-sections.ts.
 
 import { parameterKind } from '../../engine-client/src/types.ts';
-import { accessPoint, dataset, element, fn, lambda, type Lambda, type ValueSpecification } from '../../pure-protocol/src/index.ts';
+import { accessPoint, dataset, element, fn, from, lambda, lit, type Lambda, type ValueSpecification } from '../../pure-protocol/src/index.ts';
 import {
   contextMapping, mappedClasses, tableSaid, type DataProductGroups, type DataSpaceContexts, type MappingClasses, type TableRef,
 } from '../../query-store/src/context.ts';
@@ -22,12 +22,15 @@ export interface Place {
   readonly why?: string;
 }
 
-/** A value asked for before a class or a table opens: a versioned class's date, an access point's parameter. */
+/** A value asked for before a class or a table opens: a versioned class's date, an access point's parameter, the day of
+ *  a dataset that keeps business dates. */
 export interface Asked {
   readonly name: string;
   readonly type: string;
   /** What it starts as. */
   readonly value: string;
+  /** What it means left empty, where it may be, and what it starts as. */
+  readonly means?: string;
 }
 
 /** A class or a table offered at a place. */
@@ -44,6 +47,11 @@ export interface Offer {
     readonly query: ValueSpecification; readonly executionContext: QueryExecutionContext;
   }>;
 }
+
+/** Where a runtime or a deployment runs, as a person reads it, or why nothing opens there (roads.ts `whereRuns`). */
+export type Runs = (path: string) => { readonly on?: string; readonly why?: string };
+
+const titled = (title: string, { on }: ReturnType<Runs>): string => (on === undefined ? title : `${title} (${on})`);
 
 /** A project's places, and what each offers. */
 export interface Shelf {
@@ -68,6 +76,27 @@ function pureText(asked: Asked, typed: string): string {
   return (kind === 'day' || kind === 'instant' || kind === 'date') && /^\d/.test(text) ? `%${text}` : text;
 }
 
+type Parse = Parameters<Offer['read']>[1];
+
+/** That value as the query holds it. */
+const valueOf = async (asked: Asked, typed: string, parse: Parse): Promise<ValueSpecification> => (await parse(`|${pureText(asked, typed)}`)).body[0]!;
+
+/** What a dataset that keeps business dates is asked for: the day, the latest to start with, and as known at which batch. */
+const DAY_AND_BATCH: readonly Asked[] = [
+  { name: 'Business date', type: 'Date', value: '%latest', means: '%latest: the rows with no end; empty: every row' },
+  { name: 'Batch', type: 'Integer', value: '', means: 'empty: as known now' },
+];
+
+/** The rows of the dataset `t` that hold on the day typed, as known at the batch typed; every row of it where neither is. */
+async function onDay(t: ProjectTable, values: readonly string[], parse: Parse): Promise<ValueSpecification> {
+  const [day, at] = [values[0]!, values[1]!.trim()];
+  let rows = from(dataset(t.of, t.name));
+  if (day.trim() !== '') rows = rows.call('meta::external::catalog::dataProduct::transformation::asOf', await valueOf(DAY_AND_BATCH[0]!, day, parse));
+  if (at === '') return rows.node;
+  if (!/^[1-9]\d*$/.test(at)) throw new Error(`Batch is a whole number from 1, or empty for now: '${at}' is neither`);
+  return rows.call('meta::lakehouse::forVectorJSON', lit.string(`{"${t.of.replaceAll('::', '__')}": {"batchId": ${at}}}`)).node;
+}
+
 /** The dates `cls.all(...)` takes, by the class's `temporal` stereotype or a supertype's: none, the one it keeps its
  *  versions by, or both, the processing date first. */
 function versionDates(elements: readonly ClassElement[], cls: string): readonly string[] {
@@ -82,7 +111,7 @@ function versionDates(elements: readonly ClassElement[], cls: string): readonly 
  *  properties of it that are mapped, which `mapped`, the compiler, answers of its objects' query for a mapping whose
  *  queries run on a runtime: a query that read another would be refused. */
 export function modelShelf(elements: readonly unknown[],
-  mapped: (mapping: string, runtime: string, objects: Lambda) => Promise<readonly string[]>): Shelf {
+  mapped: (mapping: string, runtime: string, objects: Lambda) => Promise<readonly string[]>, runs: Runs = () => ({})): Shelf {
   const all = elements as readonly ProjectElement[];
   const found = (type: string) => {
     const byPath = new Map(all.filter((e) => e._type === type).map((e) => [pathOf(e), e]));
@@ -93,10 +122,11 @@ export function modelShelf(elements: readonly unknown[],
     id: `${pathOf(space)} ${context.name}`, space, context,
   })));
   return {
-    places: contexts.map(({ id, space, context }) => ({
-      id, title: `${space.title ?? pathOf(space)}: ${(context as { title?: string }).title ?? context.name}`,
-      ...(context.defaultRuntime ? {} : { why: 'it names no runtime' }),
-    })),
+    places: contexts.map(({ id, space, context }) => {
+      const at = context.defaultRuntime ? runs(context.defaultRuntime.path) : { why: 'it names no runtime' };
+      return { id, title: titled(`${space.title ?? pathOf(space)}: ${(context as { title?: string }).title ?? context.name}`, at),
+        ...(at.why === undefined ? {} : { why: at.why }) };
+    }),
     at: (place) => {
       const at = contexts.find((c) => c.id === place);
       const mapping = at && contextMapping(at.context, model.dataProduct);
@@ -110,7 +140,7 @@ export function modelShelf(elements: readonly unknown[],
         return {
           name: className(path), of: path.slice(0, -className(path).length - 2), kind: 'class' as const, asks,
           read: async (values, parse) => {
-            const dates = await Promise.all(asks.map(async (a, i) => (await parse(`|${pureText(a, values[i]!)}`)).body[0]!));
+            const dates = await Promise.all(asks.map((a, i) => valueOf(a, values[i]!, parse)));
             const read = await mapped(mapping, runtime, lambda([], fn('getAll', element(path), ...dates)));
             const shown = classProperties(all, path, true).shown.filter((p) => read.includes(p));
             if (shown.length === 0) throw new Error(`${mapping} maps no property of ${path} a grid can show`);
@@ -123,17 +153,17 @@ export function modelShelf(elements: readonly unknown[],
 }
 
 /** The tables: a place each deployment, offering the tables it loads -- and those no deployment does, each with why. */
-export function tableShelf(elements: readonly unknown[], tables: readonly ProjectTable[]): Shelf {
+export function tableShelf(elements: readonly unknown[], tables: readonly ProjectTable[], runs: Runs = () => ({})): Shelf {
   const products = new Map((elements as readonly ProjectElement[]).filter((e) => e._type === 'dataProduct').map((e) => [pathOf(e), e]));
   const offer = (t: ProjectTable): Offer => {
     const group = t.accessPoint ? products.get(t.of)?.accessPointGroups?.find((g) => g.accessPoints.some((a) => a.id === t.name)) : undefined;
-    const asks = (group?.accessPoints.find((a) => a.id === t.name)?.func.parameters ?? []).map((p) => ({
+    const asks: readonly Asked[] = t.businessDates ? DAY_AND_BATCH : (group?.accessPoints.find((a) => a.id === t.name)?.func.parameters ?? []).map((p) => ({
       name: p.name, type: p.genericType?.rawType._type === 'packageableType' ? p.genericType.rawType.fullPath : '', value: '',
     }));
     return {
       name: t.name, of: t.of, kind: t.accessPoint ? 'access point' : 'dataset', asks, ...(t.why === null ? {} : { why: t.why }),
-      read: async (values) => (group === undefined
-        ? { query: dataset(t.of, t.name), executionContext: { _type: 'ingestExecutionContext', ingestDefinitionPath: t.of, dataSet: t.name } }
+      read: async (values, parse) => (group === undefined
+        ? { query: t.businessDates ? await onDay(t, values, parse) : dataset(t.of, t.name), executionContext: { _type: 'ingestExecutionContext', ingestDefinitionPath: t.of, dataSet: t.name } }
         : {
           query: accessPoint(t.of, t.name, asks.map((a, i) => pureText(a, values[i]!))),
           executionContext: { _type: 'dataProductLakehouseAccessExecutionContext', dataProductPath: t.of, accessGroupId: group.id, accessPointId: t.name },
@@ -141,7 +171,10 @@ export function tableShelf(elements: readonly unknown[], tables: readonly Projec
     };
   };
   return {
-    places: [...new Set(tables.flatMap((t) => t.on))].map((id) => ({ id, title: id })),
+    places: [...new Set(tables.flatMap((t) => t.on))].map((id) => {
+      const at = runs(id);
+      return { id, title: titled(id, at), ...(at.why === undefined ? {} : { why: at.why }) };
+    }),
     at: (place) => tables.filter((t) => t.on.length === 0 || (place !== undefined && t.on.includes(place))).map(offer),
   };
 }

@@ -73,11 +73,13 @@ public final class Execution {
      *  lite's own execute route, {@code /api/lite/v1/execution/execute} (the edge program's H7; the orchestrator's Q2
      *  ruling of 2026-11-17, "bind at RUN"). The run under {@code control}, which its caller may stop from another
      *  thread (the serving path's step 3, 2026-12-12: the server's request's, {@code Exchange#runControl}; a caller
-     *  that holds no such thread hands a control it keeps no reference to). */
+     *  that holds no such thread hands a control it keeps no reference to), a connection that signs in opened as
+     *  {@code signIn} says: null where nobody signed in. */
     public static ExecutionPlan runOnProjectDatabases(TypedQuery typed,
             @com.legend.base.Nullable String runtimeFqn, @com.legend.base.Nullable String admittedSources,
-            java.util.Map<String, ?> values, Output output, com.legend.base.RunControl control) throws IOException {
-        return ProductRun.onProjectDatabases(typed.projectPlan(runtimeFqn), admittedSources, values, output,
+            java.util.Map<String, ?> values, com.legend.caller.@com.legend.base.Nullable SignIn signIn, Output output,
+            com.legend.base.RunControl control) throws IOException {
+        return ProductRun.onProjectDatabases(typed.projectPlan(runtimeFqn), admittedSources, values, signIn, output,
                 java.util.UUID.randomUUID(), control);
     }
 
@@ -100,18 +102,14 @@ public final class Execution {
                 java.util.UUID.randomUUID());
     }
 
-    /** {@code files}, one for each dataset {@code deployment} lands of {@code ingest}, by its name, landed as the
-     *  ingest's next batch on the deployment's history target ({@code planner.HistoryPlanner}), whole or not at all.
-     *  {@code mayBeEmpty}: the datasets whose snapshot may have no rows; {@code request}: the caller's id for this
-     *  delivery, or null for its files' own; {@code stores}: where each file is, by its digest; {@code environment}: the
-     *  user and the password the target's connection names, by those names. */
-    public static ExecutionPlan load(com.legend.compiler.element.ModelContext ctx, String deployment, String ingest,
-            java.util.Map<String, com.legend.executionplan.DataRef> files, java.util.Set<String> mayBeEmpty,
-            @com.legend.base.Nullable String request, com.legend.executionplan.DataStores stores,
-            java.util.Map<String, String> environment, Output output, com.legend.base.RunControl control)
-            throws IOException {
-        return ProductRun.run(com.legend.planner.HistoryPlanner.load(ctx, deployment, ingest, files, mayBeEmpty, request),
-                stores, environment, output, java.util.UUID.randomUUID(), control);
+    /** {@code command} done on {@code deployment}: planned ({@code planner.DeploymentCommand#plan}: a delivery's files
+     *  landed, its access points deployed), then run where its plan says, the database opened as {@code signIn} says.
+     *  {@code stores}: where each file the command names is, by its digest. */
+    public static ExecutionPlan command(com.legend.compiler.element.ModelContext ctx, String deployment,
+            com.legend.planner.DeploymentCommand command, com.legend.executionplan.DataStores stores,
+            com.legend.caller.SignIn signIn, Output output, com.legend.base.RunControl control) throws IOException {
+        return ProductRun.run(com.legend.planner.DeploymentCommand.plan(ctx, deployment, command), stores, signIn,
+                output, java.util.UUID.randomUUID(), control);
     }
 
     /** {@link #run(TypedQuery, String, SessionSource, PlanSessions.Source, ProductRun.Establish, Output)} for a

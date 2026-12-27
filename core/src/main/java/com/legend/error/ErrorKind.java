@@ -115,9 +115,17 @@ public enum ErrorKind implements ErrorCode {
      *  the unnamed form went 2026-11-21, the BE audit 4's M1: every site names its parameter). */
     PARAMETER_FRACTION_NOT_KEPT(Form.of(4, "the %1$s parameter '%2$s' has more fraction digits than %3$s keeps (%4$s):"
             + " refused, never cut (S181)")),
+    /** [the parameter's name, the enumeration, its values]: lite's own. */
+    PARAMETER_NOT_OF_ENUMERATION(Form.of(3, "what is given for %1$s is not a value of %2$s [%3$s]")),
+    /** [the parameter's name, how many values it takes at least], or [its name] where it takes one: lite's own. */
+    PARAMETER_OF_TOO_FEW(Form.of(1, "no value is given for %1$s, which takes one"),
+            Form.of(2, "too few values are given for %1$s, which takes at least %2$s")),
     /** [the second, the digits kept]: lite's own (S181), a date()'s fractional second. */
     SECOND_FRACTION_NOT_KEPT(Form.of(2, "the second %1$s has more than %2$s fraction digits, which a date()'s fractional"
             + " second keeps: refused, never cut (S181)")),
+    /** [the text, the database, the digits it keeps]: lite's own (S181), a date in a JSON document. */
+    TEXT_FRACTION_NOT_KEPT(Form.of(3, "the date '%1$s' has more fraction digits than %2$s keeps (%3$s): refused, never"
+            + " cut (S181)")),
     /** [the database, the digits it reads], or [the database, the first day, the last day] it holds to the
      *  nanosecond: lite's own (S181, S399), a date-time an assert compares. */
     JUDGED_INSTANT_NOT_HELD(Form.of(2, "a date-time an assert compares has more fraction digits than %1$s reads in it"
@@ -133,11 +141,16 @@ public enum ErrorKind implements ErrorCode {
             Form.of(3, "the table %1$s has no column %2$s of type %3$s, which the model declares")),
     /** [the file, the columns]: lite's own. */
     FILE_HEADER_DIFFERS(Form.of(2, "the file '%1$s': its header is not the columns the model declares, in order: %2$s")),
-    /** [the file], or [the file, the column, what it holds]: lite's own. */
-    FILE_NOT_AS_DECLARED(Form.of(1, "the file '%1$s' has a column the model does not declare"),
-            Form.of(3, "the file '%1$s' has no column %2$s that holds %3$s, which the model declares")),
+    /** [the file, the column, what it holds]: lite's own. */
+    FILE_NOT_AS_DECLARED(Form.of(3, "the file '%1$s' has no column %2$s that holds %3$s, which the model declares")),
+    /** [the file, the column]: lite's own. */
+    FILE_COLUMN_TWICE(Form.of(2, "the file '%1$s' has two columns named %2$s")),
     /** [the file]: lite's own. */
     FILE_ROW_WIDTH_DIFFERS(Form.of(1, "the file '%1$s': one of its rows has more values than its header, or fewer")),
+    /** [the file]: lite's own. */
+    FILE_LINE_NOT_AN_OBJECT(Form.of(1, "the file '%1$s': one of its lines is not one JSON object, or has a name twice")),
+    /** [the file, the column]: lite's own. */
+    FILE_VALUE_MISSING(Form.of(2, "the file '%1$s': one of its lines has no value in its column %2$s, which must have one")),
     /** [the file, the column]: lite's own. */
     FILE_NUMBER_NOT_WHOLE(Form.of(2, "the file '%1$s': a value in its column %2$s is not a whole number the column holds")),
     /** [the file, the column, the format]: lite's own. */
@@ -149,20 +162,58 @@ public enum ErrorKind implements ErrorCode {
             + " digits than a double keeps")),
     /** [the file, the key's columns]: lite's own. */
     FILE_KEY_TWICE(Form.of(2, "the file '%1$s': two of its rows have the same %2$s")),
+    /** [the file, the key's columns]: lite's own. */
+    FILE_PERIOD_BACKWARDS(Form.of(2, "%1$s: a row of some %2$s ends on the day it starts or before it")),
+    /** [the file, the key's columns]: lite's own. */
+    FILE_PERIODS_OVERLAP(Form.of(2, "%1$s: two rows of one %2$s would hold on the same day, among its own or beside"
+            + " those kept: send the one that ends sooner with its new end")),
+    /** [the address]: lite's own. */
+    FILE_NOT_THERE(Form.of(1, "there is no file at '%1$s'")),
+    /** [the address]: lite's own. */
+    FILE_REPLACED(Form.of(1, "the file '%1$s' was replaced while it was read: load it again")),
     /** [the zone]: lite's own. */
     TIME_ZONE_NOT_KNOWN(Form.of(1, "the database has no time zone named %1$s")),
     /** [the table], or [the table, where its batches would be recorded]: lite's own. */
     TABLE_OF_ANOTHER_INGEST(Form.of(1, "the table %1$s holds another ingest's rows: give this one a dataset group of its"
             + " own (datasetGroup=...)"),
             Form.of(2, "the table %1$s holds rows that no batch in %2$s brought")),
+    /** [the table]: lite's own. */
+    PERIODS_LANDED_OTHERWISE(Form.of(1, "the periods %1$s keeps were landed while its model said their dates another way (its"
+            + " read mode, partitions, coalesceTimelineMode, or one date or both), and do not say enough for this one: land it as a"
+            + " dataset of another name")),
     /** [the request's id]: lite's own. */
     REQUEST_LANDED_OTHERWISE(Form.of(1, "the request %1$s has landed with other files: another delivery needs an id of"
             + " its own")),
+    /** [the request's id]: lite's own. */
+    REQUEST_LANDED_WITH_OTHER_ATTRIBUTES(Form.of(1, "the request %1$s has landed with other batch attributes, and a batch's"
+            + " record is never changed: a delivery that is new needs an id of its own (--request)")),
+    /** [the ingest, those its views read]: lite's own. */
+    BARRIER_DOES_NOT_HOLD(Form.of(2, "the views of %1$s wait, and none is refreshed: their barrier does not hold over the"
+            + " last batches of %2$s (--ignore-barrier refreshes them all the same)")),
     /** [the dataset]: lite's own. */
-    SNAPSHOT_EMPTY(Form.of(1, "the snapshot of %1$s is empty: say that it may be (--may-be-empty %1$s)")),
+    SNAPSHOT_EMPTY(Form.of(1, "the snapshot of %1$s is empty: say that it may be (--may-be-empty %1$s)"),
+            Form.of(2, "the snapshot of %1$s is empty, and only its rows say its day (%2$s): a day with nothing in it lands"
+                    + " where the delivery says the day (batchAttributesType)")),
+    /** [the dataset, the share its ingest keeps, the rows it would leave, those it has], or, of a partitioned one, [the
+     *  dataset, the share, its partitions' columns, the rows it would leave, those its partitions have]: lite's own. */
+    SNAPSHOT_TOO_SMALL(Form.of(4, "the snapshot of %1$s would leave %3$s of the %4$s rows it has now, and its ingest keeps at"
+            + " least %2$s: say that it may (--may-be-empty %1$s)"),
+            Form.of(5, "the snapshot of %1$s would leave %4$s of the %5$s rows that the partitions it replaces (by %3$s)"
+                    + " have now, and its ingest keeps at least %2$s: say that it may (--may-be-empty %1$s)")),
     /** [the dataset]: lite's own. */
     FILE_LANDED_BEFORE(Form.of(1, "the file for %1$s landed before, and its rows or how it is read have changed since: to land"
             + " it again, give it an id of its own (--request)")),
+    /** [the access point, the name]: lite's own. */
+    DEPLOYED_NAME_TAKEN(Form.of(2, "the access point %1$s is deployed as %2$s, and a view or a function of that name is"
+            + " there that legend-lite did not deploy for it: it is left as it was")),
+    /** [the access points]: lite's own. */
+    READER_UNKNOWN(Form.of(1, "the database tells a view no user here, so an access point that asks who reads it would"
+            + " answer nobody's rows (%1$s): none is deployed")),
+    /** [the view, the key's columns]: lite's own. */
+    VIEW_KEY_TWICE(Form.of(2, "the view %1$s: two of its function's rows have the same %2$s")),
+    /** [the view, the column, the column's type]: lite's own. */
+    VIEW_VALUE_CHANGED(Form.of(3, "the view %1$s: its function gives a value in the column %2$s that its table, which keeps"
+            + " the column as %3$s, would change")),
     /** legend-engine's rows()/_range() assert, verbatim (#81's frame guard). */
     WINDOW_FRAME_INVERTED(Form.any("Invalid window frame boundary - lower bound of window frame cannot be greater than"
             + " the upper bound!")),
