@@ -69,7 +69,7 @@ public final class ColumnFacts {
                 // kind is the wire's, so it carries no slot and the runner decodes the driver's own kind -- the
                 // engine reads a raw result set's cell by the type the database reports; so does what is worked out from
                 // a number that the run hands over
-                boolean wire = rawGridCell(lowered, out.name(), Map.of()) || handed.in(lowered, out.name(), p.type());
+                boolean wire = rawGridCell(lowered, out.name(), Map.of()) || handed.in(lowered, out.name(), p.type(), out.type());
                 cols.add(new ExecutionPlan.Column(p.name(), p.type(), p.multiplicity(), wire ? null : slot(out.type()),
                         stored, wire ? null : precision(p.type(), out.type(), shape), p.decimal()));
                 continue;
@@ -80,7 +80,7 @@ public final class ColumnFacts {
             if (hits.size() == 1) {
                 SqlType t = hits.get(0).type();
                 cols.add(new ExecutionPlan.Column(p.name(), p.type(), p.multiplicity(),
-                        t == null || handed.in(lowered, bare, p.type()) ? null : slot(t), null,
+                        t == null || handed.in(lowered, bare, p.type(), t) ? null : slot(t), null,
                         precision(p.type(), t, shape), p.decimal()));
             } else {
                 // (until 2026-10-29 a column whose name prefixed some outputs -- an unflattened row-struct column --

@@ -1857,6 +1857,25 @@ abstract class HistoryLoads {
         return said(String.valueOf(assertThrows(RuntimeException.class, load::call, what).getMessage()));
     }
 
+    /** What a query works out with a Number and a Decimal that it is handed keeps every digit, in an answer in Arrow too. */
+    @Test
+    void aNumberThatIsHandedOverKeepsItsDigits() throws Exception {
+        Project p = new Project(database(), "t::One", "[ A( ID: Varchar(4), N: BigInt ); ]");
+        p.load(null, "A", "ID,N\na,3\n");
+        ExecutionPlan plan = Compiler.query(p.ctx, "{x: Number[1], d: Decimal[1]|#I{t::One.A}#->extend(~[X: r|$x * $r.N->toOne(),"
+                + " D: r|$d * $r.N->toOne()])->select(~[X, D])}").executionPlan("t::Deployed");
+        Map<String, ?> values = Map.of("x", 9007199515875289L, "d", new java.math.BigDecimal("12.50"));
+        try (Sessions.Session held = session(p, false)) {
+            StringWriter rows = new StringWriter();
+            UUID run = UUID.randomUUID();
+            PlanRunner.stream(plan, values, PlanSessions.of(held), new Output.Csv(rows).writerFor(plan, run), run);
+            assertEquals(List.of("27021598547625867", "37.5"), Arrays.stream(rows.toString().lines().toList().get(1).split(",")).map(c ->
+                    new java.math.BigDecimal(c).stripTrailingZeros().toPlainString()).toList());
+            java.io.ByteArrayOutputStream arrow = new java.io.ByteArrayOutputStream();
+            PlanRunner.stream(plan, values, PlanSessions.of(held), new com.legend.result.ArrowWriter(arrow, Map.of()), UUID.randomUUID());
+        }
+    }
+
     @Test
     void aTableWhoseColumnsAreNotTheModelsIsRefused() throws Exception {
         Db database = database();

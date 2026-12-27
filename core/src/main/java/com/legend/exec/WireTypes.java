@@ -117,25 +117,24 @@ public final class WireTypes {
     /** A typed read's columns: those its batches hold, and those each cell is decoded by. */
     record Read(List<ExecutionPlan.Column> held, List<ExecutionPlan.Column> decodedBy) { }
 
-    /** Whether the plan does not say the database's type of {@code c} ({@code ColumnFacts.unsaid}): a raw grid's column read
-     *  by name, which is Any, or a Number or a Decimal that is worked out from a handed one. */
+    /** Whether the plan does not say the database's type of {@code c}: a raw grid's column read by name, which is Any, or a
+     *  Number or a Decimal that is worked out from a handed one. */
     static boolean unsaid(ExecutionPlan.Column c) {
         return c.slot() == null && (com.legend.result.RowDecode.ANY.equals(c.type()) || c.type().equals("Number")
                 || c.type().equals("Decimal"));
     }
 
     /** The columns that the plan {@code declared}, as they are read: an {@link #unsaid} one as {@code reported}, the
-     *  statement's own columns, say of it; every other as declared. {@code eachCell} says that the database types each cell,
-     *  and no column. */
+     *  statement's own columns, say of it; every other as declared. */
     static Read read(List<ExecutionPlan.Column> declared, java.util.function.IntFunction<Statements.Reported> reported,
-            boolean eachCell) {
+            DatabaseConnector.Decoding driver) {
         List<ExecutionPlan.Column> held = new java.util.ArrayList<>(declared.size());
         List<ExecutionPlan.Column> decodedBy = new java.util.ArrayList<>(declared.size());
         int at = 0;   // the physical column (a tagged column answers its slots beside it)
         for (ExecutionPlan.Column c : declared) {
             boolean any = com.legend.result.RowDecode.ANY.equals(c.type());
             ExecutionPlan.Column read = !unsaid(c) ? c : any ? as(c, column(reported.apply(at)))
-                    : ofANumber(c, reported.apply(at), eachCell);
+                    : ofANumber(c, reported.apply(at), driver);
             held.add(any ? c : read);
             decodedBy.add(read);
             at += com.legend.result.RowDecode.physicalColumns(List.of(c));
@@ -151,17 +150,18 @@ public final class WireTypes {
 
     /** {@code declared}, a Number or a Decimal, in the type that its database reports: of a decimal, its places. Where that
      *  is no answer (Postgres says no places of a {@code numeric} that it computes, MongoDB nothing at all, and ClickHouse
-     *  makes a double of a Decimal) the column has no type, and each cell is what the driver gives. Two databases say what
-     *  is not so: one that types {@code eachCell} reports its first row, and H2 works in {@code DECFLOAT} whatever it is
-     *  handed. A Number is a double there. */
+     *  makes a double of a Decimal) the column has no type, and each cell is what the driver gives. Three say what is not
+     *  so. BigQuery says how many places its type has, and drops the zeros of a value. One that types each cell reports its
+     *  first row, and H2 works in {@code DECFLOAT} whatever it is handed: a Number is a double there. */
     private static ExecutionPlan.Column ofANumber(ExecutionPlan.Column declared, Statements.Reported reported,
-            boolean eachCell) {
+            DatabaseConnector.Decoding driver) {
         boolean number = declared.type().equals("Number");
-        SqlType type = switch (eachCell ? "DECFLOAT" : String.valueOf(reported.driverType())) {
+        SqlType type = switch (driver.typesEachCell() ? "DECFLOAT" : String.valueOf(reported.driverType())) {
             case "DECFLOAT" -> number ? SqlType.Scalar.DOUBLE : null;
             case "HUGEINT" -> number ? SqlType.Scalar.HUGEINT : null;
             default -> reported.type() instanceof SqlType.Decimal(int digits, int places)
-                    ? digits > 38 ? null : new SqlType.Decimal(38, places) : number ? reported.type() : null;
+                    ? digits > 38 || driver.dropsDecimalZeros() ? null : new SqlType.Decimal(38, places)
+                    : number ? reported.type() : null;
         };
         return declared.readAs(type == null ? null : com.legend.executionplan.ColumnFacts.slot(type));
     }

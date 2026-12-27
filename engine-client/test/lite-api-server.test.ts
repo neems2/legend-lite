@@ -222,6 +222,15 @@ describe('query/run through the TS client, on the values that every runner answe
       holds(its, await lite.queryRun(modelOn('type: DuckDB; specification: DuckDB { }; auth: Test;'), await lite.queryParse(its.query), runtime, given(its)));
     });
   }
+
+  it('answers the greatest of numbers of several kinds, one of them worked out from a Number that it is handed', async () => {
+    for (const format of ['arrow', 'json'] as const) {
+      const lite = new LiteServer(server.api(), undefined, format);
+      const query = await lite.queryParse('{x: Number[1]|[1, 2.5, $x->round()]->max()}');
+      const answer = await lite.queryRun(modelOn('type: DuckDB; specification: DuckDB { }; auth: Test;'), query, runtime, { x: 3 });
+      assert.deepEqual([answer.columns.map((c) => c.type), answer.rows], [['Number'], [[3]]], format);
+    }
+  });
 });
 
 describe('deployment/link through the TS client', () => {

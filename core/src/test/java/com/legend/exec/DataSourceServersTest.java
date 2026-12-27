@@ -102,7 +102,9 @@ class DataSourceServersTest {
             Map<String, ?> whole = Map.of("x", 94906267L);
             assertEquals("[{\"k\":9007199515875289}]", rows(type, "{x: Number" + squared, whole), type.name());
             arrow(type, "{x: Number" + squared, whole);
-            arrow(type, "{x: Number" + squared, Map.of("x", 1.5));
+            // MongoDB says no column's type before its rows, so a double too is written as its digits
+            assertEquals(type == DatabaseType.MongoDB, arrow(type, "{x: Number" + squared, Map.of("x", 1.5)).contains("2.25"),
+                    type.name());
             arrow(type, "{x: Decimal" + squared, Map.of("x", new java.math.BigDecimal("12.50")));
         }
         for (DatabaseType type : List.of(DatabaseType.Postgres, DatabaseType.MongoDB)) {

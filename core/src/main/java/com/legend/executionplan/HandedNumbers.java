@@ -7,6 +7,7 @@ import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlQuery;
 import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
+import com.legend.sql.SqlType;
 import com.legend.sql.SqlUnion;
 import com.legend.sql.SqlWith;
 
@@ -22,19 +23,20 @@ public final class HandedNumbers {
     /** What was found of each column of each query, so that one that many places read is looked at once. */
     private final Map<SqlQuery, Map<String, Boolean>> found = new IdentityHashMap<>();
 
-    /** Whether the column {@code name} of {@code q}, of the Pure type {@code type}, is one. */
-    boolean in(SqlQuery q, String name, String type) {
-        return ofNumbers(type) && in(q, name, Map.of());
+    /** Whether the column {@code name} of {@code q}, of the Pure type {@code type} in the slot {@code slot}, is one. */
+    boolean in(SqlQuery q, String name, String type, @com.legend.base.Nullable SqlType slot) {
+        return ofNumbers(type, slot) && in(q, name, Map.of());
     }
 
     /** Whether the columns that {@code using} makes of {@code pivot}, of the Pure type {@code type}, are. */
     public static boolean in(SqlSource.Pivot pivot, SqlSource.Pivot.Using using, String type) {
-        return ofNumbers(type) && new HandedNumbers().in(using.agg(), pivot.source(), Map.of());
+        return ofNumbers(type, using.type()) && new HandedNumbers().in(using.agg(), pivot.source(), Map.of());
     }
 
-    /** Whether the Pure type {@code type} says numbers and not which: a Number, or a Decimal of digits not said. */
-    private static boolean ofNumbers(String type) {
-        return type.equals("Number") || type.equals("Decimal");
+    /** Whether the Pure type {@code type} says numbers and not which: a Number, or a Decimal of digits not said. A column with a
+     *  place for each kind says which, and its slot says the places. */
+    private static boolean ofNumbers(String type, @com.legend.base.Nullable SqlType slot) {
+        return !(slot instanceof SqlType.Tagged) && (type.equals("Number") || type.equals("Decimal"));
     }
 
     private boolean in(SqlQuery q, String name, Map<String, SqlQuery> ctes) {

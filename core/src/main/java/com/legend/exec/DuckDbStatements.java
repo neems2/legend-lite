@@ -307,7 +307,7 @@ final class DuckDbStatements implements Statements {
                         + ": a typed-rows statement answers the plan's columns in their order"
                         + (declaredColumns == columns.size() ? "" : " (a tagged column's slots beside it)"));
             }
-            return WireTypes.read(columns, at -> DuckDbDecode.reported(answered.get(at)), false);
+            return WireTypes.read(columns, at -> DuckDbDecode.reported(answered.get(at)), checked());
         });
     }
 

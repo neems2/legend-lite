@@ -528,7 +528,7 @@ final class JdbcStatements implements Statements {
             }
             // the driver is asked only where a column needs it
             List<Reported> reported = columns.stream().anyMatch(WireTypes::unsaid) ? reported(md) : List.of();
-            return WireTypes.read(columns, reported::get, driver.typesEachCell());
+            return WireTypes.read(columns, reported::get, driver);
         });
     }
 
