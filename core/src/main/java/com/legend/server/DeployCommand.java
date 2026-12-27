@@ -7,6 +7,7 @@ import com.legend.Compiler;
 import com.legend.Execution;
 import com.legend.base.Nullable;
 import com.legend.base.RunControl;
+import com.legend.caller.SignIn;
 import com.legend.error.DataError;
 import com.legend.error.LegendCompileException;
 import com.legend.error.NotImplementedException;
@@ -57,8 +58,12 @@ final class DeployCommand {
             A view holds only what a reader with those settings turned another way has been shown to read as
             legend-lite does: comparisons, arithmetic, texts, the clock, a date's parts, arithmetic and text, a member
             of a document, counts, sums, averages, the least and the most, sorts, limits, inner joins. An access point
-            that holds anything else is refused by name: currentUserId(), parseDate, format, convertTimeZone, a list
-            or a document made in it, a percentile, a left join among them.
+            that holds anything else is refused by name: parseDate, format, convertTimeZone, a list or a document made
+            in it, a percentile, a left join among them.
+            currentUserId() alone is its reader's: the database user who is querying, so a filter on it gives each reader
+            their own rows. A view or a function that asks it is made as the protected kind (on Postgres a view with
+            security_barrier, on Snowflake SECURE), so that no reader is shown the rows it hides. On Snowflake the
+            deploy first asks whether a view is told its reader, and deploys nothing where it is told none.
             Prints, as CSV, a line for each access point: its path, the name it is deployed under, and view or function.
             One whose target is another engine is left out, and says so. A view or a function of an earlier deploy whose
             access point the model no longer has, or no longer has here, stays where it is, and is listed as left over; one
@@ -96,8 +101,8 @@ final class DeployCommand {
             code = REFUSED;
             StringWriter answer = new StringWriter();
             Execution.command(Compiler.compileModel(LoadCommand.sources(asked.models())), asked.deployment(),
-                    new DeploymentCommand.Deploy(), DataStores.none(), environment, new Output.Csv(answer),
-                    new RunControl());
+                    new DeploymentCommand.Deploy(), DataStores.none(), new SignIn.Environment(environment),
+                    new Output.Csv(answer), new RunControl());
             out.print(answer);
             out.flush();
             return DEPLOYED;

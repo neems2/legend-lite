@@ -5,6 +5,7 @@ package com.legend.planner;
 
 import com.legend.Compiler;
 import com.legend.TypedQuery;
+import com.legend.base.Nullable;
 import com.legend.compiler.element.ModelContext;
 import com.legend.compiler.element.type.Multiplicity;
 import com.legend.compiler.element.type.Type;
@@ -14,14 +15,19 @@ import com.legend.error.LakehouseFeature;
 import com.legend.error.NotImplementedException;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.executionplan.Operand;
+import com.legend.lowering.EqSame;
 import com.legend.model.ConnectionDefinition;
 import com.legend.model.DataProductDefinition;
 import com.legend.protocol.Protocol;
 import com.legend.protocol.spec.DataProductAccessor;
 import com.legend.sql.DialectCapability;
 import com.legend.sql.OutputCol;
+import com.legend.sql.RaiseKind;
 import com.legend.sql.SqlDdl;
+import com.legend.sql.SqlExpr;
+import com.legend.sql.SqlFn;
 import com.legend.sql.SqlQuery;
+import com.legend.sql.SqlRewriter;
 import com.legend.sql.SqlType;
 import com.legend.sql.dialect.BatchLanding;
 import com.legend.sql.dialect.DeployedViews;
@@ -112,6 +118,15 @@ public final class AccessPointPlanner {
         for (RenderedStatement refused : written(whole, names.database, () -> views.othersRefused(made))) {
             steps.add(new ExecutionPlan.Check(PlanMaker.sql(refused, dialect, target)));
         }
+        List<DeployedViews.Made> asking = new ArrayList<>();
+        for (int i = 0; i < made.size(); i++) {
+            if (views.asksItsReader(body(texts.get(i)))) {
+                asking.add(made.get(i));
+            }
+        }
+        for (RenderedStatement told : written(whole, names.database, () -> views.readerTold(asking))) {
+            steps.add(new ExecutionPlan.Check(PlanMaker.sql(told, dialect, target)));
+        }
         for (int i = 0; i < made.size(); i++) {
             SqlDdl text = texts.get(i);
             DeployedViews.Made its = made.get(i);
@@ -148,6 +163,10 @@ public final class AccessPointPlanner {
                 : views.making((SqlDdl.CreateView) text, made);
     }
 
+    private static SqlQuery body(SqlDdl text) {
+        return text instanceof SqlDdl.CreateFunction function ? function.body() : ((SqlDdl.CreateView) text).body();
+    }
+
     private static DeployedViews.Made made(String path, SqlDdl text) {
         return text instanceof SqlDdl.CreateFunction f ? new DeployedViews.Made(path, f.schema(), f.name(),
                 f.parameters().stream().map(SqlDdl.Parameter::type).toList())
@@ -161,8 +180,8 @@ public final class AccessPointPlanner {
         String path = product + "." + point.id();
         TypedQuery read = Compiler.queryResolved(ctx, DataProductAccessor.withItsOwnParameters(product, point.id(),
                 point.func().parameters()));
-        PlanMaker.Read planned = PlanMaker.read(read, deployment, Set.of(), false);
-        SqlQuery body = planned.statement();
+        PlanMaker.Read planned = PlanMaker.readOfAFunction(read, deployment);
+        SqlQuery body = asTheirParametersTake(ctx, planned.statement(), read.parameters());
         if (body == null || !(planned.plan().root() instanceof ExecutionPlan.TdsResult rows)) {
             throw new NotImplementedException(LakehouseFeature.VIEWS_AND_FUNCTIONS,
                     "the access point " + path + " is not read by one statement on "
@@ -179,11 +198,13 @@ public final class AccessPointPlanner {
         }
         names.distinct("the access point " + path + " has two columns", columns.stream().map(SqlDdl.Returned::name).toList());
         List<SqlDdl.Parameter> parameters = read.parameters().stream().map(p -> new SqlDdl.Parameter(p.name(),
-                argument(path, p))).toList();
+                argument(path, p), refusesNone(p))).toList();
         names.distinct("the access point " + path + " has two parameters", parameters.stream().map(SqlDdl.Parameter::name)
                 .toList());
-        List<SqlDdl.Worded> raises = dialect.renderStatement(body).sites().stream().map(site -> new SqlDdl.Worded(
-                site.kind(), site.operands(), words(path, site))).toList();
+        List<SqlDdl.Worded> raises = new ArrayList<>(dialect.ofAFunction().renderStatement(body).sites().stream().map(site -> new SqlDdl.Worded(
+                site.kind(), site.operands(), words(path, site))).toList());
+        parameters.stream().filter(SqlDdl.Parameter::refusesNone).forEach(p -> raises.add(p.refusedIn(
+                ErrorKind.PARAMETER_OF_TOO_FEW.sentence(List.of(p.name())))));
         String name = names.object(schema, point.id(), path);
         String comment = DeployedViews.comment(point.description(), path);
         return parameters.isEmpty()
@@ -192,24 +213,92 @@ public final class AccessPointPlanner {
                 : new SqlDdl.CreateFunction(schema, name, parameters, columns, comment, body, raises);
     }
 
-    /** The type of a function's argument for the parameter {@code p}: one value or none, of a type every database
-     *  lite deploys on takes as an argument. */
+    /** {@code body} where each read of a parameter refuses what lite's own read refuses as it is given, and a function's
+     *  reader can give all the same: for an enumeration's value, or a list of them, a text that is none of them, for a list
+     *  of at least so many values one of fewer. */
+    private static @Nullable SqlQuery asTheirParametersTake(ModelContext ctx, @Nullable SqlQuery body,
+            List<QueryParameters.Declared> parameters) {
+        Map<String, SqlExpr> checked = new LinkedHashMap<>();
+        Map<String, List<SqlExpr.Case.When>> refused = new LinkedHashMap<>();
+        for (QueryParameters.Declared p : parameters) {
+            boolean many = p.multiplicity() instanceof Multiplicity.Bounded b && b.upper() == null;
+            List<SqlExpr.Case.When> its = new ArrayList<>();
+            if (p.type() instanceof Type.EnumType) {
+                List<String> values = p.declaration(ctx).enumValues();
+                SqlExpr other = refusal(RaiseKind.PARAMETER_NOT_OF_ENUMERATION, p.name(), p.pureType(), String.join(", ", values));
+                if (many) {
+                    List<SqlExpr> held = new ArrayList<>(List.of(p.slot()));
+                    values.forEach(value -> held.add(new SqlExpr.StringLit(value)));
+                    its.add(new SqlExpr.Case.When(new SqlExpr.Call(SqlFn.LIST_HOLDS_OTHER, held), other));
+                } else {
+                    SqlExpr isOne = values.stream().map(value -> EqSame.ofThePlansOwn(p.slot(), new SqlExpr.StringLit(value)))
+                            .reduce((a, b) -> SqlExpr.Call.of(SqlFn.OR, a, b)).orElseThrow();
+                    checked.put(p.name(), new SqlExpr.Case(List.of(new SqlExpr.Case.When(isOne, p.slot())), other,
+                            SqlExpr.Reason.RAISE));
+                }
+            }
+            if (many && p.multiplicity() instanceof Multiplicity.Bounded b && b.lower() > 0) {
+                its.add(new SqlExpr.Case.When(SqlExpr.Call.of(SqlFn.LESS, SqlExpr.Call.of(SqlFn.COALESCE, SqlExpr.Call.of(
+                        SqlFn.LIST_LENGTH, p.slot()), new SqlExpr.IntLit(0)), new SqlExpr.IntLit(b.lower())),
+                        refusal(RaiseKind.PARAMETER_OF_TOO_FEW, p.name(), Integer.toString(b.lower()))));
+            }
+            if (!its.isEmpty()) {
+                refused.put(p.name(), its);
+            }
+        }
+        return body == null || checked.isEmpty() && refused.isEmpty() ? body : new SqlRewriter() {
+            @Override
+            protected SqlExpr expr(SqlExpr e) {
+                if (e instanceof SqlExpr.PlanParam p) {
+                    return checked.getOrDefault(p.name(), e);
+                }
+                // a list is refused by what reads it, which takes it as it is
+                return e.children().stream().map(c -> c instanceof SqlExpr.PlanParam p ? refused.get(p.name()) : null)
+                        .filter(java.util.Objects::nonNull).findFirst()
+                        .<SqlExpr>map(its -> new SqlExpr.Case(its, e, SqlExpr.Reason.RAISE)).orElse(e);
+            }
+        }.rewrite(body);
+    }
+
+    /** Whether no value given for {@code p} is refused, as lite's own read refuses it: where it takes one; an
+     *  enumeration's is refused with every other text that is none of its values ({@link #asTheirParametersTake}). */
+    private static boolean refusesNone(QueryParameters.Declared p) {
+        return p.type() instanceof Type.Primitive && p.multiplicity() instanceof Multiplicity.Bounded b && b.lower() == 1
+                && Integer.valueOf(1).equals(b.upper());
+    }
+
+    private static SqlExpr refusal(RaiseKind kind, String... facts) {
+        return SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(kind, java.util.Arrays.stream(facts).<SqlExpr>map(
+                SqlExpr.StringLit::new).toList()));
+    }
+
+    /** The type of a function's argument for the parameter {@code p}: one value or none, or a list, of a type every
+     *  database lite deploys on takes as such an argument. */
     private static SqlType argument(String path, QueryParameters.Declared p) {
         boolean one = p.multiplicity() instanceof Multiplicity.Bounded b && Integer.valueOf(1).equals(b.upper());
-        SqlType type = !one || !(p.type() instanceof Type.Primitive primitive) ? null : TAKEN.get(primitive);
+        boolean many = p.multiplicity() instanceof Multiplicity.Bounded b && b.upper() == null;
+        SqlType type = p.type() instanceof Type.EnumType && (one || many)
+                ? one ? SqlType.Scalar.VARCHAR : new SqlType.Array(SqlType.Scalar.VARCHAR)
+                : !(p.type() instanceof Type.Primitive primitive) || !one && !many ? null : one ? TAKEN.get(primitive)
+                : LISTED.contains(primitive) ? new SqlType.Array(java.util.Objects.requireNonNull(TAKEN.get(primitive))) : null;
         if (type == null) {
             throw new NotImplementedException(LakehouseFeature.VIEWS_AND_FUNCTIONS,
                     "the access point " + path + " takes " + p.name() + ": " + p.pureType()
                     + p.multiplicity().text() + ", and a function's parameter is one value or none of a String,"
-                    + " an Integer, a Float, a Boolean, a StrictDate or a DateTime");
+                    + " an Integer, a Float, a Decimal, a Number, a Boolean, a StrictDate, a DateTime, a Date or an enumeration, or a list of String,"
+                    + " Integer, StrictDate or an enumeration");
         }
         return type;
     }
 
     private static final Map<Type.Primitive, SqlType> TAKEN = Map.of(Type.Primitive.STRING, SqlType.Scalar.VARCHAR,
             Type.Primitive.INTEGER, SqlType.Scalar.BIGINT, Type.Primitive.FLOAT, SqlType.Scalar.DOUBLE,
+            Type.Primitive.DECIMAL, new SqlType.Decimal(38, 18), Type.Primitive.NUMBER, new SqlType.Decimal(38, 18),
             Type.Primitive.BOOLEAN, SqlType.Scalar.BOOLEAN, Type.Primitive.STRICT_DATE, SqlType.Scalar.DATE,
-            Type.Primitive.DATE_TIME, SqlType.Scalar.TIMESTAMP);
+            Type.Primitive.DATE_TIME, SqlType.Scalar.TIMESTAMP, Type.Primitive.DATE, SqlType.Scalar.TIMESTAMP);
+
+    private static final Set<Type.Primitive> LISTED = Set.of(Type.Primitive.STRING, Type.Primitive.INTEGER,
+            Type.Primitive.STRICT_DATE);
 
     /** The words {@code site} raises with in a view's text, whose reader has no plan to read a site's number in: its
      *  kind's sentence over the words the program wrote. A value only a run's writer prints is refused by name. */

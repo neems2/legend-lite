@@ -77,8 +77,7 @@ public final class Protocol {
             PDiagram,
             PText, PGenerationSpecification, PFileGeneration,
             PDeephavenDatabase, PElasticsearch7Cluster, PMongoDatabase,
-            PDataQualityValidation, PDataQualityRelationValidation,
-            PDataQualityRelationComparison, PSchemaSet, PBinding,
+            PDataQuality, PSchemaSet, PBinding,
             PServiceStoreDefinition,
             PMapping, PDataElement, PRelationalMapper,
             PNativeFunction, PPrimitive, POpaqueElement, PAssociationProjection, PIngest, PDeployment, PDataProduct {
@@ -2070,6 +2069,17 @@ public final class Protocol {
                           @com.legend.base.Nullable String datasetGroup,
                           /** the wire's write mode for every dataset that names none; null when unwritten */
                           @com.legend.base.Nullable String writeMode,
+                          /** what that write mode says of the dates its rows hold for; null when it says nothing */
+                          @com.legend.base.Nullable PIngestBusinessTime businessTime,
+                          /** whether a load or a refresh of what its views read goes on to refresh them; null when
+                           *  unwritten, which is no */
+                          @com.legend.base.Nullable Boolean autoTrigger,
+                          /** whether its views are refreshed over the newest batch of each ingest they read, a function
+                           *  of those batches; null when they never wait */
+                          com.legend.protocol.spec.@com.legend.base.Nullable LambdaFunction barrier,
+                          /** the class of the document a batch may say of itself (its business date); null when it
+                           *  takes none */
+                          @com.legend.base.Nullable String batchAttributesType,
                           List<PIngestDataset> datasets,
                           @com.legend.base.Nullable com.legend.protocol.SourceInfo sourceInformation)
             implements Element {
@@ -2077,10 +2087,12 @@ public final class Protocol {
             return pkg.isEmpty() ? name : pkg + "::" + name;
         }
 
-        /** This ingest with {@code datasets} in place of its own (the name resolver's rewrite of their functions). */
-        public PIngest withDatasets(List<PIngestDataset> datasets) {
+        /** This ingest with these in place of its own (the name resolver's rewrite to full paths). */
+        public PIngest withNames(List<PStereotype> stereotypes, List<PTaggedValue> taggedValues,
+                com.legend.protocol.spec.@com.legend.base.Nullable LambdaFunction barrier,
+                @com.legend.base.Nullable String batchAttributesType, List<PIngestDataset> datasets) {
             return new PIngest(pkg, name, stereotypes, taggedValues, readMode, schedule, owner, datasetGroup, writeMode,
-                    datasets, sourceInformation);
+                    businessTime, autoTrigger, barrier, batchAttributesType, datasets, sourceInformation);
         }
     }
 
@@ -2364,6 +2376,8 @@ public final class Protocol {
                                  List<String> primaryKey,
                                  PIngestSource source,
                                  @com.legend.base.Nullable String writeMode,
+                                 /** what it says itself of the dates its rows hold for; null when it says nothing */
+                                 @com.legend.base.Nullable PIngestBusinessTime businessTime,
                                  @com.legend.base.Nullable PIngestRetention retention,
                                  @com.legend.base.Nullable String privacyClassification,
                                  List<String> ingestPartitionColumns,
@@ -2374,19 +2388,55 @@ public final class Protocol {
 
         /** This dataset made by {@code function} in place of its source. */
         public PIngestDataset withFunction(com.legend.protocol.spec.LambdaFunction function) {
-            return new PIngestDataset(name, primaryKey, new PIngestFunction(function), writeMode, retention,
+            return new PIngestDataset(name, primaryKey, new PIngestFunction(function), writeMode, businessTime, retention,
                     privacyClassification, ingestPartitionColumns, storageLayoutPartitionColumns,
                     storageLayoutClusterColumns, preprocessors, sourceInformation);
         }
     }
 
-    /** What is done to a delivery as it lands. Upstream has five more, each refused by name where it is read. */
-    public sealed interface PIngestPreprocessor permits PIngestOverwriteOnSnapshot {
+    /** What the write mode {@code batch_milestoned_business_temporal} says of the dates a row holds for ({@code
+     *  V1_BatchMilestonedBusinessTemporal}): the {@code field} that says when it starts, or a file's own two dates, and
+     *  whether days on which nothing changed are joined. A dataset may name its {@code field} beside its write mode too. */
+    public record PIngestBusinessTime(@com.legend.base.Nullable String field,
+                                      @com.legend.base.Nullable PIngestPassThrough passThrough,
+                                      @com.legend.base.Nullable String coalesceTimelineMode) {
+    }
+
+    /** Both dates of a row, kept as its file gives them ({@code V1_TemporalPassThrough}). {@code infinityDate}: the date
+     *  the file writes for no end; {@code lakeThruInfinityCutoff}: the date from which on an end is none. */
+    public record PIngestPassThrough(String lakeFrom, String lakeThru, boolean disableBusinessTimelineValidation,
+                                     com.legend.protocol.spec.@com.legend.base.Nullable ValueSpecification infinityDate,
+                                     @com.legend.base.Nullable String lakeThruInfinityCutoff) {
+    }
+
+    /** What is done to a delivery as it lands ({@code V1_IngestPreprocessor}). Upstream has one more,
+     *  {@code IncludeInZOutZTimestamp}, refused by name where it is read. */
+    public sealed interface PIngestPreprocessor permits PIngestOverwriteOnSnapshot, PIngestFilterOutExactDuplicateRecords,
+            PIngestTakeMaxVersionFieldRecord, PIngestTrimLeadingWhitespace, PIngestTrimTrailingWhitespace {
     }
 
     /** {@code OverwriteOnSnapshot}: a snapshot closes every row it finds open and adds every one of its own, where
      *  another leaves alone those that did not change. */
     public record PIngestOverwriteOnSnapshot() implements PIngestPreprocessor {
+    }
+
+    /** {@code FilterOutExactDuplicateRecords}: rows of a delivery that are the same in every column are one row. */
+    public record PIngestFilterOutExactDuplicateRecords() implements PIngestPreprocessor {
+    }
+
+    /** {@code TakeMaxVersionFieldRecord}: of a delivery's rows with one key, the one whose {@code versionField} is highest
+     *  is taken; where the version must increase, only one higher than its key's kept row's. Upstream lets the field be
+     *  left out, and reads a version that need not increase where that is not said. */
+    public record PIngestTakeMaxVersionFieldRecord(@com.legend.base.Nullable String versionField,
+                                                   boolean requireIncreasingVersion) implements PIngestPreprocessor {
+    }
+
+    /** {@code TrimLeadingWhitespace}: a text's whitespace before its first other character is no part of it. */
+    public record PIngestTrimLeadingWhitespace() implements PIngestPreprocessor {
+    }
+
+    /** {@code TrimTrailingWhitespace}: a text's whitespace after its last other character is no part of it. */
+    public record PIngestTrimTrailingWhitespace() implements PIngestPreprocessor {
     }
 
     /** Where a dataset's rows come from. */
@@ -2412,6 +2462,14 @@ public final class Protocol {
 
     /** {@code LastRows(200000)}: the last rows, so many. */
     public record PIngestLastRows(long rows) implements PIngestRetention {
+    }
+
+    /** A data quality rule: on a class, on a relation's rows or its whole, or a comparison of two relations. */
+    public sealed interface PDataQuality extends Element
+            permits PDataQualityValidation, PDataQualityRelationValidation, PDataQualityRelationComparison {
+        String qualifiedName();
+
+        com.legend.protocol.@com.legend.base.Nullable SourceInfo sourceInformation();
     }
 
     /** A DataQuality graph-fetch tree node: root carries the class name,
@@ -2447,12 +2505,30 @@ public final class Protocol {
                                          String contextKind,
                                          String contextPath,
                                          @com.legend.base.Nullable com.legend.protocol.SourceInfo contextPathSpan,
-                                         @com.legend.base.Nullable String contextSecond,
+                                         String contextSecond,
                                          @com.legend.base.Nullable com.legend.protocol.SourceInfo contextSecondSpan,
                                          PDqTreeNode validationTree,
-                                         @com.legend.base.Nullable com.legend.protocol.spec.ValueSpecification filter,
+                                         @com.legend.base.Nullable com.legend.protocol.spec.LambdaFunction filter,
                                          @com.legend.base.Nullable com.legend.protocol.SourceInfo sourceInformation)
-            implements Element {
+            implements PDataQuality {
+        /** Whether the rule runs on a mapping and a runtime it names, and not on a data space's context. */
+        public boolean onMappingAndRuntime() {
+            return "fromMappingAndRuntime".equals(contextKind);
+        }
+
+        /** What a fetch of the rule's objects reads: its tree without the constraints it names. */
+        public com.legend.protocol.spec.GraphFetchLiteral fetched() {
+            return new com.legend.protocol.spec.GraphFetchLiteral(java.util.Objects.requireNonNull(
+                    validationTree.className(), "a rule's tree names its class"), below(validationTree), List.of(),
+                    validationTree.sourceInformation());
+        }
+
+        private static List<com.legend.protocol.spec.GraphFetchLiteral.Node> below(PDqTreeNode node) {
+            return node.subTrees().stream().map(t -> new com.legend.protocol.spec.GraphFetchLiteral.Node(
+                    java.util.Objects.requireNonNull(t.property(), "a node below a rule's class names a property"),
+                    t.sourceInformation(), t.parameters(), t.alias(), t.subType(), below(t))).toList();
+        }
+
         public String qualifiedName() {
             return pkg.isEmpty() ? name : pkg + "::" + name;
         }
@@ -2461,8 +2537,10 @@ public final class Protocol {
     /** One {@code validations:} entry of a relation validation. */
     public record PDqRelationCheck(String name,
                                    @com.legend.base.Nullable String description,
-                                   com.legend.protocol.spec.ValueSpecification assertion,
+                                   com.legend.protocol.spec.LambdaFunction assertion,
                                    @com.legend.base.Nullable String type) {
+        /** The parameter an assertion about the whole relation takes the relation as. */
+        public static final String RELATION = "rel";
     }
 
     /** {@code DataQualityRelationValidation} (ZTailProbe
@@ -2471,11 +2549,11 @@ public final class Protocol {
     public record PDataQualityRelationValidation(String pkg, String name,
                                                  List<PStereotype> stereotypes,
                                                  List<PTaggedValue> taggedValues,
-                                                 com.legend.protocol.spec.ValueSpecification query,
+                                                 com.legend.protocol.spec.LambdaFunction query,
                                                  List<PDqRelationCheck> validations,
                                                  @com.legend.base.Nullable List<PDqTestSuite> testSuites,
                                                  @com.legend.base.Nullable com.legend.protocol.SourceInfo sourceInformation)
-            implements Element {
+            implements PDataQuality {
         public String qualifiedName() {
             return pkg.isEmpty() ? name : pkg + "::" + name;
         }
@@ -2514,15 +2592,15 @@ public final class Protocol {
      *  "dq-relation-comparison"): source/target lambdas, key names, and a
      *  strategy tag ({@code MD5Hash} &rarr; {@code md5Hash}). */
     public record PDataQualityRelationComparison(String pkg, String name,
-                                                 com.legend.protocol.spec.ValueSpecification source,
-                                                 com.legend.protocol.spec.ValueSpecification target,
+                                                 com.legend.protocol.spec.LambdaFunction source,
+                                                 com.legend.protocol.spec.LambdaFunction target,
                                                  List<String> keys,
                                                  List<String> columnsToCompare,
                                                  @com.legend.base.Nullable Double expectedMatch,
                                                  PReconStrategy strategy,
                                                  @com.legend.base.Nullable List<PDqTestSuite> testSuites,
                                                  @com.legend.base.Nullable com.legend.protocol.SourceInfo sourceInformation)
-            implements Element {
+            implements PDataQuality {
         public String qualifiedName() {
             return pkg.isEmpty() ? name : pkg + "::" + name;
         }

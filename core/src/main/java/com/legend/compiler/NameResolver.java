@@ -450,6 +450,12 @@ public final class NameResolver {
             case com.legend.model.IngestDefinition ing -> resolveIngest(ing, scope);
             case com.legend.model.DeploymentDefinition dp -> resolveDeployment(dp, scope);
             case com.legend.model.DataProductDefinition dp -> resolveDataProduct(dp, scope);
+            case com.legend.model.DataQualityDefinition dq -> {
+                com.legend.protocol.Protocol.PDataQuality rule = com.legend.protocol.ResolvedNames.dataQuality(dq.rule(),
+                        n -> resolveName(n, scope), v -> nn(resolveVs(v, scope)));
+                yield rule.equals(dq.rule()) ? dq
+                        : new com.legend.model.DataQualityDefinition(dq.qualifiedName(), rule);
+            }
             case com.legend.model.ModelConnectionDefinition mc -> {
                 String cls = resolveName(mc.className(), scope);
                 yield cls.equals(mc.className()) ? mc
@@ -1058,7 +1064,8 @@ public final class NameResolver {
         List<FunctionDefinition.ParameterDefinition> params =
                 resolveFunctionParams(fd.parameters(), scope);
         TypeExpression returnType = resolveType(fd.returnType(), scope);
-        List<ValueSpecification> body = resolveVsList(fd.body(), scope);
+        List<ValueSpecification> written = fd.statements();
+        List<ValueSpecification> body = resolveVsList(written, scope);
         List<StereotypeApplication> stereotypes = resolveStereotypes(fd.stereotypes(), scope);
         List<TaggedValue> taggedValues = resolveTaggedValues(fd.taggedValues(), scope);
         // its constraints read its parameters (and a post-condition $return): resolved as a class's are
@@ -1067,7 +1074,7 @@ public final class NameResolver {
         // its tests' parameter values name enumerations, classes and functions as any value does
         List<com.legend.protocol.Protocol.PTestSuite> suites = fd.testSuites().isEmpty() ? fd.testSuites()
                 : com.legend.protocol.ResolvedNames.functionTestSuites(fd.testSuites(), v -> nn(resolveVs(v, scope)));
-        if (params == fd.parameters() && returnType == fd.returnType() && body == fd.body()
+        if (params == fd.parameters() && returnType == fd.returnType() && body == written
                 && stereotypes == fd.stereotypes() && taggedValues == fd.taggedValues()
                 && pre == fd.preConstraints() && post == fd.postConstraints() && suites.equals(fd.testSuites())) {
             return fd;
@@ -1075,7 +1082,8 @@ public final class NameResolver {
         return new FunctionDefinition(fd.qualifiedName(), fd.typeParameters(),
                 fd.multiplicityParameters(), params, nn(returnType),
                 fd.returnMultiplicity(),
-                body, stereotypes, taggedValues, fd.synthesizedFrom(), pre, post, suites);
+                com.legend.model.FunctionBody.of(body), stereotypes, taggedValues, fd.synthesizedFrom(), pre, post,
+                suites);
     }
 
     private static NativeFunctionDefinition resolveNativeFunction(
@@ -1718,13 +1726,20 @@ public final class NameResolver {
         return ks;
     }
 
-    /** An ingest's names are in its datasets' functions (the store a read names); its written columns' types are
-     *  primitives. */
+    /** An ingest's names are its annotations' profiles, its batch attributes' class and those in its barrier and its
+     *  datasets' functions (the store a read names); its written columns' types are primitives. */
     private static com.legend.model.IngestDefinition resolveIngest(com.legend.model.IngestDefinition ing,
             Scope scope) {
         com.legend.protocol.Protocol.PIngest g = ing.ingest();
         List<com.legend.protocol.Protocol.PIngestDataset> datasets = new java.util.ArrayList<>(g.datasets().size());
-        boolean changed = false;
+        String attributes = g.batchAttributesType() == null ? null : resolveName(g.batchAttributesType(), scope);
+        LambdaFunction barrier = g.barrier() == null ? null : resolveLambda(g.barrier(), scope);
+        List<com.legend.protocol.Protocol.PStereotype> stereotypes = resolveList(g.stereotypes(), (st, its) ->
+                st.withProfile(resolveProfile(st.profile(), its)), scope);
+        List<com.legend.protocol.Protocol.PTaggedValue> taggedValues = resolveList(g.taggedValues(), (tv, its) ->
+                tv.withProfile(resolveProfile(tv.tag().profile(), its)), scope);
+        boolean changed = !java.util.Objects.equals(attributes, g.batchAttributesType()) || barrier != g.barrier()
+                || stereotypes != g.stereotypes() || taggedValues != g.taggedValues();
         for (com.legend.protocol.Protocol.PIngestDataset d : g.datasets()) {
             if (d.source() instanceof com.legend.protocol.Protocol.PIngestFunction f) {
                 LambdaFunction r = resolveLambda(f.function(), scope);
@@ -1735,7 +1750,8 @@ public final class NameResolver {
             }
             datasets.add(d);
         }
-        return !changed ? ing : new com.legend.model.IngestDefinition(ing.qualifiedName(), g.withDatasets(datasets));
+        return !changed ? ing : new com.legend.model.IngestDefinition(ing.qualifiedName(), g.withNames(stereotypes,
+                taggedValues, barrier, attributes, datasets));
     }
 
     /** A data product names a mapping in each model group, and stores and classes in its access points' functions. */
@@ -2210,8 +2226,7 @@ public final class NameResolver {
                         && src == nic.src()) {
                     yield nic;
                 }
-                yield new NewInstanceCast(className, typeArgs, nn(src),
-                        nic.targetSetId(), nic.handoff());
+                yield new NewInstanceCast(className, typeArgs, nn(src));
             }
             case PureCollection coll -> {
                 List<ValueSpecification> values = resolveVsList(coll.values(), scope);

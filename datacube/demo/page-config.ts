@@ -11,6 +11,8 @@
 export interface PageConfig {
   /** legend-lite's server: the server-mode page plans there. Empty: not configured. */
   readonly legendLite: string;
+  /** Whether the page's own address named that server, and not config.json: a link's word, so no token of the person's goes there. */
+  readonly linked?: boolean;
   /** legend-engine: the engine-mode page runs there. Empty: not configured. */
   readonly legendEngine: string;
   /** The warehouse the Data window offers first. Empty: none. */
@@ -48,6 +50,21 @@ export interface PageConfig {
    * space's default (D2): what a page written here (an example: the trading desk) runs on. Empty: every default.
    */
   readonly contexts: Readonly<Record<string, string>>;
+  /**
+   * The road a grid's queries take to a database outside the page, by the database's name: `{"Postgres": "server"}`, by
+   * lite's server (`legendLite`), or `"warehouse"`, by lite's warehouse; `{"Snowflake": "direct"}`, straight there, or
+   * `"server"`, by lite's server, which is sent the person's token, and so is the one this file names and never one that a
+   * link does. A database it does not name goes by the only one the page has, Snowflake straight; one that fails is said,
+   * and the other never taken in its place (src/roads.ts).
+   */
+  readonly roads: Readonly<Record<string, string>>;
+  /**
+   * What gives this page a token of the person at it for a database, by the database's name: `{"Snowflake":
+   * "https://auth.example.com/snowflake"}`, a service of the company's own. It is asked with the person's cookies and the
+   * account (`?account=<address>`), and answers as OAuth does (`{"access_token": "..."}`), again where Snowflake refuses
+   * the last one. Left out, the person pastes a token of their own.
+   */
+  readonly signIn: Readonly<Record<string, string>>;
 }
 
 export interface DepotConfig {
@@ -58,11 +75,11 @@ export interface DepotConfig {
 }
 
 const EMPTY: PageConfig = {
-  legendLite: '', legendEngine: '', warehouse: '', queryStore: '', user: '', vendor: './vendor/', vault: {}, contexts: {},
+  legendLite: '', legendEngine: '', warehouse: '', queryStore: '', user: '', vendor: './vendor/', vault: {}, contexts: {}, roads: {}, signIn: {},
 };
 
 
-/** A JSON object of texts (`vault`, `contexts`): an entry whose value is not a text is left out, not guessed at. */
+/** A JSON object of texts (`vault`, `contexts`, `roads`, `signIn`): an entry whose value is not a text is left out, not guessed at. */
 function textsByName(v: unknown): Record<string, string> {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return {};
   return Object.fromEntries(Object.entries(v).map(([k, t]) => [k, text(t)] as const).filter(([, t]) => t !== ''));
@@ -100,7 +117,8 @@ export async function pageConfig(location: Location = window.location): Promise<
         legendLite: text(raw['legendLite']), legendEngine: text(raw['legendEngine']), warehouse: text(raw['warehouse']),
         queryStore: text(raw['queryStore']), user: text(raw['user']),
         vendor: text(raw['vendor']) || EMPTY.vendor,
-        vault: textsByName(raw['vault']), contexts: textsByName(raw['contexts']),
+        vault: textsByName(raw['vault']), contexts: textsByName(raw['contexts']), roads: textsByName(raw['roads']),
+        signIn: textsByName(raw['signIn']),
         ...(byName ? { depot: byName } : {}),
       };
     }
@@ -110,6 +128,7 @@ export async function pageConfig(location: Location = window.location): Promise<
   const q = new URLSearchParams(location.search);
   return {
     legendLite: text(q.get('legendLite')) || file.legendLite,
+    linked: !!text(q.get('legendLite')),
     legendEngine: text(q.get('engine')) || file.legendEngine,
     warehouse: text(q.get('warehouse')) || file.warehouse,
     queryStore: text(q.get('queryStore')) || file.queryStore,
@@ -117,6 +136,8 @@ export async function pageConfig(location: Location = window.location): Promise<
     vendor: file.vendor,
     vault: file.vault,
     contexts: file.contexts,
+    roads: file.roads,
+    signIn: file.signIn,
     ...(file.depot ? { depot: file.depot } : {}),
   };
 }

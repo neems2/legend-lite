@@ -8,17 +8,22 @@ import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.SpecCompiler;
 import com.legend.compiler.spec.typed.TypedGetAll;
+import com.legend.compiler.spec.typed.TypedGraphTree;
 import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
 import com.legend.compiler.spec.typed.TypedSpec;
+import com.legend.error.CatalogFeature;
 import com.legend.error.MappingResolutionException;
 import com.legend.error.NotImplementedException;
+import com.legend.model.SetNode;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Predicate;
 /**
  * ASSOCIATION-ROUTE join material: the demanded association end's
  * target pipeline (materialized, temporally stamped, synthetic-pred
@@ -185,17 +190,9 @@ final class AssociationJoins {
         String targetClass = ((TypedGetAll)
                 nav.target()).classFqn();
         ClassSource t = sources.navTarget(cs, targetClass, nav, head);
-        Set<String> targetSlots = Pipelines.slotAliases(t.pipeline());
-        Set<String> targetDemand = new LinkedHashSet<>();
-        if (!targetSlots.isEmpty()) {
-            for (String leaf : leaves) {
-                TypedSpec b = t.bindings().get(leaf);
-                if (b != null) {
-                    CorrelatedSubselects.collectAliasReads(b, t.rowVar(), targetSlots, targetDemand);
-                }
-            }
-        }
-        targetDemand = Pipelines.closeOverConditions(t.pipeline(), targetDemand);
+        List<List<String>> reads = InnerDemand.reads(leaves, tgtNavPaths);
+        Set<String> targetDemand = JoinDates.tablesOf(temporal, t, head, temporal.behind(head, t.classFqn()), reads)
+                .keySet();
         // #69: the correlated pred's / computed mapper's TARGET-side reads
         // may hop the target's OWN class-typed nav steps ($e.address.name
         // over the aggregated rows) — demand those steps and build depth-1
@@ -262,8 +259,7 @@ final class AssociationJoins {
             tSubNavs.put(pne.getKey(), new Substitution.SubNav(
                     pfx, sub.rowVar(), sub.bindings()));
         }
-        TypedSpec tPipe0 = temporal.temporalTargetPipe(cs, t, head,
-                temporal.applyJoinTemporalFilters(tMat.pipeline(), t, Map.of()));
+        TypedSpec tPipe0 = temporal.targetAt(cs, t, head, tMat, reads, predNavAliases);
         // a lifted head's parked material (filter / union branches)
         // applies to the aggregated target exactly like the plain routes.
         // A CORRELATED pred does NOT apply here — it composes into the
@@ -271,7 +267,7 @@ final class AssociationJoins {
         // architecture, #69); the fold re-checks the head and is loud if
         // it cannot compose (applyToPipe passes corr-only heads through
         // unchanged, never silently filtering).
-        tPipe0 = synthetics.applyToPipe(head, tPipe0, (p, pred) ->
+        tPipe0 = synthetics.applyToPipe(head, tPipe0, t, temporal.nestedFrame(t.classFqn(), head), (p, pred) ->
                 CorrelatedSubselects.predFilteredPipe(p, t, tMat.slotPrefixes(),
                         tSubNavs, pred));
         TypedLambda cond0 = withOuterDatedWindow(temporal, cs, t, head,
@@ -402,9 +398,9 @@ final class AssociationJoins {
         }
         ClassSource t = new ClassSource(cs.mappingFqn(), ctor.classFqn(),
                 null, tPipe, tv, bnd, tRow, cs.merged(), cs.context());
-        TypedSpec tPipe0 = temporal.temporalTargetPipe(cs, t, head,
-                temporal.applyJoinTemporalFilters(tPipe, t, Map.of()));
-        tPipe0 = synthetics.applyToPipe(head, tPipe0, (p, pred) ->
+        TypedSpec tPipe0 = temporal.targetAt(cs, t, head, new Pipelines.Materialized(tPipe, Map.of(), Set.of()),
+                List.of(), Map.of());
+        tPipe0 = synthetics.applyToPipe(head, tPipe0, t, temporal.nestedFrame(t.classFqn(), head), (p, pred) ->
                 CorrelatedSubselects.predFilteredPipe(p, t, Map.of(),
                         Map.of(), pred));
         TypedLambda cond0 = withOuterDatedWindow(temporal, cs, t, head,
@@ -575,6 +571,21 @@ final class AssociationJoins {
                     null, rowDropping);
         }
 
+        /** The target's values as its joined rows hold them: one kept in a table of its own, by that table's columns. */
+        Map<String, TypedSpec> values() {
+            Map<String, String> tables = new java.util.LinkedHashMap<>(targetSlotPrefixes);
+            tables.keySet().removeAll(Pipelines.navSteps(target.pipeline()).keySet());
+            if (tables.isEmpty()) {
+                return target.bindings();
+            }
+            Map<String, TypedSpec> values = new java.util.LinkedHashMap<>();
+            target.bindings().forEach((property, value) -> values.put(property,
+                    Pipelines.unwrapToOne(value) instanceof com.legend.compiler.spec.typed.TypedNewInstance ? value
+                            : Pipelines.rewriteRowReads(value, target.rowVar(), tables, Set.of(),
+                                    java.util.function.UnaryOperator.identity())));
+            return values;
+        }
+
         AssocJoin withTargetPipeline(TypedSpec pipe) {
             return new AssocJoin(prefix, target, pipe,
                     Type.requireRelationSchema(pipe.info().type()), condition,
@@ -649,6 +660,12 @@ final class AssociationJoins {
      * declaration order — the class-binding resolution's exact rule). */
     private java.util.Optional<com.legend.model.MappingDefinition.AssociationBinding>
             associationBindingInClosure(String mappingFqn, String assocFqn) {
+        return inClosure(mappingFqn, m -> m.associationBinding(assocFqn));
+    }
+
+    /** What {@code of} finds in {@code mappingFqn}, else in a mapping it includes, nearest first. */
+    private <T> java.util.Optional<T> inClosure(String mappingFqn,
+            java.util.function.Function<com.legend.model.MappingDefinition, @com.legend.base.Nullable T> of) {
         java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>();
         Set<String> seen = new LinkedHashSet<>();
         queue.add(mappingFqn);
@@ -661,7 +678,7 @@ final class AssociationJoins {
             if (m.isEmpty()) {
                 continue;
             }
-            var hit = m.get().associationBinding(assocFqn);
+            T hit = of.apply(m.get());
             if (hit != null) {
                 return java.util.Optional.of(hit);
             }
@@ -769,7 +786,13 @@ final class AssociationJoins {
                                       boolean forExists, Set<String> demandedLeaves,
                                       String chainKey) {
         return associationJoin(temporal, cs, head, context, forExists,
-                demandedLeaves, chainKey, Set.of());
+                demandedLeaves, chainKey, Set.of(), target -> List.of());
+    }
+
+    /** The join to an object a fetch reads: {@code tree}, what is read of it. */
+    AssocJoin fetchedJoin(TemporalFrame temporal, ClassSource cs, String property, StoreResolver.Context context,
+            Function<ClassSource, List<TypedGraphTree>> tree) {
+        return associationJoin(temporal, cs, property, context, /*forExists*/ true, Set.of(), property, Set.of(), tree);
     }
 
     /** TARGET-side nav tails per chain key: for each consumed path, the
@@ -845,6 +868,14 @@ final class AssociationJoins {
     AssocJoin associationJoin(TemporalFrame temporal, ClassSource cs, String head, StoreResolver.Context context,
                                       boolean forExists, Set<String> demandedLeaves,
                                       String chainKey, Set<List<String>> navTails) {
+        return associationJoin(temporal, cs, head, context, forExists, demandedLeaves, chainKey, navTails,
+                target -> List.of());
+    }
+
+    private AssocJoin associationJoin(TemporalFrame temporal, ClassSource cs, String head,
+            StoreResolver.Context context, boolean forExists, Set<String> demandedLeaves, String chainKey,
+            Set<List<String>> navTails, Function<ClassSource, List<TypedGraphTree>> tree) {
+        cs.refuseUnreadable(List.of(head));
         // a UNION head ({@code #uN}) has no underlying property: its join
         // target is the UNION ALL of its branch chains (UnionHeads)
         if (SyntheticHeads.isUnion(head)) {
@@ -886,23 +917,21 @@ final class AssociationJoins {
         String targetClass = end.targetClassFqn();
         // predicate material FIRST (route A, XSTORE_LEG brief §3): it names
         // the target SET
-        PredMaterial pm = predicateMaterial(cs, assoc, real, targetClass);
-        ClassSource target = sources.get(cs.mappingFqn(), targetClass, pm.targetSetId(), cs.context());
+        SourceLinks.Link link = sources.links().of(assoc);
+        PredMaterial pm = link != null ? link.material() : predicateMaterial(cs, assoc, real, targetClass);
+        ClassSource target = sources.get(link != null ? link.mapping() : cs.mappingFqn(), targetClass, pm.targetSetId(),
+                link != null ? link.context() : cs.context());
         // The TARGET's own join slots materialize on demand too: a demanded
         // leaf whose binding reads a slot ($p.firm.country where country is
         // @FirmCountry-mapped) pulls that slot's LEFT join into the target
         // pipeline — nested navigation joins, the W4 slice.
         Set<String> targetSlots = Pipelines.slotAliases(target.pipeline());
-        Set<String> targetDemand = new LinkedHashSet<>();
-        if (!targetSlots.isEmpty()) {
-            for (String leaf : demandedLeaves) {
-                TypedSpec b = target.bindings().get(leaf);
-                if (b != null) {
-                    CorrelatedSubselects.collectAliasReads(b, target.rowVar(), targetSlots, targetDemand);
-                }
-            }
-        }
-        targetDemand = Pipelines.closeOverConditions(target.pipeline(), targetDemand);
+        List<TypedGraphTree> fetched = tree.apply(target);
+        TemporalFrame targetDates = fetched.isEmpty() ? temporal : temporal.withEmbedded(chainKey, target, fetched);
+        List<List<String>> reads = InnerDemand.reads(demandedLeaves, navTails);
+        reads.addAll(InnerDemand.rowReads(fetched, target, ctx));
+        Set<String> targetDemand = new LinkedHashSet<>(JoinDates.tablesOf(targetDates, target, chainKey,
+                targetDates.behind(chainKey, target.classFqn()), reads).keySet());
         var tNavSteps3 = Pipelines.navSteps(target.pipeline());
         // the target's tails: slot tails (recursive materialization) and
         // nested ASSOCIATION tails (the navigate() rule) — extracted at the
@@ -920,7 +949,7 @@ final class AssociationJoins {
         // slot, and the stock slot machinery materializes it (user rule:
         // both are just navigate()). Target-side param ONLY — demanding
         // an unread to-many step would explode target rows.
-        String condTgtVar = scanCondTargetReads(cs, assoc, real, targetClass,
+        String condTgtVar = scanCondTargetReads(pm, targetClass,
                 target, targetSlots, targetDemand, tNavSteps3.keySet(),
                 tNavDemand3, nestedAssocReads);
         // the SYNTHETIC PREDICATE's nested-association reads (L1, 2026-09-05:
@@ -940,6 +969,7 @@ final class AssociationJoins {
                 target.pipeline(), targetDemand);
         Map<String, NavMaterializer.NavMat> tailMats = new java.util.LinkedHashMap<>();
         final String chainKey0 = chainKey;
+        TemporalContext inForce = temporal.contextAt(chainKey, target.classFqn(), temporal.handedDown(chainKey));
         Pipelines.Materialized tMat0 = tNavDemand3.isEmpty()
                 ? Pipelines.materialize(
                         target.pipeline(), targetDemand, target.classFqn())
@@ -949,13 +979,12 @@ final class AssociationJoins {
                         (aln, tcn) -> {
                             List<List<String>> deeper = subTailsByAlias.get(aln);
                             if (deeper != null && navMaterializer != null) {
+                                String property = InnerDemand.headOf(aln, tailNavAliases);
                                 NavMaterializer.NavMat nm = navMaterializer
-                                        .navTargetMaterialized(temporal,
+                                        .targetOf(temporal, property,
                                                 sources.navTarget(target, tcn, ClassSources.stepOf(target, aln),
-                                                        InnerDemand.headOf(aln, tailNavAliases)),
-                                                tcn, deeper,
-                                                chainKey0 + "." + aln,
-                                                TemporalContext.NONE);
+                                                        property),
+                                                tcn, deeper, chainKey0 + "." + property, inForce);
                                 tailMats.put(aln, nm);
                                 return nm.pipeline();
                             }
@@ -964,15 +993,16 @@ final class AssociationJoins {
                                             InnerDemand.headOf(aln, tailNavAliases)).pipeline(),
                                     java.util.Set.of(), tcn).pipeline();
                         });
-        TypedSpec basePipe = temporal.temporalTargetPipe(cs, target, chainKey,
-                temporal.applyJoinTemporalFilters(tMat0.pipeline(), target,
-                        Map.of()));
+        TypedSpec basePipe = targetDates.targetAt(cs, target, chainKey, tMat0, reads, tailNavAliases);
         // NESTED-ASSOCIATION widening (the navigate() rule): a condition or
         // the synthetic predicate reading $tgt.<assocProp>.<col> joins the
         // nested association's target into the materialized pipe, prefixed
         NestedWidening nw = widenNestedAssocs(temporal, target, context,
                 nestedAssocReads, nestedAssocTails, basePipe, chainKey);
-        basePipe = nw.pipe();
+        Map<String, Substitution.SubNav> otherSubNavs = new java.util.LinkedHashMap<>();
+        basePipe = tt.otherHeads().isEmpty() ? nw.pipe()
+                : java.util.Objects.requireNonNull(navMaterializer).foldExtraSubIdentities(temporal, target, nw.pipe(),
+                        otherSubNavs, tt.otherHeads(), tt.otherTails(), tNavSteps3, chainKey, inForce);
         Map<String, String> nestedPrefixByProp = nw.prefixByProp();
         Map<String, Substitution.SubNav> nestedSubNavs = nw.subNavs();
         final Pipelines.Materialized tMat = new Pipelines.Materialized(
@@ -1023,17 +1053,13 @@ final class AssociationJoins {
             if (corrPredDemandsParentNav(corr)) {
                 corrSub = corr;
             } else {
-                oriented = andCorrelatedIntoCondition(oriented, corr, cs,
+                oriented = andCorrelatedIntoCondition(temporal, chainKey, oriented, corr, cs,
                         target, tMat.slotPrefixes());
             }
         }
         TypedSpec tPipe = widenForConditionKeys(oriented, tMat.pipeline(),
                 head, cs);
-        // audit 10: the target pipeline's OWN materialized slot joins to
-        // milestoned tables filter by the temporal context too (every
-        // milestoned table alias filters — the dead wall this replaces)
-        tPipe = temporal.applyJoinTemporalFilters(tPipe, target, Map.of());
-        tPipe = synthetics.applyToPipe(head, tPipe, (p, pred) ->
+        tPipe = synthetics.applyToPipe(head, tPipe, target, temporal.nestedFrame(targetClass, chainKey), (p, pred) ->
                 CorrelatedSubselects.predFilteredPipe(p, target, tMat.slotPrefixes(),
                         nestedSubNavs, pred));
         Map<String, Substitution.SubNav> tailSubNavs =
@@ -1077,6 +1103,7 @@ final class AssociationJoins {
         for (var nse : nestedSubNavs.entrySet()) {
             tailSubNavs.putIfAbsent(nse.getKey(), nse.getValue());
         }
+        tailSubNavs.putAll(otherSubNavs);
         return new AssocJoin(prefixFor(head, cs), target, tPipe,
                 Type.requireRelationSchema(tPipe.info().type()),
                 withOuterDatedWindow(temporal, cs, target, chainKey, oriented, tPipe),
@@ -1084,11 +1111,13 @@ final class AssociationJoins {
                 synthetics.isInnerValueHead(head));
     }
 
-    /** The target-side tails of one association join, sorted by kind. */
+    /** The target-side tails of one association join, sorted by kind. {@code otherHeads}: each head whose slot another
+     * serves already (one property at two dates), which joins on its own, with its {@code otherTails}. */
     record TargetTails(Set<String> tNavDemand, Map<String, String> tailNavAliases,
             Map<String, List<List<String>>> subTailsByAlias,
             Map<String, Set<String>> nestedAssocReads,
-            Map<String, Set<List<String>>> nestedAssocTails) {
+            Map<String, Set<List<String>>> nestedAssocTails,
+            Map<String, String> otherHeads, Map<String, List<List<String>>> otherTails) {
     }
 
     /** Sort a join's target-side tails: a tail through the target's own
@@ -1111,6 +1140,8 @@ final class AssociationJoins {
         // rule recursing, one owner per level
         Map<String, Set<List<String>>> nestedAssocTails =
                 new java.util.LinkedHashMap<>();
+        Map<String, String> otherHeads = new java.util.LinkedHashMap<>();
+        Map<String, List<List<String>>> otherTails = new java.util.LinkedHashMap<>();
         for (List<String> tail : navTails) {
             String seg0 = tail.get(0);
             TypedSpec b3 = target.bindings().get(SyntheticHeads.realHead(seg0));
@@ -1141,6 +1172,11 @@ final class AssociationJoins {
                 }
                 continue;
             }
+            if (al3 != null && tailNavAliases.containsValue(al3) && !tailNavAliases.containsKey(seg0)) {
+                otherHeads.put(seg0, al3);
+                otherTails.computeIfAbsent(seg0, k -> new java.util.ArrayList<>()).add(tail.subList(1, tail.size()));
+                continue;
+            }
             if (al3 != null) {
                 tNavDemand3.add(al3);
                 tailNavAliases.put(seg0, al3);
@@ -1151,7 +1187,7 @@ final class AssociationJoins {
             }
         }
         return new TargetTails(tNavDemand3, tailNavAliases, subTailsByAlias,
-                nestedAssocReads, nestedAssocTails);
+                nestedAssocReads, nestedAssocTails, otherHeads, otherTails);
     }
 
     /** The compiled association predicate's material: the raw condition,
@@ -1161,6 +1197,73 @@ final class AssociationJoins {
      * the TARGET set; null for the target class's root. */
     record PredMaterial(TypedLambda cond, boolean reverse,
             boolean propertySpace, @com.legend.base.Nullable String targetSetId) {}
+
+    /** The mapping's condition for {@code property}, an end of {@code assoc} on {@code classFqn}, read of objects that
+     *  have the lines {@code of} the sets it tells, where it is written over the two classes' properties, as it is
+     *  between two sets one of which is mapped in Pure; null where the mapping has none for them, or one over columns. */
+    @com.legend.base.Nullable PredMaterial propertyMaterial(String mappingFqn, String classFqn, Predicate<String> of,
+            com.legend.model.AssociationDefinition assoc, String property, String targetClass) {
+        if (!hasLine(mappingFqn, classFqn, of, property)) {
+            return null;
+        }
+        PredMaterial pm = predicateMaterial(mappingFqn, classFqn, of, assoc, property, targetClass);
+        return pm.propertySpace() ? pm : null;
+    }
+
+    /** The source in tables that {@code property} of {@code cs}, an end of an association its mapping has a line for,
+     *  leads to; null where it is none, or leads to objects made from others. */
+    @com.legend.base.Nullable ClassSource targetOf(ClassSource cs, String property) {
+        var assoc = ctx.findAssociationOf(cs.classFqn(), property).orElse(null);
+        if (assoc == null || sources.links().of(assoc) != null
+                || !hasLine(cs.mappingFqn(), cs.classFqn(), set -> sources.hasLinesOf(cs, set), property)) {
+            return null;
+        }
+        String target = (assoc.property1().propertyName().equals(property) ? assoc.property1() : assoc.property2())
+                .targetClassFqn();
+        return sources.hasPureSet(cs.mappingFqn(), target) ? null : sources.get(cs.mappingFqn(), target,
+                predicateMaterial(cs, assoc, property, target).targetSetId(), cs.context());
+    }
+
+    /** Whether the mapping has a line for {@code property}, an end of an association on {@code classFqn}, of a set that
+     *  {@code of} tells. */
+    boolean hasLine(String mappingFqn, String classFqn, Predicate<String> of, String property) {
+        return ctx.findAssociationOf(classFqn, property).flatMap(assoc ->
+                associationBindingInClosure(mappingFqn, assoc.qualifiedName()).map(binding ->
+                        binding.ends().isEmpty() || !linesOf(assoc, property, binding, of).isEmpty())).orElse(false);
+    }
+
+    /** The sets {@code property}, an end of {@code assoc}, leads to by the lines of the sets that {@code of} tells. */
+    private static List<String> linesOf(com.legend.model.AssociationDefinition assoc, String property,
+            com.legend.model.MappingDefinition.AssociationBinding binding, Predicate<String> of) {
+        boolean toFirst = assoc.property1().propertyName().equals(property);
+        return binding.ends().stream().filter(line -> of.test(toFirst ? line.second() : line.first()))
+                .map(line -> toFirst ? line.first() : line.second()).distinct().toList();
+    }
+
+    /** The sets {@code property}, an end of {@code assoc}, has lines of. */
+    private static List<String> setsOf(com.legend.model.AssociationDefinition assoc, String property,
+            com.legend.model.MappingDefinition.AssociationBinding binding) {
+        boolean toFirst = assoc.property1().propertyName().equals(property);
+        return binding.ends().stream().map(line -> toFirst ? line.second() : line.first()).distinct().toList();
+    }
+
+    /** The one set, or the union with its sets, that {@code sets} are, those {@code property} of {@code classFqn} leads
+     *  to; null for the root of {@code targetClass}. */
+    private @com.legend.base.Nullable String targetSet(String mappingFqn, String classFqn, String property,
+            String targetClass, List<String> sets) {
+        List<String> each = sources.withoutThoseOfUnions(mappingFqn, targetClass, sets);
+        List<String> others = each.stream().filter(s -> !sources.isRootOrNone(mappingFqn, targetClass, s)).toList();
+        if (others.isEmpty()) {
+            return null;
+        }
+        if (each.size() > 1) {
+            throw new NotImplementedException(CatalogFeature.SEVERAL_SETS, "property '" + property
+                    + "' of class '" + classFqn + "' leads to the sets '" + String.join("', '", each) + "' of '"
+                    + targetClass + "', which no union of the mapping '" + mappingFqn + "' puts together: that is not"
+                    + " supported yet");
+        }
+        return others.get(0);
+    }
 
     /** The property that walks a self-association's join AS WRITTEN: the
      *  synthesized predicate's provenance names it (the mapping's first
@@ -1194,24 +1297,52 @@ final class AssociationJoins {
         return pm.propertySpace() ? null : new ParentSide(pm.cond(), pm.reverse() ? 1 : 0);
     }
 
+    /** The refusal of {@code property}, an end of {@code assoc} that {@code mappingFqn} has no line of for the
+     *  {@code set} asked, one of {@code classFqn}. */
+    MappingResolutionException notMapped(String mappingFqn, String classFqn, String set,
+            com.legend.model.AssociationDefinition assoc, String property) {
+        return associationBindingInClosure(mappingFqn, assoc.qualifiedName()).filter(b -> !b.ends().isEmpty())
+                .map(b -> notOfSet(mappingFqn, classFqn, set, property, setsOf(assoc, property, b)))
+                .orElseGet(() -> notMapped(mappingFqn, classFqn, assoc));
+    }
+
+    /** The refusal of {@code assoc}, which {@code mappingFqn} does not map for {@code classFqn}, for the reason it
+     *  recorded where it holds its lines back. */
+    private MappingResolutionException notMapped(String mappingFqn, String classFqn,
+            com.legend.model.AssociationDefinition assoc) {
+        var withheld = inClosure(mappingFqn, m -> ctx.mappingAssociationPoison(m.qualifiedName(),
+                assoc.qualifiedName()).orElse(null))
+                .or(() -> ctx.mappingPoison(mappingFqn, classFqn));
+        return com.legend.model.Withheld.refusing(new MappingResolutionException("association '"
+                + assoc.qualifiedName() + "' is not mapped in mapping '" + mappingFqn + "'"
+                + withheld.map(r -> " (" + r.reason() + ")").orElse(""), assoc.qualifiedName()), withheld.orElse(null));
+    }
+
     private PredMaterial predicateMaterial(ClassSource cs,
             com.legend.model.AssociationDefinition assoc, String real,
             String targetClass) {
+        Predicate<String> of = set -> sources.hasLinesOf(cs, set);
+        var binding = associationBindingInClosure(cs.mappingFqn(), assoc.qualifiedName()).orElse(null);
+        List<String> sets = binding == null ? List.of() : setsOf(assoc, real, binding);
+        if (!sets.isEmpty() && sets.stream().noneMatch(of)) {
+            throw notOfSet(cs.mappingFqn(), cs.classFqn(), "set '" + cs.setId() + "'", real, sets);
+        }
+        PredMaterial pm = predicateMaterial(cs.mappingFqn(), cs.classFqn(), of, assoc, real, targetClass);
+        if (pm.propertySpace() && !sources.eachHasLinesOf(cs, sets)) {
+            throw new NotImplementedException(CatalogFeature.SEVERAL_SETS, "property '" + real
+                    + "' of class '" + cs.classFqn() + "', which its association maps for some of the sets of a union"
+                    + " alone, '" + String.join("', '", sets) + "', is not supported yet");
+        }
+        return pm;
+    }
+
+    private PredMaterial predicateMaterial(String mappingFqn, String classFqn, Predicate<String> of,
+            com.legend.model.AssociationDefinition assoc, String real, String targetClass) {
         // The predicate function: the AssociationBinding for the assoc,
         // searched across the INCLUDE CLOSURE (own mapping wins; audit V3:
         // the qualified YZ entries live in an included assoc mapping)
-        // a dropped/poisoned property route often lands here (the assoc
-        // fallback) — surface the recorded reason (the per-ASSOCIATION
-        // poison, or the class-keyed)
-        var withheld = ctx.mappingAssociationPoison(cs.mappingFqn(), assoc.qualifiedName())
-                .or(() -> ctx.mappingPoison(cs.mappingFqn(), cs.classFqn()));
-        var binding = associationBindingInClosure(cs.mappingFqn(),
-                assoc.qualifiedName())
-                .orElseThrow(() -> com.legend.model.Withheld.refusing(new MappingResolutionException("association '"
-                        + assoc.qualifiedName() + "' is not mapped in mapping '"
-                        + cs.mappingFqn() + "'"
-                        + withheld.map(r -> " (" + r.reason() + ")").orElse(""),
-                        assoc.qualifiedName()), withheld.orElse(null)));
+        var binding = associationBindingInClosure(mappingFqn, assoc.qualifiedName())
+                .orElseThrow(() -> notMapped(mappingFqn, classFqn, assoc));
         var fns = ctx.findFunction(binding.predicateFunctionFqn());
         if (fns.size() != 1) {
             throw new IllegalStateException("resolver bug: association predicate '"
@@ -1242,38 +1373,34 @@ final class AssociationJoins {
         // SUBTYPE-aware orientation (extends family): the navigating
         // parent may be a SUBCLASS of the association's declared end
         // class (B extends A navigating AE's 'e' end)
-        boolean parentIsA = ctx.isSubtype(cs.classFqn(), classAFqn);
+        boolean parentIsA = ctx.isSubtype(classFqn, classAFqn);
         boolean targetIsA = ctx.isSubtype(targetClass, classAFqn);
         if (!parentIsA && !targetIsA) {
             throw new IllegalStateException("resolver bug: association predicate '"
                     + binding.predicateFunctionFqn() + "' first param class '"
-                    + classAFqn + "' is neither parent '" + cs.classFqn()
+                    + classAFqn + "' is neither parent '" + classFqn
                     + "' nor target '" + targetClass + "'");
         }
         // a SELF-association: the mapping's forward end walks the join as
         // written, the other end backwards (AssociationBinding.forwardProperty;
         // the association's own property order is the fallback)
         String forward = forwardPropertyOf(fns.get(0), assoc);
-        boolean reverse = cs.classFqn().equals(targetClass)
+        boolean reverse = classFqn.equals(targetClass)
                 ? !forward.equals(real)
                 : !parentIsA;
         boolean propSpace = call.args().get(2)
                 instanceof com.legend.compiler.spec.typed.TypedCString;
-        String targetSetId = null;
-        if (propSpace) {
-            // args 2/3 pin (setA, setB); the TARGET is the B side unless
-            // orientation reversed
-            String setA = ((com.legend.compiler.spec.typed.TypedCString)
-                    call.args().get(2)).value();
-            String setB = ((com.legend.compiler.spec.typed.TypedCString)
-                    call.args().get(3)).value();
-            targetSetId = reverse ? setA : setB;
-        } else if (binding.ends() != null) {
-            boolean toFirst = assoc.property1().propertyName().equals(real);
-            sources.requireLinesOf(cs, toFirst ? binding.ends().second() : binding.ends().first(), real);
-            targetSetId = toFirst ? binding.ends().first() : binding.ends().second();
-        }
-        return new PredMaterial(cond, reverse, propSpace, targetSetId);
+        return new PredMaterial(cond, reverse, propSpace, targetSet(mappingFqn, classFqn, real, targetClass,
+                linesOf(assoc, real, binding, of)));
+    }
+
+    /** The refusal of {@code property}, an association's end, of a {@code set}: its lines are those of {@code sets}, and
+     *  both upstreams find no mapping of the property there. */
+    private static MappingResolutionException notOfSet(String mappingFqn, String classFqn, String set, String property,
+            List<String> sets) {
+        return new MappingResolutionException("property '" + property + "' of class '" + classFqn
+                + "' is not mapped in " + set + " of mapping '" + mappingFqn + "': its association maps it for set '"
+                + String.join("', '", sets) + "'", classFqn);
     }
 
     /**
@@ -1295,9 +1422,11 @@ final class AssociationJoins {
         for (TypedSpec b : cond.body()) {
             collectVarNames(b, taken);
         }
-        String srcVar = freshName("srcRow", taken);
+        // the rows' names for themselves: a derived property's body and a set's bindings, written into the condition
+        // below, bind names of their own
+        String srcVar = freshName(SetNode.Row.own("srcRow").name(), taken);
         taken.add(srcVar);
-        String tgtVar = freshName("tgtRow", taken);
+        String tgtVar = freshName(SetNode.Row.own("tgtRow").name(), taken);
         Type.RelationType srcRow = parent.rowType();
         Set<String> unconvertedTgt = new LinkedHashSet<>(
                 Pipelines.slotAliases(target.pipeline()));
@@ -1534,18 +1663,22 @@ final class AssociationJoins {
         return false;
     }
 
-    TypedLambda andCorrelatedIntoCondition(TypedLambda cond,
-            TypedLambda pred, ClassSource parent, ClassSource target,
+    /** {@code cond}, the join of {@code parent}'s rows to {@code target}'s, which {@code chain} leads to, and
+     *  {@code condition} on both. */
+    TypedLambda andCorrelatedIntoCondition(TemporalFrame temporal, String chain, TypedLambda cond,
+            TypedLambda condition, ClassSource parent, ClassSource target,
             Map<String, String> targetSlotPrefixes) {
-        return andCorrelatedIntoCondition(cond, pred, parent, target,
+        return andCorrelatedIntoCondition(temporal, chain, cond, condition, parent, target,
                 targetSlotPrefixes, Map.of(), Map.of());
     }
 
-    TypedLambda andCorrelatedIntoCondition(TypedLambda cond,
-            TypedLambda pred, ClassSource parent, ClassSource target,
+    TypedLambda andCorrelatedIntoCondition(TemporalFrame temporal, String chain, TypedLambda cond,
+            TypedLambda condition, ClassSource parent, ClassSource target,
             Map<String, String> targetSlotPrefixes,
             Map<String, Substitution.AssocSub> parentAssocs,
             Map<String, Substitution.SubNav> targetSubNavs) {
+        TypedLambda pred = synthetics.planned(condition, target, temporal.nestedFrame(target.classFqn(), chain), parent,
+                temporal);
         // F2 (audit 21b): the condition's binders are emission-literal
         // names ({s,t} on the navigate route, {srcRow,tgtRow} on the
         // association route). A user variable sharing a name would be
@@ -1815,7 +1948,7 @@ final class AssociationJoins {
             // the nested join's own sub-tree (deeper tails) composes under
             // this end's prefix — relative to THIS target's row
             subNavs.put(ne.getKey(), new Substitution.SubNav(pfx,
-                    aj2.target().rowVar(), aj2.target().bindings(),
+                    aj2.target().rowVar(), aj2.values(),
                     NavMaterializer.composeSubNavPrefixes(pfx, aj2.targetSubNavs())));
             Type.RelationType curRow = Type.requireRelationSchema(basePipe.info().type());
             java.util.List<Type.Column> wcols =
@@ -1826,7 +1959,9 @@ final class AssociationJoins {
             }
             basePipe = new com.legend.compiler.spec.typed.TypedJoin(
                     basePipe, aj2.targetPipeline(),
-                    leftKind(), java.util.Objects.requireNonNull(aj2.condition()),
+                    leftKind(), temporal.atAnotherStepsDate(java.util.Objects.requireNonNull(aj2.condition()),
+                            chainKey + "." + ne.getKey(), target, basePipe, aj2.targetPipeline(),
+                            aj2.target().classFqn()),
                     java.util.Optional.of(pfx), null,
                     new ExprType(Type.relation(new Type.RelationType(wcols)),
                             com.legend.compiler.element.type.Multiplicity
@@ -1839,68 +1974,42 @@ final class AssociationJoins {
 
     /** The association CONDITION's target-side reads: slot/navigate
      * demand plus NESTED-association reads (the navigate() rule) —
-     * returns the condition's target param name (null when the
-     * predicate shape is unrecognized). Extracted seam (guardrail). */
-    private @com.legend.base.Nullable String scanCondTargetReads(ClassSource cs,
-            com.legend.model.AssociationDefinition assoc, String real,
+     * returns the condition's target param name. */
+    private String scanCondTargetReads(PredMaterial pm,
             String targetClass, ClassSource target, Set<String> targetSlots,
             Set<String> targetDemand, Set<String> navStepKeys,
             Set<String> tNavDemand3,
             Map<String, Set<String>> nestedAssocReads) {
-        String result = null;
-        var bindE = associationBindingInClosure(cs.mappingFqn(),
-                assoc.qualifiedName()).orElse(null);
-        if (bindE != null) {
-            var fnsE = ctx.findFunction(bindE.predicateFunctionFqn());
-            var cfE = fnsE.size() == 1 ? specs.compile(fnsE.get(0)) : null;
-            TypedSpec lastE = cfE == null ? null
-                    : cfE.body().get(cfE.body().size() - 1);
-            if (lastE instanceof TypedNativeCall callE
-                    && callE.args().size() == 5
-                    && callE.args().get(4) instanceof TypedLambda condE
-                    && condE.parameters().size() == 2) {
-                String classAFqnE = ((Type.ClassType)
-                        fnsE.get(0).parameters().get(0).type()).fqn();
-                boolean parentIsAE = ctx.isSubtype(cs.classFqn(), classAFqnE);
-                String forwardE = forwardPropertyOf(fnsE.get(0), assoc);
-                boolean reverseE = cs.classFqn().equals(targetClass)
-                        ? !forwardE.equals(real)
-                        : !parentIsAE;
-                String tgtVarE = condE.parameters().get(reverseE ? 0 : 1);
-                result = tgtVarE;
-                boolean propSpaceE = callE.args().get(2)
-                        instanceof com.legend.compiler.spec.typed.TypedCString;
-                for (TypedSpec b : condE.body()) {
-                    // JOINSLOT reads (the ColSpec-join emission) and
-                    // navigate-step reads both count
-                    CorrelatedSubselects.collectAliasReads(b, tgtVarE,
-                            targetSlots, targetDemand);
-                    CorrelatedSubselects.collectAliasReads(b, tgtVarE,
-                            navStepKeys, tNavDemand3);
-                    // PROPERTY-SPACE cond (route A): a `$tgt.prop` read
-                    // demands whatever the target's BINDING for prop reads
-                    // — a +prop mapped through a join chain reads a slot
-                    // (batch 110, testCrossMappingWithRelOpWithJoinKeys:
-                    // `+ceoId: @employee_ceo | ceo.identifier`)
-                    if (propSpaceE) {
-                        for (TypedSpec bnd : propertyBindingsRead(b, tgtVarE,
-                                target)) {
-                            CorrelatedSubselects.collectAliasReads(bnd,
-                                    target.rowVar(), targetSlots, targetDemand);
-                            CorrelatedSubselects.collectAliasReads(bnd,
-                                    target.rowVar(), navStepKeys, tNavDemand3);
-                        }
-                    }
-                    // NESTED-ASSOCIATION reads ($tgt.address.city where
-                    // address is an association of the target class):
-                    // the navigate() rule — the nested association joins
-                    // into the target after materialization (below)
-                    collectNestedAssocReads(b, tgtVarE, targetClass,
-                            nestedAssocReads);
+        String tgtVar = pm.cond().parameters().get(pm.reverse() ? 0 : 1);
+        for (TypedSpec b : pm.cond().body()) {
+            // JOINSLOT reads (the ColSpec-join emission) and
+            // navigate-step reads both count
+            CorrelatedSubselects.collectAliasReads(b, tgtVar,
+                    targetSlots, targetDemand);
+            CorrelatedSubselects.collectAliasReads(b, tgtVar,
+                    navStepKeys, tNavDemand3);
+            // PROPERTY-SPACE cond (route A): a `$tgt.prop` read
+            // demands whatever the target's BINDING for prop reads
+            // — a +prop mapped through a join chain reads a slot
+            // (batch 110, testCrossMappingWithRelOpWithJoinKeys:
+            // `+ceoId: @employee_ceo | ceo.identifier`)
+            if (pm.propertySpace()) {
+                for (TypedSpec bnd : propertyBindingsRead(b, tgtVar,
+                        target)) {
+                    CorrelatedSubselects.collectAliasReads(bnd,
+                            target.rowVar(), targetSlots, targetDemand);
+                    CorrelatedSubselects.collectAliasReads(bnd,
+                            target.rowVar(), navStepKeys, tNavDemand3);
                 }
             }
+            // NESTED-ASSOCIATION reads ($tgt.address.city where
+            // address is an association of the target class):
+            // the navigate() rule — the nested association joins
+            // into the target after materialization (below)
+            collectNestedAssocReads(b, tgtVar, targetClass,
+                    nestedAssocReads);
         }
-        return result;
+        return tgtVar;
     }
 
     /** The target's BINDINGS behind every {@code $var.prop} read in

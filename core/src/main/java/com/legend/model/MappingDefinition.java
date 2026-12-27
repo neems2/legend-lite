@@ -56,7 +56,9 @@ public record MappingDefinition(
      * artifact (T4.1 step 2 — never written into a shared index): the
      * per-class poison ledger (a class, {@code class[setId]} set, or
      * association whose synthesis hit a roadmap/user-model wall &mdash;
-     * the binding is withheld and the reason raises at use), the
+     * the binding is withheld and the reason raises at use), the classes
+     * whose own set, the root or the only one, is so withheld (no other set
+     * of theirs answers for it), the
      * mixed-kind Operation unions (class &rarr; member set ids; the
      * resolver synthesizes their arms), the Operation unions' primary-key
      * threads (class &rarr; the engine's importDataFlow columns), and the
@@ -65,13 +67,14 @@ public record MappingDefinition(
      */
     public record NormalizationFacts(
             java.util.Map<PoisonKey, Withheld> poisons,
+            java.util.Set<String> withheld,
             java.util.Map<String, List<String>> mixedUnions,
             java.util.Map<String, List<KeyThread>> unionKeyThreads,
             java.util.Map<String, List<String>> unionMembers,
             java.util.Map<String, java.util.Map<String, String>> routedTargetClasses) {
 
         public static final NormalizationFacts NONE = new NormalizationFacts(
-                java.util.Map.of(), java.util.Map.of(), java.util.Map.of(),
+                java.util.Map.of(), java.util.Set.of(), java.util.Map.of(), java.util.Map.of(),
                 java.util.Map.of(), java.util.Map.of());
 
         public NormalizationFacts {
@@ -90,10 +93,22 @@ public record MappingDefinition(
                 routedTargetClasses.forEach((k, v) -> copy.put(k, java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(v))));
                 routedTargetClasses = java.util.Collections.unmodifiableMap(copy);
             }
+            withheld = withheld.isEmpty() ? java.util.Set.of()
+                    : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(withheld));
             poisons = poisons == null ? java.util.Map.of() : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(poisons));
             mixedUnions = mixedUnions == null ? java.util.Map.of() : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(mixedUnions));
             unionKeyThreads = unionKeyThreads == null
                     ? java.util.Map.of() : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(unionKeyThreads));
+        }
+
+        /** Why the set {@code setId}, whichever its class, is withheld; null where it is not. */
+        public @com.legend.base.Nullable Withheld withheldSet(String setId) {
+            for (var poison : poisons.entrySet()) {
+                if (poison.getKey() instanceof PoisonKey.ForSet set && set.setId().equals(setId)) {
+                    return poison.getValue();
+                }
+            }
+            return null;
         }
     }
 
@@ -377,7 +392,8 @@ public record MappingDefinition(
         }
 
         /** A pure (m2m) class binding: no physical source exists. {@code mappedAgain}: the properties its set maps by
-         *  more than one line, whose value is every line's and no one line's. */
+         *  more than one line, whose value is every line's and no one line's. {@code taken}: those it maps by none,
+         *  which are its source class's own of the same name, where the source has them. */
         record Pure(
                 String classFqn,
                 @com.legend.base.Nullable String setId,
@@ -385,13 +401,15 @@ public record MappingDefinition(
                 boolean root,
                 String functionFqn,
                 List<String> primaryKeyColumns,
-                List<String> mappedAgain) implements ClassBinding {
+                List<String> mappedAgain,
+                List<String> taken) implements ClassBinding {
             public Pure {
                 Objects.requireNonNull(classFqn, "classFqn");
                 Objects.requireNonNull(functionFqn, "functionFqn");
                 primaryKeyColumns = primaryKeyColumns == null ? List.of()
                         : List.copyOf(primaryKeyColumns);
                 mappedAgain = List.copyOf(mappedAgain);
+                taken = List.copyOf(taken);
             }
         }
     }
@@ -505,19 +523,20 @@ public record MappingDefinition(
      *
      * @param associationFqn       the mapped association
      * @param predicateFunctionFqn the function that realizes its predicate
-     * @param ends                 the sets its rows pair; null where it pairs the two classes' roots (a clean-sheet
-     *                             mapping's, a model join's) or pins its own (a cross-store's)
+     * @param ends                 the sets its rows pair, two by two; none where it pairs the two classes' roots (a
+     *                             clean-sheet mapping's, a model join's)
      */
-    public record AssociationBinding(String associationFqn, String predicateFunctionFqn,
-            @com.legend.base.Nullable Ends ends) {
+    public record AssociationBinding(String associationFqn, String predicateFunctionFqn, List<Ends> ends) {
         public AssociationBinding {
             Objects.requireNonNull(associationFqn, "associationFqn");
             Objects.requireNonNull(predicateFunctionFqn, "predicateFunctionFqn");
+            ends = List.copyOf(ends);
         }
 
-        /** The two sets a legacy association mapping's line goes between, by id: {@code first} of the class the
+        /** Two sets a legacy association mapping's line goes between, by id: {@code first} of the class the
          *  association's first property is of, {@code second} of its second's. The line's own ids, or the classes'
-         *  default ids where it names none. */
+         *  default ids where it names none. A line of a union is one of each of its sets, and lines of every set of
+         *  a union are one of the union. */
         public record Ends(String first, String second) {
             public Ends {
                 Objects.requireNonNull(first, "first");

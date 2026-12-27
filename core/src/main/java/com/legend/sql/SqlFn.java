@@ -113,7 +113,11 @@ public enum SqlFn {
      *  of the call, not of the data, read once per row it is spelled in. */
     RANDOM,
     // Temporal: EXTRACT takes a part-name literal first (one entry, all parts)
-    EXTRACT, TODAY, NOW, DATE_TRUNC_DAY, MAKE_DATE, MAKE_TIMESTAMP,
+    EXTRACT, TODAY, NOW,
+    /** The time in UTC as the statement runs, where {@link #NOW} may be when its transaction began (Postgres): when a
+     *  batch is recorded, which may have waited for another. */
+    CLOCK,
+    DATE_TRUNC_DAY, MAKE_DATE, MAKE_TIMESTAMP,
     // Temporal (part-literal-first like EXTRACT): truncation, arithmetic,
     // bucketing, epoch conversion, calendar names
     DATE_TRUNC, ADD_INTERVAL, DATE_DIFF, TIME_BUCKET, TIMEZONE,
@@ -140,6 +144,9 @@ public enum SqlFn {
     // Runtime
     CURRENT_USER_FN,
     LIST_LENGTH,
+    /** Whether a list a function is given holds a value that is none of the texts written after it, a missing one too; no
+     *  value for no list. */
+    LIST_HOLDS_OTHER,
     // Lists (beyond the lambda family)
     LIST_ZIP, LIST_DISTINCT, LIST_APPEND, LIST_SUM, LIST_MIN, LIST_MAX,
     LIST_AVG, LIST_MEDIAN, LIST_MODE, LIST_SORT, LIST_SORT_DESC,

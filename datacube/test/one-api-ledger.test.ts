@@ -912,7 +912,6 @@ const HOST_BRANCHES: Readonly<Record<string, { readonly count?: number; readonly
   // the trading desk (docs/DEEPHAVEN_TRADER_DEMOS_2026_10_24.md, 2026-10-25): a project's own rows loaded into the tab's
   // database only where the tab runs them -- a host's runner reads its own
   'src/app/sources.ts:openedRecord:local': { other: `${BOTH} a project's own rows in the tab's database where the tab runs them; Python's in its own`, ability: 'queries' },
-  'src/app/sources.ts:openedRecord:rows.runner': { other: `${BOTH} a saved query a host's runner runs (Python's, a live server's) loads no copy of its project's rows into the tab`, ability: 'queries' },
   'src/app/sources.ts:openedClass:modelHome': { other: `${BOTH} a class read through the tab's model home; on a host's page, made by the host (K16)`, ability: 'class' },
   'src/app/sources.ts:openedGivenClass:local': { other: `${BOTH} a named class opened here, or made by the host (K16, K17)`, ability: 'class' },
   'src/app/sources.ts:openedGivenClass:writing': { other: `${BOTH} the tab reads a class through its place's runtime; the host through its own`, ability: 'class' },
@@ -970,7 +969,6 @@ const HOST_BRANCHES: Readonly<Record<string, { readonly count?: number; readonly
   'src/app/sources.ts:openedFrame:rows.runner': { other: `${NATURE} a dataframe lives in Python: a frame's grid is read by its runner` },
   // -- a grid (app.ts) --
   'src/app.ts:constructor:options.runner': { count: 3, other: `${BOTH} a grid's rows run by the host's runner, or the tab's planner`, ability: 'rows' },
-  'src/app.ts:#signInOffer:options.runner': { other: `${BOTH} signed in again by the tab's warehouse engine, or the host's own sign-in`, ability: 'warehouse' },
   // 2026-10-25 (the one tile header, docs/DATACUBE_UI_REVIEW_2026_10_24.md §1a): #snapPill's two and its paint's two,
   // moved as they were into #plane -- one description of where a grid's rows are, for a grid alone's pill and a tile's
   // state -- no branch added

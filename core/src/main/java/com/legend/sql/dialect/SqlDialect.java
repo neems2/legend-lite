@@ -40,6 +40,24 @@ public interface SqlDialect {
      *  the parameters in placeholder order (docs/EXECUTION_PLAN_BOUNDARY_2026_10_05.md §10, E). */
     RenderedStatement renderStatement(SqlQuery query);
 
+    /** {@link #renderStatement}'s, for a query that is the whole of what a plan sends: on a database that a host sends one
+     *  request a statement, written to go alone where it can ({@link RenderedStatement#alone}). */
+    default RenderedStatement renderAlone(SqlQuery query) {
+        return renderStatement(query);
+    }
+
+    /** {@link #renderStatement}'s, rendered again beside it with each value it takes named once ({@link
+     *  RenderedStatement#named}), for a host whose driver or whose request takes one so; null where every host of this
+     *  database hands over one for each {@code ?}. */
+    default @com.legend.base.Nullable RenderedStatement renderNamed(SqlQuery query) {
+        return null;
+    }
+
+    /** {@link #renderNamed(SqlQuery)}, of a write. */
+    default @com.legend.base.Nullable RenderedStatement renderNamed(com.legend.sql.SqlDml dml) {
+        return null;
+    }
+
     /** B6 (truthfulness burn) — SESSION SETUP IS DIALECT-OWNED as a
      * FACT: the statements a backend's session needs for the
      * platform's value contracts. The dialect DECIDES; the exec layer
@@ -58,6 +76,15 @@ public interface SqlDialect {
      *  statements; a product plan's session does not. Named for what it is since step 9's S9 (2026-11-30; until then
      *  {@code testSessionSetup}). Default: none. */
     default java.util.List<String> repeatableSessionSetup() {
+        return java.util.List.of();
+    }
+
+    /** What a session that writes the rows a table keeps (a load's, a refresh's) runs after {@link #sessionSetup}: how
+     *  this database writes a value as text, where a server's, a role's or a database's own settings may say otherwise. A
+     *  batch's digests are made of such texts, so on a session set another way a row nobody changed is a new one. A
+     *  query's session leaves them out where Java's driver runs it, which sets them itself, and has them where another host
+     *  does ({@code planner.HostPlans}): a pivot's columns are named by such texts. Default: none. */
+    default java.util.List<String> landingSessionSetup() {
         return java.util.List.of();
     }
 
@@ -295,6 +322,12 @@ public interface SqlDialect {
      *  a query is a copy, frozen, not current, and the {@code let} is spliced into its readers. Default: not. */
     default boolean keepsRelationLets() {
         return false;
+    }
+
+    /** This dialect for a statement that is a function's body, which takes what a statement can be handed no such value of
+     *  (Snowflake's lists). Default: itself. */
+    default SqlDialect ofAFunction() {
+        return this;
     }
 
     /** Whether a server of this database makes its tables at start from a deployment's plan, read by a fixed loader

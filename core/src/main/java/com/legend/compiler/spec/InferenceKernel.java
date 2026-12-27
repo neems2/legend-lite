@@ -443,6 +443,11 @@ public final class InferenceKernel {
                 Type want = wildcard.columns().get(0).type();
                 for (Type.Column c : concrete.columns()) {
                     Type got = c.type();
+                    if (want instanceof Type.TypeVar k && !isUnknown(k)) {
+                        // (?:Z), a parameter of the signature: Z learns the column's type, as rename's K does
+                        bindOrCheckTypeVar(k, got, b);
+                        continue;
+                    }
                     if (!conformsForWildcard(got, want)) {
                         throw new TypeInferenceException("column '" + c.name()
                                 + "' has type " + got.typeName()
@@ -820,7 +825,7 @@ public final class InferenceKernel {
                     b.bindMult(v.name(), actual);
                 } else if (b.mult(v.name()).orElseThrow() instanceof Multiplicity.Bounded e
                         && actual instanceof Multiplicity.Bounded a2
-                        && !contains(e, a2)) {
+                        && !e.contains(a2)) {
                     // COVARIANT accumulation: a shared multiplicity variable
                     // widens to the RANGE UNION of its occurrences — fold's
                     // []-init [0] meets a [*] body at [*] (real pure's own
@@ -951,6 +956,7 @@ public final class InferenceKernel {
             // dynamicColumns (pivot templates) RIDE resolution — rebuilding
             // without them silently degraded downstream pivot column typing
             // to SQL-type derivation (audit finding).
+            case Type.RelationType r when !r.namesVariable() -> r;
             case Type.RelationType r -> {
                 List<Type.Column> columns = each(r.columns(), c -> resolveColumn(c, b));
                 yield columns == r.columns() ? r : new Type.RelationType(columns, r.dynamicColumns());
@@ -988,7 +994,7 @@ public final class InferenceKernel {
     }
 
     /** {@code items} with {@code resolved} applied to each: the list itself where it changes none, so that resolving
-     *  a type that names no variable (a table's row, most often) builds nothing. */
+     *  a type that names no variable builds nothing. */
     private static <E> List<E> each(List<E> items, java.util.function.UnaryOperator<E> resolved) {
         List<E> out = null;
         for (int i = 0; i < items.size(); i++) {
@@ -1058,13 +1064,6 @@ public final class InferenceKernel {
             default -> throw new TypeInferenceException(
                     "schema-algebra operator not supported in resolution: " + sa.op());
         }
-    }
-
-    /** Whether range {@code outer} already contains range {@code inner}. */
-    private static boolean contains(Multiplicity.Bounded outer, Multiplicity.Bounded inner) {
-        boolean upperOk = outer.upper() == null
-                || (inner.upper() != null && inner.upper() <= outer.upper());
-        return outer.lower() <= inner.lower() && upperOk;
     }
 
     /** Resolve a return multiplicity: a {@link Multiplicity.Var} is looked up, otherwise identity. */

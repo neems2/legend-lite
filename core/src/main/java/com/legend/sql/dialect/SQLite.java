@@ -271,6 +271,11 @@ public class SQLite extends AnsiSqlRenderer {
             SqlFn.MAP_FROM_ENTRIES));
 
     @Override
+    protected boolean takesNamesInAnyCase() {
+        return true;
+    }
+
+    @Override
     protected List<com.legend.sql.SqlRewriter> passes() {
         return List.of(new CarrierStrategies(CAPS), new StarExceptToColumns(),
                 new SubstringClamp(), new WholePartitionOrderedSets(), new ExplosionMarkers.LateralUnnestAsMarker(),
@@ -1804,6 +1809,7 @@ public class SQLite extends AnsiSqlRenderer {
             case PURE_SPLIT_PART -> splitPartCall(writer, c.args());
             case LIST_EXISTS -> listExists(writer, c.args());
             case LIST_FOR_ALL -> listForAll(writer, c.args());
+            case LIST_HOLDS_OTHER -> throw ofAGivenList();
             case ALL_DISTINCT -> allDistinct(writer, c.args());
             case TO_VARIANT -> variantConstruct(writer, c.args());
             case VARIANT_GET -> variantGet(writer, c.args());
@@ -1825,7 +1831,8 @@ public class SQLite extends AnsiSqlRenderer {
             case LN -> writer.function("ln", c.args());
             case LOG10 -> writer.function("log10", c.args());
             case SQRT -> writer.function("sqrt", c.args());
-            case POW -> writer.function("pow", c.args());
+            case POW -> powerOfTen(a) ? writer.append("CAST('1e' || ").expr(a.get(1), 7).append(" AS REAL)")
+                    : writer.function("pow", a);
             case LOWER -> writer.function("lower", c.args());
             case UPPER -> writer.function("upper", c.args());
             case LTRIM -> writer.function("ltrim", c.args());
@@ -1925,7 +1932,7 @@ public class SQLite extends AnsiSqlRenderer {
 
             // ---- temporal
             case TODAY -> writer.append("date('now')");
-            case NOW -> writer.append("strftime('%Y-%m-%d %H:%M:%f', 'now')");
+            case NOW, CLOCK -> writer.append("strftime('%Y-%m-%d %H:%M:%f', 'now')");
             case DATE_TRUNC_DAY -> writer.append("date(").expr(a.get(0), 0).append(")");
             case PARSE_DATE -> writer.piece(parsedDate(a.get(0)));
             case EXTRACT -> writer.piece(extract(a));
@@ -3409,8 +3416,7 @@ public class SQLite extends AnsiSqlRenderer {
     protected SqlWriter jsonArrayAgg(SqlWriter writer, SqlExpr.JsonArrayAgg j) {
         writer.append("json_group_array(").piece(json(j.value()));
         if (!j.orderKeys().isEmpty()) {
-            writer.append(" ORDER BY ").join(j.orderKeys(), ", ",
-                    (w, k) -> w.expr(k.expr(), 0).append(k.desc() ? " DESC" : " ASC").append(" NULLS LAST"));
+            writer.append(" ORDER BY ").join(j.orderKeys(), ", ", this::aggregateOrderKey);
         }
         return writer.append(")");
     }

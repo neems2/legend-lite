@@ -75,7 +75,7 @@ Database types planned with it: H2.
 | `EXP` | spelled | `exp` |  | 4 |
 | `LN` | spelled | `ln` |  | 3 |
 | `LOG10` | spelled | `log10` |  | 2 |
-| `POW` | spelled | `power` |  | 9 |
+| `POW` | emulated | `by its operands: CAST('1e' \|\| … AS DOUBLE PRECISION) / …power` |  | 9 |
 | `PI` | spelled | `pi` |  | 1 |
 | `ERF` | not_here | `renderer bug: is expanded before any dialect reads it` |  | 0 |
 | `SIN` | spelled | `sin` |  | 3 |
@@ -149,6 +149,7 @@ Database types planned with it: H2.
 | `EXTRACT` | emulated | `datePart, part: extract(… FROM …)` |  | 24 |
 | `TODAY` | spelled | `current_date` |  | 0 |
 | `NOW` | spelled | `now` |  | 0 |
+| `CLOCK` | spelled | `now` |  | 0 |
 | `DATE_TRUNC_DAY` | emulated | `castAs: DATE` |  | 4 |
 | `MAKE_DATE` | spelled | `make_date` |  | 2 |
 | `MAKE_TIMESTAMP` | refused | `a date-time constructor reached H2, which has no make_timestamp()` |  | 10 |
@@ -176,6 +177,7 @@ Database types planned with it: H2.
 | `DECODE_BASE64` | refused | `decodeBase64 reached H2, which has no from_base64()` |  | 4 |
 | `CURRENT_USER_FN` | spelled | `current_user` |  | 2 |
 | `LIST_LENGTH` | emulated | `listLength` |  | 27 |
+| `LIST_HOLDS_OTHER` | refused | `whether a given list holds another value, in a statement that is no function's, reached` |  | 0 |
 | `LIST_ZIP` | refused | `reached a dialect without a list encoding` | `via AnsiSqlRenderer.listCall` | 0 |
 | `LIST_DISTINCT` | refused | `reached a dialect without a list encoding` | `via AnsiSqlRenderer.listCall` | 0 |
 | `LIST_APPEND` | refused | `reached a dialect without a list encoding` | `via AnsiSqlRenderer.listCall` | 8 |
@@ -282,7 +284,7 @@ Database types planned with it: Postgres.
 | `EXP` | emulated | `exp(CAST(… AS DOUBLE PRECISION))` |  | 4 |
 | `LN` | emulated | `ln(CAST(… AS DOUBLE PRECISION))` |  | 3 |
 | `LOG10` | emulated | `log10(CAST(… AS DOUBLE PRECISION))` |  | 2 |
-| `POW` | emulated | `power(CAST(… AS DOUBLE PRECISION), CAST(… AS DOUBLE PRECISION))` |  | 9 |
+| `POW` | emulated | `pow` |  | 9 |
 | `PI` | spelled | `pi` |  | 1 |
 | `ERF` | spelled | `erf` |  | 0 |
 | `SIN` | spelled | `sin` |  | 3 |
@@ -356,6 +358,7 @@ Database types planned with it: Postgres.
 | `EXTRACT` | emulated | `extractArm` |  | 24 |
 | `TODAY` | emulated | `keptText: CAST((now() AT TIME ZONE 'UTC') AS DATE)current_date` |  | 0 |
 | `NOW` | emulated | `(now() AT TIME ZONE 'UTC')` |  | 0 |
+| `CLOCK` | emulated | `(clock_timestamp() AT TIME ZONE 'UTC')` |  | 0 |
 | `DATE_TRUNC_DAY` | emulated | `castAs: DATE` |  | 4 |
 | `MAKE_DATE` | emulated | `make_date(, CAST(… AS INTEGER))` |  | 2 |
 | `MAKE_TIMESTAMP` | emulated | `makeTimestamp` |  | 10 |
@@ -381,8 +384,9 @@ Database types planned with it: Postgres.
 | `REPEAT_STR` | spelled | `repeat` |  | 4 |
 | `JARO_WINKLER` | emulated | `jaroWinkler` |  | 2 |
 | `DECODE_BASE64` | emulated | `paddedBase64: convert_from(decode(…, 'base64'), 'UTF8')` |  | 4 |
-| `CURRENT_USER_FN` | spelled | `current_user` |  | 2 |
+| `CURRENT_USER_FN` | emulated | `keptText: current_user` |  | 2 |
 | `LIST_LENGTH` | emulated | `listOf: cardinality(…)` |  | 27 |
+| `LIST_HOLDS_OTHER` | refused | `whether a given list holds another value, in a statement that is no function's, reached` |  | 0 |
 | `LIST_ZIP` | refused | `collections over the jsonb carrier are leg P4 reached Postgres:` |  | 0 |
 | `LIST_DISTINCT` | emulated | `unnest: (CASE WHEN … IS NULL THEN NULL ELSE ARRAY(SELECT FROM … WITH ORDINALITY AS __...` | `via Postgres.listCall` | 0 |
 | `LIST_APPEND` | emulated | `encode: array_append(…, …)` | `via Postgres.listCall` | 8 |
@@ -403,12 +407,12 @@ Database types planned with it: Postgres.
 | `REPEAT_VALUE` | emulated | `array_fill(…, ARRAY[CAST(… AS INTEGER)])` |  | 0 |
 | `LIST_BOOL_AND` | emulated | `overReduce: …bool_and()` | `via Postgres.listCall` | 0 |
 | `LIST_BOOL_OR` | emulated | `overReduce: …bool_or()` | `via Postgres.listCall` | 0 |
-| `IS_DISTINCT_FROM` | emulated | `nullSafe` |  | 7 |
+| `IS_DISTINCT_FROM` | emulated | `sameOrBothMissing` |  | 7 |
 | `ALL_DISTINCT` | emulated | `allDistinct` |  | 0 |
-| `NULL_SAFE_EQUAL` | emulated | `nullSafe` |  | 3 |
-| `NULL_SAFE_NOT_EQUAL` | emulated | `nullSafe` |  | 10 |
-| `SAME_IN_ORDER` | emulated | `nullSafe` |  | 0 |
-| `SAME_IN_ANY_ORDER` | emulated | `nullSafe` |  | 0 |
+| `NULL_SAFE_EQUAL` | emulated | `sameOrBothMissing` |  | 3 |
+| `NULL_SAFE_NOT_EQUAL` | emulated | `sameOrBothMissing` |  | 10 |
+| `SAME_IN_ORDER` | emulated | `sameOrBothMissing` |  | 0 |
+| `SAME_IN_ANY_ORDER` | emulated | `sameOrBothMissing` |  | 0 |
 | `STRFTIME` | emulated | `strftime` |  | 193 |
 | `STRPTIME` | refused | `to_timestamp(text, fmt) is lenient and zone-bound; not yet probed against the reference reached Postgres:` |  | 0 |
 | `PARSE_DATE` | emulated | `castAs: TIMESTAMP` |  | 4 |
@@ -561,8 +565,9 @@ Database types planned with it: Snowflake.
 | `SHA256` | emulated | `SHA2(…, 256)` |  | 1 |
 | `RANDOM` | emulated | `(UNIFORM(0, 9007199254740991, RANDOM()) / 9007199254740992::FLOAT)` |  | 0 |
 | `EXTRACT` | emulated | `extract` |  | 24 |
-| `TODAY` | emulated | `keptText: CAST(SYSDATE() AS DATE)current_date` |  | 0 |
-| `NOW` | emulated | `keptText: SYSDATE()CAST(CURRENT_TIMESTAMP() AS TIMESTAMP_NTZ)` |  | 0 |
+| `TODAY` | emulated | `anySession: CAST(SYSDATE() AS DATE)current_date` |  | 0 |
+| `NOW` | emulated | `anySession: SYSDATE()CAST(CURRENT_TIMESTAMP() AS TIMESTAMP_NTZ)` |  | 0 |
+| `CLOCK` | emulated | `anySession: SYSDATE()CAST(CURRENT_TIMESTAMP() AS TIMESTAMP_NTZ)` |  | 0 |
 | `DATE_TRUNC_DAY` | emulated | `castAs: DATE` |  | 4 |
 | `MAKE_DATE` | spelled | `date_from_parts` |  | 2 |
 | `MAKE_TIMESTAMP` | emulated | `makeTimestamp` |  | 10 |
@@ -588,8 +593,9 @@ Database types planned with it: Snowflake.
 | `REPEAT_STR` | spelled | `repeat` |  | 4 |
 | `JARO_WINKLER` | emulated | `jaroWinkler` |  | 2 |
 | `DECODE_BASE64` | spelled | `base64_decode_string` |  | 4 |
-| `CURRENT_USER_FN` | spelled | `CURRENT_USER` |  | 2 |
+| `CURRENT_USER_FN` | emulated | `COALESCE(SYS_CONTEXT('SNOWFLAKE$ORGANIZATION_SESSION','PRINCIPAL_NAME'), SYS_...` |  | 2 |
 | `LIST_LENGTH` | spelled | `array_size` |  | 52 |
+| `LIST_HOLDS_OTHER` | refused | `whether a given list holds another value, in a statement that is no function's, reached` |  | 0 |
 | `LIST_ZIP` | refused | `ARRAYS_ZIP names its fields $1, $2 (the IR's are 1, 2) reached Snowflake:` | `via Snowflake.list` | 0 |
 | `LIST_DISTINCT` | emulated | `ARRAY_DISTINCT(ARRAY_COMPACT(…))` | `via Snowflake.list` | 0 |
 | `LIST_APPEND` | spelled | `ARRAY_APPEND` | `via Snowflake.list` | 8 |
@@ -696,7 +702,7 @@ Database types planned with it: Trino.
 | `EXP` | spelled | `exp` |  | 4 |
 | `LN` | spelled | `ln` |  | 3 |
 | `LOG10` | spelled | `log10` |  | 2 |
-| `POW` | spelled | `power` |  | 9 |
+| `POW` | emulated | `by its operands: CAST('1e' \|\| CAST(… AS VARCHAR) AS DOUBLE) / …power` |  | 9 |
 | `PI` | spelled | `pi` |  | 1 |
 | `ERF` | emulated | `erfByNormalCdf` |  | 0 |
 | `SIN` | spelled | `sin` |  | 3 |
@@ -770,6 +776,7 @@ Database types planned with it: Trino.
 | `EXTRACT` | emulated | `extract` |  | 24 |
 | `TODAY` | spelled | `current_date` |  | 0 |
 | `NOW` | emulated | `CAST(current_timestamp AS TIMESTAMP(6))` |  | 0 |
+| `CLOCK` | emulated | `CAST(current_timestamp AS TIMESTAMP(6))` |  | 0 |
 | `DATE_TRUNC_DAY` | emulated | `CAST(… AS DATE)` |  | 4 |
 | `MAKE_DATE` | emulated | `date_add('day', … - 1, date_add('month', … - 1, date_add('year', … - 1970, DA...` |  | 2 |
 | `MAKE_TIMESTAMP` | emulated | `makeTimestamp` |  | 10 |
@@ -797,6 +804,7 @@ Database types planned with it: Trino.
 | `DECODE_BASE64` | emulated | `paddedBase64: from_utf8(from_base64(…))` |  | 4 |
 | `CURRENT_USER_FN` | spelled | `current_user` |  | 2 |
 | `LIST_LENGTH` | emulated | `list: cardinality(…)` |  | 52 |
+| `LIST_HOLDS_OTHER` | refused | `whether a given list holds another value, in a statement that is no function's, reached` |  | 0 |
 | `LIST_ZIP` | emulated | `composed in a block` | `via Trino.listCall` | 0 |
 | `LIST_DISTINCT` | emulated | `present: array_distinct(…)` | `via Trino.listCall` | 0 |
 | `LIST_APPEND` | emulated | `list: concat(…, ARRAY[…])` | `via Trino.listCall` | 8 |
@@ -977,6 +985,7 @@ Database types planned with it: BigQuery.
 | `EXTRACT` | emulated | `extract` |  | 24 |
 | `TODAY` | spelled | `CURRENT_DATE` |  | 0 |
 | `NOW` | emulated | `typeOf: CURRENT_TIMESTAMP()CURRENT_DATETIME()` |  | 0 |
+| `CLOCK` | emulated | `typeOf: CURRENT_TIMESTAMP()CURRENT_DATETIME()` |  | 0 |
 | `DATE_TRUNC_DAY` | emulated | `castAs: DATE` |  | 4 |
 | `MAKE_DATE` | emulated | `DATE(, CAST(… AS INT64))` |  | 2 |
 | `MAKE_TIMESTAMP` | emulated | `makeTimestamp` |  | 10 |
@@ -1004,6 +1013,7 @@ Database types planned with it: BigQuery.
 | `DECODE_BASE64` | emulated | `CAST(FROM_BASE64(…) AS STRING)` |  | 4 |
 | `CURRENT_USER_FN` | spelled | `SESSION_USER` |  | 2 |
 | `LIST_LENGTH` | spelled | `ARRAY_LENGTH` |  | 36 |
+| `LIST_HOLDS_OTHER` | refused | `whether a given list holds another value, in a statement that is no function's, reached` |  | 0 |
 | `LIST_ZIP` | refused | `list_zip names its struct fields by position, unmeasured reached BigQuery:` |  | 0 |
 | `LIST_DISTINCT` | emulated | `unlessNull, param, elements: …ARRAY(SELECT __e FROM …__e__o WHERE __e IS NOT NULL GROUP BY __e ORDER BY MI...` |  | 0 |
 | `LIST_APPEND` | emulated | `listAppend` |  | 8 |
@@ -1184,6 +1194,7 @@ Database types planned with it: Databricks.
 | `EXTRACT` | emulated | `extract` |  | 24 |
 | `TODAY` | spelled | `current_date` |  | 0 |
 | `NOW` | spelled | `current_timestamp` |  | 0 |
+| `CLOCK` | spelled | `current_timestamp` |  | 0 |
 | `DATE_TRUNC_DAY` | emulated | `castAs: DATE` |  | 4 |
 | `MAKE_DATE` | spelled | `make_date` |  | 2 |
 | `MAKE_TIMESTAMP` | emulated | `makeTimestamp` |  | 10 |
@@ -1211,6 +1222,7 @@ Database types planned with it: Databricks.
 | `DECODE_BASE64` | emulated | `CAST(unbase64(…) AS STRING)` |  | 4 |
 | `CURRENT_USER_FN` | spelled | `current_user` |  | 2 |
 | `LIST_LENGTH` | emulated | `list: array_size(…)` |  | 52 |
+| `LIST_HOLDS_OTHER` | refused | `whether a given list holds another value, in a statement that is no function's, reached` |  | 0 |
 | `LIST_ZIP` | refused | `list_zip reached Databricks: arrays_zip names its fields` | `via Databricks.listCall` | 0 |
 | `LIST_DISTINCT` | emulated | `list, param: array_distinct(filter(…, __x -> __x IS NOT NULL))` | `via Databricks.listCall` | 0 |
 | `LIST_APPEND` | emulated | `list: array_append(…, …)` | `via Databricks.listCall` | 8 |
@@ -1317,7 +1329,7 @@ Database types planned with it: DuckDB.
 | `EXP` | spelled | `exp` |  | 4 |
 | `LN` | spelled | `ln` |  | 3 |
 | `LOG10` | spelled | `log10` |  | 2 |
-| `POW` | spelled | `power` |  | 9 |
+| `POW` | emulated | `by its operands: CAST('1e' \|\| … AS DOUBLE) / …power` |  | 9 |
 | `PI` | spelled | `pi` |  | 1 |
 | `ERF` | not_here | `renderer bug: is expanded before any dialect reads it` |  | 0 |
 | `SIN` | spelled | `sin` |  | 3 |
@@ -1388,9 +1400,10 @@ Database types planned with it: DuckDB.
 | `SHA1` | spelled | `sha1` |  | 1 |
 | `SHA256` | spelled | `sha256` |  | 1 |
 | `RANDOM` | spelled | `random` |  | 0 |
-| `EXTRACT` | emulated | `stringLit, datePart, part: date_part(…, …)` |  | 24 |
+| `EXTRACT` | emulated | `by its operands: CAST(NULL AS BIGINT) / date_part(…, …)` |  | 24 |
 | `TODAY` | emulated | `keptText: CAST(make_timestamp(epoch_us(now())) AS DATE)current_date` |  | 0 |
 | `NOW` | emulated | `keptText: make_timestamp(epoch_us(now()))CAST(now() AS TIMESTAMP)` |  | 0 |
+| `CLOCK` | emulated | `keptText: make_timestamp(epoch_us(now()))CAST(now() AS TIMESTAMP)` |  | 0 |
 | `DATE_TRUNC_DAY` | emulated | `castAs: DATE` |  | 4 |
 | `MAKE_DATE` | spelled | `make_date` |  | 2 |
 | `MAKE_TIMESTAMP` | emulated | `makeTimestamp` |  | 10 |
@@ -1418,6 +1431,7 @@ Database types planned with it: DuckDB.
 | `DECODE_BASE64` | emulated | `decodeBase64` |  | 4 |
 | `CURRENT_USER_FN` | spelled | `current_user` |  | 2 |
 | `LIST_LENGTH` | spelled | `len` |  | 52 |
+| `LIST_HOLDS_OTHER` | refused | `whether a given list holds another value, in a statement that is no function's, reached` |  | 0 |
 | `LIST_ZIP` | spelled | `list_zip` | `via DuckDb.listCall` | 0 |
 | `LIST_DISTINCT` | spelled | `list_distinct` | `via DuckDb.listCall` | 0 |
 | `LIST_APPEND` | spelled | `list_append` | `via DuckDb.listCall` | 8 |
@@ -1427,7 +1441,7 @@ Database types planned with it: DuckDB.
 | `LIST_AVG` | spelled | `list_avg` | `via DuckDb.listCall` | 3 |
 | `LIST_MEDIAN` | spelled | `list_median` | `via DuckDb.listCall` | 6 |
 | `LIST_MODE` | emulated | `list_aggregate(…, 'mode')` | `via DuckDb.listCall` | 6 |
-| `LIST_SORT` | spelled | `list_sort` | `via DuckDb.listCall` | 15 |
+| `LIST_SORT` | emulated | `by its operands: list_sort(…, 'ASC', 'NULLS LAST') / …list_sort` | `via DuckDb.listCall` | 15 |
 | `LIST_SORT_DESC` | spelled | `list_reverse_sort` | `via DuckDb.listCall` | 5 |
 | `LIST_TAIL` | emulated | `…[2:]` | `via DuckDb.listCall` | 1 |
 | `LIST_INIT` | emulated | `…[:-2]` | `via DuckDb.listCall` | 0 |
@@ -1598,6 +1612,7 @@ Database types planned with it: ClickHouse.
 | `EXTRACT` | emulated | `extract` | `via ClickHouse.temporal` | 24 |
 | `TODAY` | refused | `today() reached ClickHouse, which has no bare current_date` |  | 0 |
 | `NOW` | emulated | `now64(6, 'UTC')` | `via ClickHouse.temporal` | 0 |
+| `CLOCK` | emulated | `now64(6, 'UTC')` | `via ClickHouse.temporal` | 0 |
 | `DATE_TRUNC_DAY` | spelled | `toDate32` | `via ClickHouse.temporal` | 4 |
 | `MAKE_DATE` | spelled | `makeDate32` | `via ClickHouse.temporal` | 2 |
 | `MAKE_TIMESTAMP` | emulated | `composed in a block` | `via ClickHouse.temporal` | 10 |
@@ -1625,6 +1640,7 @@ Database types planned with it: ClickHouse.
 | `DECODE_BASE64` | spelled | `base64Decode` |  | 4 |
 | `CURRENT_USER_FN` | spelled | `currentUser` |  | 2 |
 | `LIST_LENGTH` | emulated | `list: toInt64(length(…))` |  | 52 |
+| `LIST_HOLDS_OTHER` | refused | `whether a given list holds another value, in a statement that is no function's, reached` |  | 0 |
 | `LIST_ZIP` | emulated | `composed in a block` | `via ClickHouse.listCall` | 0 |
 | `LIST_DISTINCT` | emulated | `present: arrayDistinct(…)` | `via ClickHouse.listCall` | 0 |
 | `LIST_APPEND` | emulated | `list: arrayPushBack(…, …)` | `via ClickHouse.listCall` | 8 |
@@ -1731,7 +1747,7 @@ Database types planned with it: SQLite.
 | `EXP` | spelled | `exp` |  | 4 |
 | `LN` | spelled | `ln` |  | 3 |
 | `LOG10` | spelled | `log10` |  | 2 |
-| `POW` | spelled | `pow` |  | 9 |
+| `POW` | emulated | `by its operands: CAST('1e' \|\| … AS REAL) / …pow` |  | 9 |
 | `PI` | spelled | `pi` |  | 1 |
 | `ERF` | not_here | `renderer bug: is expanded before any dialect reads it` |  | 0 |
 | `SIN` | spelled | `sin` |  | 3 |
@@ -1805,6 +1821,7 @@ Database types planned with it: SQLite.
 | `EXTRACT` | emulated | `extract` |  | 24 |
 | `TODAY` | emulated | `date('now')` |  | 0 |
 | `NOW` | emulated | `strftime('%Y-%m-%d %H:%M:%f', 'now')` |  | 0 |
+| `CLOCK` | emulated | `strftime('%Y-%m-%d %H:%M:%f', 'now')` |  | 0 |
 | `DATE_TRUNC_DAY` | spelled | `date` |  | 4 |
 | `MAKE_DATE` | emulated | `printf('%04d-%02d-%02d', …)` |  | 2 |
 | `MAKE_TIMESTAMP` | emulated | `makeTimestamp` |  | 10 |
@@ -1832,6 +1849,7 @@ Database types planned with it: SQLite.
 | `DECODE_BASE64` | emulated | `base64Decoded, unpaddedBase64` |  | 4 |
 | `CURRENT_USER_FN` | refused | `SQLite has no users reached SQLite:` |  | 2 |
 | `LIST_LENGTH` | spelled | `json_array_length` |  | 27 |
+| `LIST_HOLDS_OTHER` | refused | `whether a given list holds another value, in a statement that is no function's, reached` |  | 0 |
 | `LIST_ZIP` | emulated | `zip` | `via SQLite.lists` | 0 |
 | `LIST_DISTINCT` | emulated | `unlessNull, jsonOf, listElement, elements: …(SELECT json_group_array(… ORDER BY ) FROM (SELECT , min() AS FROM …__e__o W...` | `via SQLite.lists` | 0 |
 | `LIST_APPEND` | emulated | `json: json_insert(coalesce(…, json_array()), '$[#]', …)` | `via SQLite.lists` | 8 |
@@ -2012,6 +2030,7 @@ Database types planned with it: MariaDB.
 | `EXTRACT` | emulated | `extract` |  | 24 |
 | `TODAY` | spelled | `UTC_DATE` |  | 0 |
 | `NOW` | emulated | `UTC_TIMESTAMP(6)` |  | 0 |
+| `CLOCK` | emulated | `UTC_TIMESTAMP(6)` |  | 0 |
 | `DATE_TRUNC_DAY` | spelled | `DATE` |  | 4 |
 | `MAKE_DATE` | emulated | `STR_TO_DATE(CONCAT_WS('-', …), '%Y-%m-%d')` |  | 2 |
 | `MAKE_TIMESTAMP` | emulated | `makeTimestamp` |  | 10 |
@@ -2039,6 +2058,7 @@ Database types planned with it: MariaDB.
 | `DECODE_BASE64` | emulated | `unpaddedBase64: CONVERT(FROM_BASE64(CONCAT(…, REPEAT('=', MOD(4 - MOD(CHAR_LENGTH(…), 4), 4))...` |  | 4 |
 | `CURRENT_USER_FN` | emulated | `SUBSTRING_INDEX(CURRENT_USER(), '@', 1)` |  | 2 |
 | `LIST_LENGTH` | spelled | `JSON_LENGTH` |  | 27 |
+| `LIST_HOLDS_OTHER` | refused | `whether a given list holds another value, in a statement that is no function's, reached` |  | 0 |
 | `LIST_ZIP` | emulated | `zip` | `via MariaDb.lists` | 0 |
 | `LIST_DISTINCT` | emulated | `composed in a block` | `via MariaDb.lists` | 0 |
 | `LIST_APPEND` | emulated | `json: JSON_ARRAY_APPEND(coalesce(…, JSON_ARRAY()), '$', …)` | `via MariaDb.lists` | 8 |
@@ -2219,6 +2239,7 @@ Database types planned with it: MySQL.
 | `EXTRACT` | emulated | `extract` | `as MariaDb` | 24 |
 | `TODAY` | spelled | `UTC_DATE` | `as MariaDb` | 0 |
 | `NOW` | emulated | `UTC_TIMESTAMP(6)` | `as MariaDb` | 0 |
+| `CLOCK` | emulated | `UTC_TIMESTAMP(6)` | `as MariaDb` | 0 |
 | `DATE_TRUNC_DAY` | spelled | `DATE` | `as MariaDb` | 4 |
 | `MAKE_DATE` | emulated | `STR_TO_DATE(CONCAT_WS('-', …), '%Y-%m-%d')` | `as MariaDb` | 2 |
 | `MAKE_TIMESTAMP` | emulated | `makeTimestamp` | `as MariaDb` | 10 |
@@ -2246,6 +2267,7 @@ Database types planned with it: MySQL.
 | `DECODE_BASE64` | emulated | `unpaddedBase64: CONVERT(FROM_BASE64(CONCAT(…, REPEAT('=', MOD(4 - MOD(CHAR_LENGTH(…), 4), 4))...` | `as MariaDb` | 4 |
 | `CURRENT_USER_FN` | emulated | `SUBSTRING_INDEX(CURRENT_USER(), '@', 1)` | `as MariaDb` | 2 |
 | `LIST_LENGTH` | spelled | `JSON_LENGTH` | `as MariaDb` | 27 |
+| `LIST_HOLDS_OTHER` | refused | `whether a given list holds another value, in a statement that is no function's, reached` | `as MariaDb` | 0 |
 | `LIST_ZIP` | emulated | `zip` | `as MariaDb, via MariaDb.lists` | 0 |
 | `LIST_DISTINCT` | emulated | `composed in a block` | `as MariaDb, via MariaDb.lists` | 0 |
 | `LIST_APPEND` | emulated | `json: JSON_ARRAY_APPEND(coalesce(…, JSON_ARRAY()), '$', …)` | `as MariaDb, via MariaDb.lists` | 8 |
@@ -2426,6 +2448,7 @@ Database types planned with it: MongoDB.
 | `EXTRACT` | emulated | `extract` |  | 0 |
 | `TODAY` | emulated | `{"$dateTrunc": {"date": "$$NOW", "unit": "day"}}` |  | 0 |
 | `NOW` | emulated | `"$$NOW"` |  | 0 |
+| `CLOCK` | emulated | `"$$NOW"` |  | 0 |
 | `DATE_TRUNC_DAY` | emulated | `dateTrunc` |  | 0 |
 | `MAKE_DATE` | emulated | `dateFromParts` |  | 0 |
 | `MAKE_TIMESTAMP` | emulated | `dateFromParts` |  | 0 |
@@ -2453,6 +2476,7 @@ Database types planned with it: MongoDB.
 | `DECODE_BASE64` | emulated | `guarded: {"$convert": {"input":,  {"$convert": {"input": {"$concat": [, , {"$substrCP": ["==", 0, {"$mod":,  [{"$subtract": [4, {"$mod": [{"$strLenCP": , }, 4]}]}, 4]}]}]}, "to":,  "binData", "format": "base64"}}, "to": "string", "format": "utf8"}}` |  | 0 |
 | `CURRENT_USER_FN` | refused | `currentUserId reached MongoDb, whose pipeline names no user` |  | 0 |
 | `LIST_LENGTH` | emulated | `guardedOp: $size` |  | 0 |
+| `LIST_HOLDS_OTHER` | refused | `whether a given list holds another value, in a statement that is no function's, reached` |  | 0 |
 | `LIST_ZIP` | emulated | `{"$zip": {"inputs": […]}}` | `via MongoDb.listCall` | 0 |
 | `LIST_DISTINCT` | emulated | `{"$setUnion": […]}` | `via MongoDb.listCall` | 0 |
 | `LIST_APPEND` | emulated | `{"$concatArrays": […, […]]}` | `via MongoDb.listCall` | 0 |
@@ -2535,7 +2559,7 @@ Database types planned with it: Deephaven.
 | `CAST_INT` | refused | `function reached Deephaven: no shape yet` |  | 0 |
 | `CAST_FLOAT` | refused | `function reached Deephaven: no shape yet` |  | 0 |
 | `CONCAT` | emulated | `concat` |  | 0 |
-| `LENGTH` | emulated | `stringMethod: length` |  | 0 |
+| `LENGTH` | emulated | `length` |  | 0 |
 | `UPPER` | emulated | `stringMethod: toUpperCase` |  | 0 |
 | `LOWER` | emulated | `stringMethod: toLowerCase` |  | 0 |
 | `GREATEST` | refused | `function reached Deephaven: no shape yet` |  | 0 |
@@ -2577,7 +2601,7 @@ Database types planned with it: Deephaven.
 | `CEILING` | emulated | `whole: ceil` |  | 0 |
 | `FLOOR` | emulated | `whole: floor` |  | 0 |
 | `ROUND` | emulated | `round` |  | 0 |
-| `SIGN` | emulated | `by its operands: composed / …signum` |  | 0 |
+| `SIGN` | emulated | `by its operands: …signum / composed` |  | 0 |
 | `XOR` | refused | `function reached Deephaven: no shape yet` |  | 0 |
 | `BIT_AND` | refused | `function reached Deephaven: no shape yet` |  | 0 |
 | `BIT_OR` | refused | `function reached Deephaven: no shape yet` |  | 0 |
@@ -2633,6 +2657,7 @@ Database types planned with it: Deephaven.
 | `EXTRACT` | emulated | `extract` |  | 0 |
 | `TODAY` | refused | `the time now () reached Deephaven: a live view's rows are filtered when they change, not again as time passes, so a filter on the time no...` |  | 0 |
 | `NOW` | refused | `the time now () reached Deephaven: a live view's rows are filtered when they change, not again as time passes, so a filter on the time no...` |  | 0 |
+| `CLOCK` | refused | `the time now () reached Deephaven: a live view's rows are filtered when they change, not again as time passes, so a filter on the time no...` |  | 0 |
 | `DATE_TRUNC_DAY` | emulated | `asDate: datePart` |  | 0 |
 | `MAKE_DATE` | refused | `function reached Deephaven: no shape yet` |  | 0 |
 | `MAKE_TIMESTAMP` | refused | `function reached Deephaven: no shape yet` |  | 0 |
@@ -2660,6 +2685,7 @@ Database types planned with it: Deephaven.
 | `DECODE_BASE64` | refused | `function reached Deephaven: no shape yet` |  | 0 |
 | `CURRENT_USER_FN` | refused | `function reached Deephaven: no shape yet` |  | 0 |
 | `LIST_LENGTH` | refused | `function reached Deephaven: no shape yet` |  | 0 |
+| `LIST_HOLDS_OTHER` | refused | `function reached Deephaven: no shape yet` |  | 0 |
 | `LIST_ZIP` | refused | `function reached Deephaven: no shape yet` |  | 0 |
 | `LIST_DISTINCT` | refused | `function reached Deephaven: no shape yet` |  | 0 |
 | `LIST_APPEND` | refused | `function reached Deephaven: no shape yet` |  | 0 |

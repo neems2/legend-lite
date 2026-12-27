@@ -32,6 +32,7 @@ import { writerBodies } from '../../model-changes/src/wire.ts';
 import type { AssociationAction, ClassAction, DataSpaceAction, GridSource, ModelAnswer, ModelWriter } from './model-writer.ts';
 import type { PrintStyle } from './planner-types.ts';
 import { pureType, type Plan, type PlanColumn } from '../../engine-client/src/relation-type.ts';
+import { saidInJson } from '../../engine-client/src/types.ts';
 import { statementParams } from '../../engine-client/src/plan-params.ts';
 import { declareSites } from '../../engine-client/src/declared-raises.ts';
 import type {
@@ -43,6 +44,7 @@ import { callsLibrary, loadLibrary, withLibrary } from './pure-library.ts';
 import type { PlannerWorker, RequestBody, Response } from '../../engine-client/src/legend/planner-protocol.ts';
 import { allFromPlan, fromPlan, planFromAnswer, plannedProjectData, type PlannedSql, type PlanText } from '../../engine-client/src/planned-sql.ts';
 import { planning } from '../../engine-client/src/plan-guard.ts';
+import type { PlannerPort } from '../../engine-client/src/legend/wasm-grammar.ts';
 
 interface TeavmRuntime {
   load(
@@ -120,6 +122,10 @@ export interface ProjectTable {
   /** The dataset's name, or the access point's id. */
   readonly name: string;
   readonly accessPoint: boolean;
+  /** A materialized view: a refresh lands its rows, and no file is loaded into it. */
+  readonly view: boolean;
+  /** Its rows say the days they hold for: a query may ask it for one. */
+  readonly businessDates: boolean;
   /** The deployments a query on it runs on. */
   readonly on: readonly string[];
   /** Why there is none; null where there is one. */
@@ -161,7 +167,7 @@ export interface TsNode {
 /** A node of a plan as a grid reads it (PlanJson): its kind, its columns, its statement, and a sequence's steps. */
 interface GridPlanNode {
   readonly _type?: string;
-  readonly columns?: readonly { readonly name: string; readonly type: string }[];
+  readonly columns?: readonly { readonly name: string; readonly type: string; readonly slot?: string | null }[];
   readonly sql?: { readonly statement: string; readonly request?: unknown;
     readonly target?: { readonly database?: { readonly _type?: string } };
     readonly slots?: readonly { readonly parameter: string; readonly binding: { readonly _type: string; readonly digest?: string } }[];
@@ -211,7 +217,7 @@ export function gridPlan(answer: string, subject: Lambda | string): Plan {
   // the statement as its database reads it, where that is a binary protocol (relation-type.ts Plan.request, PlanJson
   // v63: a Deephaven statement's request), carried unread for the session that sends it; its text stays the readable
   // form
-  return { sql: fromPlan(sql.statement), columns: root.columns!.map((c) => ({ name: c.name, type: pureType(c.type) })),
+  return { sql: fromPlan(sql.statement), columns: root.columns!.map((c) => ({ name: c.name, type: pureType(c.type), ...(saidInJson(c) && { slot: c.slot }) })),
     ...(params.length > 0 ? { params } : {}), ...(sql.request != null ? { request: sql.request } : {}),
     ...(steps ? { steps: steps.slice(0, -1).map((s) => s.sql!.request) } : {}) };
 }
@@ -622,8 +628,9 @@ export class LitePlanner implements Planner, TableModels, ModelWriter {
   async pullRequest(query: Lambda): Promise<SnapPull> {
     const over = await this.#over(query);
     if (over !== this) return over.pullRequest(query);
-    const { lambda, model, runtime } = await this.planRequest(query);
-    return { lambda, model, runtime };
+    const { lambda, runtime } = await this.planRequest(query);
+    // this planner's own text: the library is in it where the query calls it (`#over`), and `planRequest`'s apart from it
+    return { lambda, model: this.#options.model, runtime };
   }
 
   /** A plan's answer (`query/plan`'s, tagged) read as this planner reads its own: its SQL and the compiler's columns. */
@@ -691,9 +698,17 @@ export class LitePlanner implements Planner, TableModels, ModelWriter {
     return this.#call({ kind: 'deephaven', op, args: JSON.stringify(args) });
   }
 
+  /** This planner's module as a port of the planner protocol: what engine-client's own client of it asks (wasm-grammar.ts). */
+  readonly port: PlannerPort = { ask: (request) => this.#call(request) };
+
   /** A model's tables -- its ingests' datasets, its data products' access points -- each with the deployments that load it. */
   async tables(model: string): Promise<readonly ProjectTable[]> {
-    return (JSON.parse(decode(await this.deephaven('tables', { model }), model)) as { tables: ProjectTable[] }).tables;
+    return (await this.landed(model)).tables;
+  }
+
+  /** Those tables, and the deployments among theirs a page reads from a history, each with the database it is in. */
+  async landed(model: string): Promise<{ readonly tables: readonly ProjectTable[]; readonly histories: Readonly<Record<string, string>> }> {
+    return JSON.parse(decode(await this.deephaven('tables', { model }), model)) as Awaited<ReturnType<LitePlanner['landed']>>;
   }
 
   /** The properties of the class `objects` reads (`t::Order.all()`) that `mapping` maps, its queries run on `runtime`. */
@@ -822,11 +837,13 @@ export class LitePlanner implements Planner, TableModels, ModelWriter {
   async ingestPlans(request: IngestPlansRequest): Promise<IngestPlans[]> {
     const answer = JSON.parse(decode(await this.#call({ kind: 'ingestPlans', request: JSON.stringify(request) }),
       `the landing of ${request.tables.map((t) => t.table).join(', ')}`)) as
-      { readonly make: string; readonly land: string; readonly keep: string | null; readonly keepEvery: number | null }[];
+      { readonly make: string; readonly land: string; readonly keep: string | null; readonly keepEvery: number | null;
+        readonly reads: readonly string[] | null }[];
     return answer.map((a) => ({
       make: planFromAnswer(a.make),
       land: planFromAnswer(a.land),
       keep: a.keep === null || a.keepEvery === null ? null : { plan: planFromAnswer(a.keep), every: a.keepEvery },
+      ...(a.reads === null || a.reads === undefined ? {} : { reads: a.reads }),
     }));
   }
 

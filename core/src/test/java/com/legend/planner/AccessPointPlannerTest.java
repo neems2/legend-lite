@@ -117,8 +117,9 @@ class AccessPointPlannerTest {
         saysNo(view, "current_date", "CAST(now()");
         String function = made(FILE, "CREATE OR REPLACE MACRO");
         says(function, "MACRO t__Desk.\"at\"(VENUE, since, n, \"from\") AS TABLE SELECT * FROM (SELECT",
-                "IS NOT DISTINCT FROM CAST(VENUE AS VARCHAR)", ">= CAST(since AS DATE)", ">= CAST(\"from\" AS TIMESTAMP)",
-                "CAST(n AS BIGINT) = 0 THEN error(chr(31) || ('Division by zero') || chr(31))", ") AS \"of\" (ID, SHARE)");
+                "IS NOT DISTINCT FROM CAST(VENUE AS VARCHAR)", ">= CASE WHEN CAST(since AS DATE) IS NULL THEN error(chr(31) ||"
+                        + " ('no value is given for since, which takes one') || chr(31)) ELSE CAST(since AS DATE) END",
+                "ELSE CAST(\"from\" AS TIMESTAMP) END", "CASE WHEN CAST(n AS BIGINT) IS NULL THEN", "ELSE CAST(n AS BIGINT) END = 0 THEN error(chr(31) || ('Division by zero') || chr(31))", ") AS \"of\" (ID, SHARE)");
         saysNo(function, "?", "LG#");
         says(made(FILE, "COMMENT ON VIEW"), "IS 'Every trade''s row (access point t::Desk.trades, deployed by legend-lite)'");
         says(made(FILE, "COMMENT ON MACRO TABLE"), "t__Desk.\"at\" IS '(access point t::Desk.at, deployed by legend-lite)'");
@@ -136,7 +137,8 @@ class AccessPointPlannerTest {
         String function = made(SERVER, "CREATE OR REPLACE FUNCTION");
         says(function, "FUNCTION t__desk.at(venue VARCHAR, since DATE, n BIGINT, \"from\" TIMESTAMP) RETURNS TABLE(id BIGINT,"
                 + " share DOUBLE PRECISION) LANGUAGE sql STABLE SECURITY DEFINER BEGIN ATOMIC SELECT", "IS NOT DISTINCT FROM $1",
-                ">= $2", "WHEN $3 = 0 THEN", "('Division by zero')", ">= $4; END;",
+                ">= CASE WHEN $2 IS NULL THEN CAST(",
+                "ELSE $2 END", "ELSE $3 END = 0 THEN", "('Division by zero')", "ELSE $4 END; END;",
                 "REVOKE ALL ON FUNCTION t__desk.at(VARCHAR, DATE, BIGINT, TIMESTAMP) FROM PUBLIC;",
                 "EXCEPTION WHEN invalid_function_definition THEN DROP FUNCTION t__desk.at(VARCHAR, DATE, BIGINT, TIMESTAMP);");
         saysNo(function, "?", "LG#");
@@ -153,8 +155,9 @@ class AccessPointPlannerTest {
         String function = made(ACCOUNT, "CREATE OR REPLACE FUNCTION");
         says(function, "FUNCTION \"T__DESK\".\"AT\"(\"VENUE\" VARCHAR, \"SINCE\" DATE, \"N\" BIGINT, \"FROM\" TIMESTAMP_NTZ) COPY"
                 + " GRANTS RETURNS TABLE(\"ID\" BIGINT, \"SHARE\" DOUBLE) LANGUAGE SQL COMMENT = '(access point t::Desk.at,"
-                + " deployed by legend-lite)' AS $$ SELECT", "IS NOT DISTINCT FROM \"VENUE\"", ">= \"SINCE\"", "WHEN \"N\" = 0 THEN",
-                "('Division by zero')", ">= \"FROM\" $$");
+                + " deployed by legend-lite)' AS $$ SELECT", "IS NOT DISTINCT FROM \"VENUE\"", ">= CASE WHEN \"SINCE\" IS NULL THEN CAST(",
+                "ELSE \"SINCE\" END", "ELSE \"N\" END = 0 THEN",
+                "('Division by zero')", "ELSE \"FROM\" END $$");
         saysNo(function, "?", "LG#");
         // the functions of other parameters go once the new one is made, and a view where a function is now
         says(made(ACCOUNT, "DROP FUNCTION"), "WHERE (\"name\" = 'TRADES') OR (\"name\" = 'AT' AND SPLIT_PART(\"arguments\","
@@ -173,7 +176,7 @@ class AccessPointPlannerTest {
     }
 
     /** A date's text is the same whoever reads it: a view's text writes its digits where a reader's session could write
-     *  them another way, and lite's own read is as it was. */
+     *  them another way. Lite's own read is as it was, and on Snowflake as the view's, where it needs no session of lite's. */
     @Test
     void aDatesTextIsWrittenTheSameWhoeverReads() {
         String points = "days: LH(|#I{t::Trades.TRADE}#->latest()->select(~[ID, DAY, SEEN])"
@@ -189,36 +192,28 @@ class AccessPointPlannerTest {
         says(Compiler.query(model(SERVER, points), "|#P{t::Desk.days}#").plan("t::On").sql(),
                 "CAST(\"t0\".day AS VARCHAR) AS \"TEXT\"");
         says(Compiler.query(model(ACCOUNT, points), "|#P{t::Desk.days}#").plan("t::On").sql(),
-                "CAST(\"t0\".\"DAY\" AS VARCHAR) AS \"TEXT\"");
+                "TO_CHAR(\"t0\".\"DAY\", 'YYYY-MM-DD') AS \"TEXT\"");
         says(Compiler.query(model(SERVER, points), "|#P{t::Desk.days}#").plan("t::On").sql(),
                 "CAST(\"t0\".seen + 1 * INTERVAL '1 day' AS VARCHAR) AS \"LATER\"");
     }
 
-    /** A view's text holds only the forms a reader of other settings has read as lite does: the everyday ones are
-     *  written, and any other is refused by name, never written as it is; a list sorted in a view and a percentile among
-     *  them, which follow how their reader's session sorts. On Snowflake a date-time's type is named outright, where a
-     *  reader's session may map TIMESTAMP to another. */
+    /** A view's text holds whatever lite runs: a list sorted, a text read as a date, a time bucket of weeks, any aggregate
+     *  and any window among them. On Snowflake a date-time's type is named outright, where a reader's session may map
+     *  TIMESTAMP to another. */
     @Test
-    void whatCouldFollowAReadersSessionIsWrittenForAnyReaderOrRefused() {
+    void whateverLiteRunsIsWrittenIntoAView() {
         String rows = "#I{t::Trades.TRADE}#->latest()->select(~[ID, VENUE, DAY, SEEN])";
         for (String history : List.of(FILE, SERVER, ACCOUNT)) {
-            for (String[] rare : new String[][] {{"parseDate($t.VENUE->toOne())", "PARSE_DATE"},
-                {"format('%s', [$t.DAY->toOne()])", "FORMAT"},
-                {"$t.SEEN->toOne()->convertTimeZone('EST', 'yyyy-MM-dd')", "TIMEZONE"},
-                {"[$t.ID->toOne(), 3, 1]->sort()->at(0)", "LIST_SORT"}}) {
-                String said = String.valueOf(assertThrows(NotImplementedException.class, () -> AccessPointPlanner.deploy(model(
-                        history, "p: LH(|" + rows + "->extend(~[X: t|" + rare[0] + "]))"), "t::On")).getMessage());
-                says(said, "the access point t::Desk.p is not deployed on ", rare[1], " in a view's or a function's text:"
-                        + " not yet shown to answer the same for a reader of other settings on ", "; a query through lite still"
-                        + " runs ");
+            for (String any : List.of("->extend(~[X: t|[$t.ID->toOne(), 3, 1]->median()])", "->extend(~[X: t|[$t.ID->toOne(), 3, 1]->sort()->at(0)])",
+                    "->extend(~[X: t|$t.SEEN->toOne()->convertTimeZone('EST', 'yyyy-MM-dd')])", "->groupBy(~[VENUE], ~[X: t|$t.ID : v|$v->first()])",
+                    "->extend(over(~VENUE), ~X: {p,w,r|$r.ID > 1} : v|$v->and())",
+                    "->extend(over(~VENUE, ascending(~DAY), _range(-1, DurationUnit.MONTHS, 1, DurationUnit.DAYS)), ~X: {p,w,r|$r.ID} : v|$v->sum())",
+                    "->filter(t|$t.VENUE->in(" + rows + ".VENUE))", "->extend(~[X: t|$t.SEEN->toOne()->timeBucket(2, DurationUnit.WEEKS)])",
+                    "->extend(~[X: t|parseDate($t.VENUE->toOne())])", "->extend(~[X: t|format('%.2f', [$t.ID->toOne()->toFloat()])])",
+                    "->extend(~[X: t|hashCode($t.ID->toOne()->toFloat())])")) {
+                assertTrue(statements(AccessPointPlanner.deploy(model(history, "p: LH(|" + rows + any + ")"), "t::On")).stream()
+                        .anyMatch(s -> s.contains("VIEW")), any);
             }
-            String middle = String.valueOf(assertThrows(NotImplementedException.class, () -> AccessPointPlanner.deploy(model(
-                    history, "p: LH(|" + rows + "->groupBy(~[VENUE], ~[X: t|$t.ID : v|$v->percentile(0.25)]))"), "t::On"))
-                    .getMessage());
-            says(middle, "the aggregate QUANTILE", " in a view's or a function's text: not yet shown to answer the same");
-            // and lite's own read of each is as it was
-            assertTrue(Compiler.query(model(history, "p: LH(|" + rows + "->extend(~[X: t|parseDate($t.VENUE->toOne())]))"),
-                    "|#P{t::Desk.p}#").plan("t::On").sql().contains("X"));
         }
         String everyday = "p: LH(|" + rows + "->filter(t|($t.SEEN > %2026-12-20T09:00:00.5) && ($t.DAY >= %2026-12-10))"
                 + "->extend(~[AT: t|date($t.ID->toOne() + 2000, 1, 2, 3, 4, 5), HOURS: t|dateDiff($t.SEEN->toOne(),"
@@ -230,8 +225,143 @@ class AccessPointPlannerTest {
                 "WEEKISO(", "DATE_PART(EPOCH_MICROSECOND, TO_TIMESTAMP_NTZ('2026-12-31 00:00:00', 'YYYY-MM-DD HH24:MI:SS'))",
                 ">= TO_DATE('2026-12-10', 'YYYY-MM-DD')");
         saysNo(view, "TIMESTAMP '", "TIMESTAMP_FROM_PARTS(", "DATE '", "CAST('");
-        says(Compiler.query(model(ACCOUNT, everyday), "|#P{t::Desk.p}#").plan("t::On").sql(), "> TIMESTAMP '2026-12-20T09:00:00.5'",
-                "TIMESTAMP_FROM_PARTS(", ">= DATE '2026-12-10'");
+        // lite's own read says them so too, where it needs no session of lite's; one that is handed a value needs one
+        says(Compiler.query(model(ACCOUNT, everyday), "|#P{t::Desk.p}#").plan("t::On").sql(),
+                "> TO_TIMESTAMP_NTZ('2026-12-20 09:00:00.500000000',", "TIMESTAMP_NTZ_FROM_PARTS(",
+                ">= TO_DATE('2026-12-10', 'YYYY-MM-DD')");
+        says(Compiler.query(model(ACCOUNT, everyday), "{n: Integer[1]|#P{t::Desk.p}#->filter(t|$t.ID > $n)}").plan("t::On")
+                .sql(), "> TIMESTAMP '2026-12-20T09:00:00.5'", "TIMESTAMP_FROM_PARTS(", ">= DATE '2026-12-10'");
+    }
+
+    /** The user a query is run by is its session's: lite's own for a read of lite's, its reader's in a view and a
+     *  function, which the text asks the database for and never holds. One that asks is made as the kind its database
+     *  lets no reader see behind, and no other is. Where a database may tell a view no user, the deploy asks first. */
+    @Test
+    void aTextThatAsksWhoReadsItIsMadeAsTheProtectedKind() {
+        String rows = "#I{t::Trades.TRADE}#->latest()";
+        String every = "every: LH(|" + rows + "->select(~[ID])), every_up_to: LH(n: Integer[1]|" + rows
+                + "->filter(t|$t.ID <= $n)->select(~[ID]))";
+        String points = "mine: LH(|" + rows + "->filter(t|$t.VENUE == currentUserId())->select(~[ID])),"
+                + " mine_up_to: LH(n: Integer[1]|" + rows + "->filter(t|($t.VENUE == currentUserId()) && ($t.ID <= $n))"
+                + "->select(~[ID])), " + every;
+        java.util.function.BiFunction<String, String, String> made = (history, begins) -> statements(
+                AccessPointPlanner.deploy(model(history, points), "t::On")).stream().filter(s -> s.contains(begins))
+                .findFirst().orElseThrow(() -> new AssertionError(begins));
+        String acting = "COALESCE(NULLIF(current_setting('role'), 'none'), session_user)";
+        says(made.apply(SERVER, "VIEW t__desk.mine "), "CREATE OR REPLACE VIEW t__desk.mine (id) WITH (security_barrier) AS"
+                + " SELECT", "= " + acting);
+        says(made.apply(SERVER, "FUNCTION t__desk.mine_up_to("), "SECURITY DEFINER BEGIN ATOMIC", "= " + acting);
+        saysNo(made.apply(SERVER, "VIEW t__desk.every "), "security_barrier", "session_user");
+        String own = Compiler.query(model(SERVER, points), "|#P{t::Desk.mine}#").plan("t::On").sql();
+        says(own, "= current_user");
+        saysNo(own, "session_user");
+        // as legend-engine asks Snowflake for it, in lite's own read as in a view
+        String principal = "COALESCE(SYS_CONTEXT('SNOWFLAKE$ORGANIZATION_SESSION','PRINCIPAL_NAME'),"
+                + " SYS_CONTEXT('SNOWFLAKE$SESSION','PRINCIPAL_NAME'))";
+        says(made.apply(ACCOUNT, "VIEW \"T__DESK\".\"MINE\" "), "CREATE OR REPLACE SECURE VIEW \"T__DESK\".\"MINE\" (\"ID\")"
+                + " COPY GRANTS", "= " + principal);
+        says(made.apply(ACCOUNT, "FUNCTION \"T__DESK\".\"MINE_UP_TO\"("), "CREATE OR REPLACE SECURE FUNCTION", "= " + principal);
+        saysNo(made.apply(ACCOUNT, "VIEW \"T__DESK\".\"EVERY\" "), "SECURE");
+        saysNo(made.apply(ACCOUNT, "FUNCTION \"T__DESK\".\"EVERY_UP_TO\"("), "SECURE");
+        says(Compiler.query(model(ACCOUNT, points), "|#P{t::Desk.mine}#").plan("t::On").sql(), "= " + principal);
+        says(made.apply(FILE, "VIEW t__Desk.mine "), "= current_user");
+        says(made.apply(FILE, "MACRO t__Desk.mine_up_to("), "= current_user");
+        // Snowflake is asked, before any is made, whether it tells a view a user: a view of the session's own made, read
+        // and dropped, and only then the answer judged; all one statement, as a page's one request takes it
+        List<String> sent = statements(AccessPointPlanner.deploy(model(ACCOUNT, points), "t::On"));
+        String probe = "\"T__DESK\".\"LEGEND_LITE$READER\"";
+        String asked = "EXECUTE IMMEDIATE $$ CREATE OR REPLACE SECURE TEMPORARY VIEW " + probe + " AS SELECT " + principal
+                + " AS \"WHO\" ->> SELECT \"WHO\" FROM " + probe + " ->> DROP VIEW " + probe
+                + " ->> SELECT CASE WHEN \"WHO\" IS NULL THEN ";
+        List<String> probes = sent.stream().filter(s -> s.startsWith(asked)).toList();
+        assertEquals(1, probes.size(), sent.toString());
+        assertTrue(probes.getFirst().endsWith(" ELSE NULL END FROM $2 $$"), probes.getFirst());
+        assertTrue(sent.stream().allMatch(s -> !s.contains("->>") || s.startsWith("EXECUTE IMMEDIATE $$ ")), sent.toString());
+        assertTrue(sent.indexOf(probes.getFirst()) < sent.indexOf(made.apply(ACCOUNT, "VIEW \"T__DESK\".\"EVERY\" ")), sent.toString());
+        for (String history : List.of(FILE, SERVER)) {
+            assertTrue(statements(AccessPointPlanner.deploy(model(history, points), "t::On")).stream().noneMatch(s ->
+                    s.contains("READER")), history);
+        }
+        assertTrue(statements(AccessPointPlanner.deploy(model(ACCOUNT, every), "t::On")).stream().noneMatch(s ->
+                s.contains("READER")), "nothing asks, so nothing is asked");
+    }
+
+    /** A function's list and its Decimal are declared as each database takes one: a list's elements are of the parameter's
+     *  type but on Snowflake, whose lists are of none, and a Decimal has room for its digits. */
+    @Test
+    void aListAndADecimalAreDeclaredAsEachDatabaseTakesThem() {
+        String points = "p: LH({venues: String[*], above: Decimal[1]|#I{t::Trades.TRADE}#->latest()->filter(t|"
+                + "$t.VENUE->in($venues) && ($t.ID > $above))->select(~[ID])})";
+        java.util.function.BiFunction<String, String, String> made = (history, begins) -> statements(AccessPointPlanner.deploy(
+                model(history, points), "t::On")).stream().filter(s -> s.contains(begins)).findFirst().orElseThrow();
+        says(made.apply(FILE, "CREATE OR REPLACE MACRO"), "p(venues, above)", "list_contains((SELECT CAST(venues AS VARCHAR[])), t0.VENUE)",
+                "ELSE (above + CAST(0 AS DECIMAL(1, 0))) END");
+        says(made.apply(SERVER, "CREATE OR REPLACE FUNCTION"), "p(venues VARCHAR[], above NUMERIC)", "venue = ANY($1)", "ELSE $2 END");
+        says(made.apply(ACCOUNT, "CREATE OR REPLACE FUNCTION"), "(\"VENUES\" ARRAY, \"ABOVE\" DECIMAL(38, 18))",
+                "IS NULL THEN NULL ELSE ARRAY_CONTAINS(TO_VARIANT(\"t0\".\"VENUE\"), \"VENUES\") END)", "ELSE \"ABOVE\" END");
+        // lite's own query is handed no list on Snowflake, as before
+        assertTrue(String.valueOf(assertThrows(RuntimeException.class, () -> Compiler.query(model(ACCOUNT, points),
+                "{v: String[*]|#I{t::Trades.TRADE}#->latest()->filter(t|$t.VENUE->in($v))->select(~[ID])}").plan("t::On").sql())
+                .getMessage()).contains("which binds no array"));
+    }
+
+    /** A function counts the list it is given; lite's own query on Snowflake, which is handed no list, does not. */
+    @Test
+    void aFunctionCountsItsListInEachDatabasesWords() {
+        String points = "p: LH({venues: String[*]|#I{t::Trades.TRADE}#->latest()->filter(t|$venues->isEmpty() ||"
+                + " $t.VENUE->in($venues))->select(~[ID])})";
+        java.util.function.Function<String, String> made = history -> statements(AccessPointPlanner.deploy(
+                model(history, points), "t::On")).stream().filter(s -> s.contains("CREATE OR REPLACE MACRO")
+                || s.contains("CREATE OR REPLACE FUNCTION")).findFirst().orElseThrow();
+        says(made.apply(FILE), "len((SELECT CAST(venues AS VARCHAR[])))");
+        says(made.apply(SERVER), "cardinality($1)");
+        says(made.apply(ACCOUNT), "ARRAY_SIZE(\"VENUES\")");
+        assertThrows(RuntimeException.class, () -> Compiler.query(model(ACCOUNT, points),
+                "{v: String[*]|#I{t::Trades.TRADE}#->latest()->filter(t|$v->isEmpty())->select(~[ID])}").plan("t::On").sql());
+    }
+
+    /** On DuckDB a function's argument beside a group is a query of its own, but in an aggregate; lite's own read binds it
+     *  as it did. */
+    @Test
+    void anArgumentBesideAGroupIsAQueryOfItsOwnOnAFile() {
+        String points = "p: LH(n: Integer[1]|#I{t::Trades.TRADE}#->latest()->filter(t|$t.ID > $n)->groupBy(~[VENUE],"
+                + " ~[X: t|$t.ID->toOne() + $n : v|$v->sum()])->filter(t|$t.X > $n))";
+        String macro = statements(AccessPointPlanner.deploy(model(FILE, points), "t::On")).stream().filter(s ->
+                s.contains("CREATE OR REPLACE MACRO")).findFirst().orElseThrow();
+        says(macro, "ID > CASE WHEN CAST(n AS BIGINT) IS NULL THEN", "HAVING SUM(", "> (SELECT CASE WHEN CAST(n AS BIGINT) IS NULL THEN");
+        saysNo(Compiler.query(model(FILE, points), "{n: Integer[1]|#P{t::Desk.p($n)}#}").plan("t::On").sql(), "(SELECT ?");
+    }
+
+    /** A text that asks who reads it only in a query inside another is the protected kind too. */
+    @Test
+    void aTextThatAsksInAnInnerQueryIsMadeAsTheProtectedKind() {
+        String rows = "#I{t::Trades.TRADE}#->latest()";
+        String mine = rows + "->filter(u|($u.VENUE == currentUserId()) && ($u.ID == $t.ID))";
+        for (String filter : List.of(mine + "->size() > 0", mine + "->isEmpty()", "$t.ID->in(" + rows
+                + "->filter(u|$u.VENUE == currentUserId())->select(~[ID]))")) {
+            String points = "mine: LH(|" + rows + "->filter(t|" + filter + ")->select(~[ID])), mine_up_to: LH(n: Integer[1]|"
+                    + rows + "->filter(t|(" + filter + ") && ($t.ID <= $n))->select(~[ID]))";
+            List<String> server = statements(AccessPointPlanner.deploy(model(SERVER, points), "t::On"));
+            assertTrue(server.stream().anyMatch(s -> s.contains("VIEW t__desk.mine (id) WITH (security_barrier) AS")), filter);
+            List<String> account = statements(AccessPointPlanner.deploy(model(ACCOUNT, points), "t::On"));
+            assertTrue(account.stream().anyMatch(s -> s.contains("SECURE VIEW \"T__DESK\".\"MINE\" ")), filter);
+            assertTrue(account.stream().anyMatch(s -> s.contains("SECURE FUNCTION \"T__DESK\".\"MINE_UP_TO\"(")), filter);
+        }
+    }
+
+    /** Whether a query asks who is querying is told of what it reads too: an access point that asks, and no other. */
+    @Test
+    void whetherAQueryAsksWhoIsQueryingIsToldOfWhatItReads() {
+        String rows = "#I{t::Trades.TRADE}#->latest()";
+        String points = "mine: LH(|" + rows + "->filter(t|$t.VENUE == currentUserId())->select(~[ID])), every: LH(|" + rows
+                + "->select(~[ID]))";
+        java.util.function.Predicate<String> asks = query -> AsksWho.of(Compiler.query(model(SERVER, points), query), "t::On");
+        assertTrue(asks.test("|#P{t::Desk.mine}#->limit(5)"));
+        assertTrue(asks.test("|" + rows + "->extend(~WHO: t|currentUserId())"));
+        assertTrue(asks.test("|#P{t::Desk.every}#->join(#P{t::Desk.mine}#->rename(~ID, ~KEY), JoinKind.INNER,"
+                + " {e, m|$e.ID == $m.KEY})"));
+        assertFalse(asks.test("|#P{t::Desk.every}#->filter(t|$t.ID > 3)"));
+        assertFalse(asks.test("|" + rows));
     }
 
     /** The shapes of the demos' access points are deployed on each database: two tables joined on a renamed key, a
@@ -304,18 +434,10 @@ class AccessPointPlannerTest {
     @Test
     void whatIsRefusedByName() {
         String rows = "#I{t::Trades.TRADE}#->latest()";
-        String parameter = "a function's parameter is one value or none of a String, an Integer, a Float, a Boolean, a StrictDate"
-                + " or a DateTime";
-        refused(NotImplementedException.class, "the access point t::Desk.p takes xs: String[*], and " + parameter,
-                "p: LH(xs: String[*]|" + rows + "->filter(t|$t.VENUE->in($xs)))");
-        refused(NotImplementedException.class, "takes d: Decimal[1], and " + parameter,
-                "p: LH(d: Decimal[1]|" + rows + "->filter(t|$t.ID > $d))");
-        refused(NotImplementedException.class, "takes d: Number[1], and " + parameter,
-                "p: LH(d: Number[1]|" + rows + "->filter(t|$t.ID > $d))");
-        refused(NotImplementedException.class, "takes d: Date[1], and " + parameter,
-                "p: LH(d: Date[1]|" + rows + "->filter(t|$t.DAY > $d))");
-        refused(NotImplementedException.class, "takes side: t::Side[1], and " + parameter,
-                "p: LH(side: t::Side[1]|" + rows + "->filter(t|$t.VENUE == $side->toString()))");
+        String parameter = "a function's parameter is one value or none of a String, an Integer, a Float, a Decimal, a Number,"
+                + " a Boolean, a StrictDate, a DateTime, a Date or an enumeration, or a list of String, Integer, StrictDate or an enumeration";
+        refused(NotImplementedException.class, "the access point t::Desk.p takes xs: Boolean[*], and " + parameter,
+                "p: LH(xs: Boolean[*]|" + rows + "->filter(t|($t.ID > 1)->in($xs)))");
         refused(TypeInferenceException.class, "in the access point 't::Desk.p': its function returns Integer, not a relation",
                 "p: LH(|1 + 1)");
         refused(IllegalArgumentException.class, "the access point t::Desk.p has two columns that are one name to a database, ID"
@@ -324,34 +446,12 @@ class AccessPointPlannerTest {
                 + " t__Desk.P", "p: LH(|" + rows + "), P: LH(|" + rows + ")");
         refused(IllegalArgumentException.class, "the deployment t::On deploys no access point that DuckDB serves:"
                 + " [t::Desk.p (its target is Deephaven)]", "p: LH(Deephaven, |" + rows + ")");
-        // a shape no stranger has read: two tables' rows, one after the other
-        for (String history : List.of(FILE, SERVER, ACCOUNT)) {
-            String both = String.valueOf(assertThrows(NotImplementedException.class, () -> AccessPointPlanner.deploy(model(
-                    history, "p: LH(|" + rows + "->concatenate(" + rows + "))"), "t::On")).getMessage());
-            says(both, "the access point t::Desk.p is not deployed on ", "a union", " in a view's or a function's text: not yet"
-                    + " shown to answer the same for a reader of other settings on ");
-        }
-        // a unit no stranger has read a function of dates by
-        String weeks = "p: LH(|" + rows + "->extend(~[W: t|$t.SEEN->toOne()->timeBucket(2, DurationUnit.WEEKS)]))";
-        for (String history : List.of(FILE, SERVER, ACCOUNT)) {
-            String bucket = String.valueOf(assertThrows(NotImplementedException.class, () -> AccessPointPlanner.deploy(model(
-                    history, weeks), "t::On")).getMessage());
-            says(bucket, "the access point t::Desk.p is not deployed on ", ": TIME_BUCKET by WEEK in a view's or a function's"
-                    + " text: not yet shown to answer the same for a reader of other settings on ");
-        }
-        // the user a view answers is its reader, and a function's its owner: neither is the one lite's own read answers
-        for (String history : List.of(FILE, SERVER, ACCOUNT)) {
-            for (String mine : List.of("p: LH(|" + rows + "->select(~[ID])->extend(~[WHO: t|currentUserId()]))",
-                    "p: LH(n: Integer[1]|" + rows + "->filter(t|$t.ID <= $n)->select(~[ID])->extend(~[WHO: t|currentUserId()]))")) {
-                String user = String.valueOf(assertThrows(NotImplementedException.class, () -> AccessPointPlanner.deploy(
-                        model(history, mine), "t::On")).getMessage());
-                says(user, "the access point t::Desk.p is not deployed on ", ": CURRENT_USER_FN in a view's or a function's"
-                        + " text: not yet shown to answer the same for a reader of other settings on ", "; a query through lite still"
-                        + " runs it");
-            }
-        }
-        assertTrue(Compiler.query(model(SERVER, "p: LH(|" + rows + "->select(~[ID])->extend(~[WHO: t|currentUserId()]))"),
-                "|#P{t::Desk.p}#").plan("t::On").sql().contains("current_user AS \"WHO\""));
+        // a full join on a parameter alone, which Postgres would make and never read
+        String joined = "p: LH(n: Integer[1]|" + rows + "->join(" + rows + "->select(~[ID])->rename(~ID, ~KEY), JoinKind.FULL,"
+                + " {a, b|$n == 1})->select(~[ID, KEY]))";
+        says(String.valueOf(assertThrows(NotImplementedException.class, () -> AccessPointPlanner.deploy(model(SERVER, joined),
+                "t::On")).getMessage()), "the access point t::Desk.p is not deployed on ", "a full join on no equality of its two"
+                        + " sides reached Postgres");
         // a database lite lands history on and deploys no view on so far: a part of the Lakehouse that is not built
         NotImplementedException elsewhere = assertThrows(NotImplementedException.class, () -> AccessPointPlanner.deploy(
                 model("type: BigQuery; specification: BigQuery { projectId: 'p'; defaultDataset: 'lake'; };"

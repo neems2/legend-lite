@@ -46,6 +46,12 @@ EDGE_TEST_SRCS = [
     "src/test/java/com/legend/normalizer/M2mValueRuleByEditionTest.java",
     # views follow the edition (2026-12-20): a store view checked as each edition checks one
     "src/test/java/com/legend/normalizer/ViewsByEditionTest.java",
+    # a data quality rule by edition (docs/designs/2026-12-24-data-quality-rules.md, 2026-12-26): legend-engine's own
+    # compiler tests in its edition, and what lite's edition says besides
+    "src/test/java/com/legend/compiler/spec/DataQualityRulesByEditionTest.java",
+    # 2026-12-26 (the same change, its review): the code a person writes in an element, a data quality rule's for one, held in
+    # each edition to all that a function's body is
+    "src/test/java/com/legend/compiler/spec/CodeInAnElementByEditionTest.java",
     # L4 (2026-12-02, census C08): the texts only legend-pure writes, admitted by the code's edition
     "src/test/java/com/legend/edge/PureOnlyTextsEditionTest.java",
     # build 3 of the one-edition program's commit Y (2026-12-04, RULED by the user 2026-12-04, "F fine" (piece 1's batch 1, A6: commit Y stays)): legend-engine's plan handle,
@@ -216,6 +222,7 @@ EDGE_TEST_SRCS = [
     # legend-engine's door waits its turn for a kept database, never answered busy (the serving path's D13, the
     # user's ruling of 2026-12-15)
     "src/test/java/com/legend/server/EdgeBusyTest.java",
+    "src/test/java/com/legend/server/EdgeKerberosPostgresTest.java",
     "src/test/java/com/legend/server/ServerBootTest.java",
     "src/test/java/com/legend/server/EngineAnswerRefusedBeforeTheRunTest.java",
     "src/test/java/com/legend/server/LegendHttpServerIntegrationTest.java",
@@ -227,6 +234,11 @@ EDGE_TEST_SRCS = [
     "src/test/java/com/legend/server/PureV1SqlTextTest.java",
     "src/test/java/com/legend/server/PureV1HttpTest.java",
     "src/test/java/com/legend/server/SavedQueriesTest.java",
+    # both doors' JSON answers streamed over HTTP (the serving path's step 5): legend-engine's execute is the edge's
+    "src/test/java/com/legend/server/StreamedJsonTest.java",
+    # the serving path's step 5 (2026-12-14): legend-engine's JSON answer in the capped heap, the edge's module mounted;
+    # it runs in //core:arrow_scorecard_heap_test beside lite's (its JUnit tag is perf, so it is in no package's suite)
+    "src/test/java/com/legend/server/EngineJsonHeapTest.java",
     "src/test/java/com/legend/server/TestDataRoutesTest.java",
     "src/test/java/com/legend/sql/dialect/BinaryCollateTest.java",
     "src/test/java/com/legend/sql/dialect/BoundaryRequestFieldsFuzzTest.java",

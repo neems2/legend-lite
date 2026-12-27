@@ -81,7 +81,7 @@ final class ServiceChecks {
             return;
         }
         for (Protocol.PPostValidation v : validations) {
-            v.parameters().forEach(p -> specs.program(() -> specs.typeQueryBody(p)));
+            v.parameters().forEach(p -> specs.program(() -> specs.typeWritten(sv.qualifiedName(), p, java.util.Map.of())));
             v.assertions().forEach(a -> specs.program(() -> parameterTypes(a.assertion(), specs)));
         }
         if (query == null) {
@@ -121,7 +121,7 @@ final class ServiceChecks {
         }
         java.util.Map<String, ExprType> scope = new java.util.HashMap<>();
         query.parameters().forEach(p -> scope.put(p.name(), new ExprType(p.type(), p.multiplicity())));
-        for (ValueSpecification statement : query.body().orElseThrow()) {
+        for (ValueSpecification statement : query.statements().orElseThrow()) {
             requireAVariableKey(statement, scope, specs);
             if (statement instanceof AppliedFunction let && ResolvedNames.form(let).orElse(null) == CoreFn.LET
                     && let.parameters().size() == 2 && let.parameters().get(0) instanceof CString name) {

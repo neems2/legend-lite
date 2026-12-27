@@ -215,6 +215,15 @@ final class FromChecker {
                 fqn -> !model.modelChains(fqn).isEmpty() || !model.jsonConnections(fqn).isEmpty());
     }
 
+    /** {@code answer}, a query's or that of an access point's or a view's function, read through the mapping it ends by
+     *  naming, {@code ->withMapping(M)}: its runtime is whoever runs it's to name. Any other, itself. */
+    static TypedSpec throughItsMapping(TypedSpec answer) {
+        TypedPackageableRef[] named = new TypedPackageableRef[1];
+        TypedSpec read = stripWithMapping(answer, named);
+        return named[0] == null ? answer
+                : new TypedFrom(read, ExecutionContext.NONE.withMapping(Optional.of(named[0])), answer.info());
+    }
+
     /** Strip a {@code withMapping(M)} marker off the from-source spine,
      * seeing through casts (the intermediate-call witness); the found
      * mapping ref lands in {@code found[0]}. Any other shape passes
@@ -314,8 +323,8 @@ final class FromChecker {
                 yield coll;
             }
             case com.legend.compiler.spec.typed.TypedUserCall uc
-                    when uc.args().isEmpty() && uc.callee().body().isPresent()
-                    && !uc.callee().body().get().isEmpty() -> {
+                    when uc.args().isEmpty() && uc.callee().statements().isPresent()
+                    && !uc.callee().statements().get().isEmpty() -> {
                 var body = t.bodyOf(uc.callee());
                 yield instanceOf(t, env, t.synth(body.get(body.size() - 1), env));
             }

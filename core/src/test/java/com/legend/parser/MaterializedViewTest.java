@@ -14,6 +14,7 @@ import com.legend.testing.Lean;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -205,8 +206,6 @@ class MaterializedViewTest {
                 "the view m::Views.V's function reads the table 'ELSEWHERE' of m::Landed", "no ingest makes");
         refused("V( |#I{m::Feed.NOPE}#->select(~[SYMBOL]) ) writeMode=AppendOnly;", "in the view 'm::Views.V'",
                 "has no dataset 'NOPE'");
-        refused("V( |#>{m::Landed.SOME_ELSEWHERE}#->filter(r|$r.ID > 0) ) writeMode=AppendOnly;",
-                "the view m::Views.V's function reads the view 'SOME_ELSEWHERE' of a store, which no ingest makes");
         // what a file-fed dataset is held to in its key, its partitions and what it is sorted by
         refused("V( |#I{m::Feed.QUOTE}#->select(~[SYMBOL]) ) writeMode=AppendOnly storageLayoutClusterColumns=[ AT ];",
                 "the view m::Views.V is sorted by 'AT' (storageLayoutClusterColumns), which is not one of its function's"
@@ -218,6 +217,23 @@ class MaterializedViewTest {
                 "the view m::Views.V's partition 'DOC' is a document (Variant)");
         refused(document + "writeMode=AppendOnly storageLayoutClusterColumns=[ DOC ];",
                 "the view m::Views.V is sorted by 'DOC' (storageLayoutClusterColumns), which is a document (Variant)");
+    }
+
+    /** A view that keeps business dates takes them from its function's columns, which are days or times. */
+    @Test
+    void whatAViewsBusinessDatesCannotBeIsRefusedByName() {
+        String dated = "V( |#I{m::Feed.QUOTE}#->select(~[SYMBOL, AT]) ) pk=[ SYMBOL ] businessTemporalField=AT"
+                + " writeMode=BatchMilestonedBusinessTemporal;";
+        assertEquals(List.of(), Compiler.compileErrors(FEED + "Ingest m::Views\n[\n  " + dated + "\n]\n" + STORE));
+        refused(dated.replace("Field=AT", "Field=DAY"), "the view m::Views.V's rows' dates come from 'DAY', which is not one of"
+                + " its function's columns, [SYMBOL, AT]");
+        refused(dated.replace("Field=AT", "Field=SYMBOL").replace("[ SYMBOL ]", "[ AT ]"),
+                "the view m::Views.V's rows' dates come from 'SYMBOL', which is a String");
+        refused(dated.replace("[ SYMBOL ]", "[ AT ]"), "'V'", "names no key");
+        refused(dated.replace(" writeMode", " ingestPartitionColumns=[ AT ] writeMode"),
+                "is partitioned by 'AT', the day a row starts");
+        refused(dated.replace("->select(~[SYMBOL, AT])", "->extend(~LAKE_FROM: r|$r.AT)"),
+                "the view m::Views.V's function gives the column 'LAKE_FROM'", "its batch milestoning adds");
     }
 
     /** A plain read of an ingest's table through a store that includes the ingest is a view, whichever of the two
@@ -245,16 +261,46 @@ class MaterializedViewTest {
         }
     }
 
-    /** What lite has not built fails no compile, and is refused where a query reaches it: an incremental view. */
+    /** An incremental view is typed and read as a dataset is. A dataset's incoming rows have its own columns, its digest
+     *  where it keeps one, then the batch each came in; its incoming milestoned rows have a plain read's columns. Which
+     *  batches a view has not read is a refresh's to say, so a query that reads them itself is refused by name when it is
+     *  planned; so is a read of them as of a batch, and one of a dataset that declares the column they add. */
     @Test
-    void anIncrementalViewIsRefusedWhereItIsRead() {
-        String model = FEED + "Ingest m::Views\n[\n  V( |#I{m::Feed.QUOTE|incoming}#->select(~[SYMBOL]) )"
+    void anIncrementalViewIsTypedAndItsIncomingRowsAreARefreshsToRead() {
+        String model = FEED + "Ingest m::Views\n[\n  V( |#I{m::Feed.QUOTE|incoming}#->select(~[SYMBOL, LAKE_BATCH_ID]) )"
                 + " writeMode=AppendOnly;\n]\n" + STORE;
         assertEquals(List.of(), Compiler.compileErrors(model));
-        RuntimeException e = assertThrows(RuntimeException.class, () -> Compiler.query(Compiler.compileModel(model),
-                "|#I{m::Views.V}#").resultType());
-        assertTrue(String.valueOf(e.getMessage()).contains("#I{m::Feed.QUOTE|incoming}# reads the batches an incremental"
-                + " materialized view has not read yet"), e.getMessage());
+        ModelContext ctx = Compiler.compileModel(model);
+        assertEquals(List.of("SYMBOL", "LAKE_BATCH_ID"), names(ctx, "|#I{m::Views.V}#"));
+        assertEquals(List.of("SYMBOL", "AT", "BID", "LAKE_BATCH_ID", "LAKE_APPEND_TIME"), names(ctx,
+                "|#I{m::Feed.QUOTE|incoming}#"));
+        assertEquals(names(ctx, "|#I{m::Feed.QUOTE}#"), names(ctx, "|#I{m::Feed.QUOTE|incomingMilestoned}#"));
+        assertEquals(List.of("SYMBOL", "SECTOR", "LAKE_DIGEST", "LAKE_BATCH_ID", "LAKE_APPEND_TIME"), names(ctx,
+                "|#I{m::Ref.INSTRUMENT|incoming}#"));
+        assertEquals(names(ctx, "|#I{m::Ref.INSTRUMENT}#"), names(ctx, "|#I{m::Ref.INSTRUMENT|incomingMilestoned}#"));
+        for (String word : List.of("incoming", "incomingMilestoned")) {
+            RuntimeException e = assertThrows(RuntimeException.class, () -> Compiler.query(ctx, "|#I{m::Feed.QUOTE|" + word
+                    + "}#").executionPlan("m::RT"), word);
+            assertTrue(String.valueOf(e.getMessage()).contains("the query reads the rows of the batches of the table QUOTE"
+                    + " of m::Feed that a materialized view has not read yet (|incoming): only a view's function reads"
+                    + " them, as a refresh lands the view"), e.getMessage());
+        }
+        RuntimeException past = assertThrows(RuntimeException.class, () -> Compiler.query(ctx, "|#I{m::Feed.QUOTE|incoming}#"
+                + "->forVectorJSON('{\"m__Feed\": {\"batchId\": 1}}')").resultType());
+        assertTrue(String.valueOf(past.getMessage()).contains("by the batches a materialized view has not read yet"
+                + " (|incoming), which are no rows as of a batch"), past.getMessage());
+        String named = "###Lakehouse\nIngest m::Named Delta<CSV> writeMode=AppendOnly\n[\n  T( ID: Varchar(4)[1],"
+                + " lake_batch_id: BigInt );\n  U( ID: Varchar(4)[1], Lake_Append_Time: BigInt );\n]\n";
+        ModelContext clashing = Compiler.compileModel(named);
+        for (Map.Entry<String, String> column : Map.of("T", "lake_batch_id", "U", "Lake_Append_Time").entrySet()) {
+            RuntimeException clash = assertThrows(RuntimeException.class, () -> Compiler.query(clashing, "|#I{m::Named."
+                    + column.getKey() + "|incoming}#").resultType());
+            assertTrue(String.valueOf(clash.getMessage()).contains("which declares the column " + column.getValue()
+                    + ": its incoming rows have one of that name, the batch each came in or its time"), clash.getMessage());
+            // as milestoned its rows are the dataset's own, the column among them
+            assertEquals(names(clashing, "|#I{m::Named." + column.getKey() + "}#"), names(clashing, "|#I{m::Named."
+                    + column.getKey() + "|incomingMilestoned}#"));
+        }
     }
 
     /** A view is read as a dataset is: as it was at a batch, and by the record of its batches, each under the columns
@@ -363,5 +409,53 @@ class MaterializedViewTest {
     void aViewNoStoreOffersIsNotRead() {
         RuntimeException e = assertThrows(RuntimeException.class, () -> sql("|#>{m::Landed.BY_SECTOR}#"));
         assertTrue(String.valueOf(e.getMessage()).contains("unknown table 'BY_SECTOR'"), e.getMessage());
+    }
+
+    /** No mapping maps a view: one whose table is a view is refused when the model is loaded, however it reaches it,
+     *  so the typing of a mapping's sets reads tables and stores' own views alone. */
+    @Test
+    void aMappingOntoAViewIsRefusedAtLoad() {
+        assertEquals(List.of(), Compiler.compileErrors(MODEL + MAPPED));
+        refusedAtLoad("", "~mainTable [m::Mapped] DESK.BUSY  name: [m::Mapped] DESK.BUSY.SYMBOL",
+                "Can't find table 'DESK.BUSY'");
+        refusedAtLoad("", "name: [m::Mapped] DESK.BUSY.SYMBOL", "Can't find table 'DESK.BUSY'");
+        refusedAtLoad("Join Busy(DESKS.SYMBOL = DESK.BUSY.SYMBOL)",
+                "~mainTable [m::Mapped] DESKS  name: [m::Mapped]@Busy | DESK.BUSY.SYMBOL",
+                "Can't find table 'DESK.BUSY'");
+        refusedAtLoad("View OF_BUSY (NAME: DESK.BUSY.SYMBOL)",
+                "~mainTable [m::Mapped] OF_BUSY  name: [m::Mapped] OF_BUSY.NAME",
+                "The table 'BUSY' can't be found in the schema 'DESK'");
+    }
+
+    /** A store of what the ingests' store includes and a table of its own, and a class mapped from that table. */
+    private static final String MAPPED = """
+
+            ###Relational
+            Database m::Mapped
+            (
+              include m::DB
+              Table DESKS (SYMBOL VARCHAR(12) PRIMARY KEY)
+            )
+
+            ###Pure
+            Class m::Symbol { name: String[1]; }
+
+            ###Mapping
+            Mapping m::M
+            (
+              *m::Symbol: Relational { ~mainTable [m::Mapped] DESKS  name: [m::Mapped] DESKS.SYMBOL }
+            )
+            """;
+
+    /** The model that maps the class by {@code set}, its store holding {@code store} too, has one error, which says
+     *  {@code words}. */
+    private static void refusedAtLoad(String store, String set, String words) {
+        String table = "Table DESKS (SYMBOL VARCHAR(12) PRIMARY KEY)";
+        String model = MODEL + MAPPED.replace(table, table + " " + store).replace(
+                "~mainTable [m::Mapped] DESKS  name: [m::Mapped] DESKS.SYMBOL", set);
+        assertTrue(model.contains(store) && model.contains(set), model);
+        List<String> errors = Compiler.compileErrors(model);
+        assertEquals(1, errors.size(), set + ": " + errors);
+        assertTrue(errors.get(0).contains(words), set + ": " + errors);
     }
 }

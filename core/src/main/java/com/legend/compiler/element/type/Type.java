@@ -55,6 +55,23 @@ public sealed interface Type permits
     /** Human-readable rendering, e.g. {@code "Integer"}, {@code "Decimal(38,2)"}, {@code "Relation<T>"}. */
     String typeName();
 
+    /** Whether this type names a type or a multiplicity variable, or is still to be worked out from its operands: one
+     *  that does not is the same type under any bindings. A relation's columns say it once, when they are made. */
+    default boolean namesVariable() {
+        return switch (this) {
+            case Primitive ignored -> false;
+            case ClassType ignored -> false;
+            case PrecisionDecimal ignored -> false;
+            case EnumType ignored -> false;
+            case TypeVar ignored -> true;
+            case SchemaAlgebra ignored -> true;
+            case RelationType r -> ((Columns) r.columns()).namesVariable();
+            case GenericType g -> g.arguments().stream().anyMatch(Type::namesVariable)
+                    || g.multArguments().stream().anyMatch(m -> m instanceof Multiplicity.Var);
+            case FunctionType f -> f.result().namesVariable() || f.params().stream().anyMatch(Param::namesVariable);
+        };
+    }
+
     // ====================================================================
     // Scalar leaves
     // ====================================================================
@@ -91,10 +108,12 @@ public sealed interface Type permits
 
         private final String qualifiedName;
         private final Family family;
+        private final com.legend.model.ClassDefinition source;
 
         Primitive(com.legend.model.ClassDefinition source, Family family) {
             this.qualifiedName = source.qualifiedName();
             this.family = family;
+            this.source = source;
         }
 
         /** Fully qualified name, e.g. {@code "meta::pure::metamodel::type::Integer"}. */
@@ -178,6 +197,17 @@ public sealed interface Type permits
         /** Looks up a built-in primitive by FQN; empty if {@code fqn} is not a known primitive. */
         public static Optional<Primitive> findByFqn(String fqn) {
             return Optional.ofNullable(BY_FQN.get(fqn));
+        }
+
+        /** The primitive that the platform's primitive {@code fqn} is declared to extend; null for one that extends no
+         *  other, and for what is no platform primitive. */
+        public static @com.legend.base.Nullable String above(String fqn) {
+            Primitive p = BY_FQN.get(fqn);
+            if (p == null || !p.qualifiedName.equals(fqn)) {
+                return p == null ? null : p.qualifiedName;
+            }
+            String parent = com.legend.protocol.TypeExpression.rawClassName(p.source.superClasses().get(0));
+            return parent != null && BY_FQN.containsKey(parent) ? parent : null;
         }
 
         /** Every FQN {@link #findByFqn} knows, to its primitive: the base primitives and the
@@ -765,6 +795,10 @@ public sealed interface Type permits
         /** Rendering, e.g. {@code Integer[1]}. */
         public String text() {
             return type.typeName() + multiplicity.text();
+        }
+
+        boolean namesVariable() {
+            return type.namesVariable() || multiplicity instanceof Multiplicity.Var;
         }
     }
 

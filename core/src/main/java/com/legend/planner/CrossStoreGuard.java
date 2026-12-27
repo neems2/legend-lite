@@ -6,6 +6,7 @@ package com.legend.planner;
 import com.legend.compiler.element.ModelContext;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedTableReference;
+import com.legend.error.LakehouseFeature;
 
 import java.util.List;
 import java.util.TreeMap;
@@ -41,8 +42,9 @@ public final class CrossStoreGuard {
         if (ctx.findDeployment(runtimeFqn).isPresent()) {
             onDeployment(body, ctx, runtimeFqn);
             var on = ctx.findDeployment(runtimeFqn).orElseThrow().deployment();
-            return on.live() != null && DeploymentPlanner.keepsAnAppendedKey(ctx, on.live().connection()) ? body
-                    : appendedWithoutKeys(body, ctx);
+            List<TypedSpec> held = viewsAsHeld(body, ctx, view -> DeploymentPlanner.heldAs(ctx, runtimeFqn, view));
+            return on.live() != null && DeploymentPlanner.keepsAnAppendedKey(ctx, on.live().connection()) ? held
+                    : appendedWithoutKeys(held, ctx);
         }
         var rt = ctx.findRuntime(runtimeFqn).orElseThrow(() -> new IllegalStateException(
                 "runtime '" + runtimeFqn + "' is not defined: Compiler.executesOn refuses that before execution"));
@@ -60,6 +62,7 @@ public final class CrossStoreGuard {
             return body;
         }
         for (TypedTableReference t : tables(body)) {
+            notYetRead(t);
             if (t.historyOf() != null) {
                 throw new com.legend.error.MappingResolutionException("the query reads " + history(t) + ", which a"
                         + " deployment's history target keeps: runtime '" + runtimeFqn + "' is no deployment, and lite"
@@ -115,8 +118,49 @@ public final class CrossStoreGuard {
                     + "' — multi-connection execution is not modeled"
                     + " (one session connection per query)");
         }
-        return distinct.stream().allMatch(c -> DeploymentPlanner.keepsAnAppendedKey(ctx, c)) ? body
-                : appendedWithoutKeys(body, ctx);
+        // a view read on a server whose tables a deployment's plan makes is read as that plan makes it
+        List<TypedSpec> held = distinct.size() != 1 ? body
+                : viewsAsHeld(body, ctx, view -> DeploymentPlanner.heldOn(ctx, distinct.first(), view, runtimeFqn));
+        return distinct.stream().allMatch(c -> DeploymentPlanner.keepsAnAppendedKey(ctx, c)) ? held
+                : appendedWithoutKeys(held, ctx);
+    }
+
+    /** {@code body} with each read of a materialized view carrying the type its table holds each column in, where
+     *  {@code held} says them for the view: the model keeps no table for a view, and a table made from a plan is read
+     *  against what the plan declares. A node two statements share stays one node. */
+    private static List<TypedSpec> viewsAsHeld(List<TypedSpec> body, ModelContext ctx, java.util.function.Function<
+            DataProducts.Dataset, java.util.Map<String, com.legend.sql.SqlDdl.ColumnType>> held) {
+        var done = new java.util.IdentityHashMap<TypedSpec, TypedSpec>();
+        var out = new java.util.ArrayList<TypedSpec>(body.size());
+        boolean same = true;
+        for (TypedSpec n : body) {
+            TypedSpec kept = asHeld(n, ctx, held, done);
+            same &= kept == n;
+            out.add(kept);
+        }
+        return same ? body : out;
+    }
+
+    private static TypedSpec asHeld(TypedSpec n, ModelContext ctx, java.util.function.Function<DataProducts.Dataset,
+            java.util.Map<String, com.legend.sql.SqlDdl.ColumnType>> held, java.util.Map<TypedSpec, TypedSpec> done) {
+        TypedSpec was = done.get(n);
+        if (was != null) {
+            return was;
+        }
+        TypedSpec kept;
+        if (n instanceof TypedTableReference t) {
+            kept = t;
+            if (t.historyOf() == null && !t.store().equals(com.legend.builtin.SystemMetamodel.STORE_FQN)
+                    && ctx.findIngestView(t.connectedStore(), t.table()).isPresent()) {
+                var types = held.apply(java.util.Objects.requireNonNull(DataProducts.datasetOf(ctx, t.connectedStore(),
+                        t.table())));
+                kept = types.isEmpty() ? t : t.heldAs(types);
+            }
+        } else {
+            kept = n.mapChildren(c -> asHeld(c, ctx, held, done));
+        }
+        done.put(n, kept);
+        return kept;
     }
 
     /** {@code body} with each read of an appended dataset's table carrying no key: a batch may bring a key again, and
@@ -163,7 +207,12 @@ public final class CrossStoreGuard {
         if (tables.isEmpty()) {
             return;
         }
-        DeploymentPlanner.Landed landed = DeploymentPlanner.landed(ctx, deployment);
+        tables.forEach(CrossStoreGuard::notYetRead);
+        DeploymentPlanner.Landed said = DeploymentPlanner.said(ctx, deployment);
+        // a plan of what its data products read is asked only where their texts tell of a problem or not of a table read
+        DeploymentPlanner.Landed landed = said.problems().isEmpty() && tables.stream().map(t -> DataProducts.datasetOf(ctx,
+                t)).allMatch(d -> d == null || said.datasets().contains(d) || said.views().contains(d)) ? said
+                        : DeploymentPlanner.landed(ctx, deployment);
         if (!landed.problems().isEmpty()) {
             throw new com.legend.error.MappingResolutionException("the query runs on the deployment " + deployment
                     + ", which cannot be landed: " + String.join("; ", landed.problems()), deployment);
@@ -174,17 +223,33 @@ public final class CrossStoreGuard {
             DataProducts.Dataset dataset = DataProducts.datasetOf(ctx, t.connectedStore(), table);
             if (dataset == null) {
                 missing.add(DataProducts.unmade(t.connectedStore(), table));
+            } else if (landed.views().contains(dataset)) {
+                // a view's rows are where a refresh lands them
+                String unread = HistoryPlanner.viewsUnread(ctx, deployment, dataset);
+                if (unread != null) {
+                    missing.add("the materialized view " + dataset + ", which " + unread);
+                }
             } else if (!landed.datasets().contains(dataset)) {
-                missing.add(ctx.findIngestView(t.connectedStore(), table).isPresent() ? "the materialized view "
-                        + dataset + ", which no deployment lands yet" : "the dataset " + dataset);
+                missing.add((ctx.findIngestView(t.connectedStore(), table).isPresent() ? "the materialized view "
+                        : "the dataset ") + dataset);
             }
         }
         if (!missing.isEmpty()) {
             throw new com.legend.error.MappingResolutionException("the query reads " + String.join(" and ", missing)
                     + ": the deployment " + deployment + " does not load it", deployment);
         }
-        var live = ctx.findDeployment(deployment).orElseThrow().deployment().live();
+        var on = ctx.findDeployment(deployment).orElseThrow().deployment();
+        var live = on.live();
         for (TypedTableReference t : tables) {
+            if (t.dated() && live == null) {
+                var kept = ctx.findConnection(java.util.Objects.requireNonNull(on.history()).connection()).orElseThrow();
+                var landing = com.legend.database.Databases.dialect(kept.databaseType()).batchLanding();
+                if (landing == null || !landing.readsAtADate()) {
+                    throw new com.legend.error.NotImplementedException(LakehouseFeature.READING_THE_PAST,
+                            "the query reads " + history(t) + ", which lite does not do on " + kept.databaseType()
+                                    + " yet: read the dataset by a batch there, #I{...}#->forVectorJSON(...)");
+                }
+            }
             if (t.historyOf() != null && live != null) {
                 throw new com.legend.error.MappingResolutionException("the query reads " + history(t) + ", which a"
                         + " history target keeps: a query on the deployment " + deployment + " runs on its live target "
@@ -193,8 +258,21 @@ public final class CrossStoreGuard {
         }
     }
 
+    /** Refuses {@code t} where it reads the batches a materialized view has not read yet: which those are is a
+     *  refresh's to say, of its view's own function, before its statement comes here. */
+    private static void notYetRead(TypedTableReference t) {
+        if (t.incoming() != null) {
+            throw new com.legend.error.MappingResolutionException("the query reads the rows of the batches of the table "
+                    + t.table() + " of " + t.store() + " that a materialized view has not read yet (|incoming):"
+                    + " only a view's function reads them, as a refresh lands the view");
+        }
+    }
+
     /** What {@code t}, a read of a dataset's history, reads, as a refusal names it. */
     private static String history(TypedTableReference t) {
+        if (t.dated()) {
+            return "the table " + t.historyOf() + " of " + t.store() + " as it was known at a date a class is asked with";
+        }
         return java.util.Objects.requireNonNull(t.historyOf()).equals(t.table())
                 ? "the table " + t.table() + " of " + t.store() + " as it was at a batch"
                 : "the record of the batches of the table " + t.historyOf() + " of " + t.store();
@@ -237,7 +315,7 @@ public final class CrossStoreGuard {
     }
 
     /** The table references of {@code body}, the platform's own metamodel store's aside. */
-    private static java.util.Set<TypedTableReference> tables(List<TypedSpec> body) {
+    static java.util.Set<TypedTableReference> tables(List<TypedSpec> body) {
         var into = new java.util.LinkedHashSet<TypedTableReference>();
         for (TypedSpec n : body) {
             n.eachNode(r -> {

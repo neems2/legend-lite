@@ -17,6 +17,12 @@ import java.util.List;
  */
 public abstract class SqlRewriter {
 
+    /** A select before its parts are walked, which is walked as this answers it: {@link #select} is called for it when they have
+     *  been. Default: identity. */
+    protected SqlSelect enter(SqlSelect s) {
+        return s;
+    }
+
     // ---- hooks (post-children; default identity) ----
 
     protected SqlQuery select(SqlSelect s) {
@@ -47,6 +53,11 @@ public abstract class SqlRewriter {
         return e;
     }
 
+    /** The rows, rewritten, that {@code value}, rewritten, is looked for among or compared with. Default: identity. */
+    protected SqlQuery among(SqlExpr value, SqlQuery rows) {
+        return rows;
+    }
+
     /** Entry point for the RENDERER'S pass loop: sees the statement
      * ROOT before the deep walk — the one place a root-only rule
      * (clause of the outermost select) can live inside the pass
@@ -59,7 +70,8 @@ public abstract class SqlRewriter {
 
     public final SqlQuery rewrite(SqlQuery q) {
         return switch (q) {
-            case SqlSelect s -> {
+            case SqlSelect entered -> {
+                SqlSelect s = enter(entered);
                 List<SqlSelect.Projection> ps = mapList(s.projections(), p -> {
                     SqlExpr e2 = rewriteExpr(p.expr());
                     return e2 == p.expr() ? p
@@ -258,12 +270,12 @@ public abstract class SqlRewriter {
             }
             case SqlExpr.InSubquery i -> {
                 SqlExpr v = rewriteExpr(i.value());
-                SqlQuery sub = rewrite(i.subquery());
+                SqlQuery sub = among(v, rewrite(i.subquery()));
                 yield v == i.value() && sub == i.subquery() ? i : new SqlExpr.InSubquery(v, sub);
             }
             case SqlExpr.Quantified q -> {
                 SqlExpr v = rewriteExpr(q.value());
-                SqlQuery sub = rewrite(q.subquery());
+                SqlQuery sub = among(v, rewrite(q.subquery()));
                 yield v == q.value() && sub == q.subquery() ? q
                         : new SqlExpr.Quantified(v, q.comparison(), q.quantifier(), sub);
             }
@@ -341,10 +353,10 @@ public abstract class SqlRewriter {
             }
             case SqlExpr.JsonArrayAgg ja -> {
                 SqlExpr v = rewriteExpr(ja.value());
-                List<SqlExpr.JsonArrayAgg.Key> ks = mapList(ja.orderKeys(), k -> {
+                List<SqlSelect.SortKey> ks = mapList(ja.orderKeys(), k -> {
                     SqlExpr e2 = rewriteExpr(k.expr());
-                    return e2 == k.expr() ? k
-                            : new SqlExpr.JsonArrayAgg.Key(e2, k.desc());
+                    return e2 == k.expr() ? k : new SqlSelect.SortKey(
+                            e2, k.ascending(), k.nullOrder(), k.outputName());
                 });
                 yield v == ja.value() && ks == ja.orderKeys() ? ja
                         : new SqlExpr.JsonArrayAgg(v, ks);

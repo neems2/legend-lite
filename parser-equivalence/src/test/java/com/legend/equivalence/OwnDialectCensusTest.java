@@ -99,14 +99,38 @@ class OwnDialectCensusTest {
                     // docs/designs/2026-12-22-lakehouse-end-to-end.md, its step 1): its model's two ingests, the
                     // declared extension LITE-DESIGN-lakehouse (OWN_CORPUS_DECISIONS §16)
                     "IngestAccessorTest.java",
-                    // the load command, 2026-12-22 (step 2 of the same page): its model, an ingest and the Deployments
+                    // DataCube on Postgres through lite's server, 2026-12-26 (step 3 of
+                    // docs/designs/2026-12-26-query-from-anywhere.md, signed by the user that day): its model, an ingest
+                    // and the Deployment that lands it, the declared extension LITE-DESIGN-lakehouse
+                    // (OWN_CORPUS_DECISIONS §16)
+                    "KerberosDataCubePostgresTest.java",
+                    // Snowflake through lite's server, 2026-12-26 (step 6 of the same page): its model, two ingests and the
+                    // Deployment that lands them, the declared extension LITE-DESIGN-lakehouse (OWN_CORPUS_DECISIONS §16)
+                    "SnowflakeTokenTest.java",
+                    // the load command, 2026-12-22 (step 2 of docs/designs/2026-12-22-lakehouse-end-to-end.md): its model, an
+                    // ingest and the Deployments
                     // that land it, the declared extension LITE-DESIGN-lakehouse (OWN_CORPUS_DECISIONS §16)
                     "LoadCommandTest.java",
+                    // the check command, 2026-12-27 (docs/designs/2026-12-24-data-quality-rules.md, signed by the user on
+                    // 2026-12-26, its pull request (c)): its model, an ingest, the Deployments that land it and a function
+                    // over its dataset, which a class is mapped to, the declared extension LITE-DESIGN-lakehouse
+                    // (OWN_CORPUS_DECISIONS §16)
+                    "CheckCommandTest.java",
                     // materialized views typed by their functions, 2026-12-24 (the first pull request of step 2 of
                     // docs/designs/2026-12-24-materialized-views-and-availability.md, signed by the user that day):
                     // its stores, a database that includes three ingests, the declared extension LITE-DESIGN-lakehouse
                     // (OWN_CORPUS_DECISIONS §16)
                     "MaterializedViewTest.java",
+                    // classes over a dataset asked with their dates, 2026-12-26 (step 1 of
+                    // docs/designs/2026-12-26-bitemporal-milestoning.md, signed by the user that day): its model, two
+                    // ingests and the Deployments that land them, the declared extension LITE-DESIGN-lakehouse
+                    // (OWN_CORPUS_DECISIONS §16)
+                    "DatedClassTest.java",
+                    // a view and a data product read only what an ingest makes, 2026-12-27 (step 1 of
+                    // docs/designs/2026-12-26-any-query-as-a-view-or-a-product.md, signed by the user on 2026-12-26): its
+                    // model, two ingests, data products over their tables and Deployments, the declared extension
+                    // LITE-DESIGN-lakehouse (OWN_CORPUS_DECISIONS §16)
+                    "OnlyLoadedTablesTest.java",
                     // the deployment program, 2026-11-15 (REVIEWED, found by the gate's parser_parity run): the planner
                     // tests' models over the declared extension LITE-DESIGN-lakehouse (OWN_CORPUS_DECISIONS §16) --
                     // ingests landing from topics and files, a Deployment and lite's own Kafka, Files and Simulated
@@ -284,9 +308,24 @@ class OwnDialectCensusTest {
                     // 0 -> 1 (2026-12-22, with the host's declaration above): its model's ingest and deployments
                     // (OwnCorpusConformanceTest's lakehouse 14 -> 15)
                     java.util.Map.entry("LoadCommandTest.java", 1),
+                    // 0 -> 1 (2026-12-27, with the host's declaration above): its model's ingest, its deployments and the
+                    // function over its dataset (OwnCorpusConformanceTest's lakehouse 21 -> 22)
+                    java.util.Map.entry("CheckCommandTest.java", 1),
+                    // 0 -> 1 (2026-12-26, with the host's declaration above): its model's ingest and deployment
+                    // (OwnCorpusConformanceTest's lakehouse 18 -> 19)
+                    java.util.Map.entry("KerberosDataCubePostgresTest.java", 1),
+                    // 0 -> 1 (2026-12-26, with the host's declaration above): its one model
+                    // (OwnCorpusConformanceTest's lakehouse 20 -> 21)
+                    java.util.Map.entry("SnowflakeTokenTest.java", 1),
                     // 0 -> 1 (2026-12-24, with the host's declaration above): its stores, a database that includes
                     // the ingests its views are in and read (OwnCorpusConformanceTest's lakehouse 15 -> 16)
                     java.util.Map.entry("MaterializedViewTest.java", 1),
+                    // 0 -> 1 (2026-12-26, with the host's declaration above): its one model
+                    // (OwnCorpusConformanceTest's lakehouse 19 -> 20)
+                    java.util.Map.entry("DatedClassTest.java", 1),
+                    // 0 -> 1 (2026-12-27, with the host's declaration above): its one model
+                    // (OwnCorpusConformanceTest's lakehouse 22 -> 23)
+                    java.util.Map.entry("OnlyLoadedTablesTest.java", 1),
                     // the deployment program, 2026-11-15 (REVIEWED on claude/deephaven-3-browser; on main 2026-12-18,
                     // phase 1 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md): DeploymentPlannerTest's two models as the
                     // tab's cut has them (the branch's four: its Deephaven targets' two stay there); IngestTopicsTest's
@@ -297,8 +336,14 @@ class OwnDialectCensusTest {
                     // 3 -> 5 and 1 -> 2 (2026-12-22, PR #430, step 1 of docs/designs/2026-12-22-lakehouse-end-to-end.md):
                     // each one's model of a query on a deployment, and a deployment on a connection that maps its
                     // tables (OwnCorpusConformanceTest's lakehouse 11 -> 14)
-                    java.util.Map.entry("DeploymentPlannerTest.java", 5),
-                    java.util.Map.entry("DuckDbIngestPlansTest.java", 2),
+                    // 5 -> 6 (2026-12-25, step 4 (f) of
+                    // docs/designs/2026-12-24-materialized-views-and-availability.md): its model of the materialized
+                    // views a Deephaven server's plan makes (OwnCorpusConformanceTest's lakehouse 17 -> 18)
+                    java.util.Map.entry("DeploymentPlannerTest.java", 6),
+                    // 2 -> 3 (2026-12-25, step 4 (e) of
+                    // docs/designs/2026-12-24-materialized-views-and-availability.md): its model of materialized
+                    // views deployed on a live target (OwnCorpusConformanceTest's lakehouse 16 -> 17)
+                    java.util.Map.entry("DuckDbIngestPlansTest.java", 3),
                     java.util.Map.entry("IngestTopicsTest.java", 1),
                     // 0 -> 1 (2026-11-03, REVIEWED, S146): the id-spelling fixture, two overloads by a column's type
                     java.util.Map.entry("SignatureMangleTest.java", 1),

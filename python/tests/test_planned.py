@@ -19,11 +19,11 @@ from legend_lite._planned import (
     NotPlanned,
     PlannedSql,
     Unframed,
-    _keyed_text,
     across_the_bridge,
     all_from_plan,
     connect,
     from_plan,
+    keyed_text,
     plan_from_answer,
     send,
 )
@@ -476,6 +476,18 @@ class ASnapshotsCopyTest(unittest.TestCase):
         self.assertEqual(witness.received[-1], "ROLLBACK")
         self.assertEqual(self.con.execute("SELECT * FROM kept").fetchall(), [(9, "z", 9.5)])
 
+    def test_two_plans_of_one_text_each_say_what_their_own_raise_means(self):
+        plan = json.loads(compiler.snap_copy({"databaseType": "DuckDB", **_pull(), "table": "copied"}))
+        raising = plan["root"]["steps"][-1]["sql"]
+        raising["statement"] = "SELECT error(chr(31) || chr(28) || 'LG#1' || chr(31))"
+        said = {"DIVIDE_BY_ZERO": "Division by zero", "RANGE_STEP_ZERO": "range step must not be 0"}
+        for kind, words in [*said.items(), *said.items()]:
+            raising["sites"] = [{"n": 1, "kind": kind, "operands": []}]
+            written = plan_from_answer(json.dumps({**plan, "raises": [kind]}))
+            with self.assertRaises(duckdb.Error) as raised:
+                projects.run_write(written, Database(self.con))
+            self.assertEqual(str(raised.exception), words)
+
     def test_any_other_plan_and_a_request_carrying_a_statement_are_refused_by_name(self):
         with self.assertRaises(LegendError) as refused:
             compiler.snap_copy({"databaseType": "DuckDB", **_pull(), "sql": "SELECT 1", "table": "t"})
@@ -501,14 +513,16 @@ class TheAuthoredDoorIsNotPythonsTest(unittest.TestCase):
         self.assertRegex(said["error"], "Studio's SQL playground alone")
         self.assertNotIn("authored", _planner.KINDS)
         self.assertFalse(library().exports("lite_authored"), "the native library exports no authored door")
-        _headless.check_interface([*_planner.KINDS, "authored"], library())
+        # and a page's file, which the page's own module checks (Python's runner asks the library by its path)
+        self.assertEqual(set(_planner.REFUSED), {"authored", "fileLines"})
+        _headless.check_interface([*_planner.KINDS, *_planner.REFUSED], library())
         with self.assertRaises(_headless.InterfaceMismatch):
             _headless.check_interface([*_planner.KINDS], library())
 
 
 class KeyedExpansionFixtureTest(unittest.TestCase):
     """THE KEYED EXPANSION'S ONE FIXTURE (the C final audit's H8, 2026-11-12; engine-client/test/fixtures/
-    keyed-expansion.json): the text Python's bridge holds a keyed statement to (_keyed_text) is the text Java's
+    keyed-expansion.json): the text Python's bridge holds a keyed statement to (keyed_text) is the text Java's
     PlanRunner.expand and the tab's expandKeyed write, case by case -- its text alone, the keys' cells being bound."""
 
     def test_each_case_is_written_as_the_other_runners_write_it(self):
@@ -519,7 +533,7 @@ class KeyedExpansionFixtureTest(unittest.TestCase):
         for case in cases:
             with self.subTest(case["name"]):
                 body = case["body"]
-                written = _keyed_text(body["statement"], tuple(body["regions"]), len(case["keys"]))
+                written = keyed_text(body["statement"], tuple(body["regions"]), len(case["keys"]))
                 self.assertEqual(written, case.get("statement"), "refused: no text" if "refused" in case else "")
 
 
@@ -1453,7 +1467,7 @@ class TheBridgeTest(unittest.TestCase):
             ).to_pylist()
         ]
         self.assertEqual(len(keys), 2, keys)
-        written = _keyed_text(body["statement"], tuple(body["regions"]), len(keys))
+        written = keyed_text(body["statement"], tuple(body["regions"]), len(keys))
         assert written is not None
         params = []
         for r in body["regions"]:
@@ -1469,7 +1483,7 @@ class TheBridgeTest(unittest.TestCase):
         # each year's total per city, the cities in the order the keys were read
         totals = {2000: {"NYC": 5, "LDN": 3}, 2011: {"NYC": 2}}
         self.assertEqual(sorted(rows), [(yr, *[totals[yr].get(key[0]) for key in keys]) for yr in (2000, 2011)])
-        again = _keyed_text(body["statement"], tuple(body["regions"]), len(keys))
+        again = keyed_text(body["statement"], tuple(body["regions"]), len(keys))
         assert again is not None
         for wrong in (
             written + " ",
@@ -1490,7 +1504,7 @@ class ARaiseIsWorded(unittest.TestCase):
 
         fixture = json.loads(Path(os.environ["LEGEND_LITE_RAISE_FIXTURE"]).read_text(encoding="utf-8"))
         # the sites are the statement's (PlanJson v56; phase D's Phase 2): declared first, as a plan read does
-        declare_statement_sites(fixture["statement"], fixture["sites"], "the fixture")
+        declare_statement_sites(fixture["statement"], fixture["sites"])
         cases = fixture["cases"]
         self.assertGreater(len(cases), 5)
         for case in cases:
@@ -1517,7 +1531,7 @@ class ARaiseIsWorded(unittest.TestCase):
         token = RuntimeError("Invalid Input Error: \x1f\x1cLG#1\x1f")
         self.assertEqual(engine_words(token, words), "Cannot divide <computed> by zero")
         # the run words a raise in lite's sentence and keeps its site: the door words that site its own way
-        declare_statement_sites("SELECT 7 / 0", [{"n": 1, "kind": "DIVIDE_BY_ZERO", "operands": []}], "a plan")
+        declare_statement_sites("SELECT 7 / 0", [{"n": 1, "kind": "DIVIDE_BY_ZERO", "operands": []}])
         lite = worded(token, "SELECT 7 / 0")
         assert lite is not None
         self.assertNotIn("LG#", str(lite))
@@ -1532,7 +1546,7 @@ class ARaiseIsWorded(unittest.TestCase):
         from legend_lite._raised import declare_statement_sites
 
         # what a plan that divides declares for its statement (PlanJson v56's sites)
-        declare_statement_sites("SELECT 1 / 0", [{"n": 1, "kind": "DIVIDE_BY_ZERO", "operands": []}], "a plan")
+        declare_statement_sites("SELECT 1 / 0", [{"n": 1, "kind": "DIVIDE_BY_ZERO", "operands": []}])
 
         class Failing:
             def fetchall(self):

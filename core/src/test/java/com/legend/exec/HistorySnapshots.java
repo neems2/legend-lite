@@ -166,7 +166,7 @@ abstract class HistorySnapshots {
             }
             was.add(now);
             Map<String, List<String>> current = new TreeMap<>();
-            for (String d : datasets) {
+            for (String d : on.answersQueries() ? datasets : List.<String>of()) {
                 current.put(d, p.query(read(d, "->latest()")));
                 assertEquals(now.get(d).size() + 1, current.get(d).size(), d + " queried after batch " + batch);
             }
@@ -176,8 +176,10 @@ abstract class HistorySnapshots {
             for (int batch = 1; batch <= was.size(); batch++) {
                 assertEquals(was.get(batch - 1).get(d), sorted(p.rows(rows(d, "lake_in_id <= " + batch
                         + " AND lake_out_id >= " + batch))), d + " at batch " + batch);
-                assertEquals(answered.get(batch - 1).get(d), p.query(read(d, HistoryLoads.at("t__Snap", batch))),
-                        d + " queried as of batch " + batch);
+                if (on.answersQueries()) {
+                    assertEquals(answered.get(batch - 1).get(d), p.query(read(d, HistoryLoads.at("t__Snap", batch))),
+                            d + " queried as of batch " + batch);
+                }
             }
             assertEquals(List.of(String.valueOf(versions.get(d))), p.rows("SELECT count(*) FROM " + d));
         }
@@ -189,6 +191,9 @@ abstract class HistorySnapshots {
      *  same read gives the same rows before and after a later batch, under latest() and under a filter written by hand. */
     @Test
     void aReadAsOfABatchShowsItsRowsAsOpenAsTheyWere() throws Exception {
+        if (!on.answersQueries()) {
+            return;
+        }
         HistoryLoads.Project p = project("[ T( ID: BigInt[1], N: BigInt ) pk=[ ID ]; ]");
         p.load(null, "T", "ID,N\n1,10\n2,20\n");
         String at = "|#I{t::Snap.T}#" + HistoryLoads.at("t__Snap", 1);
@@ -237,6 +242,9 @@ abstract class HistorySnapshots {
      *  was, so a batch's rows are one file's and end where the next batch's begin. */
     @Test
     void snapshotsAtOnceFollowOneAnother() throws Exception {
+        if (!on.landsAtOnce()) {
+            return;
+        }
         String columns = "( ID: BigInt[1], N: BigInt ) pk=[ ID ]";
         HistoryLoads.Project p = project("[ COMPARED" + columns + "; OVERWRITTEN" + columns + OVERWRITE + "; ]");
         List<HistoryLoads.Planned> loads = new ArrayList<>();
@@ -316,7 +324,7 @@ abstract class HistorySnapshots {
     }
 
     /** Some keys of some partitions, each with a {@link #row}. */
-    private static Map<String, String> snapshot(Random random) {
+    static Map<String, String> snapshot(Random random) {
         Map<String, String> rows = new TreeMap<>();
         for (int partition = 1; partition <= 3; partition++) {
             boolean delivered = random.nextInt(4) > 0;
@@ -340,7 +348,7 @@ abstract class HistorySnapshots {
         return row.toString();
     }
 
-    private static String csv(Map<String, String> snapshot) {
+    static String csv(Map<String, String> snapshot) {
         return csv("", snapshot);
     }
 
@@ -364,14 +372,16 @@ abstract class HistorySnapshots {
                 "a,\"says \"\"hi\"\" twice\",9223372036854775807,-2147483648,32767,1,1.5,0.1,12.3,1.125,"
                         + "2026-12-22T09:00:00.120,2026-12-22,true",
                 "b,é ünï,-9223372036854775808,0,0,0,-0.0,-1e300,-0.01,0,0001-01-01,9999-12-31,false",
-                "c,,,,,,,,,,,,", "d,,,,,,NaN,-Infinity,,,,,", "e,NULL,,,,,Infinity,5e-324,,,,,");
+                "c,,,,,,,,,,,,", "d,,,,,,NaN,-Infinity,,,,,", "e,NULL,,,,,Infinity,5e-324,,,,,",
+                "f,,,,,,0.1,,,,,,");
         // by name: AT, D, DAY, F, Free Text, I, ID, N, OK, P, Q, S, T
         List<String> lines = List.of("2026-12-22 09:00:00.12,1.0000000000000001e-01,2026-12-22,1.5000000000000000e+00,"
                         + "\"says \"\"hi\"\" twice\",-2147483648,\"a\",9223372036854775807,true,12.30,1.125,32767,1",
                 "0001-01-01 00:00:00,-1.0000000000000001e+300,9999-12-31,0.0000000000000000e+00,\"é ünï\",0,\"b\","
                         + "-9223372036854775808,false,-0.01,0.000,0,0",
-                ",,,,,,\"c\",,,,,,", ",-inf,,nan,,,\"d\",,,,,,", ",4.9406564584124654e-324,,inf,\"NULL\",,\"e\",,,,,,");
-        assertEquals(List.of("EVERY,1,false,5,5,0,0"), p.load(null, "EVERY", String.join("\n", file)));
+                ",,,,,,\"c\",,,,,,", ",-inf,,nan,,,\"d\",,,,,,", ",4.9406564584124654e-324,,inf,\"NULL\",,\"e\",,,,,,",
+                ",,,1.0000000000000001e-01,,,\"f\",,,,,,");
+        assertEquals(List.of("EVERY,1,false,6,6,0,0"), p.load(null, "EVERY", String.join("\n", file)));
         List<String> digests = new ArrayList<>();
         for (String line : lines) {
             digests.add(HexFormat.of().formatHex(MessageDigest.getInstance("MD5").digest(line.getBytes(
@@ -379,8 +389,8 @@ abstract class HistorySnapshots {
         }
         String kept = "SELECT lake_digest, lake_in_id, lake_out_id FROM every ORDER BY id";
         assertEquals(digests, p.rows(kept));
-        assertEquals(List.of("EVERY,2,false,5,0,0,0"), p.load("again", "EVERY", String.join("\n", file)));
-        assertEquals(List.of("EVERY,3,false,5,0,0,0"), project(database, every.formatted(String.join(", ",
+        assertEquals(List.of("EVERY,2,false,6,0,0,0"), p.load("again", "EVERY", String.join("\n", file)));
+        assertEquals(List.of("EVERY,3,false,6,0,0,0"), project(database, every.formatted(String.join(", ",
                 columns.reversed())), "").load("turned", "EVERY", file.stream().map(l -> String.join(",", List.of(
                         l.split(",", -1)).reversed()) + "\n").collect(Collectors.joining())));
         assertEquals(digests, p.rows(kept));
@@ -438,6 +448,63 @@ abstract class HistorySnapshots {
                 "PARTS", none));
         // one that has landed says so, whether or not it is told again that it may be
         assertEquals(List.of("ALL_OF,2,true,0,0,0,2", "PARTS,2,true,0,0,0,0"), p.load("none", "ALL_OF", none, "PARTS", none));
+    }
+
+    /** An ingest says the least share of a table's rows a snapshot leaves, of every dataset or of one: with fewer it is
+     *  refused, both counts said, and nothing lands; with as many it lands. Of a partitioned dataset the partitions it
+     *  replaces alone are counted. One told that it may be empty leaves what it has. So whichever way its rows reach its
+     *  table, straight or by way of the session, compared or not. */
+    @Test
+    void aSnapshotLeavesTheShareItsIngestKeeps() throws Exception {
+        String columns = "( DAY: StrictDate[1], ID: BigInt[1] ) pk=[ DAY, ID ]";
+        String parts = columns + " ingestPartitionColumns=[ DAY ]";
+        HistoryLoads.Project p = on.new Project(on.database(), List.of(new HistoryLoads.Declared("{lake::landing.keepAtLeast"
+                + " = '50%', lake::landing.keepAtLeast = 'FEW 0%'} ", "t::Snap", "Snapshot<" + HistoryLoads.HEADED
+                + "> writeMode=BatchMilestoned", "[ ALL_OF" + columns + "; OVER" + columns + OVERWRITE + "; PARTS" + parts
+                + "; PARTS_OVER" + parts + OVERWRITE + "; FEW" + columns + "; ]")), HistoryLoads.LANDING);
+        String none = "DAY,ID\n";
+        String six = none + "2026-12-21,1\n2026-12-21,2\n2026-12-21,3\n2026-12-22,1\n2026-12-22,2\n2026-12-22,3\n";
+        String three = none + "2026-12-21,1\n2026-12-22,2\n2026-12-22,4\n";
+        String two = none + "2026-12-21,1\n2026-12-22,2\n";
+        // of the three rows of one partition, and none of the other
+        String partsTwo = none + "2026-12-21,1\n2026-12-21,4\n";
+        String partsOne = none + "2026-12-21,1\n";
+        // a first one has no rows to keep, and an empty one is refused as one is where no share is said
+        assertTrue(HistoryLoads.refused("empty", () -> p.load(null, "ALL_OF", none, "OVER", six, "PARTS", six, "PARTS_OVER",
+                six, "FEW", none)).contains("the snapshot of ALL_OF is empty: say that it may be (--may-be-empty ALL_OF)"));
+        p.load("first", "ALL_OF", six, "OVER", six, "PARTS", six, "PARTS_OVER", six, "FEW", six);
+        List<String> kept = p.everything();
+        Map<String, String> enough = Map.of("ALL_OF", three, "OVER", three, "PARTS", partsTwo, "PARTS_OVER", partsTwo, "FEW",
+                none);
+        String may = ", and its ingest keeps at least 50%: say that it may (--may-be-empty ";
+        Map<String, List<String>> refused = Map.of(
+                "ALL_OF", List.of(two, "would leave 2 of the 6 rows it has now", none, "would leave 0 of the 6 rows it has now"),
+                "OVER", List.of(two, "would leave 2 of the 6 rows it has now", none, "would leave 0 of the 6 rows it has now"),
+                "PARTS", List.of(partsOne, "would leave 1 of the 3 rows that the partitions it replaces (by DAY) have now"),
+                "PARTS_OVER", List.of(partsOne, "would leave 1 of the 3 rows that the partitions it replaces (by DAY) have"
+                        + " now"));
+        for (Map.Entry<String, List<String>> of : refused.entrySet()) {
+            for (int i = 0; i < of.getValue().size(); i += 2) {
+                Map<String, String> files = new java.util.HashMap<>(enough);
+                files.put(of.getKey(), of.getValue().get(i));
+                String said = HistoryLoads.refused(of.getKey(), () -> p.load(null, delivery(files)));
+                assertTrue(said.contains("the snapshot of " + of.getKey() + " " + of.getValue().get(i + 1) + may + of.getKey()
+                        + ")"), said);
+            }
+        }
+        assertEquals(kept, p.everything());
+        // incoming, inserted, updated, terminated: half of a table's rows, and more than half of one partition's
+        assertEquals(List.of("ALL_OF,2,false,3,1,0,4", "FEW,2,false,0,0,0,6", "OVER,2,false,3,1,2,4",
+                "PARTS,2,false,2,1,0,2", "PARTS_OVER,2,false,2,1,1,2"), p.load("enough", delivery(enough)));
+        // told of one, a load leaves what it has of that one; the share is still asked of the others
+        assertEquals(List.of("ALL_OF,3,false,0,0,0,3", "FEW,3,false,0,0,0,0", "OVER,3,false,0,0,0,3",
+                "PARTS,3,false,1,0,0,1", "PARTS_OVER,3,false,1,0,1,1"), p.loadMaybeEmpty("told", "ALL_OF", none, "OVER", none,
+                        "PARTS", partsOne, "PARTS_OVER", partsOne, "FEW", none));
+    }
+
+    private static String[] delivery(Map<String, String> files) {
+        return files.entrySet().stream().flatMap(f -> java.util.stream.Stream.of(f.getKey(), f.getValue())).toArray(
+                String[]::new);
     }
 
     /** So is one that overwrites, whichever way its rows reach its table. */

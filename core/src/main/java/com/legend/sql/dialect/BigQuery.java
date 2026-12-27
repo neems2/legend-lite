@@ -1720,6 +1720,7 @@ public class BigQuery extends AnsiSqlRenderer {
             case PURE_SPLIT_PART -> splitPartCall(writer, c.args());
             case LIST_EXISTS -> listExists(writer, c.args());
             case LIST_FOR_ALL -> listForAll(writer, c.args());
+            case LIST_HOLDS_OTHER -> throw ofAGivenList();
             case ALL_DISTINCT -> allDistinct(writer, c.args());
             case TO_VARIANT -> variantConstruct(writer, c.args());
             case VARIANT_GET -> variantGet(writer, c.args());
@@ -1833,7 +1834,7 @@ public class BigQuery extends AnsiSqlRenderer {
 
             // ---- temporal
             case TODAY -> writer.append("CURRENT_DATE()");
-            case NOW -> writer.append(typeOf(c) == SqlType.Scalar.TIMESTAMPTZ ? "CURRENT_TIMESTAMP()"
+            case NOW, CLOCK -> writer.append(typeOf(c) == SqlType.Scalar.TIMESTAMPTZ ? "CURRENT_TIMESTAMP()"
                     : "CURRENT_DATETIME()");
             // an offset or a 'Z' converts to UTC, a naive text reads as UTC (DuckDB's cast)
             case PARSE_DATE -> writer.append("DATETIME(CAST(").expr(a.get(0), 0).append(" AS TIMESTAMP))");
@@ -3233,8 +3234,7 @@ public class BigQuery extends AnsiSqlRenderer {
     protected SqlWriter jsonArrayAgg(SqlWriter writer, SqlExpr.JsonArrayAgg j) {
         writer.append("TO_JSON(IFNULL(ARRAY_AGG(TO_JSON(").expr(j.value(), 0).append(")");
         if (!j.orderKeys().isEmpty()) {
-            writer.append(" ORDER BY ").join(j.orderKeys(), ", ",
-                    (w, k) -> w.piece(orderKey(x -> x.expr(k.expr(), 0), !k.desc(), false)));
+            writer.append(" ORDER BY ").join(j.orderKeys(), ", ", (w, k) -> w.piece(aggregateKey(k)));
         }
         return writer.append("), ARRAY<JSON>[]))");
     }

@@ -66,6 +66,17 @@ final class ModelIntegrity {
         model.ingestErrors().forEach((fqn, msg) -> withElement(fqn, () -> {
             throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL, msg);
         }, wallSink));
+        model.ingests().filter(fresh).forEach(ingest -> withElement(ingest.qualifiedName(), () -> {
+            requireWrittenAnnotations(ingest.ingest().stereotypes(), ingest.ingest().taggedValues(), model);
+            String attributes = ingest.ingest().batchAttributesType();
+            if (attributes != null && model.findClass(attributes).isEmpty()) {
+                throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL,
+                        com.legend.error.CompileKind.MISSING, List.of("class", attributes));
+            }
+            ingest.ingest().datasets().stream().filter(ingest::keepsBusinessDates).map(ingest::businessDates).filter(
+                    com.legend.model.IngestDefinition.BusinessDates::ofTheBatch).forEach(holds -> requireADay(ingest,
+                            holds.from(), java.util.Objects.requireNonNull(attributes), model));
+        }, wallSink));
         model.classes().filter(fresh).forEach(cd -> withElement(cd.qualifiedName(),
                 () -> checkClass(cd, classifier, functions, model), wallSink));
         checkInheritanceAcyclic(model, classifier, wallSink, fresh);
@@ -121,7 +132,7 @@ final class ModelIntegrity {
             requireAnnotations(a.property1().stereotypes(), a.property1().taggedValues(), model);
             requireAnnotations(a.property2().stereotypes(), a.property2().taggedValues(), model);
             for (DerivedPropertyDefinition dp : a.derivedProperties()) {
-                requireAnnotations(dp, model);
+                requireWrittenAnnotations(dp.stereotypes(), dp.taggedValues(), model);
             }
         }, wallSink));
         // the property-graph profile's rule over the edge classes (docs/CYPHER_STUDY_2026_10_15.md §5.6): a
@@ -1121,17 +1132,36 @@ final class ModelIntegrity {
         }
     }
 
-    /** A derived property's annotations (carried as their protocol records), checked as any annotation is. */
-    private static void requireAnnotations(DerivedPropertyDefinition dp, ModelBuilder model) {
-        List<com.legend.model.StereotypeApplication> stereotypes = new java.util.ArrayList<>();
-        for (com.legend.protocol.Protocol.PStereotype st : dp.stereotypes()) {
-            stereotypes.add(new com.legend.model.StereotypeApplication(st.profile(), st.value()));
+    /** Annotations carried as their protocol records (a derived property's, an ingest's), checked as any annotation is. */
+    /** The property of {@code document} that says the day a delivery of {@code ingest} is of: there, a day, in every one. */
+    private static void requireADay(com.legend.model.IngestDefinition ingest, String property, String document,
+            ModelBuilder model) {
+        ClassDefinition.PropertyDefinition day = null;
+        java.util.ArrayDeque<String> classes = new java.util.ArrayDeque<>(List.of(document));
+        while (day == null && !classes.isEmpty()) {
+            ClassDefinition of = model.findClass(classes.poll()).orElse(null);
+            if (of != null) {
+                day = of.properties().stream().filter(p -> p.name().equals(property)).findFirst().orElse(null);
+                of.superClasses().stream().filter(com.legend.protocol.TypeExpression.NameRef.class::isInstance).forEach(s ->
+                        classes.add(((com.legend.protocol.TypeExpression.NameRef) s).name()));
+            }
         }
-        List<com.legend.model.TaggedValue> taggedValues = new java.util.ArrayList<>();
-        for (com.legend.protocol.Protocol.PTaggedValue tv : dp.taggedValues()) {
-            taggedValues.add(new com.legend.model.TaggedValue(tv.tag().profile(), tv.tag().value(), tv.value()));
+        String why = day == null ? "which is neither a column of a dataset nor a property of " + document
+                : !(day.type() instanceof com.legend.protocol.TypeExpression.NameRef t) || !(t.name().equals("StrictDate")
+                        || t.name().endsWith("::StrictDate")) ? "a property of " + document + " that is no day (StrictDate)"
+                : !day.multiplicity().equals(com.legend.protocol.Multiplicity.range(1, 1)) ? "a property of " + document
+                        + " that a delivery may leave out (write it [1])" : null;
+        if (why != null) {
+            throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL, "the ingest '"
+                    + ingest.qualifiedName() + "' reads its rows' day from '" + property + "', " + why);
         }
-        requireAnnotations(stereotypes, taggedValues, model);
+    }
+
+    private static void requireWrittenAnnotations(List<com.legend.protocol.Protocol.PStereotype> written,
+            List<com.legend.protocol.Protocol.PTaggedValue> tagged, ModelBuilder model) {
+        requireAnnotations(written.stream().map(st -> new com.legend.model.StereotypeApplication(st.profile(), st.value()))
+                .toList(), tagged.stream().map(tv -> new com.legend.model.TaggedValue(tv.tag().profile(), tv.tag().value(),
+                        tv.value())).toList(), model);
     }
 
     private static com.legend.model.ProfileDefinition profile(String fqn, ModelBuilder model) {
@@ -1279,7 +1309,7 @@ final class ModelIntegrity {
             }
         }
         for (DerivedPropertyDefinition dp : cd.derivedProperties()) {
-            requireAnnotations(dp, model);
+            requireWrittenAnnotations(dp.stereotypes(), dp.taggedValues(), model);
             classifier.classify(dp.type(), typeParams);
             classifier.requireArguments(dp.type(), typeParams);
             requireValidBounds(dp.multiplicity(),
@@ -1607,7 +1637,7 @@ final class ModelIntegrity {
         for (var j : db.joins()) {
             checkStoreRefs(db, model, j.operation(), "join '" + j.name() + "'");
             com.legend.compiler.RelationalArrayRules.check(j.operation(), db.qualifiedName(), model);
-            checkJoinTables(db, j);
+            checkJoinTables(db, j, model);
         }
         for (var f : db.filters()) {
             checkStoreRefs(db, model, f.condition(), "filter '" + f.name() + "'");
@@ -1672,14 +1702,20 @@ final class ModelIntegrity {
      * nothing writes, where lite keeps main's and legend-engine's answer.
      */
     private static void checkJoinTables(com.legend.model.DatabaseDefinition db,
-            com.legend.model.DatabaseDefinition.JoinDefinition j) {
-        java.util.Set<String> tables = new java.util.LinkedHashSet<>();
-        ownTables(j.operation(), tables);
-        boolean target = j.operation().descendants().stream()
-                .anyMatch(o -> o instanceof com.legend.model.RelationalOperation.TargetColumnRef);
-        com.legend.error.CompileKind kind = tables.isEmpty() ? com.legend.error.CompileKind.JOIN_NO_TABLE
-                : tables.size() > 2 ? com.legend.error.CompileKind.JOIN_MANY_TABLES
-                : tables.size() == 1 && !target ? com.legend.error.CompileKind.JOIN_UNDIRECTED_SELF
+            com.legend.model.DatabaseDefinition.JoinDefinition j, ModelBuilder model) {
+        ModelBuilder.IndexedJoin read = model.indexedJoin(db.qualifiedName(), j.name());
+        if (read == null || read.definition() != j) {
+            read = ModelBuilder.IndexedJoin.of(j);   // a later join of its database has its name
+        }
+        int tables = read.tables().size();
+        if (read.navigates()) {
+            java.util.Set<String> own = new java.util.LinkedHashSet<>();
+            ownTables(j.operation(), own);
+            tables = own.size();
+        }
+        com.legend.error.CompileKind kind = tables == 0 ? com.legend.error.CompileKind.JOIN_NO_TABLE
+                : tables > 2 ? com.legend.error.CompileKind.JOIN_MANY_TABLES
+                : tables == 1 && !read.target() ? com.legend.error.CompileKind.JOIN_UNDIRECTED_SELF
                 : null;
         if (kind != null) {
             throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MODEL, kind,

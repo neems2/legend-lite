@@ -1365,7 +1365,7 @@ public final class UserCallInliner {
             return false;
         }
         java.util.ArrayDeque<com.legend.protocol.spec.ValueSpecification> work =
-                new java.util.ArrayDeque<>(fd.body());
+                new java.util.ArrayDeque<>(fd.statements());
         while (!work.isEmpty()) {
             var vs = work.poll();
             if (vs instanceof com.legend.protocol.spec.AppliedFunction af
@@ -1792,9 +1792,7 @@ public final class UserCallInliner {
                     List<String> path = new ArrayList<>(accessPointsDissolving);
                     java.util.Collections.reverse(path);
                     path.add(name);
-                    throw new TypeInferenceException("the access point " + name + " reads itself ("
-                            + String.join(" -> ", path) + "): an access point's function cannot read its own access"
-                            + " point");
+                    throw new TypeInferenceException(AccessPointReads.itself("access point", name, path));
                 }
                 accessPointsDissolving.push(name);
                 try {

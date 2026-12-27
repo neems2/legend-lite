@@ -44,8 +44,40 @@ final class MappingLedger {
     /** As {@link #poison(com.legend.model.PoisonKey, String)}, with the feature {@code withheld} names; of two, the
      *  first. */
     void poison(com.legend.model.PoisonKey key, Withheld withheld) {
+        written++;
         poisons.merge(key, withheld, (a, b) -> a.reason().equals(b.reason()) ? a
                 : new Withheld(a.reason() + "; " + b.reason(), a.feature() != null ? a.feature() : b.feature()));
+    }
+
+    /** The classes {@link #withhold} was told of. */
+    private final Set<String> withheld = new java.util.HashSet<>();
+
+    /** {@code set}, the one its class is read through (its root or its only one), has no binding, for {@code why}. A
+     *  union of mixed kinds by its own id is still a set: the resolver makes its rows of its members'. */
+    void withhold(com.legend.model.ClassMapping set, Withheld why) {
+        poison(new com.legend.model.PoisonKey.ForClass(set.className()), why);
+        withheld.add(set.className());
+        if (!mixedUnions.containsKey(set.className())) {
+            poison(new com.legend.model.PoisonKey.ForSet(set.className(), ResolvedMapping.idOf(set)), why);
+        }
+    }
+
+    private int written;
+
+    /** How many times this ledger was written to. */
+    int written() {
+        return written + strictErrors.size() + mixedUnions.size() + operationMembers.size() + unionKeyThreads.size();
+    }
+
+    /** The relational sets this expansion has built, by set id ({@link MappingNormalizer.Built}). */
+    private final Map<String, MappingNormalizer.Built> built = new java.util.HashMap<>();
+
+    MappingNormalizer.@com.legend.base.Nullable Built built(@com.legend.base.Nullable String setId) {
+        return setId == null ? null : built.get(setId);
+    }
+
+    void built(String setId, MappingNormalizer.Built set) {
+        built.put(setId, set);
     }
 
     /** The per-element errors a STRICT build surfaces (B4: the translator
@@ -78,6 +110,11 @@ final class MappingLedger {
         return mappedInClosure.contains(classFqn);
     }
 
+    /** The classes with a set in this mapping's closure. */
+    Set<String> mapped() {
+        return mappedInClosure;
+    }
+
     /** The mapped classes of {@code md}'s pre-passed closure. */
     static Set<String> mappedInClosure(ResolvedMapping md, Map<String, ResolvedMapping> resolved) {
         Set<String> out = new java.util.HashSet<>();
@@ -86,14 +123,14 @@ final class MappingLedger {
                 out.add(cm.className());
             }
         }
-        return java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(out));
+        return java.util.Collections.unmodifiableSet(out);
     }
 
     /** The compiled mapping's facts: what this synthesis recorded, plus
      * the SURFACE facts Phase F reads off the artifact (T4.1 step 4b). */
     MappingDefinition.NormalizationFacts facts(LegacyMappingDefinition surface) {
         return new MappingDefinition.NormalizationFacts(
-                poisons, mixedUnions, unionKeyThreads,
+                poisons, withheld, mixedUnions, unionKeyThreads,
                 MappingFacts.unionMembers(surface), MappingFacts.routedTargetClasses(surface));
     }
 }

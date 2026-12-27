@@ -1215,7 +1215,7 @@ public class MongoDb extends AnsiSqlRenderer {
             // ---- dates
             case EXTRACT -> extract(writer, a);
             case TODAY -> writer.append("{\"$dateTrunc\": {\"date\": \"$$NOW\", \"unit\": \"day\"}}");
-            case NOW -> writer.append("\"$$NOW\"");
+            case NOW, CLOCK -> writer.append("\"$$NOW\"");
             case DATE_TRUNC_DAY -> dateTrunc(writer, a.get(0), com.legend.sql.DatePart.DAY);
             case DATE_TRUNC -> dateTrunc(writer, a.get(1), part(a.get(0)));
             case MAKE_DATE, MAKE_TIMESTAMP -> dateFromParts(writer, a);
@@ -1223,8 +1223,7 @@ public class MongoDb extends AnsiSqlRenderer {
             case DATE_DIFF -> dateDiff(writer, a);
             case TIME_BUCKET -> timeBucket(writer, a);
             case TIMEZONE -> timezone(writer, a);
-            case DATE_AT_TIME -> throw new DialectCapability("a date at a time of day reached MongoDb, which has"
-                    + " no time type");
+            case DATE_AT_TIME -> throw new DialectCapability("a date at a time of day reached MongoDb, which has no time type");
             case EPOCH_NS, FROM_EPOCH_NS -> throw new DialectCapability(c.fn() + " reached MongoDb, whose date"
                     + " holds milliseconds");
             case EPOCH_SECONDS -> writer.append("{\"$divide\": [{\"$toLong\": ").expr(a.get(0), 0)
@@ -1250,6 +1249,7 @@ public class MongoDb extends AnsiSqlRenderer {
             case LIST_POSITION -> listPosition(writer, a);
             case LIST_EXISTS -> listExists(writer, a);
             case LIST_FOR_ALL -> listForAll(writer, a);
+            case LIST_HOLDS_OTHER -> throw ofAGivenList();
             case LIST_LENGTH, JSON_ARRAY_LENGTH -> MongoJson.guardedOp(writer, "$size", a);
             case LIST_FLATTEN -> writer.append("{\"$reduce\": {\"input\": ").expr(a.get(0), 0)
                     .append(", \"initialValue\": [], \"in\": {\"$concatArrays\": [" + VALUE + ", " + THIS + "]}}}");
@@ -2393,14 +2393,11 @@ public class MongoDb extends AnsiSqlRenderer {
                 if (j.orderKeys().isEmpty()) {
                     w.expr(j.value(), 0);
                 } else {
-                    pushedWithKeys(w, j.value(), j.orderKeys().stream().map(SqlExpr.JsonArrayAgg.Key::expr).toList());
+                    pushedWithKeys(w, j.value(), j.orderKeys().stream().map(com.legend.sql.SqlSelect.SortKey::expr)
+                            .toList());
                 }
                 w.append("}");
-                List<com.legend.sql.SqlSelect.SortKey> keys = new ArrayList<>();
-                for (SqlExpr.JsonArrayAgg.Key k : j.orderKeys()) {
-                    keys.add(new com.legend.sql.SqlSelect.SortKey(k.expr(), !k.desc(), null, null));
-                }
-                SqlWriter.Piece values = pushedValues(path, keys);
+                SqlWriter.Piece values = pushedValues(path, j.orderKeys());
                 return x -> x.append("{\"$ifNull\": [").piece(values).append(", []]}");
             }
             default -> throw new IllegalStateException("not an aggregate: " + node);

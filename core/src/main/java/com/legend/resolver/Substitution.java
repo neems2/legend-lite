@@ -788,8 +788,10 @@ final class Substitution {
         if (n instanceof TypedMap m
                 && m.mapper().parameters().size() == 1
                 && m.mapper().body().size() == 1
-                && pathOf(m.mapper().body().get(0),
-                        m.mapper().parameters().get(0)) != null) {
+                && (m.mapper().body().get(0) instanceof TypedVariable itself
+                        && itself.name().equals(m.mapper().parameters().get(0))
+                        || pathOf(m.mapper().body().get(0),
+                                m.mapper().parameters().get(0)) != null)) {
             return pathOf(inlineParam(m.mapper().body().get(0),
                     m.mapper().parameters().get(0), m.source()), userVar);
         }
@@ -1292,26 +1294,7 @@ final class Substitution {
             // MULTI-HOP through NESTED EMBEDDED ctors ($p.firm.address.name
             // over a denormalized mapping): walk the ^Inner(...) chain to
             // the leaf expression — parent-alias reads all the way down
-            TypedSpec cur = target.bindings().get(path.get(0));
-            int hop = 1;
-            while (cur != null && hop < path.size()) {
-                TypedSpec inner = cur;
-                if (inner instanceof TypedNativeCall c1 && c1.args().size() == 1
-                        && com.legend.builtin.Pure.isToOneCall(c1.callee().qualifiedName())) {
-                    inner = c1.args().get(0);
-                }
-                var ow = otherwiseOf(inner);
-                if (ow != null) {
-                    inner = ow.args().get(0);
-                }
-                if (inner instanceof TypedNewInstance ni
-                        && ni.properties().containsKey(path.get(hop))) {
-                    cur = ni.properties().get(path.get(hop));
-                    hop++;
-                } else {
-                    cur = null;
-                }
-            }
+            TypedSpec cur = embeddedAt(target.bindings().get(path.get(0)), path, 1);
             if (cur != null) {
                 return renameRowVar(DocumentInstance.notWhole(cur, path.get(path.size() - 1)));
             }
@@ -1323,27 +1306,7 @@ final class Substitution {
             // through loud below.
             if (target.assocs().containsKey(path.get(0))) {
                 AssocSub ha = target.assocs().get(path.get(0));
-                TypedSpec curT = ha.targetBindings().get(path.get(1));
-                int h = 2;
-                while (curT != null && h < path.size()) {
-                    TypedSpec inner4 = curT;
-                    if (inner4 instanceof TypedNativeCall c4
-                            && c4.args().size() == 1
-                            && com.legend.builtin.Pure.isToOneCall(c4.callee().qualifiedName())) {
-                        inner4 = c4.args().get(0);
-                    }
-                    var ow4 = otherwiseOf(inner4);
-                    if (ow4 != null) {
-                        inner4 = ow4.args().get(0);
-                    }
-                    if (inner4 instanceof TypedNewInstance ni4
-                            && ni4.properties().containsKey(path.get(h))) {
-                        curT = ni4.properties().get(path.get(h));
-                        h++;
-                    } else {
-                        curT = null;
-                    }
-                }
+                TypedSpec curT = embeddedAt(ha.targetBindings().get(path.get(1)), path, 2);
                 if (curT != null && !(curT instanceof TypedNewInstance)) {
                     return assocBindingRead(ha, path.get(path.size() - 1), curT);
                 }
@@ -1403,7 +1366,21 @@ final class Substitution {
                 && m.source().info().multiplicity() instanceof
                         com.legend.compiler.element.type.Multiplicity.Bounded mb
                 && mb.isMany()
-                && pathOf(m.source(), target.userVar()) == null;
+                && (pathOf(m.source(), target.userVar()) == null || listOfADocument(m.source()));
+    }
+
+    /** Whether {@code source} is a property whose values a JSON document holds as one list, where a table's to-many
+     *  property is read a row a value. */
+    private boolean listOfADocument(TypedSpec source) {
+        List<String> path = pathOf(source, target.userVar());
+        TypedSpec held = path == null || path.size() != 1 ? null : target.bindings().get(path.get(0));
+        return held != null && held.info().multiplicity().requireBounded("resolution").isMany() && readsADocument(held);
+    }
+
+    private static boolean readsADocument(TypedSpec n) {
+        return n instanceof TypedNativeCall c && com.legend.builtin.Pure.AT_LEGEND_LITE_VALUES_IN.contains(c.callee().id())
+                || n instanceof TypedCast d && d.pure()
+                || n.children().stream().anyMatch(Substitution::readsADocument);
     }
 
     /** ->map(l|...) over a navigation IS the auto-map spelling
@@ -1556,6 +1533,7 @@ final class Substitution {
                         && Type.asClassType(inner.info().type())
                                 instanceof Type.ClassType ct
                         && !com.legend.compiler.element.type.PlatformTypes.isVariant(ct)) {
+                    DocumentInstance.notWhole(inner, prop);
                     throw new NotImplementedException("class-typed property '$"
                             + target.userVar() + "." + prop + "' used as a whole"
                             + " value is graph output (Phase H4)");
@@ -2011,6 +1989,7 @@ final class Substitution {
                 }
                 yield c.mapChildren(this::rewrite);
             }
+            case com.legend.compiler.spec.typed.TypedSubQuery q -> q.mapChildren(this::rewrite);
             case TypedCollection c -> c.mapChildren(this::rewrite);
             // ->cast(@T) over an object-space value: the cast rides, the
             // source substitutes (the in([...]) family spells casts over
@@ -2053,6 +2032,7 @@ final class Substitution {
             case TypedCBoolean ignored -> n;
             case TypedCDate ignored -> n;
             case com.legend.compiler.spec.typed.TypedCTime ignored -> n;
+            case com.legend.compiler.spec.typed.TypedMissingCell ignored -> n;
             case TypedEnumValue ignored -> n;
             // CONSTRUCTED RELATION MATERIAL (R2): a nested scope's rewrite
             // (innerRegs — R1a) builds exists/leaf relations whose nodes
@@ -2109,14 +2089,8 @@ final class Substitution {
             }
             // a property its mapping's typing refused, read here: the refusal, in its own words
             case com.legend.compiler.spec.typed.TypedRefusal refused -> throw refused.atUse();
-            default -> {
-                String shape = String.valueOf(n);
-                throw new NotImplementedException(
-                        "object-space expression node " + n.getClass().getSimpleName()
-                                + " is not substitutable yet (H2 vocabulary):"
-                                + " " + (shape.length() > 220
-                                        ? shape.substring(0, 220) + "…" : shape));
-            }
+            default -> throw new NotImplementedException("object-space expression node " + n.getClass().getSimpleName()
+                    + " is not substitutable yet (H2 vocabulary)");
         };
     }
 
@@ -2686,6 +2660,10 @@ final class Substitution {
     private static TypedSpec milestoneColumnRead(String column, String rowVar,
             Type.RelationType row, String prefix, TypedSpec original) {
         String name = prefix + column;
+        if (column.equals(com.legend.compiler.spec.DatedReads.NO_TIME) && original instanceof TypedPropertyAccess read) {
+            throw com.legend.compiler.spec.DatedReads.noTimesOfItsOwn(read.source().info().type().typeName(),
+                    read.property());
+        }
         // EXACT match first; case-insensitive only when UNIQUE (audit 23
         // #75: two case-differing columns read whichever came first)
         Type.Column ci = null;
@@ -2746,6 +2724,17 @@ final class Substitution {
                     f.mapChildren(k -> inlineParam(k, param, source));
             case TypedMap m ->
                     m.mapChildren(k -> inlineParam(k, param, source));
+            case com.legend.compiler.spec.typed.TypedSubQuery q -> {
+                if (!Questions.readsVar(q.query(), param)) {
+                    yield q.mapChildren(k -> inlineParam(k, param, source));
+                }
+                if (!(source instanceof TypedVariable row)) {
+                    throw new IllegalStateException("resolver bug: a question asked of '" + param
+                            + "' was put where another value is before it was planned");
+                }
+                yield new com.legend.compiler.spec.typed.TypedSubQuery(row.name(), inlineParam(q.query(), param, row),
+                        q.holes(), q.reads().stream().map(k -> inlineParam(k, param, row)).toList(), q.info());
+            }
             case com.legend.compiler.spec.typed.TypedSortBy sb ->
                     sb.mapChildren(k -> inlineParam(k, param, source));
             case TypedCString ignored -> n;
@@ -2755,6 +2744,7 @@ final class Substitution {
             case TypedCBoolean ignored -> n;
             case TypedCDate ignored -> n;
             case com.legend.compiler.spec.typed.TypedCTime ignored -> n;
+            case com.legend.compiler.spec.typed.TypedMissingCell ignored -> n;
             case TypedEnumValue ignored -> n;
             case com.legend.compiler.spec.typed.TypedTypeRef ignored -> n;
             case TypedLambda l -> {
@@ -3453,27 +3443,29 @@ final class Substitution {
         return r instanceof TypedNewInstance ? null : r;
     }
 
-    private static @com.legend.base.Nullable TypedSpec descendLeaf(
-            @com.legend.base.Nullable TypedSpec cur, List<String> path, int hop) {
-        int h = hop;
-        while (cur != null && h < path.size()) {
-            TypedSpec inner = cur;
-            if (inner instanceof TypedNativeCall c && c.args().size() == 1
-                    && com.legend.builtin.Pure.isToOneCall(c.callee().qualifiedName())) {
-                inner = c.args().get(0);
+    /** What {@code cs} maps the property at {@code path} to, an embedded object's among them; null where it maps none. */
+    static @com.legend.base.Nullable TypedSpec bindingAt(ClassSource cs, List<String> path) {
+        return descendLeaf(cs.bindings().get(path.get(0)), path, 1);
+    }
+
+    /** What the embedded objects {@code value} builds bind from hop {@code at} of {@code path} on; null where one binds
+     *  none. A path through a property its mapping's typing refused is refused, in its own words. */
+    private static @com.legend.base.Nullable TypedSpec embeddedAt(
+            @com.legend.base.Nullable TypedSpec value, List<String> path, int at) {
+        TypedSpec cur = value;
+        for (int hop = at; cur != null && hop < path.size(); hop++) {
+            if (Pipelines.unwrapToOne(cur) instanceof com.legend.compiler.spec.typed.TypedRefusal refused) {
+                throw refused.atUse();
             }
-            var ow = otherwiseOf(inner);
-            if (ow != null) {
-                inner = ow.args().get(0);
-            }
-            if (inner instanceof TypedNewInstance ni
-                    && ni.properties().containsKey(path.get(h))) {
-                cur = ni.properties().get(path.get(h));
-                h++;
-            } else {
-                cur = null;
-            }
+            TypedNewInstance built = embeddedPartialOf(cur);
+            cur = built == null ? null : built.properties().get(path.get(hop));
         }
+        return cur;
+    }
+
+    private static @com.legend.base.Nullable TypedSpec descendLeaf(
+            @com.legend.base.Nullable TypedSpec value, List<String> path, int hop) {
+        TypedSpec cur = embeddedAt(value, path, hop);
         if (cur instanceof TypedNativeCall c && c.args().size() == 1
                 && com.legend.builtin.Pure.isToOneCall(c.callee().qualifiedName())) {
             cur = c.args().get(0);
