@@ -17,9 +17,8 @@ import java.util.List;
  * {@link Lexer} typically over-allocates). Only indices {@code 0 ≤ i &lt; count()}
  * are valid. {@code types[i]} holds the ordinal of a {@link TokenType};
  * {@code starts[i]} and {@code ends[i]} are byte offsets into the
- * original source string. Token text is computed on demand by
- * {@code source.substring(starts[i], ends[i])} &mdash; no {@code String}
- * is allocated up front.
+ * original source string. Token text is computed on demand
+ * ({@link #name(int, int)}) &mdash; no {@code String} is allocated up front.
  *
  * <p>The arrays are handed off by reference from {@link Lexer} with no
  * {@code Arrays.copyOf} trim &mdash; matches engine's hot-path-and-tail
@@ -51,6 +50,8 @@ public final class TokenStream {
     /** How many lines above its place in the source this stream reports every position: 0 but for a range lexed to
      *  be read as upstream reads it ({@link #lexRange(int, int, int)}), and what is cut or lexed from one. */
     private final int linesUp;
+    /** The names of the source, which every slice of it shares. */
+    private final Names names;
 
     /** A section whose CONTENT the lexer raw-skipped (opaque DSL — e.g.
      *  Diagram color literals are unlexable Pure). Recorded, never silent:
@@ -96,12 +97,12 @@ public final class TokenStream {
     TokenStream(String source, int count, int[] types, int[] starts, int[] ends,
             java.util.List<SkippedSection> skippedSections,
             java.util.List<SectionHeader> sectionHeaders) {
-        this(source, count, types, starts, ends, skippedSections, sectionHeaders, 0);
+        this(source, count, types, starts, ends, skippedSections, sectionHeaders, 0, new Names());
     }
 
     private TokenStream(String source, int count, int[] types, int[] starts, int[] ends,
             java.util.List<SkippedSection> skippedSections,
-            java.util.List<SectionHeader> sectionHeaders, int linesUp) {
+            java.util.List<SectionHeader> sectionHeaders, int linesUp, Names names) {
         this.source = source;
         this.count = count;
         this.types = types;
@@ -110,6 +111,7 @@ public final class TokenStream {
         this.skippedSections = java.util.List.copyOf(skippedSections);
         this.sectionHeaders = java.util.List.copyOf(sectionHeaders);
         this.linesUp = linesUp;
+        this.names = names;
     }
 
     /** The 1-based line on which the enclosing {@code ###name} section's
@@ -167,55 +169,10 @@ public final class TokenStream {
         return name(starts[i], ends[i]);
     }
 
-    /**
-     * The source's characters from {@code start} to {@code end}, one {@code String} for each distinct run of them
-     * that is short enough to be a name. A model writes each of its names many times, and everything after the
-     * parser looks names up by their text: two of one text that are one object compare without reading a
-     * character, and hash once.
-     */
-    public synchronized String name(int start, int end) {
-        int length = end - start;
-        if (length == 0 || length > LONGEST_SHARED) {
-            return source.substring(start, end);
-        }
-        int hash = 0;
-        for (int i = start; i < end; i++) {
-            hash = 31 * hash + source.charAt(i);
-        }
-        int mask = shared.length - 1;
-        int at = (hash ^ (hash >>> 16)) & mask;
-        for (String held = shared[at]; held != null; held = shared[at]) {
-            if (held.length() == length && source.startsWith(held, start)) {
-                return held;
-            }
-            at = (at + 1) & mask;
-        }
-        String made = source.substring(start, end);
-        shared[at] = made;
-        if (++sharedCount * 2 > shared.length) {
-            String[] old = shared;
-            shared = new String[old.length * 2];
-            int wide = shared.length - 1;
-            for (String held : old) {
-                if (held != null) {
-                    int h = held.hashCode();
-                    int to = (h ^ (h >>> 16)) & wide;
-                    while (shared[to] != null) {
-                        to = (to + 1) & wide;
-                    }
-                    shared[to] = held;
-                }
-            }
-        }
-        return made;
+    /** The source's characters from {@code start} to {@code end}, one {@code String} a name ({@link Names}). */
+    public String name(int start, int end) {
+        return names.of(source, start, end);
     }
-
-    /** The longest run of characters {@link #name} shares: a name's, never a long text's. */
-    private static final int LONGEST_SHARED = 120;
-
-    /** {@link #name}'s strings, open-addressed by their hash, at most half full. */
-    private String[] shared = new String[1 << 10];
-    private int sharedCount;
 
     // ---- source positions -------------------------------------------------
     //
@@ -391,7 +348,7 @@ public final class TokenStream {
         }
         TokenStream lexed = Lexer.tokenizeRange(source, from, to);
         TokenStream s = new TokenStream(source, lexed.count, lexed.types, lexed.starts, lexed.ends,
-                lexed.skippedSections, lexed.sectionHeaders, this.linesUp + linesUp);
+                lexed.skippedSections, lexed.sectionHeaders, this.linesUp + linesUp, names);
         s.lineStarts = lineStarts();
         return s;
     }
@@ -430,7 +387,7 @@ public final class TokenStream {
         // slice that forgot its ###section made parseSingle refuse a
         // Mapping that sat inside ###Mapping — ModelOrchestrator, LITE)
         TokenStream s = new TokenStream(source, len, tSlice, sSlice, eSlice,
-                skippedSections, sectionHeaders, linesUp);
+                skippedSections, sectionHeaders, linesUp, names);
         // SHARE the parent's line index: rebuilding it rescans the WHOLE source per
         // slice, and span-everywhere parsing made that quadratic (corpus-gate profile:
         // the lineStarts/tokenPositions BUILD dominated every sample). lineStarts

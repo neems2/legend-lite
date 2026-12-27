@@ -841,7 +841,6 @@ public final class NameResolver {
      */
     /** The M3 primitive types, reserved bare names, each to what it names under the prelude. */
     private static final Map<String, List<String>> PRIMITIVE_TYPES = primitiveTypes(
-
             "Number", "Integer", "Float", "Decimal", "String", "Boolean",
             "Byte", "Date", "StrictDate", "DateTime", "LatestDate", "StrictTime");
 
