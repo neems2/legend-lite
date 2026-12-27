@@ -37,21 +37,18 @@ and 710 (`aa582f1c`) are on `main`. What each is worth: `PLAN.md`, "The numbers"
 Part 2 is three steps, in this order:
 
 1. **Item 2.1a, pull request 729** (branch `claude/part-one-closed-1798375995`): a line lite does not support refuses its
-   own property, not its class. Built, timed (level), CI green on `aef6ca04`. Its review found one fault, M1 (the report is
-   on the pull request): on a `~groupBy` set an aggregate that takes a join decides the rows the other aggregates are of, so
-   a gap in such a line has to stay the whole class's, as `~distinct`'s and an explosion's are. The rule belongs in `SetWalk`
-   (`unwritten`, and the `catch` around the carried chains), and `RefusalInvariantTest` needs a `~groupBy` shape. After the
-   fix: the corpus boards regenerated, a second look, a green CI, then the user's word, as tests' answers move: the table
-   in the pull request's description is what they are to be shown.
+   own property, not its class. Built, timed (level). Its review found one fault, M1, fixed in `bc3ea6c3`: the joins of a
+   `~groupBy` set's lines are under its grouping, so every aggregate is of the rows they make, and a gap in such a line has
+   to stay the whole class's, as `~distinct`'s and an explosion's are (`SetWalk.unwritten`). What it still needs: a second
+   look at that fix, a green CI, then the user's word, as tests' answers move: the table in the pull request's description
+   is what they are to be shown.
 2. **Item 2.1b, branch `claude/building-operations-1798386729`**, cut from 729's: every generated function written through
    `BodyBuilder`, output identical. No pull request yet. "What item 2.1b still needs", below.
 3. **The switch**, items 2.2 to 2.7 in one pull request. Not started. The speed is expected here and nowhere before, and
    is not measured: say what it gives, or that it gives nothing, before anything merges.
 
-**What item 2.1b still needs.** Merge 729's fix in (`SetWalk` and `GroupBySynthesis` differ in shape there); run the
-targets under "How a change is checked", the corpus boards and the edge tests; bring `FallbackLedgerTest`'s row for
-`MappingNormalizer.java` down, if it says so, with a dated note; time it against 729's head; then a draft pull request on
-top of 729's. Held to 729's head, `compare.sh` finds the projects model identical, and on the trading model 24 functions
+**What item 2.1b still needs.** The targets under "How a change is checked", the corpus boards and the edge tests, whole;
+its timing against 729's head; then a draft pull request on top of 729's. 729's fix is merged in. Held to 729's head, `compare.sh` finds the projects model identical, and on the trading model 24 functions
 that differ by one claim made once instead of twice (`trustOne(trustOne(x))`), with no plan different. Of 2,714 random
 models 14 differ, and only in which of two true reasons is named: a link of a `~groupBy` set to a set that does not exist
 (a mistake the compile reports either way), and a line with two gaps at once (the view it lands on, and `chr` in its
@@ -179,6 +176,9 @@ property (`SetNode.View` today).
   through an embedded block's link of the same name; a withheld set's class through another set, or another mapping of the
   runtime. `ClassSource.refuseUnreadable` asks the binding first. With a step for each link line there is nothing of the
   same name to find.
+- *Ask of every kind of gap whether it decides the set's rows* before its refusal is narrowed to a property. Two did and
+  were missed at first, an explosion and a join under a `~groupBy`; both gave wrong answers in silence. The corpus boards
+  found one, the review the other.
 - *Much is registered before it is known to be read* (what an `exists` needs, a nested scope, a union's lifted columns). A
   registration that meets a refusal returns; the read refuses.
 - *In a union a refusal is narrowed to its property only where it is lite's gap* (`TypedRefusal.gap`). A mistake in a
