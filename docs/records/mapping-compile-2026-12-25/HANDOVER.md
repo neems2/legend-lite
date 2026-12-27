@@ -37,13 +37,14 @@ Counts: `PLAN.md`, its first section.
 Part 1 is closed: pull requests 601 (`76640d2e`), 628 (`adbb5548`), 633 (`66ab6904`), 662 (`1dc56fe6`), 707 (`40efbc6d`)
 and 710 (`aa582f1c`) are on `main`. What each is worth: `PLAN.md`, "The numbers".
 
-**Paused on 2026-12-27, about 17:35 UTC.** Part 2 is three steps, in this order:
+**Paused on 2026-12-27; this page was last brought up to date at about 19:10 UTC.** Part 2 is three steps, in this order:
 
 1. **Item 2.1a, pull request 729** (branch `claude/part-one-closed-1798375995`): a line lite does not support refuses its
-   own property, not its class. **Ready; it waits on the user's word alone,** as tests' answers move. Head `bc3ea6c3`: CI
-   green, review passed (its one finding, M1, fixed there), timed level. Show them the table in the pull request's
-   description and the points below. On their word: merge `main` in if it has moved (a clean merge needs no new review),
-   mark it ready, merge, watch `main`; then PLAN.md's row 2.1a takes the hash and "done", and the counts move.
+   own property, not its class. **Ready; it waits on the user's word alone,** as tests' answers move. Head `d98bbd81`,
+   with the `main` of that day (`ad488012`) merged in: CI green, review passed (its one finding, M1, fixed before), and
+   timed level at that head (`PLAN.md`, "The numbers"). The moved answers and the timing were put to them. On their word:
+   merge `main` in if it has moved (a clean merge needs no new review), mark it ready, merge, watch `main`; then PLAN.md's
+   row 2.1a takes the hash and "done", and the counts move.
 2. **Item 2.1b, branch `claude/building-operations-1798386729`** (this page's), cut from 729's, 729's fix merged in: every
    generated function written through `BodyBuilder`, output identical. Written whole; not yet proven whole. No pull
    request yet.
@@ -52,6 +53,8 @@ and 710 (`aa582f1c`) are on `main`. What each is worth: `PLAN.md`, "The numbers"
 
 **What item 2.1b still needs,** in order:
 
+- *729's head merged in:* it brings `main` along, and a register row, and merges without a conflict. What is said of this branch
+  below is of before that.
 - *The tests, whole, on its last commit.* `//core:{core_tests_normalizer,core_tests_resolver,core_tests_compiler,`
   `core_tests_root,core_tests_integration,core_tests_integration_h2,core_tests_integration_sqlite,guardrails,`
   `guardrails_edge,core_edge_tests,update_generated_4_test}`, `//parser-equivalence:update_ratchets_test`,
@@ -73,9 +76,9 @@ README; both large models are there too (`scratch/compile-bench-kit/models`). Ne
 
 **To put to the user with 729**, beside the moved answers:
 
-- legend-engine refuses a graph fetch over a `~groupBy` set ("Store group by not allowed in graph fetch flow",
-  `relationalGraphFetch.pure`, beside `~distinct`'s). lite answers it, on `main` too, and no register row says so.
-  `docs/register/distinct-set-graph-fetch.md` is its twin; the same ruling is recommended.
+- *Answered, 2026-12-27:* a graph fetch over a `~groupBy` set, which legend-engine refuses and lite answers, on `main` too,
+  follows the rule for `~distinct`: lite's own code keeps answering, code of legend-engine's edition is refused in plain
+  words. The row is in 729 (`docs/register/grouped-set-graph-fetch.md`); the refusal is built for neither yet.
 - `main`'s own faults, listed below under "Faults of `main`'s": three look like one-line fixes. They are offered, not made.
 - `main` answers from another set's rows, or another mapping's, where the class's own set cannot be written. 729 refuses
   with the reason instead, or answers from the right set.
