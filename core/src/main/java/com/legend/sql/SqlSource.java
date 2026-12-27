@@ -63,8 +63,10 @@ public sealed interface SqlSource {
 
         /** {@code column}, which it groups by, as its source has it: by the source's own name for it. */
         public SqlExpr.Column ofSource(OutputCol column) {
-            return SqlExpr.Column.of(source.alias(), column.name(), column.type(), column.nullable(), source.outputs().stream()
-                    .filter(o -> o.name().equals(column.name())).findFirst().orElse(column).origin());
+            OutputCol own = source.outputs().stream().filter(o -> o.name().equals(column.name())).findFirst()
+                    .orElseThrow(() -> new IllegalStateException("a pivot groups by '" + column.name()
+                            + "', which is no column of its source"));
+            return SqlExpr.Column.of(source.alias(), column.name(), column.type(), column.nullable(), own.origin());
         }
 
         /** {@code type}: the aggregate's LOWERING-typed result slot —
