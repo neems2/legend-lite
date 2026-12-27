@@ -37,13 +37,13 @@ Counts: `PLAN.md`, its first section.
 Part 1 is closed: pull requests 601 (`76640d2e`), 628 (`adbb5548`), 633 (`66ab6904`), 662 (`1dc56fe6`), 707 (`40efbc6d`)
 and 710 (`aa582f1c`) are on `main`. What each is worth: `PLAN.md`, "The numbers".
 
-**Where it stands, 2026-12-27, 19:51 UTC.** Part 2 is three steps, in this order:
+**Where it stands, 2026-12-27, 22:12 UTC.** Part 2 is three steps, in this order:
 
 1. **Item 2.1a, pull request 729:** a line lite does not support refuses its own property, not its class. **On `main`**
    (`6eeac914`, 2026-12-27, on the user's word: "Okay let's merge"). Beside it, **item 2.1c, pull request 736** (branch
    `claude/closed-rows-1798400826`): a table's row is not looked through again at every call over it. Built, everything
-   both large models produce identical, 5.0% and 2.9% fewer calls in a check at lite's door, CI green, reviewed. **Timed
-   level in all eight cases:** no speedup. It waits for the user's word.
+   both large models produce identical, 5.0% and 2.9% fewer calls in a check at lite's door, and level on the
+   clock in all eight cases. **On `main`** (`cd99da79`).
 2. **Item 2.1b, branch `claude/building-operations-1798386729`** (this page's), cut from 729's, 729's fix merged in: every
    generated function written through `BodyBuilder`, output identical. Written whole; not yet proven whole. No pull
    request yet.
@@ -352,5 +352,9 @@ The first four give wrong rows; the others refuse what could be answered, or ref
 
 ## Not this work's
 
-Pull requests 612, 614 and 615 (the front half of a compile, another session's) need the user's approving review. 497
-is held: the user declined to sign it. 540, 547 and 554 are closed at the end (item 4.6).
+Of the front half's pull requests (another session's), 614 and 612 are on `main` (`PLAN.md`, "The numbers"); 615 is timed
+level and waits for the user's word. 497 is held: the user declined to sign it. 540, 547 and 554 are closed at the end (item 4.6).
+
+`main` can go red for a reason of nobody's change: `//datacube:deephaven_test` holds gestures of a grid to 150 and 250 ms of a
+shared runner's clock, and fails there now and then (on three merges in a row on 2026-12-27, twice saved by its one retry).
+Read which check failed before a revert.

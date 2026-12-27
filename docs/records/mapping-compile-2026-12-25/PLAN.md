@@ -10,7 +10,7 @@ The places that need the user's word are marked **your word**.
 
 ## Where we are (2026-12-27)
 
-**Counts: 23 done, 2 in progress, 7 not started, 1 waiting on the user, 6 parked** (and 4.6, which comes at the end).
+**Counts: 24 done, 1 in progress, 7 not started, 1 waiting on the user, 6 parked** (and 4.6, which comes at the end).
 
 **Part 1 is closed.** Its 17 items are done and on `main`: pull requests 601 (`76640d2e`), 628 (`adbb5548`), 633
 (`66ab6904`), 662 (`1dc56fe6`), 707 (`40efbc6d`) and 710 (`aa582f1c`), each timed by itself: level or faster in every case
@@ -18,7 +18,7 @@ The places that need the user's word are marked **your word**.
 table under "The numbers".
 
 **Now: part 2,** as the design's amendment of 2026-12-27 orders it: item 2.1a first (done), then 2.1b, then the switch (2.2 to
-2.7 together). Item 2.1c, a small one found on the way, lands before 2.1b.
+2.7 together). Item 2.1c, a small one found on the way, is done.
 
 ## How this plan is kept
 
@@ -142,7 +142,7 @@ comparison guard are deleted; the layer table's ModelNormalizer row says "typed 
 |---|---|---|---|---|
 | 2.1 | Set nodes in place of written Pure | the Pure the normalizer wrote, its name resolution, its overload search | (in pull request 601's numbers) | **done** `76640d2e`, pull request 601 |
 | 2.1a | A line lite does not support refuses its own property, not its class (the design's amendment of 2026-12-27: the one answer that changes) | a set left unbound for one of its lines; a property routed under two classes refusing the model | none | **done** `6eeac914`, pull request 729 |
-| 2.1c | A row's columns say, when they are made, whether any of their types names a variable, and `resolve` hands back a row that names none. Found 2026-12-27 in a profile, in no plan before; the user: "Let's try to do it next" | the visit of every column at each call over the row | 1.0% / 3.4% | **in progress**, pull request 736: CI green, reviewed, timed level in all eight cases (2026-12-27; the clock shows nothing of the share sampled); it waits for the user's word |
+| 2.1c | A row's columns say, when they are made, whether any of their types names a variable, and `resolve` hands back a row that names none. Found 2026-12-27 in a profile, in no plan before; the user: "Let's try to do it next" | the visit of every column at each call over the row | 1.0% / 3.4% | **done** `cd99da79`, pull request 736: timed level in all eight cases (2026-12-27; the clock shows nothing of the share sampled) |
 | 2.1b | What writes a mapping goes through one set of building operations and looks inside nothing it built; every generated function stays the same | nodes made in place, in 16 files; the eight places that look inside one | none | **in progress** |
 | 2.2 | A set's rows built typed: table reference, join hop, filter | those cases of `SetTyper.direct` | 9.5% / 11.6% for all of `SetTyper.direct` on class sets | not started |
 | 2.3 | The construction and plain columns built typed; a field checked against its property where it is bound | `NewChecker.ofSet` as a separate pass | 5.9% / 4.8% | not started |
@@ -189,13 +189,30 @@ Measured for 3.1 to 3.3 together, Chromium, lite's door, 21 pairs each order: th
 ## Recorded so it is not lost, not part of this plan
 
 - The front half of a compile (the tokenizer and the parser 15% to 18% of a lite-door check and 29% to 32% of an
-  engine-door compile; name resolution 4% and 7%; the model's elements 5% and 8% to 10%). Another session's pull
-  requests 612, 614 and 615 work there; they need the user's approving review.
+  engine-door compile; name resolution 4% and 7%; the model's elements 5% and 8% to 10%). Three pull
+  requests of another session's worked there. 614 (`702f64fd`) and 612 (`45424d54`) landed on 2026-12-27 on the user's
+  word, timed again ("The numbers"); 615, timed level, did not meet it and waits for the user.
 - The design's step 3 (the mapping compile reads the protocol records): not signed off; measured again after parts 1
   and 2.
 - Pull request 497 (a class's lookup expands only the mappings that map it): held, the user declined to sign.
 
 ## The numbers
+
+### Pull requests 614 and 612, the front half (2026-12-27)
+
+`main` before them (`cd99da79`) against `main` with both, one edit in Chromium, 240 compiles of each build a case, taking
+turns in one page. The machine was slower that evening than for the tables below: compare within one table only.
+
+| Model | Door | Before, ms | After, ms | Change |
+|---|---|---|---|---|
+| Projects | legend-engine's, JSON | 330 | 287 | -12.9% (1.6) |
+| Trading | legend-engine's, JSON | 336 | 310 | -7.7% (1.2) |
+| Projects | lite's, text | 550 | 517 | -6.0% (1.2) |
+| Trading | lite's, text | 460 | 434 | -5.6% (0.6) |
+
+614 gave most of it (-8.5%, -7.3%, -5.5% and -7.1% alone); 612 gave -2.9% on the projects model at legend-engine's door, is
+level on trading, and changes nothing at lite's. On the JVM 614 changes nothing, and 612 (timed with 615) is level at
+legend-engine's door: -0.9% (4.1) on projects, -1.7% (2.7) on trading.
 
 ### The benchmark of record: part 1 closed (2026-12-27)
 
