@@ -23,39 +23,39 @@ identity - we use the identity in the current user filter?", and then: "that is 
 
 ## What people do with it
 
-An owner starts the server with its DuckDB and, where wanted, a folder of an Iceberg catalog:
+An owner starts the server with its DuckDB and, where the tables shall be Iceberg tables, with their catalog:
 
 ```
 java -jar server_deploy.jar --kerberos-keytab lite.keytab --duckdb /data/desk.duckdb --owner alice \
-  --iceberg lake='uri=https://catalog.example.com warehouse=desk namespace=trades'
+  --iceberg 'uri=https://catalog.example.com/api/catalog warehouse=desk'
 ```
 
-The model says what any model says. The lake is a schema by the name it was given, and the deployment says that those
-tables are there already, on the target's own connection:
+The model says what any model says. New is only how the connection signs in, as the person who asks:
 
 ```
-Database trades::Lake ( Schema lake ( Table position ( ID VARCHAR(20), TRADER VARCHAR(20), QTY INTEGER ) ) )
-
 RelationalDatabaseConnection trades::Server
-{ store: trades::Lake; type: DuckDB; specification: DuckDB { path: '/data/desk.duckdb'; }; auth: DelegatedKerberos; }
+{ store: trades::Store; type: DuckDB; specification: DuckDB { path: '/data/desk.duckdb'; }; auth: DelegatedKerberos; }
 
 DataProduct trades::Desk
 {
   title: 'Desk'
   accessPoints: [
     tables ('Its tables') [
-      mine ('My positions'): LH(|#>{trades::Lake.lake.position}#->filter(p|$p.TRADER == currentUserId()))
+      mine ('My positions'): LH(|#I{trades::Trades.POSITION}#->latest()->filter(p|$p.TRADER == currentUserId()))
     ]
   ]
 }
 
 Deployment trades::OnServer
 {
-  deploys: [ trades::Desk ];
-  sources: [ trades::Server: [ trades::Lake ] ];
-  history: trades::Server keep [ appended: all, milestoned: versions ];
+  deploys: [ trades::Trades, trades::Desk ];
+  history: trades::Server as Iceberg(catalog=trades::Lake, namespace='desk');
 }
 ```
+
+`trades::Trades` is an ingest like any other, which owners load by the calls they have on Postgres. `as Iceberg` and the
+catalog's connection are those of `2026-12-27-iceberg-tables.md`. Without them the tables stand in the server's own
+DuckDB file, and the rest is the same.
 
 alice deploys it once and says who may read it: `GRANT SELECT ON SCHEMA trades__desk TO desk_readers`. From then on
 carol asks for `#P{trades::Desk.mine}#`, or for a class mapped over it, in DataCube, from Python or from a page's own
@@ -65,6 +65,8 @@ code, and gets carol's rows. dave gets dave's. Someone who was given nothing is 
 
 - The user's two answers above; "users are not going to be able to create stuff" (2026-12-25); and for the sign-in
   "what's the dumbest most simple we can do ... but with some interface/abstraction to plug in real" (2026-12-24).
+- 2026-12-26: "We should refuse matview and data product on anything we don't own/load ourselves that should stay an
+  invariant". So the tables here are those that lite loads, in DuckDB's own file or as Iceberg tables.
 - `docs/SERVER_PROGRAM_2026_09_26.md`: always the person's own identity, no service accounts; what a person may see is a
   view, and the server never rewrites a statement. **One of its rulings changes:** "Entitlements live in the warehouse.
   Not in legend-lite." For this DuckDB they live in lite's server, because it is the database.
@@ -89,7 +91,8 @@ code, and gets carol's rows. dave gets dave's. Someone who was given nothing is 
    compiler so (a DuckDB with `auth: DelegatedKerberos`), and no setting of the server's reaches it.
 4. **Each statement of a reader is checked before it runs:** one SELECT, and every table, view and function in it was
    given to them. This is the warehouse's check. It moves into a library both programs use, never a copy. Behind it
-   DuckDB itself is closed off: it opens no file, address or database but the folder a load is read from and the lakes.
+   DuckDB itself is closed off: it opens no file, address or database but the folder a load is read from and the lakes
+   it was started with.
 5. **A deployed function is given values, never a column or a query.** DuckDB writes what a function is given into the
    function's own text, so a column named there is read from the function's own tables, its hidden rows too. The check
    refuses it. The compiler refuses it as well, for owners too: a `#P{ }` whose value comes from each row
@@ -105,10 +108,12 @@ code, and gets carol's rows. dave gets dave's. Someone who was given nothing is 
 7. **Owners load, refresh and deploy** by the calls they have on Postgres. Everyone else only reads. The tables
    themselves (`#I{ }`, a class mapped straight onto a table) are the owners'; a class is a reader's where it is mapped
    over a data product.
-8. **An Iceberg table is read by its catalog.** The server signs in to the catalog with a key from its environment,
-   never from a model or the command line. The catalog tells DuckDB which version is the newest and hands it a
-   short-lived key to that table's files. Reading by the files' own path is not offered: it is twenty times slower, and
-   DuckDB has to guess the newest version.
+8. **Iceberg tables, by the catalogs the server was started with.** It signs in with its own key, from its environment,
+   whatever variables a model names for one. A model that names another catalog is refused by name, so the key never
+   goes to an address that a model says. The catalog tells DuckDB which version is the newest and hands it a short-lived
+   key to that table's files. Reading by the files' own path is not offered: it is twenty times slower, and DuckDB has
+   to guess the newest version. Where a deployed view reads several such tables, the server tells it the last batch
+   first, as the page on them says.
 9. **"My desk's rows"** needs a table of who is on which desk. It is a dataset like any other, which owners load, and
    the filter asks it with `exists`.
 
@@ -122,15 +127,16 @@ first query of a new server took 0.9 to 2.3 s; these are the ones after it.
 | My rows, by the catalog | 11 to 15 ms |
 | My rows, by the files' path | 230 to 280 ms; 450 to 480 ms with the name asked for each row |
 | My desk's rows, over 20,006 members | 14 to 31 ms; 1.6 to 1.9 s with the name asked for each row |
-| A catalog that takes 50 ms to answer | 115 to 119 ms; 9 to 14 ms where its answer is kept for a minute |
+| A catalog that takes 50 ms to answer | 115 to 119 ms |
 | Eight people at once, one same statement, 60 times each | nobody got another's row; the middle one 51 ms, the slowest 91 ms |
 | The check of a reader's statement | 1.5 ms |
 | A local file, another folder of the bucket, another address, another database | DuckDB refuses each itself. The catalog's own address only the check refuses |
 | Over a view, a reader's own condition that fails on a hidden row: 285 calls, 66 functions | none ran on one, so no error tells a hidden value |
 | To a function, a value that names a column of its table | a whole hidden row came back in an error, until the check of point 5 refused it |
 | A new version of the table | seen at once by a connection already open |
+| Loads into Iceberg tables from a DuckDB closed off as in point 4, on disk and on S3 (2026-12-27) | they land; another catalog's address, another folder of the bucket and a local file are refused by DuckDB itself |
 
-The catalog was a stand-in on the same machine. A real one was not tried.
+The catalog was a stand-in on the same machine; for the last row it was a real one, Apache Polaris, there too.
 
 ## On each road
 
@@ -145,7 +151,7 @@ The catalog was a stand-in on the same machine. A real one was not tried.
 - **Our code does the protecting.** DuckDB has no users. Its makers call its locks no replacement for a sandbox, so the
   server should run under an account that can read nothing else.
 - **The server can read everything in it,** as any database's server can, and it holds the catalog's key. Give that key
-  the right to read those tables alone.
+  a right to those tables alone.
 - **One machine for all:** its memory and its processors. As many queries run at once as the server is told; the rest
   wait.
 - **A reader gets what was last deployed,** not what the model in front of them says. A deploy after a change is a step
@@ -154,15 +160,18 @@ The catalog was a stand-in on the same machine. A real one was not tried.
   view or function does not.
 - **The table of who is on which desk has to be kept right,** by whoever loads it.
 - **While the server runs, no other program opens the file.** Every load goes through the server.
-- **A lake is up to a minute old,** as the catalog is asked once a minute, not twice for every query.
-- **About 86 MB more beside the server** for those who use lakes: DuckDB's own three add-ons.
+- **Every question asks the catalog for the newest files,** twice, so a slow catalog slows each one. Keeping its answer
+  for a minute took 9 to 14 ms in place of 115 to 119, but two tables of one load could then be a minute apart.
+- **About 86 MB more beside the server** for Iceberg tables: DuckDB's own three add-ons. Their other downsides are on
+  their own page.
 
 ## What it will not do
 
 - A server for each person. It would be no safer, as every one of them holds the same key. It only keeps heavy queries
   apart, and the same program can be started so later.
-- Write to Iceberg tables. Loads go to DuckDB's own file; writing to a lake is its own page.
-- Iceberg straight from a page. Legend Studio's way fits whoever may read the whole table; its own step, if wanted.
+- Tables that lite did not load itself, Iceberg or not. The server refuses them by name, as every deployment does.
+- Iceberg straight from a page or from Python by itself. That is on the page on Iceberg tables, and gives nobody rows of
+  their own: whoever holds the files reads every row.
 - Limits for each person, two servers on one file, or the warehouse's own SQL calls on lite's server.
 - Change Postgres or Snowflake, where `#P{ }` goes on reading the tables, so a reader who was given the view alone is
   refused through lite. Point 3 would mend that too: its own step, on the user's word.
@@ -176,12 +185,12 @@ The catalog was a stand-in on the same machine. A real one was not tried.
   deployed rows and no more.
 - Each row of the table above that ends in a refusal, as a test. A function whose parameter sits inside an `exists` is
   given a column in every way a reader could write one, and by a `#P{ }` in a filter. The check itself is tried with
-  every function DuckDB has. (#685, which lands first, closes the three holes these trials found in today's warehouse.)
+  every function DuckDB has. (#685 closed the three holes that these trials found in the warehouse.)
 - Two people whose names differ by a capital; a ticket with a role's name.
 - One statement prepared on two people's connections, and many people at once.
 - A load, a refresh and a deploy by an owner on this DuckDB, by the cases every other way of running them passes.
-- A small lake with a catalog of the test's own on every pull request, and a real catalog once by hand, if the user
-  names one.
+- The same two people over Iceberg tables with Apache Polaris, on every pull request; and a model that names a catalog
+  of its own is refused, and no key goes there.
 
 ## Tier and landing
 
@@ -190,7 +199,7 @@ Tier 2, three pull requests, each useful alone; none needs `run-cloud`.
 1. The server's DuckDB with people: point 1 first, then the sign-in, the check, products read as deployed, a deploy, who
    may read. DataCube, Python and a page's code reach it as they reach Postgres through the server.
 2. Loads and refreshes by owners.
-3. Lakes.
+3. Iceberg tables, once DuckDB writes them (step 2 of their page).
 
 One new row in the register (on this database `#P{ }` answers what was deployed, and takes values alone), and two
 amended: `access-points-as-views` and `deployment-element`. One test's answer moves, by point 1: a server with a
