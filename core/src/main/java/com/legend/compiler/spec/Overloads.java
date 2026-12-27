@@ -896,27 +896,22 @@ final class Overloads {
                 SetTyper.direct(t, lam.body().get(0), lambdaScope), b);
     }
 
-    /** What a condition answers. */
-    private static final Type.FunctionType CONDITION = new Type.FunctionType(List.of(),
-            new Type.Param(Type.Primitive.BOOLEAN, Multiplicity.Bounded.ONE));
-
-    /** {@code lam}, a condition over one row of each of {@code rows}, in their order: its parameters' types are the
-     *  rows', so there is nothing to solve. */
-    TypedLambda conditionNode(com.legend.model.SetNode.Lambda lam, Env env, Type.RelationType... rows) {
-        if (lam.parameters().size() != rows.length || lam.body().size() != 1) {
-            throw new IllegalStateException("a condition of a set over " + rows.length + " row(s) states "
+    /** {@code lam}, a set's function whose {@code parameters}' types are known, so that there is nothing to solve: its
+     *  value is held to {@code answer}. */
+    TypedLambda functionNode(com.legend.model.SetNode.Lambda lam, Env env, Type.Param answer,
+            Type.Param... parameters) {
+        if (lam.parameters().size() != parameters.length || lam.body().size() != 1) {
+            throw new IllegalStateException("a function of a set over " + parameters.length + " value(s) states "
                     + lam.parameters().size() + " parameter(s) and " + lam.body().size() + " expression(s)");
         }
         Env scope = env;
-        List<String> names = new ArrayList<>(rows.length);
-        List<Type.Param> parameters = new ArrayList<>(rows.length);
-        for (int i = 0; i < rows.length; i++) {
+        List<String> names = new ArrayList<>(parameters.length);
+        for (int i = 0; i < parameters.length; i++) {
             String name = lam.parameters().get(i).name();
             names.add(name);
-            parameters.add(new Type.Param(rows[i], Multiplicity.Bounded.ONE));
-            scope = scope.with(name, new ExprType(rows[i], Multiplicity.Bounded.ONE));
+            scope = scope.with(name, new ExprType(parameters[i].type(), parameters[i].multiplicity()));
         }
-        return closeLambda(CONDITION, names, parameters, new ArrayList<>(1),
+        return closeLambda(new Type.FunctionType(List.of(), answer), names, List.of(parameters), new ArrayList<>(1),
                 SetTyper.direct(t, lam.body().get(0), scope), new Bindings());
     }
 

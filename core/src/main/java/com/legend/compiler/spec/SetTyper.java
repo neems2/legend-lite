@@ -10,6 +10,7 @@ import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.Multiplicity;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.ResolvedNames;
+import com.legend.compiler.spec.typed.TypedAggCol;
 import com.legend.compiler.spec.typed.TypedCBoolean;
 import com.legend.compiler.spec.typed.TypedCFloat;
 import com.legend.compiler.spec.typed.TypedCInteger;
@@ -17,6 +18,8 @@ import com.legend.compiler.spec.typed.TypedCString;
 import com.legend.compiler.spec.typed.TypedCollection;
 import com.legend.compiler.spec.typed.TypedExtend;
 import com.legend.compiler.spec.typed.TypedFilter;
+import com.legend.compiler.spec.typed.TypedGroupBy;
+import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedUserCall;
 import com.legend.compiler.spec.typed.TypedVariable;
@@ -142,7 +145,7 @@ final class SetTyper {
                 Type.RelationType row = Type.isLegacyTds(rows.info().type()) ? null
                         : Type.relationSchema(rows.info().type());
                 if (row != null) {
-                    yield new TypedFilter(rows, t.conditionNode(condition, env, row),
+                    yield new TypedFilter(rows, condition(t, condition, env, row),
                             new ExprType(Type.relation(row), Multiplicity.Bounded.ONE), TypedFilter.Stamp.NONE);
                 }
                 Application applied = t.checkDeferredNodes(call.function(), call.referents(), parameters, rows, env);
@@ -159,11 +162,14 @@ final class SetTyper {
             case LEGACY_NAVIGATE -> n < 3 || !(parameters.get(1) instanceof SetNode.Col) ? generic(t, call, env)
                     : n == 3 ? routes(t, call, env) : navigate(t, call, env);
             // (rows, ~[key: r|...], ~[aggregate: r|...: values|...]): any other grouping is re-written first
-            case GROUP_BY -> n == 3 && parameters.get(1) instanceof SetNode.Cols keys
-                    && parameters.get(2) instanceof SetNode.Cols aggregates
-                    && keys.colSpecs().stream().allMatch(c -> c.function1() != null && c.function2() == null)
-                    && aggregates.colSpecs().stream().allMatch(c -> c.function1() != null && c.function2() != null)
-                    ? GroupByChecker.of(application(t, call, parameters, env)) : generic(t, call, env);
+            case GROUP_BY -> n != 3 || !(parameters.get(1) instanceof SetNode.Cols keys)
+                    || !(parameters.get(2) instanceof SetNode.Cols aggregates)
+                    || !keys.colSpecs().stream().allMatch(c -> c.function1() != null && c.function2() == null)
+                    || !aggregates.colSpecs().stream().allMatch(c -> c.function1() != null && c.function2() != null)
+                    ? generic(t, call, env)
+                    : call.function().equals(Pure.Lite.GROUP_BY_COMPUTED_KEYS)
+                            ? grouped(t, call, keys.colSpecs(), aggregates.colSpecs(), env)
+                            : GroupByChecker.of(application(t, call, parameters, env));
             // (rows, ~[aggregate: r|...: values|...]), as the grouping's
             case AGGREGATE -> n == 2 && parameters.get(1) instanceof SetNode.Cols aggregates
                     && aggregates.colSpecs().stream().allMatch(c -> c.function1() != null && c.function2() != null)
@@ -253,7 +259,7 @@ final class SetTyper {
         for (int i = 0; i < 4; i++) {
             args.add(direct(t, call.parameters().get(i), env));
         }
-        args.add(t.conditionNode(part(call, 4, SetNode.Lambda.class), env,
+        args.add(condition(t, part(call, 4, SetNode.Lambda.class), env,
                 Type.requireRelationSchema(args.get(2).info().type()),
                 Type.requireRelationSchema(args.get(3).info().type())));
         for (TypedFunction overload : t.functionCandidates(call.function(), call.referents())) {
@@ -288,7 +294,7 @@ final class SetTyper {
         TypedSpec extent = direct(t, only(call, stated(call, slot)), env);
         return NavigateChecker.linked(rows, slot.name(), slot.alias(),
                 n == 5 ? part(call, 4, SetNode.Text.class).value() : null, extent, direct(t, parameters.get(2), env),
-                (left, right) -> t.conditionNode(condition, env, left, right));
+                (left, right) -> condition(t, condition, env, left, right));
     }
 
     /** {@code legacyNavigate(rows, ~slot: |Target.all(), [route(target, rows, {s,t|cond}), ...])}. */
@@ -303,10 +309,60 @@ final class SetTyper {
             SetNode.Call route = (SetNode.Call) each;
             TypedSpec target = direct(t, route.parameters().get(0), env);
             TypedSpec through = direct(t, route.parameters().get(1), env);
-            ways.add(new NavigateChecker.Way(target, through, t.conditionNode(part(route, 2, SetNode.Lambda.class),
+            ways.add(new NavigateChecker.Way(target, through, condition(t, part(route, 2, SetNode.Lambda.class),
                     env, row, Type.requireRelationSchema(through.info().type()))));
         }
         return NavigateChecker.linkedBy(t, rows, slot.name(), slot.alias(), extent, ways);
+    }
+
+    /** {@code groupByComputedKeys(rows, ~[key: r|...], ~[aggregate: r|...: values|...])}: a group's row holds its keys
+     *  and then its aggregates, each what its function answers. */
+    private static TypedSpec grouped(Typer t, SetNode.Call call, List<SetNode.Col> keys,
+            List<SetNode.Col> aggregates, Env env) {
+        TypedSpec rows = direct(t, call.parameters().get(0), env);
+        Type.Param row = one(Type.requireRelationSchema(rows.info().type()));
+        List<Type.Column> columns = new ArrayList<>(keys.size() + aggregates.size());
+        List<TypedGroupBy.GroupKey> by = new ArrayList<>(keys.size());
+        for (SetNode.Col key : keys) {
+            TypedLambda of = t.functionNode(stated(call, key), env, VALUES, row);
+            by.add(new TypedGroupBy.GroupKey(key.name(), Optional.of(of)));
+            columns.add(answeredBy(of, key.name()));
+        }
+        List<TypedAggCol> reduced = new ArrayList<>(aggregates.size());
+        for (SetNode.Col aggregate : aggregates) {
+            TypedLambda each = t.functionNode(stated(call, aggregate), env, VALUES, row);
+            TypedLambda all = t.functionNode(java.util.Objects.requireNonNull(aggregate.function2()), env, AT_MOST_ONE,
+                    new Type.Param(each.functionType().result().type(), Multiplicity.Bounded.ZERO_MANY));
+            reduced.add(new TypedAggCol(aggregate.name(), each, all, List.of()));
+            columns.add(answeredBy(all, aggregate.name()));
+        }
+        return new TypedGroupBy(rows, by, reduced,
+                new ExprType(Type.relation(new Type.RelationType(columns)), Multiplicity.Bounded.ONE));
+    }
+
+    /** What a function may answer: anything, at most one of anything, and whether something holds. */
+    private static final Type.Param VALUES = new Type.Param(new Type.TypeVar("V"), Multiplicity.Bounded.ZERO_MANY);
+    private static final Type.Param AT_MOST_ONE = new Type.Param(new Type.TypeVar("V"),
+            Multiplicity.Bounded.ZERO_ONE);
+    private static final Type.Param HOLDS = one(Type.Primitive.BOOLEAN);
+
+    private static Type.Param one(Type type) {
+        return new Type.Param(type, Multiplicity.Bounded.ONE);
+    }
+
+    /** The column {@code name} that holds what {@code function} answers. */
+    private static Type.Column answeredBy(TypedLambda function, String name) {
+        Type.Param answer = function.functionType().result();
+        return new Type.Column(name, answer.type(), answer.multiplicity());
+    }
+
+    /** {@code condition} over a row of each of {@code rows}, in their order. */
+    private static TypedLambda condition(Typer t, SetNode.Lambda condition, Env env, Type.RelationType... rows) {
+        Type.Param[] parameters = new Type.Param[rows.length];
+        for (int i = 0; i < rows.length; i++) {
+            parameters[i] = one(rows[i]);
+        }
+        return t.functionNode(condition, env, HOLDS, parameters);
     }
 
     /** {@code join(rows, ~slot: |<target rows>, {s,t|cond})}, the slot's own. */
@@ -315,7 +371,7 @@ final class SetTyper {
         SetNode.Lambda condition = part(call, 2, SetNode.Lambda.class);
         TypedSpec rows = direct(t, call.parameters().get(0), env);
         return JoinChecker.beside(rows, slot.name(), slot.alias(), direct(t, only(call, stated(call, slot)), env),
-                (left, right) -> t.conditionNode(condition, env, left, right));
+                (left, right) -> condition(t, condition, env, left, right));
     }
 
     /** The one expression {@code thunk}, a function of nothing in {@code call}, states. */

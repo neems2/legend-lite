@@ -2385,9 +2385,10 @@ final class Typer {
                 List.of(ta.args().get(0)), out);
     }
 
-    /** {@link Overloads#conditionNode}. */
-    TypedLambda conditionNode(com.legend.model.SetNode.Lambda lambda, Env env, Type.RelationType... rows) {
-        return overloads.conditionNode(lambda, env, rows);
+    /** {@link Overloads#functionNode}. */
+    TypedLambda functionNode(com.legend.model.SetNode.Lambda lambda, Env env, Type.Param answer,
+            Type.Param... parameters) {
+        return overloads.functionNode(lambda, env, answer, parameters);
     }
 
     /** {@link Overloads#checkDeferredNodes}. */
