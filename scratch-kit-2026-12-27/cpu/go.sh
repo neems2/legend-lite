@@ -1,0 +1,1 @@
+cd /tmp/claude-0/s/042001204567/scratchpad/s6/cpu; for r in 1 2 3; do for b in views guard3; do echo "$b $r $(./cpu.sh $b projects json 60 250 $b-$r.jfr)"; done; done > go.txt; echo finished >> go.txt

@@ -1,0 +1,8 @@
+// under.mjs <profiles,..> <runs> <root substr> <top>: under the root, own time by function, and time by the nearest compiler method with what it calls in the class library
+import { readFileSync } from 'node:fs';
+const [paths, runsArg, root, topArg] = process.argv.slice(2); const fs = paths.split(','), div = Number(runsArg) * fs.length, top = Number(topArg ?? 30); const self = new Map(), owner = new Map(), incl = new Map(); let total = 0;
+for (const f of fs) { const p = JSON.parse(readFileSync(f)); const by = new Map(p.nodes.map(x => [x.id, x])); const tm = new Map(); p.samples.forEach((s, i) => tm.set(s, (tm.get(s) ?? 0) + (p.timeDeltas[i] ?? 0) / 1000));
+  const walk = (id, inside, own, seen) => { const n = by.get(id); const k = n.callFrame.functionName || '(anon)'; inside = inside || k.includes(root); if (inside && k.startsWith('com.legend')) own = k; const t = tm.get(id) ?? 0; let s2 = seen; if (inside && !seen.has(k)) { s2 = new Set(seen); s2.add(k); }
+    if (inside && t) { total += t; self.set(k, (self.get(k) ?? 0) + t); owner.set(own, (owner.get(own) ?? 0) + t); for (const x of s2) incl.set(x, (incl.get(x) ?? 0) + t); } for (const c of n.children ?? []) walk(c, inside, own, s2); }; walk(p.nodes[0].id, false, '(none)', new Set()); }
+const short = (n) => n.replace(/com\.legend\.(\w+\.)*/g, '').replace(/java\.(\w+\.)*/g, 'j.'); const show = (t, m) => { console.log(t); for (const [k, v] of [...m].sort((a, b) => b[1] - a[1]).slice(0, top)) console.log((v / div).toFixed(2).padStart(7) + '  ' + short(k)); };
+console.log('under ' + root + ' ' + (total / div).toFixed(1) + ' ms a run'); show('-- own time', self); show('-- by the nearest compiler method, with the class library it calls', owner); show('-- with everything below', incl);
