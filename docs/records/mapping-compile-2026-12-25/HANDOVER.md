@@ -22,8 +22,11 @@ user's own go**: no earlier go covers it.
 
 **One edit on the JVM, the branch at `558f6b84dc` against `main`** (6 launches each, by pairs; the table is in 742's
 description): lite's mode, projects 152 to 137 ms, 9.9% less (0.8), trading 172 to 155 ms, 9.9% less (1.0);
-legend-engine's mode, projects 1.3% less (0.6), trading 0.3% less (1.1), so level or a little faster. Not timed when this
-was written: the browser. 740 and 741 cost legend-engine's mode nothing: the unsettled cell (trading, JVM) is level; the
+legend-engine's mode, projects 1.3% less (0.6), trading 0.3% less (1.1), so level or a little faster.
+
+**One edit in Chromium, at `a42586d321`** (12 launches of 12 pairs): lite's mode, projects 490 to 445 ms, 9.4% less (1.2),
+trading 554 to 491 ms, 11.3% less (1.9); legend-engine's, 300 to 296 ms, 1.3% less (0.9), and 298 to 292 ms, 2.0% less
+(1.6). 740 and 741 cost legend-engine's mode nothing: the unsettled cell (trading, JVM) is level; the
 build loaded second in one JVM reads about 3% slow there.
 
 **Checked.** Both large models and 3,614 random ones (96,456 answers): none is answered by one build and refused by the
@@ -39,16 +42,15 @@ claims table, the reference lane's list (one association more, declared now), th
 one call too many into the type-checker (`BodyBuilder` had two places that call `Typer.typeBody` where `main` has one: the
 one-seam scoreboard may not rise). **Its second run** (at `558f6b84dc`) was
 red in the two guard suites alone, for two guards that read the source's text, both fixed. The two suites print more than
-CI shows: download the run's artifact `linux-lane-shard-NN` and read the failures in its `test.xml`.
+CI shows: the kit's `s2/cifail.sh <commit>` names each failing test from the run's kept `test.xml`. **Its third run** (at
+`a42586d321`) passed every test and wanted one dated note for a renamed test, which is written.
 
 **Left, in this order:**
 
-1. The next CI run of 742: read the whole round, fix together, push once. `ArchitectureTest` runs by hand with the kit's
-   `unit/arch.sh`, over classes compiled with `--release 21`: 41 of its 107 rules fail there for want of setup, the same
-   41 on `main`.
-2. The browser's four cases (Chromium, lite and engine, both models), beside the JVM's four in 742's description: the
-   kit's `s2/browser.sh` builds, times and writes them there; run it with nothing beside it.
-3. `PLAN.md`'s rows and counts, the review, then the user's go.
+1. CI green on the head: the run after `a42586d321`.
+2. The review (Opus, medium effort, the brief of `tools/ci/AUDIT_BRIEF.md`), its findings fixed in one pass.
+3. The user's go to merge. The gain is less than half of the fifth to a quarter of an edit that was called the most this
+   step could win: the user has been told.
 
 **For the user to see before the merge,** as answers or tests that move: `worked-answers/mapped-links.txt`, question W2/t, is
 refused as before for the other of its two true reasons; the reference lane lists one association more; the tests that read
