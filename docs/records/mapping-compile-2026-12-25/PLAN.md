@@ -10,6 +10,10 @@ The places that need the user's word are marked **your word**.
 
 ## Where we are (2026-12-28)
 
+**The latest is in `HANDOVER.md`, "The latest":** 740 and 741 are on `main` (item 2.2a is done), and items 2.2 to 2.7 are
+built on the branch `claude/written-where-compiled-179846670532084`: a lite edit on the JVM takes 9% less time on projects
+and 11% less on trading than on `main`. The counts and rows below are from before it.
+
 **Counts: 26 done, 1 in progress, 6 not started, 1 waiting on the user, 5 parked** (and 4.6, which comes at the end).
 
 **Part 1 is closed.** Its 17 items are done and on `main`: pull requests 601 (`76640d2e`), 628 (`adbb5548`), 633

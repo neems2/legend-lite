@@ -4,6 +4,67 @@ For a session that takes this work over with none of its conversation. The plan 
 governs: this page adds only what the plan, the designs and the pull requests do not say. Delete it when part 2 has
 landed and nothing here is news any more.
 
+## The latest: the switch, built and not landed (2026-12-28)
+
+**Read this first; where it and the rest of the page differ, this is right.** Pull requests 740 and 741 are on `main`
+(`ef40799acb`, its CI green). The switch (items 2.2 to 2.7) is on the branch
+`claude/written-where-compiled-179846670532084`, this page with it. It has **no pull request yet**, and **its merge needs
+the user's own go**: no earlier go covers it.
+
+| Commit | What it does |
+|---|---|
+| `b402992801`, `d688908ffb` | A function lite writes is written where it is compiled (`BodyWriter`); a set lite cannot write is declared, with the reason for a body |
+| `6c82f1f458`, `daec9cffcd` | The operations answer typed code (`BodyBuilder`); the nodes in between and what typed them are gone |
+| `cc5a6657a0` | A set that extends another takes its parent's typed parts where it makes the same steps |
+| `6531a642e7` | A typed body is walked again only for a rule it holds a node of (`BodyNote`) |
+| `e9d00e3c86` | A set that reads as its parent takes it whole (`SetWalk.Written`) |
+| `683d7d17b8` and after | The tests compare typed code as text (`testing/TypedCode`); two faults they found, fixed: a view's mistake was said again at each set that reads it, and a set shared with its parent the identity of the call a route names a set by |
+
+**One lite edit on the JVM, the branch at `e9d00e3c86` against `main`** (6 launches each): projects 9.2% less (0.9), trading
+11.2 to 11.6% less (0.8). Before that commit: 9.9% (0.8) and 8.6% (0.9). Not timed: the browser, legend-engine's mode, and
+the two fixes after it. 740 and 741 cost legend-engine's mode nothing: the unsettled cell (trading, JVM) is level; the
+build loaded second in one JVM reads about 3% slow there.
+
+**Checked.** Both large models and 3,614 random ones (96,456 answers): none is answered by one build and refused by the
+other. The stress corpus: 4,304 generated mapping functions, each with the same typed code as `main`'s but 5 the printer
+has no text for. `MappingNormalizerTest`'s 118 tests pass on `main`'s compiler with the texts they now hold. Every set of
+the corpus is written after its parent as it is alone (`ExtendedSetCorpusTest`).
+
+**Left, in this order:**
+
+1. Tests that name what is gone: `ArchitectureTest` (three deleted nodes, two reasons), `SystemArchitectureTest` and
+   `OneSeamScoreboardTest` (compatibility), `builtin/native-claims.tsv` (`concatenate` and `distinct` name a deleted
+   class), the two rows of `ratchets.tsv` for the `ExtendedSet` tests if CI asks, and `BodyScanTest` (rename it, drop the
+   link to the deleted `BodyScan`). The core's normalizer and compiler tests pass; its other packages were not run here.
+2. The number of places that call `Typer.synth`, `typeBody`, `inEditionOf`, `inFunctionScope`, `typeLambda` and
+   `asItsAuthors` compared with `main`'s: the one-seam scoreboard is pinned at 145 and may not rise.
+3. A draft pull request, for the whole of CI. The size pins of the product's SQL only go down.
+4. Timing in all eight cases (JVM and Chromium, lite and engine, both models), one table.
+5. `PLAN.md`'s rows and counts, the review, then the user's go.
+
+**The pull request's text must say:** a set or an association lite cannot write is now declared, so the metamodel's rows
+list it, and a data product and column lineage count its table and database; where a line has two true reasons to be
+refused, another may be named; a reason `main` said twice is said once; one program's internal error is a plain refusal.
+The resolver's second run over written Pure (`ResolvedAgain`) has nothing left to run over: its two tests ask instead that
+what lite writes compiles.
+
+**To look at once more:** a built JSON array is a cast now, not a `TypedNewInstance` (`takenAsItIs`); the handling of an
+expansion that fails as a whole (`ModelBuilder.expandAll`, `SpecCompiler.checkEveryBody`) was kept.
+
+**Small speed-ups a profile shows, for part 3 and not for this pull request:** the model's names are indexed twice
+(`NameResolver.knownFqns`, `SynthesizedNames.universe`: about 0.9% of an edit); three maps a set for its properties
+where one would do; `Columns.named` compares a slot's name with up to 16 others; `Pipeline`'s 14 collections a set;
+`DynaFn.of` by name each time; `NewChecker.made` walks the class's hierarchy for defaults at every construction. Writing
+and typing the generated functions is now about 14% of a lite edit on projects and 18% on trading, before `e9d00e3c86`.
+
+**Two more faults of `main`'s own, not fixed:** where a class's root cannot be written and the mapping has no other written
+set of the class, a line's routes to an included mapping's sets are answered though they are not the root's; an
+inheritance operation whose one mapped subclass maps a data type's property twice refuses every query of the class where
+the property is required, and answers with the last line where it is optional.
+
+**The tools** are on the branch `claude/compile-bench-kit-179807194316838` (never to merge), the newest in
+`scratch-kit-2026-12-28`, whose `README.md` says what each does. Never re-run by hand a CI job in which a test failed.
+
 ## Read, in this order
 
 1. `AGENTS.md`, whole. In a cloud session, `docs/CLOUD_SESSIONS.md` before the first build.
