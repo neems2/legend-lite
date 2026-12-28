@@ -104,8 +104,8 @@ final class Typer {
     /** The arguments of the generic calls being inlined, each by its own node, as their calls typed them; and the
      *  sources of the legacy TDS calls being typed, as their forms typed them first ({@link #typingOnce}). */
     private final java.util.IdentityHashMap<ValueSpecification, TypedSpec> pretyped = new java.util.IdentityHashMap<>();
-    private final java.util.IdentityHashMap<com.legend.model.SetNode, TypedSpec> pretypedNodes =
-            new java.util.IdentityHashMap<>();
+    private java.util.Map<com.legend.model.SetNode, TypedSpec> pretypedNodes = java.util.Map.of();
+    private @com.legend.base.Nullable TypedSpec @com.legend.base.Nullable [] pretypedLines;
     /** The sources of the legacy TDS calls being typed that their forms have not met yet ({@link #typingOnce}), each to
      *  the call's table of them. */
     private final java.util.IdentityHashMap<ValueSpecification, LegacyTdsColumns.Sources> unmet =
@@ -2427,27 +2427,29 @@ final class Typer {
         return overloads.checkGenericTyped(function, referents, args);
     }
 
-    /** The typing a set's node stands typed with ({@link #withPretypedNodes}); null for a node typed here. */
+    /** The typing a set's node stands typed with ({@link #withParts}); null for a node typed here. */
     @com.legend.base.Nullable TypedSpec pretypedNode(com.legend.model.SetNode node) {
         return pretypedNodes.isEmpty() ? null : pretypedNodes.get(node);
     }
 
-    /** While {@code body} runs, each of {@code typed}'s set nodes types as it was typed: a set's parts that are its
-     *  parent's ({@link ExtendedSet}). */
-    <R> R withPretypedNodes(java.util.Map<com.legend.model.SetNode, TypedSpec> typed,
-            java.util.function.Supplier<R> body) {
-        java.util.IdentityHashMap<com.legend.model.SetNode, TypedSpec> before = new java.util.IdentityHashMap<>();
-        typed.forEach((node, typing) -> before.put(node, pretypedNodes.put(node, typing)));
+    /** The parent's value that stands at the place of line {@code at} of the set being typed
+     *  ({@link ExtendedSet.Parts#lines}); null for a line typed here. */
+    @com.legend.base.Nullable TypedSpec pretypedLine(int at) {
+        return pretypedLines == null ? null : pretypedLines[at];
+    }
+
+    /** While {@code body} runs, which types a set's function, what the set takes of its parent's stands as the parent's
+     *  function typed it ({@link ExtendedSet}). */
+    <R> R withParts(ExtendedSet.Parts parts, java.util.function.Supplier<R> body) {
+        var nodes = pretypedNodes;
+        var lines = pretypedLines;
+        pretypedNodes = parts.nodes();
+        pretypedLines = parts.lines();
         try {
             return body.get();
         } finally {
-            before.forEach((node, was) -> {
-                if (was == null) {
-                    pretypedNodes.remove(node);
-                } else {
-                    pretypedNodes.put(node, was);
-                }
-            });
+            pretypedNodes = nodes;
+            pretypedLines = lines;
         }
     }
 
