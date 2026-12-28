@@ -1254,7 +1254,7 @@ public final class ClassSources {
     boolean hasPureSet(String mappingFqn, String classFqn) {
         return ctx.findMapping(mappingFqn).stream().flatMap(m -> m.withIncludes(ctx::findMapping).stream())
                 .flatMap(m -> m.bindings().ofClass(classFqn).stream())
-                .anyMatch(MappingDefinition.ClassBinding.Pure.class::isInstance);
+                .anyMatch(set -> set instanceof MappingDefinition.ClassBinding.Pure && written(set));
     }
 
     /** Whether {@code classFqn} is mapped in {@code mappingFqn} by a union one of whose sets is mapped in Pure. */
@@ -2279,13 +2279,17 @@ public final class ClassSources {
             return new Answer(null);
         }
         MappingDefinition.ClassBinding own = ownBinding(mapping, classFqn, setId);
-        if (own != null) {
-            // the mapping's own binding beats every include's (the engine's
-            // rootClassMappingByClass: includes' answers first, then own,
-            // the LAST root wins — clean-sheet homework R1); duplicate set
-            // ids across a closure are rejected at Phase E (R5), as the
-            // engine's compiler rejects them
-            return new Answer(unwritten(own) == null ? own : null);
+        // the mapping's own binding beats every include's (the engine's
+        // rootClassMappingByClass: includes' answers first, then own,
+        // the LAST root wins — clean-sheet homework R1); duplicate set
+        // ids across a closure are rejected at Phase E (R5), as the
+        // engine's compiler rejects them
+        if (own != null && written(own)) {
+            return new Answer(own);
+        }
+        // a class whose own root is not written has none; a set asked for by its id may be an included mapping's too
+        if (own != null && setId == null) {
+            return new Answer(null);
         }
         visited.add(mapping.qualifiedName());
         // R1 among the includes: each include answers with its own rule
