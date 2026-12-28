@@ -1,0 +1,4 @@
+lite projects  6 launches | 189 -> 188 ms | medians -0.60% (0.81) | pairs -0.24% (1.15) | sums -0.90% (1.45)
+lite trading   6 launches | 189 -> 191 ms | medians +0.81% (1.04) | pairs +0.54% (0.47) | sums +1.03% (0.76)
+json projects  6 launches | 116 -> 116 ms | medians +0.15% (1.10) | pairs +1.46% (0.78) | sums +1.13% (1.17)
+json trading   6 launches | 133 -> 133 ms | medians -0.24% (1.48) | pairs +0.60% (1.33) | sums +0.75% (1.41)

@@ -1,0 +1,8 @@
+import java.nio.file.*; import java.util.*; import jdk.jfr.consumer.*;
+/** Under <jfr> <ms an edit> <Class.method> <depth> <without: Class.method|-> : the tree of what a method calls, in ms an edit. */
+public class Under { static class N { int n; TreeMap<String, N> k = new TreeMap<>(); }
+  static void show(N n, String name, int d, int max, double f) { if (n.n * f < 0.6) return; System.out.printf("%s%.1f %s%n", "  ".repeat(d), n.n * f, name); if (d == max) return; n.k.entrySet().stream().sorted((x, y) -> y.getValue().n - x.getValue().n).forEach(e -> show(e.getValue(), e.getKey(), d + 1, max, f)); }
+  public static void main(String[] a) throws Exception { N root = new N(); int all = 0; try (RecordingFile r = new RecordingFile(Path.of(a[0]))) { while (r.hasMoreEvents()) { RecordedEvent e = r.readEvent(); if (!e.getEventType().getName().equals("jdk.ExecutionSample") || e.getStackTrace() == null) continue;
+      List<String> s = new ArrayList<>(); for (RecordedFrame x : e.getStackTrace().getFrames()) s.add(0, x.getMethod().getType().getName().replaceAll("^com\\.legend\\.([a-z]+\\.)*", "").replaceAll("^java\\.util\\.([a-z]+\\.)*", "j.") + "." + x.getMethod().getName()); if (!s.stream().anyMatch(x -> x.startsWith("Loop."))) continue; all++;
+      int at = s.indexOf(a[2]); if (at < 0 || s.contains(a[4])) continue; N n = root; n.n++; for (String x : s.subList(at + 1, s.size())) { if (x.contains("$$Lambda") || x.startsWith("j.stream") ) continue; n = n.k.computeIfAbsent(x, q -> new N()); n.n++; } } }
+    show(root, a[2], 0, Integer.parseInt(a[3]), Double.parseDouble(a[1]) / all); } }

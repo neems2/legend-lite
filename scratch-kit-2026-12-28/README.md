@@ -23,6 +23,10 @@ older kit beside this one). None is ever merged.
 | `mj/judge.sh <classes> <models…>` | what a compile refuses, in order, in lite's, legend-pure's and legend-engine's editions |
 | `mj/plans.sh <classes> <models…>` | the refusals and the SQL of three queries that cross the association `m::A` |
 | `mj/genm.py`, `mj/genm2.py` | random mappings with a model join: the second aims at types and multiplicities |
+| `mj/ToJson.java <out folder> <models…>` | a model's text as legend-engine's JSON, compiled once to see it holds |
+| `mj/chrome.sh` | an edit in Chromium, `main` against a change, taking turns in one tab: the join models and the two large ones, both modes (743's answers: `mj/chrome-743.txt`) |
+| `mj/two.sh` | the two large models on the JVM, by pairs (743's answers: `mj/two-743.txt`) |
+| `mj/Loop.java`, `Shares.java`, `Under.java` | a profile of one model's edits; two profiles side by side, method by method; the tree under one method |
 | `mj/forms`, `mj/sample` | the usual ways to write one, and two models of each set the change was held to |
 
 Compare two builds by running each over the same models and `cmp` on the two outputs; break the rule on purpose once, to see
