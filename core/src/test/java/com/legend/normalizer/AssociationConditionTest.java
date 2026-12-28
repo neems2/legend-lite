@@ -126,6 +126,40 @@ class AssociationConditionTest {
                         .map(RuntimeException::getMessage).toList());
     }
 
+    /** A model join's end is its class's first set, the mapping's own before an included mapping's. */
+    @Test
+    void aModelJoinReadsTheMappingsOwnSetBeforeAnIncludedOnes() {
+        String plan = planOf("""
+                ###Pure
+                Class m::P { fk: Integer[0..1]; }
+                Class m::F { legal: String[0..1]; id: Integer[0..1]; }
+                Association m::A { firm: m::F[0..1]; staff: m::P[*]; }
+                function m::included(): meta::pure::metamodel::relation::Relation<Any>[1] { #>{m::DB.INCLUDED}# }
+                function m::own(): meta::pure::metamodel::relation::Relation<Any>[1] { #>{m::DB.OWN}# }
+                ###Relational
+                Database m::DB
+                (
+                  Table P (ID INTEGER PRIMARY KEY, FK INTEGER)
+                  Table INCLUDED (THEIRS INTEGER PRIMARY KEY, LEGAL VARCHAR(10))
+                  Table OWN (OURS INTEGER PRIMARY KEY, LEGAL VARCHAR(10))
+                )
+                ###Mapping
+                Mapping m::Included ( *m::F[included]: Relation { ~func m::included():Relation<Any>[1] legal: LEGAL, id: THEIRS } )
+                Mapping m::M
+                (
+                  include mapping m::Included
+                  m::F[own]: Relation { ~func m::own():Relation<Any>[1] legal: LEGAL, id: OURS }
+                  *m::P[p]: Relational { ~mainTable [m::DB] P  fk: [m::DB] P.FK }
+                  m::A: ModelJoin { {firm: m::F[1], staff: m::P[1] | $staff.fk == $firm.id} }
+                )
+                ###Connection
+                RelationalDatabaseConnection m::Conn { store: m::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+                ###Runtime
+                Runtime m::RT { mappings: [m::M]; connections: [ m::DB: [ c0: m::Conn ] ]; }
+                """);
+        assertTrue(plan.contains("FK = t1.OURS"), plan);
+    }
+
     @Test
     void anInstanceIsItselfWhereItsConditionIsTypedOverInstances() {
         for (String condition : OVER_AN_INSTANCE) {
