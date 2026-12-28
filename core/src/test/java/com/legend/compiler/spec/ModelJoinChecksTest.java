@@ -30,7 +30,7 @@ class ModelJoinChecksTest {
      *  are declared otherwise than their columns. */
     private static final String MODEL = """
             Class m::Firm { id: Integer[1]; region: String[0..1]; rate: Decimal[0..1]; }
-            Class m::Person { name: String[0..1]; firmId: Integer[0..1]; code: String[1]; sure: Boolean[0..1]; }
+            Class m::Person { name: String[0..1]; firmId: Integer[0..1]; code: String[1]; sure: Boolean[0..1]; maybe: Boolean[0..1]; }
             Association m::PF { firm: m::Firm[0..1]; staff: m::Person[*]; }
             function m::same(a: Integer[1], b: Integer[1]): Boolean[1] { $a == $b }
             function m::people(): meta::pure::metamodel::relation::Relation<Any>[1] { #>{m::DB.PERSON}# }
@@ -38,7 +38,7 @@ class ModelJoinChecksTest {
             Database m::DB
             (
               Table FIRM (ID INTEGER PRIMARY KEY, REGION VARCHAR(10), RATE DECIMAL(10, 2))
-              Table PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(10), FIRM_ID INTEGER, CODE INTEGER NOT NULL, SURE BIT NOT NULL)
+              Table PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(10), FIRM_ID INTEGER, CODE INTEGER NOT NULL, SURE BIT NOT NULL, MAYBE BIT)
             )
             ###Mapping
             Mapping m::M
@@ -57,6 +57,7 @@ class ModelJoinChecksTest {
                 firmId: FIRM_ID,
                 code: CODE,
                 sure: SURE,
+                maybe: MAYBE,
                 +key: Integer[1]: FIRM_ID
               }
               m::PF: ModelJoin
@@ -91,6 +92,7 @@ class ModelJoinChecksTest {
         for (Map.Entry<String, String> refusal : Map.of(
                 "m::same($staff.code, $firm.id)", "in call to 'm::same', argument 1: expected Integer, got String",
                 "$staff.sure", "ModelJoin property mapping function should return 'Boolean[1]'",
+                "$staff.maybe", "ModelJoin property mapping function should return 'Boolean[1]'",
                 // the function of the association names its own parameters a and b
                 "$a.id == $firm.id", "unbound variable '$a'").entrySet()) {
             assertFalse(typedOnce(refusal.getKey()), refusal.getKey());
