@@ -26,6 +26,8 @@ final class RelOpTranslator {
     private final BodyBuilder b;
     /** The row each table in reach is read from. */
     private final Map<String, TypedSpec> tables;
+    /** The slot of {@link #row} each table joined to it is read from. */
+    private final Map<String, String> slots;
     /** What a join's condition reads as {@code {target}}; null outside one. */
     private final @com.legend.base.Nullable TypedSpec target;
     /** The pipeline's row, whose slots the end of a chain is read from; null in a join's own condition. */
@@ -35,8 +37,15 @@ final class RelOpTranslator {
 
     RelOpTranslator(BodyBuilder b, Map<String, TypedSpec> tables, @com.legend.base.Nullable TypedSpec target,
             @com.legend.base.Nullable TypedSpec row, PipelineView pipeline) {
+        this(b, tables, Map.of(), target, row, pipeline);
+    }
+
+    RelOpTranslator(BodyBuilder b, Map<String, TypedSpec> tables, Map<String, String> slots,
+            @com.legend.base.Nullable TypedSpec target, @com.legend.base.Nullable TypedSpec row,
+            PipelineView pipeline) {
         this.b = b;
         this.tables = tables;
+        this.slots = slots;
         this.target = target;
         this.row = row;
         this.pipeline = pipeline;
@@ -46,7 +55,21 @@ final class RelOpTranslator {
     RelOpTranslator with(String table, TypedSpec from) {
         Map<String, TypedSpec> inside = new LinkedHashMap<>(tables);
         inside.put(table, from);
-        return new RelOpTranslator(b, inside, target, row, pipeline);
+        return new RelOpTranslator(b, inside, slots, target, row, pipeline);
+    }
+
+    /** The row {@code table} is read from; null where it is not in reach. */
+    private @com.legend.base.Nullable TypedSpec rowOf(String table) {
+        TypedSpec given = tables.get(table);
+        String slot = given == null ? slots.get(table) : null;
+        return slot == null ? given : b.read(java.util.Objects.requireNonNull(row, "a slot is its row's"), slot);
+    }
+
+    /** The tables in reach. */
+    private Set<String> inReach() {
+        Set<String> names = new java.util.LinkedHashSet<>(tables.keySet());
+        names.addAll(slots.keySet());
+        return names;
     }
 
     /** The engine's hashing dynafunctions → upstream's {@code hash(String, HashType)}. */
@@ -124,16 +147,16 @@ final class RelOpTranslator {
 
     /** {@code table}'s {@code column}, read from {@code defaultTable} where the table is not in reach. */
     TypedSpec columnRead(String table, String column, String defaultTable) {
-        TypedSpec base = tables.get(table);
+        TypedSpec base = rowOf(table);
         if (base == null && pipeline.ambiguousTables().contains(table)) {
             throw ambiguousTableRef(table, column);
         }
-        if (base == null) base = tables.get(defaultTable);
+        if (base == null) base = rowOf(defaultTable);
         if (base == null) {
             // a read of a table the mapping never joins: legend-engine compiles it, so in a mapping it is a gap of
             // lite's, refused when a query needs it (the normalizer on demand, 2026-12-16)
             String reason = "No row variable in scope for table '" + table
-                  + "'; available=" + tables.keySet();
+                  + "'; available=" + inReach();
             throw gap(reason);
         }
         return b.read(base, column);
@@ -306,7 +329,7 @@ final class RelOpTranslator {
                 // scope registers canonical names (MappingNormalizer owns
                 // the default-schema spelling rule)
                 String refTable = MappingNormalizer.canonicalTable(ref.table());
-                TypedSpec path = tables.get(refTable);
+                TypedSpec path = rowOf(refTable);
                 if (path == null && pipeline.ambiguousTables().contains(refTable)) {
                     throw ambiguousTableRef(refTable, ref.column());
                 }
@@ -315,7 +338,7 @@ final class RelOpTranslator {
                     // a view's column, so it is a gap of lite's, refused when a query needs it (the normalizer on
                     // demand, 2026-12-16; a view's lift since 2026-12-19)
                     String reason = "ColumnRef references table '" + refTable
-                          + "' not in scope; available=" + tables.keySet();
+                          + "' not in scope; available=" + inReach();
                     throw gap(reason);
                 }
                 yield b.read(path, ref.column());

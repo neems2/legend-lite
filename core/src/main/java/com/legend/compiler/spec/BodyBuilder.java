@@ -208,19 +208,18 @@ public final class BodyBuilder {
 
     /** {@link #navigate} to the instances of several sets, each by a route of its own. */
     public TypedSpec navigate(TypedSpec rows, String slot, String classFqn, List<Route> routes) {
-        return NavigateChecker.linkedBy(t, rows, slot, null, extent(classFqn),
-                routes.stream().map(route -> route.way).toList());
-    }
-
-    /**
-     * A way from {@code rows} to the instances one set makes.
-     *
-     * @param function the set's function
-     * @param through the rows its instances are made of
-     */
-    public Route route(TypedSpec rows, String function, TypedSpec through, BinaryOperator<TypedSpec> on) {
-        return new Route(new NavigateChecker.Way(function(function), through,
-                over("s", "t", on).over(InferenceKernel.rowOf(rows), InferenceKernel.rowOf(through))));
+        Type.RelationType row = InferenceKernel.rowOf(rows);
+        // every condition first: what lite cannot write of one refuses the link, a set that is not there the function
+        List<TypedLambda> conditions = new ArrayList<>(routes.size());
+        for (Route route : routes) {
+            conditions.add(over("s", "t", route.on()).over(row, InferenceKernel.rowOf(route.through())));
+        }
+        List<NavigateChecker.Way> ways = new ArrayList<>(routes.size());
+        for (int i = 0; i < routes.size(); i++) {
+            Route route = routes.get(i);
+            ways.add(new NavigateChecker.Way(function(route.function()), route.through(), conditions.get(i)));
+        }
+        return NavigateChecker.linkedBy(t, rows, slot, null, extent(classFqn), ways);
     }
 
     /**
@@ -271,13 +270,13 @@ public final class BodyBuilder {
     public record Grouping(List<Column> keys, List<Aggregate> aggregates) {
     }
 
-    /** What {@link #route} answers. */
-    public static final class Route {
-        private final NavigateChecker.Way way;
-
-        private Route(NavigateChecker.Way way) {
-            this.way = way;
-        }
+    /**
+     * A way to the instances one set makes, of {@link #navigate(TypedSpec, String, String, List)}.
+     *
+     * @param function the set's function
+     * @param through the rows its instances are made of
+     */
+    public record Route(String function, TypedSpec through, BinaryOperator<TypedSpec> on) {
     }
 
     // =====================================================================
@@ -539,10 +538,12 @@ public final class BodyBuilder {
      * property.
      *
      * @param local whether the property is the mapping's own, not the class's
+     * @param given the value, as the property declares it
+     * @param asItIs the value before it was taken as the property declares it
      * @param shown the expression a person wrote, which a refusal of the value shows; null where lite wrote it
      */
-    public record Field(String name, boolean local, @Nullable TypedSpec given, @Nullable RuntimeException refusal,
-            @Nullable ValueSpecification shown) {
+    public record Field(String name, boolean local, @Nullable TypedSpec given, @Nullable TypedSpec asItIs,
+            @Nullable RuntimeException refusal, @Nullable ValueSpecification shown) {
 
         /** Whether lite does not support the line. */
         public boolean refused() {
@@ -565,10 +566,8 @@ public final class BodyBuilder {
      */
     public Field field(String name, boolean local, ClassDefinition.@Nullable PropertyDefinition stored,
             Supplier<TypedSpec> value) {
-        return line(name, local, null, () -> {
-            TypedSpec written = value.get();
-            return asDeclared(written, stored, unread(written), takenAsItIs(written));
-        });
+        return line(name, local, null, value, written -> asDeclared(written, stored, unread(written),
+                takenAsItIs(written)));
     }
 
     /** What {@code expression}, which a person wrote and which reads {@code row}, gives the property {@code name}. */
@@ -578,22 +577,25 @@ public final class BodyBuilder {
         boolean unread = call != null && NativeFn.RowGetter.GET.property().equals(call.function());
         boolean takenAsItIs = call != null && takenAsItIs(call.function(), call.referents());
         return stored != null && (unread && primitive(stored) != null || !takenAsItIs && exactlyOne(stored))
-                ? line(name, local, null, () -> asDeclared(written(expression, row), stored, unread, takenAsItIs))
-                : line(name, local, expression, () -> t.synthRecordField(t.takenUp(expression), reading(row)));
+                ? line(name, local, null, () -> written(expression, row),
+                        value -> asDeclared(value, stored, unread, takenAsItIs))
+                : line(name, local, expression, () -> t.synthRecordField(t.takenUp(expression), reading(row)),
+                        value -> value);
     }
 
     private static Field line(String name, boolean local, @Nullable ValueSpecification shown,
-            Supplier<TypedSpec> value) {
+            Supplier<TypedSpec> value, UnaryOperator<TypedSpec> asDeclared) {
         try {
-            return new Field(name, local, value.get(), null, shown);
+            TypedSpec written = value.get();
+            return new Field(name, local, asDeclared.apply(written), written, null, shown);
         } catch (TypeInferenceException | NotImplementedException refusal) {
-            return new Field(name, local, null, refusal, shown);
+            return new Field(name, local, null, null, refusal, shown);
         }
     }
 
     /** The property {@code name}, whose line lite does not support. */
     public Field refused(String name, boolean local, UnsupportedMappingException gap) {
-        return new Field(name, local, null, gap, null);
+        return new Field(name, local, null, null, gap, null);
     }
 
     /** An instance of {@code classFqn}. */
@@ -601,7 +603,9 @@ public final class BodyBuilder {
         return instance(classFqn, fields, List.of());
     }
 
-    /** An instance of {@code classFqn}; {@code again} holds what a second line gives a property that takes one. */
+    /** An instance of {@code classFqn}; {@code again} holds what a second line gives a property that takes one, which is
+     *  bound as it is: a function that leaves no property refused ({@link Env#leaves}) is refused whole for one the
+     *  property cannot hold. */
     public TypedSpec instance(String classFqn, Collection<Field> fields, Collection<Field> again) {
         if (JsonChecker.isArray(t, classFqn)) {
             TypedSpec elements = fields.stream().filter(field -> field.name().equals("values")).findFirst()
@@ -609,7 +613,10 @@ public final class BodyBuilder {
             return JsonChecker.arrayOf(elements, this);
         }
         List<Field> lines = new ArrayList<>(fields);
-        lines.addAll(again);
+        for (Field line : again) {
+            lines.add(line.given() == null ? line : new Field(line.name(), line.local(), line.asItIs(), line.asItIs(),
+                    null, line.shown()));
+        }
         return NewChecker.of(t, classFqn, lines, env);
     }
 

@@ -412,7 +412,7 @@ final class JoinChainEmission {
             if (inArm) {
                 UnionSynthesis.Arm arm = UnionSynthesis.inboundArm(p, chain, Objects.requireNonNull(propName),
                         Objects.requireNonNull(memberMain), md);
-                out.add(p.b.route(p.expr, to.function(), arm.rows(), (s, t) -> {
+                out.add(new BodyBuilder.Route(to.function(), arm.rows(), (s, t) -> {
                     Map<String, TypedSpec> scope = new LinkedHashMap<>();
                     scope.put(mainTable, s);
                     scope.put(arm.table(), p.b.read(t, arm.alias()));
@@ -432,7 +432,7 @@ final class JoinChainEmission {
                 }
                 DatabaseDefinition.ViewDefinition view = land == null ? null : land.view(join, tgt);
                 Joined joined = new Joined(chain.written().get(at).joinName(), on, rPrev, prevAlias, tgt, outside);
-                out.add(p.b.route(p.expr, to.function(), function != null ? function.found().read(p.b)
+                out.add(new BodyBuilder.Route(to.function(), function != null ? function.found().read(p.b)
                         : view != null ? p.views.rows(p.b, view) : p.b.table(db, tgt), (s, t) -> joined.on(p.b, s, t)));
             }
         }

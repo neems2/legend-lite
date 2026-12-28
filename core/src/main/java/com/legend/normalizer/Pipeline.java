@@ -194,8 +194,7 @@ final class Pipeline {
         return row -> {
             Map<String, TypedSpec> tables = new LinkedHashMap<>();
             tables.put(main.table(), row);
-            slots.forEach((table, slot) -> tables.putIfAbsent(table, b.read(row, slot)));
-            return new RelOpTranslator(b, tables, null, row, view());
+            return new RelOpTranslator(b, tables, slots, null, row, view());
         };
     }
 
@@ -210,8 +209,7 @@ final class Pipeline {
         Map<String, TypedSpec> tables = new LinkedHashMap<>();
         tables.put(of, found);
         tables.putIfAbsent(main.table(), row);
-        slotOfTable().forEach((table, slot) -> tables.putIfAbsent(table, b.read(row, slot)));
-        return new RelOpTranslator(b, tables, found, row, view());
+        return new RelOpTranslator(b, tables, slotOfTable(), found, row, view());
     }
 
     /** The slot each joined table is read from by its plain name; one that several joins reach has none, and is

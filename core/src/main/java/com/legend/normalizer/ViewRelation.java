@@ -105,7 +105,8 @@ final class ViewRelation {
     }
 
     /** A view's filter through joins: its chain, and what a row must meet at its end. */
-    private record Through(FilterMapping.JoinMediated mapping, Hoist hoist, ResolvedSet.Condition keeps) {
+    private record Through(FilterMapping.JoinMediated mapping, Hoist hoist,
+            ResolvedSet.@com.legend.base.Nullable Condition keeps) {
     }
 
     /**
