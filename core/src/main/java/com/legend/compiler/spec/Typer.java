@@ -104,8 +104,8 @@ final class Typer {
     /** The arguments of the generic calls being inlined, each by its own node, as their calls typed them; and the
      *  sources of the legacy TDS calls being typed, as their forms typed them first ({@link #typingOnce}). */
     private final java.util.IdentityHashMap<ValueSpecification, TypedSpec> pretyped = new java.util.IdentityHashMap<>();
-    private java.util.Map<com.legend.model.SetNode, TypedSpec> pretypedNodes = java.util.Map.of();
-    private @com.legend.base.Nullable TypedSpec @com.legend.base.Nullable [] pretypedLines;
+    /** What the sets being typed take of their parents' functions, the one being typed last on top. */
+    private final java.util.ArrayDeque<ExtendedSet.Parts> parts = new java.util.ArrayDeque<>();
     /** The sources of the legacy TDS calls being typed that their forms have not met yet ({@link #typingOnce}), each to
      *  the call's table of them. */
     private final java.util.IdentityHashMap<ValueSpecification, LegacyTdsColumns.Sources> unmet =
@@ -2345,18 +2345,14 @@ final class Typer {
 
     /** {@code value} trusted to hold exactly one value: the call of {@code trustOne} over it. */
     TypedSpec trusted(TypedSpec value) {
-        if (trust == null) {
-            trust = ctx.findFunction(com.legend.builtin.Pure.Lite.TRUST_ONE).stream()
-                    .filter(com.legend.compiler.element.TypedFunction::isNative).findFirst()
-                    .orElseThrow(() -> new IllegalStateException(
-                            "the platform declares no '" + com.legend.builtin.Pure.Lite.TRUST_ONE + "'"));
+        for (com.legend.compiler.element.TypedFunction trust : ctx.findFunction(com.legend.builtin.Pure.Lite.TRUST_ONE)) {
+            if (trust.isNative()) {
+                return CallNodes.mint(ctx.implementations(), trust, List.of(value),
+                        new ExprType(value.info().type(), com.legend.compiler.element.type.Multiplicity.Bounded.ONE));
+            }
         }
-        return CallNodes.mint(ctx.implementations(), trust, List.of(value),
-                new ExprType(value.info().type(), com.legend.compiler.element.type.Multiplicity.Bounded.ONE));
+        throw new IllegalStateException("the platform declares no '" + com.legend.builtin.Pure.Lite.TRUST_ONE + "'");
     }
-
-    /** {@code trustOne}, found once a type-checker. */
-    private com.legend.compiler.element.@com.legend.base.Nullable TypedFunction trust;
 
     /** A value as its property declares it, {@code typeAsDeclared} or {@code castAsDeclared} ({@code function})
      *  applied as {@code ta}: the value with the declared type, by a cast where the function is the cast. */
@@ -2429,27 +2425,24 @@ final class Typer {
 
     /** The typing a set's node stands typed with ({@link #withParts}); null for a node typed here. */
     @com.legend.base.Nullable TypedSpec pretypedNode(com.legend.model.SetNode node) {
-        return pretypedNodes.isEmpty() ? null : pretypedNodes.get(node);
+        ExtendedSet.Parts taken = parts.peek();
+        return taken == null ? null : taken.nodes().get(node);
     }
 
-    /** The parent's value that stands at the place of line {@code at} of the set being typed
-     *  ({@link ExtendedSet.Parts#lines}); null for a line typed here. */
-    @com.legend.base.Nullable TypedSpec pretypedLine(int at) {
-        return pretypedLines == null ? null : pretypedLines[at];
+    /** What {@code set} takes of its parent's function ({@link #withParts}); null where it takes nothing. */
+    ExtendedSet.@com.legend.base.Nullable Parts partsOf(com.legend.model.SetBody set) {
+        ExtendedSet.Parts taken = parts.peek();
+        return taken != null && taken.child() == set ? taken : null;
     }
 
     /** While {@code body} runs, which types a set's function, what the set takes of its parent's stands as the parent's
      *  function typed it ({@link ExtendedSet}). */
-    <R> R withParts(ExtendedSet.Parts parts, java.util.function.Supplier<R> body) {
-        var nodes = pretypedNodes;
-        var lines = pretypedLines;
-        pretypedNodes = parts.nodes();
-        pretypedLines = parts.lines();
+    <R> R withParts(ExtendedSet.Parts taken, java.util.function.Supplier<R> body) {
+        parts.push(taken);
         try {
             return body.get();
         } finally {
-            pretypedNodes = nodes;
-            pretypedLines = lines;
+            parts.pop();
         }
     }
 

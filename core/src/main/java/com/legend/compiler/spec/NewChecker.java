@@ -147,14 +147,15 @@ final class NewChecker {
 
     /** The instance a relational set builds from one row of type {@code row}, from the set's record: each line bound
      *  as a construction written in Pure binds it, its value typed as the node it is, but for a line that is the
-     *  parent's ({@link Typer#pretypedLine}): its value stands. */
+     *  parent's ({@link ExtendedSet.Parts#lines}): its value stands. */
     static TypedSpec ofSet(Typer t, com.legend.model.SetBody set, Type.RelationType row, Env env) {
         String classFqn = set.classFqn();
         Map<String, TypedSpec> properties = new LinkedHashMap<>();
         requireClass(t, classFqn);
+        ExtendedSet.Parts taken = t.partsOf(set);
         for (int i = 0; i < set.lines().size(); i++) {
             com.legend.model.SetBody.Line line = set.lines().get(i);
-            TypedSpec parents = t.pretypedLine(i);
+            TypedSpec parents = taken == null ? null : taken.lines()[i];
             if (parents != null && properties.putIfAbsent(line.property(), parents) == null) {
                 continue;
             }

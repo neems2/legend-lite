@@ -79,13 +79,14 @@ final class ExtendedSet {
     /**
      * What a child takes of its parent's typed function, with identities of its own.
      *
+     * @param child the child's record
      * @param nodes the child's nodes that the parent's record holds too, each to the parent's typing of it: the
      *              parent's rows, where the child reads them or reads rows it makes of them; and the value of a
      *              property both write alike, where the two classes declare the property apart
      * @param lines at the place of each of the child's lines, the parent's value where both write the line alike and
      *              it sets the same property: the parent's construction holds the value to it already. Null elsewhere
      */
-    record Parts(Map<SetNode, TypedSpec> nodes, @com.legend.base.Nullable TypedSpec[] lines) {
+    record Parts(SetBody child, Map<SetNode, TypedSpec> nodes, @com.legend.base.Nullable TypedSpec[] lines) {
     }
 
     /**
@@ -139,7 +140,7 @@ final class ExtendedSet {
                 nodes.put(line.value(), taken);
             }
         }
-        return any || !nodes.isEmpty() ? new Parts(nodes, lines) : null;
+        return any || !nodes.isEmpty() ? new Parts(c, nodes, lines) : null;
     }
 
     /** Where {@code lines} has its line for {@code property}, looked for from {@code from} on and then before it: a
