@@ -384,6 +384,7 @@ The first four give wrong rows; the others refuse what could be answered, or ref
 Of the front half's pull requests (another session's), 614 and 612 are on `main` (`PLAN.md`, "The numbers"); 615, timed
 level, is closed on the user's word. 497 is held: the user declined to sign it. 540, 547 and 554 are closed at the end (item 4.6).
 
-`main` can go red for a reason of nobody's change: `//datacube:deephaven_test` holds gestures of a grid to 150 and 250 ms of a
-shared runner's clock, and fails there now and then (on three merges in a row on 2026-12-27, twice saved by its one retry).
-Read which check failed before a revert.
+`//datacube:deephaven_test` holds gestures of a grid to 150 and 250 ms. It failed now and then, on `main` too, for a reason of
+nobody's change: it shared its runner with six other tests. Since pull request 741 it runs alone, in the job of the other tests
+that judge time on screen. A job with a failed test is never run again by hand (`tools/ci/rerun.py` runs again only what no
+test failed in): read which check failed, and why.
