@@ -461,7 +461,7 @@ public final class BodyBuilder {
 
     /** An expression a person wrote, which reads {@code rows} by the names they have. */
     public TypedSpec written(ValueSpecification written, TypedSpec... rows) {
-        return t.typeBody(written, reading(rows), Expected.infer());
+        return written(written, reading(rows));
     }
 
     /** An expression a person wrote, where its variables stand for {@code views}. */
@@ -475,6 +475,10 @@ public final class BodyBuilder {
         for (Map.Entry<String, RowView> view : views.entrySet()) {
             scope = scope.withView(view.getKey(), view.getValue().row().info(), view.getValue());
         }
+        return written(written, scope);
+    }
+
+    private TypedSpec written(ValueSpecification written, Env scope) {
         return t.typeBody(written, scope, Expected.infer());
     }
 
