@@ -20,9 +20,10 @@ user's own go**: no earlier go covers it.
 | `e9d00e3c86` | A set that reads as its parent takes it whole (`SetWalk.Written`) |
 | `683d7d17b8` and after | The tests compare typed code as text (`testing/TypedCode`); two faults they found, fixed: a view's mistake was said again at each set that reads it, and a set shared with its parent the identity of the call a route names a set by |
 
-**One lite edit on the JVM, the branch at `e9d00e3c86` against `main`** (6 launches each): projects 9.2% less (0.9), trading
-11.2 to 11.6% less (0.8). Before that commit: 9.9% (0.8) and 8.6% (0.9). Not timed: the browser, legend-engine's mode, and
-the two fixes after it. 740 and 741 cost legend-engine's mode nothing: the unsettled cell (trading, JVM) is level; the
+**One edit on the JVM, the branch at `558f6b84dc` against `main`** (6 launches each, by pairs; the table is in 742's
+description): lite's mode, projects 152 to 137 ms, 9.9% less (0.8), trading 172 to 155 ms, 9.9% less (1.0);
+legend-engine's mode, projects 1.3% less (0.6), trading 0.3% less (1.1), so level or a little faster. Not timed when this
+was written: the browser. 740 and 741 cost legend-engine's mode nothing: the unsettled cell (trading, JVM) is level; the
 build loaded second in one JVM reads about 3% slow there.
 
 **Checked.** Both large models and 3,614 random ones (96,456 answers): none is answered by one build and refused by the
@@ -30,19 +31,23 @@ other. The stress corpus: 4,304 generated mapping functions, each with the same 
 has no text for. `MappingNormalizerTest`'s 118 tests pass on `main`'s compiler with the texts they now hold. Every set of
 the corpus is written after its parent as it is alone (`ExtendedSetCorpusTest`).
 
+The head's queries: on both large models and the random ones, every answer to a query is what it was at `e9d00e3c86`, the
+last step before the two fixes. The typed functions print differently by the identity a route's set call no longer has.
+
 **CI's first run** (at `82e3385858`) was red in six jobs, and everything it showed is fixed in the commits after it: the
 claims table, the reference lane's list (one association more, declared now), the gap test, the architecture guards, and
 one call too many into the type-checker (`BodyBuilder` had two places that call `Typer.typeBody` where `main` has one: the
-one-seam scoreboard may not rise). The two guard suites print more than CI shows, so what failed in compatibility's
-(`//compatibility/test-runner:guardrails`) was not seen; the scoreboard's count is the likely one.
+one-seam scoreboard may not rise). **Its second run** (at `558f6b84dc`) was
+red in the two guard suites alone, for two guards that read the source's text, both fixed. The two suites print more than
+CI shows: download the run's artifact `linux-lane-shard-NN` and read the failures in its `test.xml`.
 
 **Left, in this order:**
 
 1. The next CI run of 742: read the whole round, fix together, push once. `ArchitectureTest` runs by hand with the kit's
    `unit/arch.sh`, over classes compiled with `--release 21`: 41 of its 107 rules fail there for want of setup, the same
    41 on `main`.
-2. Timing in all eight cases (JVM and Chromium, lite and engine, both models), one table. The JVM's four go into 742's
-   description by the kit's `s2/final.sh`; if they are not there, run it again, with nothing beside it.
+2. The browser's four cases (Chromium, lite and engine, both models), beside the JVM's four in 742's description: the
+   kit's `s2/browser.sh` builds, times and writes them there; run it with nothing beside it.
 3. `PLAN.md`'s rows and counts, the review, then the user's go.
 
 **For the user to see before the merge,** as answers or tests that move: `worked-answers/mapped-links.txt`, question W2/t, is
