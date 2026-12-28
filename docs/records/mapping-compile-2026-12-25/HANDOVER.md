@@ -31,8 +31,10 @@ Its numbers are in its description. **Its merge needs the user's own go**: no ea
 
 - `RelationFunctionChecks.property` types each line of a relation-function set apart from the set's own function, 6 to 7%
   of an edit at 600 such classes. The same way out: the function's typing answers it.
-- In legend-engine's mode a model join still costs more than a table join. Its condition is Pure, which has to be typed, and
-  lite types it over the two sets' rows; a table join is typed in no upstream compiler, and there lite types nothing.
+- A project on model joins still costs more than on table joins: in Chromium, at 600 classes and 1,200 joins, 227 ms an edit
+  against 167 in lite's mode and 283 against 211 in legend-engine's. Nothing is done twice. The text is 16% longer, a
+  condition is Pure that has to be typed over the two sets' rows and held against their classes, and the collector takes
+  about 20 ms of the 60 more. In legend-engine's mode lite types nothing for a table join, as no upstream compiler does.
 - A model join that reads through another association (`$staff.address.city`) looks for that association's join among all of
   the mapping's (`ModelJoinNesting.nested`): the square of the project again, for a rare form.
 
