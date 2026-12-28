@@ -86,7 +86,12 @@ final class ExtendedSet {
      * @param lines at the place of each of the child's lines, the parent's value where both write the line alike and
      *              it sets the same property: the parent's construction holds the value to it already. Null elsewhere
      */
-    record Parts(SetBody child, Map<SetNode, TypedSpec> nodes, @com.legend.base.Nullable TypedSpec[] lines) {
+    record Parts(SetBody child, Map<SetNode, TypedSpec> nodes, TypedSpec[] lines) {
+
+        /** The parent's value that stands at line {@code at} of the child's; null for a line typed here. */
+        @com.legend.base.Nullable TypedSpec line(int at) {
+            return lines[at];
+        }
     }
 
     /**
