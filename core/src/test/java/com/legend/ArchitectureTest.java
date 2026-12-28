@@ -1950,7 +1950,8 @@ final class ArchitectureTest {
                 com.tngtech.archunit.core.domain.JavaClass owner = use.getTargetOwner();
                 com.tngtech.archunit.core.domain.JavaCodeUnit target = use.getTarget().resolveMember().orElse(null);
                 if (target == null || !target.getOwner().getName().startsWith("com.legend.")
-                        || target.getOwner().getPackageName().startsWith("com.legend.compiler.spec")) {
+                        || target.getOwner().getPackageName().equals("com.legend.compiler.spec")
+                        || target.getOwner().getPackageName().startsWith("com.legend.compiler.spec.")) {
                     continue;
                 }
                 if (MODEL_INDEX.contains(target.getOwner().getName())) {
