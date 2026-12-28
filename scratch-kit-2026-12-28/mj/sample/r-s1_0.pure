@@ -1,0 +1,70 @@
+###Pure
+import x::*;
+Class x::Firm
+{
+  f0: Integer[1];
+  f2: String[1];
+  f3: Decimal[0..1];
+  f4: Integer[1];
+  both() { 'a' + 'b' }: String[1];
+}
+function x::rowsFirm(): meta::pure::metamodel::relation::Relation<Any>[1]
+{
+  #>{x::DB.TFIRM}#
+}
+Class x::Person
+{
+  p0: Integer[1];
+  p1: String[1];
+  p2: DateTime[0..1];
+  p3: String[1];
+  both() { 'a' + 'b' }: String[1];
+}
+function x::rowsPerson(): meta::pure::metamodel::relation::Relation<Any>[1]
+{
+  #>{x::DB.TPERSON}#
+}
+Association x::PF
+{
+  firm: x::Firm[0..1];
+  staff: x::Person[*];
+}
+function x::same(a: Integer[1], b: Integer[1]): Boolean[1]
+{
+  $a == $b
+}
+function x::any(a: Any[*], b: Any[*]): Boolean[1]
+{
+  $a->isEmpty() || $b->isEmpty()
+}
+###Relational
+Database x::DB
+(
+  Table TFIRM (PK INTEGER PRIMARY KEY, F0 BIGINT NOT NULL, F1 DATE, F2 CHAR(4) NOT NULL, F3 NUMERIC(8,0), F4 INTEGER)
+  Table TPERSON (PK INTEGER PRIMARY KEY, P0 INTEGER NOT NULL, P1 VARCHAR(20) NOT NULL, P2 TIMESTAMP, P3 CHAR(4) NOT NULL, P4 VARCHAR(20))
+)
+###Mapping
+Mapping x::M
+(
+  *x::Firm[f]: Relational
+  {
+    ~mainTable [x::DB]TFIRM
+    f0: concat([x::DB]TFIRM.F0, ''),
+    +f1: StrictDate[0..1]: [x::DB]TFIRM.F1,
+    f2: [x::DB]TFIRM.F2,
+    f3: [x::DB]TFIRM.F3,
+    f4: [x::DB]TFIRM.F4
+  }
+  *x::Person[p]: Pure
+  {
+    ~src x::Firm
+  }
+  x::PF: ModelJoin
+  {
+    {firm: x::Firm[1], staff: x::Person[1] | $staff.p1 == $firm.f2}
+  }
+  x::PF: ModelJoin
+  {
+    {firm: x::Firm[1], staff: x::Person[1] | $staff.p4 == $firm.f2}
+  }
+)

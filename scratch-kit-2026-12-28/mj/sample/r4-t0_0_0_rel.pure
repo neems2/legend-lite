@@ -1,0 +1,75 @@
+###Pure
+Enum m::E { A, B }
+Class m::C { z: Integer[0..1]; }
+Class m::P { k: Integer[0..1]; x: String[1]; }
+Class m::F { id: Integer[0..1]; x: String[1]; y: Integer[0..1]; }
+Association m::A0 { f0: m::F[0..1]; p0: m::P[*]; }
+Association m::A1 { f1: m::F[0..1]; p1: m::P[*]; }
+Association m::A2 { f2: m::F[0..1]; p2: m::P[*]; }
+Association m::A3 { f3: m::F[0..1]; p3: m::P[*]; }
+Association m::A4 { f4: m::F[0..1]; p4: m::P[*]; }
+Association m::A5 { f5: m::F[0..1]; p5: m::P[*]; }
+Association m::A6 { f6: m::F[0..1]; p6: m::P[*]; }
+Association m::A7 { f7: m::F[0..1]; p7: m::P[*]; }
+Association m::A8 { f8: m::F[0..1]; p8: m::P[*]; }
+Association m::A9 { f9: m::F[0..1]; p9: m::P[*]; }
+function m::ps(): meta::pure::metamodel::relation::Relation<Any>[1] { #>{m::DB.P}# }
+function m::fs(): meta::pure::metamodel::relation::Relation<Any>[1] { #>{m::DB.F}# }
+###Relational
+Database m::DB ( Table P (ID INTEGER PRIMARY KEY, K INTEGER, X VARCHAR(20)) Table F (ID INTEGER PRIMARY KEY, X VARCHAR(20)) )
+###Mapping
+Mapping m::Base
+(
+  *m::P[p]: Relational { ~mainTable [m::DB] P  k: [m::DB] P.K, x: [m::DB] P.X }
+  *m::F[f]: Relational { ~mainTable [m::DB] F  id: [m::DB] F.ID, x: [m::DB] F.X, y: [m::DB] F.X }
+)
+Mapping m::M0
+(
+  include mapping m::Base
+  m::A0: ModelJoin { {f: m::F[1], p: m::P[1] | $p.x == $f.y} }
+)
+Mapping m::M1
+(
+  include mapping m::Base
+  m::A1: ModelJoin { {f: m::F[1], p: m::P[1] | $p.x != $f.x} }
+)
+Mapping m::M2
+(
+  include mapping m::Base
+  m::A2: ModelJoin { {f: m::F[1], p: m::P[1] | $p.x == 'a'} }
+)
+Mapping m::M3
+(
+  include mapping m::Base
+  m::A3: ModelJoin { {f: m::F[1], p: m::P[1] | $p.x == 1} }
+)
+Mapping m::M4
+(
+  include mapping m::Base
+  m::A4: ModelJoin { {f: m::F[1], p: m::P[1] | $p.x == %2020-01-01} }
+)
+Mapping m::M5
+(
+  include mapping m::Base
+  m::A5: ModelJoin { {f: m::F[1], p: m::P[1] | $p.k == [$p.x, 1]} }
+)
+Mapping m::M6
+(
+  include mapping m::Base
+  m::A6: ModelJoin { {f: m::F[1], p: m::P[1] | $p.x == []} }
+)
+Mapping m::M7
+(
+  include mapping m::Base
+  m::A7: ModelJoin { {f: m::F[1], p: m::P[1] | $p.x == $p.nope} }
+)
+Mapping m::M8
+(
+  include mapping m::Base
+  m::A8: ModelJoin { {f: m::F[1], p: m::P[1] | !($f.x == $p.x) && $p.k == 1} }
+)
+Mapping m::M9
+(
+  include mapping m::Base
+  m::A9: ModelJoin { {f: m::F[1], p: m::P[1] | $p.x} }
+)

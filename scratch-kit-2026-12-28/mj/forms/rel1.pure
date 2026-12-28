@@ -1,0 +1,35 @@
+###Pure
+Class m::A { id: Integer[1]; k0: Integer[1]; k1: Integer[1]; k2: String[1]; k3: String[1]; k4: Float[1]; k5: Float[1]; k6: Decimal[1]; k7: Number[1]; k8: StrictDate[1]; k9: DateTime[1]; k10: Date[1]; k11: Boolean[1]; }
+Class m::B { id: Integer[1]; k0: Integer[1]; k1: Integer[1]; k2: String[1]; k3: String[1]; k4: Float[1]; k5: Float[1]; k6: Decimal[1]; k7: Number[1]; k8: StrictDate[1]; k9: DateTime[1]; k10: Date[1]; k11: Boolean[1]; }
+Association m::L0 { a0: m::A[0..1]; b0: m::B[*]; }
+Association m::L1 { a1: m::A[0..1]; b1: m::B[*]; }
+Association m::L2 { a2: m::A[0..1]; b2: m::B[*]; }
+Association m::L3 { a3: m::A[0..1]; b3: m::B[*]; }
+Association m::L4 { a4: m::A[0..1]; b4: m::B[*]; }
+Association m::L5 { a5: m::A[0..1]; b5: m::B[*]; }
+Association m::L6 { a6: m::A[0..1]; b6: m::B[*]; }
+Association m::L7 { a7: m::A[0..1]; b7: m::B[*]; }
+Association m::L8 { a8: m::A[0..1]; b8: m::B[*]; }
+Association m::L9 { a9: m::A[0..1]; b9: m::B[*]; }
+Association m::L10 { a10: m::A[0..1]; b10: m::B[*]; }
+Association m::L11 { a11: m::A[0..1]; b11: m::B[*]; }
+###Relational
+Database m::DB ( Table TA (ID INTEGER PRIMARY KEY, K0 INTEGER, K1 BIGINT, K2 VARCHAR(200), K3 CHAR(5), K4 DOUBLE, K5 FLOAT, K6 DECIMAL(10,2), K7 NUMERIC(8,3), K8 DATE, K9 TIMESTAMP, K10 TIMESTAMP, K11 BIT) Table TB (ID INTEGER PRIMARY KEY, K0 INTEGER, K1 BIGINT, K2 VARCHAR(200), K3 CHAR(5), K4 DOUBLE, K5 FLOAT, K6 DECIMAL(10,2), K7 NUMERIC(8,3), K8 DATE, K9 TIMESTAMP, K10 TIMESTAMP, K11 BIT) )
+###Mapping
+Mapping m::M
+(
+  *m::A[a]: Relational { ~mainTable [m::DB] TA id: [m::DB] TA.ID, k0: [m::DB] TA.K0, k1: [m::DB] TA.K1, k2: [m::DB] TA.K2, k3: [m::DB] TA.K3, k4: [m::DB] TA.K4, k5: [m::DB] TA.K5, k6: [m::DB] TA.K6, k7: [m::DB] TA.K7, k8: [m::DB] TA.K8, k9: [m::DB] TA.K9, k10: [m::DB] TA.K10, k11: [m::DB] TA.K11 }
+  *m::B[b]: Relational { ~mainTable [m::DB] TB id: [m::DB] TB.ID, k0: [m::DB] TB.K0, k1: [m::DB] TB.K1, k2: [m::DB] TB.K2, k3: [m::DB] TB.K3, k4: [m::DB] TB.K4, k5: [m::DB] TB.K5, k6: [m::DB] TB.K6, k7: [m::DB] TB.K7, k8: [m::DB] TB.K8, k9: [m::DB] TB.K9, k10: [m::DB] TB.K10, k11: [m::DB] TB.K11 }
+  m::L0: ModelJoin { {a0: m::A[1], b0: m::B[1] | $b0.k0 == $a0.k0} }
+  m::L1: ModelJoin { {a1: m::A[1], b1: m::B[1] | $b1.k1 == $a1.k1} }
+  m::L2: ModelJoin { {a2: m::A[1], b2: m::B[1] | $b2.k2 == $a2.k2} }
+  m::L3: ModelJoin { {a3: m::A[1], b3: m::B[1] | $b3.k3 == $a3.k3} }
+  m::L4: ModelJoin { {a4: m::A[1], b4: m::B[1] | $b4.k4 == $a4.k4} }
+  m::L5: ModelJoin { {a5: m::A[1], b5: m::B[1] | $b5.k5 == $a5.k5} }
+  m::L6: ModelJoin { {a6: m::A[1], b6: m::B[1] | $b6.k6 == $a6.k6} }
+  m::L7: ModelJoin { {a7: m::A[1], b7: m::B[1] | $b7.k7 == $a7.k7} }
+  m::L8: ModelJoin { {a8: m::A[1], b8: m::B[1] | $b8.k8 == $a8.k8} }
+  m::L9: ModelJoin { {a9: m::A[1], b9: m::B[1] | $b9.k9 == $a9.k9} }
+  m::L10: ModelJoin { {a10: m::A[1], b10: m::B[1] | $b10.k10 == $a10.k10} }
+  m::L11: ModelJoin { {a11: m::A[1], b11: m::B[1] | $b11.k11 == $a11.k11} }
+)

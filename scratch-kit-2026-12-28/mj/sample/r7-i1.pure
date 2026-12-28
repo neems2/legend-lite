@@ -1,0 +1,33 @@
+###Pure
+Class m::P { n: String[0..1]; fk: Integer[0..1]; }
+Class m::F { n: String[0..1]; id: Integer[0..1]; }
+Class m::S { n: String[0..1]; k: Integer[0..1]; }
+Association m::A { firm: m::F[0..1]; staff: m::P[*]; }
+function m::p1(): meta::pure::metamodel::relation::Relation<Any>[1] { #>{m::DB.P1}# }
+function m::p2(): meta::pure::metamodel::relation::Relation<Any>[1] { #>{m::DB.P2}# }
+function m::p3(): meta::pure::metamodel::relation::Relation<Any>[1] { #>{m::DB.P3}# }
+function m::f1(): meta::pure::metamodel::relation::Relation<Any>[1] { #>{m::DB.F1}# }
+function m::f2(): meta::pure::metamodel::relation::Relation<Any>[1] { #>{m::DB.F2}# }
+function m::f3(): meta::pure::metamodel::relation::Relation<Any>[1] { #>{m::DB.F3}# }
+###Relational
+Database m::DB ( Table P1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20), K1 INTEGER) Table P2 (ID INTEGER PRIMARY KEY, N2 VARCHAR(20), K2 INTEGER) Table P3 (ID INTEGER PRIMARY KEY, N3 VARCHAR(20), K3 INTEGER) Table F1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20), K1 INTEGER) Table F2 (ID INTEGER PRIMARY KEY, N2 VARCHAR(20), K2 INTEGER) Table F3 (ID INTEGER PRIMARY KEY, N3 VARCHAR(20), K3 INTEGER) )
+###Connection
+RelationalDatabaseConnection m::Conn { store: m::DB; type: DuckDB; specification: DuckDB { path: ''; }; auth: Test; }
+###Runtime
+Runtime m::RT { mappings: [m::M]; connections: [m::DB: [c: m::Conn]]; }
+###Mapping
+Mapping m::I1
+(
+
+  
+)
+Mapping m::M
+(
+
+  *m::F[s2]: Relation { ~func m::f2():Relation<Any>[1] n: N2, id: K2 }
+  m::F[s0]: Relational { ~mainTable [m::DB] F2  n: [m::DB] F2.N2, id: [m::DB] F2.K2 }
+  *m::S[src]: Relational { ~mainTable [m::DB] P1  n: [m::DB] P1.N1, k: [m::DB] P1.K1 }
+  m::F[s26]: Relation { ~func m::f2():Relation<Any>[1] n: N2, id: K2 }
+  *m::P[s16]: Pure { ~src m::S  n: $src.n, fk: $src.k }
+  m::A: ModelJoin { {firm: m::F[1], staff: m::P[1] | $staff.fk == $firm.id} }
+)

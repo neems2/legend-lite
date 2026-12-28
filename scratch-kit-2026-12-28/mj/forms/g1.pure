@@ -1,0 +1,19 @@
+###Pure
+Class w::Firm { id: Integer[1]; legal: String[0..1]; }
+Class w::Person { name: String[0..1];  }
+Association w::PF { firm: w::Firm[0..1]; staff: w::Person[*]; }
+function w::firms(): meta::pure::metamodel::relation::Relation<Any>[1] { #>{w::DB.FIRM}# }
+function w::people(): meta::pure::metamodel::relation::Relation<Any>[1] { #>{w::DB.PERSON}# }
+###Relational
+Database w::DB ( Table PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(200), FIRM_ID INTEGER) Table FIRM (ID INTEGER PRIMARY KEY, LEGAL VARCHAR(200)) )
+###Connection
+RelationalDatabaseConnection w::Conn { store: w::DB; type: DuckDB; specification: DuckDB { path: ''; }; auth: Test; }
+###Runtime
+Runtime w::RT { mappings: [w::M]; connections: [w::DB: [c: w::Conn]]; }
+###Mapping
+Mapping w::M
+(
+  *w::Person[p]: Relation { ~func w::people():Relation<Any>[1] name: NAME, +firmId: Integer[1]: FIRM_ID }
+  *w::Firm[f]: Relation { ~func w::firms():Relation<Any>[1] id: ID, legal: LEGAL }
+  w::PF: ModelJoin { {firm: w::Firm[1], staff: w::Person[1] | $staff.firmId > $firm.id} }
+)

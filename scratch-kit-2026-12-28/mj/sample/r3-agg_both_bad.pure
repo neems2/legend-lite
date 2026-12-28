@@ -1,0 +1,21 @@
+###Pure
+Class m::F { id: Integer[0..1]; x: Integer[0..1]; }
+Class m::P { fk: Integer[0..1]; }
+Association m::A { firm: m::F[0..1]; staff: m::P[*]; }
+function m::rows(): meta::pure::metamodel::relation::Relation<Any>[1] { #>{m::DB.V}# }
+###Relational
+Database m::DB
+(
+  Table T (ID INTEGER PRIMARY KEY, X INTEGER, FK INTEGER)
+  Table U (ID INTEGER PRIMARY KEY, X INTEGER)
+  View V ( ID: T.ID PRIMARY KEY, X: concat(T.X, @TU | U.X, sum(U.X)) )
+  Join TU(T.X = U.ID)
+)
+###Mapping
+Mapping m::M
+(
+  *m::P[p]: Relational { ~mainTable [m::DB] T  fk: [m::DB] T.FK }
+  *m::F[f]: Relational { ~mainTable [m::DB] V  id: [m::DB] V.ID, x: [m::DB] V.X }
+  m::F[g]: Relational { ~mainTable [m::DB] V  id: [m::DB] V.ID }
+  m::A: ModelJoin { {firm: m::F[1], staff: m::P[1] | $staff.fk == $firm.nope} }
+)
