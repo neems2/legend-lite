@@ -124,6 +124,7 @@ final class M2mTypings {
      *  then its includes', each with its local properties). */
     static List<com.legend.model.MappingExpansion.ModelJoinTyping> modelJoins(ResolvedMapping pp, ModelBuilder model) {
         List<com.legend.model.MappingExpansion.ModelJoinTyping> out = new ArrayList<>();
+        java.util.Map<String, List<JoinSet>> sets = null;
         for (com.legend.model.AssociationMapping am : pp.associationMappings()) {
             if (!(am instanceof com.legend.model.AssociationMapping.ModelJoin mj)) {
                 continue;
@@ -147,9 +148,13 @@ final class M2mTypings {
             }
             // the body, for each pair of sets the first direction maps (a set of the second end's class, and one of
             // the first end's), over each set's class and its local properties
+            if (sets == null) {
+                sets = joinSets(pp, model);
+            }
+            List<JoinSet> targets = setsOf(head(ad.property1().targetClass()), sets);
             List<com.legend.model.MappingExpansion.Program> programs = new ArrayList<>();
-            for (JoinSet source : joinSets(pp, head(ad.property2().targetClass()), model)) {
-                for (JoinSet target : joinSets(pp, head(ad.property1().targetClass()), model)) {
+            for (JoinSet source : setsOf(head(ad.property2().targetClass()), sets)) {
+                for (JoinSet target : targets) {
                     programs.add(joinProgram(lambda, first.names(), source, target));
                 }
             }
@@ -273,20 +278,19 @@ final class M2mTypings {
     private record JoinSet(String className, java.util.Map<String, ClassMapping.Pure.LocalType> locals) {
     }
 
-    /** The sets of {@code classFqn} or a subtype of it, the mapping's own then its includes', with their local
-     *  properties. */
-    private static List<JoinSet> joinSets(ResolvedMapping pp, @com.legend.base.Nullable String classFqn,
-            ModelBuilder model) {
-        List<JoinSet> out = new ArrayList<>();
-        if (classFqn == null) {
-            return out;
-        }
+    /** The sets of {@code classFqn} or a subtype of it, of {@code sets}. */
+    private static List<JoinSet> setsOf(@com.legend.base.Nullable String classFqn,
+            java.util.Map<String, List<JoinSet>> sets) {
+        return classFqn == null ? List.of() : sets.getOrDefault(classFqn, List.of());
+    }
+
+    /** The mapping's sets, its own then its includes', with their local properties: each under its class and every
+     *  class above it. */
+    private static java.util.Map<String, List<JoinSet>> joinSets(ResolvedMapping pp, ModelBuilder model) {
+        java.util.Map<String, List<JoinSet>> out = new java.util.HashMap<>();
         List<ClassMapping> sets = new ArrayList<>(pp.classMappings());
         sets.addAll(pp.includedSets().values());
         for (ClassMapping cm : sets) {
-            if (!cm.className().equals(classFqn) && !model.knowledge().isSubtype(cm.className(), classFqn)) {
-                continue;
-            }
             java.util.Map<String, ClassMapping.Pure.LocalType> locals = new java.util.LinkedHashMap<>();
             if (cm instanceof ClassMapping.Pure p) {
                 for (ClassMapping.Pure.PropertyBinding pb : p.propertyBindings()) {
@@ -302,7 +306,10 @@ final class M2mTypings {
                     }
                 }
             }
-            out.add(new JoinSet(cm.className(), java.util.Collections.unmodifiableMap(locals)));
+            JoinSet set = new JoinSet(cm.className(), java.util.Collections.unmodifiableMap(locals));
+            for (String each : model.knowledge().selfAndSupertypes(cm.className())) {
+                out.computeIfAbsent(each, k -> new ArrayList<>()).add(set);
+            }
         }
         return out;
     }
