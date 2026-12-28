@@ -1,0 +1,6 @@
+import java.nio.file.*; import java.util.*;
+public final class Who { public static void main(String[] a) throws Exception { int k = Integer.parseInt(a[2]), lim = Integer.parseInt(a[3]); Map<String, Integer> by = new HashMap<>(); int n = 0, all = 0;
+  for (var e : jdk.jfr.consumer.RecordingFile.readAllEvents(Path.of(a[0]))) { var st = e.getStackTrace(); if (st == null) continue; var fr = st.getFrames(); boolean in = false; for (var f : fr) if (name(f).equals("SpecCompiler.written")) in = true; if (!in) continue; all++;
+    for (int i = 0; i < fr.size(); i++) if (name(fr.get(i)).equals(a[1])) { n++; StringBuilder b = new StringBuilder(); int c = 0; for (int j = i + 1; j < fr.size() && c < k; j++) { String s = name(fr.get(j)); if (s.startsWith("0x") || s.contains("Pipeline") && s.startsWith("Abstract")) continue; b.append(s).append(" < "); c++; } by.merge(b.toString(), 1, Integer::sum); break; } }
+  System.out.printf("%s: %d of %d%n", a[1], n, all); int t = all; by.entrySet().stream().sorted((x, y) -> y.getValue() - x.getValue()).limit(lim).forEach(e -> System.out.printf("%5.1f%% %s%n", 100.0 * e.getValue() / t, e.getKey())); }
+  static String name(jdk.jfr.consumer.RecordedFrame f) { String c = f.getMethod().getType().getName(); return c.substring(c.lastIndexOf('.') + 1) + "." + f.getMethod().getName(); } }
